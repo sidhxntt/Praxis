@@ -9,16 +9,16 @@
     {
       "scope": "backend",
       "dependencies": {
-        "bcryptjs": "^3.0.3",
-        "express-rate-limit": "^8.7.6",
-        "jsonwebtoken": "^9.0.3"
+        "bcryptjs": "3.0.3",
+        "express-rate-limit": "8.7.6",
+        "jsonwebtoken": "9.0.3"
       }
     },
     {
       "scope": "backend",
       "language": "typescript",
       "devDependencies": {
-        "@types/jsonwebtoken": "^9.0.10"
+        "@types/jsonwebtoken": "9.0.10"
       }
     }
   ],

@@ -9,9 +9,9 @@
     { "scope": "frontend", "source": "files/vite-javascript", "language": "javascript", "framework": "vite" }
   ],
   "packages": [
-    { "scope": "backend", "dependencies": { "@clerk/express": "^1.7.54" } },
-    { "scope": "frontend", "framework": "next", "dependencies": { "@clerk/nextjs": "^6.31.10" } },
-    { "scope": "frontend", "framework": "vite", "dependencies": { "@clerk/clerk-react": "^5.54.0" } }
+    { "scope": "backend", "dependencies": { "@clerk/express": "1.7.87" }, "allowBuilds": { "@clerk/shared": false } },
+    { "scope": "frontend", "framework": "next", "dependencies": { "@clerk/nextjs": "6.39.11" }, "allowBuilds": { "@clerk/shared": false } },
+    { "scope": "frontend", "framework": "vite", "dependencies": { "@clerk/clerk-react": "5.61.12" }, "allowBuilds": { "@clerk/shared": false } }
   ],
   "env": [
     { "scope": "backend", "keys": ["CLERK_SECRET_KEY"] },
