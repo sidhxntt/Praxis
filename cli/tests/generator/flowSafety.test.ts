@@ -74,11 +74,28 @@ async function eslintConfig(directory: string): Promise<string | undefined> {
   return entries.find((entry) => /^eslint\.config\.(js|mjs)$/.test(entry));
 }
 
+const FROZEN_INSTALL: Record<PackageManager, string> = {
+  npm: "npm ci",
+  pnpm: "pnpm install --frozen-lockfile",
+  yarn: "yarn install --frozen-lockfile",
+  bun: "bun install --frozen-lockfile",
+};
+const LOCKFILE: Record<PackageManager, string> = {
+  npm: "package-lock.json",
+  pnpm: "pnpm-lock.yaml",
+  yarn: "yarn.lock",
+  bun: "bun.lock",
+};
+
 const SHA_PINNED = /^\s*(?:-\s*)?uses:\s*[\w.-]+\/[\w.-]+@[0-9a-f]{40}\s+#\s*v\d/;
 
 function assertWorkflow(workflow: string, packageManager: PackageManager): void {
   expect(workflow).not.toMatch(/\{\{\w+\}\}/);
-  for (const step of ["install", "run lint", "run test", "run build"]) {
+  // CI installs from the committed lockfile and fails instead of changing it.
+  expect(workflow).toContain(`run: ${FROZEN_INSTALL[packageManager]}\n`);
+  expect(workflow).not.toMatch(/run: \w+ install\n/);
+  expect(workflow).toContain(`if [ ! -f ${LOCKFILE[packageManager]} ]; then`);
+  for (const step of ["run lint", "run test", "run build"]) {
     expect(workflow).toContain(`run: ${packageManager} ${step}`);
   }
   const uses = workflow.split("\n").filter((line) => /^\s*(-\s*)?uses:/.test(line));
@@ -155,6 +172,34 @@ describe("Flow safety net (F23, F25)", () => {
     expect(await exists(path.join(output, "frontend/.github"))).toBe(false);
     expect(await exists(path.join(output, "backend/.github"))).toBe(false);
   });
+
+  it.each(["npm", "pnpm", "yarn", "bun"] as const)(
+    "installs a %s workspace in CI with a frozen lockfile",
+    async (packageManager) => {
+      const output = await generate(
+        { projectType: "fullstack", language: "typescript", frontend: frontend("vite"), backend },
+        packageManager,
+      );
+      assertWorkflow(await readFile(path.join(output, ".github/workflows/ci.yml"), "utf8"), packageManager);
+    },
+  );
+
+  it.each(["javascript", "typescript"] as const)(
+    "gives a %s Astro frontend's src/ modules browser globals for the API client",
+    async (language) => {
+      const output = await generate({ projectType: "fullstack", language, frontend: frontend("astro"), backend });
+      const extension = language === "typescript" ? "ts" : "js";
+      // The API client calls fetch and Headers, which ESLint's no-undef only
+      // knows about with browser globals.
+      const api = await readFile(path.join(output, `frontend/src/lib/api.${extension}`), "utf8");
+      expect(api).toMatch(/\bfetch\(/);
+      expect(api).toMatch(/new Headers\(/);
+      const config = await readFile(path.join(output, "frontend/eslint.config.mjs"), "utf8");
+      const block = /files: \["src\/\*\*\/\*\.\{([^}]+)\}"\],\s*languageOptions: \{ globals: globals\.browser \}/.exec(config);
+      expect(block, config).not.toBeNull();
+      expect(block![1].split(",")).toContain(extension);
+    },
+  );
 
   it("keeps every module's copy of the CI workflow and Dependabot config identical", async () => {
     const modules = [

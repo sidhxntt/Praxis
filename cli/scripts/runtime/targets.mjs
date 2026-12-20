@@ -153,6 +153,21 @@ export const COMPOSE_TARGETS = [
     mode: "compose",
   },
   {
+    // A pnpm workspace: both images build from the root, where the lockfile
+    // and pnpm-workspace.yaml (allowBuilds) live. Angular brings its own
+    // build scripts (esbuild, lmdb, @parcel/watcher).
+    ...fullstack("angular", "typescript", { database: "postgres", auth: "self-hosted", cache: "none" },
+      { tier: "extended", deployment: ["docker"] }),
+    id: "compose-flow-fullstack-pnpm",
+    group: "compose-flow-pnpm",
+    mode: "compose",
+    config: {
+      ...fullstack("angular", "typescript", { database: "postgres", auth: "self-hosted", cache: "none" },
+        { deployment: ["docker"] }).config,
+      packageManager: "pnpm",
+    },
+  },
+  {
     ...backend("compose-flow-express-mongo", "compose-flow-mongo", "typescript",
       { database: "mongo", auth: "self-hosted", cache: "memcached" }, { deployment: ["docker"] }),
     mode: "compose",

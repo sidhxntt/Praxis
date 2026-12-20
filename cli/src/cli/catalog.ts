@@ -270,7 +270,7 @@ export const QUESTIONS: readonly Question[] = [
     values: values(PACKAGE_MANAGERS, {
       npm: ["npm", "Ships with Node.js."],
       pnpm: ["pnpm", "Fast and disk-efficient."],
-      yarn: ["Yarn", "Yarn package manager."],
+      yarn: ["Yarn", "Yarn 1 (classic). Yarn 2 and later are not supported."],
       bun: ["Bun", "The Bun runtime's package manager."],
     }),
     defaultDescription: "npm",

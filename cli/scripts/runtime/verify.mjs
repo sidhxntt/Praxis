@@ -712,8 +712,35 @@ export function withEphemeralPorts(compose) {
   return copy;
 }
 
+/**
+ * The command that writes a Flow project's lockfile without installing, which
+ * is what the generator's own install leaves behind: the generated images
+ * install from it with a frozen lockfile.
+ */
+const LOCKFILE_COMMANDS = {
+  npm: ["install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"],
+  pnpm: ["install", "--lockfile-only", "--ignore-scripts"],
+  yarn: ["install", "--ignore-scripts"],
+  bun: ["install", "--lockfile-only", "--ignore-scripts"],
+};
+
+async function writeLockfile(packageManager, project) {
+  const args = LOCKFILE_COMMANDS[packageManager];
+  try {
+    await run(packageManager, args, { cwd: project });
+  } catch (error) {
+    // pnpm and Yarn come from Corepack on a runner that has not enabled them.
+    if (error?.code !== "ENOENT" || !["pnpm", "yarn"].includes(packageManager)) throw error;
+    await run("corepack", [packageManager, ...args], { cwd: project, env: { COREPACK_ENABLE_DOWNLOAD_PROMPT: "0" } });
+  }
+}
+
 async function verifyCompose(target, project, checks, context) {
   const config = context.config;
+  if (target.kind === "flow") {
+    await checks.step(`write the ${config.packageManager} lockfile the images install from`, () =>
+      retry(() => writeLockfile(config.packageManager, project)));
+  }
   const name = `praxis-${target.id}`.toLowerCase();
   const composeFile = path.join(context.workDir, `${target.id}.compose.json`);
   const backendDir = config.projectType === "fullstack" ? path.join(project, "backend") : project;

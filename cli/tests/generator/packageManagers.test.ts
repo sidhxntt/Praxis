@@ -7,7 +7,9 @@ import {
   PackageManager,
   validateConfig,
 } from "../../src/config/schema";
+import { installFrozen, lockfileName } from "../../src/composer/packageManagers";
 import { generateProject } from "../../src/generator/generate";
+import { unsupportedYarn } from "../../src/generator/environment";
 
 const templatesRoot = path.resolve(__dirname, "../../templates");
 const roots: string[] = [];
@@ -409,5 +411,28 @@ describe("Docker Compose database ports", () => {
         ? '"127.0.0.1:${POSTGRES_PORT:-5432}:5432"'
         : '"127.0.0.1:${MONGO_PORT:-27017}:27017"',
     );
+  });
+});
+
+describe("frozen installs", () => {
+  it.each([
+    ["npm", "package-lock.json", "npm ci", "npm ci --omit=dev --workspace backend"],
+    ["pnpm", "pnpm-lock.yaml", "pnpm install --frozen-lockfile", "pnpm install --frozen-lockfile --prod --filter ./backend"],
+    ["yarn", "yarn.lock", "yarn install --frozen-lockfile", "yarn install --frozen-lockfile --production"],
+    ["bun", "bun.lock", "bun install --frozen-lockfile", "bun install --frozen-lockfile --production --filter ./backend"],
+  ] as const)("%s reproduces %s", (packageManager, lockfile, whole, filtered) => {
+    expect(lockfileName(packageManager)).toBe(lockfile);
+    expect(installFrozen(packageManager)).toBe(whole);
+    expect(installFrozen(packageManager, { production: true, workspace: "backend" })).toBe(filtered);
+  });
+});
+
+describe("Yarn Berry", () => {
+  it.each(["2.4.3", "3.8.7", "4.5.1"])("rejects Yarn %s with a way forward", (version) => {
+    expect(unsupportedYarn(version)).toMatch(/Yarn 1 \(classic\)[\s\S]*Plug'n'Play[\s\S]*yarn@1/);
+  });
+
+  it.each(["1.22.22", "1.22.19", undefined, "not a version"])("accepts Yarn 1 and unknown versions (%s)", (version) => {
+    expect(unsupportedYarn(version)).toBeUndefined();
   });
 });
