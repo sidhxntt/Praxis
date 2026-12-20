@@ -19,6 +19,19 @@ const run: Promise<void> = isLifecycleCommand(args[0])
   })
   : runCli(args, { create: runCreate });
 
+// The prompt library can leave a terminal stdin in raw mode and referenced
+// after the last question, which keeps the process alive on some terminals
+// (seen on Linux). Release it once the command has finished. Only a terminal:
+// the MCP server reads piped stdin and must keep it.
+function releaseTerminalInput(): void {
+  const input = process.stdin;
+  if (!input.isTTY) return;
+  input.setRawMode?.(false);
+  input.pause();
+  input.unref?.();
+}
+run.then(releaseTerminalInput, releaseTerminalInput);
+
 run.catch((error: unknown) => {
   const exitCode = (error as { exitCode?: unknown } | undefined)?.exitCode;
   process.exitCode = typeof exitCode === "number" ? exitCode : 1;
