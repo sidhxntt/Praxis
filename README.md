@@ -75,9 +75,9 @@ praxiflow --config praxis.config.json --out ../my-app-regenerated
 
 ```json
 {
-  "$schema": "https://unpkg.com/praxiflow@1.4.2/schema/praxis.config.schema.json",
+  "$schema": "https://unpkg.com/praxiflow@1.4.5/schema/praxis.config.schema.json",
   "schemaVersion": 3,
-  "praxisVersion": "1.4.2",
+  "praxisVersion": "1.4.5",
   "name": "my-app",
   "projectType": "fullstack",
   "language": "typescript",
