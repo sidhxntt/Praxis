@@ -79,6 +79,9 @@ export const ANCHOR_PURPOSES: Readonly<Record<string, string>> = {
   dependabot: "Dependabot ecosystems added by capabilities",
   "readme-local": "README instructions for running locally",
   "readme-sections": "README sections added by capabilities",
+  "openapi-paths": "OpenAPI operations for the routes capabilities add",
+  "openapi-schemas": "OpenAPI schemas those operations use",
+  "openapi-components": "OpenAPI responses, parameters and security schemes capabilities add",
 };
 
 /** One-line purpose for directory-map entries, by project-relative path. */

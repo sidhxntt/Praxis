@@ -72,6 +72,22 @@
       "replace": "_OAUTH_SETTINGS = (\n    \"OAUTH_GITHUB_CLIENT_ID\",\n    \"OAUTH_GITHUB_CLIENT_SECRET\",\n    \"OAUTH_GOOGLE_CLIENT_ID\",\n    \"OAUTH_GOOGLE_CLIENT_SECRET\",\n)\nif not all(__import__(\"os\").getenv(name) for name in _OAUTH_SETTINGS):\n    raise ImproperlyConfigured(\"OAuth client IDs and secrets must be configured\")\n# @praxis:settings",
       "proStack": "python-django",
       "capability": "social-auth"
+    },
+    {
+      "scope": "root",
+      "file": "openapi/openapi.yaml",
+      "find": "  # @praxis:openapi-paths",
+      "replace": "  /api/v1/auth/social/{provider}:\n    get:\n      operationId: socialSignIn\n      summary: Start a social sign-in\n      description: >-\n        Redirects the browser to the provider's consent page; navigate the browser to it rather\n        than calling it with fetch.\n      tags: [auth]\n      parameters:\n        - $ref: \"#/components/parameters/SocialProvider\"\n      responses:\n        \"307\":\n          description: Redirect to the provider.\n        \"400\":\n          description: The provider is unknown or not configured.\n          content:\n            text/plain:\n              schema:\n                type: string\n  /api/v1/auth/social/{provider}/callback:\n    get:\n      operationId: socialSignInCallback\n      summary: Finish a social sign-in\n      description: The provider redirects here with the parameters it defines, such as code and state.\n      tags: [auth]\n      parameters:\n        - $ref: \"#/components/parameters/SocialProvider\"\n      responses:\n        \"200\":\n          description: The provider confirmed the user.\n          content:\n            application/json:\n              schema:\n                type: object\n                required: [provider, subject, email]\n                properties:\n                  provider:\n                    type: string\n                  subject:\n                    type: string\n                  email:\n                    type: string\n        \"401\":\n          description: The provider did not confirm the user.\n          content:\n            application/json:\n              schema:\n                type: object\n                required: [error]\n                properties:\n                  error:\n                    type: string\n  # @praxis:openapi-paths",
+      "proStack": "go-gin",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "root",
+      "file": "openapi/openapi.yaml",
+      "find": "  # @praxis:openapi-components",
+      "replace": "  parameters:\n    SocialProvider:\n      name: provider\n      in: path\n      required: true\n      schema:\n        type: string\n        enum: [github, google]\n  # @praxis:openapi-components",
+      "proStack": "go-gin",
+      "capability": "social-auth"
     }
   ],
   "env": [
