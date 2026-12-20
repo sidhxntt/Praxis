@@ -15,6 +15,8 @@ FROM base AS build
 # Lockfiles and pnpm's build-script approvals are copied when present. Registry
 # credentials (.npmrc) are left out so they never land in an image layer.
 COPY package.json package-lock.json* pnpm-lock.yaml* pnpm-workspace.yaml* yarn.lock* bun.lock* bun.lockb* ./
+# The schema is needed before install: postinstall runs prisma generate.
+COPY prisma ./prisma
 RUN {{packageManager}} install
 COPY . .
 RUN ./node_modules/.bin/prisma generate && {{packageManager}} run build
