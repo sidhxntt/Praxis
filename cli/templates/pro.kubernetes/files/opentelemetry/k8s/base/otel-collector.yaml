@@ -43,6 +43,7 @@ spec:
     metadata:
       labels: { app.kubernetes.io/name: otel-collector, app.kubernetes.io/part-of: {{projectName}} }
     spec:
+      automountServiceAccountToken: false
       securityContext: { runAsNonRoot: true, runAsUser: 10001, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: collector

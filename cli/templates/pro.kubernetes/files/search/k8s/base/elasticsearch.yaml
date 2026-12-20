@@ -20,6 +20,7 @@ spec:
     metadata:
       labels: { app.kubernetes.io/name: elasticsearch, app.kubernetes.io/part-of: {{projectName}} }
     spec:
+      automountServiceAccountToken: false
       securityContext: { runAsNonRoot: true, runAsUser: 1000, fsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: elasticsearch

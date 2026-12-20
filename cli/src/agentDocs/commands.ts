@@ -130,6 +130,7 @@ const PRO_PURPOSES: ReadonlyArray<readonly [RegExp, string]> = [
   [/^docker compose run --rm migrate$/, "Apply the SQL migrations in a one-off container"],
   [/manage\.py migrate$/, "Apply migrations"],
   [/manage\.py runserver$/, "Run the API on the host with the development settings"],
+  [/^pdm run schema$/, "Regenerate openapi/openapi.yaml from the views (commit it)"],
   [/^go run \.\/cmd\/api$/, "Run the API on the host"],
   [/^make module /, "Rename the Go module path"],
 ];
@@ -236,6 +237,7 @@ const CHECK_RULES: CheckRule[] = [
   { match: by(/bandit/), enforces: () => "Bandit finds no security issues in the application code" },
   { match: by(/pip-audit/), enforces: () => "No known vulnerability in the pinned Python dependencies" },
   { match: by(/makemigrations --check/), enforces: () => "Every model change has a committed migration" },
+  { match: by(/^pdm run schema-check\b/), enforces: () => "openapi/openapi.yaml matches the views, and drf-spectacular reports no warning" },
   { match: by(/manage\.py migrate/), enforces: () => "Migrations apply cleanly to PostgreSQL" },
   { match: by(/^pdm run pytest$/), enforces: () => "Tests pass against PostgreSQL" },
   { match: by(/check --deploy/), enforces: () => "Production settings pass Django's deployment checks" },
@@ -246,6 +248,11 @@ const CHECK_RULES: CheckRule[] = [
   { match: by(/^(npm|pnpm|yarn|bun) run lint$/), enforces: () => "ESLint reports no errors" },
   { match: by(/^(npm|pnpm|yarn|bun) run test$/), enforces: () => "Tests pass" },
   { match: by(/^(npm|pnpm|yarn|bun) run build$/), enforces: () => "The production build succeeds" },
+  {
+    match: by(/praxiflow@\S* doctor/),
+    enforces: () =>
+      "The project still matches praxis.config.json: module files, @praxis: anchors, wiring and dependencies (praxiflow doctor with the recorded Praxis version; passes with a notice while that version is not on npm)",
+  },
 ];
 
 /** The checks the generated CI workflow runs, in order, with what each enforces. */

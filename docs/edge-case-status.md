@@ -23,6 +23,8 @@ The edge-case analysis of 20 December 2026 tested `main` at `84185bd` and the pu
 | #105 | `feat/agent-cli` | Answer flags, `--json`, `--dry-run`, `schema`, presets, `propose`, MCP server, Claude Code plugin |
 | #106 | `fix/pro-followups` | Every Pro capability exercised against real services; security fixes; object storage on Versity Gateway |
 | #108 | `docs/claims-and-release` | Docs, help and site claims (F27); website questionnaire from the CLI's catalog; 1.4.5 release prep (F4) |
+| #110 | `feat/agent-docs-day-two` | Day-two commands and addable modules in `AGENTS.md`; MCP `add_module`, `doctor`, `diff`; doctor in generated CI; files Next.js rewrites |
+| #112 | `ci/capability-probes-infra` | Functional probes for every Pro capability in the runtime harness; Checkov and strict tflint on generated Kubernetes and Terraform |
 
 **Status values.** *Closed*: fixed and verified. *Partly closed*: the code part is done and something named is left. *Owner*: needs a decision or an account only the owner has.
 
@@ -117,9 +119,9 @@ This PR also corrected claims the report did not list: the `--help` text on `DES
 | The rules it must not break; anchors explained | Closed | #102 |
 | Commands to build, test and run | Closed; Flow projects also have tests now (#95) | #102 |
 | Provenance | Closed: `praxisVersion` (#92) and `modules` (#102) | #92, #102 |
-| A way to ask for more | Closed: `add`, `doctor` (#103); MCP server and plugin (#105) | #103, #105 |
+| A way to ask for more | Closed: `add`, `doctor` (#103); MCP server and plugin (#105). Generated `AGENTS.md` names `npx praxiflow@<version>` `add` (with the modules this project accepts), `doctor`, `diff`, `client` and `mcp`, and the MCP server has `add_module`, `doctor` and `diff` (#110) | #103, #105, #110 |
 | Flags, `--json`, `schema`, `--dry-run`; valid values in errors | Closed | #105 |
-| MCP server and Claude Code plugin | Closed. **Owner:** they work only once 1.4.5 is on npm | #105 |
+| MCP server and Claude Code plugin | Closed, with day-two tools (#110). **Owner:** they work only once 1.4.5 is on npm | #105, #110 |
 
 ### Design reference
 
@@ -145,6 +147,7 @@ This PR also corrected claims the report did not list: the `--help` text on `DES
 | `--no-install` saved into the config (F21) | Closed | #92 |
 | Removed style names fail (F21) | Closed: nearest hero named, schema version 3 | #92 |
 | Fixed template bugs never reach old projects (F22) | Closed: module changelog read by `doctor` | #103 |
+| First `next build` and `next dev` rewrite `tsconfig.json` and `next-env.d.ts` and add `frontend/AGENTS.md`, which `diff` reported as drift | Closed: shipped as Next.js 16.5 writes them; `doctor`, `diff` and `add` ignore what Next.js owns in them | #110 |
 
 ### Team consistency
 
@@ -156,11 +159,11 @@ This PR also corrected claims the report did not list: the `--help` text on `DES
 | A new teammate clones the repo | Closed | #102, #90, #91 |
 | Rules backed by lint and CI | Closed | #102, #94, #95 |
 | Two teammates add the same capability | Closed: `add` | #103 |
-| Code drifts from the config | Closed: `doctor` | #103 |
+| Code drifts from the config | Closed: `doctor`; every generated CI runs it with the recorded version, and passes with a notice until that version is on npm (#110) | #103, #110 |
 | What did the agents change | Closed: `diff` | #103 |
 | Teammates' machines differ (Node, tools, package managers) | Closed | #92, #89, #101 |
 | Generated inside an existing repository | Closed: `git init` skipped | #92 |
-| Flow frontend and Pro backend contract | Closed: `praxiflow client` from OpenAPI. The Go `openapi.yaml` describes only the health endpoint | #103 |
+| Flow frontend and Pro backend contract | Closed: `praxiflow client` from OpenAPI. Go `openapi.yaml` describes every route (health and each capability's, patched per capability; `TestOpenAPIDescribesEveryRoute` compares it with gin's routes); Django commits a warning-free drf-spectacular schema (`pdm run schema`, CI `pdm run schema-check`); both READMEs and `AGENTS.md` give `praxiflow client <backend>/openapi/openapi.yaml --out frontend/src/api`. Express backends still ship no OpenAPI file | #103, #111 |
 | Rerun of a `--no-install` config | Closed | #92 |
 
 ### Trust: release state (F4)
@@ -217,8 +220,8 @@ This PR also corrected claims the report did not list: the `--help` text on `DES
 
 | Gap | Status | PR |
 | --- | --- | --- |
-| Each Pro capability's code; no security review | Closed: every capability exercised on both stacks; line-by-line review with fixes | #106 |
-| Kubernetes and Terraform not validated | Closed: `kubeconform -strict`, `terraform validate` and tflint for three clouds | #104 |
+| Each Pro capability's code; no security review | Closed: every capability exercised on both stacks; line-by-line review with fixes (#106). The runtime harness now probes each capability's code against its real service in CI on both stacks: a job finished by the worker, a scheduled job registered, a JWT used, rotated and revoked, a WebSocket broadcast received, a Kafka message consumed, a document found, an email in Mailpit, an object read back from the S3 gateway, a feature flag evaluated, the metrics endpoint counting requests (#112). Kafka and search run on pushes to `main` and nightly, the rest on every pull request | #106, #112 |
+| Kubernetes and Terraform not validated | Closed: `kubeconform -strict`, `terraform validate` and tflint for three clouds (#104); tflint fails on warnings and Checkov scans the rendered manifests and the Terraform for every cloud, failing on any finding not accepted with a reason; real findings fixed in the templates, among them Django pods that could not start under `runAsNonRoot` (#112). Not applied to a real cluster or cloud | #104, #112 |
 | Clerk, Supabase, Redis, Memcached, MongoDB not run | Redis, Memcached and MongoDB run in the runtime check. Clerk and Supabase are checked without real accounts (start and refuse forged tokens) | #104, #100 |
 | pnpm, Yarn and Bun untested | Closed for a full-stack, an Astro and an Angular project on all four. Other frontends were only surveyed under pnpm | #101 |
 | Heroes in a browser | Closed: every hero built for `next-ts` and `vite-ts`, served and opened at 1440×900 and 390×844 (`heroesBrowser.test.ts`, `heroes-browser.yml`, not a required check): no console errors, no serious or critical axe violations, LCP ≤ 4 s and CLS ≤ 0.1, headline in the Next.js server HTML. Fixed what it found: contrast in six heroes, label-in-name in six, a prohibited `aria-label` in Quanta, hydration layout shifts in Alpina and Hana, a font-swap shift in Ora. Stale `--exclude` entries removed from `ci.yml` | #93, #113 |

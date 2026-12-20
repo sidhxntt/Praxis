@@ -7,7 +7,7 @@
 //
 //   node scripts/runtime/verify.mjs [--tier core|extended|all] [--target ID[,ID]]
 //                                   [--mode host|compose] [--out DIR] [--keep]
-//                                   [--json FILE]
+//                                   [--json FILE] [--capabilities ID[,ID]]
 //   node scripts/runtime/verify.mjs --list
 //   node scripts/runtime/verify.mjs --plan core|extended [--mode host|compose]
 //
@@ -15,6 +15,12 @@
 // the all-capability Pro profile, Elasticsearch, Redpanda, Mailpit and an S3
 // server) are started with Docker on free loopback ports unless
 // PRAXIS_RUNTIME_<SERVICE>=host:port points at one that is already running.
+//
+// Pro targets also run a functional probe per capability (scripts/runtime/probes.mjs):
+// a job is enqueued and finished by the worker, a token pair is used, rotated and
+// revoked, a WebSocket broadcast is received, and so on. --capabilities replaces
+// a Pro target's capability set, for reproducing one probe on a small machine
+// (for example --target pro-go-all --capabilities kafka).
 
 import { mkdir, mkdtemp, readFile, rm, writeFile, access, readdir } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -22,7 +28,8 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { cliRoot, freePort, log, request, retry, run, capture, sleep, startProcess, tail, waitForHttp } from "./lib.mjs";
+import { cliRoot, freePort, portIsFree, log, request, retry, run, capture, sleep, startProcess, tail, waitForHttp } from "./lib.mjs";
+import { DJANGO_PROBES, FRONTEND_ORIGIN, buildGoProbes, metricsPath, openSocket, probeOutput, probesFor, roomPath, waitForMail } from "./probes.mjs";
 import { S3_CREDENTIALS, startServices } from "./services.mjs";
 import { ALL_TARGETS, plan, targetsForTier } from "./targets.mjs";
 
@@ -53,18 +60,22 @@ async function exists(file) {
 export function projectConfig(target, pro) {
   const base = { schemaVersion: 3, name: target.id, installDependencies: false, initializeGit: false };
   if (target.kind === "pro") {
-    const { stack, profile, cloud } = target.config;
-    const requested = profile === "all"
-      ? [...pro.proCapabilities]
-      : profile === "recommended" ? [...pro.recommendedProCapabilities] : [];
+    const { stack, profile, cloud, capabilities } = target.config;
+    const requested = capabilities
+      ? [...capabilities]
+      : profile === "all"
+        ? [...pro.proCapabilities]
+        : profile === "recommended" ? [...pro.recommendedProCapabilities] : [];
+    const resolved = pro.resolveProCapabilities(requested);
     return {
       ...base,
       projectType: "pro-backend",
       pro: {
         stack,
         requestedCapabilities: requested,
-        resolvedCapabilities: pro.resolveProCapabilities(requested),
-        ...(cloud ? { cloud } : {}),
+        resolvedCapabilities: resolved,
+        // A cloud is only valid with Terraform; --capabilities can drop it.
+        ...(cloud && resolved.includes("terraform") ? { cloud } : {}),
       },
     };
   }
@@ -363,7 +374,9 @@ function proEnvironment(config, addresses, port) {
   }
   if (addresses.redis) env.REDIS_URL = `redis://${addresses.redis.host}:${addresses.redis.port}/0`;
   if (addresses.elasticsearch) env.ELASTICSEARCH_URL = `http://${addresses.elasticsearch.host}:${addresses.elasticsearch.port}`;
-  if (addresses.kafka) env.KAFKA_BROKERS = `${addresses.kafka.host}:${addresses.kafka.port}`;
+  if (addresses.kafka) Object.assign(env, { KAFKA_BROKERS: `${addresses.kafka.host}:${addresses.kafka.port}`, KAFKA_GROUP_ID: `${config.name}-runtime` });
+  // The Go realtime route checks the Origin against WEBSOCKET_ORIGINS; Django checks ALLOWED_HOSTS.
+  if (capabilities.has("realtime")) env.WEBSOCKET_ORIGINS = new URL(FRONTEND_ORIGIN).host;
   if (addresses.smtp) Object.assign(env, { SMTP_HOST: addresses.smtp.host, SMTP_PORT: String(addresses.smtp.port) });
   if (addresses.s3) {
     Object.assign(env, {
@@ -392,24 +405,212 @@ async function checkHealth(checks, baseUrl, server) {
   }
 }
 
-/** Starts a long-running process and fails if it exits within the grace period. */
-async function staysUp(checks, name, executable, args, options, seconds = 15) {
-  const server = startProcess(name, executable, args, { ...options, logFile: path.join(options.logDir, `${name}.log`) });
-  const stop = track(() => server.stop());
+/**
+ * Starts long-running processes (worker, scheduler), fails if any exits within
+ * the grace period, and leaves them running for the capability probes.
+ * Returns { name: { server, stop } }.
+ */
+async function startBackground(checks, processes, options, seconds = 15) {
+  const running = {};
+  for (const [name, executable, args] of processes) {
+    const server = startProcess(name, executable, args, { ...options, logFile: path.join(options.logDir, `${name}.log`) });
+    running[name] = { server, stop: track(() => server.stop()) };
+  }
+  if (!processes.length) return running;
+  const names = processes.map(([name]) => name).join(" and ");
   try {
-    await checks.step(`${name} keeps running for ${seconds}s`, async () => {
+    await checks.step(`${names} keep${processes.length === 1 ? "s" : ""} running for ${seconds}s`, async () => {
       for (let elapsed = 0; elapsed < seconds; elapsed += 1) {
-        if (server.state.exited) throw new Error(`${name} exited with ${server.state.code}\n${await tail(server.logFile)}`);
+        for (const { server } of Object.values(running)) {
+          if (server.state.exited) throw new Error(`${server.name} exited with ${server.state.code}\n${await tail(server.logFile)}`);
+        }
         await sleep(1_000);
       }
     });
+  } catch (error) {
+    await stopBackground(running);
+    throw error;
+  }
+  return running;
+}
+
+async function stopBackground(running) {
+  for (const { stop } of Object.values(running)) await stop();
+}
+
+/** Starts the worker and scheduler, runs the capability probes, prints their logs on failure. */
+async function withBackground(checks, processes, options, action) {
+  const background = await startBackground(checks, processes, options);
+  try {
+    await action(background);
+  } catch (error) {
+    for (const { server } of Object.values(background)) log(`${server.name} log (last lines):\n${await tail(server.logFile)}`);
+    throw error;
   } finally {
-    await stop();
+    await stopBackground(background);
   }
 }
 
+/**
+ * Runs the functional probe of every capability the project has (probes.mjs):
+ * HTTP checks from here, and the stack's probe programs for what has no route.
+ */
+async function runCapabilityProbes(checks, probe) {
+  const { config, baseUrl, addresses, background } = probe;
+  const stack = config.pro.stack;
+  const nonce = `praxis${Date.now().toString(36)}`;
+  const ids = probesFor(config);
+  let binaries = {};
+  if (stack === "go-gin" && ids.length) {
+    binaries = await checks.step("build the capability probes (praxisprobe/*)", () => buildGoProbes(probe.project, ids, { cwd: probe.project, env: probe.env }));
+  }
+  const program = async (id, extra = {}) => {
+    const env = { ...probe.env, PRAXIS_PROBE_NONCE: nonce, ...extra };
+    const output = stack === "go-gin"
+      ? await run(binaries[id], [], { cwd: probe.project, env, quiet: true, timeout: 180_000 })
+      : await run("pdm", ["run", "python", "manage.py", "shell", "-c", DJANGO_PROBES[id]], { cwd: probe.project, env, quiet: true, timeout: 180_000 });
+    const result = probeOutput(output);
+    // Tokens are shortened in the log.
+    log(`${id}: ${JSON.stringify(result, (_key, value) => (typeof value === "string" && value.length > 80 ? `${value.slice(0, 16)}...` : value))}`);
+    return result;
+  };
+  const bearer = (token) => ({ authorization: `Bearer ${token}` });
+  const pairOf = (body) => {
+    if (typeof body?.access !== "string" || typeof body?.refresh !== "string") throw new Error(`expected an access and a refresh token, got ${JSON.stringify(body)}`);
+  };
+
+  const probes = {
+    async prometheus() {
+      // Gin counts every request by route template; django-prometheus counts by method.
+      const counted = stack === "go-gin"
+        ? 'http_requests_total{method="GET",route="/api/v1/health/live"'
+        : 'django_http_requests_total_by_method_total{method="GET"}';
+      await checks.expect(`prometheus: ${metricsPath()} counts the requests served`, `${baseUrl}${metricsPath()}`, { contains: counted });
+    },
+
+    async "jwt-auth"() {
+      if (stack === "go-gin") {
+        const pair = await checks.step("jwt-auth: issue a token pair with internal/auth", () => program("jwt-auth", { PRAXIS_PROBE_SUBJECT: "runtime-probe-user" }));
+        const me = `${baseUrl}/api/v1/auth/me`;
+        await checks.expect("jwt-auth: /api/v1/auth/me without a token", me, { status: 401 });
+        await checks.expect("jwt-auth: /api/v1/auth/me with a forged token", me, { status: 401, headers: bearer("forged.token.value") });
+        await checks.expect("jwt-auth: /api/v1/auth/me with the refresh token", me, { status: 401, headers: bearer(pair.refresh) });
+        await checks.expect("jwt-auth: /api/v1/auth/me with the access token", me, {
+          headers: bearer(pair.access),
+          json: (body) => { if (body?.subject !== "runtime-probe-user") throw new Error(`unexpected body ${JSON.stringify(body)}`); },
+        });
+        const refresh = `${baseUrl}/api/v1/auth/token/refresh`;
+        const rotated = await checks.expect("jwt-auth: refresh rotates the pair", refresh, { method: "POST", body: { refresh: pair.refresh }, json: pairOf });
+        await checks.expect("jwt-auth: a used refresh token is refused", refresh, { method: "POST", body: { refresh: pair.refresh }, status: 401 });
+        await checks.expect("jwt-auth: the rotated access token works", me, { headers: bearer(rotated.json.access) });
+        await checks.expect("jwt-auth: revoke the rotated refresh token", `${baseUrl}/api/v1/auth/token/revoke`, { method: "POST", body: { refresh: rotated.json.refresh }, status: 204 });
+        await checks.expect("jwt-auth: a revoked refresh token is refused", refresh, { method: "POST", body: { refresh: rotated.json.refresh }, status: 401 });
+        return;
+      }
+      const credentials = { username: `probe-${nonce}@example.com`, password: "runtime-probe-password-0123" };
+      await checks.step("jwt-auth: create a user", () => program("jwt-auth:user", { PRAXIS_PROBE_USERNAME: credentials.username, PRAXIS_PROBE_PASSWORD: credentials.password }));
+      const token = `${baseUrl}/api/v1/auth/token/`;
+      await checks.expect("jwt-auth: a wrong password gets no token", token, { method: "POST", body: { ...credentials, password: "wrong-password" }, status: 401 });
+      const pair = await checks.expect("jwt-auth: obtain a token pair", token, { method: "POST", body: credentials, json: pairOf });
+      await checks.expect("jwt-auth: the API refuses a forged bearer token", `${baseUrl}/api/schema/`, { status: 401, headers: bearer("forged.token.value") });
+      await checks.expect("jwt-auth: the API accepts the access token", `${baseUrl}/api/schema/`, { headers: bearer(pair.json.access) });
+      await checks.step("jwt-auth: a view requiring login accepts only the access token", () => program("jwt-auth:protected", {
+        PRAXIS_PROBE_USERNAME: credentials.username, PRAXIS_PROBE_ACCESS: pair.json.access, PRAXIS_PROBE_REFRESH: pair.json.refresh,
+      }));
+      const refresh = `${baseUrl}/api/v1/auth/token/refresh/`;
+      const rotated = await checks.expect("jwt-auth: refresh rotates the pair", refresh, { method: "POST", body: { refresh: pair.json.refresh }, json: pairOf });
+      await checks.expect("jwt-auth: a used refresh token is refused", refresh, { method: "POST", body: { refresh: pair.json.refresh }, status: 401 });
+      await checks.expect("jwt-auth: revoke the rotated refresh token", `${baseUrl}/api/v1/auth/token/revoke/`, { method: "POST", body: { refresh: rotated.json.refresh } });
+      await checks.expect("jwt-auth: a revoked refresh token is refused", refresh, { method: "POST", body: { refresh: rotated.json.refresh }, status: 401 });
+    },
+
+    async "feature-flags"() {
+      await checks.step("feature-flags: enabled, disabled and unknown flags evaluate as configured", () => program("feature-flags"));
+    },
+
+    async "object-storage"() {
+      await checks.step(`object-storage: put and get an object on the S3 gateway${stack === "go-gin" ? "" : " (and through a presigned URL)"}`, () => program("object-storage"));
+    },
+
+    async realtime() {
+      const url = `${baseUrl.replace(/^http/, "ws")}${roomPath(stack, `probe-${nonce}`)}`;
+      await checks.step("realtime: a WebSocket from a foreign Origin is refused", async () => {
+        let socket;
+        try {
+          socket = await openSocket(url, "https://foreign.example");
+        } catch {
+          return;
+        }
+        socket.close();
+        throw new Error(`${url} accepted a WebSocket from https://foreign.example`);
+      });
+      await checks.step("realtime: a client receives another client's broadcast", async () => {
+        const sender = await openSocket(url, FRONTEND_ORIGIN);
+        const receiver = await openSocket(url, FRONTEND_ORIGIN);
+        const text = `hello from ${nonce}`;
+        const payload = stack === "go-gin" ? text : JSON.stringify({ message: text });
+        const matches = (message) => {
+          if (stack === "go-gin") return message === text;
+          try {
+            return JSON.parse(message).message === text;
+          } catch {
+            return false;
+          }
+        };
+        // The Go handler subscribes to Redis just after the handshake; resend until it has.
+        const resend = setInterval(() => sender.send(payload), 1_000);
+        try {
+          sender.send(payload);
+          await receiver.next(matches, 20_000);
+        } finally {
+          clearInterval(resend);
+          sender.close();
+          receiver.close();
+        }
+      });
+    },
+
+    async "background-jobs"() {
+      await checks.step(stack === "go-gin"
+        ? "background-jobs: the worker finishes an enqueued job and archives an invalid one"
+        : "background-jobs: the Celery worker runs example_task and returns its result", () => program("background-jobs"));
+    },
+
+    async "email-tasks"() {
+      const subject = `Praxis runtime probe ${nonce}`;
+      const recipient = `probe-${nonce}@example.com`;
+      await checks.step("email-tasks: queue an email for the worker", () => program("email-tasks", { PRAXIS_PROBE_SUBJECT: subject, PRAXIS_PROBE_RECIPIENT: recipient }));
+      const api = addresses.smtp?.http;
+      if (!api) throw new Error("no Mailpit API address: set PRAXIS_RUNTIME_SMTP_HTTP along with PRAXIS_RUNTIME_SMTP");
+      await checks.step("email-tasks: the email arrives in Mailpit", () => waitForMail(`http://${api.host}:${api.port}`, subject, recipient));
+    },
+
+    async kafka() {
+      await checks.step("kafka: publish an event and consume it back", () => program("kafka", { KAFKA_GROUP_ID: `${config.name}-probe-${nonce}` }));
+    },
+
+    async search() {
+      await checks.step("search: index a document and find it in Elasticsearch", () => program("search"));
+    },
+
+    async "scheduled-jobs"() {
+      if (stack === "go-gin") {
+        await checks.step("scheduled-jobs: the scheduler registers the example schedule", () => program("scheduled-jobs"));
+        return;
+      }
+      // Beat writes its schedule store on start and closes it on exit.
+      await background.scheduler?.stop();
+      await checks.step("scheduled-jobs: celery beat persisted the example schedule", () => program("scheduled-jobs", { PRAXIS_PROBE_SCHEDULE: probe.schedule }));
+    },
+  };
+
+  for (const id of ids) await probes[id]();
+}
+
 async function verifyGo(target, project, checks, context) {
-  const port = await freePort();
+  // `api healthcheck` (the Compose and Kubernetes probe) always calls 127.0.0.1:8080, so the
+  // API listens there when the port is free; otherwise that one step is skipped.
+  const port = (await portIsFree(8080)) ? 8080 : await freePort();
   const env = proEnvironment(context.config, context.services.addresses, port);
   const options = { cwd: project, env };
   await checks.step("go mod tidy", () => retry(() => run("go", ["mod", "tidy"], options)));
@@ -430,13 +631,18 @@ async function verifyGo(target, project, checks, context) {
   const stop = track(() => server.stop());
   try {
     await checkHealth(checks, `http://127.0.0.1:${port}`, server);
-    await checks.step("api healthcheck subcommand (the Compose health check)", () => run(path.join(bin, "api"), ["healthcheck"], options));
-    if (context.config.pro.resolvedCapabilities.includes("prometheus")) {
-      await checks.expect("/metrics", `http://127.0.0.1:${port}/metrics`, { contains: "# TYPE" });
+    if (port === 8080) {
+      await checks.step("api healthcheck subcommand (the Compose health check)", () => run(path.join(bin, "api"), ["healthcheck"], options));
+    } else {
+      log("port 8080 is taken here: skipping the api healthcheck subcommand, which always calls 127.0.0.1:8080");
     }
+    const processes = [];
     for (const name of ["worker", "scheduler"]) {
-      if (await exists(path.join(bin, name))) await staysUp(checks, name, path.join(bin, name), [], { ...options, logDir: context.logDir });
+      if (await exists(path.join(bin, name))) processes.push([name, path.join(bin, name), []]);
     }
+    await withBackground(checks, processes, { ...options, logDir: context.logDir }, (background) => runCapabilityProbes(checks, {
+      config: context.config, project, env, baseUrl: `http://127.0.0.1:${port}`, addresses: context.services.addresses, background,
+    }));
   } catch (error) {
     log(`api log (last lines):\n${await tail(logFile)}`);
     throw error;
@@ -466,15 +672,17 @@ async function verifyDjango(target, project, checks, context) {
   try {
     await checkHealth(checks, `http://127.0.0.1:${port}`, server);
     const capabilities = new Set(context.config.pro.resolvedCapabilities);
-    if (capabilities.has("prometheus")) {
-      await checks.expect("/metrics/metrics", `http://127.0.0.1:${port}/metrics/metrics`, { contains: "# TYPE" });
-    }
+    const schedule = path.join(context.logDir, "celerybeat-schedule");
+    const processes = [];
     if (capabilities.has("background-jobs")) {
-      await staysUp(checks, "worker", "pdm", ["run", "celery", "-A", "config", "worker", "--loglevel", "INFO", "--concurrency", "1"], { ...options, logDir: context.logDir });
+      processes.push(["worker", "pdm", ["run", "celery", "-A", "config", "worker", "--loglevel", "INFO", "--concurrency", "1"]]);
     }
     if (capabilities.has("scheduled-jobs")) {
-      await staysUp(checks, "scheduler", "pdm", ["run", "celery", "-A", "config", "beat", "--loglevel", "INFO", "--schedule", path.join(context.logDir, "celerybeat-schedule")], { ...options, logDir: context.logDir });
+      processes.push(["scheduler", "pdm", ["run", "celery", "-A", "config", "beat", "--loglevel", "INFO", "--schedule", schedule]]);
     }
+    await withBackground(checks, processes, { ...options, logDir: context.logDir }, (background) => runCapabilityProbes(checks, {
+      config: context.config, project, env, baseUrl: `http://127.0.0.1:${port}`, addresses: context.services.addresses, background, schedule,
+    }));
   } catch (error) {
     log(`api log (last lines):\n${await tail(logFile)}`);
     throw error;
@@ -605,14 +813,14 @@ async function verifyTarget(target, root, cli) {
 }
 
 function parseArgs(args) {
-  const options = { tier: undefined, target: undefined, mode: undefined, out: undefined, keep: false, json: undefined, list: false, plan: undefined };
+  const options = { tier: undefined, target: undefined, mode: undefined, out: undefined, keep: false, json: undefined, list: false, plan: undefined, capabilities: undefined };
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
     if (argument === "--keep" || argument === "--list") {
       options[argument.slice(2)] = true;
       continue;
     }
-    if (["--tier", "--target", "--mode", "--out", "--json", "--plan"].includes(argument)) {
+    if (["--tier", "--target", "--mode", "--out", "--json", "--plan", "--capabilities"].includes(argument)) {
       const value = args[++index];
       if (!value) usage(`${argument} requires a value`);
       options[argument.slice(2)] = value;
@@ -625,16 +833,21 @@ function parseArgs(args) {
 }
 
 function usage(message) {
-  process.stderr.write(`${message}\nUsage: node scripts/runtime/verify.mjs [--tier core|extended|all] [--target ID[,ID]] [--mode host|compose] [--out DIR] [--keep] [--json FILE]\n       node scripts/runtime/verify.mjs --list | --plan TIER [--mode host|compose]\n`);
+  process.stderr.write(`${message}\nUsage: node scripts/runtime/verify.mjs [--tier core|extended|all] [--target ID[,ID]] [--mode host|compose] [--out DIR] [--keep] [--json FILE] [--capabilities ID[,ID]]\n       node scripts/runtime/verify.mjs --list | --plan TIER [--mode host|compose]\n`);
   process.exit(2);
 }
 
 function selectTargets(options) {
-  if (options.target) {
-    return options.target.split(",").map((id) => ALL_TARGETS.find((target) => target.id === id)
-      ?? usage(`unknown target "${id}"; see --list`));
-  }
-  return targetsForTier(options.tier ?? "core").filter((target) => !options.mode || target.mode === options.mode);
+  const targets = options.target
+    ? options.target.split(",").map((id) => ALL_TARGETS.find((target) => target.id === id)
+      ?? usage(`unknown target "${id}"; see --list`))
+    : targetsForTier(options.tier ?? "core").filter((target) => !options.mode || target.mode === options.mode);
+  return options.capabilities ? withCapabilities(targets, options.capabilities.split(",")) : targets;
+}
+
+/** Replaces the capability set of the Pro targets (--capabilities); Flow targets are unchanged. */
+export function withCapabilities(targets, capabilities) {
+  return targets.map((target) => (target.kind === "pro" ? { ...target, config: { ...target.config, capabilities } } : target));
 }
 
 async function main() {

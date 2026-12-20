@@ -25,6 +25,9 @@ spec:
       terminationGracePeriodSeconds: 45
       securityContext:
         runAsNonRoot: true
+        # The image's non-root user (distroless "nonroot"); the migrate image would otherwise run as root.
+        runAsUser: 65532
+        runAsGroup: 65532
         seccompProfile:
           type: RuntimeDefault
       initContainers:
@@ -42,6 +45,9 @@ spec:
             - name: migrations
               mountPath: /migrations
               readOnly: true
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

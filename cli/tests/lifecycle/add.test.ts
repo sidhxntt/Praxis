@@ -198,4 +198,23 @@ describe("praxiflow add", () => {
     const root = await scratch();
     await expect(addModule("cache.redis", { ...options, cwd: root })).rejects.toThrow(/No praxis.config.json found/);
   });
+
+  it("updates AGENTS.md: the stack, and the modules that can still be added", async () => {
+    const project = await generate(flowConfig());
+    const agents = () => readFile(path.join(project, "AGENTS.md"), "utf8");
+    const addable = (text: string) => text.slice(text.indexOf("### Modules you can add"), text.indexOf("## Regenerating"));
+    const before = await agents();
+    expect(before).toContain("no cache");
+    expect(addable(before)).toContain("`cache.redis`");
+    expect(addable(before)).toContain("`cache.memcached`");
+
+    const result = await addModule("cache.redis", { ...options, cwd: project });
+    expect(result.changes).toContainEqual({ path: "AGENTS.md", action: "update", method: "foundation" });
+    const after = await agents();
+    expect(after).toContain("Redis cache");
+    expect(after).toContain(`npx praxiflow@${VERSION} add <module> --dry-run`);
+    // Redis now holds the cache slot, so neither cache can be added any more.
+    expect(addable(after)).not.toContain("`cache.");
+    expect(addable(after)).toContain("`database.postgres`");
+  });
 });

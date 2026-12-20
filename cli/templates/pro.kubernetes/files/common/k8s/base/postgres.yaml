@@ -21,6 +21,7 @@ spec:
       labels: { app.kubernetes.io/name: postgres, app.kubernetes.io/part-of: {{projectName}} }
     spec:
       terminationGracePeriodSeconds: 60
+      automountServiceAccountToken: false
       securityContext: { runAsNonRoot: true, runAsUser: 70, fsGroup: 70, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: postgres

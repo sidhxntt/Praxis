@@ -25,11 +25,13 @@ export const S3_CREDENTIALS = { accessKey: "praxis-runtime", secretKey: "praxis-
 
 const READY_TIMEOUT = 180_000;
 
-function externalAddress(name) {
-  const value = process.env[`PRAXIS_RUNTIME_${name.toUpperCase()}`];
+/** PRAXIS_RUNTIME_<NAME>[_<EXTRA>]=host:port, for a service that is already running. */
+export function externalAddress(name, extra) {
+  const variable = `PRAXIS_RUNTIME_${name.toUpperCase()}${extra ? `_${extra.toUpperCase()}` : ""}`;
+  const value = process.env[variable];
   if (!value) return undefined;
   const match = value.match(/^([^:]+):(\d+)$/);
-  if (!match) throw new Error(`PRAXIS_RUNTIME_${name.toUpperCase()} must be host:port, got "${value}"`);
+  if (!match) throw new Error(`${variable} must be host:port, got "${value}"`);
   return { host: match[1], port: Number(match[2]) };
 }
 
@@ -90,7 +92,9 @@ const definitions = {
   },
   smtp: {
     containerPort: 1025,
-    ready: (_container, address) => () => tcpOpen(address.host, address.port),
+    // Mailpit's HTTP API, where the email probe looks for the message it queued.
+    extraPorts: { http: 8025 },
+    ready: (_container, address) => async () => (await request(`http://${address.http.host}:${address.http.port}/api/v1/info`)).status === 200,
   },
   s3: {
     containerPort: 7070,
@@ -123,6 +127,10 @@ export async function startServices(names, { label = "praxis-runtime" } = {}) {
       const external = externalAddress(name);
       if (external) {
         log(`service ${name}: external at ${external.host}:${external.port}`);
+        for (const extra of Object.keys(definition.extraPorts ?? {})) {
+          const address = externalAddress(name, extra);
+          if (address) external[extra] = address;
+        }
         addresses[name] = external;
         if (name === "mongo") throw new Error("mongo must be started by the harness: it needs a replica set");
         await until(`${name} at ${external.host}:${external.port}`, () => tcpOpen(external.host, external.port));
@@ -132,9 +140,15 @@ export async function startServices(names, { label = "praxis-runtime" } = {}) {
       const container = `${label}-${name}-${process.pid}-${port}`.replace(/[^a-zA-Z0-9_.-]/g, "-");
       const containerPort = definition.samePort ? port : definition.containerPort;
       const command = typeof definition.command === "function" ? definition.command(port) : definition.command ?? [];
+      const address = { host: "127.0.0.1", port };
+      const published = ["-p", `127.0.0.1:${port}:${containerPort}`];
+      for (const [extra, extraPort] of Object.entries(definition.extraPorts ?? {})) {
+        address[extra] = { host: "127.0.0.1", port: await freePort() };
+        published.push("-p", `127.0.0.1:${address[extra].port}:${extraPort}`);
+      }
       const args = [
         "run", "-d", "--rm", "--name", container, "--label", "praxis-runtime=1",
-        "-p", `127.0.0.1:${port}:${containerPort}`,
+        ...published,
         ...(definition.entrypoint ? ["--entrypoint", definition.entrypoint] : []),
         ...(definition.args ?? []),
         SERVICE_IMAGES[name],
@@ -142,7 +156,6 @@ export async function startServices(names, { label = "praxis-runtime" } = {}) {
       ];
       await run("docker", args, { quiet: true, timeout: 10 * 60_000 });
       started.push(container);
-      const address = { host: "127.0.0.1", port };
       addresses[name] = address;
       log(`service ${name}: started ${SERVICE_IMAGES[name]} as ${container} on ${address.host}:${port}`);
       await until(name, definition.ready(container, address), definition.readyTimeout);

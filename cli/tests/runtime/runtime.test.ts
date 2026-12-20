@@ -1,4 +1,4 @@
-import { chmod, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { access, chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -8,13 +8,15 @@ import { generateProject } from "../../src/generator/generate";
 // @ts-expect-error -- plain ESM scripts without type declarations
 import { ALL_TARGETS, COMPOSE_TARGETS, RUNTIME_TARGETS, flowModules, plan, targetsForTier } from "../../scripts/runtime/targets.mjs";
 // @ts-expect-error -- plain ESM scripts without type declarations
-import { fillEnv, projectConfig, servicesFor, withEphemeralPorts } from "../../scripts/runtime/verify.mjs";
+import { fillEnv, projectConfig, servicesFor, withCapabilities, withEphemeralPorts } from "../../scripts/runtime/verify.mjs";
 // @ts-expect-error -- plain ESM scripts without type declarations
 import { compareFingerprints, fingerprint } from "../../scripts/runtime/lib.mjs";
 // @ts-expect-error -- plain ESM scripts without type declarations
-import { CLOUDS, SKIPPED_KINDS, tflintConfig } from "../../scripts/runtime/infra.mjs";
+import { CHECKOV_ACCEPTED, CLOUDS, SKIPPED_KINDS, tflintConfig, unacceptedFindings } from "../../scripts/runtime/infra.mjs";
 // @ts-expect-error -- plain ESM scripts without type declarations
 import { DETERMINISM_CONFIGS } from "../../scripts/runtime/determinism.mjs";
+// @ts-expect-error -- plain ESM scripts without type declarations
+import { CORE_PROBE_CAPABILITIES, DJANGO_PROBES, GO_PROBES, PROBED_CAPABILITIES, metricsPath, probeOutput, probesFor, roomPath } from "../../scripts/runtime/probes.mjs";
 
 type Target = { id: string; group: string; tier: string; kind: string; mode: string; config: Record<string, unknown> };
 
@@ -110,6 +112,121 @@ describe("runtime verification targets", () => {
   });
 });
 
+describe("capability probes", () => {
+  const all = resolveProCapabilities([...proCapabilities]);
+  const proConfig = (stack: string, resolvedCapabilities: string[]) => ({ projectType: "pro-backend", pro: { stack, resolvedCapabilities } });
+
+  async function generatePro(stack: string): Promise<string> {
+    const root = await scratch("praxis-probes-");
+    const config = projectConfig({ id: `probe-${stack === "go-gin" ? "go" : "django"}`, kind: "pro", config: { stack, profile: "all", cloud: "aws" } }, pro);
+    return generateProject(validateConfig(config), { cwd: root });
+  }
+
+  async function exists(file: string): Promise<boolean> {
+    try {
+      await access(file);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  it("probe every capability the gap list names, in both stacks", () => {
+    expect(PROBED_CAPABILITIES).toEqual(expect.arrayContaining([
+      "background-jobs", "scheduled-jobs", "jwt-auth", "realtime", "kafka", "search", "email-tasks", "object-storage", "feature-flags", "prometheus",
+    ]));
+    for (const stack of ["go-gin", "python-django"]) {
+      expect(probesFor(proConfig(stack, all))).toEqual(PROBED_CAPABILITIES);
+      expect(probesFor(proConfig(stack, []))).toEqual([]);
+    }
+    expect(probesFor({ projectType: "backend", backend: { database: "postgres" } })).toEqual([]);
+    // The Django scheduled-jobs probe stops celery beat, so it runs last.
+    expect(PROBED_CAPABILITIES.at(-1)).toBe("scheduled-jobs");
+  });
+
+  it("run on every pull request except Kafka and search, which the all-capability targets cover", () => {
+    expect(CORE_PROBE_CAPABILITIES).not.toContain("kafka");
+    expect(CORE_PROBE_CAPABILITIES).not.toContain("search");
+    const targets = ALL_TARGETS as Target[];
+    for (const stack of ["go-gin", "python-django"]) {
+      const covered = (tier: string) => new Set(targets
+        .filter((target) => target.kind === "pro" && target.mode === "host" && target.config.stack === stack && (tier === "extended" || target.tier === "core"))
+        .flatMap((target) => probesFor(projectConfig(target, pro))));
+      expect([...covered("core")].sort()).toEqual([...CORE_PROBE_CAPABILITIES].sort());
+      expect([...covered("extended")].sort()).toEqual([...PROBED_CAPABILITIES].sort());
+    }
+    // The core probe targets need no Elasticsearch or Kafka.
+    for (const id of ["pro-go-capabilities", "pro-django-capabilities"]) {
+      const config = projectConfig(targets.find((target) => target.id === id), pro);
+      expect(servicesFor(config)).toEqual(["postgres", "redis", "smtp", "s3"]);
+    }
+  });
+
+  it("let --capabilities narrow a Pro target and drop a cloud that needs Terraform", () => {
+    const [goAll, flow] = withCapabilities([
+      (ALL_TARGETS as Target[]).find((target) => target.id === "pro-go-all"),
+      (ALL_TARGETS as Target[]).find((target) => target.id === "flow-express-ts"),
+    ], ["kafka"]);
+    const config = projectConfig(goAll, pro);
+    expect(config.pro.resolvedCapabilities).toEqual(["kafka"]);
+    expect(config.pro.cloud).toBeUndefined();
+    expect(() => validateConfig(config)).not.toThrow();
+    expect(servicesFor(config)).toEqual(["postgres", "kafka"]);
+    expect(flow).toBe((ALL_TARGETS as Target[]).find((target) => target.id === "flow-express-ts"));
+  });
+
+  it("read the result line a probe prints", () => {
+    expect(probeOutput("noise\nPRAXIS_PROBE {\"ok\":true}\n")).toEqual({ ok: true });
+    expect(() => probeOutput("Traceback ...")).toThrow(/no result line/);
+  });
+
+  it("call only Go packages and functions the generated project defines", async () => {
+    const project = await generatePro("go-gin");
+    const module = (await readFile(path.join(project, "go.mod"), "utf8")).match(/^module\s+(\S+)/m)?.[1];
+    expect(module).toBe("example.com/probe-go");
+    for (const [id, source] of Object.entries(GO_PROBES as Record<string, (module: string) => string>)) {
+      const text = source(module as string);
+      const packages = [...text.matchAll(new RegExp(`"${module}/internal/([a-z]+)"`, "g"))].map((match) => match[1]);
+      expect(packages.length, id).toBeGreaterThan(0);
+      for (const name of packages) {
+        const directory = path.join(project, "internal", name);
+        const code = (await Promise.all((await readdir(directory)).map((file) => readFile(path.join(directory, file), "utf8")))).join("\n");
+        for (const [, identifier] of text.matchAll(new RegExp(`\\b${name}\\.([A-Z][A-Za-z]*)`, "g"))) {
+          expect(code, `${id}: ${name}.${identifier}`).toMatch(new RegExp(`(func|type|const|var)\\s+(\\([^)]*\\)\\s*)?${identifier}\\b|^\\s+${identifier}\\s+=`, "m"));
+        }
+      }
+    }
+  });
+
+  it("import only Django modules and names the generated project defines", async () => {
+    const project = await generatePro("python-django");
+    for (const [id, script] of Object.entries(DJANGO_PROBES as Record<string, string>)) {
+      for (const [, module, names] of script.matchAll(/^from ((?:core|config)\.[a-z_.]+) import (.+)$/gm)) {
+        const file = path.join(project, `${module.replaceAll(".", "/")}.py`);
+        expect(await exists(file), `${id}: ${module}`).toBe(true);
+        const code = await readFile(file, "utf8");
+        for (const name of names.split(",").map((part) => part.trim())) {
+          expect(code, `${id}: ${module}.${name}`).toMatch(new RegExp(`^(def|class) ${name}\\b|^${name} =|^from \\S+ import .*\\b${name}\\b`, "m"));
+        }
+      }
+    }
+  });
+
+  it("use the metrics path and WebSocket routes the templates serve", async () => {
+    const goProject = await generatePro("go-gin");
+    const djangoProject = await generatePro("python-django");
+    expect(await readFile(path.join(goProject, "internal/httpserver/router.go"), "utf8")).toContain(`router.GET("${metricsPath()}"`);
+    // django_prometheus.urls serves "metrics", included at the root.
+    expect(await readFile(path.join(djangoProject, "config/urls.py"), "utf8")).toContain('path("", include("django_prometheus.urls"))');
+    expect(metricsPath()).toBe("/metrics");
+    expect(await readFile(path.join(goProject, "internal/httpserver/realtime.go"), "utf8")).toContain('"/ws/v1/rooms/:room"');
+    expect(roomPath("go-gin", "lobby")).toBe("/ws/v1/rooms/lobby");
+    const routing = await readFile(path.join(djangoProject, "core/routing.py"), "utf8");
+    const pattern = new RegExp((routing.match(/re_path\(r"([^"]+)"/)?.[1] as string).replace("(?P<", "(?<"));
+    expect(roomPath("python-django", "lobby").slice(1)).toMatch(pattern);
+  });
+});
+
 describe("infrastructure validation", () => {
   it("lints every cloud with its own tflint ruleset", () => {
     expect(CLOUDS).toEqual(["aws", "azure", "gcp"]);
@@ -120,6 +237,49 @@ describe("infrastructure validation", () => {
 
   it("skips no Kubernetes kinds without saying which", () => {
     expect(Array.isArray(SKIPPED_KINDS)).toBe(true);
+  });
+
+  it("accepts a Checkov finding only with a reason, and only for the resources it names", () => {
+    for (const [check, entry] of Object.entries(CHECKOV_ACCEPTED as Record<string, { reason: string; resources?: string[] }>)) {
+      expect(entry.reason.length, check).toBeGreaterThan(20);
+    }
+    const report = {
+      check_type: "kubernetes",
+      results: {
+        failed_checks: [
+          { check_id: "CKV_K8S_43", check_name: "digest", resource: "Deployment.app.api", file_path: "/r.yaml" },
+          { check_id: "CKV_K8S_40", check_name: "high uid", resource: "StatefulSet.app.postgres", file_path: "/r.yaml" },
+          { check_id: "CKV_K8S_40", check_name: "high uid", resource: "Deployment.app.api", file_path: "/r.yaml" },
+          { check_id: "CKV_K8S_20", check_name: "privilege escalation", resource: "Deployment.app.api", file_path: "/r.yaml" },
+        ],
+      },
+    };
+    expect(unacceptedFindings([report]).map((finding: { check: string; resource: string }) => `${finding.check} ${finding.resource}`))
+      .toEqual(["CKV_K8S_40 Deployment.app.api", "CKV_K8S_20 Deployment.app.api"]);
+    expect(unacceptedFindings({ results: { failed_checks: [] } })).toEqual([]);
+  });
+
+  it("runs Praxis workloads in Kubernetes as the image's numeric non-root user", async () => {
+    for (const [stack, uid] of [["go-gin", "65532"], ["python-django", "10001"]]) {
+      const root = await scratch("praxis-k8s-user-");
+      const config = projectConfig({ id: "k8s-user", kind: "pro", config: { stack, profile: "all", cloud: "gcp" } }, pro);
+      const project = await generateProject(validateConfig(config), { cwd: root });
+      expect(await readFile(path.join(project, "Dockerfile"), "utf8")).toContain(`USER ${uid}:${uid}`);
+      const manifests = [
+        "k8s/base/deployment.yaml", "k8s/base/worker.yaml", "k8s/base/scheduler.yaml", "k8s/tools/seed-job.yaml",
+      ];
+      for (const file of manifests) {
+        const text = await readFile(path.join(project, file), "utf8");
+        expect(text, `${stack} ${file}`).toMatch(new RegExp(`runAsUser: ${uid}\\b`));
+      }
+      // Every container, init containers included, declares requests and limits.
+      const deployment = await readFile(path.join(project, "k8s/base/deployment.yaml"), "utf8");
+      expect((deployment.match(/^ {10}image: /gm) ?? []).length, `${stack} containers`).toBe(2);
+      expect((deployment.match(/^ {10}resources:/gm) ?? []).length, `${stack} resources`).toBe(2);
+      for (const tool of ["seed-job.yaml", "load-test-job.yaml"]) {
+        expect(await readFile(path.join(project, "k8s/tools", tool), "utf8")).toContain("namespace: k8s-user");
+      }
+    }
   });
 });
 

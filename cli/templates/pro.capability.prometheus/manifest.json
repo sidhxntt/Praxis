@@ -86,6 +86,14 @@
       "replace": "\trouter.Use(requestMetrics())\n\t// @praxis:middleware",
       "proStack": "go-gin",
       "capability": "prometheus"
+    },
+    {
+      "scope": "root",
+      "file": "openapi/openapi.yaml",
+      "find": "  # @praxis:openapi-paths",
+      "replace": "  /metrics:\n    get:\n      operationId: metrics\n      summary: Prometheus metrics\n      tags: [observability]\n      responses:\n        \"200\":\n          description: Metrics in the Prometheus text exposition format.\n          content:\n            text/plain:\n              schema:\n                type: string\n  # @praxis:openapi-paths",
+      "proStack": "go-gin",
+      "capability": "prometheus"
     }
   ]
 }
