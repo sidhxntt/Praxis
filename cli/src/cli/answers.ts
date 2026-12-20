@@ -6,7 +6,7 @@ import {
   resolveProCapabilities,
 } from "../config/pro";
 import { UnsupportedValueError, unsupportedValue } from "../config/suggest";
-import { AnswerKey, allowedValues, ProjectKind, questionFor } from "./catalog";
+import { AnswerKey, allowedValues, CLUSTER_ONLY_RECOMMENDED, ProjectKind, questionFor } from "./catalog";
 import { UsageError } from "./terminal";
 
 /**
@@ -86,9 +86,8 @@ export function hasAnswers(answers: AnswerFlags | undefined): boolean {
 /** The capabilities the interactive builder pre-ticks for the given selection. */
 export function recommendedCapabilities(selection: readonly string[] = []): ProCapability[] {
   const clustered = selection.includes("kubernetes") || selection.includes("terraform");
-  const kubernetesOnly: ProCapability[] = ["autoscaling", "high-availability", "cloud-secrets"];
   return recommendedProCapabilities.filter(
-    (capability) => clustered || !kubernetesOnly.includes(capability),
+    (capability) => clustered || !CLUSTER_ONLY_RECOMMENDED.includes(capability),
   );
 }
 

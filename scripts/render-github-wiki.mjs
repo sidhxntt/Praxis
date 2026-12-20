@@ -43,6 +43,7 @@ const pages = [
   ["agent-guide.md", "Agent-Guide.md"],
   ["template-agent-guide.md", "Template-Agent-Guide.md"],
   ["wiki-publishing.md", "Wiki-Publishing.md"],
+  ["edge-case-status.md", "Edge-Case-Status.md"],
   ["_Sidebar.md", "_Sidebar.md"],
   ["_Footer.md", "_Footer.md"],
 ];

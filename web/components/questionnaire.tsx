@@ -1,207 +1,113 @@
 "use client";
 
-import uiTemplates from "@/lib/ui-templates.json";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { IconArrowLeft, IconCheck, IconRefresh } from "@tabler/icons-react";
+import { IconArrowLeft, IconCheck, IconCopy, IconRefresh } from "@tabler/icons-react";
 import { products, type ProductKey } from "@/lib/products";
+import {
+  capabilityLabel,
+  commandFor,
+  impliedBy,
+  infrastructureNotes,
+  requestedCapabilities,
+  resolveCapabilities,
+  stepsFor,
+  type Answers,
+  type Choice,
+  type Step,
+} from "@/lib/questionnaire";
 
-type WizardOption = { label: string; description: string };
-type WizardStep = { id: string; question: string; options: WizardOption[]; multiple?: boolean };
-
-const projectStep: WizardStep = { id: "project", question: "What do you want to build?", options: [
-    { label: "Frontend application", description: "Framework-native frontend with an optional landing page" },
-    { label: "Full-stack application", description: "Frontend and Express backend composed together" },
-    { label: "Backend service", description: "Express API with database and production modules" },
-    { label: "Production backend", description: "Continue with Praxis Pro" },
-  ] };
-
-const languageStep: WizardStep = { id: "language", question: "Which language should Praxis use?", options: [
-    { label: "TypeScript", description: "Recommended · typed generated source" },
-    { label: "JavaScript", description: "Plain JavaScript with modern module conventions" },
-  ] };
-
-const frameworkStep: WizardStep = { id: "framework", question: "Choose your frontend framework", options: [
-    { label: "Next.js", description: "React framework with App Router" },
-    { label: "Vite React", description: "Fast client-side React foundation" },
-    { label: "Vue", description: "Vue application with Vite" },
-    { label: "Astro", description: "Content-first, multi-framework frontend" },
-    { label: "Angular", description: "TypeScript-only application framework" },
-  ] };
-
-const templateStep: WizardStep = { id: "template", question: "Start with a landing-page template?", options: [
-    { label: `Browse ${uiTemplates.length} UI heroes`, description: "Open the private local gallery with live previews" },
-    { label: "Use the starter", description: "Generate raw Tailwind and shadcn-ready foundations" },
-  ] };
-
-const uiStyleStep: WizardStep = {
-  id: "uiStyle",
-  question: `Choose one of ${uiTemplates.length} landing-page heroes`,
-  options: uiTemplates.map((t) => ({ label: t.label, description: t.description })),
-};
-
-function buildFlowSteps(selections: Record<string, string>): WizardStep[] {
-  const project = selections.project;
-  const steps: WizardStep[] = [projectStep, languageStep];
-  const hasFrontend = project !== "Backend service";
-  const hasBackend = project === "Backend service" || project === "Full-stack application";
-
-  if (hasFrontend) {
-    steps.push(frameworkStep);
-    if (selections.framework === "Angular" && selections.language === "JavaScript") {
-      steps.push({ id: "angularLanguage", question: "Angular requires TypeScript", options: [
-        { label: "Continue with TypeScript", description: "Update the project language and continue" },
-        { label: "Choose another framework", description: "Go back and select a different frontend framework" },
-      ] });
-    }
-    // Templates are React components: offered for Next.js and Vite React only.
-    if (selections.framework === "Next.js" || selections.framework === "Vite React") {
-      steps.push(templateStep);
-      if (selections.template === templateStep.options[0].label) steps.push(uiStyleStep);
-    }
-  }
-
-  if (hasBackend) {
-    steps.push({ id: "database", question: "Choose a database", options: [
-      { label: "PostgreSQL", description: "Relational database with Prisma" },
-      { label: "MongoDB", description: "Document database integration" },
-      { label: "None", description: "Generate without persistence" },
-    ] });
-    const authOptions = selections.database === "None"
-      ? [{ label: "Clerk", description: "Managed authentication" }, { label: "Supabase Auth", description: "Hosted authentication" }, { label: "None", description: "No authentication" }]
-      : [{ label: "Self-hosted", description: "Authentication owned by your backend" }, { label: "Clerk", description: "Managed authentication" }, { label: "Supabase Auth", description: "Hosted authentication" }, { label: "None", description: "No authentication" }];
-    steps.push({ id: "authentication", question: "Choose authentication", options: authOptions });
-    steps.push({ id: "cache", question: "Choose a cache", options: [
-      { label: "Redis", description: "Redis-backed application caching" },
-      { label: "Memcached", description: "Distributed in-memory caching" },
-      { label: "None", description: "No cache module" },
-    ] });
-  }
-
-  const deployments = project === "Frontend application"
-    ? ["Vercel", "Docker"]
-    : project === "Backend service"
-      ? ["Railway", "Render", "Docker"]
-      : ["Vercel", "Railway", "Render", "Docker"];
-  steps.push({ id: "deployment", question: "Choose a deployment target", options: deployments.map((label) => ({ label, description: `Generate ${label} deployment support` })) });
-  steps.push({ id: "packageManager", question: "Choose a package manager", options: ["npm", "pnpm", "Yarn", "Bun"].map((label) => ({ label, description: `Install and run with ${label}` })) });
-  steps.push({ id: "install", question: "Install dependencies?", options: [{ label: "Yes", description: "Install packages after generation" }, { label: "No", description: "Only write the generated source" }] });
-  steps.push({ id: "git", question: "Initialize a Git repository?", options: [{ label: "Yes", description: "Create the initial Git repository" }, { label: "No", description: "Leave version control untouched" }] });
-  return steps;
-}
-
-function buildProSteps(selections: Record<string, string>): WizardStep[] {
-  const steps: WizardStep[] = [
-  { id: "stack", question: "Choose a production backend stack", options: [
-    { label: "Django + DRF", description: "Python, Django ORM, admin, and REST framework" },
-    { label: "Go + Gin", description: "Lean Go service with Gin routing" },
-  ] },
-  { id: "authentication", question: "Authentication and access", multiple: true, options: [
-    { label: "JWT authentication", description: "Stateless API authentication" },
-    { label: "Social authentication", description: "OAuth provider integration" },
-    { label: "Fine-grained authorization", description: "Role and permission controls" },
-  ] },
-  { id: "application", question: "Application services", multiple: true, options: [
-    { label: "Redis caching", description: "Shared application cache" },
-    { label: "Background jobs", description: "Asynchronous task processing" },
-    { label: "Scheduled jobs", description: "Recurring task execution" },
-    { label: "Asynchronous email", description: "Queued email delivery" },
-    { label: "Object storage", description: "Cloud-compatible file storage" },
-    { label: "Elasticsearch search", description: "Indexed application search" },
-    { label: "Realtime WebSockets", description: "Bidirectional live updates" },
-    { label: "Kafka streaming", description: "Event-streaming foundation" },
-    { label: "Feature flags", description: "Controlled feature rollout" },
-    { label: "Development seed data", description: "Repeatable local data" },
-  ] },
-  { id: "observability", question: "Observability and operations", multiple: true, options: [
-    { label: "Sentry", description: "Error monitoring" },
-    { label: "Prometheus", description: "Application metrics" },
-    { label: "OpenTelemetry", description: "Distributed tracing" },
-    { label: "ELK logs", description: "Centralized log aggregation" },
-    { label: "Synthetic monitoring", description: "Automated uptime checks" },
-    { label: "Load testing", description: "Performance test foundation" },
-    { label: "Compliance controls", description: "Audit-oriented controls" },
-  ] },
-  { id: "deployment", question: "Deployment and reliability", multiple: true, options: [
-    { label: "Nginx", description: "Reverse proxy" },
-    { label: "Kubernetes", description: "Orchestration manifests" },
-    { label: "Terraform", description: "Managed cloud infrastructure" },
-    { label: "Autoscaling", description: "Horizontal scaling support" },
-    { label: "High availability", description: "Redundant service topology" },
-    { label: "Edge protection", description: "Perimeter protection" },
-    { label: "Database resilience", description: "Database reliability wiring" },
-    { label: "Disaster recovery", description: "Multi-region recovery" },
-    { label: "Cloud secrets", description: "Managed secret integration" },
-  ] },
-  ];
-  if (selections.deployment?.includes("Terraform")) {
-    steps.push({ id: "cloud", question: "Choose a Terraform cloud", options: [
-      { label: "AWS", description: "Amazon Web Services" },
-      { label: "Azure", description: "Microsoft Azure" },
-      { label: "GCP", description: "Google Cloud Platform" },
-    ] });
-  }
-  steps.push({ id: "install", question: "Install dependencies?", options: [{ label: "Yes", description: "Install the generated stack" }, { label: "No", description: "Only write generated source" }] });
-  steps.push({ id: "git", question: "Initialize a Git repository?", options: [{ label: "Yes", description: "Create the initial repository" }, { label: "No", description: "Leave version control untouched" }] });
-  return steps;
+function labelsFor(step: Step, value: string | string[] | undefined): string {
+  const values = value === undefined ? [] : Array.isArray(value) ? value : [value];
+  if (values.length === 0) return "None";
+  return values.map((item) => step.choices.find((choice) => choice.value === item)?.label ?? item).join(", ");
 }
 
 export function Questionnaire({ product }: { product: ProductKey }) {
   const router = useRouter();
   const content = products[product];
+  const [answers, setAnswers] = useState<Answers>({});
   const [stepIndex, setStepIndex] = useState(0);
-  const [selections, setSelections] = useState<Record<string, string>>({});
-  const [multiDraft, setMultiDraft] = useState<Record<string, string[]>>({});
-  const steps = product === "flow" ? buildFlowSteps(selections) : buildProSteps(selections);
-  const complete = stepIndex === steps.length;
+  const [draft, setDraft] = useState<Record<string, string[]>>({});
+  const [copied, setCopied] = useState(false);
+
+  const steps = stepsFor(product, answers);
+  const complete = stepIndex >= steps.length;
   const step = steps[Math.min(stepIndex, steps.length - 1)];
 
-  const choose = (option: WizardOption) => {
-    if (product === "flow" && step.id === "project" && option.label === "Production backend") {
+  /** Records an answer. A changed answer clears the later ones, which may no longer be valid. */
+  const answer = (id: string, value: string | string[]) => {
+    setAnswers((current) => {
+      if (JSON.stringify(current[id]) === JSON.stringify(value)) return current;
+      const order = stepsFor(product, current).map((item) => item.id);
+      const index = order.indexOf(id);
+      const next: Answers = {};
+      for (const [key, existing] of Object.entries(current)) {
+        const position = order.indexOf(key);
+        if (position !== -1 && position < index) next[key] = existing;
+      }
+      next[id] = value;
+      return next;
+    });
+    setDraft({});
+    setStepIndex(steps.findIndex((item) => item.id === id) + 1);
+  };
+
+  const choose = (choice: Choice) => {
+    if (choice.disabled) return;
+    if (product === "flow" && step.id === "type" && choice.value === "pro") {
       router.push("/pro#try");
       return;
     }
-    if (step.id === "angularLanguage" && option.label === "Continue with TypeScript") {
-      setSelections((current) => ({ ...current, language: "TypeScript", angularLanguage: option.label }));
-      return;
-    }
-    if (step.id === "angularLanguage" && option.label === "Choose another framework") {
-      setSelections((current) => {
-        const next = { ...current };
-        delete next.framework;
-        delete next.angularLanguage;
-        return next;
-      });
-      setStepIndex(2);
-      return;
-    }
-    setSelections((current) => ({ ...current, [step.id]: option.label }));
-    setStepIndex((current) => Math.min(current + 1, steps.length));
+    answer(step.id, choice.value);
   };
 
-  const toggleMultiple = (option: WizardOption) => {
-    setMultiDraft((current) => {
-      const selected = current[step.id] ?? [];
-      return {
-        ...current,
-        [step.id]: selected.includes(option.label) ? selected.filter((label) => label !== option.label) : [...selected, option.label],
-      };
-    });
+  const selected = (current: Step): string[] => {
+    if (draft[current.id]) return draft[current.id];
+    const existing = answers[current.id];
+    if (existing !== undefined) return Array.isArray(existing) ? existing : [existing];
+    return current.preselected ?? [];
   };
 
-  const continueMultiple = () => {
-    const selected = multiDraft[step.id] ?? [];
-    setSelections((current) => ({ ...current, [step.id]: selected.length ? selected.join(", ") : "None" }));
-    setStepIndex((current) => Math.min(current + 1, steps.length));
+  const toggle = (choice: Choice) => {
+    if (choice.disabled) return;
+    const current = selected(step);
+    setDraft((drafts) => ({
+      ...drafts,
+      [step.id]: current.includes(choice.value)
+        ? current.filter((value) => value !== choice.value)
+        : step.choices.map((item) => item.value).filter((value) => value === choice.value || current.includes(value)),
+    }));
   };
 
-  const back = () => setStepIndex((current) => Math.max(0, current - 1));
+  const continueMultiple = () => answer(step.id, selected(step));
+
+  const back = () => setStepIndex((current) => Math.max(0, Math.min(current, steps.length) - 1));
   const reset = () => {
-    setSelections({});
-    setMultiDraft({});
+    setAnswers({});
+    setDraft({});
     setStepIndex(0);
   };
-  const scroll = step.id === "uiStyle" || step.multiple;
+
+  const command = commandFor(product, answers).join(" ");
+  const copy = () =>
+    void navigator.clipboard?.writeText(command).then(
+      () => {
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1600);
+      },
+      () => {},
+    );
+
+  // Pro: what the capabilities chosen so far (including this step's draft) add.
+  const proRequested =
+    product === "pro"
+      ? [
+          ...requestedCapabilities({ ...answers, ...(step?.multiple && !complete ? { [step.id]: selected(step) } : {}) }),
+        ]
+      : [];
+  const proAdded = impliedBy(proRequested);
+  const scroll = step.id === "ui" || step.multiple;
 
   return (
     <section id="try" className="scroll-mt-24 border-y border-ink/[0.07] bg-white">
@@ -217,7 +123,7 @@ export function Questionnaire({ product }: { product: ProductKey }) {
           </p>
         </div>
 
-        <div className="overflow-hidden rounded-[28px] bg-paper shadow-[inset_0_0_0_1px_rgba(11,22,48,0.07)]">
+        <div className="min-w-0 overflow-hidden rounded-[28px] bg-paper shadow-[inset_0_0_0_1px_rgba(11,22,48,0.07)]">
           <div className="flex items-center gap-3 border-b border-ink/[0.07] bg-white/70 px-5 py-4 text-[14px]">
             {stepIndex > 0 && (
               <button
@@ -230,7 +136,7 @@ export function Questionnaire({ product }: { product: ProductKey }) {
               </button>
             )}
             <span className="font-medium" aria-live="polite">
-              {complete ? "Your Praxis configuration is ready" : step.question}
+              {complete ? "Your Praxis command is ready" : step.question}
             </span>
             <span className="ml-auto font-mono text-[11px] text-ink/40">
               {Math.min(stepIndex + 1, steps.length)} / {steps.length}
@@ -250,40 +156,60 @@ export function Questionnaire({ product }: { product: ProductKey }) {
           <div className="p-5">
             {!complete ? (
               <div key={step.id} className={`grid gap-2 sm:grid-cols-2 ${scroll ? "max-h-[430px] overflow-y-auto pr-1" : ""}`}>
-                {step.options.map((option, index) => {
-                  const selected = step.multiple && (multiDraft[step.id] ?? []).includes(option.label);
+                {step.choices.map((choice, index) => {
+                  const isOn = step.multiple && selected(step).includes(choice.value);
                   return (
                     <button
                       type="button"
-                      key={option.label}
-                      onClick={() => (step.multiple ? toggleMultiple(option) : choose(option))}
-                      aria-pressed={step.multiple ? selected : undefined}
+                      key={choice.value}
+                      onClick={() => (step.multiple ? toggle(choice) : choose(choice))}
+                      aria-pressed={step.multiple ? isOn : undefined}
+                      aria-disabled={choice.disabled ? true : undefined}
                       className={`group flex min-h-[88px] items-start gap-3.5 rounded-[18px] p-4 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
-                        selected
-                          ? "bg-white shadow-[inset_0_0_0_1.5px_var(--brand)]"
-                          : "bg-white shadow-[inset_0_0_0_1px_rgba(11,22,48,0.07)] hover:-translate-y-px hover:shadow-[0_12px_24px_-18px_rgba(11,22,48,0.4),inset_0_0_0_1px_rgba(11,22,48,0.12)]"
+                        choice.disabled
+                          ? "cursor-not-allowed bg-white/50 shadow-[inset_0_0_0_1px_rgba(11,22,48,0.05)]"
+                          : isOn
+                            ? "bg-white shadow-[inset_0_0_0_1.5px_var(--brand)]"
+                            : "bg-white shadow-[inset_0_0_0_1px_rgba(11,22,48,0.07)] hover:-translate-y-px hover:shadow-[0_12px_24px_-18px_rgba(11,22,48,0.4),inset_0_0_0_1px_rgba(11,22,48,0.12)]"
                       }`}
                     >
                       <span
                         className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mono text-[11px] ${
-                          selected ? "bg-brand text-white" : "bg-paper text-ink/45 group-hover:text-brand"
+                          isOn ? "bg-brand text-white" : "bg-paper text-ink/45 group-hover:text-brand"
                         }`}
                       >
-                        {selected ? <IconCheck size={14} /> : String(index + 1).padStart(2, "0")}
+                        {isOn ? <IconCheck size={14} /> : String(index + 1).padStart(2, "0")}
                       </span>
-                      <span>
-                        <span className="block text-[15px] font-medium tracking-[-0.01em]">{option.label}</span>
-                        <span className="mt-1 block text-[13.5px] leading-[1.45] text-ink/55">{option.description}</span>
+                      <span className={choice.disabled ? "opacity-55" : undefined}>
+                        <span className="flex flex-wrap items-center gap-2 text-[15px] font-medium tracking-[-0.01em]">
+                          {choice.label}
+                          {choice.isDefault && (
+                            <span className="rounded-full bg-paper px-2 py-0.5 font-mono text-[10.5px] font-normal text-ink/50">default</span>
+                          )}
+                        </span>
+                        <span className="mt-1 block text-[13.5px] leading-[1.45] text-ink/55">
+                          {choice.disabled ?? choice.description}
+                        </span>
                       </span>
                     </button>
                   );
                 })}
                 {step.multiple && (
-                  <div className="sticky bottom-0 col-span-full mt-1 flex items-center justify-between rounded-[18px] bg-white/95 p-3 shadow-[inset_0_0_0_1px_rgba(11,22,48,0.07)] backdrop-blur">
-                    <span className="pl-1 text-[12.5px] text-ink/50">{(multiDraft[step.id] ?? []).length} selected · optional</span>
-                    <button type="button" onClick={continueMultiple} className="pill pill-brand !px-5 !py-2.5 !text-[14px]">
-                      Continue
-                    </button>
+                  <div className="sticky bottom-0 col-span-full mt-1 flex flex-col gap-2 rounded-[18px] bg-white/95 p-3 shadow-[inset_0_0_0_1px_rgba(11,22,48,0.07)] backdrop-blur">
+                    {product === "pro" && proAdded.length > 0 && (
+                      <p className="pl-1 text-[12.5px] leading-[1.45] text-ink/60">
+                        Also added:{" "}
+                        {proAdded.map((item) => `${capabilityLabel(item.capability)} (by ${capabilityLabel(item.by)})`).join(", ")}
+                      </p>
+                    )}
+                    <div className="flex items-center justify-between">
+                      <span className="pl-1 text-[12.5px] text-ink/50">
+                        {selected(step).length} selected{step.preselected?.length ? " · the CLI pre-ticks the defaults" : " · optional"}
+                      </span>
+                      <button type="button" onClick={continueMultiple} className="pill pill-brand !px-5 !py-2.5 !text-[14px]">
+                        Continue
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -293,22 +219,50 @@ export function Questionnaire({ product }: { product: ProductKey }) {
                   {steps.map((item) => (
                     <div key={item.id} className="flex items-start gap-3 rounded-[16px] bg-white p-3.5 shadow-[inset_0_0_0_1px_rgba(11,22,48,0.07)]">
                       <IconCheck size={16} className="mt-0.5 shrink-0 text-brand" />
-                      <div>
-                        <dt className="text-[11px] font-medium text-ink/45">{item.id}</dt>
-                        <dd className="text-[14px]">{selections[item.id]}</dd>
+                      <div className="min-w-0">
+                        <dt className="text-[11px] font-medium text-ink/45">{item.question}</dt>
+                        <dd className="text-[14px]">{labelsFor(item, answers[item.id])}</dd>
                       </div>
                     </div>
                   ))}
                 </dl>
-                <div className="on-brand mt-4 flex flex-col items-center justify-between gap-3 rounded-[18px] bg-brand-deep p-4 sm:flex-row">
-                  <code className="font-mono text-[14px] text-white">
-                    <span className="text-brand-soft">$</span> {content.command}
+                {product === "pro" && (
+                  <div className="mt-3 rounded-[16px] bg-white p-4 text-[13.5px] leading-[1.5] text-ink/65 shadow-[inset_0_0_0_1px_rgba(11,22,48,0.07)]">
+                    <p>
+                      <span className="font-medium text-ink">Resolved capabilities: </span>
+                      {resolveCapabilities(proRequested).map(capabilityLabel).join(", ") || "none (the core API only)"}
+                    </p>
+                    {proAdded.length > 0 && (
+                      <p className="mt-1">
+                        <span className="font-medium text-ink">Added by implication: </span>
+                        {proAdded.map((item) => `${capabilityLabel(item.capability)} (by ${capabilityLabel(item.by)})`).join(", ")}
+                      </p>
+                    )}
+                    {infrastructureNotes(proRequested, typeof answers.cloud === "string" ? answers.cloud : undefined).map((note) => (
+                      <p key={note} className="mt-1">
+                        {note}
+                      </p>
+                    ))}
+                  </div>
+                )}
+                <div className="on-brand mt-4 flex flex-col gap-3 rounded-[18px] bg-brand-deep p-4">
+                  <code className="break-words font-mono text-[13px] leading-[1.6] text-white">
+                    <span className="text-brand-soft">$</span> {command}
                   </code>
-                  <button type="button" onClick={reset} className="flex items-center gap-2 text-[13px] text-white/70 transition hover:text-white">
-                    <IconRefresh size={15} />
-                    Start again
-                  </button>
+                  <div className="flex items-center justify-between gap-3">
+                    <button type="button" onClick={copy} className="flex items-center gap-2 text-[13px] text-white/70 transition hover:text-white">
+                      <IconCopy size={15} />
+                      <span aria-live="polite">{copied ? "Copied" : "Copy command"}</span>
+                    </button>
+                    <button type="button" onClick={reset} className="flex items-center gap-2 text-[13px] text-white/70 transition hover:text-white">
+                      <IconRefresh size={15} />
+                      Start again
+                    </button>
+                  </div>
                 </div>
+                <p className="mt-3 text-[12.5px] leading-[1.45] text-ink/50">
+                  Runs without prompts. Add <code className="font-mono">--dry-run</code> to list the files first.
+                </p>
               </div>
             )}
           </div>
