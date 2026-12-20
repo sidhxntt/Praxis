@@ -68,7 +68,7 @@ All 19 projects of a target are generated side by side in one temporary workspac
 
 `cli/scripts/runtime/verify.mjs` runs what a user runs. For each target it generates the project with the built CLI, writes `.env` from `.env.example`, installs, applies the database schema (Prisma `migrate deploy` or `db push`, golang-migrate, Django `migrate`), builds, runs the project's own tests and starts it. It then checks the result over HTTP: `/health`, the cache round trip, register, login and `/api/me`, CORS for full-stack workspaces, the Next.js `/status` page reaching the API, and `live`, `ready`, `startup` and `/metrics` for Pro. Pro workers and schedulers must stay up for 15 seconds.
 
-Targets cover every Flow module at least once (a test enforces this) and both Pro stacks at the minimal, recommended and all-capability profiles. Compose targets run `docker compose up --build --wait` on the generated file, with every port moved to a free loopback port, for one Flow project per database, a Flow frontend, and each Pro stack.
+Targets cover every Flow module at least once (a test enforces this) and both Pro stacks at the minimal, recommended and all-capability profiles. Compose targets run `docker compose up --build --wait` on the generated file, with every port moved to a free loopback port, for one Flow project per database, a pnpm full-stack workspace (Angular, built from the workspace root), a Flow frontend, and each Pro stack. The generated images install with a frozen lockfile, so a Flow target first writes the lockfile on the host, as generation's own install does.
 
 Services start with Docker on free loopback ports: PostgreSQL 16, MongoDB 8 as a single-node replica set, Redis, Memcached, and for the all-capability profile Elasticsearch, Redpanda, Mailpit and an S3 server. If `PRAXIS_RUNTIME_<SERVICE>=host:port` is set, the script uses that service instead; CI does this for its PostgreSQL, Redis and Memcached service containers.
 
@@ -79,7 +79,7 @@ node cli/scripts/runtime/verify.mjs --target flow-express-ts-postgres,pro-go-min
 node cli/scripts/runtime/verify.mjs --tier core --mode compose
 ```
 
-`generated-runtime.yml` runs the `core` tier on every pull request, one job per group. Pushes to `main`, a nightly schedule and manual runs add the `extended` tier: the other full-stack frameworks, the all-capability Pro profiles and the recommended-profile Compose runs. The same workflow validates infrastructure, checks determinism and smoke-tests a Flow starter and two Express backends (install, test, build) on Windows and macOS. None of its jobs is a required check.
+`generated-runtime.yml` runs the `core` tier on every pull request, one job per group. Pushes to `main`, a nightly schedule and manual runs add the `extended` tier: the other full-stack frameworks, the all-capability Pro profiles, the pnpm workspace Compose run and the recommended-profile Compose runs. The same workflow validates infrastructure, checks determinism and smoke-tests a Flow starter and two Express backends (install, test, build) on Windows and macOS. None of its jobs is a required check.
 
 ## Generated infrastructure and determinism
 
