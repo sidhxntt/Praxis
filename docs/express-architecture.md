@@ -7,6 +7,8 @@ The Standard backend is a small framework-native Express service. Its architectu
 ```text
 package.json
 .env.example
+eslint.config.js
+.github/             # CI workflow and Dependabot (repository root in a full-stack workspace)
 src/
   server.ts|js
   lib/
@@ -14,6 +16,8 @@ src/
     database.*       # when selected
     cache.*          # when selected
   auth/              # when selected
+test/
+  health.test.ts|js  # Vitest smoke test for /health
 prisma/              # PostgreSQL/Mongo Prisma modules when selected
 Dockerfile           # Docker deployment when selected
 ```
@@ -22,7 +26,7 @@ Exact optional paths come from module manifests. Inspect the resolved modules ra
 
 ## Runtime entry points
 
-`src/server.ts` or `src/server.js` creates the Express app, registers middleware and routes, executes startup tasks, listens, and installs signal handling. `src/lib/shutdown.*` owns the memoized shutdown controller.
+`src/server.ts` or `src/server.js` creates and exports the Express app, registers middleware and routes, executes startup tasks, listens, and installs signal handling. `src/lib/shutdown.*` owns the memoized shutdown controller. When `START_SERVER` is `false`, startup is skipped: the smoke test sets it, imports `app`, listens on an ephemeral port and calls `/health` without connecting to a database or cache.
 
 ## Request lifecycle
 
@@ -37,7 +41,7 @@ flowchart LR
     Route --> Response
 ```
 
-The base `/health` route proves process liveness. Integration modules may add real example routes and readiness behavior. Errors are forwarded through Express rather than being swallowed by route promises.
+The base `/health` route proves process liveness. It is registered before module middleware, so authentication or service middleware cannot fail a health check. Integration modules may add real example routes and readiness behavior. Errors are forwarded through Express rather than being swallowed by route promises.
 
 ## Dependency wiring
 
@@ -59,6 +63,10 @@ Standard projects call these choices database/auth/cache modules rather than Pro
 ## Infrastructure relationship
 
 Docker deployment builds the service and adds selected database/cache services with internal URLs. The application still owns migrations and dependency readiness; Compose controls container ordering and health conditions, not domain behavior. Standard Express does not generate Kubernetes or Terraform.
+
+## Checks
+
+`npm run lint` (ESLint with `typescript-eslint` for TypeScript), `npm test` (Vitest) and `npm run build` are the same steps `.github/workflows/ci.yml` runs on every push and pull request, with actions pinned to commit SHAs. `.github/dependabot.yml` proposes weekly updates for the pinned dependencies and actions. With a database module, the Prisma client must be generated before `npm test`.
 
 ## Extension points
 
