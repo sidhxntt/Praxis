@@ -4,6 +4,7 @@ import { rm } from "node:fs/promises";
 import { composeProject } from "../composer/compose";
 import { resolveModules } from "../config/resolver";
 import { PraxisConfig, validateConfig } from "../config/schema";
+import { proInstallCommand } from "../workflow/proNextSteps";
 
 export interface GenerateOptions {
   cwd?: string;
@@ -33,9 +34,7 @@ export async function generateProject(
     const run = options.runCommand ?? runCommand;
     if (config.installDependencies) {
       const install = config.projectType === "pro-backend"
-        ? config.pro.stack === "python-django"
-          ? { command: "pdm", args: ["install"] }
-          : { command: "go", args: ["mod", "download"] }
+        ? proInstallCommand(config)
         : installCommand(config.packageManager);
       await run(install.command, install.args, destination);
     }

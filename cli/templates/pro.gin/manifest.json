@@ -3,13 +3,29 @@
   "overlays": [
     { "scope": "root", "source": "files/common", "proStack": "go-gin" }
   ],
+  "patches": [
+    {
+      "scope": "root",
+      "file": "README.md",
+      "find": "<!-- @praxis:readme-local -->",
+      "replace": "## Run the API outside Docker\n\n```sh\ngo mod tidy\ndocker compose up -d --wait postgres\ndocker compose run --rm migrate\ngo run ./cmd/api\n```\n\n`go mod tidy` resolves every dependency and writes `go.sum`; commit `go.sum`, because CI fails with a clear message when it is missing or out of date. Without `DATABASE_URL`, the API connects to the Compose database on `localhost:5432`; production refuses to start without it.\n\n<!-- @praxis:readme-local -->",
+      "proStack": "go-gin"
+    },
+    {
+      "scope": "root",
+      "file": "README.md",
+      "find": "<!-- @praxis:readme-sections -->",
+      "replace": "## Go module path\n\nThe module path is `example.com/{{projectName}}`, derived from the project name. It builds and tests as is. Before another module imports this code, rename it to the repository's real import path; this rewrites `go.mod` and every import, then rebuilds:\n\n```sh\nmake module MODULE=github.com/your-org/{{projectName}}\n```\n\n<!-- @praxis:readme-sections -->",
+      "proStack": "go-gin"
+    }
+  ],
   "env": [
     {
       "scope": "root",
       "proStack": "go-gin",
       "keys": [
         "APP_ENV=development",
-        "DATABASE_URL=postgres://app:app@postgres:5432/app?sslmode=disable",
+        "DATABASE_URL=",
         "HTTP_ADDRESS=:8080",
         "LOG_LEVEL=INFO",
         "TRUSTED_PROXIES="

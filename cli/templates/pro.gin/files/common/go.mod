@@ -10,3 +10,13 @@ require (
 	github.com/stretchr/testify v1.11.1
 	// @praxis:dependencies
 )
+
+// Minimum patched versions of transitive dependencies, so govulncheck passes on a fresh project.
+// go mod tidy keeps the ones this build uses (marked // indirect) and drops the rest.
+require (
+	github.com/klauspost/compress v1.20.2
+	github.com/quic-go/quic-go v0.59.1
+	golang.org/x/net v0.64.0
+	golang.org/x/text v0.41.0
+	google.golang.org/grpc v1.83.1
+)
