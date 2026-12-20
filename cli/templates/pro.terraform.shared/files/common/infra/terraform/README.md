@@ -1,7 +1,12 @@
 # Terraform operations
 
 This directory provisions managed Kubernetes, PostgreSQL, registry, secret management, edge
-protection, observability foundations, and only the optional services selected in Praxis.
+protection (`edge.tf`), observability foundations, and only the optional services selected in
+Praxis. Database resilience (zone-redundant PostgreSQL with 35 days of point-in-time recovery)
+is set on the database in `main.tf`. When multi-region disaster recovery is selected,
+`disaster-recovery.tf` copies the database to a second region (replicated backups on AWS,
+geo-redundant backups on Azure, a cross-region replica on GCP) and, on AWS and Azure, replicates
+the container images too; `docs/disaster-recovery.md` describes the restore.
 
 Create the encrypted remote state storage and locking mechanism separately, copy the relevant values from
 `backend.example.hcl`, then initialize without committing state credentials:

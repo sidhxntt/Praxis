@@ -1,3 +1,5 @@
+# Local development only: the credentials below (app/app) are fixed and ports are published
+# for convenience. Never deploy this file; production secrets come from your secret manager.
 name: {{projectName}}
 services:
   api:
@@ -34,6 +36,9 @@ services:
       POSTGRES_DB: app
       POSTGRES_USER: app
       POSTGRES_PASSWORD: app
+    ports:
+      # Loopback only, so the API, tests and migrations can also run outside Docker.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:

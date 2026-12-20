@@ -17,10 +17,14 @@ type Config struct {
 
 func Load() (Config, error) {
 	cfg := Config{
-		Environment:    env("APP_ENV", "development"),
+		Environment: env("APP_ENV", "development"),
+		// Local-only fallback that matches the Compose PostgreSQL service on 127.0.0.1:5432.
 		DatabaseURL:    env("DATABASE_URL", "postgres://app:app@localhost:5432/app?sslmode=disable"),
 		HTTPAddress:    env("HTTP_ADDRESS", ":8080"),
 		TrustedProxies: split(os.Getenv("TRUSTED_PROXIES")),
+	}
+	if cfg.Environment == "production" && os.Getenv("DATABASE_URL") == "" {
+		return Config{}, fmt.Errorf("DATABASE_URL is required in production")
 	}
 	if cfg.Environment == "production" && len(cfg.TrustedProxies) == 0 {
 		return Config{}, fmt.Errorf("TRUSTED_PROXIES is required in production")

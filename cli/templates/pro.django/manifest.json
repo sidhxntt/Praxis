@@ -3,15 +3,24 @@
   "overlays": [
     { "scope": "root", "source": "files/common", "proStack": "python-django" }
   ],
+  "patches": [
+    {
+      "scope": "root",
+      "file": "README.md",
+      "find": "<!-- @praxis:readme-local -->",
+      "replace": "## Run the API outside Docker\n\n```sh\npdm install\ndocker compose up -d --wait postgres\npdm run python manage.py migrate\npdm run python manage.py runserver\n```\n\nThe development settings connect to `localhost:5432` with the local Compose credentials, so only the database runs in Docker. Tests use the same PostgreSQL with the production connection pool: run `pdm run pytest` while the database is up.\n\n<!-- @praxis:readme-local -->",
+      "proStack": "python-django"
+    }
+  ],
   "env": [
     {
       "scope": "root",
       "proStack": "python-django",
       "keys": [
         "ALLOWED_HOSTS=localhost,127.0.0.1",
-        "DATABASE_HOST=postgres",
+        "DATABASE_HOST=localhost",
         "DATABASE_NAME=app",
-        "DATABASE_PASSWORD=app",
+        "DATABASE_PASSWORD=",
         "DATABASE_PORT=5432",
         "DATABASE_USER=app",
         "DJANGO_SECRET_KEY=",

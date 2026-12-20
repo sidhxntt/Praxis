@@ -1,0 +1,171 @@
+/**
+ * Project-name rules.
+ *
+ * The project name is written into several places that each have their own
+ * naming rules: the output directory, the npm package name, the Docker Compose
+ * project, the Python distribution name, Kubernetes namespaces and resource
+ * names, and Terraform-managed cloud resource names. One permissive regex used
+ * to gate all of them, so names such as `My_App.v2` composed fine and broke
+ * later. Each target now states its own rule, and only the targets that the
+ * selected configuration actually writes are enforced.
+ */
+
+export type NameTarget =
+  | "directory"
+  | "npm"
+  | "compose"
+  | "python"
+  | "kubernetes"
+  | "terraform";
+
+interface NameRule {
+  /** What the name is used as, for error messages. */
+  label: string;
+  /** Returns a reason when the name is invalid for this target. */
+  check(name: string): string | undefined;
+}
+
+/** Room left for suffixes such as `-blackbox-exporter` or `-production`. */
+export const MAX_INFRA_NAME_LENGTH = 40;
+
+const RULES: Record<NameTarget, NameRule> = {
+  directory: {
+    label: "the project directory",
+    check(name) {
+      if (name === "." || name === "..") return "it cannot be . or ..";
+      if (name.length > 214) return "it must be at most 214 characters";
+      if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(name)) {
+        return "use letters, digits, dots, hyphens and underscores, starting with a letter or digit";
+      }
+      return undefined;
+    },
+  },
+  npm: {
+    label: "the npm package name",
+    check(name) {
+      if (/[A-Z]/.test(name)) return "it must be lowercase";
+      if (!/^[a-z0-9][a-z0-9._-]*$/.test(name)) {
+        return "use lowercase letters, digits, dots, hyphens and underscores";
+      }
+      return undefined;
+    },
+  },
+  compose: {
+    label: "the Docker Compose project name",
+    check(name) {
+      if (/[A-Z]/.test(name)) return "it must be lowercase";
+      if (!/^[a-z0-9][a-z0-9_-]*$/.test(name)) {
+        return "use lowercase letters, digits, hyphens and underscores (no dots)";
+      }
+      return undefined;
+    },
+  },
+  python: {
+    label: "the Python package name",
+    check(name) {
+      if (!/^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$/.test(name)) {
+        return "it must start and end with a letter or digit";
+      }
+      return undefined;
+    },
+  },
+  kubernetes: {
+    label: "the Kubernetes namespace and resource names",
+    check: dnsLabel,
+  },
+  terraform: {
+    label: "the Terraform cloud resource names",
+    check: dnsLabel,
+  },
+};
+
+function dnsLabel(name: string): string | undefined {
+  if (/[A-Z]/.test(name)) return "it must be lowercase";
+  if (name.length > MAX_INFRA_NAME_LENGTH) {
+    return `it must be at most ${MAX_INFRA_NAME_LENGTH} characters`;
+  }
+  if (!/^[a-z]([a-z0-9-]*[a-z0-9])?$/.test(name)) {
+    return "use lowercase letters, digits and hyphens, starting with a letter and ending with a letter or digit";
+  }
+  return undefined;
+}
+
+export interface NameProblem {
+  target: NameTarget;
+  label: string;
+  reason: string;
+}
+
+/** The shape needed to know where a name will be written. */
+export interface NameTargetSource {
+  projectType?: string;
+  pro?: { stack?: string; resolvedCapabilities?: readonly string[] };
+}
+
+/** Targets the given configuration writes the project name into. */
+export function nameTargetsFor(config: NameTargetSource): NameTarget[] {
+  if (config.projectType === "pro-backend") {
+    const capabilities = config.pro?.resolvedCapabilities ?? [];
+    return [
+      "directory",
+      "compose",
+      ...(config.pro?.stack === "python-django" ? ["python" as const] : []),
+      ...(capabilities.includes("kubernetes") ? ["kubernetes" as const] : []),
+      ...(capabilities.includes("terraform") ? ["terraform" as const] : []),
+    ];
+  }
+  if (config.projectType === undefined) return ["directory"];
+  return ["directory", "npm"];
+}
+
+export function projectNameProblems(
+  name: string,
+  targets: readonly NameTarget[],
+): NameProblem[] {
+  const problems: NameProblem[] = [];
+  for (const target of targets) {
+    const reason = RULES[target].check(name);
+    if (reason) problems.push({ target, label: RULES[target].label, reason });
+  }
+  return problems;
+}
+
+/**
+ * A name that satisfies every target: lowercase letters, digits and hyphens,
+ * starting with a letter. Used as the suggestion in error messages.
+ */
+export function suggestProjectName(name: string): string {
+  let slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  if (!slug) return "my-app";
+  if (!/^[a-z]/.test(slug)) slug = `app-${slug}`;
+  slug = slug.slice(0, MAX_INFRA_NAME_LENGTH).replace(/-+$/g, "");
+  return slug;
+}
+
+/** A one-line explanation, or undefined when the name fits every target. */
+export function describeNameProblems(
+  name: unknown,
+  targets: readonly NameTarget[],
+): string | undefined {
+  if (typeof name !== "string" || name.length === 0) {
+    return "name must be a safe directory name: it is required";
+  }
+  const problems = projectNameProblems(name, targets);
+  if (problems.length === 0) return undefined;
+  const details = problems.map((problem) => `${problem.label}: ${problem.reason}`);
+  const prefix = problems.some((problem) => problem.target === "directory")
+    ? "name must be a safe directory name"
+    : `project name "${name}" cannot be used`;
+  return `${prefix} (${details.join("; ")}). Try "${suggestProjectName(name)}".`;
+}
+
+export function assertValidProjectName(
+  name: unknown,
+  targets: readonly NameTarget[],
+): void {
+  const message = describeNameProblems(name, targets);
+  if (message) throw new Error(message);
+}

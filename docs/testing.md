@@ -8,14 +8,14 @@ Praxis tests the generator at several boundaries because a passing TypeScript bu
 | --- | --- | --- |
 | CLI/parser | `cli/tests/cli/` | argument grammar, help, routing |
 | Config/workflow | `cli/tests/config/`, `cli/tests/workflow/` | validation, migrations, question order, Pro closure |
-| Composer | `cli/tests/composer/` | overlays, scopes, conflicts, tokens, atomic cleanup |
+| Composer | `cli/tests/composer/` | overlays, scopes, conflicts, tokens, atomic cleanup; one test per documented manifest rule (`rules.test.ts`); generated `.gitignore` checked with `git check-ignore` (`dotfiles.test.ts`) |
 | Standard generation | `matrix`, `frameworks`, `generate`, `lifecycle` tests | supported standard combinations and runtime lifecycle |
 | Pro generation | `pro*.test.ts` | stacks, capabilities, Compose, Kubernetes, Terraform, runtime contracts |
 | UI artifacts | `cli/tests/ui/` | catalog, nine adapters, previews, accessibility, responsiveness, visual structure |
 | Complete UI matrix | `uiMatrix.test.ts`, `ui:matrix` | all 18 templates plus starter across every React target |
 | Flow safety net | `flowSafety.test.ts` | lint, test, CI and Dependabot files in every Flow output; shadcn aliases; patched framework pins |
 | Flow output | `cli/scripts/flow/verify.mjs`, `flow-output.yml` | `npm audit` on every generated starter and backend; install, lint, test and build of each |
-| Packaging | `package.test.ts` | npm tarball contains runtime templates and excludes authoring sources |
+| Packaging | `package.test.ts` | npm tarball contains runtime templates, every project's `gitignore` and executable modes, and excludes authoring sources |
 | Website | `npm run build:web` | production Next.js build |
 | Documentation | `npm run docs:check` | resolvable links and renderable Wiki pages |
 
@@ -58,6 +58,17 @@ npm --workspace cli run ui:matrix -- --target astro-ts --install --build
 ```
 
 The matrix validates generated source with the generated project's actual framework toolchain; it is stronger evidence than string assertions alone.
+
+## Full composition matrix
+
+`cli/scripts/compose-matrix.mjs` composes, with the built CLI, every standard configuration with the starter UI (7,072 attempted; the invalid ones must be rejected by validation, not by the composer), every UI template on every React target, and a broad Pro set on both stacks: each capability alone, every pair, each capability with Terraform on all three clouds, all capabilities, and a seeded random sample. Each output is checked for a `.gitignore` that covers `.env`, a `.gitattributes`, valid `package.json` files, no unresolved tokens, no `Dockerfile.backend` in a frontend-only project and an executable `manage.py`.
+
+```bash
+npm --workspace cli run build
+node cli/scripts/compose-matrix.mjs            # add --pro-random 600 for a larger Pro sample
+```
+
+It exits non-zero on any failure. Run it after changing the composer or a manifest's patches, packages or environment keys.
 
 ## Pro evidence
 

@@ -61,7 +61,7 @@
   "env": [
     {
       "scope": "root",
-      "keys": ["ELASTICSEARCH_URL=http://elasticsearch:9200"],
+      "keys": ["ELASTICSEARCH_URL=http://localhost:9200"],
       "capability": "search"
     }
   ]

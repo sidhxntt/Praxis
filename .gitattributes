@@ -1,0 +1,22 @@
+# Check out text files with LF on every platform. Template patches anchor on
+# "\n", and a CRLF checkout (core.autocrlf=true on Windows) would otherwise
+# rewrite every template file the CLI composes from.
+* text=auto eol=lf
+
+# Binary assets shipped in templates and the site.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.avif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.mp3 binary
+*.mp4 binary
+*.webm binary
+*.wav binary
+*.pdf binary

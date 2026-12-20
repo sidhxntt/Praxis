@@ -33,6 +33,10 @@ Capabilities express outcomes, not vendor questionnaires. Stack-specific selecto
 | `realtime` | `redis-cache` |
 | `synthetic-monitoring` | `prometheus` |
 | `terraform` | Kubernetes, autoscaling, high availability, edge protection, database resilience, cloud secrets |
+| `autoscaling`, `high-availability`, `cloud-secrets` | `kubernetes` (their output is Kubernetes manifests) |
+| `edge-protection`, `database-resilience`, `disaster-recovery` | `terraform` → Kubernetes and the rest of the Terraform set (their output is cloud infrastructure) |
+
+Every capability must change the generated project; `cli/tests/generator/proStacks.test.ts` composes each capability with and without itself and fails if the output is identical. The interactive builder offers the Kubernetes reliability options (pre-ticked) only after Kubernetes is chosen, and multi-region disaster recovery only after Terraform is chosen.
 
 The exact implication graph and canonical order are in [`cli/src/config/pro.ts`](../cli/src/config/pro.ts). `resolvedCapabilities` is verified rather than trusted.
 
@@ -68,7 +72,7 @@ Capabilities can contribute application code, service configuration, infrastruct
 - authentication/authorization patch request middleware and domain code;
 - Redis, jobs, email, realtime, Kafka, search, and storage add clients plus local services;
 - Sentry, Prometheus, OpenTelemetry, ELK, and synthetic monitoring add instrumentation and operational services;
-- Nginx, autoscaling, high availability, edge protection, resilience, disaster recovery, and secrets primarily affect deployment/runtime artifacts;
+- Nginx adds a Compose/Kubernetes proxy; autoscaling, high availability, and cloud secrets add Kubernetes HPA, replicas/zone spread/PodDisruptionBudget, and an ExternalSecret; edge protection (cloud WAF, `edge.tf`), database resilience (zone-redundant PostgreSQL with 35-day point-in-time recovery), and disaster recovery (`disaster-recovery.tf` plus `docs/disaster-recovery.md`) add Terraform resources;
 - compliance audit, seed data, load testing, and feature flags add explicit operational tools or APIs.
 
 ## Honest boundary

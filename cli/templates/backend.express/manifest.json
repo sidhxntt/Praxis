@@ -3,6 +3,10 @@
   "overlays": [
     {
       "scope": "backend",
+      "source": "files/common"
+    },
+    {
+      "scope": "backend",
       "source": "files/typescript",
       "language": "typescript"
     },
@@ -11,15 +15,81 @@
       "source": "files/javascript",
       "language": "javascript"
     },
-    { "scope": "root", "source": "files/ci" }
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "next",
+      "language": "typescript",
+      "source": "files/frontend/next-typescript"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "next",
+      "language": "javascript",
+      "source": "files/frontend/next-javascript"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "vite",
+      "language": "typescript",
+      "source": "files/frontend/vite-typescript"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "vite",
+      "language": "javascript",
+      "source": "files/frontend/vite-javascript"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "vue",
+      "language": "typescript",
+      "source": "files/frontend/vite-typescript"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "vue",
+      "language": "javascript",
+      "source": "files/frontend/vite-javascript"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "astro",
+      "language": "typescript",
+      "source": "files/frontend/astro-typescript"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "astro",
+      "language": "javascript",
+      "source": "files/frontend/astro-javascript"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "angular",
+      "source": "files/frontend/angular"
+    },
+    {
+      "scope": "root",
+      "source": "files/ci"
+    }
   ],
   "packages": [
     {
-    "scope": "backend",
-    "dependencies": {
-      "dotenv": "^16.6.1",
-      "express": "^5.1.0"
-    }
+      "scope": "backend",
+      "dependencies": {
+        "cors": "^2.8.6",
+        "dotenv": "^16.6.1",
+        "express": "^5.1.0"
+      }
     },
     {
       "scope": "backend",
@@ -37,8 +107,96 @@
     {
       "scope": "backend",
       "language": "typescript",
-      "devDependencies": { "typescript-eslint": "8.75.0" }
+      "devDependencies": {
+        "typescript-eslint": "8.75.0"
+      }
     }
   ],
-  "env": [{ "scope": "backend", "keys": ["PORT"] }]
+  "env": [
+    {
+      "scope": "backend",
+      "keys": [
+        "PORT=4000"
+      ]
+    },
+    {
+      "scope": "backend",
+      "projectType": "backend",
+      "keys": [
+        "CORS_ORIGIN"
+      ]
+    },
+    {
+      "scope": "backend",
+      "projectType": "fullstack",
+      "framework": "next",
+      "keys": [
+        "CORS_ORIGIN=http://localhost:3000"
+      ]
+    },
+    {
+      "scope": "backend",
+      "projectType": "fullstack",
+      "framework": "vite",
+      "keys": [
+        "CORS_ORIGIN=http://localhost:5173"
+      ]
+    },
+    {
+      "scope": "backend",
+      "projectType": "fullstack",
+      "framework": "vue",
+      "keys": [
+        "CORS_ORIGIN=http://localhost:5173"
+      ]
+    },
+    {
+      "scope": "backend",
+      "projectType": "fullstack",
+      "framework": "astro",
+      "keys": [
+        "CORS_ORIGIN=http://localhost:4321"
+      ]
+    },
+    {
+      "scope": "backend",
+      "projectType": "fullstack",
+      "framework": "angular",
+      "keys": [
+        "CORS_ORIGIN=http://localhost:4200"
+      ]
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "next",
+      "keys": [
+        "NEXT_PUBLIC_API_URL=http://localhost:4000"
+      ]
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "vite",
+      "keys": [
+        "VITE_API_URL=http://localhost:4000"
+      ]
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "vue",
+      "keys": [
+        "VITE_API_URL=http://localhost:4000"
+      ]
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "astro",
+      "keys": [
+        "PUBLIC_API_URL=http://localhost:4000"
+      ]
+    }
+  ]
 }

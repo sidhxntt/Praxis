@@ -32,14 +32,14 @@ describe("Praxis Pro release matrix", () => {
     "composes minimal, recommended, and maximal %s projects without unresolved markers",
     async (stack) => {
       for (const capabilities of [[], recommendedProCapabilities, [...proCapabilities]] as ProCapability[][]) {
-        const destination = await generate(stack, capabilities, capabilities.includes("terraform") ? "aws" : undefined);
+        const destination = await generate(stack, capabilities, resolveProCapabilities(capabilities).includes("terraform") ? "aws" : undefined);
         const config = JSON.parse(await readFile(path.join(destination, "praxis.config.json"), "utf8"));
         expect(config.pro.resolvedCapabilities).toEqual(resolveProCapabilities(capabilities));
         const readme = await readFile(path.join(destination, "README.md"), "utf8");
         expect(readme).toContain(`Stack: \`${stack}\``);
         expect(readme).toContain("Explicitly selected:");
         expect(readme).toContain("Automatically implied:");
-        expect(readme).toContain("will not work correctly until its environment is configured");
+        expect(readme).toContain("Every effective capability writes code, configuration, or infrastructure");
         for (const file of ["docker-compose.yml", stack === "python-django" ? "pyproject.toml" : "go.mod"]) {
           expect(await readFile(path.join(destination, file), "utf8")).not.toMatch(/\{\{[^}]+\}\}/);
         }
@@ -49,7 +49,8 @@ describe("Praxis Pro release matrix", () => {
 
   it("has a resolvable adapter or dedicated infrastructure module for every capability", async () => {
     for (const capability of proCapabilities) {
-      const destination = await generate("go-gin", [capability], capability === "terraform" ? "aws" : undefined);
+      const terraform = resolveProCapabilities([capability]).includes("terraform");
+      const destination = await generate("go-gin", [capability], terraform ? "aws" : undefined);
       expect(JSON.parse(await readFile(path.join(destination, "praxis.config.json"), "utf8")).pro.resolvedCapabilities)
         .toContain(capability);
     }

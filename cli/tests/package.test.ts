@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { readdir } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -56,4 +57,52 @@ describe("published package contents", () => {
     expect(files.some((file) => file.startsWith("tests/"))).toBe(false);
     expect(files.some((file) => file.startsWith("scripts/"))).toBe(false);
   }, 30_000);
+
+  it("packs every project's ignore file and keeps executables executable", async () => {
+    const report = await packReport();
+    const files = new Map(report.files.map((file) => [file.path, file]));
+
+    // npm never packs a file named .gitignore; templates store it as
+    // "gitignore" and the composer renames it (F3).
+    for (const template of [
+      "frontend.next/files/common",
+      "frontend.vite/files/common",
+      "frontend.vue/files/common",
+      "frontend.astro/files/common",
+      "frontend.angular/files/common",
+      "backend.express/files/typescript",
+      "backend.express/files/javascript",
+      "base.workspace/files/common",
+      "pro.django/files/common",
+      "pro.gin/files/common",
+    ]) {
+      expect(files.has(`templates/${template}/gitignore`), template).toBe(true);
+    }
+    const sourceDotfiles = (await listFiles(path.resolve("templates")))
+      .filter((file) => [".gitignore", ".npmrc"].includes(path.basename(file)));
+    expect(sourceDotfiles, "dotfiles npm drops from the package").toEqual([]);
+
+    expect(files.get("templates/pro.django/files/common/manage.py")?.mode).toBe(0o755);
+  }, 30_000);
 });
+
+async function packReport(): Promise<{ files: Array<{ path: string; mode: number }> }> {
+  const { stdout } = await run("npm", [
+    "pack",
+    "--dry-run",
+    "--json",
+    "--cache",
+    path.join(os.tmpdir(), "praxis-ui-npm-cache"),
+  ], { cwd: path.resolve("."), maxBuffer: 20 * 1024 * 1024 });
+  return (JSON.parse(stdout) as Array<{ files: Array<{ path: string; mode: number }> }>)[0];
+}
+
+async function listFiles(directory: string): Promise<string[]> {
+  const entries = await readdir(directory, { withFileTypes: true });
+  const nested = await Promise.all(entries.map((entry) => {
+    const file = path.join(directory, entry.name);
+    if (entry.name === "node_modules") return [];
+    return entry.isDirectory() ? listFiles(file) : [file];
+  }));
+  return nested.flat();
+}
