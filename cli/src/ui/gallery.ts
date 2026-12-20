@@ -206,20 +206,17 @@ async function handleRequest(
       }
       return send(response, 404, "Not found");
     }
-    // The heroes' self-hosted fonts, from the template that ships them.
+    // The heroes' self-hosted fonts, from the store every hero copies its families from.
     const font = pathname.match(/^\/fonts\/([a-z0-9-]+)\/([a-z0-9-]+\.woff2)$/);
     if (font) {
-      for (const id of UI_STYLE_IDS) {
-        try {
-          const bytes = await readFile(path.join(templatesRoot, `ui.${id}`, "files", "shared", "public", "fonts", font[1], font[2]));
-          response.setHeader("content-type", "font/woff2");
-          response.setHeader("cache-control", "public, max-age=31536000, immutable");
-          return send(response, 200, bytes);
-        } catch {
-          // not this template's font
-        }
+      try {
+        const bytes = await readFile(path.join(templatesRoot, "ui.catalog", "fonts", font[1], font[2]));
+        response.setHeader("content-type", "font/woff2");
+        response.setHeader("cache-control", "public, max-age=31536000, immutable");
+        return send(response, 200, bytes);
+      } catch {
+        return send(response, 404, "Not found");
       }
-      return send(response, 404, "Not found");
     }
     const preview = pathname.match(/^\/previews\/([a-z0-9-]+)-(thumbnail|desktop|mobile)\.webp$/);
     if (preview && isUiStyleId(preview[1])) {

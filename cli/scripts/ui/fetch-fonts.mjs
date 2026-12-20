@@ -4,8 +4,10 @@
 // package and version each family comes from. This script downloads those
 // exact package versions from the npm registry and copies the latin and
 // latin-ext WOFF2 files, with the family's licence, into
-// templates/ui.<id>/files/shared/public/fonts/<family>/, which generated
-// projects serve from /fonts/. Existing files are kept unless you pass --force.
+// templates/ui.catalog/fonts/<family>/, once per family however many heroes use
+// it. Each hero's manifest copies its families from there into the project's
+// public/fonts/, which it serves from /fonts/. Existing files are kept unless
+// you pass --force.
 //
 //   node scripts/ui/fetch-fonts.mjs            all templates
 //   node scripts/ui/fetch-fonts.mjs ora sora   some templates
@@ -15,7 +17,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
-import { fontFiles, licenceText, loadFontRegistry, templateFonts } from "./design.mjs";
+import { FONT_STORE, fontFiles, licenceText, loadFontRegistry, templateFonts } from "./design.mjs";
 
 const run = promisify(execFile);
 const cliRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -38,7 +40,7 @@ try {
     const template = JSON.parse(await readFile(path.join(templatesRoot, name, "template.json"), "utf8"));
     for (const font of templateFonts(template, registry)) {
       const entry = registry[font.family];
-      const target = path.join(templatesRoot, name, "files", "shared", "public", "fonts", entry.slug);
+      const target = path.join(templatesRoot, FONT_STORE, entry.slug);
       await mkdir(target, { recursive: true });
       for (const file of fontFiles(font, entry)) {
         const destination = path.join(target, file);

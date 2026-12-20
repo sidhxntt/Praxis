@@ -118,6 +118,45 @@ describe("generateProject", () => {
     expect(await readdir(root)).toEqual([]);
   });
 
+  it("refuses Yarn 2 and later before writing anything", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "praxis-generate-"));
+    roots.push(root);
+    const config = validateConfig({ ...quickConfig("berry-app"), packageManager: "yarn" });
+    const runCommand = vi.fn(async () => undefined);
+    const readToolVersion = vi.fn(() => "4.5.1");
+
+    await expect(generateProject(config, {
+      cwd: root,
+      runCommand,
+      findExecutable: (name) => `/usr/bin/${name}`,
+      readToolVersion,
+    })).rejects.toThrow(/Nothing was generated[\s\S]*Yarn 1 \(classic\)[\s\S]*reports 4\.5\.1[\s\S]*--pm npm, pnpm or bun[\s\S]*--no-install/);
+    expect(readToolVersion).toHaveBeenCalledWith("yarn");
+    expect(runCommand).not.toHaveBeenCalled();
+    expect(await readdir(root)).toEqual([]);
+  });
+
+  it("generates with Yarn 1, and does not ask for Yarn's version when it does not install", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "praxis-generate-"));
+    roots.push(root);
+    const runCommand = vi.fn(async () => undefined);
+    await generateProject(validateConfig({ ...quickConfig("classic-app"), packageManager: "yarn" }), {
+      cwd: root,
+      runCommand,
+      findExecutable: (name) => `/usr/bin/${name}`,
+      readToolVersion: () => "1.22.22",
+    });
+    expect(runCommand).toHaveBeenCalledWith("yarn", [], path.join(root, "classic-app"));
+
+    const readToolVersion = vi.fn(() => "4.5.1");
+    await generateProject(validateConfig({
+      ...quickConfig("no-install-app"),
+      packageManager: "yarn",
+      installDependencies: false,
+    }), { cwd: root, runCommand, findExecutable: (name) => `/usr/bin/${name}`, readToolVersion });
+    expect(readToolVersion).not.toHaveBeenCalled();
+  });
+
   it("skips git init inside an existing repository", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "praxis-generate-"));
     roots.push(root);

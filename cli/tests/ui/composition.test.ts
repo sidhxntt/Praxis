@@ -1,10 +1,11 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { composeProject } from "../../src/composer/compose";
 import { resolveModules } from "../../src/config/resolver";
 import { LegacyPraxisConfig, quickConfig } from "../../src/config/schema";
+import { UI_STYLE_IDS } from "../../src/ui/catalog";
 // @ts-expect-error The authoring script is plain ESM without type declarations.
 import { parseBrief, stripTypes } from "../../scripts/ui/add-template.mjs";
 
@@ -87,6 +88,37 @@ describe("selected UI composition", () => {
       .toContain("export default function OraCall");
     await expect(readFile(path.join(destination, "DESIGN.md"), "utf8"))
       .rejects.toThrow();
+  });
+
+  it.each(UI_STYLE_IDS)("ships exactly the %s hero's fonts, from the shared font store", async (style) => {
+    const config = quickConfig(`fonts-${style}`);
+    config.projectType = "frontend";
+    config.backend = undefined;
+    config.deployment = [];
+    config.frontend!.ui = { mode: "template", style };
+
+    const destination = await scaffold(config);
+    const sources = [await readFile(path.join(destination, "app/theme.css"), "utf8")];
+    for (const file of await readdir(path.join(destination, "components"))) {
+      if (file.endsWith(".tsx")) sources.push(await readFile(path.join(destination, "components", file), "utf8"));
+    }
+    const declared = new Set(sources.flatMap((source) =>
+      [...source.matchAll(/url\("\/fonts\/([^"]+)"\)/g)].map((match) => match[1])));
+    expect(declared.size, style).toBeGreaterThan(0);
+
+    const shipped: string[] = [];
+    for (const family of await readdir(path.join(destination, "public/fonts"))) {
+      for (const file of await readdir(path.join(destination, "public/fonts", family))) {
+        shipped.push(`${family}/${file}`);
+        if (file === "LICENSE.txt") continue;
+        expect(await readFile(path.join(destination, "public/fonts", family, file)))
+          .toEqual(await readFile(path.resolve("templates/ui.catalog/fonts", family, file)));
+      }
+    }
+    const families = [...new Set([...declared].map((url) => url.split("/")[0]))];
+    expect(shipped.filter((file) => !file.endsWith("/LICENSE.txt")).sort()).toEqual([...declared].sort());
+    expect(shipped.filter((file) => file.endsWith("/LICENSE.txt")).sort())
+      .toEqual(families.map((family) => `${family}/LICENSE.txt`).sort());
   });
 
   it("gives the plain Tailwind and shadcn starter a design foundation", async () => {

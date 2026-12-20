@@ -6,7 +6,7 @@ import { resolveModules } from "../config/resolver";
 import { praxisVersion, toConfigRecord } from "../config/record";
 import { writeAgentDocs } from "../agentDocs";
 import { PackageManager, PraxisConfig, validateConfig } from "../config/schema";
-import { findExecutable, findGitRoot, TOOL_HINTS } from "./environment";
+import { findExecutable, findGitRoot, readToolVersion, TOOL_HINTS, unsupportedYarn } from "./environment";
 import { SignalTarget, withStagingCleanup } from "./staging";
 
 export interface GenerateOptions {
@@ -21,6 +21,12 @@ export interface GenerateOptions {
    * responsible for its own commands.
    */
   findExecutable?: (name: string) => string | undefined;
+  /**
+   * Reads a tool's version (`<name> --version`) before composing, to refuse
+   * Yarn 2 and later. Defaults like findExecutable: it runs the tool, except
+   * when a custom runCommand is given and this is not.
+   */
+  readToolVersion?: (name: string) => string | undefined;
   /** Receives notes about the run, such as a skipped git init. */
   onNote?: (message: string) => void;
   /** Version recorded in praxis.config.json. Defaults to the running CLI's. */
@@ -90,6 +96,12 @@ export async function generateProject(
   const lookup = options.findExecutable
     ?? (options.runCommand ? undefined : (name: string) => findExecutable(name));
   if (lookup) assertToolsAvailable(steps, lookup);
+  const readVersion = options.readToolVersion
+    ?? (options.runCommand ? undefined : (name: string) => readToolVersion(name, cwd));
+  if (readVersion && steps.some((step) => step.command === "yarn")) {
+    const reason = unsupportedYarn(readVersion("yarn"));
+    if (reason) throw new Error(`Nothing was generated. ${reason}`);
+  }
 
   const templatesRoot =
     options.templatesRoot ?? path.resolve(__dirname, "../../templates");

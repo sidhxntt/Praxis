@@ -45,7 +45,7 @@ Scope keeps the same module portable between standalone and fullstack layouts. A
 
 ## Overlays
 
-An overlay copies a module-local directory into its resolved output scope. Paths are confined; absolute paths and traversal outside the module/output are rejected. By default, copying over an existing file is an error. `replace: true` makes replacement explicit—used by UI styles to replace a framework starter page.
+An overlay copies a directory (`source`, relative to the module) into its resolved output scope, or into `target`, a subfolder of that scope. `source` may name a folder elsewhere in the templates tree so that files several modules ship are stored once: each UI hero copies its font families from `../ui.catalog/fonts/<family>` with `target: "public/fonts/<family>"`. Paths are confined; a `source` outside the templates root, a `target` outside the output scope and absolute paths are rejected. By default, copying over an existing file is an error. `replace: true` makes replacement explicit—used by UI styles to replace a framework starter page.
 
 Tokens such as `{{projectName}}` are replaced in text file contents and in file and directory names during copy.
 
@@ -69,6 +69,8 @@ Contributions merge `dependencies`, `devDependencies`, and `scripts` into the `p
 - A `package.json` in the scope that does not parse, or is not a JSON object, fails composition instead of being replaced.
 - Every version a Flow template writes is exact (`5.3.0`, never `^5.3.0`); `tests/generator/packageManagers.test.ts` fails on a range. The same Praxis version and the same `praxis.config.json` therefore always write the same dependency list, and the lockfile from the project's first install pins the transitive tree. The generated README says to commit it.
 - In a fullstack workspace each member `package.json` starts with `name` and `version` (`0.1.0`); Yarn 1 skips a workspace without a version.
+- Yarn means Yarn 1 (classic). Yarn 2 and later install with Plug'n'Play, write another lockfile format and replace `--frozen-lockfile` with `--immutable`, so the workspace, Dockerfiles and CI would not work with them. Generation reads `yarn --version` before writing anything and stops on 2 or later with a way forward (install Yarn 1, pick npm, pnpm or Bun, or pass `--no-install`); `--dry-run` reports the same as a warning.
+- Generated CI and Docker images install with a frozen lockfile (`npm ci`, `pnpm install --frozen-lockfile`, `yarn install --frozen-lockfile`, `bun install --frozen-lockfile`). Generation's own install writes the lockfile; a project made with `--no-install` gets one from its first install. CI checks that the lockfile is committed and fails with an annotation that names it and the command that writes it; the Docker builds stop with the same message. The composer's `lockfile`, `installFrozen` and `install{Backend,Frontend}[Production]` tokens hold the per-package-manager file and commands.
 
 ### Install policy: `overrides` and `allowBuilds`
 

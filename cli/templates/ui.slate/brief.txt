@@ -438,8 +438,7 @@ export default function Slate({
               ))}
             </span>
             <span className="slt-name">
-              <b>{brand}</b>
-              <em>architects</em>
+              <b>{brand}</b> <em>architects</em>
             </span>
           </a>
           <div className="slt-right">

@@ -754,7 +754,7 @@ const css = `
 .frw-alert-in > *:nth-child(4) { animation-delay: .13s; }
 @keyframes frw-in { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
 .frw-alert-k { display: flex; align-items: center; gap: 6px; font-family: "Geist Mono", ui-monospace, Menlo, monospace; font-size: 10px; letter-spacing: .09em; text-transform: uppercase; color: #2c3312; }
-.frw-alert-k em { margin-left: auto; font-style: normal; letter-spacing: 0; text-transform: none; font-size: 10px; color: #6b6f5e; padding: 2px 6px; border-radius: 5px; background: #f1f2ea; }
+.frw-alert-k em { margin-left: auto; font-style: normal; letter-spacing: 0; text-transform: none; font-size: 10px; color: #5f6355; padding: 2px 6px; border-radius: 5px; background: #f1f2ea; }
 .frw-alert-t { margin-top: 10px !important; display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 500; letter-spacing: -.02em; }
 .frw-alert-t i { width: 9px; height: 9px; border-radius: 3px; flex: none; }
 .frw-alert-f { margin-top: 4px !important; font-size: 13px; line-height: 1.35; color: #5b5f4f; min-height: 35px; }
@@ -791,23 +791,23 @@ const css = `
 .frw-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .frw-head { padding: 14px 14px 12px; border-bottom: 1px solid #eeefe6; }
 .frw-title { font-size: 14.5px; font-weight: 500; letter-spacing: -.015em; }
-.frw-sub { font-size: 11.5px; color: #8b8e7e; margin-top: 1px !important; }
+.frw-sub { font-size: 11.5px; color: #6c6f62; margin-top: 1px !important; }
 .frw-chips { margin-top: 11px !important; display: flex; gap: 5px; }
-.frw-chips span { font-family: "Geist Mono", ui-monospace, Menlo, monospace; font-size: 9.5px; letter-spacing: .09em; text-transform: uppercase; padding: 4px 7px; border-radius: 5px; background: #f4f4ee; color: #7a7d6d; }
+.frw-chips span { font-family: "Geist Mono", ui-monospace, Menlo, monospace; font-size: 9.5px; letter-spacing: .09em; text-transform: uppercase; padding: 4px 7px; border-radius: 5px; background: #f4f4ee; color: #676a5c; }
 .frw-chips span[data-on="true"] { background: var(--frw-accent); color: #2c3312; }
-.frw-date { margin-top: 10px !important; display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #8b8e7e; }
+.frw-date { margin-top: 10px !important; display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #6c6f62; }
 .frw-date b { font-weight: 500; color: #33381f; font-variant-numeric: tabular-nums; }
 .frw-soil { padding: 12px 14px 10px; border-bottom: 1px solid #eeefe6; }
 .frw-soil-h { display: flex; align-items: flex-start; justify-content: space-between; font-size: 13px; font-weight: 500; letter-spacing: -.01em; }
-.frw-soil-h small { display: block; font-size: 11px; font-weight: 400; color: #8b8e7e; margin-top: 1px; }
+.frw-soil-h small { display: block; font-size: 11px; font-weight: 400; color: #6c6f62; margin-top: 1px; }
 .frw-soil-h strong { font-size: 22px; font-weight: 500; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1; }
-.frw-soil-h strong small { display: inline; font-size: 10.5px; color: #a5a898; letter-spacing: 0; margin-left: 2px; }
+.frw-soil-h strong small { display: inline; font-size: 10.5px; color: #74776b; letter-spacing: 0; margin-left: 2px; }
 .frw-radar { display: block; width: 100%; height: auto; margin-top: 2px; overflow: visible; }
 .frw-ring { fill: none; stroke: rgba(23,27,16,.11); stroke-width: .7; }
 .frw-then { fill: rgba(234,108,214,.20); stroke: #e56cd0; stroke-width: 1.1; stroke-linejoin: round; }
 .frw-now { fill: rgba(46,170,234,.22); stroke: #2aa5e6; stroke-width: 1.3; stroke-linejoin: round; }
 .frw-ax { font-size: 7.4px; fill: #a0a392; font-family: "Geist", system-ui, sans-serif; }
-.frw-legend { display: flex; gap: 14px; font-size: 10.5px; color: #7a7d6d; }
+.frw-legend { display: flex; gap: 14px; font-size: 10.5px; color: #676a5c; }
 .frw-legend span { display: inline-flex; align-items: center; gap: 5px; }
 .frw-legend i { width: 7px; height: 7px; border-radius: 2px; }
 .frw-lg-then { background: #e56cd0; }
@@ -816,17 +816,17 @@ const css = `
 .frw-th, .frw-root .frw-row { flex: none; }
 .frw-head, .frw-soil, .frw-foot { flex: none; }
 .frw-th, .frw-root .frw-row { display: grid; grid-template-columns: 1fr 34px 44px; align-items: center; padding: 0 6px; text-align: left; }
-.frw-th { height: 22px; font-family: "Geist Mono", ui-monospace, Menlo, monospace; font-size: 9px; letter-spacing: .09em; text-transform: uppercase; color: #a5a898; }
+.frw-th { height: 22px; font-family: "Geist Mono", ui-monospace, Menlo, monospace; font-size: 9px; letter-spacing: .09em; text-transform: uppercase; color: #74776b; }
 .frw-th span:nth-child(n+2), .frw-row span:nth-child(n+2) { text-align: right; font-variant-numeric: tabular-nums; }
 .frw-root .frw-row { height: 28px; border-radius: 7px; font-size: 12px; color: #4a4e3c; transition: background .35s, color .35s; }
 .frw-row span:first-child { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 .frw-row i { width: 8px; height: 8px; border-radius: 2.5px; flex: none; transition: scale .4s var(--frw-spring); }
-.frw-row span:nth-child(n+2) { font-family: "Geist Mono", ui-monospace, Menlo, monospace; font-size: 11px; color: #8b8e7e; }
+.frw-row span:nth-child(n+2) { font-family: "Geist Mono", ui-monospace, Menlo, monospace; font-size: 11px; color: #6c6f62; }
 .frw-root .frw-row:hover { background: #f6f7f0; }
 .frw-root .frw-row[data-on="true"] { background: var(--frw-accent); color: #20260d; }
 .frw-row[data-on="true"] span:nth-child(n+2) { color: #3b4318; }
 .frw-row[data-on="true"] i { scale: 1.25; }
-.frw-foot { margin-top: auto !important; padding: 11px 14px 13px; border-top: 1px solid #eeefe6; display: flex; justify-content: space-between; font-size: 11.5px; color: #8b8e7e; }
+.frw-foot { margin-top: auto !important; padding: 11px 14px 13px; border-top: 1px solid #eeefe6; display: flex; justify-content: space-between; font-size: 11.5px; color: #6c6f62; }
 .frw-foot b { font-weight: 500; color: #33381f; font-variant-numeric: tabular-nums; }
 
 @keyframes frw-up { from { opacity: 0; translate: 0 14px; } to { opacity: 1; translate: 0 0; } }
@@ -962,7 +962,7 @@ White, radius 16, 248px wide, padding 14px, a deep soft shadow. Mono header "FIE
 ## Type and colour
 
 - Geist 400/500/600 for everything read; Geist Mono 400/500, uppercase with tracking .08–.1em, for tags, chips, keys and buttons. No serif.
-- Cream #f1efe2, ink #171b10, dark olive #2f3a1c (buttons, mark), lime #e4f36a (tag, lit row, the line of light, the done state), muted text #6b6f5e and #8b8e7e, hairlines #eeefe6, white for everything that floats. The six sensor colours and the chart's pink and blue are the only other colours.
+- Cream #f1efe2, ink #171b10, dark olive #2f3a1c (buttons, mark), lime #e4f36a (tag, lit row, the line of light, the done state), muted text #6b6f5e and #6c6f62, hairlines #eeefe6, white for everything that floats. The six sensor colours and the chart's pink and blue are the only other colours.
 
 ## Motion (one idea: the survey)
 

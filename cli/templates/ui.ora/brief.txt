@@ -803,6 +803,8 @@ const css = `
 .orc-h {
   margin: 0;
   font-weight: 500;
+  /* each line is one line by design; a wider fallback font must not wrap it before the web font arrives */
+  white-space: nowrap;
   transition: opacity .5s ease;
 }
 .orc-live .orc-h { opacity: 0; }

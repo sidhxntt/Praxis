@@ -1,0 +1,49 @@
+# Builds the {{projectName}} API with {{packageManager}}, generates the Prisma
+# client and runs the compiled server. Development dependencies stay in the
+# image so the Prisma CLI can apply the schema when the container starts.
+#
+# The build context is the repository root (see docker-compose.yml): the
+# workspace's lockfile and install policy live there, so the image installs
+# the same dependency tree as your machine. Build it on its own with
+#   docker build -f backend/Dockerfile.backend .
+
+FROM node:22-alpine AS base
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+ARG PACKAGE_MANAGER={{packageManager}}
+# Prisma's query engine needs OpenSSL, which the Alpine image leaves out.
+# npm ships with Node; pnpm and Yarn come from Corepack; Bun is installed from npm.
+RUN apk add --no-cache openssl \
+  && case "$PACKAGE_MANAGER" in npm) ;; bun) npm install -g bun@1 ;; *) corepack enable ;; esac
+WORKDIR /app
+# Package binaries such as prisma run by name, here and in docker-compose.yml,
+# wherever the package manager linked them.
+ENV PATH=/app/backend/node_modules/.bin:/app/node_modules/.bin:$PATH
+
+FROM base AS build
+# The root manifest, the lockfile and pnpm-workspace.yaml (workspace list,
+# build-script approvals and overrides), plus every workspace's package.json:
+# the lockfile describes all of them. Registry credentials (.npmrc) are left
+# out so they never land in an image layer.
+COPY package.json {{lockfile}}* pnpm-workspace.yaml* ./
+COPY backend/package.json ./backend/
+COPY frontend/package.json ./frontend/
+# The schema is needed before install: postinstall runs prisma generate.
+COPY backend/prisma ./backend/prisma
+# Installs what the lockfile pins for the backend (Yarn 1 has no filtered
+# install and installs every workspace); stops with a clear message when the
+# lockfile was never committed.
+RUN test -f {{lockfile}} || { echo "{{lockfile}} is missing: run \"{{packageManager}} install\" at the repository root and commit it. The image installs exactly what the lockfile pins." >&2; exit 1; }
+# The download cache is a BuildKit cache mount: it speeds up rebuilds and
+# stays out of the image.
+RUN {{installCache}} {{installBackend}}
+COPY backend ./backend
+WORKDIR /app/backend
+RUN prisma generate && {{packageManager}} run build
+
+FROM base AS runtime
+ENV NODE_ENV=production
+COPY --from=build --chown=node:node /app ./
+WORKDIR /app/backend
+USER node
+EXPOSE 4000
+CMD ["node", "dist/server.js"]

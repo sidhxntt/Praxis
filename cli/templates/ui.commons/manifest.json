@@ -33,6 +33,11 @@
       "framework": "vite",
       "language": "javascript",
       "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/fonts/figtree",
+      "target": "public/fonts/figtree"
     }
   ]
 }

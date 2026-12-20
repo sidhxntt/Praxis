@@ -199,7 +199,7 @@ export function dependencyNotes(packageManager: PackageManager, policy: InstallP
   const lines = [
     "## Dependencies",
     "",
-    `Every direct dependency in \`package.json\` is pinned to an exact version, so the same Praxis version and the same \`praxis.config.json\` always write the same dependency list. Your first \`${packageManager} install\` writes \`${lockfile}\`, which pins every transitive dependency as well: commit it, and later installs reproduce the same tree (\`${installFrozen(packageManager)}\` fails instead of changing it). Dependabot (\`.github/dependabot.yml\`) proposes pin updates weekly.`,
+    `Every direct dependency in \`package.json\` is pinned to an exact version, so the same Praxis version and the same \`praxis.config.json\` always write the same dependency list. Your first \`${packageManager} install\` writes \`${lockfile}\`, which pins every transitive dependency as well: commit it, and later installs reproduce the same tree (\`${installFrozen(packageManager)}\` fails instead of changing it). CI and the Docker images install with \`${installFrozen(packageManager)}\`, so they stop with a clear message until \`${lockfile}\` is committed. Dependabot (\`.github/dependabot.yml\`) proposes pin updates weekly.`,
   ];
   const overrides = Object.keys(policy.overrides);
   if (overrides.length > 0) {
@@ -227,12 +227,58 @@ export function dependencyNotes(packageManager: PackageManager, policy: InstallP
   return `${lines.join("\n")}\n`;
 }
 
-function installFrozen(packageManager: PackageManager): string {
+/** The lockfile this package manager writes at the install root. */
+export function lockfileName(packageManager: PackageManager): string {
+  return LOCKFILES[packageManager];
+}
+
+export interface FrozenInstallOptions {
+  /** Install production dependencies only. */
+  production?: boolean;
+  /**
+   * The workspace folder ("backend" or "frontend") to install for, from the
+   * workspace root. Yarn 1 has no filtered install, so it installs every
+   * workspace; the others install the named package and what it depends on.
+   */
+  workspace?: string;
+}
+
+/**
+ * The BuildKit cache mount for this package manager's download cache, used on
+ * every install in a generated Dockerfile. The cache speeds up rebuilds and,
+ * because it is mounted rather than written to a layer, never ends up in the
+ * image. Yarn 1's cache is not safe for concurrent writers, so its builds take
+ * turns.
+ */
+export function dockerInstallCache(packageManager: PackageManager): string {
   switch (packageManager) {
-    case "npm": return "npm ci";
-    case "pnpm": return "pnpm install --frozen-lockfile";
-    case "yarn": return "yarn install --frozen-lockfile";
-    case "bun": return "bun install --frozen-lockfile";
+    case "npm": return "--mount=type=cache,target=/root/.npm";
+    // pnpm 10 keeps its store under ~/.local/share/pnpm; later releases also
+    // write package data under ~/.cache/pnpm.
+    case "pnpm": return "--mount=type=cache,target=/root/.local/share/pnpm --mount=type=cache,target=/root/.cache/pnpm";
+    case "yarn": return "--mount=type=cache,target=/usr/local/share/.cache/yarn,sharing=locked";
+    case "bun": return "--mount=type=cache,target=/root/.bun/install/cache";
+  }
+}
+
+/**
+ * The install command that reproduces the lockfile and fails instead of
+ * changing it: what CI and the Docker images run.
+ */
+export function installFrozen(packageManager: PackageManager, options: FrozenInstallOptions = {}): string {
+  const { production = false, workspace } = options;
+  switch (packageManager) {
+    case "npm":
+      return ["npm ci", production ? "--omit=dev" : "", workspace ? `--workspace ${workspace}` : ""]
+        .filter(Boolean).join(" ");
+    case "pnpm":
+      return ["pnpm install --frozen-lockfile", production ? "--prod" : "", workspace ? `--filter ./${workspace}` : ""]
+        .filter(Boolean).join(" ");
+    case "yarn":
+      return ["yarn install --frozen-lockfile", production ? "--production" : ""].filter(Boolean).join(" ");
+    case "bun":
+      return ["bun install --frozen-lockfile", production ? "--production" : "", workspace ? `--filter ./${workspace}` : ""]
+        .filter(Boolean).join(" ");
   }
 }
 

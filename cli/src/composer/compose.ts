@@ -18,6 +18,7 @@ import {
   EnvironmentContribution,
   ManifestSelector,
   OutputScope,
+  OverlayDefinition,
   PackageContribution,
   PatchDefinition,
   TemplateManifest,
@@ -26,7 +27,10 @@ import { applyDeploymentVariables } from "./deploymentVariables";
 import {
   dependabotEcosystem,
   dependencyNotes,
+  dockerInstallCache,
   InstallPolicy,
+  installFrozen,
+  lockfileName,
   mergeInstallPolicy,
   validateInstallPolicy,
   writeInstallPolicy,
@@ -63,10 +67,10 @@ export async function composeProject(
     for (const manifest of manifests) {
       for (const overlay of manifest.overlays ?? []) {
         if (!selectorMatches(overlay, config)) continue;
-        const output = outputDirectory(staging, overlay.scope, config);
-        if (output === undefined) continue;
-        const moduleRoot = path.resolve(options.templatesRoot, manifest.id);
-        const source = confinedPath(moduleRoot, overlay.source, "overlay source");
+        const scopeOutput = outputDirectory(staging, overlay.scope, config);
+        if (scopeOutput === undefined) continue;
+        const source = overlaySource(options.templatesRoot, manifest.id, overlay);
+        const output = confinedPath(scopeOutput, overlay.target ?? ".", "overlay output");
         await copyOverlay(source, output, config, staging, overlay.replace === true);
       }
       for (const patch of manifest.patches ?? []) {
@@ -299,6 +303,11 @@ function validateManifest(manifest: TemplateManifest): void {
   for (const contribution of manifest.packages ?? []) {
     validateInstallPolicy(manifest.id, contribution);
   }
+  for (const overlay of manifest.overlays ?? []) {
+    if (typeof overlay.source !== "string" || (overlay.target !== undefined && typeof overlay.target !== "string")) {
+      throw new Error(`${manifest.id}: an overlay needs a string "source" and an optional string "target"`);
+    }
+  }
   for (const patch of manifest.patches ?? []) {
     if (
       typeof patch.file !== "string"
@@ -308,6 +317,16 @@ function validateManifest(manifest: TemplateManifest): void {
       throw new Error(`${manifest.id}: a patch needs string "file", "find" and "replace" fields`);
     }
   }
+}
+
+/**
+ * An overlay's source folder. It is read relative to its own module, and may
+ * reach a sibling folder in the templates tree (`../ui.catalog/fonts/inter-tight`)
+ * so that files several modules ship, such as a font family, are stored once.
+ * It never leaves the templates root.
+ */
+function overlaySource(templatesRoot: string, moduleId: string, overlay: OverlayDefinition): string {
+  return confinedPath(templatesRoot, path.join(moduleId, overlay.source), "overlay source");
 }
 
 function confinedPath(root: string, candidate: string, label: string): string {
@@ -434,11 +453,34 @@ function replaceTokens(contents: string, config: PraxisConfig): string {
     impliedCapabilities:
       resolvedCapabilities.filter((capability) => !requestedCapabilities.includes(capability)).join(", ") || "none",
     resolvedCapabilities: resolvedCapabilities.join(", ") || "none",
+    ...packageManagerTokens(config),
   };
   return Object.entries(tokens).reduce(
     (result, [name, value]) => result.split(`{{${name}}}`).join(value),
     contents,
   );
+}
+
+/**
+ * The lockfile and the frozen install commands that CI and the Docker images
+ * run. A full-stack image builds from the workspace root and installs only the
+ * package it ships; a single-package project installs at its root.
+ */
+function packageManagerTokens(config: PraxisConfig): Record<string, string> {
+  if (config.projectType === "pro-backend") return {};
+  const packageManager = config.packageManager;
+  const workspace = (name: "backend" | "frontend") =>
+    config.projectType === "fullstack" ? name : undefined;
+  return {
+    lockfile: lockfileName(packageManager),
+    installCache: dockerInstallCache(packageManager),
+    installFrozen: installFrozen(packageManager),
+    installFrozenProduction: installFrozen(packageManager, { production: true }),
+    installBackend: installFrozen(packageManager, { workspace: workspace("backend") }),
+    installBackendProduction: installFrozen(packageManager, { production: true, workspace: workspace("backend") }),
+    installFrontend: installFrozen(packageManager, { workspace: workspace("frontend") }),
+    installFrontendProduction: installFrozen(packageManager, { production: true, workspace: workspace("frontend") }),
+  };
 }
 
 interface OwnedPackageContribution {
@@ -720,12 +762,14 @@ export async function planProject(
   const ordered: PlannedContribution[] = [];
   const trailing: PlannedContribution[] = [];
   for (const manifest of manifests) {
-    const moduleRoot = path.resolve(options.templatesRoot, manifest.id);
     for (const [index, overlay] of (manifest.overlays ?? []).entries()) {
       if (!selectorMatches(overlay, config)) continue;
-      const prefix = scopePrefix(overlay.scope, config);
-      if (prefix === undefined) continue;
-      const source = confinedPath(moduleRoot, overlay.source, "overlay source");
+      const scope = scopePrefix(overlay.scope, config);
+      if (scope === undefined) continue;
+      const prefix = overlay.target === undefined
+        ? scope
+        : projectPath(scope, overlay.target, "overlay output");
+      const source = overlaySource(options.templatesRoot, manifest.id, overlay);
       for (const file of await listOverlayFiles(source, prefix, config)) {
         ordered.push({
           kind: "file",

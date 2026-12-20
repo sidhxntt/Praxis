@@ -988,11 +988,11 @@ const css = `
   animation: sra-fade .8s .5s cubic-bezier(.2,.8,.2,1) both;
 }
 .sra-rtop, .sra-rrow { display: flex; justify-content: space-between; align-items: baseline; overflow: hidden; }
-.sra-rtop { color: rgba(18,18,20,.55); }
+.sra-rtop { color: rgba(18,18,20,.62); }
 .sra-now { font-size: 11.5px; }
 .sra-rrow { margin-top: 4px; }
 .sra-rrow b { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
-.sra-fx { color: #1a8f4c; font-weight: 500; }
+.sra-fx { color: #188647; font-weight: 500; }
 .sra-roll { display: inline-block; animation: sra-roll .5s cubic-bezier(.2,.8,.2,1) both; }
 @keyframes sra-roll { from { transform: translateY(110%); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes sra-fade { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }

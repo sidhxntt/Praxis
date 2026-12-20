@@ -11,14 +11,21 @@ ARG PACKAGE_MANAGER={{packageManager}}
 RUN apk add --no-cache openssl \
   && case "$PACKAGE_MANAGER" in npm) ;; bun) npm install -g bun@1 ;; *) corepack enable ;; esac
 WORKDIR /app
-# Lockfiles and pnpm's build-script approvals are copied when present. Registry
-# credentials (.npmrc) are left out so they never land in an image layer.
-COPY package.json package-lock.json* pnpm-lock.yaml* pnpm-workspace.yaml* yarn.lock* bun.lock* bun.lockb* ./
+# Package binaries such as prisma run by name, here and in docker-compose.yml.
+ENV PATH=/app/node_modules/.bin:$PATH
+# The lockfile and pnpm's build-script approvals are copied when present.
+# Registry credentials (.npmrc) are left out so they never land in an image layer.
+COPY package.json {{lockfile}}* pnpm-workspace.yaml* ./
 # The schema is needed before install: postinstall runs prisma generate.
 COPY prisma ./prisma
-RUN {{packageManager}} install
+# Installs exactly what the lockfile pins; stops with a clear message when the
+# lockfile was never committed.
+RUN test -f {{lockfile}} || { echo "{{lockfile}} is missing: run \"{{packageManager}} install\" and commit it. The image installs exactly what the lockfile pins." >&2; exit 1; }
+# The download cache is a BuildKit cache mount: it speeds up rebuilds and
+# stays out of the image.
+RUN {{installCache}} {{installFrozen}}
 COPY . .
-RUN ./node_modules/.bin/prisma generate && chown -R node:node /app
+RUN prisma generate && chown -R node:node /app
 ENV NODE_ENV=production
 USER node
 EXPOSE 4000
