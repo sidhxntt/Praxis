@@ -26,6 +26,6 @@ praxiflow --config praxis.config.json
 praxiflow help
 ```
 
-Generated backend projects include `.env.example`; copy it to `.env` and configure every required value before starting the backend. Every generated project includes a README, and every generated frontend includes its selected `DESIGN.md`.
+Generated backend projects include `.env.example`; copy it to `.env` and configure every required value before starting the backend. Every generated project includes a README, a `.gitignore` that keeps `.env`, dependencies and build output out of Git, and a `.gitattributes` that keeps line endings LF; every generated frontend includes its selected `DESIGN.md`.
 
 Full documentation is available in the [Praxis repository](https://github.com/sidhxntt/Praxis) and [GitHub Wiki](https://github.com/sidhxntt/Praxis/wiki).

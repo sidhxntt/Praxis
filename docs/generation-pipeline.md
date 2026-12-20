@@ -82,9 +82,10 @@ The composer rejects an existing destination, creates a sibling temporary direct
 2. matching patches in module order;
 3. merged package contributions;
 4. merged environment keys;
-5. `praxis.config.json`.
+5. missing READMEs, the frontend `DESIGN.md` and a root `.gitattributes` (`* text=auto eol=lf`);
+6. `praxis.config.json`.
 
-It then renames staging to the final destination. On any error, staging is recursively removed. Because the temporary directory is beside the destination, the rename remains on the same filesystem and is atomic under normal filesystem semantics.
+It then sets the staging directory to mode `755` and renames it to the final destination. The rules each step enforces (conflicts, ambiguous anchors, binary detection, executable bits, dotfile renames, unselected scopes) are listed in [Manifest composition system](manifest-system.md). On any error, staging is recursively removed. Because the temporary directory is beside the destination, the rename remains on the same filesystem and is atomic under normal filesystem semantics.
 
 ## 6. Post-generation operations
 
@@ -98,6 +99,7 @@ Dependency installation and Git initialization occur after composition. Standard
 | Missing/invalid manifest | Staging removed; destination absent |
 | Overlay escapes module/output root | Staging removed; destination absent |
 | Patch anchor missing/ambiguous | Staging removed; destination absent |
+| Package or environment conflict, unparsable `package.json` | Staging removed; destination absent |
 | Existing destination | Rejected without modification |
 | Dependency installation fails | Composed destination remains; error returned |
 | Git initialization fails | Composed destination remains; error returned |
