@@ -17,16 +17,6 @@ variable "environment" {
   }
 }
 
-variable "domain_name" {
-  type        = string
-  default     = ""
-  description = "Optional application DNS name"
-  validation {
-    condition     = var.domain_name == "" || can(regex("^[a-z0-9.-]+$", var.domain_name))
-    error_message = "domain_name must be empty or a DNS name."
-  }
-}
-
 variable "monthly_budget_usd" {
   type    = number
   default = 500
