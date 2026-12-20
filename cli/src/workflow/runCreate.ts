@@ -34,6 +34,7 @@ import { showWelcome } from "./welcome";
 import { resolveUiStyle } from "../ui/resolveUi";
 import { supportsUiTemplates, UI_STYLES } from "../ui/catalog";
 import { applyAnswers, hasAnswers } from "../cli/answers";
+import { PRO_CAPABILITY_DETAILS, PRO_CAPABILITY_GROUPS } from "../cli/catalog";
 import { writeJson } from "../cli/output";
 import { createProject, CreateResult, planProject, PlanResult } from "../cli/project";
 
@@ -338,66 +339,26 @@ async function resolveProAnswers(
     ["python-django", "Python + Django/DRF"],
     ["go-gin", "Go + Gin"],
   ]);
-  const authentication = await selectCapabilities(
-    "Authentication and access",
-    [
-      ["jwt-auth", "JWT authentication"],
-      ["social-auth", "Social authentication"],
-      ["fine-grained-auth", "Fine-grained authorization"],
-    ],
-  );
-  const application = await selectCapabilities("Application services", [
-    ["redis-cache", "Redis caching"],
-    ["background-jobs", "Background jobs"],
-    ["scheduled-jobs", "Scheduled jobs"],
-    ["email-tasks", "Asynchronous email"],
-    ["object-storage", "Object storage"],
-    ["search", "Elasticsearch search"],
-    ["realtime", "Realtime WebSockets"],
-    ["kafka", "Kafka event streaming"],
-    ["feature-flags", "Feature flags"],
-    ["seed-data", "Development seed data"],
-  ]);
-  const observability = await selectCapabilities(
-    "Observability and operations",
-    [
-      ["sentry", "Sentry error monitoring"],
-      ["prometheus", "Prometheus metrics"],
-      ["opentelemetry", "OpenTelemetry tracing"],
-      ["elk", "ELK log aggregation"],
-      ["synthetic-monitoring", "Synthetic uptime checks"],
-      ["load-testing", "Load testing"],
-      ["compliance-audit", "Compliance audit controls"],
-    ],
-  );
-  const deployment = await selectCapabilities("Deployment and reliability", [
-    ["nginx", "Nginx reverse proxy"],
-    ["kubernetes", "Kubernetes"],
-    [
-      "terraform",
-      "Terraform managed cloud (adds Kubernetes, autoscaling, high availability, cloud secrets, edge protection, database resilience)",
-    ],
-  ]);
+  // The groups and their order are shared with `praxiflow options --json` and the website.
   // Reliability capabilities are offered only where they write something: Kubernetes ones once
   // Kubernetes is chosen, and cloud disaster recovery once Terraform is chosen.
-  const reliability = deployment.includes("terraform")
-    ? await selectCapabilities("Cloud reliability", [
-        ["disaster-recovery", "Multi-region disaster recovery (backup and image replication)"],
-      ])
-    : deployment.includes("kubernetes")
-      ? await selectCapabilities("Kubernetes reliability", [
-          ["autoscaling", "Autoscaling (HorizontalPodAutoscaler)"],
-          ["high-availability", "High availability (replicas, zone spread, disruption budget)"],
-          ["cloud-secrets", "Cloud secrets (External Secrets Operator)"],
-        ])
-      : [];
-  const capabilities = [
-    ...authentication,
-    ...application,
-    ...observability,
-    ...deployment,
-    ...reliability,
-  ];
+  const capabilities: ProCapability[] = [];
+  for (const group of PRO_CAPABILITY_GROUPS) {
+    const when = group.offeredWhen;
+    if (
+      when &&
+      (!capabilities.includes(when.selected) ||
+        (when.notSelected ?? []).some((capability) => capabilities.includes(capability)))
+    ) {
+      continue;
+    }
+    capabilities.push(
+      ...(await selectCapabilities(
+        group.question,
+        group.capabilities.map((capability) => [capability, capabilityPromptLabel(capability)]),
+      )),
+    );
+  }
   const cloud = capabilities.includes("terraform")
     ? await select<CloudProvider>("Terraform cloud", [
         ["aws", "AWS"],
@@ -521,6 +482,20 @@ async function select<T extends string>(
     options: options.map(([value, label]) => ({ value, label })),
   });
   return cancelled(result) as T;
+}
+
+/** Prompt labels that say more than the catalog label about what the capability writes. */
+const CAPABILITY_PROMPT_LABELS: Partial<Record<ProCapability, string>> = {
+  terraform:
+    "Terraform managed cloud (adds Kubernetes, autoscaling, high availability, cloud secrets, edge protection, database resilience)",
+  "disaster-recovery": "Multi-region disaster recovery (backup and image replication)",
+  autoscaling: "Autoscaling (HorizontalPodAutoscaler)",
+  "high-availability": "High availability (replicas, zone spread, disruption budget)",
+  "cloud-secrets": "Cloud secrets (External Secrets Operator)",
+};
+
+function capabilityPromptLabel(capability: ProCapability): string {
+  return CAPABILITY_PROMPT_LABELS[capability] ?? PRO_CAPABILITY_DETAILS[capability]?.[0] ?? capability;
 }
 
 async function selectCapabilities(

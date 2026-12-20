@@ -9,8 +9,15 @@ import {
   PACKAGE_MANAGERS,
   STYLINGS,
 } from "../config/schema";
-import { cloudProviders, proCapabilities, proStacks } from "../config/pro";
-import { UI_STYLES } from "../ui/catalog";
+import {
+  cloudProviders,
+  PRO_CAPABILITY_IMPLICATIONS,
+  ProCapability,
+  proCapabilities,
+  proStacks,
+  recommendedProCapabilities,
+} from "../config/pro";
+import { UI_STYLES, UI_TEMPLATE_FRAMEWORKS } from "../ui/catalog";
 
 /**
  * Every question the interactive builder asks, as data: the flag that answers
@@ -82,7 +89,7 @@ export const PRO_CAPABILITY_DETAILS: Record<string, [string, string]> = {
   "background-jobs": ["Background jobs", "A worker that runs slow work off the request path; adds Redis."],
   "scheduled-jobs": ["Scheduled jobs", "Cron-style recurring tasks; adds background jobs."],
   "email-tasks": ["Asynchronous email", "Send email from a background job; adds background jobs."],
-  "object-storage": ["Object storage", "S3-compatible file and image uploads (MinIO locally)."],
+  "object-storage": ["Object storage", "S3-compatible file and image uploads (Versity Gateway locally)."],
   search: ["Elasticsearch search", "Full-text search backed by Elasticsearch."],
   realtime: ["Realtime WebSockets", "Live updates over WebSockets; adds Redis."],
   kafka: ["Kafka event streaming", "Publish and consume events through Kafka."],
@@ -323,6 +330,104 @@ export const RULES: readonly string[] = [
   "The project name must be lowercase letters, digits and hyphens for most targets (npm, Docker Compose, Kubernetes); errors suggest a valid slug.",
 ];
 
+/**
+ * The Pro capability questions the interactive builder asks, in order. A group
+ * with `offeredWhen` is asked only when the earlier answers include `selected`
+ * and none of `notSelected`, so the reliability capabilities are offered only
+ * where they write something.
+ */
+export interface CapabilityGroup {
+  id: string;
+  question: string;
+  capabilities: readonly ProCapability[];
+  offeredWhen?: { selected: ProCapability; notSelected?: readonly ProCapability[] };
+}
+
+export const PRO_CAPABILITY_GROUPS: readonly CapabilityGroup[] = [
+  {
+    id: "authentication",
+    question: "Authentication and access",
+    capabilities: ["jwt-auth", "social-auth", "fine-grained-auth"],
+  },
+  {
+    id: "application",
+    question: "Application services",
+    capabilities: [
+      "redis-cache",
+      "background-jobs",
+      "scheduled-jobs",
+      "email-tasks",
+      "object-storage",
+      "search",
+      "realtime",
+      "kafka",
+      "feature-flags",
+      "seed-data",
+    ],
+  },
+  {
+    id: "observability",
+    question: "Observability and operations",
+    capabilities: [
+      "sentry",
+      "prometheus",
+      "opentelemetry",
+      "elk",
+      "synthetic-monitoring",
+      "load-testing",
+      "compliance-audit",
+    ],
+  },
+  {
+    id: "deployment",
+    question: "Deployment and reliability",
+    capabilities: ["nginx", "kubernetes", "terraform"],
+  },
+  {
+    id: "cloud-reliability",
+    question: "Cloud reliability",
+    capabilities: ["disaster-recovery"],
+    offeredWhen: { selected: "terraform" },
+  },
+  {
+    id: "kubernetes-reliability",
+    question: "Kubernetes reliability",
+    capabilities: ["autoscaling", "high-availability", "cloud-secrets"],
+    offeredWhen: { selected: "kubernetes", notSelected: ["terraform"] },
+  },
+];
+
+/** Pre-ticked only once Kubernetes or Terraform is chosen, because they write Kubernetes manifests. */
+export const CLUSTER_ONLY_RECOMMENDED: readonly ProCapability[] = [
+  "autoscaling",
+  "high-availability",
+  "cloud-secrets",
+];
+
+/**
+ * The combination rules in RULES, as data, for tools that ask the questions
+ * themselves: the website's questionnaire reads them from `praxiflow options
+ * --json`. cli/tests/cli/webQuestionnaire.test.ts checks them against the
+ * validator.
+ */
+export const CONSTRAINTS = {
+  /** Frameworks that require language "typescript". */
+  typescriptOnlyFrameworks: ["angular"],
+  /** Frameworks that offer the landing-page heroes (--ui <style>). */
+  heroFrameworks: UI_TEMPLATE_FRAMEWORKS,
+  /** Auth providers that require a database other than "none". */
+  authRequiresDatabase: ["self-hosted"],
+  /** Deployment targets and the part of the project each one needs. */
+  deployRequires: { vercel: "frontend", railway: "backend", render: "backend" },
+  /** The capability that requires --cloud; --cloud is rejected without it. */
+  cloudRequiredBy: "terraform",
+  /** Capabilities each capability adds directly; the closure applies them recursively. */
+  capabilityImplications: PRO_CAPABILITY_IMPLICATIONS,
+  /** What the builder pre-ticks; CLUSTER_ONLY_RECOMMENDED only with Kubernetes or Terraform. */
+  recommendedCapabilities: recommendedProCapabilities,
+  clusterOnlyRecommended: CLUSTER_ONLY_RECOMMENDED,
+} as const;
+
 export function questionFor(key: AnswerKey): Question {
   const question = QUESTIONS.find((item) => item.key === key);
   if (!question) throw new Error(`unknown question ${key}`);
@@ -347,5 +452,7 @@ export function optionsCatalog(): Record<string, unknown> {
       values: question.values,
     })),
     rules: RULES,
+    constraints: CONSTRAINTS,
+    capabilityGroups: PRO_CAPABILITY_GROUPS,
   };
 }
