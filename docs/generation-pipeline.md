@@ -34,7 +34,7 @@ Authoritative code: [`cli/src/cli/command.ts`](../cli/src/cli/command.ts).
 ## 2. Configuration acquisition
 
 - **Custom:** `runCreate` asks project type, language/framework, UI mode, backend choices, deployment targets, package manager, installation, and Git questions in dependency order.
-- **Quick:** `quickConfig` produces recommended fullstack defaults without introducing an unexpected cache.
+- **Quick:** `quickConfig` produces recommended fullstack defaults (Next.js, Express, PostgreSQL, self-hosted auth) without introducing an unexpected cache or any deployment target.
 - **Config:** `loadConfigFile` parses JSON; an optional command-line project name overrides the file name; `--no-install` can only reduce installation behavior.
 
 Angular is TypeScript-only. If selected after JavaScript, the workflow makes the constraint explicit and lets the user switch language or reselect a framework.

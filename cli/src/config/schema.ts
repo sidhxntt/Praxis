@@ -82,7 +82,9 @@ export function quickConfig(name: string): LegacyPraxisConfig {
       auth: "self-hosted",
       cache: "none",
     },
-    deployment: ["vercel", "railway", "docker"],
+    // Deployment files are opt-in: quick mode must not write Vercel, Railway
+    // or Docker configuration nobody asked for.
+    deployment: [],
     packageManager: "npm",
     installDependencies: true,
     initializeGit: true,

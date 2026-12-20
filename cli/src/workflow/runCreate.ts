@@ -1,4 +1,5 @@
 import * as p from "@clack/prompts";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { ParsedCommand } from "../cli/command";
 import { loadConfigFile } from "../config/load";
@@ -337,11 +338,42 @@ function nextSteps(config: PraxisConfig, destination: string): string {
     );
     return commands.join("\n");
   }
-  if (!config.installDependencies) commands.push(`${config.packageManager} install`);
-  commands.push(
-    config.projectType === "fullstack"
-      ? `${config.packageManager} run dev:frontend`
-      : `${config.packageManager} run dev`,
-  );
-  return commands.join("\n");
+  return [...commands, ...flowSteps(config, destination)].join("\n");
+}
+
+export function flowSteps(
+  config: Exclude<PraxisConfig, { projectType: "pro-backend" }>,
+  destination: string,
+  exists: (file: string) => boolean = existsSync,
+): string[] {
+  const pm = config.packageManager;
+  const backendDir = config.projectType === "fullstack" ? "backend" : ".";
+  const steps: string[] = [];
+  const copyEnv = (directory: string) => {
+    const relative = directory === "." ? "" : `${directory}/`;
+    if (exists(path.join(destination, directory, ".env.example"))) {
+      steps.push(`cp ${relative}.env.example ${relative}.env`);
+    }
+  };
+  if (config.projectType === "fullstack") copyEnv("frontend");
+  if (config.projectType === "frontend") copyEnv(".");
+  if (config.backend) {
+    copyEnv(backendDir);
+    if (config.backend.auth === "self-hosted") {
+      steps.push(`# set JWT_SECRET in ${backendDir === "." ? "" : "backend/"}.env (32+ random characters)`);
+    }
+  }
+  if (!config.installDependencies) steps.push(`${pm} install`);
+  const database = config.backend?.database;
+  if (database && database !== "none") {
+    const script = database === "postgres" ? "db:migrate" : "db:push";
+    steps.push(
+      backendDir === "."
+        ? `${pm} run ${script}`
+        : `cd backend && ${pm} run ${script} && cd ..`,
+    );
+  }
+  // In a fullstack workspace the root `dev` script starts the backend and the frontend together.
+  steps.push(`${pm} run dev`);
+  return steps;
 }
