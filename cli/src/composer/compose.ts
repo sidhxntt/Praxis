@@ -1,11 +1,14 @@
+import { isUtf8 } from "node:buffer";
 import {
   access,
+  chmod,
   mkdir,
   mkdtemp,
   readFile,
   readdir,
   rename,
   rm,
+  stat,
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
@@ -15,6 +18,7 @@ import {
   ManifestSelector,
   OutputScope,
   PackageContribution,
+  PatchDefinition,
   TemplateManifest,
 } from "./manifest";
 
@@ -41,40 +45,112 @@ export async function composeProject(
     for (const manifest of manifests) {
       for (const overlay of manifest.overlays ?? []) {
         if (!selectorMatches(overlay, config)) continue;
+        const output = outputDirectory(staging, overlay.scope, config);
+        if (output === undefined) continue;
         const moduleRoot = path.resolve(options.templatesRoot, manifest.id);
         const source = confinedPath(moduleRoot, overlay.source, "overlay source");
-        const output = outputDirectory(staging, overlay.scope, config);
         await copyOverlay(source, output, config, staging, overlay.replace === true);
       }
       for (const patch of manifest.patches ?? []) {
         if (!selectorMatches(patch, config)) continue;
         const output = outputDirectory(staging, patch.scope, config);
-        const filePath = confinedPath(output, patch.file, "patch target");
-        const contents = await readFile(filePath, "utf8");
-        if (!contents.includes(patch.find)) {
-          throw new Error(
-            `patch target not found in "${path.relative(staging, filePath)}"`,
-          );
-        }
-        await writeFile(
-          filePath,
-          contents.replace(patch.find, replaceTokens(patch.replace, config)),
-        );
+        if (output === undefined) continue;
+        await applyPatch(staging, output, patch, config, manifest.id);
       }
     }
 
-    await applyPackages(staging, config, manifests.flatMap((item) => item.packages ?? []));
+    await applyPackages(
+      staging,
+      config,
+      manifests.flatMap((manifest) =>
+        (manifest.packages ?? []).map((contribution) => ({ module: manifest.id, contribution })),
+      ),
+    );
     await applyEnvironment(staging, config, manifests.flatMap((item) => item.env ?? []));
     await ensureProjectReadmes(staging, config);
     await ensureFrontendDesign(staging, config);
+    await ensureGitAttributes(staging);
     await writeFile(
       path.join(staging, "praxis.config.json"),
       `${JSON.stringify(config, null, 2)}\n`,
     );
+    // mkdtemp creates the staging directory as 0700; the published project
+    // folder gets ordinary directory permissions.
+    await chmod(staging, 0o755);
     await rename(staging, options.destination);
   } catch (error) {
     await rm(staging, { recursive: true, force: true });
     throw error;
+  }
+}
+
+async function applyPatch(
+  staging: string,
+  output: string,
+  patch: PatchDefinition,
+  config: PraxisConfig,
+  moduleId: string,
+): Promise<void> {
+  const filePath = confinedPath(output, patch.file, "patch target");
+  const relative = path.relative(staging, filePath);
+  const original = await readFile(filePath, "utf8");
+  // A Windows checkout with autocrlf turns template files into CRLF while the
+  // manifest anchors are written with "\n". Match on LF and restore CRLF after.
+  const crlf = original.includes("\r\n");
+  const contents = crlf ? toLf(original) : original;
+  const find = toLf(patch.find);
+  // An empty find string fills a placeholder file (empty or whitespace only).
+  // Against a file with content it would match everywhere, so it is ambiguous.
+  const occurrences = find.length === 0
+    ? contents.trim().length === 0 ? 1 : Number.POSITIVE_INFINITY
+    : countOccurrences(contents, find);
+  if (occurrences === 0) {
+    throw new Error(`patch target not found in "${relative}" (module ${moduleId})`);
+  }
+  if (occurrences > 1) {
+    throw new Error(
+      find.length === 0
+        ? `patch target is ambiguous in "${relative}" (module ${moduleId}): an empty find string only fills an empty file`
+        : `patch target is ambiguous in "${relative}" (module ${moduleId}): ${occurrences} matches`,
+    );
+  }
+  const replacement = toLf(replaceTokens(patch.replace, config));
+  // A function replacer keeps "$&", "$$", "$1" and "$<name>" literal.
+  const patched = contents.replace(find, () => replacement);
+  await writeFile(filePath, crlf ? patched.replace(/\n/g, "\r\n") : patched);
+}
+
+function toLf(value: string): string {
+  return value.replace(/\r\n/g, "\n");
+}
+
+function countOccurrences(contents: string, find: string): number {
+  let count = 0;
+  for (
+    let index = contents.indexOf(find);
+    index !== -1;
+    index = contents.indexOf(find, index + 1)
+  ) {
+    count += 1;
+  }
+  return count;
+}
+
+const GIT_ATTRIBUTES = "# Keep line endings stable across operating systems.\n* text=auto eol=lf\n";
+
+async function ensureGitAttributes(staging: string): Promise<void> {
+  const destination = path.join(staging, ".gitattributes");
+  if (await exists(destination)) return;
+  await writeFile(destination, GIT_ATTRIBUTES);
+}
+
+async function exists(file: string): Promise<boolean> {
+  try {
+    await access(file);
+    return true;
+  } catch (error) {
+    if (!isNodeError(error) || error.code !== "ENOENT") throw error;
+    return false;
   }
 }
 
@@ -84,13 +160,9 @@ async function ensureFrontendDesign(
 ): Promise<void> {
   if (config.projectType === "pro-backend" || !config.frontend) return;
   const directory = outputDirectory(staging, "frontend", config);
+  if (directory === undefined) return;
   const destination = path.join(directory, "DESIGN.md");
-  try {
-    await access(destination);
-    return;
-  } catch (error) {
-    if (!isNodeError(error) || error.code !== "ENOENT") throw error;
-  }
+  if (await exists(destination)) return;
 
   await writeFile(destination, `# ${config.name} — Frontend Design\n\n## Foundation\n\n- Framework: \`${config.frontend.framework}\`\n- Language: \`${config.language}\`\n- Styling: Tailwind CSS with shadcn/ui-compatible primitives\n- UI direction: clean starter foundation\n\n## Design principles\n\n1. Keep layout, typography, color, spacing, and interaction decisions explicit.\n2. Prefer accessible semantic components and visible keyboard focus states.\n3. Use reusable design tokens instead of isolated visual values.\n4. Preserve the selected framework's native project conventions.\n5. Update this document whenever the visual system or component rules change.\n\n## Starting system\n\nThe starter intentionally provides an adaptable foundation rather than a prescribed brand. Define the product palette, type scale, spacing rhythm, radii, elevation, responsive breakpoints, and component states here before expanding the interface.\n`);
 }
@@ -121,13 +193,9 @@ async function ensureProjectReadmes(
 
 async function writeReadmeIfMissing(directory: string, contents: string): Promise<void> {
   const destination = path.join(directory, "README.md");
-  try {
-    await access(destination);
-  } catch (error) {
-    if (!isNodeError(error) || error.code !== "ENOENT") throw error;
-    await mkdir(directory, { recursive: true });
-    await writeFile(destination, contents);
-  }
+  if (await exists(destination)) return;
+  await mkdir(directory, { recursive: true });
+  await writeFile(destination, contents);
 }
 
 function workspaceReadme(config: PraxisConfig): string {
@@ -150,14 +218,8 @@ function backendReadme(config: PraxisConfig): string {
 }
 
 async function assertDestinationAvailable(destination: string): Promise<void> {
-  try {
-    await access(destination);
+  if (await exists(destination)) {
     throw new Error(`destination already exists: ${destination}`);
-  } catch (error: unknown) {
-    if (error instanceof Error && error.message.startsWith("destination already")) {
-      throw error;
-    }
-    if (!isNodeError(error) || error.code !== "ENOENT") throw error;
   }
 }
 
@@ -167,11 +229,44 @@ async function loadManifest(root: string, id: string): Promise<TemplateManifest>
   }
   const moduleRoot = confinedPath(path.resolve(root), id, "module path");
   const contents = await readFile(path.join(moduleRoot, "manifest.json"), "utf8");
-  const manifest = JSON.parse(contents) as TemplateManifest;
+  let manifest: TemplateManifest;
+  try {
+    manifest = JSON.parse(contents) as TemplateManifest;
+  } catch (error) {
+    throw new Error(`manifest for ${id} is not valid JSON: ${(error as Error).message}`);
+  }
   if (manifest.id !== id) {
     throw new Error(`manifest id mismatch for ${id}`);
   }
+  validateManifest(manifest);
   return manifest;
+}
+
+const OUTPUT_SCOPES: readonly string[] = ["root", "frontend", "backend"];
+
+function validateManifest(manifest: TemplateManifest): void {
+  const groups: Array<[string, Array<{ scope: unknown }> | undefined]> = [
+    ["overlay", manifest.overlays],
+    ["package contribution", manifest.packages],
+    ["environment contribution", manifest.env],
+    ["patch", manifest.patches],
+  ];
+  for (const [label, items] of groups) {
+    for (const item of items ?? []) {
+      if (typeof item.scope !== "string" || !OUTPUT_SCOPES.includes(item.scope)) {
+        throw new Error(`${manifest.id}: ${label} has invalid scope ${JSON.stringify(item.scope)}`);
+      }
+    }
+  }
+  for (const patch of manifest.patches ?? []) {
+    if (
+      typeof patch.file !== "string"
+      || typeof patch.find !== "string"
+      || typeof patch.replace !== "string"
+    ) {
+      throw new Error(`${manifest.id}: a patch needs string "file", "find" and "replace" fields`);
+    }
+  }
 }
 
 function confinedPath(root: string, candidate: string, label: string): string {
@@ -187,15 +282,31 @@ function isNodeError(error: unknown): error is NodeJS.ErrnoException {
   return error instanceof Error && "code" in error;
 }
 
+/**
+ * Resolves where a scope writes in this project's layout. A scope the layout
+ * does not have (`backend` in a frontend-only project, `frontend` in a backend
+ * or Pro project) is unselected: the result is undefined and the contribution
+ * is skipped rather than written into the project root.
+ */
 function outputDirectory(
   staging: string,
   scope: OutputScope,
   config: PraxisConfig,
-): string {
+): string | undefined {
   if (scope === "root") return staging;
   if (config.projectType === "fullstack") return path.join(staging, scope);
-  return staging;
+  const available: OutputScope = config.projectType === "frontend" ? "frontend" : "backend";
+  return scope === available ? staging : undefined;
 }
+
+/**
+ * npm never packs a file named `.gitignore`, so templates store these dotfiles
+ * without the leading dot and the composer restores the name on copy.
+ */
+const DOTFILE_RENAMES: Readonly<Record<string, string>> = {
+  gitignore: ".gitignore",
+  gitattributes: ".gitattributes",
+};
 
 async function copyOverlay(
   source: string,
@@ -207,46 +318,42 @@ async function copyOverlay(
   const entries = await readdir(source, { withFileTypes: true });
   for (const entry of entries) {
     const sourcePath = path.join(source, entry.name);
-    const destinationPath = path.join(destination, entry.name);
+    const name = DOTFILE_RENAMES[entry.name] ?? replaceTokens(entry.name, config);
+    if (name.length === 0 || name === "." || name === ".." || /[\\/]/.test(name)) {
+      throw new Error(`overlay entry "${entry.name}" resolves to an invalid name "${name}"`);
+    }
+    const destinationPath = confinedPath(destination, name, "overlay output");
     if (entry.isDirectory()) {
       await copyOverlay(sourcePath, destinationPath, config, staging, replace);
       continue;
     }
+    if (!entry.isFile()) continue;
     await mkdir(path.dirname(destinationPath), { recursive: true });
-    if (BINARY_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
-      await copyBinary(sourcePath, destinationPath, staging, replace);
-      continue;
-    }
-    const contents = replaceTokens(await readFile(sourcePath, "utf8"), config);
-    try {
-      const existing = await readFile(destinationPath, "utf8");
-      if (existing !== contents && !replace) {
-        throw new Error(
-          `file conflict at "${path.relative(staging, destinationPath)}"`,
-        );
-      }
-      if (existing !== contents) await writeFile(destinationPath, contents);
-    } catch (error) {
-      if (error instanceof Error && error.message.startsWith("file conflict")) {
-        throw error;
-      }
-      await writeFile(destinationPath, contents);
-    }
+    await copyFile(sourcePath, destinationPath, config, staging, replace);
   }
 }
 
-const BINARY_EXTENSIONS = new Set([
-  ".webp", ".png", ".jpg", ".jpeg", ".gif", ".avif", ".ico",
-  ".woff", ".woff2", ".ttf", ".otf", ".mp3", ".mp4", ".webm", ".wav",
-]);
+/**
+ * Decides by content, not by extension: a file is text only when it is valid
+ * UTF-8 and has no NUL byte in its first 8,000 bytes. Text has its tokens
+ * replaced; everything else is copied byte for byte.
+ */
+export function isBinaryContent(contents: Buffer): boolean {
+  if (contents.subarray(0, 8000).includes(0)) return true;
+  return !isUtf8(contents);
+}
 
-async function copyBinary(
+async function copyFile(
   sourcePath: string,
   destinationPath: string,
+  config: PraxisConfig,
   staging: string,
   replace: boolean,
 ): Promise<void> {
-  const contents = await readFile(sourcePath);
+  const raw = await readFile(sourcePath);
+  const contents = isBinaryContent(raw)
+    ? raw
+    : Buffer.from(replaceTokens(raw.toString("utf8"), config), "utf8");
   let existing: Buffer | undefined;
   try {
     existing = await readFile(destinationPath);
@@ -257,6 +364,8 @@ async function copyBinary(
     throw new Error(`file conflict at "${path.relative(staging, destinationPath)}"`);
   }
   if (!existing || !existing.equals(contents)) await writeFile(destinationPath, contents);
+  const executable = ((await stat(sourcePath)).mode & 0o111) !== 0;
+  await chmod(destinationPath, executable ? 0o755 : 0o644);
 }
 
 function replaceTokens(contents: string, config: PraxisConfig): string {
@@ -289,40 +398,107 @@ function replaceTokens(contents: string, config: PraxisConfig): string {
   );
 }
 
+interface OwnedPackageContribution {
+  module: string;
+  contribution: PackageContribution;
+}
+
+const PACKAGE_FIELDS = ["dependencies", "devDependencies", "scripts"] as const;
+
+/**
+ * Merges package contributions per output directory. Two different values for
+ * the same dependency or script are a conflict, whether the earlier value came
+ * from another module or from the template's own package.json. The one
+ * exception is a module refining its own earlier contribution, which is how a
+ * module states a language-specific variant (for example a TypeScript build
+ * script) after its common defaults.
+ */
 async function applyPackages(
   staging: string,
   config: PraxisConfig,
-  contributions: PackageContribution[],
+  owned: OwnedPackageContribution[],
 ): Promise<void> {
-  contributions = contributions.filter((item) => contributionMatches(item, config));
-  const scopes = new Set(contributions.map((item) => item.scope));
-  for (const scope of scopes) {
-    const relevant = contributions.filter((item) => item.scope === scope);
-    const directory = outputDirectory(staging, scope, config);
+  const targets = new Map<string, { scope: OutputScope; items: OwnedPackageContribution[] }>();
+  for (const item of owned) {
+    if (!contributionMatches(item.contribution, config)) continue;
+    const directory = outputDirectory(staging, item.contribution.scope, config);
+    if (directory === undefined) continue;
+    const target = targets.get(directory) ?? { scope: item.contribution.scope, items: [] };
+    target.items.push(item);
+    targets.set(directory, target);
+  }
+
+  for (const [directory, { scope, items }] of targets) {
     const packagePath = path.join(directory, "package.json");
-    let packageJson: Record<string, unknown> = {};
-    try {
-      packageJson = JSON.parse(await readFile(packagePath, "utf8"));
-    } catch {
-      await mkdir(directory, { recursive: true });
-    }
+    const relative = path.relative(staging, packagePath);
+    const existing = await readPackageJson(packagePath, relative);
+    if (existing === undefined) await mkdir(directory, { recursive: true });
+    const packageJson = existing ?? {};
     packageJson.name ??= config.projectType === "fullstack" && scope !== "root"
       ? `${config.name}-${scope}`
       : config.name;
-    for (const contribution of relevant) {
-      packageJson.dependencies = mergeRecord(
-        packageJson.dependencies,
-        contribution.dependencies,
-      );
-      packageJson.devDependencies = mergeRecord(
-        packageJson.devDependencies,
-        contribution.devDependencies,
-      );
-      packageJson.scripts = mergeRecord(packageJson.scripts, contribution.scripts);
+
+    const owners = new Map<string, string>();
+    const records = {} as Record<(typeof PACKAGE_FIELDS)[number], Record<string, string>>;
+    for (const field of PACKAGE_FIELDS) {
+      const current = packageJson[field];
+      if (current !== undefined && !isStringRecord(current)) {
+        throw new Error(`"${relative}" has a "${field}" field that is not an object of strings`);
+      }
+      records[field] = { ...(current ?? {}) };
+      for (const key of Object.keys(records[field])) {
+        owners.set(`${field}.${key}`, `the template's ${relative}`);
+      }
     }
+
+    for (const { module, contribution } of items) {
+      for (const field of PACKAGE_FIELDS) {
+        for (const [key, value] of Object.entries(contribution[field] ?? {})) {
+          const id = `${field}.${key}`;
+          const owner = owners.get(id);
+          if (owner !== undefined && owner !== module && records[field][key] !== value) {
+            throw new Error(
+              `package conflict in "${relative}": ${id} is "${records[field][key]}" from ${owner} and "${value}" from ${module}`,
+            );
+          }
+          records[field][key] = value;
+          if (owner === undefined) owners.set(id, module);
+        }
+      }
+    }
+
+    for (const field of PACKAGE_FIELDS) packageJson[field] = records[field];
     removeEmptyRecords(packageJson);
     await writeFile(packagePath, `${JSON.stringify(packageJson, null, 2)}\n`);
   }
+}
+
+async function readPackageJson(
+  packagePath: string,
+  relative: string,
+): Promise<Record<string, unknown> | undefined> {
+  let contents: string;
+  try {
+    contents = await readFile(packagePath, "utf8");
+  } catch (error) {
+    if (isNodeError(error) && error.code === "ENOENT") return undefined;
+    throw error;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(contents);
+  } catch (error) {
+    throw new Error(`"${relative}" is not valid JSON: ${(error as Error).message}`);
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error(`"${relative}" must contain a JSON object`);
+  }
+  return parsed as Record<string, unknown>;
+}
+
+function isStringRecord(value: unknown): value is Record<string, string> {
+  return !!value && typeof value === "object" && !Array.isArray(value)
+    && Object.values(value).every((item) => typeof item === "string");
 }
 
 async function applyEnvironment(
@@ -332,13 +508,27 @@ async function applyEnvironment(
 ): Promise<void> {
   contributions = contributions.filter((item) => contributionMatches(item, config));
   for (const scope of new Set(contributions.map((item) => item.scope))) {
-    const keys = new Set(
-      contributions.filter((item) => item.scope === scope).flatMap((item) => item.keys),
-    );
-    if (keys.size === 0) continue;
     const directory = outputDirectory(staging, scope, config);
+    if (directory === undefined) continue;
+    // Keyed by variable name: repeats of the same line collapse, while two
+    // different defaults for one variable are a conflict.
+    const entries = new Map<string, string>();
+    for (const item of contributions.filter((contribution) => contribution.scope === scope)) {
+      for (const key of item.keys) {
+        const line = replaceTokens(key.includes("=") ? key : `${key}=`, config);
+        const name = line.slice(0, line.indexOf("="));
+        const existing = entries.get(name);
+        if (existing !== undefined && existing !== line) {
+          throw new Error(
+            `environment conflict in "${path.relative(staging, path.join(directory, ".env.example"))}": "${existing}" and "${line}"`,
+          );
+        }
+        entries.set(name, line);
+      }
+    }
+    if (entries.size === 0) continue;
     await mkdir(directory, { recursive: true });
-    const contents = [...keys].sort().map((key) => key.includes("=") ? key : `${key}=`).join("\n");
+    const contents = [...entries.values()].sort().join("\n");
     await writeFile(path.join(directory, ".env.example"), `${contents}\n`);
   }
 }
@@ -374,18 +564,8 @@ function selectorMatches(
     && !selector.cloud;
 }
 
-function mergeRecord(
-  current: unknown,
-  addition: Record<string, string> | undefined,
-): Record<string, string> {
-  return {
-    ...((current && typeof current === "object" ? current : {}) as Record<string, string>),
-    ...(addition ?? {}),
-  };
-}
-
 function removeEmptyRecords(packageJson: Record<string, unknown>): void {
-  for (const key of ["dependencies", "devDependencies", "scripts"]) {
+  for (const key of PACKAGE_FIELDS) {
     const value = packageJson[key];
     if (value && typeof value === "object" && Object.keys(value).length === 0) {
       delete packageJson[key];
