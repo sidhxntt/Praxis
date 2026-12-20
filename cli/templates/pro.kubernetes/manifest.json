@@ -159,7 +159,7 @@
       "scope": "root",
       "file": "k8s/base/kustomization.yaml",
       "find": "  # @praxis:resources",
-      "replace": "  - minio.yaml\n  # @praxis:resources",
+      "replace": "  - object-storage.yaml\n  # @praxis:resources",
       "capability": "object-storage"
     },
     {
@@ -214,7 +214,7 @@
       "scope": "root",
       "file": "k8s/base/configmap.yaml",
       "find": "  LOG_LEVEL: INFO",
-      "replace": "  LOG_LEVEL: INFO\n  S3_ENDPOINT: http://minio:9000\n  S3_REGION: us-east-1\n  S3_BUCKET: praxis",
+      "replace": "  LOG_LEVEL: INFO\n  S3_ENDPOINT: http://object-storage:7070\n  S3_REGION: us-east-1\n  S3_BUCKET: praxis",
       "capability": "object-storage"
     },
     {

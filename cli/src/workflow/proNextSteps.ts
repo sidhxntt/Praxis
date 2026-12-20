@@ -20,7 +20,7 @@ export function proNextSteps(config: ProPraxisConfig): string[] {
   }
   // go.mod lists direct dependencies only; tidy resolves the rest and writes go.sum.
   const tidy = config.installDependencies ? [] : ["go mod tidy"];
-  // The Go API verifies MinIO and Elasticsearch, with their Compose credentials, at startup.
+  // The Go API verifies object storage and Elasticsearch, with their Compose credentials, at startup.
   if (config.pro.resolvedCapabilities.some((item) => item === "object-storage" || item === "search")) {
     return [...tidy, "docker compose up --build"];
   }
