@@ -1,6 +1,6 @@
 # Praxis Pro architecture
 
-Praxis Pro is the `pro-backend` project type in the normal `praxiflow` CLI. It is not a separate branch or executable. Schema version 2 records a backend stack, requested capabilities, resolved capabilities, and an optional Terraform cloud.
+Praxis Pro is the `pro-backend` project type in the normal `praxiflow` CLI (`--type pro`). It is not a separate branch, executable or paid tier: "Pro" means production, and it is free and MIT-licensed like the rest of Praxis. Its `praxis.config.json` (`schemaVersion` 3; version 2 files are still read) records a backend stack, requested capabilities, resolved capabilities, and an optional Terraform cloud.
 
 Detailed runtime guides: [Django/DRF](django-architecture.md), [Go/Gin](gin-architecture.md), [capabilities](capability-architecture.md), [Compose](compose-architecture.md), [Kubernetes](kubernetes-architecture.md), and [Terraform](terraform-architecture.md).
 
@@ -72,7 +72,7 @@ Capabilities can contribute application code, service configuration, infrastruct
 - authentication/authorization patch request middleware and domain code;
 - Redis, jobs, email, realtime, Kafka, search, and storage add clients plus local services;
 - Sentry, Prometheus, OpenTelemetry, ELK, and synthetic monitoring add instrumentation and operational services;
-- Nginx adds a Compose/Kubernetes proxy; autoscaling, high availability, and cloud secrets add Kubernetes HPA, replicas/zone spread/PodDisruptionBudget, and an ExternalSecret; edge protection (cloud WAF, `edge.tf`), database resilience (zone-redundant PostgreSQL with 35-day point-in-time recovery), and disaster recovery (`disaster-recovery.tf` plus `docs/disaster-recovery.md`) add Terraform resources;
+- Nginx adds a Compose/Kubernetes proxy; autoscaling, high availability, and cloud secrets add a Kubernetes HorizontalPodAutoscaler, extra replicas with zone spread and a PodDisruptionBudget, and an ExternalSecret; edge protection (cloud WAF, `edge.tf`), database resilience (zone-redundant PostgreSQL with 35-day point-in-time recovery), and disaster recovery (`disaster-recovery.tf` plus `docs/disaster-recovery.md`) add Terraform resources;
 - compliance audit, seed data, load testing, and feature flags add explicit operational tools or APIs.
 
 ### Runtime behaviour worth knowing

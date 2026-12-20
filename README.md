@@ -4,14 +4,19 @@ Praxis Flow is a configuration-driven CLI that generates standalone frontend, ba
 
 It does not clone a preassembled Git branch for every template combination. The published `praxiflow` package contains the CLI and its template catalog, while the configuration selects the modules that apply.
 
+Praxis is free and MIT-licensed, and so is **Praxis Pro**, the production-backend project type of the same CLI: "Pro" means production, not a paid tier, and there is no licence key or account. The hero pictures carry their own [NOTICE](NOTICE): their licence is not yet confirmed.
+
 ## Start here
 
 - [Configuration-to-project summary](SUMMARY.md) — the short explanation of intent, validation, resolution, ordering, and staging.
 - [Technical documentation](docs/index.md) — the source for the [Praxis GitHub Wiki](https://github.com/sidhxntt/Praxis/wiki).
 - [Template Agent Guide](docs/template-agent-guide.md) — the bounded-context workflow for changing template behavior.
 - [Release guide](RELEASING.md) — verified tagging and npm publishing.
+- [Edge-case status](docs/edge-case-status.md) — each finding of the edge-case analysis, and the pull request that closed it.
 
 ## Install and run
+
+The CLI needs Node.js 20 or newer. The JavaScript projects it writes need Node.js 22.12 or newer (Astro 22.23.4, Angular 22.22.3), the minimum of their pinned frameworks and Vitest. Pro projects need `pdm` (Django) or `go` (Gin) to install; Praxis checks for every tool it will run before writing anything.
 
 ```bash
 npm install --global praxiflow
@@ -40,9 +45,11 @@ npm link
 | Standard frontend | Next.js, Vite React, Vue, Astro, or Angular with JavaScript/TypeScript support where the framework permits it |
 | Standard backend | Express with JavaScript or TypeScript |
 | Standard fullstack | A selected frontend plus Express in `frontend/` and `backend/` |
-| Praxis Pro | Django/DRF or Go/Gin with selected operational capabilities |
+| Praxis Pro | Django/DRF or Go/Gin with any of 29 operational capabilities |
 
-Standard projects can select PostgreSQL or MongoDB, Redis or Memcached, authentication, landing-page styles, and deployment files for Vercel, Railway, Render, or Docker. Praxis Pro always provides Docker Compose and can add capabilities for caching, jobs, observability, security, Kubernetes, and AWS/Azure/GCP Terraform.
+Standard projects can select PostgreSQL or MongoDB, Redis or Memcached, self-hosted, Clerk or Supabase authentication, one of 18 landing-page heroes (Next.js and Vite) or the starter, and deployment files for any combination of Vercel, Railway, Render and Docker. Docker writes a Dockerfile per app and a Compose file with the chosen database and cache. Background jobs and email are Pro capabilities, not Express options.
+
+Praxis Pro always provides Docker Compose and can add capabilities for authentication, caching, jobs, email, storage, search, realtime, Kafka, observability, Kubernetes, and AWS/Azure/GCP Terraform. Some capabilities add others: autoscaling, high availability and cloud secrets add Kubernetes; edge protection, database resilience and multi-region disaster recovery add Terraform, which needs a cloud. `praxiflow options` lists every capability and what it adds.
 
 ## How generation works
 
@@ -61,7 +68,7 @@ The resolver orders prerequisites before dependants. For example, Redis is resol
 - **Environment contributions** extend `.env.example`.
 - **Patches** integrate selected features at declared anchors.
 
-All work happens in a temporary staging directory. Praxis publishes the destination only after every contribution succeeds; an undeclared collision or missing patch anchor leaves no partial project behind.
+All work happens in a temporary staging directory. Praxis publishes the destination only after every contribution succeeds; a package conflict, a missing or ambiguous patch anchor or any other composition error leaves no partial project behind. Dependency installation and `git init` run after that (skip them with `--no-install` and `--no-git`); if one fails, the project is kept and the CLI prints the command to finish. Inside an existing Git repository, `git init` is skipped.
 
 ## Configuration files
 
@@ -126,21 +133,37 @@ praxiflow propose "a booking site for my yoga studio where clients log in"
 
 Every generated repository also carries `AGENTS.md` (commands, the rules CI enforces, the `@praxis:` anchors, and the extension rules for its stack), a one-line `CLAUDE.md` that points Claude Code at it, and `ARCHITECTURE.md` (request flow, startup and shutdown order, configuration, and what each composed module contributed). Its README links both and prints `npx praxiflow@<version> --config praxis.config.json --out <dir>` for regenerating with the same version.
 
+## After day one
+
+Run these inside a generated project (each has `--help`):
+
+```bash
+praxiflow add cache.redis            # add one module with the same wiring create would write
+praxiflow doctor                     # compare the project with praxis.config.json; non-zero exit for CI
+praxiflow diff                       # regenerate the foundation in a temp folder and show what changed
+praxiflow client openapi.yaml --out src/api   # typed TypeScript client from an OpenAPI file
+```
+
+`add` only adds: it does not replace a module (Memcached with Redis, Clerk with Supabase), remove one or change the project type. `doctor` also flags known defects of older releases from [`cli/module-changelog.json`](cli/module-changelog.json). See [After day one](docs/extending-generated-projects.md#after-day-one-add-doctor-diff-and-client).
+
 ## Repository layout
 
 | Path | Responsibility |
 | --- | --- |
 | `cli/` | Publishable generator, templates, UI catalog, and generator tests |
-| `web/` | Independently deployed public website |
+| `web/` | Independently deployed public website; its questionnaire reads `web/lib/cli-options.json`, the output of `praxiflow options --json` |
 | `docs/` | Canonical Markdown source for the GitHub Wiki |
-| `scripts/` | Documentation validation, context resolution, and Wiki rendering |
+| `plugin/` | Claude Code plugin: the `praxiflow` skill and MCP server wiring |
+| `scripts/` | Documentation validation, context resolution, Wiki rendering, the website options export and the owner-run look-alike name registration |
 
-## Documentation checks
+## Checks
 
 ```bash
 npm run docs:check
 npm --workspace cli test
 npm run build:cli
+npm run web:options:check   # the website questionnaire matches the CLI
+npm run build:web
 ```
 
 The context resolver is available for focused template work:

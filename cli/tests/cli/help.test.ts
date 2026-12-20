@@ -23,6 +23,15 @@ describe("formatHelp", () => {
     expect(help).toContain("local visual gallery");
     expect(help).toContain("terminal fallback");
     expect(help).toContain("DESIGN.md");
+    expect(help).toContain("AGENTS.md, ARCHITECTURE.md and CLAUDE.md");
+    expect(help).toContain("the project is kept");
+    expect(help).toContain("Free and MIT-licensed");
+  });
+
+  it("names the Pro capabilities that add Kubernetes or Terraform, from the implication graph", () => {
+    const help = formatHelp();
+    expect(help).toContain("Autoscaling, high-availability and cloud-secrets add Kubernetes.");
+    expect(help).toContain("Edge-protection, database-resilience and disaster-recovery add Terraform, which needs --cloud.");
   });
 
   it("lists every option the parser accepts", () => {
