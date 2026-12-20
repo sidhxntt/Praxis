@@ -20,7 +20,7 @@
       "scope": "root",
       "file": "pyproject.toml",
       "find": "  # @praxis:dependencies",
-      "replace": "  \"opentelemetry-sdk==1.44.0\",\n  \"opentelemetry-exporter-otlp-proto-http==1.44.0\",\n  \"opentelemetry-instrumentation-django==0.65b0\",\n  # @praxis:dependencies",
+      "replace": "  \"opentelemetry-sdk==1.45.2\",\n  \"opentelemetry-exporter-otlp-proto-http==1.45.2\",\n  \"opentelemetry-instrumentation-django==0.66b2\",\n  # @praxis:dependencies",
       "proStack": "python-django",
       "capability": "opentelemetry"
     },
@@ -28,7 +28,7 @@
       "scope": "root",
       "file": "config/asgi.py",
       "find": "# @praxis:imports",
-      "replace": "\nfrom core.telemetry import configure_telemetry\n\n# @praxis:imports",
+      "replace": "from core.telemetry import configure_telemetry\n\n# @praxis:imports",
       "proStack": "python-django",
       "capability": "opentelemetry"
     },
@@ -44,7 +44,7 @@
       "scope": "root",
       "file": "config/wsgi.py",
       "find": "# @praxis:imports",
-      "replace": "\nfrom core.telemetry import configure_telemetry\n\n# @praxis:imports",
+      "replace": "from core.telemetry import configure_telemetry\n\n# @praxis:imports",
       "proStack": "python-django",
       "capability": "opentelemetry"
     },
@@ -68,7 +68,7 @@
       "scope": "root",
       "file": "go.mod",
       "find": "\t// @praxis:dependencies",
-      "replace": "\tgo.opentelemetry.io/otel v1.42.0\n\tgo.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp v1.42.0\n\tgo.opentelemetry.io/otel/sdk v1.42.0\n\tgo.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin v0.67.0\n\t// @praxis:dependencies",
+      "replace": "\tgo.opentelemetry.io/otel v1.47.0\n\tgo.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp v1.47.0\n\tgo.opentelemetry.io/otel/sdk v1.47.0\n\tgo.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin v0.72.0\n\t// @praxis:dependencies",
       "proStack": "go-gin",
       "capability": "opentelemetry"
     },

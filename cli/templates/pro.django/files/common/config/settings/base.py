@@ -50,12 +50,16 @@ DATABASES = {"default": {
     "ENGINE": "django.db.backends.postgresql",
     "NAME": os.getenv("DATABASE_NAME", "app"),
     "USER": os.getenv("DATABASE_USER", "app"),
-    "PASSWORD": os.getenv("DATABASE_PASSWORD", "app"),
+    "PASSWORD": os.getenv("DATABASE_PASSWORD", ""),
     "HOST": os.getenv("DATABASE_HOST", "localhost"),
     "PORT": os.getenv("DATABASE_PORT", "5432"),
-    "CONN_MAX_AGE": 60,
-    "CONN_HEALTH_CHECKS": True,
-    "OPTIONS": {"pool": True},
+    # psycopg's connection pool replaces persistent connections. Django refuses a non-zero
+    # CONN_MAX_AGE together with pooling, so CONN_MAX_AGE stays at its default of 0.
+    "OPTIONS": {"pool": {
+        "min_size": 1,
+        "max_size": int(os.getenv("DATABASE_POOL_MAX_SIZE", "10")),
+        "timeout": 10,
+    }},
 }}
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

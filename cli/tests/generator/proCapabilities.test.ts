@@ -40,7 +40,9 @@ describe("Pro capability parity", () => {
           .toContain("djangorestframework-simplejwt==5.5.1");
         const settings = await readFile(path.join(destination, "config/settings/base.py"), "utf8");
         expect(settings).toContain("JWTAuthentication");
-        expect(settings).toContain('os.environ["JWT_SIGNING_KEY"]');
+        expect(settings).toContain('os.getenv("JWT_SIGNING_KEY", "")');
+        expect(await readFile(path.join(destination, "config/settings/production.py"), "utf8"))
+          .toContain("JWT_SIGNING_KEY must contain at least 32 characters");
         expect(settings).toContain('"BLACKLIST_AFTER_ROTATION": True');
         expect(settings).toContain('"rest_framework_simplejwt.token_blacklist"');
         const urls = await readFile(path.join(destination, "config/urls.py"), "utf8");
@@ -90,7 +92,7 @@ describe("Pro capability parity", () => {
 
       if (stack === "python-django") {
         expect(await readFile(path.join(destination, "pyproject.toml"), "utf8"))
-          .toContain("django-allauth[socialaccount]==65.14.1");
+          .toContain("django-allauth[socialaccount]==65.23.2");
         const settings = await readFile(path.join(destination, "config/settings/base.py"), "utf8");
         expect(settings).toContain('"allauth.socialaccount.providers.github"');
         expect(settings).toContain('"allauth.socialaccount.providers.google"');
@@ -348,7 +350,9 @@ describe("Pro capability parity", () => {
       expect(compose).toContain('["CMD", "redis-cli", "ping"]');
       expect(compose).toContain("condition: service_healthy");
       expect(await readFile(path.join(destination, ".env.example"), "utf8"))
-        .toContain("REDIS_URL=redis://redis:6379/0");
+        .toContain("REDIS_URL=redis://localhost:6379/0");
+      expect(compose).toContain("      REDIS_URL: redis://redis:6379/0");
+      expect(compose).toContain('"127.0.0.1:${REDIS_PORT:-6379}:6379"');
 
       if (stack === "python-django") {
         expect(await readFile(path.join(destination, "pyproject.toml"), "utf8"))
@@ -504,15 +508,15 @@ describe("Pro capability parity", () => {
 
       if (stack === "python-django") {
         const project = await readFile(path.join(destination, "pyproject.toml"), "utf8");
-        expect(project).toContain("opentelemetry-sdk==1.44.0");
-        expect(project).toContain("opentelemetry-instrumentation-django==0.65b0");
+        expect(project).toContain("opentelemetry-sdk==1.45.2");
+        expect(project).toContain("opentelemetry-instrumentation-django==0.66b2");
         expect(await readFile(path.join(destination, "core/telemetry.py"), "utf8"))
           .toContain("OTLPSpanExporter");
         expect(await readFile(path.join(destination, "config/asgi.py"), "utf8"))
           .toContain("configure_telemetry");
       } else {
         const goModule = await readFile(path.join(destination, "go.mod"), "utf8");
-        expect(goModule).toContain("go.opentelemetry.io/otel v1.42.0");
+        expect(goModule).toContain("go.opentelemetry.io/otel v1.47.0");
         expect(goModule).toContain("go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin");
         expect(await readFile(path.join(destination, "internal/telemetry/telemetry.go"), "utf8"))
           .toContain("otlptracehttp.New");
