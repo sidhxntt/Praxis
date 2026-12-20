@@ -1,0 +1,25 @@
+praxiflow (Praxis)
+Copyright (c) 2026 Sid. The Praxis source code is released under the MIT License (LICENSE.txt).
+
+This package also contains third-party material that the MIT License does not cover.
+
+1. Hero pictures
+
+   Where:  templates/ui.*/files/shared/public/design/websites/
+           templates/ui.catalog/gallery/previews/ (screenshots of the heroes)
+   Source and credit: www.tobiadonadon.com
+
+   LICENCE NOT CONFIRMED. The terms under which these pictures may be
+   redistributed inside this MIT-licensed package, and used by the projects
+   Praxis generates (including commercial use), have not been confirmed. The
+   check with the owner is pending. Until it is settled, treat the pictures as
+   placeholders: they are credited here, not relicensed, and a generated
+   project that includes them receives a NOTICE saying the same.
+
+2. Fonts
+
+   Where:  templates/ui.*/files/shared/public/fonts/<family>/
+   Source: Google Fonts families, as packaged by Fontsource (@fontsource and
+           @fontsource-variable on npm).
+   Licence: SIL Open Font License 1.1. Each family's licence and copyright line
+           is in LICENSE.txt beside its files.

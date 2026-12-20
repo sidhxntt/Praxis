@@ -54,6 +54,7 @@
   "files": [
     "dist/",
     "templates/",
+    "NOTICE",
     "!templates/ui.*/brief.txt",
     "!templates/ui.*/template.json"
   ],
