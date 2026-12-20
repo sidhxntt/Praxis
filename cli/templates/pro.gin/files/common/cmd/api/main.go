@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -19,7 +20,7 @@ import (
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "healthcheck" {
 		client := &http.Client{Timeout: 2 * time.Second}
-		response, err := client.Get("http://127.0.0.1:8080/api/v1/health/live") // #nosec G107 -- fixed loopback probe
+		response, err := client.Get(healthcheckURL(os.Getenv("HTTP_ADDRESS"))) // #nosec G107 -- loopback probe of this process's own listener
 		if err != nil {
 			os.Exit(1)
 		}
@@ -82,4 +83,20 @@ func main() {
 		log.Error("graceful shutdown failed", "error", err)
 		os.Exit(1)
 	}
+}
+
+// healthcheckURL probes the address the API listens on (HTTP_ADDRESS, default
+// :8080) over loopback, so the Compose health check follows a changed port.
+func healthcheckURL(address string) string {
+	if address == "" {
+		address = ":8080"
+	}
+	host, port, err := net.SplitHostPort(address)
+	if err != nil || port == "" {
+		port = "8080"
+	}
+	if host == "" || host == "0.0.0.0" || host == "::" {
+		host = "127.0.0.1"
+	}
+	return "http://" + net.JoinHostPort(host, port) + "/api/v1/health/live"
 }
