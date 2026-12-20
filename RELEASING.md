@@ -22,7 +22,7 @@ Both `package.json` files carry the same version, so one release uses both tags 
 
 ## Release checklist
 
-1. Merge the release changes into `main` and wait for every required check to pass.
+1. Merge the release changes into `main` and wait for every required check to pass. User-visible changes are listed per version in [`cli/CHANGELOG.md`](cli/CHANGELOG.md), which ships in the package; add the new version's section before tagging.
 2. Confirm the root `package.json` and `cli/package.json` both contain the new version, that it is higher than the npm `latest` (`npm view praxiflow version`), and that `package-lock.json` matches (`npm ci` succeeds).
 3. Build, check and pack the CLI locally:
 
@@ -81,4 +81,4 @@ If step 5 published but step 6 failed, create the release by hand with `gh relea
 | --- | --- | --- |
 | 1.4.3 | npm | tag `cli-v1.4.3`, commit `a3f52c7`, not an ancestor of `main` |
 | 1.4.4 | npm `latest` (6 October 2026) | tag `cli-v1.4.4`, commit `2378596`, not an ancestor of `main`; ships the 40 removed brand-named styles |
-| 1.4.5 | not yet published | `main`, after the edge-case fixes (see [docs/edge-case-status.md](docs/edge-case-status.md)) |
+| 1.4.5 | not yet published | `main`, after the edge-case fixes (see [docs/edge-case-status.md](docs/edge-case-status.md)); changes in [`cli/CHANGELOG.md`](cli/CHANGELOG.md) |
