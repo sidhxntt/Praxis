@@ -84,7 +84,8 @@ Self-hosted authentication requires a database. External auth providers can be s
 Deployment targets are independent modules and may be combined when compatible:
 
 - `deployment.vercel` contributes frontend deployment configuration.
-- `deployment.railway` and `deployment.render` require a backend.
+- `deployment.railway` and `deployment.render` require a backend. In a fullstack workspace `render.yaml` points Render at `backend/`.
+- `vercel.json`, `railway.json`, `render.yaml` and the Dockerfiles run the package manager chosen for the project, not a hard-coded `npm`.
 - `deployment.docker` patches the generated topology according to project type, database, and cache.
 
 Deployment modules consume the same configuration selectors as application modules; they do not rediscover the project by scanning files.

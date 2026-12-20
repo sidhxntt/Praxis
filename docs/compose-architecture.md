@@ -19,6 +19,19 @@ flowchart TD
 
 `deployment.docker` selects root/frontend/backend artifacts by project type and patches selected database/cache services and internal URLs. The backend still performs readiness checks and graceful cleanup.
 
+| Piece | What is generated |
+| --- | --- |
+| Frontend image | `Dockerfile.frontend` for every framework. Next.js runs `next start` and copies `public/`; Vite, Vue and Astro serve `dist/` with nginx; Angular serves `dist/app/browser` with nginx. Static images ship an `nginx.conf` that falls back to `index.html` for client-side routes. |
+| Backend image | `Dockerfile.backend`, only when the project has a backend. With PostgreSQL or MongoDB the image installs OpenSSL, runs `prisma generate` and keeps development dependencies so the Prisma CLI can apply the schema at start. Without a database it installs production dependencies only. |
+| Package manager | Every Dockerfile installs and builds with the package manager in `praxis.config.json`. npm ships with Node, pnpm and Yarn come from Corepack, and Bun is installed from npm inside the image. Lockfiles and `pnpm-workspace.yaml` (pnpm's build-script approvals) are copied before install when present; `.npmrc` is not, so registry credentials stay out of image layers. |
+| PostgreSQL | `postgres:16-alpine` with a `pg_isready` health check, a named volume and `DATABASE_URL=postgresql://app:app@postgres:5432/app`. |
+| MongoDB | `mongo:7` started as a single-node replica set (Prisma needs one); the health check initiates it and reports healthy once it is primary. `DATABASE_URL=mongodb://mongo:27017/app?directConnection=true`. |
+| Cache | Redis or Memcached with a health check and `CACHE_URL`. |
+| Ordering | The backend depends on healthy database and cache services; the frontend depends on a healthy backend (`GET /health`). |
+| Build context | Each build context gets its own `.dockerignore`, which keeps `node_modules`, build output and `.env` files out of images. |
+
+The Compose file is for local development. Published ports bind to `127.0.0.1`, and the PostgreSQL user and password (`app`/`app`) are labelled in the file as local-development defaults to replace before any shared use.
+
 ## Praxis Pro topology
 
 `pro.compose` starts from a Django or Go base. Capability overlays add only required services and commands: Redis before jobs, workers before scheduled/email work, and selected search/storage/telemetry services. Health-conditioned dependencies model readiness; `depends_on` alone is not treated as application readiness.
@@ -38,4 +51,4 @@ Add a service only when a resolved selection requires it. Give stateful dependen
 
 - Standard: [`cli/templates/deployment.docker/`](../cli/templates/deployment.docker/)
 - Pro: [`cli/templates/pro.compose/`](../cli/templates/pro.compose/)
-- Matrix: [`cli/tests/generator/matrix.test.ts`](../cli/tests/generator/matrix.test.ts), [`proMatrix.test.ts`](../cli/tests/generator/proMatrix.test.ts)
+- Matrix: [`cli/tests/generator/matrix.test.ts`](../cli/tests/generator/matrix.test.ts), [`deployment.test.ts`](../cli/tests/generator/deployment.test.ts), [`proMatrix.test.ts`](../cli/tests/generator/proMatrix.test.ts)

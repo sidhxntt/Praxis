@@ -42,6 +42,12 @@ async function generateBackend(cache: "redis" | "memcached" = "redis"): Promise<
 
 const generateRedisBackend = () => generateBackend("redis");
 
+async function addCorsStub(project: string): Promise<void> {
+  await addStubPackage(project, "cors", { type: "module", exports: "./index.js" }, {
+    "index.js": "export default function cors() { return (_request, _response, next) => next(); }\n",
+  });
+}
+
 async function addStubPackage(
   project: string,
   name: string,
@@ -112,6 +118,7 @@ export default express;
       },
     );
 
+    await addCorsStub(project);
     await import(
       `${pathToFileURL(path.join(project, "src/server.js")).href}?env=${Date.now()}`
     );
@@ -202,6 +209,7 @@ return { isOpen: false, on() {}, async connect() { this.isOpen = true; }, async 
 }
 `,
     });
+    await addCorsStub(project);
     const originalError = console.error;
     console.error = () => undefined;
     try {

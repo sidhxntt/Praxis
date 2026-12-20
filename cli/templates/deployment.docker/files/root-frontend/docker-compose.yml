@@ -1,7 +1,9 @@
+# Local development stack for {{projectName}}.
+# The published port binds to 127.0.0.1, so only this machine can reach it.
 services:
   frontend:
     build:
       context: .
       dockerfile: Dockerfile.frontend
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"

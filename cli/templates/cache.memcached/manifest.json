@@ -59,6 +59,20 @@
       "cache": "memcached",
       "find": "  // @praxis:startup",
       "replace": "  // @praxis:startup\n  await connectCache();\n  shutdownTasks.push(disconnectCache);"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "cache": "memcached",
+      "find": "| GET | `/health` | none | Liveness check |\n",
+      "replace": "| GET | `/health` | none | Liveness check |\n| GET | `/api/cache` | none | Writes and reads one Memcached key to prove the cache works |\n"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "cache": "memcached",
+      "find": "| `PORT` |",
+      "replace": "| `CACHE_URL` | Memcached address. The server checks it at startup and refuses to start if it cannot connect. A local one: `docker run -d --name {{projectName}}-memcached -p 11211:11211 memcached:1.6-alpine`. |\n| `PORT` |"
     }
   ]
 }
