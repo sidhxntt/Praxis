@@ -310,7 +310,7 @@ export default function PraxisHero({
   done = "Composed",
   command = "npx praxiflow",
   speaker = "praxis",
-  result = "Resolved 8 modules, composed them in staging, then wrote my-app/. Nothing partial.",
+  result = "Resolved 6 modules, composed them in staging, then wrote my-app/. Nothing partial.",
   links = FLOW_LINKS,
   navCta = { label: "Agent Wiki", href: "https://github.com/sidhxntt/Praxis/wiki/Agent-Guide" },
   stat = ["18", "landing-page heroes ship with the CLI"],

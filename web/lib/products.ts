@@ -33,7 +33,7 @@ export const products = {
       line1: "Your whole stack,",
       line2: "composed to order.",
       lede: "Pick the stack. Praxis validates every choice and writes one coherent, reproducible repository.",
-      result: "Resolved 8 modules, composed them in staging, then wrote my-app/. Nothing partial.",
+      result: "Resolved 6 modules, composed them in staging, then wrote my-app/. Nothing partial.",
       stat: [HEROES, "landing-page heroes ship with the CLI"] as [string, string],
       meta: "Next.js · Vite · Vue · Astro · Angular · Express",
     },
