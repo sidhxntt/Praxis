@@ -23,6 +23,7 @@ The edge-case analysis of 20 December 2026 tested `main` at `84185bd` and the pu
 | #105 | `feat/agent-cli` | Answer flags, `--json`, `--dry-run`, `schema`, presets, `propose`, MCP server, Claude Code plugin |
 | #106 | `fix/pro-followups` | Every Pro capability exercised against real services; security fixes; object storage on Versity Gateway |
 | #108 | `docs/claims-and-release` | Docs, help and site claims (F27); website questionnaire from the CLI's catalog; 1.4.5 release prep (F4) |
+| #114 | `fix/fullstack-docker-pm` | Full-stack images built from the workspace root for every package manager; frozen-lockfile CI; Yarn 2+ refused; Astro browser globals |
 
 **Status values.** *Closed*: fixed and verified. *Partly closed*: the code part is done and something named is left. *Owner*: needs a decision or an account only the owner has.
 
@@ -48,7 +49,7 @@ The edge-case analysis of 20 December 2026 tested `main` at `84185bd` and the pu
 | F16 | Medium | Self-hosted auth has no verification, rate limit or startup check | Closed | #90, #100 | Clerk answers 401 for malformed tokens (#100) |
 | F17 | Medium | Full-stack output has no link between the apps | Closed | #90 | Angular keeps the API URL as a constant in `src/app/api.ts` |
 | F18 | Medium | shadcn aliases do not resolve; duplicate component tree | Closed | #95 | |
-| F19 | Medium | `Dockerfile.backend` in frontend projects; no `public/`; npm hard-coded | Closed | #89, #91, #101 | |
+| F19 | Medium | `Dockerfile.backend` in frontend projects; no `public/`; npm hard-coded | Closed | #89, #91, #101, #114 | Full-stack images build from the repository root (`context: .`, `dockerfile: backend/Dockerfile.backend`), copy the root manifest, lockfile and `pnpm-workspace.yaml`, and install only their package with a frozen lockfile. `docker compose build` and `up --wait` checked for Next + Express + PostgreSQL under npm, pnpm, Yarn 1 and Bun, plus a frontend-only Vue and a backend-only Express (#114) |
 | F20 | Medium | Documented composer rules not enforced | Closed | #91 | See the composer rules below |
 | F21 | Medium | Rerun nests the project; no version; run flags saved; removed styles | Closed | #92, #101, #102 | `--out`, `praxisVersion`, run flags dropped, nearest hero named (#92); exact pins (#101); resolved `modules` (#102) |
 | F22 | Medium | No `add`, `doctor` or module changelog | Closed | #103 | `add` only adds: no replace, remove or project-type change. No migration path for projects from 1.4.4 and earlier |
@@ -158,7 +159,7 @@ This PR also corrected claims the report did not list: the `--help` text on `DES
 | Two teammates add the same capability | Closed: `add` | #103 |
 | Code drifts from the config | Closed: `doctor` | #103 |
 | What did the agents change | Closed: `diff` | #103 |
-| Teammates' machines differ (Node, tools, package managers) | Closed | #92, #89, #101 |
+| Teammates' machines differ (Node, tools, package managers) | Closed: Docker images and CI install the committed lockfile; Yarn means Yarn 1, and generation stops on Yarn 2 or later | #92, #89, #101, #114 |
 | Generated inside an existing repository | Closed: `git init` skipped | #92 |
 | Flow frontend and Pro backend contract | Closed: `praxiflow client` from OpenAPI. The Go `openapi.yaml` describes only the health endpoint | #103 |
 | Rerun of a `--no-install` config | Closed | #92 |
@@ -220,12 +221,12 @@ This PR also corrected claims the report did not list: the `--help` text on `DES
 | Each Pro capability's code; no security review | Closed: every capability exercised on both stacks; line-by-line review with fixes | #106 |
 | Kubernetes and Terraform not validated | Closed: `kubeconform -strict`, `terraform validate` and tflint for three clouds | #104 |
 | Clerk, Supabase, Redis, Memcached, MongoDB not run | Redis, Memcached and MongoDB run in the runtime check. Clerk and Supabase are checked without real accounts (start and refuse forged tokens) | #104, #100 |
-| pnpm, Yarn and Bun untested | Closed for a full-stack, an Astro and an Angular project on all four. Other frontends were only surveyed under pnpm | #101 |
+| pnpm, Yarn and Bun untested | Closed for a full-stack, an Astro and an Angular project on all four, including the full-stack Docker images. Other frontends were only surveyed under pnpm | #101, #114 |
 | Heroes in a browser | Closed: 18 heroes at desktop, phone and reduced motion in Playwright | #93 |
 | Website questionnaire mirrors the rules by hand; one deployment target | Closed: built from `praxiflow options --json`, multiple targets, Kubernetes/Terraform implications, drift test | #108 |
 | Films add 57 MB under names with spaces | Closed: 14 MB under `web/public/films/` | #88 |
 | Windows and macOS runs | macOS run locally; a Windows and macOS smoke job exists but Windows was not run locally | #104 |
-| A real `docker compose up` | Closed: Flow per database, Django and Go | #94, #104, #106 |
+| A real `docker compose up` | Closed: Flow per database, a pnpm full-stack workspace, Django and Go | #94, #104, #106, #114 |
 | Praxis's own Vitest suite | Run in every pull request; 835+ tests pass on this branch | all |
 | Interactive prompts under a real terminal | Closed: PTY tests on macOS and Linux | #105 |
 | Reddit first-hand; other competitors | Not addressed: research, not code | |
@@ -240,7 +241,5 @@ This PR also corrected claims the report did not list: the `--help` text on `DES
 
 ## Still open in the code
 
-- In a JavaScript Astro full-stack project, `frontend/src/lib/api.js` fails ESLint `no-undef` for `fetch` and `Headers`: the Astro ESLint config gives Node globals to root files only (reported in #102, not fixed).
 - Railway and Render deploys were checked against their schemas, not deployed. In a full-stack project their root directory is `backend/` while the lockfile is at the workspace root.
-- Generated CI installs with `<pm> install`, not a frozen-lockfile install.
 - `doctor` compares against today's templates; an exact check of an older project needs `npx praxiflow@<version> doctor`.
