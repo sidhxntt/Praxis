@@ -162,7 +162,7 @@ This PR also corrected claims the report did not list: the `--help` text on `DES
 | What did the agents change | Closed: `diff` | #103 |
 | Teammates' machines differ (Node, tools, package managers) | Closed | #92, #89, #101 |
 | Generated inside an existing repository | Closed: `git init` skipped | #92 |
-| Flow frontend and Pro backend contract | Closed: `praxiflow client` from OpenAPI. The Go `openapi.yaml` describes only the health endpoint | #103 |
+| Flow frontend and Pro backend contract | Closed: `praxiflow client` from OpenAPI. Go `openapi.yaml` describes every route (health and each capability's, patched per capability; `TestOpenAPIDescribesEveryRoute` compares it with gin's routes); Django commits a warning-free drf-spectacular schema (`pdm run schema`, CI `pdm run schema-check`); both READMEs and `AGENTS.md` give `praxiflow client <backend>/openapi/openapi.yaml --out frontend/src/api`. Express backends still ship no OpenAPI file | #103, #111 |
 | Rerun of a `--no-install` config | Closed | #92 |
 
 ### Trust: release state (F4)

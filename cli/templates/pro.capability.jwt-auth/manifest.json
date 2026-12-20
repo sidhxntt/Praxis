@@ -120,6 +120,46 @@
       "replace": "if len(SIMPLE_JWT[\"SIGNING_KEY\"]) < 32:  # noqa: F405\n    raise ImproperlyConfigured(\"JWT_SIGNING_KEY must contain at least 32 characters\")\n# @praxis:settings",
       "proStack": "python-django",
       "capability": "jwt-auth"
+    },
+    {
+      "scope": "root",
+      "file": "openapi/openapi.yaml",
+      "find": "  # @praxis:openapi-paths",
+      "replace": "  /api/v1/auth/me:\n    get:\n      operationId: authMe\n      summary: The subject of the bearer token\n      tags: [auth]\n      security:\n        - bearerAuth: []\n      responses:\n        \"200\":\n          description: The access token is valid.\n          content:\n            application/json:\n              schema:\n                type: object\n                required: [subject]\n                properties:\n                  subject:\n                    type: string\n        \"401\":\n          $ref: \"#/components/responses/Unauthorized\"\n  /api/v1/auth/token/refresh:\n    post:\n      operationId: authTokenRefresh\n      summary: Exchange a refresh token for a new token pair\n      description: A refresh token works once; the response carries its replacement.\n      tags: [auth]\n      requestBody:\n        required: true\n        content:\n          application/json:\n            schema:\n              $ref: \"#/components/schemas/RefreshRequest\"\n      responses:\n        \"200\":\n          description: A new access and refresh token.\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/TokenPair\"\n        \"400\":\n          $ref: \"#/components/responses/BadRequest\"\n        \"401\":\n          description: The refresh token is invalid, expired or already used.\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/ErrorMessage\"\n  /api/v1/auth/token/revoke:\n    post:\n      operationId: authTokenRevoke\n      summary: Revoke a refresh token (sign out)\n      description: Revoking a token that is already revoked succeeds.\n      tags: [auth]\n      requestBody:\n        required: true\n        content:\n          application/json:\n            schema:\n              $ref: \"#/components/schemas/RefreshRequest\"\n      responses:\n        \"204\":\n          description: The refresh token is revoked.\n        \"400\":\n          $ref: \"#/components/responses/BadRequest\"\n        \"401\":\n          description: The refresh token is invalid or expired.\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/ErrorMessage\"\n  # @praxis:openapi-paths",
+      "proStack": "go-gin",
+      "capability": "jwt-auth"
+    },
+    {
+      "scope": "root",
+      "file": "openapi/openapi.yaml",
+      "find": "    # @praxis:openapi-schemas",
+      "replace": "    ErrorMessage:\n      type: object\n      required: [error]\n      properties:\n        error:\n          type: string\n    RefreshRequest:\n      type: object\n      required: [refresh]\n      properties:\n        refresh:\n          type: string\n    TokenPair:\n      type: object\n      required: [access, refresh]\n      properties:\n        access:\n          type: string\n        refresh:\n          type: string\n    # @praxis:openapi-schemas",
+      "proStack": "go-gin",
+      "capability": "jwt-auth"
+    },
+    {
+      "scope": "root",
+      "file": "openapi/openapi.yaml",
+      "find": "  # @praxis:openapi-components",
+      "replace": "  responses:\n    BadRequest:\n      description: The request body is missing a required field.\n      content:\n        application/json:\n          schema:\n            $ref: \"#/components/schemas/ErrorMessage\"\n    Unauthorized:\n      description: The bearer token is missing, invalid, expired or revoked.\n      content:\n        application/json:\n          schema:\n            $ref: \"#/components/schemas/ErrorMessage\"\n  securitySchemes:\n    bearerAuth:\n      type: http\n      scheme: bearer\n      bearerFormat: JWT\n  # @praxis:openapi-components",
+      "proStack": "go-gin",
+      "capability": "jwt-auth"
+    },
+    {
+      "scope": "root",
+      "file": "openapi/openapi.yaml",
+      "find": "\npaths:\n",
+      "replace": "\npaths:\n  /api/v1/auth/token/:\n    post:\n      operationId: v1_auth_token_create\n      description: |-\n        Takes a set of user credentials and returns an access and refresh JSON web\n        token pair to prove the authentication of those credentials.\n      tags:\n      - v1\n      requestBody:\n        content:\n          application/json:\n            schema:\n              $ref: '#/components/schemas/TokenObtainPair'\n          application/x-www-form-urlencoded:\n            schema:\n              $ref: '#/components/schemas/TokenObtainPair'\n          multipart/form-data:\n            schema:\n              $ref: '#/components/schemas/TokenObtainPair'\n        required: true\n      responses:\n        '200':\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/TokenObtainPair'\n          description: ''\n  /api/v1/auth/token/refresh/:\n    post:\n      operationId: v1_auth_token_refresh_create\n      description: |-\n        Takes a refresh type JSON web token and returns an access type JSON web\n        token if the refresh token is valid.\n      tags:\n      - v1\n      requestBody:\n        content:\n          application/json:\n            schema:\n              $ref: '#/components/schemas/TokenRefresh'\n          application/x-www-form-urlencoded:\n            schema:\n              $ref: '#/components/schemas/TokenRefresh'\n          multipart/form-data:\n            schema:\n              $ref: '#/components/schemas/TokenRefresh'\n        required: true\n      responses:\n        '200':\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/TokenRefresh'\n          description: ''\n  /api/v1/auth/token/revoke/:\n    post:\n      operationId: v1_auth_token_revoke_create\n      description: |-\n        Takes a token and blacklists it. Must be used with the\n        `rest_framework_simplejwt.token_blacklist` app installed.\n      tags:\n      - v1\n      requestBody:\n        content:\n          application/json:\n            schema:\n              $ref: '#/components/schemas/TokenBlacklist'\n          application/x-www-form-urlencoded:\n            schema:\n              $ref: '#/components/schemas/TokenBlacklist'\n          multipart/form-data:\n            schema:\n              $ref: '#/components/schemas/TokenBlacklist'\n        required: true\n      responses:\n        '200':\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/TokenBlacklist'\n          description: ''\n",
+      "proStack": "python-django",
+      "capability": "jwt-auth"
+    },
+    {
+      "scope": "root",
+      "file": "openapi/openapi.yaml",
+      "find": "        * `unavailable` - unavailable\n",
+      "replace": "        * `unavailable` - unavailable\n    TokenBlacklist:\n      type: object\n      properties:\n        refresh:\n          type: string\n          writeOnly: true\n      required:\n      - refresh\n    TokenObtainPair:\n      type: object\n      properties:\n        username:\n          type: string\n          writeOnly: true\n        password:\n          type: string\n          writeOnly: true\n        access:\n          type: string\n          readOnly: true\n        refresh:\n          type: string\n          readOnly: true\n      required:\n      - access\n      - password\n      - refresh\n      - username\n    TokenRefresh:\n      type: object\n      properties:\n        access:\n          type: string\n          readOnly: true\n        refresh:\n          type: string\n      required:\n      - access\n      - refresh\n",
+      "proStack": "python-django",
+      "capability": "jwt-auth"
     }
   ],
   "env": [

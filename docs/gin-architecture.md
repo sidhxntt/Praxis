@@ -63,7 +63,7 @@ Compose includes API, PostgreSQL, and selected supporting services/commands. Kub
 
 ## Extension points
 
-Add handlers through the router, keep business policy in services, define narrow interfaces at their consumer, generate query implementations with sqlc, and wire dependencies in entry points. Template changes must keep constructors, shutdown ownership, Compose services, probes, and tests consistent.
+Add handlers through the router and describe each route in `openapi/openapi.yaml` in the same change: the generated `TestOpenAPIDescribesEveryRoute` compares gin's route table with the file's paths, and capability templates patch their operations in at the `@praxis:openapi-*` anchors. Keep business policy in services, define narrow interfaces at their consumer, generate query implementations with sqlc, and wire dependencies in entry points. Template changes must keep constructors, shutdown ownership, Compose services, probes, and tests consistent.
 
 ## Authoritative sources and tests
 
