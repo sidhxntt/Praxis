@@ -9,7 +9,7 @@ import { toConfigRecord, praxisVersion } from "../config/record";
 import { writeAgentDocs } from "../agentDocs";
 import { resolveModules } from "../config/resolver";
 import { PraxisConfig, validateConfig } from "../config/schema";
-import { findExecutable, findGitRoot, TOOL_HINTS } from "../generator/environment";
+import { findExecutable, findGitRoot, readToolVersion, TOOL_HINTS, unsupportedYarn } from "../generator/environment";
 import { generateProject, installCommand, resolveDestination } from "../generator/generate";
 import { flowSteps } from "../workflow/runCreate";
 import { proNextSteps } from "../workflow/proNextSteps";
@@ -155,6 +155,9 @@ export async function planProject(
       warnings.push(
         `${step.command} is not on PATH; a real run would stop before writing anything (${TOOL_HINTS[step.command] ?? "install it"}), unless ${step.command === "git" ? "--no-git" : "--no-install"} is passed.`,
       );
+    } else if (step.command === "yarn") {
+      const reason = unsupportedYarn(readToolVersion("yarn", cwd));
+      if (reason) warnings.push(`A real run would stop before writing anything. ${reason}`);
     }
   }
   const scratch = await mkdtemp(path.join(os.tmpdir(), "praxis-dry-run-"));

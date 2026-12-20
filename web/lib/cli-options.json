@@ -405,7 +405,7 @@
         {
           "value": "yarn",
           "label": "Yarn",
-          "description": "Yarn package manager."
+          "description": "Yarn 1 (classic). Yarn 2 and later are not supported."
         },
         {
           "value": "bun",
