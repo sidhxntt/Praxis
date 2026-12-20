@@ -26,11 +26,12 @@ A contribution may constrain any of:
 | `framework` | `next`, `vite`, `vue`, `astro`, `angular` |
 | `projectType` | `frontend`, `backend`, `fullstack`, `pro-backend` |
 | `cache` | `redis`, `memcached`, `none` |
+| `database` | `postgres`, `mongo`, `none` |
 | `proStack` | `python-django`, `go-gin` |
 | `capability` | One canonical Pro capability |
 | `cloud` | `aws`, `azure`, `gcp` |
 
-Selectors use AND semantics: every specified field must match. An omitted selector is unconstrained. A `capability` selector matches resolved Pro capabilities, not only the user's requested list.
+Selectors use AND semantics: every specified field must match. An omitted selector is unconstrained. A `capability` selector matches resolved Pro capabilities, not only the user's requested list. `cache` and `database` compare against the backend selection, so neither matches a frontend-only project, even with the value `none`; `deployment.docker` relies on this to write `Dockerfile.backend` only when the project has a backend.
 
 ## Output scopes
 

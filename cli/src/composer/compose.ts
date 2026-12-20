@@ -361,6 +361,7 @@ function selectorMatches(
     return !selector.language
       && !selector.framework
       && !selector.cache
+      && !selector.database
       && (!selector.proStack || selector.proStack === config.pro.stack)
       && (!selector.capability
         || config.pro.resolvedCapabilities.includes(selector.capability))
@@ -369,6 +370,7 @@ function selectorMatches(
   return (!selector.language || selector.language === config.language)
     && (!selector.framework || selector.framework === config.frontend?.framework)
     && (!selector.cache || selector.cache === config.backend?.cache)
+    && (!selector.database || selector.database === config.backend?.database)
     && !selector.proStack
     && !selector.capability
     && !selector.cloud;
