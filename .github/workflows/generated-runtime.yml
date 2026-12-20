@@ -1,0 +1,270 @@
+name: Generated Runtime
+
+# Generates projects with the built CLI and runs them the way a user does:
+# install, build, start against real services, check health and readiness over
+# HTTP, and run the project's own tests (cli/scripts/runtime/verify.mjs). Also
+# runs the Docker Compose path, validates the generated Kubernetes manifests and
+# Terraform, checks that output is deterministic, and smoke-tests generated
+# projects on Windows and macOS.
+#
+# Pull requests run the core set. Pushes to main, the nightly schedule and
+# manual runs with tier "extended" add the full-stack variants, the
+# all-capability Pro profiles and the recommended-profile Compose runs.
+# None of these jobs is a required check.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    # Nightly: dependency ranges, images and advisories move without a commit here.
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+    inputs:
+      tier:
+        description: Which targets to run
+        type: choice
+        options: [core, extended]
+        default: extended
+
+permissions:
+  contents: read
+
+concurrency:
+  group: generated-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: 24
+  GO_VERSION: "1.26.5"
+  PYTHON_VERSION: "3.13"
+
+jobs:
+  plan:
+    name: Plan targets
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tier: ${{ steps.plan.outputs.tier }}
+      host: ${{ steps.plan.outputs.host }}
+      compose: ${{ steps.plan.outputs.compose }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_TIER: ${{ inputs.tier }}
+        run: |
+          tier=core
+          if [ "$EVENT" = "push" ] || [ "$EVENT" = "schedule" ]; then tier=extended; fi
+          if [ "$EVENT" = "workflow_dispatch" ]; then tier="$INPUT_TIER"; fi
+          echo "tier=$tier" >> "$GITHUB_OUTPUT"
+          echo "host=$(node cli/scripts/runtime/verify.mjs --plan "$tier" --mode host)" >> "$GITHUB_OUTPUT"
+          echo "compose=$(node cli/scripts/runtime/verify.mjs --plan "$tier" --mode compose)" >> "$GITHUB_OUTPUT"
+          echo "Tier: $tier"
+
+  runtime:
+    name: run ${{ matrix.group }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.host) }}
+    # PostgreSQL, Redis and Memcached run as service containers. MongoDB needs a
+    # replica set for Prisma, which a service container cannot be started with,
+    # so the script starts it (and the all-capability services) with docker run.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: app
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d app"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+      memcached:
+        image: memcached:1.6-alpine
+        ports:
+          - 11211:11211
+    env:
+      PRAXIS_RUNTIME_POSTGRES: localhost:5432
+      PRAXIS_RUNTIME_REDIS: localhost:6379
+      PRAXIS_RUNTIME_MEMCACHED: localhost:11211
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - if: startsWith(matrix.group, 'pro-go')
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+      - if: startsWith(matrix.group, 'pro-django')
+        uses: pdm-project/setup-pdm@544d7237314ee09c256785bd360f6b30add38b37 # v4.6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: npm ci
+      - run: npm run build:cli
+      - name: Generate, install, build, start and test
+        run: >-
+          node cli/scripts/runtime/verify.mjs --target ${{ matrix.targets }}
+          --out "$RUNNER_TEMP/runtime" --json "$RUNNER_TEMP/runtime/results.json"
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: runtime-${{ matrix.group }}
+          path: |
+            ${{ runner.temp }}/runtime/results.json
+            ${{ runner.temp }}/runtime/*/logs/
+          retention-days: 7
+
+  compose:
+    name: compose ${{ matrix.group }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.compose) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build:cli
+      - name: docker compose up --build --wait, then check over HTTP
+        run: >-
+          node cli/scripts/runtime/verify.mjs --target ${{ matrix.targets }}
+          --out "$RUNNER_TEMP/runtime" --json "$RUNNER_TEMP/runtime/results.json"
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: compose-${{ matrix.group }}
+          path: |
+            ${{ runner.temp }}/runtime/results.json
+            ${{ runner.temp }}/runtime/*/logs/
+          retention-days: 7
+
+  infrastructure:
+    name: validate ${{ matrix.check }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - check: kubernetes
+            args: --kubernetes
+          - check: terraform aws
+            args: --terraform --cloud aws
+          - check: terraform azure
+            args: --terraform --cloud azure
+          - check: terraform gcp
+            args: --terraform --cloud gcp
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - if: matrix.check == 'kubernetes'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+      - name: Install kubeconform
+        if: matrix.check == 'kubernetes'
+        run: |
+          GOBIN="$RUNNER_TEMP/bin" go install github.com/yannh/kubeconform/cmd/kubeconform@v0.7.0
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - if: matrix.check != 'kubernetes'
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+      - if: matrix.check != 'kubernetes'
+        uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+        with:
+          tflint_version: v0.59.1
+      - run: npm ci
+      - run: npm run build:cli
+      - name: Validate generated infrastructure
+        env:
+          # tflint --init downloads rulesets from GitHub releases.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node cli/scripts/runtime/infra.mjs ${{ matrix.args }}
+
+  determinism:
+    name: Deterministic output
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build:cli
+      - name: Same config twice gives byte-identical output
+        run: node cli/scripts/runtime/determinism.mjs
+
+  cross-platform:
+    name: smoke on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build:cli
+      - name: Generate, install, test and build a Flow starter and Express backends
+        run: >-
+          node cli/scripts/flow/verify.mjs --target next-ts,express-ts,express-ts-postgres
+          --install --test --build --audit-level critical

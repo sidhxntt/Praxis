@@ -1,0 +1,156 @@
+// Backing services for runtime verification.
+//
+// A service is "external" when PRAXIS_RUNTIME_<NAME>=host:port is set (for
+// example a GitHub Actions service container); otherwise it is started here
+// with `docker run` on a free loopback port and removed afterwards. Every
+// PostgreSQL service uses the credentials app/app and the database app, the
+// same values the generated Compose files use.
+
+import { capture, freePort, log, request, run, sleep, tcpOpen } from "./lib.mjs";
+
+export const SERVICE_IMAGES = {
+  postgres: "postgres:16-alpine",
+  mongo: "mongo:8",
+  redis: "redis:7-alpine",
+  memcached: "memcached:1.6-alpine",
+  elasticsearch: "docker.elastic.co/elasticsearch/elasticsearch:9.5.0",
+  kafka: "docker.redpanda.com/redpandadata/redpanda:v25.3.6",
+  smtp: "axllent/mailpit:v1.27.8",
+  // MinIO images can no longer be pulled anonymously, so the harness uses
+  // another S3-compatible server. The generated code only needs an S3 endpoint.
+  s3: "versity/versitygw:v1.12.0",
+};
+
+export const S3_CREDENTIALS = { accessKey: "praxis-runtime", secretKey: "praxis-runtime-secret", bucket: "praxis" };
+
+const READY_TIMEOUT = 180_000;
+
+function externalAddress(name) {
+  const value = process.env[`PRAXIS_RUNTIME_${name.toUpperCase()}`];
+  if (!value) return undefined;
+  const match = value.match(/^([^:]+):(\d+)$/);
+  if (!match) throw new Error(`PRAXIS_RUNTIME_${name.toUpperCase()} must be host:port, got "${value}"`);
+  return { host: match[1], port: Number(match[2]) };
+}
+
+async function until(label, check, timeout = READY_TIMEOUT) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    if (await check()) return;
+    await sleep(1_000);
+  }
+  throw new Error(`${label} was not ready within ${timeout / 1000}s`);
+}
+
+const definitions = {
+  postgres: {
+    containerPort: 5432,
+    args: ["-e", "POSTGRES_USER=app", "-e", "POSTGRES_PASSWORD=app", "-e", "POSTGRES_DB=app"],
+    // The entrypoint's first, temporary server listens on the socket only, so a
+    // TCP pg_isready succeeds only once the real server is up.
+    ready: (container) => async () => (await capture("docker", ["exec", container, "pg_isready", "-h", "127.0.0.1", "-U", "app", "-d", "app"])).code === 0,
+  },
+  mongo: {
+    containerPort: 27017,
+    command: ["--replSet", "rs0", "--bind_ip_all"],
+    // Prisma needs a replica set. Clients connect with directConnection=true, so
+    // the member's advertised host does not have to be reachable from outside.
+    ready: (container) => async () => {
+      const script = "try { rs.status().ok } catch (error) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] }) } db.hello().isWritablePrimary ? 'primary' : 'waiting'";
+      const result = await capture("docker", ["exec", container, "mongosh", "--quiet", "--eval", script]);
+      return result.code === 0 && result.output.trim().endsWith("primary");
+    },
+  },
+  redis: {
+    containerPort: 6379,
+    ready: (container) => async () => (await capture("docker", ["exec", container, "redis-cli", "ping"])).output.includes("PONG"),
+  },
+  memcached: {
+    containerPort: 11211,
+    ready: (_container, address) => () => tcpOpen(address.host, address.port),
+  },
+  elasticsearch: {
+    containerPort: 9200,
+    readyTimeout: 300_000,
+    args: ["-e", "discovery.type=single-node", "-e", "xpack.security.enabled=false", "-e", "ES_JAVA_OPTS=-Xms512m -Xmx512m"],
+    ready: (_container, address) => async () => {
+      const response = await request(`http://${address.host}:${address.port}/_cluster/health`);
+      return response.status === 200 && ["green", "yellow"].includes(response.json?.status);
+    },
+  },
+  kafka: {
+    // Redpanda advertises the address clients must use, so the host port and the
+    // container port are the same free port.
+    samePort: true,
+    command: (port) => [
+      "redpanda", "start", "--mode", "dev-container", "--smp", "1", "--memory", "1G", "--reserve-memory", "0M",
+      "--node-id", "0", "--kafka-addr", `external://0.0.0.0:${port}`, "--advertise-kafka-addr", `external://127.0.0.1:${port}`,
+    ],
+    ready: (container) => async () => /Healthy:\s+true/.test((await capture("docker", ["exec", container, "rpk", "cluster", "health"])).output),
+  },
+  smtp: {
+    containerPort: 1025,
+    ready: (_container, address) => () => tcpOpen(address.host, address.port),
+  },
+  s3: {
+    containerPort: 7070,
+    entrypoint: "sh",
+    command: ["-c", `mkdir -p /data/${S3_CREDENTIALS.bucket} && exec versitygw --port :7070 --health /health posix /data`],
+    args: ["-e", `ROOT_ACCESS_KEY=${S3_CREDENTIALS.accessKey}`, "-e", `ROOT_SECRET_KEY=${S3_CREDENTIALS.secretKey}`],
+    ready: (_container, address) => async () => (await request(`http://${address.host}:${address.port}/health`)).status === 200,
+  },
+};
+
+export const SERVICE_NAMES = Object.keys(definitions);
+
+/**
+ * Starts (or adopts) the named services. Returns their addresses and a stop()
+ * that removes every container this call started.
+ */
+export async function startServices(names, { label = "praxis-runtime" } = {}) {
+  const started = [];
+  const addresses = {};
+  const stop = async () => {
+    for (const container of started.reverse()) {
+      const result = await capture("docker", ["rm", "-f", "-v", container], { timeout: 300_000 });
+      if (result.code !== 0) process.stderr.write(`could not remove ${container}; remove it with: docker rm -f -v ${container}\n${result.output}\n`);
+    }
+  };
+  try {
+    for (const name of names) {
+      const definition = definitions[name];
+      if (!definition) throw new Error(`unknown service "${name}"`);
+      const external = externalAddress(name);
+      if (external) {
+        log(`service ${name}: external at ${external.host}:${external.port}`);
+        addresses[name] = external;
+        if (name === "mongo") throw new Error("mongo must be started by the harness: it needs a replica set");
+        await until(`${name} at ${external.host}:${external.port}`, () => tcpOpen(external.host, external.port));
+        continue;
+      }
+      const port = await freePort();
+      const container = `${label}-${name}-${process.pid}-${port}`.replace(/[^a-zA-Z0-9_.-]/g, "-");
+      const containerPort = definition.samePort ? port : definition.containerPort;
+      const command = typeof definition.command === "function" ? definition.command(port) : definition.command ?? [];
+      const args = [
+        "run", "-d", "--rm", "--name", container, "--label", "praxis-runtime=1",
+        "-p", `127.0.0.1:${port}:${containerPort}`,
+        ...(definition.entrypoint ? ["--entrypoint", definition.entrypoint] : []),
+        ...(definition.args ?? []),
+        SERVICE_IMAGES[name],
+        ...command,
+      ];
+      await run("docker", args, { quiet: true, timeout: 10 * 60_000 });
+      started.push(container);
+      const address = { host: "127.0.0.1", port };
+      addresses[name] = address;
+      log(`service ${name}: started ${SERVICE_IMAGES[name]} as ${container} on ${address.host}:${port}`);
+      await until(name, definition.ready(container, address), definition.readyTimeout);
+      log(`service ${name}: ready`);
+    }
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+  return { addresses, stop };
+}

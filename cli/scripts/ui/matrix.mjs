@@ -1,22 +1,96 @@
 #!/usr/bin/env node
 
+// Generates the starter and every UI template for one React target and, with
+// --install --build, builds each of them.
+//
+// Dependencies are installed once, in the workspace root that holds every
+// generated project, and each project finds them by normal upward module
+// resolution. Projects never get a node_modules link: Turbopack refuses a
+// symlinked node_modules whose target is outside the project's workspace root,
+// which broke every Next build after the first whenever TMPDIR was outside
+// this repository.
+
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
-import { mkdtemp, readFile, rm, symlink } from "node:fs/promises";
+import { lstat, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const TARGETS = [
+export const TARGETS = [
   { id: "next-js", framework: "next", language: "javascript", entry: "app/page.jsx" },
   { id: "next-ts", framework: "next", language: "typescript", entry: "app/page.tsx" },
   { id: "vite-js", framework: "vite", language: "javascript", entry: "src/App.jsx" },
   { id: "vite-ts", framework: "vite", language: "typescript", entry: "src/App.tsx" },
 ];
 
+const DEPENDENCY_FIELDS = ["dependencies", "devDependencies"];
+
+/**
+ * Merges the dependencies of every generated project into one package.json for
+ * the workspace root. Two projects asking for different versions of the same
+ * package cannot share one install, so that is an error rather than a guess.
+ */
+export function hoistedManifest(manifests, name = "praxis-ui-matrix") {
+  const merged = { dependencies: {}, devDependencies: {} };
+  const owners = new Map();
+  for (const { project, manifest } of manifests) {
+    for (const field of DEPENDENCY_FIELDS) {
+      for (const [dependency, version] of Object.entries(manifest[field] ?? {})) {
+        const seen = owners.get(dependency);
+        if (seen && seen.version !== version) {
+          throw new Error(
+            `${dependency} is ${seen.version} in ${seen.project} but ${version} in ${project}; `
+            + "projects that share one install must agree on versions",
+          );
+        }
+        owners.set(dependency, { project, version });
+        if (field === "devDependencies" && dependency in merged.dependencies) continue;
+        // A package that is a runtime dependency of any project stays one.
+        if (field === "dependencies") delete merged.devDependencies[dependency];
+        merged[field][dependency] = version;
+      }
+    }
+  }
+  return { name, private: true, ...merged };
+}
+
+/** Fails when a project has its own node_modules entry of any kind. */
+export async function assertHoisted(project) {
+  let entry;
+  try {
+    entry = await lstat(path.join(project, "node_modules"));
+  } catch (error) {
+    if (error?.code === "ENOENT") return;
+    throw error;
+  }
+  throw new Error(
+    `${project} has its own node_modules (${entry.isSymbolicLink() ? "symlink" : "directory"}); `
+    + "dependencies must come from the workspace root",
+  );
+}
+
+/**
+ * Writes the hoisted package.json into the workspace root and installs it
+ * there. The lockfile npm writes also marks the root as Turbopack's workspace
+ * root, so every project below it may resolve packages from root/node_modules.
+ */
+export async function installWorkspace(root, outputs, name, run = command) {
+  const manifests = await Promise.all(outputs.map(async ({ name: project, output }) => ({
+    project,
+    manifest: JSON.parse(await readFile(path.join(output, "package.json"), "utf8")),
+  })));
+  await writeFile(
+    path.join(root, "package.json"),
+    `${JSON.stringify(hoistedManifest(manifests, name), null, 2)}\n`,
+  );
+  await run("npm", ["install", "--no-audit", "--no-fund"], root);
+}
+
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   const target = resolveTarget(options);
-  const repository = path.resolve(".");
+  const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
   const require = createRequire(import.meta.url);
   require("ts-node/register");
   const { generateProject } = require(path.join(repository, "src/generator/generate.ts"));
@@ -26,10 +100,10 @@ async function main() {
   );
   const styles = [undefined, ...catalog.map(({ id }) => id)];
   const root = await mkdtemp(path.join(os.tmpdir(), `praxis-ui-${target.id}-`));
-  let dependencyRoot;
   let complete = false;
   try {
-    for (const [index, style] of styles.entries()) {
+    const outputs = [];
+    for (const style of styles) {
       const name = style ? `${target.id}-${style}` : `${target.id}-starter`;
       const config = validateConfig({
         schemaVersion: 1,
@@ -51,15 +125,18 @@ async function main() {
         templatesRoot: path.join(repository, "templates"),
       });
       await readFile(path.join(output, target.entry));
-      if (options.install && !dependencyRoot) {
-        await command("npm", ["install", "--no-audit", "--no-fund"], output);
-        dependencyRoot = output;
-      } else if (options.install) {
-        await symlink(path.join(dependencyRoot, "node_modules"), path.join(output, "node_modules"), "junction");
+      outputs.push({ name, output });
+    }
+
+    if (options.install) await installWorkspace(root, outputs, `praxis-ui-${target.id}`);
+
+    for (const [index, { name, output }] of outputs.entries()) {
+      if (options.build) {
+        await assertHoisted(output);
+        await command("npm", ["run", "build"], output);
       }
-      if (options.build) await command("npm", ["run", "build"], output);
       process.stdout.write(`[${index + 1}/${styles.length}] ${name}${options.build ? " built" : " generated"}\n`);
-      if (!options.keep && output !== dependencyRoot) await rm(output, { recursive: true, force: true });
+      if (!options.keep) await rm(output, { recursive: true, force: true });
     }
     complete = true;
     process.stdout.write(`Verified ${styles.length} ${target.id} outputs.\n`);
@@ -112,7 +189,7 @@ function usage(message) {
 
 function command(executable, args, cwd) {
   return new Promise((resolve, reject) => {
-    const child = spawn(executable, args, { cwd, stdio: "inherit", shell: false });
+    const child = spawn(executable, args, { cwd, stdio: "inherit", shell: process.platform === "win32" });
     child.once("error", reject);
     child.once("close", (code) => code === 0
       ? resolve()
@@ -120,7 +197,9 @@ function command(executable, args, cwd) {
   });
 }
 
-main().catch((error) => {
-  console.error(error instanceof Error ? error.message : error);
-  process.exitCode = 1;
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((error) => {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  });
+}
