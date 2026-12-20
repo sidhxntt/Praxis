@@ -26,7 +26,7 @@ Lower layers do not import the interactive workflow. The composer knows how to a
 
 ### `ParsedCommand`
 
-Defined in [`cli/src/cli/command.ts`](../cli/src/cli/command.ts), this discriminated union separates help and create behavior. Create commands carry mode (`custom`, `quick`, or `config`), optional project/config paths, and dependency-install intent.
+Defined in [`cli/src/cli/command.ts`](../cli/src/cli/command.ts), this discriminated union separates help, version, `schema`, `options`, `propose`, `mcp` and create behavior. Create commands carry mode (`custom`, `quick`, `config`, or `flags` when answer flags are given), optional project/config paths, the answer flags, dependency-install and Git intent, and the `json` and `dryRun` switches.
 
 ### `PraxisConfig`
 

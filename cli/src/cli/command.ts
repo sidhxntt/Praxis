@@ -1,4 +1,14 @@
-export type CreateMode = "quick" | "custom" | "config";
+import { AnswerFlags, hasAnswers, parseAnswer } from "./answers";
+import { AnswerKey, QUESTIONS } from "./catalog";
+import { nearestValue } from "../config/suggest";
+import { UsageError } from "./terminal";
+
+/**
+ * quick: recommended defaults. custom: the interactive builder. config: a
+ * configuration file. flags: answer flags (--type, --framework, ...) with
+ * defaults for the rest, no prompts.
+ */
+export type CreateMode = "quick" | "custom" | "config" | "flags";
 
 export interface CreateCommand {
   kind: "create";
@@ -11,65 +21,121 @@ export interface CreateCommand {
   initializeGit: boolean;
   /** --out: the folder to write the project to, instead of ./<name>. */
   outDir?: string;
+  /** Answer flags; present only when at least one was given. */
+  answers?: AnswerFlags;
+  /** --json: print one JSON document (result or error) on stdout. */
+  json?: boolean;
+  /** --dry-run: resolve and report what would be written, write nothing. */
+  dryRun?: boolean;
 }
 
 export type ParsedCommand =
   | { kind: "help" }
   | { kind: "version" }
+  | { kind: "schema" }
+  | { kind: "mcp" }
+  | { kind: "options"; json: boolean }
+  | { kind: "propose"; description: string; name?: string; json: boolean }
   | CreateCommand;
 
 /**
- * One entry per option. Adding a flag means adding a row here, so the parser
- * stays extensible as more non-interactive options are added.
+ * One entry per option. Adding a flag means adding a row here; help text is
+ * generated from the same rows.
  */
 interface OptionSpec {
   names: readonly string[];
   /** Value placeholder for help text; options without one are switches. */
   value?: string;
   description: string;
+  /** Help section. */
+  group: "mode" | "answer" | "output" | "run" | "info";
   apply(state: ParseState, value: string | undefined): void;
 }
 
 interface ParseState {
   help: boolean;
   version: boolean;
-  mode?: CreateMode;
+  mode?: Exclude<CreateMode, "flags">;
   configPath?: string;
   installDependencies: boolean;
   initializeGit: boolean;
   outDir?: string;
+  answers: AnswerFlags;
+  json: boolean;
+  dryRun: boolean;
+  name?: string;
 }
 
-function chooseMode(state: ParseState, candidate: CreateMode): void {
+function chooseMode(state: ParseState, candidate: Exclude<CreateMode, "flags">): void {
   if (state.mode && state.mode !== candidate) {
-    throw new Error('Choose only one of "--custom", "--quick", or "--config".');
+    throw new UsageError('Choose only one of "--custom", "--quick", or "--config".');
   }
   state.mode = candidate;
+}
+
+function answerOption(key: AnswerKey, names: string[], value: string): OptionSpec {
+  const question = QUESTIONS.find((item) => item.key === key)!;
+  const shown = question.values.map((item) => item.value);
+  const list = shown.length > 8 ? `${shown.slice(0, 6).join("|")}|... (praxiflow options)` : shown.join("|");
+  return {
+    names,
+    value,
+    group: "answer",
+    description: `${question.question}: ${list}${question.multiple ? ", comma-separated" : ""}`,
+    apply(state, raw) {
+      const parsed = parseAnswer(key, raw!);
+      if (question.multiple) {
+        // Repeating a list flag adds to it: --deploy docker --deploy vercel.
+        const previous = (state.answers[key] as string[] | undefined) ?? [];
+        (state.answers as Record<string, unknown>)[key] = [...previous, ...(parsed as string[])];
+      } else {
+        (state.answers as Record<string, unknown>)[key] = parsed;
+      }
+    },
+  };
 }
 
 export const OPTIONS: readonly OptionSpec[] = [
   {
     names: ["--custom"],
+    group: "mode",
     description: "Use the interactive builder (default)",
     apply: (state) => chooseMode(state, "custom"),
   },
   {
     names: ["--quick"],
-    description: "Use recommended defaults",
+    group: "mode",
+    description: "Use recommended defaults (answer flags may override them)",
     apply: (state) => chooseMode(state, "quick"),
   },
   {
     names: ["--config"],
     value: "file",
-    description: "Load configuration from a file (also --config=<file>)",
+    group: "mode",
+    description: "Load configuration from a file or team preset (also --config=<file>)",
     apply: (state, value) => {
       chooseMode(state, "config");
       state.configPath = value;
     },
   },
+  answerOption("type", ["--type"], "type"),
+  answerOption("language", ["--language"], "language"),
+  answerOption("framework", ["--framework"], "name"),
+  answerOption("styling", ["--styling"], "name"),
+  answerOption("ui", ["--ui"], "style"),
+  answerOption("backend", ["--backend"], "name"),
+  answerOption("database", ["--database"], "name"),
+  answerOption("auth", ["--auth"], "provider"),
+  answerOption("cache", ["--cache"], "provider"),
+  answerOption("deploy", ["--deploy"], "targets"),
+  answerOption("packageManager", ["--package-manager", "--pm"], "name"),
+  answerOption("stack", ["--stack"], "stack"),
+  answerOption("capabilities", ["--capabilities"], "list"),
+  answerOption("cloud", ["--cloud"], "provider"),
   {
     names: ["--out"],
     value: "dir",
+    group: "run",
     description: "Write the project to this folder instead of ./<name>",
     apply: (state, value) => {
       state.outDir = value;
@@ -77,6 +143,7 @@ export const OPTIONS: readonly OptionSpec[] = [
   },
   {
     names: ["--no-install"],
+    group: "run",
     description: "Skip dependency installation",
     apply: (state) => {
       state.installDependencies = false;
@@ -84,13 +151,40 @@ export const OPTIONS: readonly OptionSpec[] = [
   },
   {
     names: ["--no-git"],
+    group: "run",
     description: "Skip git init",
     apply: (state) => {
       state.initializeGit = false;
     },
   },
   {
+    names: ["--dry-run"],
+    group: "output",
+    description: "Resolve and report what would be written; write nothing",
+    apply: (state) => {
+      state.dryRun = true;
+    },
+  },
+  {
+    names: ["--json"],
+    group: "output",
+    description: "Print one JSON document: the result, or the error with valid values",
+    apply: (state) => {
+      state.json = true;
+    },
+  },
+  {
+    names: ["--name"],
+    value: "name",
+    group: "run",
+    description: "Project name for praxiflow propose (create takes it as the first argument)",
+    apply: (state, value) => {
+      state.name = value;
+    },
+  },
+  {
     names: ["-v", "--version"],
+    group: "info",
     description: "Print the Praxis version",
     apply: (state) => {
       state.version = true;
@@ -98,6 +192,7 @@ export const OPTIONS: readonly OptionSpec[] = [
   },
   {
     names: ["-h", "--help"],
+    group: "info",
     description: "Show this help",
     apply: (state) => {
       state.help = true;
@@ -109,12 +204,27 @@ function findOption(name: string): OptionSpec | undefined {
   return OPTIONS.find((option) => option.names.includes(name));
 }
 
-export function parseCommand(args: string[]): ParsedCommand {
-  const createArguments = args[0] === "create" ? args.slice(1) : args;
+const SUBCOMMANDS = ["schema", "mcp", "options", "propose"] as const;
 
-  if (createArguments[0] === "help") {
+function requirement(option: OptionSpec, name: string): string {
+  const what = option.value === "file" ? "a file path" : option.value === "dir" ? "a folder path" : "a value";
+  return `${name} requires ${what}`;
+}
+
+/** True when the arguments ask for JSON output, even if they fail to parse. */
+export function wantsJson(args: readonly string[]): boolean {
+  return args.includes("--json");
+}
+
+export function parseCommand(args: string[]): ParsedCommand {
+  const subcommand = (SUBCOMMANDS as readonly string[]).includes(args[0])
+    ? (args[0] as (typeof SUBCOMMANDS)[number])
+    : undefined;
+  const createArguments = subcommand ? args.slice(1) : args[0] === "create" ? args.slice(1) : args;
+
+  if (!subcommand && createArguments[0] === "help") {
     if (createArguments.length > 1 && !isHelpFlag(createArguments[1])) {
-      throw new Error(
+      throw new UsageError(
         `Unexpected argument "${createArguments[1]}". Run "praxiflow help" for usage.`,
       );
     }
@@ -122,7 +232,7 @@ export function parseCommand(args: string[]): ParsedCommand {
   }
 
   if (["legacy", "destroy"].includes(args[0])) {
-    throw new Error(
+    throw new UsageError(
       `Unknown command "${args[0]}". Run "praxiflow help" for usage.`,
     );
   }
@@ -132,15 +242,17 @@ export function parseCommand(args: string[]): ParsedCommand {
     version: false,
     installDependencies: true,
     initializeGit: true,
+    answers: {},
+    json: false,
+    dryRun: false,
   };
-  let projectName: string | undefined;
+  const positionals: string[] = [];
   const errors: Error[] = [];
 
   for (let index = 0; index < createArguments.length; index += 1) {
     const argument = createArguments[index];
     if (!argument.startsWith("-") || argument === "-") {
-      if (projectName === undefined) projectName = argument;
-      else errors.push(new Error(`Unexpected argument "${argument}". Run "praxiflow help" for usage.`));
+      positionals.push(argument);
       continue;
     }
 
@@ -149,7 +261,10 @@ export function parseCommand(args: string[]): ParsedCommand {
     const inlineValue = name === argument ? undefined : argument.slice(equals + 1);
     const option = findOption(name);
     if (!option) {
-      errors.push(new Error(`Unknown option "${name}". Run "praxiflow help" for usage.`));
+      const known = OPTIONS.flatMap((item) => item.names).filter((item) => item.startsWith("--"));
+      const nearest = name.startsWith("--") ? nearestValue(name, known) : undefined;
+      const hint = nearest ? ` Did you mean "${nearest}"?` : "";
+      errors.push(new UsageError(`Unknown option "${name}".${hint} Run "praxiflow help" for usage.`));
       continue;
     }
 
@@ -158,16 +273,16 @@ export function parseCommand(args: string[]): ParsedCommand {
       value = inlineValue ?? createArguments[index + 1];
       if (inlineValue === undefined) {
         if (value === undefined || value.startsWith("-")) {
-          errors.push(new Error(`${name} requires ${option.value === "file" ? "a file path" : "a folder path"}`));
+          errors.push(new UsageError(requirement(option, name)));
           continue;
         }
         index += 1;
       } else if (value === "") {
-        errors.push(new Error(`${name} requires ${option.value === "file" ? "a file path" : "a folder path"}`));
+        errors.push(new UsageError(requirement(option, name)));
         continue;
       }
     } else if (inlineValue !== undefined) {
-      errors.push(new Error(`${name} does not take a value`));
+      errors.push(new UsageError(`${name} does not take a value`));
       continue;
     }
 
@@ -184,15 +299,59 @@ export function parseCommand(args: string[]): ParsedCommand {
   if (state.version) return { kind: "version" };
   if (errors.length > 0) throw errors[0];
 
+  if (subcommand) return parseSubcommand(subcommand, positionals, state);
+
+  if (state.name !== undefined) {
+    throw new UsageError('--name is for "praxiflow propose"; give the project name as the first argument instead.');
+  }
+  if (positionals.length > 1) {
+    throw new UsageError(`Unexpected argument "${positionals[1]}". Run "praxiflow help" for usage.`);
+  }
+  const answers = hasAnswers(state.answers) ? state.answers : undefined;
+  if (answers && state.mode === "custom") {
+    throw new UsageError(
+      "Answer flags (--type, --framework, ...) skip the interactive builder, so they cannot be combined with --custom.",
+    );
+  }
   return {
     kind: "create",
-    projectName,
-    mode: state.mode ?? "custom",
+    projectName: positionals[0],
+    mode: state.mode ?? (answers ? "flags" : "custom"),
     configPath: state.configPath,
     installDependencies: state.installDependencies,
     initializeGit: state.initializeGit,
     outDir: state.outDir,
+    ...(answers ? { answers } : {}),
+    ...(state.json ? { json: true } : {}),
+    ...(state.dryRun ? { dryRun: true } : {}),
   };
+}
+
+function parseSubcommand(
+  subcommand: (typeof SUBCOMMANDS)[number],
+  positionals: string[],
+  state: ParseState,
+): ParsedCommand {
+  const createOnly =
+    state.mode !== undefined || hasAnswers(state.answers) || state.outDir !== undefined ||
+    state.dryRun || !state.installDependencies || !state.initializeGit;
+  const reject = (allowed: string) =>
+    new UsageError(`praxiflow ${subcommand} takes ${allowed}. Run "praxiflow help" for usage.`);
+  if (subcommand === "propose") {
+    if (createOnly) throw reject('a description, --name and --json only');
+    const description = positionals.join(" ").trim();
+    if (!description) {
+      throw new UsageError('praxiflow propose needs a description, for example: praxiflow propose "a booking site for my yoga studio"');
+    }
+    return { kind: "propose", description, name: state.name, json: state.json };
+  }
+  if (createOnly || positionals.length > 0 || state.name !== undefined) {
+    throw reject(subcommand === "options" ? "only --json" : "no arguments");
+  }
+  if (subcommand === "options") return { kind: "options", json: state.json };
+  // The schema is JSON already, so --json is accepted and changes nothing.
+  if (subcommand === "mcp" && state.json) throw reject("no arguments");
+  return { kind: subcommand };
 }
 
 function isHelpFlag(argument: string): boolean {

@@ -1,7 +1,11 @@
-import { CreateCommand, parseCommand } from "./command";
+import { CreateCommand, parseCommand, wantsJson } from "./command";
 import { formatHelp, formatNonInteractiveUsage } from "./help";
 import { isInteractiveTerminal, UsageError } from "./terminal";
 import { praxisVersion } from "../config/record";
+import { errorDocument, describeError, ReportedError, writeJson } from "./output";
+import { formatConfigSchema } from "./jsonSchema";
+import { optionsCatalog, QUESTIONS, RULES } from "./catalog";
+import { proposeConfig } from "./propose";
 
 export interface RunContext {
   /** Whether prompts, the splash and ANSI output may be used. */
@@ -14,31 +18,98 @@ export interface CliDependencies {
   /** Defaults to detecting a terminal on stdin and stdout. */
   interactive?: boolean;
   version?: () => string;
+  /** Starts the MCP server; loaded on demand so other commands stay light. */
+  mcp?: () => Promise<void>;
 }
 
 export async function runCli(args: string[], dependencies: CliDependencies): Promise<void> {
-  const command = parseCommand(args);
   const write = dependencies.write ?? console.log;
-  if (command.kind === "help") {
-    write(formatHelp());
-    return;
+  const json = wantsJson(args);
+  try {
+    await dispatch(args, dependencies, write);
+  } catch (error) {
+    if (!json || error instanceof ReportedError) throw error;
+    // With --json every failure, including a bad flag, is one JSON document.
+    writeJson(errorDocument(error), write);
+    throw new ReportedError(describeError(error).exitCode);
   }
-  if (command.kind === "version") {
-    write((dependencies.version ?? praxisVersion)());
-    return;
+}
+
+async function dispatch(
+  args: string[],
+  dependencies: CliDependencies,
+  write: (message: string) => void,
+): Promise<void> {
+  const command = parseCommand(args);
+  switch (command.kind) {
+    case "help":
+      write(formatHelp());
+      return;
+    case "version":
+      write((dependencies.version ?? praxisVersion)());
+      return;
+    case "schema":
+      write(formatConfigSchema().trimEnd());
+      return;
+    case "options":
+      if (command.json) writeJson(optionsCatalog(), write);
+      else write(formatOptionsText());
+      return;
+    case "propose": {
+      const proposal = proposeConfig(command.description, { name: command.name });
+      if (command.json) {
+        writeJson({ ok: true, ...proposal }, write);
+      } else {
+        write(
+          [
+            proposal.summary,
+            "",
+            "Why each choice:",
+            ...proposal.explanations.map((item) => `  ${item.field} = ${JSON.stringify(item.value)}: ${item.why}`),
+            ...(proposal.notes.length ? ["", "Notes:", ...proposal.notes.map((note) => `  - ${note}`)] : []),
+            "",
+            "Configuration (save it as praxis.config.json, then run praxiflow --config praxis.config.json):",
+            JSON.stringify(proposal.config, null, 2),
+          ].join("\n"),
+        );
+      }
+      return;
+    }
+    case "mcp": {
+      const start = dependencies.mcp ?? (async () => (await import("../mcp/server")).startMcpServer());
+      await start();
+      return;
+    }
+    case "create":
+      break;
   }
 
-  const interactive = dependencies.interactive ?? isInteractiveTerminal();
+  const interactive = command.json ? false : dependencies.interactive ?? isInteractiveTerminal();
   if (!interactive) {
     if (command.mode === "custom") {
       throw new UsageError(formatNonInteractiveUsage());
     }
-    if (command.mode === "quick" && !command.projectName) {
+    if ((command.mode === "quick" || command.mode === "flags") && !command.projectName) {
+      const how = command.mode === "quick" ? "--quick" : "Answer flags";
       throw new UsageError(
-        `--quick needs a project name when no terminal is attached, for example: praxiflow my-app --quick\n\n${formatNonInteractiveUsage()}`,
+        `${how} needs a project name when no terminal is attached${command.json ? " or with --json" : ""}, for example: praxiflow my-app ${command.mode === "quick" ? "--quick" : "--type frontend"}\n\n${formatNonInteractiveUsage()}`,
       );
     }
   }
 
   await dependencies.create(command, { interactive });
+}
+
+function formatOptionsText(): string {
+  const lines: string[] = ["Every builder question, the flag that answers it, and its values.", ""];
+  for (const question of QUESTIONS) {
+    lines.push(`${question.question}  ${question.flag} <value${question.multiple ? ",..." : ""}>`);
+    lines.push(`  applies to: ${question.appliesTo.join(", ")}; default: ${question.defaultDescription}`);
+    for (const value of question.values) {
+      lines.push(`  ${value.value.padEnd(22)}${value.description}`);
+    }
+    lines.push("");
+  }
+  lines.push("Rules:", ...RULES.map((rule) => `  - ${rule}`));
+  return lines.join("\n");
 }

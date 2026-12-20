@@ -1,0 +1,17 @@
+{
+  "name": "praxiflow",
+  "displayName": "Praxis",
+  "version": "0.1.0",
+  "description": "Create new web and backend projects with Praxis from a plain description: propose a validated stack, explain each choice, preview the files, then generate.",
+  "author": {
+    "name": "Praxis",
+    "url": "https://github.com/sidhxntt/Praxis"
+  },
+  "homepage": "https://github.com/sidhxntt/Praxis#readme",
+  "repository": "https://github.com/sidhxntt/Praxis",
+  "license": "MIT",
+  "keywords": ["scaffolding", "project-generator", "nextjs", "express", "django", "golang", "mcp"],
+  "network": {
+    "hosts": ["registry.npmjs.org"]
+  }
+}

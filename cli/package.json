@@ -39,6 +39,7 @@
     "prod": "node ./dist/index.js",
     "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc && node -e \"require('node:fs').chmodSync('dist/index.js',0o755)\"",
     "test": "vitest run",
+    "schema": "npm run build && node dist/index.js schema > schema/praxis.config.schema.json",
     "test:pro": "vitest run --exclude '.worktrees/**' tests/generator/pro*.test.ts",
     "test:watch": "vitest",
     "ui:add": "node scripts/ui/add-template.mjs",
@@ -53,6 +54,7 @@
   },
   "files": [
     "dist/",
+    "schema/",
     "templates/",
     "module-changelog.json",
     "NOTICE",
@@ -61,7 +63,9 @@
   ],
   "dependencies": {
     "@clack/prompts": "^0.7.0",
-    "picocolors": "^1.1.1"
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "picocolors": "^1.1.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.13.0",
@@ -70,6 +74,7 @@
     "@types/node": "^22.10.0",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
+    "ajv": "8.20.0",
     "clsx": "^2.1.1",
     "motion": "^12.42.2",
     "next": "^16.4.6",

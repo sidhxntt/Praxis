@@ -2,6 +2,7 @@
 
 import * as p from "@clack/prompts";
 import { runCli } from "./cli/run";
+import { ReportedError } from "./cli/output";
 import { isInteractiveTerminal } from "./cli/terminal";
 import { isLifecycleCommand, runLifecycleCommand } from "./lifecycle/cli";
 import { runCreate } from "./workflow/runCreate";
@@ -18,10 +19,31 @@ const run: Promise<void> = isLifecycleCommand(args[0])
   })
   : runCli(args, { create: runCreate });
 
+// The prompt library can leave a terminal stdin in raw mode and referenced
+// after the last question, which keeps the process alive on some terminals
+// (seen on Linux). Release it once the command has finished. Only a terminal:
+// the MCP server reads piped stdin and must keep it.
+function releaseTerminalInput(): void {
+  const input = process.stdin;
+  if (!input.isTTY) return;
+  input.setRawMode?.(false);
+  input.pause();
+  input.unref?.();
+}
+run.then(releaseTerminalInput, releaseTerminalInput);
+
 run.catch((error: unknown) => {
-  const message = error instanceof Error ? error.message : String(error);
-  if (isInteractiveTerminal() && !isLifecycleCommand(args[0])) p.log.error(message);
-  else process.stderr.write(`Error: ${message}\n`);
   const exitCode = (error as { exitCode?: unknown } | undefined)?.exitCode;
   process.exitCode = typeof exitCode === "number" ? exitCode : 1;
+  // Already printed as JSON (--json).
+  if (error instanceof ReportedError) return;
+  const message = error instanceof Error ? error.message : String(error);
+  // A cancelled prompt has already said so; exit like an interrupted command.
+  if (message === "Operation cancelled") {
+    // Exit now: a prompt library can leave stdin referenced after a cancel,
+    // which keeps the process alive on some terminals (seen on Linux).
+    process.exit(130);
+  }
+  if (isInteractiveTerminal() && !isLifecycleCommand(args[0])) p.log.error(message);
+  else process.stderr.write(`Error: ${message}\n`);
 });

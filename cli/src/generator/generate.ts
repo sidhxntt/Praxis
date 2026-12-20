@@ -120,7 +120,7 @@ export async function generateProject(
   return destination;
 }
 
-function resolveDestination(
+export function resolveDestination(
   config: PraxisConfig,
   cwd: string,
   outDir: string | undefined,

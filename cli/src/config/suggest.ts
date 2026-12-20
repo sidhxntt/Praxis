@@ -38,7 +38,11 @@ export function editDistance(a: string, b: string): number {
   return previous[b.length];
 }
 
-/** The allowed value closest in spelling, ignoring case. */
+/**
+ * The allowed value closest in spelling, ignoring case, when it is close
+ * enough to be a likely typo ("mongodb" -> "mongo"). A value that resembles
+ * nothing ("sqlite") gets no suggestion rather than a misleading one.
+ */
 export function nearestValue(
   value: unknown,
   allowed: readonly string[],
@@ -54,7 +58,9 @@ export function nearestValue(
       bestScore = score;
     }
   }
-  return best;
+  if (best === undefined) return undefined;
+  const tolerance = Math.max(2, Math.ceil(Math.min(needle.length, best.length) / 3));
+  return bestScore <= tolerance ? best : undefined;
 }
 
 /**
@@ -67,8 +73,26 @@ export function unsupportedValue(
   value: unknown,
   allowed: readonly string[],
   nearest: string | undefined = nearestValue(value, allowed),
-): Error {
-  const shown = typeof value === "string" ? `"${value}"` : JSON.stringify(value) ?? "nothing";
-  const hint = nearest ? ` Did you mean "${nearest}"?` : "";
-  return new Error(`${lead}: ${shown}.${hint} Valid values: ${allowed.join(", ")}`);
+): UnsupportedValueError {
+  return new UnsupportedValueError(lead, value, allowed, nearest);
+}
+
+/**
+ * A value outside the allowed list. The message always ends with the valid
+ * values; the fields carry the same facts for machine-readable output.
+ */
+export class UnsupportedValueError extends Error {
+  readonly validValues: readonly string[];
+  constructor(
+    readonly lead: string,
+    readonly value: unknown,
+    allowed: readonly string[],
+    readonly suggestion: string | undefined,
+  ) {
+    const shown = typeof value === "string" ? `"${value}"` : JSON.stringify(value) ?? "nothing";
+    const hint = suggestion ? ` Did you mean "${suggestion}"?` : "";
+    super(`${lead}: ${shown}.${hint} Valid values: ${allowed.join(", ")}`);
+    this.name = "UnsupportedValueError";
+    this.validValues = [...allowed];
+  }
 }

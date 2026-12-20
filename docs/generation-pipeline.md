@@ -7,13 +7,19 @@ flowchart TD
     A[argv] --> B{command mode}
     B -->|help / version| H[print and exit]
     B -->|custom without a terminal| U[print non-interactive usage, exit 2]
-    B -->|config| L[load JSON, drop run-time flags]
+    B -->|schema / options / propose| S[print and exit]
+    B -->|mcp| M[MCP server on stdio]
+    B -->|config| L[load JSON, follow extends, drop run-time flags]
     B -->|quick| Q[quickConfig defaults]
+    B -->|answer flags| F[flags over builder defaults]
     B -->|custom| P[interactive questions]
     L --> V[validateConfig + per-target name rules]
     Q --> V
+    F --> V
     P --> V
-    V --> T[destination check, parent Git repository, required tools on PATH]
+    V --> DR{--dry-run?}
+    DR -->|yes| X[compose in a private temp folder, list files, remove it]
+    DR -->|no| T[destination check, parent Git repository, required tools on PATH]
     T --> R[resolveModules]
     R --> C[composeProject in staging directory]
     C --> O[write praxis.config.json intent record, AGENTS.md, ARCHITECTURE.md, CLAUDE.md]
@@ -29,9 +35,13 @@ flowchart TD
 
 ## 1. Command parsing
 
-The parser accepts the canonical no-subcommand form and the compatibility `create` alias. Options are declared in one table (`OPTIONS`), which also feeds `--help`, so a new flag is one entry. It accepts `--flag value` and `--flag=value`, and resolves help, `--version`/`-v`, project name, quick/config modes, `--out <dir>`, `--no-install` and `--no-git` without prompting. `--help` and `--version` win wherever they appear, so `praxiflow my-app --help` prints help. Invalid combinations fail before the workflow begins.
+The parser accepts the canonical no-subcommand form, the compatibility `create` alias, and the subcommands `schema`, `options`, `propose` and `mcp` (a project with one of those names is created with `praxiflow create <name>`). Options are declared in one table (`OPTIONS`), which also feeds `--help`, so a new flag is one entry. It accepts `--flag value` and `--flag=value`, and resolves help, `--version`/`-v`, project name, quick/config modes, the answer flags, `--out <dir>`, `--no-install`, `--no-git`, `--dry-run` and `--json` without prompting. `--help` and `--version` win wherever they appear, so `praxiflow my-app --help` prints help. Invalid combinations fail before the workflow begins; an unknown option names the nearest one.
 
-The interactive builder needs a terminal on stdin and stdout (and no `CI` or `TERM=dumb`). Without one, the CLI prints the non-interactive usage and exits with code 2 instead of failing inside the prompt library. `--quick` with a name and `--config` run without a terminal and print plain lines with no splash, spinner or ANSI codes; `--config` is plain even at a terminal.
+The answer flags (`--type`, `--language`, `--framework`, `--styling`, `--ui`, `--backend`, `--database`, `--auth`, `--cache`, `--deploy`, `--package-manager`, `--stack`, `--capabilities`, `--cloud`) come from the question catalog in [`cli/src/cli/catalog.ts`](../cli/src/cli/catalog.ts), the same table that `praxiflow options`, the JSON Schema and the MCP server read. Each value is checked when the flag is parsed, and an unsupported one is rejected with the valid values. A flag that does not apply to the project type (for example `--database` on a frontend) is a usage error.
+
+With `--json`, stdout carries exactly one JSON document: the result, or `{"ok": false, "error": {...}}` with a stable code (`usage`, `invalid_value`, `invalid_config`, `destination_exists`, `missing_tools`, `setup_failed`, `cancelled`, `error`) and, for an unsupported value, the value, the suggestion and the valid values. Child install and Git output is sent to stderr.
+
+The interactive builder needs a terminal on stdin and stdout (and no `CI` or `TERM=dumb`). Without one, the CLI prints the non-interactive usage and exits with code 2 instead of failing inside the prompt library. `--quick` with a name, answer flags with a name, and `--config` run without a terminal and print plain lines with no splash, spinner or ANSI codes; `--config` and answer flags are plain even at a terminal, and `--json` never prompts.
 
 Authoritative code: [`cli/src/cli/command.ts`](../cli/src/cli/command.ts).
 
@@ -39,11 +49,12 @@ Authoritative code: [`cli/src/cli/command.ts`](../cli/src/cli/command.ts).
 
 - **Custom:** `runCreate` asks project type, language/framework, UI mode, backend choices, deployment targets, package manager, installation, and Git questions in dependency order. The project name and the destination folder are checked at the first prompt. Rules that depend on later answers (npm, Kubernetes, Terraform) are checked as soon as those answers are known, and only the name is asked again, with a suggested slug. Inside an existing Git repository the Git question is skipped.
 - **Quick:** `quickConfig` produces recommended fullstack defaults (Next.js, Express, PostgreSQL, self-hosted auth) without introducing an unexpected cache or any deployment target.
-- **Config:** `readConfigFile` parses JSON; an optional command-line project name overrides the file name. `installDependencies` and `initializeGit` in older files are ignored with a notice: they are per-run choices, set by `--no-install` and `--no-git`. When the file's `praxisVersion` differs from the running CLI, a notice names `npx praxiflow@<version>` for an identical result. A `modules` list is provenance only: modules are always resolved again, and a notice says which modules were added or dropped when the recorded list differs.
+- **Answer flags:** `applyAnswers` lays the flags over the builder's defaults for the chosen project type (self-hosted auth only with a database; for Pro, Django with the capabilities the builder pre-ticks). With `--quick` the flags override the quick defaults; with `--config` they override the file.
+- **Config:** `readConfigFile` parses JSON and follows `extends` (team presets): the named files are read first and the file is laid over them, objects merging key by key and other values replaced, with cycles and missing files reported by name. A preset may leave out `schemaVersion` and Pro's `resolvedCapabilities`, which are then filled in. An optional command-line project name overrides the file name, and is required when the file sets none. `installDependencies` and `initializeGit` in older files are ignored with a notice: they are per-run choices, set by `--no-install` and `--no-git`. When the file's `praxisVersion` differs from the running CLI, a notice names `npx praxiflow@<version>` for an identical result. A `modules` list is provenance only: modules are always resolved again, and a notice says which modules were added or dropped when the recorded list differs.
 
 Before any question, the run stops if the current folder already contains `praxis.config.json` and no `--out` was given, since the new project would be nested inside it. `--out <dir>` writes to a folder that must not exist yet; that is how a committed configuration is regenerated into a new folder.
 
-Angular is TypeScript-only. If selected after JavaScript, the workflow makes the constraint explicit and lets the user switch language or reselect a framework.
+Angular is TypeScript-only. If selected after JavaScript, the workflow makes the constraint explicit and lets the user switch language or reselect a framework; the loop ends as soon as a framework is kept. A deployment or capability multiselect may be submitted empty. Cancelling a question (Ctrl-C or Escape) prints one "Operation cancelled" line and exits with code 130, with nothing written. These paths are tested under a real pseudo-terminal in `cli/tests/workflow/prompts.pty.test.ts`.
 
 ## 3. Validation
 
@@ -52,7 +63,7 @@ Validation is strict:
 - safe destination names, plus the rules of each place the name is written: npm package names for Flow; Docker Compose project names and, for Django, Python package names for Pro; Kubernetes and Terraform names (lowercase letters, digits and hyphens, starting with a letter, at most 40 characters) when those capabilities are selected. Errors suggest a slug that satisfies every target;
 - exact known keys;
 - project-type-specific presence/absence rules;
-- supported framework, database, auth, cache, and deployment values; an unsupported value names the nearest valid one and lists them all;
+- supported framework, database, auth, cache, and deployment values; every unsupported value or unknown key lists all the valid ones, and names the nearest when it looks like a typo;
 - valid UI style IDs; a style removed with the 1.4.x catalog names the nearest of the current heroes;
 - Pro stack/capability/cloud consistency;
 - `schemaVersion` 1 (Flow) or 2 (Pro), still read, or 3 (both), which Praxis writes today. Version 3 removed the 40 brand-named styles and the run-time flags.
@@ -94,9 +105,11 @@ The composer rejects an existing destination, creates a sibling temporary direct
 8. `praxis.config.json`, the intent record the generator passes in as the composer's `record` option: `schemaVersion: 3`, the `praxisVersion` that wrote it, the choices, no run-time flags, and `modules`, the resolved module list in composition order;
 9. the generator's `beforePublish` step, which renders the agent files (below).
 
-It then sets the staging directory to mode `755` and renames it to the final destination. The rules each step enforces (conflicts, ambiguous anchors, binary detection, executable bits, dotfile renames, unselected scopes) are listed in [Manifest composition system](manifest-system.md). On any error, staging is recursively removed, and Ctrl-C, `SIGTERM` or `SIGHUP` during composition removes it before the process exits (with 130, 143 or 129). Because the temporary directory is beside the destination, the rename remains on the same filesystem and is atomic under normal filesystem semantics. Before the rename, the generator's `beforePublish` step renders `AGENTS.md`, `ARCHITECTURE.md` and `CLAUDE.md` from the staged files and manifests, then links them from the root README with the command that regenerates the project with the same version. The intent record and the agent files are therefore part of the atomic step; a failure there removes staging like any other. See [Agent files in generated projects](extending-generated-projects.md#agent-files-in-generated-projects).
+It then sets the staging directory to mode `755` and renames it to the final destination. The rules each step enforces (conflicts, ambiguous anchors, binary detection, executable bits, dotfile renames, unselected scopes) are listed in [Manifest composition system](manifest-system.md). On any error, staging is recursively removed, and Ctrl-C, `SIGTERM` or `SIGHUP` during composition removes it before the process exits (with 130, 143 or 129). Because the temporary directory is beside the destination, the rename remains on the same filesystem and is atomic under normal filesystem semantics. Before the rename, the generator's `beforePublish` step renders `AGENTS.md`, `ARCHITECTURE.md` and `CLAUDE.md` from the staged files and manifests, then links them from the root README with the command that regenerates the project with the same version. The intent record (with a `$schema` reference to the JSON Schema shipped in the package for that version; `praxiflow schema` prints it) and the agent files are therefore part of the atomic step; a failure there removes staging like any other. See [Agent files in generated projects](extending-generated-projects.md#agent-files-in-generated-projects).
 
 The same manifests serve existing projects: `planProject` lists what each selected module contributes without composing, and `applyContributions` applies part of a plan to a folder that already holds a project with these rules. `praxiflow add`, `doctor` and `diff` are built on them; see [After day one](extending-generated-projects.md#after-day-one-add-doctor-diff-and-client).
+
+`--dry-run` stops before this step: it composes into a private folder under the system temporary directory, lists the files, removes the folder and reports the destination, modules, files, the commands that would run and the next steps. Nothing is written at the destination.
 
 ## 6. Post-generation operations
 
@@ -110,7 +123,8 @@ Dependency installation and Git initialization occur after composition. Standard
 | Interactive builder without a terminal | Non-interactive usage printed; exit code 2 |
 | Required tool missing from `PATH` | Nothing composed; the error names the tool and the skip flag |
 | Run inside a generated project without `--out` | Rejected before any question |
-| Ctrl-C during composition | Staging removed; destination absent |
+| Ctrl-C at a question | One "Operation cancelled" line; exit code 130; nothing written |
+| Ctrl-C during composition | Staging removed; destination absent; exit code 130 (the interactive spinner leaves the terminal in normal mode so the signal reaches the cleanup) |
 | Missing/invalid manifest | Staging removed; destination absent |
 | Overlay escapes module/output root | Staging removed; destination absent |
 | Patch anchor missing/ambiguous | Staging removed; destination absent |
