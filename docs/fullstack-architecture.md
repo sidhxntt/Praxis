@@ -43,6 +43,10 @@ The packages do not import each other's source. Environment configuration define
 | CORS | `backend/.env.example` `CORS_ORIGIN`, read by the `cors` middleware | the frontend dev server origin |
 | Typed example call | `lib/api.*` (Next.js), `src/lib/api.*` (Vite, Vue, Astro), `src/app/api.ts` (Angular): `apiFetch` and `getHealth()` | Next.js also gets an `/status` page that renders the backend health |
 
+## Docker images
+
+With Docker selected, both images build from the repository root (`context: .`, `dockerfile: backend/Dockerfile.backend` and `frontend/Dockerfile.frontend`), because the workspace's lockfile and install policy (`package.json` overrides, or `pnpm-workspace.yaml`) live there. Each Dockerfile copies the root manifest, the lockfile and every member's `package.json`, stops with a clear message when the lockfile was never committed, and installs with a frozen lockfile: `npm ci --workspace <package>`, `pnpm install --frozen-lockfile --filter ./<package>`, `bun install --frozen-lockfile --filter ./<package>`, or, for Yarn 1, which has no filtered install, `yarn install --frozen-lockfile` for every workspace (so Yarn 1 images are larger). Build either image alone with `docker build -f backend/Dockerfile.backend .` from the root.
+
 These files come from `backend.express` overlays and env entries selected with `projectType: "fullstack"` and the frontend framework, so frontend-only and backend-only projects do not receive them. A backend-only project gets an empty `CORS_ORIGIN`.
 
 ## Extension rules

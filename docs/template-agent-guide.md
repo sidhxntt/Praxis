@@ -7,11 +7,11 @@ In a repository checkout, this guide lives at `docs/template-agent-guide.md`.
 ## Mandatory bootstrap sequence
 
 1. **Read the Template Agent Guide.** Finish this page before inspecting individual template directories.
-3. **Resolve the context bundle.** Run the resolver against `praxis.config.json` or explicit bundle IDs.
-4. **Read every required architecture page.** Follow the returned order; prerequisites appear before dependants.
-5. **Inspect authoritative sources.** Read the returned configuration, manifests, overlays, runtime entry points, and contract tests.
-6. **State the loaded context.** Before editing, name the bundle IDs and the behavior boundary being changed.
-7. **Run every required verification command.** Fresh command output is required before completion claims.
+2. **Resolve the context bundle.** Run the resolver against `praxis.config.json` or explicit bundle IDs.
+3. **Read every required architecture page.** Follow the returned order; prerequisites appear before dependants.
+4. **Inspect authoritative sources.** Read the returned configuration, manifests, overlays, runtime entry points, and contract tests.
+5. **State the loaded context.** Before editing, name the bundle IDs and the behavior boundary being changed.
+6. **Run every required verification command.** Fresh command output is required before completion claims.
 
 ## Resolve from a generated project
 

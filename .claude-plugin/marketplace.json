@@ -9,7 +9,7 @@
     {
       "name": "praxiflow",
       "source": "./plugin",
-      "description": "Create new web and backend projects with Praxis from a plain description."
+      "description": "Create new web and backend projects with Praxis from a plain description, then add modules, check and diff them."
     }
   ]
 }

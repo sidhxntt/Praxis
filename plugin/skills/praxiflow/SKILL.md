@@ -86,7 +86,13 @@ project accepts and the `npx praxiflow@<version>` commands to use.
 changing the project type means generating a new project. Use `diff` when
 the user asks what changed since generation. Errors from these tools use
 the codes `project_not_found`, `usage`, `add_conflict` (with `problems`;
-nothing was written) and `install_failed`.
+nothing was written) and `install_failed`. A module that implies Terraform
+in a project with no cloud yet needs `cloud` (`aws`, `azure` or `gcp`).
+
+A Praxis Pro API (Django or Go) commits `openapi/openapi.yaml`. To call it
+from a TypeScript frontend, run `npx praxiflow client
+<api>/openapi/openapi.yaml --out frontend/src/api` (there is no MCP tool
+for this); the API's README gives the exact command.
 
 ## Rules
 

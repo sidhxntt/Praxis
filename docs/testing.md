@@ -15,8 +15,8 @@ Praxis tests the generator at several boundaries because a passing TypeScript bu
 | Complete UI matrix | `uiMatrix.test.ts`, `ui:matrix` | all 18 templates plus starter across every React target |
 | Flow safety net | `flowSafety.test.ts` | lint, test, CI and Dependabot files in every Flow output; shadcn aliases; patched framework pins |
 | Flow output | `cli/scripts/flow/verify.mjs`, `flow-output.yml` | `npm audit` on every generated starter and backend; install, lint, test and build of each |
-| Generated runtime | `cli/scripts/runtime/verify.mjs`, `generated-runtime.yml` | every Flow module and both Pro stacks (minimal, recommended, all capabilities) installed, built, started against real services, probed over HTTP and tested; the Compose path; Windows and macOS smoke |
-| Generated infrastructure | `cli/scripts/runtime/infra.mjs` | `kubeconform -strict` on the Kubernetes manifests; `terraform fmt`, `init`, `validate` and tflint for AWS, Azure and GCP |
+| Generated runtime | `cli/scripts/runtime/verify.mjs`, `generated-runtime.yml` | every Flow module and both Pro stacks (minimal, recommended, all capabilities) installed, built, started against real services, probed over HTTP and tested; each Pro capability probed against its real service (`probes.mjs`); the Compose path; Windows and macOS smoke |
+| Generated infrastructure | `cli/scripts/runtime/infra.mjs` | `kubeconform -strict` and Checkov on the Kubernetes manifests; `terraform fmt`, `init`, `validate`, tflint (warnings fail) and Checkov for AWS, Azure and GCP |
 | Determinism | `cli/scripts/runtime/determinism.mjs`, `cli/tests/runtime/` | the same config twice gives byte-identical output |
 | Heroes in a browser | `heroesBrowser.test.ts`, `heroes-browser.yml` | every hero built for `next-ts` and `vite-ts`, served and opened at desktop and phone size: no console errors, no serious or critical axe violations, LCP and CLS budgets, headline in the Next.js server HTML |
 | Packaging | `package.test.ts` | npm tarball contains runtime templates, every project's `gitignore` and executable modes, and excludes authoring sources; packed-size budget; each font file once |
@@ -84,7 +84,7 @@ PRAXIS_HERO_BROWSER=next-ts,vite-ts npm --workspace cli exec -- vitest run tests
 
 ## Package size
 
-`package.test.ts` packs the CLI with `npm pack --dry-run --json` and fails when the tarball exceeds 13.5 MB packed, 19 MB unpacked or 1,050 files (it was 14.8 MB, 20.3 MB and 1,144 files before hero fonts were stored once and `dist/` stopped shipping source maps and type declarations; it is 12.9 MB, 17.8 MB and 973 files now). It also fails when any WOFF2 file ships twice or `dist/` contains `.map` or `.d.ts` files. Raise a budget deliberately, in review, never to make a change fit.
+`package.test.ts` packs the CLI with `npm pack --dry-run --json` and fails when the tarball exceeds 13.5 MB packed, 19 MB unpacked or 1,050 files (it was 14.8 MB, 20.3 MB and 1,144 files before hero fonts were stored once and `dist/` stopped shipping source maps and type declarations; it is 12.9 MB, 17.9 MB and 989 files now). It also fails when any WOFF2 file ships twice or `dist/` contains `.map` or `.d.ts` files. Raise a budget deliberately, in review, never to make a change fit.
 
 ## Generated runtime
 
@@ -114,7 +114,7 @@ The Django stack ships no route that requires a login (applications add their ow
 ```bash
 node cli/scripts/runtime/verify.mjs --target pro-go-all --capabilities kafka
 node cli/scripts/runtime/verify.mjs --target pro-django-capabilities
-``` Compose targets run `docker compose up --build --wait` on the generated file, with every port moved to a free loopback port, for one Flow project per database, a Flow frontend, and each Pro stack.
+```
 
 Services start with Docker on free loopback ports: PostgreSQL 16, MongoDB 8 as a single-node replica set, Redis, Memcached, and for the all-capability profile Elasticsearch, Redpanda, Mailpit and an S3 server (Mailpit and the S3 server also for the capability targets). If `PRAXIS_RUNTIME_<SERVICE>=host:port` is set, the script uses that service instead (`PRAXIS_RUNTIME_SMTP_HTTP` gives Mailpit's API address); CI does this for its PostgreSQL, Redis, Memcached, Mailpit and S3 gateway service containers.
 

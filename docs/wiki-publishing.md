@@ -32,6 +32,8 @@ Inspect at least `Home.md`, `_Sidebar.md`, `Code-Architecture.md`, and `Generate
 | --- | --- |
 | `docs/index.md` | `Home` |
 | `docs/overview.md` | `Overview` |
+| `docs/core-internals.md` | `Core-Internals` |
+| `docs/template-architecture.md` | `Template-Architecture` |
 | `docs/architecture.md` | `Architecture` |
 | `docs/terminology.md` | `Terminology` |
 | `docs/repository-map.md` | `Repository-Map` |
@@ -39,14 +41,26 @@ Inspect at least `Home.md`, `_Sidebar.md`, `Code-Architecture.md`, and `Generate
 | `docs/generation-pipeline.md` | `Generation-Pipeline` |
 | `docs/manifest-system.md` | `Manifest-System` |
 | `docs/standard-projects.md` | `Standard-Projects` |
+| `docs/standard-frontend-architecture.md` | `Standard-Frontend-Architecture` |
+| `docs/express-architecture.md` | `Express-Architecture` |
+| `docs/fullstack-architecture.md` | `Fullstack-Architecture` |
 | `docs/praxis-pro.md` | `Praxis-Pro` |
+| `docs/django-architecture.md` | `Django-Architecture` |
+| `docs/gin-architecture.md` | `Gin-Architecture` |
+| `docs/capability-architecture.md` | `Capability-Architecture` |
+| `docs/compose-architecture.md` | `Compose-Architecture` |
+| `docs/kubernetes-architecture.md` | `Kubernetes-Architecture` |
+| `docs/terraform-architecture.md` | `Terraform-Architecture` |
+| `docs/extending-generated-projects.md` | `Extending-Generated-Projects` |
 | `docs/generated-backends.md` | `Generated-Backends` |
 | `docs/ui-templates.md` | `UI-Templates` |
 | `docs/testing.md` | `Testing` |
 | `docs/agent-guide.md` | `Agent-Guide` |
+| `docs/template-agent-guide.md` | `Template-Agent-Guide` |
 | `docs/wiki-publishing.md` | `Wiki-Publishing` |
+| `docs/edge-case-status.md` | `Edge-Case-Status` |
 
-The renderer also manages `_Sidebar.md` and `_Footer.md`. It does not delete other Wiki files; obsolete unmanaged pages must be reviewed and removed deliberately.
+The list lives in `pages` in [`scripts/render-github-wiki.mjs`](../scripts/render-github-wiki.mjs). The renderer also manages `_Sidebar.md` and `_Footer.md`. It does not delete other Wiki files; obsolete unmanaged pages must be reviewed and removed deliberately.
 
 ## Maintenance rules
 

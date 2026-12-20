@@ -57,6 +57,7 @@
     "schema/",
     "templates/",
     "module-changelog.json",
+    "CHANGELOG.md",
     "NOTICE",
     "!templates/ui.*/brief.txt",
     "!templates/ui.*/template.json"

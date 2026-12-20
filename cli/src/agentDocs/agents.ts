@@ -267,7 +267,7 @@ function changingTheFoundation(context: RenderContext): string {
       code(`${praxis} client <openapi> --out <dir>`),
       openapi
         ? `When a TypeScript frontend calls this API: generates a typed fetch client from ${code(openapi)} (run it from the frontend, pointing at this file). Regenerate it whenever the API description changes.`
-        : "When this code calls an API described by OpenAPI 3 (for example the openapi/openapi.yaml of a Praxis Go service): writes a typed fetch client to <dir>/index.ts. Regenerate it whenever the API description changes.",
+        : "When this code calls an API described by OpenAPI 3 (for example the openapi/openapi.yaml a Praxis Pro API ships): writes a typed fetch client to <dir>/index.ts. Regenerate it whenever the API description changes.",
     ],
     [
       code(`npx -y praxiflow@${context.praxisVersion} mcp`),
