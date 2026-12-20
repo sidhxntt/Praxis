@@ -13,11 +13,13 @@ Every hero lives in `cli/templates/ui.<id>/`:
 
 - `brief.txt` — the hero's brief: component, picture list and design notes;
 - `template.json` — name, description, traits, theme, component name, the pictures to download, and `design`: the hero's tokens (colours, font roles, type scale, radii, spacing, motion) and its rules for the rest of the site;
-- `manifest.json` — the overlays the composer applies;
-- `files/shared/` — `DESIGN.md`, `NOTICE` (heroes with pictures), `public/design/websites/<id>/` pictures and `public/fonts/<family>/` self-hosted fonts;
+- `manifest.json` — the overlays the composer applies, written by `build-design.mjs`;
+- `files/shared/` — `DESIGN.md`, `NOTICE` (heroes with pictures) and `public/design/websites/<id>/` pictures;
 - `files/<framework>-<language>/` — the page entry, the component and `theme.css` (`app/theme.css` for Next.js, `src/theme.css` for Vite).
 
 TypeScript projects get the component byte for byte. JavaScript projects get the same file with only its type annotations removed.
+
+Self-hosted fonts are stored once per family in `cli/templates/ui.catalog/fonts/<family>/` (WOFF2 files and `LICENSE.txt`), because heroes share families: Inter Tight alone shipped nine identical copies before. Each hero's manifest has one overlay per family it uses, `{ "source": "../ui.catalog/fonts/<family>", "target": "public/fonts/<family>" }`, so a generated project still gets exactly its hero's fonts in `public/fonts/`.
 
 ## Authoring pipeline
 
@@ -33,7 +35,7 @@ flowchart LR
     Module --> Compose[normal manifest composer]
 ```
 
-Pictures are not stored in the briefs; `ui:images` downloads them from the URLs in `template.json`. Previews bundle each hero with Vite exactly as a generated project ships it and screenshot it in Chromium with reduced motion. The gallery server serves each hero's self-hosted fonts at `/fonts/` (and `ui:web` copies them to `web/public/fonts/`), so neither the gallery nor the website's previews request a font from a third-party server; the preview CSP allows fonts from the gallery itself only.
+Pictures are not stored in the briefs; `ui:images` downloads them from the URLs in `template.json`. Previews bundle each hero with Vite exactly as a generated project ships it and screenshot it in Chromium with reduced motion. The gallery server serves the font store at `/fonts/` (and `ui:web` copies it to `web/public/fonts/`), so neither the gallery nor the website's previews request a font from a third-party server; the preview CSP allows fonts from the gallery itself only.
 
 ## Design reference
 
@@ -46,7 +48,7 @@ Every frontend Praxis generates carries a design system an agent can build page 
 
 Starter projects (no hero, and always for Vue, Astro and Angular) get the same two files from `styling.tailwind-shadcn`: a neutral palette, the system UI typeface, a 4px spacing grid, radii and motion, from `cli/scripts/ui/starter-design.json`. The theme file lives at `app/theme.css` (Next.js), `src/theme.css` (Vite, Vue, Angular) or `src/styles/theme.css` (Astro).
 
-`node cli/scripts/ui/build-design.mjs` writes every `DESIGN.md`, `theme.css` and hero `NOTICE`; `node cli/scripts/ui/fetch-fonts.mjs` downloads the pinned font packages from npm and copies the font files and licences. `ui:verify` fails when any of them is stale or missing, when a hero loads a font from a CDN, or when its `sound` default is not `false`.
+`node cli/scripts/ui/build-design.mjs` writes every `DESIGN.md`, `theme.css`, hero `NOTICE` and hero `manifest.json`; `node cli/scripts/ui/fetch-fonts.mjs` downloads the pinned font packages from npm and copies the font files and licences into the font store. `ui:verify` fails when any of them is stale or missing, when the store holds a family or file no hero uses, when a hero carries its own copy of a font, when a hero loads a font from a CDN, or when its `sound` default is not `false`.
 
 ## Picture licensing
 

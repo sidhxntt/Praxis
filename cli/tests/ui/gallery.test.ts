@@ -84,7 +84,7 @@ describe("loopback UI gallery", () => {
     const pictures = path.join(templates, "ui.ora", "files", "shared", "public", "design", "websites", "ora-call");
     await mkdir(pictures, { recursive: true });
     await writeFile(path.join(pictures, "orb.webp"), Buffer.from([1, 2, 3]));
-    const fonts = path.join(templates, "ui.ora", "files", "shared", "public", "fonts", "inter-tight");
+    const fonts = path.join(templates, "ui.catalog", "fonts", "inter-tight");
     await mkdir(fonts, { recursive: true });
     await writeFile(path.join(fonts, "inter-tight-latin-wght-normal.woff2"), Buffer.from([4, 5, 6]));
     await writeFile(path.join(fonts, "LICENSE.txt"), "licence");
