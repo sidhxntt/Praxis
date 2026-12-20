@@ -1,4 +1,5 @@
 import { mkdtemp, writeFile, mkdir, rm } from "node:fs/promises";
+import { request as httpRequest } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -33,15 +34,15 @@ describe("loopback UI gallery", () => {
     expect(url.hostname).toBe("127.0.0.1");
     expect(Number(url.port)).toBeGreaterThan(0);
     expect(await (await fetch(session.url)).text()).toContain("Gallery");
-    expect(await (await fetch(`${session.url}_next/static/chunks/app.js`)).text())
+    expect(await (await fetch(`${base(session)}_next/static/chunks/app.js`)).text())
       .toBe("void 0;");
-    expect(await fetch(`${session.url}_next/static/../index.html`))
+    expect(await fetch(`${base(session)}_next/static/../index.html`))
       .toMatchObject({ status: 404 });
-    const catalog = await (await fetch(`${session.url}catalog.json`)).json();
+    const catalog = await (await fetch(`${base(session)}catalog.json`)).json();
     expect(catalog).toHaveLength(UI_STYLE_IDS.length);
-    expect(await fetch(`${session.url}../package.json`)).toMatchObject({ status: 404 });
-    expect(await fetch(`${session.url}%2e%2e%2fpackage.json`)).toMatchObject({ status: 404 });
-    expect(await fetch(`${session.url}_next/static/chunks/app.js`, { method: "PUT" }))
+    expect(await fetch(`${base(session)}../package.json`)).toMatchObject({ status: 404 });
+    expect(await fetch(`${base(session)}%2e%2e%2fpackage.json`)).toMatchObject({ status: 404 });
+    expect(await fetch(`${base(session)}_next/static/chunks/app.js`, { method: "PUT" }))
       .toMatchObject({ status: 405 });
     await session.close();
     await expect(session.selection).rejects.toThrow("closed");
@@ -52,21 +53,21 @@ describe("loopback UI gallery", () => {
       galleryRoot: await galleryRoot(),
       timeoutMs: 2_000,
     });
-    expect(await post(session.url, "not-a-style")).toMatchObject({ status: 400 });
-    expect(await post(session.url, "ora")).toMatchObject({ status: 204 });
+    expect(await post(session, "not-a-style")).toMatchObject({ status: 400 });
+    expect(await post(session, "ora")).toMatchObject({ status: 204 });
     expect(await session.selection).toBe("ora");
     await expect(fetch(session.url)).rejects.toThrow();
   });
 
   it("serves only catalog-declared preview filenames", async () => {
     const session = await startGallery({ timeoutMs: 2_000 });
-    const preview = await fetch(`${session.url}previews/ora-thumbnail.webp`);
+    const preview = await fetch(`${base(session)}previews/ora-thumbnail.webp`);
     expect(preview.status).toBe(200);
     expect(preview.headers.get("content-type")).toBe("image/webp");
     expect((await preview.arrayBuffer()).byteLength).toBeGreaterThan(1_000);
-    expect(await fetch(`${session.url}previews/not-a-style-thumbnail.webp`))
+    expect(await fetch(`${base(session)}previews/not-a-style-thumbnail.webp`))
       .toMatchObject({ status: 404 });
-    expect(await fetch(`${session.url}previews/ora-secret.webp`))
+    expect(await fetch(`${base(session)}previews/ora-secret.webp`))
       .toMatchObject({ status: 404 });
     await session.close();
     await expect(session.selection).rejects.toThrow("closed");
@@ -85,14 +86,14 @@ describe("loopback UI gallery", () => {
     await writeFile(path.join(pictures, "orb.webp"), Buffer.from([1, 2, 3]));
     const session = await startGallery({ galleryRoot: root, templatesRoot: templates, timeoutMs: 2_000 });
 
-    const page = await fetch(`${session.url}live/ora/`);
+    const page = await fetch(`${base(session)}live/ora/`);
     expect(page.status).toBe(200);
     expect(await page.text()).toContain("Ora live");
     expect(page.headers.get("content-security-policy")).toContain("https://fonts.googleapis.com");
     expect(page.headers.get("content-security-policy")).toContain("frame-ancestors 'self'");
     expect((await fetch(session.url)).headers.get("content-security-policy")).not.toContain("googleapis");
-    expect(await (await fetch(`${session.url}live/assets/ora-abc.js`)).text()).toBe("void 1;");
-    const picture = await fetch(`${session.url}design/websites/ora-call/orb.webp`);
+    expect(await (await fetch(`${base(session)}live/assets/ora-abc.js`)).text()).toBe("void 1;");
+    const picture = await fetch(`${base(session)}design/websites/ora-call/orb.webp`);
     expect(picture.headers.get("content-type")).toBe("image/webp");
     expect(Buffer.from(await picture.arrayBuffer())).toEqual(Buffer.from([1, 2, 3]));
 
@@ -104,7 +105,7 @@ describe("loopback UI gallery", () => {
       "design/websites/ora-call/%2e%2e%2f%2e%2e%2fmanifest.json",
       "design/websites/ora-call/..%2fmanifest.json",
     ]) {
-      expect((await fetch(`${session.url}${blocked}`)).status, blocked).toBe(404);
+      expect((await fetch(`${base(session)}${blocked}`)).status, blocked).toBe(404);
     }
     await session.close();
     await expect(session.selection).rejects.toThrow("closed");
@@ -116,8 +117,8 @@ describe("loopback UI gallery", () => {
       timeoutMs: 2_000,
     });
     const responses = await Promise.all([
-      post(session.url, "ora"),
-      post(session.url, "sayso"),
+      post(session, "ora"),
+      post(session, "sayso"),
     ]);
     expect(responses.map((response) => response.status).sort()).toEqual([204, 409]);
     expect(["ora", "sayso"]).toContain(await session.selection);
@@ -143,12 +144,92 @@ describe("loopback UI gallery", () => {
     await expect(session.selection).rejects.toThrow("cancelled");
     await expect(fetch(session.url)).rejects.toThrow();
   });
+
+  it("requires the session token and rejects foreign origins on POST /select", async () => {
+    const session = await startGallery({
+      galleryRoot: await galleryRoot(),
+      timeoutMs: 2_000,
+    });
+    const url = new URL(session.url);
+    expect(url.searchParams.get("session")).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    const select = `${base(session)}select`;
+    const body = JSON.stringify({ id: "ora" });
+
+    // No token at all: what any other page or process would send.
+    expect((await fetch(select, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body,
+    })).status).toBe(403);
+    // A "simple" cross-site request that skips the CORS preflight.
+    expect((await fetch(select, {
+      method: "POST",
+      headers: { "content-type": "text/plain", origin: "https://evil.example" },
+      body,
+    })).status).toBe(403);
+    // The right token from the wrong origin.
+    expect((await fetch(select, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: "https://evil.example",
+        "x-praxis-session": token(session),
+      },
+      body,
+    })).status).toBe(403);
+    // A wrong token.
+    expect((await fetch(select, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-praxis-session": "x".repeat(32) },
+      body,
+    })).status).toBe(403);
+    // A rebinding attempt: right port, wrong Host.
+    expect(await statusWithHost(`${base(session)}catalog.json`, "attacker.example")).toBe(421);
+
+    // The browser flow: opening the session URL sets a SameSite=Strict cookie,
+    // and the same-origin POST carries it.
+    const page = await fetch(session.url);
+    const cookie = page.headers.get("set-cookie") ?? "";
+    expect(cookie).toContain("HttpOnly");
+    expect(cookie).toContain("SameSite=Strict");
+    expect((await fetch(base(session))).headers.get("set-cookie")).toBeNull();
+    const accepted = await fetch(select, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: url.origin,
+        cookie: cookie.split(";")[0],
+      },
+      body,
+    });
+    expect(accepted.status).toBe(204);
+    expect(await session.selection).toBe("ora");
+  });
 });
 
-function post(url: string, id: string): Promise<Response> {
-  return fetch(`${url}select`, {
+function statusWithHost(url: string, host: string): Promise<number | undefined> {
+  return new Promise((resolve, reject) => {
+    const request = httpRequest(url, { headers: { host } }, (response) => {
+      response.resume();
+      resolve(response.statusCode);
+    });
+    request.once("error", reject);
+    request.end();
+  });
+}
+
+function base(session: { url: string }): string {
+  return new URL("/", session.url).href;
+}
+
+function token(session: { url: string }): string {
+  return new URL(session.url).searchParams.get("session") ?? "";
+}
+
+function post(session: { url: string }, id: string): Promise<Response> {
+  return fetch(`${base(session)}select`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", "x-praxis-session": token(session) },
     body: JSON.stringify({ id }),
   });
 }

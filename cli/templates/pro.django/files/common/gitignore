@@ -1,0 +1,46 @@
+# Environment: commit only .env.example
+.env
+.env.*
+!.env.example
+
+# Python virtual environments and PDM state
+.venv/
+venv/
+.pdm-python
+.pdm-build/
+__pypackages__/
+
+# Python caches and build output
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Tools, tests and coverage
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Django local state
+staticfiles/
+media/
+db.sqlite3
+*.log
+
+# Terraform state and local variables (infra/terraform)
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+*.tfvars
+*.tfvars.json
+!*.example.tfvars
+backend.hcl
+
+# Editor state
+.DS_Store

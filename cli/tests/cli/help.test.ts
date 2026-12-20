@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { OPTIONS } from "../../src/cli/command";
 import { formatHelp } from "../../src/cli/help";
 
 describe("formatHelp", () => {
@@ -22,5 +23,16 @@ describe("formatHelp", () => {
     expect(help).toContain("local visual gallery");
     expect(help).toContain("terminal fallback");
     expect(help).toContain("DESIGN.md");
+  });
+
+  it("lists every option the parser accepts", () => {
+    const help = formatHelp();
+    for (const option of OPTIONS) {
+      for (const name of option.names) expect(help).toContain(name);
+    }
+    expect(help).toContain("--out <dir>");
+    expect(help).toContain("--no-git");
+    expect(help).toContain("--version");
+    expect(help).toContain("Without a terminal");
   });
 });
