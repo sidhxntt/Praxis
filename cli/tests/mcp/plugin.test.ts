@@ -1,0 +1,46 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { describe, expect, it } from "vitest";
+import { createMcpServer } from "../../src/mcp/server";
+
+const repositoryRoot = path.resolve(__dirname, "../../..");
+const pluginRoot = path.join(repositoryRoot, "plugin");
+const readJson = (file: string) => JSON.parse(readFileSync(file, "utf8"));
+
+async function toolNames(): Promise<string[]> {
+  const server = createMcpServer();
+  const client = new Client({ name: "plugin-test", version: "1.0.0" });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+  const { tools } = await client.listTools();
+  await client.close();
+  return tools.map((tool) => tool.name).sort();
+}
+
+describe("Claude Code plugin", () => {
+  it("has a manifest whose name matches the marketplace entry", () => {
+    const manifest = readJson(path.join(pluginRoot, ".claude-plugin", "plugin.json"));
+    const marketplace = readJson(path.join(repositoryRoot, ".claude-plugin", "marketplace.json"));
+    expect(manifest.name).toBe("praxiflow");
+    expect(marketplace.plugins).toEqual([
+      expect.objectContaining({ name: manifest.name, source: "./plugin" }),
+    ]);
+  });
+
+  it("wires the praxiflow mcp command", () => {
+    const config = readJson(path.join(pluginRoot, ".mcp.json"));
+    expect(config.mcpServers.praxiflow).toEqual({ command: "npx", args: ["-y", "praxiflow@latest", "mcp"] });
+  });
+
+  it("has a skill with frontmatter that names every tool the server offers", async () => {
+    const skill = readFileSync(path.join(pluginRoot, "skills", "praxiflow", "SKILL.md"), "utf8");
+    const frontmatter = /^---\n([\s\S]*?)\n---\n/.exec(skill)?.[1] ?? "";
+    expect(frontmatter).toMatch(/^name: praxiflow$/m);
+    expect(frontmatter).toMatch(/^description: .{40,}$/m);
+    const names = await toolNames();
+    expect(names).toEqual(["create_project", "dry_run", "list_options", "propose_config", "validate_config"]);
+    for (const name of names) expect(skill).toContain(`\`${name}\``);
+  });
+});
