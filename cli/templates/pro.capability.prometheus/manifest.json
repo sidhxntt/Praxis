@@ -51,7 +51,7 @@
       "scope": "root",
       "file": "config/urls.py",
       "find": "    # @praxis:urls",
-      "replace": "    path(\"metrics/\", include(\"django_prometheus.urls\")),\n    # @praxis:urls",
+      "replace": "    path(\"\", include(\"django_prometheus.urls\")),  # serves /metrics\n    # @praxis:urls",
       "proStack": "python-django",
       "capability": "prometheus"
     },
@@ -76,6 +76,14 @@
       "file": "internal/httpserver/router.go",
       "find": "\t// @praxis:routes",
       "replace": "\trouter.GET(\"/metrics\", gin.WrapH(promhttp.Handler()))\n\t// @praxis:routes",
+      "proStack": "go-gin",
+      "capability": "prometheus"
+    },
+    {
+      "scope": "root",
+      "file": "internal/httpserver/router.go",
+      "find": "\t// @praxis:middleware",
+      "replace": "\trouter.Use(requestMetrics())\n\t// @praxis:middleware",
       "proStack": "go-gin",
       "capability": "prometheus"
     }

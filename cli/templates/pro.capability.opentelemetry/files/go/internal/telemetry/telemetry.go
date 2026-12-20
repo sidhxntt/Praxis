@@ -20,9 +20,11 @@ func Configure(ctx context.Context, endpoint, serviceName string) (Shutdown, err
 	if err != nil {
 		return nil, err
 	}
+	// Schemaless: resource.Default() carries the SDK's own semconv schema URL, and merging it with
+	// a resource pinned to a different schema version fails at startup.
 	resources, err := resource.Merge(
 		resource.Default(),
-		resource.NewWithAttributes(semconv.SchemaURL, semconv.ServiceName(serviceName)),
+		resource.NewSchemaless(semconv.ServiceName(serviceName)),
 	)
 	if err != nil {
 		return nil, err

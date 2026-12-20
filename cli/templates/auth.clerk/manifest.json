@@ -19,10 +19,10 @@
     { "scope": "frontend", "framework": "vite", "keys": ["VITE_CLERK_PUBLISHABLE_KEY"] }
   ],
   "patches": [
-    { "scope": "backend", "file": "src/server.ts", "find": "// @praxis:imports", "replace": "// @praxis:imports\nimport { clerkMiddleware } from \"@clerk/express\";\nimport { requireAuth } from \"./auth/require-auth.js\";", "language": "typescript" },
-    { "scope": "backend", "file": "src/server.ts", "find": "// @praxis:middleware", "replace": "// @praxis:middleware\napp.use(clerkMiddleware());\napp.get(\"/api/protected\", requireAuth, (_request, response) => response.json({ message: \"Protected route\" }));", "language": "typescript" },
-    { "scope": "backend", "file": "src/server.js", "find": "// @praxis:imports", "replace": "// @praxis:imports\nimport { clerkMiddleware } from \"@clerk/express\";\nimport { requireAuth } from \"./auth/require-auth.js\";", "language": "javascript" },
-    { "scope": "backend", "file": "src/server.js", "find": "// @praxis:middleware", "replace": "// @praxis:middleware\napp.use(clerkMiddleware());\napp.get(\"/api/protected\", requireAuth, (_request, response) => response.json({ message: \"Protected route\" }));", "language": "javascript" },
+    { "scope": "backend", "file": "src/server.ts", "find": "// @praxis:imports", "replace": "// @praxis:imports\nimport { clerkAuth, requireAuth } from \"./auth/require-auth.js\";", "language": "typescript" },
+    { "scope": "backend", "file": "src/server.ts", "find": "// @praxis:middleware", "replace": "// @praxis:middleware\napp.use(clerkAuth);\napp.get(\"/api/protected\", requireAuth, (_request, response) => response.json({ message: \"Protected route\" }));", "language": "typescript" },
+    { "scope": "backend", "file": "src/server.js", "find": "// @praxis:imports", "replace": "// @praxis:imports\nimport { clerkAuth, requireAuth } from \"./auth/require-auth.js\";", "language": "javascript" },
+    { "scope": "backend", "file": "src/server.js", "find": "// @praxis:middleware", "replace": "// @praxis:middleware\napp.use(clerkAuth);\napp.get(\"/api/protected\", requireAuth, (_request, response) => response.json({ message: \"Protected route\" }));", "language": "javascript" },
     { "scope": "frontend", "file": "app/layout.tsx", "find": "import \"./globals.css\";", "replace": "import \"./globals.css\";\nimport { AuthProvider } from \"../components/auth-provider\";", "language": "typescript", "framework": "next" },
     { "scope": "frontend", "file": "app/layout.tsx", "find": "<body>{children}</body>", "replace": "<body><AuthProvider>{children}</AuthProvider></body>", "language": "typescript", "framework": "next" },
     { "scope": "frontend", "file": "app/layout.jsx", "find": "import \"./globals.css\";", "replace": "import \"./globals.css\";\nimport { AuthProvider } from \"../components/auth-provider\";", "language": "javascript", "framework": "next" },

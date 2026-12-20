@@ -20,7 +20,7 @@
       "scope": "root",
       "file": "pyproject.toml",
       "find": "  # @praxis:dependencies",
-      "replace": "  \"opentelemetry-sdk==1.45.2\",\n  \"opentelemetry-exporter-otlp-proto-http==1.45.2\",\n  \"opentelemetry-instrumentation-django==0.66b2\",\n  # @praxis:dependencies",
+      "replace": "  \"opentelemetry-sdk==1.45.2\",\n  \"opentelemetry-exporter-otlp-proto-http==1.45.2\",\n  \"opentelemetry-instrumentation-django==0.66b2\",\n  \"opentelemetry-instrumentation-asgi==0.66b2\",\n  # @praxis:dependencies",
       "proStack": "python-django",
       "capability": "opentelemetry"
     },
@@ -99,8 +99,8 @@
     {
       "scope": "root",
       "file": "internal/httpserver/router.go",
-      "find": "\t// @praxis:routes",
-      "replace": "\trouter.Use(otelgin.Middleware(\"{{projectName}}\"))\n\t// @praxis:routes",
+      "find": "\t// @praxis:middleware",
+      "replace": "\trouter.Use(otelgin.Middleware(\"{{projectName}}\"))\n\t// @praxis:middleware",
       "proStack": "go-gin",
       "capability": "opentelemetry"
     }

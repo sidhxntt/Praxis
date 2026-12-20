@@ -14,7 +14,10 @@ import (
 
 func NewClient() (*kgo.Client, error) {
 	brokers := strings.Split(environment("KAFKA_BROKERS", "localhost:19092"), ",")
-	options := []kgo.Opt{kgo.SeedBrokers(brokers...), kgo.ClientID("{{projectName}}")}
+	// AllowAutoTopicCreation lets the first publish create KAFKA_TOPIC where the broker permits
+	// it (the local Redpanda does). Clusters that disable auto-creation still refuse it, so create
+	// the topic with your provisioning tooling there.
+	options := []kgo.Opt{kgo.SeedBrokers(brokers...), kgo.ClientID("{{projectName}}"), kgo.AllowAutoTopicCreation()}
 	if group := os.Getenv("KAFKA_GROUP_ID"); group != "" {
 		options = append(options, kgo.ConsumerGroup(group))
 	}
