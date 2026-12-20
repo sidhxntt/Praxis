@@ -1,4 +1,7 @@
 {
   "id": "base.workspace",
-  "overlays": [{ "scope": "root", "source": "files/common" }]
+  "overlays": [
+    { "scope": "root", "source": "files/common" },
+    { "scope": "root", "source": "files/ci" }
+  ]
 }

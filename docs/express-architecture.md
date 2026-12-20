@@ -8,6 +8,8 @@ The Standard backend is a small framework-native Express service. Its architectu
 package.json
 .env.example         # PORT=4000, CORS_ORIGIN, plus module keys
 README.md            # run steps, endpoints and environment table, patched per module
+eslint.config.js
+.github/             # CI workflow and Dependabot (repository root in a full-stack workspace)
 src/
   server.ts|js
   lib/
@@ -16,6 +18,8 @@ src/
     prisma.*         # when a database is selected
     cache.*          # when selected
   auth/              # when selected
+test/
+  health.test.ts|js  # Vitest smoke test for /health
 prisma/
   schema.prisma      # PostgreSQL/Mongo, url = env("DATABASE_URL")
   migrations/        # PostgreSQL only; first migration ships with self-hosted auth
@@ -27,7 +31,7 @@ Exact optional paths come from module manifests. Inspect the resolved modules ra
 
 ## Runtime entry points
 
-`src/server.ts` or `src/server.js` creates the Express app, registers CORS and JSON middleware, routes and a JSON error handler, executes startup tasks, listens, and installs signal handling. `src/lib/shutdown.*` owns the memoized shutdown controller. `src/lib/env.*` reads `PORT` (missing or empty means 4000, anything else must be an integer port) and `CORS_ORIGIN` (comma-separated origins; empty sends no CORS headers).
+`src/server.ts` or `src/server.js` creates and exports the Express app, registers `/health`, CORS and JSON middleware, routes and a JSON error handler, executes startup tasks, listens, and installs signal handling. `src/lib/shutdown.*` owns the memoized shutdown controller. `src/lib/env.*` reads `PORT` (missing or empty means 4000, anything else must be an integer port) and `CORS_ORIGIN` (comma-separated origins; empty sends no CORS headers). When `START_SERVER` is `false`, startup is skipped: the smoke test sets it, imports `app`, listens on an ephemeral port and calls `/health` without connecting to a database or cache.
 
 ## Request lifecycle
 
@@ -42,7 +46,7 @@ flowchart LR
     Route --> Response
 ```
 
-The base `/health` route proves process liveness. Integration modules may add real example routes and readiness behavior. Errors are forwarded through Express rather than being swallowed by route promises.
+The base `/health` route proves process liveness. It is registered before module middleware, so authentication or service middleware cannot fail a health check. Integration modules may add real example routes and readiness behavior. Errors are forwarded through Express rather than being swallowed by route promises.
 
 ## Dependency wiring
 
@@ -64,6 +68,10 @@ Standard projects call these choices database/auth/cache modules rather than Pro
 ## Infrastructure relationship
 
 Docker deployment builds the service with the selected package manager and adds the selected database and cache services with health checks and internal URLs (`DATABASE_URL`, `CACHE_URL`). The backend waits for them to be healthy. With a database, the image generates the Prisma client and the Compose command applies the schema (`prisma migrate deploy` for PostgreSQL, `prisma db push` for MongoDB) before starting the server. The application still owns migrations and dependency readiness; Compose controls container ordering and health conditions, not domain behavior. Standard Express does not generate Kubernetes or Terraform.
+
+## Checks
+
+`npm run lint` (ESLint with `typescript-eslint` for TypeScript), `npm test` (Vitest) and `npm run build` are the same steps `.github/workflows/ci.yml` runs on every push and pull request, with actions pinned to commit SHAs. `.github/dependabot.yml` proposes weekly updates for the pinned dependencies and actions. With a database module, the Prisma client must be generated before `npm test`.
 
 ## Extension points
 

@@ -1,0 +1,82 @@
+name: Flow Output
+
+# Generates every Praxis Flow starter and Express backend with the built CLI and
+# checks what a user would get: npm audit on the dependency versions Praxis writes,
+# then install, lint, test and build for each starter.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    # Advisories land on existing pins without any change in this repository.
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flow-output-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Audit generated dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build:cli
+      - name: npm audit every generated Flow project (fails on critical)
+        run: node cli/scripts/flow/verify.mjs --audit-level critical --json flow-audit.json
+      - name: Upload audit results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: flow-audit
+          path: flow-audit.json
+          retention-days: 14
+
+  starters:
+    name: ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - next-ts
+          - next-js
+          - vite-ts
+          - vite-js
+          - vue-ts
+          - vue-js
+          - astro-ts
+          - astro-js
+          - angular-ts
+          - express-ts
+          - express-js
+          - fullstack-ts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build:cli
+      - name: Generate, install, lint, test and build
+        run: >-
+          node cli/scripts/flow/verify.mjs --target ${{ matrix.target }}
+          --install --lint --test --build --audit-level critical

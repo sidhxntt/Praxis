@@ -13,6 +13,8 @@ Praxis tests the generator at several boundaries because a passing TypeScript bu
 | Pro generation | `pro*.test.ts` | stacks, capabilities, Compose, Kubernetes, Terraform, runtime contracts |
 | UI artifacts | `cli/tests/ui/` | catalog, nine adapters, previews, accessibility, responsiveness, visual structure |
 | Complete UI matrix | `uiMatrix.test.ts`, `ui:matrix` | all 18 templates plus starter across every React target |
+| Flow safety net | `flowSafety.test.ts` | lint, test, CI and Dependabot files in every Flow output; shadcn aliases; patched framework pins |
+| Flow output | `cli/scripts/flow/verify.mjs`, `flow-output.yml` | `npm audit` on every generated starter and backend; install, lint, test and build of each |
 | Packaging | `package.test.ts` | npm tarball contains runtime templates, every project's `gitignore` and executable modes, and excludes authoring sources |
 | Website | `npm run build:web` | production Next.js build |
 | Documentation | `npm run docs:check` | resolvable links and renderable Wiki pages |
@@ -32,6 +34,18 @@ npm audit --workspace cli --omit=dev --audit-level=critical
 ```
 
 When a retained Git worktree exists beneath `.worktrees/`, run Vitest from the `cli` workspace or explicitly exclude the worktree. Running an unscoped root search can discover duplicate test modules.
+
+## Flow output audit and checks
+
+CI generates every Flow starter (each framework, TypeScript and JavaScript where offered), the Express backends with and without their optional modules, and a full-stack workspace. It runs `npm audit` on each and fails on a critical advisory; the same workflow runs weekly because advisories land on existing pins. A second job installs, lints, tests and builds each starter.
+
+```bash
+npm run build:cli
+node cli/scripts/flow/verify.mjs                                   # audit only
+node cli/scripts/flow/verify.mjs --target vue-ts --install --lint --test --build
+```
+
+`--audit-level` changes the failing severity, `--json FILE` writes the counts, and `--out DIR` keeps the generated projects.
 
 ## UI framework build matrix
 

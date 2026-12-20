@@ -12,6 +12,7 @@ backend/
   package.json
   src/server.ts|js
   ...selected integrations
+.github/             # CI workflow and Dependabot for both packages
 docker-compose.yml   # when Docker is selected
 ```
 
@@ -29,7 +30,7 @@ flowchart LR
     Compose --> Cache
 ```
 
-The packages do not import each other's source. Environment configuration defines the API boundary. Local root scripts coordinate package-manager workspaces, while each package retains its own build/runtime scripts.
+The packages do not import each other's source. Environment configuration defines the API boundary. Local root scripts coordinate package-manager workspaces, while each package retains its own build/runtime scripts. The root `lint`, `test` and `build` scripts run the frontend's then the backend's, and the root `.github/workflows/ci.yml` runs exactly those after one workspace install.
 
 ## The API link
 

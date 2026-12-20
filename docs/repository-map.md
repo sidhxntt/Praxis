@@ -8,7 +8,7 @@
 | `web/` | Public Next.js product website | Vercel application |
 | `docs/` | Human/agent documentation source and design records | Rendered to GitHub Wiki |
 | `scripts/` | Repository documentation tooling | Repository only |
-| `.github/workflows/` | CI, UI matrix, Wiki publication | GitHub Actions |
+| `.github/workflows/` | CI, UI matrix, Flow output audit, Wiki publication | GitHub Actions |
 | `package.json` | Private npm workspace and shared commands | Not published |
 
 ## CLI source map

@@ -6,6 +6,8 @@
     "dev": "concurrently --kill-others-on-fail --names backend,frontend --prefix-colors magenta,cyan \"{{packageManager}}:dev:backend\" \"{{packageManager}}:dev:frontend\"",
     "dev:frontend": "cd frontend && {{packageManager}} run dev",
     "dev:backend": "cd backend && {{packageManager}} run dev",
+    "lint": "cd frontend && {{packageManager}} run lint && cd ../backend && {{packageManager}} run lint",
+    "test": "cd frontend && {{packageManager}} run test && cd ../backend && {{packageManager}} run test",
     "build": "cd frontend && {{packageManager}} run build && cd ../backend && {{packageManager}} run build"
   },
   "devDependencies": {
