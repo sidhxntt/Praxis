@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { quickConfig } from "../../src/config/schema";
-import { loadConfigFile } from "../../src/config/load";
+import { loadConfigFile, readConfigFile } from "../../src/config/load";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -16,7 +16,46 @@ describe("loadConfigFile", () => {
     roots.push(root);
     const file = path.join(root, "praxis.config.json");
     await writeFile(file, JSON.stringify(quickConfig("acme")));
-    expect(await loadConfigFile(file)).toEqual(quickConfig("acme"));
+    const {
+      installDependencies: _install,
+      initializeGit: _git,
+      ...intent
+    } = quickConfig("acme");
+    expect(await loadConfigFile(file)).toEqual(intent);
+  });
+
+  it("ignores run-time flags saved by older versions and says so", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "praxis-config-"));
+    roots.push(root);
+    const file = path.join(root, "praxis.config.json");
+    await writeFile(file, JSON.stringify({ ...quickConfig("acme"), installDependencies: false }));
+    const { config, notes } = await readConfigFile(file, "9.9.9");
+    expect(config).not.toHaveProperty("installDependencies");
+    expect(config).not.toHaveProperty("initializeGit");
+    expect(notes.join("\n")).toContain('Ignored "installDependencies": false');
+    expect(notes.join("\n")).toContain("--no-install");
+  });
+
+  it("warns when the file was written by another Praxis version", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "praxis-config-"));
+    roots.push(root);
+    const file = path.join(root, "praxis.config.json");
+    const { installDependencies: _i, initializeGit: _g, ...intent } = quickConfig("acme");
+    await writeFile(file, JSON.stringify({ ...intent, schemaVersion: 3, praxisVersion: "1.4.2" }));
+    expect((await readConfigFile(file, "1.4.2")).notes).toEqual([]);
+    expect((await readConfigFile(file, "1.5.0")).notes[0]).toContain("npx praxiflow@1.4.2");
+  });
+
+  it("names the nearest hero for a style removed in schemaVersion 3", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "praxis-config-"));
+    roots.push(root);
+    const file = path.join(root, "praxis.config.json");
+    const legacy = quickConfig("acme");
+    legacy.frontend!.ui = { mode: "template", style: "apple" as never };
+    await writeFile(file, JSON.stringify(legacy));
+    await expect(loadConfigFile(file)).rejects.toThrow(
+      /frontend UI style is unsupported: "apple" was one of the 40 styles removed in schemaVersion 3\. The nearest hero is "slate"/,
+    );
   });
 
   it("reports malformed JSON with the file name", async () => {
