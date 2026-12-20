@@ -212,7 +212,8 @@ function validateProConfig(value: Record<string, unknown>): ProPraxisConfig {
   const expected = resolveProCapabilities(requested);
   if (JSON.stringify(resolved) !== JSON.stringify(expected)) {
     throw new Error(
-      "resolved Pro capabilities do not match requested capabilities",
+      "resolved Pro capabilities do not match requested capabilities; "
+        + `expected resolvedCapabilities: ${JSON.stringify(expected)}`,
     );
   }
   const terraform = resolved.includes("terraform");

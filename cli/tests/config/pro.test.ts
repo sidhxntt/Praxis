@@ -178,8 +178,6 @@ describe("resolveProCapabilities", () => {
       "nginx",
       "autoscaling",
       "high-availability",
-      "edge-protection",
-      "database-resilience",
       "cloud-secrets",
     ]);
   });

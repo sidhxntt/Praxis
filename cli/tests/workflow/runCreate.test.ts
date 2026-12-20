@@ -241,7 +241,8 @@ describe("runCreate", () => {
       .mockResolvedValueOnce(["jwt-auth"] as never)
       .mockResolvedValueOnce(["redis-cache"] as never)
       .mockResolvedValueOnce(["sentry"] as never)
-      .mockResolvedValueOnce(["terraform"] as never);
+      .mockResolvedValueOnce(["terraform"] as never)
+      .mockResolvedValueOnce(["disaster-recovery"] as never);
     vi.mocked(p.confirm)
       .mockResolvedValueOnce(false as never)
       .mockResolvedValueOnce(false as never);
@@ -262,6 +263,68 @@ describe("runCreate", () => {
         "Application services",
         "Observability and operations",
         "Deployment and reliability",
+        "Cloud reliability",
       ]);
+    const deployment = vi.mocked(p.multiselect).mock.calls[3][0];
+    expect(deployment.options.map((option) => option.value))
+      .toEqual(["nginx", "kubernetes", "terraform"]);
+    expect(vi.mocked(generateProject).mock.calls.at(-1)?.[0]).toMatchObject({
+      pro: { requestedCapabilities: ["jwt-auth", "redis-cache", "sentry", "terraform", "disaster-recovery"], cloud: "aws" },
+    });
+  });
+
+  it("offers Kubernetes reliability only after Kubernetes is chosen, pre-ticked", async () => {
+    vi.mocked(p.text).mockResolvedValue("acme-api" as never);
+    vi.mocked(p.select)
+      .mockResolvedValueOnce("pro-backend" as never)
+      .mockResolvedValueOnce("python-django" as never);
+    vi.mocked(p.multiselect)
+      .mockResolvedValueOnce([] as never)
+      .mockResolvedValueOnce([] as never)
+      .mockResolvedValueOnce([] as never)
+      .mockResolvedValueOnce(["kubernetes"] as never)
+      .mockResolvedValueOnce(["autoscaling", "high-availability", "cloud-secrets"] as never);
+    vi.mocked(p.confirm)
+      .mockResolvedValueOnce(false as never)
+      .mockResolvedValueOnce(false as never);
+
+    await runCreate({
+      kind: "create",
+      projectName: undefined,
+      mode: "custom",
+      configPath: undefined,
+      installDependencies: true,
+    });
+
+    const reliability = vi.mocked(p.multiselect).mock.calls[4][0];
+    expect(reliability.message).toBe("Kubernetes reliability");
+    expect(reliability.initialValues).toEqual(["autoscaling", "high-availability", "cloud-secrets"]);
+    expect(vi.mocked(p.select).mock.calls.map(([options]) => options.message))
+      .toEqual(["Project type", "Backend stack"]);
+  });
+
+  it("asks no reliability follow-up when neither Kubernetes nor Terraform is chosen", async () => {
+    vi.mocked(p.text).mockResolvedValue("acme-api" as never);
+    vi.mocked(p.select)
+      .mockResolvedValueOnce("pro-backend" as never)
+      .mockResolvedValueOnce("go-gin" as never);
+    vi.mocked(p.multiselect)
+      .mockResolvedValueOnce([] as never)
+      .mockResolvedValueOnce([] as never)
+      .mockResolvedValueOnce([] as never)
+      .mockResolvedValueOnce(["nginx"] as never);
+    vi.mocked(p.confirm)
+      .mockResolvedValueOnce(false as never)
+      .mockResolvedValueOnce(false as never);
+
+    await runCreate({
+      kind: "create",
+      projectName: undefined,
+      mode: "custom",
+      configPath: undefined,
+      installDependencies: true,
+    });
+
+    expect(vi.mocked(p.multiselect)).toHaveBeenCalledTimes(4);
   });
 });

@@ -37,7 +37,10 @@ describe("Praxis Pro Terraform output", () => {
   ] as const)("generates managed %s production infrastructure", async (cloud, resources) => {
     const destination = await generate(cloud);
     const terraform = path.join(destination, "infra/terraform");
-    const main = await readFile(path.join(terraform, "main.tf"), "utf8");
+    // Edge protection (WAF) lives in edge.tf, written by the edge-protection capability that
+    // Terraform implies.
+    const main = await readFile(path.join(terraform, "main.tf"), "utf8")
+      + await readFile(path.join(terraform, "edge.tf"), "utf8");
     const versions = await readFile(path.join(terraform, "versions.tf"), "utf8");
     const variables = await readFile(path.join(terraform, "variables.tf"), "utf8");
     const operations = await readFile(path.join(terraform, "README.md"), "utf8");

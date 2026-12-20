@@ -1,6 +1,6 @@
 # Terraform architecture for AWS, Azure, and GCP
 
-Terraform is an optional Praxis Pro capability. Selecting it requires an explicit cloud and implies Kubernetes, autoscaling, high availability, edge protection, database resilience, and cloud secrets.
+Terraform is an optional Praxis Pro capability. Selecting it requires an explicit cloud and implies Kubernetes, autoscaling, high availability, edge protection, database resilience, and cloud secrets. Edge protection, database resilience, and disaster recovery in turn imply Terraform, because their output is cloud infrastructure.
 
 ## Output model
 
@@ -15,6 +15,8 @@ infra/terraform/
   cache.tf       # when Redis capability requires managed cache
   storage.tf     # when object storage is selected
   search.tf      # when search is selected
+  edge.tf        # edge protection: WAF / Cloud Armor / WAF policy and Front Door
+  disaster-recovery.tf  # when multi-region disaster recovery is selected
 ```
 
 `pro.terraform.shared` contributes lifecycle guidance common to all clouds. Exactly one of `pro.terraform.aws`, `.azure`, or `.gcp` owns provider-specific resources.
@@ -43,7 +45,7 @@ Terraform must not silently create credentials, execute migrations, or deploy ap
 
 ## Capability coupling
 
-Conditional cache/storage/search files are selected from the resolved capability set. Cloud secrets connect Kubernetes secret references to the provider's secret service. Database resilience/disaster recovery choices affect infrastructure configuration, but application transaction and retry semantics remain framework code concerns.
+Conditional cache/storage/search files are selected from the resolved capability set. Cloud secrets connect Kubernetes secret references to the provider's secret service. Database resilience patches the managed PostgreSQL to zone-redundant operation with 35 days of point-in-time recovery. Disaster recovery adds `dr_region` (`dr_location` on Azure) and copies the database to it (replicated automated backups on AWS, geo-redundant backups on Azure, a cross-region read replica on GCP), replicates images on AWS (ECR replication) and Azure (registry geo-replication), and writes a restore runbook to `docs/disaster-recovery.md`. Application transaction and retry semantics remain framework code concerns.
 
 ## Authoritative sources and tests
 
