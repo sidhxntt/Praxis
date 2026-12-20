@@ -1,11 +1,19 @@
 import {
   cloudProviders,
   isProCapability,
+  proCapabilities,
   ProConfig,
   proStacks,
   resolveProCapabilities,
 } from "./pro";
-import { isUiStyleId, supportsUiTemplates, UiStyleId } from "../ui/catalog";
+import {
+  isUiStyleId,
+  supportsUiTemplates,
+  UI_STYLE_IDS,
+  UiStyleId,
+} from "../ui/catalog";
+import { assertValidProjectName, nameTargetsFor } from "./name";
+import { REMOVED_UI_STYLES, unsupportedValue } from "./suggest";
 
 export type ProjectType = "frontend" | "backend" | "fullstack";
 export type Language = "typescript" | "javascript";
@@ -19,8 +27,34 @@ export type CacheProvider = "redis" | "memcached" | "none";
 export type DeploymentTarget = "vercel" | "railway" | "render" | "docker";
 export type PackageManager = "npm" | "pnpm" | "yarn" | "bun";
 
-export interface LegacyPraxisConfig {
-  schemaVersion: 1;
+/**
+ * Schema version of the record Praxis writes today, for Flow and Pro alike.
+ * Version 3 removed the 40 brand-named UI styles of Praxis 1.4.x and dropped
+ * the run-time flags (installDependencies, initializeGit) from the record.
+ * Flow version 1 and Pro version 2 are still read.
+ */
+export const CURRENT_SCHEMA_VERSION = 3;
+export const FLOW_SCHEMA_VERSIONS = [1, CURRENT_SCHEMA_VERSION] as const;
+export const PRO_SCHEMA_VERSIONS = [2, CURRENT_SCHEMA_VERSION] as const;
+
+/**
+ * Keys that describe one run of the CLI, not the project. They may be set on
+ * the in-memory configuration, but are never written to praxis.config.json and
+ * are ignored when a configuration file is loaded.
+ */
+export const RUN_TIME_KEYS = ["installDependencies", "initializeGit"] as const;
+
+interface RunTimeOptions {
+  /** Run-time only; never persisted. Defaults to true. */
+  installDependencies?: boolean;
+  /** Run-time only; never persisted. Defaults to true. */
+  initializeGit?: boolean;
+  /** Version of Praxis that wrote the record. */
+  praxisVersion?: string;
+}
+
+export interface LegacyPraxisConfig extends RunTimeOptions {
+  schemaVersion: (typeof FLOW_SCHEMA_VERSIONS)[number];
   name: string;
   projectType: ProjectType;
   language: Language;
@@ -37,17 +71,13 @@ export interface LegacyPraxisConfig {
   };
   deployment: DeploymentTarget[];
   packageManager: PackageManager;
-  installDependencies: boolean;
-  initializeGit: boolean;
 }
 
-export interface ProPraxisConfig {
-  schemaVersion: 2;
+export interface ProPraxisConfig extends RunTimeOptions {
+  schemaVersion: (typeof PRO_SCHEMA_VERSIONS)[number];
   name: string;
   projectType: "pro-backend";
   pro: ProConfig;
-  installDependencies: boolean;
-  initializeGit: boolean;
 }
 
 export type PraxisConfig = LegacyPraxisConfig | ProPraxisConfig;
@@ -63,6 +93,7 @@ const topLevelKeys = new Set([
   "packageManager",
   "installDependencies",
   "initializeGit",
+  "praxisVersion",
 ]);
 
 export function quickConfig(name: string): LegacyPraxisConfig {
@@ -104,17 +135,10 @@ export function validateConfig(input: unknown): PraxisConfig {
     }
   }
 
-  if (value.schemaVersion !== 1) {
-    throw new Error("schemaVersion must be 1");
+  if (!(FLOW_SCHEMA_VERSIONS as readonly unknown[]).includes(value.schemaVersion)) {
+    throw schemaVersionError(value.schemaVersion, FLOW_SCHEMA_VERSIONS);
   }
-  if (
-    typeof value.name !== "string" ||
-    !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(value.name) ||
-    value.name === "." ||
-    value.name === ".."
-  ) {
-    throw new Error("name must be a safe directory name");
-  }
+  assertValidProjectName(value.name, ["directory"]);
 
   const projectTypes: ProjectType[] = ["frontend", "backend", "fullstack"];
   if (!projectTypes.includes(value.projectType as ProjectType)) {
@@ -149,11 +173,12 @@ export function validateConfig(input: unknown): PraxisConfig {
     "render",
     "docker",
   ];
-  if (
-    !Array.isArray(value.deployment) ||
-    value.deployment.some((item) => !deployments.includes(item))
-  ) {
-    throw new Error("deployment contains an unsupported target");
+  if (!Array.isArray(value.deployment)) {
+    throw new Error("deployment must be a list of targets");
+  }
+  const unsupportedTarget = value.deployment.find((item) => !deployments.includes(item));
+  if (unsupportedTarget !== undefined) {
+    throw unsupportedValue("deployment contains an unsupported target", unsupportedTarget, deployments);
   }
   if (new Set(value.deployment).size !== value.deployment.length) {
     throw new Error("deployment targets must be unique");
@@ -161,14 +186,10 @@ export function validateConfig(input: unknown): PraxisConfig {
 
   const packageManagers: PackageManager[] = ["npm", "pnpm", "yarn", "bun"];
   if (!packageManagers.includes(value.packageManager as PackageManager)) {
-    throw new Error("packageManager is unsupported");
+    throw unsupportedValue("packageManager is unsupported", value.packageManager, packageManagers);
   }
-  if (typeof value.installDependencies !== "boolean") {
-    throw new Error("installDependencies must be boolean");
-  }
-  if (typeof value.initializeGit !== "boolean") {
-    throw new Error("initializeGit must be boolean");
-  }
+  validateCommonOptionalKeys(value);
+  assertValidProjectName(value.name, nameTargetsFor({ projectType }));
 
   return value as unknown as PraxisConfig;
 }
@@ -181,14 +202,19 @@ function validateProConfig(value: Record<string, unknown>): ProPraxisConfig {
     "pro",
     "installDependencies",
     "initializeGit",
+    "praxisVersion",
   ]);
   for (const key of Object.keys(value)) {
     if (!keys.has(key)) throw new Error(`unknown configuration key "${key}"`);
   }
-  if (value.schemaVersion !== 2) {
-    throw new Error("pro-backend requires schemaVersion 2");
+  if (!(PRO_SCHEMA_VERSIONS as readonly unknown[]).includes(value.schemaVersion)) {
+    throw schemaVersionError(
+      value.schemaVersion,
+      PRO_SCHEMA_VERSIONS,
+      "pro-backend requires schemaVersion 2 or 3",
+    );
   }
-  validateName(value.name);
+  assertValidProjectName(value.name, ["directory"]);
   if (!value.pro || typeof value.pro !== "object" || Array.isArray(value.pro)) {
     throw new Error("pro configuration is required");
   }
@@ -199,7 +225,7 @@ function validateProConfig(value: Record<string, unknown>): ProPraxisConfig {
     "pro",
   );
   if (!proStacks.includes(pro.stack as never)) {
-    throw new Error("pro stack is unsupported");
+    throw unsupportedValue("pro stack is unsupported", pro.stack, proStacks);
   }
   const requested = validateCapabilityList(
     pro.requestedCapabilities,
@@ -217,12 +243,23 @@ function validateProConfig(value: Record<string, unknown>): ProPraxisConfig {
   }
   const terraform = resolved.includes("terraform");
   if (terraform && !cloudProviders.includes(pro.cloud as never)) {
-    throw new Error("cloud is required when Terraform is selected");
+    throw unsupportedValue(
+      "cloud is required when Terraform is selected",
+      pro.cloud,
+      cloudProviders,
+    );
   }
   if (!terraform && pro.cloud !== undefined) {
     throw new Error("cloud is only allowed when Terraform is selected");
   }
-  validateCommonBooleans(value);
+  validateCommonOptionalKeys(value);
+  assertValidProjectName(
+    value.name,
+    nameTargetsFor({
+      projectType: "pro-backend",
+      pro: { stack: pro.stack as string, resolvedCapabilities: resolved },
+    }),
+  );
   return value as unknown as ProPraxisConfig;
 }
 
@@ -230,8 +267,16 @@ function validateCapabilityList(
   value: unknown,
   label: string,
 ): import("./pro").ProCapability[] {
-  if (!Array.isArray(value) || value.some((item) => !isProCapability(item))) {
-    throw new Error(`${label} contain an unsupported capability`);
+  if (!Array.isArray(value)) {
+    throw new Error(`${label} must be a list`);
+  }
+  const unsupported = value.find((item) => !isProCapability(item));
+  if (unsupported !== undefined) {
+    throw unsupportedValue(
+      `${label} contain an unsupported capability`,
+      unsupported,
+      proCapabilities,
+    );
   }
   if (new Set(value).size !== value.length) {
     throw new Error(`${label} must be unique`);
@@ -239,23 +284,32 @@ function validateCapabilityList(
   return value;
 }
 
-function validateName(value: unknown): void {
-  if (
-    typeof value !== "string" ||
-    !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(value) ||
-    value === "." ||
-    value === ".."
-  ) {
-    throw new Error("name must be a safe directory name");
+function schemaVersionError(
+  version: unknown,
+  supported: readonly number[],
+  prefix = `schemaVersion must be ${supported.join(" or ")}`,
+): Error {
+  if (typeof version === "number" && version > CURRENT_SCHEMA_VERSION) {
+    return new Error(
+      `${prefix}; this configuration uses schemaVersion ${version}, written by a newer Praxis. Run it with the version in its praxisVersion field: npx praxiflow@<praxisVersion>`,
+    );
   }
+  return new Error(`${prefix}; got ${JSON.stringify(version) ?? "nothing"}`);
 }
 
-function validateCommonBooleans(value: Record<string, unknown>): void {
-  if (typeof value.installDependencies !== "boolean") {
-    throw new Error("installDependencies must be boolean");
+/** Run-time flags and praxisVersion are optional; when present they must be well formed. */
+function validateCommonOptionalKeys(value: Record<string, unknown>): void {
+  for (const key of RUN_TIME_KEYS) {
+    if (value[key] !== undefined && typeof value[key] !== "boolean") {
+      throw new Error(`${key} must be boolean`);
+    }
   }
-  if (typeof value.initializeGit !== "boolean") {
-    throw new Error("initializeGit must be boolean");
+  if (
+    value.praxisVersion !== undefined &&
+    (typeof value.praxisVersion !== "string" ||
+      !/^\d+\.\d+\.\d+[0-9A-Za-z.+-]*$/.test(value.praxisVersion))
+  ) {
+    throw new Error("praxisVersion must be a version string such as 1.5.0");
   }
 }
 
@@ -274,7 +328,11 @@ function validateFrontend(value: unknown, language: Language): void {
     "angular",
   ];
   if (!frameworks.includes(frontend.framework as FrontendFramework)) {
-    throw new Error("frontend framework must be next, vite, vue, astro, or angular");
+    throw unsupportedValue(
+      "frontend framework must be next, vite, vue, astro, or angular",
+      frontend.framework,
+      frameworks,
+    );
   }
   if (frontend.styling !== "tailwind-shadcn") {
     throw new Error("frontend styling must be tailwind-shadcn");
@@ -304,7 +362,14 @@ function validateFrontendUi(value: unknown): void {
   if (ui.mode === "template") {
     assertKnownKeys(ui, ["mode", "style"], "template UI");
     if (!isUiStyleId(ui.style)) {
-      throw new Error("frontend UI style is unsupported");
+      const replacement =
+        typeof ui.style === "string" ? REMOVED_UI_STYLES[ui.style] : undefined;
+      if (replacement) {
+        throw new Error(
+          `frontend UI style is unsupported: "${ui.style}" was one of the 40 styles removed in schemaVersion 3. The nearest hero is "${replacement}". Valid values: ${UI_STYLE_IDS.join(", ")}`,
+        );
+      }
+      throw unsupportedValue("frontend UI style is unsupported", ui.style, UI_STYLE_IDS);
     }
     return;
   }
@@ -325,22 +390,17 @@ function validateBackend(value: unknown): void {
   if (backend.framework !== "express") {
     throw new Error("backend framework must be express");
   }
-  if (!["postgres", "mongo", "none"].includes(backend.database as string)) {
-    throw new Error("backend database is unsupported");
+  const databases: Database[] = ["postgres", "mongo", "none"];
+  if (!databases.includes(backend.database as Database)) {
+    throw unsupportedValue("backend database is unsupported", backend.database, databases);
   }
-  if (
-    !["self-hosted", "clerk", "supabase", "none"].includes(
-      backend.auth as string,
-    )
-  ) {
-    throw new Error("backend auth is unsupported");
+  const auths: AuthProvider[] = ["self-hosted", "clerk", "supabase", "none"];
+  if (!auths.includes(backend.auth as AuthProvider)) {
+    throw unsupportedValue("backend auth is unsupported", backend.auth, auths);
   }
-  if (
-    !(["redis", "memcached", "none"] as const).includes(
-      backend.cache as CacheProvider,
-    )
-  ) {
-    throw new Error("backend cache is unsupported");
+  const caches: CacheProvider[] = ["redis", "memcached", "none"];
+  if (!caches.includes(backend.cache as CacheProvider)) {
+    throw unsupportedValue("backend cache is unsupported", backend.cache, caches);
   }
 }
 
