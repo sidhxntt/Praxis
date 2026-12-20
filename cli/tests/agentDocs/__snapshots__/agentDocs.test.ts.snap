@@ -13,6 +13,8 @@ exports[`agent files for angular frontend > keeps the document outline stable 1`
     "## Rules CI does not enforce",
     "### Standard frontend",
     "## Praxis anchors",
+    "## Changing the foundation",
+    "### Modules you can add",
     "## Regenerating",
   ],
   "architecture": [
@@ -43,6 +45,8 @@ exports[`agent files for django minimal > keeps the document outline stable 1`] 
     "### Django/DRF",
     "### Infrastructure",
     "## Praxis anchors",
+    "## Changing the foundation",
+    "### Modules you can add",
     "## Regenerating",
   ],
   "architecture": [
@@ -74,6 +78,8 @@ exports[`agent files for django recommended > keeps the document outline stable 
     "### Django/DRF",
     "### Infrastructure",
     "## Praxis anchors",
+    "## Changing the foundation",
+    "### Modules you can add",
     "## Regenerating",
   ],
   "architecture": [
@@ -106,6 +112,8 @@ exports[`agent files for go with jwt and kubernetes > keeps the document outline
     "### Go/Gin",
     "### Infrastructure",
     "## Praxis anchors",
+    "## Changing the foundation",
+    "### Modules you can add",
     "## Regenerating",
   ],
   "architecture": [
@@ -138,6 +146,8 @@ exports[`agent files for javascript backend with supabase (yarn) > keeps the doc
     "### Selected modules",
     "## Praxis anchors",
     "## Supabase access rules (RLS)",
+    "## Changing the foundation",
+    "### Modules you can add",
     "## Regenerating",
   ],
   "architecture": [
@@ -173,6 +183,8 @@ exports[`agent files for next supabase fullstack (npm, javascript) > keeps the d
     "### Selected modules",
     "## Praxis anchors",
     "## Supabase access rules (RLS)",
+    "## Changing the foundation",
+    "### Modules you can add",
     "## Regenerating",
   ],
   "architecture": [
@@ -206,6 +218,8 @@ exports[`agent files for quick fullstack (npm) > keeps the document outline stab
     "### Full-stack workspace",
     "### Selected modules",
     "## Praxis anchors",
+    "## Changing the foundation",
+    "### Modules you can add",
     "## Regenerating",
   ],
   "architecture": [
@@ -240,6 +254,8 @@ exports[`agent files for vite hero fullstack with docker (bun) > keeps the docum
     "### Infrastructure",
     "### Selected modules",
     "## Praxis anchors",
+    "## Changing the foundation",
+    "### Modules you can add",
     "## Regenerating",
   ],
   "architecture": [
@@ -269,6 +285,8 @@ exports[`agent files for vue frontend (pnpm) > keeps the document outline stable
     "## Rules CI does not enforce",
     "### Standard frontend",
     "## Praxis anchors",
+    "## Changing the foundation",
+    "### Modules you can add",
     "## Regenerating",
   ],
   "architecture": [

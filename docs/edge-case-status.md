@@ -23,6 +23,7 @@ The edge-case analysis of 20 December 2026 tested `main` at `84185bd` and the pu
 | #105 | `feat/agent-cli` | Answer flags, `--json`, `--dry-run`, `schema`, presets, `propose`, MCP server, Claude Code plugin |
 | #106 | `fix/pro-followups` | Every Pro capability exercised against real services; security fixes; object storage on Versity Gateway |
 | #108 | `docs/claims-and-release` | Docs, help and site claims (F27); website questionnaire from the CLI's catalog; 1.4.5 release prep (F4) |
+| #110 | `feat/agent-docs-day-two` | Day-two commands and addable modules in `AGENTS.md`; MCP `add_module`, `doctor`, `diff`; doctor in generated CI; files Next.js rewrites |
 
 **Status values.** *Closed*: fixed and verified. *Partly closed*: the code part is done and something named is left. *Owner*: needs a decision or an account only the owner has.
 
@@ -117,9 +118,9 @@ This PR also corrected claims the report did not list: the `--help` text on `DES
 | The rules it must not break; anchors explained | Closed | #102 |
 | Commands to build, test and run | Closed; Flow projects also have tests now (#95) | #102 |
 | Provenance | Closed: `praxisVersion` (#92) and `modules` (#102) | #92, #102 |
-| A way to ask for more | Closed: `add`, `doctor` (#103); MCP server and plugin (#105) | #103, #105 |
+| A way to ask for more | Closed: `add`, `doctor` (#103); MCP server and plugin (#105). Generated `AGENTS.md` names `npx praxiflow@<version>` `add` (with the modules this project accepts), `doctor`, `diff`, `client` and `mcp`, and the MCP server has `add_module`, `doctor` and `diff` (#110) | #103, #105, #110 |
 | Flags, `--json`, `schema`, `--dry-run`; valid values in errors | Closed | #105 |
-| MCP server and Claude Code plugin | Closed. **Owner:** they work only once 1.4.5 is on npm | #105 |
+| MCP server and Claude Code plugin | Closed, with day-two tools (#110). **Owner:** they work only once 1.4.5 is on npm | #105, #110 |
 
 ### Design reference
 
@@ -145,6 +146,7 @@ This PR also corrected claims the report did not list: the `--help` text on `DES
 | `--no-install` saved into the config (F21) | Closed | #92 |
 | Removed style names fail (F21) | Closed: nearest hero named, schema version 3 | #92 |
 | Fixed template bugs never reach old projects (F22) | Closed: module changelog read by `doctor` | #103 |
+| First `next build` and `next dev` rewrite `tsconfig.json` and `next-env.d.ts` and add `frontend/AGENTS.md`, which `diff` reported as drift | Closed: shipped as Next.js 16.5 writes them; `doctor`, `diff` and `add` ignore what Next.js owns in them | #110 |
 
 ### Team consistency
 
@@ -156,7 +158,7 @@ This PR also corrected claims the report did not list: the `--help` text on `DES
 | A new teammate clones the repo | Closed | #102, #90, #91 |
 | Rules backed by lint and CI | Closed | #102, #94, #95 |
 | Two teammates add the same capability | Closed: `add` | #103 |
-| Code drifts from the config | Closed: `doctor` | #103 |
+| Code drifts from the config | Closed: `doctor`; every generated CI runs it with the recorded version, and passes with a notice until that version is on npm (#110) | #103, #110 |
 | What did the agents change | Closed: `diff` | #103 |
 | Teammates' machines differ (Node, tools, package managers) | Closed | #92, #89, #101 |
 | Generated inside an existing repository | Closed: `git init` skipped | #92 |

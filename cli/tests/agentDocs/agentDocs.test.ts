@@ -7,6 +7,8 @@ import { resolveModules } from "../../src/config/resolver";
 import { PraxisConfig } from "../../src/config/schema";
 import { generateProject } from "../../src/generator/generate";
 import { readCiSteps } from "../../src/agentDocs/project";
+import { addableModules, addModuleToConfig } from "../../src/lifecycle/modules";
+import { NEXT_AGENTS_MD } from "../../src/agentDocs/frameworks";
 
 const templatesRoot = path.resolve(__dirname, "../../templates");
 const VERSION = "9.8.7";
@@ -128,6 +130,23 @@ function section(markdown: string, heading: string): string {
   return markdown.slice(start, end === -1 ? undefined : end);
 }
 
+/** A ### subsection, up to the next heading. */
+function subsection(markdown: string, heading: string): string {
+  const start = markdown.indexOf(`\n### ${heading}\n`);
+  if (start === -1) return "";
+  const end = markdown.slice(start + 1).search(/\n#{2,3} /);
+  return markdown.slice(start, end === -1 ? undefined : start + 1 + end);
+}
+
+/** Module ids listed under "Modules you can add", with whether the line asks for --cloud. */
+function listedModules(agents: string): Array<{ id: string; needsCloud: boolean }> {
+  return subsection(agents, "Modules you can add")
+    .split("\n")
+    .filter((line) => line.startsWith("- "))
+    .flatMap((line) => line.slice(line.indexOf(":") + 1).split(/, (?=`)/))
+    .map((item) => ({ id: /`([^`]+)`/.exec(item)![1], needsCloud: item.includes("--cloud") }));
+}
+
 function scriptsOf(project: string, directory: string): Record<string, string> {
   return (JSON.parse(read(project, path.join(directory, "package.json"))) as { scripts?: Record<string, string> }).scripts ?? {};
 }
@@ -208,7 +227,9 @@ describe.each(Object.keys(CASES))("agent files for %s", (label) => {
 
   it("names only paths that exist in the generated project", () => {
     const readme = read(project(), "README.md");
-    const documents = [read(project(), "AGENTS.md"), read(project(), "ARCHITECTURE.md"), readme.slice(readme.indexOf("## Working on this project with agents"))];
+    // Module ids such as cache.redis look like file names; they are checked below.
+    const agents = read(project(), "AGENTS.md").replace(subsection(read(project(), "AGENTS.md"), "Modules you can add"), "");
+    const documents = [agents, read(project(), "ARCHITECTURE.md"), readme.slice(readme.indexOf("## Working on this project with agents"))];
     const paths = documents.flatMap(inlineCode).filter(looksLikePath);
     expect(paths.length).toBeGreaterThan(5);
     for (const candidate of new Set(paths)) {
@@ -313,6 +334,54 @@ describe.each(Object.keys(CASES))("agent files for %s", (label) => {
     }
   });
 
+  it("says how to change the foundation, with the modules add accepts for this exact project", () => {
+    const agents = read(project(), "AGENTS.md");
+    const day2 = section(agents, "Changing the foundation");
+    for (const command of [
+      `npx praxiflow@${VERSION} add <module> --dry-run`,
+      `npx praxiflow@${VERSION} doctor`,
+      `npx praxiflow@${VERSION} diff --stat`,
+      `npx praxiflow@${VERSION} client <openapi> --out <dir>`,
+      `npx -y praxiflow@${VERSION} mcp`,
+    ]) expect(day2, command).toContain(`| \`${command}\` |`);
+    const listed = listedModules(agents);
+    expect(listed.length).toBeGreaterThan(0);
+    // Every listed module is one add accepts as it stands (with a cloud when the line says so)...
+    for (const { id, needsCloud } of listed) {
+      const change = addModuleToConfig(config, id, needsCloud ? { cloud: "aws" } : {});
+      expect(change.alreadyPresent, id).toBeUndefined();
+      expect(change.module).toBe(id);
+    }
+    // ...and every module add accepts is listed.
+    const ids = listed.map((item) => item.id);
+    for (const id of addableModules(config)) {
+      let accepted: string | undefined;
+      for (const options of [{}, { cloud: "aws" }]) {
+        try {
+          const change = addModuleToConfig(config, id, options);
+          if (!change.alreadyPresent) accepted = change.module;
+          break;
+        } catch {
+          // Refused for this project: in a slot another module holds, incompatible, or needs a cloud.
+        }
+      }
+      if (accepted) expect(ids, id).toContain(accepted);
+      else expect(ids, id).not.toContain(id);
+    }
+  });
+
+  it("runs praxiflow doctor in CI with the recorded version, skipping with a notice before it is published", () => {
+    const workflow = read(project(), ".github/workflows/ci.yml");
+    const step = readCiSteps(workflow).find((item) => item.name === "Praxis doctor");
+    expect(step?.run).toContain(`version=$(node -p "require('./praxis.config.json').praxisVersion")`);
+    expect(step?.run).toContain('npm view "praxiflow@$version" version');
+    expect(step?.run).toContain("::notice file=praxis.config.json::");
+    expect(step?.run).toMatch(/npx --yes "praxiflow@\$version" doctor$/);
+    const agents = read(project(), "AGENTS.md");
+    expect(section(agents, "Rules enforced by CI")).toContain("| Praxis doctor | The project still matches praxis.config.json");
+    expect(section(agents, "Changing the foundation")).toContain("the step prints a notice and passes");
+  });
+
   it("keeps the document outline stable", () => {
     const outline = (markdown: string) => markdown.split("\n").filter((line) => /^#{1,3} /.test(line));
     expect({
@@ -353,6 +422,29 @@ describe("agent files content", () => {
     expect(agents).toContain("rule sets E, F, I, B, S, UP");
     expect(agents).toContain("mypy passes in strict mode");
     expect(agents).toContain("Every model change has a committed migration");
+  });
+
+  it("lists only modules whose slot is free and leaves out the ones already present", () => {
+    const ids = (label: string) => listedModules(read(projects.get(label)!, "AGENTS.md")).map((item) => item.id);
+    const quick = ids("quick fullstack (npm)");
+    expect(quick).toEqual(expect.arrayContaining(["cache.redis", "cache.memcached", "deployment.docker", "ui.ora"]));
+    expect(quick).not.toContain("database.postgres");
+    expect(quick).not.toContain("database.mongo");
+    expect(quick).not.toContain("auth.clerk");
+    const hero = ids("vite hero fullstack with docker (bun)");
+    expect(hero.filter((id) => /^(cache|auth|database|ui)\./.test(id))).toEqual([]);
+    expect(hero.filter((id) => id.startsWith("deployment."))).toEqual(["deployment.railway"]);
+    const go = ids("go with jwt and kubernetes");
+    expect(go).toContain("pro.capability.sentry");
+    expect(go).not.toContain("pro.kubernetes");
+    expect(go).not.toContain("pro.capability.jwt-auth");
+  });
+
+  it("ships Next.js's own AGENTS.md blocks in a Next.js app folder, so next dev leaves the tree clean", () => {
+    expect(read(projects.get("quick fullstack (npm)")!, "frontend/AGENTS.md")).toBe(NEXT_AGENTS_MD);
+    expect(read(projects.get("next supabase fullstack (npm, javascript)")!, "frontend/AGENTS.md")).toBe(NEXT_AGENTS_MD);
+    expect(existsSync(path.join(projects.get("vite hero fullstack with docker (bun)")!, "frontend/AGENTS.md"))).toBe(false);
+    expect(read(projects.get("quick fullstack (npm)")!, "AGENTS.md")).not.toContain("nextjs-agent-rules");
   });
 
   it("is deterministic: the same configuration renders byte-identical files", async () => {

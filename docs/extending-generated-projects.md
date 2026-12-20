@@ -73,12 +73,22 @@ A generated `AGENTS.md` includes each infrastructure bullet only when that layer
 
 | File | Contents |
 | --- | --- |
-| `AGENTS.md` | Stack; commands for the chosen package manager, read from each `package.json`, the Makefile and the generated CI workflow; the CI checks and what each one enforces; each `@praxis:` anchor with its file, purpose and whether a Praxis module patches it (load-bearing); the extension rules above for the chosen stack; Supabase access-rule (RLS) guidance when Supabase auth is selected; how to regenerate with the same Praxis version |
+| `AGENTS.md` | Stack; commands for the chosen package manager, read from each `package.json`, the Makefile and the generated CI workflow; the CI checks and what each one enforces; each `@praxis:` anchor with its file, purpose and whether a Praxis module patches it (load-bearing); the extension rules above for the chosen stack; Supabase access-rule (RLS) guidance when Supabase auth is selected; "Changing the foundation": the pinned `npx praxiflow@<version>` commands `add`, `doctor`, `diff`, `client` and `mcp` with when to use each, and the modules `add` accepts for this exact project (worked out with the same validation and compatibility rules `add` applies, so modules already present or whose slot is taken are left out); how to regenerate with the same Praxis version. In a Next.js frontend project it ends with the blocks `next dev` would append (see below) |
 | `CLAUDE.md` | One line that imports `AGENTS.md`, so Claude Code reads it |
 | `ARCHITECTURE.md` | Directory map; request flow and startup/shutdown order quoted from the generated entry points; configuration and environment files with their keys; Compose, Kubernetes and Terraform presence; each composed module and the files, packages, environment keys and patches it contributed; links to the Praxis architecture pages for those modules |
 | `README.md` | A section linking the two files above and the `npx praxiflow@<version> --config praxis.config.json --out <dir>` command that regenerates the project |
 
-Every path these files name exists in the project and every command they print is defined in it; `cli/tests/agentDocs/agentDocs.test.ts` checks both for representative Flow and Pro configurations.
+Every path these files name exists in the project and every command they print is defined in it; `cli/tests/agentDocs/agentDocs.test.ts` checks both for representative Flow and Pro configurations, and that every module listed under "Modules you can add" is one `add` accepts and every one it accepts is listed. After `praxiflow add`, `AGENTS.md` is regenerated with the rest of the foundation, so the stack and the list of addable modules follow the change.
+
+### Files a framework rewrites
+
+Next.js writes some files itself. Praxis ships them in the form Next.js 16.5 writes them, so the first `next build` changes nothing:
+
+- `tsconfig.json` with the `next` plugin and `.next/types` and `.next/dev/types` included, formatted as Next.js formats it;
+- `next-env.d.ts` as `next build` writes it (`next dev` writes a variant importing `.next/dev/types`);
+- in a full-stack project, `frontend/AGENTS.md` holding exactly the managed blocks `next dev` writes (agent rules and upgrade reminders); in a Next.js frontend project the same blocks end the root `AGENTS.md`, where `next dev` would append them. The text lives in `cli/src/agentDocs/frameworks.ts`, pinned to the Next.js version `frontend.next` installs.
+
+`doctor`, `diff` and `add` treat these files as partly owned by Next.js (`cli/src/lifecycle/framework.ts`): any content of `next-env.d.ts`, a `tsconfig.json` that differs only by Next's additions or formatting, and changed, added or removed `<!-- BEGIN:nextjs-agent-* -->` blocks are not drift, and a deleted `next-env.d.ts` or `frontend/AGENTS.md` is not a missing file, because Next.js writes them again. Any other edit to these files is still reported. `add` takes the new foundation's `AGENTS.md` and keeps the Next.js blocks the project has.
 
 ## Updating Praxis instead of one output
 
@@ -147,7 +157,7 @@ When the project was written by another Praxis version (or one that did not reco
 
 The module changelog, [`cli/module-changelog.json`](../cli/module-changelog.json), is keyed by module. An entry applies when the project uses the module, its `praxisVersion` is missing or at most `affectedThrough`, and every `detect` pattern matches the named file; a project in the version range whose file no longer matches (fixed by hand) is not flagged. It records F1 (the Prisma config that breaks `prisma generate`, `database.postgres` and `database.mongo`) and F2 (`CONN_MAX_AGE` with psycopg pooling, `pro.django`) for projects written by Praxis 1.4.4 and earlier. When a template fix leaves already-generated projects broken, add an entry there.
 
-To run it in CI, add a step after checkout: `npx praxiflow@<version> doctor`.
+Every generated `.github/workflows/ci.yml` (Flow and Pro) ends with a `Praxis doctor` step. It reads `praxisVersion` from `praxis.config.json` and runs `npx --yes praxiflow@<that version> doctor`, so CI checks with the exact version that wrote the project, including after `add`. Until that version is on the npm registry (`npm view praxiflow@<version> version` finds nothing, as for 1.4.5 before it is published), the step prints a GitHub `::notice` and passes instead of failing. The project's `AGENTS.md` says the same. Versions before 1.4.5 have no `doctor` command and never wrote this step.
 
 ### praxiflow diff
 
@@ -157,7 +167,11 @@ praxiflow diff --stat                # names and line counts
 praxiflow diff --json --exit-code
 ```
 
-`diff` regenerates `praxis.config.json` into a temporary folder and compares it with the project. Generation is deterministic, so with the Praxis version that wrote the project every difference is a change made since day one; with another version, `diff` says so and names `npx praxiflow@<praxisVersion> diff` for an exact baseline. Files the project's `.gitignore` skips (dependencies, builds) are left out unless the foundation has them, lockfiles are listed by name, and files that hold secrets (`.env`, `.env.local`) are listed without their contents.
+`diff` regenerates `praxis.config.json` into a temporary folder and compares it with the project. Generation is deterministic, so with the Praxis version that wrote the project every difference is a change made since day one; with another version, `diff` says so and names `npx praxiflow@<praxisVersion> diff` for an exact baseline. Files the project's `.gitignore` skips (dependencies, builds) are left out unless the foundation has them, lockfiles are listed by name, files that hold secrets (`.env`, `.env.local`) are listed without their contents, and what Next.js rewrites by itself is not reported (see [Files a framework rewrites](#files-a-framework-rewrites)).
+
+### MCP tools
+
+`praxiflow mcp` exposes the same commands to agents as the tools `add_module` (`project`, `module`, optional `cloud`, `dryRun`, and `install`, which defaults to false), `doctor` (`project`, `strict`, `ignore`) and `diff` (`project`, `stat`). `project` is the generated project's folder, or any folder inside it, relative to the server's working directory. Each returns the same JSON as the command's `--json`; `diff` adds `changed`, and `add_module` adds `nextSteps`. A failing doctor check is a result with `ok: false`, not a tool error. Tool errors carry `error.code`: `project_not_found`, `usage` (unknown module, or one `add` refuses for this project), `add_conflict` (with `problems`; nothing was written) or `install_failed`. `cli/tests/mcp/server.test.ts` drives them through a scripted JSON-RPC client.
 
 ### praxiflow client
 
