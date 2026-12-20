@@ -147,7 +147,16 @@ describe("design reference", () => {
           if (/fonts\.(googleapis|gstatic)\.com/.test(source)) offenders.push(`${dir}/${file} uses Google Fonts`);
           if (/\bsound = true\b/.test(source) || !/\bsound = false\b/.test(source)) offenders.push(`${dir}/${file} sound default`);
           for (const [, url] of source.matchAll(/url\("(\/fonts\/[^"]+)"\)/g)) {
-            try { await access(path.join(root, "shared/public", url)); } catch { offenders.push(`${id} misses ${url}`); }
+            // /fonts/<family>/<file>: stored once in ui.catalog/fonts and copied by a manifest overlay.
+            const [, family, font] = url.split("/").filter(Boolean);
+            try { await access(path.join(templates, "ui.catalog/fonts", family, font)); } catch { offenders.push(`${id} misses ${url}`); }
+            const manifest = JSON.parse(await readFile(path.join(templates, `ui.${id}`, "manifest.json"), "utf8")) as {
+              overlays: Array<{ source: string; target?: string }>;
+            };
+            if (!manifest.overlays.some((overlay) =>
+              overlay.source === `../ui.catalog/fonts/${family}` && overlay.target === `public/fonts/${family}`)) {
+              offenders.push(`${id} does not copy the ${family} font`);
+            }
           }
           if (!source.includes('url("/fonts/')) offenders.push(`${dir}/${file} declares no self-hosted font`);
         }

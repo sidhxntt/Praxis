@@ -153,6 +153,7 @@ resource "azurerm_key_vault" "this" {
 resource "azurerm_key_vault_secret" "database" {
   name         = "database-password"
   value        = random_password.database.result
+  content_type = "text/plain"
   key_vault_id = azurerm_key_vault.this.id
 }
 

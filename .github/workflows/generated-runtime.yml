@@ -2,14 +2,19 @@ name: Generated Runtime
 
 # Generates projects with the built CLI and runs them the way a user does:
 # install, build, start against real services, check health and readiness over
-# HTTP, and run the project's own tests (cli/scripts/runtime/verify.mjs). Also
-# runs the Docker Compose path, validates the generated Kubernetes manifests and
-# Terraform, checks that output is deterministic, and smoke-tests generated
-# projects on Windows and macOS.
+# HTTP, and run the project's own tests (cli/scripts/runtime/verify.mjs). Pro
+# targets also run a functional probe per capability (scripts/runtime/probes.mjs):
+# a job finished by the worker, a JWT used, rotated and revoked, a WebSocket
+# broadcast, an email in Mailpit, an object on the S3 gateway, a feature flag,
+# the metrics endpoint, and (all-capability targets) Kafka and search. Also runs
+# the Docker Compose path, validates the generated Kubernetes manifests and
+# Terraform (kubeconform, terraform validate, tflint, Checkov), checks that
+# output is deterministic, and smoke-tests generated projects on Windows and macOS.
 #
-# Pull requests run the core set. Pushes to main, the nightly schedule and
-# manual runs with tier "extended" add the full-stack variants, the
-# all-capability Pro profiles and the recommended-profile Compose runs.
+# Pull requests run the core set, which includes the pro-*-capabilities probe
+# targets. Pushes to main, the nightly schedule and manual runs with tier
+# "extended" add the full-stack variants, the all-capability Pro profiles (with
+# the Kafka and Elasticsearch probes) and the recommended-profile Compose runs.
 # None of these jobs is a required check.
 
 on:
@@ -78,9 +83,12 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.host) }}
-    # PostgreSQL, Redis and Memcached run as service containers. MongoDB needs a
-    # replica set for Prisma, which a service container cannot be started with,
-    # so the script starts it (and the all-capability services) with docker run.
+    # PostgreSQL, Redis, Memcached, Mailpit and the S3 gateway run as service
+    # containers; the Pro capability probes use the last two (an email lands in
+    # Mailpit, an object is put and read back). MongoDB needs a replica set for
+    # Prisma, which a service container cannot be started with, and Elasticsearch
+    # and Redpanda are only needed by the all-capability targets, so the script
+    # starts those with docker run.
     services:
       postgres:
         image: postgres:16-alpine
@@ -108,11 +116,35 @@ jobs:
         image: memcached:1.6-alpine
         ports:
           - 11211:11211
+      mailpit:
+        image: axllent/mailpit:v1.27.8
+        ports:
+          - 1025:1025
+          - 8025:8025
+      s3:
+        # Same image and credentials as cli/scripts/runtime/services.mjs; the
+        # bucket (a directory) is created in the first step below.
+        image: versity/versitygw:v1.12.0
+        env:
+          VGW_BACKEND: posix
+          VGW_BACKEND_ARG: /tmp
+          VGW_ARGS: --port :7070 --health /health
+          ROOT_ACCESS_KEY: praxis-runtime
+          ROOT_SECRET_KEY: praxis-runtime-secret
+        ports:
+          - 7070:7070
     env:
       PRAXIS_RUNTIME_POSTGRES: localhost:5432
       PRAXIS_RUNTIME_REDIS: localhost:6379
       PRAXIS_RUNTIME_MEMCACHED: localhost:11211
+      PRAXIS_RUNTIME_SMTP: localhost:1025
+      PRAXIS_RUNTIME_SMTP_HTTP: localhost:8025
+      PRAXIS_RUNTIME_S3: localhost:7070
     steps:
+      - name: Create the S3 bucket
+        env:
+          S3_CONTAINER: ${{ job.services.s3.id }}
+        run: docker exec "$S3_CONTAINER" mkdir -p /tmp/praxis
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -221,6 +253,9 @@ jobs:
         uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
         with:
           tflint_version: v0.59.1
+      - name: Install Checkov
+        # Keep in step with CHECKOV_VERSION in cli/scripts/runtime/infra.mjs.
+        run: pipx install checkov==3.4.15
       - run: npm ci
       - run: npm run build:cli
       - name: Validate generated infrastructure

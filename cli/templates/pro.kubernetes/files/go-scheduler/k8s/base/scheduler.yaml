@@ -12,7 +12,7 @@ spec:
     spec:
       serviceAccountName: {{projectName}}
       automountServiceAccountToken: false
-      securityContext: { runAsNonRoot: true, seccompProfile: { type: RuntimeDefault } }
+      securityContext: { runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: scheduler
           image: praxis-api

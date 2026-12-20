@@ -45,7 +45,7 @@ Scope keeps the same module portable between standalone and fullstack layouts. A
 
 ## Overlays
 
-An overlay copies a module-local directory into its resolved output scope. Paths are confined; absolute paths and traversal outside the module/output are rejected. By default, copying over an existing file is an error. `replace: true` makes replacement explicit—used by UI styles to replace a framework starter page.
+An overlay copies a directory (`source`, relative to the module) into its resolved output scope, or into `target`, a subfolder of that scope. `source` may name a folder elsewhere in the templates tree so that files several modules ship are stored once: each UI hero copies its font families from `../ui.catalog/fonts/<family>` with `target: "public/fonts/<family>"`. Paths are confined; a `source` outside the templates root, a `target` outside the output scope and absolute paths are rejected. By default, copying over an existing file is an error. `replace: true` makes replacement explicit—used by UI styles to replace a framework starter page.
 
 Tokens such as `{{projectName}}` are replaced in text file contents and in file and directory names during copy.
 

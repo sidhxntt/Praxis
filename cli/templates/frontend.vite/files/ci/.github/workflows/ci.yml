@@ -51,3 +51,14 @@ jobs:
         run: {{packageManager}} run test
       - name: Build
         run: {{packageManager}} run build
+      - name: Praxis doctor
+        # Checks the project against praxis.config.json with the Praxis version that wrote it
+        # (module files, @praxis: anchors, wiring, dependencies). Until that version is
+        # published on npm, the step prints a notice and passes instead of failing.
+        run: |
+          version=$(node -p "require('./praxis.config.json').praxisVersion")
+          if [ -z "$(npm view "praxiflow@$version" version 2>/dev/null)" ]; then
+            echo "::notice file=praxis.config.json::praxiflow@$version is not on the npm registry yet, so praxiflow doctor was skipped."
+            exit 0
+          fi
+          npx --yes "praxiflow@$version" doctor

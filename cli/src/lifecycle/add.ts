@@ -12,6 +12,7 @@ import { PraxisConfig } from "../config/schema";
 import { findExecutable, TOOL_HINTS } from "../generator/environment";
 import { installCommand } from "../generator/generate";
 import { withStagingCleanup } from "../generator/staging";
+import { carryFrameworkContent, sameUpToFramework } from "./framework";
 import { addModuleToConfig } from "./modules";
 import { CONFIG_FILE, composeFoundation, defaultTemplatesRoot, loadProject } from "./project";
 import { sameFile, TreeFile } from "./tree";
@@ -170,11 +171,14 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
         current.set(file, ours);
         if (file === CONFIG_FILE) continue;
         const target = after.tree.get(file);
-        if (sameFile(ours, before.tree.get(file))) {
-          if (sameFile(ours, target)) continue;
-          results.set(file, target);
-          changes.push({ path: file, action: actionFor(ours, target), method: "foundation" });
-        } else if (!sameFile(ours, target)) {
+        if (sameUpToFramework(project.config, file, ours, before.tree.get(file))) {
+          // Untouched since generation, apart from what a framework such as
+          // Next.js rewrote: take the new foundation and keep the framework's part.
+          const result = carryFrameworkContent(project.config, file, ours, target);
+          if (sameFile(ours, result)) continue;
+          results.set(file, result);
+          changes.push({ path: file, action: actionFor(ours, result), method: "foundation" });
+        } else if (!sameUpToFramework(next, file, ours, target)) {
           edited.push(file);
         }
       }

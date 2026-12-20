@@ -697,7 +697,9 @@ export default function Quanta({ brand = "Quanta", model = "Quanta 3", tps = 124
             <span aria-hidden>›</span>
             {ASKS[cur].q}
           </p>
-          <p className="qa-a" aria-live="polite" aria-label={ASKS[cur].a}>
+          <p className="qa-a" aria-live="polite">
+            {/* the tokens are drawn one by one for the eye; a screen reader gets the whole answer at once */}
+            <span className="qa-sr">{ASKS[cur].a}</span>
             {toks.map((t, i) => (<span key={i} className="qa-tok" data-on={i < shown || undefined} aria-hidden>
                 {t}
               </span>))}
@@ -850,6 +852,7 @@ const css = `
 .qa-q { margin: 14px 0 8px; display: flex; gap: 10px; font-size: 17px; font-weight: 500; letter-spacing: -.01em; }
 .qa-q span { color: var(--qa-accent); }
 .qa-a { margin: 0; min-height: 6.1em; font-size: 15px; line-height: 1.52; color: rgba(240,244,255,.9); white-space: pre-wrap; }
+.qa-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .qa-tok { opacity: 0; }
 /* Each token lands hot and cools, so you can see the answer arrive. */
 .qa-tok[data-on] { opacity: 1; animation: qa-cool .75s cubic-bezier(.2,.7,.3,1) both; }

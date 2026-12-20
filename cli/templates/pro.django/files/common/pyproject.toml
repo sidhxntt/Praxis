@@ -34,6 +34,12 @@ dev = [
 [tool.pdm]
 distribution = false
 
+[tool.pdm.scripts]
+# openapi/openapi.yaml is the API contract a frontend generates its client from. `schema` rewrites
+# it from the views; `schema-check` (run in CI) fails when the committed file is out of date.
+schema = "python manage.py openapi"
+schema-check = "python manage.py openapi --check"
+
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings.test"
 python_files = ["test_*.py"]

@@ -47,6 +47,8 @@ spec:
     spec:
       serviceAccountName: {{projectName}}
       automountServiceAccountToken: false
+      # Runs as root only to read node log files (hostPath /var/log, read-only); no capabilities.
+      securityContext: { seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: fluent-bit
           image: fluent/fluent-bit:4.2.2

@@ -3,6 +3,7 @@ import { backendDirectory, frontendDirectory, RenderContext, stackLines } from "
 import { RuleSection, STACK_RULES } from "./knowledge";
 import { bullets, code, document, fence, table } from "./markdown";
 import { joinPath } from "./project";
+import { modulesAddableTo } from "../lifecycle/modules";
 
 export function renderAgents(context: RenderContext): string {
   const { config } = context;
@@ -14,11 +15,14 @@ export function renderAgents(context: RenderContext): string {
     "## Commands",
     commands(context),
     checks(context),
+    apiContract(context),
     "## Rules CI does not enforce",
     unenforcedRules(context),
     "## Praxis anchors",
     anchors(context),
     supabase(context),
+    "## Changing the foundation",
+    changingTheFoundation(context),
     "## Regenerating",
     regenerating(context),
   ]);
@@ -78,6 +82,23 @@ function checks(context: RenderContext): string {
   }
   if (guarded.length) lines.push(`Also in place:\n\n${bullets(guarded)}`);
   return lines.join("\n\n");
+}
+
+/** A Pro backend's OpenAPI file: how it stays true, and how a frontend gets a typed client from it. */
+function apiContract(context: RenderContext): string | undefined {
+  const { config, project } = context;
+  const schema = "openapi/openapi.yaml";
+  if (config.projectType !== "pro-backend" || !project.files.has(schema)) return undefined;
+  const upkeep = config.pro.stack === "python-django"
+    ? `drf-spectacular generates ${code(schema)} from the views. After changing a view, serializer or URL, run ${code("pdm run schema")} and commit the file; CI's ${code("pdm run schema-check")} fails when the file is out of date or drf-spectacular reports a warning. When drf-spectacular cannot infer a view's request or response, describe it with ${code("@extend_schema")} rather than leaving the warning.`
+    : `${code(schema)} is written by hand. When you add, change or remove a route in ${code("internal/httpserver")}, change its operation in the same change: ${code("TestOpenAPIDescribesEveryRoute")} fails when the routes the router registers and the paths in the file disagree.`;
+  return [
+    "## API contract",
+    `${code(schema)} describes every route this API serves; it is the contract frontends build against. ${upkeep}`,
+    `A Praxis Flow frontend (or any TypeScript frontend) gets a typed, dependency-free client from it. Run this from the folder that holds both projects, with the frontend in a folder named frontend:`,
+    fence("sh", [`npx praxiflow@${context.praxisVersion} client ${config.name}/${schema} --out frontend/src/api`]),
+    "Regenerate the client whenever the contract changes.",
+  ].join("\n\n");
 }
 
 function unenforcedRules(context: RenderContext): string {
@@ -210,6 +231,84 @@ function supabase(context: RenderContext): string | undefined {
     ]),
   ];
   return lines.join("\n\n");
+}
+
+const MODULE_GROUPS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^database\./, "Database"],
+  [/^auth\./, "Authentication"],
+  [/^cache\./, "Cache"],
+  [/^deployment\./, "Deployment"],
+  [/^ui\./, "Landing-page template (replaces the starter page; pick one)"],
+  [/^pro\.capability\./, "Capabilities"],
+  [/^pro\.kubernetes$/, "Kubernetes manifests"],
+  [/^pro\.terraform\./, "Terraform (pick one cloud)"],
+];
+
+/** Day-two commands, with the modules praxiflow add accepts for this exact project. */
+function changingTheFoundation(context: RenderContext): string {
+  const { config, project } = context;
+  const praxis = `npx praxiflow@${context.praxisVersion}`;
+  const openapi = [...project.files].filter((file) => /(^|\/)openapi\.(ya?ml|json)$/.test(file)).sort()[0];
+  const ciRunsDoctor = /praxiflow@/.test(project.text(CI_WORKFLOW) ?? "");
+  const rows: string[][] = [
+    [
+      code(`${praxis} add <module> --dry-run`),
+      "To add a module listed below as if it had been chosen at create time. Run it with --dry-run first to see every file it would change, then without. Files you have not edited take the new foundation; edited files get the module's wiring at the @praxis: anchors; a conflict stops it before anything is written. It updates praxis.config.json and this file in the same step and installs dependencies unless you pass --no-install.",
+    ],
+    [
+      code(`${praxis} doctor`),
+      `After a refactor, a dependency cleanup or before a release: checks that every module's files, @praxis: anchors, wiring, dependencies and environment keys are still in place and that ${code("praxis.config.json")} matches the code. Exits 1 on a problem.${ciRunsDoctor ? " CI runs it too." : ""}`,
+    ],
+    [
+      code(`${praxis} diff --stat`),
+      "To see what has changed since generation, file by file (drop --stat for the patches). Lockfiles are listed by name and .env files are never printed.",
+    ],
+    [
+      code(`${praxis} client <openapi> --out <dir>`),
+      openapi
+        ? `When a TypeScript frontend calls this API: generates a typed fetch client from ${code(openapi)} (run it from the frontend, pointing at this file). Regenerate it whenever the API description changes.`
+        : "When this code calls an API described by OpenAPI 3 (for example the openapi/openapi.yaml of a Praxis Go service): writes a typed fetch client to <dir>/index.ts. Regenerate it whenever the API description changes.",
+    ],
+    [
+      code(`npx -y praxiflow@${context.praxisVersion} mcp`),
+      "To let a coding agent do the same through MCP instead of the shell: register this command as a stdio MCP server, then call add_module, doctor and diff with this folder as project.",
+    ],
+  ];
+
+  const addable = modulesAddableTo(config);
+  const groups = new Map<string, string[]>();
+  for (const module of addable) {
+    const group = MODULE_GROUPS.find(([pattern]) => pattern.test(module.id))?.[1] ?? "Other";
+    const label = module.needsCloud ? `${code(module.id)} (with --cloud aws, azure or gcp: it implies Terraform)` : code(module.id);
+    groups.set(group, [...(groups.get(group) ?? []), label]);
+  }
+  const modules = addable.length
+    ? bullets([...groups].map(([group, ids]) => `${group}: ${ids.join(", ")}`))
+    : "None: every module Praxis offers for this kind of project is already part of it, or would replace one that is.";
+
+  const notes: string[] = [];
+  if (ciRunsDoctor) {
+    notes.push(
+      `${code(CI_WORKFLOW)} runs doctor with the Praxis version recorded in ${code("praxis.config.json")}. Until that version is published on npm, the step prints a notice and passes instead of failing.`,
+    );
+  }
+  if (config.projectType !== "pro-backend" && config.frontend?.framework === "next") {
+    const app = frontendDirectory(config) ?? "";
+    const blocks = `the Next.js blocks in ${code(joinPath(app, "AGENTS.md"))}`;
+    const files = config.language === "typescript"
+      ? `${code(joinPath(app, "next-env.d.ts"))}, ${code(joinPath(app, "tsconfig.json"))} and ${blocks}`
+      : blocks;
+    notes.push(`Next.js rewrites ${files} on next dev and next build. Praxis ships them as Next.js writes them, and doctor and diff ignore those rewrites; commit what Next.js writes.`);
+  }
+
+  return [
+    `${code("praxis.config.json")} records the modules this project was composed from. Change them with Praxis ${context.praxisVersion}, the version that wrote the project, rather than by copying code from another project. Run these from the repository root:`,
+    table(["Command", "When to use it"], rows),
+    ...(notes.length ? [bullets(notes)] : []),
+    "### Modules you can add",
+    `Worked out from Praxis ${context.praxisVersion}'s module and compatibility rules for this project's current configuration. add only adds: replacing a module (for example one cache with another) or changing the project type means generating a new project.`,
+    modules,
+  ].join("\n\n");
 }
 
 function regenerating(context: RenderContext): string {

@@ -11,7 +11,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseBrief, stripTypes } from "./add-template.mjs";
 import { checkDesign } from "./build-design.mjs";
-import { parseProps } from "./design.mjs";
+import { FONT_STORE, parseProps } from "./design.mjs";
 
 const cliRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const templatesRoot = path.join(cliRoot, "templates");
@@ -23,6 +23,7 @@ for (const name of (await readdir(templatesRoot)).sort()) {
   const root = path.join(templatesRoot, name);
   const brief = parseBrief(await readFile(path.join(root, "brief.txt"), "utf8"));
   const template = JSON.parse(await readFile(path.join(root, "template.json"), "utf8"));
+  const manifest = JSON.parse(await readFile(path.join(root, "manifest.json"), "utf8"));
   const js = stripTypes(brief.source, `${brief.component}.tsx`);
   const files = {
     [`files/next-ts/components/${brief.component}.tsx`]: brief.source,
@@ -40,7 +41,11 @@ for (const name of (await readdir(templatesRoot)).sort()) {
   if (JSON.stringify(template.images) !== JSON.stringify(brief.images)) problems.push(`${name}/template.json pictures differ from its brief`);
   if (/fonts\.(googleapis|gstatic)\.com/.test(brief.source)) problems.push(`${name} loads fonts from Google Fonts; self-host them`);
   for (const [, url] of brief.source.matchAll(/url\("(\/fonts\/[^"]+)"\)/g)) {
-    try { await access(path.join(root, "files", "shared", "public", url)); } catch { problems.push(`${name} declares ${url}, which it does not ship`); }
+    // /fonts/<family>/<file> comes from the shared store, through a font overlay in the manifest.
+    const [, family, file] = url.split("/").filter(Boolean);
+    const copies = manifest.overlays.some((overlay) => overlay.source === `../${FONT_STORE}/${family}`);
+    try { await access(path.join(templatesRoot, FONT_STORE, family, file)); } catch { problems.push(`${name} declares ${url}, which it does not ship`); }
+    if (!copies) problems.push(`${name} declares ${url}, but its manifest does not copy ${FONT_STORE}/${family}`);
   }
   const sound = parseProps(brief.source, `${brief.component}.tsx`).find((prop) => prop.name === "sound");
   if (sound && sound.default !== "false") problems.push(`${name}: sound must default to false (is ${sound.default})`);

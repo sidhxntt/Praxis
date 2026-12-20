@@ -46,6 +46,7 @@ spec:
     metadata:
       labels: { app.kubernetes.io/name: nginx, app.kubernetes.io/part-of: {{projectName}} }
     spec:
+      automountServiceAccountToken: false
       securityContext: { runAsNonRoot: true, runAsUser: 101, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: nginx

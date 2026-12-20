@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
-import { readdir } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { readdir, readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
@@ -86,9 +87,55 @@ describe("published package contents", () => {
 
     expect(files.get("templates/pro.django/files/common/manage.py")?.mode).toBe(0o755);
   }, 30_000);
+
+  // Every `npx praxiflow` downloads the whole tarball. It was 14.8 MB packed
+  // (20.3 MB unpacked, 1,144 files) with nine copies of Inter Tight and the
+  // compiler's source maps and type declarations; the budget keeps it near
+  // the 12.9 MB it is now. Raise it deliberately, in review, never to make a
+  // change fit.
+  const PACKED_BUDGET = 13_500_000;
+  const UNPACKED_BUDGET = 19_000_000;
+  const ENTRY_BUDGET = 1_050;
+
+  it("stays inside the package size budget", async () => {
+    const report = await packReport();
+    expect(report.size, `packed ${report.size} bytes`).toBeLessThanOrEqual(PACKED_BUDGET);
+    expect(report.unpackedSize, `unpacked ${report.unpackedSize} bytes`).toBeLessThanOrEqual(UNPACKED_BUDGET);
+    expect(report.entryCount).toBeLessThanOrEqual(ENTRY_BUDGET);
+  }, 30_000);
+
+  it("ships each font file once and nothing only a compiler or debugger reads", async () => {
+    const report = await packReport();
+    const fonts = new Map<string, string[]>();
+    for (const { path: file } of report.files) {
+      if (!file.endsWith(".woff2")) continue;
+      const digest = createHash("sha256").update(await readFile(path.resolve(file))).digest("hex");
+      fonts.set(digest, [...fonts.get(digest) ?? [], file]);
+    }
+    // The gallery app bundles its own copy of Instrument Serif through next/font.
+    const repeated = [...fonts.values()].map((copies) =>
+      copies.filter((file) => !file.startsWith("templates/ui.catalog/gallery/"))).filter((copies) => copies.length > 1);
+    expect(repeated).toEqual([]);
+    expect(report.files.some(({ path: file }) => /^templates\/ui\.(?!catalog\/)[^/]+\/.*\.woff2$/.test(file))).toBe(false);
+
+    // The package is a command, not a library: no source maps or type declarations.
+    expect(report.files.filter(({ path: file }) => /^dist\/.*\.(map|d\.ts)$/.test(file))).toEqual([]);
+    const { compilerOptions } = JSON.parse(await readFile(path.resolve("tsconfig.json"), "utf8")) as {
+      compilerOptions: { sourceMap?: boolean; declaration?: boolean };
+    };
+    expect(compilerOptions.sourceMap ?? false).toBe(false);
+    expect(compilerOptions.declaration ?? false).toBe(false);
+  }, 30_000);
 });
 
-async function packReport(): Promise<{ files: Array<{ path: string; mode: number }> }> {
+interface PackReport {
+  size: number;
+  unpackedSize: number;
+  entryCount: number;
+  files: Array<{ path: string; mode: number }>;
+}
+
+async function packReport(): Promise<PackReport> {
   const { stdout } = await run("npm", [
     "pack",
     "--dry-run",
@@ -96,7 +143,7 @@ async function packReport(): Promise<{ files: Array<{ path: string; mode: number
     "--cache",
     path.join(os.tmpdir(), "praxis-ui-npm-cache"),
   ], { cwd: path.resolve("."), maxBuffer: 20 * 1024 * 1024 });
-  return (JSON.parse(stdout) as Array<{ files: Array<{ path: string; mode: number }> }>)[0];
+  return (JSON.parse(stdout) as PackReport[])[0];
 }
 
 async function listFiles(directory: string): Promise<string[]> {

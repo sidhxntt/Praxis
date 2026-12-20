@@ -33,6 +33,21 @@
       "framework": "vite",
       "language": "javascript",
       "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/fonts/inter-tight",
+      "target": "public/fonts/inter-tight"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/fonts/silkscreen",
+      "target": "public/fonts/silkscreen"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/fonts/reenie-beanie",
+      "target": "public/fonts/reenie-beanie"
     }
   ]
 }

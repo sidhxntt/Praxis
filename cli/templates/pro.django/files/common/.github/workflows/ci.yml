@@ -51,6 +51,8 @@ jobs:
       - run: pdm run bandit -r config core
       - run: pdm run pip-audit
       - run: pdm run python manage.py makemigrations --check --dry-run
+      - name: Require an up-to-date OpenAPI schema
+        run: pdm run schema-check || { echo "::error file=openapi/openapi.yaml::openapi/openapi.yaml does not match the API code. Run 'pdm run schema' and commit the result."; exit 1; }
       - run: pdm run python manage.py migrate --noinput
       - run: pdm run pytest
       - run: DJANGO_SETTINGS_MODULE=config.settings.production DJANGO_SECRET_KEY=ci-only-secret-key-ci-only-secret-key-ci-only-secret-key ALLOWED_HOSTS=example.com pdm run python manage.py check --deploy
@@ -69,3 +71,14 @@ jobs:
           image: {{projectName}}:ci
           artifact-name: {{projectName}}-sbom.spdx.json
           format: spdx-json
+      - name: Praxis doctor
+        # Checks the project against praxis.config.json with the Praxis version that wrote it
+        # (module files, @praxis: anchors, wiring, dependencies). Until that version is
+        # published on npm, the step prints a notice and passes instead of failing.
+        run: |
+          version=$(node -p "require('./praxis.config.json').praxisVersion")
+          if [ -z "$(npm view "praxiflow@$version" version 2>/dev/null)" ]; then
+            echo "::notice file=praxis.config.json::praxiflow@$version is not on the npm registry yet, so praxiflow doctor was skipped."
+            exit 0
+          fi
+          npx --yes "praxiflow@$version" doctor

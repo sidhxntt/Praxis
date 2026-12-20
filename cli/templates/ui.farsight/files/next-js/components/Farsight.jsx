@@ -472,7 +472,7 @@ export default function Farsight({ brand = "Farsight", cta = "Subscribe", places
                     <span className="fsg-shade" style={{ opacity: first[i].shade }} aria-hidden/>
                     <span className="fsg-sheen" style={{ transform: first[i].sheen, opacity: first[i].sheenOp }} aria-hidden/>
                     <span className="fsg-cap" style={{ transform: first[i].cap, opacity: first[i].capOp }}>
-                      <span>{p.title[0]}</span>
+                      <span>{p.title[0]}</span>{" "}
                       <span>{p.title[1]}</span>
                     </span>
                   </span>

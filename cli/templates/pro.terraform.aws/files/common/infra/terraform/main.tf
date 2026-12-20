@@ -147,20 +147,22 @@ resource "aws_eks_node_group" "this" {
   depends_on = [aws_iam_role_policy_attachment.nodes]
 }
 
-resource "aws_security_group" "database" {
-  name   = "${local.name}-database"
+# The VPC's default security group allows nothing; every workload uses its own group.
+resource "aws_default_security_group" "default" {
   vpc_id = aws_vpc.this.id
+}
+
+# PostgreSQL only answers connections (security groups are stateful), so it gets no egress rule.
+resource "aws_security_group" "database" {
+  name        = "${local.name}-database"
+  description = "PostgreSQL for ${local.name}: port 5432 from inside the VPC only"
+  vpc_id      = aws_vpc.this.id
   ingress {
+    description = "PostgreSQL from the VPC"
     from_port   = 5432
     to_port     = 5432
     protocol    = "tcp"
     cidr_blocks = [aws_vpc.this.cidr_block]
-  }
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
   }
 }
 resource "aws_db_subnet_group" "this" {

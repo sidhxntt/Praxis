@@ -33,6 +33,16 @@
       "framework": "vite",
       "language": "javascript",
       "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/fonts/space-grotesk",
+      "target": "public/fonts/space-grotesk"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/fonts/jetbrains-mono",
+      "target": "public/fonts/jetbrains-mono"
     }
   ]
 }

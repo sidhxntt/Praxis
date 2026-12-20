@@ -84,7 +84,14 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.AnonRateThrottle"],
     "DEFAULT_THROTTLE_RATES": {"anon": "120/minute"},
 }
-SPECTACULAR_SETTINGS = {"TITLE": "{{projectName}} API", "VERSION": "1.0.0"}
+# openapi/openapi.yaml is generated from these settings and the views: `pdm run schema` rewrites
+# it and CI (`pdm run schema-check`) fails when the committed file is out of date.
+SPECTACULAR_SETTINGS = {
+    "TITLE": "{{projectName}} API",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "SERVERS": [{"url": "http://localhost:8000", "description": "Local development"}],
+}
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,

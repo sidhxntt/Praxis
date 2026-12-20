@@ -46,6 +46,14 @@
       "find": "\t// @praxis:routes",
       "replace": "\tif err := registerRealtimeRoute(router); err != nil {\n\t\treturn nil, err\n\t}\n\t// @praxis:routes",
       "proStack": "go-gin", "capability": "realtime"
+    },
+    {
+      "scope": "root",
+      "file": "openapi/openapi.yaml",
+      "find": "  # @praxis:openapi-paths",
+      "replace": "  /ws/v1/rooms/{room}:\n    get:\n      operationId: joinRoom\n      summary: Join a realtime room over WebSocket\n      description: >-\n        Upgrades the connection to a WebSocket; open it with a WebSocket client, not fetch. Every\n        text message a member sends is broadcast to the room. Allowed origins come from\n        WEBSOCKET_ORIGINS.\n      tags: [realtime]\n      parameters:\n        - name: room\n          in: path\n          required: true\n          schema:\n            type: string\n            pattern: \"^[A-Za-z0-9_-]{1,64}$\"\n      responses:\n        \"101\":\n          description: Switched to the WebSocket protocol.\n        \"400\":\n          description: The room name is invalid.\n          content:\n            application/json:\n              schema:\n                type: object\n                required: [error]\n                properties:\n                  error:\n                    type: string\n        \"403\":\n          description: The request origin is not allowed.\n        \"426\":\n          description: The request is not a WebSocket upgrade.\n  # @praxis:openapi-paths",
+      "proStack": "go-gin",
+      "capability": "realtime"
     }
   ],
   "env": [
