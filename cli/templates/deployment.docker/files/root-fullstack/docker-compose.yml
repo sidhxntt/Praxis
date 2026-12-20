@@ -1,20 +1,31 @@
+# Local development stack for {{projectName}}.
+# Published ports bind to 127.0.0.1, so only this machine can reach them.
+# Every credential in this file is a local-development default: replace it
+# before the stack runs anywhere shared or reachable from a network.
 services:
-  frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile.frontend
-    ports:
-      - "3000:3000"
-    depends_on:
-      - backend
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile.backend
     ports:
-      - "4000:4000"
+      - "127.0.0.1:4000:4000"
     environment:
       PORT: 4000
     env_file:
       - path: ./backend/.env
         required: false
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:4000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.frontend
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy

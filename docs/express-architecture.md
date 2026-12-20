@@ -20,6 +20,7 @@ prisma/
   schema.prisma      # PostgreSQL/Mongo, url = env("DATABASE_URL")
   migrations/        # PostgreSQL only; first migration ships with self-hosted auth
 Dockerfile.backend   # Docker deployment when selected
+.dockerignore        # Docker deployment when selected
 ```
 
 Exact optional paths come from module manifests. Inspect the resolved modules rather than assuming all directories exist.
@@ -62,7 +63,7 @@ Standard projects call these choices database/auth/cache modules rather than Pro
 
 ## Infrastructure relationship
 
-Docker deployment builds the service and adds selected database/cache services with internal URLs. The application still owns migrations and dependency readiness; Compose controls container ordering and health conditions, not domain behavior. Standard Express does not generate Kubernetes or Terraform.
+Docker deployment builds the service with the selected package manager and adds the selected database and cache services with health checks and internal URLs (`DATABASE_URL`, `CACHE_URL`). The backend waits for them to be healthy. With a database, the image generates the Prisma client and the Compose command applies the schema (`prisma migrate deploy` for PostgreSQL, `prisma db push` for MongoDB) before starting the server. The application still owns migrations and dependency readiness; Compose controls container ordering and health conditions, not domain behavior. Standard Express does not generate Kubernetes or Terraform.
 
 ## Extension points
 

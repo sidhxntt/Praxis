@@ -1,8 +1,18 @@
+# Installs the {{projectName}} API's production dependencies with
+# {{packageManager}} and runs the server.
+
 FROM node:22-alpine
-ENV NODE_ENV=production
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+ARG PACKAGE_MANAGER={{packageManager}}
+# npm ships with Node; pnpm and Yarn come from Corepack; Bun is installed from npm.
+RUN case "$PACKAGE_MANAGER" in npm) ;; bun) npm install -g bun@1 ;; *) corepack enable ;; esac
 WORKDIR /app
-COPY package*.json ./
-RUN npm install --omit=dev
+ENV NODE_ENV=production
+# Lockfiles and pnpm's build-script approvals are copied when present. Registry
+# credentials (.npmrc) are left out so they never land in an image layer.
+COPY package.json package-lock.json* pnpm-lock.yaml* pnpm-workspace.yaml* yarn.lock* bun.lock* bun.lockb* ./
+RUN {{packageManager}} install --production
 COPY src ./src
+USER node
 EXPOSE 4000
-CMD ["npm", "run", "start"]
+CMD ["node", "src/server.js"]

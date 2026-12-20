@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: {{projectName}}-backend
+    runtime: node
+    buildCommand: {{packageManager}} install && {{packageManager}} run build
+    # NODE_ENV is set for the server only, so the build still installs the
+    # development dependencies it needs.
+    startCommand: NODE_ENV=production {{packageManager}} run start
+    healthCheckPath: /health
