@@ -58,6 +58,20 @@
       "cache": "redis",
       "find": "  // @praxis:startup",
       "replace": "  // @praxis:startup\n  await connectCache();\n  shutdownTasks.push(disconnectCache);"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "cache": "redis",
+      "find": "| GET | `/health` | none | Liveness check |\n",
+      "replace": "| GET | `/health` | none | Liveness check |\n| GET | `/api/cache` | none | Writes and reads one Redis key to prove the cache works |\n"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "cache": "redis",
+      "find": "| `PORT` |",
+      "replace": "| `CACHE_URL` | Redis address. The server checks it at startup and refuses to start if it cannot connect. A local one: `docker run -d --name {{projectName}}-redis -p 6379:6379 redis:7-alpine`. |\n| `PORT` |"
     }
   ]
 }

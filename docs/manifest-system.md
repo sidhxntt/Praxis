@@ -26,6 +26,7 @@ A contribution may constrain any of:
 | `framework` | `next`, `vite`, `vue`, `astro`, `angular` |
 | `projectType` | `frontend`, `backend`, `fullstack`, `pro-backend` |
 | `cache` | `redis`, `memcached`, `none` |
+| `database` | `postgres`, `mongo`, `none` (Flow backends; never matches Pro) |
 | `proStack` | `python-django`, `go-gin` |
 | `capability` | One canonical Pro capability |
 | `cloud` | `aws`, `azure`, `gcp` |

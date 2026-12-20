@@ -90,8 +90,8 @@ describe("bundled template matrix", () => {
       .toContain('app.get("/api/protected", requireAuth');
     expect(await readFile(path.join(output, "backend/prisma/schema.prisma"), "utf8"))
       .toContain('provider = "mongodb"');
-    expect(JSON.parse(await readFile(path.join(output, "backend/package.json"), "utf8")).devDependencies.prisma)
-      .toBe("6.12.0");
+    expect(JSON.parse(await readFile(path.join(output, "backend/package.json"), "utf8")).dependencies.prisma)
+      .toBe("6.19.3");
     await expect(access(path.join(output, "frontend/app/protected/page.tsx")))
       .resolves.toBeUndefined();
     const frontendPackage = JSON.parse(await readFile(path.join(output, "frontend/package.json"), "utf8"));

@@ -47,12 +47,16 @@ describe("generateProject", () => {
         bcryptjs: expect.any(String),
       },
     });
-    expect(await readFile(path.join(destination, "docker-compose.yml"), "utf8"))
-      .toContain("services:");
-    expect(await readFile(path.join(destination, "frontend/vercel.json"), "utf8"))
-      .toContain("buildCommand");
-    expect(await readFile(path.join(destination, "backend/railway.json"), "utf8"))
-      .toContain("startCommand");
+    // Quick mode writes no deployment files nobody asked for.
+    for (const file of [
+      "docker-compose.yml",
+      "frontend/vercel.json",
+      "backend/railway.json",
+      "backend/Dockerfile.backend",
+      "frontend/Dockerfile.frontend",
+    ]) {
+      await expect(access(path.join(destination, file))).rejects.toThrow();
+    }
   });
 
   it("keeps the composed project when install fails and says how to finish", async () => {

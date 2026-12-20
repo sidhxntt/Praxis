@@ -30,6 +30,8 @@
     { "scope": "frontend", "file": "src/main.tsx", "find": "import App from \"./App\";", "replace": "import App from \"./App\";\nimport { AuthProvider } from \"./auth-provider\";", "language": "typescript", "framework": "vite" },
     { "scope": "frontend", "file": "src/main.tsx", "find": "<App />", "replace": "<AuthProvider><App /></AuthProvider>", "language": "typescript", "framework": "vite" },
     { "scope": "frontend", "file": "src/main.jsx", "find": "import App from \"./App\";", "replace": "import App from \"./App\";\nimport { AuthProvider } from \"./auth-provider\";", "language": "javascript", "framework": "vite" },
-    { "scope": "frontend", "file": "src/main.jsx", "find": "<App />", "replace": "<AuthProvider><App /></AuthProvider>", "language": "javascript", "framework": "vite" }
+    { "scope": "frontend", "file": "src/main.jsx", "find": "<App />", "replace": "<AuthProvider><App /></AuthProvider>", "language": "javascript", "framework": "vite" },
+    {"scope": "backend", "file": "README.md", "find": "| GET | `/health` | none | Liveness check |\n", "replace": "| GET | `/health` | none | Liveness check |\n| GET | `/api/protected` | Clerk session | Example protected route |\n"},
+    {"scope": "backend", "file": "README.md", "find": "| `PORT` |", "replace": "| `CLERK_SECRET_KEY` | Secret key from the Clerk dashboard, used by `clerkMiddleware` to verify sessions. |\n| `PORT` |"}
   ]
 }

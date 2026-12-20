@@ -38,7 +38,7 @@ Authoritative code: [`cli/src/cli/command.ts`](../cli/src/cli/command.ts).
 ## 2. Configuration acquisition
 
 - **Custom:** `runCreate` asks project type, language/framework, UI mode, backend choices, deployment targets, package manager, installation, and Git questions in dependency order. The project name and the destination folder are checked at the first prompt. Rules that depend on later answers (npm, Kubernetes, Terraform) are checked as soon as those answers are known, and only the name is asked again, with a suggested slug. Inside an existing Git repository the Git question is skipped.
-- **Quick:** `quickConfig` produces recommended fullstack defaults without introducing an unexpected cache.
+- **Quick:** `quickConfig` produces recommended fullstack defaults (Next.js, Express, PostgreSQL, self-hosted auth) without introducing an unexpected cache or any deployment target.
 - **Config:** `readConfigFile` parses JSON; an optional command-line project name overrides the file name. `installDependencies` and `initializeGit` in older files are ignored with a notice: they are per-run choices, set by `--no-install` and `--no-git`. When the file's `praxisVersion` differs from the running CLI, a notice names `npx praxiflow@<version>` for an identical result.
 
 Before any question, the run stops if the current folder already contains `praxis.config.json` and no `--out` was given, since the new project would be nested inside it. `--out <dir>` writes to a folder that must not exist yet; that is how a committed configuration is regenerated into a new folder.

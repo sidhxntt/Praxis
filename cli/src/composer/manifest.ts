@@ -5,6 +5,7 @@ export interface ManifestSelector {
   framework?: "next" | "vite" | "vue" | "astro" | "angular";
   projectType?: "frontend" | "backend" | "fullstack" | "pro-backend";
   cache?: "redis" | "memcached" | "none";
+  database?: "postgres" | "mongo" | "none";
   proStack?: "python-django" | "go-gin";
   capability?: import("../config/pro").ProCapability;
   cloud?: "aws" | "azure" | "gcp";
