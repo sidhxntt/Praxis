@@ -101,7 +101,7 @@ describe("loopback UI gallery", () => {
     const picture = await fetch(`${base(session)}design/websites/ora-call/orb.webp`);
     expect(picture.headers.get("content-type")).toBe("image/webp");
     expect(Buffer.from(await picture.arrayBuffer())).toEqual(Buffer.from([1, 2, 3]));
-    const font = await fetch(`${session.url}fonts/inter-tight/inter-tight-latin-wght-normal.woff2`);
+    const font = await fetch(`${base(session)}fonts/inter-tight/inter-tight-latin-wght-normal.woff2`);
     expect(font.headers.get("content-type")).toBe("font/woff2");
     expect(Buffer.from(await font.arrayBuffer())).toEqual(Buffer.from([4, 5, 6]));
 
