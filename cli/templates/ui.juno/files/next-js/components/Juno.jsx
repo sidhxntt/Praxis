@@ -20,8 +20,8 @@
  * let go, the frame is stretched, the labels lift one after another, the
  * smiley winks. It stops for six seconds after any real touch.
  *
- * One file, React only. The typefaces come from Google Fonts (loaded in the
- * CSS); the name itself is drawn from a small pixel alphabet in this file, so
+ * One file, React only. The typefaces are self-hosted (the CSS loads them
+ * from /fonts/); the name itself is drawn from a small pixel alphabet in this file, so
  * it can stretch without blurring.
  *
  *   <Juno />
@@ -36,7 +36,7 @@
  *   portrait  polaroid 1 (square)                         "/design/websites/juno/juno.webp"
  *   street    polaroid 2 (square)                         "/design/websites/juno/tram.webp"
  *   desk      polaroid 3 (square)                         "/design/websites/juno/desk.webp"
- *   sound     tiny synthesized paper sounds               true
+ *   sound     tiny synthesized paper sounds               false
  *   onCta     called when the button is pressed
  *
  * Fills its container's width; height is var(--design-h, 100svh), never under
@@ -47,7 +47,7 @@
  * a bounce, labels do not peel.
  * Keyboard: every piece is a Tab stop. Arrow keys nudge it (it springs home);
  * on the frame, arrow keys stretch the name instead.
- * Sound: silent until the visitor interacts, when `sound` is false, and when
+ * Sound: off unless `sound` is set; then silent until the visitor interacts and
  * <html data-cd-mute="1">. The AudioContext is created on the first sound.
  */
 import { useCallback, useEffect, useMemo, useRef } from "react";
@@ -207,7 +207,7 @@ const LOOP = 14;
 const HANDLES = { nw: [-1, -1], n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1], w: [-1, 0] };
 const easeIO = (p) => (p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-export default function Juno({ name = "JUNO", line = ["I make software you stop noticing", "because it just works."], cta = "See the work", frame = "#f0452e", paper = "lined", portrait = "/design/websites/juno/juno.webp", street = "/design/websites/juno/tram.webp", desk = "/design/websites/juno/desk.webp", sound = true, onCta, }) {
+export default function Juno({ name = "JUNO", line = ["I make software you stop noticing", "because it just works."], cta = "See the work", frame = "#f0452e", paper = "lined", portrait = "/design/websites/juno/juno.webp", street = "/design/websites/juno/tram.webp", desk = "/design/websites/juno/desk.webp", sound = false, onCta, }) {
     const root = useRef(null);
     const frameEl = useRef(null);
     const readout = useRef(null);
@@ -717,7 +717,13 @@ export default function Juno({ name = "JUNO", line = ["I make software you stop 
 const TORN_L = "0em 0%, .26em 9%, .04em 21%, .3em 34%, .08em 47%, .28em 60%, .02em 73%, .27em 86%, .06em 100%";
 const TORN_R = "calc(100% - .05em) 100%, calc(100% - .28em) 88%, calc(100% - .03em) 75%, calc(100% - .3em) 62%, calc(100% - .07em) 49%, calc(100% - .27em) 36%, calc(100% - .02em) 23%, calc(100% - .26em) 10%, calc(100% - .06em) 0%";
 const css = `
-@import url("https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600&family=Reenie+Beanie&family=Silkscreen:wght@400;700&display=swap");
+@font-face{font-family:"Inter Tight";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/inter-tight/inter-tight-latin-wght-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Inter Tight";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/inter-tight/inter-tight-latin-ext-wght-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Silkscreen";font-style:normal;font-weight:400;font-display:swap;src:url("/fonts/silkscreen/silkscreen-latin-400-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Silkscreen";font-style:normal;font-weight:400;font-display:swap;src:url("/fonts/silkscreen/silkscreen-latin-ext-400-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Silkscreen";font-style:normal;font-weight:700;font-display:swap;src:url("/fonts/silkscreen/silkscreen-latin-700-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Silkscreen";font-style:normal;font-weight:700;font-display:swap;src:url("/fonts/silkscreen/silkscreen-latin-ext-700-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Reenie Beanie";font-style:normal;font-weight:400;font-display:swap;src:url("/fonts/reenie-beanie/reenie-beanie-latin-400-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 
 .jno-root {
   --jno-ink: #17181a;

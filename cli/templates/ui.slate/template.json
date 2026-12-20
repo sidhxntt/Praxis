@@ -22,5 +22,146 @@
       "url": "https://www.tobiadonadon.com/design/websites/slate/clouds.webp",
       "path": "design/websites/slate/clouds.webp"
     }
-  ]
+  ],
+  "design": {
+    "overview": "an architecture studio's quiet luxury. Wide Montserrat in warm cream on near-black, one Pinyon Script word, thin pill navigation and framed photography.",
+    "colors": {
+      "background": "#08090b",
+      "foreground": "#efe6d6",
+      "primary": "#ffffff",
+      "primary-foreground": "#14161a",
+      "secondary": "#1b222b",
+      "secondary-foreground": "#efe6d6",
+      "muted": "#14161a",
+      "muted-foreground": "#aea89d",
+      "card": "#14161a",
+      "card-foreground": "#efe6d6",
+      "border": "#2e3238",
+      "ring": "#efe6d6"
+    },
+    "roles": {
+      "foreground": "Warm cream (the hero's `tone`): the giant name, headings and text."
+    },
+    "fonts": {
+      "families": [
+        "Montserrat",
+        "Pinyon Script"
+      ],
+      "roles": {
+        "display": {
+          "family": "Montserrat",
+          "fallback": "\"Avenir Next\", \"Segoe UI\", system-ui, sans-serif"
+        },
+        "body": {
+          "family": "Montserrat",
+          "fallback": "\"Avenir Next\", \"Segoe UI\", system-ui, sans-serif"
+        },
+        "mono": {
+          "fallback": "ui-monospace, SFMono-Regular, Menlo, monospace"
+        }
+      }
+    },
+    "typography": {
+      "display": {
+        "font": "display",
+        "size": [
+          56,
+          140
+        ],
+        "weight": 700,
+        "lineHeight": 1.02,
+        "letterSpacing": "0.02em",
+        "transform": "uppercase",
+        "use": "The studio or project name."
+      },
+      "headline-lg": {
+        "font": "display",
+        "size": [
+          28,
+          44
+        ],
+        "weight": 600,
+        "lineHeight": 1.1,
+        "letterSpacing": "0.01em",
+        "transform": "uppercase",
+        "use": "Section headings."
+      },
+      "headline-md": {
+        "font": "body",
+        "size": [
+          17,
+          20
+        ],
+        "weight": 500,
+        "lineHeight": 1.3,
+        "letterSpacing": "-0.005em",
+        "use": "Project notes, card titles."
+      },
+      "body-lg": {
+        "font": "body",
+        "size": [
+          14,
+          16
+        ],
+        "weight": 500,
+        "lineHeight": 1.48,
+        "use": "Lead line."
+      },
+      "body-md": {
+        "font": "body",
+        "size": 14,
+        "weight": 400,
+        "lineHeight": 1.55,
+        "use": "Running text."
+      },
+      "label-md": {
+        "font": "body",
+        "size": [
+          11,
+          12
+        ],
+        "weight": 600,
+        "lineHeight": 1,
+        "letterSpacing": "0.07em",
+        "transform": "uppercase",
+        "use": "Pills, nav and buttons."
+      },
+      "label-sm": {
+        "font": "body",
+        "size": 11,
+        "weight": 600,
+        "lineHeight": 1.2,
+        "letterSpacing": "0.08em",
+        "transform": "uppercase",
+        "use": "Kickers and facts."
+      }
+    },
+    "rounded": {
+      "sm": 6,
+      "control": 999,
+      "surface": 22,
+      "full": 9999
+    },
+    "motion": {
+      "state-change": {
+        "duration": 200,
+        "easing": "cubic-bezier(.3,1.4,.5,1)",
+        "use": "Hover, press and focus feedback on controls."
+      },
+      "surface-enter": {
+        "duration": 400,
+        "easing": "cubic-bezier(.2,.6,.3,1)",
+        "use": "Menus, popovers and panels appearing."
+      },
+      "entrance": {
+        "duration": 900,
+        "easing": "cubic-bezier(.6,.1,.2,1)",
+        "use": "A heading or block arriving once, as the hero's copy does."
+      }
+    },
+    "rules": [
+      "Photography is framed: a rounded inset frame on near-black, one house per view.",
+      "One word per page may be set in Pinyon Script over the corner of a heading, as \"house\" is in the hero; never for text that must be read quickly."
+    ]
+  }
 }

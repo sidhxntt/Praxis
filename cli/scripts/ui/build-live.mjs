@@ -3,8 +3,8 @@
 // templates/ui.catalog/gallery/live/<id>/index.html that renders the hero
 // exactly as a generated project ships it (the vite-ts component, unchanged),
 // with React shared between them in live/assets/. The CLI's gallery server
-// serves these pages in the preview dialog, and the pictures straight from
-// each template's public/ folder.
+// serves these pages in the preview dialog, and the pictures (/design/websites/)
+// and self-hosted fonts (/fonts/) straight from each template's public/ folder.
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

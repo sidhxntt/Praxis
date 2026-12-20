@@ -22,5 +22,147 @@
       "url": "https://www.tobiadonadon.com/design/websites/juno/desk.webp",
       "path": "design/websites/juno/desk.webp"
     }
-  ]
+  ],
+  "design": {
+    "overview": "a designer's notebook. Lined paper, square ink-bordered UI with Silkscreen pixel labels, a confident Inter Tight statement and handwritten asides.",
+    "colors": {
+      "background": "#f1f2ee",
+      "foreground": "#17181a",
+      "primary": "#17181a",
+      "primary-foreground": "#ffffff",
+      "secondary": "#ffffff",
+      "secondary-foreground": "#17181a",
+      "muted": "#fdfdfb",
+      "muted-foreground": "#55575c",
+      "card": "#ffffff",
+      "card-foreground": "#17181a",
+      "border": "#d9dad5",
+      "ring": "#2f6bff"
+    },
+    "roles": {
+      "ring": "Selection blue, as on the hero's frame handles and button icon."
+    },
+    "fonts": {
+      "families": [
+        "Inter Tight",
+        "Silkscreen",
+        "Reenie Beanie"
+      ],
+      "roles": {
+        "display": {
+          "family": "Inter Tight",
+          "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif"
+        },
+        "body": {
+          "family": "Inter Tight",
+          "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif"
+        },
+        "mono": {
+          "family": "Silkscreen",
+          "fallback": "ui-monospace, SFMono-Regular, Menlo, monospace"
+        }
+      }
+    },
+    "typography": {
+      "display": {
+        "font": "display",
+        "size": [
+          28,
+          37
+        ],
+        "weight": 600,
+        "lineHeight": 1.16,
+        "letterSpacing": "-0.022em",
+        "use": "Page statements."
+      },
+      "headline-lg": {
+        "font": "display",
+        "size": [
+          26,
+          32
+        ],
+        "weight": 600,
+        "lineHeight": 1.16,
+        "letterSpacing": "-0.022em",
+        "use": "Section headings."
+      },
+      "headline-md": {
+        "font": "body",
+        "size": [
+          18,
+          21
+        ],
+        "weight": 600,
+        "lineHeight": 1.25,
+        "letterSpacing": "-0.015em",
+        "use": "Project titles."
+      },
+      "body-lg": {
+        "font": "body",
+        "size": [
+          15,
+          17
+        ],
+        "weight": 400,
+        "lineHeight": 1.45,
+        "use": "Lead line."
+      },
+      "body-md": {
+        "font": "body",
+        "size": 15,
+        "weight": 400,
+        "lineHeight": 1.5,
+        "use": "Running text."
+      },
+      "label-md": {
+        "font": "mono",
+        "size": 11,
+        "weight": 400,
+        "lineHeight": 1,
+        "letterSpacing": "0.08em",
+        "transform": "uppercase",
+        "use": "Buttons, tabs, nav (pixel face)."
+      },
+      "label-sm": {
+        "font": "mono",
+        "size": 10,
+        "weight": 400,
+        "lineHeight": 1.2,
+        "letterSpacing": "0.06em",
+        "transform": "uppercase",
+        "use": "Sizes, captions (pixel face)."
+      }
+    },
+    "rounded": {
+      "sm": 0,
+      "control": 0,
+      "surface": 0,
+      "full": 9999
+    },
+    "motion": {
+      "state-change": {
+        "duration": 200,
+        "easing": "cubic-bezier(.3,1.5,.5,1)",
+        "use": "Hover, press and focus feedback on controls."
+      },
+      "surface-enter": {
+        "duration": 350,
+        "easing": "cubic-bezier(.3,1.5,.5,1)",
+        "use": "Menus, popovers and panels appearing."
+      },
+      "entrance": {
+        "duration": 500,
+        "easing": "cubic-bezier(.2,.8,.2,1)",
+        "use": "A heading or block arriving once, as the hero's copy does."
+      }
+    },
+    "roundedUse": {
+      "control": "Square: buttons, tabs and inputs are rectangles.",
+      "surface": "Square: frames, cards and polaroids."
+    },
+    "rules": [
+      "Square corners everywhere: buttons, frames and the nav are rectangles with 1px ink borders, like a design tool laid on lined paper.",
+      "Small labels are Silkscreen pixel type, uppercase; handwriting (Reenie Beanie) is for asides only, never for controls."
+    ]
+  }
 }

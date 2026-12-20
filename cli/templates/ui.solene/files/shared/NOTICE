@@ -1,0 +1,20 @@
+NOTICE: third-party material in this project
+
+The Solène landing-page hero was added by Praxis (praxiflow). Praxis's own
+code is MIT licensed; the material below is not covered by that licence.
+
+Pictures: public/design/websites/
+  Source and credit: www.tobiadonadon.com
+    design/websites/solene/bath.webp
+
+  LICENCE NOT CONFIRMED. The terms under which these pictures may be
+  redistributed with Praxis and used in your project, including commercial
+  use, have not been confirmed; the check with the owner is pending. Treat
+  them as placeholders and replace them with pictures you have the rights to
+  before you publish this site.
+
+Fonts: public/fonts/
+  Outfit: OFL-1.1, from @fontsource-variable/outfit@5.3.1
+  The SIL Open Font License allows bundling and redistribution with any
+  software, including commercial software. Each family's licence is in its
+  folder (LICENSE.txt).

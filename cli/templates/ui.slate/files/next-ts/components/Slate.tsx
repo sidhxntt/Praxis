@@ -17,7 +17,7 @@
  * Three points on the house pulse in turn; a glass card springs from one to
  * the next, draws its hairline and rewrites itself.
  *
- * One file, React only. The typefaces come from Google Fonts (loaded in the CSS).
+ * One file, React only. The typefaces are self-hosted: the CSS loads them from /fonts/.
  *
  *   <Slate />
  *   <Slate word="FJELL" weather={1.5} onCta={() => openBrief()} />
@@ -34,7 +34,7 @@
  *   weather    how fast the weather moves (1 = calm storm) 1
  *   rain       a thin rain in front of the picture         true
  *   autoplay   the card walks the three points by itself   true
- *   sound      a tick when you choose a point              true
+ *   sound      a tick when you choose a point              false
  *   onCta      called when the action is pressed
  *
  * Fills its container's width; height is var(--design-h, 100svh), never under
@@ -47,7 +47,7 @@
  * Everything pauses off screen and in a hidden tab.
  * Reduced motion: one finished frame, no drift, no weather; the hotspots
  * still work, without travel.
- * Sound: silent until the visitor interacts, when `sound` is false, and when
+ * Sound: off unless `sound` is set; then silent until the visitor interacts and
  * <html data-cd-mute="1">. The walk itself never makes a sound.
  */
 
@@ -156,7 +156,7 @@ export default function Slate({
   weather = 1,
   rain = true,
   autoplay = true,
-  sound = true,
+  sound = false,
   onCta,
 }: Props) {
   const root = useRef<HTMLElement>(null);
@@ -487,7 +487,12 @@ const RAIN =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'%3E%3Cg stroke='%23fff' stroke-width='.7' stroke-linecap='round' fill='none'%3E%3Cpath d='M23 8l-7 28M71 52l-9 36M118 12l-6 24M163 70l-8 32M41 118l-9 36M97 140l-7 28M150 150l-8 32M188 20l-6 24M12 170l-5 20M130 92l-5 20'/%3E%3C/g%3E%3C/svg%3E\")";
 
 const css = `
-@import url("https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;1,500&family=Pinyon+Script&display=swap");
+@font-face{font-family:"Montserrat";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/montserrat/montserrat-latin-wght-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Montserrat";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/montserrat/montserrat-latin-ext-wght-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Montserrat";font-style:italic;font-weight:100 900;font-display:swap;src:url("/fonts/montserrat/montserrat-latin-wght-italic.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Montserrat";font-style:italic;font-weight:100 900;font-display:swap;src:url("/fonts/montserrat/montserrat-latin-ext-wght-italic.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Pinyon Script";font-style:normal;font-weight:400;font-display:swap;src:url("/fonts/pinyon-script/pinyon-script-latin-400-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Pinyon Script";font-style:normal;font-weight:400;font-display:swap;src:url("/fonts/pinyon-script/pinyon-script-latin-ext-400-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 
 .slt-root { container: slt / inline-size; position: relative; isolation: isolate; overflow: hidden; width: 100%; height: var(--design-h, 100svh); min-height: 640px;
   background: #08090b; color: var(--slt-tone, #efe6d6); font-family: "Montserrat", "Avenir Next", "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }

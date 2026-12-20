@@ -19,7 +19,7 @@
  * the title part in true parallax, and the card tilts toward it. Press the
  * card (or focus it and press Enter) to pay yourself: a soft two-note chime.
  *
- * One file, React only. The typefaces come from Google Fonts (loaded in the CSS).
+ * One file, React only. The typefaces are self-hosted: the CSS loads them from /fonts/.
  *
  *   <Sora />
  *   <Sora tone="#0e8a63" waves={1.4} cta="Open an account" />
@@ -30,7 +30,7 @@
  *   tone     the enamel colour (title, high tiles, button)     "#c8102e"
  *   waves    how fast and high the field rolls (1 = as shown)  1
  *   last4    the digits on the card                           "4821"
- *   sound    tiny synthesized sounds on interaction           true
+ *   sound    tiny synthesized sounds on interaction           false
  *   onCta    called when the main button is pressed
  *
  * Fills its container's width; height is var(--design-h, 100svh), never under
@@ -41,7 +41,7 @@
  * still frame, the receipt stays put. Keyboard: Tab to the card, Enter/Space
  * pays. The automatic payments keep going on their own so the page stays
  * alive (remove the `nextTap` lines in the loop to stop them).
- * Sound: silent until the visitor interacts, when `sound` is false, and when
+ * Sound: off unless `sound` is set; then silent until the visitor interacts and
  * <html data-cd-mute="1">. The AudioContext is created on the first sound.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -413,7 +413,7 @@ function drawFace(c, brand, last4) {
     x.fill();
     x.globalAlpha = 1;
 }
-export default function Sora({ brand = "Sora", cta = "Get the card", tone = "#c8102e", waves = 1, last4 = "4821", sound = true, onCta, }) {
+export default function Sora({ brand = "Sora", cta = "Get the card", tone = "#c8102e", waves = 1, last4 = "4821", sound = false, onCta, }) {
     const root = useRef(null);
     const cvRef = useRef(null);
     const hitRef = useRef(null);
@@ -901,7 +901,14 @@ export default function Sora({ brand = "Sora", cta = "Get the card", tone = "#c8
     </div>);
 }
 const css = `
-@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap');
+@font-face{font-family:"DM Serif Display";font-style:normal;font-weight:400;font-display:swap;src:url("/fonts/dm-serif-display/dm-serif-display-latin-400-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"DM Serif Display";font-style:normal;font-weight:400;font-display:swap;src:url("/fonts/dm-serif-display/dm-serif-display-latin-ext-400-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"DM Serif Display";font-style:italic;font-weight:400;font-display:swap;src:url("/fonts/dm-serif-display/dm-serif-display-latin-400-italic.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"DM Serif Display";font-style:italic;font-weight:400;font-display:swap;src:url("/fonts/dm-serif-display/dm-serif-display-latin-ext-400-italic.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Inter Tight";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/inter-tight/inter-tight-latin-wght-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Inter Tight";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/inter-tight/inter-tight-latin-ext-wght-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 800;font-display:swap;src:url("/fonts/jetbrains-mono/jetbrains-mono-latin-wght-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 800;font-display:swap;src:url("/fonts/jetbrains-mono/jetbrains-mono-latin-ext-wght-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 .sra-root {
   --sra-tone: #c8102e;
   --sra-ink: #121214;

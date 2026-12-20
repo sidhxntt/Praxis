@@ -17,8 +17,8 @@
 | **Requested capabilities** | The exact Pro capabilities selected by the user. |
 | **Resolved capabilities** | Requested capabilities plus deterministic implications, in canonical order. |
 | **UI style** | One of 40 landing-page design directions represented by `ui.<style>` modules. |
-| **Starter mode** | Framework-native Tailwind/shadcn scaffolding without a styled landing page or `DESIGN.md`. |
-| **Template mode** | A selected `ui.<style>` module that replaces the starter page and copies its design guide/assets. |
+| **Starter mode** | Framework-native Tailwind/shadcn scaffolding without a styled landing page; it ships the starter's `DESIGN.md` and `theme.css` (palette, type scale, spacing, radii, motion). |
+| **Template mode** | A selected `ui.<style>` module that replaces the starter page and copies its design system (`DESIGN.md`, `theme.css`), pictures and self-hosted fonts. |
 | **Generated project** | A standalone output. It contains no runtime dependency on the Praxis source repository. |
 
 ## “Template” is overloaded

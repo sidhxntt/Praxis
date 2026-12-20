@@ -9,5 +9,140 @@
     "technical"
   ],
   "theme": "dark",
-  "images": []
+  "images": [],
+  "design": {
+    "overview": "a fast model launch. Space Grotesk on a saturated blue stage, JetBrains Mono for numbers and code, one lime action.",
+    "colors": {
+      "background": "#1230d0",
+      "foreground": "#f4f7ff",
+      "primary": "#d4ff3a",
+      "primary-foreground": "#081462",
+      "secondary": "#2843d5",
+      "secondary-foreground": "#f4f7ff",
+      "muted": "#0e27b0",
+      "muted-foreground": "#acb9f2",
+      "card": "#040b2e",
+      "card-foreground": "#f4f7ff",
+      "border": "#3a52dc",
+      "ring": "#d4ff3a"
+    },
+    "roles": {
+      "background": "The stage blue, for every section.",
+      "primary": "Lime: the one action, the live dot, focus.",
+      "card": "The console: deep blue panels for code and results."
+    },
+    "fonts": {
+      "families": [
+        "Space Grotesk",
+        "JetBrains Mono"
+      ],
+      "roles": {
+        "display": {
+          "family": "Space Grotesk",
+          "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif"
+        },
+        "body": {
+          "family": "Space Grotesk",
+          "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif"
+        },
+        "mono": {
+          "family": "JetBrains Mono",
+          "fallback": "ui-monospace, SFMono-Regular, Menlo, monospace"
+        }
+      }
+    },
+    "typography": {
+      "display": {
+        "font": "display",
+        "size": [
+          33,
+          62
+        ],
+        "weight": 500,
+        "lineHeight": 1.02,
+        "letterSpacing": "-0.04em",
+        "use": "Page titles."
+      },
+      "headline-lg": {
+        "font": "display",
+        "size": [
+          28,
+          44
+        ],
+        "weight": 500,
+        "lineHeight": 1.05,
+        "letterSpacing": "-0.035em",
+        "use": "Section headings."
+      },
+      "headline-md": {
+        "font": "body",
+        "size": [
+          17,
+          20
+        ],
+        "weight": 500,
+        "lineHeight": 1.25,
+        "letterSpacing": "-0.01em",
+        "use": "Prompts, card titles."
+      },
+      "body-lg": {
+        "font": "body",
+        "size": [
+          15,
+          16.5
+        ],
+        "weight": 400,
+        "lineHeight": 1.45,
+        "use": "Lead line."
+      },
+      "body-md": {
+        "font": "body",
+        "size": 15,
+        "weight": 400,
+        "lineHeight": 1.52,
+        "use": "Running text and answers."
+      },
+      "label-md": {
+        "font": "body",
+        "size": 14.5,
+        "weight": 600,
+        "lineHeight": 1,
+        "use": "Buttons and nav."
+      },
+      "label-sm": {
+        "font": "mono",
+        "size": 12,
+        "weight": 400,
+        "lineHeight": 1,
+        "use": "Timings, model names, code."
+      }
+    },
+    "rounded": {
+      "sm": 8,
+      "control": 999,
+      "surface": 20,
+      "full": 9999
+    },
+    "motion": {
+      "state-change": {
+        "duration": 200,
+        "easing": "cubic-bezier(.2,.8,.2,1)",
+        "use": "Hover, press and focus feedback on controls."
+      },
+      "surface-enter": {
+        "duration": 320,
+        "easing": "cubic-bezier(.3,1.2,.4,1)",
+        "use": "Menus, popovers and panels appearing."
+      },
+      "entrance": {
+        "duration": 600,
+        "easing": "cubic-bezier(.2,.7,.3,1)",
+        "use": "A heading or block arriving once, as the hero's copy does."
+      }
+    },
+    "rules": [
+      "Numbers, timings and code are JetBrains Mono with tabular figures.",
+      "Everything but the lime action is white at reduced opacity on the blue stage; panels are the deep console blue."
+    ]
+  }
 }

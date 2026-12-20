@@ -1,6 +1,6 @@
 # UI template architecture
 
-Praxis contains 18 original website heroes. Each one is a single React component, so templates are offered only for the React frameworks:
+Praxis contains 18 website heroes. Each one is a single React component, so templates are offered only for the React frameworks:
 
 - Next.js JavaScript and TypeScript
 - Vite React JavaScript and TypeScript
@@ -11,11 +11,11 @@ Vue, Astro and Angular projects always get the plain starter.
 
 Every hero lives in `cli/templates/ui.<id>/`:
 
-- `brief.txt` — the original brief: component, picture list and design notes;
-- `template.json` — name, description, traits, theme, component name and the pictures to download;
+- `brief.txt` — the hero's brief: component, picture list and design notes;
+- `template.json` — name, description, traits, theme, component name, the pictures to download, and `design`: the hero's tokens (colours, font roles, type scale, radii, spacing, motion) and its rules for the rest of the site;
 - `manifest.json` — the overlays the composer applies;
-- `files/shared/` — `DESIGN.md` and `public/design/websites/<id>/` pictures;
-- `files/<framework>-<language>/` — the page entry plus the component.
+- `files/shared/` — `DESIGN.md`, `NOTICE` (heroes with pictures), `public/design/websites/<id>/` pictures and `public/fonts/<family>/` self-hosted fonts;
+- `files/<framework>-<language>/` — the page entry, the component and `theme.css` (`app/theme.css` for Next.js, `src/theme.css` for Vite).
 
 TypeScript projects get the component byte for byte. JavaScript projects get the same file with only its type annotations removed.
 
@@ -33,7 +33,24 @@ flowchart LR
     Module --> Compose[normal manifest composer]
 ```
 
-Pictures are not stored in the briefs; `ui:images` downloads them from the URLs in `template.json`. Previews bundle each hero with Vite exactly as a generated project ships it and screenshot it in Chromium with reduced motion.
+Pictures are not stored in the briefs; `ui:images` downloads them from the URLs in `template.json`. Previews bundle each hero with Vite exactly as a generated project ships it and screenshot it in Chromium with reduced motion. The gallery server serves each hero's self-hosted fonts at `/fonts/` (and `ui:web` copies them to `web/public/fonts/`), so neither the gallery nor the website's previews request a font from a third-party server; the preview CSP allows fonts from the gallery itself only.
+
+## Design reference
+
+Every frontend Praxis generates carries a design system an agent can build page two from:
+
+- **`DESIGN.md`** in the open [DESIGN.md format](https://github.com/google-labs-code/design.md) (`version: alpha`): YAML front matter with `colors`, `typography`, `rounded`, `spacing`, `motion` and `components` tokens, then Overview, Colors, Typography, Layout, Shapes, Motion, Components, *Building the rest of the site*, *Customising the hero* (every prop, its type and default, read from the component), Do's and Don'ts and, for a hero, the hero's full brief under *Hero reference*.
+- **`theme.css`**, imported by the global stylesheet: the same tokens as CSS variables (`--primary`, …) and a Tailwind v4 theme (`bg-primary`, `font-display`, `text-headline-lg`, `rounded-control`, `px-gutter`, `py-section`, `max-w-content`, `ease-entrance`, `animate-entrance`), plus one `type-<level>` utility per typography level. The starter Button and pages use these classes, so they take on a hero's look when one is selected.
+- **Self-hosted fonts.** Heroes declare their families with `@font-face` from `/fonts/` (latin and latin-ext WOFF2 from the pinned Fontsource packages in `cli/scripts/ui/fonts.json`, SIL Open Font License, each with its `LICENSE.txt`). Nothing loads from `fonts.googleapis.com`.
+- **Sound is off by default** in every hero; the `sound` prop turns it on.
+
+Starter projects (no hero, and always for Vue, Astro and Angular) get the same two files from `styling.tailwind-shadcn`: a neutral palette, the system UI typeface, a 4px spacing grid, radii and motion, from `cli/scripts/ui/starter-design.json`. The theme file lives at `app/theme.css` (Next.js), `src/theme.css` (Vite, Vue, Angular) or `src/styles/theme.css` (Astro).
+
+`node cli/scripts/ui/build-design.mjs` writes every `DESIGN.md`, `theme.css` and hero `NOTICE`; `node cli/scripts/ui/fetch-fonts.mjs` downloads the pinned font packages from npm and copies the font files and licences. `ui:verify` fails when any of them is stale or missing, when a hero loads a font from a CDN, or when its `sound` default is not `false`.
+
+## Picture licensing
+
+The heroes' pictures come from www.tobiadonadon.com. Their licence for redistribution in the MIT-licensed package, and for use by generated projects, is **not confirmed**; the owner's check is pending. The repository and the npm package carry a `NOTICE` saying so, and every generated project that includes hero pictures receives a `NOTICE` that credits the source and flags the unconfirmed licence.
 
 ## Runtime selection
 
@@ -42,7 +59,7 @@ After framework selection, Next.js and Vite projects are asked whether to use a 
 - **Starter:** only framework and `styling.tailwind-shadcn` modules are composed.
 - **Template:** the local gallery or terminal selector returns a style ID; `ui.<id>` is added after styling.
 
-The style manifest first copies `files/shared`, then uses a framework/language-selected overlay with `replace: true` to replace the starter page.
+The style manifest first copies `files/shared` (with `replace: true`, so the hero's `DESIGN.md` replaces the starter's), then uses a framework/language-selected overlay with `replace: true` to replace the starter page.
 
 ## Gallery boundary
 
@@ -58,12 +75,12 @@ The gallery does not download templates or upload user data.
 
 ## Generated design provenance
 
-Template mode copies the hero's `DESIGN.md` to:
+Template mode copies the hero's `DESIGN.md` (replacing the starter's) to:
 
 - `DESIGN.md` in frontend-only projects;
 - `frontend/DESIGN.md` in fullstack projects.
 
-Starter mode does not copy it.
+Starter mode ships the starter's `DESIGN.md` in the same place.
 
 ## Safe modification workflow
 
@@ -71,7 +88,10 @@ Do not edit the generated catalog or gallery by hand. Add or replace a hero from
 
 ```bash
 npm --workspace cli run ui:add -- path/to/brief.txt --id <id>
+# add the hero's tokens to template.json ("design"), then:
 npm --workspace cli run ui:images
+node cli/scripts/ui/fetch-fonts.mjs
+node cli/scripts/ui/build-design.mjs
 npm --workspace cli run ui:previews
 npm --workspace cli run ui:gallery
 npm --workspace cli run ui:verify
@@ -86,4 +106,5 @@ npm --workspace cli run ui:matrix -- --target vite-ts --install --build
 - Selection: [`cli/src/ui/resolveUi.ts`](../cli/src/ui/resolveUi.ts)
 - Gallery server: [`cli/src/ui/gallery.ts`](../cli/src/ui/gallery.ts)
 - Authoring pipeline: [`cli/scripts/ui/`](../cli/scripts/ui/)
+- Design tokens and DESIGN.md generator: [`cli/scripts/ui/design.mjs`](../cli/scripts/ui/design.mjs)
 - Generated catalog: [`cli/templates/ui.catalog/`](../cli/templates/ui.catalog/)

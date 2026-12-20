@@ -6,6 +6,7 @@ Add this "Nocturne" website hero to my project, as the first screen of my landin
    - https://www.tobiadonadon.com/design/websites/nocturne/sisters.webp → public/design/websites/nocturne/sisters.webp
    - https://www.tobiadonadon.com/design/websites/nocturne/tide.webp → public/design/websites/nocturne/tide.webp
    - https://www.tobiadonadon.com/design/websites/nocturne/north.webp → public/design/websites/nocturne/north.webp
+2b. Copy its fonts into public/fonts/ (2 WOFF2 files, SIL Open Font License, from the Fontsource packages of Hanken Grotesk); the CSS declares them with @font-face, so nothing loads from a font CDN.
 3. Make it mine: my product's name, headline, line and button text, my colours where they're the brand's, my own photo if I give you one. Keep the layout, the type scale and the motion exactly as they are.
 4. Render it at the top of the page. It fills its container's width and is as tall as the screen.
 5. Check before you finish: it builds and typechecks, it looks right at 1440px and 390px wide, and it respects reduced motion.
@@ -30,7 +31,7 @@ Add this "Nocturne" website hero to my project, as the first screen of my landin
  * the planes. Point at the trailer thumbnail and it plays. "Play film" draws
  * the cinema bars in for a moment, then gives the page back.
  *
- * One file, React only. The typeface comes from Google Fonts (loaded in the CSS).
+ * One file, React only. The typeface is self-hosted: the CSS loads it from /fonts/.
  *
  *   <Nocturne />
  *   <Nocturne accent="#9fd4ff" pace={6} onPlay={(title) => player.open(title)} />
@@ -44,7 +45,7 @@ Add this "Nocturne" website hero to my project, as the first screen of my landin
  *   sisters  film 1's foreground, a transparent cut-out    "/design/websites/nocturne/sisters.webp"
  *   tide     picture of film 2                             "/design/websites/nocturne/tide.webp"
  *   north    picture of film 3                             "/design/websites/nocturne/north.webp"
- *   sound    a tiny synthesized click on the keys          true
+ *   sound    a tiny synthesized click on the keys          false
  *   onPlay   called with the film's title on "Play film"
  *
  * Fills its container's width; height is var(--design-h, 100svh), never under
@@ -56,7 +57,7 @@ Add this "Nocturne" website hero to my project, as the first screen of my landin
  * Reduced motion: one finished, still frame; Previous / Next swap the film at once.
  * Keyboard: every control is a real button; Left / Right arrows change the
  * film while focus is inside the page.
- * Sound: silent until the visitor interacts, when `sound` is false, and when
+ * Sound: off unless `sound` is set; then silent until the visitor interacts and
  * <html data-cd-mute="1">. The AudioContext is created on the first sound.
  */
 
@@ -223,7 +224,7 @@ export default function Nocturne({
   sisters = "/design/websites/nocturne/sisters.webp",
   tide = "/design/websites/nocturne/tide.webp",
   north = "/design/websites/nocturne/north.webp",
-  sound = true,
+  sound = false,
   onPlay,
 }: Props) {
   const root = useRef<HTMLDivElement>(null);
@@ -613,7 +614,8 @@ export default function Nocturne({
 }
 
 const css = `
-@import url("https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600&display=swap");
+@font-face{font-family:"Hanken Grotesk";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/hanken-grotesk/hanken-grotesk-latin-wght-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Hanken Grotesk";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/hanken-grotesk/hanken-grotesk-latin-ext-wght-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 
 .nct-root {
   --nct-accent: #ffb561;

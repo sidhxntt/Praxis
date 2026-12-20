@@ -6,33 +6,22 @@
 // The component is copied byte for byte. TypeScript projects get it as-is;
 // JavaScript projects get the same file with only its type annotations removed.
 // Pictures are listed in template.json; `npm run ui:images` downloads them.
+// The design tokens live in template.json ("design"); DESIGN.md and theme.css
+// are built from them and the brief by build-design.mjs, the fonts are
+// self-hosted by fetch-fonts.mjs.
 //
 //   node scripts/ui/add-template.mjs path/to/brief.txt --id ora
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+//   node scripts/ui/add-template.mjs --sync     rebuild every template from its brief
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { parseBrief } from "./brief.mjs";
 
 const cliRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const templatesRoot = path.join(cliRoot, "templates");
 
-export function parseBrief(text) {
-  const name = text.match(/^Add this "([^"]+)" website hero/m)?.[1];
-  if (!name) throw new Error('brief must start with: Add this "<Name>" website hero');
-  const componentPath = text.match(/\(for example (components\/[A-Za-z0-9]+\.tsx)\)/)?.[1];
-  if (!componentPath) throw new Error("brief does not name its component file");
-  const images = [...text.matchAll(/^\s*- (https:\/\/\S+) → public\/(\S+)$/gm)]
-    .map(([, url, target]) => ({ url, path: target }));
-  const open = text.indexOf("```tsx\n");
-  if (open < 0) throw new Error("brief has no ```tsx block");
-  const start = open + "```tsx\n".length;
-  const close = text.indexOf("\n```", start);
-  if (close < 0) throw new Error("brief's ```tsx block is not closed");
-  const source = text.slice(start, close + 1);
-  const marker = text.indexOf("The full brief of this design");
-  const design = marker < 0 ? "" : text.slice(text.indexOf("\n", marker) + 1).replace(/^\s+/, "");
-  return { name, component: path.basename(componentPath, ".tsx"), images, source, design };
-}
+export { parseBrief };
 
 export function stripTypes(source, fileName) {
   const output = ts.transpileModule(source, {
@@ -75,11 +64,13 @@ export async function writeTemplate({ id, brief, description, traits, theme }) {
   }
 
   await write(path.join(root, "brief.txt"), brief);
-  if (parsed.design) await write(path.join(root, "files", "shared", "DESIGN.md"), parsed.design);
+  let existing = {};
+  try { existing = JSON.parse(await readFile(path.join(root, "template.json"), "utf8")); } catch { /* a new template */ }
   await write(path.join(root, "manifest.json"), `${JSON.stringify({
     id: `ui.${id}`,
     overlays: [
-      { scope: "frontend", source: "files/shared" },
+      // replace: the hero's DESIGN.md takes the place of the starter's.
+      { scope: "frontend", source: "files/shared", replace: true },
       ...TARGETS.map((target) => ({
         scope: "frontend",
         source: `files/${target.dir}`,
@@ -97,8 +88,28 @@ export async function writeTemplate({ id, brief, description, traits, theme }) {
     traits,
     theme,
     images: parsed.images,
+    ...(existing.design ? { design: existing.design } : {}),
   }, null, 2)}\n`);
   return parsed;
+}
+
+/** Rebuilds every template's component files from its brief, keeping its metadata. */
+export async function syncTemplates() {
+  const ids = [];
+  for (const name of (await readdir(templatesRoot)).sort()) {
+    if (!name.startsWith("ui.") || name === "ui.catalog") continue;
+    const root = path.join(templatesRoot, name);
+    const template = JSON.parse(await readFile(path.join(root, "template.json"), "utf8"));
+    await writeTemplate({
+      id: name.slice(3),
+      brief: await readFile(path.join(root, "brief.txt"), "utf8"),
+      description: template.description,
+      traits: template.traits,
+      theme: template.theme,
+    });
+    ids.push(name.slice(3));
+  }
+  return ids;
 }
 
 async function write(file, contents) {
@@ -107,6 +118,13 @@ async function write(file, contents) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (process.argv[2] === "--sync") {
+    const ids = await syncTemplates();
+    const { writeDesign } = await import("./build-design.mjs");
+    await writeDesign();
+    console.log(`${ids.length} UI templates rebuilt from their briefs, with their DESIGN.md and theme.css.`);
+    process.exit(0);
+  }
   const [file, ...rest] = process.argv.slice(2);
   const option = (name) => {
     const index = rest.indexOf(`--${name}`);
@@ -126,5 +144,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     theme: option("theme") ?? "light",
   });
   console.log(`ui.${id}: ${parsed.name} (${parsed.component}), ${parsed.images.length} picture(s)`);
-  console.log(`Add "${id}" to UI_STYLE_IDS and STYLE_DETAILS in src/ui/catalog.ts, then run ui:images, ui:previews and ui:gallery.`);
+  console.log(`Add "${id}" to UI_STYLE_IDS and STYLE_DETAILS in src/ui/catalog.ts and its tokens to template.json ("design"),`);
+  console.log("then run ui:images, scripts/ui/fetch-fonts.mjs, scripts/ui/build-design.mjs, ui:previews and ui:gallery.");
 }

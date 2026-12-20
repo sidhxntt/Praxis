@@ -22,7 +22,7 @@
  * itself; let go and it is sent. The keyboard key types the next request, the
  * send key sends or clears.
  *
- * One file, React only. The typefaces come from Google Fonts (loaded in the CSS).
+ * One file, React only. The typefaces are self-hosted: the CSS loads them from /fonts/.
  *
  *   <Sayso />
  *   <Sayso tone="#1f4fff" set="work" onSpeak={() => recorder.start()} onSend={(text) => build(text)} />
@@ -34,7 +34,7 @@
  *   cta       the label on the white key                          "Hold to speak"
  *   tone      the colour of the device, the logo and the switch   "#ee2b1c"
  *   set       which requests it plays: "everyday" | "work"        "everyday"
- *   sound     tiny synthesized sounds on interaction              true
+ *   sound     tiny synthesized sounds on interaction              false
  *   autoplay  plays requests by itself while nobody touches it    true
  *   onSpeak   called when a person starts holding the white key
  *   onSend    called with the request when it is sent by a person
@@ -47,7 +47,7 @@
  * send. The other two keys and the switch are real buttons.
  * Reduced motion: nothing plays by itself, the device does not lean, the
  * request and the app appear at once.
- * Sound: silent until the visitor interacts, when `sound` is false, and when
+ * Sound: off unless `sound` is set; then silent until the visitor interacts and
  * <html data-cd-mute="1">. The AudioContext is created on the first sound.
  * The self-play keeps the page alive (pass autoplay={false} to stop it).
  */
@@ -569,7 +569,7 @@ function Device({ asks, cta, sound, autoplay, area, jump = 0, onSpeak, onSend, }
 /* ---- end of the device ------------------------------------------------ */
 const TABS = ["Speak", "Gallery", "Your apps"];
 const LINKS = ["Examples", "Pricing", "What's new", "Questions", "Help", "Privacy", "Terms"];
-export default function Sayso({ brand = "Sayso", line = "Say what you need.", line2 = "It builds the app.", cta = "Hold to speak", tone = "#ee2b1c", set = "everyday", sound = true, autoplay = true, onSpeak, onSend, }) {
+export default function Sayso({ brand = "Sayso", line = "Say what you need.", line2 = "It builds the app.", cta = "Hold to speak", tone = "#ee2b1c", set = "everyday", sound = false, autoplay = true, onSpeak, onSend, }) {
     const root = useRef(null);
     const [tab, setTab] = useState(0);
     const [jump, setJump] = useState(0);
@@ -630,7 +630,10 @@ export default function Sayso({ brand = "Sayso", line = "Say what you need.", li
     </div>);
 }
 const css = `
-@import url('https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=JetBrains+Mono:wght@500&display=swap');
+@font-face{font-family:"Inter Tight";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/inter-tight/inter-tight-latin-wght-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Inter Tight";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/inter-tight/inter-tight-latin-ext-wght-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 800;font-display:swap;src:url("/fonts/jetbrains-mono/jetbrains-mono-latin-wght-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 800;font-display:swap;src:url("/fonts/jetbrains-mono/jetbrains-mono-latin-ext-wght-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 .sso-root {
   --sso-tone: #ee2b1c;
   --sso-paper: #f0ebe4;

@@ -9,5 +9,140 @@
     "playful"
   ],
   "theme": "light",
-  "images": []
+  "images": [],
+  "design": {
+    "overview": "a tactile product on warm paper. A red moulded device, tight Inter Tight type in ink and grey, rounded keys and one red.",
+    "colors": {
+      "background": "#f0ebe4",
+      "foreground": "#1d1a19",
+      "primary": "#d0200f",
+      "primary-foreground": "#ffffff",
+      "secondary": "#e4dfd8",
+      "secondary-foreground": "#1d1a19",
+      "muted": "#f6f4f1",
+      "muted-foreground": "#5d5853",
+      "card": "#ffffff",
+      "card-foreground": "#1d1a19",
+      "border": "#d6d0c8",
+      "ring": "#ee2b1c"
+    },
+    "colorNote": "The device red is `#ee2b1c` (the hero's `tone`). `primary` deepens it to `#d0200f` so white text on it meets 4.5:1; use the brighter red for the logo, the caret and focus.",
+    "fonts": {
+      "families": [
+        "Inter Tight",
+        "JetBrains Mono"
+      ],
+      "roles": {
+        "display": {
+          "family": "Inter Tight",
+          "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif"
+        },
+        "body": {
+          "family": "Inter Tight",
+          "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif"
+        },
+        "mono": {
+          "family": "JetBrains Mono",
+          "fallback": "ui-monospace, SFMono-Regular, Menlo, monospace"
+        }
+      }
+    },
+    "typography": {
+      "display": {
+        "font": "display",
+        "size": [
+          34,
+          56
+        ],
+        "weight": 700,
+        "lineHeight": 1.05,
+        "letterSpacing": "-0.04em",
+        "use": "Page titles, set as tight as the logo."
+      },
+      "headline-lg": {
+        "font": "display",
+        "size": [
+          26,
+          36
+        ],
+        "weight": 700,
+        "lineHeight": 1.1,
+        "letterSpacing": "-0.035em",
+        "use": "Section headings."
+      },
+      "headline-md": {
+        "font": "body",
+        "size": [
+          19,
+          21
+        ],
+        "weight": 600,
+        "lineHeight": 1.2,
+        "letterSpacing": "-0.02em",
+        "use": "The spoken request, card titles."
+      },
+      "body-lg": {
+        "font": "body",
+        "size": [
+          17,
+          19
+        ],
+        "weight": 500,
+        "lineHeight": 1.35,
+        "letterSpacing": "-0.01em",
+        "use": "Lead line."
+      },
+      "body-md": {
+        "font": "body",
+        "size": 15,
+        "weight": 500,
+        "lineHeight": 1.5,
+        "use": "Running text."
+      },
+      "label-md": {
+        "font": "body",
+        "size": 13,
+        "weight": 600,
+        "lineHeight": 1,
+        "letterSpacing": "-0.005em",
+        "use": "Tabs, buttons, nav."
+      },
+      "label-sm": {
+        "font": "mono",
+        "size": 11,
+        "weight": 500,
+        "lineHeight": 1.2,
+        "letterSpacing": "0.16em",
+        "transform": "uppercase",
+        "use": "Device labels and status."
+      }
+    },
+    "rounded": {
+      "sm": 6,
+      "control": 10,
+      "surface": 30,
+      "full": 9999
+    },
+    "motion": {
+      "state-change": {
+        "duration": 200,
+        "easing": "cubic-bezier(.3,1.35,.5,1)",
+        "use": "Hover, press and focus feedback on controls."
+      },
+      "surface-enter": {
+        "duration": 320,
+        "easing": "cubic-bezier(.3,1.3,.5,1)",
+        "use": "Menus, popovers and panels appearing."
+      },
+      "entrance": {
+        "duration": 500,
+        "easing": "cubic-bezier(.3,.9,.3,1)",
+        "use": "A heading or block arriving once, as the hero's copy does."
+      }
+    },
+    "rules": [
+      "The product is an object: moulded surfaces with a soft inner highlight and a short drop shadow, alone on warm paper.",
+      "Red is the brand's one colour (logo, selected tab, caret); everything else is ink, grey and paper."
+    ]
+  }
 }

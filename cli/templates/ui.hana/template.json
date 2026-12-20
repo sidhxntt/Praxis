@@ -18,5 +18,150 @@
       "url": "https://www.tobiadonadon.com/design/websites/hana/hana.webp",
       "path": "design/websites/hana/hana.webp"
     }
-  ]
+  ],
+  "design": {
+    "overview": "a quiet personal brand. Inter Tight in deep green on mint paper, one Instrument Serif italic word, mono eyebrows and dark green pill buttons.",
+    "colors": {
+      "background": "#96b794",
+      "foreground": "#0e2b22",
+      "primary": "#0e2b22",
+      "primary-foreground": "#ffffff",
+      "secondary": "#cbdbca",
+      "secondary-foreground": "#0e2b22",
+      "muted": "#a9c4a7",
+      "muted-foreground": "#1d3a30",
+      "card": "#dfe9de",
+      "card-foreground": "#0e2b22",
+      "border": "#7f9f7d",
+      "ring": "#0e2b22"
+    },
+    "roles": {
+      "background": "Mint paper, the hero's ground, for every section.",
+      "secondary": "Frosted white on mint: the ghost button."
+    },
+    "fonts": {
+      "families": [
+        "Inter Tight",
+        {
+          "family": "Instrument Serif",
+          "styles": [
+            "italic"
+          ]
+        },
+        "JetBrains Mono"
+      ],
+      "roles": {
+        "display": {
+          "family": "Inter Tight",
+          "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif"
+        },
+        "body": {
+          "family": "Inter Tight",
+          "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif"
+        },
+        "mono": {
+          "family": "JetBrains Mono",
+          "fallback": "ui-monospace, SFMono-Regular, Menlo, monospace"
+        }
+      }
+    },
+    "typography": {
+      "display": {
+        "font": "display",
+        "size": [
+          42,
+          84
+        ],
+        "weight": 500,
+        "lineHeight": 0.98,
+        "letterSpacing": "-0.05em",
+        "use": "Page titles."
+      },
+      "headline-lg": {
+        "font": "display",
+        "size": [
+          32,
+          52
+        ],
+        "weight": 500,
+        "lineHeight": 1.02,
+        "letterSpacing": "-0.045em",
+        "use": "Section headings."
+      },
+      "headline-md": {
+        "font": "body",
+        "size": [
+          20,
+          24
+        ],
+        "weight": 500,
+        "lineHeight": 1.2,
+        "letterSpacing": "-0.02em",
+        "use": "Talk titles, card titles."
+      },
+      "body-lg": {
+        "font": "body",
+        "size": [
+          15,
+          16
+        ],
+        "weight": 400,
+        "lineHeight": 1.5,
+        "use": "Lead line."
+      },
+      "body-md": {
+        "font": "body",
+        "size": 15,
+        "weight": 400,
+        "lineHeight": 1.5,
+        "use": "Running text."
+      },
+      "label-md": {
+        "font": "body",
+        "size": 14,
+        "weight": 500,
+        "lineHeight": 1,
+        "use": "Buttons and nav."
+      },
+      "label-sm": {
+        "font": "mono",
+        "size": [
+          11,
+          12
+        ],
+        "weight": 500,
+        "lineHeight": 1.2,
+        "letterSpacing": "0.14em",
+        "transform": "uppercase",
+        "use": "Eyebrows and footers."
+      }
+    },
+    "rounded": {
+      "sm": 6,
+      "control": 999,
+      "surface": 20,
+      "full": 9999
+    },
+    "motion": {
+      "state-change": {
+        "duration": 180,
+        "easing": "cubic-bezier(.3,1.4,.5,1)",
+        "use": "Hover, press and focus feedback on controls."
+      },
+      "surface-enter": {
+        "duration": 300,
+        "easing": "cubic-bezier(.3,1.3,.5,1)",
+        "use": "Menus, popovers and panels appearing."
+      },
+      "entrance": {
+        "duration": 900,
+        "easing": "cubic-bezier(.2,.7,.2,1)",
+        "use": "A heading or block arriving once, as the hero's copy does."
+      }
+    },
+    "rules": [
+      "One word per heading may switch to Instrument Serif italic, as \"actually\" does in the hero; never a whole line.",
+      "Eyebrows and small print are JetBrains Mono, uppercase, widely tracked."
+    ]
+  }
 }

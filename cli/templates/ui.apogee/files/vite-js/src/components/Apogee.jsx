@@ -20,7 +20,7 @@
  * on an arc and joins the rings, and the reader count goes up by one. Left
  * alone, the page shows this by itself every few seconds (silently).
  *
- * One file, React only. The typeface comes from Google Fonts (in the CSS).
+ * One file, React only. The typeface is self-hosted: the CSS loads it from /fonts/.
  *
  *   <Apogee />
  *   <Apogee glow="#9fd8ff" turn={40} cta="SUBSCRIBE" onSubscribe={(email) => save(email)} />
@@ -39,7 +39,7 @@
  *   stars        the star field, a transparent square        "…/stars.webp"
  *   mistA, mistB two strips of mist that tile sideways       "…/mist-a.webp", "…/mist-b.webp"
  *   grain        a small tile of film grain                  "…/grain.webp"
- *   sound        a soft two-note rise when a letter is sent  true
+ *   sound        a soft two-note rise when a letter is sent  false
  *   onSubscribe  called with the email when a visitor sends it
  *
  * Fills its container's width; height is var(--design-h, 100svh), never under
@@ -50,7 +50,7 @@
  * screen and in a hidden tab. Reduced motion: one finished frame, no drift, no
  * self-play; sending still works and shows its result without the flight.
  * Keyboard: the field, the pill and every link are real controls.
- * Sound: silent until the visitor interacts, when `sound` is false, and when
+ * Sound: off unless `sound` is set; then silent until the visitor interacts and
  * <html data-cd-mute="1">. The AudioContext is created on the first sound.
  * The sent state resets itself after about 2.6 s so the next visitor can try
  * (remove the reset in `send` if you keep people on the page).
@@ -123,7 +123,7 @@ function useRise(on) {
         }
     }, [on]);
 }
-export default function Apogee({ brand = "APOGEE", line1 = "One letter a week.", line2 = "Worth looking up for.", cta = "SEND IT TO ME", readers = 61204, glow = "#ffb07a", turn = 70, sky = "/design/websites/apogee/sky.webp", flat = "/design/websites/apogee/flat.webp", planet = "/design/websites/apogee/planet.webp", ridge = "/design/websites/apogee/ridge.webp", stars = "/design/websites/apogee/stars.webp", mistA = "/design/websites/apogee/mist-a.webp", mistB = "/design/websites/apogee/mist-b.webp", grain = "/design/websites/apogee/grain.webp", sound = true, onSubscribe, }) {
+export default function Apogee({ brand = "APOGEE", line1 = "One letter a week.", line2 = "Worth looking up for.", cta = "SEND IT TO ME", readers = 61204, glow = "#ffb07a", turn = 70, sky = "/design/websites/apogee/sky.webp", flat = "/design/websites/apogee/flat.webp", planet = "/design/websites/apogee/planet.webp", ridge = "/design/websites/apogee/ridge.webp", stars = "/design/websites/apogee/stars.webp", mistA = "/design/websites/apogee/mist-a.webp", mistB = "/design/websites/apogee/mist-b.webp", grain = "/design/websites/apogee/grain.webp", sound = false, onSubscribe, }) {
     const root = useRef(null);
     const stage = useRef(null);
     const cv = useRef(null);
@@ -681,7 +681,8 @@ export default function Apogee({ brand = "APOGEE", line1 = "One letter a week.",
     </div>);
 }
 const css = `
-@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500&display=swap");
+@font-face{font-family:"Outfit";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/outfit/outfit-latin-wght-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Outfit";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/outfit/outfit-latin-ext-wght-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 
 .apg-root {
   container-type: inline-size;
