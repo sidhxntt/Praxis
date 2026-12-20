@@ -2,7 +2,8 @@
 // Publishes the UI templates to the Praxis website (../web): the live preview
 // pages under public/templates/live/, the gallery screenshots under
 // public/templates/previews/, every template's pictures under
-// public/design/websites/ (where the heroes look for them), and
+// public/design/websites/ (where the heroes look for them), their self-hosted
+// fonts under public/fonts/, and
 // lib/ui-templates.json, which the site's Templates section reads.
 import { access, cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -36,6 +37,16 @@ export async function exportToWeb(webRoot = path.resolve(cliRoot, "../web")) {
         await cp(path.join(source, folder, file), path.join(publicRoot, "design", "websites", folder, file));
         pictures += 1;
       }
+    }
+  }
+
+  // The heroes' self-hosted fonts, under public/fonts/ where their CSS looks for them.
+  for (const id of ids) {
+    const source = path.join(templatesRoot, `ui.${id}`, "files", "shared", "public", "fonts");
+    let families = [];
+    try { families = await readdir(source); } catch { continue; }
+    for (const family of families) {
+      await cp(path.join(source, family), path.join(publicRoot, "fonts", family), { recursive: true });
     }
   }
 

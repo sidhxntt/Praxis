@@ -50,5 +50,147 @@
       "url": "https://www.tobiadonadon.com/design/websites/ritaglio/parade.webp",
       "path": "design/websites/ritaglio/parade.webp"
     }
-  ]
+  ],
+  "design": {
+    "overview": "a paper-cut animation studio. Cream Archivo at its widest on black, cut-paper shapes with soft shadows, a tomato tag and stop-motion movement.",
+    "colors": {
+      "background": "#0e0d0c",
+      "foreground": "#f3ecdc",
+      "primary": "#f3ecdc",
+      "primary-foreground": "#0e0d0c",
+      "secondary": "#e9462f",
+      "secondary-foreground": "#0e0d0c",
+      "muted": "#161513",
+      "muted-foreground": "#c1bbae",
+      "card": "#161513",
+      "card-foreground": "#f3ecdc",
+      "border": "#33312d",
+      "ring": "#f5c63c"
+    },
+    "roles": {
+      "primary": "Cream paper: the main button and the headline letters.",
+      "secondary": "Tomato: the tilted tag and small marks.",
+      "ring": "Butter yellow: focus, numbers, the asterisk."
+    },
+    "fonts": {
+      "families": [
+        "Archivo"
+      ],
+      "roles": {
+        "display": {
+          "family": "Archivo",
+          "fallback": "\"Helvetica Neue\", Arial, sans-serif"
+        },
+        "body": {
+          "family": "Archivo",
+          "fallback": "\"Helvetica Neue\", Arial, sans-serif"
+        },
+        "mono": {
+          "fallback": "ui-monospace, SFMono-Regular, Menlo, monospace"
+        }
+      }
+    },
+    "typography": {
+      "display": {
+        "font": "display",
+        "size": [
+          80,
+          178
+        ],
+        "weight": 900,
+        "lineHeight": 0.92,
+        "letterSpacing": "-0.035em",
+        "variation": "'wdth' 125",
+        "use": "Page titles."
+      },
+      "headline-lg": {
+        "font": "display",
+        "size": [
+          40,
+          72
+        ],
+        "weight": 900,
+        "lineHeight": 0.95,
+        "letterSpacing": "-0.03em",
+        "variation": "'wdth' 125",
+        "use": "Section headings."
+      },
+      "headline-md": {
+        "font": "display",
+        "size": [
+          16,
+          20
+        ],
+        "weight": 700,
+        "lineHeight": 1.15,
+        "variation": "'wdth' 125",
+        "use": "Film titles."
+      },
+      "body-lg": {
+        "font": "body",
+        "size": [
+          15,
+          17
+        ],
+        "weight": 400,
+        "lineHeight": 1.42,
+        "use": "Lead line."
+      },
+      "body-md": {
+        "font": "body",
+        "size": 15,
+        "weight": 400,
+        "lineHeight": 1.5,
+        "use": "Running text."
+      },
+      "label-md": {
+        "font": "body",
+        "size": [
+          13,
+          15
+        ],
+        "weight": 700,
+        "lineHeight": 1,
+        "variation": "'wdth' 125",
+        "use": "Buttons and nav."
+      },
+      "label-sm": {
+        "font": "body",
+        "size": 12,
+        "weight": 600,
+        "lineHeight": 1.2,
+        "letterSpacing": "0.05em",
+        "variation": "'wdth' 125",
+        "transform": "uppercase",
+        "use": "Tags."
+      }
+    },
+    "rounded": {
+      "sm": 2,
+      "control": 99,
+      "surface": 10,
+      "full": 9999
+    },
+    "motion": {
+      "state-change": {
+        "duration": 150,
+        "easing": "ease-out",
+        "use": "Hover, press and focus feedback on controls."
+      },
+      "surface-enter": {
+        "duration": 240,
+        "easing": "steps(3, end)",
+        "use": "Menus, popovers and panels appearing."
+      },
+      "entrance": {
+        "duration": 480,
+        "easing": "steps(4, end)",
+        "use": "A heading or block arriving once, as the hero's copy does."
+      }
+    },
+    "rules": [
+      "Motion is stop-motion: things jump between a few poses (`steps()`), they never glide.",
+      "Paper is the material: cream letters with paper grain, cut shapes with small soft shadows, flat colours on black; small text at normal width, everything loud at width 125."
+    ]
+  }
 }

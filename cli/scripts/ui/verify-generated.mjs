@@ -2,11 +2,16 @@
 // Checks that every UI template ships its hero exactly as its brief gives it:
 // the TypeScript component is byte-for-byte the brief's ```tsx block, the
 // JavaScript one is that same code with only its types removed, and the
-// manifest and template.json agree with the brief.
-import { readdir, readFile } from "node:fs/promises";
+// manifest and template.json agree with the brief. It also checks the design
+// reference: DESIGN.md and theme.css are current (build-design.mjs), every
+// font a hero declares is self-hosted, nothing loads from a font CDN, and
+// interface sound is off unless asked for.
+import { access, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseBrief, stripTypes } from "./add-template.mjs";
+import { checkDesign } from "./build-design.mjs";
+import { parseProps } from "./design.mjs";
 
 const cliRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const templatesRoot = path.join(cliRoot, "templates");
@@ -33,12 +38,20 @@ for (const name of (await readdir(templatesRoot)).sort()) {
   if (template.name !== brief.name) problems.push(`${name}/template.json name differs from its brief`);
   if (template.component !== brief.component) problems.push(`${name}/template.json component differs from its brief`);
   if (JSON.stringify(template.images) !== JSON.stringify(brief.images)) problems.push(`${name}/template.json pictures differ from its brief`);
+  if (/fonts\.(googleapis|gstatic)\.com/.test(brief.source)) problems.push(`${name} loads fonts from Google Fonts; self-host them`);
+  for (const [, url] of brief.source.matchAll(/url\("(\/fonts\/[^"]+)"\)/g)) {
+    try { await access(path.join(root, "files", "shared", "public", url)); } catch { problems.push(`${name} declares ${url}, which it does not ship`); }
+  }
+  const sound = parseProps(brief.source, `${brief.component}.tsx`).find((prop) => prop.name === "sound");
+  if (sound && sound.default !== "false") problems.push(`${name}: sound must default to false (is ${sound.default})`);
   checked += 1;
 }
+
+problems.push(...await checkDesign());
 
 if (problems.length) {
   console.error(problems.join("\n"));
   process.exitCode = 1;
 } else {
-  console.log(`${checked} UI templates match their briefs exactly.`);
+  console.log(`${checked} UI templates match their briefs exactly; design references, fonts and sound defaults are current.`);
 }

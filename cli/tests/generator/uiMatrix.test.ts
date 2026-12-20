@@ -58,8 +58,12 @@ describe("complete generated UI matrix", () => {
           if (adapter.language === "javascript") {
             expect(component, `${styleId}:${adapter.id} has no type syntax`).not.toMatch(/\bimport type\b|\btype [A-Z]\w* = /);
           }
-          expect(await readFile(path.join(output, "DESIGN.md"), "utf8"))
-            .toMatch(/^# /);
+          expect(await readFile(path.join(output, "DESIGN.md"), "utf8"), `${styleId}:${adapter.id} DESIGN.md`)
+            .toMatch(/^---\nversion: "alpha"\n[\s\S]*?\n---\n\n# /);
+          expect(
+            await readFile(path.join(output, adapter.framework === "next" ? "app/theme.css" : "src/theme.css"), "utf8"),
+            `${styleId}:${adapter.id} theme`,
+          ).toContain("@theme static {");
           expect(await unresolvedTokens(output), `${styleId}:${adapter.id} unresolved tokens`)
             .toEqual([]);
           const packageJson = JSON.parse(await readFile(path.join(output, "package.json"), "utf8"));

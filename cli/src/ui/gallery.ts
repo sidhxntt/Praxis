@@ -1,3 +1,4 @@
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, IncomingMessage, ServerResponse } from "node:http";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -12,6 +13,7 @@ export interface GalleryOptions {
 }
 
 export interface GallerySession {
+  /** Includes the per-session token; opening it lets that browser select a style. */
   url: string;
   selection: Promise<UiStyleId>;
   close(): Promise<void>;
@@ -37,6 +39,11 @@ export async function startGallery(options: GalleryOptions = {}): Promise<Galler
   );
   const templatesRoot = path.resolve(options.templatesRoot ?? path.resolve(root, "../.."));
   const timeoutMs = options.timeoutMs ?? 5 * 60_000;
+  // A random token per session. The URL carries it once; the server then sets
+  // it as a SameSite=Strict cookie, so only that browser tab can POST /select.
+  // Other sites can reach a loopback port, but cannot read or send the token.
+  const token = randomBytes(24).toString("base64url");
+  let origin = "";
   let selected = false;
   let settled = false;
   let resolveSelection!: (id: UiStyleId) => void;
@@ -48,7 +55,7 @@ export async function startGallery(options: GalleryOptions = {}): Promise<Galler
 
   const server = createServer(async (request, response) => {
     try {
-      await handleRequest(request, response, root, templatesRoot, () => selected, (id) => {
+      await handleRequest(request, response, { root, templatesRoot, token, origin }, () => selected, (id) => {
         selected = true;
         response.once("finish", () => {
           setTimeout(() => void finish(undefined, id), 20);
@@ -101,22 +108,38 @@ export async function startGallery(options: GalleryOptions = {}): Promise<Galler
     throw new Error("UI gallery failed to bind a loopback port");
   }
 
+  origin = `http://127.0.0.1:${address.port}`;
   return {
-    url: `http://127.0.0.1:${address.port}/`,
+    url: `${origin}/?session=${token}`,
     selection,
     close: () => finish(new Error("UI gallery closed before a selection was made")),
   };
 }
 
+interface SessionContext {
+  root: string;
+  templatesRoot: string;
+  token: string;
+  /** http://127.0.0.1:<port>; every request must be addressed to it. */
+  origin: string;
+}
+
 async function handleRequest(
   request: IncomingMessage,
   response: ServerResponse,
-  root: string,
-  templatesRoot: string,
+  context: SessionContext,
   hasSelection: () => boolean,
   select: (id: UiStyleId) => void,
 ): Promise<void> {
-  const pathname = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
+  const { root, templatesRoot, token } = context;
+  // DNS rebinding: a page on another name that resolves to 127.0.0.1 would
+  // send its own Host header.
+  if (`http://${request.headers.host ?? ""}` !== context.origin) {
+    return send(response, 421, "Misdirected request");
+  }
+  const requestUrl = new URL(request.url ?? "/", context.origin);
+  const pathname = requestUrl.pathname;
+  const cookieName = `praxis_gallery_${new URL(context.origin).port}`;
   if (request.method === "GET") {
     if (pathname === "/catalog.json") {
       response.setHeader("content-type", "application/json; charset=utf-8");
@@ -183,6 +206,21 @@ async function handleRequest(
       }
       return send(response, 404, "Not found");
     }
+    // The heroes' self-hosted fonts, from the template that ships them.
+    const font = pathname.match(/^\/fonts\/([a-z0-9-]+)\/([a-z0-9-]+\.woff2)$/);
+    if (font) {
+      for (const id of UI_STYLE_IDS) {
+        try {
+          const bytes = await readFile(path.join(templatesRoot, `ui.${id}`, "files", "shared", "public", "fonts", font[1], font[2]));
+          response.setHeader("content-type", "font/woff2");
+          response.setHeader("cache-control", "public, max-age=31536000, immutable");
+          return send(response, 200, bytes);
+        } catch {
+          // not this template's font
+        }
+      }
+      return send(response, 404, "Not found");
+    }
     const preview = pathname.match(/^\/previews\/([a-z0-9-]+)-(thumbnail|desktop|mobile)\.webp$/);
     if (preview && isUiStyleId(preview[1])) {
       try {
@@ -198,9 +236,27 @@ async function handleRequest(
     const [filename, contentType] = resource;
     response.setHeader("content-type", contentType);
     response.setHeader("cache-control", "no-store");
+    if (sameToken(requestUrl.searchParams.get("session"), token)) {
+      response.setHeader(
+        "set-cookie",
+        `${cookieName}=${token}; Path=/; HttpOnly; SameSite=Strict`,
+      );
+    }
     return send(response, 200, await readFile(path.join(root, filename)));
   }
   if (request.method === "POST" && pathname === "/select") {
+    const requestOrigin = request.headers.origin;
+    if (requestOrigin !== undefined && requestOrigin !== context.origin) {
+      return send(response, 403, "Cross-origin selection rejected");
+    }
+    const presented = readCookie(request.headers.cookie, cookieName)
+      ?? headerValue(request.headers["x-praxis-session"]);
+    if (!sameToken(presented, token)) {
+      return send(response, 403, "Missing or invalid gallery session");
+    }
+    if (!(request.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
+      return send(response, 415, "Expected application/json");
+    }
     if (hasSelection()) return send(response, 409, "A style has already been selected");
     const body = await readJsonBody(request);
     if (!body || typeof body !== "object" || !isUiStyleId((body as { id?: unknown }).id)) {
@@ -214,6 +270,25 @@ async function handleRequest(
     return send(response, 405, "Method not allowed");
   }
   send(response, 404, "Not found");
+}
+
+function sameToken(candidate: string | undefined | null, token: string): boolean {
+  if (!candidate) return false;
+  const a = Buffer.from(candidate);
+  const b = Buffer.from(token);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+function headerValue(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function readCookie(header: string | undefined, name: string): string | undefined {
+  for (const part of (header ?? "").split(";")) {
+    const [key, ...rest] = part.trim().split("=");
+    if (key === name) return rest.join("=");
+  }
+  return undefined;
 }
 
 async function readJsonBody(request: IncomingMessage): Promise<unknown> {
@@ -233,9 +308,9 @@ async function readJsonBody(request: IncomingMessage): Promise<unknown> {
 }
 
 const GALLERY_CSP = "default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'";
-// The live previews render each hero exactly as it ships, including the Google
-// Fonts its CSS imports; nothing else may leave the machine.
-const LIVE_CSP = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; frame-ancestors 'self'";
+// The live previews render each hero exactly as it ships, with its self-hosted
+// fonts served from /fonts/; nothing may leave the machine.
+const LIVE_CSP = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; connect-src 'self'; frame-ancestors 'self'";
 const PICTURE_TYPES = {
   webp: "image/webp",
   png: "image/png",

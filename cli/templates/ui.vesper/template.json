@@ -14,5 +14,140 @@
       "url": "https://www.tobiadonadon.com/design/websites/vesper/figure.webp",
       "path": "design/websites/vesper/figure.webp"
     }
-  ]
+  ],
+  "design": {
+    "overview": "a personal system shown as objects in space. Inter Tight in ink on pale grey, a black stage with floating rounded tiles, white and black pill actions.",
+    "colors": {
+      "background": "#e2e2e0",
+      "foreground": "#0b0b0c",
+      "primary": "#0b0b0c",
+      "primary-foreground": "#ffffff",
+      "secondary": "#ffffff",
+      "secondary-foreground": "#0b0b0c",
+      "muted": "#ececea",
+      "muted-foreground": "#585856",
+      "card": "#030303",
+      "card-foreground": "#ffffff",
+      "border": "#d3d3d1",
+      "ring": "#0b0b0c"
+    },
+    "roles": {
+      "card": "The black stage: tiles and feature panels float on it."
+    },
+    "colorNote": "The light `#ff2a1f` and the marker yellow `#ffd94a` are signals inside tiles (a live dot, a needle), never backgrounds or text.",
+    "fonts": {
+      "families": [
+        "Inter Tight"
+      ],
+      "roles": {
+        "display": {
+          "family": "Inter Tight",
+          "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif"
+        },
+        "body": {
+          "family": "Inter Tight",
+          "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif"
+        },
+        "mono": {
+          "fallback": "ui-monospace, SFMono-Regular, Menlo, monospace"
+        }
+      }
+    },
+    "typography": {
+      "display": {
+        "font": "display",
+        "size": [
+          40,
+          60
+        ],
+        "weight": 700,
+        "lineHeight": 0.96,
+        "letterSpacing": "-0.038em",
+        "use": "Page titles."
+      },
+      "headline-lg": {
+        "font": "display",
+        "size": [
+          30,
+          44
+        ],
+        "weight": 700,
+        "lineHeight": 1,
+        "letterSpacing": "-0.035em",
+        "use": "Section headings."
+      },
+      "headline-md": {
+        "font": "body",
+        "size": [
+          19,
+          21
+        ],
+        "weight": 600,
+        "lineHeight": 1.2,
+        "letterSpacing": "-0.02em",
+        "use": "Tile and card titles."
+      },
+      "body-lg": {
+        "font": "body",
+        "size": [
+          15,
+          16
+        ],
+        "weight": 500,
+        "lineHeight": 1.32,
+        "letterSpacing": "-0.008em",
+        "use": "Lead line."
+      },
+      "body-md": {
+        "font": "body",
+        "size": 15,
+        "weight": 500,
+        "lineHeight": 1.45,
+        "letterSpacing": "-0.005em",
+        "use": "Running text."
+      },
+      "label-md": {
+        "font": "body",
+        "size": 15,
+        "weight": 600,
+        "lineHeight": 1,
+        "letterSpacing": "-0.01em",
+        "use": "Buttons."
+      },
+      "label-sm": {
+        "font": "body",
+        "size": 13.5,
+        "weight": 500,
+        "lineHeight": 1.2,
+        "use": "Kickers, tabs, metadata."
+      }
+    },
+    "rounded": {
+      "sm": 6,
+      "control": 24,
+      "surface": 22,
+      "full": 9999
+    },
+    "motion": {
+      "state-change": {
+        "duration": 200,
+        "easing": "cubic-bezier(.2,.8,.2,1)",
+        "use": "Hover, press and focus feedback on controls."
+      },
+      "surface-enter": {
+        "duration": 520,
+        "easing": "cubic-bezier(.3,1.4,.5,1)",
+        "use": "Menus, popovers and panels appearing."
+      },
+      "entrance": {
+        "duration": 700,
+        "easing": "cubic-bezier(.2,.8,.2,1)",
+        "use": "A heading or block arriving once, as the hero's copy does."
+      }
+    },
+    "rules": [
+      "Depth is the idea: tiles float at a few depths on the black stage, with soft blurred shadows; the page around the stage stays pale grey.",
+      "Big numbers are Inter Tight Light (300); headings are Bold (700)."
+    ]
+  }
 }

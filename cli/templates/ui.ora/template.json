@@ -14,5 +14,140 @@
       "url": "https://www.tobiadonadon.com/design/websites/ora-call/orb.webp",
       "path": "design/websites/ora-call/orb.webp"
     }
-  ]
+  ],
+  "design": {
+    "overview": "a bold AI product on electric blue. Tight Inter Tight headlines, an ice-blue Instrument Serif italic line, white pill buttons with blue text.",
+    "colors": {
+      "background": "#0846c4",
+      "foreground": "#ffffff",
+      "primary": "#ffffff",
+      "primary-foreground": "#0846c4",
+      "secondary": "#2a5fcc",
+      "secondary-foreground": "#ffffff",
+      "muted": "#0a3ea8",
+      "muted-foreground": "#d6e3fa",
+      "card": "#ffffff",
+      "card-foreground": "#0846c4",
+      "border": "#3d6fd4",
+      "ring": "#c6f0ff"
+    },
+    "colorNote": "The hero's ground `#0c7bf6` is lit by its glass ball; for text-bearing sections the deeper blue `#0846c4` (the hero's button ink) keeps white text above 4.5:1.",
+    "fonts": {
+      "families": [
+        "Inter Tight",
+        {
+          "family": "Instrument Serif",
+          "styles": [
+            "italic"
+          ]
+        }
+      ],
+      "roles": {
+        "display": {
+          "family": "Inter Tight",
+          "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif"
+        },
+        "body": {
+          "family": "Inter Tight",
+          "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif"
+        },
+        "mono": {
+          "fallback": "ui-monospace, SFMono-Regular, Menlo, monospace"
+        }
+      }
+    },
+    "typography": {
+      "display": {
+        "font": "display",
+        "size": [
+          38,
+          74
+        ],
+        "weight": 500,
+        "lineHeight": 1,
+        "letterSpacing": "-0.045em",
+        "use": "Page titles."
+      },
+      "headline-lg": {
+        "font": "display",
+        "size": [
+          30,
+          52
+        ],
+        "weight": 500,
+        "lineHeight": 1.04,
+        "letterSpacing": "-0.04em",
+        "use": "Section headings."
+      },
+      "headline-md": {
+        "font": "body",
+        "size": [
+          19,
+          22
+        ],
+        "weight": 500,
+        "lineHeight": 1.25,
+        "letterSpacing": "-0.015em",
+        "use": "Card titles."
+      },
+      "body-lg": {
+        "font": "body",
+        "size": [
+          15,
+          16
+        ],
+        "weight": 400,
+        "lineHeight": 1.5,
+        "use": "Lead line."
+      },
+      "body-md": {
+        "font": "body",
+        "size": 15,
+        "weight": 400,
+        "lineHeight": 1.5,
+        "use": "Running text."
+      },
+      "label-md": {
+        "font": "body",
+        "size": 14.5,
+        "weight": 500,
+        "lineHeight": 1,
+        "use": "Buttons and nav."
+      },
+      "label-sm": {
+        "font": "body",
+        "size": 12.5,
+        "weight": 500,
+        "lineHeight": 1.2,
+        "use": "Footers and stats."
+      }
+    },
+    "rounded": {
+      "sm": 8,
+      "control": 999,
+      "surface": 24,
+      "full": 9999
+    },
+    "motion": {
+      "state-change": {
+        "duration": 180,
+        "easing": "ease",
+        "use": "Hover, press and focus feedback on controls."
+      },
+      "surface-enter": {
+        "duration": 300,
+        "easing": "cubic-bezier(.2,.8,.2,1)",
+        "use": "Menus, popovers and panels appearing."
+      },
+      "entrance": {
+        "duration": 500,
+        "easing": "ease",
+        "use": "A heading or block arriving once, as the hero's copy does."
+      }
+    },
+    "rules": [
+      "A second line or key phrase may be set in Instrument Serif italic in ice blue (#c6f0ff), as the hero's second headline line is.",
+      "White pill buttons with blue text for the main action; translucent white pills with a hairline for the second."
+    ]
+  }
 }

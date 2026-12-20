@@ -1,0 +1,48 @@
+{
+  "name": "Praxis starter",
+  "description": "A neutral, high-contrast foundation: ink on white, one dark action colour, the system UI typeface and a 4px spacing grid.",
+  "design": {
+    "overview": "A neutral foundation meant to be replaced by the product's own brand: near-black ink on white, one dark action colour, the system UI typeface (no font download) and a 4px spacing grid. It is deliberately plain so the first brand decision is easy to apply: change `primary`, the two font roles and the radii here and in the theme file, and every component follows.",
+    "colors": {
+      "background": "#ffffff",
+      "foreground": "#111827",
+      "primary": "#111827",
+      "primary-foreground": "#ffffff",
+      "secondary": "#f3f4f6",
+      "secondary-foreground": "#111827",
+      "muted": "#f3f4f6",
+      "muted-foreground": "#4b5563",
+      "card": "#ffffff",
+      "card-foreground": "#111827",
+      "border": "#e5e7eb",
+      "ring": "#111827"
+    },
+    "fonts": {
+      "families": [],
+      "roles": {
+        "display": { "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif" },
+        "body": { "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif" },
+        "mono": { "fallback": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" }
+      }
+    },
+    "typography": {
+      "display": { "font": "display", "size": [40, 60], "weight": 700, "lineHeight": 1.05, "letterSpacing": "-0.025em", "use": "The one page title." },
+      "headline-lg": { "font": "display", "size": [30, 40], "weight": 600, "lineHeight": 1.1, "letterSpacing": "-0.02em", "use": "Section headings." },
+      "headline-md": { "font": "display", "size": [20, 24], "weight": 600, "lineHeight": 1.25, "letterSpacing": "-0.01em", "use": "Card titles and sub-headings." },
+      "body-lg": { "font": "body", "size": [17, 18], "weight": 400, "lineHeight": 1.6, "use": "Lead paragraph under a heading." },
+      "body-md": { "font": "body", "size": 16, "weight": 400, "lineHeight": 1.6, "use": "Running text." },
+      "label-md": { "font": "body", "size": 14, "weight": 500, "lineHeight": 1.2, "use": "Buttons, navigation, form labels." },
+      "label-sm": { "font": "body", "size": 12, "weight": 500, "lineHeight": 1.3, "letterSpacing": "0.02em", "use": "Captions and metadata." }
+    },
+    "rounded": { "sm": 4, "control": 6, "surface": 12, "full": 9999 },
+    "spacing": { "gutter": [20, 40], "section": [64, 112], "content": 1120 },
+    "motion": {
+      "state-change": { "duration": 150, "easing": "cubic-bezier(0.2, 0, 0, 1)", "use": "Hover, press and focus feedback." },
+      "surface-enter": { "duration": 250, "easing": "cubic-bezier(0.2, 0, 0, 1)", "use": "Menus, popovers and dialogs appearing." },
+      "entrance": { "duration": 600, "easing": "cubic-bezier(0.16, 1, 0.3, 1)", "use": "A section's content arriving once, on first view." }
+    },
+    "rules": [
+      "Pick the brand before adding pages: set `primary` (and `ring`), the display and body families, and the radii. Keep `foreground` on `background` at 4.5:1 or better."
+    ]
+  }
+}

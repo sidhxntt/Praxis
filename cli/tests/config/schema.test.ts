@@ -19,7 +19,7 @@ describe("PraxisConfig", () => {
         auth: "self-hosted",
         cache: "none",
       },
-      deployment: ["vercel", "railway", "docker"],
+      deployment: [],
       packageManager: "npm",
       installDependencies: true,
       initializeGit: true,

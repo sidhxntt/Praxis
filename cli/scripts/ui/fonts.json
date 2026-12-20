@@ -1,0 +1,310 @@
+{
+  "Archivo": {
+    "package": "@fontsource-variable/archivo",
+    "version": "5.3.1",
+    "slug": "archivo",
+    "license": "OFL-1.1",
+    "attribution": "Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo) Archivo-Italic[wdth,wght].ttf: Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)",
+    "faces": [
+      {
+        "file": "wdth-normal",
+        "style": "normal",
+        "weight": "100 900",
+        "stretch": "62% 125%"
+      }
+    ],
+    "subsets": {
+      "latin": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+      "latin-ext": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+    }
+  },
+  "Inter Tight": {
+    "package": "@fontsource-variable/inter-tight",
+    "version": "5.3.1",
+    "slug": "inter-tight",
+    "license": "OFL-1.1",
+    "attribution": "Copyright 2022 The Inter Project Authors (https://github.com/rsms/inter-tight) InterTight-Italic[wght].ttf: Copyright 2022 The Inter Project Authors (https://github.com/rsms/inter-tight)",
+    "faces": [
+      {
+        "file": "wght-normal",
+        "style": "normal",
+        "weight": "100 900"
+      }
+    ],
+    "subsets": {
+      "latin": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+      "latin-ext": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+    }
+  },
+  "Outfit": {
+    "package": "@fontsource-variable/outfit",
+    "version": "5.3.1",
+    "slug": "outfit",
+    "license": "OFL-1.1",
+    "attribution": "Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)",
+    "faces": [
+      {
+        "file": "wght-normal",
+        "style": "normal",
+        "weight": "100 900"
+      }
+    ],
+    "subsets": {
+      "latin": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+      "latin-ext": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+    }
+  },
+  "Figtree": {
+    "package": "@fontsource-variable/figtree",
+    "version": "5.3.1",
+    "slug": "figtree",
+    "license": "OFL-1.1",
+    "attribution": "Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree) Figtree-Italic[wght].ttf: Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)",
+    "faces": [
+      {
+        "file": "wght-normal",
+        "style": "normal",
+        "weight": "300 900"
+      }
+    ],
+    "subsets": {
+      "latin": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+      "latin-ext": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+    }
+  },
+  "Fraunces": {
+    "package": "@fontsource-variable/fraunces",
+    "version": "5.3.2",
+    "slug": "fraunces",
+    "license": "OFL-1.1",
+    "attribution": "Copyright 2020 The Fraunces Project Authors (github.com/undercasetype/Fraunces) Fraunces-Italic[SOFT,WONK,opsz,wght].ttf: Copyright 2020 The Fraunces Project Authors (github.com/undercasetype/Fraunces)",
+    "faces": [
+      {
+        "file": "opsz-normal",
+        "style": "normal",
+        "weight": "100 900"
+      }
+    ],
+    "subsets": {
+      "latin": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+      "latin-ext": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF"
+    }
+  },
+  "Geist": {
+    "package": "@fontsource-variable/geist",
+    "version": "5.3.1",
+    "slug": "geist",
+    "license": "OFL-1.1",
+    "attribution": "Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font) Geist-Italic[wght].ttf: Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font)",
+    "faces": [
+      {
+        "file": "wght-normal",
+        "style": "normal",
+        "weight": "100 900"
+      }
+    ],
+    "subsets": {
+      "latin": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+      "latin-ext": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+    }
+  },
+  "Geist Mono": {
+    "package": "@fontsource-variable/geist-mono",
+    "version": "5.3.1",
+    "slug": "geist-mono",
+    "license": "OFL-1.1",
+    "attribution": "Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git) GeistMono-Italic[wght].ttf: Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git)",
+    "faces": [
+      {
+        "file": "wght-normal",
+        "style": "normal",
+        "weight": "100 900"
+      }
+    ],
+    "subsets": {
+      "latin": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+      "latin-ext": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+    }
+  },
+  "Instrument Serif": {
+    "package": "@fontsource/instrument-serif",
+    "version": "5.3.1",
+    "slug": "instrument-serif",
+    "license": "OFL-1.1",
+    "attribution": "Copyright 2022 The Instrument Serif Project Authors (https://github.com/Instrument/instrument-serif) InstrumentSerif-Italic.ttf: Copyright 2022 The Instrument Serif Project Authors (https://github.com/Instrument/instrument-serif)",
+    "faces": [
+      {
+        "file": "400-normal",
+        "style": "normal",
+        "weight": "400"
+      },
+      {
+        "file": "400-italic",
+        "style": "italic",
+        "weight": "400"
+      }
+    ],
+    "subsets": {
+      "latin": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+      "latin-ext": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+    }
+  },
+  "JetBrains Mono": {
+    "package": "@fontsource-variable/jetbrains-mono",
+    "version": "5.3.1",
+    "slug": "jetbrains-mono",
+    "license": "OFL-1.1",
+    "attribution": "Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono) JetBrainsMono-Italic[wght].ttf: Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)",
+    "faces": [
+      {
+        "file": "wght-normal",
+        "style": "normal",
+        "weight": "100 800"
+      }
+    ],
+    "subsets": {
+      "latin": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+      "latin-ext": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+    }
+  },
+  "Reenie Beanie": {
+    "package": "@fontsource/reenie-beanie",
+    "version": "5.3.1",
+    "slug": "reenie-beanie",
+    "license": "OFL-1.1",
+    "attribution": "Copyright (c) 2010 Typeco (james@typeco.com). All rights reserved.",
+    "faces": [
+      {
+        "file": "400-normal",
+        "style": "normal",
+        "weight": "400"
+      }
+    ],
+    "subsets": {
+      "latin": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD"
+    }
+  },
+  "Silkscreen": {
+    "package": "@fontsource/silkscreen",
+    "version": "5.3.1",
+    "slug": "silkscreen",
+    "license": "OFL-1.1",
+    "attribution": "Copyright 2001 The Silkscreen Project Authors (https://github.com/googlefonts/silkscreen) Silkscreen-Bold.ttf: Copyright 2001 The Silkscreen Project Authors (https://github.com/googlefonts/silkscreen)",
+    "faces": [
+      {
+        "file": "400-normal",
+        "style": "normal",
+        "weight": "400"
+      },
+      {
+        "file": "700-normal",
+        "style": "normal",
+        "weight": "700"
+      }
+    ],
+    "subsets": {
+      "latin": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+      "latin-ext": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+    }
+  },
+  "Hanken Grotesk": {
+    "package": "@fontsource-variable/hanken-grotesk",
+    "version": "5.3.1",
+    "slug": "hanken-grotesk",
+    "license": "OFL-1.1",
+    "attribution": "Copyright 2021 The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk) HankenGrotesk-Italic[wght].ttf: Copyright 2021 The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk)",
+    "faces": [
+      {
+        "file": "wght-normal",
+        "style": "normal",
+        "weight": "100 900"
+      }
+    ],
+    "subsets": {
+      "latin": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+      "latin-ext": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+    }
+  },
+  "Space Grotesk": {
+    "package": "@fontsource-variable/space-grotesk",
+    "version": "5.3.1",
+    "slug": "space-grotesk",
+    "license": "OFL-1.1",
+    "attribution": "Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)",
+    "faces": [
+      {
+        "file": "wght-normal",
+        "style": "normal",
+        "weight": "300 700"
+      }
+    ],
+    "subsets": {
+      "latin": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+      "latin-ext": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+    }
+  },
+  "Montserrat": {
+    "package": "@fontsource-variable/montserrat",
+    "version": "5.3.1",
+    "slug": "montserrat",
+    "license": "OFL-1.1",
+    "attribution": "Copyright 2011 The Montserrat Project Authors (https://github.com/JulietaUla/Montserrat) Montserrat-Italic[wght].ttf: Copyright 2011 The Montserrat Project Authors (https://github.com/JulietaUla/Montserrat)",
+    "faces": [
+      {
+        "file": "wght-normal",
+        "style": "normal",
+        "weight": "100 900"
+      },
+      {
+        "file": "wght-italic",
+        "style": "italic",
+        "weight": "100 900"
+      }
+    ],
+    "subsets": {
+      "latin": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+      "latin-ext": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+    }
+  },
+  "Pinyon Script": {
+    "package": "@fontsource/pinyon-script",
+    "version": "5.3.1",
+    "slug": "pinyon-script",
+    "license": "OFL-1.1",
+    "attribution": "Copyright 2022 The PinyonScript Project Authors (https://github.com/SorkinType/Pinyon)",
+    "faces": [
+      {
+        "file": "400-normal",
+        "style": "normal",
+        "weight": "400"
+      }
+    ],
+    "subsets": {
+      "latin": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+      "latin-ext": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+    }
+  },
+  "DM Serif Display": {
+    "package": "@fontsource/dm-serif-display",
+    "version": "5.3.1",
+    "slug": "dm-serif-display",
+    "license": "OFL-1.1",
+    "attribution": "Copyright 2014 - 2017 Adobe Systems Incorporated (http://www.adobe.com/), with Reserved Font Name 'Source'. Copyright 2019 Google LLC. DMSerifDisplay-Italic.ttf: Copyright 2014 - 2017 Adobe Systems Incorporated (http://www.adobe.com/), with Reserved Font Name 'Source'. Copyright 2019 Google LLC.",
+    "faces": [
+      {
+        "file": "400-normal",
+        "style": "normal",
+        "weight": "400"
+      },
+      {
+        "file": "400-italic",
+        "style": "italic",
+        "weight": "400"
+      }
+    ],
+    "subsets": {
+      "latin": "U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD",
+      "latin-ext": "U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF"
+    }
+  }
+}

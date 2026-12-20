@@ -20,8 +20,8 @@
  * The pointer is a passer-by: people near it look up. Press the ball and you
  * throw it; the dog goes after it wherever it is.
  *
- * One file, React only. The typeface (Figtree) comes from Google Fonts, loaded
- * in the CSS. The lawn, its shadows, the kite, the ball, the shuttlecock, the
+ * One file, React only. The typeface (Figtree) is self-hosted: the CSS
+ * loads it from /fonts/. The lawn, its shadows, the kite, the ball, the shuttlecock, the
  * hoop and the blankets are drawn in code; the twelve figures are pictures
  * with a transparent ground.
  *
@@ -42,7 +42,7 @@
  *   pace       how fast the afternoon goes, 0.6 to 1.6  1
  *   reader, sleeper, eater, cyclist, bike, dog, playera, playerb, flyer,
  *   child, cards, sunbather                             the twelve cut-outs (transparent)
- *   sound      a soft pop when you throw the ball       true
+ *   sound      a soft pop when you throw the ball       false
  *   onCta      called when the button is pressed
  *   onSearch   called with the text when the search is sent
  *
@@ -55,7 +55,7 @@
  * Reduced motion: one finished frame, nothing loops; pressing the ball still
  * moves the ball and the dog, at once.
  * Keyboard: the nav, the search, the button and the ball are real controls.
- * Sound: silent until the visitor interacts, when `sound` is false, and when
+ * Sound: off unless `sound` is set; then silent until the visitor interacts and
  * <html data-cd-mute="1">. The AudioContext is created on the first sound.
  */
 import { useEffect, useRef } from "react";
@@ -274,7 +274,7 @@ function Kite({ flat = false }) {
       <path d="M50 2V128M4 46H96" stroke="#1f2f55" strokeWidth="1.6" fill="none"/>
     </svg>);
 }
-export default function Commons({ brand = "C.", title = "Somewhere to lie down, / ten minutes from anywhere.", lede = "Every lawn in the city, with its shade, its crowd and its closing time. Pick a patch of grass and go.", cta = "Open the map", chip = "Sunny until 19:40", search = "Find a lawn near you", park = "Parco Sempione · east lawn", people = 214, shade = "shade until 16:10", lawn = "#a4c03a", pace = 1, reader = `${BASE}reader.webp`, sleeper = `${BASE}sleeper.webp`, eater = `${BASE}eater.webp`, cyclist = `${BASE}cyclist.webp`, bike = `${BASE}bike.webp`, dog = `${BASE}dog.webp`, playera = `${BASE}playera.webp`, playerb = `${BASE}playerb.webp`, flyer = `${BASE}flyer.webp`, child = `${BASE}child.webp`, cards = `${BASE}cards.webp`, sunbather = `${BASE}sunbather.webp`, sound = true, onCta, onSearch, }) {
+export default function Commons({ brand = "C.", title = "Somewhere to lie down, / ten minutes from anywhere.", lede = "Every lawn in the city, with its shade, its crowd and its closing time. Pick a patch of grass and go.", cta = "Open the map", chip = "Sunny until 19:40", search = "Find a lawn near you", park = "Parco Sempione · east lawn", people = 214, shade = "shade until 16:10", lawn = "#a4c03a", pace = 1, reader = `${BASE}reader.webp`, sleeper = `${BASE}sleeper.webp`, eater = `${BASE}eater.webp`, cyclist = `${BASE}cyclist.webp`, bike = `${BASE}bike.webp`, dog = `${BASE}dog.webp`, playera = `${BASE}playera.webp`, playerb = `${BASE}playerb.webp`, flyer = `${BASE}flyer.webp`, child = `${BASE}child.webp`, cards = `${BASE}cards.webp`, sunbather = `${BASE}sunbather.webp`, sound = false, onCta, onSearch, }) {
     const root = useRef(null);
     const pop = usePop(sound);
     const popRef = useRef(pop);
@@ -829,7 +829,8 @@ export default function Commons({ brand = "C.", title = "Somewhere to lie down, 
     </div>);
 }
 const CSS = `
-@import url('https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap');
+@font-face{font-family:"Figtree";font-style:normal;font-weight:300 900;font-display:swap;src:url("/fonts/figtree/figtree-latin-wght-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Figtree";font-style:normal;font-weight:300 900;font-display:swap;src:url("/fonts/figtree/figtree-latin-ext-wght-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 
 .cmn-root {
   --cmn-lawn: #a4c03a;

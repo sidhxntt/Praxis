@@ -22,5 +22,144 @@
       "url": "https://www.tobiadonadon.com/design/websites/leo/prints.webp",
       "path": "design/websites/leo/prints.webp"
     }
-  ]
+  ],
+  "design": {
+    "overview": "a playful photographer's site. Enormous condensed red Archivo, black-and-white prints with white borders, small Inter Tight text and black pill buttons on warm off-white.",
+    "colors": {
+      "background": "#f2f1ee",
+      "foreground": "#111111",
+      "primary": "#111111",
+      "primary-foreground": "#ffffff",
+      "secondary": "#ffffff",
+      "secondary-foreground": "#111111",
+      "muted": "#e9e8e4",
+      "muted-foreground": "#4a4a48",
+      "card": "#ffffff",
+      "card-foreground": "#111111",
+      "border": "#dddddd",
+      "ring": "#111111"
+    },
+    "colorNote": "The greeting red `#e8321e` is a display colour, not a token for UI: use it only for type at headline size and above (`text-[#e8321e]`, or pass `ink` to the hero), never for small text or buttons.",
+    "fonts": {
+      "families": [
+        "Archivo",
+        "Inter Tight",
+        "JetBrains Mono"
+      ],
+      "roles": {
+        "display": {
+          "family": "Archivo",
+          "fallback": "\"Arial Narrow\", sans-serif"
+        },
+        "body": {
+          "family": "Inter Tight",
+          "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif"
+        },
+        "mono": {
+          "family": "JetBrains Mono",
+          "fallback": "ui-monospace, SFMono-Regular, Menlo, monospace"
+        }
+      }
+    },
+    "typography": {
+      "display": {
+        "font": "display",
+        "size": [
+          96,
+          300
+        ],
+        "weight": 900,
+        "lineHeight": 0.82,
+        "letterSpacing": "-0.01em",
+        "variation": "'wdth' 62",
+        "use": "The greeting and page titles, sized to the page width."
+      },
+      "headline-lg": {
+        "font": "display",
+        "size": [
+          44,
+          80
+        ],
+        "weight": 900,
+        "lineHeight": 0.86,
+        "letterSpacing": "-0.01em",
+        "variation": "'wdth' 62",
+        "use": "Section headings."
+      },
+      "headline-md": {
+        "font": "body",
+        "size": [
+          20,
+          24
+        ],
+        "weight": 600,
+        "lineHeight": 1.2,
+        "letterSpacing": "-0.01em",
+        "use": "Series titles."
+      },
+      "body-lg": {
+        "font": "body",
+        "size": [
+          13.5,
+          15
+        ],
+        "weight": 400,
+        "lineHeight": 1.4,
+        "use": "Lead line."
+      },
+      "body-md": {
+        "font": "body",
+        "size": 15,
+        "weight": 400,
+        "lineHeight": 1.5,
+        "use": "Running text."
+      },
+      "label-md": {
+        "font": "body",
+        "size": 14,
+        "weight": 500,
+        "lineHeight": 1,
+        "use": "Buttons and nav."
+      },
+      "label-sm": {
+        "font": "mono",
+        "size": 12,
+        "weight": 500,
+        "lineHeight": 1.2,
+        "letterSpacing": "0.1em",
+        "use": "Frame counters and captions."
+      }
+    },
+    "rounded": {
+      "sm": 1,
+      "control": 999,
+      "surface": 4,
+      "full": 9999
+    },
+    "roundedUse": {
+      "sm": "Prints (with a white border).",
+      "surface": "Cards and panels: almost square."
+    },
+    "motion": {
+      "state-change": {
+        "duration": 180,
+        "easing": "cubic-bezier(.3,1.4,.5,1)",
+        "use": "Hover, press and focus feedback on controls."
+      },
+      "surface-enter": {
+        "duration": 300,
+        "easing": "cubic-bezier(.3,1.4,.5,1)",
+        "use": "Menus, popovers and panels appearing."
+      },
+      "entrance": {
+        "duration": 800,
+        "easing": "cubic-bezier(.2,.8,.2,1)",
+        "use": "A heading or block arriving once, as the hero's copy does."
+      }
+    },
+    "rules": [
+      "Headings are enormous condensed Archivo Black in the greeting red, sized to the page width; everything else is small and black.",
+      "Photographs are black-and-white prints with a white border, slightly rotated, as if laid on the wall."
+    ]
+  }
 }

@@ -21,8 +21,8 @@
  * it down anywhere on the sheet (it moves in steps too, with a paper tap when
  * it lands). Left alone for a few seconds, the animator puts it back.
  *
- * One file, React only. The typeface (Archivo, with its width axis) comes from
- * Google Fonts, loaded in the CSS.
+ * One file, React only. The typeface (Archivo, with its width axis) is self-hosted:
+ * the CSS loads it from /fonts/.
  *
  *   <Ritaglio />
  *   <Ritaglio line1="made by" line2="Hand" accent="#f5c63c" fps={8} />
@@ -39,7 +39,7 @@
  *   pool      the sheet the film lies on                "/design/websites/ritaglio/pool.webp"
  *   swimmer, floater, diver, ball, ring, umbrella       the six cut-outs (transparent)
  *   lido, market, parade                                three square stills for the film list
- *   sound     a tiny paper tap when a piece lands       true
+ *   sound     a tiny paper tap when a piece lands       false
  *   onCta     called when the button is pressed
  *
  * Fills its container's width; height is var(--design-h, 100svh), never under
@@ -51,7 +51,7 @@
  * be lifted and moved.
  * Keyboard: every piece is a button. Focus lifts it, the arrow keys move it a
  * step, Enter or Space makes it hop.
- * Sound: silent until the visitor interacts, when `sound` is false, and when
+ * Sound: off unless `sound` is set; then silent until the visitor interacts and
  * <html data-cd-mute="1">. The AudioContext is created on the first sound.
  */
 
@@ -251,7 +251,7 @@ export default function Ritaglio({
   lido = `${BASE}lido.webp`,
   market = `${BASE}market.webp`,
   parade = `${BASE}parade.webp`,
-  sound = true,
+  sound = false,
   onCta,
 }: Props) {
   const tap = useTap(sound);
@@ -593,7 +593,8 @@ export default function Ritaglio({
 }
 
 const css = `
-@import url("https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap");
+@font-face{font-family:"Archivo";font-style:normal;font-weight:100 900;font-stretch:62% 125%;font-display:swap;src:url("/fonts/archivo/archivo-latin-wdth-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Archivo";font-style:normal;font-weight:100 900;font-stretch:62% 125%;font-display:swap;src:url("/fonts/archivo/archivo-latin-ext-wdth-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 
 .rtg-root {
   --rtg-black: #0e0d0c;

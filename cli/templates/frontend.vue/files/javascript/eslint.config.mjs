@@ -1,0 +1,23 @@
+import js from "@eslint/js";
+import { defineConfig, globalIgnores } from "eslint/config";
+import pluginVue from "eslint-plugin-vue";
+import globals from "globals";
+
+export default defineConfig([
+  globalIgnores(["dist", "coverage"]),
+  js.configs.recommended,
+  pluginVue.configs["flat/essential"],
+  {
+    files: ["src/**"],
+    languageOptions: { globals: globals.browser },
+  },
+  {
+    files: ["*.{js,mjs}"],
+    languageOptions: { globals: globals.node },
+  },
+  {
+    // shadcn-style primitives keep single-word names such as Button.
+    files: ["src/components/ui/**"],
+    rules: { "vue/multi-word-component-names": "off" },
+  },
+]);

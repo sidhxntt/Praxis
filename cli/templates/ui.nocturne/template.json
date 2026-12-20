@@ -26,5 +26,135 @@
       "url": "https://www.tobiadonadon.com/design/websites/nocturne/north.webp",
       "path": "design/websites/nocturne/north.webp"
     }
-  ]
+  ],
+  "design": {
+    "overview": "cinema at home. Light Hanken Grotesk over full-frame pictures on midnight blue, frosted glass pills and a white play button.",
+    "colors": {
+      "background": "#0b101c",
+      "foreground": "#ffffff",
+      "primary": "#ffffff",
+      "primary-foreground": "#0c1120",
+      "secondary": "#1c2232",
+      "secondary-foreground": "#ffffff",
+      "muted": "#121826",
+      "muted-foreground": "#c5c7cc",
+      "card": "#121826",
+      "card-foreground": "#ffffff",
+      "border": "#2c3344",
+      "ring": "#ffffff"
+    },
+    "colorNote": "Warm amber `#ffb561` (the hero's `accent`) is for progress and live state only: the playback bar, a now-playing dot.",
+    "fonts": {
+      "families": [
+        "Hanken Grotesk"
+      ],
+      "roles": {
+        "display": {
+          "family": "Hanken Grotesk",
+          "fallback": "\"Helvetica Neue\", Arial, sans-serif"
+        },
+        "body": {
+          "family": "Hanken Grotesk",
+          "fallback": "\"Helvetica Neue\", Arial, sans-serif"
+        },
+        "mono": {
+          "fallback": "ui-monospace, SFMono-Regular, Menlo, monospace"
+        }
+      }
+    },
+    "typography": {
+      "display": {
+        "font": "display",
+        "size": [
+          40,
+          72
+        ],
+        "weight": 300,
+        "lineHeight": 1.08,
+        "letterSpacing": "-0.028em",
+        "use": "Titles."
+      },
+      "headline-lg": {
+        "font": "display",
+        "size": [
+          30,
+          48
+        ],
+        "weight": 300,
+        "lineHeight": 1.1,
+        "letterSpacing": "-0.025em",
+        "use": "Section headings and rows."
+      },
+      "headline-md": {
+        "font": "body",
+        "size": [
+          19,
+          22
+        ],
+        "weight": 500,
+        "lineHeight": 1.25,
+        "letterSpacing": "-0.01em",
+        "use": "Card titles."
+      },
+      "body-lg": {
+        "font": "body",
+        "size": [
+          15.5,
+          19
+        ],
+        "weight": 400,
+        "lineHeight": 1.45,
+        "use": "Synopsis."
+      },
+      "body-md": {
+        "font": "body",
+        "size": 15,
+        "weight": 400,
+        "lineHeight": 1.5,
+        "use": "Running text."
+      },
+      "label-md": {
+        "font": "body",
+        "size": 15,
+        "weight": 500,
+        "lineHeight": 1,
+        "use": "Buttons."
+      },
+      "label-sm": {
+        "font": "body",
+        "size": 12.5,
+        "weight": 400,
+        "lineHeight": 1.2,
+        "letterSpacing": "0.08em",
+        "use": "Timecodes, metadata."
+      }
+    },
+    "rounded": {
+      "sm": 2,
+      "control": 999,
+      "surface": 16,
+      "full": 9999
+    },
+    "motion": {
+      "state-change": {
+        "duration": 350,
+        "easing": "cubic-bezier(.16,1,.3,1)",
+        "use": "Hover, press and focus feedback on controls."
+      },
+      "surface-enter": {
+        "duration": 500,
+        "easing": "cubic-bezier(.16,1,.3,1)",
+        "use": "Menus, popovers and panels appearing."
+      },
+      "entrance": {
+        "duration": 900,
+        "easing": "cubic-bezier(.62,0,.2,1)",
+        "use": "A heading or block arriving once, as the hero's copy does."
+      }
+    },
+    "rules": [
+      "Pictures fill the frame and carry the colour; interface floats over them as frosted pills (white at 12% with a 24% border and a 14px blur).",
+      "Thumbnails are 16px-rounded with a thin white ring, like the hero's up-next cards."
+    ]
+  }
 }

@@ -17,7 +17,7 @@
  * The one piece of product UI is the booking pill: pick a departure and the
  * fare updates; "Book" holds the cabin (a soft two-note chime).
  *
- * One file, React only. The typefaces come from Google Fonts (loaded in the CSS).
+ * One file, React only. The typefaces are self-hosted: the CSS loads them from /fonts/.
  *
  *   <Alpina />
  *   <Alpina speed={1.4} accent="#1f5fae" cta="See the cabins" />
@@ -31,7 +31,7 @@
  *   train    the train, cut out (as it sits in the plate) "/design/websites/alpina/train.webp"
  *   fg       the trees in front of the track, cut out     "/design/websites/alpina/fg.webp"
  *   masks    R depth, G mist, B clouds                    "/design/websites/alpina/masks.webp"
- *   sound    tiny synthesized sounds on interaction       true
+ *   sound    tiny synthesized sounds on interaction       false
  *   onBook   called with the chosen departure when Book is pressed
  *
  * Fills its container's width; height is var(--design-h, 100svh), never under
@@ -42,7 +42,7 @@
  * Keyboard: the date button opens a list of departures (arrows move, Enter
  * picks, Escape closes). Booking resets itself after about 2.2 s so the next
  * visitor can try (remove the timeout in `book` to keep it).
- * Sound: silent until the visitor interacts, when `sound` is false, and when
+ * Sound: off unless `sound` is set; then silent until the visitor interacts and
  * <html data-cd-mute="1">. The AudioContext is created on the first sound.
  */
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -347,7 +347,7 @@ void main(){
   col += vec3(1.0, .70, .40) * exp(-dot(sp, sp) * 7.0) * (.09 + .035 * sin(uT * .45));
   gl_FragColor = vec4(col, 1.0);
 }`;
-export default function Alpina({ brand = "Alpina", cta = "Book a cabin", accent = "#d4321c", speed = 1, plate = "/design/websites/alpina/plate.webp", train = "/design/websites/alpina/train.webp", fg = "/design/websites/alpina/fg.webp", masks = "/design/websites/alpina/masks.webp", sound = true, onBook, }) {
+export default function Alpina({ brand = "Alpina", cta = "Book a cabin", accent = "#d4321c", speed = 1, plate = "/design/websites/alpina/plate.webp", train = "/design/websites/alpina/train.webp", fg = "/design/websites/alpina/fg.webp", masks = "/design/websites/alpina/masks.webp", sound = false, onBook, }) {
     const uid = useId().replace(/:/g, "");
     const root = useRef(null);
     const glRef = useRef(null);
@@ -844,7 +844,10 @@ export default function Alpina({ brand = "Alpina", cta = "Book a cabin", accent 
     </div>);
 }
 const css = `
-@import url('https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&family=Inter+Tight:wght@400;500;600&display=swap');
+@font-face{font-family:"Archivo";font-style:normal;font-weight:100 900;font-stretch:62% 125%;font-display:swap;src:url("/fonts/archivo/archivo-latin-wdth-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Archivo";font-style:normal;font-weight:100 900;font-stretch:62% 125%;font-display:swap;src:url("/fonts/archivo/archivo-latin-ext-wdth-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Inter Tight";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/inter-tight/inter-tight-latin-wght-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Inter Tight";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/inter-tight/inter-tight-latin-ext-wght-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 .alp-root{container-type:inline-size;width:100%;height:var(--design-h,100svh);min-height:640px;position:relative;overflow:hidden;isolation:isolate;
   font-family:"Inter Tight",ui-sans-serif,system-ui,sans-serif;color:#fff;background:#8fa6bf;-webkit-font-smoothing:antialiased}
 .alp-scene{position:absolute;inset:0;overflow:hidden}

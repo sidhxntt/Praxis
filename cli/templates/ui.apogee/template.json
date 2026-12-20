@@ -42,5 +42,139 @@
       "url": "https://www.tobiadonadon.com/design/websites/apogee/grain.webp",
       "path": "design/websites/apogee/grain.webp"
     }
-  ]
+  ],
+  "design": {
+    "overview": "a calm letter about the night sky. Light Outfit type on deep teal, frosted pill controls and one warm peach glow for the single action.",
+    "colors": {
+      "background": "#11475a",
+      "foreground": "#ffffff",
+      "primary": "#ffb07a",
+      "primary-foreground": "#10262e",
+      "secondary": "#0a2c38",
+      "secondary-foreground": "#ffffff",
+      "muted": "#0e3c4c",
+      "muted-foreground": "#cbd6db",
+      "card": "#0a2c38",
+      "card-foreground": "#ffffff",
+      "border": "#4a7381",
+      "ring": "#ffb07a"
+    },
+    "roles": {
+      "primary": "The planet's peach glow: the subscribe action and its done state, the live dot."
+    },
+    "fonts": {
+      "families": [
+        "Outfit"
+      ],
+      "roles": {
+        "display": {
+          "family": "Outfit",
+          "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif"
+        },
+        "body": {
+          "family": "Outfit",
+          "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif"
+        },
+        "mono": {
+          "fallback": "ui-monospace, SFMono-Regular, Menlo, monospace"
+        }
+      }
+    },
+    "typography": {
+      "display": {
+        "font": "display",
+        "size": [
+          44,
+          90
+        ],
+        "weight": 300,
+        "lineHeight": 1.04,
+        "letterSpacing": "-0.024em",
+        "use": "Page titles."
+      },
+      "headline-lg": {
+        "font": "display",
+        "size": [
+          32,
+          52
+        ],
+        "weight": 300,
+        "lineHeight": 1.08,
+        "letterSpacing": "-0.02em",
+        "use": "Section headings."
+      },
+      "headline-md": {
+        "font": "body",
+        "size": [
+          20,
+          24
+        ],
+        "weight": 400,
+        "lineHeight": 1.25,
+        "letterSpacing": "-0.01em",
+        "use": "Issue titles, card titles."
+      },
+      "body-lg": {
+        "font": "body",
+        "size": [
+          15,
+          18
+        ],
+        "weight": 300,
+        "lineHeight": 1.5,
+        "use": "Lead line."
+      },
+      "body-md": {
+        "font": "body",
+        "size": 16,
+        "weight": 300,
+        "lineHeight": 1.55,
+        "use": "Running text."
+      },
+      "label-md": {
+        "font": "body",
+        "size": 14,
+        "weight": 400,
+        "lineHeight": 1,
+        "letterSpacing": "0.01em",
+        "use": "Buttons and links."
+      },
+      "label-sm": {
+        "font": "body",
+        "size": 12,
+        "weight": 400,
+        "lineHeight": 1.2,
+        "letterSpacing": "0.09em",
+        "transform": "uppercase",
+        "use": "Tags and kickers."
+      }
+    },
+    "rounded": {
+      "sm": 8,
+      "control": 99,
+      "surface": 24,
+      "full": 9999
+    },
+    "motion": {
+      "state-change": {
+        "duration": 200,
+        "easing": "cubic-bezier(.2,.8,.2,1)",
+        "use": "Hover, press and focus feedback on controls."
+      },
+      "surface-enter": {
+        "duration": 500,
+        "easing": "cubic-bezier(.3,1.6,.5,1)",
+        "use": "Menus, popovers and panels appearing."
+      },
+      "entrance": {
+        "duration": 500,
+        "easing": "cubic-bezier(.2,.8,.2,1)",
+        "use": "A heading or block arriving once, as the hero's copy does."
+      }
+    },
+    "rules": [
+      "Headings are Outfit Light and never bold; hierarchy comes from size and space.",
+      "Controls are frosted pills: white at about 9% with a 1px white hairline at about 24%, over the dark ground."
+    ]
+  }
 }

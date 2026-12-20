@@ -19,7 +19,7 @@
  * spin it (throw it and it carries on), click a side card to bring it in, or
  * use the arrow keys. After a touch the ring waits six seconds, then goes on.
  *
- * One file, React only. The typefaces come from Google Fonts (loaded in the CSS).
+ * One file, React only. The typefaces are self-hosted: the CSS loads them from /fonts/.
  *
  *   <Farsight />
  *   <Farsight pace={1.4} glow={1.2} onOpen={(place) => router.push(`/places/${place.slug}`)} />
@@ -31,7 +31,7 @@
  *   pace     how fast the ring travels (1 = a picture every 2.2 s)  1
  *   glow     how much light the pictures throw (0.4 to 1.6)       1
  *   turn     how far the side cards turn away (0.7 to 1.2)        1
- *   sound    a tiny tick as a picture passes under your hand       true
+ *   sound    a tiny tick as a picture passes under your hand       false
  *   onCta    called when the nav button is pressed
  *   onOpen   called with the place when the middle card is pressed
  *
@@ -42,7 +42,7 @@
  * slivers. The ring pauses off screen and in a hidden tab. Reduced motion: no
  * travel and no drift; drag, click and keys still move it, at once.
  * Keyboard: Tab to the row, Left/Right step, Home/End jump, Enter opens.
- * Sound: silent until the visitor interacts, when `sound` is false, and when
+ * Sound: off unless `sound` is set; then silent until the visitor interacts and
  * <html data-cd-mute="1">. The AudioContext is created on the first tick.
  */
 import { useCallback, useEffect, useRef } from "react";
@@ -148,7 +148,7 @@ function useTick(on) {
         }
     }, [on]);
 }
-export default function Farsight({ brand = "Farsight", cta = "Subscribe", places = PLACES, pace = 1, glow = 1, turn = 1, sound = true, onCta, onOpen }) {
+export default function Farsight({ brand = "Farsight", cta = "Subscribe", places = PLACES, pace = 1, glow = 1, turn = 1, sound = false, onCta, onOpen }) {
     const n = places.length;
     const root = useRef(null);
     const ruler = useRef(null);
@@ -502,7 +502,10 @@ export default function Farsight({ brand = "Farsight", cta = "Subscribe", places
       <span ref={live} className="fsg-live" aria-live="polite"/>
     </div>);
 }
-const css = `@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400&family=Inter+Tight:wght@400;500;600&display=swap');
+const css = `@font-face{font-family:"Fraunces";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/fraunces/fraunces-latin-opsz-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Fraunces";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/fraunces/fraunces-latin-ext-opsz-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Inter Tight";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/inter-tight/inter-tight-latin-wght-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Inter Tight";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/inter-tight/inter-tight-latin-ext-wght-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 .fsg-root{container-type:inline-size;width:100%;height:var(--design-h,100svh);min-height:640px;position:relative;overflow:hidden;isolation:isolate;
   background:#000;color:#fff;font-family:"Inter Tight",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;
   --fsg-kx:1;--fsg-kr:1;--fsg-serif:"Fraunces","Cormorant Garamond","Iowan Old Style",Georgia,serif}

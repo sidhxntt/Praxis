@@ -1,5 +1,5 @@
 FROM python:3.13-slim AS builder
-RUN pip install --no-cache-dir pdm==2.28.2
+RUN pip install --no-cache-dir pdm==2.29.8
 WORKDIR /app
 COPY pyproject.toml ./
 RUN pdm install --prod --no-editable
