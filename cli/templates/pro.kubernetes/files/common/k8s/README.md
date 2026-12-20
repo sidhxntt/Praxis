@@ -26,7 +26,7 @@ policy, image, and manifest scanning in CI before applying changes. For rollback
 `kubectl rollout undo deployment/api -n {{projectName}}` and verify readiness before restoring
 traffic.
 
-Only the API has a `NetworkPolicy` (`network-policy.yaml`): ingress from the ingress controller and the
+Only the API has a network policy (`NetworkPolicy` in `network-policy.yaml`): ingress from the ingress controller and the
 project's pods, egress to DNS and the project's pods. Add the egress rules your managed services need, and
 policies for the other workloads you keep. For disaster recovery, keep manifests and immutable image digests in the
 release record, restore managed data first, apply the reviewed overlay in the recovery region, then
