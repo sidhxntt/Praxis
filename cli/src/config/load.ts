@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { praxisVersion, stripRunTimeKeys } from "./record";
+import { resolveModules } from "./resolver";
 import { PraxisConfig, validateConfig } from "./schema";
 
 export interface LoadedConfig {
@@ -44,6 +45,20 @@ export async function readConfigFile(
       notes.push(
         `This configuration was written by Praxis ${validated.praxisVersion}; you are running ${runningVersion}. For an identical result run npx praxiflow@${validated.praxisVersion}.`,
       );
+    }
+    if (validated.modules) {
+      const resolved = resolveModules(validated);
+      if (JSON.stringify(resolved) !== JSON.stringify(validated.modules)) {
+        const added = resolved.filter((id) => !validated.modules!.includes(id));
+        const removed = validated.modules.filter((id) => !resolved.includes(id));
+        const changes = [
+          added.length ? `adds ${added.join(", ")}` : "",
+          removed.length ? `drops ${removed.join(", ")}` : "",
+        ].filter(Boolean).join(" and ") || "orders them differently";
+        notes.push(
+          `The recorded modules differ from what Praxis ${runningVersion} resolves for these choices: it ${changes}. The project will be generated with the modules resolved now.`,
+        );
+      }
     }
     return { config: validated, notes };
   } catch (error) {

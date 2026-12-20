@@ -34,6 +34,11 @@ import {
 export interface ComposeOptions {
   templatesRoot: string;
   destination: string;
+  /**
+   * Runs on the fully composed staging folder just before it is renamed into
+   * place, so whatever it writes is part of the atomic step.
+   */
+  beforePublish?: (staging: string) => Promise<void>;
 }
 
 export async function composeProject(
@@ -82,6 +87,7 @@ export async function composeProject(
       path.join(staging, "praxis.config.json"),
       `${JSON.stringify(config, null, 2)}\n`,
     );
+    await options.beforePublish?.(staging);
     // mkdtemp creates the staging directory as 0700; the published project
     // folder gets ordinary directory permissions.
     await chmod(staging, 0o755);
