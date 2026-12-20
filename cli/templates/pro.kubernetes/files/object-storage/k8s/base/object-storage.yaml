@@ -1,0 +1,53 @@
+# In-cluster S3-compatible object storage (Versity Gateway over a persistent volume). Point
+# S3_ENDPOINT at a managed bucket service instead for production data that needs replication.
+apiVersion: v1
+kind: Service
+metadata:
+  name: object-storage
+spec:
+  selector: { app.kubernetes.io/name: object-storage }
+  ports:
+    - { name: s3, port: 7070 }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: object-storage
+spec:
+  serviceName: object-storage
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: object-storage }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: object-storage, app.kubernetes.io/part-of: {{projectName}} }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: versitygw
+          image: versity/versitygw:v1.12.0
+          # Each top-level directory is a bucket, so the configured bucket is created first.
+          command: ["/bin/sh", "-c"]
+          args: ["mkdir -p \"/data/$S3_BUCKET\" && exec versitygw --port :7070 --health /health --quiet posix /data"]
+          env:
+            - name: ROOT_ACCESS_KEY
+              valueFrom: { secretKeyRef: { name: praxis-secrets, key: s3-access-key } }
+            - name: ROOT_SECRET_KEY
+              valueFrom: { secretKeyRef: { name: praxis-secrets, key: s3-secret-key } }
+            - name: S3_BUCKET
+              valueFrom: { configMapKeyRef: { name: app-config, key: S3_BUCKET } }
+          ports:
+            - { name: s3, containerPort: 7070 }
+          readinessProbe: { httpGet: { path: /health, port: s3 }, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: /health, port: s3 }, periodSeconds: 10 }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: ["ALL"] } }
+          volumeMounts: [{ name: data, mountPath: /data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources: { requests: { storage: 10Gi } }

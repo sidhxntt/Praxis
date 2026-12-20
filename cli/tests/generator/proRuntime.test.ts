@@ -59,7 +59,9 @@ describe("Praxis Pro core runtime contract", () => {
       expect(await readFile(path.join(destination, "internal/locks/locks.go"), "utf8")).toContain("type DistributedLock interface");
       const middleware = await readFile(path.join(destination, "internal/httpserver/middleware.go"), "utf8");
       expect(middleware).toContain("security.auth_failure");
-      expect(middleware).not.toContain("Request.Body");
+      // Bodies are bounded but never read or logged by the request middleware.
+      expect(middleware).toContain("http.MaxBytesReader(c.Writer, c.Request.Body, 2<<20)");
+      expect(middleware).not.toContain("io.ReadAll");
     }
   });
 });

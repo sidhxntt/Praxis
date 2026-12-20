@@ -228,7 +228,7 @@ describe("deployment files use the chosen package manager (F19)", () => {
       "frontend/Dockerfile.frontend",
       "backend/Dockerfile.backend",
       "frontend/vercel.json",
-      "backend/railway.json",
+      ".railway/railway.ts",
       "render.yaml",
     ];
     for (const file of files) {

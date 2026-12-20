@@ -17,8 +17,13 @@ import (
 
 const SubjectKey = "jwt.subject"
 
+// developmentSigningKey matches the Django stack's local fallback. It is used only when
+// JWT_SIGNING_KEY is unset and APP_ENV is development or test; production refuses to start.
+const developmentSigningKey = "local-development-only-jwt-signing-key-0123456789" // #nosec G101 -- local-only fallback
+
 type RevocationStore interface {
-	Revoke(context.Context, string, time.Time) error
+	// Revoke records jti as revoked and reports whether this call revoked it first.
+	Revoke(context.Context, string, time.Time) (bool, error)
 	IsRevoked(context.Context, string) (bool, error)
 }
 
@@ -43,6 +48,25 @@ func ConfigureRevocations(store RevocationStore) {
 	revocations.store = store
 }
 
+func signingKey() string {
+	if key := os.Getenv("JWT_SIGNING_KEY"); key != "" {
+		return key
+	}
+	switch os.Getenv("APP_ENV") {
+	case "", "development", "test":
+		return developmentSigningKey
+	}
+	return ""
+}
+
+// CheckConfiguration fails startup when tokens could not be signed or verified.
+func CheckConfiguration() error {
+	if len(signingKey()) < 32 {
+		return errors.New("JWT_SIGNING_KEY must contain at least 32 characters")
+	}
+	return nil
+}
+
 func IssuePair(subject string) (Pair, error) {
 	access, err := issue(subject, "access", 15*time.Minute)
 	if err != nil {
@@ -56,7 +80,7 @@ func IssuePair(subject string) (Pair, error) {
 }
 
 func issue(subject string, tokenType string, lifetime time.Duration) (string, error) {
-	key := os.Getenv("JWT_SIGNING_KEY")
+	key := signingKey()
 	if len(key) < 32 || subject == "" {
 		return "", errors.New("JWT signing key and subject are required")
 	}
@@ -73,7 +97,7 @@ func issue(subject string, tokenType string, lifetime time.Duration) (string, er
 }
 
 func parse(raw string, expectedType string) (*Claims, error) {
-	key := os.Getenv("JWT_SIGNING_KEY")
+	key := signingKey()
 	if len(key) < 32 {
 		return nil, errors.New("JWT signing key is not configured")
 	}
@@ -87,6 +111,8 @@ func parse(raw string, expectedType string) (*Claims, error) {
 	return claims, nil
 }
 
+// RotateRefresh exchanges a refresh token for a new pair exactly once. The revocation insert is
+// the single point of truth, so two concurrent requests with the same token cannot both win.
 func RotateRefresh(ctx context.Context, raw string) (Pair, error) {
 	claims, err := parse(raw, "refresh")
 	if err != nil {
@@ -96,14 +122,28 @@ func RotateRefresh(ctx context.Context, raw string) (Pair, error) {
 	if store == nil {
 		return Pair{}, errors.New("revocation store is not configured")
 	}
-	revoked, err := store.IsRevoked(ctx, claims.ID)
-	if err != nil || revoked {
-		return Pair{}, errors.New("refresh token is revoked")
-	}
-	if err := store.Revoke(ctx, claims.ID, claims.ExpiresAt.Time); err != nil {
+	first, err := store.Revoke(ctx, claims.ID, claims.ExpiresAt.Time)
+	if err != nil {
 		return Pair{}, err
 	}
+	if !first {
+		return Pair{}, errors.New("refresh token is revoked")
+	}
 	return IssuePair(claims.Subject)
+}
+
+// RevokeRefresh revokes a refresh token (logout). Revoking an already revoked token succeeds.
+func RevokeRefresh(ctx context.Context, raw string) error {
+	claims, err := parse(raw, "refresh")
+	if err != nil {
+		return err
+	}
+	store := revocationStore()
+	if store == nil {
+		return errors.New("revocation store is not configured")
+	}
+	_, err = store.Revoke(ctx, claims.ID, claims.ExpiresAt.Time)
+	return err
 }
 
 func revocationStore() RevocationStore {

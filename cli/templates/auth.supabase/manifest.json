@@ -9,8 +9,8 @@
     { "scope": "frontend", "source": "files/vite-javascript", "language": "javascript", "framework": "vite" }
   ],
   "packages": [
-    { "scope": "backend", "dependencies": { "@supabase/supabase-js": "^2.57.4" } },
-    { "scope": "frontend", "dependencies": { "@supabase/supabase-js": "^2.57.4" } }
+    { "scope": "backend", "dependencies": { "@supabase/supabase-js": "2.120.0" } },
+    { "scope": "frontend", "dependencies": { "@supabase/supabase-js": "2.120.0" } }
   ],
   "env": [
     { "scope": "backend", "keys": ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"] },

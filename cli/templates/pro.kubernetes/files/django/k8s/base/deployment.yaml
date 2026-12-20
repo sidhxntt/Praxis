@@ -72,15 +72,16 @@ spec:
                   name: praxis-secrets
                   key: database-password
             # @praxis:container-env
+          # Django rejects Host headers outside ALLOWED_HOSTS; the kubelet would send the pod IP.
           startupProbe:
-            httpGet: { path: /api/v1/health/startup, port: http }
+            httpGet: { path: /api/v1/health/startup, port: http, httpHeaders: [{ name: Host, value: api }] }
             failureThreshold: 30
             periodSeconds: 5
           readinessProbe:
-            httpGet: { path: /api/v1/health/ready, port: http }
+            httpGet: { path: /api/v1/health/ready, port: http, httpHeaders: [{ name: Host, value: api }] }
             periodSeconds: 10
           livenessProbe:
-            httpGet: { path: /api/v1/health/live, port: http }
+            httpGet: { path: /api/v1/health/live, port: http, httpHeaders: [{ name: Host, value: api }] }
             periodSeconds: 10
           resources:
             requests: { cpu: 100m, memory: 256Mi }

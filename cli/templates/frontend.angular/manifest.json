@@ -12,9 +12,9 @@
       "@angular/compiler": "22.3.3",
       "@angular/core": "22.3.3",
       "@angular/platform-browser": "22.3.3",
-      "rxjs": "^7.8.2",
-      "tslib": "^2.8.1",
-      "zone.js": "^0.15.1"
+      "rxjs": "7.8.2",
+      "tslib": "2.9.1",
+      "zone.js": "0.15.1"
     },
     "devDependencies": {
       "@angular/build": "22.3.1",
@@ -24,7 +24,7 @@
       "angular-eslint": "22.8.0",
       "eslint": "10.16.0",
       "jsdom": "31.0.1",
-      "typescript": "~6.0.3",
+      "typescript": "6.0.3",
       "typescript-eslint": "8.75.0",
       "vitest": "5.1.2"
     },
@@ -34,6 +34,13 @@
       "start": "ng serve",
       "lint": "eslint .",
       "test": "ng test --watch=false"
+    },
+    "allowBuilds": {
+      "@parcel/watcher": true,
+      "esbuild": true,
+      "fsevents": false,
+      "lmdb": true,
+      "msgpackr-extract": true
     }
   }]
 }
