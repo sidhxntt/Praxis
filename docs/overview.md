@@ -65,7 +65,7 @@ Use [Praxis Core Internals](core-internals.md) for how the generator is implemen
 
 ## Determinism and provenance
 
-For a fixed Praxis version and a validated configuration, module resolution and composition are deterministic. Every output receives `praxis.config.json`, which records the effective selection. UI template outputs also receive the selected `DESIGN.md`. Pro outputs record both requested and implied capabilities.
+For a fixed Praxis version and a validated configuration, module resolution and composition are deterministic. Every output receives `praxis.config.json`, which records the effective selection. Every frontend output also receives a `DESIGN.md` and a `theme.css` with its design tokens: the selected hero's, or the starter's. Pro outputs record both requested and implied capabilities.
 
 Determinism does not mean dependency registries or external installers are immutable. Praxis pins or constrains generated dependencies, but `installDependencies` and package-manager behavior still involve external systems after the source tree has been composed.
 

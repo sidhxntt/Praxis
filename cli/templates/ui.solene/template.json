@@ -14,5 +14,140 @@
       "url": "https://www.tobiadonadon.com/design/websites/solene/bath.webp",
       "path": "design/websites/solene/bath.webp"
     }
-  ]
+  ],
+  "design": {
+    "overview": "a thermal bath house. Thin Outfit on a sage page, one rounded living photograph, white pill actions and slow, calm motion.",
+    "colors": {
+      "background": "#bfc2b2",
+      "foreground": "#2c3028",
+      "primary": "#ffffff",
+      "primary-foreground": "#2c3028",
+      "secondary": "#2c3028",
+      "secondary-foreground": "#ffffff",
+      "muted": "#cdd0c2",
+      "muted-foreground": "#474c41",
+      "card": "#e9eae2",
+      "card-foreground": "#2c3028",
+      "border": "#a5a998",
+      "ring": "#2c3028"
+    },
+    "roles": {
+      "background": "Sage, the hero's ground, for every section.",
+      "primary": "White pill with ink text: the booking action."
+    },
+    "fonts": {
+      "families": [
+        "Outfit"
+      ],
+      "roles": {
+        "display": {
+          "family": "Outfit",
+          "fallback": "\"Avenir Next\", \"Segoe UI\", system-ui, sans-serif"
+        },
+        "body": {
+          "family": "Outfit",
+          "fallback": "\"Avenir Next\", \"Segoe UI\", system-ui, sans-serif"
+        },
+        "mono": {
+          "fallback": "ui-monospace, SFMono-Regular, Menlo, monospace"
+        }
+      }
+    },
+    "typography": {
+      "display": {
+        "font": "display",
+        "size": [
+          64,
+          190
+        ],
+        "weight": 100,
+        "lineHeight": 0.9,
+        "letterSpacing": "-0.02em",
+        "use": "The name, large and thin."
+      },
+      "headline-lg": {
+        "font": "display",
+        "size": [
+          28,
+          40
+        ],
+        "weight": 300,
+        "lineHeight": 1.15,
+        "letterSpacing": "-0.005em",
+        "use": "Section headings and statements."
+      },
+      "headline-md": {
+        "font": "body",
+        "size": [
+          19,
+          23
+        ],
+        "weight": 300,
+        "lineHeight": 1.22,
+        "use": "Card titles."
+      },
+      "body-lg": {
+        "font": "body",
+        "size": [
+          17,
+          22
+        ],
+        "weight": 300,
+        "lineHeight": 1.3,
+        "use": "Lead line."
+      },
+      "body-md": {
+        "font": "body",
+        "size": 15,
+        "weight": 400,
+        "lineHeight": 1.55,
+        "use": "Running text."
+      },
+      "label-md": {
+        "font": "body",
+        "size": 12,
+        "weight": 400,
+        "lineHeight": 1,
+        "letterSpacing": "0.09em",
+        "transform": "uppercase",
+        "use": "Pill buttons and nav."
+      },
+      "label-sm": {
+        "font": "body",
+        "size": 11,
+        "weight": 400,
+        "lineHeight": 1.2,
+        "letterSpacing": "0.1em",
+        "transform": "uppercase",
+        "use": "Captions."
+      }
+    },
+    "rounded": {
+      "sm": 4,
+      "control": 99,
+      "surface": 28,
+      "full": 9999
+    },
+    "motion": {
+      "state-change": {
+        "duration": 300,
+        "easing": "ease",
+        "use": "Hover, press and focus feedback on controls."
+      },
+      "surface-enter": {
+        "duration": 450,
+        "easing": "cubic-bezier(.3,.6,.2,1)",
+        "use": "Menus, popovers and panels appearing."
+      },
+      "entrance": {
+        "duration": 900,
+        "easing": "cubic-bezier(.3,.6,.2,1)",
+        "use": "A heading or block arriving once, as the hero's copy does."
+      }
+    },
+    "rules": [
+      "Photographs are rounded (`rounded-surface`) and warm; the page around them stays sage.",
+      "Everything is thin and slow: Outfit 100–400, long easings, nothing bounces."
+    ]
+  }
 }

@@ -18,5 +18,137 @@
       "url": "https://www.tobiadonadon.com/design/websites/limelight/faces.webp",
       "path": "design/websites/limelight/faces.webp"
     }
-  ]
+  ],
+  "design": {
+    "overview": "a loud brand studio. A yellow halftone ground, giant Archivo ExtraBold words, white pill actions and near-black type.",
+    "colors": {
+      "background": "#f6b90c",
+      "foreground": "#17130a",
+      "primary": "#ffffff",
+      "primary-foreground": "#17130a",
+      "secondary": "#17130a",
+      "secondary-foreground": "#ffffff",
+      "muted": "#ffd23a",
+      "muted-foreground": "#4a3a0a",
+      "card": "#ffffff",
+      "card-foreground": "#17130a",
+      "border": "#d99f00",
+      "ring": "#17130a"
+    },
+    "roles": {
+      "background": "Halftone yellow: the ground of every section.",
+      "primary": "White pill on yellow: the main action."
+    },
+    "fonts": {
+      "families": [
+        "Archivo"
+      ],
+      "roles": {
+        "display": {
+          "family": "Archivo",
+          "fallback": "\"Arial Black\", sans-serif"
+        },
+        "body": {
+          "family": "Archivo",
+          "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif"
+        },
+        "mono": {
+          "fallback": "ui-monospace, SFMono-Regular, Menlo, monospace"
+        }
+      }
+    },
+    "typography": {
+      "display": {
+        "font": "display",
+        "size": [
+          96,
+          292
+        ],
+        "weight": 800,
+        "lineHeight": 0.8,
+        "use": "Giant single words."
+      },
+      "headline-lg": {
+        "font": "display",
+        "size": [
+          40,
+          72
+        ],
+        "weight": 800,
+        "lineHeight": 0.9,
+        "letterSpacing": "-0.02em",
+        "use": "Section headings."
+      },
+      "headline-md": {
+        "font": "body",
+        "size": [
+          20,
+          24
+        ],
+        "weight": 700,
+        "lineHeight": 1.2,
+        "letterSpacing": "-0.015em",
+        "use": "Card titles, stats."
+      },
+      "body-lg": {
+        "font": "body",
+        "size": [
+          17,
+          19.5
+        ],
+        "weight": 500,
+        "lineHeight": 1.3,
+        "letterSpacing": "-0.012em",
+        "use": "Lead line."
+      },
+      "body-md": {
+        "font": "body",
+        "size": 16,
+        "weight": 500,
+        "lineHeight": 1.45,
+        "use": "Running text."
+      },
+      "label-md": {
+        "font": "body",
+        "size": 13.5,
+        "weight": 600,
+        "lineHeight": 1,
+        "use": "Buttons and nav."
+      },
+      "label-sm": {
+        "font": "body",
+        "size": 12.5,
+        "weight": 600,
+        "lineHeight": 1.2,
+        "use": "Card keys and captions."
+      }
+    },
+    "rounded": {
+      "sm": 8,
+      "control": 999,
+      "surface": 18,
+      "full": 9999
+    },
+    "motion": {
+      "state-change": {
+        "duration": 250,
+        "easing": "cubic-bezier(.2,.8,.2,1)",
+        "use": "Hover, press and focus feedback on controls."
+      },
+      "surface-enter": {
+        "duration": 350,
+        "easing": "cubic-bezier(.2,.8,.2,1)",
+        "use": "Menus, popovers and panels appearing."
+      },
+      "entrance": {
+        "duration": 700,
+        "easing": "cubic-bezier(.2,.8,.2,1)",
+        "use": "A heading or block arriving once, as the hero's copy does."
+      }
+    },
+    "rules": [
+      "Yellow is the ground, not an accent: sections stay on yellow or its orange halftone, with white type over photographs and near-black type on flat yellow.",
+      "One word per section may be set enormous in Archivo ExtraBold and run behind a cut-out."
+    ]
+  }
 }

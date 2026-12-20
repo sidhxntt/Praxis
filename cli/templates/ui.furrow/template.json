@@ -14,5 +14,148 @@
       "url": "https://www.tobiadonadon.com/design/websites/furrow/fields.webp",
       "path": "design/websites/furrow/fields.webp"
     }
-  ]
+  ],
+  "design": {
+    "overview": "precise field intelligence. Geist text on cream, mono uppercase labels, dark olive buttons, white floating panels with hairlines and one lime highlight.",
+    "colors": {
+      "background": "#f1efe2",
+      "foreground": "#171b10",
+      "primary": "#2f3a1c",
+      "primary-foreground": "#f4f6e6",
+      "secondary": "#e4f36a",
+      "secondary-foreground": "#2c3312",
+      "muted": "#ffffff",
+      "muted-foreground": "#5c6348",
+      "card": "#ffffff",
+      "card-foreground": "#171b10",
+      "border": "#e3e4d8",
+      "ring": "#171b10"
+    },
+    "roles": {
+      "primary": "Dark olive: buttons and the brand mark.",
+      "secondary": "Lime: tags, the lit row, the done state, the line of light.",
+      "muted": "White: panels that float over the cream page."
+    },
+    "fonts": {
+      "families": [
+        "Geist",
+        "Geist Mono"
+      ],
+      "roles": {
+        "display": {
+          "family": "Geist",
+          "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif"
+        },
+        "body": {
+          "family": "Geist",
+          "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif"
+        },
+        "mono": {
+          "family": "Geist Mono",
+          "fallback": "ui-monospace, SFMono-Regular, Menlo, monospace"
+        }
+      }
+    },
+    "typography": {
+      "display": {
+        "font": "display",
+        "size": [
+          36,
+          50
+        ],
+        "weight": 400,
+        "lineHeight": 1.02,
+        "letterSpacing": "-0.035em",
+        "use": "Page titles."
+      },
+      "headline-lg": {
+        "font": "display",
+        "size": [
+          28,
+          40
+        ],
+        "weight": 400,
+        "lineHeight": 1.08,
+        "letterSpacing": "-0.03em",
+        "use": "Section headings."
+      },
+      "headline-md": {
+        "font": "body",
+        "size": [
+          18,
+          22
+        ],
+        "weight": 500,
+        "lineHeight": 1.25,
+        "letterSpacing": "-0.02em",
+        "use": "Panel titles."
+      },
+      "body-lg": {
+        "font": "body",
+        "size": 15.5,
+        "weight": 400,
+        "lineHeight": 1.42,
+        "letterSpacing": "-0.005em",
+        "use": "Lead line."
+      },
+      "body-md": {
+        "font": "body",
+        "size": 15,
+        "weight": 400,
+        "lineHeight": 1.5,
+        "use": "Running text."
+      },
+      "label-md": {
+        "font": "mono",
+        "size": 12,
+        "weight": 500,
+        "lineHeight": 1,
+        "letterSpacing": "0.08em",
+        "transform": "uppercase",
+        "use": "Buttons and keys."
+      },
+      "label-sm": {
+        "font": "mono",
+        "size": 10.5,
+        "weight": 500,
+        "lineHeight": 1.2,
+        "letterSpacing": "0.1em",
+        "transform": "uppercase",
+        "use": "Tags, units, readings."
+      }
+    },
+    "rounded": {
+      "sm": 5,
+      "control": 10,
+      "surface": 16,
+      "full": 9999
+    },
+    "spacing": {
+      "gutter": [
+        16,
+        28
+      ]
+    },
+    "motion": {
+      "state-change": {
+        "duration": 200,
+        "easing": "cubic-bezier(.2,.8,.2,1)",
+        "use": "Hover, press and focus feedback on controls."
+      },
+      "surface-enter": {
+        "duration": 320,
+        "easing": "cubic-bezier(.3,1.36,.46,1)",
+        "use": "Menus, popovers and panels appearing."
+      },
+      "entrance": {
+        "duration": 700,
+        "easing": "cubic-bezier(.2,.7,.3,1)",
+        "use": "A heading or block arriving once, as the hero's copy does."
+      }
+    },
+    "rules": [
+      "Data is Geist Mono, uppercase and widely tracked: tags, keys, units, buttons. Everything that is read is Geist.",
+      "Lime marks the live or selected thing; never use it for text or large areas."
+    ]
+  }
 }

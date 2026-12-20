@@ -1,15 +1,16 @@
 # Standard frontend architecture
 
-Standard frontend modules generate framework-native applications for Next.js, Vite/React, Vue, Astro, or Angular. Tailwind and shadcn/ui are always the styling system; a selected landing-page style adds native source plus `DESIGN.md`.
+Standard frontend modules generate framework-native applications for Next.js, Vite/React, Vue, Astro, or Angular. Tailwind and shadcn/ui are always the styling system. The styling module ships a starter `DESIGN.md` and `theme.css` (design tokens as CSS variables and a Tailwind theme); a selected landing-page style adds native source and replaces both with the hero's own. See [UI templates](ui-templates.md#design-reference).
 
 ## Ownership
 
 ```mermaid
 flowchart TD
     Framework[frontend framework module] --> Runtime[framework entry, scripts, config]
-    Styling[styling.tailwind-shadcn] --> Tokens[global styles and UI primitives]
+    Styling[styling.tailwind-shadcn] --> Tokens[theme.css tokens, global styles and UI primitives]
+    Styling --> StarterDesign[starter DESIGN.md]
     UI[optional ui style] --> Page[landing page source]
-    UI --> Design[DESIGN.md]
+    UI --> Design[hero DESIGN.md and theme.css]
 ```
 
 Frontend-only outputs write at the repository root. Fullstack outputs write under `frontend/` through manifest scope mapping. Frontend modules do not own backend clients, databases, authentication servers, or caches.

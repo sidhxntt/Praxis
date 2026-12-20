@@ -26,5 +26,148 @@
       "url": "https://www.tobiadonadon.com/design/websites/alpina/masks.webp",
       "path": "design/websites/alpina/masks.webp"
     }
-  ]
+  ],
+  "design": {
+    "overview": "a warm, cinematic travel brand. Condensed uppercase Archivo headlines, quiet Inter Tight text, white pill controls with warm ink, and signal red only where the visitor commits.",
+    "colors": {
+      "background": "#ffffff",
+      "foreground": "#1a1208",
+      "primary": "#d4321c",
+      "primary-foreground": "#ffffff",
+      "secondary": "#1a1208",
+      "secondary-foreground": "#ffffff",
+      "muted": "#f3f1ee",
+      "muted-foreground": "#6a655e",
+      "card": "#ffffff",
+      "card-foreground": "#1a1208",
+      "border": "#e9e6e1",
+      "ring": "#d4321c"
+    },
+    "roles": {
+      "primary": "Signal red: Book and other commit actions, low-availability counts, the focus ring.",
+      "secondary": "Warm ink: the selected date, solid secondary buttons."
+    },
+    "fonts": {
+      "families": [
+        "Archivo",
+        "Inter Tight"
+      ],
+      "roles": {
+        "display": {
+          "family": "Archivo",
+          "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif"
+        },
+        "body": {
+          "family": "Inter Tight",
+          "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif"
+        },
+        "mono": {
+          "fallback": "ui-monospace, SFMono-Regular, Menlo, monospace"
+        }
+      }
+    },
+    "typography": {
+      "display": {
+        "font": "display",
+        "size": [
+          68,
+          132
+        ],
+        "weight": 800,
+        "lineHeight": 0.86,
+        "letterSpacing": "-0.01em",
+        "variation": "'wdth' 72",
+        "transform": "uppercase",
+        "use": "Page titles, set like the hero headline."
+      },
+      "headline-lg": {
+        "font": "display",
+        "size": [
+          36,
+          64
+        ],
+        "weight": 800,
+        "lineHeight": 0.92,
+        "letterSpacing": "-0.005em",
+        "variation": "'wdth' 72",
+        "transform": "uppercase",
+        "use": "Section headings."
+      },
+      "headline-md": {
+        "font": "body",
+        "size": [
+          20,
+          24
+        ],
+        "weight": 600,
+        "lineHeight": 1.2,
+        "letterSpacing": "-0.01em",
+        "use": "Card titles, route names."
+      },
+      "body-lg": {
+        "font": "body",
+        "size": [
+          15.5,
+          17
+        ],
+        "weight": 400,
+        "lineHeight": 1.45,
+        "use": "Lead line under a heading."
+      },
+      "body-md": {
+        "font": "body",
+        "size": 15,
+        "weight": 400,
+        "lineHeight": 1.5,
+        "use": "Running text."
+      },
+      "label-md": {
+        "font": "body",
+        "size": 14,
+        "weight": 500,
+        "lineHeight": 1,
+        "use": "Buttons, nav, pill segments."
+      },
+      "label-sm": {
+        "font": "body",
+        "size": 12,
+        "weight": 500,
+        "lineHeight": 1.2,
+        "use": "Captions, fares, seat counts."
+      }
+    },
+    "rounded": {
+      "sm": 14,
+      "control": 999,
+      "surface": 20,
+      "full": 9999
+    },
+    "spacing": {
+      "gutter": [
+        16,
+        44
+      ]
+    },
+    "motion": {
+      "state-change": {
+        "duration": 180,
+        "easing": "cubic-bezier(.3,1.4,.5,1)",
+        "use": "Hover, press and focus feedback on controls."
+      },
+      "surface-enter": {
+        "duration": 320,
+        "easing": "cubic-bezier(.3,1.3,.5,1)",
+        "use": "Menus, popovers and panels appearing."
+      },
+      "entrance": {
+        "duration": 1050,
+        "easing": "cubic-bezier(.16,.84,.24,1)",
+        "use": "A heading or block arriving once, as the hero's copy does."
+      }
+    },
+    "rules": [
+      "Photography carries the brand: full-bleed, warm, natural colour. Type on a picture is white with a soft shadow and sits in open sky.",
+      "Booking controls look like the hero's pill: white, ink text, rounded fully; red appears only on the commit action and on scarcity."
+    ]
+  }
 }

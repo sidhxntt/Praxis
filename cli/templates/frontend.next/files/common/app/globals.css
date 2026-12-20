@@ -1,9 +1,15 @@
 @import "tailwindcss";
+/* The design tokens (colours, type, radii, spacing, motion); DESIGN.md explains them. */
+@import "./theme.css";
 
-:root {
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-  color: #111827;
-  background: #ffffff;
+@layer base {
+  body {
+    margin: 0;
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
 }
-
-body { margin: 0; }

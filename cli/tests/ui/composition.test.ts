@@ -26,7 +26,7 @@ async function scaffold(config: LegacyPraxisConfig): Promise<string> {
 }
 
 describe("selected UI composition", () => {
-  it("replaces a frontend-only starter with the hero exactly as written and its brief as DESIGN.md", async () => {
+  it("replaces a frontend-only starter with the hero exactly as written and its design system as DESIGN.md", async () => {
     const config = quickConfig("stillform");
     config.projectType = "frontend";
     config.backend = undefined;
@@ -40,8 +40,18 @@ describe("selected UI composition", () => {
       .toContain('import OraCall from "../components/OraCall";');
     expect(await readFile(path.join(destination, "components/OraCall.tsx"), "utf8"))
       .toBe(brief.source);
-    expect(await readFile(path.join(destination, "DESIGN.md"), "utf8"))
-      .toBe(brief.design);
+    const design = await readFile(path.join(destination, "DESIGN.md"), "utf8");
+    expect(design).toMatch(/^---\nversion: "alpha"\nname: "Ora"\n/);
+    expect(design).toContain("\n# Ora · AI voice receptionist hero\n");
+    expect(design).toContain(brief.design.split("\n\n")[1].trim());
+    expect(design).toContain("## Customising the hero");
+    expect(design).toContain("## Hero reference");
+    expect(await readFile(path.join(destination, "app/theme.css"), "utf8")).toContain("--primary-foreground: #0846c4;");
+    expect(await readFile(path.join(destination, "app/globals.css"), "utf8")).toContain('@import "./theme.css";');
+    expect(await readFile(path.join(destination, "NOTICE"), "utf8")).toContain("LICENCE NOT CONFIRMED");
+    expect(await readFile(path.join(destination, "public/fonts/inter-tight/LICENSE.txt"), "utf8")).toContain("Open Font License");
+    expect(await readFile(path.join(destination, "README.md"), "utf8"))
+      .toContain("design specification, its tokens and its props are in `DESIGN.md`");
     expect(await readFile(path.join(destination, "components/ui/button.tsx"), "utf8"))
       .toContain("Button");
   });
@@ -89,7 +99,15 @@ describe("selected UI composition", () => {
 
     expect(await readFile(path.join(destination, "app/page.tsx"), "utf8"))
       .toContain("Built with Praxis Flow");
-    expect(await readFile(path.join(destination, "DESIGN.md"), "utf8"))
-      .toContain("Styling: Tailwind CSS with shadcn/ui-compatible primitives");
+    const design = await readFile(path.join(destination, "DESIGN.md"), "utf8");
+    expect(design).toContain("Styling: Tailwind CSS with shadcn/ui-compatible primitives");
+    expect(design).toMatch(/^---\nversion: "alpha"\n/);
+    expect(design).toContain("this file is the whole specification");
+    expect(design).not.toMatch(/Define the product palette|selected UI template/);
+    expect(await readFile(path.join(destination, "app/theme.css"), "utf8")).toContain("--primary: #111827;");
+    const readme = await readFile(path.join(destination, "README.md"), "utf8");
+    expect(readme).not.toContain("selected UI template's design specification");
+    expect(readme).toContain("No UI template was selected.");
+    await expect(readFile(path.join(destination, "NOTICE"), "utf8")).rejects.toThrow();
   });
 });

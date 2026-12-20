@@ -3,7 +3,8 @@
   "overlays": [
     {
       "scope": "frontend",
-      "source": "files/shared"
+      "source": "files/shared",
+      "replace": true
     },
     {
       "scope": "frontend",

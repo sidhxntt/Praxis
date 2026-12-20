@@ -9,5 +9,140 @@
     "bold"
   ],
   "theme": "light",
-  "images": []
+  "images": [],
+  "design": {
+    "overview": "a confident travel-money brand. Red DM Serif Display headlines with an italic turn, Inter Tight UI, red pill actions on near-white.",
+    "colors": {
+      "background": "#f7f7f5",
+      "foreground": "#121214",
+      "primary": "#c8102e",
+      "primary-foreground": "#ffffff",
+      "secondary": "#121214",
+      "secondary-foreground": "#ffffff",
+      "muted": "#efefec",
+      "muted-foreground": "#57575b",
+      "card": "#ffffff",
+      "card-foreground": "#121214",
+      "border": "#e4e4e0",
+      "ring": "#c8102e"
+    },
+    "roles": {
+      "primary": "Enamel red (the hero's `tone`): headlines, the logo, the main action."
+    },
+    "fonts": {
+      "families": [
+        "DM Serif Display",
+        "Inter Tight",
+        "JetBrains Mono"
+      ],
+      "roles": {
+        "display": {
+          "family": "DM Serif Display",
+          "fallback": "ui-serif, Georgia, \"Times New Roman\", serif"
+        },
+        "body": {
+          "family": "Inter Tight",
+          "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif"
+        },
+        "mono": {
+          "family": "JetBrains Mono",
+          "fallback": "ui-monospace, SFMono-Regular, Menlo, monospace"
+        }
+      }
+    },
+    "typography": {
+      "display": {
+        "font": "display",
+        "size": [
+          55,
+          132
+        ],
+        "weight": 400,
+        "lineHeight": 0.9,
+        "letterSpacing": "-0.03em",
+        "use": "Page titles; the second line may turn italic."
+      },
+      "headline-lg": {
+        "font": "display",
+        "size": [
+          36,
+          64
+        ],
+        "weight": 400,
+        "lineHeight": 1,
+        "letterSpacing": "-0.02em",
+        "use": "Section headings."
+      },
+      "headline-md": {
+        "font": "body",
+        "size": [
+          19,
+          22
+        ],
+        "weight": 600,
+        "lineHeight": 1.2,
+        "letterSpacing": "-0.01em",
+        "use": "Card titles, amounts."
+      },
+      "body-lg": {
+        "font": "body",
+        "size": [
+          14,
+          15
+        ],
+        "weight": 400,
+        "lineHeight": 1.45,
+        "use": "Lead line."
+      },
+      "body-md": {
+        "font": "body",
+        "size": 15,
+        "weight": 400,
+        "lineHeight": 1.5,
+        "use": "Running text."
+      },
+      "label-md": {
+        "font": "body",
+        "size": 13.5,
+        "weight": 500,
+        "lineHeight": 1,
+        "use": "Buttons and nav."
+      },
+      "label-sm": {
+        "font": "mono",
+        "size": 11.5,
+        "weight": 500,
+        "lineHeight": 1.2,
+        "letterSpacing": "0.08em",
+        "use": "Card numbers, rates, receipts."
+      }
+    },
+    "rounded": {
+      "sm": 14,
+      "control": 999,
+      "surface": 22,
+      "full": 9999
+    },
+    "motion": {
+      "state-change": {
+        "duration": 200,
+        "easing": "cubic-bezier(.2,.8,.2,1)",
+        "use": "Hover, press and focus feedback on controls."
+      },
+      "surface-enter": {
+        "duration": 320,
+        "easing": "cubic-bezier(.3,1.4,.5,1)",
+        "use": "Menus, popovers and panels appearing."
+      },
+      "entrance": {
+        "duration": 800,
+        "easing": "cubic-bezier(.2,.8,.2,1)",
+        "use": "A heading or block arriving once, as the hero's copy does."
+      }
+    },
+    "rules": [
+      "Headlines are red DM Serif Display, centred, with one italic line; body copy stays ink.",
+      "Amounts and card numbers use tabular figures; currency gains are green (#1a8f4c), the only other colour."
+    ]
+  }
 }
