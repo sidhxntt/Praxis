@@ -226,14 +226,17 @@ for (let n = 0; n < proRandom; n += 1) {
 for (const stack of ["python-django", "go-gin"]) {
   for (const set of proSets) {
     const requested = [...new Set(Array.isArray(set) ? set : set.capabilities)];
+    // Terraform can be implied (edge protection, database resilience, disaster
+    // recovery), and the CLI then asks for a cloud, so check the resolved set.
+    const resolved = resolveProCapabilities(requested);
     const cloud = Array.isArray(set)
-      ? requested.includes("terraform") ? ["aws", "azure", "gcp"][Math.floor(random() * 3)] : undefined
+      ? resolved.includes("terraform") ? ["aws", "azure", "gcp"][Math.floor(random() * 3)] : undefined
       : set.cloud;
     const input = {
       schemaVersion: 2,
       name: `pro-${index++}`,
       projectType: "pro-backend",
-      pro: { stack, requestedCapabilities: requested, resolvedCapabilities: resolveProCapabilities(requested), cloud },
+      pro: { stack, requestedCapabilities: requested, resolvedCapabilities: resolved, cloud },
       installDependencies: false,
       initializeGit: false,
     };
