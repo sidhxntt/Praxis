@@ -1,0 +1,15 @@
+{
+  "name": "praxis",
+  "description": "Praxis plugins for Claude Code",
+  "owner": {
+    "name": "Praxis",
+    "url": "https://github.com/sidhxntt/Praxis"
+  },
+  "plugins": [
+    {
+      "name": "praxiflow",
+      "source": "./plugin",
+      "description": "Create new web and backend projects with Praxis from a plain description."
+    }
+  ]
+}

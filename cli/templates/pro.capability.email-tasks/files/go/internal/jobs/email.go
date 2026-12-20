@@ -57,13 +57,20 @@ func HandleEmail(ctx context.Context, task *asynq.Task) error {
 	}
 	message.Subject(payload.Subject)
 	message.SetBodyString(mail.TypeTextPlain, payload.Body)
-	tlsPolicy := mail.NoTLS
+	// STARTTLS is used whenever the server offers it; SMTP_USE_TLS=true makes it mandatory.
+	tlsPolicy := mail.TLSOpportunistic
 	if environment("SMTP_USE_TLS", "false") == "true" {
 		tlsPolicy = mail.TLSMandatory
 	}
 	options := []mail.Option{mail.WithPort(port), mail.WithTLSPolicy(tlsPolicy)}
 	if username := os.Getenv("SMTP_USERNAME"); username != "" {
-		options = append(options, mail.WithUsername(username), mail.WithPassword(os.Getenv("SMTP_PASSWORD")))
+		// A username alone does not enable SMTP AUTH in go-mail. Auto-discovery picks the
+		// strongest mechanism the server offers and never sends PLAIN over an unencrypted link.
+		options = append(options,
+			mail.WithSMTPAuth(mail.SMTPAuthAutoDiscover),
+			mail.WithUsername(username),
+			mail.WithPassword(os.Getenv("SMTP_PASSWORD")),
+		)
 	}
 	client, err := mail.NewClient(environment("SMTP_HOST", "localhost"), options...)
 	if err != nil {

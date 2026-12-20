@@ -85,7 +85,7 @@ describe("bundled template matrix", () => {
     expect(JSON.parse(await readFile(path.join(output, "package.json"), "utf8")).scripts.build)
       .toContain("pnpm run build");
     expect(await readFile(path.join(output, "backend/src/server.ts"), "utf8"))
-      .toContain("clerkMiddleware");
+      .toContain("app.use(clerkAuth)");
     expect(await readFile(path.join(output, "backend/src/server.ts"), "utf8"))
       .toContain('app.get("/api/protected", requireAuth');
     expect(await readFile(path.join(output, "backend/prisma/schema.prisma"), "utf8"))

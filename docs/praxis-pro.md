@@ -75,6 +75,17 @@ Capabilities can contribute application code, service configuration, infrastruct
 - Nginx adds a Compose/Kubernetes proxy; autoscaling, high availability, and cloud secrets add Kubernetes HPA, replicas/zone spread/PodDisruptionBudget, and an ExternalSecret; edge protection (cloud WAF, `edge.tf`), database resilience (zone-redundant PostgreSQL with 35-day point-in-time recovery), and disaster recovery (`disaster-recovery.tf` plus `docs/disaster-recovery.md`) add Terraform resources;
 - compliance audit, seed data, load testing, and feature flags add explicit operational tools or APIs.
 
+### Runtime behaviour worth knowing
+
+- **Object storage** runs [Versity Gateway](https://github.com/versity/versitygw) (`versity/versitygw`, Apache-2.0), an S3-compatible server over a directory, in Compose (`object-storage`, `localhost:7070`) and as a Kubernetes StatefulSet. The bucket is a directory created before the gateway starts. Django signs presigned URLs with SigV4 and uses path-style addressing for a custom `S3_ENDPOINT`; Go uses path style too. Point `S3_ENDPOINT` at a managed bucket service for production data.
+- **Health**: readiness and startup return `503 {"status": "unavailable"}` when the database or cache check fails, on both stacks. Liveness stays `200`.
+- **Local Compose** publishes every port on `127.0.0.1` only, creates the Kafka topic before the API starts (`kafka-init`), and lets Prometheus reach Django as `api`. Nginx hides `/metrics` from public traffic.
+- **JWT**: Django issues tokens at `/api/v1/auth/token/`. Go has no user store, so it verifies, rotates (`/api/v1/auth/token/refresh`, single use even under concurrent requests) and revokes (`/api/v1/auth/token/revoke`) tokens that your login handler issues with `auth.IssuePair`. Outside development, the API refuses to start without a 32-character `JWT_SIGNING_KEY`.
+- **Social login** ends in a Django session (allauth, login started by `POST`) or, on Go, returns the provider identity. Go needs a 32-character `SESSION_SECRET` outside development and always generates its own OAuth `state`. Neither stack issues an API token after social login, because `social-auth` does not imply `jwt-auth`.
+- **Realtime** rooms are public broadcast channels. Django refuses a foreign `Origin` (`ALLOWED_HOSTS`), Go one outside `WEBSOCKET_ORIGINS`. Add an authorization check before accepting the socket for private rooms.
+- **Feature flags**: Django uses Waffle (database-managed). Go reads `FEATURE_FLAGS` (`name=true,other=false`) into an OpenFeature in-memory provider, which you can swap for a vendor provider.
+- **Observability**: Django serves `/metrics` and traces ASGI requests; Go records `http_requests_total` and `http_request_duration_seconds` by route template and reports handler panics to Sentry with sensitive headers removed.
+
 ## Honest boundary
 
 Praxis Pro produces a strong starting repository and executable operational wiring. It cannot prove that a generated application is production-ready for a particular organization. Users still own secret provisioning, cloud account policy, data classification, capacity planning, restore drills, penetration testing, and framework dependency maintenance.

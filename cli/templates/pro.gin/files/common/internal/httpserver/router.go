@@ -15,6 +15,8 @@ func New(log *slog.Logger, trustedProxies []string, checks ...Check) (*gin.Engin
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
 	router.Use(gin.Recovery(), requestContext(log))
+	// Middleware must be registered before routes: gin applies Use only to later routes.
+	// @praxis:middleware
 	// @praxis:routes
 	if err := router.SetTrustedProxies(trustedProxies); err != nil {
 		return nil, err

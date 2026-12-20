@@ -1,10 +1,10 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { chmod, writeFile } from "node:fs/promises";
 import { composeProject } from "../composer/compose";
 import { resolveModules } from "../config/resolver";
-import { toConfigRecord } from "../config/record";
+import { praxisVersion, toConfigRecord } from "../config/record";
+import { writeAgentDocs } from "../agentDocs";
 import { PackageManager, PraxisConfig, validateConfig } from "../config/schema";
 import { findExecutable, findGitRoot, TOOL_HINTS } from "./environment";
 import { SignalTarget, withStagingCleanup } from "./staging";
@@ -93,16 +93,20 @@ export async function generateProject(
 
   const templatesRoot =
     options.templatesRoot ?? path.resolve(__dirname, "../../templates");
+  const modules = resolveModules(config);
+  const version = options.praxisVersion ?? praxisVersion();
+  // The intent record and the agent files are written inside the composer's
+  // staging folder, so they are part of the same atomic rename as the project.
   await withStagingCleanup(
     destination,
-    () => composeProject(config, resolveModules(config), { templatesRoot, destination }),
+    () => composeProject(config, modules, {
+      templatesRoot,
+      destination,
+      record: toConfigRecord(config, version, modules),
+      beforePublish: (staging) =>
+        writeAgentDocs(staging, config, { templatesRoot, praxisVersion: version, modules }),
+    }),
     options.signals,
-  );
-  // The staging directory comes from mkdtemp, which creates it as 0700.
-  await chmod(destination, 0o755);
-  await writeFile(
-    path.join(destination, "praxis.config.json"),
-    `${JSON.stringify(toConfigRecord(config, options.praxisVersion), null, 2)}\n`,
   );
 
   const run = options.runCommand ?? runCommand;
@@ -116,7 +120,7 @@ export async function generateProject(
   return destination;
 }
 
-function resolveDestination(
+export function resolveDestination(
   config: PraxisConfig,
   cwd: string,
   outDir: string | undefined,

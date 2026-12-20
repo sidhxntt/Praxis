@@ -1,12 +1,22 @@
-import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { resolvePresetFile } from "./preset";
+import { isProCapability, resolveProCapabilities } from "./pro";
 import { praxisVersion, stripRunTimeKeys } from "./record";
-import { PraxisConfig, validateConfig } from "./schema";
+import { resolveModules } from "./resolver";
+import { CURRENT_SCHEMA_VERSION, PraxisConfig, validateConfig } from "./schema";
 
 export interface LoadedConfig {
   config: PraxisConfig;
   /** Things the person should know about the file, such as ignored keys. */
   notes: string[];
+}
+
+export interface ReadConfigOptions {
+  /**
+   * Applied to the resolved file before validation: the CLI lays the
+   * positional name and answer flags over the file here.
+   */
+  prepare?: (config: Record<string, unknown>) => Record<string, unknown>;
 }
 
 export async function loadConfigFile(filePath: string): Promise<PraxisConfig> {
@@ -21,15 +31,21 @@ export async function loadConfigFile(filePath: string): Promise<PraxisConfig> {
 export async function readConfigFile(
   filePath: string,
   runningVersion: string = praxisVersion(),
+  options: ReadConfigOptions = {},
 ): Promise<LoadedConfig> {
   const resolved = path.resolve(filePath);
   try {
-    const parsed = JSON.parse(await readFile(resolved, "utf8")) as unknown;
+    // Follows "extends", so a team preset and a per-service file load as one.
+    const { config: parsed } = await resolvePresetFile(resolved);
     const normalized = normalizeSchemaV1(parsed);
     if (!normalized || typeof normalized !== "object" || Array.isArray(normalized)) {
       return { config: validateConfig(normalized), notes: [] };
     }
-    const { config, ignored } = stripRunTimeKeys(normalized as Record<string, unknown>);
+    const stripped = stripRunTimeKeys(normalized as Record<string, unknown>);
+    const { ignored } = stripped;
+    const config = completePartialConfig(
+      options.prepare ? options.prepare(stripped.config) : stripped.config,
+    );
     const notes: string[] = [];
     for (const { key, value } of ignored) {
       if (value === false) {
@@ -45,11 +61,58 @@ export async function readConfigFile(
         `This configuration was written by Praxis ${validated.praxisVersion}; you are running ${runningVersion}. For an identical result run npx praxiflow@${validated.praxisVersion}.`,
       );
     }
+    if (validated.modules) {
+      const resolved = resolveModules(validated);
+      if (JSON.stringify(resolved) !== JSON.stringify(validated.modules)) {
+        const added = resolved.filter((id) => !validated.modules!.includes(id));
+        const removed = validated.modules.filter((id) => !resolved.includes(id));
+        const changes = [
+          added.length ? `adds ${added.join(", ")}` : "",
+          removed.length ? `drops ${removed.join(", ")}` : "",
+        ].filter(Boolean).join(" and ") || "orders them differently";
+        notes.push(
+          `The recorded modules differ from what Praxis ${runningVersion} resolves for these choices: it ${changes}. The project will be generated with the modules resolved now.`,
+        );
+      }
+    }
     return { config: validated, notes };
   } catch (error) {
-    const detail = error instanceof Error ? error.message : String(error);
-    throw new Error(`Unable to load configuration ${resolved}: ${detail}`);
+    // Keep the error's class (and its valid values) for machine-readable output.
+    if (error instanceof Error) {
+      error.message = `Unable to load configuration ${resolved}: ${error.message}`;
+      throw error;
+    }
+    throw new Error(`Unable to load configuration ${resolved}: ${String(error)}`);
   }
+}
+
+/**
+ * Fills what a partial (preset) file may leave out: the schema version, and
+ * the resolved Pro capabilities, which follow from the requested ones.
+ */
+export function completePartialConfig(
+  config: Record<string, unknown>,
+): Record<string, unknown> {
+  let completed = config;
+  if (completed.schemaVersion === undefined) {
+    completed = { ...completed, schemaVersion: CURRENT_SCHEMA_VERSION };
+  }
+  const pro = completed.pro;
+  if (
+    completed.projectType === "pro-backend" &&
+    pro && typeof pro === "object" && !Array.isArray(pro) &&
+    Array.isArray((pro as Record<string, unknown>).requestedCapabilities) &&
+    (pro as Record<string, unknown>).resolvedCapabilities === undefined
+  ) {
+    const requested = (pro as Record<string, unknown>).requestedCapabilities as unknown[];
+    if (requested.every(isProCapability)) {
+      completed = {
+        ...completed,
+        pro: { ...(pro as Record<string, unknown>), resolvedCapabilities: resolveProCapabilities(requested) },
+      };
+    }
+  }
+  return completed;
 }
 
 function normalizeSchemaV1(input: unknown): unknown {

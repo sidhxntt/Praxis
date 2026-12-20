@@ -28,6 +28,11 @@
       "find": "\t// @praxis:dependencies",
       "replace": "\tgithub.com/open-feature/go-sdk v1.18.0\n\t// @praxis:dependencies",
       "proStack": "go-gin", "capability": "feature-flags"
-    }
+    },
+    {"scope":"root","file":"cmd/api/main.go","find":"\t// @praxis:imports","replace":"\n\t\"example.com/{{projectName}}/internal/flags\"\n\t// @praxis:imports","proStack":"go-gin","capability":"feature-flags"},
+    {"scope":"root","file":"cmd/api/main.go","find":"\t// @praxis:startup","replace":"\tif err := flags.Configure(); err != nil {\n\t\tlog.Error(\"feature flag configuration failed\", \"error\", err)\n\t\tos.Exit(1)\n\t}\n\t// @praxis:startup","proStack":"go-gin","capability":"feature-flags"}
+  ],
+  "env": [
+    { "scope": "root", "keys": ["FEATURE_FLAGS="], "proStack": "go-gin", "capability": "feature-flags" }
   ]
 }

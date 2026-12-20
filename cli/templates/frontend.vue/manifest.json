@@ -26,13 +26,14 @@
         "preview": "vite preview",
         "lint": "eslint .",
         "test": "vitest run"
-      }
+      },
+      "allowBuilds": { "fsevents": false }
     },
     {
       "scope": "frontend",
       "language": "typescript",
       "devDependencies": {
-        "typescript": "^5.9.3",
+        "typescript": "5.9.3",
         "typescript-eslint": "8.75.0",
         "vue-tsc": "3.3.10"
       },

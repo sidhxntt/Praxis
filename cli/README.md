@@ -24,15 +24,77 @@ praxiflow                                   # interactive builder (needs a termi
 praxiflow my-app --quick                    # recommended defaults
 praxiflow --config praxis.config.json       # from a saved configuration
 praxiflow --config praxis.config.json --out ../my-app-2   # regenerate into a new folder
+praxiflow site --type frontend --framework astro          # no prompts; flags answer the questions
+praxiflow site --type frontend --dry-run --json           # what would be written, as JSON
+praxiflow options                           # every question, value and rule
+praxiflow propose "a booking site for my yoga studio"     # proposed configuration, explained
+praxiflow schema                            # JSON Schema of praxis.config.json
+praxiflow mcp                               # MCP server for AI agents
 praxiflow --version
 praxiflow help
 ```
 
-Options: `--quick`, `--config <file>` (or `--config=<file>`), `--out <dir>`, `--no-install`, `--no-git`, `-v/--version`, `-h/--help`. Without a terminal (CI, agents, pipes) use `--quick` with a project name or `--config`; both print plain text.
+Options: `--quick`, `--config <file>` (or `--config=<file>`), `--out <dir>`, `--no-install`, `--no-git`, `--dry-run`, `--json`, `-v/--version`, `-h/--help`.
+
+### Without prompts (CI, scripts and AI agents)
+
+Every builder question has a flag, so any project can be created without a terminal or a config file. A run with any of these flags asks nothing; questions it leaves out take the builder's defaults.
+
+```bash
+praxiflow shop --type fullstack --framework vite --database mongo --cache redis --deploy docker --pm pnpm
+praxiflow site --type frontend --framework next --ui quanta
+praxiflow orders --type pro --stack go-gin --capabilities recommended,kubernetes
+praxiflow infra --type pro --capabilities terraform --cloud gcp
+```
+
+| Flag | Values |
+| --- | --- |
+| `--type` | `fullstack`, `frontend`, `backend`, `pro` |
+| `--language` | `typescript`, `javascript` |
+| `--framework` | `next`, `vite`, `vue`, `astro`, `angular` |
+| `--styling` | `tailwind-shadcn` |
+| `--ui` | `starter` or a hero id (next and vite) |
+| `--backend` | `express` |
+| `--database` | `postgres`, `mongo`, `none` |
+| `--auth` | `self-hosted`, `clerk`, `supabase`, `none` |
+| `--cache` | `redis`, `memcached`, `none` |
+| `--deploy` | comma-separated `vercel`, `railway`, `render`, `docker`, or `none` |
+| `--package-manager`, `--pm` | `npm`, `pnpm`, `yarn`, `bun` |
+| `--stack` | `python-django`, `go-gin` |
+| `--capabilities` | comma-separated Pro capabilities, `recommended` or `none` |
+| `--cloud` | `aws`, `azure`, `gcp` (with Terraform) |
+
+`praxiflow options` lists every value with a plain description, the defaults and the combination rules (`--json` for machine-readable output). Flags also override `--quick` defaults and the values in a `--config` file. An unsupported value is rejected with the valid values, for example `--database value is unsupported: "sqlite". Valid values: postgres, mongo, none`.
+
+- `--json` prints one JSON document on stdout: the destination, the configuration record, the resolved modules, every file written, the commands run and the next steps. A failure prints `{"ok": false, "error": {"code", "message", ...}}` with the valid values for an unsupported value. Install and Git output go to stderr. With `--json` Praxis never prompts.
+- `--dry-run` resolves everything and lists the files a real run would write, without writing anything.
+- `praxiflow schema` prints the JSON Schema of `praxis.config.json`. The schema ships in the package at `schema/praxis.config.schema.json`, and every generated `praxis.config.json` points to it in `$schema`.
+- `praxiflow propose "<description>"` turns a plain description into a configuration and explains each choice in one line. It uses fixed keyword rules and no network.
+
+### Team presets
+
+A configuration file may extend others, so a team file sets the stack once and each service sets only its name:
+
+```json
+{ "extends": "../team.praxis.json", "name": "orders" }
+```
+
+Files named in `extends` (a path or a list, relative to the file) are read first; objects merge key by key and other values are replaced. A preset may leave out `schemaVersion` and Pro's `resolvedCapabilities`. `praxiflow orders --config team.praxis.json` also works with a preset that has no name.
+
+### MCP server and Claude Code plugin
+
+`praxiflow mcp` starts an MCP server on stdio with the tools `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project`. The [Claude Code plugin](https://github.com/sidhxntt/Praxis/tree/main/plugin) wires it up together with a skill that walks an agent through proposing, confirming, previewing and creating a project:
+
+```text
+/plugin marketplace add sidhxntt/Praxis
+/plugin install praxiflow@praxis
+```
 
 Before composing, Praxis checks that the tools it will run (`git`, the package manager, `pdm` or `go`) are installed. If an install step fails afterwards, the project is kept and the error prints the commands to finish. Inside an existing Git repository, `git init` is skipped.
 
-`praxis.config.json` records the project, not the run: it carries `schemaVersion` 3 and the `praxisVersion` that wrote it, and leaves out `--no-install` and `--no-git`.
+`praxis.config.json` records the project, not the run: it carries a `$schema` reference, `schemaVersion` 3, the `praxisVersion` that wrote it and the resolved `modules`, and leaves out `--no-install` and `--no-git`.
+
+Every generated project includes `AGENTS.md` (commands for the chosen package manager, the rules its CI enforces, the `@praxis:` anchors and the extension rules for its stack), `ARCHITECTURE.md`, and a one-line `CLAUDE.md` that points Claude Code at `AGENTS.md`. The README links them and shows how to regenerate with the same Praxis version.
 
 Generated backend projects include `.env.example`; copy it to `.env` and configure every required value before starting the backend. Every generated project includes a README, a `.gitignore` that keeps `.env`, dependencies and build output out of Git, and a `.gitattributes` that keeps line endings LF; every generated frontend includes its selected `DESIGN.md`.
 

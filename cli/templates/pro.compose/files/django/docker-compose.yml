@@ -1,5 +1,5 @@
 # Local development only: the credentials below (app/app) are fixed and ports are published
-# for convenience. Never deploy this file; production secrets come from your secret manager.
+# on 127.0.0.1 only. Never deploy this file; production secrets come from your secret manager.
 name: {{projectName}}
 services:
   api:
@@ -8,7 +8,8 @@ services:
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.development
       DJANGO_SECRET_KEY: local-development-only-secret-key
-      ALLOWED_HOSTS: localhost,127.0.0.1
+      # "api" is the in-network host name Prometheus and the blackbox probe use.
+      ALLOWED_HOSTS: localhost,127.0.0.1,api
       DATABASE_HOST: postgres
       DATABASE_NAME: app
       DATABASE_USER: app
@@ -16,7 +17,7 @@ services:
       DATABASE_PORT: "5432"
       # @praxis:api-environment
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       postgres:
         condition: service_healthy

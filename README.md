@@ -75,6 +75,7 @@ praxiflow --config praxis.config.json --out ../my-app-regenerated
 
 ```json
 {
+  "$schema": "https://unpkg.com/praxiflow@1.4.2/schema/praxis.config.schema.json",
   "schemaVersion": 3,
   "praxisVersion": "1.4.2",
   "name": "my-app",
@@ -92,13 +93,38 @@ praxiflow --config praxis.config.json --out ../my-app-regenerated
     "cache": "redis"
   },
   "deployment": ["docker"],
-  "packageManager": "npm"
+  "packageManager": "npm",
+  "modules": [
+    "base.workspace",
+    "frontend.next",
+    "styling.tailwind-shadcn",
+    "backend.express",
+    "database.postgres",
+    "auth.self-hosted",
+    "cache.redis",
+    "deployment.docker"
+  ]
 }
 ```
 
-Installing dependencies and running `git init` are per-run choices (`--no-install`, `--no-git`), so they are not part of the file. Files with `schemaVersion` 1 (Flow) or 2 (Pro) are still read.
+Installing dependencies and running `git init` are per-run choices (`--no-install`, `--no-git`), so they are not part of the file. Files with `schemaVersion` 1 (Flow) or 2 (Pro) are still read. `praxiflow schema` prints the JSON Schema the `$schema` key points to.
 
-The generated repository can retain the effective configuration for provenance. It is independent at runtime: Praxis is a generator, not an application dependency.
+A file can extend team presets, so the team sets the stack once and each service sets only its name: `{ "extends": "../team.praxis.json", "name": "orders" }`. Objects merge key by key and other values are replaced.
+
+## Without prompts, and from an AI agent
+
+Every question in the builder also has a flag (`--type`, `--framework`, `--database`, `--auth`, `--deploy`, `--stack`, `--capabilities`, and the rest; `praxiflow options` lists them), so a project can be created with no terminal and no config file. `--json` prints one machine-readable result or error, and `--dry-run` reports what would be written without writing it.
+
+```bash
+praxiflow shop --type fullstack --framework vite --database mongo --pm pnpm --json
+praxiflow propose "a booking site for my yoga studio where clients log in"
+```
+
+`praxiflow mcp` runs an MCP server with the tools `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project`. The Claude Code plugin in [`plugin/`](plugin/README.md) adds it with a skill that proposes a configuration from a plain description, explains each choice, previews the files and creates the project.
+
+`praxisVersion` and `modules` (the resolved module list) are provenance: they tie the file to the release that wrote it, and modules are always resolved again when the file is loaded. The generated repository is independent at runtime: Praxis is a generator, not an application dependency.
+
+Every generated repository also carries `AGENTS.md` (commands, the rules CI enforces, the `@praxis:` anchors, and the extension rules for its stack), a one-line `CLAUDE.md` that points Claude Code at it, and `ARCHITECTURE.md` (request flow, startup and shutdown order, configuration, and what each composed module contributed). Its README links both and prints `npx praxiflow@<version> --config praxis.config.json --out <dir>` for regenerating with the same version.
 
 ## Repository layout
 

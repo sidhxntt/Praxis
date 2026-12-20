@@ -67,6 +67,34 @@ Contributions merge `dependencies`, `devDependencies`, and `scripts` into the `p
 - A different value is a conflict when the earlier one came from another module or from the template's own `package.json`.
 - A module may refine its own earlier contribution. This is how one manifest states a language-specific variant after its common defaults, for example the Vue TypeScript `build` script.
 - A `package.json` in the scope that does not parse, or is not a JSON object, fails composition instead of being replaced.
+- Every version a Flow template writes is exact (`5.3.0`, never `^5.3.0`); `tests/generator/packageManagers.test.ts` fails on a range. The same Praxis version and the same `praxis.config.json` therefore always write the same dependency list, and the lockfile from the project's first install pins the transitive tree. The generated README says to commit it.
+- In a fullstack workspace each member `package.json` starts with `name` and `version` (`0.1.0`); Yarn 1 skips a workspace without a version.
+
+### Install policy: `overrides` and `allowBuilds`
+
+Two more fields describe the install, not one package:
+
+```json
+{
+  "scope": "backend",
+  "overrides": { "effect": "3.22.6" },
+  "allowBuilds": { "prisma": true, "@clerk/shared": false }
+}
+```
+
+- `overrides` forces an exact version (plain package names only) onto a transitive dependency.
+- `allowBuilds` says which dependencies may run install scripts (`true`) or must not (`false`).
+
+The composer merges them from every selected contribution, whatever its scope, and writes them once at the install root (the workspace root of a fullstack project), where the chosen package manager reads them:
+
+| Package manager | Overrides | Build scripts |
+| --- | --- | --- |
+| npm | `overrides` in `package.json` | `allowScripts` in `package.json` |
+| pnpm | `overrides` in `pnpm-workspace.yaml` | `allowBuilds` in `pnpm-workspace.yaml` (pnpm 11+), plus `onlyBuiltDependencies` / `ignoredBuiltDependencies` for pnpm 10 |
+| Yarn 1 | `resolutions` in `package.json` | nothing: Yarn 1 runs every script |
+| Bun | `overrides` in `package.json` | `trustedDependencies` (the `true` entries) |
+
+Two modules that disagree on one entry are a conflict, as are a range, a nested selector such as `prisma>effect`, or a template that already writes one of these fields. pnpm 11 and later fail an install with `ERR_PNPM_IGNORED_BUILDS` for any dependency script `allowBuilds` does not cover, so a module that adds such a dependency must add its entry. The root README gets a "Dependencies" section that explains the pins, the lockfile and these fields for the chosen package manager.
 
 ## Environment contributions
 

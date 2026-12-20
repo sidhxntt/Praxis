@@ -15,17 +15,33 @@ import {
 import { assertValidProjectName, nameTargetsFor } from "./name";
 import { REMOVED_UI_STYLES, unsupportedValue } from "./suggest";
 
-export type ProjectType = "frontend" | "backend" | "fullstack";
-export type Language = "typescript" | "javascript";
-export type FrontendFramework = "next" | "vite" | "vue" | "astro" | "angular";
+/*
+ * The allowed values for each question, in the order the builder offers them.
+ * Validation, the CLI flags, `praxiflow schema` and the MCP server all read
+ * these lists, so a value added here is accepted everywhere at once.
+ */
+export const PROJECT_TYPES = ["fullstack", "frontend", "backend"] as const;
+export const LANGUAGES = ["typescript", "javascript"] as const;
+export const FRONTEND_FRAMEWORKS = ["next", "vite", "vue", "astro", "angular"] as const;
+export const STYLINGS = ["tailwind-shadcn"] as const;
+export const BACKEND_FRAMEWORKS = ["express"] as const;
+export const DATABASES = ["postgres", "mongo", "none"] as const;
+export const AUTH_PROVIDERS = ["self-hosted", "clerk", "supabase", "none"] as const;
+export const CACHE_PROVIDERS = ["redis", "memcached", "none"] as const;
+export const DEPLOYMENT_TARGETS = ["vercel", "railway", "render", "docker"] as const;
+export const PACKAGE_MANAGERS = ["npm", "pnpm", "yarn", "bun"] as const;
+
+export type ProjectType = (typeof PROJECT_TYPES)[number];
+export type Language = (typeof LANGUAGES)[number];
+export type FrontendFramework = (typeof FRONTEND_FRAMEWORKS)[number];
 export type FrontendUi =
   | { mode: "starter" }
   | { mode: "template"; style: UiStyleId };
-export type Database = "postgres" | "mongo" | "none";
-export type AuthProvider = "self-hosted" | "clerk" | "supabase" | "none";
-export type CacheProvider = "redis" | "memcached" | "none";
-export type DeploymentTarget = "vercel" | "railway" | "render" | "docker";
-export type PackageManager = "npm" | "pnpm" | "yarn" | "bun";
+export type Database = (typeof DATABASES)[number];
+export type AuthProvider = (typeof AUTH_PROVIDERS)[number];
+export type CacheProvider = (typeof CACHE_PROVIDERS)[number];
+export type DeploymentTarget = (typeof DEPLOYMENT_TARGETS)[number];
+export type PackageManager = (typeof PACKAGE_MANAGERS)[number];
 
 /**
  * Schema version of the record Praxis writes today, for Flow and Pro alike.
@@ -51,6 +67,11 @@ interface RunTimeOptions {
   initializeGit?: boolean;
   /** Version of Praxis that wrote the record. */
   praxisVersion?: string;
+  /**
+   * Provenance: the modules that version resolved, in composition order.
+   * Written for information; the modules are always resolved again.
+   */
+  modules?: string[];
 }
 
 export interface LegacyPraxisConfig extends RunTimeOptions {
@@ -83,6 +104,7 @@ export interface ProPraxisConfig extends RunTimeOptions {
 export type PraxisConfig = LegacyPraxisConfig | ProPraxisConfig;
 
 const topLevelKeys = new Set([
+  "$schema",
   "schemaVersion",
   "name",
   "projectType",
@@ -94,6 +116,7 @@ const topLevelKeys = new Set([
   "installDependencies",
   "initializeGit",
   "praxisVersion",
+  "modules",
 ]);
 
 export function quickConfig(name: string): LegacyPraxisConfig {
@@ -133,7 +156,7 @@ export function validateConfig(input: unknown): PraxisConfig {
   }
   for (const key of Object.keys(value)) {
     if (!topLevelKeys.has(key)) {
-      throw new Error(`unknown configuration key "${key}"`);
+      throw unknownKey("", key, [...topLevelKeys]);
     }
   }
 
@@ -142,9 +165,8 @@ export function validateConfig(input: unknown): PraxisConfig {
   }
   assertValidProjectName(value.name, ["directory"]);
 
-  const projectTypes: ProjectType[] = ["frontend", "backend", "fullstack"];
-  if (!projectTypes.includes(value.projectType as ProjectType)) {
-    throw new Error("projectType must be frontend, backend, or fullstack");
+  if (!(PROJECT_TYPES as readonly unknown[]).includes(value.projectType)) {
+    throw unsupportedValue("projectType is unsupported", value.projectType, [...PROJECT_TYPES, "pro-backend"]);
   }
   const projectType = value.projectType as ProjectType;
 
@@ -161,34 +183,27 @@ export function validateConfig(input: unknown): PraxisConfig {
     throw new Error("backend configuration is not allowed");
   }
 
-  const languages: Language[] = ["typescript", "javascript"];
-  if (!languages.includes(value.language as Language)) {
-    throw new Error("language must be typescript or javascript");
+  if (!(LANGUAGES as readonly unknown[]).includes(value.language)) {
+    throw unsupportedValue("language must be typescript or javascript", value.language, LANGUAGES);
   }
 
   validateFrontend(value.frontend, value.language as Language);
   validateBackend(value.backend);
 
-  const deployments: DeploymentTarget[] = [
-    "vercel",
-    "railway",
-    "render",
-    "docker",
-  ];
+  const deployments: readonly unknown[] = DEPLOYMENT_TARGETS;
   if (!Array.isArray(value.deployment)) {
     throw new Error("deployment must be a list of targets");
   }
   const unsupportedTarget = value.deployment.find((item) => !deployments.includes(item));
   if (unsupportedTarget !== undefined) {
-    throw unsupportedValue("deployment contains an unsupported target", unsupportedTarget, deployments);
+    throw unsupportedValue("deployment contains an unsupported target", unsupportedTarget, DEPLOYMENT_TARGETS);
   }
   if (new Set(value.deployment).size !== value.deployment.length) {
     throw new Error("deployment targets must be unique");
   }
 
-  const packageManagers: PackageManager[] = ["npm", "pnpm", "yarn", "bun"];
-  if (!packageManagers.includes(value.packageManager as PackageManager)) {
-    throw unsupportedValue("packageManager is unsupported", value.packageManager, packageManagers);
+  if (!(PACKAGE_MANAGERS as readonly unknown[]).includes(value.packageManager)) {
+    throw unsupportedValue("packageManager is unsupported", value.packageManager, PACKAGE_MANAGERS);
   }
   validateCommonOptionalKeys(value);
   assertValidProjectName(value.name, nameTargetsFor({ projectType }));
@@ -198,6 +213,7 @@ export function validateConfig(input: unknown): PraxisConfig {
 
 function validateProConfig(value: Record<string, unknown>): ProPraxisConfig {
   const keys = new Set([
+    "$schema",
     "schemaVersion",
     "name",
     "projectType",
@@ -205,9 +221,10 @@ function validateProConfig(value: Record<string, unknown>): ProPraxisConfig {
     "installDependencies",
     "initializeGit",
     "praxisVersion",
+    "modules",
   ]);
   for (const key of Object.keys(value)) {
-    if (!keys.has(key)) throw new Error(`unknown configuration key "${key}"`);
+    if (!keys.has(key)) throw unknownKey("", key, [...keys]);
   }
   if (!(PRO_SCHEMA_VERSIONS as readonly unknown[]).includes(value.schemaVersion)) {
     throw schemaVersionError(
@@ -300,7 +317,7 @@ function schemaVersionError(
   return new Error(`${prefix}; got ${JSON.stringify(version) ?? "nothing"}`);
 }
 
-/** Run-time flags and praxisVersion are optional; when present they must be well formed. */
+/** Run-time flags, praxisVersion and modules are optional; when present they must be well formed. */
 function validateCommonOptionalKeys(value: Record<string, unknown>): void {
   for (const key of RUN_TIME_KEYS) {
     if (value[key] !== undefined && typeof value[key] !== "boolean") {
@@ -314,6 +331,13 @@ function validateCommonOptionalKeys(value: Record<string, unknown>): void {
   ) {
     throw new Error("praxisVersion must be a version string such as 1.5.0");
   }
+  if (
+    value.modules !== undefined &&
+    (!Array.isArray(value.modules) ||
+      value.modules.some((item) => typeof item !== "string" || !/^[a-z0-9][a-z0-9.-]*$/.test(item)))
+  ) {
+    throw new Error("modules must be a list of Praxis module ids such as \"backend.express\"");
+  }
 }
 
 function validateFrontend(value: unknown, language: Language): void {
@@ -323,22 +347,15 @@ function validateFrontend(value: unknown, language: Language): void {
   }
   const frontend = value as Record<string, unknown>;
   assertKnownKeys(frontend, ["framework", "styling", "ui"], "frontend");
-  const frameworks: FrontendFramework[] = [
-    "next",
-    "vite",
-    "vue",
-    "astro",
-    "angular",
-  ];
-  if (!frameworks.includes(frontend.framework as FrontendFramework)) {
+  if (!(FRONTEND_FRAMEWORKS as readonly unknown[]).includes(frontend.framework)) {
     throw unsupportedValue(
       "frontend framework must be next, vite, vue, astro, or angular",
       frontend.framework,
-      frameworks,
+      FRONTEND_FRAMEWORKS,
     );
   }
-  if (frontend.styling !== "tailwind-shadcn") {
-    throw new Error("frontend styling must be tailwind-shadcn");
+  if (!(STYLINGS as readonly unknown[]).includes(frontend.styling)) {
+    throw unsupportedValue("frontend styling must be tailwind-shadcn", frontend.styling, STYLINGS);
   }
   if (frontend.framework === "angular" && language !== "typescript") {
     throw new Error("Angular templates require TypeScript");
@@ -376,7 +393,7 @@ function validateFrontendUi(value: unknown): void {
     }
     return;
   }
-  throw new Error("frontend UI mode must be starter or template");
+  throw unsupportedValue("frontend UI mode must be starter or template", ui.mode, ["starter", "template"]);
 }
 
 function validateBackend(value: unknown): void {
@@ -390,20 +407,17 @@ function validateBackend(value: unknown): void {
     ["framework", "database", "auth", "cache"],
     "backend",
   );
-  if (backend.framework !== "express") {
-    throw new Error("backend framework must be express");
+  if (!(BACKEND_FRAMEWORKS as readonly unknown[]).includes(backend.framework)) {
+    throw unsupportedValue("backend framework must be express", backend.framework, BACKEND_FRAMEWORKS);
   }
-  const databases: Database[] = ["postgres", "mongo", "none"];
-  if (!databases.includes(backend.database as Database)) {
-    throw unsupportedValue("backend database is unsupported", backend.database, databases);
+  if (!(DATABASES as readonly unknown[]).includes(backend.database)) {
+    throw unsupportedValue("backend database is unsupported", backend.database, DATABASES);
   }
-  const auths: AuthProvider[] = ["self-hosted", "clerk", "supabase", "none"];
-  if (!auths.includes(backend.auth as AuthProvider)) {
-    throw unsupportedValue("backend auth is unsupported", backend.auth, auths);
+  if (!(AUTH_PROVIDERS as readonly unknown[]).includes(backend.auth)) {
+    throw unsupportedValue("backend auth is unsupported", backend.auth, AUTH_PROVIDERS);
   }
-  const caches: CacheProvider[] = ["redis", "memcached", "none"];
-  if (!caches.includes(backend.cache as CacheProvider)) {
-    throw unsupportedValue("backend cache is unsupported", backend.cache, caches);
+  if (!(CACHE_PROVIDERS as readonly unknown[]).includes(backend.cache)) {
+    throw unsupportedValue("backend cache is unsupported", backend.cache, CACHE_PROVIDERS);
   }
 }
 
@@ -414,7 +428,15 @@ function assertKnownKeys(
 ): void {
   for (const key of Object.keys(value)) {
     if (!allowed.includes(key)) {
-      throw new Error(`unknown ${section} configuration key "${key}"`);
+      throw unknownKey(`${section} `, key, allowed);
     }
   }
+}
+
+/** `unknown <section>configuration key "x". Did you mean "y"? Valid keys: ...` */
+function unknownKey(section: string, key: string, allowed: readonly string[]): Error {
+  const error = unsupportedValue(`unknown ${section}configuration key`, key, allowed);
+  const hint = error.suggestion ? ` Did you mean "${error.suggestion}"?` : "";
+  error.message = `unknown ${section}configuration key "${key}".${hint} Valid keys: ${allowed.join(", ")}`;
+  return error;
 }

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "praxiflow": {
+      "command": "npx",
+      "args": ["-y", "praxiflow@latest", "mcp"]
+    }
+  }
+}
