@@ -477,9 +477,11 @@ async function select<T extends string>(
   message: string,
   options: Array<[T, string]>,
 ): Promise<T> {
-  const result = await p.select({
+  const result = await p.select<T>({
     message,
-    options: options.map(([value, label]) => ({ value, label })),
+    // @clack/prompts types each option with a conditional type that
+    // TypeScript cannot resolve for a generic T, so the cast is needed.
+    options: options.map(([value, label]) => ({ value, label })) as never,
   });
   return cancelled(result) as T;
 }
