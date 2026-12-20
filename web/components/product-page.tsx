@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import PraxisHero from "./PraxisHero";
+import { HeroFilm } from "./hero-film";
 import { SiteNav } from "./navbar";
 import { StackStrip } from "./logos-cloud";
 import { Features } from "./features";
@@ -56,7 +57,9 @@ export function ProductPage({ product }: { product: ProductKey }) {
         deep={c.deep}
         shade={c.shade}
         halo={c.halo}
-      />
+      >
+        <HeroFilm src={p.film.src} poster={p.film.poster} title={p.film.title} duration={p.film.duration} />
+      </PraxisHero>
       <main>
         <StackStrip product={product} />
         <Features product={product} />

@@ -32,7 +32,7 @@
  * visitor interacts, when `sound` is false, and when <html data-cd-mute="1">.
  */
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 
 type Link = { label: string; href: string };
 
@@ -82,6 +82,8 @@ type Props = {
   softwareGL?: boolean;
   /** false: no glass ball (and no WebGL scene); the headline sits centred on the ground with its pool of light. */
   ball?: boolean;
+  /** Extra layers placed inside the hero (above the stage, below the nav), e.g. a film thumbnail. */
+  children?: ReactNode;
 };
 
 const GRAIN = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='200' height='200' filter='url(%23n)'/></svg>";
@@ -330,6 +332,7 @@ export default function PraxisHero({
   grain = GRAIN,
   softwareGL = true,
   ball = true,
+  children,
 }: Props) {
   const rootRef = useRef<HTMLElement | null>(null);
   const cvRef = useRef<HTMLCanvasElement | null>(null);
@@ -758,6 +761,8 @@ export default function PraxisHero({
           </p>
         </div>
       </div>
+
+      {children}
 
       <footer className="pxh-foot">
         <span className="pxh-stat">
