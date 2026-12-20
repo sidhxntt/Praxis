@@ -146,7 +146,7 @@ function assertCommandExists(project: string, config: PraxisConfig, raw: string)
   if ((match = /^(?:cd (\S+) && )?(npm|pnpm|yarn|bun) run (\S+)$/.exec(command))) {
     expect(match[2], raw).toBe(pm);
     expect(Object.keys(scriptsOf(project, match[1] ?? "")), raw).toContain(match[3]);
-  } else if ((match = /^(npm|pnpm|yarn|bun) install$/.exec(command))) {
+  } else if ((match = /^(npm|pnpm|yarn|bun) (?:install|ci)(?: --frozen-lockfile)?$/.exec(command))) {
     expect(match[1], raw).toBe(pm);
     expect(existsSync(path.join(project, "package.json")), raw).toBe(true);
   } else if ((match = /^cp (\S+) (\S+)$/.exec(command))) {
