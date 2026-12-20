@@ -1,0 +1,224 @@
+%YAML 1.2
+---
+# A description that uses most of what OpenAPI tools write.
+openapi: "3.1.0"
+info:
+  title: Orders API
+  version: 2.0.0
+  description: |
+    Orders and their items.
+
+    Second paragraph with a colon: here.
+servers:
+  - url: https://api.example.com/v2
+    description: production
+tags: [orders, 'health checks']
+paths:
+  /health/live:
+    get:
+      operationId: healthLive
+      summary: >-
+        Liveness
+        probe
+      responses:
+        "200":
+          description: alive
+          content:
+            application/json:
+              schema: { type: object, properties: { status: { type: string, enum: [ok] } }, required: [status] }
+  /orders:
+    get:
+      operationId: list-orders
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/OrderStatus"
+        - name: limit
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1}
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: A page of orders
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Order'
+                  next:
+                    type: [string, "null"]
+    post:
+      operationId: createOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewOrder"
+      responses:
+        "201":
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "422":
+          $ref: "#/components/responses/Invalid"
+  /orders/{orderId}:
+    parameters:
+      - name: orderId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getOrder
+      responses:
+        "200":
+          description: one order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+    delete:
+      operationId: delete   # a reserved word
+      deprecated: true
+      responses:
+        "204":
+          description: deleted
+  /sessions:
+    post:
+      operationId: createSession
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Session"
+      responses:
+        "200":
+          description: signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+  /orders/{orderId}/receipt:
+    get:
+      responses:
+        "200":
+          description: receipt
+          content:
+            text/plain:
+              schema:
+                type: string
+components:
+  parameters:
+    RequestId:
+      name: X-Request-Id
+      in: header
+      schema:
+        type: string
+  responses:
+    Invalid:
+      description: Validation failed
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    OrderStatus:
+      type: string
+      enum:
+        - pending
+        - paid
+        - "shipped"
+    Money:
+      type: object
+      required: [amount, currency]
+      properties:
+        amount:
+          type: integer
+          description: Minor units, e.g. cents.
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+    NewOrder:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/Item'
+        note:
+          type: string
+          nullable: true
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
+    Order:
+      allOf:
+        - $ref: '#/components/schemas/NewOrder'
+        - type: object
+          required: [id, status, total]
+          properties:
+            id:
+              type: string
+              readOnly: true
+            status:
+              $ref: '#/components/schemas/OrderStatus'
+            total:
+              $ref: '#/components/schemas/Money'
+            "created-at":
+              type: string
+              format: date-time
+    Item:
+      type: object
+      required: [sku, quantity]
+      properties:
+        sku: {type: string}
+        quantity: {type: integer, minimum: 1}
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/Item'
+    Problem:
+      type: object
+      properties:
+        title:
+          type: string
+        detail:
+          type: string
+      additionalProperties: true
+    Session:
+      type: object
+      required: [username, password, token]
+      properties:
+        username:
+          type: string
+          writeOnly: true
+        password:
+          type: string
+          writeOnly: true
+        token:
+          type: string
+          readOnly: true
+    Payment:
+      oneOf:
+        - type: object
+          properties: {kind: {const: card}, last4: {type: string}}
+        - type: object
+          properties: {kind: {const: bank}, iban: {type: string}}
+...
