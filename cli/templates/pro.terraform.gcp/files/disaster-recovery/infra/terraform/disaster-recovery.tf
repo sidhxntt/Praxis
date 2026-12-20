@@ -27,6 +27,23 @@ resource "google_sql_database_instance" "dr" {
       ipv4_enabled                                  = false
       private_network                               = google_compute_network.this.id
       enable_private_path_for_google_cloud_services = true
+      ssl_mode                                      = "ENCRYPTED_ONLY"
+    }
+    database_flags {
+      name  = "log_checkpoints"
+      value = "on"
+    }
+    database_flags {
+      name  = "log_connections"
+      value = "on"
+    }
+    database_flags {
+      name  = "log_disconnections"
+      value = "on"
+    }
+    database_flags {
+      name  = "log_lock_waits"
+      value = "on"
     }
     user_labels = local.labels
   }

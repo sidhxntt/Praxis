@@ -56,7 +56,7 @@ describe("Django Pro core", () => {
     expect(compose).toContain("pg_isready");
 
     const dockerfile = await readFile(path.join(destination, "Dockerfile"), "utf8");
-    expect(dockerfile).toContain("USER app");
+    expect(dockerfile).toContain("USER 10001:10001");
     expect(dockerfile).toContain("gunicorn");
 
     expect(await readFile(path.join(destination, ".env.example"), "utf8"))

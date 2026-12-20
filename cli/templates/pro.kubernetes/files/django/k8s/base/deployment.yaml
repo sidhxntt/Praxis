@@ -25,6 +25,9 @@ spec:
       terminationGracePeriodSeconds: 45
       securityContext:
         runAsNonRoot: true
+        # The image's numeric "app" user (see Dockerfile), so the kubelet can verify it is not root.
+        runAsUser: 10001
+        runAsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
       initContainers:
@@ -46,6 +49,9 @@ spec:
                   name: praxis-secrets
                   key: database-password
             # @praxis:init-env
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: "1", memory: 512Mi }
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

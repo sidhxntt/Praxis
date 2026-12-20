@@ -38,6 +38,7 @@ spec:
           args: ["--config.file=/etc/blackbox/config.yml"]
           ports: [{ name: http, containerPort: 9115 }]
           readinessProbe: { httpGet: { path: /-/healthy, port: http } }
+          livenessProbe: { httpGet: { path: /-/healthy, port: http }, periodSeconds: 20 }
           resources:
             requests: { cpu: 25m, memory: 32Mi }
             limits: { cpu: 200m, memory: 128Mi }

@@ -44,6 +44,10 @@ resource "google_container_cluster" "this" {
   enable_intranode_visibility = true
   release_channel { channel = "STABLE" }
   workload_identity_config { workload_pool = "${var.project_id}.svc.id.goog" }
+  # Authenticate with Google identities only; no long-lived client certificate.
+  master_auth {
+    client_certificate_config { issue_client_certificate = false }
+  }
   ip_allocation_policy {
     cluster_secondary_range_name  = "pods"
     services_secondary_range_name = "services"
@@ -128,6 +132,25 @@ resource "google_sql_database_instance" "this" {
       ipv4_enabled                                  = false
       private_network                               = google_compute_network.this.id
       enable_private_path_for_google_cloud_services = true
+      # Clients connect with sslmode=prefer (the default) or stricter; plaintext is refused.
+      ssl_mode = "ENCRYPTED_ONLY"
+    }
+    # Connection, lock and checkpoint logging for incident review (Checkov CKV_GCP_51..54).
+    database_flags {
+      name  = "log_checkpoints"
+      value = "on"
+    }
+    database_flags {
+      name  = "log_connections"
+      value = "on"
+    }
+    database_flags {
+      name  = "log_disconnections"
+      value = "on"
+    }
+    database_flags {
+      name  = "log_lock_waits"
+      value = "on"
     }
     insights_config {
       query_insights_enabled  = true

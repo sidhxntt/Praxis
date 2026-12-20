@@ -18,12 +18,13 @@ resource "azurerm_redis_cache" "this" {
 }
 
 resource "azurerm_storage_account" "cache" {
-  name                          = substr("${replace(local.name, "-", "")}cache", 0, 24)
-  resource_group_name           = azurerm_resource_group.this.name
-  location                      = azurerm_resource_group.this.location
-  account_tier                  = "Standard"
-  account_replication_type      = "ZRS"
-  min_tls_version               = "TLS1_2"
-  public_network_access_enabled = false
-  tags                          = local.tags
+  name                            = substr("${replace(local.name, "-", "")}cache", 0, 24)
+  resource_group_name             = azurerm_resource_group.this.name
+  location                        = azurerm_resource_group.this.location
+  account_tier                    = "Standard"
+  account_replication_type        = "ZRS"
+  min_tls_version                 = "TLS1_2"
+  public_network_access_enabled   = false
+  allow_nested_items_to_be_public = false
+  tags                            = local.tags
 }
