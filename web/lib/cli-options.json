@@ -1,0 +1,801 @@
+{
+  "questions": [
+    {
+      "key": "type",
+      "flag": "--type",
+      "configPath": "projectType",
+      "question": "Project type",
+      "appliesTo": [
+        "fullstack",
+        "frontend",
+        "backend",
+        "pro"
+      ],
+      "multiple": false,
+      "default": "fullstack",
+      "values": [
+        {
+          "value": "fullstack",
+          "label": "Fullstack",
+          "description": "A web frontend and an Express API in one workspace."
+        },
+        {
+          "value": "frontend",
+          "label": "Frontend",
+          "description": "A website or web app with no server of its own."
+        },
+        {
+          "value": "backend",
+          "label": "Backend",
+          "description": "An Express API with no frontend."
+        },
+        {
+          "value": "pro",
+          "label": "Production Backend (Pro)",
+          "description": "A Django or Go API with production wiring: Docker Compose, CI, and optional Kubernetes and Terraform. Written as projectType \"pro-backend\"."
+        }
+      ]
+    },
+    {
+      "key": "language",
+      "flag": "--language",
+      "configPath": "language",
+      "question": "Language",
+      "appliesTo": [
+        "fullstack",
+        "frontend",
+        "backend"
+      ],
+      "multiple": false,
+      "default": "typescript",
+      "values": [
+        {
+          "value": "typescript",
+          "label": "TypeScript",
+          "description": "Typed JavaScript; catches mistakes before the code runs. Required by Angular."
+        },
+        {
+          "value": "javascript",
+          "label": "JavaScript",
+          "description": "Plain JavaScript, no type checking."
+        }
+      ]
+    },
+    {
+      "key": "framework",
+      "flag": "--framework",
+      "configPath": "frontend.framework",
+      "question": "Frontend framework",
+      "appliesTo": [
+        "fullstack",
+        "frontend"
+      ],
+      "multiple": false,
+      "default": "next",
+      "values": [
+        {
+          "value": "next",
+          "label": "Next.js",
+          "description": "React with routing and server rendering; the widest-used choice. Supports the landing-page heroes."
+        },
+        {
+          "value": "vite",
+          "label": "Vite (React)",
+          "description": "A fast single-page React app. Supports the landing-page heroes."
+        },
+        {
+          "value": "vue",
+          "label": "Vue",
+          "description": "Vue 3 single-page app."
+        },
+        {
+          "value": "astro",
+          "label": "Astro",
+          "description": "Content-first sites such as blogs and docs; ships little JavaScript."
+        },
+        {
+          "value": "angular",
+          "label": "Angular",
+          "description": "Google's batteries-included framework; TypeScript only."
+        }
+      ]
+    },
+    {
+      "key": "styling",
+      "flag": "--styling",
+      "configPath": "frontend.styling",
+      "question": "Styling",
+      "appliesTo": [
+        "fullstack",
+        "frontend"
+      ],
+      "multiple": false,
+      "default": "tailwind-shadcn",
+      "values": [
+        {
+          "value": "tailwind-shadcn",
+          "label": "Tailwind + shadcn/ui",
+          "description": "Utility CSS with copy-in components."
+        }
+      ]
+    },
+    {
+      "key": "ui",
+      "flag": "--ui",
+      "configPath": "frontend.ui",
+      "question": "Landing page template",
+      "appliesTo": [
+        "fullstack",
+        "frontend"
+      ],
+      "multiple": false,
+      "default": "starter",
+      "values": [
+        {
+          "value": "starter",
+          "label": "Starter",
+          "description": "A plain Tailwind + shadcn starter page."
+        },
+        {
+          "value": "alpina",
+          "label": "Alpina",
+          "description": "A night train crossing a stone viaduct at sunrise, alive like footage: the train runs car by car while mist and light move through the valley. (mixed; travel, cinematic, photographic; next or vite only)"
+        },
+        {
+          "value": "apogee",
+          "label": "Apogee",
+          "description": "A weekly letter about the night sky: one living photograph of a tidal flat at dusk with a ringed planet half-set behind the horizon. (dark; newsletter, cinematic, photographic; next or vite only)"
+        },
+        {
+          "value": "commons",
+          "label": "Commons",
+          "description": "A guide to a city's parks drawn as a lawn seen from above, a grainy flat illustration where the afternoon carries on by itself. (light; guide, illustrated, calm; next or vite only)"
+        },
+        {
+          "value": "farsight",
+          "label": "Farsight",
+          "description": "A magazine of places seen from far away: seven aerial photographs turn on a ring in real 3D under a thin serif headline. (dark; editorial, photographic, 3d; next or vite only)"
+        },
+        {
+          "value": "furrow",
+          "label": "Furrow",
+          "description": "Field intelligence for growers: a huge aerial photograph of fields with a survey grid, live sensors and a sweep of light across the farm. (light; agritech, data, photographic; next or vite only)"
+        },
+        {
+          "value": "hana",
+          "label": "Hana",
+          "description": "A speaker and advisor's site: a calm portrait on mint paper behind a pane of reeded glass rendered as live refraction. (light; personal, editorial, portrait; next or vite only)"
+        },
+        {
+          "value": "juno",
+          "label": "Juno",
+          "description": "A designer's portfolio as a page of her notebook, with polaroids and notes stuck on lined paper that visitors can pick up. (light; portfolio, playful, tactile; next or vite only)"
+        },
+        {
+          "value": "leo",
+          "label": "Leo",
+          "description": "A film photographer's portfolio: an enormous red greeting and a black-and-white cut-out who turns his head to follow the pointer. (light; portfolio, playful, photographic; next or vite only)"
+        },
+        {
+          "value": "limelight",
+          "label": "Limelight",
+          "description": "A brand studio on a yellow halftone ground: a black silhouette before a giant word, with a moving light revealing the colour photograph. (light; agency, bold, colorful; next or vite only)"
+        },
+        {
+          "value": "nocturne",
+          "label": "Nocturne",
+          "description": "A streaming service whose film is already playing: one picture fills the page and moves like a dolly shot under a floating interface. (dark; streaming, cinematic, photographic; next or vite only)"
+        },
+        {
+          "value": "ora",
+          "label": "Ora",
+          "description": "An AI voice receptionist on electric blue, with a glossy glass ball drifting across the headline and bending the words like a real lens. (dark; ai, saas, bold; next or vite only)"
+        },
+        {
+          "value": "quanta",
+          "label": "Quanta",
+          "description": "A fast reasoning model launch: a ring of light made of thousands of particles orbits a live console, all drawn in code. (dark; ai, developer, technical; next or vite only)"
+        },
+        {
+          "value": "ritaglio",
+          "label": "Ritaglio",
+          "description": "A paper-cut animation studio on black: two huge words beside a cut-paper swimming pool whose pieces move in stop-motion and can be picked up. (dark; studio, illustrated, playful; next or vite only)"
+        },
+        {
+          "value": "sayso",
+          "label": "Sayso",
+          "description": "A product that builds a small app from one spoken sentence: a red moulded device like a toy radio alone on warm paper. (light; ai, product, playful; next or vite only)"
+        },
+        {
+          "value": "slate",
+          "label": "Slate",
+          "description": "An architecture studio showing one house, its name set huge across the sky behind the roofline with a script word in front. (mixed; architecture, editorial, photographic; next or vite only)"
+        },
+        {
+          "value": "solene",
+          "label": "Solène",
+          "description": "A thermal bath house: one rounded, living photograph on a sage page, with a quiet statement and the name set large and thin along the bottom. (light; hospitality, calm, photographic; next or vite only)"
+        },
+        {
+          "value": "sora",
+          "label": "Sora",
+          "description": "A travel-money card floating over a 3D field of enamel tiles that swell red, hopping and flipping to pay while the receipt rolls through cities. (light; finance, 3d, bold; next or vite only)"
+        },
+        {
+          "value": "vesper",
+          "label": "Vesper",
+          "description": "A personal system that reads your day, shown as thirteen live tiles floating at three depths around a figure on a black stage. (mixed; product, data, 3d; next or vite only)"
+        }
+      ]
+    },
+    {
+      "key": "backend",
+      "flag": "--backend",
+      "configPath": "backend.framework",
+      "question": "Backend framework",
+      "appliesTo": [
+        "fullstack",
+        "backend"
+      ],
+      "multiple": false,
+      "default": "express",
+      "values": [
+        {
+          "value": "express",
+          "label": "Express",
+          "description": "A Node.js HTTP API."
+        }
+      ]
+    },
+    {
+      "key": "database",
+      "flag": "--database",
+      "configPath": "backend.database",
+      "question": "Database",
+      "appliesTo": [
+        "fullstack",
+        "backend"
+      ],
+      "multiple": false,
+      "default": "postgres",
+      "values": [
+        {
+          "value": "postgres",
+          "label": "PostgreSQL",
+          "description": "A relational database; the safe default for users, orders and anything with relations. Uses Prisma."
+        },
+        {
+          "value": "mongo",
+          "label": "MongoDB",
+          "description": "A document database for loosely structured data. Uses Prisma."
+        },
+        {
+          "value": "none",
+          "label": "None",
+          "description": "No database."
+        }
+      ]
+    },
+    {
+      "key": "auth",
+      "flag": "--auth",
+      "configPath": "backend.auth",
+      "question": "Authentication",
+      "appliesTo": [
+        "fullstack",
+        "backend"
+      ],
+      "multiple": false,
+      "default": "self-hosted when there is a database, otherwise none",
+      "values": [
+        {
+          "value": "self-hosted",
+          "label": "Self-hosted",
+          "description": "Email and password accounts stored in your database, with JWT tokens. Needs a database."
+        },
+        {
+          "value": "clerk",
+          "label": "Clerk",
+          "description": "Hosted sign-in from Clerk; needs a Clerk account."
+        },
+        {
+          "value": "supabase",
+          "label": "Supabase Auth",
+          "description": "Hosted sign-in from Supabase; needs a Supabase project."
+        },
+        {
+          "value": "none",
+          "label": "None",
+          "description": "No sign-in."
+        }
+      ]
+    },
+    {
+      "key": "cache",
+      "flag": "--cache",
+      "configPath": "backend.cache",
+      "question": "Cache",
+      "appliesTo": [
+        "fullstack",
+        "backend"
+      ],
+      "multiple": false,
+      "default": "none",
+      "values": [
+        {
+          "value": "redis",
+          "label": "Redis",
+          "description": "An in-memory cache for hot reads."
+        },
+        {
+          "value": "memcached",
+          "label": "Memcached",
+          "description": "A simple in-memory cache."
+        },
+        {
+          "value": "none",
+          "label": "None",
+          "description": "No cache."
+        }
+      ]
+    },
+    {
+      "key": "deploy",
+      "flag": "--deploy",
+      "configPath": "deployment",
+      "question": "Deployment targets",
+      "appliesTo": [
+        "fullstack",
+        "frontend",
+        "backend"
+      ],
+      "multiple": true,
+      "default": "none",
+      "values": [
+        {
+          "value": "vercel",
+          "label": "Vercel",
+          "description": "Hosts the frontend. Needs a frontend."
+        },
+        {
+          "value": "railway",
+          "label": "Railway",
+          "description": "Hosts the API. Needs a backend."
+        },
+        {
+          "value": "render",
+          "label": "Render",
+          "description": "Hosts the API. Needs a backend."
+        },
+        {
+          "value": "docker",
+          "label": "Docker",
+          "description": "Dockerfiles and a Compose file for any host."
+        },
+        {
+          "value": "none",
+          "label": "None",
+          "description": "No deployment files."
+        }
+      ]
+    },
+    {
+      "key": "packageManager",
+      "flag": "--package-manager",
+      "configPath": "packageManager",
+      "question": "Package manager",
+      "appliesTo": [
+        "fullstack",
+        "frontend",
+        "backend"
+      ],
+      "multiple": false,
+      "default": "npm",
+      "values": [
+        {
+          "value": "npm",
+          "label": "npm",
+          "description": "Ships with Node.js."
+        },
+        {
+          "value": "pnpm",
+          "label": "pnpm",
+          "description": "Fast and disk-efficient."
+        },
+        {
+          "value": "yarn",
+          "label": "Yarn",
+          "description": "Yarn package manager."
+        },
+        {
+          "value": "bun",
+          "label": "Bun",
+          "description": "The Bun runtime's package manager."
+        }
+      ]
+    },
+    {
+      "key": "stack",
+      "flag": "--stack",
+      "configPath": "pro.stack",
+      "question": "Backend stack",
+      "appliesTo": [
+        "pro"
+      ],
+      "multiple": false,
+      "default": "python-django",
+      "values": [
+        {
+          "value": "python-django",
+          "label": "Python + Django/DRF",
+          "description": "Django REST Framework; quick to build with and widely known."
+        },
+        {
+          "value": "go-gin",
+          "label": "Go + Gin",
+          "description": "A compiled Go API; small, fast images and low memory use."
+        }
+      ]
+    },
+    {
+      "key": "capabilities",
+      "flag": "--capabilities",
+      "configPath": "pro.requestedCapabilities",
+      "question": "Capabilities",
+      "appliesTo": [
+        "pro"
+      ],
+      "multiple": true,
+      "default": "recommended",
+      "values": [
+        {
+          "value": "jwt-auth",
+          "label": "JWT authentication",
+          "description": "Sign-up, login and token-protected endpoints."
+        },
+        {
+          "value": "social-auth",
+          "label": "Social authentication",
+          "description": "Sign in with Google, GitHub and other OAuth providers; adds JWT auth."
+        },
+        {
+          "value": "fine-grained-auth",
+          "label": "Fine-grained authorization",
+          "description": "Roles and per-object permissions; adds JWT auth."
+        },
+        {
+          "value": "redis-cache",
+          "label": "Redis caching",
+          "description": "A Redis cache for hot reads and rate limits."
+        },
+        {
+          "value": "background-jobs",
+          "label": "Background jobs",
+          "description": "A worker that runs slow work off the request path; adds Redis."
+        },
+        {
+          "value": "scheduled-jobs",
+          "label": "Scheduled jobs",
+          "description": "Cron-style recurring tasks; adds background jobs."
+        },
+        {
+          "value": "email-tasks",
+          "label": "Asynchronous email",
+          "description": "Send email from a background job; adds background jobs."
+        },
+        {
+          "value": "object-storage",
+          "label": "Object storage",
+          "description": "S3-compatible file and image uploads (Versity Gateway locally)."
+        },
+        {
+          "value": "search",
+          "label": "Elasticsearch search",
+          "description": "Full-text search backed by Elasticsearch."
+        },
+        {
+          "value": "realtime",
+          "label": "Realtime WebSockets",
+          "description": "Live updates over WebSockets; adds Redis."
+        },
+        {
+          "value": "kafka",
+          "label": "Kafka event streaming",
+          "description": "Publish and consume events through Kafka."
+        },
+        {
+          "value": "feature-flags",
+          "label": "Feature flags",
+          "description": "Turn features on and off without a deploy."
+        },
+        {
+          "value": "seed-data",
+          "label": "Development seed data",
+          "description": "A command that fills the database with sample data."
+        },
+        {
+          "value": "sentry",
+          "label": "Sentry error monitoring",
+          "description": "Report crashes and errors to Sentry."
+        },
+        {
+          "value": "prometheus",
+          "label": "Prometheus metrics",
+          "description": "A /metrics endpoint for Prometheus."
+        },
+        {
+          "value": "opentelemetry",
+          "label": "OpenTelemetry tracing",
+          "description": "Distributed traces through OpenTelemetry."
+        },
+        {
+          "value": "elk",
+          "label": "ELK log aggregation",
+          "description": "Logstash and Filebeat configuration for shipping logs to Elasticsearch and Kibana."
+        },
+        {
+          "value": "synthetic-monitoring",
+          "label": "Synthetic uptime checks",
+          "description": "Blackbox probes that check the API from outside; adds Prometheus."
+        },
+        {
+          "value": "load-testing",
+          "label": "Load testing",
+          "description": "Load-test scripts (Locust for Django, k6 for Go)."
+        },
+        {
+          "value": "compliance-audit",
+          "label": "Compliance audit controls",
+          "description": "An audit log of who changed what."
+        },
+        {
+          "value": "nginx",
+          "label": "Nginx reverse proxy",
+          "description": "Nginx in front of the API."
+        },
+        {
+          "value": "kubernetes",
+          "label": "Kubernetes",
+          "description": "Kubernetes manifests for the API and its services."
+        },
+        {
+          "value": "terraform",
+          "label": "Terraform managed cloud",
+          "description": "Terraform for a managed cluster and database; adds Kubernetes, autoscaling, high availability, cloud secrets, edge protection and database resilience. Needs a cloud."
+        },
+        {
+          "value": "autoscaling",
+          "label": "Autoscaling",
+          "description": "A HorizontalPodAutoscaler; adds Kubernetes."
+        },
+        {
+          "value": "high-availability",
+          "label": "High availability",
+          "description": "Replicas, zone spread and a disruption budget; adds Kubernetes."
+        },
+        {
+          "value": "edge-protection",
+          "label": "Edge protection",
+          "description": "Managed edge protection in the Terraform baseline; adds Terraform."
+        },
+        {
+          "value": "database-resilience",
+          "label": "Database resilience",
+          "description": "Managed database resilience settings in the Terraform baseline; adds Terraform."
+        },
+        {
+          "value": "disaster-recovery",
+          "label": "Multi-region disaster recovery",
+          "description": "Backup and image replication to a second region; adds Terraform."
+        },
+        {
+          "value": "cloud-secrets",
+          "label": "Cloud secrets",
+          "description": "Secrets from the cloud provider through External Secrets Operator; adds Kubernetes."
+        },
+        {
+          "value": "recommended",
+          "label": "Recommended",
+          "description": "The set the builder pre-ticks: redis-cache, background-jobs, sentry, prometheus, opentelemetry, nginx (plus autoscaling, high-availability and cloud-secrets with kubernetes or terraform)."
+        },
+        {
+          "value": "none",
+          "label": "None",
+          "description": "No capabilities; the core API only."
+        }
+      ]
+    },
+    {
+      "key": "cloud",
+      "flag": "--cloud",
+      "configPath": "pro.cloud",
+      "question": "Terraform cloud",
+      "appliesTo": [
+        "pro"
+      ],
+      "multiple": false,
+      "default": "none; required when terraform is selected",
+      "values": [
+        {
+          "value": "aws",
+          "label": "AWS",
+          "description": "Amazon Web Services."
+        },
+        {
+          "value": "azure",
+          "label": "Azure",
+          "description": "Microsoft Azure."
+        },
+        {
+          "value": "gcp",
+          "label": "GCP",
+          "description": "Google Cloud."
+        }
+      ]
+    }
+  ],
+  "rules": [
+    "Angular requires TypeScript.",
+    "Landing-page heroes (--ui <style>) require next or vite.",
+    "Self-hosted authentication requires a database.",
+    "Vercel requires a frontend (fullstack or frontend).",
+    "Railway and Render require a backend (fullstack or backend).",
+    "Terraform requires --cloud aws, azure or gcp; --cloud is only allowed with Terraform.",
+    "Some capabilities add others: see each capability's description. The added ones are written to pro.resolvedCapabilities.",
+    "The project name must be lowercase letters, digits and hyphens for most targets (npm, Docker Compose, Kubernetes); errors suggest a valid slug."
+  ],
+  "constraints": {
+    "typescriptOnlyFrameworks": [
+      "angular"
+    ],
+    "heroFrameworks": [
+      "next",
+      "vite"
+    ],
+    "authRequiresDatabase": [
+      "self-hosted"
+    ],
+    "deployRequires": {
+      "vercel": "frontend",
+      "railway": "backend",
+      "render": "backend"
+    },
+    "cloudRequiredBy": "terraform",
+    "capabilityImplications": {
+      "autoscaling": [
+        "kubernetes"
+      ],
+      "high-availability": [
+        "kubernetes"
+      ],
+      "cloud-secrets": [
+        "kubernetes"
+      ],
+      "edge-protection": [
+        "terraform"
+      ],
+      "database-resilience": [
+        "terraform"
+      ],
+      "disaster-recovery": [
+        "terraform"
+      ],
+      "fine-grained-auth": [
+        "jwt-auth"
+      ],
+      "background-jobs": [
+        "redis-cache"
+      ],
+      "scheduled-jobs": [
+        "background-jobs"
+      ],
+      "email-tasks": [
+        "background-jobs"
+      ],
+      "realtime": [
+        "redis-cache"
+      ],
+      "synthetic-monitoring": [
+        "prometheus"
+      ],
+      "terraform": [
+        "kubernetes",
+        "autoscaling",
+        "high-availability",
+        "edge-protection",
+        "database-resilience",
+        "cloud-secrets"
+      ]
+    },
+    "recommendedCapabilities": [
+      "redis-cache",
+      "background-jobs",
+      "sentry",
+      "prometheus",
+      "opentelemetry",
+      "nginx",
+      "autoscaling",
+      "high-availability",
+      "cloud-secrets"
+    ],
+    "clusterOnlyRecommended": [
+      "autoscaling",
+      "high-availability",
+      "cloud-secrets"
+    ]
+  },
+  "capabilityGroups": [
+    {
+      "id": "authentication",
+      "question": "Authentication and access",
+      "capabilities": [
+        "jwt-auth",
+        "social-auth",
+        "fine-grained-auth"
+      ]
+    },
+    {
+      "id": "application",
+      "question": "Application services",
+      "capabilities": [
+        "redis-cache",
+        "background-jobs",
+        "scheduled-jobs",
+        "email-tasks",
+        "object-storage",
+        "search",
+        "realtime",
+        "kafka",
+        "feature-flags",
+        "seed-data"
+      ]
+    },
+    {
+      "id": "observability",
+      "question": "Observability and operations",
+      "capabilities": [
+        "sentry",
+        "prometheus",
+        "opentelemetry",
+        "elk",
+        "synthetic-monitoring",
+        "load-testing",
+        "compliance-audit"
+      ]
+    },
+    {
+      "id": "deployment",
+      "question": "Deployment and reliability",
+      "capabilities": [
+        "nginx",
+        "kubernetes",
+        "terraform"
+      ]
+    },
+    {
+      "id": "cloud-reliability",
+      "question": "Cloud reliability",
+      "capabilities": [
+        "disaster-recovery"
+      ],
+      "offeredWhen": {
+        "selected": "terraform"
+      }
+    },
+    {
+      "id": "kubernetes-reliability",
+      "question": "Kubernetes reliability",
+      "capabilities": [
+        "autoscaling",
+        "high-availability",
+        "cloud-secrets"
+      ],
+      "offeredWhen": {
+        "selected": "kubernetes",
+        "notSelected": [
+          "terraform"
+        ]
+      }
+    }
+  ]
+}

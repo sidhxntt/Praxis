@@ -67,7 +67,7 @@ export const recommendedProCapabilities: ProCapability[] = [
  * manifests imply Kubernetes; capabilities realised as managed cloud infrastructure imply
  * Terraform. Terraform provisions the cluster and ships the edge and database baseline.
  */
-const implications: Partial<Record<ProCapability, ProCapability[]>> = {
+export const PRO_CAPABILITY_IMPLICATIONS: Readonly<Partial<Record<ProCapability, readonly ProCapability[]>>> = {
   autoscaling: ["kubernetes"],
   "high-availability": ["kubernetes"],
   "cloud-secrets": ["kubernetes"],
@@ -102,7 +102,7 @@ export function resolveProCapabilities(
     if (resolved.has(capability)) return;
     // Mark before recursing: implications can be mutual (terraform and edge-protection).
     resolved.add(capability);
-    for (const implied of implications[capability] ?? []) add(implied);
+    for (const implied of PRO_CAPABILITY_IMPLICATIONS[capability] ?? []) add(implied);
   };
   for (const capability of capabilities) add(capability);
   return proCapabilities.filter((capability) => resolved.has(capability));

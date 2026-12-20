@@ -40,7 +40,7 @@ export const seo = {
     title: "Praxis Pro — Production Django/DRF and Go/Gin backends, composed by capability",
     shortTitle: "Praxis Pro",
     description:
-      "Praxis Pro generates production backends in Django/DRF or Go/Gin from the capabilities you select: JWT and social auth, Redis, background jobs, search, Kafka, OpenTelemetry, Docker, Kubernetes and Terraform for AWS, Azure or GCP.",
+      "Praxis Pro, part of the free, MIT-licensed praxiflow CLI, generates production backends in Django/DRF or Go/Gin from the capabilities you select: JWT and social auth, Redis, background jobs, search, Kafka, OpenTelemetry, Docker, Kubernetes and Terraform for AWS, Azure or GCP.",
     keywords: [
       "Django REST framework boilerplate",
       "Go Gin boilerplate",

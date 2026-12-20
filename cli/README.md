@@ -1,8 +1,12 @@
 # Praxis Flow
 
-Praxis Flow is a composable CLI for generating native frontend, backend, full-stack, and production-backend projects. It includes five frontend frameworks, JavaScript and TypeScript support, a library of animated landing-page heroes for Next.js and Vite (React), Express projects, and Praxis Pro backends for Django/DRF or Go/Gin.
+Praxis Flow is a composable CLI for generating native frontend, backend, full-stack, and production-backend projects. It includes five frontend frameworks, JavaScript and TypeScript support, 18 animated landing-page heroes for Next.js and Vite (React), Express projects, and Praxis Pro backends for Django/DRF or Go/Gin with any of 29 capabilities.
+
+Praxis is free and MIT-licensed, Praxis Pro included: "Pro" means production, not a paid tier, and there is no licence key or account. The hero pictures carry a `NOTICE`: their licence is not yet confirmed.
 
 ## Install from npm
+
+The CLI needs Node.js 20 or newer. The JavaScript projects it writes need Node.js 22.12 or newer (Astro 22.23.4, Angular 22.22.3) because of their pinned frameworks and Vitest; Pro projects need `pdm` (Django) or `go` (Gin).
 
 Praxis Flow is public on npm and requires no registry configuration or authentication:
 
@@ -90,12 +94,29 @@ Files named in `extends` (a path or a list, relative to the file) are read first
 /plugin install praxiflow@praxis
 ```
 
+The MCP server and plugin need praxiflow 1.4.5 or later.
+
+### Praxis Pro capabilities
+
+`--type pro` builds a Django/DRF or Go/Gin API with Docker Compose, CI and Dependabot. Pick capabilities with `--capabilities` (`recommended`, `none`, or a list); some add others, and `pro.resolvedCapabilities` in `praxis.config.json` records the result. Autoscaling, high availability and cloud secrets add Kubernetes; edge protection, database resilience and multi-region disaster recovery add Terraform, which needs `--cloud aws|azure|gcp` and also adds Kubernetes. `praxiflow options` prints every capability and what it adds.
+
+### After day one
+
+Inside a generated project:
+
+```bash
+praxiflow add cache.redis       # add one module with the wiring create would write (add only adds)
+praxiflow doctor                # check the project against praxis.config.json; non-zero exit for CI
+praxiflow diff                  # show what changed relative to a fresh foundation
+praxiflow client openapi.yaml --out src/api   # typed TypeScript client, no network
+```
+
 Before composing, Praxis checks that the tools it will run (`git`, the package manager, `pdm` or `go`) are installed. If an install step fails afterwards, the project is kept and the error prints the commands to finish. Inside an existing Git repository, `git init` is skipped.
 
 `praxis.config.json` records the project, not the run: it carries a `$schema` reference, `schemaVersion` 3, the `praxisVersion` that wrote it and the resolved `modules`, and leaves out `--no-install` and `--no-git`.
 
 Every generated project includes `AGENTS.md` (commands for the chosen package manager, the rules its CI enforces, the `@praxis:` anchors and the extension rules for its stack), `ARCHITECTURE.md`, and a one-line `CLAUDE.md` that points Claude Code at `AGENTS.md`. The README links them and shows how to regenerate with the same Praxis version.
 
-Generated backend projects include `.env.example`; copy it to `.env` and configure every required value before starting the backend. Every generated project includes a README, a `.gitignore` that keeps `.env`, dependencies and build output out of Git, and a `.gitattributes` that keeps line endings LF; every generated frontend includes its selected `DESIGN.md`.
+Generated backend projects include `.env.example`; copy it to `.env` and configure every required value before starting the backend. Every generated project includes a README, a `.gitignore` that keeps `.env`, dependencies and build output out of Git, and a `.gitattributes` that keeps line endings LF; every generated frontend includes a `DESIGN.md` and a `theme.css` of design tokens, the selected hero's or the starter's.
 
 Full documentation is available in the [Praxis repository](https://github.com/sidhxntt/Praxis) and [GitHub Wiki](https://github.com/sidhxntt/Praxis/wiki).

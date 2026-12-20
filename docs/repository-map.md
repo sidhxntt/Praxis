@@ -5,10 +5,10 @@
 | Path | Owner and purpose | Published? |
 | --- | --- | --- |
 | `cli/` | Praxis Flow CLI, generator, manifests, UI artifacts, and tests | Public npm package `praxiflow` |
-| `web/` | Public Next.js product website | Vercel application |
+| `web/` | Public Next.js product website; its questionnaire reads `web/lib/cli-options.json` (`praxiflow options --json`) | Deployed separately, at praxissflow.netlify.app |
 | `docs/` | Human/agent documentation source and design records | Rendered to GitHub Wiki |
-| `scripts/` | Repository documentation tooling | Repository only |
-| `.github/workflows/` | CI, UI matrix, Flow output audit, Wiki publication | GitHub Actions |
+| `scripts/` | Documentation tooling, the website options export (`export-cli-options.mjs`) and the owner-run `register-lookalike-names.sh` | Repository only |
+| `.github/workflows/` | CI, UI matrix, Flow output audit, generated-project runtime, secret scan, npm publish (`publish-cli.yml`), releases, Wiki publication | GitHub Actions |
 | `package.json` | Private npm workspace and shared commands | Not published |
 
 ## CLI source map
@@ -40,7 +40,7 @@
 | `cli/src/agentDocs/` | Render `AGENTS.md`, `ARCHITECTURE.md` and `CLAUDE.md` into each generated project from its staged files and the manifests |
 | `cli/src/ui/` | UI catalog, gallery server, browser/terminal selection |
 | `cli/templates/` | Bundled manifest modules and generated UI artifacts |
-| `cli/scripts/ui/` | Authoring/generation pipeline for the 40 UI styles |
+| `cli/scripts/ui/` | Authoring/generation pipeline for the 18 UI heroes |
 | `cli/tests/` | Unit, integration, generation matrix, accessibility, and package tests |
 
 ## Template naming families
@@ -50,7 +50,7 @@
 | `base.` | `base.workspace` | Root structure for fullstack outputs |
 | `frontend.` | `frontend.next`, `frontend.vue` | Framework scaffold |
 | `styling.` | `styling.tailwind-shadcn` | Cross-framework styling primitives |
-| `ui.` | `ui.apple`, `ui.warp` | Styled landing page replacement |
+| `ui.` | `ui.ora`, `ui.quanta` | Landing-page hero that replaces the starter page |
 | `backend.` | `backend.express` | Standard backend scaffold |
 | `database.` | `database.postgres` | Database client/schema integration |
 | `auth.` | `auth.clerk` | Authentication integration |

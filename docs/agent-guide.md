@@ -1,6 +1,8 @@
 # Agent guide
 
-This page is a deterministic orientation path for Claude, Codex, and other coding agents. Treat repository state and tests as authoritative; documentation narrows where to inspect but does not replace inspection.
+This page is a deterministic orientation path for Claude, Codex, and other coding agents working on Praxis itself. Treat repository state and tests as authoritative; documentation narrows where to inspect but does not replace inspection.
+
+An agent working in a project Praxis generated does not need this page: that project carries its own `AGENTS.md`, `ARCHITECTURE.md` and `CLAUDE.md` (see [Agent files in generated projects](extending-generated-projects.md#agent-files-in-generated-projects)), and `praxiflow add`, `doctor` and `diff` work inside it. To create a project, an agent can use the answer flags with `--json` and `--dry-run`, `praxiflow mcp`, or the Claude Code plugin in [`plugin/`](../plugin/README.md).
 
 For any generated-template task, the mandatory entry point is the [Template Agent Guide](template-agent-guide.md). Resolve the exact bounded context from `praxis.config.json` instead of attempting to load the whole Wiki indiscriminately.
 
