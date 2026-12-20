@@ -12,6 +12,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
+import { toConfigRecord } from "../config/record";
 import { PraxisConfig } from "../config/schema";
 import {
   EnvironmentContribution,
@@ -25,6 +26,11 @@ import {
 export interface ComposeOptions {
   templatesRoot: string;
   destination: string;
+  /**
+   * The intent record written to praxis.config.json inside the staging folder,
+   * so it is part of the atomic rename. Defaults to toConfigRecord(config).
+   */
+  record?: Record<string, unknown>;
 }
 
 export async function composeProject(
@@ -39,9 +45,7 @@ export async function composeProject(
   );
 
   try {
-    const manifests = await Promise.all(
-      moduleIds.map((id) => loadManifest(options.templatesRoot, id)),
-    );
+    const manifests = await loadManifests(options.templatesRoot, moduleIds);
     for (const manifest of manifests) {
       for (const overlay of manifest.overlays ?? []) {
         if (!selectorMatches(overlay, config)) continue;
@@ -72,7 +76,7 @@ export async function composeProject(
     await ensureGitAttributes(staging);
     await writeFile(
       path.join(staging, "praxis.config.json"),
-      `${JSON.stringify(config, null, 2)}\n`,
+      `${JSON.stringify(options.record ?? toConfigRecord(config), null, 2)}\n`,
     );
     // mkdtemp creates the staging directory as 0700; the published project
     // folder gets ordinary directory permissions.
@@ -90,6 +94,7 @@ async function applyPatch(
   patch: PatchDefinition,
   config: PraxisConfig,
   moduleId: string,
+  options: { existingProject?: boolean } = {},
 ): Promise<void> {
   const filePath = confinedPath(output, patch.file, "patch target");
   const relative = path.relative(staging, filePath);
@@ -101,9 +106,19 @@ async function applyPatch(
   const find = toLf(patch.find);
   // An empty find string fills a placeholder file (empty or whitespace only).
   // Against a file with content it would match everywhere, so it is ambiguous.
-  const occurrences = find.length === 0
+  let occurrences = find.length === 0
     ? contents.trim().length === 0 ? 1 : Number.POSITIVE_INFINITY
     : countOccurrences(contents, find);
+  let target = find;
+  // In a project that already exists, formatters may have re-indented an
+  // anchor line (go mod tidy writes "// @praxis:dependencies" at column 0).
+  // A single-line anchor then matches its line whatever the indentation, and
+  // the whole line is replaced.
+  if (occurrences === 0 && options.existingProject && find.includes("@praxis:") && !find.includes("\n")) {
+    const lines = contents.split("\n").filter((line) => line.trim() === find.trim());
+    occurrences = lines.length;
+    if (lines.length === 1) target = lines[0];
+  }
   if (occurrences === 0) {
     throw new Error(`patch target not found in "${relative}" (module ${moduleId})`);
   }
@@ -116,8 +131,14 @@ async function applyPatch(
   }
   const replacement = toLf(replaceTokens(patch.replace, config));
   // A function replacer keeps "$&", "$$", "$1" and "$<name>" literal.
-  const patched = contents.replace(find, () => replacement);
+  const patched = target === find
+    ? contents.replace(find, () => replacement)
+    : contents.replace(new RegExp(`^${escapeForRegExp(target)}$`, "m"), () => replacement);
   await writeFile(filePath, crlf ? patched.replace(/\n/g, "\r\n") : patched);
+}
+
+function escapeForRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 function toLf(value: string): string {
@@ -576,4 +597,295 @@ function removeEmptyRecords(packageJson: Record<string, unknown>): void {
       delete packageJson[key];
     }
   }
+}
+
+async function loadManifests(root: string, moduleIds: string[]): Promise<TemplateManifest[]> {
+  return Promise.all(moduleIds.map((id) => loadManifest(root, id)));
+}
+
+/*
+ * Applying modules to an existing project.
+ *
+ * `praxiflow add` and `praxiflow doctor` need to know, without composing, what
+ * each selected module contributes: which files its overlays write, which
+ * patches it applies at which anchors, and which package and environment
+ * entries it adds. planProject answers that with the same selector, scope,
+ * token and confinement rules composeProject uses. applyContributions then
+ * applies part of a plan to a folder that already holds a project, with the
+ * composer's own conflict and anchor checks.
+ */
+
+interface PlannedBase {
+  /** Stable identity: module, contribution kind and index in its manifest. */
+  key: string;
+  module: string;
+  /** Project-relative path with forward slashes. */
+  path: string;
+}
+
+export interface PlannedFile extends PlannedBase {
+  kind: "file";
+  contents: Buffer;
+  executable: boolean;
+  replace: boolean;
+}
+
+export interface PlannedPatch extends PlannedBase {
+  kind: "patch";
+  definition: PatchDefinition;
+  /** The patch's replacement text with tokens resolved. */
+  replacement: string;
+}
+
+export interface PlannedPackage extends PlannedBase {
+  kind: "package";
+  contribution: PackageContribution;
+}
+
+export interface PlannedEnvironment extends PlannedBase {
+  kind: "env";
+  contribution: EnvironmentContribution;
+  /** KEY=value lines with tokens resolved. */
+  lines: string[];
+}
+
+export type PlannedContribution =
+  | PlannedFile
+  | PlannedPatch
+  | PlannedPackage
+  | PlannedEnvironment;
+
+export interface ProjectPlan {
+  modules: string[];
+  /** Composition order: per module, overlay files then patches; then packages and env. */
+  contributions: PlannedContribution[];
+}
+
+export async function planProject(
+  config: PraxisConfig,
+  moduleIds: string[],
+  options: { templatesRoot: string },
+): Promise<ProjectPlan> {
+  const manifests = await loadManifests(options.templatesRoot, moduleIds);
+  const ordered: PlannedContribution[] = [];
+  const trailing: PlannedContribution[] = [];
+  for (const manifest of manifests) {
+    const moduleRoot = path.resolve(options.templatesRoot, manifest.id);
+    for (const [index, overlay] of (manifest.overlays ?? []).entries()) {
+      if (!selectorMatches(overlay, config)) continue;
+      const prefix = scopePrefix(overlay.scope, config);
+      if (prefix === undefined) continue;
+      const source = confinedPath(moduleRoot, overlay.source, "overlay source");
+      for (const file of await listOverlayFiles(source, prefix, config)) {
+        ordered.push({
+          kind: "file",
+          key: `${manifest.id}#overlay${index}:${file.path}`,
+          module: manifest.id,
+          path: file.path,
+          contents: file.contents,
+          executable: file.executable,
+          replace: overlay.replace === true,
+        });
+      }
+    }
+    for (const [index, patch] of (manifest.patches ?? []).entries()) {
+      if (!selectorMatches(patch, config)) continue;
+      const prefix = scopePrefix(patch.scope, config);
+      if (prefix === undefined) continue;
+      ordered.push({
+        kind: "patch",
+        key: `${manifest.id}#patch${index}`,
+        module: manifest.id,
+        path: projectPath(prefix, patch.file, "patch target"),
+        definition: patch,
+        replacement: toLf(replaceTokens(patch.replace, config)),
+      });
+    }
+    for (const [index, contribution] of (manifest.packages ?? []).entries()) {
+      if (!contributionMatches(contribution, config)) continue;
+      const prefix = scopePrefix(contribution.scope, config);
+      if (prefix === undefined) continue;
+      trailing.push({
+        kind: "package",
+        key: `${manifest.id}#package${index}`,
+        module: manifest.id,
+        path: projectPath(prefix, "package.json", "package.json"),
+        contribution,
+      });
+    }
+    for (const [index, contribution] of (manifest.env ?? []).entries()) {
+      if (!contributionMatches(contribution, config)) continue;
+      const prefix = scopePrefix(contribution.scope, config);
+      if (prefix === undefined) continue;
+      trailing.push({
+        kind: "env",
+        key: `${manifest.id}#env${index}`,
+        module: manifest.id,
+        path: projectPath(prefix, ".env.example", ".env.example"),
+        contribution,
+        lines: contribution.keys.map((key) =>
+          replaceTokens(key.includes("=") ? key : `${key}=`, config)),
+      });
+    }
+  }
+  return { modules: [...moduleIds], contributions: [...ordered, ...trailing] };
+}
+
+/**
+ * Applies planned contributions to a folder that already holds a project, in
+ * the order given. The composer's rules hold: an overlay file that would
+ * overwrite different content is a conflict (an existing file is never
+ * overwritten, even by an overlay marked replace), a patch anchor must occur
+ * exactly once, two values for one dependency or script are a conflict, and
+ * two values for one environment variable are a conflict. Environment entries
+ * are merged into the existing .env.example instead of rewriting it.
+ *
+ * One exception: a patch to a Markdown file whose target text is gone (a
+ * README the team rewrote) is documentation, not wiring, so it is skipped and
+ * returned instead of failing the whole change.
+ */
+export async function applyContributions(
+  root: string,
+  config: PraxisConfig,
+  contributions: PlannedContribution[],
+): Promise<{ skippedDocumentation: PlannedPatch[] }> {
+  const skippedDocumentation: PlannedPatch[] = [];
+  for (const item of contributions) {
+    if (item.kind === "file") {
+      const destination = confinedPath(root, item.path, "overlay output");
+      let existing: Buffer | undefined;
+      try {
+        existing = await readFile(destination);
+      } catch (error) {
+        if (!isNodeError(error) || error.code !== "ENOENT") throw error;
+      }
+      if (existing && !existing.equals(item.contents)) {
+        throw new Error(
+          `file conflict at "${item.path}" (module ${item.module}): the project already has a different file there`,
+        );
+      }
+      await mkdir(path.dirname(destination), { recursive: true });
+      if (!existing) await writeFile(destination, item.contents);
+      await chmod(destination, item.executable ? 0o755 : 0o644);
+    } else if (item.kind === "patch") {
+      const output = outputDirectory(root, item.definition.scope, config);
+      if (output === undefined) continue;
+      try {
+        await applyPatch(root, output, item.definition, config, item.module, { existingProject: true });
+      } catch (error) {
+        const notFound = error instanceof Error && error.message.startsWith("patch target not found");
+        if (!notFound || !/\.md$/i.test(item.path)) throw error;
+        skippedDocumentation.push(item);
+      }
+    }
+  }
+  await applyPackages(
+    root,
+    config,
+    contributions.flatMap((item) =>
+      item.kind === "package" ? [{ module: item.module, contribution: item.contribution }] : []),
+  );
+  await mergeEnvironment(
+    root,
+    contributions.filter((item): item is PlannedEnvironment => item.kind === "env"),
+  );
+  return { skippedDocumentation };
+}
+
+async function mergeEnvironment(root: string, items: PlannedEnvironment[]): Promise<void> {
+  const byFile = new Map<string, PlannedEnvironment[]>();
+  for (const item of items) byFile.set(item.path, [...(byFile.get(item.path) ?? []), item]);
+  for (const [relative, group] of byFile) {
+    const file = confinedPath(root, relative, ".env.example");
+    let existing = "";
+    try {
+      existing = await readFile(file, "utf8");
+    } catch (error) {
+      if (!isNodeError(error) || error.code !== "ENOENT") throw error;
+    }
+    const lines = toLf(existing).replace(/\n+$/, "").split("\n").filter((line) => line.length > 0);
+    const entries = new Map<string, string>();
+    for (const line of lines) {
+      const match = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line);
+      if (match) entries.set(match[1], line.trim());
+    }
+    const additions: string[] = [];
+    for (const item of group) {
+      for (const line of item.lines) {
+        const name = line.slice(0, line.indexOf("="));
+        const current = entries.get(name);
+        if (current !== undefined) {
+          if (current !== line) {
+            throw new Error(
+              `environment conflict in "${relative}": "${current}" and "${line}" (module ${item.module})`,
+            );
+          }
+          continue;
+        }
+        entries.set(name, line);
+        additions.push(line);
+      }
+    }
+    if (additions.length === 0) continue;
+    // The composer writes .env.example sorted. Keep it sorted while it still
+    // is; otherwise leave the existing order alone and append.
+    const sortedSoFar = lines.every((line, index) =>
+      /^[A-Za-z_][A-Za-z0-9_]*=/.test(line) && (index === 0 || lines[index - 1] <= line));
+    const merged = sortedSoFar ? [...lines, ...additions].sort() : [...lines, ...additions];
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, `${merged.join("\n")}\n`);
+  }
+}
+
+/** Project-relative prefix ("", "frontend" or "backend") for a scope; undefined when the layout lacks it. */
+/** A stand-in project root for computing project-relative paths. */
+const VIRTUAL_ROOT = path.resolve("/praxis-project");
+
+export function scopePrefix(scope: OutputScope, config: PraxisConfig): string | undefined {
+  const root = VIRTUAL_ROOT;
+  const directory = outputDirectory(root, scope, config);
+  return directory === undefined ? undefined : toPosix(path.relative(root, directory));
+}
+
+function projectPath(prefix: string, file: string, label: string): string {
+  const root = VIRTUAL_ROOT;
+  return toPosix(path.relative(root, confinedPath(path.join(root, prefix), file, label)));
+}
+
+function toPosix(value: string): string {
+  return value.split(path.sep).join("/");
+}
+
+async function listOverlayFiles(
+  source: string,
+  prefix: string,
+  config: PraxisConfig,
+): Promise<Array<{ path: string; contents: Buffer; executable: boolean }>> {
+  const files: Array<{ path: string; contents: Buffer; executable: boolean }> = [];
+  const walk = async (directory: string, relative: string): Promise<void> => {
+    const entries = await readdir(directory, { withFileTypes: true });
+    for (const entry of entries) {
+      const name = DOTFILE_RENAMES[entry.name] ?? replaceTokens(entry.name, config);
+      if (name.length === 0 || name === "." || name === ".." || /[\\/]/.test(name)) {
+        throw new Error(`overlay entry "${entry.name}" resolves to an invalid name "${name}"`);
+      }
+      const sourcePath = path.join(directory, entry.name);
+      const target = relative ? `${relative}/${name}` : name;
+      if (entry.isDirectory()) {
+        await walk(sourcePath, target);
+        continue;
+      }
+      if (!entry.isFile()) continue;
+      const raw = await readFile(sourcePath);
+      files.push({
+        path: target,
+        contents: isBinaryContent(raw)
+          ? raw
+          : Buffer.from(replaceTokens(raw.toString("utf8"), config), "utf8"),
+        executable: ((await stat(sourcePath)).mode & 0o111) !== 0,
+      });
+    }
+  };
+  await walk(source, prefix);
+  return files;
 }

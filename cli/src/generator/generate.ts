@@ -1,7 +1,6 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { chmod, writeFile } from "node:fs/promises";
 import { composeProject } from "../composer/compose";
 import { resolveModules } from "../config/resolver";
 import { toConfigRecord } from "../config/record";
@@ -93,16 +92,16 @@ export async function generateProject(
 
   const templatesRoot =
     options.templatesRoot ?? path.resolve(__dirname, "../../templates");
+  // The intent record is written inside the composer's staging folder, so it
+  // is part of the same atomic rename as the rest of the project.
   await withStagingCleanup(
     destination,
-    () => composeProject(config, resolveModules(config), { templatesRoot, destination }),
+    () => composeProject(config, resolveModules(config), {
+      templatesRoot,
+      destination,
+      record: toConfigRecord(config, options.praxisVersion),
+    }),
     options.signals,
-  );
-  // The staging directory comes from mkdtemp, which creates it as 0700.
-  await chmod(destination, 0o755);
-  await writeFile(
-    path.join(destination, "praxis.config.json"),
-    `${JSON.stringify(toConfigRecord(config, options.praxisVersion), null, 2)}\n`,
   );
 
   const run = options.runCommand ?? runCommand;
