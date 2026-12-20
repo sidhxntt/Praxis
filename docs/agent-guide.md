@@ -135,4 +135,4 @@ Agents should prefer these stable data sources over prose lists:
 - UI style IDs/metadata: `cli/src/ui/catalog.ts` and `cli/templates/ui.catalog/catalog.json`;
 - module declarations: `cli/templates/*/manifest.json`;
 - published package allowlist: `cli/package.json#files`;
-- CI truth: `.github/workflows/ci.yml` and `ui-matrix.yml`.
+- CI truth: `.github/workflows/ci.yml`, `ui-matrix.yml` and `flow-output.yml`.

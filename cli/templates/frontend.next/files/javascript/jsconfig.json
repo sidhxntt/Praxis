@@ -1,4 +1,6 @@
 {
-  "compilerOptions": { "baseUrl": "." },
+  "compilerOptions": {
+    "paths": { "@/*": ["./*"] }
+  },
   "exclude": ["node_modules"]
 }

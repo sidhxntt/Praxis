@@ -86,5 +86,5 @@ Adding a Pro capability also requires registering it in canonical order, definin
 
 ## Legacy boundary
 
-Files under `cli/src/prompts/`, `cli/src/utils/`, `cli/src/controllers/`, and `cli/src/legacy/` include code retained for compatibility or shared presentation helpers. New generation behavior should enter through the configuration/resolver/manifest pipeline, not through branch matrices or repository-cloning installer classes.
+The branch-cloning generator (`cli/src/prompts/`, `cli/src/utils/`, `cli/src/controllers/`, `cli/src/legacy/`) and its `chalk-animation` splash were removed: nothing called them, and the splash's ESM-only dependency crashed the CommonJS build on Node 20 before 20.19. All generation behavior enters through the configuration/resolver/manifest pipeline.
 

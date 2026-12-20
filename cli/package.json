@@ -60,17 +60,12 @@
   ],
   "dependencies": {
     "@clack/prompts": "^0.7.0",
-    "chalk": "^5.4.1",
-    "chalk-animation": "^2.0.3",
-    "figlet": "^1.8.0",
     "picocolors": "^1.1.1"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.13.0",
     "@tabler/icons-react": "^3.44.0",
     "@tailwindcss/postcss": "^4.3.3",
-    "@types/chalk-animation": "^1.6.3",
-    "@types/figlet": "^1.7.0",
     "@types/node": "^22.10.0",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",

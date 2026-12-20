@@ -1,0 +1,41 @@
+# Multi-region disaster recovery: a cross-region Cloud SQL read replica keeps a continuously
+# replicated copy of the database in a second region and can be promoted if the primary region
+# is lost. The restore procedure is in docs/disaster-recovery.md.
+
+variable "dr_region" {
+  type        = string
+  description = "Recovery region that hosts the cross-region database replica"
+  default     = "us-east1"
+  validation {
+    condition     = can(regex("^[a-z]+-[a-z]+[0-9]$", var.dr_region)) && var.dr_region != var.region
+    error_message = "dr_region must be a valid GCP region different from region."
+  }
+}
+
+resource "google_sql_database_instance" "dr" {
+  name                 = "${local.name}-dr"
+  region               = var.dr_region
+  database_version     = google_sql_database_instance.this.database_version
+  master_instance_name = google_sql_database_instance.this.name
+  deletion_protection  = true
+  settings {
+    tier              = "db-custom-2-7680"
+    availability_type = "ZONAL"
+    disk_type         = "PD_SSD"
+    disk_autoresize   = true
+    ip_configuration {
+      ipv4_enabled                                  = false
+      private_network                               = google_compute_network.this.id
+      enable_private_path_for_google_cloud_services = true
+    }
+    user_labels = local.labels
+  }
+  lifecycle { prevent_destroy = true }
+  depends_on = [google_project_service.required]
+}
+
+output "dr_region" { value = var.dr_region }
+output "dr_database_connection_name" {
+  value     = google_sql_database_instance.dr.connection_name
+  sensitive = true
+}

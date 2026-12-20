@@ -1,0 +1,21 @@
+# Builds the {{projectName}} frontend with {{packageManager}} and serves the
+# static output with nginx. The build copies public/ into dist/, so static
+# assets such as hero pictures are part of the image.
+
+FROM node:22-alpine AS build
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+ARG PACKAGE_MANAGER={{packageManager}}
+# npm ships with Node; pnpm and Yarn come from Corepack; Bun is installed from npm.
+RUN case "$PACKAGE_MANAGER" in npm) ;; bun) npm install -g bun@1 ;; *) corepack enable ;; esac
+WORKDIR /app
+# Lockfiles and pnpm's build-script approvals are copied when present. Registry
+# credentials (.npmrc) are left out so they never land in an image layer.
+COPY package.json package-lock.json* pnpm-lock.yaml* pnpm-workspace.yaml* yarn.lock* bun.lock* bun.lockb* ./
+RUN {{packageManager}} install
+COPY . .
+RUN {{packageManager}} run build
+
+FROM nginx:1.27-alpine
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html
+EXPOSE 80

@@ -5,37 +5,43 @@
 ```mermaid
 flowchart TD
     A[argv] --> B{command mode}
-    B -->|help| H[render help]
-    B -->|config| L[load JSON]
+    B -->|help / version| H[print and exit]
+    B -->|custom without a terminal| U[print non-interactive usage, exit 2]
+    B -->|config| L[load JSON, drop run-time flags]
     B -->|quick| Q[quickConfig defaults]
     B -->|custom| P[interactive questions]
-    L --> V[validateConfig]
+    L --> V[validateConfig + per-target name rules]
     Q --> V
     P --> V
-    V --> R[resolveModules]
+    V --> T[destination check, parent Git repository, required tools on PATH]
+    T --> R[resolveModules]
     R --> C[composeProject in staging directory]
-    C --> O[write praxis.config.json]
-    O --> N[atomic rename to destination]
-    N --> I{installDependencies?}
+    C --> N[atomic rename to destination, chmod 755]
+    N --> O[write praxis.config.json intent record]
+    O --> I{install?}
     I -->|yes| PM[run selected package/tool manager]
     I -->|no| G
-    PM --> G{initializeGit?}
-    G -->|yes| GI[git init]
+    PM --> G{git init?}
+    G -->|yes, not inside a repository| GI[git init]
     G -->|no| D[return destination]
     GI --> D
 ```
 
 ## 1. Command parsing
 
-The parser accepts the canonical no-subcommand form and the compatibility `create` alias. It resolves help, project name, quick/config modes, and `--no-install` without prompting. Invalid combinations fail before the workflow begins.
+The parser accepts the canonical no-subcommand form and the compatibility `create` alias. Options are declared in one table (`OPTIONS`), which also feeds `--help`, so a new flag is one entry. It accepts `--flag value` and `--flag=value`, and resolves help, `--version`/`-v`, project name, quick/config modes, `--out <dir>`, `--no-install` and `--no-git` without prompting. `--help` and `--version` win wherever they appear, so `praxiflow my-app --help` prints help. Invalid combinations fail before the workflow begins.
+
+The interactive builder needs a terminal on stdin and stdout (and no `CI` or `TERM=dumb`). Without one, the CLI prints the non-interactive usage and exits with code 2 instead of failing inside the prompt library. `--quick` with a name and `--config` run without a terminal and print plain lines with no splash, spinner or ANSI codes; `--config` is plain even at a terminal.
 
 Authoritative code: [`cli/src/cli/command.ts`](../cli/src/cli/command.ts).
 
 ## 2. Configuration acquisition
 
-- **Custom:** `runCreate` asks project type, language/framework, UI mode, backend choices, deployment targets, package manager, installation, and Git questions in dependency order.
-- **Quick:** `quickConfig` produces recommended fullstack defaults without introducing an unexpected cache.
-- **Config:** `loadConfigFile` parses JSON; an optional command-line project name overrides the file name; `--no-install` can only reduce installation behavior.
+- **Custom:** `runCreate` asks project type, language/framework, UI mode, backend choices, deployment targets, package manager, installation, and Git questions in dependency order. The project name and the destination folder are checked at the first prompt. Rules that depend on later answers (npm, Kubernetes, Terraform) are checked as soon as those answers are known, and only the name is asked again, with a suggested slug. Inside an existing Git repository the Git question is skipped.
+- **Quick:** `quickConfig` produces recommended fullstack defaults (Next.js, Express, PostgreSQL, self-hosted auth) without introducing an unexpected cache or any deployment target.
+- **Config:** `readConfigFile` parses JSON; an optional command-line project name overrides the file name. `installDependencies` and `initializeGit` in older files are ignored with a notice: they are per-run choices, set by `--no-install` and `--no-git`. When the file's `praxisVersion` differs from the running CLI, a notice names `npx praxiflow@<version>` for an identical result.
+
+Before any question, the run stops if the current folder already contains `praxis.config.json` and no `--out` was given, since the new project would be nested inside it. `--out <dir>` writes to a folder that must not exist yet; that is how a committed configuration is regenerated into a new folder.
 
 Angular is TypeScript-only. If selected after JavaScript, the workflow makes the constraint explicit and lets the user switch language or reselect a framework.
 
@@ -43,13 +49,13 @@ Angular is TypeScript-only. If selected after JavaScript, the workflow makes the
 
 Validation is strict:
 
-- safe destination names only;
+- safe destination names, plus the rules of each place the name is written: npm package names for Flow; Docker Compose project names and, for Django, Python package names for Pro; Kubernetes and Terraform names (lowercase letters, digits and hyphens, starting with a letter, at most 40 characters) when those capabilities are selected. Errors suggest a slug that satisfies every target;
 - exact known keys;
 - project-type-specific presence/absence rules;
-- supported framework, database, auth, cache, and deployment values;
-- valid UI style IDs;
+- supported framework, database, auth, cache, and deployment values; an unsupported value names the nearest valid one and lists them all;
+- valid UI style IDs; a style removed with the 1.4.x catalog names the nearest of the current heroes;
 - Pro stack/capability/cloud consistency;
-- required booleans.
+- `schemaVersion` 1 (Flow) or 2 (Pro), still read, or 3 (both), which Praxis writes today. Version 3 removed the 40 brand-named styles and the run-time flags.
 
 The resolver calls validation again, so programmatic callers cannot bypass the boundary.
 
@@ -61,7 +67,7 @@ Resolution produces order, not a set. For a standard fullstack example:
 base.workspace
 frontend.next
 styling.tailwind-shadcn
-ui.apple
+ui.ora
 backend.express
 database.postgres
 auth.self-hosted
@@ -82,23 +88,30 @@ The composer rejects an existing destination, creates a sibling temporary direct
 2. matching patches in module order;
 3. merged package contributions;
 4. merged environment keys;
-5. `praxis.config.json`.
+5. missing READMEs, the frontend `DESIGN.md` and a root `.gitattributes` (`* text=auto eol=lf`);
+6. `praxis.config.json`.
 
-It then renames staging to the final destination. On any error, staging is recursively removed. Because the temporary directory is beside the destination, the rename remains on the same filesystem and is atomic under normal filesystem semantics.
+It then sets the staging directory to mode `755` and renames it to the final destination. The rules each step enforces (conflicts, ambiguous anchors, binary detection, executable bits, dotfile renames, unselected scopes) are listed in [Manifest composition system](manifest-system.md). On any error, staging is recursively removed, and Ctrl-C, `SIGTERM` or `SIGHUP` during composition removes it before the process exits (with 130, 143 or 129). Because the temporary directory is beside the destination, the rename remains on the same filesystem and is atomic under normal filesystem semantics. The generator then rewrites `praxis.config.json` as the intent record: `schemaVersion: 3`, the `praxisVersion` that wrote it, and no run-time flags.
 
 ## 6. Post-generation operations
 
-Dependency installation and Git initialization occur after composition. Standard projects use the selected JavaScript package manager. Pro projects use PDM for Django or Go modules for Gin. Failure here can leave an already composed destination for diagnosis; the atomicity guarantee specifically covers composition.
+Dependency installation and Git initialization occur after composition. Standard projects use the selected JavaScript package manager. Pro projects use PDM for Django or Go modules for Gin. Before composing, the generator checks that each tool it will run (the package manager, `pdm`, `go`, `git`) is on `PATH`; if one is missing nothing is written, and the error says where to get it and which flag skips the step. If an install or `git init` fails, the composed project is kept and the error prints the command that failed and the commands to finish, for example `cd my-app && pdm install && git init`. When the destination is inside an existing Git repository, `git init` is skipped with a notice so no nested repository is created.
 
 ## Failure table
 
 | Failure | Result |
 | --- | --- |
 | Invalid arguments/config | No destination or staging directory |
+| Interactive builder without a terminal | Non-interactive usage printed; exit code 2 |
+| Required tool missing from `PATH` | Nothing composed; the error names the tool and the skip flag |
+| Run inside a generated project without `--out` | Rejected before any question |
+| Ctrl-C during composition | Staging removed; destination absent |
 | Missing/invalid manifest | Staging removed; destination absent |
 | Overlay escapes module/output root | Staging removed; destination absent |
 | Patch anchor missing/ambiguous | Staging removed; destination absent |
+| Package or environment conflict, unparsable `package.json` | Staging removed; destination absent |
 | Existing destination | Rejected without modification |
-| Dependency installation fails | Composed destination remains; error returned |
-| Git initialization fails | Composed destination remains; error returned |
+| Dependency installation fails | Composed destination kept; error names the command and how to finish |
+| Git initialization fails | Composed destination kept; error names the command and how to finish |
+| Destination inside a Git repository | `git init` skipped with a notice |
 

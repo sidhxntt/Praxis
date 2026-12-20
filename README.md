@@ -69,11 +69,14 @@ Use a saved configuration for reproducible generation:
 
 ```bash
 praxiflow --config praxis.config.json
+# from inside a generated project, regenerate into a new folder:
+praxiflow --config praxis.config.json --out ../my-app-regenerated
 ```
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 3,
+  "praxisVersion": "1.4.2",
   "name": "my-app",
   "projectType": "fullstack",
   "language": "typescript",
@@ -89,11 +92,11 @@ praxiflow --config praxis.config.json
     "cache": "redis"
   },
   "deployment": ["docker"],
-  "packageManager": "npm",
-  "installDependencies": true,
-  "initializeGit": true
+  "packageManager": "npm"
 }
 ```
+
+Installing dependencies and running `git init` are per-run choices (`--no-install`, `--no-git`), so they are not part of the file. Files with `schemaVersion` 1 (Flow) or 2 (Pro) are still read.
 
 The generated repository can retain the effective configuration for provenance. It is independent at runtime: Praxis is a generator, not an application dependency.
 

@@ -53,7 +53,7 @@
   "env": [
     {
       "scope": "root",
-      "keys": ["REDIS_URL=redis://redis:6379/0"],
+      "keys": ["REDIS_URL=redis://localhost:6379/0"],
       "capability": "redis-cache"
     }
   ]

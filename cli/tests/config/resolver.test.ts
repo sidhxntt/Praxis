@@ -11,9 +11,6 @@ describe("resolveModules", () => {
       "backend.express",
       "database.postgres",
       "auth.self-hosted",
-      "deployment.vercel",
-      "deployment.railway",
-      "deployment.docker",
     ]);
   });
 

@@ -111,7 +111,7 @@ resource "google_sql_database_instance" "this" {
   deletion_protection = true
   settings {
     tier              = "db-custom-2-7680"
-    availability_type = "REGIONAL"
+    availability_type = "ZONAL"
     disk_type         = "PD_SSD"
     disk_size         = 50
     disk_autoresize   = true
@@ -120,7 +120,7 @@ resource "google_sql_database_instance" "this" {
       point_in_time_recovery_enabled = true
       transaction_log_retention_days = 7
       backup_retention_settings {
-        retained_backups = 35
+        retained_backups = 7
         retention_unit   = "COUNT"
       }
     }
@@ -184,45 +184,6 @@ resource "google_secret_manager_secret" "application" {
   labels = local.labels
   lifecycle { prevent_destroy = true }
   depends_on = [google_project_service.required]
-}
-
-resource "google_compute_security_policy" "this" {
-  name = local.name
-  rule {
-    action      = "deny(403)"
-    priority    = 1000
-    description = "SQL injection protection"
-    match {
-      expr { expression = "evaluatePreconfiguredWaf('sqli-v33-stable')" }
-    }
-  }
-  rule {
-    action   = "allow"
-    priority = 2147483647
-    match {
-      versioned_expr = "SRC_IPS_V1"
-      config { src_ip_ranges = ["*"] }
-    }
-  }
-}
-resource "google_compute_backend_service" "cdn" {
-  name                  = local.name
-  protocol              = "HTTP"
-  load_balancing_scheme = "EXTERNAL_MANAGED"
-  enable_cdn            = true
-  security_policy       = google_compute_security_policy.this.id
-  cdn_policy {
-    cache_mode       = "CACHE_ALL_STATIC"
-    default_ttl      = 3600
-    client_ttl       = 3600
-    max_ttl          = 86400
-    negative_caching = true
-    cache_key_policy {
-      include_host         = true
-      include_protocol     = true
-      include_query_string = false
-    }
-  }
 }
 
 resource "google_billing_budget" "monthly" {

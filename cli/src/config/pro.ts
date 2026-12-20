@@ -45,6 +45,11 @@ export interface ProConfig {
   cloud?: CloudProvider;
 }
 
+/**
+ * Capabilities pre-ticked in the interactive builder. The Kubernetes reliability entries are
+ * offered, and pre-ticked, only after Kubernetes is chosen, so accepting the defaults never
+ * selects a capability that would write nothing.
+ */
 export const recommendedProCapabilities: ProCapability[] = [
   "redis-cache",
   "background-jobs",
@@ -54,12 +59,21 @@ export const recommendedProCapabilities: ProCapability[] = [
   "nginx",
   "autoscaling",
   "high-availability",
-  "edge-protection",
-  "database-resilience",
   "cloud-secrets",
 ];
 
+/**
+ * Every capability must change the generated project. Capabilities realised in the Kubernetes
+ * manifests imply Kubernetes; capabilities realised as managed cloud infrastructure imply
+ * Terraform. Terraform provisions the cluster and ships the edge and database baseline.
+ */
 const implications: Partial<Record<ProCapability, ProCapability[]>> = {
+  autoscaling: ["kubernetes"],
+  "high-availability": ["kubernetes"],
+  "cloud-secrets": ["kubernetes"],
+  "edge-protection": ["terraform"],
+  "database-resilience": ["terraform"],
+  "disaster-recovery": ["terraform"],
   "fine-grained-auth": ["jwt-auth"],
   "background-jobs": ["redis-cache"],
   "scheduled-jobs": ["background-jobs"],
@@ -86,8 +100,9 @@ export function resolveProCapabilities(
   const resolved = new Set<ProCapability>();
   const add = (capability: ProCapability): void => {
     if (resolved.has(capability)) return;
-    for (const implied of implications[capability] ?? []) add(implied);
+    // Mark before recursing: implications can be mutual (terraform and edge-protection).
     resolved.add(capability);
+    for (const implied of implications[capability] ?? []) add(implied);
   };
   for (const capability of capabilities) add(capability);
   return proCapabilities.filter((capability) => resolved.has(capability));

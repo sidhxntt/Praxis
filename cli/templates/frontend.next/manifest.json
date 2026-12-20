@@ -3,12 +3,13 @@
   "overlays": [
     { "scope": "frontend", "source": "files/common" },
     { "scope": "frontend", "source": "files/typescript", "language": "typescript" },
-    { "scope": "frontend", "source": "files/javascript", "language": "javascript" }
+    { "scope": "frontend", "source": "files/javascript", "language": "javascript" },
+    { "scope": "root", "source": "files/ci" }
   ],
   "packages": [{
     "scope": "frontend",
     "dependencies": {
-      "next": "16.3.1",
+      "next": "16.5.2",
       "react": "19.2.8",
       "react-dom": "19.2.8"
     },
@@ -16,12 +17,17 @@
       "@types/node": "^22.20.0",
       "@types/react": "^19.2.0",
       "@types/react-dom": "^19.2.0",
-      "typescript": "^5.9.3"
+      "eslint": "9.39.5",
+      "eslint-config-next": "16.5.2",
+      "typescript": "^5.9.3",
+      "vitest": "5.1.2"
     },
     "scripts": {
       "dev": "next dev",
       "build": "next build",
-      "start": "next start"
+      "start": "next start",
+      "lint": "eslint .",
+      "test": "vitest run"
     }
   }],
   "env": [{ "scope": "frontend", "keys": ["NEXT_PUBLIC_APP_URL"] }]

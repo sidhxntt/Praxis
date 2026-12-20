@@ -1,4 +1,7 @@
 {
   "id": "deployment.render",
-  "overlays": [{ "scope": "root", "source": "files/common" }]
+  "overlays": [
+    { "scope": "root", "source": "files/backend", "projectType": "backend" },
+    { "scope": "root", "source": "files/fullstack", "projectType": "fullstack" }
+  ]
 }
