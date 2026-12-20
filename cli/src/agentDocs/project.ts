@@ -1,4 +1,5 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readFileSync, statSync } from "node:fs";
+import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { isBinaryContent } from "../composer/compose";
 
@@ -29,10 +30,13 @@ export interface ProjectSnapshot {
   exists(relative: string): boolean;
 }
 
+/** Media and font files: never text, and often large, so they are not read. */
+const BINARY_EXTENSIONS = /\.(png|jpe?g|webp|avif|gif|ico|bmp|woff2?|ttf|otf|eot|glb|gltf|wasm|pdf|mp3|mp4|webm|wav|ogg|zip|gz)$/i;
+
 export async function scanProject(root: string): Promise<ProjectSnapshot> {
   const files = new Set<string>();
   const directories = new Set<string>();
-  const contents = new Map<string, string>();
+  const contents = new Map<string, string | undefined>();
 
   async function walk(relative: string): Promise<void> {
     const entries = await readdir(path.join(root, relative), { withFileTypes: true });
@@ -45,20 +49,32 @@ export async function scanProject(root: string): Promise<ProjectSnapshot> {
         await walk(child);
       } else if (entry.isFile()) {
         files.add(child);
-        const raw = await readFile(path.join(root, child));
-        if (raw.length <= MAX_TEXT_BYTES && !isBinaryContent(raw)) {
-          contents.set(child, raw.toString("utf8"));
-        }
       }
     }
   }
   await walk("");
 
+  // Read on first use; most files are only ever listed.
+  const text = (relative: string): string | undefined => {
+    const key = normalize(relative);
+    if (!files.has(key) || BINARY_EXTENSIONS.test(key)) return undefined;
+    if (!contents.has(key)) {
+      const file = path.join(root, key);
+      let value: string | undefined;
+      if (statSync(file).size <= MAX_TEXT_BYTES) {
+        const raw = readFileSync(file);
+        value = isBinaryContent(raw) ? undefined : raw.toString("utf8");
+      }
+      contents.set(key, value);
+    }
+    return contents.get(key);
+  };
+
   return {
     root,
     files,
     directories,
-    text: (relative) => contents.get(normalize(relative)),
+    text,
     exists: (relative) => {
       const key = normalize(relative);
       return files.has(key) || directories.has(key);

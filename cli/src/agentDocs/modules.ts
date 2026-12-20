@@ -77,7 +77,19 @@ function unique(values: string[]): string[] {
   return [...new Set(values)].sort();
 }
 
-async function listFiles(directory: string, prefix = ""): Promise<string[]> {
+const listings = new Map<string, Promise<string[]>>();
+
+/** Files below a template overlay folder; cached because templates are read-only. */
+function listFiles(directory: string): Promise<string[]> {
+  let listing = listings.get(directory);
+  if (!listing) {
+    listing = walkFiles(directory);
+    listings.set(directory, listing);
+  }
+  return listing;
+}
+
+async function walkFiles(directory: string, prefix = ""): Promise<string[]> {
   let entries;
   try {
     entries = await readdir(directory, { withFileTypes: true });
@@ -87,7 +99,7 @@ async function listFiles(directory: string, prefix = ""): Promise<string[]> {
   const files: string[] = [];
   for (const entry of entries) {
     const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
-    if (entry.isDirectory()) files.push(...await listFiles(path.join(directory, entry.name), relative));
+    if (entry.isDirectory()) files.push(...await walkFiles(path.join(directory, entry.name), relative));
     else if (entry.isFile()) files.push(relative);
   }
   return files;

@@ -7,8 +7,24 @@ import {
 } from "../composer/manifest";
 import { PraxisConfig } from "../config/schema";
 
-/** Every manifest in the template library, keyed by module id. */
-export async function loadLibrary(templatesRoot: string): Promise<Map<string, TemplateManifest>> {
+const libraries = new Map<string, Promise<Map<string, TemplateManifest>>>();
+
+/**
+ * Every manifest in the template library, keyed by module id. The library is
+ * read-only while the CLI runs, so it is read once per templates folder.
+ */
+export function loadLibrary(templatesRoot: string): Promise<Map<string, TemplateManifest>> {
+  const key = path.resolve(templatesRoot);
+  let library = libraries.get(key);
+  if (!library) {
+    library = readLibrary(key);
+    libraries.set(key, library);
+    library.catch(() => libraries.delete(key));
+  }
+  return library;
+}
+
+async function readLibrary(templatesRoot: string): Promise<Map<string, TemplateManifest>> {
   const library = new Map<string, TemplateManifest>();
   const entries = await readdir(templatesRoot, { withFileTypes: true });
   for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
