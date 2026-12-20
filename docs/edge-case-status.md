@@ -2,7 +2,7 @@
 
 The edge-case analysis of 20 December 2026 tested `main` at `84185bd` and the published `praxiflow@1.4.4`. It reported 30 findings (F1 to F30) and a set of section and gap items. This page records, for each one, whether it is closed, which pull request closed it, and what is left.
 
-**Basis.** The state described here is `main` plus pull requests #102 to #105, which were still open when this page was written, plus the pull request that adds this page (branch `docs/claims-and-release`). Merge #102 to #105 first. All pull requests are on [GitHub](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr).
+**Basis.** The state described here is `main` plus pull requests #102 to #105, which were still open when this page was written, plus #108, the pull request that adds this page (branch `docs/claims-and-release`). Merge #102 to #105 first. All pull requests are on [GitHub](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr).
 
 | PR | Branch | Scope |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ The edge-case analysis of 20 December 2026 tested `main` at `84185bd` and the pu
 | #104 | `ci/generated-runtime` | Generated projects run against real services in CI; Kubernetes and Terraform validation |
 | #105 | `feat/agent-cli` | Answer flags, `--json`, `--dry-run`, `schema`, presets, `propose`, MCP server, Claude Code plugin |
 | #106 | `fix/pro-followups` | Every Pro capability exercised against real services; security fixes; object storage on Versity Gateway |
-| this PR | `docs/claims-and-release` | Docs, help and site claims (F27); website questionnaire from the CLI's catalog; 1.4.5 release prep (F4) |
+| #108 | `docs/claims-and-release` | Docs, help and site claims (F27); website questionnaire from the CLI's catalog; 1.4.5 release prep (F4) |
 
 **Status values.** *Closed*: fixed and verified. *Partly closed*: the code part is done and something named is left. *Owner*: needs a decision or an account only the owner has.
 
@@ -33,13 +33,13 @@ The edge-case analysis of 20 December 2026 tested `main` at `84185bd` and the pu
 | F1 | Critical | Flow backends with a database cannot start (Prisma config vs pin) | Closed | #90, #89, #101, #103 | Prisma 6.19.3 with `url = env("DATABASE_URL")` and `postinstall` generate (#90); Docker copies `prisma/` before install (#89); advisory overrides (#101); `doctor` flags old projects (#103) |
 | F2 | Critical | Django Pro fails on its first database connection | Closed | #94, #103 | Tests and CI now run on PostgreSQL, so a regression fails CI; `doctor` flags old projects |
 | F3 | Critical | No `.gitignore` in Flow output; npm drops Pro's | Closed | #91 | |
-| F4 | High | npm `latest` (1.4.4) is not `main`; `RELEASING.md` describes another registry | Partly closed | this PR | Versions are 1.4.5, `RELEASING.md` describes `publish-cli.yml`, the look-alike script exists. **Owner:** tag `cli-v1.4.5` and `v1.4.5` after merge to publish; run `scripts/register-lookalike-names.sh` |
-| F5 | High | CLI crashes on Node 20.0 to 20.18 | Closed | #92, this PR | Verified on Node 20.0.0 in this PR (create, options, schema, dry run, add, doctor, diff, mcp). Generated projects need Node 22.12+; the docs and site now say so |
-| F6 | High | A missing install tool deletes the composed project | Closed | #92 | Re-verified in this PR: a failing `pdm` keeps the project and prints the command; a missing `go` writes nothing |
+| F4 | High | npm `latest` (1.4.4) is not `main`; `RELEASING.md` describes another registry | Partly closed | #108 | Versions are 1.4.5, `RELEASING.md` describes `publish-cli.yml`, the look-alike script exists. **Owner:** tag `cli-v1.4.5` and `v1.4.5` after merge to publish; run `scripts/register-lookalike-names.sh` |
+| F5 | High | CLI crashes on Node 20.0 to 20.18 | Closed | #92, #108 | Verified on Node 20.0.0 in #108 (create, options, schema, dry run, add, doctor, diff, mcp). Generated projects need Node 22.12+; the docs and site now say so |
+| F6 | High | A missing install tool deletes the composed project | Closed | #92 | Re-verified in #108: a failing `pdm` keeps the project and prints the command; a missing `go` writes nothing |
 | F7 | High | Compose references a missing Dockerfile for Vue, Astro, Angular | Closed | #89 | |
 | F8 | High | Docker with a database writes no database service | Closed | #89, #101 | Host ports overridable with `POSTGRES_PORT`/`MONGO_PORT` (#101) |
 | F9 | High | Go next steps and CI fail on missing `go.sum` | Closed | #94 | |
-| F10 | High | Six capabilities write nothing (by default) | Closed | #94, this PR | Each implies Kubernetes or Terraform; the site and questionnaire now show those implications |
+| F10 | High | Six capabilities write nothing (by default) | Closed | #94, #108 | Each implies Kubernetes or Terraform; the site and questionnaire now show those implications |
 | F11 | High | No agent-facing file in the generated repo | Closed | #102 | The files are a snapshot at generation time |
 | F12 | High | Builder fails without a terminal | Closed | #92, #105 | Non-TTY usage (#92); flags for every question, `--json`, `--dry-run`, `schema`, `mcp`, plugin (#105) |
 | F13 | High | `PORT=` in `.env.example` gives port 0 | Closed | #90 | |
@@ -56,7 +56,7 @@ The edge-case analysis of 20 December 2026 tested `main` at `84185bd` and the pu
 | F24 | Medium | Gallery: no URL, any origin, Google Fonts | Closed | #92, #93 | |
 | F25 | Medium | Generated CI pinned by tag, no dependency updates | Closed | #94, #95, #101 | Dependabot cannot update `pdm.lock`, and updates `package.json` but not a binary `bun.lockb` |
 | F26 | Low | Splash and ANSI in CI; missing argument forms | Closed | #92 | |
-| F27 | Low | Claims that differ from the code | Closed | this PR | See the claims table below |
+| F27 | Low | Claims that differ from the code | Closed | #108 | See the claims table below |
 | F28 | Low | Folder mode 700, no `.gitattributes`, no cleanup on Ctrl-C | Closed | #91, #92, #105 | |
 | F29 | High | Every Flow frontend starts with a critical advisory | Closed | #95 | Astro keeps 3 to 6 moderate advisories (`css-what` via `svgo`) with no fix on the 7.x line |
 | F30 | Low | Name and destination checked only at the end | Closed | #92 | |
@@ -68,17 +68,17 @@ Each claim was checked against the code on this branch and, where it describes b
 | Where | Claim | Status | PR |
 | --- | --- | --- | --- |
 | Flow film | The architecture is written down for you and your agent | True now: `AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md` in every project | #102 |
-| Pro film and site | 29 capabilities to compose | True now: all 29 write output. The site reads the count from the CLI and says which add Kubernetes or Terraform | #94, this PR |
+| Pro film and site | 29 capabilities to compose | True now: all 29 write output. The site reads the count from the CLI and says which add Kubernetes or Terraform | #94, #108 |
 | Site FAQ | A working service with Docker Compose even with no capabilities | True now: Django minimal served 200 under Compose | #94 |
-| Site FAQ and `engines` | Node.js 20 or newer | True for the CLI (verified on 20.0.0). The FAQ, README and docs add that generated projects need Node 22.12+ | #92, this PR |
-| Site feature copy | Express with email and jobs | Removed: email and jobs are Pro capabilities | this PR |
+| Site FAQ and `engines` | Node.js 20 or newer | True for the CLI (verified on 20.0.0). The FAQ, README and docs add that generated projects need Node 22.12+ | #92, #108 |
+| Site feature copy | Express with email and jobs | Removed: email and jobs are Pro capabilities | #108 |
 | `generation-pipeline.md` | A failed install leaves the composed project | True now, and re-verified | #92 |
 | `manifest-system.md` | Conflicts rejected, ambiguous anchors fail, tokens in paths, unselected scopes | Enforced; the doc describes unselected scopes as skipped, which is what the code does | #91 |
 | `express-architecture.md` | Docker adds the selected database service | True now | #89 |
-| `overview.md`, `terminology.md` | 40 UI styles | Corrected to 18 heroes (also `repository-map.md`) | this PR |
-| `testing.md` | Nine adapters; an `astro-ts` matrix example | Corrected to the four React targets; the example was fixed in #104 | #104, this PR |
+| `overview.md`, `terminology.md` | 40 UI styles | Corrected to 18 heroes (also `repository-map.md`) | #108 |
+| `testing.md` | Nine adapters; an `astro-ts` matrix example | Corrected to the four React targets; the example was fixed in #104 | #104, #108 |
 | Starter README | The template's design specification is included | True now: every frontend gets a real `DESIGN.md` and `theme.css` | #93 |
-| Root and CLI versions | 1.4.1 and 1.4.2 | Both 1.4.5 | this PR |
+| Root and CLI versions | 1.4.1 and 1.4.2 | Both 1.4.5 | #108 |
 
 This PR also corrected claims the report did not list: the `--help` text on `DESIGN.md`, the schema version in `praxis-pro.md`, `standard-projects.md` and `code-architecture.md`, the legacy code and splash in `code-architecture.md`, the install and Git defaults in `architecture.md`, the object-storage description (MinIO to Versity Gateway) in the CLI catalog, the unrelated crypto-dashboard text in `web/README.md`, and the `plugin/` note on which release has the `mcp` command.
 
@@ -167,22 +167,22 @@ This PR also corrected claims the report did not list: the `--help` text on `DES
 
 | Fact in the report | Status |
 | --- | --- |
-| npm `latest` is 1.4.4 from commits not on `main` | **Owner:** publish 1.4.5 from `main` with the `cli-v1.4.5` tag (this PR prepares it) |
-| `main` versions 1.4.2 and 1.4.1 | Closed: 1.4.5 (this PR) |
+| npm `latest` is 1.4.4 from commits not on `main` | **Owner:** publish 1.4.5 from `main` with the `cli-v1.4.5` tag (#108 prepares it) |
+| `main` versions 1.4.2 and 1.4.1 | Closed: 1.4.5 (#108) |
 | npm ships 40 brand-named styles | Closes when 1.4.5 is published |
-| Next publish needs 1.4.5+ | Closed: 1.4.5 (this PR) |
-| `RELEASING.md` describes GitHub Packages and `GITHUB_TOKEN` | Closed: describes `praxiflow` on npmjs.org with `NPM_TOKEN` (this PR) |
+| Next publish needs 1.4.5+ | Closed: 1.4.5 (#108) |
+| `RELEASING.md` describes GitHub Packages and `GITHUB_TOKEN` | Closed: describes `praxiflow` on npmjs.org with `NPM_TOKEN` (#108) |
 
 ### Trust: supply chain and security
 
 | Item | Status | PR |
 | --- | --- | --- |
-| Look-alike names `praxisflow`, `praxis-flow`, `praxissflow` free on npm | Script ready, not run. **Owner:** run `scripts/register-lookalike-names.sh` (see `RELEASING.md`) | this PR |
+| Look-alike names `praxisflow`, `praxis-flow`, `praxissflow` free on npm | Script ready, not run. **Owner:** run `scripts/register-lookalike-names.sh` (see `RELEASING.md`) | #108 |
 | Secrets (F3) | Closed | #91 |
 | Authentication (F16) | Closed | #90, #100, #106 |
 | Generated defaults: ports on all interfaces, `app` password unlabelled | Closed: loopback ports, labelled local defaults | #89, #94, #106 |
 | Package weight; legacy code in `dist/` | Legacy code removed (#92). The package is not smaller overall: self-hosted fonts (#93) and the MCP SDK (#105) add weight | #92 |
-| gitleaks false positive on `docs/praxis-pro.md` | Closed: `.gitleaksignore` fingerprint and reworded line | this PR |
+| gitleaks false positive on `docs/praxis-pro.md` | Closed: `.gitleaksignore` fingerprint and reworded line | #108 |
 
 ### What the foundation still needs: before the next release
 
@@ -198,7 +198,7 @@ This PR also corrected claims the report did not list: the `--help` text on `DES
 | F9 `go mod tidy` | Closed (#94) |
 | F7, F8 Dockerfiles and database services | Closed (#89) |
 | F10 quiet capabilities | Closed (#94) |
-| F4 publish 1.4.5, `RELEASING.md`, look-alike names | Prepared (this PR). **Owner:** publish and run the script |
+| F4 publish 1.4.5, `RELEASING.md`, look-alike names | Prepared (#108). **Owner:** publish and run the script |
 | F29 frontend pins and output audit | Closed (#95) |
 
 ### What the foundation still needs: then, in this order
@@ -222,21 +222,21 @@ This PR also corrected claims the report did not list: the `--help` text on `DES
 | Clerk, Supabase, Redis, Memcached, MongoDB not run | Redis, Memcached and MongoDB run in the runtime check. Clerk and Supabase are checked without real accounts (start and refuse forged tokens) | #104, #100 |
 | pnpm, Yarn and Bun untested | Closed for a full-stack, an Astro and an Angular project on all four. Other frontends were only surveyed under pnpm | #101 |
 | Heroes in a browser | Closed: 18 heroes at desktop, phone and reduced motion in Playwright | #93 |
-| Website questionnaire mirrors the rules by hand; one deployment target | Closed: built from `praxiflow options --json`, multiple targets, Kubernetes/Terraform implications, drift test | this PR |
+| Website questionnaire mirrors the rules by hand; one deployment target | Closed: built from `praxiflow options --json`, multiple targets, Kubernetes/Terraform implications, drift test | #108 |
 | Films add 57 MB under names with spaces | Closed: 14 MB under `web/public/films/` | #88 |
 | Windows and macOS runs | macOS run locally; a Windows and macOS smoke job exists but Windows was not run locally | #104 |
 | A real `docker compose up` | Closed: Flow per database, Django and Go | #94, #104, #106 |
 | Praxis's own Vitest suite | Run in every pull request; 835+ tests pass on this branch | all |
 | Interactive prompts under a real terminal | Closed: PTY tests on macOS and Linux | #105 |
 | Reddit first-hand; other competitors | Not addressed: research, not code | |
-| "Praxis Pro" reads as a paid tier | Closed: the owner kept the name; the site, READMEs, docs and `--help` say it is free and MIT-licensed | this PR |
+| "Praxis Pro" reads as a paid tier | Closed: the owner kept the name; the site, READMEs, docs and `--help` say it is free and MIT-licensed | #108 |
 
 ## Left for the owner
 
 - **F15 picture licence.** Confirm the terms with www.tobiadonadon.com for redistribution in an MIT npm package and for use in generated projects, or replace the pictures. Until then the `NOTICE` files say the licence is unconfirmed.
-- **Publish 1.4.5.** After #102 to #105 and this PR merge, push the `v1.4.5` and `cli-v1.4.5` tags as `RELEASING.md` describes. `NPM_TOKEN` must be set.
+- **Publish 1.4.5.** After #102 to #105 and #108 merge, push the `v1.4.5` and `cli-v1.4.5` tags as `RELEASING.md` describes. `NPM_TOKEN` must be set.
 - **Register the look-alike names.** Run `scripts/register-lookalike-names.sh --dry-run`, then without `--dry-run`, logged in to npm.
-- **Secret-scan history.** gitleaks v8.30.1 over the full history still reports two findings outside this PR's scope: the fake Clerk test keys in `cli/scripts/runtime/verify.mjs` (commit `84b4f22`, from #104; the values decode to placeholder text), and a `password:` in a `filebeat.yml` from commit `dd5210b` (May 2025). Check whether the second was ever a real credential; rotate it if so, then add fingerprints for both to `.gitleaksignore` if they are accepted.
+- **Secret-scan history.** gitleaks v8.30.1 over the full history still reports two findings outside #108's scope: the fake Clerk test keys in `cli/scripts/runtime/verify.mjs` (commit `84b4f22`, from #104; the values decode to placeholder text), and a `password:` in a `filebeat.yml` from commit `dd5210b` (May 2025). Check whether the second was ever a real credential; rotate it if so, then add fingerprints for both to `.gitleaksignore` if they are accepted.
 
 ## Still open in the code
 
