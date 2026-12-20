@@ -37,24 +37,39 @@ Selectors use AND semantics: every specified field must match. An omitted select
 | Scope | Frontend project | Backend project | Fullstack project | Pro backend |
 | --- | --- | --- | --- | --- |
 | `root` | output root | output root | output root | output root |
-| `frontend` | output root | invalid/unselected | `frontend/` | invalid/unselected |
-| `backend` | invalid/unselected | output root | `backend/` | output root when used |
+| `frontend` | output root | unselected | `frontend/` | unselected |
+| `backend` | unselected | output root | `backend/` | output root |
 
-Scope keeps the same module portable between standalone and fullstack layouts.
+Scope keeps the same module portable between standalone and fullstack layouts. An unselected scope behaves like a selector that does not match: overlays, patches, package and environment contributions with that scope are skipped, so a backend-scoped Docker overlay never writes `Dockerfile.backend` into a frontend-only project. A scope other than `root`, `frontend` or `backend` fails when the manifest is loaded.
 
 ## Overlays
 
 An overlay copies a module-local directory into its resolved output scope. Paths are confined; absolute paths and traversal outside the module/output are rejected. By default, copying over an existing file is an error. `replace: true` makes replacement explicit—used by UI styles to replace a framework starter page.
 
-Tokens are replaced in text file contents and supported path segments during copy. Binary assets pass through unchanged.
+Tokens such as `{{projectName}}` are replaced in text file contents and in file and directory names during copy.
+
+Text and binary are told apart by content, not by extension: a file is text when it is valid UTF-8 and has no NUL byte in its first 8,000 bytes. Every other file (pictures, fonts, PDFs, `.glb`, `.wasm`) is copied byte for byte with no token replacement.
+
+The executable bit is preserved: a template file committed as executable (for example Django's `manage.py`) arrives with mode `755`; other files arrive as `644`.
+
+### Dotfiles npm will not pack
+
+`npm publish` never includes a file named `.gitignore`. Templates therefore store it as `gitignore` (and `.gitattributes` as `gitattributes`), and the composer restores the leading dot on copy. Never commit a `.gitignore` or `.npmrc` inside `cli/templates`; `package.test.ts` fails if one appears.
+
+Every standard frontend, the Express backend, the fullstack workspace root and both Pro stacks ship a `gitignore` covering `.env` (keeping `.env.example`), dependencies, build output and caches. The composer writes a root `.gitattributes` with `* text=auto eol=lf` when no module provides one.
 
 ## Package contributions
 
 Contributions merge `dependencies`, `devDependencies`, and `scripts` into the `package.json` in their scope. Conflicting versions or script definitions are rejected rather than silently choosing one. This makes incompatible modules fail visibly.
 
+- The same value from several modules is accepted.
+- A different value is a conflict when the earlier one came from another module or from the template's own `package.json`.
+- A module may refine its own earlier contribution. This is how one manifest states a language-specific variant after its common defaults, for example the Vue TypeScript `build` script.
+- A `package.json` in the scope that does not parse, or is not a JSON object, fails composition instead of being replaced.
+
 ## Environment contributions
 
-Environment keys are accumulated per scope and written to `.env.example`; no real secret values are generated. Duplicate keys are deduplicated. Generated applications copy this file to `.env` during setup.
+Environment keys are accumulated per scope and written to `.env.example`; no real secret values are generated. Tokens in default values are replaced. Repeats of the same key and value are deduplicated (`PORT` and `PORT=` are the same line); two different defaults for one key fail composition. Generated applications copy this file to `.env` during setup.
 
 ## Patches
 
@@ -71,6 +86,10 @@ Patches apply exact string replacement to an existing text file:
 ```
 
 Anchors are deliberately preserved in replacement text when later capabilities must patch the same location. A target must exist exactly once; missing or ambiguous targets fail composition. Patch ordering follows module and array order.
+
+- The replacement is inserted literally: `$&`, `$$` and `$1` are not substitution patterns.
+- Matching tolerates CRLF. If the target file has Windows line endings, the anchor and replacement are matched and inserted as LF and the file keeps CRLF.
+- An empty `find` fills a placeholder file that is empty or contains only whitespace; against a file with content it is ambiguous and fails.
 
 ## Module interaction example
 
