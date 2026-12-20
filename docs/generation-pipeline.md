@@ -87,9 +87,11 @@ The composer rejects an existing destination, creates a sibling temporary direct
 1. matching overlays in module order;
 2. matching patches in module order;
 3. merged package contributions;
-4. merged environment keys;
-5. missing READMEs, the frontend `DESIGN.md` and a root `.gitattributes` (`* text=auto eol=lf`);
-6. `praxis.config.json`.
+4. merged environment keys, then the backend's keys listed in `.railway/railway.ts` and `render.yaml` when those targets are selected;
+5. missing READMEs;
+6. the install policy (`overrides`, `allowBuilds`) written for the chosen package manager at the install root, and the README's "Dependencies" section;
+7. the frontend `DESIGN.md` and a root `.gitattributes` (`* text=auto eol=lf`);
+8. `praxis.config.json`.
 
 It then sets the staging directory to mode `755` and renames it to the final destination. The rules each step enforces (conflicts, ambiguous anchors, binary detection, executable bits, dotfile renames, unselected scopes) are listed in [Manifest composition system](manifest-system.md). On any error, staging is recursively removed, and Ctrl-C, `SIGTERM` or `SIGHUP` during composition removes it before the process exits (with 130, 143 or 129). Because the temporary directory is beside the destination, the rename remains on the same filesystem and is atomic under normal filesystem semantics. The generator then rewrites `praxis.config.json` as the intent record: `schemaVersion: 3`, the `praxisVersion` that wrote it, and no run-time flags.
 

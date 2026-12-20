@@ -51,7 +51,7 @@ describe("generateProject", () => {
     for (const file of [
       "docker-compose.yml",
       "frontend/vercel.json",
-      "backend/railway.json",
+      ".railway/railway.ts",
       "backend/Dockerfile.backend",
       "frontend/Dockerfile.frontend",
     ]) {

@@ -2,7 +2,7 @@
 # pull request when a pin or an action has a newer release or a security fix.
 version: 2
 updates:
-  - package-ecosystem: npm
+  - package-ecosystem: {{dependabotEcosystem}}
     directory: /
     schedule:
       interval: weekly

@@ -21,6 +21,15 @@ import {
   PatchDefinition,
   TemplateManifest,
 } from "./manifest";
+import { applyDeploymentVariables } from "./deploymentVariables";
+import {
+  dependabotEcosystem,
+  dependencyNotes,
+  InstallPolicy,
+  mergeInstallPolicy,
+  validateInstallPolicy,
+  writeInstallPolicy,
+} from "./packageManagers";
 
 export interface ComposeOptions {
   templatesRoot: string;
@@ -59,15 +68,14 @@ export async function composeProject(
       }
     }
 
-    await applyPackages(
-      staging,
-      config,
-      manifests.flatMap((manifest) =>
-        (manifest.packages ?? []).map((contribution) => ({ module: manifest.id, contribution })),
-      ),
+    const packages = manifests.flatMap((manifest) =>
+      (manifest.packages ?? []).map((contribution) => ({ module: manifest.id, contribution })),
     );
+    await applyPackages(staging, config, packages);
     await applyEnvironment(staging, config, manifests.flatMap((item) => item.env ?? []));
+    await applyDeploymentVariables(staging, outputDirectory(staging, "backend", config));
     await ensureProjectReadmes(staging, config);
+    await applyInstallPolicy(staging, config, packages);
     await ensureFrontendDesign(staging, config);
     await ensureGitAttributes(staging);
     await writeFile(
@@ -261,6 +269,9 @@ function validateManifest(manifest: TemplateManifest): void {
       }
     }
   }
+  for (const contribution of manifest.packages ?? []) {
+    validateInstallPolicy(manifest.id, contribution);
+  }
   for (const patch of manifest.patches ?? []) {
     if (
       typeof patch.file !== "string"
@@ -384,6 +395,8 @@ function replaceTokens(contents: string, config: PraxisConfig): string {
       config.projectType === "pro-backend"
         ? config.pro.stack === "python-django" ? "pdm" : "go"
         : config.packageManager,
+    dependabotEcosystem:
+      config.projectType === "pro-backend" ? "" : dependabotEcosystem(config.packageManager),
     proStack: config.projectType === "pro-backend" ? config.pro.stack : "",
     cloud: config.projectType === "pro-backend" ? config.pro.cloud ?? "" : "",
     backendPort:
@@ -436,10 +449,14 @@ async function applyPackages(
     const relative = path.relative(staging, packagePath);
     const existing = await readPackageJson(packagePath, relative);
     if (existing === undefined) await mkdir(directory, { recursive: true });
-    const packageJson = existing ?? {};
-    packageJson.name ??= config.projectType === "fullstack" && scope !== "root"
-      ? `${config.name}-${scope}`
-      : config.name;
+    const workspaceMember = config.projectType === "fullstack" && scope !== "root";
+    // name (and, for a workspace member, version) lead the file. Yarn 1
+    // ignores a workspace package without a version and installs nothing.
+    const packageJson: Record<string, unknown> = {
+      name: existing?.name ?? (workspaceMember ? `${config.name}-${scope}` : config.name),
+      ...(workspaceMember ? { version: existing?.version ?? "0.1.0" } : {}),
+      ...existing,
+    };
 
     const owners = new Map<string, string>();
     const records = {} as Record<(typeof PACKAGE_FIELDS)[number], Record<string, string>>;
@@ -473,6 +490,33 @@ async function applyPackages(
     for (const field of PACKAGE_FIELDS) packageJson[field] = records[field];
     removeEmptyRecords(packageJson);
     await writeFile(packagePath, `${JSON.stringify(packageJson, null, 2)}\n`);
+  }
+}
+
+/**
+ * Overrides and build-script approvals only take effect at the install root
+ * (the workspace root of a fullstack project), whatever scope the module
+ * contributed them for. A contribution whose scope the layout lacks is skipped,
+ * like every other contribution. The root README then explains the result.
+ */
+async function applyInstallPolicy(
+  staging: string,
+  config: PraxisConfig,
+  owned: OwnedPackageContribution[],
+): Promise<void> {
+  if (config.projectType === "pro-backend") return;
+  const selected = owned.filter(({ contribution }) =>
+    contributionMatches(contribution, config)
+    && outputDirectory(staging, contribution.scope, config) !== undefined);
+  const policy: InstallPolicy = mergeInstallPolicy(selected);
+  await writeInstallPolicy(staging, config, policy);
+  const readme = path.join(staging, "README.md");
+  if (await exists(readme)) {
+    const contents = await readFile(readme, "utf8");
+    await writeFile(
+      readme,
+      `${contents.replace(/\n*$/, "")}\n\n${dependencyNotes(config.packageManager, policy)}`,
+    );
   }
 }
 

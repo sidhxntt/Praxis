@@ -14,12 +14,13 @@
       "react-dom": "19.2.8"
     },
     "devDependencies": {
-      "@types/node": "^22.20.0",
-      "@types/react": "^19.2.0",
-      "@types/react-dom": "^19.2.0",
+      "@types/node": "22.20.7",
+      "@types/react": "19.3.3",
+      "@types/react-dom": "19.3.0",
       "eslint": "9.39.5",
       "eslint-config-next": "16.5.2",
-      "typescript": "^5.9.3",
+      "typescript": "5.9.3",
+      "vite": "8.4.2",
       "vitest": "5.1.2"
     },
     "scripts": {
@@ -28,7 +29,8 @@
       "start": "next start",
       "lint": "eslint .",
       "test": "vitest run"
-    }
+    },
+    "allowBuilds": { "fsevents": false }
   }],
   "env": [{ "scope": "frontend", "keys": ["NEXT_PUBLIC_APP_URL"] }]
 }
