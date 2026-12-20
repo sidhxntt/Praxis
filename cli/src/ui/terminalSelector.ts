@@ -9,10 +9,11 @@ export async function confirmVisualGallery(): Promise<boolean> {
 }
 
 export async function selectUiStyleInTerminal(): Promise<UiStyleId> {
-  const query = notCancelled(await p.text({
+  // @clack/prompts returns undefined when the answer is left empty.
+  const query = (notCancelled(await p.text({
     message: "Filter landing-page styles (optional)",
     placeholder: "e.g. photographic, playful, ai",
-  })).trim().toLowerCase();
+  })) ?? "").trim().toLowerCase();
   const matches = UI_STYLES.filter((style) => !query || [
     style.label,
     style.description,
