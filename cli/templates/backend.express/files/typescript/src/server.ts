@@ -1,28 +1,39 @@
 import "dotenv/config";
-import express from "express";
+import cors from "cors";
+import express, { type NextFunction, type Request, type Response } from "express";
+import { readList, readPort } from "./lib/env.js";
 import { createShutdown } from "./lib/shutdown.js";
 
 // @praxis:imports
 
 const app = express();
-const port = Number(process.env.PORT ?? 3000);
+const port = readPort(process.env.PORT);
+// Browser origins allowed to call this API (for example the frontend dev server).
+// An empty CORS_ORIGIN sends no CORS headers, so only same-origin callers work.
+const allowedOrigins = readList(process.env.CORS_ORIGIN);
 const shutdownTasks: Array<() => Promise<void>> = [];
 let server: ReturnType<typeof app.listen> | undefined;
 
 const shutdown = createShutdown(shutdownTasks, () => new Promise((resolve, reject) => {
-  if (!server) {
+  if (!server?.listening) {
     resolve();
     return;
   }
   server.close((error) => error ? reject(error) : resolve());
 }));
 
+app.use(cors({ origin: allowedOrigins.length > 0 ? allowedOrigins : false }));
 app.use(express.json());
 
 // @praxis:middleware
 
 app.get("/health", (_request, response) => {
   response.status(200).json({ status: "ok" });
+});
+
+app.use((error: unknown, _request: Request, response: Response, _next: NextFunction) => {
+  console.error(error);
+  response.status(500).json({ error: "Internal server error" });
 });
 
 async function handleShutdown(signal: NodeJS.Signals): Promise<void> {
@@ -38,8 +49,17 @@ async function handleShutdown(signal: NodeJS.Signals): Promise<void> {
 async function start(): Promise<void> {
   // @praxis:startup
 
-  server = app.listen(port, () => {
-    console.log(`Server listening on http://localhost:${port}`);
+  await new Promise<void>((resolve, reject) => {
+    server = app.listen(port, (error?: Error) => {
+      if (error) {
+        reject(error);
+        return;
+      }
+      const address = server?.address();
+      const actualPort = typeof address === "object" && address ? address.port : port;
+      console.log(`Server listening on http://localhost:${actualPort}`);
+      resolve();
+    });
   });
 
   process.once("SIGINT", () => void handleShutdown("SIGINT"));
