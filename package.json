@@ -1,6 +1,6 @@
 {
   "name": "praxis",
-  "version": "1.4.1",
+  "version": "1.4.5",
   "private": true,
   "workspaces": [
     "cli",
@@ -19,7 +19,9 @@
     "build:cli": "npm --workspace cli run build",
     "test:cli": "npm --workspace cli run test",
     "check:cli": "npm --workspace cli run check",
-    "check:web": "npm run build:web",
+    "web:options": "node scripts/export-cli-options.mjs",
+    "web:options:check": "node scripts/export-cli-options.mjs --check",
+    "check:web": "npm run web:options:check && npm run build:web",
     "check": "npm run check:cli && npm run check:web"
   }
 }

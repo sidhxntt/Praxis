@@ -8,7 +8,7 @@ For stack-specific directory maps, dependency wiring, lifecycle, capability inte
 
 ```mermaid
 flowchart TD
-    Entry[src/index] --> App[Express application]
+    Entry[src/server] --> App[Express application]
     App --> Health[health/readiness routes]
     App --> API[application routes]
     API --> DB[optional database module]
@@ -104,8 +104,8 @@ Compose is developer/local production-shape wiring. Kubernetes expresses workloa
 
 ## Finding the exact generated file
 
-1. Read `praxis.config.json` in the output.
-2. Reproduce `resolveModules(config)` using [`cli/src/config/resolver.ts`](../cli/src/config/resolver.ts).
+1. Read the output's `ARCHITECTURE.md`: it lists what each composed module contributed. `praxis.config.json` records the choices and, in `modules`, the resolved module list.
+2. To check that list against today's templates, reproduce `resolveModules(config)` using [`cli/src/config/resolver.ts`](../cli/src/config/resolver.ts), or run `praxiflow doctor` inside the project.
 3. For each selected module, inspect matching entries in its `manifest.json`.
 4. Follow the overlay `source` and output `scope`.
 5. Search patches for the target file/anchor.

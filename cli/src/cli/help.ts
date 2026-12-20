@@ -1,4 +1,14 @@
+import { PRO_CAPABILITY_IMPLICATIONS, proCapabilities, ProCapability } from "../config/pro";
 import { OPTIONS } from "./command";
+
+/** The capabilities (other than Terraform) that add `target`, e.g. "autoscaling, high-availability and cloud-secrets". */
+function capabilitiesAdding(target: ProCapability): string {
+  const names = proCapabilities.filter(
+    (capability) => capability !== "terraform" && (PRO_CAPABILITY_IMPLICATIONS[capability] ?? []).includes(target),
+  );
+  const text = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names.join("");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
 
 function formatOptions(group: (typeof OPTIONS)[number]["group"]): string {
   return OPTIONS.filter((option) => option.group === group).map((option) => {
@@ -67,7 +77,19 @@ Frontend UI:
   Next.js, Vite, Vue, and Astro support JavaScript and TypeScript.
   Choose a plain Tailwind + shadcn starter or, with Next.js or Vite, one of the landing-page heroes.
   Template selection uses a private local visual gallery with a terminal fallback.
-  Selected projects include their design guidance in DESIGN.md.
+  Every frontend includes DESIGN.md and theme.css: the hero's design, or the starter's.
+
+Praxis Pro (--type pro):
+  A Django/DRF or Go/Gin API with Docker Compose and the capabilities you pick.
+  ${capabilitiesAdding("kubernetes")} add Kubernetes.
+  ${capabilitiesAdding("terraform")} add Terraform, which needs --cloud.
+  Free and MIT-licensed, like the rest of Praxis.
+
+Every project:
+  praxis.config.json records the choices, the Praxis version and the modules.
+  AGENTS.md, ARCHITECTURE.md and CLAUDE.md tell coding agents how it is built.
+  If installing dependencies or git init fails, the project is kept and the
+  command to finish is printed.
 
 Help forms:
   praxiflow help

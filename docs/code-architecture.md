@@ -1,6 +1,6 @@
 # Code-level architecture
 
-Praxis favors functions and discriminated unions over a class hierarchy. The important abstractions are typed boundaries: parsed commands, configuration variants, module manifests, selectors, and injected workflow dependencies. Legacy installer classes remain in `cli/src/utils/`, but the canonical generation path is the manifest-driven pipeline described here.
+Praxis favors functions and discriminated unions over a class hierarchy. The important abstractions are typed boundaries: parsed commands, configuration variants, module manifests, selectors, and injected workflow dependencies. The manifest-driven pipeline described here is the only generation path; the legacy installer classes were removed (see [Legacy boundary](#legacy-boundary)).
 
 ## Dependency direction
 
@@ -32,10 +32,14 @@ Defined in [`cli/src/cli/command.ts`](../cli/src/cli/command.ts), this discrimin
 
 Defined in [`cli/src/config/schema.ts`](../cli/src/config/schema.ts), it is a union of:
 
-- standard schema-version-1 configuration for frontend/backend/fullstack;
-- schema-version-2 `ProPraxisConfig` for `pro-backend`.
+- the standard configuration for frontend/backend/fullstack;
+- `ProPraxisConfig` for `pro-backend`.
 
-Validation rejects unknown keys and unsupported combinations before resolution. Schema migration keeps older version-1 cache-less configurations compatible by normalizing them to `cache: "none"`.
+Praxis writes `schemaVersion` 3 for both; files with version 1 (Flow) or 2 (Pro) are still read. Validation rejects unknown keys and unsupported combinations before resolution. Schema migration keeps older version-1 cache-less configurations compatible by normalizing them to `cache: "none"`.
+
+### The question catalog
+
+[`cli/src/cli/catalog.ts`](../cli/src/cli/catalog.ts) holds every builder question as data: flag, values with descriptions, defaults, the combination rules in prose (`RULES`) and as data (`CONSTRAINTS`), and the Pro capability groups the builder asks (`PRO_CAPABILITY_GROUPS`). `--help`, `praxiflow options`, the JSON Schema, the MCP server, the interactive Pro prompts and the website's questionnaire (through `web/lib/cli-options.json`) all read it.
 
 ### `ProConfig` and capability closure
 
@@ -54,7 +58,7 @@ Each extends the same optional selector vocabulary. This keeps conditional behav
 
 ### `CreateDependencies`
 
-[`cli/src/workflow/runCreate.ts`](../cli/src/workflow/runCreate.ts) injects splash, configuration resolution, and generation functions into `runCreate`. Tests can verify orchestration without performing real filesystem generation or animation.
+[`cli/src/workflow/runCreate.ts`](../cli/src/workflow/runCreate.ts) injects the one-line welcome, configuration resolution, and generation functions into `runCreate`. Tests can verify orchestration without performing real filesystem generation.
 
 ## Responsibilities by function
 

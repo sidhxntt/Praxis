@@ -42,6 +42,8 @@ jobs:
           --exclude tests/ui/visual.test.ts
           --exclude tests/ui/previews.test.ts
       - run: npm run build:cli
+      - name: Website questionnaire matches praxiflow options --json
+        run: npm run web:options:check
       - run: npm audit --workspace cli --omit=dev --audit-level=critical
 
   web-build:
