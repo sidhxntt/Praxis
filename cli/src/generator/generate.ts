@@ -4,7 +4,8 @@ import path from "node:path";
 import { chmod, writeFile } from "node:fs/promises";
 import { composeProject } from "../composer/compose";
 import { resolveModules } from "../config/resolver";
-import { toConfigRecord } from "../config/record";
+import { praxisVersion, toConfigRecord } from "../config/record";
+import { writeAgentDocs } from "../agentDocs";
 import { PackageManager, PraxisConfig, validateConfig } from "../config/schema";
 import { findExecutable, findGitRoot, TOOL_HINTS } from "./environment";
 import { SignalTarget, withStagingCleanup } from "./staging";
@@ -93,17 +94,27 @@ export async function generateProject(
 
   const templatesRoot =
     options.templatesRoot ?? path.resolve(__dirname, "../../templates");
+  const modules = resolveModules(config);
+  const version = options.praxisVersion ?? praxisVersion();
   await withStagingCleanup(
     destination,
-    () => composeProject(config, resolveModules(config), { templatesRoot, destination }),
+    () => composeProject(config, modules, {
+      templatesRoot,
+      destination,
+      // The intent record and the agent files are written inside staging, so
+      // they appear atomically with the project they describe.
+      beforePublish: async (staging) => {
+        await writeFile(
+          path.join(staging, "praxis.config.json"),
+          `${JSON.stringify(toConfigRecord(config, version, modules), null, 2)}\n`,
+        );
+        await writeAgentDocs(staging, config, { templatesRoot, praxisVersion: version, modules });
+      },
+    }),
     options.signals,
   );
   // The staging directory comes from mkdtemp, which creates it as 0700.
   await chmod(destination, 0o755);
-  await writeFile(
-    path.join(destination, "praxis.config.json"),
-    `${JSON.stringify(toConfigRecord(config, options.praxisVersion), null, 2)}\n`,
-  );
 
   const run = options.runCommand ?? runCommand;
   for (const [index, step] of steps.entries()) {
