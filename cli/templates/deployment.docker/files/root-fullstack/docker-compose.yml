@@ -2,11 +2,13 @@
 # Published ports bind to 127.0.0.1, so only this machine can reach them.
 # Every credential in this file is a local-development default: replace it
 # before the stack runs anywhere shared or reachable from a network.
+# Both images build from the repository root, where the workspace's lockfile
+# and install policy live; each Dockerfile installs what its package needs.
 services:
   backend:
     build:
-      context: ./backend
-      dockerfile: Dockerfile.backend
+      context: .
+      dockerfile: backend/Dockerfile.backend
     ports:
       - "127.0.0.1:4000:4000"
     environment:
@@ -22,8 +24,8 @@ services:
       start_period: 30s
   frontend:
     build:
-      context: ./frontend
-      dockerfile: Dockerfile.frontend
+      context: .
+      dockerfile: frontend/Dockerfile.frontend
     ports:
       - "127.0.0.1:3000:3000"
     depends_on:

@@ -26,7 +26,10 @@ import { applyDeploymentVariables } from "./deploymentVariables";
 import {
   dependabotEcosystem,
   dependencyNotes,
+  dockerInstallCache,
   InstallPolicy,
+  installFrozen,
+  lockfileName,
   mergeInstallPolicy,
   validateInstallPolicy,
   writeInstallPolicy,
@@ -434,11 +437,34 @@ function replaceTokens(contents: string, config: PraxisConfig): string {
     impliedCapabilities:
       resolvedCapabilities.filter((capability) => !requestedCapabilities.includes(capability)).join(", ") || "none",
     resolvedCapabilities: resolvedCapabilities.join(", ") || "none",
+    ...packageManagerTokens(config),
   };
   return Object.entries(tokens).reduce(
     (result, [name, value]) => result.split(`{{${name}}}`).join(value),
     contents,
   );
+}
+
+/**
+ * The lockfile and the frozen install commands that CI and the Docker images
+ * run. A full-stack image builds from the workspace root and installs only the
+ * package it ships; a single-package project installs at its root.
+ */
+function packageManagerTokens(config: PraxisConfig): Record<string, string> {
+  if (config.projectType === "pro-backend") return {};
+  const packageManager = config.packageManager;
+  const workspace = (name: "backend" | "frontend") =>
+    config.projectType === "fullstack" ? name : undefined;
+  return {
+    lockfile: lockfileName(packageManager),
+    installCache: dockerInstallCache(packageManager),
+    installFrozen: installFrozen(packageManager),
+    installFrozenProduction: installFrozen(packageManager, { production: true }),
+    installBackend: installFrozen(packageManager, { workspace: workspace("backend") }),
+    installBackendProduction: installFrozen(packageManager, { production: true, workspace: workspace("backend") }),
+    installFrontend: installFrozen(packageManager, { workspace: workspace("frontend") }),
+    installFrontendProduction: installFrozen(packageManager, { production: true, workspace: workspace("frontend") }),
+  };
 }
 
 interface OwnedPackageContribution {

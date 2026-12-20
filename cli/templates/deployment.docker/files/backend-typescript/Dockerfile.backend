@@ -8,20 +8,24 @@ ARG PACKAGE_MANAGER={{packageManager}}
 RUN case "$PACKAGE_MANAGER" in npm) ;; bun) npm install -g bun@1 ;; *) corepack enable ;; esac
 WORKDIR /app
 
-FROM base AS build
-# Lockfiles and pnpm's build-script approvals are copied when present. Registry
-# credentials (.npmrc) are left out so they never land in an image layer.
-COPY package.json package-lock.json* pnpm-lock.yaml* pnpm-workspace.yaml* yarn.lock* bun.lock* bun.lockb* ./
-RUN {{packageManager}} install
+FROM base AS manifests
+# The lockfile and pnpm's build-script approvals are copied when present.
+# Registry credentials (.npmrc) are left out so they never land in an image layer.
+COPY package.json {{lockfile}}* pnpm-workspace.yaml* ./
+# Every install below reproduces the lockfile; stop with a clear message when
+# it was never committed.
+RUN test -f {{lockfile}} || { echo "{{lockfile}} is missing: run \"{{packageManager}} install\" and commit it. The image installs exactly what the lockfile pins." >&2; exit 1; }
+
+FROM manifests AS build
+# The download cache is a BuildKit cache mount: it speeds up rebuilds and
+# stays out of the image.
+RUN {{installCache}} {{installFrozen}}
 COPY . .
 RUN {{packageManager}} run build
 
-FROM base AS runtime
+FROM manifests AS runtime
 ENV NODE_ENV=production
-# Lockfiles and pnpm's build-script approvals are copied when present. Registry
-# credentials (.npmrc) are left out so they never land in an image layer.
-COPY package.json package-lock.json* pnpm-lock.yaml* pnpm-workspace.yaml* yarn.lock* bun.lock* bun.lockb* ./
-RUN {{packageManager}} install --production
+RUN {{installCache}} {{installFrozenProduction}}
 COPY --from=build /app/dist ./dist
 USER node
 EXPOSE 4000
