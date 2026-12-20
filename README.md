@@ -92,13 +92,25 @@ praxiflow --config praxis.config.json --out ../my-app-regenerated
     "cache": "redis"
   },
   "deployment": ["docker"],
-  "packageManager": "npm"
+  "packageManager": "npm",
+  "modules": [
+    "base.workspace",
+    "frontend.next",
+    "styling.tailwind-shadcn",
+    "backend.express",
+    "database.postgres",
+    "auth.self-hosted",
+    "cache.redis",
+    "deployment.docker"
+  ]
 }
 ```
 
 Installing dependencies and running `git init` are per-run choices (`--no-install`, `--no-git`), so they are not part of the file. Files with `schemaVersion` 1 (Flow) or 2 (Pro) are still read.
 
-The generated repository can retain the effective configuration for provenance. It is independent at runtime: Praxis is a generator, not an application dependency.
+`praxisVersion` and `modules` (the resolved module list) are provenance: they tie the file to the release that wrote it, and modules are always resolved again when the file is loaded. The generated repository is independent at runtime: Praxis is a generator, not an application dependency.
+
+Every generated repository also carries `AGENTS.md` (commands, the rules CI enforces, the `@praxis:` anchors, and the extension rules for its stack), a one-line `CLAUDE.md` that points Claude Code at it, and `ARCHITECTURE.md` (request flow, startup and shutdown order, configuration, and what each composed module contributed). Its README links both and prints `npx praxiflow@<version> --config praxis.config.json --out <dir>` for regenerating with the same version.
 
 ## Repository layout
 

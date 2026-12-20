@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { resolveModules } from "./resolver";
 import {
   CURRENT_SCHEMA_VERSION,
   PraxisConfig,
@@ -24,24 +25,30 @@ export function praxisVersion(): string {
 
 /**
  * The intent record written to praxis.config.json: the current schema
- * version, the Praxis version that wrote it, and no run-time flags.
+ * version, the Praxis version that wrote it, the choices, no run-time flags,
+ * and the resolved module list.
  */
 export function toConfigRecord(
   config: PraxisConfig,
   version: string = praxisVersion(),
+  modules: readonly string[] = resolveModules(config),
 ): Record<string, unknown> {
   const record: Record<string, unknown> = {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     praxisVersion: version,
   };
   for (const [key, value] of Object.entries(config)) {
-    if (key === "schemaVersion" || key === "praxisVersion") continue;
+    if (PROVENANCE_KEYS.includes(key)) continue;
     if ((RUN_TIME_KEYS as readonly string[]).includes(key)) continue;
     if (value === undefined) continue;
     record[key] = value;
   }
+  // Provenance: the template modules this Praxis version composed, in order.
+  record.modules = [...modules];
   return record;
 }
+
+const PROVENANCE_KEYS: readonly string[] = ["schemaVersion", "praxisVersion", "modules"];
 
 /** Removes run-time flags from a loaded configuration and reports which were present. */
 export function stripRunTimeKeys<T extends Record<string, unknown>>(

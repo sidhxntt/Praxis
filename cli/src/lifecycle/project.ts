@@ -5,6 +5,7 @@ import path from "node:path";
 import { composeProject } from "../composer/compose";
 import { readConfigFile } from "../config/load";
 import { praxisVersion, toConfigRecord } from "../config/record";
+import { writeAgentDocs } from "../agentDocs";
 import { resolveModules } from "../config/resolver";
 import { PraxisConfig } from "../config/schema";
 import { readTree, Tree } from "./tree";
@@ -91,10 +92,16 @@ export async function composeFoundation(
   const directory = path.join(parent, config.name);
   const modules = resolveModules(config);
   try {
+    const templatesRoot = options.templatesRoot ?? defaultTemplatesRoot();
+    const version = options.recordVersion ?? praxisVersion();
     await composeProject(config, modules, {
-      templatesRoot: options.templatesRoot ?? defaultTemplatesRoot(),
+      templatesRoot,
       destination: directory,
-      record: toConfigRecord(config, options.recordVersion ?? praxisVersion()),
+      record: toConfigRecord(config, version, modules),
+      // Same agent files as a fresh project, so add carries their updates and
+      // doctor and diff do not report them as drift.
+      beforePublish: (staging) =>
+        writeAgentDocs(staging, config, { templatesRoot, praxisVersion: version, modules }),
     });
     return {
       directory,

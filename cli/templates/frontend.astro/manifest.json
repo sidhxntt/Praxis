@@ -24,14 +24,15 @@
         "preview": "astro preview",
         "lint": "eslint .",
         "test": "vitest run"
-      }
+      },
+      "allowBuilds": { "fsevents": false }
     },
     {
       "scope": "frontend",
       "language": "typescript",
       "devDependencies": {
         "@astrojs/check": "0.9.6",
-        "typescript": "^5.9.3"
+        "typescript": "5.9.3"
       },
       "scripts": { "build": "astro check && astro build" }
     }

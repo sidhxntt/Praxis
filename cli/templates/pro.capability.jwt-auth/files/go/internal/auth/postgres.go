@@ -15,12 +15,16 @@ func NewPostgresRevocationStore(pool *pgxpool.Pool) *PostgresRevocationStore {
 	return &PostgresRevocationStore{pool: pool}
 }
 
-func (store *PostgresRevocationStore) Revoke(ctx context.Context, jti string, expiresAt time.Time) error {
-	_, err := store.pool.Exec(ctx, `
+// Revoke inserts jti and reports whether this call inserted it: exactly one concurrent caller wins.
+func (store *PostgresRevocationStore) Revoke(ctx context.Context, jti string, expiresAt time.Time) (bool, error) {
+	tag, err := store.pool.Exec(ctx, `
 		INSERT INTO revoked_jwt (jti, expires_at) VALUES ($1, $2)
 		ON CONFLICT (jti) DO NOTHING
 	`, jti, expiresAt)
-	return err
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() == 1, nil
 }
 
 func (store *PostgresRevocationStore) IsRevoked(ctx context.Context, jti string) (bool, error) {

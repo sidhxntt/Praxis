@@ -22,6 +22,20 @@ export interface PackageContribution extends ManifestSelector {
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
   scripts?: Record<string, string>;
+  /**
+   * Exact versions forced onto transitive dependencies, keyed by package name.
+   * The composer writes them where the chosen package manager reads them, at
+   * the install root: `overrides` for npm and Bun, `resolutions` for Yarn and
+   * `overrides` in pnpm-workspace.yaml for pnpm.
+   */
+  overrides?: Record<string, string>;
+  /**
+   * Which dependencies may run install scripts (true) or must not (false).
+   * Written as `allowScripts` for npm, `allowBuilds` (and the pnpm 10
+   * `onlyBuiltDependencies` / `ignoredBuiltDependencies` lists) for pnpm and
+   * `trustedDependencies` for Bun. Yarn 1 runs every script and needs none.
+   */
+  allowBuilds?: Record<string, boolean>;
 }
 
 export interface EnvironmentContribution extends ManifestSelector {

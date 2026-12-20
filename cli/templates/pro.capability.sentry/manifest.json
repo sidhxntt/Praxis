@@ -1,5 +1,8 @@
 {
   "id": "pro.capability.sentry",
+  "overlays": [
+    { "scope": "root", "source": "files/go", "proStack": "go-gin", "capability": "sentry" }
+  ],
   "patches": [
     {
       "scope": "root",
@@ -46,6 +49,14 @@
       "file": "cmd/api/main.go",
       "find": "\t// @praxis:startup",
       "replace": "\tif dsn := os.Getenv(\"SENTRY_DSN\"); dsn != \"\" {\n\t\tif err := sentry.Init(sentry.ClientOptions{Dsn: dsn, Environment: cfg.Environment, SendDefaultPII: false}); err != nil {\n\t\t\tlog.Error(\"Sentry startup failed\", \"error\", err)\n\t\t\tos.Exit(1)\n\t\t}\n\t\tdefer sentry.Flush(2 * time.Second)\n\t}\n\t// @praxis:startup",
+      "proStack": "go-gin",
+      "capability": "sentry"
+    },
+    {
+      "scope": "root",
+      "file": "internal/httpserver/router.go",
+      "find": "\t// @praxis:middleware",
+      "replace": "\trouter.Use(sentryRecovery())\n\t// @praxis:middleware",
       "proStack": "go-gin",
       "capability": "sentry"
     }

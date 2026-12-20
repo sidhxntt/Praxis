@@ -3,7 +3,8 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { composeProject } from "../composer/compose";
 import { resolveModules } from "../config/resolver";
-import { toConfigRecord } from "../config/record";
+import { praxisVersion, toConfigRecord } from "../config/record";
+import { writeAgentDocs } from "../agentDocs";
 import { PackageManager, PraxisConfig, validateConfig } from "../config/schema";
 import { findExecutable, findGitRoot, TOOL_HINTS } from "./environment";
 import { SignalTarget, withStagingCleanup } from "./staging";
@@ -92,14 +93,18 @@ export async function generateProject(
 
   const templatesRoot =
     options.templatesRoot ?? path.resolve(__dirname, "../../templates");
-  // The intent record is written inside the composer's staging folder, so it
-  // is part of the same atomic rename as the rest of the project.
+  const modules = resolveModules(config);
+  const version = options.praxisVersion ?? praxisVersion();
+  // The intent record and the agent files are written inside the composer's
+  // staging folder, so they are part of the same atomic rename as the project.
   await withStagingCleanup(
     destination,
-    () => composeProject(config, resolveModules(config), {
+    () => composeProject(config, modules, {
       templatesRoot,
       destination,
-      record: toConfigRecord(config, options.praxisVersion),
+      record: toConfigRecord(config, version, modules),
+      beforePublish: (staging) =>
+        writeAgentDocs(staging, config, { templatesRoot, praxisVersion: version, modules }),
     }),
     options.signals,
   );
