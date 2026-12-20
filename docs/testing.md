@@ -18,7 +18,8 @@ Praxis tests the generator at several boundaries because a passing TypeScript bu
 | Generated runtime | `cli/scripts/runtime/verify.mjs`, `generated-runtime.yml` | every Flow module and both Pro stacks (minimal, recommended, all capabilities) installed, built, started against real services, probed over HTTP and tested; the Compose path; Windows and macOS smoke |
 | Generated infrastructure | `cli/scripts/runtime/infra.mjs` | `kubeconform -strict` on the Kubernetes manifests; `terraform fmt`, `init`, `validate` and tflint for AWS, Azure and GCP |
 | Determinism | `cli/scripts/runtime/determinism.mjs`, `cli/tests/runtime/` | the same config twice gives byte-identical output |
-| Packaging | `package.test.ts` | npm tarball contains runtime templates, every project's `gitignore` and executable modes, and excludes authoring sources |
+| Heroes in a browser | `heroesBrowser.test.ts`, `heroes-browser.yml` | every hero built for `next-ts` and `vite-ts`, served and opened at desktop and phone size: no console errors, no serious or critical axe violations, LCP and CLS budgets, headline in the Next.js server HTML |
+| Packaging | `package.test.ts` | npm tarball contains runtime templates, every project's `gitignore` and executable modes, and excludes authoring sources; packed-size budget; each font file once |
 | Website | `npm run build:web`, `npm run web:options:check`, `cli/tests/cli/webQuestionnaire.test.ts` | production Next.js build; `web/lib/cli-options.json` equals `praxiflow options --json`; every questionnaire path gives a command the CLI accepts, and every choice it disables is one the CLI rejects |
 | Documentation | `npm run docs:check` | resolvable links and renderable Wiki pages |
 
@@ -63,6 +64,27 @@ npm --workspace cli run ui:matrix -- --target vite-ts --install --build
 The matrix validates generated source with the generated project's actual framework toolchain; it is stronger evidence than string assertions alone.
 
 All 19 projects of a target are generated side by side in one temporary workspace, and their dependencies are installed once in that workspace's root, where each project finds them by normal module resolution. No project gets a `node_modules` link, because Turbopack refuses a symlinked `node_modules` outside its workspace root. The matrix therefore works with any `TMPDIR`, inside the repository or not.
+
+## Heroes in a browser
+
+`cli/tests/ui/heroesBrowser.test.ts` checks each of the 18 heroes the way a visitor gets it. For `next-ts` and `vite-ts` it generates every hero, installs once (as the matrix does), runs `npm run build`, serves the build with the framework's own server (`next start`, `vite preview`) and opens it in Chromium at 1440×900 and 390×844. Each page must:
+
+- log no console error, uncaught exception or failed request;
+- have no serious or critical [axe](https://github.com/dequelabs/axe-core) violation, checked with reduced motion so each hero is judged at rest rather than mid-fade;
+- reach largest contentful paint within 4 s and keep cumulative layout shift at or under 0.1 on a first, cold load (web-font swap and hydration included);
+- for Next.js, carry the hero's `<h1>` headline in the server-rendered HTML (the page loaded with JavaScript off) exactly as the hydrated page shows it.
+
+LCP, cold and warm CLS, console errors and violations are written to a JSON report. The suite runs only when asked, because it builds 36 projects:
+
+```bash
+PRAXIS_HERO_BROWSER=next-ts,vite-ts npm --workspace cli exec -- vitest run tests/ui/heroesBrowser.test.ts
+```
+
+`PRAXIS_HERO_BROWSER_STYLES=ora,sayso` narrows the heroes, `PRAXIS_HERO_BROWSER_WORKSPACE` reuses a workspace that `ui:matrix -- --install --build --keep` left behind, and `PRAXIS_HERO_BROWSER_REPORT` sets the report path. `heroes-browser.yml` runs both targets on every pull request and uploads the reports; it is not a required check.
+
+## Package size
+
+`package.test.ts` packs the CLI with `npm pack --dry-run --json` and fails when the tarball exceeds 13.5 MB packed, 19 MB unpacked or 1,050 files (it was 14.8 MB, 20.3 MB and 1,144 files before hero fonts were stored once and `dist/` stopped shipping source maps and type declarations; it is 12.9 MB, 17.8 MB and 973 files now). It also fails when any WOFF2 file ships twice or `dist/` contains `.map` or `.d.ts` files. Raise a budget deliberately, in review, never to make a change fit.
 
 ## Generated runtime
 
