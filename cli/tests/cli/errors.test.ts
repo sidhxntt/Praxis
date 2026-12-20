@@ -48,6 +48,19 @@ const cases: Array<[string, Record<string, unknown>, string[]]> = [
   ["unknown pro key", withValue(pro, ["pro", "region"], "eu"), ["stack", "cloud"]],
 ];
 
+describe("error codes", () => {
+  it.each([
+    ["Angular templates require TypeScript", "invalid_config"],
+    ["vercel requires a frontend project", "invalid_config"],
+    ["self-hosted authentication requires a database", "invalid_config"],
+    ["destination shop already exists. To regenerate into a new folder, pass --out", "destination_exists"],
+    ["Nothing was generated because required tools are missing from PATH:", "missing_tools"],
+    ["Operation cancelled", "cancelled"],
+  ])("%s -> %s", (message, code) => {
+    expect(describeError(new Error(message)).code).toBe(code);
+  });
+});
+
 describe("unsupported values", () => {
   it.each(cases)("%s: the error lists the valid values, in text and as data", (_label, config, expected) => {
     let error: unknown;

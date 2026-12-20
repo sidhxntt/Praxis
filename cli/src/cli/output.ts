@@ -64,7 +64,7 @@ export function describeError(error: unknown): ErrorReport {
   if (/already exists|already a Praxis project/.test(message)) return report("destination_exists");
   if (/required tools are missing/.test(message)) return report("missing_tools");
   if (
-    /configuration|must be|is required|not allowed|requires|unsupported|Unable to load|extends/.test(message)
+    /configuration|must be|is required|not allowed|require|unsupported|Unable to load|extends|cannot be used/.test(message)
   ) {
     return report("invalid_config");
   }
