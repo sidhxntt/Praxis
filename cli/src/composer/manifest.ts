@@ -13,7 +13,14 @@ export interface ManifestSelector {
 
 export interface OverlayDefinition extends ManifestSelector {
   scope: OutputScope;
+  /**
+   * Folder copied into the scope, relative to the module. It may name a folder
+   * elsewhere in the templates tree (`../ui.catalog/fonts/inter-tight`) so that
+   * files several modules ship are stored once; it never leaves the templates root.
+   */
   source: string;
+  /** Subfolder of the scope the files land in; the scope root when omitted. */
+  target?: string;
   replace?: boolean;
 }
 

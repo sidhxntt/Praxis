@@ -42,7 +42,7 @@ export async function describeModules(
           .split("/")
           .map((part) => DOTFILE_RENAMES[part] ?? part.split("{{projectName}}").join(config.name))
           .join("/");
-        const output = path.posix.join(directory || ".", renamed);
+        const output = path.posix.join(directory || ".", overlay.target ?? ".", renamed);
         if (project.files.has(output)) files.add(output);
       }
     }
