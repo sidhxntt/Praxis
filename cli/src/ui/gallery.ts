@@ -183,6 +183,21 @@ async function handleRequest(
       }
       return send(response, 404, "Not found");
     }
+    // The heroes' self-hosted fonts, from the template that ships them.
+    const font = pathname.match(/^\/fonts\/([a-z0-9-]+)\/([a-z0-9-]+\.woff2)$/);
+    if (font) {
+      for (const id of UI_STYLE_IDS) {
+        try {
+          const bytes = await readFile(path.join(templatesRoot, `ui.${id}`, "files", "shared", "public", "fonts", font[1], font[2]));
+          response.setHeader("content-type", "font/woff2");
+          response.setHeader("cache-control", "public, max-age=31536000, immutable");
+          return send(response, 200, bytes);
+        } catch {
+          // not this template's font
+        }
+      }
+      return send(response, 404, "Not found");
+    }
     const preview = pathname.match(/^\/previews\/([a-z0-9-]+)-(thumbnail|desktop|mobile)\.webp$/);
     if (preview && isUiStyleId(preview[1])) {
       try {
@@ -233,8 +248,8 @@ async function readJsonBody(request: IncomingMessage): Promise<unknown> {
 }
 
 const GALLERY_CSP = "default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'";
-// The live previews render each hero exactly as it ships; its self-hosted fonts
-// are inlined as data: URLs, so nothing may leave the machine.
+// The live previews render each hero exactly as it ships, with its self-hosted
+// fonts served from /fonts/; nothing may leave the machine.
 const LIVE_CSP = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; connect-src 'self'; frame-ancestors 'self'";
 const PICTURE_TYPES = {
   webp: "image/webp",

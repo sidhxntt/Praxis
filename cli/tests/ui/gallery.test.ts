@@ -83,6 +83,10 @@ describe("loopback UI gallery", () => {
     const pictures = path.join(templates, "ui.ora", "files", "shared", "public", "design", "websites", "ora-call");
     await mkdir(pictures, { recursive: true });
     await writeFile(path.join(pictures, "orb.webp"), Buffer.from([1, 2, 3]));
+    const fonts = path.join(templates, "ui.ora", "files", "shared", "public", "fonts", "inter-tight");
+    await mkdir(fonts, { recursive: true });
+    await writeFile(path.join(fonts, "inter-tight-latin-wght-normal.woff2"), Buffer.from([4, 5, 6]));
+    await writeFile(path.join(fonts, "LICENSE.txt"), "licence");
     const session = await startGallery({ galleryRoot: root, templatesRoot: templates, timeoutMs: 2_000 });
 
     const page = await fetch(`${session.url}live/ora/`);
@@ -96,8 +100,14 @@ describe("loopback UI gallery", () => {
     const picture = await fetch(`${session.url}design/websites/ora-call/orb.webp`);
     expect(picture.headers.get("content-type")).toBe("image/webp");
     expect(Buffer.from(await picture.arrayBuffer())).toEqual(Buffer.from([1, 2, 3]));
+    const font = await fetch(`${session.url}fonts/inter-tight/inter-tight-latin-wght-normal.woff2`);
+    expect(font.headers.get("content-type")).toBe("font/woff2");
+    expect(Buffer.from(await font.arrayBuffer())).toEqual(Buffer.from([4, 5, 6]));
 
     for (const blocked of [
+      "fonts/inter-tight/LICENSE.txt",
+      "fonts/inter-tight/missing.woff2",
+      "fonts/inter-tight/..%2f..%2fmanifest.woff2",
       "live/not-a-style/",
       "live/ora/secret.html",
       "live/assets/x.html",

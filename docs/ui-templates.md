@@ -33,7 +33,7 @@ flowchart LR
     Module --> Compose[normal manifest composer]
 ```
 
-Pictures are not stored in the briefs; `ui:images` downloads them from the URLs in `template.json`. Previews bundle each hero with Vite exactly as a generated project ships it and screenshot it in Chromium with reduced motion. The live previews inline the hero's fonts as `data:` URLs, so neither the gallery nor the website's previews request a font from any server.
+Pictures are not stored in the briefs; `ui:images` downloads them from the URLs in `template.json`. Previews bundle each hero with Vite exactly as a generated project ships it and screenshot it in Chromium with reduced motion. The gallery server serves each hero's self-hosted fonts at `/fonts/` (and `ui:web` copies them to `web/public/fonts/`), so neither the gallery nor the website's previews request a font from a third-party server; the preview CSP allows fonts from the gallery itself only.
 
 ## Design reference
 
