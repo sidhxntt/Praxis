@@ -615,7 +615,7 @@ describe("Pro capability parity", () => {
       expect(compose).toContain("_cluster/health?wait_for_status=yellow");
       expect(compose).toContain("ELASTICSEARCH_URL: http://elasticsearch:9200");
       expect(await readFile(path.join(destination, ".env.example"), "utf8"))
-        .toContain("ELASTICSEARCH_URL=http://elasticsearch:9200");
+        .toContain("ELASTICSEARCH_URL=http://localhost:9200");
 
       if (stack === "python-django") {
         expect(await readFile(path.join(destination, "pyproject.toml"), "utf8"))

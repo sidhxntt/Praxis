@@ -108,7 +108,7 @@
   "env": [
     {
       "scope": "root",
-      "keys": ["OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318", "OTEL_SERVICE_NAME={{projectName}}"],
+      "keys": ["OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318", "OTEL_SERVICE_NAME={{projectName}}"],
       "capability": "opentelemetry"
     }
   ]

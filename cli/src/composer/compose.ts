@@ -338,7 +338,9 @@ async function applyEnvironment(
     if (keys.size === 0) continue;
     const directory = outputDirectory(staging, scope, config);
     await mkdir(directory, { recursive: true });
-    const contents = [...keys].sort().map((key) => key.includes("=") ? key : `${key}=`).join("\n");
+    const contents = [...keys].sort()
+      .map((key) => replaceTokens(key.includes("=") ? key : `${key}=`, config))
+      .join("\n");
     await writeFile(path.join(directory, ".env.example"), `${contents}\n`);
   }
 }

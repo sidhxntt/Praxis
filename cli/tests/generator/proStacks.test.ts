@@ -223,6 +223,8 @@ describe("Pro smaller points: local runs, secrets and module path", () => {
     async (stack) => {
       const destination = await generate(stack, [...proCapabilities].filter((item) => item !== "terraform"));
       const environment = await readFile(path.join(destination, ".env.example"), "utf8");
+      expect(environment).not.toMatch(/\{\{[^}]+\}\}/);
+      expect(environment).toContain("OTEL_SERVICE_NAME=stack-api\n");
       for (const line of environment.trim().split("\n")) {
         const [name, value] = [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)];
         if (/(PASSWORD|SECRET|SIGNING_KEY|TOKEN|DSN)$/.test(name)) expect(`${name}=${value}`).toBe(`${name}=`);
