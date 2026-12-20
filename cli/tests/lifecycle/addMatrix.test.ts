@@ -76,13 +76,27 @@ describe("add matches create for every module", { timeout: 120_000 }, () => {
     expect(applied).toBeGreaterThanOrEqual(2);
   });
 
+  // A sample with every kind of change: implications, settings and go.mod
+  // anchors, new services in Compose, Kubernetes and Terraform. Set
+  // PRAXIS_FULL_ADD_MATRIX=1 to sweep all 29 capabilities on both stacks.
+  const proSample = [
+    "pro.capability.background-jobs",
+    "pro.capability.fine-grained-auth",
+    "pro.capability.realtime",
+    "pro.capability.kafka",
+    "pro.capability.object-storage",
+    "pro.capability.compliance-audit",
+    "pro.capability.autoscaling",
+    "pro.capability.disaster-recovery",
+  ];
   it.each(["python-django", "go-gin"] as const)("Pro %s", async (stack) => {
     const base = proConfig(stack, ["sentry"]);
+    const modules = process.env.PRAXIS_FULL_ADD_MATRIX ? addableModules(base) : proSample;
     let applied = 0;
-    // Doctor runs on every fourth result to keep the suite fast; doctor.test.ts covers the rest.
-    for (const [index, module] of addableModules(base).entries()) {
-      if (await expectAddMatchesCreate(base, module, index % 4 === 0)) applied += 1;
+    // Doctor runs on every other result to keep the suite fast; doctor.test.ts covers the rest.
+    for (const [index, module] of modules.entries()) {
+      if (await expectAddMatchesCreate(base, module, index % 2 === 0)) applied += 1;
     }
-    expect(applied).toBeGreaterThanOrEqual(25);
+    expect(applied).toBe(modules.length - (process.env.PRAXIS_FULL_ADD_MATRIX ? 1 : 0));
   });
 });

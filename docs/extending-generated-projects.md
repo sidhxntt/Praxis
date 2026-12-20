@@ -67,7 +67,7 @@ praxiflow add cache.redis --dry-run --json
 
 Both configurations are then composed into temporary folders, and every file that differs between the two foundations is brought forward:
 
-- A file the project still has exactly as the old foundation wrote it takes the new foundation's content. An untouched project therefore ends up byte for byte what create writes today; the contract test `cli/tests/lifecycle/addMatrix.test.ts` checks this for every module on several Flow and Pro bases.
+- A file the project still has exactly as the old foundation wrote it takes the new foundation's content. An untouched project therefore ends up byte for byte what create writes today; the contract test `cli/tests/lifecycle/addMatrix.test.ts` checks this for every Flow module on four bases and for a sample of Pro capabilities on both stacks (all 29 with `PRAXIS_FULL_ADD_MATRIX=1`).
 - A file edited since generation receives only the new module's contributions, with the composer's rules: overlay files never overwrite a different file, each patch needs its anchor exactly once (a removed or duplicated `@praxis:` anchor stops the run; an anchor line a formatter re-indented, as `go mod tidy` does in `go.mod`, still matches), a dependency or script with a different value is a conflict, and `.env.example` entries are merged. A patch to a rewritten README whose target text is gone is documentation, not wiring: it is skipped with a note.
 - A file edited since generation that the change would have to take something out of (for example `Dockerfile.backend` when a database replaces the database-less variant) is a conflict. Undo the edits to that file or wire the module by hand.
 
