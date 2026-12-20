@@ -2,7 +2,7 @@
 
 The edge-case analysis of 20 December 2026 tested `main` at `84185bd` and the published `praxiflow@1.4.4`. It reported 30 findings (F1 to F30) and a set of section and gap items. This page records, for each one, whether it is closed, which pull request closed it, and what is left.
 
-**Basis.** The state described here is `main` plus pull requests #102 to #105, which were still open when this page was written, plus #108, the pull request that adds this page (branch `docs/claims-and-release`). Merge #102 to #105 first. All pull requests are on [GitHub](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr).
+**Basis.** This is the final record. It describes `main` at `f5a0a2d`, after pull requests #88 to #115 merged on 20 December 2026, checked against that code and the built CLI in a last documentation pass (branch `docs/final-sweep`). #97 to #99 were Dependabot pull requests that #107 superseded; #109, a Dependabot update to `actions/setup-node`, is open. User-visible changes are summarised in [`cli/CHANGELOG.md`](../cli/CHANGELOG.md). All pull requests are on [GitHub](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr).
 
 | PR | Branch | Scope |
 | --- | --- | --- |
@@ -22,10 +22,14 @@ The edge-case analysis of 20 December 2026 tested `main` at `84185bd` and the pu
 | #104 | `ci/generated-runtime` | Generated projects run against real services in CI; Kubernetes and Terraform validation |
 | #105 | `feat/agent-cli` | Answer flags, `--json`, `--dry-run`, `schema`, presets, `propose`, MCP server, Claude Code plugin |
 | #106 | `fix/pro-followups` | Every Pro capability exercised against real services; security fixes; object storage on Versity Gateway |
+| #107 | `chore/deps-security` | Open Dependabot updates applied, every action pinned by SHA, the 59 Dependabot alerts on the repository's own lockfiles cleared |
 | #108 | `docs/claims-and-release` | Docs, help and site claims (F27); website questionnaire from the CLI's catalog; 1.4.5 release prep (F4) |
 | #110 | `feat/agent-docs-day-two` | Day-two commands and addable modules in `AGENTS.md`; MCP `add_module`, `doctor`, `diff`; doctor in generated CI; files Next.js rewrites |
+| #111 | `feat/pro-openapi` | OpenAPI for every Go and Django route, checked in generated CI; the `praxiflow client` path from a Pro API to a Flow frontend |
 | #112 | `ci/capability-probes-infra` | Functional probes for every Pro capability in the runtime harness; Checkov and strict tflint on generated Kubernetes and Terraform |
+| #113 | `test/heroes-browser-package-weight` | Every hero opened in a browser (errors, axe, LCP, CLS, server HTML) with the fixes it found; package size budget; hero fonts stored once |
 | #114 | `fix/fullstack-docker-pm` | Full-stack images built from the workspace root for every package manager; frozen-lockfile CI; Yarn 2+ refused; Astro browser globals |
+| #115 | `fix/go-healthcheck-port` | The Go `healthcheck` subcommand follows `HTTP_ADDRESS` instead of always probing port 8080 |
 
 **Status values.** *Closed*: fixed and verified. *Partly closed*: the code part is done and something named is left. *Owner*: needs a decision or an account only the owner has.
 
@@ -36,12 +40,12 @@ The edge-case analysis of 20 December 2026 tested `main` at `84185bd` and the pu
 | F1 | Critical | Flow backends with a database cannot start (Prisma config vs pin) | Closed | #90, #89, #101, #103 | Prisma 6.19.3 with `url = env("DATABASE_URL")` and `postinstall` generate (#90); Docker copies `prisma/` before install (#89); advisory overrides (#101); `doctor` flags old projects (#103) |
 | F2 | Critical | Django Pro fails on its first database connection | Closed | #94, #103 | Tests and CI now run on PostgreSQL, so a regression fails CI; `doctor` flags old projects |
 | F3 | Critical | No `.gitignore` in Flow output; npm drops Pro's | Closed | #91 | |
-| F4 | High | npm `latest` (1.4.4) is not `main`; `RELEASING.md` describes another registry | Partly closed | #108 | Versions are 1.4.5, `RELEASING.md` describes `publish-cli.yml`, the look-alike script exists. **Owner:** tag `cli-v1.4.5` and `v1.4.5` after merge to publish; run `scripts/register-lookalike-names.sh` |
+| F4 | High | npm `latest` (1.4.4) is not `main`; `RELEASING.md` describes another registry | Partly closed | #108 | Versions are 1.4.5, `RELEASING.md` describes `publish-cli.yml`, `cli/CHANGELOG.md` lists the changes, the look-alike script exists. **Owner:** push the `v1.4.5` and `cli-v1.4.5` tags to publish; run `scripts/register-lookalike-names.sh` |
 | F5 | High | CLI crashes on Node 20.0 to 20.18 | Closed | #92, #108 | Verified on Node 20.0.0 in #108 (create, options, schema, dry run, add, doctor, diff, mcp). Generated projects need Node 22.12+; the docs and site now say so |
 | F6 | High | A missing install tool deletes the composed project | Closed | #92 | Re-verified in #108: a failing `pdm` keeps the project and prints the command; a missing `go` writes nothing |
 | F7 | High | Compose references a missing Dockerfile for Vue, Astro, Angular | Closed | #89 | |
 | F8 | High | Docker with a database writes no database service | Closed | #89, #101 | Host ports overridable with `POSTGRES_PORT`/`MONGO_PORT` (#101) |
-| F9 | High | Go next steps and CI fail on missing `go.sum` | Closed | #94 | |
+| F9 | High | Go next steps and CI fail on missing `go.sum` | Closed | #94, #115 | The Go Compose health check also follows `HTTP_ADDRESS` now (#115) |
 | F10 | High | Six capabilities write nothing (by default) | Closed | #94, #108 | Each implies Kubernetes or Terraform; the site and questionnaire now show those implications |
 | F11 | High | No agent-facing file in the generated repo | Closed | #102 | The files are a snapshot at generation time |
 | F12 | High | Builder fails without a terminal | Closed | #92, #105 | Non-TTY usage (#92); flags for every question, `--json`, `--dry-run`, `schema`, `mcp`, plugin (#105) |
@@ -57,7 +61,7 @@ The edge-case analysis of 20 December 2026 tested `main` at `84185bd` and the pu
 | F22 | Medium | No `add`, `doctor` or module changelog | Closed | #103 | `add` only adds: no replace, remove or project-type change. No migration path for projects from 1.4.4 and earlier |
 | F23 | Medium | Flow output has no tests, lint or CI | Closed | #95 | |
 | F24 | Medium | Gallery: no URL, any origin, Google Fonts | Closed | #92, #93 | |
-| F25 | Medium | Generated CI pinned by tag, no dependency updates | Closed | #94, #95, #101 | Dependabot cannot update `pdm.lock`, and updates `package.json` but not a binary `bun.lockb` |
+| F25 | Medium | Generated CI pinned by tag, no dependency updates | Closed | #94, #95, #101, #114 | Actions pinned by SHA; Dependabot in every project; Flow CI installs with a frozen lockfile (#114). Dependabot cannot update `pdm.lock`; Bun projects use its `bun` ecosystem, which reads the text `bun.lock` but not an older binary `bun.lockb` |
 | F26 | Low | Splash and ANSI in CI; missing argument forms | Closed | #92 | |
 | F27 | Low | Claims that differ from the code | Closed | #108 | See the claims table below |
 | F28 | Low | Folder mode 700, no `.gitattributes`, no cleanup on Ctrl-C | Closed | #91, #92, #105 | |
@@ -82,6 +86,7 @@ Each claim was checked against the code on this branch and, where it describes b
 | `testing.md` | Nine adapters; an `astro-ts` matrix example | Corrected to the four React targets; the example was fixed in #104 | #104, #108 |
 | Starter README | The template's design specification is included | True now: every frontend gets a real `DESIGN.md` and `theme.css` | #93 |
 | Root and CLI versions | 1.4.1 and 1.4.2 | Both 1.4.5 | #108 |
+| Docs, help and site after #110 to #115 | Written piecemeal by several branches | Rechecked against the code and the built CLI in the final pass: Docker from the workspace root, frozen installs and Yarn 1, the CI doctor step, OpenAPI on both Pro stacks, Checkov and strict tflint, the Go health check, package size, the Wiki page map, the website FAQ | `docs/final-sweep` |
 
 This PR also corrected claims the report did not list: the `--help` text on `DESIGN.md`, the schema version in `praxis-pro.md`, `standard-projects.md` and `code-architecture.md`, the legacy code and splash in `code-architecture.md`, the install and Git defaults in `architecture.md`, the object-storage description (MinIO to Versity Gateway) in the CLI catalog, the unrelated crypto-dashboard text in `web/README.md`, and the `plugin/` note on which release has the `mcp` command.
 
@@ -185,7 +190,7 @@ This PR also corrected claims the report did not list: the `--help` text on `DES
 | Secrets (F3) | Closed | #91 |
 | Authentication (F16) | Closed | #90, #100, #106 |
 | Generated defaults: ports on all interfaces, `app` password unlabelled | Closed: loopback ports, labelled local defaults | #89, #94, #106 |
-| Package weight; legacy code in `dist/` | Partly closed. Legacy code removed (#92). Hero fonts are stored once in `templates/ui.catalog/fonts/` and `dist/` no longer ships source maps or type declarations: 14.8 MB → 12.9 MB packed, 1,144 → 973 files. `package.test.ts` asserts a 13.5 MB budget and that no WOFF2 ships twice. Left: the gallery previews (2.8 MB, used by the gallery at run time), next/vite copies of each hero component (about 0.6 MB packed), and the MCP SDK's dependencies | #92, #113 |
+| Package weight; legacy code in `dist/` | Partly closed. Legacy code removed (#92). Hero fonts are stored once in `templates/ui.catalog/fonts/` and `dist/` no longer ships source maps or type declarations: 14.8 MB → 12.9 MB packed (17.9 MB unpacked), 1,144 → 989 files including `CHANGELOG.md`. `package.test.ts` asserts a 13.5 MB budget and that no WOFF2 ships twice. Left: the gallery previews (2.8 MB, used by the gallery at run time), next/vite copies of each hero component (about 0.6 MB packed), and the MCP SDK's dependencies | #92, #113 |
 | gitleaks false positive on `docs/praxis-pro.md` | Closed: `.gitleaksignore` fingerprint and reworded line | #108 |
 
 ### What the foundation still needs: before the next release
@@ -209,7 +214,7 @@ This PR also corrected claims the report did not list: the `--help` text on `DES
 
 | Item | Status | PR |
 | --- | --- | --- |
-| 1. Test that generated projects run | Closed: runtime, Compose, infrastructure and determinism checks. The workflow is not a required check and had not run on GitHub when #104 was opened | #104 |
+| 1. Test that generated projects run | Closed: runtime, Compose, infrastructure and determinism checks, with capability probes, Checkov and strict tflint (#112). The workflow is not a required check; its `core` tier passes on pull requests, and its `extended` tier has not yet completed on `main` (see below) | #104, #112 |
 | 2. Write the map into the repo | Closed | #102 |
 | 3. Let the agent drive | Closed | #105 |
 | 4. Stay after day one | Closed | #103 |
@@ -223,26 +228,38 @@ This PR also corrected claims the report did not list: the `--help` text on `DES
 | --- | --- | --- |
 | Each Pro capability's code; no security review | Closed: every capability exercised on both stacks; line-by-line review with fixes (#106). The runtime harness now probes each capability's code against its real service in CI on both stacks: a job finished by the worker, a scheduled job registered, a JWT used, rotated and revoked, a WebSocket broadcast received, a Kafka message consumed, a document found, an email in Mailpit, an object read back from the S3 gateway, a feature flag evaluated, the metrics endpoint counting requests (#112). Kafka and search run on pushes to `main` and nightly, the rest on every pull request | #106, #112 |
 | Kubernetes and Terraform not validated | Closed: `kubeconform -strict`, `terraform validate` and tflint for three clouds (#104); tflint fails on warnings and Checkov scans the rendered manifests and the Terraform for every cloud, failing on any finding not accepted with a reason; real findings fixed in the templates, among them Django pods that could not start under `runAsNonRoot` (#112). Not applied to a real cluster or cloud | #104, #112 |
-| Clerk, Supabase, Redis, Memcached, MongoDB not run | Redis, Memcached and MongoDB run in the runtime check. Clerk and Supabase are checked without real accounts (start and refuse forged tokens) | #104, #100 |
+| Clerk, Supabase, Redis, Memcached, MongoDB not run | Redis, Memcached and MongoDB run in the runtime check. Clerk and Supabase are checked without real accounts (start and refuse forged tokens). **Owner:** a live test with real Clerk and Supabase accounts | #104, #100 |
+| No Supabase access-rule guidance | Closed: with Supabase auth, `AGENTS.md` has a "Supabase access rules (RLS)" section (the service-role key stays on the server; RLS on every exposed table) | #102 |
 | pnpm, Yarn and Bun untested | Closed for a full-stack, an Astro and an Angular project on all four, including the full-stack Docker images. Other frontends were only surveyed under pnpm | #101, #114 |
 | Heroes in a browser | Closed: every hero built for `next-ts` and `vite-ts`, served and opened at 1440×900 and 390×844 (`heroesBrowser.test.ts`, `heroes-browser.yml`, not a required check): no console errors, no serious or critical axe violations, LCP ≤ 4 s and CLS ≤ 0.1, headline in the Next.js server HTML. Fixed what it found: contrast in six heroes, label-in-name in six, a prohibited `aria-label` in Quanta, hydration layout shifts in Alpina and Hana, a font-swap shift in Ora. Stale `--exclude` entries removed from `ci.yml` | #93, #113 |
 | Website questionnaire mirrors the rules by hand; one deployment target | Closed: built from `praxiflow options --json`, multiple targets, Kubernetes/Terraform implications, drift test | #108 |
 | Films add 57 MB under names with spaces | Closed: 14 MB under `web/public/films/` | #88 |
-| Windows and macOS runs | macOS run locally; a Windows and macOS smoke job exists but Windows was not run locally | #104 |
+| Windows and macOS runs | Closed for a smoke test: a `generated-runtime.yml` job generates, installs, tests and builds a Next.js starter and two Express backends on `windows-latest` and `macos-latest`, and passed on GitHub (for example on #114). The full runtime check runs on Linux only | #104 |
 | A real `docker compose up` | Closed: Flow per database, a pnpm full-stack workspace, Django and Go | #94, #104, #106, #114 |
-| Praxis's own Vitest suite | Run in every pull request; 835+ tests pass on this branch | all |
+| Praxis's own Vitest suite | Run in every pull request; 947 tests in 73 files pass on `main` with the final documentation pass | all |
 | Interactive prompts under a real terminal | Closed: PTY tests on macOS and Linux | #105 |
 | Reddit first-hand; other competitors | Not addressed: research, not code | |
 | "Praxis Pro" reads as a paid tier | Closed: the owner kept the name; the site, READMEs, docs and `--help` say it is free and MIT-licensed | #108 |
 
-## Left for the owner
+## Owner actions
 
-- **F15 picture licence.** Confirm the terms with www.tobiadonadon.com for redistribution in an MIT npm package and for use in generated projects, or replace the pictures. Until then the `NOTICE` files say the licence is unconfirmed.
-- **Publish 1.4.5.** After #102 to #105 and #108 merge, push the `v1.4.5` and `cli-v1.4.5` tags as `RELEASING.md` describes. `NPM_TOKEN` must be set.
-- **Register the look-alike names.** Run `scripts/register-lookalike-names.sh --dry-run`, then without `--dry-run`, logged in to npm.
-- **Secret-scan history.** gitleaks v8.30.1 over the full history still reports two findings outside #108's scope: the fake Clerk test keys in `cli/scripts/runtime/verify.mjs` (commit `84b4f22`, from #104; the values decode to placeholder text), and a `password:` in a `filebeat.yml` from commit `dd5210b` (May 2025). Check whether the second was ever a real credential; rotate it if so, then add fingerprints for both to `.gitleaksignore` if they are accepted.
+- **F15 picture licence.** Confirm the terms with www.tobiadonadon.com for redistribution in an MIT npm package and for use in generated projects (including commercial use), or replace the pictures. Until then the `NOTICE` files say the licence is unconfirmed.
+- **Publish 1.4.5.** On the verified `main` commit, push the annotated `v1.4.5` and `cli-v1.4.5` tags as [`RELEASING.md`](../RELEASING.md) describes; `NPM_TOKEN` must be set. Until then `npx praxiflow` installs 1.4.4, the MCP server and plugin fail, and every generated CI skips its doctor step with a notice.
+- **Register the look-alike names.** Logged in to npm as the owner of `praxiflow`, run `scripts/register-lookalike-names.sh --dry-run`, then without `--dry-run`.
+- **Live Clerk and Supabase test.** Run a generated Express project against a real Clerk application and a real Supabase project: sign-in, a valid token accepted on the protected route, a forged or expired one refused.
+- **Load the plugin in a live Claude Code session after publishing.** `/plugin marketplace add sidhxntt/Praxis`, `/plugin install praxiflow@praxis`, then create a project and run `add_module`, `doctor` and `diff` through it. The plugin manifest tests and the scripted MCP client tests pass, but no live session has run it against a published 1.4.5.
+- **Merge Dependabot #109** (`actions/setup-node` 7.1.0 to 7.2.0 in the repository's own workflows) once its checks pass.
+- **Secret-scan history.** gitleaks over the full history also reported a `password:` in a `filebeat.yml` from commit `dd5210b` (May 2025). Check whether it was ever a real credential, rotate it if so, and add its fingerprint to `.gitleaksignore` if accepted. The placeholder Clerk keys in `cli/scripts/runtime/verify.mjs` are already accepted there.
 
 ## Still open in the code
 
-- Railway and Render deploys were checked against their schemas, not deployed. In a full-stack project their root directory is `backend/` while the lockfile is at the workspace root.
-- `doctor` compares against today's templates; an exact check of an older project needs `npx praxiflow@<version> doctor`.
+- **Express has no OpenAPI file.** Only the Pro stacks ship `openapi/openapi.yaml`, so `praxiflow client` has nothing to read for a Flow backend.
+- **Yarn 1 images are large.** Yarn 1 has no filtered install, so each full-stack image installs every workspace's dependencies.
+- **No `packageManager` pin.** Generated `package.json` files do not set `packageManager`, so Corepack chooses the pnpm or Yarn version, and nothing stops a teammate from installing with another major version (Yarn 2 or later is refused only at generation).
+- **Vercel and Render install without a frozen lockfile.** `vercel.json` (`installCommand`) and `render.yaml` (`buildCommand`) run the package manager's plain install, unlike Docker and CI.
+- **Railway and Render root directory.** In a full-stack project their root directory is `backend/` while the lockfile and install policy are at the workspace root. Both were checked against their schemas, not deployed.
+- **Framework rewrites: Next.js only.** `doctor`, `diff` and `add` tolerate the files Next.js rewrites by itself; no other framework's rewrites are recognised.
+- **Pro images do not install from a lockfile.** The Django Dockerfile runs `pdm install` from `pyproject.toml` without `pdm.lock`, and the Go Dockerfile runs `go mod tidy` during the build.
+- **Generated Pro CI runs Checkov with no accepted findings.** Praxis's own harness accepts named Checkov findings, each with a reason (`CHECKOV_ACCEPTED` in `cli/scripts/runtime/infra.mjs`), but the generated workflow runs `checkov-action` over the whole project with none, so a project with Kubernetes or Terraform may fail that step on its first push. Not yet confirmed on a pushed repository.
+- **The extended runtime tier has not completed on `main`.** The all-capability Pro profiles (the only ones with the Kafka and search probes), the other full-stack frameworks and the pnpm and recommended Compose runs are in the `extended` tier, which runs on pushes to `main` and nightly. Every push run so far was cancelled by the next merge or failed before #115; the run for `f5a0a2d` was queued when this page was written. The `core` tier passed on the pull requests, including #112 and #114.
+- **`doctor` compares against today's templates.** An exact check of an older project needs `npx praxiflow@<version> doctor`. Projects from 1.4.4 and earlier have no migration path beyond the known defects in `module-changelog.json`.
