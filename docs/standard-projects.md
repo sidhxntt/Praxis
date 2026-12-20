@@ -84,8 +84,11 @@ Self-hosted authentication requires a database. External auth providers can be s
 Deployment targets are independent modules and may be combined when compatible:
 
 - `deployment.vercel` contributes frontend deployment configuration.
-- `deployment.railway` and `deployment.render` require a backend. In a fullstack workspace `render.yaml` points Render at `backend/`.
-- `vercel.json`, `railway.json`, `render.yaml` and the Dockerfiles run the package manager chosen for the project, not a hard-coded `npm`.
+- `deployment.railway` and `deployment.render` require a backend. In a fullstack workspace both point the platform at `backend/`.
+- `deployment.railway` writes Railway Infrastructure as Code, `.railway/railway.ts` (`railway config plan` / `railway config apply`), because Railway no longer accepts `railway.json` for new services. With PostgreSQL it declares a managed `postgres` database, wires `DATABASE_URL` to it and runs `db:deploy` (`prisma migrate deploy`) as the pre-deploy command. Every other backend variable is listed with `preserve()`, so Railway keeps the value set in its dashboard.
+- `deployment.render` writes a `render.yaml` Blueprint. With PostgreSQL it adds a managed database (private network only), `DATABASE_URL` from its connection string and `db:deploy` as `preDeployCommand`; the other backend variables are `sync: false`, so Render asks for them when the Blueprint is created.
+- Neither platform provides a MongoDB that Prisma can use (Prisma needs a replica set), so with MongoDB both ask for `DATABASE_URL` and run `db:push` before each deploy.
+- `vercel.json`, `.railway/railway.ts`, `render.yaml` and the Dockerfiles run the package manager chosen for the project, not a hard-coded `npm`.
 - `deployment.docker` patches the generated topology according to project type, database, and cache.
 
 Deployment modules consume the same configuration selectors as application modules; they do not rediscover the project by scanning files.
