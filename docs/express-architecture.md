@@ -6,23 +6,27 @@ The Standard backend is a small framework-native Express service. Its architectu
 
 ```text
 package.json
-.env.example
+.env.example         # PORT=4000, CORS_ORIGIN, plus module keys
+README.md            # run steps, endpoints and environment table, patched per module
 src/
   server.ts|js
   lib/
+    env.ts|js        # readPort (empty PORT means 4000), readList
     shutdown.ts|js
-    database.*       # when selected
+    prisma.*         # when a database is selected
     cache.*          # when selected
   auth/              # when selected
-prisma/              # PostgreSQL/Mongo Prisma modules when selected
-Dockerfile           # Docker deployment when selected
+prisma/
+  schema.prisma      # PostgreSQL/Mongo, url = env("DATABASE_URL")
+  migrations/        # PostgreSQL only; first migration ships with self-hosted auth
+Dockerfile.backend   # Docker deployment when selected
 ```
 
 Exact optional paths come from module manifests. Inspect the resolved modules rather than assuming all directories exist.
 
 ## Runtime entry points
 
-`src/server.ts` or `src/server.js` creates the Express app, registers middleware and routes, executes startup tasks, listens, and installs signal handling. `src/lib/shutdown.*` owns the memoized shutdown controller.
+`src/server.ts` or `src/server.js` creates the Express app, registers CORS and JSON middleware, routes and a JSON error handler, executes startup tasks, listens, and installs signal handling. `src/lib/shutdown.*` owns the memoized shutdown controller. `src/lib/env.*` reads `PORT` (missing or empty means 4000, anything else must be an integer port) and `CORS_ORIGIN` (comma-separated origins; empty sends no CORS headers).
 
 ## Request lifecycle
 
@@ -51,8 +55,8 @@ Startup loads environment variables before constructing clients, runs dependency
 
 Standard projects call these choices database/auth/cache modules rather than Pro capabilities:
 
-- PostgreSQL or MongoDB contributes Prisma configuration/client lifecycle.
-- Self-hosted auth depends on a selected database; Clerk and Supabase are external identity providers.
+- PostgreSQL or MongoDB contributes the Prisma schema, client lifecycle and Prisma 6 (`prisma` and `@prisma/client` pinned to the same version, both runtime dependencies). The schema reads `url = env("DATABASE_URL")`; there is no `prisma.config.ts`. A `postinstall` script runs `prisma generate`. PostgreSQL adds `db:migrate` (`prisma migrate dev`) and `db:deploy` (`prisma migrate deploy`) and ships `prisma/migrations`; MongoDB uses `db:push` because Prisma has no MongoDB migrations.
+- Self-hosted auth depends on a selected database. It adds `POST /api/auth/register`, `POST /api/auth/login`, a `requireAuth` middleware and the protected `GET /api/me`. Emails are trimmed and lowercased, register and login share a rate limit (10 per IP per 15 minutes), and `assertAuthConfig()` runs first in startup, so a missing or short `JWT_SECRET` (under 32 characters) stops the server before it connects to the database or serves a request. The `User` model maps `id` to `_id` on MongoDB only, and the first PostgreSQL migration creates it. Clerk and Supabase are external identity providers with a protected `GET /api/protected`.
 - Redis or Memcached contributes an async client, readiness check, cache route, and disconnect hook.
 - `none` contributes no integration code or dependency.
 

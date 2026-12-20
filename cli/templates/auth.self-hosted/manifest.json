@@ -2,53 +2,101 @@
   "id": "auth.self-hosted",
   "overlays": [
     { "scope": "backend", "source": "files/typescript", "language": "typescript" },
-    { "scope": "backend", "source": "files/javascript", "language": "javascript" }
+    { "scope": "backend", "source": "files/javascript", "language": "javascript" },
+    { "scope": "backend", "source": "files/postgres", "database": "postgres" }
   ],
-  "packages": [{
-    "scope": "backend",
-    "dependencies": {
-      "bcryptjs": "^3.0.2",
-      "jsonwebtoken": "^9.0.2"
+  "packages": [
+    {
+      "scope": "backend",
+      "dependencies": {
+        "bcryptjs": "^3.0.3",
+        "express-rate-limit": "^8.7.6",
+        "jsonwebtoken": "^9.0.3"
+      }
     },
-    "devDependencies": {
-      "@types/jsonwebtoken": "^9.0.10"
+    {
+      "scope": "backend",
+      "language": "typescript",
+      "devDependencies": {
+        "@types/jsonwebtoken": "^9.0.10"
+      }
     }
-  }],
+  ],
   "env": [{ "scope": "backend", "keys": ["JWT_SECRET"] }],
   "patches": [
     {
       "scope": "backend",
       "file": "src/server.ts",
       "find": "// @praxis:imports",
-      "replace": "// @praxis:imports\nimport { authRouter } from \"./auth/routes.js\";",
+      "replace": "// @praxis:imports\nimport { authRouter, meHandler } from \"./auth/routes.js\";\nimport { requireAuth } from \"./auth/require-auth.js\";\nimport { assertAuthConfig } from \"./auth/tokens.js\";",
       "language": "typescript"
     },
     {
       "scope": "backend",
       "file": "src/server.ts",
       "find": "// @praxis:middleware",
-      "replace": "// @praxis:middleware\napp.use(\"/api/auth\", authRouter);",
+      "replace": "// @praxis:middleware\napp.use(\"/api/auth\", authRouter);\napp.get(\"/api/me\", requireAuth, meHandler);",
+      "language": "typescript"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "  // @praxis:startup",
+      "replace": "  // @praxis:startup\n  assertAuthConfig();",
       "language": "typescript"
     },
     {
       "scope": "backend",
       "file": "src/server.js",
       "find": "// @praxis:imports",
-      "replace": "// @praxis:imports\nimport { authRouter } from \"./auth/routes.js\";",
+      "replace": "// @praxis:imports\nimport { authRouter, meHandler } from \"./auth/routes.js\";\nimport { requireAuth } from \"./auth/require-auth.js\";\nimport { assertAuthConfig } from \"./auth/tokens.js\";",
       "language": "javascript"
     },
     {
       "scope": "backend",
       "file": "src/server.js",
       "find": "// @praxis:middleware",
-      "replace": "// @praxis:middleware\napp.use(\"/api/auth\", authRouter);",
+      "replace": "// @praxis:middleware\napp.use(\"/api/auth\", authRouter);\napp.get(\"/api/me\", requireAuth, meHandler);",
+      "language": "javascript"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.js",
+      "find": "  // @praxis:startup",
+      "replace": "  // @praxis:startup\n  assertAuthConfig();",
       "language": "javascript"
     },
     {
       "scope": "backend",
       "file": "prisma/schema.prisma",
+      "database": "postgres",
       "find": "// @praxis:models",
-      "replace": "// @praxis:models\nmodel User {\n  id           String @id @default(cuid()) @map(\"_id\")\n  email        String @unique\n  passwordHash String\n}"
+      "replace": "// @praxis:models\nmodel User {\n  id           String   @id @default(cuid())\n  email        String   @unique\n  passwordHash String\n  createdAt    DateTime @default(now())\n}"
+    },
+    {
+      "scope": "backend",
+      "file": "prisma/schema.prisma",
+      "database": "mongo",
+      "find": "// @praxis:models",
+      "replace": "// @praxis:models\nmodel User {\n  id           String   @id @default(cuid()) @map(\"_id\")\n  email        String   @unique\n  passwordHash String\n  createdAt    DateTime @default(now())\n}"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "cp .env.example .env\n",
+      "replace": "cp .env.example .env\n# Set JWT_SECRET in .env to a random value of 32+ characters, for example the output of:\nnode -e \"console.log(require('node:crypto').randomBytes(32).toString('hex'))\"\n"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "| GET | `/health` | none | Liveness check |\n",
+      "replace": "| GET | `/health` | none | Liveness check |\n| POST | `/api/auth/register` | none | Create an account from `{ \"email\", \"password\" }` (8+ characters); returns `{ user, token }` |\n| POST | `/api/auth/login` | none | Exchange email and password for `{ user, token }` |\n| GET | `/api/me` | `Authorization: Bearer <token>` | Example protected route; returns the signed-in user |\n\nRegister and login share a limit of 10 attempts per client IP every 15 minutes. Emails are trimmed and lowercased before they are stored or looked up. Tokens are HS256 JWTs signed with `JWT_SECRET` and expire after 7 days. Add `requireAuth` from `src/auth/require-auth` to any route that needs a signed-in user.\n"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "| `PORT` |",
+      "replace": "| `JWT_SECRET` | Signs login tokens. Required, 32+ characters; the server refuses to start without it. |\n| `PORT` |"
     }
   ]
 }
