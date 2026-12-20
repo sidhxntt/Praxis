@@ -2,6 +2,7 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   name: seed
+  namespace: {{projectName}}
 spec:
   suspend: true
   ttlSecondsAfterFinished: 3600
@@ -11,6 +12,7 @@ spec:
       restartPolicy: Never
       serviceAccountName: {{projectName}}
       automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: seed
           image: praxis-api
@@ -25,4 +27,7 @@ spec:
               valueFrom: { secretKeyRef: { name: praxis-secrets, key: seed-admin-email } }
             - name: SEED_ADMIN_PASSWORD
               valueFrom: { secretKeyRef: { name: praxis-secrets, key: seed-admin-password } }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: "1", memory: 512Mi }
           securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: ["ALL"] } }

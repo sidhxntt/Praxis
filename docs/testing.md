@@ -66,11 +66,35 @@ All 19 projects of a target are generated side by side in one temporary workspac
 
 ## Generated runtime
 
-`cli/scripts/runtime/verify.mjs` runs what a user runs. For each target it generates the project with the built CLI, writes `.env` from `.env.example`, installs, applies the database schema (Prisma `migrate deploy` or `db push`, golang-migrate, Django `migrate`), builds, runs the project's own tests and starts it. It then checks the result over HTTP: `/health`, the cache round trip, register, login and `/api/me`, CORS for full-stack workspaces, the Next.js `/status` page reaching the API, and `live`, `ready`, `startup` and `/metrics` for Pro. Pro workers and schedulers must stay up for 15 seconds.
+`cli/scripts/runtime/verify.mjs` runs what a user runs. For each target it generates the project with the built CLI, writes `.env` from `.env.example`, installs, applies the database schema (Prisma `migrate deploy` or `db push`, golang-migrate, Django `migrate`), builds, runs the project's own tests and starts it. It then checks the result over HTTP: `/health`, the cache round trip, register, login and `/api/me`, CORS for full-stack workspaces, the Next.js `/status` page reaching the API, and `live`, `ready`, `startup` for Pro. Pro workers and schedulers must stay up for 15 seconds, and they keep running for the capability probes.
 
-Targets cover every Flow module at least once (a test enforces this) and both Pro stacks at the minimal, recommended and all-capability profiles. Compose targets run `docker compose up --build --wait` on the generated file, with every port moved to a free loopback port, for one Flow project per database, a Flow frontend, and each Pro stack.
+Targets cover every Flow module at least once (a test enforces this) and both Pro stacks at the minimal, recommended and all-capability profiles, plus `pro-go-capabilities` and `pro-django-capabilities`, which carry every capability with a probe except Kafka and search.
 
-Services start with Docker on free loopback ports: PostgreSQL 16, MongoDB 8 as a single-node replica set, Redis, Memcached, and for the all-capability profile Elasticsearch, Redpanda, Mailpit and an S3 server. If `PRAXIS_RUNTIME_<SERVICE>=host:port` is set, the script uses that service instead; CI does this for its PostgreSQL, Redis and Memcached service containers.
+### Capability probes
+
+`cli/scripts/runtime/probes.mjs` gives each Pro capability a functional probe that runs against the real service behind it, on both stacks. What has an HTTP route is checked over HTTP; the rest runs through the project's own code: on Go, a small program per capability is written to `praxisprobe/<capability>/main.go` inside the generated module and calls its `internal/` packages; on Django, a script runs through `manage.py shell -c`.
+
+| Capability | Go | Django |
+| --- | --- | --- |
+| `prometheus` | `/metrics` counts `GET /api/v1/health/live` by route | `/metrics` counts requests by method |
+| `jwt-auth` | `internal/auth` issues a pair; `/api/v1/auth/me` accepts the access token and refuses none, a forged one and the refresh token; refresh rotates, a used or revoked refresh token gets 401 | a user obtains a pair from `/api/v1/auth/token/`; the API refuses a forged bearer and accepts the access token; a view requiring login, run with the project's `REST_FRAMEWORK` settings, accepts only the access token; refresh rotates, revoke blacklists |
+| `feature-flags` | `flags.Configure` with `FEATURE_FLAGS`: on, off, unknown-uses-fallback, bad entry refused | Waffle flags for everyone on and off, unknown off |
+| `object-storage` | `storage.Open`, put, get, compare, delete on the S3 gateway | `default_storage` save, read, presigned URL fetch, delete |
+| `realtime` | a foreign `Origin` is refused; a second client in the room receives the first one's message | the same, through Channels and the Redis channel layer |
+| `background-jobs` | `jobs.EnqueueExample` finished by the worker; an invalid payload is archived without retries | `example_task.delay()` returns its result from the Celery worker |
+| `email-tasks` | `jobs.EnqueueEmail`; the worker sends it and the message arrives in Mailpit | `send_email_task.delay()`; the message arrives in Mailpit |
+| `kafka` | `events.Publish`, then `events.Consume` sees the event | `publish_event`, then `consume_events` sees it |
+| `search` | index a document with the `search.Open` client and find it | index and search through the `django_elasticsearch_dsl` connection |
+| `scheduled-jobs` | the asynq scheduler registers `@every 5m` for the example task | celery beat persists the example entry in its schedule store |
+
+The Django stack ships no route that requires a login (applications add their own), which is why its protected-route check builds that view in the probe. Pull requests run the probes in the `pro-*-recommended` and `pro-*-capabilities` targets; pushes to `main` and the nightly run add the all-capability targets, the only ones with Kafka and Elasticsearch. To reproduce one probe on a small machine, narrow a Pro target's capabilities:
+
+```bash
+node cli/scripts/runtime/verify.mjs --target pro-go-all --capabilities kafka
+node cli/scripts/runtime/verify.mjs --target pro-django-capabilities
+``` Compose targets run `docker compose up --build --wait` on the generated file, with every port moved to a free loopback port, for one Flow project per database, a Flow frontend, and each Pro stack.
+
+Services start with Docker on free loopback ports: PostgreSQL 16, MongoDB 8 as a single-node replica set, Redis, Memcached, and for the all-capability profile Elasticsearch, Redpanda, Mailpit and an S3 server (Mailpit and the S3 server also for the capability targets). If `PRAXIS_RUNTIME_<SERVICE>=host:port` is set, the script uses that service instead (`PRAXIS_RUNTIME_SMTP_HTTP` gives Mailpit's API address); CI does this for its PostgreSQL, Redis, Memcached, Mailpit and S3 gateway service containers.
 
 ```bash
 npm run build:cli
@@ -84,12 +108,19 @@ node cli/scripts/runtime/verify.mjs --tier core --mode compose
 ## Generated infrastructure and determinism
 
 ```bash
-node cli/scripts/runtime/infra.mjs --kubernetes                # needs kubectl (or kustomize) and kubeconform
-node cli/scripts/runtime/infra.mjs --terraform --cloud aws     # needs terraform and tflint
+node cli/scripts/runtime/infra.mjs --kubernetes                # needs kubectl (or kustomize), kubeconform and checkov
+node cli/scripts/runtime/infra.mjs --terraform --cloud aws     # needs terraform, tflint and checkov
 node cli/scripts/runtime/determinism.mjs
 ```
 
-The Kubernetes check renders `k8s/base` with Kustomize for both stacks, with Kubernetes alone and with every capability on each cloud. It validates the rendered output and `k8s/tools` with `kubeconform -strict` against Kubernetes 1.33. Custom resources such as `ExternalSecret` are checked against the community CRD catalog; only the kinds in `SKIPPED_KINDS` would be skipped, and today that list is empty. The Terraform check runs `terraform fmt -check`, `terraform init -backend=false`, `terraform validate` and tflint with each cloud's ruleset, for Terraform alone and for every capability. tflint fails on errors and prints warnings.
+The Kubernetes check renders `k8s/base` with Kustomize for both stacks, with Kubernetes alone and with every capability on each cloud. It validates the rendered output and `k8s/tools` with `kubeconform -strict` against Kubernetes 1.33. Custom resources such as `ExternalSecret` are checked against the community CRD catalog; only the kinds in `SKIPPED_KINDS` would be skipped, and today that list is empty. Checkov then scans the rendered manifests and `k8s/tools`. The Terraform check runs `terraform fmt -check`, Checkov, `terraform init -backend=false`, `terraform validate` and tflint with each cloud's ruleset, for Terraform alone and for every capability. tflint fails on errors and on warnings; the templates have none.
+
+Checkov fails on any finding that `CHECKOV_ACCEPTED` in `cli/scripts/runtime/infra.mjs` does not list. Each accepted check carries its reason there, and some are limited to named resources. In short: image digests, pull policy and the `latest` placeholder tag are release-time settings; third-party images keep their own user IDs; the data stores need a writable root; applications read secrets from environment variables; only the API has a NetworkPolicy; workers and the scheduler serve no probes. On the cloud side: flow, access and query logs, customer-managed keys, private endpoints and private control planes, secret rotation, and Premium-only registry features are left to the team's landing zone. Findings fixed in the templates instead: numeric non-root users for the Praxis images (the Django image now runs as uid 10001, which Kubernetes needs to verify `runAsNonRoot`), resources and security contexts on init containers and tool Jobs, no service account tokens in pods that do not call the API, a liveness probe for the blackbox exporter, the tool Jobs' namespace, no egress from the AWS database and cache security groups and a locked-down default security group, aborted multipart uploads expiring, Log4j rules in the AWS WAF and Cloud Armor, Cloud SQL encrypted-only connections and connection logging, no client certificates on GKE, and no anonymous blob access on Azure storage.
+
+```bash
+pipx install checkov==3.4.15                                   # CHECKOV_VERSION in infra.mjs
+node cli/scripts/runtime/infra.mjs --kubernetes --terraform    # --no-checkov or --no-tflint to skip one
+```
 
 The determinism check generates each configuration twice, in separate processes with different directories, time zones and locales, and compares every file's path, bytes and executable bit.
 

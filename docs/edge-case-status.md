@@ -24,6 +24,7 @@ The edge-case analysis of 20 December 2026 tested `main` at `84185bd` and the pu
 | #106 | `fix/pro-followups` | Every Pro capability exercised against real services; security fixes; object storage on Versity Gateway |
 | #108 | `docs/claims-and-release` | Docs, help and site claims (F27); website questionnaire from the CLI's catalog; 1.4.5 release prep (F4) |
 | #110 | `feat/agent-docs-day-two` | Day-two commands and addable modules in `AGENTS.md`; MCP `add_module`, `doctor`, `diff`; doctor in generated CI; files Next.js rewrites |
+| #112 | `ci/capability-probes-infra` | Functional probes for every Pro capability in the runtime harness; Checkov and strict tflint on generated Kubernetes and Terraform |
 
 **Status values.** *Closed*: fixed and verified. *Partly closed*: the code part is done and something named is left. *Owner*: needs a decision or an account only the owner has.
 
@@ -219,8 +220,8 @@ This PR also corrected claims the report did not list: the `--help` text on `DES
 
 | Gap | Status | PR |
 | --- | --- | --- |
-| Each Pro capability's code; no security review | Closed: every capability exercised on both stacks; line-by-line review with fixes | #106 |
-| Kubernetes and Terraform not validated | Closed: `kubeconform -strict`, `terraform validate` and tflint for three clouds | #104 |
+| Each Pro capability's code; no security review | Closed: every capability exercised on both stacks; line-by-line review with fixes (#106). The runtime harness now probes each capability's code against its real service in CI on both stacks: a job finished by the worker, a scheduled job registered, a JWT used, rotated and revoked, a WebSocket broadcast received, a Kafka message consumed, a document found, an email in Mailpit, an object read back from the S3 gateway, a feature flag evaluated, the metrics endpoint counting requests (#112). Kafka and search run on pushes to `main` and nightly, the rest on every pull request | #106, #112 |
+| Kubernetes and Terraform not validated | Closed: `kubeconform -strict`, `terraform validate` and tflint for three clouds (#104); tflint fails on warnings and Checkov scans the rendered manifests and the Terraform for every cloud, failing on any finding not accepted with a reason; real findings fixed in the templates, among them Django pods that could not start under `runAsNonRoot` (#112). Not applied to a real cluster or cloud | #104, #112 |
 | Clerk, Supabase, Redis, Memcached, MongoDB not run | Redis, Memcached and MongoDB run in the runtime check. Clerk and Supabase are checked without real accounts (start and refuse forged tokens) | #104, #100 |
 | pnpm, Yarn and Bun untested | Closed for a full-stack, an Astro and an Angular project on all four. Other frontends were only surveyed under pnpm | #101 |
 | Heroes in a browser | Closed: 18 heroes at desktop, phone and reduced motion in Playwright | #93 |

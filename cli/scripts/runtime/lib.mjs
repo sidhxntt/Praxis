@@ -203,6 +203,16 @@ export function freePort() {
   });
 }
 
+/** Whether a loopback TCP port can be listened on right now. */
+export function portIsFree(port) {
+  return new Promise((resolve) => {
+    const server = net.createServer();
+    server.unref();
+    server.once("error", () => resolve(false));
+    server.listen(port, "127.0.0.1", () => server.close(() => resolve(true)));
+  });
+}
+
 export function tcpOpen(host, port, timeout = 2_000) {
   return new Promise((resolve) => {
     const socket = net.connect({ host, port });
