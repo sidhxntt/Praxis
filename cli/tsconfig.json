@@ -10,8 +10,8 @@
     "forceConsistentCasingInFileNames": true,
     "lib": ["ES6", "DOM"],
     "skipLibCheck": true,
-    "declaration": true,
-    "sourceMap": true
+    "declaration": false,
+    "sourceMap": false
   },
   "include": ["src/**/*"],
   "exclude": ["node_modules"]

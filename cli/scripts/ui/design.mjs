@@ -21,6 +21,44 @@ const cliRoot = path.resolve(scriptRoot, "../..");
 export const templatesRoot = path.join(cliRoot, "templates");
 
 export const FONT_BASE = "/fonts";
+/**
+ * Where the heroes' font families are stored, once each, relative to
+ * templates/. Several heroes share a family (Inter Tight ships with nine), so
+ * a hero's manifest copies the families it uses from here into the project's
+ * public/fonts/ instead of carrying its own copy.
+ */
+export const FONT_STORE = "ui.catalog/fonts";
+
+const HERO_TARGETS = [
+  { dir: "next-ts", framework: "next", language: "typescript" },
+  { dir: "next-js", framework: "next", language: "javascript" },
+  { dir: "vite-ts", framework: "vite", language: "typescript" },
+  { dir: "vite-js", framework: "vite", language: "javascript" },
+];
+
+/** A hero's manifest: its files for each React target, then each font family it uses. */
+export function heroManifest(id, fonts, registry) {
+  const slugs = [...new Set(fonts.map((font) => registry[font.family].slug))];
+  return {
+    id: `ui.${id}`,
+    overlays: [
+      // replace: the hero's DESIGN.md takes the place of the starter's.
+      { scope: "frontend", source: "files/shared", replace: true },
+      ...HERO_TARGETS.map((target) => ({
+        scope: "frontend",
+        source: `files/${target.dir}`,
+        framework: target.framework,
+        language: target.language,
+        replace: true,
+      })),
+      ...slugs.map((slug) => ({
+        scope: "frontend",
+        source: `../${FONT_STORE}/${slug}`,
+        target: `public${FONT_BASE}/${slug}`,
+      })),
+    ],
+  };
+}
 const PHONE = 390;
 const DESKTOP = 1440;
 

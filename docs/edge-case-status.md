@@ -184,7 +184,7 @@ This PR also corrected claims the report did not list: the `--help` text on `DES
 | Secrets (F3) | Closed | #91 |
 | Authentication (F16) | Closed | #90, #100, #106 |
 | Generated defaults: ports on all interfaces, `app` password unlabelled | Closed: loopback ports, labelled local defaults | #89, #94, #106 |
-| Package weight; legacy code in `dist/` | Legacy code removed (#92). The package is not smaller overall: self-hosted fonts (#93) and the MCP SDK (#105) add weight | #92 |
+| Package weight; legacy code in `dist/` | Partly closed. Legacy code removed (#92). Hero fonts are stored once in `templates/ui.catalog/fonts/` and `dist/` no longer ships source maps or type declarations: 14.8 MB → 12.9 MB packed, 1,144 → 973 files. `package.test.ts` asserts a 13.5 MB budget and that no WOFF2 ships twice. Left: the gallery previews (2.8 MB, used by the gallery at run time), next/vite copies of each hero component (about 0.6 MB packed), and the MCP SDK's dependencies | #92, #113 |
 | gitleaks false positive on `docs/praxis-pro.md` | Closed: `.gitleaksignore` fingerprint and reworded line | #108 |
 
 ### What the foundation still needs: before the next release
@@ -224,7 +224,7 @@ This PR also corrected claims the report did not list: the `--help` text on `DES
 | Kubernetes and Terraform not validated | Closed: `kubeconform -strict`, `terraform validate` and tflint for three clouds (#104); tflint fails on warnings and Checkov scans the rendered manifests and the Terraform for every cloud, failing on any finding not accepted with a reason; real findings fixed in the templates, among them Django pods that could not start under `runAsNonRoot` (#112). Not applied to a real cluster or cloud | #104, #112 |
 | Clerk, Supabase, Redis, Memcached, MongoDB not run | Redis, Memcached and MongoDB run in the runtime check. Clerk and Supabase are checked without real accounts (start and refuse forged tokens) | #104, #100 |
 | pnpm, Yarn and Bun untested | Closed for a full-stack, an Astro and an Angular project on all four. Other frontends were only surveyed under pnpm | #101 |
-| Heroes in a browser | Closed: 18 heroes at desktop, phone and reduced motion in Playwright | #93 |
+| Heroes in a browser | Closed: every hero built for `next-ts` and `vite-ts`, served and opened at 1440×900 and 390×844 (`heroesBrowser.test.ts`, `heroes-browser.yml`, not a required check): no console errors, no serious or critical axe violations, LCP ≤ 4 s and CLS ≤ 0.1, headline in the Next.js server HTML. Fixed what it found: contrast in six heroes, label-in-name in six, a prohibited `aria-label` in Quanta, hydration layout shifts in Alpina and Hana, a font-swap shift in Ora. Stale `--exclude` entries removed from `ci.yml` | #93, #113 |
 | Website questionnaire mirrors the rules by hand; one deployment target | Closed: built from `praxiflow options --json`, multiple targets, Kubernetes/Terraform implications, drift test | #108 |
 | Films add 57 MB under names with spaces | Closed: 14 MB under `web/public/films/` | #88 |
 | Windows and macOS runs | macOS run locally; a Windows and macOS smoke job exists but Windows was not run locally | #104 |

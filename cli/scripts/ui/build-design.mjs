@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Writes the design reference of every frontend Praxis generates:
 //
-// - each hero (templates/ui.<id>): files/shared/DESIGN.md, and theme.css for
-//   Next.js (app/theme.css) and Vite (src/theme.css), from the tokens in its
-//   template.json, its brief's prose and its component's props;
+// - each hero (templates/ui.<id>): manifest.json (its files and the font
+//   families it copies from templates/ui.catalog/fonts/), files/shared/DESIGN.md,
+//   and theme.css for Next.js (app/theme.css) and Vite (src/theme.css), from
+//   the tokens in its template.json, its brief's prose and its component's props;
 // - the plain starter (templates/styling.tailwind-shadcn): DESIGN.md and
 //   theme.css for each of the five frameworks, from scripts/ui/starter-design.json.
 //
@@ -17,7 +18,9 @@ import { fileURLToPath } from "node:url";
 import { parseBrief } from "./brief.mjs";
 import {
   designMarkdown,
+  FONT_STORE,
   fontFiles,
+  heroManifest,
   loadFontRegistry,
   parseProps,
   templateFonts,
@@ -74,6 +77,7 @@ async function heroOutputs(name, registry) {
   const brief = parseBrief(await readFile(path.join(root, "brief.txt"), "utf8"));
   const fonts = templateFonts(template, registry);
   const outputs = {};
+  outputs[path.join(name, "manifest.json")] = `${JSON.stringify(heroManifest(name.slice(3), fonts, registry), null, 2)}\n`;
   const theme = themeCss({ title: template.name, design: template.design, registry, fonts });
   for (const [dir, file] of HERO_THEMES) outputs[path.join(name, "files", dir, file)] = theme;
   if (template.images.length) outputs[path.join(name, "files", "shared", "NOTICE")] = heroNotice(template, fonts, registry);
@@ -124,22 +128,38 @@ ${fonts.map((font) => `  ${font.family}: ${registry[font.family].license}, from 
 `;
 }
 
-/** Font files each hero must carry, as paths relative to templates/. */
-export async function requiredFontFiles() {
+/**
+ * The font store's expected contents, as { family folder relative to
+ * templates/: file names }. A family folder holds exactly the files its heroes
+ * use; two heroes that want different styles of one family would ship each
+ * other's files, so that is reported rather than merged.
+ */
+export async function requiredFontFolders() {
   const registry = await loadFontRegistry();
-  const files = [];
+  const folders = new Map();
   for (const name of (await readdir(templatesRoot)).sort()) {
     if (!name.startsWith("ui.") || name === "ui.catalog") continue;
     const template = JSON.parse(await readFile(path.join(templatesRoot, name, "template.json"), "utf8"));
     for (const font of templateFonts(template, registry)) {
-      const dir = path.join(name, "files", "shared", "public", "fonts", registry[font.family].slug);
-      files.push(...fontFiles(font, registry[font.family]).map((file) => path.join(dir, file)), path.join(dir, "LICENSE.txt"));
+      const dir = path.join(FONT_STORE, registry[font.family].slug);
+      const files = [...fontFiles(font, registry[font.family]), "LICENSE.txt"].sort();
+      const seen = folders.get(dir);
+      if (seen && seen.files.join() !== files.join()) {
+        throw new Error(`${name} and ${seen.hero} use different styles of ${font.family}; give both the same "styles"`);
+      }
+      folders.set(dir, { hero: name, files });
     }
   }
-  return files;
+  return Object.fromEntries([...folders].map(([dir, { files }]) => [dir, files]));
 }
 
-/** Problems with the generated design files: stale or missing outputs, missing fonts. */
+/** Font files the store must hold, as paths relative to templates/. */
+export async function requiredFontFiles() {
+  return Object.entries(await requiredFontFolders())
+    .flatMap(([dir, files]) => files.map((file) => path.join(dir, file)));
+}
+
+/** Problems with the generated design files: stale or missing outputs, missing, unused or duplicated fonts. */
 export async function checkDesign() {
   const problems = [];
   for (const [relative, expected] of Object.entries(await designOutputs())) {
@@ -147,8 +167,30 @@ export async function checkDesign() {
     try { actual = await readFile(path.join(templatesRoot, relative), "utf8"); } catch { actual = undefined; }
     if (actual !== expected) problems.push(`${relative} is ${actual === undefined ? "missing" : "stale"} (run node scripts/ui/build-design.mjs)`);
   }
-  for (const relative of await requiredFontFiles()) {
-    try { await access(path.join(templatesRoot, relative)); } catch { problems.push(`${relative} is missing (run node scripts/ui/fetch-fonts.mjs)`); }
+  const folders = await requiredFontFolders();
+  for (const [dir, files] of Object.entries(folders)) {
+    let present = [];
+    try { present = (await readdir(path.join(templatesRoot, dir))).sort(); } catch { /* missing */ }
+    for (const file of files) {
+      if (!present.includes(file)) problems.push(`${path.join(dir, file)} is missing (run node scripts/ui/fetch-fonts.mjs)`);
+    }
+    for (const file of present) {
+      if (!files.includes(file)) problems.push(`${path.join(dir, file)} is not used by any hero; delete it`);
+    }
+  }
+  for (const family of await readdir(path.join(templatesRoot, FONT_STORE)).catch(() => [])) {
+    if (!(path.join(FONT_STORE, family) in folders)) problems.push(`${path.join(FONT_STORE, family)} is not used by any hero; delete it`);
+  }
+  // Fonts live once in the store; a copy inside a hero would ship twice.
+  for (const name of (await readdir(templatesRoot)).sort()) {
+    if (!name.startsWith("ui.") || name === "ui.catalog") continue;
+    const copy = path.join(name, "files", "shared", "public", "fonts");
+    try {
+      await access(path.join(templatesRoot, copy));
+      problems.push(`${copy} duplicates ${FONT_STORE}; the manifest copies fonts from there`);
+    } catch {
+      // expected: no per-hero copy
+    }
   }
   return problems;
 }

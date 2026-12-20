@@ -412,11 +412,12 @@ export default function Alpina({ brand = "Alpina", cta = "Book a cabin", accent 
             tc.height = Math.round(H * dpr);
             map = coverMap(W, H);
             const s = map.s;
+            // Placed by transform from the top-left corner it is rendered at, so
+            // framing the picture after hydration is not a layout shift.
             Object.assign(still.style, {
-                left: `${map.ox}px`,
-                top: `${map.oy}px`,
                 width: `${PW * s}px`,
                 height: `${PH * s}px`,
+                transform: `translate3d(${map.ox}px, ${map.oy}px, 0)`,
             });
             Object.assign(near.style, {
                 left: `${map.ox + FG.x0 * s}px`,
@@ -624,7 +625,7 @@ export default function Alpina({ brand = "Alpina", cta = "Book a cabin", accent 
                 gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
             }
             else {
-                still.style.transform = `translate3d(${mid.x}px, ${mid.y}px, 0)`;
+                still.style.transform = `translate3d(${map.ox + mid.x}px, ${map.oy + mid.y}px, 0)`;
             }
             if (tx) {
                 tx.setTransform(1, 0, 0, 1, 0, 0);

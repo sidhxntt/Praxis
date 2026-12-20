@@ -779,7 +779,7 @@ export default function Commons({ brand = "C.", title = "Somewhere to lie down, 
 
       {/* the page */}
       <header className="cmn-nav">
-        <a className="cmn-mark" href="#" onClick={(e) => e.preventDefault()} aria-label="Commons, home">
+        <a className="cmn-mark" href="#" onClick={(e) => e.preventDefault()} aria-label={`${brand} home`}>
           {brand}
         </a>
         <nav className="cmn-links" aria-label="Main">

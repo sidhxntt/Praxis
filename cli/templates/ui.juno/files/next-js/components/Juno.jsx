@@ -50,7 +50,7 @@
  * Sound: off unless `sound` is set; then silent until the visitor interacts and
  * <html data-cd-mute="1">. The AudioContext is created on the first sound.
  */
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef } from "react";
 function useBlip(on) {
     const ctx = useRef(null);
     useEffect(() => () => void ctx.current?.close().catch(() => { }), []);
@@ -210,6 +210,8 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export default function Juno({ name = "JUNO", line = ["I make software you stop noticing", "because it just works."], cta = "See the work", frame = "#f0452e", paper = "lined", portrait = "/design/websites/juno/juno.webp", street = "/design/websites/juno/tram.webp", desk = "/design/websites/juno/desk.webp", sound = false, onCta, }) {
     const root = useRef(null);
     const frameEl = useRef(null);
+    // How to move things, read after each item's own name (its visible text).
+    const hint = useId();
     const readout = useRef(null);
     const blip = useBlip(sound);
     const word = useMemo(() => pixelWord(name), [name]);
@@ -584,7 +586,7 @@ export default function Juno({ name = "JUNO", line = ["I make software you stop 
         }
         E.wake();
     };
-    const tag = (t) => (<div key={t.k} className="jno-tag" data-drag={t.k} data-tag data-k={t.k} data-hand={t.hand} style={{ "--c": t.tone }} tabIndex={0} role="button" aria-label={`${t.text}. A label you can move with the arrow keys; it springs back.`}>
+    const tag = (t) => (<div key={t.k} className="jno-tag" data-drag={t.k} data-tag data-k={t.k} data-hand={t.hand} style={{ "--c": t.tone }} tabIndex={0} role="button" aria-describedby={`${hint}-tag`}>
       <span className="jno-tag-sh" aria-hidden/>
       <span className="jno-tag-half jno-tag-flat">
         <span className="jno-tag-txt">{t.text}</span>
@@ -603,6 +605,15 @@ export default function Juno({ name = "JUNO", line = ["I make software you stop 
     </div>);
     return (<div ref={root} className="jno-root" data-paper={paper} style={{ "--jno-frame": frame }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onKeyDown={onKey}>
       <style>{css}</style>
+      <span id={`${hint}-tag`} hidden>
+        A label you can move with the arrow keys; it springs back.
+      </span>
+      <span id={`${hint}-frame`} hidden>
+        In a selection frame. Arrow keys stretch the name; it eases back.
+      </span>
+      <span id={`${hint}-note`} hidden>
+        A note you can move with the arrow keys.
+      </span>
       <span className="jno-paper" aria-hidden/>
       <span className="jno-margin" aria-hidden/>
 
@@ -647,7 +658,7 @@ export default function Juno({ name = "JUNO", line = ["I make software you stop 
         <path d="M40 9l12-2-3 12"/>
       </svg>
 
-      <div ref={frameEl} className="jno-frame" data-drag="frame" tabIndex={0} role="button" aria-label={`${name}, in a selection frame. Arrow keys stretch the name; it eases back.`}>
+      <div ref={frameEl} className="jno-frame" data-drag="frame" tabIndex={0} role="button" aria-describedby={`${hint}-frame`}>
         <h1 className="jno-name" aria-label={name}>
           <svg viewBox={`0 0 ${word.w} 9`} preserveAspectRatio="none" shapeRendering="crispEdges" aria-hidden>
             {word.runs.map((r, i) => (<rect key={i} x={r.x} y={r.y} width={r.w} height={1.03}/>))}
@@ -689,10 +700,8 @@ export default function Juno({ name = "JUNO", line = ["I make software you stop 
       {polaroid("p2", street, "Tramline, 2026", "rgba(246,214,103,.8)")}
       {polaroid("p3", desk, "desk, most days", "rgba(255,126,176,.7)")}
 
-      {NOTES.map((n) => (<div key={n.k} className="jno-note" data-drag={n.k} data-k={n.k} style={{ "--c": n.tone }} tabIndex={0} role="button" aria-label={`${n.big} ${n.small}, ${n.by}. A note you can move with the arrow keys.`}>
-          <b>{n.big}</b>
-          <span>{n.small}</span>
-          <em>{n.by}</em>
+      {NOTES.map((n) => (<div key={n.k} className="jno-note" data-drag={n.k} data-k={n.k} style={{ "--c": n.tone }} tabIndex={0} role="button" aria-describedby={`${hint}-note`}>
+          <b>{n.big}</b> <span>{n.small}</span> <em>{n.by}</em>
         </div>))}
 
       <div className="jno-smile" data-drag="smile" data-smile tabIndex={0} role="button" aria-label="A smiley sticker. Arrow keys move it; it springs back.">
@@ -803,7 +812,7 @@ const css = `
 .jno-h[data-handle="s"] { left: 50%; top: 100%; cursor: ns-resize; }
 .jno-h[data-handle="sw"] { left: 0; top: 100%; cursor: nesw-resize; }
 .jno-h[data-handle="w"] { left: 0; top: 50%; cursor: ew-resize; }
-.jno-size { position: absolute; left: 50%; top: calc(100% + .75cqi); translate: -50% 0; padding: .22cqi .55cqi .26cqi; background: var(--jno-frame); color: #fff; font-family: var(--jno-pixel); font-size: .68cqi; letter-spacing: .04em; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
+.jno-size { position: absolute; left: 50%; top: calc(100% + .75cqi); translate: -50% 0; padding: .22cqi .55cqi .26cqi; background: color-mix(in srgb, var(--jno-frame) 86%, #000); color: #fff; font-family: var(--jno-pixel); font-size: .68cqi; letter-spacing: .04em; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
 .jno-open { position: absolute; left: 50%; top: calc(24.6% + 10.4cqi + 3.1cqi); translate: -50% 0; margin: 0; display: flex; align-items: center; gap: .55cqi; font-family: var(--jno-pixel); font-size: .68cqi; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
 .jno-open i { width: .5cqi; height: .5cqi; border-radius: 50%; background: #37c47c; box-shadow: 0 0 0 .22cqi rgba(55, 196, 124, .25); animation: jno-pulse 2.4s ease-in-out infinite; }
 @keyframes jno-pulse { 50% { box-shadow: 0 0 0 .5cqi rgba(55, 196, 124, 0); } }

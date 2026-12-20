@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { rm } from "node:fs/promises";
 import { quickConfig } from "../../src/config/schema";
-import { composeProject } from "../../src/composer/compose";
+import { composeProject, planProject } from "../../src/composer/compose";
 
 const temporaryDirectories: string[] = [];
 
@@ -355,6 +355,43 @@ describe("composeProject", () => {
         destination: path.join(root, "output", "acme"),
       }),
     ).rejects.toThrow("overlay source escapes its allowed directory");
+  });
+
+  it("copies a folder another module shares into a target subdirectory", async () => {
+    const root = await fixtureRoot();
+    // One copy of a font family in the templates tree, used by two heroes.
+    const shared = path.join(root, "templates", "shared", "fonts", "inter");
+    await mkdir(shared, { recursive: true });
+    await writeFile(path.join(shared, "inter.woff2"), Buffer.from([0, 1, 2, 3]));
+    await writeFile(path.join(shared, "LICENSE.txt"), "OFL for {{projectName}}\n");
+    await addModule(root, "hero", {
+      overlays: [{ scope: "root", source: "../shared/fonts/inter", target: "public/fonts/inter" }],
+    });
+
+    const destination = path.join(root, "output", "acme");
+    await composeProject(quickConfig("acme"), ["hero"], {
+      templatesRoot: path.join(root, "templates"),
+      destination,
+    });
+    expect([...await readFile(path.join(destination, "public/fonts/inter/inter.woff2"))]).toEqual([0, 1, 2, 3]);
+    expect(await readFile(path.join(destination, "public/fonts/inter/LICENSE.txt"), "utf8")).toBe("OFL for acme\n");
+
+    const plan = await planProject(quickConfig("acme"), ["hero"], { templatesRoot: path.join(root, "templates") });
+    expect(plan.contributions.filter((item) => item.kind === "file").map((item) => item.path).sort())
+      .toEqual(["public/fonts/inter/LICENSE.txt", "public/fonts/inter/inter.woff2"]);
+  });
+
+  it("rejects an overlay target outside the project", async () => {
+    const root = await fixtureRoot();
+    await addModule(root, "unsafe", {
+      overlays: [{ scope: "root", source: "files/common", target: "../escape" }],
+    }, { "a.txt": "a" });
+    await expect(
+      composeProject(quickConfig("acme"), ["unsafe"], {
+        templatesRoot: path.join(root, "templates"),
+        destination: path.join(root, "output", "acme"),
+      }),
+    ).rejects.toThrow("overlay output escapes its allowed directory");
   });
 
   it("rejects module identifiers containing path traversal", async () => {

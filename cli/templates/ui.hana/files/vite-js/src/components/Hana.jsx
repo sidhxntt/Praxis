@@ -538,7 +538,7 @@ const css = `
   background:#96b794;color:#0e2b22;font-family:"Inter Tight",ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased;
   --hn-ox:-120px;--hn-oy:-60px;--hn-dw:calc(100% + 240px);--hn-dh:auto;--hn-tx:0px;--hn-ty:0px}
 .hn-still{position:absolute;inset:0;z-index:0}
-.hn-still-img{position:absolute;left:var(--hn-ox);top:var(--hn-oy);width:var(--hn-dw);height:var(--hn-dh);display:block;user-select:none;pointer-events:none}
+.hn-still-img{position:absolute;left:0;top:0;transform:translate(var(--hn-ox),var(--hn-oy));width:var(--hn-dw);height:var(--hn-dh);display:block;user-select:none;pointer-events:none}
 .hn-gl{position:absolute;inset:0;width:100%;height:100%;z-index:1;display:block;opacity:0;transition:opacity .5s ease}
 .hn-live .hn-gl{opacity:1}
 .hn-grain{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:.09;mix-blend-mode:multiply;

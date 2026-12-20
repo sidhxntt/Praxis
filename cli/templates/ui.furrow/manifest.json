@@ -33,6 +33,16 @@
       "framework": "vite",
       "language": "javascript",
       "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/fonts/geist",
+      "target": "public/fonts/geist"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/fonts/geist-mono",
+      "target": "public/fonts/geist-mono"
     }
   ]
 }
