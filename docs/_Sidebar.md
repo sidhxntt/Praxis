@@ -5,6 +5,7 @@
 - [[Home|Home]]
 - [[What Praxis is|Overview]]
 - [[Terminology|Terminology]]
+- [[Edge-case status|Edge-Case-Status]]
 
 ## Praxis Core Internals
 
