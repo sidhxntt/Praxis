@@ -27,6 +27,8 @@
 | `cli/src/composer/manifest.ts` | Manifest type system |
 | `cli/src/composer/compose.ts` | Atomic overlays, patches, packages, env, and token replacement |
 | `cli/src/generator/generate.ts` | Resolve, compose, optionally install and initialize Git |
+| `cli/src/lifecycle/` | `add`, `doctor`, `diff` and `client` for existing projects ([After day one](extending-generated-projects.md#after-day-one-add-doctor-diff-and-client)) |
+| `cli/module-changelog.json` | Known defects in already-generated modules, read by `praxiflow doctor` |
 | `cli/src/ui/` | UI catalog, gallery server, browser/terminal selection |
 | `cli/templates/` | Bundled manifest modules and generated UI artifacts |
 | `cli/scripts/ui/` | Authoring/generation pipeline for the 40 UI styles |

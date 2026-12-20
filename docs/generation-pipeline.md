@@ -15,10 +15,9 @@ flowchart TD
     P --> V
     V --> T[destination check, parent Git repository, required tools on PATH]
     T --> R[resolveModules]
-    R --> C[composeProject in staging directory]
+    R --> C[composeProject in staging directory, praxis.config.json intent record included]
     C --> N[atomic rename to destination, chmod 755]
-    N --> O[write praxis.config.json intent record]
-    O --> I{install?}
+    N --> I{install?}
     I -->|yes| PM[run selected package/tool manager]
     I -->|no| G
     PM --> G{git init?}
@@ -89,9 +88,11 @@ The composer rejects an existing destination, creates a sibling temporary direct
 3. merged package contributions;
 4. merged environment keys;
 5. missing READMEs, the frontend `DESIGN.md` and a root `.gitattributes` (`* text=auto eol=lf`);
-6. `praxis.config.json`.
+6. `praxis.config.json`, the intent record: `schemaVersion: 3`, the `praxisVersion` that wrote it, and no run-time flags. The generator passes it in as the composer's `record` option.
 
-It then sets the staging directory to mode `755` and renames it to the final destination. The rules each step enforces (conflicts, ambiguous anchors, binary detection, executable bits, dotfile renames, unselected scopes) are listed in [Manifest composition system](manifest-system.md). On any error, staging is recursively removed, and Ctrl-C, `SIGTERM` or `SIGHUP` during composition removes it before the process exits (with 130, 143 or 129). Because the temporary directory is beside the destination, the rename remains on the same filesystem and is atomic under normal filesystem semantics. The generator then rewrites `praxis.config.json` as the intent record: `schemaVersion: 3`, the `praxisVersion` that wrote it, and no run-time flags.
+It then sets the staging directory to mode `755` and renames it to the final destination. The rules each step enforces (conflicts, ambiguous anchors, binary detection, executable bits, dotfile renames, unselected scopes) are listed in [Manifest composition system](manifest-system.md). On any error, staging is recursively removed, and Ctrl-C, `SIGTERM` or `SIGHUP` during composition removes it before the process exits (with 130, 143 or 129). Because the temporary directory is beside the destination, the rename remains on the same filesystem and is atomic under normal filesystem semantics, and the intent record is part of that rename: no project folder exists without its final `praxis.config.json`.
+
+The same manifests serve existing projects: `planProject` lists what each selected module contributes without composing, and `applyContributions` applies part of a plan to a folder that already holds a project with these rules. `praxiflow add`, `doctor` and `diff` are built on them; see [After day one](extending-generated-projects.md#after-day-one-add-doctor-diff-and-client).
 
 ## 6. Post-generation operations
 
