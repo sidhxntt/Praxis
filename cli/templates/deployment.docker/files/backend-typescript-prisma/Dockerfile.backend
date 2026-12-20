@@ -1,0 +1,27 @@
+# Builds the {{projectName}} API with {{packageManager}}, generates the Prisma
+# client and runs the compiled server. Development dependencies stay in the
+# image so the Prisma CLI can apply the schema when the container starts.
+
+FROM node:22-alpine AS base
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+ARG PACKAGE_MANAGER={{packageManager}}
+# Prisma's query engine needs OpenSSL, which the Alpine image leaves out.
+# npm ships with Node; pnpm and Yarn come from Corepack; Bun is installed from npm.
+RUN apk add --no-cache openssl \
+  && case "$PACKAGE_MANAGER" in npm) ;; bun) npm install -g bun@1 ;; *) corepack enable ;; esac
+WORKDIR /app
+
+FROM base AS build
+# Lockfiles and pnpm's build-script approvals are copied when present. Registry
+# credentials (.npmrc) are left out so they never land in an image layer.
+COPY package.json package-lock.json* pnpm-lock.yaml* pnpm-workspace.yaml* yarn.lock* bun.lock* bun.lockb* ./
+RUN {{packageManager}} install
+COPY . .
+RUN ./node_modules/.bin/prisma generate && {{packageManager}} run build
+
+FROM base AS runtime
+ENV NODE_ENV=production
+COPY --from=build --chown=node:node /app ./
+USER node
+EXPOSE 4000
+CMD ["node", "dist/server.js"]
