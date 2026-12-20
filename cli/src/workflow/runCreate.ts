@@ -1,7 +1,10 @@
 import * as p from "@clack/prompts";
+import { existsSync } from "node:fs";
 import path from "node:path";
-import { ParsedCommand } from "../cli/command";
-import { loadConfigFile } from "../config/load";
+import { CreateCommand } from "../cli/command";
+import { RunContext } from "../cli/run";
+import { readConfigFile } from "../config/load";
+import { describeNameProblems, NameTarget, nameTargetsFor, suggestProjectName } from "../config/name";
 import {
   AuthProvider,
   CacheProvider,
@@ -20,65 +23,119 @@ import {
   ProCapability,
   ProStack,
   recommendedProCapabilities,
+  resolveProCapabilities,
 } from "../config/pro";
-import { generateProject } from "../generator/generate";
-import { showRandomAnimation } from "../controllers/user_touch";
+import { generateProject, GenerateOptions } from "../generator/generate";
+import { findGitRoot } from "../generator/environment";
 import { answersToConfig, proAnswersToConfig } from "./answers";
+import { interactiveReporter, plainReporter, Reporter } from "./reporter";
+import { showWelcome } from "./welcome";
 import { resolveUiStyle } from "../ui/resolveUi";
 import { supportsUiTemplates, UI_STYLES } from "../ui/catalog";
 
-type CreateCommand = Extract<ParsedCommand, { kind: "create" }>;
-
-interface CreateDependencies {
+export interface CreateDependencies {
   showSplash: (message: string) => Promise<void>;
-  resolveConfig: (command: CreateCommand) => Promise<PraxisConfig>;
-  generate: (config: PraxisConfig) => Promise<string>;
+  resolveConfig: (
+    command: CreateCommand,
+    session: CreateSession,
+  ) => Promise<PraxisConfig>;
+  generate: (config: PraxisConfig, options: GenerateOptions) => Promise<string>;
+  reporter?: Reporter;
+  cwd?: string;
+}
+
+/** What the config resolver needs to know about this run. */
+export interface CreateSession {
+  interactive: boolean;
+  reporter: Reporter;
+  cwd: string;
 }
 
 const defaultCreateDependencies: CreateDependencies = {
-  showSplash: showRandomAnimation,
+  showSplash: showWelcome,
   resolveConfig: resolveCreateConfig,
   generate: generateProject,
 };
 
 export async function runCreate(
   command: CreateCommand,
-  dependencies: CreateDependencies = defaultCreateDependencies,
+  context: RunContext = { interactive: true },
+  overrides: Partial<CreateDependencies> = {},
 ): Promise<void> {
-  await dependencies.showSplash("Welcome to Praxis ⚡️🚀");
-  p.intro("Praxis Flow composable builder");
-  const config = await dependencies.resolveConfig(command);
-  const spinner = p.spinner();
-  spinner.start(`Generating ${config.name}`);
+  const dependencies = { ...defaultCreateDependencies, ...overrides };
+  // The frame, splash and spinner are for a person at a terminal. CI, agents,
+  // pipes and --config runs get plain lines without ANSI codes.
+  const framed = context.interactive && command.mode !== "config";
+  const reporter = dependencies.reporter ?? (framed ? interactiveReporter() : plainReporter());
+  const cwd = path.resolve(dependencies.cwd ?? process.cwd());
+  const session: CreateSession = { interactive: context.interactive, reporter, cwd };
+
+  if (framed) await dependencies.showSplash("Welcome to Praxis ⚡️🚀");
+  reporter.intro("Praxis Flow composable builder");
+  assertDestinationUsable(command, cwd);
+  const config = await dependencies.resolveConfig(command, session);
+  reporter.start(`Generating ${config.name}`);
   try {
-    const destination = await dependencies.generate(config);
-    spinner.stop("Project generated");
-    p.note(nextSteps(config, destination), "Next steps");
-    p.outro("Happy building ✨");
+    const destination = await dependencies.generate(config, {
+      cwd,
+      outDir: command.outDir,
+      onNote: (message) => reporter.info(message),
+    });
+    reporter.stop("Project generated");
+    reporter.note(nextSteps(config, destination), "Next steps");
+    reporter.outro("Happy building ✨");
   } catch (error) {
-    spinner.stop("Generation failed");
+    reporter.stop(
+      error instanceof Error && error.name === "PostGenerateError"
+        ? "Project generated, but setup did not finish"
+        : "Generation failed",
+    );
     throw error;
   }
 }
 
-async function resolveCreateConfig(command: CreateCommand): Promise<PraxisConfig> {
+/**
+ * Running inside a generated project would nest my-app/my-app. Fail before
+ * any question is asked; --out names an explicit new folder instead.
+ */
+function assertDestinationUsable(command: CreateCommand, cwd: string): void {
+  if (command.outDir !== undefined) {
+    if (existsSync(path.resolve(cwd, command.outDir))) {
+      throw new Error(
+        `--out ${command.outDir} already exists. Choose a folder that does not exist yet; Praxis never writes into an existing folder.`,
+      );
+    }
+    return;
+  }
+  if (!existsSync(path.join(cwd, "praxis.config.json"))) return;
+  throw new Error(
+    "This folder is already a Praxis project (it has praxis.config.json), so a new project would be nested inside it. " +
+      `To regenerate it into a new folder, pass --out, for example: praxiflow --config ${command.configPath ?? "praxis.config.json"} --out ../${path.basename(cwd)}-regenerated`,
+  );
+}
+
+async function resolveCreateConfig(
+  command: CreateCommand,
+  session: CreateSession,
+): Promise<PraxisConfig> {
+  const runTime = {
+    installDependencies: command.installDependencies,
+    initializeGit: command.initializeGit,
+  };
   if (command.mode === "config") {
-    const loaded = await loadConfigFile(command.configPath!);
+    const { config: loaded, notes } = await readConfigFile(command.configPath!);
+    for (const message of notes) session.reporter.warn(message);
     return validateConfig({
       ...loaded,
       ...(command.projectName ? { name: command.projectName } : {}),
-      installDependencies: command.installDependencies
-        ? loaded.installDependencies
-        : false,
+      ...runTime,
     });
   }
 
-  const name = command.projectName ?? (await requiredText("Project name", "my-app"));
+  let name = await askName(command, session);
   if (command.mode === "quick") {
-    return {
-      ...quickConfig(name),
-      installDependencies: command.installDependencies,
-    };
+    name = await ensureNameFits(name, nameTargetsFor({ projectType: "fullstack" }), command, session);
+    return { ...quickConfig(name), ...runTime };
   }
 
   const projectType = await select<ProjectType | "pro-backend">("Project type", [
@@ -88,8 +145,9 @@ async function resolveCreateConfig(command: CreateCommand): Promise<PraxisConfig
     ["pro-backend", "Production Backend (Pro)"],
   ]);
   if (projectType === "pro-backend") {
-    return resolveProAnswers(name, command.installDependencies);
+    return resolveProAnswers(name, command, session);
   }
+  name = await ensureNameFits(name, nameTargetsFor({ projectType }), command, session);
   let language = await select<Language>("Language", [
     ["typescript", "TypeScript"],
     ["javascript", "JavaScript"],
@@ -162,7 +220,7 @@ async function resolveCreateConfig(command: CreateCommand): Promise<PraxisConfig
   const installDependencies = command.installDependencies
     ? await confirm("Install dependencies?", true)
     : false;
-  const initializeGit = await confirm("Initialize a Git repository?", true);
+  const initializeGit = await askInitializeGit(command, session);
 
   return answersToConfig({
     name,
@@ -181,8 +239,9 @@ async function resolveCreateConfig(command: CreateCommand): Promise<PraxisConfig
 }
 
 async function resolveProAnswers(
-  name: string,
-  mayInstall: boolean,
+  initialName: string,
+  command: CreateCommand,
+  session: CreateSession,
 ): Promise<PraxisConfig> {
   const stack = await select<ProStack>("Backend stack", [
     ["python-django", "Python + Django/DRF"],
@@ -244,10 +303,19 @@ async function resolveProAnswers(
         ["gcp", "GCP"],
       ])
     : undefined;
-  const installDependencies = mayInstall
+  const name = await ensureNameFits(
+    initialName,
+    nameTargetsFor({
+      projectType: "pro-backend",
+      pro: { stack, resolvedCapabilities: resolveProCapabilities(capabilities) },
+    }),
+    command,
+    session,
+  );
+  const installDependencies = command.installDependencies
     ? await confirm("Install dependencies?", true)
     : false;
-  const initializeGit = await confirm("Initialize a Git repository?", true);
+  const initializeGit = await askInitializeGit(command, session);
   return proAnswersToConfig({
     name,
     stack,
@@ -258,13 +326,79 @@ async function resolveProAnswers(
   });
 }
 
-async function requiredText(message: string, placeholder: string): Promise<string> {
+/**
+ * The project name is checked where it is typed: the characters every target
+ * accepts, and whether the destination folder is free. Rules that depend on
+ * later answers (npm, Kubernetes, Terraform) are checked by ensureNameFits as
+ * soon as those answers are known.
+ */
+async function askName(command: CreateCommand, session: CreateSession): Promise<string> {
+  const check = (value: string) => nameProblem(value, ["directory"], command, session.cwd);
+  if (command.projectName !== undefined) {
+    const problem = check(command.projectName);
+    if (!problem) return command.projectName;
+    if (!session.interactive) throw new Error(problem);
+    session.reporter.warn(problem);
+  }
+  return promptForName(check, command.projectName ? suggestProjectName(command.projectName) : undefined);
+}
+
+async function ensureNameFits(
+  name: string,
+  targets: NameTarget[],
+  command: CreateCommand,
+  session: CreateSession,
+): Promise<string> {
+  const check = (value: string) => nameProblem(value, targets, command, session.cwd);
+  const problem = check(name);
+  if (!problem) return name;
+  if (!session.interactive) throw new Error(problem);
+  session.reporter.warn(problem);
+  return promptForName(check, suggestProjectName(name));
+}
+
+async function promptForName(
+  check: (value: string) => string | undefined,
+  initialValue?: string,
+): Promise<string> {
   const result = await p.text({
-    message,
-    placeholder,
-    validate: (value) => value.trim() ? undefined : `${message} is required`,
+    message: "Project name",
+    placeholder: "my-app",
+    ...(initialValue ? { initialValue } : {}),
+    // @clack/prompts passes undefined for an empty answer.
+    validate: (value) => check((value ?? "").trim()),
   });
-  return cancelled(result).trim();
+  return (cancelled(result) ?? "").trim();
+}
+
+function nameProblem(
+  name: string,
+  targets: NameTarget[],
+  command: CreateCommand,
+  cwd: string,
+): string | undefined {
+  if (!name) return "Project name is required";
+  const problem = describeNameProblems(name, targets);
+  if (problem) return problem;
+  // With --out the folder is fixed and was checked before the first question.
+  if (command.outDir !== undefined) return undefined;
+  if (existsSync(path.join(cwd, name))) {
+    return `A folder named ${name} already exists here. Choose another name, or pass --out <folder>.`;
+  }
+  return undefined;
+}
+
+/** Inside an existing repository git init is skipped, so there is nothing to ask. */
+async function askInitializeGit(
+  command: CreateCommand,
+  session: CreateSession,
+): Promise<boolean> {
+  if (!command.initializeGit) return false;
+  const parent = command.outDir !== undefined
+    ? path.dirname(path.resolve(session.cwd, command.outDir))
+    : session.cwd;
+  if (findGitRoot(parent)) return true;
+  return confirm("Initialize a Git repository?", true);
 }
 
 async function select<T extends string>(
