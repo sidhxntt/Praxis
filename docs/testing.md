@@ -15,6 +15,9 @@ Praxis tests the generator at several boundaries because a passing TypeScript bu
 | Complete UI matrix | `uiMatrix.test.ts`, `ui:matrix` | all 18 templates plus starter across every React target |
 | Flow safety net | `flowSafety.test.ts` | lint, test, CI and Dependabot files in every Flow output; shadcn aliases; patched framework pins |
 | Flow output | `cli/scripts/flow/verify.mjs`, `flow-output.yml` | `npm audit` on every generated starter and backend; install, lint, test and build of each |
+| Generated runtime | `cli/scripts/runtime/verify.mjs`, `generated-runtime.yml` | every Flow module and both Pro stacks (minimal, recommended, all capabilities) installed, built, started against real services, probed over HTTP and tested; the Compose path; Windows and macOS smoke |
+| Generated infrastructure | `cli/scripts/runtime/infra.mjs` | `kubeconform -strict` on the Kubernetes manifests; `terraform fmt`, `init`, `validate` and tflint for AWS, Azure and GCP |
+| Determinism | `cli/scripts/runtime/determinism.mjs`, `cli/tests/runtime/` | the same config twice gives byte-identical output |
 | Packaging | `package.test.ts` | npm tarball contains runtime templates, every project's `gitignore` and executable modes, and excludes authoring sources |
 | Website | `npm run build:web` | production Next.js build |
 | Documentation | `npm run docs:check` | resolvable links and renderable Wiki pages |
@@ -54,10 +57,41 @@ CI builds 19 projects per target: one starter and all 18 templates. Targets are 
 To reproduce one shard:
 
 ```bash
-npm --workspace cli run ui:matrix -- --target astro-ts --install --build
+npm --workspace cli run ui:matrix -- --target vite-ts --install --build
 ```
 
 The matrix validates generated source with the generated project's actual framework toolchain; it is stronger evidence than string assertions alone.
+
+All 19 projects of a target are generated side by side in one temporary workspace, and their dependencies are installed once in that workspace's root, where each project finds them by normal module resolution. No project gets a `node_modules` link, because Turbopack refuses a symlinked `node_modules` outside its workspace root. The matrix therefore works with any `TMPDIR`, inside the repository or not.
+
+## Generated runtime
+
+`cli/scripts/runtime/verify.mjs` runs what a user runs. For each target it generates the project with the built CLI, writes `.env` from `.env.example`, installs, applies the database schema (Prisma `migrate deploy` or `db push`, golang-migrate, Django `migrate`), builds, runs the project's own tests and starts it. It then checks the result over HTTP: `/health`, the cache round trip, register, login and `/api/me`, CORS for full-stack workspaces, the Next.js `/status` page reaching the API, and `live`, `ready`, `startup` and `/metrics` for Pro. Pro workers and schedulers must stay up for 15 seconds.
+
+Targets cover every Flow module at least once (a test enforces this) and both Pro stacks at the minimal, recommended and all-capability profiles. Compose targets run `docker compose up --build --wait` on the generated file, with every port moved to a free loopback port, for one Flow project per database, a Flow frontend, and each Pro stack.
+
+Services start with Docker on free loopback ports: PostgreSQL 16, MongoDB 8 as a single-node replica set, Redis, Memcached, and for the all-capability profile Elasticsearch, Redpanda, Mailpit and an S3 server. If `PRAXIS_RUNTIME_<SERVICE>=host:port` is set, the script uses that service instead; CI does this for its PostgreSQL, Redis and Memcached service containers.
+
+```bash
+npm run build:cli
+node cli/scripts/runtime/verify.mjs --list                     # targets, tiers and CI groups
+node cli/scripts/runtime/verify.mjs --target flow-express-ts-postgres,pro-go-minimal
+node cli/scripts/runtime/verify.mjs --tier core --mode compose
+```
+
+`generated-runtime.yml` runs the `core` tier on every pull request, one job per group. Pushes to `main`, a nightly schedule and manual runs add the `extended` tier: the other full-stack frameworks, the all-capability Pro profiles and the recommended-profile Compose runs. The same workflow validates infrastructure, checks determinism and smoke-tests a Flow starter and two Express backends (install, test, build) on Windows and macOS. None of its jobs is a required check.
+
+## Generated infrastructure and determinism
+
+```bash
+node cli/scripts/runtime/infra.mjs --kubernetes                # needs kubectl (or kustomize) and kubeconform
+node cli/scripts/runtime/infra.mjs --terraform --cloud aws     # needs terraform and tflint
+node cli/scripts/runtime/determinism.mjs
+```
+
+The Kubernetes check renders `k8s/base` with Kustomize for both stacks, with Kubernetes alone and with every capability on each cloud. It validates the rendered output and `k8s/tools` with `kubeconform -strict` against Kubernetes 1.33. Custom resources such as `ExternalSecret` are checked against the community CRD catalog; only the kinds in `SKIPPED_KINDS` would be skipped, and today that list is empty. The Terraform check runs `terraform fmt -check`, `terraform init -backend=false`, `terraform validate` and tflint with each cloud's ruleset, for Terraform alone and for every capability. tflint fails on errors and prints warnings.
+
+The determinism check generates each configuration twice, in separate processes with different directories, time zones and locales, and compares every file's path, bytes and executable bit.
 
 ## Full composition matrix
 
