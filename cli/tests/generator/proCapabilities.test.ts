@@ -473,7 +473,7 @@ describe("Pro capability parity", () => {
         expect(await readFile(path.join(destination, "config/settings/base.py"), "utf8"))
           .toContain("django_prometheus.middleware.PrometheusBeforeMiddleware");
         expect(await readFile(path.join(destination, "config/urls.py"), "utf8"))
-          .toContain('path("metrics/", include("django_prometheus.urls"))');
+          .toContain('path("", include("django_prometheus.urls")),  # serves /metrics');
       } else {
         expect(await readFile(path.join(destination, "go.mod"), "utf8"))
           .toContain("github.com/prometheus/client_golang v1.24.1");
@@ -545,7 +545,7 @@ describe("Pro capability parity", () => {
       expect(compose).toContain("nginx:1.30.3-alpine");
       expect(compose).toContain("./ops/nginx.conf:/etc/nginx/nginx.conf:ro");
       expect(compose).toContain("condition: service_healthy");
-      expect(compose).toContain("http://localhost/nginx-health");
+      expect(compose).toContain("http://127.0.0.1/nginx-health");
       const config = await readFile(path.join(destination, "ops/nginx.conf"), "utf8");
       expect(config).toContain(stack === "python-django" ? "server api:8000" : "server api:8080");
       expect(config).toContain("proxy_set_header X-Request-ID");
@@ -570,12 +570,11 @@ describe("Pro capability parity", () => {
     async (stack) => {
       const destination = await generate(stack, ["object-storage"]);
       const compose = await readFile(path.join(destination, "docker-compose.yml"), "utf8");
-      expect(compose).toContain("minio/minio:RELEASE.2025-09-07T16-13-09Z");
-      expect(compose).toContain("minio/mc:RELEASE.2025-08-13T08-35-41Z");
-      expect(compose).toContain("minio-data:/data");
-      expect(compose).toContain("mc mb --ignore-existing local/praxis");
-      expect(compose).toContain("http://localhost:9000/minio/health/live");
-      expect(compose).toContain("S3_ENDPOINT: http://minio:9000");
+      expect(compose).toContain("versity/versitygw:v1.12.0");
+      expect(compose).toContain("object-storage-data:/data");
+      expect(compose).toContain("mkdir -p /data/praxis");
+      expect(compose).toContain("http://localhost:7070/health");
+      expect(compose).toContain("S3_ENDPOINT: http://object-storage:7070");
       expect(await readFile(path.join(destination, ".env.example"), "utf8"))
         .toContain("S3_BUCKET=praxis");
 
@@ -599,7 +598,7 @@ describe("Pro capability parity", () => {
     async (stack) => {
       const destination = await generate(stack, []);
       expect(await readFile(path.join(destination, "docker-compose.yml"), "utf8"))
-        .not.toContain("minio/minio");
+        .not.toContain("versity/versitygw");
       expect(await readFile(path.join(destination, ".env.example"), "utf8"))
         .not.toContain("S3_BUCKET");
     },

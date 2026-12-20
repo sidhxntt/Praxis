@@ -20,10 +20,14 @@ func main() {
 	if len(os.Args) == 2 && os.Args[1] == "healthcheck" {
 		client := &http.Client{Timeout: 2 * time.Second}
 		response, err := client.Get("http://127.0.0.1:8080/api/v1/health/live") // #nosec G107 -- fixed loopback probe
-		if err != nil || response.StatusCode != http.StatusOK {
+		if err != nil {
 			os.Exit(1)
 		}
-		response.Body.Close()
+		status := response.StatusCode
+		_ = response.Body.Close()
+		if status != http.StatusOK {
+			os.Exit(1)
+		}
 		return
 	}
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
