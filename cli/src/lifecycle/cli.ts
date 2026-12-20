@@ -1,0 +1,252 @@
+import path from "node:path";
+import { addModule, AddResult, runCommand } from "./add";
+import { findExecutable } from "../generator/environment";
+import { generateClient } from "./client/openapi";
+import { formatDiffReport, runDiff } from "./diff";
+import { formatDoctorReport, runDoctor } from "./doctor";
+
+/** With --json, stdout carries only the JSON result; install output goes to stderr. */
+const runCommandToStderr = (command: string, args: string[], cwd: string) => runCommand(command, args, cwd, true);
+
+export const LIFECYCLE_COMMANDS = ["add", "doctor", "diff", "client"] as const;
+export type LifecycleCommand = (typeof LIFECYCLE_COMMANDS)[number];
+
+export function isLifecycleCommand(value: string | undefined): value is LifecycleCommand {
+  return (LIFECYCLE_COMMANDS as readonly string[]).includes(value ?? "");
+}
+
+/** A mistake in how the command was called; exits with code 2. */
+export class LifecycleUsageError extends Error {
+  readonly exitCode = 2;
+}
+
+export interface LifecycleIo {
+  write: (text: string) => void;
+  cwd?: string;
+  /** Overrides for tests. */
+  praxisVersion?: string;
+  templatesRoot?: string;
+  runCommand?: (command: string, args: string[], cwd: string) => Promise<void>;
+  findExecutable?: (name: string) => string | undefined;
+}
+
+interface Spec {
+  usage: string;
+  summary: string;
+  flags: Record<string, { value?: string; description: string; repeat?: boolean }>;
+  positionals: { min: number; max: number };
+}
+
+const SPECS: Record<LifecycleCommand, Spec> = {
+  add: {
+    usage: "praxiflow add <module> [--project <dir>] [--cloud <aws|azure|gcp>] [--dry-run] [--no-install] [--json]",
+    summary:
+      "Apply one module (for example cache.redis, auth.self-hosted, deployment.docker or a Pro capability such as sentry) to the project, as if it had been chosen at create time. Files you have not edited take the new foundation; edited files get the module's wiring at the @praxis: anchors. Conflicts, missing or duplicated anchors and incompatible modules stop it before anything is written, and praxis.config.json is updated in the same step.",
+    flags: {
+      "--project": { value: "dir", description: "The project folder (default: the current folder or the nearest one above it with praxis.config.json)" },
+      "--cloud": { value: "cloud", description: "Cloud for Terraform when the module implies it" },
+      "--dry-run": { description: "Show what would change; write nothing" },
+      "--no-install": { description: "Skip the install command afterwards" },
+      "--json": { description: "Print the result as JSON" },
+    },
+    positionals: { min: 1, max: 1 },
+  },
+  doctor: {
+    usage: "praxiflow doctor [dir] [--json] [--strict] [--ignore <pattern>]...",
+    summary:
+      "Check the project against praxis.config.json: module files present, @praxis: anchors intact, config and code agreeing, praxisVersion against this version, and known defects from the module changelog. Exits 1 when it finds a problem, so it can run in CI.",
+    flags: {
+      "--project": { value: "dir", description: "The project folder (same as the dir argument)" },
+      "--json": { description: "Print the report as JSON" },
+      "--strict": { description: "Fail on warnings as well as errors" },
+      "--ignore": { value: "pattern", repeat: true, description: "Skip files removed on purpose (gitignore syntax; repeatable)" },
+    },
+    positionals: { min: 0, max: 1 },
+  },
+  diff: {
+    usage: "praxiflow diff [dir] [--stat] [--json] [--exit-code]",
+    summary:
+      "Regenerate praxis.config.json into a temporary folder and show what changed in the project relative to that foundation. Files the project's .gitignore skips are left out, lockfiles are listed by name, and files holding secrets (.env) are never printed.",
+    flags: {
+      "--project": { value: "dir", description: "The project folder (same as the dir argument)" },
+      "--stat": { description: "List changed files with line counts, without the patches" },
+      "--json": { description: "Print the result as JSON" },
+      "--exit-code": { description: "Exit 1 when there are changes" },
+    },
+    positionals: { min: 0, max: 1 },
+  },
+  client: {
+    usage: "praxiflow client <openapi.json|openapi.yaml> --out <dir> [--force]",
+    summary:
+      "Generate a typed TypeScript client (index.ts) from an OpenAPI 3.0 or 3.1 description, such as the openapi/openapi.yaml a Praxis Go service ships. Reads only the local file; the client needs nothing but fetch.",
+    flags: {
+      "--out": { value: "dir", description: "Folder to write index.ts to (required)" },
+      "--force": { description: "Overwrite an index.ts that praxiflow did not generate" },
+    },
+    positionals: { min: 1, max: 1 },
+  },
+};
+
+export function formatLifecycleHelp(command: LifecycleCommand): string {
+  const spec = SPECS[command];
+  const flags = Object.entries(spec.flags).map(([name, flag]) =>
+    `  ${`${name}${flag.value ? ` <${flag.value}>` : ""}`.padEnd(24)}${flag.description}`);
+  return `Usage:\n  ${spec.usage}\n\n${wrapText(spec.summary, 78)}\n\nOptions:\n${flags.join("\n")}\n  ${"-h, --help".padEnd(24)}Show this help`;
+}
+
+function wrapText(text: string, width: number): string {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(/\s+/)) {
+    if (line && line.length + word.length + 1 > width) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = line ? `${line} ${word}` : word;
+    }
+  }
+  if (line) lines.push(line);
+  return lines.join("\n");
+}
+
+interface Parsed {
+  positionals: string[];
+  flags: Record<string, string | boolean | string[]>;
+  help: boolean;
+}
+
+export function parseLifecycleArgs(command: LifecycleCommand, args: string[]): Parsed {
+  const spec = SPECS[command];
+  const parsed: Parsed = { positionals: [], flags: {}, help: false };
+  for (let index = 0; index < args.length; index += 1) {
+    const argument = args[index];
+    if (argument === "-h" || argument === "--help") {
+      parsed.help = true;
+      continue;
+    }
+    if (argument === "--") {
+      parsed.positionals.push(...args.slice(index + 1));
+      break;
+    }
+    if (!argument.startsWith("-") || argument === "-") {
+      parsed.positionals.push(argument);
+      continue;
+    }
+    const equals = argument.indexOf("=");
+    const name = equals > 0 ? argument.slice(0, equals) : argument;
+    const flag = spec.flags[name];
+    if (!flag) {
+      throw new LifecycleUsageError(`Unknown option "${name}" for praxiflow ${command}. Run "praxiflow ${command} --help".`);
+    }
+    if (!flag.value) {
+      if (equals > 0) throw new LifecycleUsageError(`${name} does not take a value`);
+      parsed.flags[name] = true;
+      continue;
+    }
+    let value = equals > 0 ? argument.slice(equals + 1) : args[index + 1];
+    if (equals < 0) {
+      if (value === undefined || value.startsWith("-")) throw new LifecycleUsageError(`${name} needs a ${flag.value}`);
+      index += 1;
+    }
+    value = value ?? "";
+    if (!value) throw new LifecycleUsageError(`${name} needs a ${flag.value}`);
+    if (flag.repeat) parsed.flags[name] = [...((parsed.flags[name] as string[] | undefined) ?? []), value];
+    else parsed.flags[name] = value;
+  }
+  if (parsed.help) return parsed;
+  if (parsed.positionals.length < spec.positionals.min || parsed.positionals.length > spec.positionals.max) {
+    throw new LifecycleUsageError(`Usage: ${spec.usage}`);
+  }
+  return parsed;
+}
+
+/** Runs a lifecycle command and returns its exit code. Errors with an exitCode are thrown to the caller. */
+export async function runLifecycleCommand(
+  command: LifecycleCommand,
+  args: string[],
+  io: LifecycleIo,
+): Promise<number> {
+  const parsed = parseLifecycleArgs(command, args);
+  if (parsed.help) {
+    io.write(formatLifecycleHelp(command));
+    return 0;
+  }
+  const flag = (name: string) => parsed.flags[name];
+  const json = flag("--json") === true;
+  const takesDir = command === "doctor" || command === "diff";
+  if (takesDir && parsed.positionals[0] && flag("--project")) {
+    throw new LifecycleUsageError("Pass the project folder once: as the dir argument or with --project.");
+  }
+  const projectDir = (flag("--project") as string | undefined) ?? (takesDir ? parsed.positionals[0] : undefined);
+  const cwd = projectDir ? path.resolve(io.cwd ?? process.cwd(), projectDir) : io.cwd;
+  const common = { praxisVersion: io.praxisVersion, templatesRoot: io.templatesRoot };
+
+  if (command === "add") {
+    const result = await addModule(parsed.positionals[0], {
+      ...common,
+      cwd,
+      cloud: flag("--cloud") as string | undefined,
+      dryRun: flag("--dry-run") === true,
+      install: flag("--no-install") !== true,
+      runCommand: io.runCommand ?? (json ? runCommandToStderr : undefined),
+      findExecutable: io.findExecutable ?? (json && !io.runCommand ? (name: string) => findExecutable(name) : undefined),
+    });
+    io.write(json ? JSON.stringify(result, null, 2) : formatAddResult(result, flag("--no-install") === true));
+    return 0;
+  }
+  if (command === "doctor") {
+    const report = await runDoctor({
+      ...common,
+      cwd,
+      strict: flag("--strict") === true,
+      ignore: (flag("--ignore") as string[] | undefined) ?? [],
+    });
+    io.write(json ? JSON.stringify(report, null, 2) : formatDoctorReport(report));
+    return report.ok ? 0 : 1;
+  }
+  if (command === "diff") {
+    const stat = flag("--stat") === true;
+    const report = await runDiff({ ...common, cwd, stat });
+    io.write(json ? JSON.stringify(report, null, 2) : formatDiffReport(report, { stat }));
+    return flag("--exit-code") === true && report.entries.length > 0 ? 1 : 0;
+  }
+  const out = flag("--out");
+  if (typeof out !== "string") throw new LifecycleUsageError(`praxiflow client needs --out <dir>.\nUsage: ${SPECS.client.usage}`);
+  const result = await generateClient({ input: parsed.positionals[0], outDir: out, cwd: io.cwd, force: flag("--force") === true });
+  io.write(
+    `Wrote ${result.file}: ${result.operations.length} operation${result.operations.length === 1 ? "" : "s"}` +
+      `${result.schemas.length ? ` and ${result.schemas.length} schema type${result.schemas.length === 1 ? "" : "s"}` : ""}.\n` +
+      "Use it with: import { createClient } from \"<that folder>\"; const api = createClient({ baseUrl: \"http://localhost:8080\" });",
+  );
+  return 0;
+}
+
+export function formatAddResult(result: AddResult, skippedInstall: boolean): string {
+  const lines: string[] = [];
+  if (result.status === "already-present") {
+    lines.push(...result.notes);
+    return lines.join("\n");
+  }
+  const verb = result.status === "dry-run" ? "Would add" : "Added";
+  const implied = result.addedModules.filter((module) => module !== result.module);
+  lines.push(`${verb} ${result.module} to ${result.root}${implied.length ? ` (with ${implied.join(", ")})` : ""}.`);
+  const symbol = { create: "+", update: "~", delete: "-" } as const;
+  for (const change of result.changes) {
+    const how = change.method === "anchors" ? " (edited file: wired in at the @praxis: anchors)" : "";
+    lines.push(`  ${symbol[change.action]} ${change.path}${how}`);
+  }
+  for (const note of result.notes) lines.push(`Note: ${note}`);
+  if (result.status === "dry-run") {
+    lines.push("Nothing was written (--dry-run).");
+    return lines.join("\n");
+  }
+  const steps: string[] = [];
+  if (skippedInstall && result.install) steps.push(`Install the new dependencies: ${result.install}`);
+  for (const { file, keys } of result.environment) {
+    const env = file.replace(/\.example$/, "");
+    steps.push(`Set ${keys.join(", ")} in ${env} (see ${file}).`);
+  }
+  steps.push("Check the project: praxiflow doctor");
+  lines.push("", "Next steps:", ...steps.map((step) => `  - ${step}`));
+  return lines.join("\n");
+}

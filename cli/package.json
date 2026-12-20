@@ -54,6 +54,7 @@
   "files": [
     "dist/",
     "templates/",
+    "module-changelog.json",
     "NOTICE",
     "!templates/ui.*/brief.txt",
     "!templates/ui.*/template.json"

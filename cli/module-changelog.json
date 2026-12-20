@@ -1,0 +1,42 @@
+{
+  "$comment": "Known defects in modules Praxis has already written into projects, keyed by module. praxiflow doctor reads this file: an entry applies when the project uses the module, its praxisVersion is missing or at most affectedThrough, and every detect pattern matches the named file. Add an entry whenever a template fix leaves already-generated projects broken.",
+  "modules": {
+    "database.postgres": [
+      {
+        "id": "F1",
+        "severity": "critical",
+        "affectedThrough": "1.4.4",
+        "summary": "prisma.config.ts imports env from prisma/config and the schema has no datasource url. The pinned Prisma 6 exports only defineConfig, so prisma generate fails and the server throws \"@prisma/client did not initialize yet\".",
+        "fix": "Delete prisma.config.ts, add url = env(\"DATABASE_URL\") to the datasource block in prisma/schema.prisma, add \"postinstall\": \"prisma generate\" to package.json scripts, then run the install again.",
+        "detect": [
+          { "scope": "backend", "file": "prisma.config.ts", "pattern": "import\\s*\\{[^}]*\\benv\\b[^}]*\\}\\s*from\\s*[\"']prisma/config[\"']" }
+        ]
+      }
+    ],
+    "database.mongo": [
+      {
+        "id": "F1",
+        "severity": "critical",
+        "affectedThrough": "1.4.4",
+        "summary": "prisma.config.ts imports env from prisma/config and the schema has no datasource url. The pinned Prisma 6 exports only defineConfig, so prisma generate fails and the server throws \"@prisma/client did not initialize yet\".",
+        "fix": "Delete prisma.config.ts, add url = env(\"DATABASE_URL\") to the datasource block in prisma/schema.prisma, add \"postinstall\": \"prisma generate\" to package.json scripts, then run the install again.",
+        "detect": [
+          { "scope": "backend", "file": "prisma.config.ts", "pattern": "import\\s*\\{[^}]*\\benv\\b[^}]*\\}\\s*from\\s*[\"']prisma/config[\"']" }
+        ]
+      }
+    ],
+    "pro.django": [
+      {
+        "id": "F2",
+        "severity": "critical",
+        "affectedThrough": "1.4.4",
+        "summary": "config/settings/base.py sets CONN_MAX_AGE together with psycopg connection pooling. Django refuses that pair on the first database connection (\"Pooling doesn't support persistent connections\"), so migrate and every request fail.",
+        "fix": "Remove the \"CONN_MAX_AGE\" entry from DATABASES[\"default\"] in config/settings/base.py (pooling replaces persistent connections), then run python manage.py migrate.",
+        "detect": [
+          { "scope": "root", "file": "config/settings/base.py", "pattern": "[\"']CONN_MAX_AGE[\"']\\s*:\\s*[1-9]" },
+          { "scope": "root", "file": "config/settings/base.py", "pattern": "[\"']pool[\"']\\s*:\\s*(True|\\{)" }
+        ]
+      }
+    ]
+  }
+}

@@ -1,7 +1,6 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { chmod, writeFile } from "node:fs/promises";
 import { composeProject } from "../composer/compose";
 import { resolveModules } from "../config/resolver";
 import { praxisVersion, toConfigRecord } from "../config/record";
@@ -96,25 +95,19 @@ export async function generateProject(
     options.templatesRoot ?? path.resolve(__dirname, "../../templates");
   const modules = resolveModules(config);
   const version = options.praxisVersion ?? praxisVersion();
+  // The intent record and the agent files are written inside the composer's
+  // staging folder, so they are part of the same atomic rename as the project.
   await withStagingCleanup(
     destination,
     () => composeProject(config, modules, {
       templatesRoot,
       destination,
-      // The intent record and the agent files are written inside staging, so
-      // they appear atomically with the project they describe.
-      beforePublish: async (staging) => {
-        await writeFile(
-          path.join(staging, "praxis.config.json"),
-          `${JSON.stringify(toConfigRecord(config, version, modules), null, 2)}\n`,
-        );
-        await writeAgentDocs(staging, config, { templatesRoot, praxisVersion: version, modules });
-      },
+      record: toConfigRecord(config, version, modules),
+      beforePublish: (staging) =>
+        writeAgentDocs(staging, config, { templatesRoot, praxisVersion: version, modules }),
     }),
     options.signals,
   );
-  // The staging directory comes from mkdtemp, which creates it as 0700.
-  await chmod(destination, 0o755);
 
   const run = options.runCommand ?? runCommand;
   for (const [index, step] of steps.entries()) {

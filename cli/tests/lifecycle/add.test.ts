@@ -1,0 +1,201 @@
+import { readdir, readFile, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { addModule, AddConflictError } from "../../src/lifecycle/add";
+import { addModuleToConfig } from "../../src/lifecycle/modules";
+import { readTree } from "../../src/lifecycle/tree";
+import { cleanupScratch, flowConfig, generate, proConfig, scratch, VERSION } from "./helpers";
+
+afterEach(cleanupScratch);
+
+const options = { praxisVersion: VERSION, install: false };
+
+async function treeText(root: string): Promise<Record<string, string>> {
+  const tree = await readTree(root);
+  return Object.fromEntries([...tree].map(([file, value]) => [file, `${value.executable ? "x" : "-"}${value.contents.toString("utf8")}`]));
+}
+
+describe("praxiflow add", () => {
+  it("makes an untouched project byte-identical to one created with the module", async () => {
+    const project = await generate(flowConfig());
+    const result = await addModule("cache.redis", { ...options, cwd: project });
+
+    expect(result.status).toBe("added");
+    expect(result.addedModules).toEqual(["cache.redis"]);
+    expect(result.environment).toEqual([{ file: ".env.example", keys: ["CACHE_URL"] }]);
+    const expected = await generate(flowConfig({ backend: { framework: "express", database: "none", auth: "none", cache: "redis" } }));
+    expect(await treeText(project)).toEqual(await treeText(expected));
+  });
+
+  it("wires into edited files at the @praxis: anchors and keeps the edits", async () => {
+    const project = await generate(flowConfig());
+    const server = path.join(project, "src/server.ts");
+    const edited = (await readFile(server, "utf8")).replace(
+      "// @praxis:middleware",
+      "// @praxis:middleware\napp.get(\"/api/orders\", (_request, response) => { response.json([]); });",
+    );
+    await writeFile(server, edited);
+    const packagePath = path.join(project, "package.json");
+    const packageJson = JSON.parse(await readFile(packagePath, "utf8"));
+    packageJson.dependencies.zod = "4.0.0";
+    await writeFile(packagePath, `${JSON.stringify(packageJson, null, 2)}\n`);
+
+    const result = await addModule("redis", { ...options, cwd: path.join(project, "src") });
+
+    const after = await readFile(server, "utf8");
+    expect(after).toContain("/api/orders");
+    expect(after).toContain("import { cacheGet, cacheSet, connectCache, disconnectCache } from \"./lib/cache.js\";");
+    expect(after).toContain("await connectCache();");
+    expect(after.match(/\/\/ @praxis:middleware/g)).toHaveLength(1);
+    const updated = JSON.parse(await readFile(packagePath, "utf8"));
+    expect(updated.dependencies).toMatchObject({ zod: "4.0.0", redis: expect.any(String) });
+    expect(result.changes).toContainEqual({ path: "src/server.ts", action: "update", method: "anchors" });
+    expect(result.changes).toContainEqual({ path: "src/lib/cache.ts", action: "create", method: "foundation" });
+    const record = JSON.parse(await readFile(path.join(project, "praxis.config.json"), "utf8"));
+    expect(record.backend.cache).toBe("redis");
+    expect(record.praxisVersion).toBe(VERSION);
+  });
+
+  it("refuses a removed anchor and leaves the project unchanged", async () => {
+    const project = await generate(flowConfig());
+    const server = path.join(project, "src/server.ts");
+    await writeFile(server, (await readFile(server, "utf8")).replace("  // @praxis:startup\n", "\n"));
+    const before = await treeText(project);
+
+    const failure = addModule("cache.redis", { ...options, cwd: project });
+    await expect(failure).rejects.toBeInstanceOf(AddConflictError);
+    await expect(failure).rejects.toThrow(/was not changed[\s\S]*patch target not found in "src\/server.ts"/);
+    expect(await treeText(project)).toEqual(before);
+    expect((await readdir(path.dirname(project))).filter((name) => name.includes(".praxis-"))).toEqual([]);
+  });
+
+  it("skips a documentation patch whose target a rewritten README no longer has", async () => {
+    const project = await generate(flowConfig());
+    await writeFile(path.join(project, "README.md"), "# app\n\nOur own README.\n");
+    const result = await addModule("cache.redis", { ...options, cwd: project });
+    expect(await readFile(path.join(project, "README.md"), "utf8")).toBe("# app\n\nOur own README.\n");
+    expect(result.notes.join("\n")).toMatch(/README.md was rewritten after generation[\s\S]*cache.redis/);
+    expect(await readFile(path.join(project, "src/server.ts"), "utf8")).toContain("await connectCache();");
+  });
+
+  it("refuses an ambiguous anchor", async () => {
+    const project = await generate(flowConfig());
+    const server = path.join(project, "src/server.ts");
+    const contents = await readFile(server, "utf8");
+    await writeFile(server, `${contents}\n// @praxis:imports\n`);
+    await expect(addModule("cache.redis", { ...options, cwd: project }))
+      .rejects.toThrow(/patch target is ambiguous in "src\/server.ts" \(module cache.redis\): 2 matches/);
+  });
+
+  it("refuses a dependency conflict, as create does", async () => {
+    const project = await generate(flowConfig());
+    const packagePath = path.join(project, "package.json");
+    const packageJson = JSON.parse(await readFile(packagePath, "utf8"));
+    packageJson.dependencies.redis = "1.0.0";
+    await writeFile(packagePath, `${JSON.stringify(packageJson, null, 2)}\n`);
+    await expect(addModule("cache.redis", { ...options, cwd: project }))
+      .rejects.toThrow(/package conflict in "package.json": dependencies.redis/);
+  });
+
+  it("applies compatibility rules and refuses to replace a module", async () => {
+    const project = await generate(flowConfig({ backend: { framework: "express", database: "none", auth: "none", cache: "memcached" } }));
+    await expect(addModule("cache.redis", { ...options, cwd: project }))
+      .rejects.toThrow(/already uses cache.memcached/);
+    await expect(addModule("auth.self-hosted", { ...options, cwd: project }))
+      .rejects.toThrow("self-hosted authentication requires a database");
+    await expect(addModule("frontend.next", { ...options, cwd: project }))
+      .rejects.toThrow(/part of the project type/);
+    await expect(addModule("cache.memcached", { ...options, cwd: project }))
+      .resolves.toMatchObject({ status: "already-present" });
+  });
+
+  it("adds a database next to Docker: unedited files that lose a variant take the new foundation", async () => {
+    const config = flowConfig({ deployment: ["docker"], backend: { framework: "express", database: "none", auth: "none", cache: "redis" } });
+    const project = await generate(config);
+    await addModule("database.postgres", { ...options, cwd: project });
+    await addModule("auth.self-hosted", { ...options, cwd: project });
+    const expected = await generate(flowConfig({
+      deployment: ["docker"],
+      backend: { framework: "express", database: "postgres", auth: "self-hosted", cache: "redis" },
+    }));
+    expect(await treeText(project)).toEqual(await treeText(expected));
+  });
+
+  it("refuses when an edited file would have to lose a variant", async () => {
+    const config = flowConfig({ deployment: ["docker"] });
+    const project = await generate(config);
+    const dockerfile = path.join(project, "Dockerfile.backend");
+    await writeFile(dockerfile, `${await readFile(dockerfile, "utf8")}# tuned by hand\n`);
+    await expect(addModule("database.postgres", { ...options, cwd: project }))
+      .rejects.toThrow(/Dockerfile.backend was edited after generation[\s\S]*deployment.docker/);
+  });
+
+  it("dry run reports and writes nothing", async () => {
+    const project = await generate(flowConfig());
+    const before = await treeText(project);
+    const result = await addModule("cache.redis", { ...options, cwd: project, dryRun: true });
+    expect(result.status).toBe("dry-run");
+    expect(result.changes.map((item) => item.path)).toContain("src/lib/cache.ts");
+    expect(await treeText(project)).toEqual(before);
+  });
+
+  it("runs the install command after the swap and checks the tool first", async () => {
+    const project = await generate(flowConfig());
+    const runCommand = vi.fn(async () => undefined);
+    await addModule("cache.redis", { praxisVersion: VERSION, cwd: project, runCommand });
+    expect(runCommand).toHaveBeenCalledWith("npm", ["install"], project);
+
+    const other = await generate(flowConfig({ name: "other" }));
+    await expect(addModule("cache.redis", { praxisVersion: VERSION, cwd: other, findExecutable: () => undefined }))
+      .rejects.toThrow(/Nothing was changed because npm is missing/);
+  });
+
+  it("adds a Pro capability with its implications and matches create", async () => {
+    const project = await generate(proConfig("go-gin", ["sentry"]));
+    const result = await addModule("background-jobs", { ...options, cwd: project });
+    expect(result.module).toBe("pro.capability.background-jobs");
+    expect(result.addedModules).toEqual(expect.arrayContaining(["pro.capability.background-jobs", "pro.capability.redis-cache"]));
+    const expected = await generate(proConfig("go-gin", ["sentry", "background-jobs"]));
+    expect(await treeText(project)).toEqual(await treeText(expected));
+  });
+
+  it("adds a capability to an edited Django project through its settings anchors", async () => {
+    const project = await generate(proConfig("python-django", []));
+    const settings = path.join(project, "config/settings/base.py");
+    await writeFile(settings, `${await readFile(settings, "utf8")}\n# team setting\nTEAM = "core"\n`);
+    await addModule("jwt-auth", { ...options, cwd: project });
+    const after = await readFile(settings, "utf8");
+    expect(after).toContain("TEAM = \"core\"");
+    expect(after).toContain("rest_framework_simplejwt.token_blacklist");
+  });
+
+  it("finds an anchor a formatter re-indented, as go mod tidy does in go.mod", async () => {
+    const project = await generate(proConfig("go-gin", []));
+    const goMod = path.join(project, "go.mod");
+    await writeFile(goMod, (await readFile(goMod, "utf8")).replace("\t// @praxis:dependencies", "// @praxis:dependencies"));
+    await addModule("redis-cache", { ...options, cwd: project });
+    const after = await readFile(goMod, "utf8");
+    expect(after).toContain("\tgithub.com/redis/go-redis/v9");
+    expect(after.match(/@praxis:dependencies/g)).toHaveLength(1);
+  });
+
+  it("needs a cloud for Terraform", async () => {
+    const config = proConfig("go-gin", []);
+    expect(() => addModuleToConfig(config, "disaster-recovery")).toThrow(/needs a cloud/);
+    const change = addModuleToConfig(config, "disaster-recovery", { cloud: "aws" });
+    expect(change.config).toMatchObject({ pro: { cloud: "aws" } });
+    expect(addModuleToConfig(config, "pro.terraform.gcp").config).toMatchObject({ pro: { cloud: "gcp" } });
+  });
+
+  it("refuses when a file it wires into was deleted", async () => {
+    const project = await generate(flowConfig());
+    await rm(path.join(project, "src/server.ts"));
+    await expect(addModule("cache.redis", { ...options, cwd: project }))
+      .rejects.toThrow(/src\/server.ts was deleted from the project/);
+  });
+
+  it("fails outside a project", async () => {
+    const root = await scratch();
+    await expect(addModule("cache.redis", { ...options, cwd: root })).rejects.toThrow(/No praxis.config.json found/);
+  });
+});
