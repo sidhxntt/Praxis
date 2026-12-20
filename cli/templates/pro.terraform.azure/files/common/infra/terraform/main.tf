@@ -107,13 +107,10 @@ resource "azurerm_postgresql_flexible_server" "this" {
   administrator_password       = random_password.database.result
   sku_name                     = "GP_Standard_D4s_v3"
   storage_mb                   = 131072
-  backup_retention_days        = 35
-  geo_redundant_backup_enabled = true
+  backup_retention_days        = 7
+  geo_redundant_backup_enabled = false
   zone                         = "1"
-  high_availability {
-    mode                      = "ZoneRedundant"
-    standby_availability_zone = "2"
-  }
+  # @praxis:database-high-availability
   authentication {
     active_directory_auth_enabled = true
     password_auth_enabled         = true
@@ -157,29 +154,6 @@ resource "azurerm_key_vault_secret" "database" {
   name         = "database-password"
   value        = random_password.database.result
   key_vault_id = azurerm_key_vault.this.id
-}
-
-resource "azurerm_web_application_firewall_policy" "this" {
-  name                = local.name
-  resource_group_name = azurerm_resource_group.this.name
-  location            = azurerm_resource_group.this.location
-  policy_settings {
-    enabled = true
-    mode    = "Prevention"
-  }
-  managed_rules {
-    managed_rule_set {
-      type    = "OWASP"
-      version = "3.2"
-    }
-  }
-  tags = local.tags
-}
-resource "azurerm_cdn_frontdoor_profile" "this" {
-  name                = local.name
-  resource_group_name = azurerm_resource_group.this.name
-  sku_name            = "Premium_AzureFrontDoor"
-  tags                = local.tags
 }
 
 resource "azurerm_consumption_budget_resource_group" "monthly" {

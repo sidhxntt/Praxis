@@ -28,6 +28,7 @@ import {
 import { generateProject, GenerateOptions } from "../generator/generate";
 import { findGitRoot } from "../generator/environment";
 import { answersToConfig, proAnswersToConfig } from "./answers";
+import { proNextSteps } from "./proNextSteps";
 import { interactiveReporter, plainReporter, Reporter } from "./reporter";
 import { showWelcome } from "./welcome";
 import { resolveUiStyle } from "../ui/resolveUi";
@@ -282,19 +283,30 @@ async function resolveProAnswers(
   const deployment = await selectCapabilities("Deployment and reliability", [
     ["nginx", "Nginx reverse proxy"],
     ["kubernetes", "Kubernetes"],
-    ["terraform", "Terraform managed cloud"],
-    ["autoscaling", "Autoscaling"],
-    ["high-availability", "High availability"],
-    ["edge-protection", "Edge protection"],
-    ["database-resilience", "Database resilience"],
-    ["disaster-recovery", "Multi-region disaster recovery"],
-    ["cloud-secrets", "Cloud secrets"],
+    [
+      "terraform",
+      "Terraform managed cloud (adds Kubernetes, autoscaling, high availability, cloud secrets, edge protection, database resilience)",
+    ],
   ]);
+  // Reliability capabilities are offered only where they write something: Kubernetes ones once
+  // Kubernetes is chosen, and cloud disaster recovery once Terraform is chosen.
+  const reliability = deployment.includes("terraform")
+    ? await selectCapabilities("Cloud reliability", [
+        ["disaster-recovery", "Multi-region disaster recovery (backup and image replication)"],
+      ])
+    : deployment.includes("kubernetes")
+      ? await selectCapabilities("Kubernetes reliability", [
+          ["autoscaling", "Autoscaling (HorizontalPodAutoscaler)"],
+          ["high-availability", "High availability (replicas, zone spread, disruption budget)"],
+          ["cloud-secrets", "Cloud secrets (External Secrets Operator)"],
+        ])
+      : [];
   const capabilities = [
     ...authentication,
     ...application,
     ...observability,
     ...deployment,
+    ...reliability,
   ];
   const cloud = capabilities.includes("terraform")
     ? await select<CloudProvider>("Terraform cloud", [
@@ -459,17 +471,7 @@ function nextSteps(config: PraxisConfig, destination: string): string {
   const relative = path.relative(process.cwd(), destination);
   const commands = [`cd ${relative}`];
   if (config.projectType === "pro-backend") {
-    if (!config.installDependencies) {
-      commands.push(
-        config.pro.stack === "python-django" ? "pdm install" : "go mod download",
-      );
-    }
-    commands.push(
-      config.pro.stack === "python-django"
-        ? "pdm run python manage.py runserver"
-        : "go run ./cmd/api",
-    );
-    return commands.join("\n");
+    return [...commands, ...proNextSteps(config)].join("\n");
   }
   return [...commands, ...flowSteps(config, destination)].join("\n");
 }

@@ -27,8 +27,8 @@ describe("Django Pro core", () => {
     }, { cwd: root });
 
     const pyproject = await readFile(path.join(destination, "pyproject.toml"), "utf8");
-    expect(pyproject).toContain('django==6.0.7');
-    expect(pyproject).toContain('djangorestframework==3.17.1');
+    expect(pyproject).toContain('django==6.0.11');
+    expect(pyproject).toContain('djangorestframework==3.18.2');
     expect(pyproject).toContain('psycopg[binary,pool]==3.3.4');
     expect(pyproject).toContain('drf-spectacular==0.30.0');
 
@@ -38,7 +38,7 @@ describe("Django Pro core", () => {
     );
     expect(production).toContain("DEBUG = False");
     expect(production).toContain("SECURE_SSL_REDIRECT");
-    expect(production).toContain("CONN_HEALTH_CHECKS");
+    expect(production).toContain("DATABASE_PASSWORD must be configured");
 
     const urls = await readFile(path.join(destination, "config/urls.py"), "utf8");
     const coreUrls = await readFile(path.join(destination, "core/urls.py"), "utf8");

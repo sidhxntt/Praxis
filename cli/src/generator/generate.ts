@@ -169,7 +169,7 @@ export function installCommand(config: PraxisConfig): ProjectCommand {
   if (config.projectType === "pro-backend") {
     return config.pro.stack === "python-django"
       ? { ...base, command: "pdm", args: ["install"] }
-      : { ...base, command: "go", args: ["mod", "download"] };
+      : { ...base, command: "go", args: ["mod", "tidy"] };
   }
   return { ...base, ...packageManagerInstall(config.packageManager) };
 }

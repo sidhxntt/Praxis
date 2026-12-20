@@ -25,7 +25,7 @@ The schema recomputes closure and rejects stale/forged `resolvedCapabilities`. I
 | Work execution | background, scheduled, email tasks | worker/scheduler commands and services |
 | Observability | Sentry, Prometheus, OpenTelemetry, ELK, synthetic monitoring | middleware/exporters/collectors/config |
 | Quality/governance | seed data, load testing, compliance audit | tools, jobs, audit code |
-| Traffic/resilience | Nginx, autoscaling, HA, edge protection, DB resilience, disaster recovery, cloud secrets | Compose/K8s/Terraform policy/resources |
+| Traffic/resilience | Nginx; autoscaling, HA, cloud secrets (imply Kubernetes); edge protection, DB resilience, disaster recovery (imply Terraform) | Compose/K8s/Terraform policy/resources |
 
 ## Composition rule
 

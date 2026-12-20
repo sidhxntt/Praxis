@@ -10,7 +10,7 @@ Enable encrypted PostgreSQL backups and point-in-time recovery. Perform a restor
 
 ## Secrets and access
 
-Deliver secrets from an approved secret manager. Practice secret rotation for database, JWT, OAuth, SMTP, object-storage, Kafka, and observability credentials; support overlap windows where providers permit. Review production access quarterly and after role changes. `.env.example` contains names only and must never contain real credentials.
+Deliver secrets from an approved secret manager. Practice secret rotation for database, JWT, OAuth, SMTP, object-storage, Kafka, and observability credentials; support overlap windows where providers permit. Review production access quarterly and after role changes. `.env.example` lists variable names; secret values (passwords, keys, tokens, connection strings with credentials) are always blank, only non-secret local defaults such as ports and log levels are filled in, and it must never contain real credentials.
 
 ## Scaling and cost
 
