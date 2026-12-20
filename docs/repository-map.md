@@ -17,7 +17,15 @@
 | --- | --- |
 | `cli/src/index.ts` | Executable entry point and top-level error boundary |
 | `cli/src/cli/command.ts` | Argument grammar and `ParsedCommand` |
-| `cli/src/cli/run.ts` | Command routing |
+| `cli/src/cli/run.ts` | Command routing, `--json` error documents |
+| `cli/src/cli/catalog.ts` | Every builder question as data: flag, values, defaults, rules |
+| `cli/src/cli/answers.ts` | Answer flags laid over defaults, a preset or a file |
+| `cli/src/cli/project.ts` | Prepare, dry-run and create with a machine-readable report |
+| `cli/src/cli/jsonSchema.ts` | JSON Schema of `praxis.config.json` (committed at `cli/schema/`) |
+| `cli/src/cli/propose.ts` | Configuration proposed from a plain description, with reasons |
+| `cli/src/mcp/server.ts` | `praxiflow mcp`: MCP server on stdio |
+| `cli/src/config/preset.ts` | Team presets: `extends` resolution and merging |
+| `plugin/` | Claude Code plugin: skill and MCP wiring |
 | `cli/src/workflow/runCreate.ts` | Interactive questionnaire and create orchestration |
 | `cli/src/workflow/answers.ts` | Convert standard/Pro answers into configuration |
 | `cli/src/config/schema.ts` | Configuration types, defaults, migrations, validation |
