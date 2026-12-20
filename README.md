@@ -127,7 +127,7 @@ praxiflow shop --type fullstack --framework vite --database mongo --pm pnpm --js
 praxiflow propose "a booking site for my yoga studio where clients log in"
 ```
 
-`praxiflow mcp` runs an MCP server with the tools `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project`. The Claude Code plugin in [`plugin/`](plugin/README.md) adds it with a skill that proposes a configuration from a plain description, explains each choice, previews the files and creates the project.
+`praxiflow mcp` runs an MCP server with the tools `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` for new projects, and `add_module`, `doctor` and `diff` for a project Praxis generated (they take its folder as `project`). The Claude Code plugin in [`plugin/`](plugin/README.md) adds it with a skill that proposes a configuration from a plain description, explains each choice, previews the files and creates the project.
 
 `praxisVersion` and `modules` (the resolved module list) are provenance: they tie the file to the release that wrote it, and modules are always resolved again when the file is loaded. The generated repository is independent at runtime: Praxis is a generator, not an application dependency.
 

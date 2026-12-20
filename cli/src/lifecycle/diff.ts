@@ -1,9 +1,10 @@
 import { isUtf8 } from "node:buffer";
 import path from "node:path";
 import { praxisVersion } from "../config/record";
+import { sameUpToFramework } from "./framework";
 import { compareVersions, composeFoundation, defaultTemplatesRoot, loadProject } from "./project";
 import { unifiedDiff } from "./textDiff";
-import { isLockfile, isSecretFile, readTree, sameFile, TreeFile } from "./tree";
+import { isLockfile, isSecretFile, readTree, TreeFile } from "./tree";
 
 export type DiffStatus = "added" | "modified" | "deleted";
 
@@ -72,7 +73,9 @@ export async function runDiff(options: DiffOptions = {}): Promise<DiffReport> {
         lockfiles.push(file);
         continue;
       }
-      if (sameFile(before, after)) continue;
+      // Files a framework rewrites (Next.js's next-env.d.ts, tsconfig.json and
+      // AGENTS.md blocks) count as unchanged when only the framework's part differs.
+      if (sameUpToFramework(project.config, file, before, after)) continue;
       const status: DiffStatus = !before ? "added" : !after ? "deleted" : "modified";
       entries.push(describe(file, status, before, after, options.stat === true));
     }

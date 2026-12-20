@@ -5,11 +5,12 @@ import { regenerateCommand, renderAgents } from "./agents";
 import { findAnchors } from "./anchors";
 import { renderArchitecture } from "./architecture";
 import { ciChecks, flowCommands, flowPackages, proCommands } from "./commands";
-import { RenderContext } from "./context";
+import { frontendDirectory, RenderContext } from "./context";
+import { appendNextManagedBlocks, NEXT_AGENTS_MD, nextManagedBlocks } from "./frameworks";
 import { loadLibrary } from "./library";
 import { code, fence } from "./markdown";
 import { describeModules } from "./modules";
-import { scanProject } from "./project";
+import { joinPath, scanProject } from "./project";
 
 export { regenerateCommand } from "./agents";
 
@@ -26,6 +27,12 @@ export interface AgentDocs {
   "CLAUDE.md": string;
   /** The section appended to the root README.md. */
   readmeSection: string;
+  /**
+   * Files a framework writes on its first run, keyed by project path:
+   * frontend/AGENTS.md with Next.js's managed blocks in a full-stack Next.js
+   * project. In a Next.js frontend project the blocks end the root AGENTS.md.
+   */
+  frameworkFiles: Record<string, string>;
 }
 
 /** Claude Code reads CLAUDE.md; the @ import pulls AGENTS.md in. */
@@ -54,8 +61,14 @@ export async function renderAgentDocs(
     checks: ciChecks(project),
     packages: flowPackages(project, config),
   };
+  let agents = renderAgents(context);
+  const frameworkFiles: Record<string, string> = {};
+  const nextApp = nextAppDirectory(config);
+  if (nextApp === "") agents = appendNextManagedBlocks(agents, nextManagedBlocks(NEXT_AGENTS_MD));
+  else if (nextApp !== undefined) frameworkFiles[joinPath(nextApp, "AGENTS.md")] = NEXT_AGENTS_MD;
   return {
-    "AGENTS.md": renderAgents(context),
+    frameworkFiles,
+    "AGENTS.md": agents,
     "ARCHITECTURE.md": renderArchitecture(context),
     "CLAUDE.md": CLAUDE_MD,
     readmeSection: readmeSection(options.praxisVersion, config.name),
@@ -77,6 +90,8 @@ export async function writeAgentDocs(
     writeFile(path.join(root, "AGENTS.md"), docs["AGENTS.md"]),
     writeFile(path.join(root, "ARCHITECTURE.md"), docs["ARCHITECTURE.md"]),
     writeFile(path.join(root, "CLAUDE.md"), docs["CLAUDE.md"]),
+    ...Object.entries(docs.frameworkFiles).map(([file, contents]) =>
+      writeFile(path.join(root, ...file.split("/")), contents)),
   ]);
   const readmePath = path.join(root, "README.md");
   let readme = "";
@@ -89,6 +104,12 @@ export async function writeAgentDocs(
   const marker = readme.indexOf(README_MARKER);
   const base = marker === -1 ? readme : readme.slice(0, marker);
   await writeFile(readmePath, `${base.replace(/\s*$/, "")}\n\n${docs.readmeSection}`);
+}
+
+/** Folder of the Next.js app, where `next dev` writes its AGENTS.md blocks. */
+function nextAppDirectory(config: PraxisConfig): string | undefined {
+  if (config.projectType === "pro-backend" || config.frontend?.framework !== "next") return undefined;
+  return frontendDirectory(config);
 }
 
 function readmeSection(version: string, name: string): string {
