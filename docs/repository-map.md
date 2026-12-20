@@ -8,7 +8,7 @@
 | `web/` | Public Next.js product website; its questionnaire reads `web/lib/cli-options.json` (`praxiflow options --json`) | Deployed separately, at praxissflow.netlify.app |
 | `docs/` | Human/agent documentation source and design records | Rendered to GitHub Wiki |
 | `scripts/` | Documentation tooling, the website options export (`export-cli-options.mjs`) and the owner-run `register-lookalike-names.sh` | Repository only |
-| `.github/workflows/` | CI, UI matrix, Flow output audit, generated-project runtime, secret scan, npm publish (`publish-cli.yml`), releases, Wiki publication | GitHub Actions |
+| `.github/workflows/` | CI, UI matrix, heroes in a browser, Flow output audit, generated-project runtime and infrastructure, secret scan, npm publish (`publish-cli.yml`), releases, Wiki publication | GitHub Actions |
 | `package.json` | Private npm workspace and shared commands | Not published |
 
 ## CLI source map

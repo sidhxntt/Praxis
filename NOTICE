@@ -21,8 +21,10 @@ that the MIT License does not cover.
 
 2. Fonts
 
-   Where:  cli/templates/ui.*/files/shared/public/fonts/<family>/
+   Where:  cli/templates/ui.catalog/fonts/<family>/ (stored once; copied into
+           a generated project's public/fonts/<family>/)
            cli/gallery-app/app/fonts/ (the gallery page's own fonts)
+           web/public/fonts/ (the website's copies)
    Source: Google Fonts families, as packaged by Fontsource (@fontsource and
            @fontsource-variable on npm); cli/scripts/ui/fonts.json pins each
            package and version.

@@ -36,17 +36,19 @@ The same information can be supplied in, or saved as, `praxis.config.json`:
 
 ```json
 {
+  "schemaVersion": 3,
+  "praxisVersion": "1.4.5",
+  "name": "my-app",
   "projectType": "fullstack",
-  "framework": "next",
-  "backend": "express",
-  "database": "postgres",
-  "cache": "redis",
-  "auth": "self-hosted",
-  "deployment": "docker"
+  "language": "typescript",
+  "frontend": { "framework": "next", "styling": "tailwind-shadcn", "ui": { "mode": "starter" } },
+  "backend": { "framework": "express", "database": "postgres", "auth": "self-hosted", "cache": "redis" },
+  "deployment": ["docker"],
+  "packageManager": "npm"
 }
 ```
 
-This file is the **intent record**. It describes the project the user asked for; it is not the generated source code and it is not a Git branch name.
+This file is the **intent record**. It describes the project the user asked for; it is not the generated source code and it is not a Git branch name. A generated project's copy also carries `$schema` and `modules`, the resolved module list, as provenance. `praxiflow schema` prints the full JSON Schema.
 
 ### 2. Praxis validates the configuration
 
@@ -98,6 +100,8 @@ If anything fails—such as a missing patch anchor or an undeclared file conflic
 
 ### 7. The result is independent
 
-The generated repository is a normal standalone project. Praxis is not a runtime dependency. After composition, Praxis can optionally install dependencies and run `git init`; these are post-generation steps and do not fetch template code from Git.
+The generated repository is a normal standalone project. Praxis is not a runtime dependency. After composition, Praxis installs dependencies and runs `git init` unless `--no-install` or `--no-git` is given (or the folder is already inside a Git repository); these are post-generation steps and do not fetch template code from Git. If one of them fails, the project is kept and the CLI prints the command to finish.
 
 Keeping the effective `praxis.config.json` in the generated repository makes the result inspectable and reproducible: it records which user choices and resolved capabilities produced the project.
+
+The project also gets `AGENTS.md`, `ARCHITECTURE.md` and a one-line `CLAUDE.md`, so a coding agent can read how it is built. Inside it, `praxiflow add`, `doctor`, `diff` and `client` keep working after day one.
