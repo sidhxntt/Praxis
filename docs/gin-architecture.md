@@ -6,7 +6,9 @@ The Go stack uses explicit compile-time dependency wiring. It is not a classical
 
 ```text
 cmd/api/main.go
-cmd/worker/            # when selected
+cmd/worker/            # background jobs
+cmd/scheduler/         # scheduled jobs
+cmd/seed/              # seed data
 internal/
   config/
   database/
@@ -18,6 +20,7 @@ db/
 openapi/openapi.yaml
 go.mod
 sqlc.yaml
+Makefile               # deps, generate, test, check, module
 Dockerfile
 docker-compose.yml
 k8s/                   # when selected
@@ -26,7 +29,7 @@ infra/terraform/       # when selected
 
 ## Runtime entry points
 
-`cmd/api/main.go` loads configuration, constructs pools/clients/services, creates the Gin router, starts HTTP, and coordinates signals. Capability modules may add `cmd/worker` or scheduler commands. SQL migrations and sqlc queries form the persistence boundary.
+`cmd/api/main.go` loads configuration, constructs pools/clients/services, creates the Gin router, starts HTTP, and coordinates signals. `/api healthcheck` probes the API's own `/api/v1/health/live` on the port in `HTTP_ADDRESS` (default `:8080`); the Compose health check runs it, because the distroless image has no shell or `wget`. Capability modules may add `cmd/worker`, `cmd/scheduler` and `cmd/seed`. SQL migrations and sqlc queries form the persistence boundary.
 
 ## Request lifecycle
 
@@ -51,7 +54,7 @@ Praxis patches named anchors in `cmd/api/main.go` and router construction. Gener
 
 ## Startup, readiness, and shutdown
 
-Configuration and dependencies are validated before the HTTP listener becomes ready. Database migrations remain an explicit operational step. Signal handling drains the HTTP server with a deadline, then closes workers, clients, and pools. Separate worker/scheduler commands own separate signal lifecycles in Compose/Kubernetes.
+Configuration and dependencies are validated before the HTTP listener becomes ready. Database migrations remain an explicit step: golang-migrate runs `db/migrations` as the `migrate` service in Compose and as an init container in Kubernetes. Signal handling drains the HTTP server with a deadline, then closes workers, clients, and pools. Separate worker/scheduler commands own separate signal lifecycles in Compose/Kubernetes.
 
 ## Capability integration
 
@@ -59,7 +62,7 @@ JWT middleware authenticates requests; policy services implement fine-grained au
 
 ## Infrastructure relationship
 
-Compose includes API, PostgreSQL, and selected supporting services/commands. Kubernetes defines independent API, worker, scheduler, migration, and dependency workloads. Terraform creates cloud infrastructure selected for the same resolved capabilities but does not compile Go, apply migrations, or apply Kubernetes resources.
+Compose includes API, PostgreSQL, and selected supporting services/commands. Kubernetes defines independent API, worker, scheduler and dependency workloads; migrations run in the API pod's init container. Terraform creates cloud infrastructure selected for the same resolved capabilities but does not compile Go, apply migrations, or apply Kubernetes resources.
 
 ## Extension points
 

@@ -35,7 +35,7 @@ The Compose file is for local development. Published ports bind to `127.0.0.1`; 
 
 ## Praxis Pro topology
 
-`pro.compose` starts from a Django or Go base. Capability overlays add only required services and commands: Redis before jobs, workers before scheduled/email work, and selected search/storage/telemetry services. Health-conditioned dependencies model readiness; `depends_on` alone is not treated as application readiness.
+`pro.compose` starts from a Django or Go base with `postgres:17-alpine`. Capability overlays add only required services and commands: Redis before jobs, workers before scheduled/email work, and selected search/storage/telemetry services (object storage runs Versity Gateway on `localhost:7070`; Kafka gets its topic from `kafka-init` before the API starts). Health-conditioned dependencies model readiness; `depends_on` alone is not treated as application readiness. Django's API container runs `migrate` before Gunicorn; Go's waits for a one-shot golang-migrate `migrate` service. The Go API's health check runs `/api healthcheck`, which follows the port in `HTTP_ADDRESS`. Every published port binds to `127.0.0.1`, and the fixed `app`/`app` credentials are labelled as local-development only.
 
 ## Ownership boundaries
 
