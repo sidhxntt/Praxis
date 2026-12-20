@@ -28,6 +28,13 @@ Usage:
   praxiflow mcp                          Start the MCP server on stdio (for AI agents)
   praxiflow help                         Show this help
 
+After day one (run inside a generated project; each has --help):
+  praxiflow add <module>                 Add a module, e.g. cache.redis or sentry
+  praxiflow doctor                       Check the project against praxis.config.json
+  praxiflow diff                         Show changes relative to the foundation
+  praxiflow client <openapi> --out <dir> Generate a typed TypeScript API client
+
+
 Modes:
 ${formatOptions("mode")}
 

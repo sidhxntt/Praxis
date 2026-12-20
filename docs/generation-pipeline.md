@@ -22,9 +22,9 @@ flowchart TD
     DR -->|no| T[destination check, parent Git repository, required tools on PATH]
     T --> R[resolveModules]
     R --> C[composeProject in staging directory]
-    C --> N[atomic rename to destination, chmod 755]
-    N --> O[write praxis.config.json intent record]
-    O --> I{install?}
+    C --> O[write praxis.config.json intent record, AGENTS.md, ARCHITECTURE.md, CLAUDE.md]
+    O --> N[atomic rename to destination, chmod 755]
+    N --> I{install?}
     I -->|yes| PM[run selected package/tool manager]
     I -->|no| G
     PM --> G{git init?}
@@ -50,7 +50,7 @@ Authoritative code: [`cli/src/cli/command.ts`](../cli/src/cli/command.ts).
 - **Custom:** `runCreate` asks project type, language/framework, UI mode, backend choices, deployment targets, package manager, installation, and Git questions in dependency order. The project name and the destination folder are checked at the first prompt. Rules that depend on later answers (npm, Kubernetes, Terraform) are checked as soon as those answers are known, and only the name is asked again, with a suggested slug. Inside an existing Git repository the Git question is skipped.
 - **Quick:** `quickConfig` produces recommended fullstack defaults (Next.js, Express, PostgreSQL, self-hosted auth) without introducing an unexpected cache or any deployment target.
 - **Answer flags:** `applyAnswers` lays the flags over the builder's defaults for the chosen project type (self-hosted auth only with a database; for Pro, Django with the capabilities the builder pre-ticks). With `--quick` the flags override the quick defaults; with `--config` they override the file.
-- **Config:** `readConfigFile` parses JSON and follows `extends` (team presets): the named files are read first and the file is laid over them, objects merging key by key and other values replaced, with cycles and missing files reported by name. A preset may leave out `schemaVersion` and Pro's `resolvedCapabilities`, which are then filled in. An optional command-line project name overrides the file name, and is required when the file sets none. `installDependencies` and `initializeGit` in older files are ignored with a notice: they are per-run choices, set by `--no-install` and `--no-git`. When the file's `praxisVersion` differs from the running CLI, a notice names `npx praxiflow@<version>` for an identical result.
+- **Config:** `readConfigFile` parses JSON and follows `extends` (team presets): the named files are read first and the file is laid over them, objects merging key by key and other values replaced, with cycles and missing files reported by name. A preset may leave out `schemaVersion` and Pro's `resolvedCapabilities`, which are then filled in. An optional command-line project name overrides the file name, and is required when the file sets none. `installDependencies` and `initializeGit` in older files are ignored with a notice: they are per-run choices, set by `--no-install` and `--no-git`. When the file's `praxisVersion` differs from the running CLI, a notice names `npx praxiflow@<version>` for an identical result. A `modules` list is provenance only: modules are always resolved again, and a notice says which modules were added or dropped when the recorded list differs.
 
 Before any question, the run stops if the current folder already contains `praxis.config.json` and no `--out` was given, since the new project would be nested inside it. `--out <dir>` writes to a folder that must not exist yet; that is how a committed configuration is regenerated into a new folder.
 
@@ -98,11 +98,16 @@ The composer rejects an existing destination, creates a sibling temporary direct
 1. matching overlays in module order;
 2. matching patches in module order;
 3. merged package contributions;
-4. merged environment keys;
-5. missing READMEs, the frontend `DESIGN.md` and a root `.gitattributes` (`* text=auto eol=lf`);
-6. `praxis.config.json`.
+4. merged environment keys, then the backend's keys listed in `.railway/railway.ts` and `render.yaml` when those targets are selected;
+5. missing READMEs;
+6. the install policy (`overrides`, `allowBuilds`) written for the chosen package manager at the install root, and the README's "Dependencies" section;
+7. the frontend `DESIGN.md` and a root `.gitattributes` (`* text=auto eol=lf`);
+8. `praxis.config.json`, the intent record the generator passes in as the composer's `record` option: `schemaVersion: 3`, the `praxisVersion` that wrote it, the choices, no run-time flags, and `modules`, the resolved module list in composition order;
+9. the generator's `beforePublish` step, which renders the agent files (below).
 
-It then sets the staging directory to mode `755` and renames it to the final destination. The rules each step enforces (conflicts, ambiguous anchors, binary detection, executable bits, dotfile renames, unselected scopes) are listed in [Manifest composition system](manifest-system.md). On any error, staging is recursively removed, and Ctrl-C, `SIGTERM` or `SIGHUP` during composition removes it before the process exits (with 130, 143 or 129). Because the temporary directory is beside the destination, the rename remains on the same filesystem and is atomic under normal filesystem semantics. The generator then rewrites `praxis.config.json` as the intent record: a `$schema` reference to the JSON Schema shipped in the package for that version (`praxiflow schema` prints it), `schemaVersion: 3`, the `praxisVersion` that wrote it, and no run-time flags.
+It then sets the staging directory to mode `755` and renames it to the final destination. The rules each step enforces (conflicts, ambiguous anchors, binary detection, executable bits, dotfile renames, unselected scopes) are listed in [Manifest composition system](manifest-system.md). On any error, staging is recursively removed, and Ctrl-C, `SIGTERM` or `SIGHUP` during composition removes it before the process exits (with 130, 143 or 129). Because the temporary directory is beside the destination, the rename remains on the same filesystem and is atomic under normal filesystem semantics. Before the rename, the generator's `beforePublish` step renders `AGENTS.md`, `ARCHITECTURE.md` and `CLAUDE.md` from the staged files and manifests, then links them from the root README with the command that regenerates the project with the same version. The intent record (with a `$schema` reference to the JSON Schema shipped in the package for that version; `praxiflow schema` prints it) and the agent files are therefore part of the atomic step; a failure there removes staging like any other. See [Agent files in generated projects](extending-generated-projects.md#agent-files-in-generated-projects).
+
+The same manifests serve existing projects: `planProject` lists what each selected module contributes without composing, and `applyContributions` applies part of a plan to a folder that already holds a project with these rules. `praxiflow add`, `doctor` and `diff` are built on them; see [After day one](extending-generated-projects.md#after-day-one-add-doctor-diff-and-client).
 
 `--dry-run` stops before this step: it composes into a private folder under the system temporary directory, lists the files, removes the folder and reports the destination, modules, files, the commands that would run and the next steps. Nothing is written at the destination.
 

@@ -67,6 +67,11 @@ interface RunTimeOptions {
   initializeGit?: boolean;
   /** Version of Praxis that wrote the record. */
   praxisVersion?: string;
+  /**
+   * Provenance: the modules that version resolved, in composition order.
+   * Written for information; the modules are always resolved again.
+   */
+  modules?: string[];
 }
 
 export interface LegacyPraxisConfig extends RunTimeOptions {
@@ -111,6 +116,7 @@ const topLevelKeys = new Set([
   "installDependencies",
   "initializeGit",
   "praxisVersion",
+  "modules",
 ]);
 
 export function quickConfig(name: string): LegacyPraxisConfig {
@@ -215,6 +221,7 @@ function validateProConfig(value: Record<string, unknown>): ProPraxisConfig {
     "installDependencies",
     "initializeGit",
     "praxisVersion",
+    "modules",
   ]);
   for (const key of Object.keys(value)) {
     if (!keys.has(key)) throw unknownKey("", key, [...keys]);
@@ -310,7 +317,7 @@ function schemaVersionError(
   return new Error(`${prefix}; got ${JSON.stringify(version) ?? "nothing"}`);
 }
 
-/** Run-time flags and praxisVersion are optional; when present they must be well formed. */
+/** Run-time flags, praxisVersion and modules are optional; when present they must be well formed. */
 function validateCommonOptionalKeys(value: Record<string, unknown>): void {
   for (const key of RUN_TIME_KEYS) {
     if (value[key] !== undefined && typeof value[key] !== "boolean") {
@@ -323,6 +330,13 @@ function validateCommonOptionalKeys(value: Record<string, unknown>): void {
       !/^\d+\.\d+\.\d+[0-9A-Za-z.+-]*$/.test(value.praxisVersion))
   ) {
     throw new Error("praxisVersion must be a version string such as 1.5.0");
+  }
+  if (
+    value.modules !== undefined &&
+    (!Array.isArray(value.modules) ||
+      value.modules.some((item) => typeof item !== "string" || !/^[a-z0-9][a-z0-9.-]*$/.test(item)))
+  ) {
+    throw new Error("modules must be a list of Praxis module ids such as \"backend.express\"");
   }
 }
 

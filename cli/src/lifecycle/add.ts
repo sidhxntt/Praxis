@@ -1,0 +1,423 @@
+import { spawn } from "node:child_process";
+import { chmod, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import {
+  applyContributions,
+  planProject,
+  PlannedContribution,
+} from "../composer/compose";
+import { praxisVersion, toConfigRecord } from "../config/record";
+import { PraxisConfig } from "../config/schema";
+import { findExecutable, TOOL_HINTS } from "../generator/environment";
+import { installCommand } from "../generator/generate";
+import { withStagingCleanup } from "../generator/staging";
+import { addModuleToConfig } from "./modules";
+import { CONFIG_FILE, composeFoundation, defaultTemplatesRoot, loadProject } from "./project";
+import { sameFile, TreeFile } from "./tree";
+
+export interface AddOptions {
+  /** Folder inside the project. Defaults to the current directory. */
+  cwd?: string;
+  templatesRoot?: string;
+  /** Cloud for Terraform, when the module implies it. */
+  cloud?: string;
+  /** Report what would change without writing anything. */
+  dryRun?: boolean;
+  /** Run the project's install command afterwards. Defaults to true. */
+  install?: boolean;
+  runCommand?: (command: string, args: string[], cwd: string) => Promise<void>;
+  findExecutable?: (name: string) => string | undefined;
+  /** The running Praxis version. */
+  praxisVersion?: string;
+}
+
+export type ChangeAction = "create" | "update" | "delete";
+
+export interface FileChange {
+  path: string;
+  action: ChangeAction;
+  /**
+   * foundation: the file still matched the foundation, so it now matches the
+   * new foundation exactly. anchors: the file was edited after generation, so
+   * only the module's contributions were applied to it, at the @praxis:
+   * anchors. record: praxis.config.json.
+   */
+  method: "foundation" | "anchors" | "record";
+}
+
+export interface AddResult {
+  status: "added" | "already-present" | "dry-run";
+  root: string;
+  module: string;
+  /** Modules the project gains, including ones the added module implies. */
+  addedModules: string[];
+  changes: FileChange[];
+  /** New entries in .env.example files, by file. */
+  environment: Array<{ file: string; keys: string[] }>;
+  notes: string[];
+  /** The install command that ran, or that should be run. */
+  install?: string;
+}
+
+/** The module could not be applied cleanly. Nothing in the project was changed. */
+export class AddConflictError extends Error {
+  readonly exitCode = 1;
+  constructor(readonly module: string, readonly problems: string[]) {
+    super(
+      `Could not add ${module}; the project was not changed.\n${problems.map((problem) => `  - ${problem}`).join("\n")}`,
+    );
+    this.name = "AddConflictError";
+  }
+}
+
+/** The module was added, but the install step afterwards failed. */
+export class AddInstallError extends Error {
+  readonly exitCode = 1;
+  constructor(readonly result: AddResult, detail: string) {
+    super(
+      `${result.module} was added to ${result.root}, but "${result.install}" failed: ${detail}\n` +
+        `The changes were kept. Finish with: cd ${result.root} && ${result.install}`,
+    );
+    this.name = "AddInstallError";
+  }
+}
+
+/**
+ * `praxiflow add <module>`: applies one module to an existing project as if it
+ * had been chosen at create time.
+ *
+ * The project's config and the config with the module added are both composed
+ * into temporary folders. Every file that differs between the two foundations
+ * is then brought forward:
+ *  - a file the project still has exactly as the old foundation wrote it takes
+ *    the new foundation's content, so an untouched project ends up byte for byte
+ *    what create would write today;
+ *  - a file edited since generation gets only the new module's contributions,
+ *    applied with the composer's rules: overlays never overwrite, patches need
+ *    their @praxis: anchor exactly once, package and environment entries must
+ *    not conflict;
+ *  - a file edited since generation that the change would have to take
+ *    something out of is a conflict.
+ * Results are staged beside the project and swapped in file by file, with the
+ * originals kept until every rename has succeeded; any failure restores them.
+ * praxis.config.json is updated in the same swap.
+ */
+export async function addModule(requested: string, options: AddOptions = {}): Promise<AddResult> {
+  const running = options.praxisVersion ?? praxisVersion();
+  const project = await loadProject(options.cwd ?? process.cwd(), running);
+  const change = addModuleToConfig(project.config, requested, { cloud: options.cloud });
+  const notes = [...project.notes];
+  const base: AddResult = {
+    status: "already-present",
+    root: project.root,
+    module: change.module,
+    addedModules: [],
+    changes: [],
+    environment: [],
+    notes,
+  };
+  if (change.alreadyPresent) {
+    notes.push(change.alreadyPresent);
+    return base;
+  }
+
+  const install = options.install ?? true;
+  const next = change.config;
+  const command = installCommand(next);
+  const commandText = [command.command, ...command.args].join(" ");
+  if (install && !options.dryRun) {
+    const lookup = options.findExecutable
+      ?? (options.runCommand ? undefined : (name: string) => findExecutable(name));
+    if (lookup && !lookup(command.command)) {
+      throw new Error(
+        `Nothing was changed because ${command.command} is missing from PATH (${TOOL_HINTS[command.command] ?? "install it"}). ` +
+          "Install it, or pass --no-install and run the install yourself.",
+      );
+    }
+  }
+  if (project.writtenBy && project.writtenBy !== running) {
+    notes.push(
+      `This project was written by Praxis ${project.writtenBy}; ${change.module} comes from the ${running} templates you are running.`,
+    );
+  }
+
+  const templatesRoot = options.templatesRoot ?? defaultTemplatesRoot();
+  const recordVersion = project.writtenBy ?? running;
+  const before = await composeFoundation(project.config, { templatesRoot, recordVersion });
+  try {
+    const after = await composeFoundation(next, { templatesRoot, recordVersion });
+    try {
+      const oldPlan = await planProject(project.config, before.modules, { templatesRoot });
+      const newPlan = await planProject(next, after.modules, { templatesRoot });
+      const oldKeys = new Set(oldPlan.contributions.map((item) => item.key));
+      const newKeys = new Set(newPlan.contributions.map((item) => item.key));
+      const added = newPlan.contributions.filter((item) => !oldKeys.has(item.key));
+      const removed = oldPlan.contributions.filter((item) => !newKeys.has(item.key));
+      const addedModules = after.modules.filter((id) => !before.modules.includes(id));
+
+      const paths = [...new Set([...before.tree.keys(), ...after.tree.keys()])]
+        .filter((file) => !sameFile(before.tree.get(file), after.tree.get(file)))
+        .sort();
+
+      const results = new Map<string, TreeFile | undefined>();
+      const changes: FileChange[] = [];
+      const edited: string[] = [];
+      const problems: string[] = [];
+      const current = new Map<string, TreeFile | undefined>();
+      for (const file of paths) {
+        const ours = await readProjectFile(project.root, file);
+        current.set(file, ours);
+        if (file === CONFIG_FILE) continue;
+        const target = after.tree.get(file);
+        if (sameFile(ours, before.tree.get(file))) {
+          if (sameFile(ours, target)) continue;
+          results.set(file, target);
+          changes.push({ path: file, action: actionFor(ours, target), method: "foundation" });
+        } else if (!sameFile(ours, target)) {
+          edited.push(file);
+        }
+      }
+
+      // Files edited after generation: apply only the new contributions.
+      const work = await mkdtemp(path.join(os.tmpdir(), "praxis-add-"));
+      try {
+        const contributions: PlannedContribution[] = [];
+        for (const file of edited) {
+          const ours = current.get(file);
+          const taking = removed.filter((item) => item.path === file);
+          if (taking.length > 0) {
+            problems.push(
+              `${file} was edited after generation, and adding ${change.module} has to take out what ${describeModules(taking)} wrote there. ` +
+                "Undo your edits to that file, or wire the module by hand.",
+            );
+            continue;
+          }
+          const giving = added.filter((item) => item.path === file);
+          if (giving.length === 0) {
+            notes.push(
+              `${file} was edited after generation, so it was left as it is. The new foundation renders it differently (for example a list of modules); update it by hand if it matters.`,
+            );
+            continue;
+          }
+          if (!ours && giving.some((item) => item.kind === "patch")) {
+            problems.push(
+              `${file} was deleted from the project, and ${describeModules(giving)} wires into it.`,
+            );
+            continue;
+          }
+          if (ours) {
+            const destination = path.join(work, file);
+            await mkdir(path.dirname(destination), { recursive: true });
+            await writeFile(destination, ours.contents);
+            await chmod(destination, ours.executable ? 0o755 : 0o644);
+          }
+          contributions.push(...giving);
+        }
+        if (problems.length === 0 && contributions.length > 0) {
+          try {
+            const { skippedDocumentation } = await applyContributions(work, next, contributions);
+            for (const file of new Set(skippedDocumentation.map((item) => item.path))) {
+              const modules = describeModules(skippedDocumentation.filter((item) => item.path === file));
+              notes.push(
+                `${file} was rewritten after generation, so the section ${modules} adds to it was skipped. praxiflow diff shows the foundation's version if you want to copy it.`,
+              );
+            }
+          } catch (error) {
+            problems.push(error instanceof Error ? error.message : String(error));
+          }
+        }
+        if (problems.length > 0) {
+          if (project.writtenBy !== running) {
+            problems.push(
+              `The project was written by ${project.writtenBy ? `Praxis ${project.writtenBy}` : "an unrecorded Praxis version"}, so its files may predate what the ${running} modules wire into. ` +
+                `npx praxiflow@${project.writtenBy ?? "<that version>"} add ${requested} uses that version's modules.`,
+            );
+          }
+          throw new AddConflictError(change.module, problems);
+        }
+        for (const file of edited) {
+          if (!contributions.some((item) => item.path === file)) continue;
+          const result = await readProjectFile(work, file);
+          const ours = current.get(file);
+          if (sameFile(ours, result)) continue;
+          results.set(file, result);
+          changes.push({ path: file, action: actionFor(ours, result), method: "anchors" });
+        }
+      } finally {
+        await rm(work, { recursive: true, force: true });
+      }
+
+      // praxis.config.json: update only what the configuration change touches,
+      // keeping any field this version of Praxis does not write.
+      const record = updatedRecord(project.record, project.config, next, recordVersion);
+      results.set(CONFIG_FILE, {
+        contents: Buffer.from(`${JSON.stringify(record, null, 2)}\n`),
+        executable: false,
+      });
+      changes.push({ path: CONFIG_FILE, action: "update", method: "record" });
+      changes.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
+
+      const environment = environmentAdditions(current, results);
+      const result: AddResult = {
+        status: options.dryRun ? "dry-run" : "added",
+        root: project.root,
+        module: change.module,
+        addedModules,
+        changes,
+        environment,
+        notes,
+        install: commandText,
+      };
+      if (options.dryRun) return result;
+
+      await swapIntoProject(project.root, results);
+      if (install) {
+        const run = options.runCommand ?? runCommand;
+        try {
+          await run(command.command, command.args, project.root);
+        } catch (error) {
+          throw new AddInstallError(result, error instanceof Error ? error.message : String(error));
+        }
+      }
+      return result;
+    } finally {
+      await after.dispose();
+    }
+  } finally {
+    await before.dispose();
+  }
+}
+
+function describeModules(items: PlannedContribution[]): string {
+  return [...new Set(items.map((item) => item.module))].join(", ");
+}
+
+function actionFor(before: TreeFile | undefined, after: TreeFile | undefined): ChangeAction {
+  if (!before) return "create";
+  if (!after) return "delete";
+  return "update";
+}
+
+async function readProjectFile(root: string, file: string): Promise<TreeFile | undefined> {
+  const absolute = path.join(root, ...file.split("/"));
+  try {
+    const contents = await readFile(absolute);
+    return { contents, executable: ((await stat(absolute)).mode & 0o111) !== 0 };
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
+}
+
+function updatedRecord(
+  stored: Record<string, unknown>,
+  previous: PraxisConfig,
+  next: PraxisConfig,
+  version: string,
+): Record<string, unknown> {
+  const before = toConfigRecord(previous, version);
+  const after = toConfigRecord(next, version);
+  const record: Record<string, unknown> = { ...stored };
+  for (const [key, value] of Object.entries(after)) {
+    if (JSON.stringify(before[key]) !== JSON.stringify(value)) record[key] = value;
+  }
+  for (const key of Object.keys(before)) {
+    if (!(key in after)) delete record[key];
+  }
+  return record;
+}
+
+function environmentAdditions(
+  current: Map<string, TreeFile | undefined>,
+  results: Map<string, TreeFile | undefined>,
+): Array<{ file: string; keys: string[] }> {
+  const additions: Array<{ file: string; keys: string[] }> = [];
+  const names = (file: TreeFile | undefined) =>
+    new Set(
+      (file?.contents.toString("utf8") ?? "")
+        .split(/\r?\n/)
+        .map((line) => /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line)?.[1])
+        .filter((name): name is string => Boolean(name)),
+    );
+  for (const [file, result] of results) {
+    if (!file.endsWith(".env.example")) continue;
+    const before = names(current.get(file));
+    const keys = [...names(result)].filter((name) => !before.has(name));
+    if (keys.length > 0) additions.push({ file, keys });
+  }
+  return additions.sort((left, right) => (left.file < right.file ? -1 : 1));
+}
+
+/**
+ * Moves staged results into the project. Every original is first moved into a
+ * backup folder beside the project; if any step fails, everything moved so far
+ * is put back. Signals are held off while files are being swapped.
+ */
+async function swapIntoProject(
+  root: string,
+  results: Map<string, TreeFile | undefined>,
+): Promise<void> {
+  const parent = path.dirname(root);
+  const prefix = `.${path.basename(root)}.praxis-add-`;
+  let staging = "";
+  await withStagingCleanup(root, async () => {
+    staging = await mkdtemp(path.join(parent, prefix));
+    for (const [file, result] of results) {
+      if (!result) continue;
+      const destination = path.join(staging, "new", ...file.split("/"));
+      await mkdir(path.dirname(destination), { recursive: true });
+      await writeFile(destination, result.contents);
+      await chmod(destination, result.executable ? 0o755 : 0o644);
+    }
+  });
+
+  const journal: Array<{ file: string; backedUp: boolean; placed: boolean }> = [];
+  const held: NodeJS.Signals[] = [];
+  const hold = (signal: NodeJS.Signals) => held.push(signal);
+  const signals: NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
+  for (const signal of signals) process.on(signal, hold);
+  try {
+    for (const [file, result] of results) {
+      const target = path.join(root, ...file.split("/"));
+      const backup = path.join(staging, "old", ...file.split("/"));
+      const entry = { file, backedUp: false, placed: false };
+      journal.push(entry);
+      try {
+        await mkdir(path.dirname(backup), { recursive: true });
+        await rename(target, backup);
+        entry.backedUp = true;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      }
+      if (result) {
+        await mkdir(path.dirname(target), { recursive: true });
+        await rename(path.join(staging, "new", ...file.split("/")), target);
+        entry.placed = true;
+      }
+    }
+  } catch (error) {
+    for (const entry of journal.reverse()) {
+      const target = path.join(root, ...entry.file.split("/"));
+      if (entry.placed) await rm(target, { force: true });
+      if (entry.backedUp) await rename(path.join(staging, "old", ...entry.file.split("/")), target);
+    }
+    await rm(staging, { recursive: true, force: true });
+    throw error;
+  } finally {
+    for (const signal of signals) process.off(signal, hold);
+  }
+  await rm(staging, { recursive: true, force: true });
+  if (held.length > 0) process.kill(process.pid, held[0]);
+}
+
+export function runCommand(command: string, args: string[], cwd: string, stdoutToStderr = false): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { cwd, stdio: stdoutToStderr ? ["inherit", process.stderr, "inherit"] : "inherit" });
+    child.once("error", reject);
+    child.once("close", (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`${command} exited with code ${code}`));
+    });
+  });
+}

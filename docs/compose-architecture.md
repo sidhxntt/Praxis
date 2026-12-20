@@ -30,7 +30,7 @@ flowchart TD
 | Ordering | The backend depends on healthy database and cache services; the frontend depends on a healthy backend (`GET /health`). |
 | Build context | Each build context gets its own `.dockerignore`, which keeps `node_modules`, build output and `.env` files out of images. |
 
-The Compose file is for local development. Published ports bind to `127.0.0.1`, and the PostgreSQL user and password (`app`/`app`) are labelled in the file as local-development defaults to replace before any shared use.
+The Compose file is for local development. Published ports bind to `127.0.0.1`; the database's host port is `${POSTGRES_PORT:-5432}` or `${MONGO_PORT:-27017}`, so a port already taken on the host can be moved from the shell or a root `.env` without editing the file, and the PostgreSQL user and password (`app`/`app`) are labelled in the file as local-development defaults to replace before any shared use.
 
 ## Praxis Pro topology
 

@@ -38,6 +38,8 @@ describe("published package contents", () => {
         .toBe(true);
     }
     expect(files).toContain("templates/ui.catalog/catalog.json");
+    // praxiflow doctor reads the module changelog at run time.
+    expect(files).toContain("module-changelog.json");
     expect(files).toContain("README.md");
     expect(files).toContain("LICENSE.txt");
     expect(files).toContain("templates/ui.catalog/gallery/index.html");

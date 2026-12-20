@@ -1,0 +1,219 @@
+import {
+  cloudProviders,
+  CloudProvider,
+  isProCapability,
+  ProCapability,
+  proCapabilities,
+  resolveProCapabilities,
+} from "../config/pro";
+import { resolveModules } from "../config/resolver";
+import {
+  AuthProvider,
+  CacheProvider,
+  Database,
+  DeploymentTarget,
+  LegacyPraxisConfig,
+  PraxisConfig,
+  ProPraxisConfig,
+  validateConfig,
+} from "../config/schema";
+import { isUiStyleId, supportsUiTemplates, UI_STYLE_IDS, UiStyleId } from "../ui/catalog";
+
+const DATABASES: Database[] = ["postgres", "mongo"];
+const AUTHS: AuthProvider[] = ["self-hosted", "clerk", "supabase"];
+const CACHES: CacheProvider[] = ["redis", "memcached"];
+const DEPLOYMENTS: DeploymentTarget[] = ["vercel", "railway", "render", "docker"];
+
+/** Module ids `praxiflow add` accepts for a project of this kind. */
+export function addableModules(config: PraxisConfig): string[] {
+  if (config.projectType === "pro-backend") {
+    return [
+      ...proCapabilities
+        .filter((capability) => capability !== "kubernetes" && capability !== "terraform")
+        .map((capability) => `pro.capability.${capability}`),
+      "pro.kubernetes",
+      ...cloudProviders.map((cloud) => `pro.terraform.${cloud}`),
+    ];
+  }
+  const modules: string[] = [];
+  if (config.backend) {
+    modules.push(
+      ...DATABASES.map((value) => `database.${value}`),
+      ...AUTHS.map((value) => `auth.${value}`),
+      ...CACHES.map((value) => `cache.${value}`),
+    );
+  }
+  modules.push(...DEPLOYMENTS.map((value) => `deployment.${value}`));
+  if (config.frontend && supportsUiTemplates(config.frontend.framework)) {
+    modules.push(...UI_STYLE_IDS.map((style) => `ui.${style}`));
+  }
+  return modules;
+}
+
+export class AddUsageError extends Error {
+  readonly exitCode = 2;
+}
+
+export interface ConfigChange {
+  /** The module id as Praxis names it, e.g. cache.redis or pro.capability.sentry. */
+  module: string;
+  /** The configuration with the module added; equal to the input when already present. */
+  config: PraxisConfig;
+  /** Set when the project already has the module. */
+  alreadyPresent?: string;
+}
+
+/**
+ * Turns `praxiflow add <module>` into the configuration the project would have
+ * had if the module had been chosen at create time. The result passes the same
+ * validation and compatibility rules as create. `add` only adds: switching a
+ * slot that already holds another module (memcached to redis) or changing the
+ * project type is refused, because it means removing code.
+ */
+export function addModuleToConfig(
+  config: PraxisConfig,
+  requested: string,
+  options: { cloud?: string } = {},
+): ConfigChange {
+  const module = normalizeModuleId(config, requested.trim());
+  const next = config.projectType === "pro-backend"
+    ? addToPro(config, module, options.cloud)
+    : addToFlow(config, module);
+  if (next.alreadyPresent) return next;
+  validateConfig(next.config);
+  resolveModules(next.config);
+  return next;
+}
+
+function normalizeModuleId(config: PraxisConfig, requested: string): string {
+  if (!requested) throw new AddUsageError("praxiflow add needs a module, for example: praxiflow add cache.redis");
+  const known = addableModules(config);
+  if (known.includes(requested)) return requested;
+  if (config.projectType === "pro-backend") {
+    if (requested === "kubernetes" || requested === "pro.capability.kubernetes") return "pro.kubernetes";
+    if (requested === "terraform" || requested === "pro.capability.terraform") return "pro.terraform";
+    if (/^pro\.terraform\.[a-z]+$/.test(requested)) return requested;
+    if (isProCapability(requested)) return `pro.capability.${requested}`;
+    if (requested.startsWith("capability.")) return `pro.${requested}`;
+  }
+  const bySuffix = known.filter((id) => id.slice(id.indexOf(".") + 1) === requested);
+  if (bySuffix.length === 1) return bySuffix[0];
+  if (/^(frontend|backend|styling|base|pro\.core|pro\.django|pro\.gin|pro\.compose)\b/.test(requested)) {
+    throw new AddUsageError(
+      `${requested} is part of the project type and cannot be added to an existing project. ` +
+        "Generate a new project with the stack you want instead.",
+    );
+  }
+  throw new AddUsageError(
+    `Unknown module "${requested}" for this ${config.projectType} project. Modules you can add: ${known.join(", ")}`,
+  );
+}
+
+function addToFlow(config: LegacyPraxisConfig, module: string): ConfigChange {
+  const [kind, value] = [module.slice(0, module.indexOf(".")), module.slice(module.indexOf(".") + 1)];
+  const next: LegacyPraxisConfig = structuredClone(config);
+  delete next.installDependencies;
+  delete next.initializeGit;
+
+  if (kind === "database" || kind === "auth" || kind === "cache") {
+    if (!next.backend) {
+      throw new AddUsageError(
+        `${module} needs a backend, and this is a ${config.projectType} project. praxiflow add cannot change the project type.`,
+      );
+    }
+    const current = next.backend[kind];
+    if (current === value) return { module, config, alreadyPresent: `${module} is already part of this project.` };
+    if (current !== "none") {
+      throw new AddUsageError(
+        `This project already uses ${kind}.${current}. praxiflow add only adds modules; replacing ${kind}.${current} with ${module} means removing code, which it does not do.`,
+      );
+    }
+    (next.backend as Record<string, string>)[kind] = value;
+    return { module, config: next };
+  }
+  if (kind === "deployment") {
+    const target = value as DeploymentTarget;
+    if (next.deployment.includes(target)) {
+      return { module, config, alreadyPresent: `${module} is already part of this project.` };
+    }
+    next.deployment = [...next.deployment, target];
+    return { module, config: next };
+  }
+  if (kind === "ui") {
+    if (!next.frontend) {
+      throw new AddUsageError(`${module} needs a frontend, and this is a backend project.`);
+    }
+    if (!isUiStyleId(value)) throw new AddUsageError(`Unknown UI template "${value}".`);
+    const ui = next.frontend.ui ?? { mode: "starter" };
+    if (ui.mode === "template") {
+      if (ui.style === value) return { module, config, alreadyPresent: `${module} is already part of this project.` };
+      throw new AddUsageError(
+        `This project already uses the ui.${ui.style} template. praxiflow add does not replace one template with another.`,
+      );
+    }
+    next.frontend.ui = { mode: "template", style: value as UiStyleId };
+    return { module, config: next };
+  }
+  throw new AddUsageError(`Unknown module "${module}".`);
+}
+
+function addToPro(config: ProPraxisConfig, module: string, cloud: string | undefined): ConfigChange {
+  const next: ProPraxisConfig = structuredClone(config);
+  delete next.installDependencies;
+  delete next.initializeGit;
+  let capability: ProCapability;
+  let selectedCloud: string | undefined = cloud;
+  if (module === "pro.kubernetes") {
+    capability = "kubernetes";
+  } else if (module.startsWith("pro.terraform")) {
+    capability = "terraform";
+    const fromId = module.split(".")[2];
+    if (fromId && cloud && fromId !== cloud) {
+      throw new AddUsageError(`${module} and --cloud ${cloud} disagree. Pass one of them.`);
+    }
+    selectedCloud = fromId ?? cloud;
+    if (!selectedCloud) {
+      throw new AddUsageError(
+        `Terraform needs a cloud. Run praxiflow add pro.terraform.<cloud>, with one of: ${cloudProviders.join(", ")}.`,
+      );
+    }
+    if (!(cloudProviders as readonly string[]).includes(selectedCloud)) {
+      throw new AddUsageError(`Unsupported cloud "${selectedCloud}". Use one of: ${cloudProviders.join(", ")}.`);
+    }
+  } else {
+    capability = module.slice("pro.capability.".length) as ProCapability;
+    if (!isProCapability(capability)) throw new AddUsageError(`Unknown Pro capability "${capability}".`);
+  }
+  const display = capability === "kubernetes"
+    ? "pro.kubernetes"
+    : capability === "terraform" ? `pro.terraform.${selectedCloud}` : `pro.capability.${capability}`;
+
+  if (config.pro.requestedCapabilities.includes(capability)) {
+    return { module: display, config, alreadyPresent: `${display} is already part of this project.` };
+  }
+  if (config.pro.resolvedCapabilities.includes(capability)) {
+    return {
+      module: display,
+      config,
+      alreadyPresent: `${display} is already part of this project: another capability implies it.`,
+    };
+  }
+  next.pro.requestedCapabilities = [...config.pro.requestedCapabilities, capability];
+  next.pro.resolvedCapabilities = resolveProCapabilities(next.pro.requestedCapabilities);
+  if (next.pro.resolvedCapabilities.includes("terraform")) {
+    if (next.pro.cloud && selectedCloud && next.pro.cloud !== selectedCloud) {
+      throw new AddUsageError(`This project's Terraform targets ${next.pro.cloud}; it cannot also target ${selectedCloud}.`);
+    }
+    if (!next.pro.cloud) {
+      if (!selectedCloud) {
+        throw new AddUsageError(
+          `${display} implies Terraform, which needs a cloud. Pass --cloud with one of: ${cloudProviders.join(", ")}.`,
+        );
+      }
+      next.pro.cloud = selectedCloud as CloudProvider;
+    }
+  } else if (selectedCloud) {
+    throw new AddUsageError("--cloud is only used when Terraform is part of the project.");
+  }
+  return { module: display, config: next };
+}

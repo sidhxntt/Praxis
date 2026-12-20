@@ -189,14 +189,14 @@ describe("Praxis Pro Kubernetes output", () => {
       "kubernetes",
     ]);
     const names = await readdir(path.join(destination, "k8s/base"));
-    expect(names).toEqual(expect.arrayContaining(["minio.yaml", "elasticsearch.yaml"]));
-    expect(await readFile(path.join(destination, "k8s/base/minio.yaml"), "utf8"))
-      .toContain("minio/minio:RELEASE.2025-09-07T16-13-09Z");
+    expect(names).toEqual(expect.arrayContaining(["object-storage.yaml", "elasticsearch.yaml"]));
+    expect(await readFile(path.join(destination, "k8s/base/object-storage.yaml"), "utf8"))
+      .toContain("versity/versitygw:v1.12.0");
     const elasticsearch = await readFile(path.join(destination, "k8s/base/elasticsearch.yaml"), "utf8");
     expect(elasticsearch).toContain("docker.elastic.co/elasticsearch/elasticsearch:9.5.0");
     expect(elasticsearch).toContain('path: "/_cluster/health?wait_for_status=yellow"');
     const config = await readFile(path.join(destination, "k8s/base/configmap.yaml"), "utf8");
-    expect(config).toContain("S3_ENDPOINT: http://minio:9000");
+    expect(config).toContain("S3_ENDPOINT: http://object-storage:7070");
     expect(config).toContain("ELASTICSEARCH_URL: http://elasticsearch:9200");
     const deployment = await readFile(path.join(destination, "k8s/base/deployment.yaml"), "utf8");
     expect(deployment.slice(deployment.indexOf("- name: api"))).toContain("- name: S3_ACCESS_KEY");

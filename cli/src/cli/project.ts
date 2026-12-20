@@ -6,6 +6,7 @@ import { composeProject } from "../composer/compose";
 import { completePartialConfig } from "../config/load";
 import { resolvePresetObject } from "../config/preset";
 import { toConfigRecord, praxisVersion } from "../config/record";
+import { writeAgentDocs } from "../agentDocs";
 import { resolveModules } from "../config/resolver";
 import { PraxisConfig, validateConfig } from "../config/schema";
 import { findExecutable, findGitRoot, TOOL_HINTS } from "../generator/environment";
@@ -159,9 +160,15 @@ export async function planProject(
   const scratch = await mkdtemp(path.join(os.tmpdir(), "praxis-dry-run-"));
   try {
     const target = path.join(scratch, path.basename(destination));
+    const templatesRoot = templatesRootFor(options);
+    const version = praxisVersion();
+    // Same record and agent files as a real run, so the file list matches.
     await composeProject(validated, modules, {
-      templatesRoot: templatesRootFor(options),
+      templatesRoot,
       destination: target,
+      record: toConfigRecord(validated, version, modules),
+      beforePublish: (staging) =>
+        writeAgentDocs(staging, validated, { templatesRoot, praxisVersion: version, modules }),
     });
     const files = await listFiles(target);
     // Exactly what the real run would see when computing next steps.

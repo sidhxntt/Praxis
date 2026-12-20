@@ -172,6 +172,11 @@ export function buildConfigSchema(): Schema {
         pattern: "^\\d+\\.\\d+\\.\\d+[0-9A-Za-z.+-]*$",
         description: "Version of Praxis that wrote the record. Rerun with npx praxiflow@<praxisVersion> for an identical result.",
       },
+      modules: {
+        type: "array",
+        items: { type: "string", minLength: 1 },
+        description: "Provenance: the template modules this Praxis version composed, in order. Praxis resolves modules again when it reads the file and notes any difference.",
+      },
       name,
       projectType: {
         enum: ["fullstack", "frontend", "backend", "pro-backend"],

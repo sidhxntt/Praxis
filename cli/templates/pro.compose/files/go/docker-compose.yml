@@ -1,5 +1,5 @@
 # Local development only: the credentials below (app/app) are fixed and ports are published
-# for convenience. Never deploy this file; production secrets come from your secret manager.
+# on 127.0.0.1 only. Never deploy this file; production secrets come from your secret manager.
 name: {{projectName}}
 services:
   migrate:
@@ -20,7 +20,7 @@ services:
       HTTP_ADDRESS: :8080
       # @praxis:api-environment
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     depends_on:
       migrate:
         condition: service_completed_successfully

@@ -1,4 +1,5 @@
 import logging
+import re
 import time
 import uuid
 from collections.abc import Callable
@@ -6,6 +7,8 @@ from collections.abc import Callable
 from django.http import HttpRequest, HttpResponse
 
 request_log = logging.getLogger("praxis.http")
+# A caller-supplied request ID is echoed and logged, so only short, plain tokens are kept.
+REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,128}$")
 
 
 class CorrelationIdMiddleware:
@@ -13,7 +16,9 @@ class CorrelationIdMiddleware:
         self.get_response = get_response
 
     def __call__(self, request: HttpRequest) -> HttpResponse:
-        correlation_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
+        correlation_id = request.headers.get("X-Request-ID", "")
+        if not REQUEST_ID_PATTERN.fullmatch(correlation_id):
+            correlation_id = str(uuid.uuid4())
         started = time.monotonic()
         response = self.get_response(request)
         response["X-Request-ID"] = correlation_id
