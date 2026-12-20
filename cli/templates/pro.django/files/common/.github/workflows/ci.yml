@@ -51,6 +51,8 @@ jobs:
       - run: pdm run bandit -r config core
       - run: pdm run pip-audit
       - run: pdm run python manage.py makemigrations --check --dry-run
+      - name: Require an up-to-date OpenAPI schema
+        run: pdm run schema-check || { echo "::error file=openapi/openapi.yaml::openapi/openapi.yaml does not match the API code. Run 'pdm run schema' and commit the result."; exit 1; }
       - run: pdm run python manage.py migrate --noinput
       - run: pdm run pytest
       - run: DJANGO_SETTINGS_MODULE=config.settings.production DJANGO_SECRET_KEY=ci-only-secret-key-ci-only-secret-key-ci-only-secret-key ALLOWED_HOSTS=example.com pdm run python manage.py check --deploy

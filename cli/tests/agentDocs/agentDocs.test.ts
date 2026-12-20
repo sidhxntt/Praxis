@@ -159,7 +159,12 @@ function assertCommandExists(project: string, config: PraxisConfig, raw: string)
   } else if ((match = /^pdm run python (\S+)/.exec(command))) {
     expect(existsSync(path.join(project, match[1])), raw).toBe(true);
   } else if ((match = /^pdm run ([\w-]+)/.exec(command))) {
-    expect(read(project, "pyproject.toml"), raw).toMatch(new RegExp(`"${match[1]}(\\[[^\\]]*\\])?==`));
+    // A [tool.pdm.scripts] entry, or a pinned dependency that installs the executable.
+    const pyproject = read(project, "pyproject.toml");
+    const scripts = pyproject.split("[tool.pdm.scripts]\n")[1]?.split(/^\[/m)[0] ?? "";
+    if (!new RegExp(`^${match[1]} = `, "m").test(scripts)) {
+      expect(pyproject, raw).toMatch(new RegExp(`"${match[1]}(\\[[^\\]]*\\])?==`));
+    }
   } else if ((match = /^go run (\.\/\S+)$/.exec(command))) {
     expect(existsSync(path.join(project, match[1], "main.go")), raw).toBe(true);
   } else if (/^(go |gofmt )/.test(command)) {
