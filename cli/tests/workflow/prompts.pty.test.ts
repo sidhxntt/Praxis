@@ -48,7 +48,13 @@ run("interactive prompts in a real terminal", () => {
     const session = praxis([], cwd);
     await answer(session, ACTIVE("Project name"), `cancel-app${KEYS.enter}`);
     await answer(session, ACTIVE("Project type"), KEYS.ctrlC);
-    const code = await session.exited;
+    const code = await Promise.race([
+      session.exited,
+      new Promise<never>((_, reject) => setTimeout(() => {
+        session.kill();
+        reject(new Error(`The CLI did not exit within 20s of Ctrl-C. Output:\n${session.output().slice(-2000)}`));
+      }, 20_000)),
+    ]);
     const output = session.output();
     expect(code).toBe(130);
     expect(output.match(/Operation cancelled/g)).toHaveLength(1);

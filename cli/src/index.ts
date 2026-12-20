@@ -27,8 +27,9 @@ run.catch((error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);
   // A cancelled prompt has already said so; exit like an interrupted command.
   if (message === "Operation cancelled") {
-    process.exitCode = 130;
-    return;
+    // Exit now: a prompt library can leave stdin referenced after a cancel,
+    // which keeps the process alive on some terminals (seen on Linux).
+    process.exit(130);
   }
   if (isInteractiveTerminal() && !isLifecycleCommand(args[0])) p.log.error(message);
   else process.stderr.write(`Error: ${message}\n`);
