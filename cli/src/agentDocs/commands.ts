@@ -246,6 +246,11 @@ const CHECK_RULES: CheckRule[] = [
   { match: by(/^(npm|pnpm|yarn|bun) run lint$/), enforces: () => "ESLint reports no errors" },
   { match: by(/^(npm|pnpm|yarn|bun) run test$/), enforces: () => "Tests pass" },
   { match: by(/^(npm|pnpm|yarn|bun) run build$/), enforces: () => "The production build succeeds" },
+  {
+    match: by(/praxiflow@\S* doctor/),
+    enforces: () =>
+      "The project still matches praxis.config.json: module files, @praxis: anchors, wiring and dependencies (praxiflow doctor with the recorded Praxis version; passes with a notice while that version is not on npm)",
+  },
 ];
 
 /** The checks the generated CI workflow runs, in order, with what each enforces. */
