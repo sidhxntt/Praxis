@@ -3,20 +3,29 @@
   "overlays": [
     { "scope": "frontend", "source": "files/common" },
     { "scope": "frontend", "source": "files/javascript", "language": "javascript" },
-    { "scope": "frontend", "source": "files/typescript", "language": "typescript" }
+    { "scope": "frontend", "source": "files/typescript", "language": "typescript" },
+    { "scope": "root", "source": "files/ci" }
   ],
   "packages": [
     {
       "scope": "frontend",
-      "dependencies": { "vue": "3.5.41" },
+      "dependencies": { "vue": "3.5.47" },
       "devDependencies": {
+        "@eslint/js": "10.0.1",
         "@vitejs/plugin-vue": "6.0.8",
-        "vite": "8.2.1"
+        "eslint": "10.16.0",
+        "eslint-plugin-vue": "10.13.0",
+        "globals": "17.15.0",
+        "vite": "8.4.2",
+        "vitest": "5.1.2",
+        "vue-eslint-parser": "10.5.1"
       },
       "scripts": {
         "dev": "vite",
         "build": "vite build",
-        "preview": "vite preview"
+        "preview": "vite preview",
+        "lint": "eslint .",
+        "test": "vitest run"
       }
     },
     {
@@ -24,6 +33,7 @@
       "language": "typescript",
       "devDependencies": {
         "typescript": "^5.9.3",
+        "typescript-eslint": "8.75.0",
         "vue-tsc": "3.3.10"
       },
       "scripts": { "build": "vue-tsc -b && vite build" }

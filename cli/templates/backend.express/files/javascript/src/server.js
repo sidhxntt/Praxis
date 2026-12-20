@@ -4,7 +4,7 @@ import { createShutdown } from "./lib/shutdown.js";
 
 // @praxis:imports
 
-const app = express();
+export const app = express();
 const port = Number(process.env.PORT ?? 3000);
 const shutdownTasks = [];
 let server;
@@ -17,13 +17,14 @@ const shutdown = createShutdown(shutdownTasks, () => new Promise((resolve, rejec
   server.close((error) => error ? reject(error) : resolve());
 }));
 
-app.use(express.json());
-
-// @praxis:middleware
-
+// Registered before module middleware so health checks never depend on auth or services.
 app.get("/health", (_request, response) => {
   response.status(200).json({ status: "ok" });
 });
+
+app.use(express.json());
+
+// @praxis:middleware
 
 async function handleShutdown(signal) {
   console.log(`${signal} received; shutting down`);
@@ -46,7 +47,10 @@ async function start() {
   process.once("SIGTERM", () => void handleShutdown("SIGTERM"));
 }
 
-start().catch(async (error) => {
+// The smoke test sets START_SERVER=false to import `app` without listening or connecting to services.
+const startup = process.env.START_SERVER === "false" ? Promise.resolve() : start();
+
+startup.catch(async (error) => {
   console.error("Failed to start the server", error);
   try {
     await shutdown();
