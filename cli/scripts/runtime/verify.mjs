@@ -426,7 +426,7 @@ async function verifyGo(target, project, checks, context) {
   const bin = path.join(project, ".runtime-bin");
   await checks.step("build commands", () => run("go", ["build", "-o", bin + path.sep, "./cmd/..."], options));
   if (await exists(path.join(bin, "seed"))) {
-    await checks.step("run the seed command", () => run(path.join(bin, "seed"), [], { ...options, env: { ...env, SEED_ADMIN_EMAIL: "admin@example.com", SEED_ADMIN_PASSWORD: "runtime-verification-password" } }));
+    await checks.step("run the seed command", () => run(path.join(bin, "seed"), [], { ...options, env: { ...env, SEED_ADMIN_EMAIL: "admin@example.com", SEED_ADMIN_PASSWORD: "runtime-verification-password", SEED_METADATA_VALUE: "runtime-verification" } }));
   }
   const logFile = path.join(context.logDir, "api.log");
   const server = startProcess("api", path.join(bin, "api"), [], { ...options, logFile });
@@ -458,7 +458,7 @@ async function verifyDjango(target, project, checks, context) {
   await checks.step("manage.py migrate", () => run("pdm", ["run", "python", "manage.py", "migrate", "--noinput"], options));
   await checks.step("pytest (against PostgreSQL, as the generated CI runs it)", () => run("pdm", ["run", "pytest"], { ...options, env: { ...env, DJANGO_SETTINGS_MODULE: "config.settings.test" } }));
   if (context.config.pro.resolvedCapabilities.includes("seed-data")) {
-    await checks.step("manage.py seed", () => run("pdm", ["run", "python", "manage.py", "seed"], { ...options, env: { ...env, SEED_ADMIN_EMAIL: "admin@example.com", SEED_ADMIN_PASSWORD: "runtime-verification-password" } }));
+    await checks.step("manage.py seed", () => run("pdm", ["run", "python", "manage.py", "seed"], { ...options, env: { ...env, SEED_ADMIN_EMAIL: "admin@example.com", SEED_ADMIN_PASSWORD: "runtime-verification-password", SEED_METADATA_VALUE: "runtime-verification" } }));
   }
   const logFile = path.join(context.logDir, "api.log");
   const server = startProcess("api", "pdm", [

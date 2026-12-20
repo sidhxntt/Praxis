@@ -71,6 +71,7 @@ const definitions = {
   },
   elasticsearch: {
     containerPort: 9200,
+    readyTimeout: 300_000,
     args: ["-e", "discovery.type=single-node", "-e", "xpack.security.enabled=false", "-e", "ES_JAVA_OPTS=-Xms512m -Xmx512m"],
     ready: (_container, address) => async () => {
       const response = await request(`http://${address.host}:${address.port}/_cluster/health`);
@@ -111,7 +112,8 @@ export async function startServices(names, { label = "praxis-runtime" } = {}) {
   const addresses = {};
   const stop = async () => {
     for (const container of started.reverse()) {
-      await capture("docker", ["rm", "-f", "-v", container]);
+      const result = await capture("docker", ["rm", "-f", "-v", container], { timeout: 300_000 });
+      if (result.code !== 0) process.stderr.write(`could not remove ${container}; remove it with: docker rm -f -v ${container}\n${result.output}\n`);
     }
   };
   try {
@@ -143,7 +145,7 @@ export async function startServices(names, { label = "praxis-runtime" } = {}) {
       const address = { host: "127.0.0.1", port };
       addresses[name] = address;
       log(`service ${name}: started ${SERVICE_IMAGES[name]} as ${container} on ${address.host}:${port}`);
-      await until(name, definition.ready(container, address));
+      await until(name, definition.ready(container, address), definition.readyTimeout);
       log(`service ${name}: ready`);
     }
   } catch (error) {
