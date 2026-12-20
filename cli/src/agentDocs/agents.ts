@@ -14,6 +14,7 @@ export function renderAgents(context: RenderContext): string {
     "## Commands",
     commands(context),
     checks(context),
+    apiContract(context),
     "## Rules CI does not enforce",
     unenforcedRules(context),
     "## Praxis anchors",
@@ -78,6 +79,23 @@ function checks(context: RenderContext): string {
   }
   if (guarded.length) lines.push(`Also in place:\n\n${bullets(guarded)}`);
   return lines.join("\n\n");
+}
+
+/** A Pro backend's OpenAPI file: how it stays true, and how a frontend gets a typed client from it. */
+function apiContract(context: RenderContext): string | undefined {
+  const { config, project } = context;
+  const schema = "openapi/openapi.yaml";
+  if (config.projectType !== "pro-backend" || !project.files.has(schema)) return undefined;
+  const upkeep = config.pro.stack === "python-django"
+    ? `drf-spectacular generates ${code(schema)} from the views. After changing a view, serializer or URL, run ${code("pdm run schema")} and commit the file; CI's ${code("pdm run schema-check")} fails when the file is out of date or drf-spectacular reports a warning. When drf-spectacular cannot infer a view's request or response, describe it with ${code("@extend_schema")} rather than leaving the warning.`
+    : `${code(schema)} is written by hand. When you add, change or remove a route in ${code("internal/httpserver")}, change its operation in the same change: ${code("TestOpenAPIDescribesEveryRoute")} fails when the routes the router registers and the paths in the file disagree.`;
+  return [
+    "## API contract",
+    `${code(schema)} describes every route this API serves; it is the contract frontends build against. ${upkeep}`,
+    `A Praxis Flow frontend (or any TypeScript frontend) gets a typed, dependency-free client from it. Run this from the folder that holds both projects, with the frontend in a folder named frontend:`,
+    fence("sh", [`npx praxiflow@${context.praxisVersion} client ${config.name}/${schema} --out frontend/src/api`]),
+    "Regenerate the client whenever the contract changes.",
+  ].join("\n\n");
 }
 
 function unenforcedRules(context: RenderContext): string {

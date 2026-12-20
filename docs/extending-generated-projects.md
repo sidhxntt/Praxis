@@ -167,6 +167,13 @@ praxiflow client openapi/openapi.yaml --out ../web/src/api
 
 `client` writes `index.ts` with a type per `components.schemas` entry, an argument type per operation, and `createClient({ baseUrl, headers?, fetch? })` whose methods return typed promises and throw `ApiError` (with `status` and the parsed `body`) outside 2xx. It reads only the local file: remote `$ref`s are refused, so it never touches the network. YAML anchors, aliases and tags are refused too; convert such a file to JSON. It will not overwrite an `index.ts` it did not generate unless `--force` is given.
 
-This is how a Flow frontend and a Praxis Pro Go service share a contract: the Go output ships `openapi/openapi.yaml`, and a Django service can export one with `python manage.py spectacular --file openapi.yaml`.
+This is how a Flow frontend and a Praxis Pro backend share a contract. Both Pro stacks ship `openapi/openapi.yaml` describing every route the API serves, and both generated READMEs and `AGENTS.md` give the command, run from the folder that holds both projects:
+
+```bash
+npx praxiflow client <backend>/openapi/openapi.yaml --out frontend/src/api
+```
+
+- **Go:** the file is written by hand. Every capability that adds a route (`jwt-auth`, `fine-grained-auth`, `social-auth`, `realtime`, `prometheus`) also patches its operation in at the `# @praxis:openapi-paths`, `# @praxis:openapi-schemas` and `# @praxis:openapi-components` anchors, so `praxiflow add` keeps it in step. The generated `internal/httpserver/openapi_test.go` (`TestOpenAPIDescribesEveryRoute`) compares gin's route table with the file's paths and fails when they disagree.
+- **Django:** drf-spectacular generates the file from the views; the health views carry explicit `@extend_schema` annotations, so it reports no warnings. `pdm run schema` rewrites it (`python manage.py openapi`, which runs `spectacular --validate --fail-on-warn`), and CI runs `pdm run schema-check`, which fails when the committed file is stale or drf-spectacular warns. The generated file matches what drf-spectacular writes for the composed capabilities (`jwt-auth` patches in its token endpoints).
 
 Authoritative code: [`cli/src/lifecycle`](../cli/src/lifecycle) and `planProject` / `applyContributions` in [`cli/src/composer/compose.ts`](../cli/src/composer/compose.ts). Tests: [`cli/tests/lifecycle`](../cli/tests/lifecycle).
