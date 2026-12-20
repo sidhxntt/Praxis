@@ -1,14 +1,63 @@
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import path from "node:path";
-import { rm } from "node:fs/promises";
+import { chmod, writeFile } from "node:fs/promises";
 import { composeProject } from "../composer/compose";
 import { resolveModules } from "../config/resolver";
-import { PraxisConfig, validateConfig } from "../config/schema";
+import { toConfigRecord } from "../config/record";
+import { PackageManager, PraxisConfig, validateConfig } from "../config/schema";
+import { findExecutable, findGitRoot, TOOL_HINTS } from "./environment";
+import { SignalTarget, withStagingCleanup } from "./staging";
 
 export interface GenerateOptions {
   cwd?: string;
   templatesRoot?: string;
+  /** Folder to write the project to. Defaults to <cwd>/<config.name>. */
+  outDir?: string;
   runCommand?: (command: string, args: string[], cwd: string) => Promise<void>;
+  /**
+   * Looks up a tool before composing. Defaults to a PATH search, except when a
+   * custom runCommand is given and this is not: the custom runner is then
+   * responsible for its own commands.
+   */
+  findExecutable?: (name: string) => string | undefined;
+  /** Receives notes about the run, such as a skipped git init. */
+  onNote?: (message: string) => void;
+  /** Version recorded in praxis.config.json. Defaults to the running CLI's. */
+  praxisVersion?: string;
+  /** Receives SIGINT/SIGTERM while composing. Defaults to process. */
+  signals?: SignalTarget;
+}
+
+export interface ProjectCommand {
+  command: string;
+  args: string[];
+  /** Why the command runs, for error messages. */
+  purpose: string;
+  /** The CLI flag that skips it. */
+  skipFlag: "--no-install" | "--no-git";
+}
+
+/**
+ * Composition succeeded, but a step after it (install or git init) failed.
+ * The project is kept; the message says what failed and how to finish.
+ */
+export class PostGenerateError extends Error {
+  constructor(
+    readonly destination: string,
+    readonly failed: ProjectCommand,
+    readonly remaining: ProjectCommand[],
+    readonly cause: unknown,
+  ) {
+    const display = (step: ProjectCommand) => [step.command, ...step.args].join(" ");
+    const detail = cause instanceof Error ? cause.message : String(cause);
+    const steps = [failed, ...remaining].map(display).join(" && ");
+    super(
+      `The project was generated at ${destination}, but "${display(failed)}" failed: ${detail}\n` +
+        `The project was kept. To finish setting it up, run:\n  cd ${quoteIfNeeded(destination)} && ${steps}`,
+    );
+    this.name = "PostGenerateError";
+  }
 }
 
 export async function generateProject(
@@ -17,45 +66,125 @@ export async function generateProject(
 ): Promise<string> {
   const config = validateConfig(input);
   const cwd = path.resolve(options.cwd ?? process.cwd());
-  const destination = path.resolve(cwd, config.name);
-  if (path.dirname(destination) !== cwd) {
-    throw new Error("project destination must remain inside the current directory");
+  const destination = resolveDestination(config, cwd, options.outDir);
+  const note = options.onNote ?? (() => undefined);
+
+  const steps: ProjectCommand[] = [];
+  if (config.installDependencies ?? true) steps.push(installCommand(config));
+  if (config.initializeGit ?? true) {
+    const repository = findGitRoot(path.dirname(destination));
+    if (repository) {
+      note(
+        `Skipped git init: ${destination} is inside the Git repository at ${repository}.`,
+      );
+    } else {
+      steps.push({
+        command: "git",
+        args: ["init"],
+        purpose: "to initialize the Git repository",
+        skipFlag: "--no-git",
+      });
+    }
   }
+
+  const lookup = options.findExecutable
+    ?? (options.runCommand ? undefined : (name: string) => findExecutable(name));
+  if (lookup) assertToolsAvailable(steps, lookup);
 
   const templatesRoot =
     options.templatesRoot ?? path.resolve(__dirname, "../../templates");
-  await composeProject(config, resolveModules(config), {
-    templatesRoot,
+  await withStagingCleanup(
     destination,
-  });
+    () => composeProject(config, resolveModules(config), { templatesRoot, destination }),
+    options.signals,
+  );
+  // The staging directory comes from mkdtemp, which creates it as 0700.
+  await chmod(destination, 0o755);
+  await writeFile(
+    path.join(destination, "praxis.config.json"),
+    `${JSON.stringify(toConfigRecord(config, options.praxisVersion), null, 2)}\n`,
+  );
 
-  try {
-    const run = options.runCommand ?? runCommand;
-    if (config.installDependencies) {
-      const install = config.projectType === "pro-backend"
-        ? config.pro.stack === "python-django"
-          ? { command: "pdm", args: ["install"] }
-          : { command: "go", args: ["mod", "download"] }
-        : installCommand(config.packageManager);
-      await run(install.command, install.args, destination);
+  const run = options.runCommand ?? runCommand;
+  for (const [index, step] of steps.entries()) {
+    try {
+      await run(step.command, step.args, destination);
+    } catch (error) {
+      throw new PostGenerateError(destination, step, steps.slice(index + 1), error);
     }
-    if (config.initializeGit) {
-      await run("git", ["init"], destination);
-    }
-  } catch (error) {
-    await rm(destination, { recursive: true, force: true });
-    throw error;
   }
   return destination;
 }
 
-function installCommand(packageManager: import("../config/schema").PackageManager): {
+function resolveDestination(
+  config: PraxisConfig,
+  cwd: string,
+  outDir: string | undefined,
+): string {
+  const relative = (target: string) => path.relative(cwd, target) || ".";
+  if (outDir !== undefined) {
+    const destination = path.resolve(cwd, outDir);
+    if (existsSync(destination)) {
+      throw new Error(
+        `--out ${outDir} already exists. Choose a folder that does not exist yet; Praxis never writes into an existing folder.`,
+      );
+    }
+    return destination;
+  }
+
+  const destination = path.resolve(cwd, config.name);
+  if (path.dirname(destination) !== cwd) {
+    throw new Error("project destination must remain inside the current directory");
+  }
+  if (existsSync(path.join(cwd, "praxis.config.json"))) {
+    throw new Error(
+      `This folder is already a Praxis project (it has praxis.config.json), so the new project would be nested at ${relative(destination)}. ` +
+        `To regenerate it, choose a new folder with --out, for example: praxiflow --config praxis.config.json --out ../${config.name}-regenerated`,
+    );
+  }
+  if (existsSync(destination)) {
+    throw new Error(
+      `destination ${relative(destination)} already exists. To regenerate into a new folder, pass --out, for example: --out ${config.name}-2`,
+    );
+  }
+  return destination;
+}
+
+function assertToolsAvailable(
+  steps: ProjectCommand[],
+  lookup: (name: string) => string | undefined,
+): void {
+  const missing = steps.filter((step) => !lookup(step.command));
+  if (missing.length === 0) return;
+  const lines = missing.map((step) =>
+    `  - ${step.command} ${step.purpose} (${TOOL_HINTS[step.command] ?? "install it and add it to PATH"}); or pass ${step.skipFlag}`,
+  );
+  throw new Error(
+    `Nothing was generated because required tools are missing from PATH:\n${lines.join("\n")}`,
+  );
+}
+
+export function installCommand(config: PraxisConfig): ProjectCommand {
+  const base = { purpose: "to install dependencies", skipFlag: "--no-install" as const };
+  if (config.projectType === "pro-backend") {
+    return config.pro.stack === "python-django"
+      ? { ...base, command: "pdm", args: ["install"] }
+      : { ...base, command: "go", args: ["mod", "download"] };
+  }
+  return { ...base, ...packageManagerInstall(config.packageManager) };
+}
+
+function packageManagerInstall(packageManager: PackageManager): {
   command: string;
   args: string[];
 } {
   return packageManager === "yarn"
     ? { command: "yarn", args: [] }
     : { command: packageManager, args: ["install"] };
+}
+
+function quoteIfNeeded(value: string): string {
+  return /^[\w./-]+$/.test(value) ? value : JSON.stringify(value);
 }
 
 function runCommand(command: string, args: string[], cwd: string): Promise<void> {
