@@ -1,7 +1,23 @@
 import uiTemplates from "./ui-templates.json";
+import { catalog, capabilityLabel } from "./questionnaire";
 
 export type ProductKey = "flow" | "pro";
 const HEROES = String(uiTemplates.length);
+
+// Pro capability facts, read from the CLI's catalog (web/lib/cli-options.json).
+const CAPABILITY_IDS = catalog.questions
+  .find((question) => question.key === "capabilities")!
+  .values.map((value) => value.value)
+  .filter((value) => value !== "recommended" && value !== "none");
+export const CAPABILITY_COUNT = String(CAPABILITY_IDS.length);
+const directlyAdding = (target: string) =>
+  CAPABILITY_IDS.filter((id) => id !== "terraform" && (catalog.constraints.capabilityImplications[id] ?? []).includes(target));
+const listOf = (ids: string[]) => {
+  const labels = ids.map((id, i) => (i === 0 ? capabilityLabel(id) : capabilityLabel(id).toLowerCase()));
+  return labels.length > 1 ? `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}` : labels.join("");
+};
+/** Which capabilities add Kubernetes or Terraform, e.g. "Autoscaling, high availability and cloud secrets add Kubernetes. ..." */
+export const INFRASTRUCTURE_NOTE = `${listOf(directlyAdding("kubernetes"))} add Kubernetes. ${listOf(directlyAdding("terraform"))} add Terraform, which also adds Kubernetes and needs AWS, Azure or GCP.`;
 
 const WIKI = "https://github.com/sidhxntt/Praxis/wiki/Agent-Guide";
 
@@ -30,13 +46,14 @@ export const products = {
     features: [
       ["Your frontend, natively generated", "Generate Next.js, Vite React, Vue, Astro, or Angular projects in the framework's own conventions—not through a generic wrapper.", ["Next.js", "Vite React", "Vue", "Astro", "Angular"]],
       [`${HEROES} landing-page heroes`, "Preview each animated hero live, on desktop or phone, then drop it into a Next.js or Vite project exactly as it was designed.", ["Live previews", "Desktop + phone", "DESIGN.md"]],
-      ["Backend without lock-in", "Compose Express with PostgreSQL or MongoDB, authentication, Redis or Memcached, email, jobs, and deployment support.", ["Express", "PostgreSQL", "MongoDB", "Redis"]],
+      ["Backend without lock-in", "Compose Express with PostgreSQL or MongoDB, self-hosted, Clerk or Supabase sign-in, Redis or Memcached, and deployment files for Docker, Vercel, Railway or Render.", ["Express", "PostgreSQL", "MongoDB", "Redis"]],
       ["Deterministic by design", "The same Praxis version and configuration resolve the same bundled modules, with collision checks before anything is written.", ["praxis.config.json", "--config", "CI"]],
     ],
     metric: [HEROES, "landing-page heroes"],
     metricNote: "Every hero ships as one self-contained React component with its pictures and its design brief in DESIGN.md.",
     tryTitle: ["Try the", "questionnaire."],
-    tryIntro: "The same questions the CLI asks. Compatibility rules apply as you go, so the summary is a configuration Praxis would accept.",
+    tryIntro:
+      "The questions the CLI asks, read from its own catalog. Choices it would reject are greyed out with the reason, and you finish with a command that creates the project without prompts.",
     proofTitle: ["One flow.", "Every decision explicit."],
     proofDescription:
       "Praxis Flow keeps generated projects understandable by making every important choice visible in the CLI and configuration file.",
@@ -59,9 +76,9 @@ export const products = {
     hero: {
       line1: "Production APIs,",
       line2: "built by capability.",
-      lede: "Django/DRF or Go/Gin with the capabilities you pick, from auth and jobs to Terraform, wired in.",
+      lede: "Django/DRF or Go/Gin with the capabilities you pick, from auth and jobs to Terraform, wired in. Free and MIT-licensed, in the same CLI.",
       result: "Resolved Django + DRF with Redis, jobs and OpenTelemetry, then wrote api/. Nothing partial.",
-      stat: ["29", "capabilities to compose"] as [string, string],
+      stat: [CAPABILITY_COUNT, "capabilities to compose"] as [string, string],
       meta: "Django/DRF · Go/Gin · Docker · Kubernetes · Terraform",
     },
     film: { src: "/films/praxis-pro-story.mp4", poster: "/films/pro-poster.webp", title: "Watch the story", duration: "0:53" },
@@ -74,15 +91,16 @@ export const products = {
       ["Two production stacks", "Choose Python with Django/DRF or Go with Gin. Each output follows its ecosystem's native project and dependency conventions.", ["Django + DRF", "Go + Gin"]],
       ["Capabilities over vendor menus", "Ask for authentication, caching, jobs, email, storage, search, realtime, Kafka, or observability; Praxis selects compatible defaults.", ["Auth", "Jobs", "Search", "Kafka"]],
       ["Operational wiring included", "Generate Docker Compose, health checks, structured configuration, security middleware, and observability alongside application code.", ["Docker Compose", "Health checks", "OpenTelemetry"]],
-      ["Cloud-aware infrastructure", "Optionally compose Kubernetes and Terraform for AWS, Azure, or GCP without making infrastructure mandatory.", ["Kubernetes", "AWS", "Azure", "GCP"]],
+      ["Cloud-aware infrastructure", `Docker Compose is always there; Kubernetes and Terraform for AWS, Azure or GCP are opt-in. ${INFRASTRUCTURE_NOTE}`, ["Kubernetes", "AWS", "Azure", "GCP"]],
     ],
-    metric: ["29", "capabilities"],
+    metric: [CAPABILITY_COUNT, "capabilities"],
     metricNote: "Each one arrives with the wiring it depends on: Redis before jobs, settings before the patches that extend them.",
     tryTitle: ["Try the", "capability picker."],
-    tryIntro: "The Production Backend questions from the CLI. Pick a stack, select capabilities, and see the configuration Praxis would compose.",
+    tryIntro:
+      "The Production Backend questions from the CLI, in its order and with its defaults pre-ticked. See what each capability adds, including Kubernetes and Terraform, and copy the command.",
     proofTitle: ["Production,", "composed."],
     proofDescription:
-      "Every resolved capability is recorded in schema-version-2 configuration and generated from bundled, testable modules.",
+      "praxis.config.json records the capabilities you asked for and the ones they added, and each one is generated from bundled, tested modules.",
     proofCards: [
       ["Capability graph", "Dependencies are resolved before generation, so selected modules arrive with the wiring they require."],
       ["Stack-specific output", "Django and Go implementations share intent while retaining native architecture and tooling."],
@@ -90,7 +108,8 @@ export const products = {
       ["Ownership preserved", "Generated source is ordinary application code. Your team owns it, audits it, and evolves it."],
     ],
     ctaTitle: ["Start with production capabilities,", "not boilerplate."],
-    ctaDescription: "Choose Production Backend in the Praxis Flow questionnaire and compose the foundation your service needs.",
+    ctaDescription:
+      "Run npx praxiflow and choose Production Backend (Pro). Praxis Pro is free and MIT-licensed: there is no paid tier, licence key or account.",
   },
 } as const;
 
