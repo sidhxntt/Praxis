@@ -636,7 +636,7 @@ const css = `
   transform: rotate(-2deg); box-shadow: 1px 2px 1px rgba(4, 38, 48, .35); pointer-events: none;
 }
 .rtg-slate b { font-stretch: 125%; font-weight: 800; }
-.rtg-slate i { font-style: normal; opacity: .55; }
+.rtg-slate i { font-style: normal; opacity: .62; }
 
 /* ---- the black field */
 .rtg-field { position: absolute; z-index: 2; overflow: hidden; top: 0; left: 0; bottom: 0; right: 40cqi; display: flex; flex-direction: column; padding: 0 3.3cqi; pointer-events: none; }
@@ -657,7 +657,7 @@ const css = `
 .rtg-tag {
   align-self: flex-start; display: grid; place-items: center; margin-left: .4cqi !important;
   padding: 1.75cqi 3.3cqi 1.6cqi; border-radius: 50%;
-  background: var(--rtg-accent); color: var(--rtg-on);
+  background: color-mix(in srgb, var(--rtg-accent) 80%, #000); color: var(--rtg-on);
   font-stretch: 125%; font-weight: 600; font-size: max(10px, .86cqi); line-height: 1.2; letter-spacing: .05em; text-transform: uppercase; text-align: center;
   transform: rotate(-4deg);
 }

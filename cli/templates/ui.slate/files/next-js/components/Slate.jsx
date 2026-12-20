@@ -349,8 +349,7 @@ export default function Slate({ brand = "Nordhus", word = "SLATE", script = "hou
               {Array.from({ length: 9 }, (_, i) => (<i key={i} data-off={i === 2}/>))}
             </span>
             <span className="slt-name">
-              <b>{brand}</b>
-              <em>architects</em>
+              <b>{brand}</b> <em>architects</em>
             </span>
           </a>
           <div className="slt-right">

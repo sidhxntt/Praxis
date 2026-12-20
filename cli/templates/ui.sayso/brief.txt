@@ -581,15 +581,7 @@ function Device({
       <div className="sso-tilt">
         <div className="sso-dev">
           <div className="sso-body" aria-hidden />
-          <button
-            type="button"
-            className="sso-scr"
-            aria-label={`Screen. ${phase === "show" || phase === "build" ? `An app for: ${ask.say}` : ask.say}. Press to type the next request.`}
-            onClick={() => {
-              blip("key");
-              begin(false);
-            }}
-          >
+          <div className="sso-scr">
             <span className="sso-say" aria-hidden>
               <span>
                 {ask.say.slice(0, shown)}
@@ -603,7 +595,17 @@ function Device({
               {label}
             </span>
             <span className="sso-glare" aria-hidden />
-          </button>
+            {/* the whole screen is one press target; it has no text of its own, so its label never contradicts what the screen shows */}
+            <button
+              type="button"
+              className="sso-hit"
+              aria-label={`Screen. ${phase === "show" || phase === "build" ? `An app for: ${ask.say}` : ask.say}. Press to type the next request.`}
+              onClick={() => {
+                blip("key");
+                begin(false);
+              }}
+            />
+          </div>
           <canvas ref={cv} className="sso-grill" aria-hidden />
           <div className="sso-keys">
             <button
@@ -815,7 +817,9 @@ const css = `
 }
 .sso-tabs button[aria-pressed="true"] { color: #fff; }
 .sso-thumb {
-  position: absolute; left: 4px; top: 4px; bottom: 4px; width: calc((100% - 8px) / 3); border-radius: 10px; background: var(--sso-tone);
+  position: absolute; left: 4px; top: 4px; bottom: 4px; width: calc((100% - 8px) / 3); border-radius: 10px;
+  /* deepened so the white label on it meets 4.5:1 (see DESIGN.md: primary) */
+  background: color-mix(in srgb, var(--sso-tone) 86%, #000);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 2px 5px -1px color-mix(in srgb, var(--sso-tone) 60%, transparent);
   transform: translateX(calc(var(--sso-at, 0) * 100%)); transition: transform .42s cubic-bezier(.3,1.35,.5,1);
 }
@@ -876,7 +880,9 @@ const css = `
   background: linear-gradient(180deg, #f6f4f1, #f1eeea);
   box-shadow: inset 0 3px 8px rgba(50,10,0,.24), inset 0 0 0 1px rgba(50,10,0,.1), 0 1.5px 0 rgba(255,255,255,.3), 0 -1px 0 rgba(60,0,0,.2);
 }
-.sso-scr:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.sso-scr:has(> .sso-hit:focus-visible) { outline: 2px solid #fff; outline-offset: 2px; }
+.sso-hit { position: absolute; inset: 0; z-index: 5; padding: 0; border: 0; border-radius: inherit; background: none; cursor: text; }
+.sso-hit:focus-visible { outline: none; }
 .sso-say {
   position: absolute; left: 22px; right: 22px; top: 26px; bottom: 54px; display: flex; align-items: center; justify-content: center;
   font-size: 25px; font-weight: 600; line-height: 1.14; letter-spacing: -.025em; color: #8a8580; text-wrap: balance;

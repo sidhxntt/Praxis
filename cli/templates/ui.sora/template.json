@@ -142,7 +142,7 @@
     },
     "rules": [
       "Headlines are red DM Serif Display, centred, with one italic line; body copy stays ink.",
-      "Amounts and card numbers use tabular figures; currency gains are green (#1a8f4c), the only other colour."
+      "Amounts and card numbers use tabular figures; currency gains are green (#188647, 4.6:1 on white), the only other colour."
     ]
   }
 }

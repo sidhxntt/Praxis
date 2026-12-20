@@ -572,10 +572,11 @@ export default function Vesper({
         {/* ---- on the stage: four tiles in Tonic's drawing ---- */}
         {float(
           "calm",
-          `Steadiness of the heart, ${clm[0]}. Read it again`,
+          `Steadiness, heart at rest, ${clm[1]}: ${clm[0]}. Read it again`,
           <>
           <Ground n={3} />
           <Label a="Steadiness" b="Heart, at rest" />
+          {" "}
           <span className="vsp-read">
             <Dots text={clm[0]} />
           </span>
@@ -591,16 +592,18 @@ export default function Vesper({
               </g>
             </svg>
           </span>
+          {" "}
           <span className="vsp-word">{clm[1]}</span>
         </>,
         )}
 
         {float(
           "sleep",
-          `Sleep last night, ${slp[0]} percent. Read it again`,
+          `Sleep, last night, ${slp[1]}: ${slp[0]} percent. Read it again`,
           <>
           <Ground n={3} />
           <Label a="Sleep" b="Last night" />
+          {" "}
           <svg className="vsp-ring" viewBox="0 0 182 218" width="182" height="218" aria-hidden>
             <circle className="vsp-ring-track" cx="91" cy="116" r="44" />
             <circle className="vsp-ring-arc" cx="91" cy="116" r="44" transform="rotate(-90 91 116)" strokeDasharray={RING_C} strokeDashoffset={r2(RING_C * (1 - slp[0] / 100))} />
@@ -610,16 +613,18 @@ export default function Vesper({
             <Dots text={String(slp[0])} pitch={3.3} />
             <sup>%</sup>
           </span>
+          {" "}
           <span className="vsp-word">{slp[1]}</span>
         </>,
         )}
 
         {float(
           "mood",
-          `Mood, ${mood[0]}. Read it again`,
+          `Mood, lift since noon, ${mood[1]}: ${mood[0]}. Read it again`,
           <>
           <Ground n={2} />
           <Label a="Mood" b="Lift since noon" />
+          {" "}
           <span className="vsp-read">
             <Dots text={mood[0]} />
           </span>
@@ -628,16 +633,18 @@ export default function Vesper({
               <i key={i} data-warm={b.warm} style={{ height: b.h, animationDuration: `${b.d}s`, animationDelay: `${b.delay}s` }} />
             ))}
           </span>
+          {" "}
           <span className="vsp-word">{mood[1]}</span>
         </>,
         )}
 
         {float(
           "move",
-          "Movement by the hour. Shake it",
+          "Movement by the hour, early, late. Shake it",
           <>
           <Ground n={2} />
           <Label a="Movement" b="By the hour" />
+          {" "}
           <span className="vsp-cross" aria-hidden />
           <span className="vsp-plot" aria-hidden>
             {HOMES.map(([x, y, r], i) => (
@@ -650,8 +657,9 @@ export default function Vesper({
               />
             ))}
           </span>
+          {" "}
           <span className="vsp-word vsp-ends">
-            <span>Early</span>
+            <span>Early</span>{" "}
             <span>Late</span>
           </span>
         </>,
@@ -660,10 +668,11 @@ export default function Vesper({
         {/* ---- around the stage ---- */}
         {float(
           "day",
-          `The whole day, ${day[0]}. Read it again`,
+          `Whole day, all tiles, ${day[1]}: ${day[0]}. Read it again`,
           <>
           <Ground n={2} />
           <Label a="Whole day" b="All tiles" />
+          {" "}
           <span className="vsp-read vsp-read-day">
             <Dots text={day[0]} pitch={3.5} />
           </span>
@@ -675,6 +684,7 @@ export default function Vesper({
           <svg className="vsp-lens-mark" viewBox="0 0 9 12" width="9" height="12" aria-hidden>
             <path d="M8.4 .8 .6 6l7.8 5.2Z" />
           </svg>
+          {" "}
           <span className="vsp-word">{day[1]}</span>
         </>,
           "vsp-wide",
@@ -682,10 +692,11 @@ export default function Vesper({
 
         {float(
           "light",
-          `Room light, ${lit[0]}, ${lit[1]}. Read it again`,
+          `Room light, colour, ${lit[0]} ${lit[1]}. Read it again`,
           <>
           <Ground n={2} />
           <Label a="Room light" b="Colour" />
+          {" "}
           <span className="vsp-ride" aria-hidden style={{ "--vsp-sun": lit[2] } as CSSProperties}>
             <svg className="vsp-sun" viewBox="0 0 60 60" width="60" height="60">
               <path d={SUN_RAYS} />
@@ -697,6 +708,7 @@ export default function Vesper({
             </svg>
           </span>
           <span className="vsp-rule vsp-rule-cool" aria-hidden />
+          {" "}
           <span className="vsp-word">
             {lit[0]} <em>{lit[1]}</em>
           </span>
@@ -705,10 +717,11 @@ export default function Vesper({
 
         {float(
           "meet",
-          `Next meeting, ${meet[1]} at ${meet[0]}. Show the one after`,
+          `Meetings, next: ${meet[1]} at ${meet[0]}. Show the one after`,
           <>
           <Ground n={2} />
           <Label a="Meetings" b={`Next: ${meet[1]}`} />
+          {" "}
           <span className="vsp-dotring" aria-hidden />
           <span className="vsp-read vsp-read-meet">
             <Dots text={meet[0]} pitch={3.5} />
@@ -724,26 +737,29 @@ export default function Vesper({
 
         {float(
           "air",
-          `Outside, ${air[0]}, ${air[1]}. Read it again`,
+          `Outside, right now, ${air[1]}: ${air[0]}. Read it again`,
           <>
           <Ground n={2} />
           <Label a="Outside" b="Right now" />
+          {" "}
           <span className="vsp-read">
             <Dots text={air[0]} />
           </span>
           <span className="vsp-rule" aria-hidden>
             <i className="vsp-needle" />
           </span>
+          {" "}
           <span className="vsp-word">{air[1]}</span>
         </>,
         )}
 
         {float(
           "focus",
-          `Focus score, ${foc[0]}, ${foc[1]}. Read it again`,
+          `Focus, score today, ${foc[1]}: ${foc[0]}. Read it again`,
           <>
           <Ground n={2} />
           <Label a="Focus" b="Score today" />
+          {" "}
           <span className="vsp-pips" aria-hidden>
             <i />
             <i />
@@ -755,16 +771,18 @@ export default function Vesper({
           <span className="vsp-rule" aria-hidden>
             <i className="vsp-needle" />
           </span>
+          {" "}
           <span className="vsp-word">{foc[1]}</span>
         </>,
         )}
 
         {float(
           "dial",
-          `Daylight variability, ${dial[0]}, ${dial[1]}. Read it again`,
+          `Daylight, variability, ${dial[1]}: ${dial[0]}. Read it again`,
           <>
           <Ground n={2} />
           <Label a="Daylight" b="Variability" />
+          {" "}
           <svg className="vsp-dial" viewBox="0 0 182 218" width="182" height="218" aria-hidden>
             <path className="vsp-dial-ring" d={DIAL_RING} />
             <g className="vsp-dial-turn" style={{ "--vsp-a": `${dial[2]}deg` } as CSSProperties}>
@@ -774,16 +792,19 @@ export default function Vesper({
           <span className="vsp-read vsp-read-dial">
             <Dots text={dial[0]} pitch={3.3} />
           </span>
+          {" "}
           <span className="vsp-word">{dial[1]}</span>
         </>,
         )}
 
         {float(
           "mix",
-          `Sun against screen, ${mix[0]} percent daylight. Read it again`,
+          `Sun vs screen, share of your light: ${mix[0]}%. Screen, sun: ${mix[1]}. Read it again`,
           <>
           <Ground n={3} />
           <Label a="Sun vs screen" b="Share of your light" />
+          {" "}
+          {" "}
           <span className="vsp-num">
             {mix[0]}
             <sup>%</sup>
@@ -794,10 +815,12 @@ export default function Vesper({
               <path d="M6 8.4 11.2 .6H.8Z" />
             </svg>
           </span>
+          {" "}
           <span className="vsp-sides" aria-hidden>
-            <span>Screen</span>
+            <span>Screen</span>{" "}
             <span>Sun</span>
           </span>
+          {" "}
           <span className="vsp-word">{mix[1]}</span>
         </>,
         )}
@@ -870,8 +893,7 @@ export default function Vesper({
 function Label({ a, b }: { a: string; b: string }) {
   return (
     <span className="vsp-label">
-      <b>{a}</b>
-      <span>{b}</span>
+      <b>{a}</b> <span>{b}</span>
     </span>
   );
 }
