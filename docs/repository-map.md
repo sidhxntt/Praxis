@@ -27,6 +27,7 @@
 | `cli/src/composer/manifest.ts` | Manifest type system |
 | `cli/src/composer/compose.ts` | Atomic overlays, patches, packages, env, and token replacement |
 | `cli/src/generator/generate.ts` | Resolve, compose, optionally install and initialize Git |
+| `cli/src/agentDocs/` | Render `AGENTS.md`, `ARCHITECTURE.md` and `CLAUDE.md` into each generated project from its staged files and the manifests |
 | `cli/src/ui/` | UI catalog, gallery server, browser/terminal selection |
 | `cli/templates/` | Bundled manifest modules and generated UI artifacts |
 | `cli/scripts/ui/` | Authoring/generation pipeline for the 40 UI styles |
