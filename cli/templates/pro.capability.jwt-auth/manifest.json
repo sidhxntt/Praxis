@@ -77,7 +77,7 @@
       "scope": "root",
       "file": "internal/httpserver/router.go",
       "find": "\t// @praxis:routes",
-      "replace": "\trouter.GET(\"/api/v1/auth/me\", auth.RequireBearer(), func(c *gin.Context) {\n\t\tc.JSON(http.StatusOK, gin.H{\"subject\": c.GetString(auth.SubjectKey)})\n\t})\n\trouter.POST(\"/api/v1/auth/token/refresh\", func(c *gin.Context) {\n\t\tvar request struct {\n\t\t\tRefresh string `json:\"refresh\" binding:\"required\"`\n\t\t}\n\t\tif err := c.ShouldBindJSON(&request); err != nil {\n\t\t\tc.JSON(http.StatusBadRequest, gin.H{\"error\": \"refresh token is required\"})\n\t\t\treturn\n\t\t}\n\t\tpair, err := auth.RotateRefresh(c.Request.Context(), request.Refresh)\n\t\tif err != nil {\n\t\t\tc.JSON(http.StatusUnauthorized, gin.H{\"error\": \"invalid refresh token\"})\n\t\t\treturn\n\t\t}\n\t\tc.JSON(http.StatusOK, pair)\n\t})\n\t// @praxis:routes",
+      "replace": "\trouter.GET(\"/api/v1/auth/me\", auth.RequireBearer(), func(c *gin.Context) {\n\t\tc.JSON(http.StatusOK, gin.H{\"subject\": c.GetString(auth.SubjectKey)})\n\t})\n\trouter.POST(\"/api/v1/auth/token/refresh\", func(c *gin.Context) {\n\t\tvar request struct {\n\t\t\tRefresh string `json:\"refresh\" binding:\"required\"`\n\t\t}\n\t\tif err := c.ShouldBindJSON(&request); err != nil {\n\t\t\tc.JSON(http.StatusBadRequest, gin.H{\"error\": \"refresh token is required\"})\n\t\t\treturn\n\t\t}\n\t\tpair, err := auth.RotateRefresh(c.Request.Context(), request.Refresh)\n\t\tif err != nil {\n\t\t\tc.JSON(http.StatusUnauthorized, gin.H{\"error\": \"invalid refresh token\"})\n\t\t\treturn\n\t\t}\n\t\tc.JSON(http.StatusOK, pair)\n\t})\n\trouter.POST(\"/api/v1/auth/token/revoke\", func(c *gin.Context) {\n\t\tvar request struct {\n\t\t\tRefresh string `json:\"refresh\" binding:\"required\"`\n\t\t}\n\t\tif err := c.ShouldBindJSON(&request); err != nil {\n\t\t\tc.JSON(http.StatusBadRequest, gin.H{\"error\": \"refresh token is required\"})\n\t\t\treturn\n\t\t}\n\t\tif err := auth.RevokeRefresh(c.Request.Context(), request.Refresh); err != nil {\n\t\t\tc.JSON(http.StatusUnauthorized, gin.H{\"error\": \"invalid refresh token\"})\n\t\t\treturn\n\t\t}\n\t\tc.Status(http.StatusNoContent)\n\t})\n\t// @praxis:routes",
       "proStack": "go-gin",
       "capability": "jwt-auth"
     },
@@ -93,7 +93,7 @@
       "scope": "root",
       "file": "cmd/api/main.go",
       "find": "\t// @praxis:startup",
-      "replace": "\tauth.ConfigureRevocations(auth.NewPostgresRevocationStore(pool))\n\t// @praxis:startup",
+      "replace": "\tif err := auth.CheckConfiguration(); err != nil {\n\t\tlog.Error(\"JWT configuration failed\", \"error\", err)\n\t\tos.Exit(1)\n\t}\n\tauth.ConfigureRevocations(auth.NewPostgresRevocationStore(pool))\n\t// @praxis:startup",
       "proStack": "go-gin",
       "capability": "jwt-auth"
     },
@@ -117,7 +117,7 @@
       "scope": "root",
       "file": "config/settings/production.py",
       "find": "# @praxis:settings",
-      "replace": "if len(os.getenv(\"JWT_SIGNING_KEY\", \"\")) < 32:  # noqa: F405\n    raise ImproperlyConfigured(\"JWT_SIGNING_KEY must contain at least 32 characters\")\n# @praxis:settings",
+      "replace": "if len(SIMPLE_JWT[\"SIGNING_KEY\"]) < 32:  # noqa: F405\n    raise ImproperlyConfigured(\"JWT_SIGNING_KEY must contain at least 32 characters\")\n# @praxis:settings",
       "proStack": "python-django",
       "capability": "jwt-auth"
     }

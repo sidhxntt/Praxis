@@ -61,7 +61,7 @@
       "scope": "root",
       "file": "internal/httpserver/router.go",
       "find": "\t// @praxis:routes",
-      "replace": "\tregisterSocialRoutes(router)\n\t// @praxis:routes",
+      "replace": "\tif err := registerSocialRoutes(router); err != nil {\n\t\treturn nil, err\n\t}\n\t// @praxis:routes",
       "proStack": "go-gin",
       "capability": "social-auth"
     },
@@ -69,7 +69,7 @@
       "scope": "root",
       "file": "config/settings/production.py",
       "find": "# @praxis:settings",
-      "replace": "_OAUTH_SETTINGS = (\n    \"OAUTH_GITHUB_CLIENT_ID\",\n    \"OAUTH_GITHUB_CLIENT_SECRET\",\n    \"OAUTH_GOOGLE_CLIENT_ID\",\n    \"OAUTH_GOOGLE_CLIENT_SECRET\",\n)\nif not all(os.getenv(name) for name in _OAUTH_SETTINGS):  # noqa: F405\n    raise ImproperlyConfigured(\"OAuth client IDs and secrets must be configured\")\n# @praxis:settings",
+      "replace": "_OAUTH_SETTINGS = (\n    \"OAUTH_GITHUB_CLIENT_ID\",\n    \"OAUTH_GITHUB_CLIENT_SECRET\",\n    \"OAUTH_GOOGLE_CLIENT_ID\",\n    \"OAUTH_GOOGLE_CLIENT_SECRET\",\n)\nif not all(__import__(\"os\").getenv(name) for name in _OAUTH_SETTINGS):\n    raise ImproperlyConfigured(\"OAuth client IDs and secrets must be configured\")\n# @praxis:settings",
       "proStack": "python-django",
       "capability": "social-auth"
     }
