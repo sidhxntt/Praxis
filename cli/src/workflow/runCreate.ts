@@ -33,8 +33,13 @@ import { interactiveReporter, plainReporter, Reporter } from "./reporter";
 import { showWelcome } from "./welcome";
 import { resolveUiStyle } from "../ui/resolveUi";
 import { supportsUiTemplates, UI_STYLES } from "../ui/catalog";
+import { applyAnswers, hasAnswers } from "../cli/answers";
+import { writeJson } from "../cli/output";
+import { createProject, CreateResult, planProject, PlanResult } from "../cli/project";
 
 export interface CreateDependencies {
+  /** Receives the --json document. Defaults to stdout. */
+  write?: (text: string) => void;
   showSplash: (message: string) => Promise<void>;
   resolveConfig: (
     command: CreateCommand,
@@ -65,16 +70,23 @@ export async function runCreate(
 ): Promise<void> {
   const dependencies = { ...defaultCreateDependencies, ...overrides };
   // The frame, splash and spinner are for a person at a terminal. CI, agents,
-  // pipes and --config runs get plain lines without ANSI codes.
-  const framed = context.interactive && command.mode !== "config";
-  const reporter = dependencies.reporter ?? (framed ? interactiveReporter() : plainReporter());
+  // pipes, --config and answer-flag runs get plain lines without ANSI codes.
+  // --json gets nothing but its one document on stdout; notes become warnings.
+  const framed = context.interactive && command.mode !== "config" && command.mode !== "flags" && !command.json;
+  const warnings: string[] = [];
+  const reporter = dependencies.reporter
+    ?? (command.json ? collectingReporter(warnings) : framed ? interactiveReporter() : plainReporter());
   const cwd = path.resolve(dependencies.cwd ?? process.cwd());
-  const session: CreateSession = { interactive: context.interactive, reporter, cwd };
+  const session: CreateSession = { interactive: context.interactive && !command.json, reporter, cwd };
 
   if (framed) await dependencies.showSplash("Welcome to Praxis ⚡️🚀");
   reporter.intro("Praxis Flow composable builder");
   assertDestinationUsable(command, cwd);
   const config = await dependencies.resolveConfig(command, session);
+  if (command.dryRun || command.json) {
+    await reportForAgents(command, config, cwd, reporter, warnings, dependencies.write);
+    return;
+  }
   reporter.start(`Generating ${config.name}`);
   try {
     const destination = await dependencies.generate(config, {
@@ -93,6 +105,67 @@ export async function runCreate(
     );
     throw error;
   }
+}
+
+/** Notes and warnings go into the --json document instead of the terminal. */
+function collectingReporter(warnings: string[]): Reporter {
+  const ignore = () => undefined;
+  return {
+    intro: ignore,
+    start: ignore,
+    stop: ignore,
+    info: (message) => warnings.push(message),
+    warn: (message) => warnings.push(message),
+    error: (message) => warnings.push(message),
+    note: ignore,
+    outro: ignore,
+  };
+}
+
+/** --dry-run and --json: the resolved plan or result, as text or one JSON document. */
+async function reportForAgents(
+  command: CreateCommand,
+  config: PraxisConfig,
+  cwd: string,
+  reporter: Reporter,
+  warnings: string[],
+  write: (text: string) => void = (text) => process.stdout.write(`${text}\n`),
+): Promise<void> {
+  const location = { cwd, outDir: command.outDir };
+  let result: PlanResult | CreateResult;
+  if (command.dryRun) {
+    result = await planProject(config, location);
+  } else {
+    reporter.start(`Generating ${config.name}`);
+    result = await createProject(config, {
+      ...location,
+      childOutput: command.json ? "stderr" : "inherit",
+      onNote: (message) => reporter.info(message),
+    });
+    reporter.stop("Project generated");
+  }
+  if (command.json) {
+    const { warnings: resultWarnings, ...rest } = result;
+    const allWarnings = [...warnings, ...resultWarnings.filter((item) => !warnings.includes(item))];
+    writeJson({ ok: true, dryRun: Boolean(command.dryRun), ...rest, warnings: allWarnings }, write);
+    return;
+  }
+  // A human-readable dry run.
+  for (const warning of result.warnings) reporter.warn(warning);
+  reporter.note(
+    [
+      `Destination: ${result.destination}`,
+      `Modules: ${result.modules.join(", ")}`,
+      `Files (${result.files.length}):`,
+      ...result.files.map((file) => `  ${file}`),
+      ...(result.commands.length
+        ? ["Then runs:", ...result.commands.map((step) => `  ${[step.command, ...step.args].join(" ")}`)]
+        : []),
+    ].join("\n"),
+    "Dry run: nothing was written",
+  );
+  reporter.note(result.nextSteps.join("\n"), "Next steps after a real run");
+  reporter.outro("Dry run complete");
 }
 
 /**
@@ -124,19 +197,36 @@ async function resolveCreateConfig(
     initializeGit: command.initializeGit,
   };
   if (command.mode === "config") {
-    const { config: loaded, notes } = await readConfigFile(command.configPath!);
-    for (const message of notes) session.reporter.warn(message);
-    return validateConfig({
-      ...loaded,
-      ...(command.projectName ? { name: command.projectName } : {}),
-      ...runTime,
+    // Answer flags and the positional name are laid over the file (and any
+    // presets it extends) before validation, so a partial team preset works.
+    const { config: loaded, notes } = await readConfigFile(path.resolve(session.cwd, command.configPath!), undefined, {
+      prepare: (raw) => {
+        const answered = hasAnswers(command.answers) ? applyAnswers(command.answers, raw) : raw;
+        if (command.projectName) return { ...answered, name: command.projectName };
+        if (answered.name === undefined) {
+          throw new Error(
+            `the file sets no "name" (a team preset); give the project a name: praxiflow <project-name> --config ${command.configPath}`,
+          );
+        }
+        return answered;
+      },
     });
+    for (const message of notes) session.reporter.warn(message);
+    return validateConfig({ ...loaded, ...runTime });
   }
 
   let name = await askName(command, session);
-  if (command.mode === "quick") {
-    name = await ensureNameFits(name, nameTargetsFor({ projectType: "fullstack" }), command, session);
-    return { ...quickConfig(name), ...runTime };
+  if (command.mode === "quick" || command.mode === "flags") {
+    // Without flags this is exactly quickConfig; flags override single answers
+    // and every question they leave open keeps the builder's default.
+    const draft = hasAnswers(command.answers)
+      ? validateDraft(applyAnswers(command.answers, { name }))
+      : quickConfig(name);
+    const targets = draft.projectType === "pro-backend"
+      ? nameTargetsFor({ projectType: "pro-backend", pro: draft.pro })
+      : nameTargetsFor({ projectType: draft.projectType });
+    name = await ensureNameFits(name, targets, command, session);
+    return validateConfig({ ...draft, name, ...runTime });
   }
 
   const projectType = await select<ProjectType | "pro-backend">("Project type", [
@@ -336,6 +426,15 @@ async function resolveProAnswers(
     installDependencies,
     initializeGit,
   });
+}
+
+/**
+ * Validates a configuration built from answer flags. The name was already
+ * checked for the directory; per-target name rules are checked (and, in a
+ * terminal, re-asked) by ensureNameFits afterwards, so they are skipped here.
+ */
+function validateDraft(raw: Record<string, unknown>): PraxisConfig {
+  return validateConfig({ ...raw, name: "praxis-name-check" });
 }
 
 /**

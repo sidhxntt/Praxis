@@ -23,19 +23,31 @@ export function praxisVersion(): string {
 }
 
 /**
- * The intent record written to praxis.config.json: the current schema
- * version, the Praxis version that wrote it, and no run-time flags.
+ * Where the JSON Schema for a record written by `version` is published. The
+ * file ships in the npm package (schema/praxis.config.schema.json), so the URL
+ * is pinned to the version that wrote the record; `praxiflow schema` prints
+ * the same document offline.
+ */
+export function configSchemaUrl(version: string = praxisVersion()): string {
+  return `https://unpkg.com/praxiflow@${version}/schema/praxis.config.schema.json`;
+}
+
+/**
+ * The intent record written to praxis.config.json: a "$schema" reference for
+ * editors and agents, the current schema version, the Praxis version that
+ * wrote it, and no run-time flags.
  */
 export function toConfigRecord(
   config: PraxisConfig,
   version: string = praxisVersion(),
 ): Record<string, unknown> {
   const record: Record<string, unknown> = {
+    $schema: configSchemaUrl(version),
     schemaVersion: CURRENT_SCHEMA_VERSION,
     praxisVersion: version,
   };
   for (const [key, value] of Object.entries(config)) {
-    if (key === "schemaVersion" || key === "praxisVersion") continue;
+    if (key === "$schema" || key === "schemaVersion" || key === "praxisVersion") continue;
     if ((RUN_TIME_KEYS as readonly string[]).includes(key)) continue;
     if (value === undefined) continue;
     record[key] = value;

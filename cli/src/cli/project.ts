@@ -1,0 +1,256 @@
+import { spawn } from "node:child_process";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { composeProject } from "../composer/compose";
+import { completePartialConfig } from "../config/load";
+import { resolvePresetObject } from "../config/preset";
+import { toConfigRecord, praxisVersion } from "../config/record";
+import { resolveModules } from "../config/resolver";
+import { PraxisConfig, validateConfig } from "../config/schema";
+import { findExecutable, findGitRoot, TOOL_HINTS } from "../generator/environment";
+import { generateProject, installCommand, resolveDestination } from "../generator/generate";
+import { flowSteps } from "../workflow/runCreate";
+import { proNextSteps } from "../workflow/proNextSteps";
+import { AnswerFlags, applyAnswers, hasAnswers } from "./answers";
+
+/**
+ * The programmatic surface behind --json, --dry-run and the MCP server:
+ * validate a configuration, report what it would write, and create it.
+ */
+
+export interface PrepareOptions {
+  /** Overrides the configuration's name. */
+  name?: string;
+  answers?: AnswerFlags;
+  /** Where relative "extends" paths resolve. */
+  baseDirectory?: string;
+}
+
+export interface PreparedConfig {
+  config: PraxisConfig;
+  modules: string[];
+}
+
+/**
+ * Turns an in-memory configuration (possibly a partial preset with "extends",
+ * possibly empty when answers carry everything) into a validated config and
+ * its module list. Throws the validator's error, which lists valid values.
+ */
+export async function prepareConfig(
+  input: unknown,
+  options: PrepareOptions = {},
+): Promise<PreparedConfig> {
+  const { config: resolved } = await resolvePresetObject(
+    input ?? {},
+    options.baseDirectory ?? process.cwd(),
+  );
+  let raw = resolved;
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    if (hasAnswers(options.answers)) raw = applyAnswers(options.answers, raw);
+    if (options.name !== undefined) raw = { ...raw, name: options.name };
+    raw = completePartialConfig(raw);
+    if (raw.name === undefined) {
+      throw new Error("name is required: give the project a name");
+    }
+  }
+  const config = validateConfig(raw);
+  return { config, modules: resolveModules(config) };
+}
+
+export interface PlannedCommand {
+  command: string;
+  args: string[];
+  purpose: string;
+}
+
+export interface PlanResult {
+  destination: string;
+  projectName: string;
+  config: Record<string, unknown>;
+  modules: string[];
+  /** Every file the project would contain, relative to the destination, sorted. */
+  files: string[];
+  /** Commands Praxis would run after writing the files. */
+  commands: PlannedCommand[];
+  nextSteps: string[];
+  warnings: string[];
+}
+
+export interface CreateResult extends PlanResult {
+  /** Commands Praxis ran after writing the files. */
+  commandsRun: PlannedCommand[];
+}
+
+export interface LocationOptions {
+  cwd?: string;
+  outDir?: string;
+  templatesRoot?: string;
+}
+
+function templatesRootFor(options: LocationOptions): string {
+  return options.templatesRoot ?? path.resolve(__dirname, "../../templates");
+}
+
+function postCommands(config: PraxisConfig, destination: string, warnings: string[]): PlannedCommand[] {
+  const commands: PlannedCommand[] = [];
+  if (config.installDependencies ?? true) {
+    const { command, args, purpose } = installCommand(config);
+    commands.push({ command, args, purpose });
+  }
+  if (config.initializeGit ?? true) {
+    const repository = findGitRoot(path.dirname(destination));
+    if (repository) {
+      warnings.push(`git init would be skipped: ${destination} is inside the Git repository at ${repository}.`);
+    } else {
+      commands.push({ command: "git", args: ["init"], purpose: "to initialize the Git repository" });
+    }
+  }
+  return commands;
+}
+
+/** Lists files under `root`, relative and sorted, skipping what installs and Git add. */
+export async function listFiles(root: string): Promise<string[]> {
+  const skip = new Set(["node_modules", ".git", ".venv", "__pycache__", ".pdm-build"]);
+  const files: string[] = [];
+  const walk = async (directory: string, prefix: string): Promise<void> => {
+    const entries = await readdir(directory, { withFileTypes: true });
+    for (const entry of entries) {
+      if (skip.has(entry.name)) continue;
+      const relative = prefix ? `${prefix}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) await walk(path.join(directory, entry.name), relative);
+      else files.push(relative);
+    }
+  };
+  await walk(root, "");
+  return files.sort();
+}
+
+/** The steps a person runs after generation, relative to `cwd`. */
+export function nextStepsFor(config: PraxisConfig, destination: string, cwd: string): string[] {
+  const relative = path.relative(cwd, destination) || ".";
+  const steps = [`cd ${relative}`];
+  if (config.projectType === "pro-backend") return [...steps, ...proNextSteps(config)];
+  return [...steps, ...flowSteps(config, destination)];
+}
+
+/**
+ * Resolves everything a real run would and writes nothing at the destination.
+ * The project is composed in a private temporary folder, listed and removed,
+ * so the file list is exactly what a real run writes.
+ */
+export async function planProject(
+  config: PraxisConfig,
+  options: LocationOptions = {},
+): Promise<PlanResult> {
+  const cwd = path.resolve(options.cwd ?? process.cwd());
+  const validated = validateConfig(config);
+  const destination = resolveDestination(validated, cwd, options.outDir);
+  const modules = resolveModules(validated);
+  const warnings: string[] = [];
+  const commands = postCommands(validated, destination, warnings);
+  for (const step of commands) {
+    if (!findExecutable(step.command)) {
+      warnings.push(
+        `${step.command} is not on PATH; a real run would stop before writing anything (${TOOL_HINTS[step.command] ?? "install it"}), unless ${step.command === "git" ? "--no-git" : "--no-install"} is passed.`,
+      );
+    }
+  }
+  const scratch = await mkdtemp(path.join(os.tmpdir(), "praxis-dry-run-"));
+  try {
+    const target = path.join(scratch, path.basename(destination));
+    await composeProject(validated, modules, {
+      templatesRoot: templatesRootFor(options),
+      destination: target,
+    });
+    const files = await listFiles(target);
+    // Exactly what the real run would see when computing next steps.
+    const nextSteps = nextStepsFor(validated, target, cwd).map((step, index) =>
+      index === 0 ? `cd ${path.relative(cwd, destination) || "."}` : step,
+    );
+    return {
+      destination,
+      projectName: validated.name,
+      config: toConfigRecord(validated),
+      modules,
+      files,
+      commands,
+      nextSteps,
+      warnings,
+    };
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
+}
+
+export interface CreateOptions extends LocationOptions {
+  /**
+   * Where install and git output goes. "inherit" shows it in the terminal;
+   * "stderr" keeps stdout clean for JSON and for the MCP protocol.
+   */
+  childOutput?: "inherit" | "stderr";
+  onNote?: (message: string) => void;
+}
+
+/** Creates the project and reports what was written. */
+export async function createProject(
+  config: PraxisConfig,
+  options: CreateOptions = {},
+): Promise<CreateResult> {
+  const cwd = path.resolve(options.cwd ?? process.cwd());
+  const validated = validateConfig(config);
+  const warnings: string[] = [];
+  const commandsRun: PlannedCommand[] = [];
+  let files: string[] | undefined;
+  const destinationGuess = resolveDestination(validated, cwd, options.outDir);
+  const planned = postCommands(validated, destinationGuess, []);
+  const destination = await generateProject(validated, {
+    cwd,
+    outDir: options.outDir,
+    templatesRoot: options.templatesRoot,
+    onNote: (message) => {
+      warnings.push(message);
+      options.onNote?.(message);
+    },
+    findExecutable: (name) => findExecutable(name),
+    runCommand: async (command, args, directory) => {
+      // List the files Praxis wrote before installs add their own.
+      files ??= await listFiles(directory);
+      await runChild(command, args, directory, options.childOutput ?? "inherit");
+      const step = planned.find((item) => item.command === command);
+      commandsRun.push({ command, args, purpose: step?.purpose ?? "" });
+    },
+  });
+  files ??= await listFiles(destination);
+  return {
+    destination,
+    projectName: validated.name,
+    config: toConfigRecord(validated, praxisVersion()),
+    modules: resolveModules(validated),
+    files,
+    commands: planned,
+    commandsRun,
+    nextSteps: nextStepsFor(validated, destination, cwd),
+    warnings,
+  };
+}
+
+function runChild(
+  command: string,
+  args: string[],
+  cwd: string,
+  output: "inherit" | "stderr",
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, {
+      cwd,
+      // fd 2 for the child's stdout keeps our stdout for JSON or MCP messages.
+      stdio: output === "inherit" ? "inherit" : ["ignore", 2, 2],
+    });
+    child.once("error", reject);
+    child.once("close", (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`${command} exited with code ${code}`));
+    });
+  });
+}
