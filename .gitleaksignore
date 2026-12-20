@@ -1,0 +1,8 @@
+# Findings reviewed and accepted as false positives. One gitleaks fingerprint per
+# line: <commit>:<file>:<rule>:<line> for history scans, <file>:<rule>:<line>
+# for a scan of the working tree (--no-git).
+
+# docs/praxis-pro.md: generic-api-key matched the prose "replicas/zone
+# spread/PodDisruptionBudget" (Kubernetes high availability), not a secret.
+# The line was reworded later, so only this historical commit matches.
+fb49ee75f10fa4b067a776e680b21090e09e1ec5:docs/praxis-pro.md:generic-api-key:75
