@@ -16,7 +16,7 @@
  * the planes. Point at the trailer thumbnail and it plays. "Play film" draws
  * the cinema bars in for a moment, then gives the page back.
  *
- * One file, React only. The typeface comes from Google Fonts (loaded in the CSS).
+ * One file, React only. The typeface is self-hosted: the CSS loads it from /fonts/.
  *
  *   <Nocturne />
  *   <Nocturne accent="#9fd4ff" pace={6} onPlay={(title) => player.open(title)} />
@@ -30,7 +30,7 @@
  *   sisters  film 1's foreground, a transparent cut-out    "/design/websites/nocturne/sisters.webp"
  *   tide     picture of film 2                             "/design/websites/nocturne/tide.webp"
  *   north    picture of film 3                             "/design/websites/nocturne/north.webp"
- *   sound    a tiny synthesized click on the keys          true
+ *   sound    a tiny synthesized click on the keys          false
  *   onPlay   called with the film's title on "Play film"
  *
  * Fills its container's width; height is var(--design-h, 100svh), never under
@@ -42,7 +42,7 @@
  * Reduced motion: one finished, still frame; Previous / Next swap the film at once.
  * Keyboard: every control is a real button; Left / Right arrows change the
  * film while focus is inside the page.
- * Sound: silent until the visitor interacts, when `sound` is false, and when
+ * Sound: off unless `sound` is set; then silent until the visitor interacts and
  * <html data-cd-mute="1">. The AudioContext is created on the first sound.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -160,7 +160,7 @@ function Letters({ text }) {
         </span>))}
     </>);
 }
-export default function Nocturne({ brand = "Nocturne", accent = "#ffb561", pace = 4.5, haze = 0.6, salt = "/design/websites/nocturne/salt.webp", sisters = "/design/websites/nocturne/sisters.webp", tide = "/design/websites/nocturne/tide.webp", north = "/design/websites/nocturne/north.webp", sound = true, onPlay, }) {
+export default function Nocturne({ brand = "Nocturne", accent = "#ffb561", pace = 4.5, haze = 0.6, salt = "/design/websites/nocturne/salt.webp", sisters = "/design/websites/nocturne/sisters.webp", tide = "/design/websites/nocturne/tide.webp", north = "/design/websites/nocturne/north.webp", sound = false, onPlay, }) {
     const root = useRef(null);
     const bar = useRef(null);
     const rateRef = useRef(null);
@@ -526,7 +526,8 @@ export default function Nocturne({ brand = "Nocturne", accent = "#ffb561", pace 
     </div>);
 }
 const css = `
-@import url("https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600&display=swap");
+@font-face{font-family:"Hanken Grotesk";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/hanken-grotesk/hanken-grotesk-latin-wght-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Hanken Grotesk";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/hanken-grotesk/hanken-grotesk-latin-ext-wght-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 
 .nct-root {
   --nct-accent: #ffb561;

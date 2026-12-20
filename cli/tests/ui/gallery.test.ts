@@ -88,7 +88,8 @@ describe("loopback UI gallery", () => {
     const page = await fetch(`${session.url}live/ora/`);
     expect(page.status).toBe(200);
     expect(await page.text()).toContain("Ora live");
-    expect(page.headers.get("content-security-policy")).toContain("https://fonts.googleapis.com");
+    expect(page.headers.get("content-security-policy")).toContain("font-src 'self' data:;");
+    expect(page.headers.get("content-security-policy")).not.toMatch(/googleapis|gstatic/);
     expect(page.headers.get("content-security-policy")).toContain("frame-ancestors 'self'");
     expect((await fetch(session.url)).headers.get("content-security-policy")).not.toContain("googleapis");
     expect(await (await fetch(`${session.url}live/assets/ora-abc.js`)).text()).toBe("void 1;");

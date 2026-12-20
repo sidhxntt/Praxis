@@ -16,7 +16,7 @@
  * under the grid, so the survey sits above the land. The alert's button plans
  * the fix and shows it done.
  *
- * One file, React only. The typefaces come from Google Fonts (loaded in the CSS).
+ * One file, React only. The typefaces are self-hosted: the CSS loads them from /fonts/.
  *
  *   <Furrow />
  *   <Furrow accent="#9be7ff" pace={8} onCta={() => openDemo()} />
@@ -32,7 +32,7 @@
  *   zones      the six zones (name, readings, sensor place) built in
  *   autoplay   the sweep runs by itself                     true
  *   sound      a tick when you read a sensor, two notes
- *              when a fix is planned                        true
+ *              when a fix is planned                        false
  *   onCta      called when the primary button is pressed
  *   onPlan     called with the zone's name when a fix is planned
  *
@@ -47,7 +47,7 @@
  * the sensors and the sweep; plus and minus zoom the photograph.
  * Reduced motion: no sweep and no drift; one finished frame with a zone read.
  * Pointing and pressing still work, without travel.
- * Sound: silent until the visitor interacts, when `sound` is false, and when
+ * Sound: off unless `sound` is set; then silent until the visitor interacts and
  * <html data-cd-mute="1">. The sweep itself never makes a sound.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -123,7 +123,7 @@ const place = (z) => ({
     "--frw-ml": `clamp(22px, calc(${z.mx}% - 99px), calc(100% - 220px))`,
     "--frw-mt": z.my < 27 ? `calc(${z.my}% + 18px)` : `calc(${z.my}% - 150px)`,
 });
-export default function Furrow({ brand = "Furrow", headline = "Know every field\nbefore you walk it.", line = "Furrow reads your drones, probes and satellites before breakfast and names the zone that needs you today.", cta = "See your farm", photo = "/design/websites/furrow/fields.webp", accent = "#e4f36a", pace = 10, zones = ZONES, autoplay = true, sound = true, onCta, onPlan, }) {
+export default function Furrow({ brand = "Furrow", headline = "Know every field\nbefore you walk it.", line = "Furrow reads your drones, probes and satellites before breakfast and names the zone that needs you today.", cta = "See your farm", photo = "/design/websites/furrow/fields.webp", accent = "#e4f36a", pace = 10, zones = ZONES, autoplay = true, sound = false, onCta, onPlan, }) {
     const root = useRef(null);
     const frame = useRef(null);
     const polyNow = useRef(null);
@@ -495,7 +495,10 @@ export default function Furrow({ brand = "Furrow", headline = "Know every field\
     </div>);
 }
 const css = `
-@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap');
+@font-face{font-family:"Geist";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/geist/geist-latin-wght-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Geist";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/geist/geist-latin-ext-wght-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Geist Mono";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/geist-mono/geist-mono-latin-wght-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Geist Mono";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/geist-mono/geist-mono-latin-ext-wght-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 .frw-root {
   --frw-accent: #e4f36a;
   --frw-olive: #2f3a1c;

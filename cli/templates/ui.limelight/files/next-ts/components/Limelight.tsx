@@ -20,7 +20,7 @@
  * the word, the person, the copy and cards) part slowly in parallax on their
  * own and more under the pointer. The numbers count up once and hold.
  *
- * One file, React only. The typefaces come from Google Fonts (loaded in the CSS).
+ * One file, React only. The typefaces are self-hosted: the CSS loads them from /fonts/.
  *
  *   <Limelight />
  *   <Limelight word="NOTICED" tone="#fb8b1e" light={1.3} />
@@ -33,7 +33,7 @@
  *   light     the size of the light, 1 = normal          1
  *   portrait  the person, a transparent cut-out          "/design/websites/limelight/portrait.webp"
  *   faces     three square avatars side by side          "/design/websites/limelight/faces.webp"
- *   sound     a tiny synthesized pop on the flash        true
+ *   sound     a tiny synthesized pop on the flash        false
  *   onCta     called when the nav button is pressed
  *
  * Fills its container's width; height is var(--design-h, 100svh), never under
@@ -46,7 +46,7 @@
  * resting on her eyes.
  * Keyboard: the hidden "Move the light" button (first Tab stop after the nav)
  * moves the light with the arrow keys; Enter or Space fires the flash.
- * Sound: silent until the visitor interacts, when `sound` is false, and when
+ * Sound: off unless `sound` is set; then silent until the visitor interacts and
  * <html data-cd-mute="1">. The AudioContext is created on the first sound.
  */
 
@@ -304,7 +304,7 @@ export default function Limelight({
   light = 1,
   portrait = "/design/websites/limelight/portrait.webp",
   faces = "/design/websites/limelight/faces.webp",
-  sound = true,
+  sound = false,
   onCta,
 }: Props) {
   const root = useRef<HTMLDivElement>(null);
@@ -831,7 +831,8 @@ export default function Limelight({
   );
 }
 
-const css = `@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&display=swap');
+const css = `@font-face{font-family:"Archivo";font-style:normal;font-weight:100 900;font-stretch:62% 125%;font-display:swap;src:url("/fonts/archivo/archivo-latin-wdth-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Archivo";font-style:normal;font-weight:100 900;font-stretch:62% 125%;font-display:swap;src:url("/fonts/archivo/archivo-latin-ext-wdth-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 .lml-root{container-type:inline-size;width:100%;height:var(--design-h,100svh);min-height:640px;position:relative;overflow:hidden;isolation:isolate;
   background:var(--lml-tone,#f6b90c);color:#fff;font-family:Archivo,ui-sans-serif,system-ui,-apple-system,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;touch-action:pan-y}
 .lml-root *{box-sizing:border-box}

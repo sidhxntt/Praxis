@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 // Builds the gallery's live previews: one small page per UI template at
 // templates/ui.catalog/gallery/live/<id>/index.html that renders the hero
-// exactly as a generated project ships it (the vite-ts component, unchanged),
+// exactly as a generated project ships it (the vite-ts component, unchanged but
+// for its font URLs, see below),
 // with React shared between them in live/assets/. The CLI's gallery server
 // serves these pages in the preview dialog, and the pictures straight from
-// each template's public/ folder.
+// each template's public/ folder. The hero's self-hosted fonts (public/fonts/)
+// are inlined into its preview as data: URLs, so a preview never asks any
+// server, local or remote, for a font.
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,9 +25,11 @@ export async function buildLivePreviews({ base = "/live/", outDir = galleryLive 
   const input = {};
   for (const id of ids) {
     const template = JSON.parse(await readFile(path.join(templatesRoot, `ui.${id}`, "template.json"), "utf8"));
-    const component = path.join(templatesRoot, `ui.${id}`, "files", "vite-ts", "src", "components", `${template.component}.tsx`);
+    const source = path.join(templatesRoot, `ui.${id}`, "files", "vite-ts", "src", "components", `${template.component}.tsx`);
     const dir = path.join(workRoot, id);
     await mkdir(dir, { recursive: true });
+    const component = path.join(dir, `${template.component}.tsx`);
+    await writeFile(component, await inlineFonts(await readFile(source, "utf8"), path.join(templatesRoot, `ui.${id}`, "files", "shared", "public")));
     await writeFile(path.join(dir, "index.html"), `<!doctype html>
 <html lang="en">
 <head>
@@ -68,6 +73,17 @@ createRoot(document.getElementById("root")!).render(
   });
   await rm(workRoot, { recursive: true, force: true });
   return ids;
+}
+
+/** Replaces every url("/fonts/…woff2") with the font itself as a data: URL. */
+export async function inlineFonts(source, publicRoot) {
+  const urls = [...new Set([...source.matchAll(/url\("(\/fonts\/[a-z0-9-]+\/[a-z0-9-]+\.woff2)"\)/g)].map((match) => match[1]))];
+  let result = source;
+  for (const url of urls) {
+    const bytes = await readFile(path.join(publicRoot, url));
+    result = result.split(`url("${url}")`).join(`url("data:font/woff2;base64,${bytes.toString("base64")}")`);
+  }
+  return result;
 }
 
 async function discoverStyles() {

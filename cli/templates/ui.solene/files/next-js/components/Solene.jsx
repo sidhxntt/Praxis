@@ -17,7 +17,7 @@
  * roll along the middle one, a spark sits where they touch, and a small white
  * moon goes round. Touch the water and a ring starts under your finger.
  *
- * One file, React only. The typeface comes from Google Fonts (loaded in the CSS).
+ * One file, React only. The typeface is self-hosted: the CSS loads it from /fonts/.
  *
  *   <Solene />
  *   <Solene word="thermes" light="#ffd9c7" pace={2.2} onCta={() => openBooking()} />
@@ -34,7 +34,7 @@
  *   light      the colour of the light on the water            "#ffe7b8"
  *   pace       seconds between two rings                       1.6
  *   autoplay   now and then a drop falls somewhere else        true
- *   sound      a small drop when you touch the water           true
+ *   sound      a small drop when you touch the water           false
  *   onCta      called when the button is pressed
  *
  * Fills its container's width; height is var(--design-h, 100svh), never under
@@ -46,7 +46,7 @@
  * Keyboard: the nav words, the badge and the button are buttons (Tab, Enter).
  * Reduced motion: one finished frame, three rings standing on the water, no
  * loops; a touch still leaves a ring, without travel.
- * Sound: silent until the visitor interacts, when `sound` is false, and when
+ * Sound: off unless `sound` is set; then silent until the visitor interacts and
  * <html data-cd-mute="1">. The room itself never makes a sound.
  *
  * The photograph is 3:2 and the drawing is placed on it in percent (the
@@ -150,7 +150,7 @@ function useDrop(on) {
         }
     }, [on]);
 }
-export default function Solene({ mark = "SØ", word = "solène", statement = "Warm water, slow light,\nand nowhere to be.\nThree hours that give you\nthe week back.", cta = "Book a bath", nav = ["Baths", "Rituals", "The house", "Visit"], water = "36°", hours = ["Open daily, 7 to 23", "Rue des Sources 14"], photo = "/design/websites/solene/bath.webp", light = "#ffe7b8", pace = 1.6, autoplay = true, sound = true, onCta, }) {
+export default function Solene({ mark = "SØ", word = "solène", statement = "Warm water, slow light,\nand nowhere to be.\nThree hours that give you\nthe week back.", cta = "Book a bath", nav = ["Baths", "Rituals", "The house", "Visit"], water = "36°", hours = ["Open daily, 7 to 23", "Rue des Sources 14"], photo = "/design/websites/solene/bath.webp", light = "#ffe7b8", pace = 1.6, autoplay = true, sound = false, onCta, }) {
     const root = useRef(null);
     const frame = useRef(null);
     const scene = useRef(null);
@@ -523,7 +523,8 @@ export default function Solene({ mark = "SØ", word = "solène", statement = "Wa
     </section>);
 }
 const CSS = `
-@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@100..500&display=swap");
+@font-face{font-family:"Outfit";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/outfit/outfit-latin-wght-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Outfit";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/outfit/outfit-latin-ext-wght-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 @property --sln-a { syntax: "<angle>"; inherits: false; initial-value: 360deg; }
 
 .sln-root {

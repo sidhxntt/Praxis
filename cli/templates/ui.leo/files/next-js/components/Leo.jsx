@@ -18,7 +18,7 @@
  * bring it to the top (a soft shutter click).
  *
  * One file, React only. The typeface (Archivo, variable width) and the mono
- * (JetBrains Mono) come from Google Fonts, loaded in the CSS.
+ * (JetBrains Mono) are self-hosted: the CSS loads them from /fonts/.
  *
  *   <Leo />
  *   <Leo ink="#1f3fd6" name="Leo" />
@@ -34,7 +34,7 @@
  *   heads     sprite of the head-turn frames, left→right "/design/websites/leo/heads.webp"
  *   prints    sprite of four prints, 2 × 2               "/design/websites/leo/prints.webp"
  *   roll      the roll number on the counter             214
- *   sound     tiny synthesized sounds on interaction     true
+ *   sound     tiny synthesized sounds on interaction     false
  *   onCta     called when the main button is pressed
  *
  * Fills its container's width; height is var(--design-h, 100svh), never under
@@ -44,7 +44,7 @@
  * Keyboard: Leo is focusable, left/right arrows turn his head; each print is a
  * button (Enter/Space brings it to the top). Reduced motion: no entrance, no
  * drift, no shuffle, he looks at the camera (and still turns to the arrows).
- * Sound: silent until the visitor interacts, when `sound` is false, and when
+ * Sound: off unless `sound` is set; then silent until the visitor interacts and
  * <html data-cd-mute="1">. The AudioContext is created on the first sound.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -79,7 +79,7 @@ const SHUFFLE_EVERY = 3.2; // seconds between shuffles
 const SHUFFLE_TIME = 1.15; // seconds a shuffle takes
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-export default function Leo({ ink = "#e8321e", ground = "#f2f1ee", name = "Leo", fullName = "Leo Marchetti", line = "I shoot people and places on 35 mm film. Ten years, forty countries, one camera.", cta = "Commission", body = "/design/websites/leo/body.webp", heads = "/design/websites/leo/heads.webp", prints = "/design/websites/leo/prints.webp", roll = 214, sound = true, onCta, }) {
+export default function Leo({ ink = "#e8321e", ground = "#f2f1ee", name = "Leo", fullName = "Leo Marchetti", line = "I shoot people and places on 35 mm film. Ten years, forty countries, one camera.", cta = "Commission", body = "/design/websites/leo/body.webp", heads = "/design/websites/leo/heads.webp", prints = "/design/websites/leo/prints.webp", roll = 214, sound = false, onCta, }) {
     const root = useRef(null);
     const typeRef = useRef(null);
     const manRef = useRef(null);
@@ -528,7 +528,12 @@ export default function Leo({ ink = "#e8321e", ground = "#f2f1ee", name = "Leo",
     </section>);
 }
 const css = `
-@import url("https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap");
+@font-face{font-family:"Archivo";font-style:normal;font-weight:100 900;font-stretch:62% 125%;font-display:swap;src:url("/fonts/archivo/archivo-latin-wdth-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Archivo";font-style:normal;font-weight:100 900;font-stretch:62% 125%;font-display:swap;src:url("/fonts/archivo/archivo-latin-ext-wdth-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"Inter Tight";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/inter-tight/inter-tight-latin-wght-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"Inter Tight";font-style:normal;font-weight:100 900;font-display:swap;src:url("/fonts/inter-tight/inter-tight-latin-ext-wght-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 800;font-display:swap;src:url("/fonts/jetbrains-mono/jetbrains-mono-latin-wght-normal.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 800;font-display:swap;src:url("/fonts/jetbrains-mono/jetbrains-mono-latin-ext-wght-normal.woff2") format("woff2");unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
 
 .leo-root {
   container-type: inline-size;

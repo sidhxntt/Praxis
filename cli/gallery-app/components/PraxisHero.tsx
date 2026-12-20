@@ -74,8 +74,6 @@ type Props = {
   /** With onAlt, the second button calls it and reads altLabel instead of copying the command. */
   altLabel?: string;
   onAlt?: () => void;
-  /** false: don't load the typefaces from Google (supply "Inter Tight" and "Instrument Serif" yourself). */
-  fonts?: boolean;
   /** URL of the film-grain texture (defaults to an inline SVG). */
   grain?: string;
   /** false: skip WebGL on software renderers (no GPU) and show the CSS version instead. */
@@ -326,7 +324,6 @@ export default function PraxisHero({
   demo = true,
   altLabel,
   onAlt,
-  fonts = true,
   grain = GRAIN,
   softwareGL = true,
   ball = true,
@@ -695,7 +692,7 @@ export default function PraxisHero({
       id="home"
       aria-label={brand}
     >
-      <style>{fonts ? FONTS + css : css}</style>
+      <style>{css}</style>
       {ball && <canvas ref={cvRef} className="pxh-gl" aria-hidden="true" />}
       <div className="pxh-grain" aria-hidden="true" />
 
@@ -768,9 +765,6 @@ export default function PraxisHero({
     </section>
   );
 }
-
-const FONTS = `@import url("https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Instrument+Serif:ital@1&display=swap");
-`;
 
 const css = `
 

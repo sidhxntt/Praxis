@@ -233,9 +233,9 @@ async function readJsonBody(request: IncomingMessage): Promise<unknown> {
 }
 
 const GALLERY_CSP = "default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'";
-// The live previews render each hero exactly as it ships, including the Google
-// Fonts its CSS imports; nothing else may leave the machine.
-const LIVE_CSP = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; frame-ancestors 'self'";
+// The live previews render each hero exactly as it ships; its self-hosted fonts
+// are inlined as data: URLs, so nothing may leave the machine.
+const LIVE_CSP = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; connect-src 'self'; frame-ancestors 'self'";
 const PICTURE_TYPES = {
   webp: "image/webp",
   png: "image/png",

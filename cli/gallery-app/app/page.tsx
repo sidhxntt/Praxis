@@ -175,7 +175,6 @@ export default function GalleryPage() {
       stat={[styles.length ? String(styles.length) : "", "animated heroes · fully offline"]}
       meta="Next.js · Vite (React)"
       grain={grain.src}
-      fonts={false}
       sound={false}
       ball={false}
     />
