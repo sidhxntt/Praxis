@@ -86,7 +86,13 @@ fsp.rename = async (from, to) => {
     const staged = readdirSync(cwd);
     expect(staged.some((entry) => entry.startsWith(".spin-app.praxis-"))).toBe(true);
     session.write(KEYS.ctrlC);
-    const code = await session.exited;
+    const code = await Promise.race([
+      session.exited,
+      new Promise<never>((_, reject) => setTimeout(() => {
+        session.kill();
+        reject(new Error(`The CLI did not exit within 20s of Ctrl-C. Folder: ${JSON.stringify(readdirSync(cwd))}. Output:\n${session.output().slice(-2000)}`));
+      }, 20_000)),
+    ]);
     expect(code).toBe(130);
     expect(readdirSync(cwd)).toEqual([]);
   }, 60_000);
