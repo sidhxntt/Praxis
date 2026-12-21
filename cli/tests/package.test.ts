@@ -95,7 +95,8 @@ describe("published package contents", () => {
   // change fit.
   const PACKED_BUDGET = 13_500_000;
   const UNPACKED_BUDGET = 19_000_000;
-  const ENTRY_BUDGET = 1_050;
+  // 1_050 before serverless.convex (2.0) added its template files.
+  const ENTRY_BUDGET = 1_100;
 
   it("stays inside the package size budget", async () => {
     const report = await packReport();

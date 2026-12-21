@@ -35,7 +35,12 @@ describe("runtime verification targets", () => {
   const templates = path.resolve("templates");
 
   it("cover every Flow module at least once", async () => {
-    const flowModuleIds = (await readdir(templates)).filter((id) => !id.startsWith("ui.") && !id.startsWith("pro."));
+    // Serverless platforms are checked by their own runtime step until the
+    // harness gains serverless targets: serverless.convex pushes to a local
+    // Convex backend and calls /health (scripts/local-backend-check.sh, run
+    // by the generated CI).
+    const flowModuleIds = (await readdir(templates))
+      .filter((id) => !id.startsWith("ui.") && !id.startsWith("pro.") && !id.startsWith("serverless."));
     const covered = new Set((ALL_TARGETS as Target[]).filter((target) => target.kind === "flow").flatMap((target) => flowModules(target.config)));
     expect(flowModuleIds.filter((id) => !covered.has(id))).toEqual([]);
   });

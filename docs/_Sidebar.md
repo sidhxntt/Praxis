@@ -34,6 +34,7 @@
 - [[Docker Compose|Compose-Architecture]]
 - [[Kubernetes|Kubernetes-Architecture]]
 - [[Terraform clouds|Terraform-Architecture]]
+- [[Serverless (Convex, Supabase)|Serverless-Architecture]]
 - [[Extension guide|Extending-Generated-Projects]]
 - [[Backend comparison|Generated-Backends]]
 
