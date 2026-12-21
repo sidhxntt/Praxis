@@ -4,12 +4,14 @@
 // Railway no longer accepts railway.json for new services, so this file
 // replaces it. Variables set to preserve() keep the value you enter in the
 // Railway dashboard; set them there before the first deploy.
+// Railpack installs with the committed lockfile and the package manager
+// release that package.json pins ({{packageManagerSpec}}).
 import { defineRailway, preserve, project, service } from "railway/iac";
 
 export default defineRailway(() => {
   const backend = service("{{projectName}}-backend", {
-    build: "{{packageManager}} run build",
-    start: "{{packageManager}} run start",
+    build: "{{backendRun}} build",
+    start: "{{backendRun}} start",
     healthcheck: "/health",
     env: {
       // @praxis:railway-variables

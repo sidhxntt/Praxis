@@ -207,7 +207,7 @@ interface CheckRule {
 const by = (pattern: RegExp) => (step: CiStep) => pattern.test(step.run ?? step.uses ?? "");
 
 /** Steps that only prepare the runner; they enforce nothing. */
-const SETUP_STEP = /(actions\/checkout|actions\/setup-|setup-pdm|setup-bun|corepack enable|^(npm|pnpm|yarn|bun) install$|^pdm install$|^go mod download$)/;
+const SETUP_STEP = /(actions\/checkout|actions\/setup-|setup-pdm|setup-bun|corepack enable|^npm install --global "?npm@|^(npm|pnpm|yarn|bun) install$|^pdm install$|^go mod download$)/;
 
 const CHECK_RULES: CheckRule[] = [
   { match: by(/gitleaks/), enforces: () => "No secrets anywhere in the Git history (gitleaks)" },

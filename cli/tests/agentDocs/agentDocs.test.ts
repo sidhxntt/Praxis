@@ -261,7 +261,7 @@ describe.each(Object.keys(CASES))("agent files for %s", (label) => {
     const enforced = section(agents, "Rules enforced by CI");
     expect(enforced).toContain("`.github/workflows/ci.yml`");
     for (const step of steps) {
-      if (!step.run || step.run.includes("\n") || /install$|corepack enable|^go mod download$/.test(step.run)) continue;
+      if (!step.run || step.run.includes("\n") || /install$|corepack enable|^npm install --global "?npm@|^go mod download$/.test(step.run)) continue;
       const shown = step.run.replace(/\s*\|\|\s*\{\s*echo "::error[\s\S]*$/, "").replace(/\|/g, "\\|");
       expect(enforced, step.run).toContain(shown);
     }

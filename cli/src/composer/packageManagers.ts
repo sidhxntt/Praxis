@@ -1,6 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { PackageManager, PraxisConfig } from "../config/schema";
+import { LegacyPraxisConfig, PackageManager, PraxisConfig } from "../config/schema";
 import { PackageContribution } from "./manifest";
 
 /**
@@ -176,6 +176,157 @@ async function writePnpmWorkspace(root: string, policy: InstallPolicy): Promise<
   await writeFile(workspacePath, `${prefix}${lines.join("\n")}\n`);
 }
 
+/**
+ * The release each package manager is pinned to when Praxis cannot read the
+ * installed one (it is not on PATH, or reports a version Praxis does not
+ * support). This is the only place these defaults live.
+ */
+export const DEFAULT_PACKAGE_MANAGER_VERSIONS: Readonly<Record<PackageManager, string>> = {
+  npm: "11.17.0",
+  pnpm: "12.29.0",
+  yarn: "1.22.22",
+  bun: "1.3.14",
+};
+
+const RELEASE = /^\d+\.\d+\.\d+$/;
+
+/**
+ * The installed tool's version when it can be the project's pin: an exact
+ * release (x.y.z) and, for Yarn, Yarn 1. Anything else (a prerelease, Yarn 2
+ * or later, no output) returns undefined, and the default applies.
+ */
+export function usableToolVersion(packageManager: PackageManager, reported: string | undefined): string | undefined {
+  const version = reported?.trim().replace(/^v/, "");
+  if (!version || !RELEASE.test(version)) return undefined;
+  if (packageManager === "yarn" && majorOf(version) !== 1) return undefined;
+  return version;
+}
+
+/** The exact release this project pins: the recorded one, else the default. */
+export function packageManagerVersion(config: LegacyPraxisConfig): string {
+  return config.packageManagerVersion ?? DEFAULT_PACKAGE_MANAGER_VERSIONS[config.packageManager];
+}
+
+/** The `packageManager` field value, for example `pnpm@12.29.0`. */
+export function packageManagerSpec(config: LegacyPraxisConfig): string {
+  return `${config.packageManager}@${packageManagerVersion(config)}`;
+}
+
+/**
+ * The engines range that refuses another major of the pinned package manager:
+ * `11.x` for npm 11.17.0. npm enforces it with engine-strict (written to
+ * .npmrc), pnpm and Yarn 1 always enforce the root package's engines, Bun
+ * ignores it.
+ */
+export function packageManagerEngines(config: LegacyPraxisConfig): string {
+  return `${majorOf(packageManagerVersion(config))}.x`;
+}
+
+function majorOf(version: string): number {
+  return Number.parseInt(version, 10);
+}
+
+/**
+ * Pins the package manager at the install root: `packageManager` (read by
+ * Corepack, pnpm, Railpack and Vercel), `engines.<manager>` (refuses another
+ * major), and for npm an `.npmrc` with engine-strict, without which npm only
+ * warns about engines.
+ */
+export async function writePackageManagerPin(root: string, config: PraxisConfig): Promise<void> {
+  if (config.projectType === "pro-backend") return;
+  const packagePath = path.join(root, "package.json");
+  let contents: string;
+  try {
+    contents = await readFile(packagePath, "utf8");
+  } catch (error) {
+    // A composition with no root package.json has nothing to pin.
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return;
+    throw error;
+  }
+  const packageJson = JSON.parse(contents) as Record<string, unknown>;
+  if (packageJson.packageManager !== undefined) {
+    throw new Error('package.json already has a "packageManager" field; Praxis writes it from the chosen package manager');
+  }
+  const engines = isRecord(packageJson.engines) ? { ...packageJson.engines } : {};
+  if (engines[config.packageManager] !== undefined) {
+    throw new Error(`package.json already sets engines.${config.packageManager}; Praxis writes it from the chosen package manager`);
+  }
+  engines[config.packageManager] = packageManagerEngines(config);
+  packageJson.packageManager = packageManagerSpec(config);
+  packageJson.engines = engines;
+  await writeFile(packagePath, `${JSON.stringify(packageJson, null, 2)}\n`);
+
+  if (config.packageManager === "npm") {
+    const npmrcPath = path.join(root, ".npmrc");
+    let existing = "";
+    try {
+      existing = await readFile(npmrcPath, "utf8");
+    } catch (error) {
+      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
+    }
+    if (/^\s*engine-strict\s*=/m.test(existing)) {
+      throw new Error(".npmrc already sets engine-strict; Praxis writes it for npm projects");
+    }
+    const lines = [
+      "# Written by Praxis. npm refuses to install when its major differs from",
+      `# engines.npm in package.json (${packageManagerEngines(config)}); without engine-strict it only warns.`,
+      "engine-strict=true",
+    ];
+    const prefix = existing.length === 0 ? "" : `${existing.replace(/\n*$/, "")}\n\n`;
+    await writeFile(npmrcPath, `${prefix}${lines.join("\n")}\n`);
+  }
+}
+
+/**
+ * The shell command a Dockerfile runs to get the pinned package manager:
+ * npm and Bun are installed from npm at the pinned release; Corepack (shipped
+ * with Node 22 and 24) runs pnpm and Yarn at the release `packageManager`
+ * names, so enabling it is enough.
+ */
+export function dockerPackageManagerSetup(config: LegacyPraxisConfig): string {
+  const version = packageManagerVersion(config);
+  switch (config.packageManager) {
+    case "npm": return `npm install --global npm@${version}`;
+    case "bun": return `npm install --global bun@${version}`;
+    case "pnpm":
+    case "yarn": return "corepack enable";
+  }
+}
+
+/**
+ * The prefix that runs a backend package script, so that `<prefix> build`
+ * builds the backend. In a full-stack workspace it is filtered to the
+ * backend workspace and runs from the repository root; in a backend-only
+ * project it is the plain `run`.
+ */
+export function backendScriptRunner(config: LegacyPraxisConfig): string {
+  const packageManager = config.packageManager;
+  if (config.projectType !== "fullstack") return `${packageManager} run`;
+  switch (packageManager) {
+    case "npm": return "npm run --workspace backend";
+    case "pnpm": return "pnpm --filter ./backend run";
+    // Yarn 1 selects a workspace by package name.
+    case "yarn": return `yarn workspace ${config.name}-backend run`;
+    // `bun run --filter` does not pass SIGTERM on to the script, so a platform
+    // stopping the service would leave the server running; --cwd does.
+    case "bun": return "bun run --cwd backend";
+  }
+}
+
+/**
+ * The repository-root files that change what a full-stack backend installs:
+ * the root manifest, the lockfile, npm's .npmrc and pnpm's workspace file.
+ * Railway's watch patterns and Render's build filter list them with backend/.
+ */
+export function workspaceInstallFiles(packageManager: PackageManager): string[] {
+  return [
+    "package.json",
+    LOCKFILES[packageManager],
+    ".npmrc",
+    ...(packageManager === "pnpm" ? ["pnpm-workspace.yaml"] : []),
+  ];
+}
+
 /** The Dependabot ecosystem that reads this package manager's lockfile. */
 export function dependabotEcosystem(packageManager: PackageManager): string {
   // Dependabot's npm ecosystem reads package-lock.json, pnpm-lock.yaml and
@@ -194,12 +345,15 @@ const LOCKFILES: Readonly<Record<PackageManager, string>> = {
  * The README section that explains how this project's dependencies are pinned
  * and why the install policy files exist. Appended to the root README.
  */
-export function dependencyNotes(packageManager: PackageManager, policy: InstallPolicy): string {
+export function dependencyNotes(config: LegacyPraxisConfig, policy: InstallPolicy): string {
+  const packageManager = config.packageManager;
   const lockfile = LOCKFILES[packageManager];
   const lines = [
     "## Dependencies",
     "",
-    `Every direct dependency in \`package.json\` is pinned to an exact version, so the same Praxis version and the same \`praxis.config.json\` always write the same dependency list. Your first \`${packageManager} install\` writes \`${lockfile}\`, which pins every transitive dependency as well: commit it, and later installs reproduce the same tree (\`${installFrozen(packageManager)}\` fails instead of changing it). CI and the Docker images install with \`${installFrozen(packageManager)}\`, so they stop with a clear message until \`${lockfile}\` is committed. Dependabot (\`.github/dependabot.yml\`) proposes pin updates weekly.`,
+    `Every direct dependency in \`package.json\` is pinned to an exact version, so the same Praxis version and the same \`praxis.config.json\` always write the same dependency list. Your first \`${packageManager} install\` writes \`${lockfile}\`, which pins every transitive dependency as well: commit it, and later installs reproduce the same tree (\`${installFrozen(packageManager)}\` fails instead of changing it). CI, the Docker images and the deploy files install with \`${installFrozen(packageManager)}\`, so they stop with a clear message until \`${lockfile}\` is committed. Dependabot (\`.github/dependabot.yml\`) proposes pin updates weekly.`,
+    "",
+    pinNote(config),
   ];
   const overrides = Object.keys(policy.overrides);
   if (overrides.length > 0) {
@@ -227,6 +381,23 @@ export function dependencyNotes(packageManager: PackageManager, policy: InstallP
   return `${lines.join("\n")}\n`;
 }
 
+/** The README paragraph on the `packageManager` pin and what enforces it. */
+function pinNote(config: LegacyPraxisConfig): string {
+  const spec = packageManagerSpec(config);
+  const engines = packageManagerEngines(config);
+  const lead = `\`package.json\` pins the package manager to \`${spec}\` (\`packageManager\`) and accepts only that major (\`engines.${config.packageManager}: "${engines}"\`). The Dockerfiles and CI use the same release.`;
+  switch (config.packageManager) {
+    case "npm":
+      return `${lead} npm does not read \`packageManager\`; \`engine-strict=true\` in \`.npmrc\` makes it refuse to install with another major (it also makes npm refuse a dependency whose \`engines\` excludes your Node.js version). Install the pinned release with \`npm install --global npm@${packageManagerVersion(config)}\`.`;
+    case "pnpm":
+      return `${lead} pnpm runs the pinned release itself (it downloads and switches to it), and refuses to install with another major because of \`engines.pnpm\`. With Corepack (\`corepack enable\`), \`pnpm\` is the pinned release from the start.`;
+    case "yarn":
+      return `${lead} Run \`corepack enable\` to get exactly that release. Without Corepack, a global Yarn 1 of another 1.x release still installs, and Yarn 1 refuses only another major (\`engines.yarn\`). A Yarn 2 or later run without Corepack reads neither field, so it is not stopped: use Corepack.`;
+    case "bun":
+      return `${lead} Bun reads neither \`packageManager\` nor \`engines\`, so nothing stops another release locally: install the pinned one with \`curl -fsSL https://bun.sh/install | bash -s "bun-v${packageManagerVersion(config)}"\` (see https://bun.sh/docs/installation).`;
+  }
+}
+
 /** The lockfile this package manager writes at the install root. */
 export function lockfileName(packageManager: PackageManager): string {
   return LOCKFILES[packageManager];
@@ -237,8 +408,10 @@ export interface FrozenInstallOptions {
   production?: boolean;
   /**
    * The workspace folder ("backend" or "frontend") to install for, from the
-   * workspace root. Yarn 1 has no filtered install, so it installs every
-   * workspace; the others install the named package and what it depends on.
+   * workspace root. npm, pnpm and Bun install the named package and what it
+   * depends on. Yarn 1 has no filtered install: it installs every workspace
+   * whose package.json is present, so a Dockerfile copies only the target
+   * workspace's manifest instead (see workspaceManifests).
    */
   workspace?: string;
 }

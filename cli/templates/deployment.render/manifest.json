@@ -17,7 +17,7 @@
       "database": "postgres",
       "file": "render.yaml",
       "find": "    healthCheckPath: /health\n",
-      "replace": "    healthCheckPath: /health\n    # Applies prisma/migrations before a deploy goes live. Render runs\n    # preDeployCommand on paid instance types; on the free type, run\n    # `{{packageManager}} run db:deploy` from a shell after each schema change.\n    preDeployCommand: {{packageManager}} run db:deploy\n"
+      "replace": "    healthCheckPath: /health\n    # Applies prisma/migrations before a deploy goes live. Render runs\n    # preDeployCommand on paid instance types; on the free type, run\n    # `{{backendRun}} db:deploy` from a shell after each schema change.\n    preDeployCommand: {{backendRun}} db:deploy\n"
     },
     {
       "scope": "root",
@@ -31,7 +31,7 @@
       "database": "mongo",
       "file": "render.yaml",
       "find": "    healthCheckPath: /health\n",
-      "replace": "    healthCheckPath: /health\n    # Creates collections and indexes from prisma/schema.prisma before a deploy\n    # goes live. Render runs preDeployCommand on paid instance types.\n    preDeployCommand: {{packageManager}} run db:push\n"
+      "replace": "    healthCheckPath: /health\n    # Creates collections and indexes from prisma/schema.prisma before a deploy\n    # goes live. Render runs preDeployCommand on paid instance types.\n    preDeployCommand: {{backendRun}} db:push\n"
     },
     {
       "scope": "root",
@@ -39,6 +39,13 @@
       "file": "render.yaml",
       "find": "    envVars:\n",
       "replace": "    envVars:\n      # Render has no managed MongoDB. Prisma needs a replica set and a database\n      # name in the URL, for example a MongoDB Atlas cluster.\n      - key: DATABASE_URL\n        sync: false\n"
+    },
+    {
+      "scope": "root",
+      "packageManager": "bun",
+      "file": "render.yaml",
+      "find": "    envVars:\n",
+      "replace": "    envVars:\n      # The Bun release package.json pins; Render installs Bun at it.\n      - key: BUN_VERSION\n        value: \"{{packageManagerVersion}}\"\n"
     }
   ]
 }

@@ -97,6 +97,13 @@ export interface LegacyPraxisConfig extends RunTimeOptions {
   };
   deployment: DeploymentTarget[];
   packageManager: PackageManager;
+  /**
+   * The exact release written to package.json's `packageManager` field, and
+   * used by the Dockerfiles, CI and deploy files. Recorded so a regenerated
+   * project pins the same release. When absent, generation uses the installed
+   * tool's version, or the default in composer/packageManagers.ts.
+   */
+  packageManagerVersion?: string;
 }
 
 export interface ProPraxisConfig extends RunTimeOptions {
@@ -118,6 +125,7 @@ const topLevelKeys = new Set([
   "backend",
   "deployment",
   "packageManager",
+  "packageManagerVersion",
   "installDependencies",
   "initializeGit",
   "praxisVersion",
@@ -211,10 +219,29 @@ export function validateConfig(input: unknown): PraxisConfig {
   if (!(PACKAGE_MANAGERS as readonly unknown[]).includes(value.packageManager)) {
     throw unsupportedValue("packageManager is unsupported", value.packageManager, PACKAGE_MANAGERS);
   }
+  validatePackageManagerVersion(value.packageManager as PackageManager, value.packageManagerVersion);
   validateCommonOptionalKeys(value);
   assertValidProjectName(value.name, nameTargetsFor({ projectType }));
 
   return value as unknown as PraxisConfig;
+}
+
+/**
+ * packageManagerVersion is optional; when present it is an exact release
+ * (x.y.z) of a major Praxis supports: Yarn means Yarn 1.
+ */
+function validatePackageManagerVersion(packageManager: PackageManager, version: unknown): void {
+  if (version === undefined) return;
+  if (typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version)) {
+    throw new Error(
+      `packageManagerVersion must be an exact release such as 1.22.22; got ${JSON.stringify(version)}`,
+    );
+  }
+  if (packageManager === "yarn" && !version.startsWith("1.")) {
+    throw new Error(
+      `packageManagerVersion ${version} is not Yarn 1: Praxis Flow projects support Yarn 1 (classic) only`,
+    );
+  }
 }
 
 function validateProConfig(value: Record<string, unknown>): ProPraxisConfig {

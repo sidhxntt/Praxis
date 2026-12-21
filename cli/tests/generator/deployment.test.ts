@@ -286,8 +286,16 @@ describe("full-stack images build from the workspace root (F19)", () => {
       // The root manifest, the lockfile, pnpm-workspace.yaml (allowBuilds and
       // overrides) and every workspace manifest the lockfile describes.
       expect(dockerfile, name).toContain(`COPY package.json ${expected.lockfile}* pnpm-workspace.yaml* ./\n`);
-      expect(dockerfile, name).toContain("COPY backend/package.json ./backend/\n");
-      expect(dockerfile, name).toContain("COPY frontend/package.json ./frontend/\n");
+      if (expected.packageManager === "yarn") {
+        // Yarn 1 installs every workspace whose package.json is present, so
+        // each image gets only its own workspace's manifest.
+        expect(dockerfile, name).toContain(`COPY ${name}/package.json ./${name}/\n`);
+        const other = name === "backend" ? "frontend" : "backend";
+        expect(dockerfile, name).not.toContain(`COPY ${other}/package.json`);
+      } else {
+        expect(dockerfile, name).toContain("COPY backend/package.json ./backend/\n");
+        expect(dockerfile, name).toContain("COPY frontend/package.json ./frontend/\n");
+      }
       expect(dockerfile, name).toContain(`RUN test -f ${expected.lockfile} || {`);
       expect(dockerfile, name).toMatch(/RUN --mount=type=cache,target=\S+ /);
       expect(dockerfile, name).not.toMatch(new RegExp(`\\b${expected.packageManager} install\\s*$`, "m"));
@@ -313,16 +321,19 @@ describe("full-stack images build from the workspace root (F19)", () => {
     expect(frontend).toContain("COPY --from=build /app/frontend/dist /usr/share/nginx/html");
   });
 
-  it("gives the frontend image the Prisma schema only when the backend has one", async () => {
-    // Yarn 1 installs every workspace, which runs the backend's postinstall
-    // (prisma generate) inside the frontend image too.
-    const withDatabase = await generate(fullstack("yarn", "postgres"));
-    expect(await readFile(path.join(withDatabase, "frontend/Dockerfile.frontend"), "utf8"))
-      .toContain("COPY backend/prisma ./backend/prisma\n");
-    const withoutDatabase = await generate(fullstack("yarn", "none"));
-    expect(await readFile(path.join(withoutDatabase, "frontend/Dockerfile.frontend"), "utf8"))
-      .not.toContain("backend/prisma");
-  });
+  it.each(["npm", "pnpm", "yarn", "bun"] as const)(
+    "keeps the backend's Prisma schema out of the %s frontend image",
+    async (packageManager) => {
+      // No install in the frontend image covers the backend: npm, pnpm and Bun
+      // filter to the frontend, and Yarn 1 sees only the frontend's manifest,
+      // so the backend's postinstall (prisma generate) never runs there.
+      const output = await generate(fullstack(packageManager, "postgres"));
+      const frontend = await readFile(path.join(output, "frontend/Dockerfile.frontend"), "utf8");
+      expect(frontend).not.toContain("backend/prisma");
+      expect(await readFile(path.join(output, "backend/Dockerfile.backend"), "utf8"))
+        .toContain("COPY backend/prisma ./backend/prisma\n");
+    },
+  );
 
   it("keeps single-package images on their own folder with a frozen install", async () => {
     const backendOnly = await generate({
@@ -375,18 +386,19 @@ describe("deployment files use the chosen package manager (F19)", () => {
     ];
     for (const file of files) {
       const text = await readFile(path.join(output, file), "utf8");
-      // The only npm left is the one that bootstraps Bun inside the image.
+      // The only npm left is the one that installs Bun inside the image.
       const withoutBootstrap = text
-        .replace(/case "\$PACKAGE_MANAGER" in npm\) ;; bun\) npm install -g bun@1 ;;/g, "")
-        .replace(/npm ships with Node|Bun is installed from npm/g, "");
+        .replace(/npm install --global bun@\S+/g, "")
+        .replace(/# npm and Bun are installed at it/g, "");
       expect(withoutBootstrap, file).not.toMatch(/\bnpm\b/);
-      expect(text, file).toContain(`${packageManager} run`);
+      // A script run, filtered to the backend workspace where it applies.
+      expect(text, file).toMatch(new RegExp(`\\b${packageManager}\\b[^\\n]*\\brun\\b`));
       expect(text, file).not.toContain("{{");
     }
     const vercel = JSON.parse(await readFile(path.join(output, "frontend/vercel.json"), "utf8"));
-    expect(vercel.installCommand).toBe(`${packageManager} install`);
+    expect(vercel.installCommand).toBe(`${packageManager} install --frozen-lockfile`);
     const render = await readFile(path.join(output, "render.yaml"), "utf8");
-    expect(render).toContain("rootDir: backend");
+    expect(render).not.toContain("rootDir");
     expect(render).not.toMatch(/key: NODE_ENV/);
   });
 
@@ -400,7 +412,8 @@ describe("deployment files use the chosen package manager (F19)", () => {
     });
     const render = await readFile(path.join(output, "render.yaml"), "utf8");
     expect(render).not.toContain("rootDir");
-    expect(render).toContain("buildCommand: npm install && npm run build");
+    expect(render).not.toContain("buildFilter");
+    expect(render).toContain("buildCommand: npm ci && npm run build");
   });
 });
 

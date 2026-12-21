@@ -4,11 +4,17 @@ services:
   - type: web
     name: {{projectName}}-backend
     runtime: node
-    rootDir: backend
-    buildCommand: {{packageManager}} install && {{packageManager}} run build
+    # The service builds from the repository root, where {{lockfile}}, .npmrc
+    # and the install policy live, so it installs the same tree as CI and the
+    # Docker images; the commands select the backend workspace.
+    buildCommand: {{installBackend}} && {{backendRun}} build
     # NODE_ENV is set for the server only, so the build still installs the
     # development dependencies it needs.
-    startCommand: NODE_ENV=production {{packageManager}} run start
+    startCommand: NODE_ENV=production {{backendRun}} start
+    # Deploy only when the backend or a root install file changes.
+    buildFilter:
+      paths:
+{{renderBuildFilterPaths}}
     healthCheckPath: /health
     envVars:
       # @praxis:render-variables
