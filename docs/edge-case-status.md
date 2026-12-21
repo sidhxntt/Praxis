@@ -308,7 +308,7 @@ The failing first pushes were Go [50748215819](https://github.com/sidhxntt/praxi
 | Films add 57 MB under names with spaces | Closed: 14 MB under `web/public/films/` | #88 |
 | Windows and macOS runs | Closed for a smoke test: a `generated-runtime.yml` job generates, installs, tests and builds a Next.js starter and two Express backends on `windows-latest` and `macos-latest`, and passed on GitHub (for example on #114). The full runtime check runs on Linux only | #104 |
 | A real `docker compose up` | Closed: Flow per database, a pnpm full-stack workspace, Django and Go | #94, #104, #106, #114 |
-| Praxis's own Vitest suite | Run in every pull request; 947 tests in 73 files pass on `main` with the final documentation pass | all |
+| Praxis's own Vitest suite | Run in every pull request; 1,329 tests in 85 files pass (one file skipped) on `main` after #133, in the site and docs pass (947 in 73 files at the first final pass) | all |
 | Interactive prompts under a real terminal | Closed: PTY tests on macOS and Linux | #105 |
 | Reddit first-hand; other competitors | Not addressed: research, not code | |
 | "Praxis Pro" reads as a paid tier | Closed: the owner kept the name; the site, READMEs, docs and `--help` say it is free and MIT-licensed | #108 |
