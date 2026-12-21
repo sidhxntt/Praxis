@@ -141,6 +141,18 @@ describe("praxiflow mcp", () => {
     expect(data.nextStep).toContain("dry_run");
   });
 
+  it("propose_config reads a Next.js frontend on Netlify as a frontend with no name (#129)", async () => {
+    const { data, isError } = await client.call("propose_config", { description: "a Next.js frontend deployed on Netlify, pnpm" });
+    expect(isError).toBe(false);
+    expect(data).toMatchObject({
+      ok: true,
+      config: { name: "my-app", projectType: "frontend", frontend: { framework: "next" }, deployment: ["netlify"], packageManager: "pnpm" },
+    });
+    expect(data.config.backend).toBeUndefined();
+    const why = data.explanations.find((item: { field: string }) => item.field === "projectType").why;
+    expect(why).not.toContain("Nothing");
+  });
+
   it("dry_run lists files and writes nothing", async () => {
     const before = readdirSync(workspace);
     const { data, isError } = await client.call("dry_run", { answers: { type: "backend", database: "postgres", cache: "redis" }, name: "orders" });

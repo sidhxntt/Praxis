@@ -7,6 +7,7 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 ### Fixed
 
 - A Clerk backend lists `CLERK_PUBLISHABLE_KEY` in `.env.example` and its README. `@clerk/express` needs it as well as `CLERK_SECRET_KEY`, and without it every request answered 500. `praxiflow doctor` flags projects from 1.4.5 and earlier, and `doctor --fix` adds the key to `.env.example`. Found by a live test against a Clerk development instance; the runtime harness now fails when it has to supply a key `.env.example` does not list.
+- `praxiflow propose` and the MCP tool `propose_config` read the project type from the description. "A Next.js frontend deployed on Netlify, pnpm" is now a Next.js frontend named `my-app`; before, it was a full-stack project with Express and PostgreSQL named `deployed-pnpm`, with the reason "Nothing narrowed it down". Frontend words, or a frontend framework on Vercel or Netlify, give a frontend. API words give a backend. Both, or a frontend that needs a database, sign-in or a cache, give a full-stack project. The default applies only when nothing narrows the type down, and its reason says so. The name comes from the description only when it gives one ("called X", "named X", a quoted name, "X app", "for my X"); otherwise it is `my-app`, never a name made of filler words. The JSON output keeps its shape (#129).
 
 ## 1.4.5
 

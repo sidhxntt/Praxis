@@ -54,7 +54,13 @@ needs a person at a terminal.
 2. **Propose.** Call `propose_config` with their description. Show the
    `summary`, then each explanation in plain language, and any `notes`
    (things Praxis does not generate, such as payments). Ask whether to go
-   ahead or change something.
+   ahead or change something. The project type follows the words: a
+   frontend, a static site or a framework on Vercel or Netlify is a
+   frontend; an API, backend or server is a backend; both, or screens that
+   keep data, sign in or cache, are full-stack. If the reason says nothing
+   narrowed it down, ask. The name is `my-app` unless the description gives
+   one ("called X", "named X", a quoted name, "X app", "for my X"); ask for
+   a name and pass it as `name`.
 3. **Adjust.** Turn each requested change into an answer (call
    `list_options` if you need the exact value) and call `validate_config`
    with the proposed `config` plus your `answers`. If it is invalid, the

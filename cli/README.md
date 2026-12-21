@@ -124,6 +124,8 @@ praxiflow infra --type pro --capabilities terraform --cloud gcp
 - `--dry-run` resolves everything and lists the files a real run would write, without writing anything.
 - `praxiflow schema` prints the JSON Schema of `praxis.config.json`. The schema ships in the package at `schema/praxis.config.schema.json`, and every generated `praxis.config.json` points to it in `$schema`.
 - `praxiflow propose "<description>"` turns a plain description into a configuration and explains each choice in one line. It uses fixed keyword rules and no network.
+  - **Project type.** Frontend words ("frontend", "static site", "landing page", "website", "blog") give a frontend. A frontend framework on Vercel or Netlify gives one too. API words ("API", "backend", "server", "REST", "Express") give a backend. Both kinds of word give a full-stack project, and so does a frontend with a database, sign-in or a cache, because those need a server. Django, Go, Kubernetes, Terraform and "production-ready" give a Pro backend unless the description also wants a frontend. When nothing settles it, the proposal is full-stack and its reason says that nothing narrowed it down.
+  - **Name.** The name comes from the description only when it gives one: `called Moonlight`, `named Moonlight`, a quoted `"Moonlight"`, `moonlight app`, or what it is for (`for my yoga studio`). Otherwise the name is `my-app`; pass `--name` to choose one. Words such as "deployed", "pnpm", "frontend" or a framework or host name are never used as a name.
 
 ### Team presets
 
