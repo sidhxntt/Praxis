@@ -118,3 +118,105 @@ describe("proposeConfig", () => {
     expect(proposeConfig("a blog", { name: "notes" }).config.name).toBe("notes");
   });
 });
+
+/**
+ * The project type, framework, hosts, package manager and name each come from
+ * the description, or from a default whose reason says so (#129).
+ */
+const TABLE: Array<{
+  description: string;
+  type: string;
+  framework?: string;
+  deploy: string[];
+  packageManager?: string;
+  name: string;
+}> = [
+  // The exact description from #129.
+  { description: "a Next.js frontend deployed on Netlify, pnpm", type: "frontend", framework: "next", deploy: ["netlify"], packageManager: "pnpm", name: "my-app" },
+  // Frontend words, with no backend signal.
+  { description: "a front-end in Vue", type: "frontend", framework: "vue", deploy: [], name: "my-app" },
+  { description: "an Astro static site on Vercel", type: "frontend", framework: "astro", deploy: ["vercel"], name: "my-app" },
+  { description: "a website for my bakery", type: "frontend", framework: "next", deploy: [], name: "bakery" },
+  { description: "a landing page, yarn", type: "frontend", framework: "next", deploy: [], packageManager: "yarn", name: "my-app" },
+  { description: "a Next.js frontend with no backend", type: "frontend", framework: "next", deploy: [], name: "my-app" },
+  // A frontend framework on a frontend host, and nothing that needs a server.
+  { description: "a Next.js app on Vercel", type: "frontend", framework: "next", deploy: ["vercel"], name: "my-app" },
+  { description: "a React app deployed to Netlify with bun", type: "frontend", framework: "vite", deploy: ["netlify"], packageManager: "bun", name: "my-app" },
+  // Backend words, with no frontend signal.
+  { description: "a REST API with Express, deployed on Railway, pnpm", type: "backend", deploy: ["railway"], packageManager: "pnpm", name: "my-app" },
+  { description: "an Express server for Stripe webhooks", type: "backend", deploy: [], name: "my-app" },
+  { description: "a backend with a postgres database and auth", type: "backend", deploy: [], name: "my-app" },
+  // Both, or screens with something that needs a server.
+  { description: "a Vue frontend with an API", type: "fullstack", framework: "vue", deploy: [], name: "my-app" },
+  { description: "a Next.js frontend with Clerk auth on Vercel", type: "fullstack", framework: "next", deploy: ["vercel"], name: "my-app" },
+  { description: "a React dashboard backed by a postgres database", type: "fullstack", framework: "vite", deploy: [], name: "my-app" },
+  { description: "a Next.js app on Vercel with redis caching", type: "fullstack", framework: "next", deploy: ["vercel"], name: "my-app" },
+  { description: "a full-stack app", type: "fullstack", framework: "next", deploy: [], name: "my-app" },
+  // Pro keeps today's behaviour.
+  { description: "production Go API on Kubernetes", type: "pro-backend", deploy: [], name: "my-app" },
+  { description: "a minimal django backend called ledger", type: "pro-backend", deploy: [], name: "ledger" },
+  // Names the description gives.
+  { description: "an app called Moonlight Notes, built with Next.js and deployed on Vercel", type: "frontend", framework: "next", deploy: ["vercel"], name: "moonlight-notes" },
+  { description: "a Vue app named tidepool with login", type: "fullstack", framework: "vue", deploy: [], name: "tidepool" },
+  { description: "a \"Harbor Lights\" landing page", type: "frontend", framework: "next", deploy: [], name: "harbor-lights" },
+  { description: "a habit tracker app with accounts", type: "fullstack", framework: "next", deploy: [], name: "habit-tracker" },
+  { description: "a booking site for my yoga studio", type: "fullstack", framework: "next", deploy: [], name: "yoga-studio" },
+  // No signal at all: the default, said honestly.
+  { description: "something", type: "fullstack", framework: "next", deploy: [], name: "my-app" },
+  { description: "", type: "fullstack", framework: "next", deploy: [], name: "my-app" },
+  { description: "deployed with pnpm", type: "fullstack", framework: "next", deploy: [], packageManager: "pnpm", name: "my-app" },
+];
+
+describe("proposeConfig reads type, framework, hosts, package manager and name from the description", () => {
+  it.each(TABLE)("$description", ({ description, type, framework, deploy, packageManager, name }) => {
+    const { config } = proposeConfig(description);
+    expect(config.projectType).toBe(type);
+    expect(config.name).toBe(name);
+    if (config.projectType === "pro-backend") return;
+    expect(config.frontend?.framework).toBe(framework);
+    expect(config.deployment).toEqual(deploy);
+    expect(config.packageManager).toBe(packageManager ?? "npm");
+    expect(config.backend === undefined).toBe(type === "frontend");
+    expect(config.frontend === undefined).toBe(type === "backend");
+  });
+
+  it("explains a frontend by what the description said, not by a default (#129)", () => {
+    const why = choiceWhy("a Next.js frontend deployed on Netlify, pnpm", "projectType");
+    expect(why).toContain("\"frontend\"");
+    expect(why).not.toContain("Nothing");
+    expect(choiceWhy("a Next.js app on Netlify", "projectType")).toContain("Netlify hosts frontends");
+  });
+
+  it("says plainly when nothing narrowed the type down", () => {
+    expect(choiceWhy("something", "projectType")).toMatch(/^Nothing in the description says whether it has screens, an API or both/);
+    expect(choiceWhy("a Next.js app", "projectType")).toContain("nothing said whether they need an API");
+  });
+
+  it("never builds a name from filler words", () => {
+    for (const description of [
+      "a Next.js frontend deployed on Netlify, pnpm",
+      "a React SPA hosted on Vercel using yarn",
+      "a production-ready Express backend on Docker",
+      "frontend deployed pnpm",
+      "a mobile app",
+    ]) {
+      expect(proposeConfig(description).config.name, description).toBe("my-app");
+    }
+    expect(choiceWhy("a Next.js frontend deployed on Netlify, pnpm", "name")).toContain("gives no name");
+  });
+
+  it("keeps the slug rules for names the description gives", () => {
+    expect(proposeConfig("a site called 2048 Clone").config.name).toBe("app-2048-clone");
+    expect(proposeConfig("an app named My_Shop.v2").config.name).toBe("my-shop-v2");
+  });
+
+  it("drops a frontend host when the description asks for a backend only", () => {
+    const { config, notes } = proposeConfig("an Express API on Vercel");
+    expect(config).toMatchObject({ projectType: "backend", deployment: [] });
+    expect(notes.join(" ")).toContain("Vercel hosts frontends");
+  });
+});
+
+function choiceWhy(description: string, field: string) {
+  return proposeConfig(description).explanations.find((item) => item.field === field)?.why;
+}

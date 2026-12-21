@@ -172,7 +172,7 @@ export function createMcpServer(): McpServer {
         "Turns a plain-language description (for example \"a booking site for my yoga studio where clients log in\") into a valid configuration, with a one-line reason for every choice. Deterministic rules, no network. Show the user the summary and the reasons before creating anything.",
       inputSchema: {
         description: z.string().min(1).describe("What the user wants to build, in their own words."),
-        name: z.string().optional().describe("Project name; derived from the description when left out."),
+        name: z.string().optional().describe("Project name; when left out, the name the description gives (\"called X\", \"named X\", a quoted name), else my-app."),
       },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
