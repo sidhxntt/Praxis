@@ -25,7 +25,8 @@ export function flowConfig(overrides: Partial<Record<string, unknown>> = {}): Pr
     name: "app",
     projectType: "backend",
     language: "typescript",
-    backend: { framework: "express", database: "none", auth: "none", cache: "none" },
+    // Every server backend has PostgreSQL in 2.0.
+    backend: { framework: "express", database: "postgres", auth: "none", cache: "none" },
     deployment: [],
     packageManager: "npm",
     ...overrides,
