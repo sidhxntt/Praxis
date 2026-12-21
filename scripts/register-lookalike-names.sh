@@ -52,6 +52,13 @@ trap 'rm -rf "$workdir"' EXIT
 
 for name in "${NAMES[@]}"; do
   if npm view "$name" name >/dev/null 2>&1; then
+    if [ "$dry_run" -eq 0 ] && [ "$(npm owner ls "$name" 2>/dev/null | cut -d' ' -f1 | grep -cx "$owner")" -eq 1 ] \
+      && [ -z "$(npm view "${name}@${VERSION}" deprecated 2>/dev/null)" ]; then
+      # Ours from an earlier run that stopped before deprecating it.
+      echo "deprecate ${name}@${VERSION}"
+      npm deprecate "${name}@${VERSION}" "$DEPRECATION"
+      continue
+    fi
     echo "skip  ${name}: already on npm (check who owns it: npm owner ls ${name})"
     continue
   fi
@@ -110,7 +117,17 @@ MD
   fi
 
   echo "publish ${name}@${VERSION}"
-  (cd "$dir" && npm publish --access public)
+  if ! output="$(cd "$dir" && npm publish --access public 2>&1)"; then
+    if grep -q "too similar to existing package" <<<"$output"; then
+      # npm's own name-similarity rule refuses this name to every publisher,
+      # so nobody else can take it either.
+      echo "safe  ${name}: npm refuses it as too similar to an existing package"
+      continue
+    fi
+    echo "$output" >&2
+    exit 1
+  fi
+  echo "$output" | tail -n 1
   # Deprecation shows the real name on every install; the package keeps working.
   npm deprecate "${name}@${VERSION}" "$DEPRECATION"
 done
