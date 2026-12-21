@@ -1,7 +1,8 @@
 import * as p from "@clack/prompts";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { CreateCommand } from "../cli/command";
+import pc from "picocolors";
+import { commandSuggestion, CreateCommand } from "../cli/command";
 import { RunContext } from "../cli/run";
 import { readConfigFile } from "../config/load";
 import { describeNameProblems, NameTarget, nameTargetsFor, suggestProjectName } from "../config/name";
@@ -25,10 +26,20 @@ import {
   recommendedProCapabilities,
   resolveProCapabilities,
 } from "../config/pro";
-import { generateProject, GenerateOptions } from "../generator/generate";
-import { findGitRoot } from "../generator/environment";
+import {
+  GenerateOptions,
+  GenerateProgress,
+  generateProject,
+  installCommand,
+  PostGenerateError,
+  ProjectCommand,
+} from "../generator/generate";
+import { resolveModules } from "../config/resolver";
+import { praxisVersion } from "../config/record";
+import { columns, displayPath, formatDuration } from "../cli/text";
+import { configToCommand, describeConfig, finishCommand, humanNextSteps, learnMore, wrapCommand } from "./summary";
+import { findExecutable, findGitRoot } from "../generator/environment";
 import { answersToConfig, proAnswersToConfig } from "./answers";
-import { proNextSteps } from "./proNextSteps";
 import { interactiveReporter, plainReporter, Reporter } from "./reporter";
 import { showWelcome } from "./welcome";
 import { resolveUiStyle } from "../ui/resolveUi";
@@ -49,6 +60,8 @@ export interface CreateDependencies {
   generate: (config: PraxisConfig, options: GenerateOptions) => Promise<string>;
   reporter?: Reporter;
   cwd?: string;
+  /** Asks whether to write the project, after the plan is shown (interactive builder only). */
+  confirmCreate?: () => Promise<boolean>;
 }
 
 /** What the config resolver needs to know about this run. */
@@ -81,31 +94,195 @@ export async function runCreate(
   const session: CreateSession = { interactive: context.interactive && !command.json, reporter, cwd };
 
   if (framed) await dependencies.showSplash("Welcome to Praxis ⚡️🚀");
-  reporter.intro("Praxis Flow composable builder");
+  reporter.intro(`Praxis Flow ${praxisVersion()}`);
+  if (command.mode === "custom" && !command.json) {
+    const typo = commandSuggestion(command.projectName);
+    if (typo) {
+      reporter.warn(
+        `"${command.projectName}" is not a command, so it is taken as the project name. ` +
+          `Did you mean "praxiflow ${typo}"? Press Ctrl-C to stop.`,
+      );
+    }
+    if (framed) {
+      reporter.message?.(["Answer a few questions; the defaults are a good start. Ctrl-C stops at any time.", `Next time, skip them: npx praxiflow ${command.projectName ?? "<name>"} --quick`], { dim: true });
+    }
+  }
   assertDestinationUsable(command, cwd);
   const config = await dependencies.resolveConfig(command, session);
+  // Combination rules (a deploy target without the app it hosts, auth without
+  // a database) are checked before anything starts, not halfway through.
+  resolveModules(config);
   if (command.dryRun || command.json) {
     await reportForAgents(command, config, cwd, reporter, warnings, dependencies.write);
     return;
   }
-  reporter.start(`Generating ${config.name}`);
+
+  reporter.note(planLines(config, command, cwd).join("\n"), command.mode === "custom" ? "Ready to create" : "Creating");
+  if (framed && command.mode === "custom" && !(await (dependencies.confirmCreate ?? confirmCreate)())) {
+    p.cancel("Nothing was written.");
+    throw new Error("Operation cancelled");
+  }
+
+  const startedAt = Date.now();
+  let stepStartedAt = startedAt;
+  let composedAt = "";
+  // The command running now and every one after it, for the finish command.
+  let running: { step: ProjectCommand; remaining: readonly ProjectCommand[] } | undefined;
+  const since = (time: number) => formatDuration(Date.now() - time);
+  // Ctrl-C during an install leaves a usable project: say where, and how to
+  // finish. The tool gets the same Ctrl-C and may exit first, so a failure
+  // caused by the signal ends here too, with one message.
+  const interrupted = () => {
+    process.off("SIGINT", interrupted);
+    if (running) {
+      reporter.fail?.(`Stopped while running ${commandText(running.step)}`, since(stepStartedAt));
+      reporter.warn(
+        `The project is kept in ${displayPath(composedAt, cwd)}. To finish setting it up, run:\n` +
+          `  ${finishCommand(composedAt, running.remaining, cwd)}`,
+      );
+    }
+    process.exit(130);
+  };
+  const progress: GenerateProgress = {
+    composing() {
+      stepStartedAt = Date.now();
+      reporter.start(`Generating ${config.name}`);
+    },
+    composed(destination) {
+      composedAt = destination;
+      const count = countFiles(destination);
+      reporter.stop(`Generated ${count} file${count === 1 ? "" : "s"} in ${displayPath(destination, cwd)}`, since(stepStartedAt));
+    },
+    commandStarted(step, remaining) {
+      stepStartedAt = Date.now();
+      running = { step, remaining };
+      if (!process.listeners("SIGINT").includes(interrupted)) process.on("SIGINT", interrupted);
+      reporter.start(`${STEP_LABELS[step.command === "git" ? "git" : "install"].running} (${commandText(step)})`);
+    },
+    commandOutput: (line) => reporter.update?.(line),
+    commandFinished(step) {
+      const label = STEP_LABELS[step.command === "git" ? "git" : "install"].done;
+      reporter.stop(`${label} (${commandText(step)})`, since(stepStartedAt));
+    },
+    commandFailed(step) {
+      if (!running || running.step !== step) return;
+      // Reported in the catch below, once it is known whether Ctrl-C caused it.
+    },
+  };
+  let destination: string;
   try {
-    const destination = await dependencies.generate(config, {
+    destination = await dependencies.generate(config, {
       cwd,
       outDir: command.outDir,
       onNote: (message) => reporter.info(message),
+      progress,
+      captureOutput: framed,
     });
-    reporter.stop("Project generated");
-    reporter.note(nextSteps(config, destination), "Next steps");
-    reporter.outro("Happy building ✨");
   } catch (error) {
-    reporter.stop(
-      error instanceof Error && error.name === "PostGenerateError"
-        ? "Project generated, but setup did not finish"
-        : "Generation failed",
-    );
+    if (error instanceof PostGenerateError && stoppedByInterrupt(error)) interrupted();
+    process.off("SIGINT", interrupted);
+    if (error instanceof PostGenerateError) {
+      reporter.fail?.(`${commandText(error.failed)} failed`, `after ${since(stepStartedAt)}`);
+      if (error.output.length) {
+        reporter.message?.([`Last lines from ${commandText(error.failed)}:`, ...error.output.slice(-15)], { dim: true });
+      }
+    } else {
+      reporter.fail?.("Generation failed");
+    }
     throw error;
   }
+  process.off("SIGINT", interrupted);
+  reporter.outro(
+    framed
+      ? `${config.name} is ready (${since(startedAt)}). Happy building ✨`
+      : `${config.name} is ready (${since(startedAt)}).`,
+  );
+  const print = reporter.print ?? ((text: string) => reporter.note(text, ""));
+  print(formatNextSteps(config, destination, cwd, framed, command.mode === "custom"));
+}
+
+/** A command that ended because of Ctrl-C: killed by SIGINT, or exited 130. */
+function stoppedByInterrupt(error: PostGenerateError): boolean {
+  const detail = error.cause instanceof Error ? error.cause.message : String(error.cause);
+  return /stopped by SIGINT|exited with code 130$/.test(detail);
+}
+
+/** Asks once, after the plan is shown, before anything is written. */
+async function confirmCreate(): Promise<boolean> {
+  return confirm("Create this project?", true);
+}
+
+const STEP_LABELS = {
+  install: { running: "Installing dependencies", done: "Installed dependencies" },
+  git: { running: "Initializing a Git repository", done: "Initialized a Git repository" },
+} as const;
+
+function commandText(step: ProjectCommand): string {
+  return [step.command, ...step.args].join(" ");
+}
+
+
+/** The plan shown before anything is written. */
+export function planLines(config: PraxisConfig, command: Pick<CreateCommand, "outDir">, cwd: string): string[] {
+  const destination = command.outDir !== undefined ? path.resolve(cwd, command.outDir) : path.join(cwd, config.name);
+  const then: string[] = [];
+  if (config.installDependencies !== false) then.push(commandText(installCommand(config)));
+  if (config.initializeGit !== false) then.push("git init");
+  return [
+    ...columns([
+      ...describeConfig(config),
+      ["Folder", `${displayPath(destination, cwd)}${path.sep}`],
+      ["Then runs", then.length ? then.join(", ") : "nothing (no install, no git init)"],
+    ], 2, terminalWidth() - 6),
+  ];
+}
+
+function terminalWidth(): number {
+  return process.stdout.columns || 80;
+}
+
+/** Next steps and where to read more, as plain text after the frame. */
+export function formatNextSteps(
+  config: PraxisConfig,
+  destination: string,
+  cwd: string,
+  framed: boolean,
+  showCommand = false,
+): string {
+  const heading = (text: string) => (framed ? pc.bold(text) : `${text}:`);
+  const learn = learnMore(config, destination, cwd);
+  // After the builder, the answers as flags: the same project again, or in CI.
+  const again = showCommand
+    ? ["", heading("Same project without questions"), ...wrapCommand(configToCommand(config), Math.min(terminalWidth(), 100) - 2).map((line) => `  ${line}`)]
+    : [];
+  return [
+    // The interactive outro already ends with a blank line.
+    ...(framed ? [] : [""]),
+    heading("Next steps"),
+    ...humanNextSteps(config, destination, cwd).map((step) => `  ${step.startsWith("#") && framed ? pc.dim(step) : step}`),
+    "",
+    heading("Learn more"),
+    ...columns(learn).map((line) => `  ${line}`),
+    ...again,
+  ].join("\n");
+}
+
+/** Files in a freshly composed project; nothing is installed yet. */
+function countFiles(root: string): number {
+  let count = 0;
+  const walk = (directory: string) => {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      if (entry.name === "node_modules" || entry.name === ".git") continue;
+      if (entry.isDirectory()) walk(path.join(directory, entry.name));
+      else count += 1;
+    }
+  };
+  try {
+    walk(root);
+  } catch {
+    // A custom generator may report a folder that does not exist.
+  }
+  return count;
 }
 
 /** Notes and warnings go into the --json document instead of the terminal. */
@@ -231,27 +408,27 @@ async function resolveCreateConfig(
   }
 
   const projectType = await select<ProjectType | "pro-backend">("Project type", [
-    ["fullstack", "Fullstack"],
-    ["frontend", "Frontend"],
-    ["backend", "Backend"],
-    ["pro-backend", "Production Backend (Pro)"],
+    ["fullstack", "Fullstack", "a web frontend and an Express API in one workspace"],
+    ["frontend", "Frontend", "a website or web app with no server of its own"],
+    ["backend", "Backend", "an Express API"],
+    ["pro-backend", "Production Backend (Pro)", "a Django or Go API with Compose and CI; optional Kubernetes and Terraform"],
   ]);
   if (projectType === "pro-backend") {
     return resolveProAnswers(name, command, session);
   }
   name = await ensureNameFits(name, nameTargetsFor({ projectType }), command, session);
   let language = await select<Language>("Language", [
-    ["typescript", "TypeScript"],
+    ["typescript", "TypeScript", "recommended"],
     ["javascript", "JavaScript"],
   ]);
   let frontendFramework: FrontendFramework | undefined;
   if (projectType !== "backend") {
     while (!frontendFramework) {
       const candidate = await select<FrontendFramework>("Frontend framework", [
-        ["next", "Next.js"],
-        ["vite", "Vite (React)"],
-        ["vue", "Vue"],
-        ["astro", "Astro"],
+        ["next", "Next.js", "React with routing and server rendering; offers landing-page templates"],
+        ["vite", "Vite (React)", "a single-page React app; offers landing-page templates"],
+        ["vue", "Vue", "a Vue 3 single-page app"],
+        ["astro", "Astro", "content sites such as blogs and docs"],
         ["angular", "Angular (TypeScript only)"],
       ]);
       if (candidate === "angular" && language === "javascript") {
@@ -282,14 +459,14 @@ async function resolveCreateConfig(
   const database = projectType === "frontend"
     ? undefined
     : await select<Database>("Database", [
-        ["postgres", "PostgreSQL"],
-        ["mongo", "MongoDB"],
+        ["postgres", "PostgreSQL", "recommended; relational, with Prisma"],
+        ["mongo", "MongoDB", "documents, with Prisma"],
         ["none", "None"],
       ]);
-  const authOptions: Array<[AuthProvider, string]> = [
-    ...(database === "none" ? [] : [["self-hosted", "Self-hosted"]] as Array<[AuthProvider, string]>),
-    ["clerk", "Clerk"],
-    ["supabase", "Supabase Auth"],
+  const authOptions: Array<Choice<AuthProvider>> = [
+    ...(database === "none" ? [] : [["self-hosted", "Self-hosted", "email and password accounts in your database"]] as Array<Choice<AuthProvider>>),
+    ["clerk", "Clerk", "hosted sign-in; needs a Clerk account"],
+    ["supabase", "Supabase Auth", "hosted sign-in; needs a Supabase project"],
     ["none", "None"],
   ];
   const auth = projectType === "frontend"
@@ -300,17 +477,17 @@ async function resolveCreateConfig(
     : await select<CacheProvider>("Cache", [
         ["redis", "Redis"],
         ["memcached", "Memcached"],
-        ["none", "None"],
+        ["none", "None", "add one later with praxiflow add"],
       ]);
   const deployment = await selectDeployments(projectType);
   const packageManager = await select<PackageManager>("Package manager", [
-    ["npm", "npm"],
-    ["pnpm", "pnpm"],
-    ["yarn", "Yarn"],
-    ["bun", "Bun"],
+    ["npm", "npm", toolHint("npm", "ships with Node.js")],
+    ["pnpm", "pnpm", toolHint("pnpm")],
+    ["yarn", "Yarn", toolHint("yarn", "Yarn 1 (classic) only")],
+    ["bun", "Bun", toolHint("bun")],
   ]);
   const installDependencies = command.installDependencies
-    ? await confirm("Install dependencies?", true)
+    ? await confirm(`Install dependencies? (${packageManager === "yarn" ? "yarn" : `${packageManager} install`})`, true)
     : false;
   const initializeGit = await askInitializeGit(command, session);
 
@@ -336,8 +513,8 @@ async function resolveProAnswers(
   session: CreateSession,
 ): Promise<PraxisConfig> {
   const stack = await select<ProStack>("Backend stack", [
-    ["python-django", "Python + Django/DRF"],
-    ["go-gin", "Go + Gin"],
+    ["python-django", "Python + Django/DRF", toolHint("pdm", "quick to build with; uses pdm")],
+    ["go-gin", "Go + Gin", toolHint("go", "small, fast images")],
   ]);
   // The groups and their order are shared with `praxiflow options --json` and the website.
   // Reliability capabilities are offered only where they write something: Kubernetes ones once
@@ -355,7 +532,7 @@ async function resolveProAnswers(
     capabilities.push(
       ...(await selectCapabilities(
         group.question,
-        group.capabilities.map((capability) => [capability, capabilityPromptLabel(capability)]),
+        group.capabilities.map(capabilityChoice),
       )),
     );
   }
@@ -376,7 +553,7 @@ async function resolveProAnswers(
     session,
   );
   const installDependencies = command.installDependencies
-    ? await confirm("Install dependencies?", true)
+    ? await confirm(`Install dependencies? (${stack === "python-django" ? "pdm install" : "go mod tidy"})`, true)
     : false;
   const initializeGit = await askInitializeGit(command, session);
   return proAnswersToConfig({
@@ -473,40 +650,51 @@ async function askInitializeGit(
   return confirm("Initialize a Git repository?", true);
 }
 
+/** A choice: value, label, and an optional hint shown next to the highlighted option. */
+type Choice<T extends string> = [value: T, label: string, hint?: string];
+
 async function select<T extends string>(
   message: string,
-  options: Array<[T, string]>,
+  options: Array<Choice<T>>,
 ): Promise<T> {
   const result = await p.select<T>({
     message,
     // @clack/prompts types each option with a conditional type that
     // TypeScript cannot resolve for a generic T, so the cast is needed.
-    options: options.map(([value, label]) => ({ value, label })) as never,
+    options: options.map(([value, label, hint]) => ({ value, label, ...(hint ? { hint } : {}) })) as never,
   });
   return cancelled(result) as T;
 }
 
-/** Prompt labels that say more than the catalog label about what the capability writes. */
-const CAPABILITY_PROMPT_LABELS: Partial<Record<ProCapability, string>> = {
-  terraform:
-    "Terraform managed cloud (adds Kubernetes, autoscaling, high availability, cloud secrets, edge protection, database resilience)",
-  "disaster-recovery": "Multi-region disaster recovery (backup and image replication)",
-  autoscaling: "Autoscaling (HorizontalPodAutoscaler)",
-  "high-availability": "High availability (replicas, zone spread, disruption budget)",
-  "cloud-secrets": "Cloud secrets (External Secrets Operator)",
-};
+/** Said on every multiple-choice question: Enter alone selects nothing. */
+export const MULTISELECT_KEYS = "(space to select, enter to confirm)";
 
-function capabilityPromptLabel(capability: ProCapability): string {
-  return CAPABILITY_PROMPT_LABELS[capability] ?? PRO_CAPABILITY_DETAILS[capability]?.[0] ?? capability;
+function multiselectMessage(message: string): string {
+  return `${message} ${pc.dim(MULTISELECT_KEYS)}`;
+}
+
+/**
+ * The hint for a tool choice: the description, or that the tool is not on
+ * PATH, which would stop the install (the run can still go on without it).
+ */
+function toolHint(tool: string, description?: string): string | undefined {
+  if (!findExecutable(tool)) return `${tool} is not installed; install it, or skip installing dependencies`;
+  return description;
+}
+
+/** The highlighted option's hint: what the capability writes, from the catalog. */
+function capabilityChoice(capability: ProCapability): Choice<ProCapability> {
+  const [label, description] = PRO_CAPABILITY_DETAILS[capability] ?? [capability, ""];
+  return [capability, label, description.replace(/\.$/, "")];
 }
 
 async function selectCapabilities(
   message: string,
-  options: Array<[ProCapability, string]>,
+  options: Array<Choice<ProCapability>>,
 ): Promise<ProCapability[]> {
   const result = await p.multiselect({
-    message,
-    options: options.map(([value, label]) => ({ value, label })) as never,
+    message: multiselectMessage(message),
+    options: options.map(([value, label, hint]) => ({ value, label, ...(hint ? { hint } : {}) })) as never,
     initialValues: options
       .map(([value]) => value)
       .filter((value) => recommendedProCapabilities.includes(value)),
@@ -524,7 +712,7 @@ async function selectDeployments(projectType: ProjectType): Promise<DeploymentTa
   }
   options.push({ value: "docker", label: "Docker" });
   const result = await p.multiselect({
-    message: "Deployment targets",
+    message: multiselectMessage("Deployment targets"),
     options,
     required: false,
   });
@@ -541,15 +729,6 @@ function cancelled<T>(value: T | symbol): T {
     throw new Error("Operation cancelled");
   }
   return value as T;
-}
-
-function nextSteps(config: PraxisConfig, destination: string): string {
-  const relative = path.relative(process.cwd(), destination);
-  const commands = [`cd ${relative}`];
-  if (config.projectType === "pro-backend") {
-    return [...commands, ...proNextSteps(config)].join("\n");
-  }
-  return [...commands, ...flowSteps(config, destination)].join("\n");
 }
 
 export function flowSteps(
