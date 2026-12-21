@@ -16,7 +16,8 @@ describe("answersToConfig", () => {
         initializeGit: false,
       }),
     ).toEqual({
-      schemaVersion: 1,
+      // The engine view carries schemaVersion 3, the last 1.x shape.
+      schemaVersion: 3,
       name: "acme",
       projectType: "frontend",
       language: "javascript",
@@ -40,7 +41,7 @@ describe("answersToConfig", () => {
         language: "typescript",
         frontendFramework: "next",
         frontendUi: { mode: "starter" },
-        database: "mongo",
+        database: "postgres",
         auth: "clerk",
         cache: "redis",
         deployment: ["vercel", "render"],
@@ -52,7 +53,7 @@ describe("answersToConfig", () => {
       frontend: { framework: "next", ui: { mode: "starter" } },
       backend: {
         framework: "express",
-        database: "mongo",
+        database: "postgres",
         auth: "clerk",
         cache: "redis",
       },

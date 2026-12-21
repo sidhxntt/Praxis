@@ -11,7 +11,8 @@ describe("proAnswersToConfig", () => {
       installDependencies: true,
       initializeGit: false,
     })).toEqual({
-      schemaVersion: 2,
+      // The engine view carries schemaVersion 3, the last 1.x shape.
+      schemaVersion: 3,
       name: "payments-api",
       projectType: "pro-backend",
       pro: {

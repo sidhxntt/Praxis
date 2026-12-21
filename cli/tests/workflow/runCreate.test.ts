@@ -86,7 +86,6 @@ describe("runCreate", () => {
       .mockResolvedValueOnce("typescript" as never)
       .mockResolvedValueOnce("next" as never)
       .mockResolvedValueOnce("starter" as never)
-      .mockResolvedValueOnce("postgres" as never)
       .mockResolvedValueOnce("self-hosted" as never)
       .mockResolvedValueOnce("redis" as never)
       .mockResolvedValueOnce("npm" as never);
@@ -107,7 +106,6 @@ describe("runCreate", () => {
         "Language",
         "Frontend framework",
         "Use a landing page template?",
-        "Database",
         "Authentication",
         "Cache",
         "Package manager",
@@ -210,8 +208,6 @@ describe("runCreate", () => {
     vi.mocked(p.text).mockResolvedValue("api" as never);
     vi.mocked(p.select)
       .mockResolvedValueOnce("backend" as never)
-      .mockResolvedValueOnce("typescript" as never)
-      .mockResolvedValueOnce("postgres" as never)
       .mockResolvedValueOnce("none" as never)
       .mockResolvedValueOnce("none" as never)
       .mockResolvedValueOnce("npm" as never);
@@ -228,9 +224,8 @@ describe("runCreate", () => {
 
     expect(vi.mocked(p.select).mock.calls.map(([options]) => options.message))
       .toEqual([
+        // No language (TypeScript, F1) and no database (PostgreSQL, F2) question for a backend.
         "Project type",
-        "Language",
-        "Database",
         "Authentication",
         "Cache",
         "Package manager",
