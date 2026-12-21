@@ -34,7 +34,7 @@ export function HowItWorks({ product }: { product: ProductKey }) {
           ))}
         </ol>
 
-        <div className="mt-16 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-16 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {content.proofCards.map(([title, description]) => (
             <article key={title} className="rounded-[24px] bg-white p-6 shadow-[inset_0_0_0_1px_rgba(11,22,48,0.07)]">
               <h3 className="font-serif text-[30px] italic leading-none text-brand">{title}</h3>

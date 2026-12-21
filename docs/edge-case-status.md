@@ -2,7 +2,7 @@
 
 The edge-case analysis of 20 December 2026 tested `main` at `84185bd` and the published `praxiflow@1.4.4`. It reported 30 findings (F1 to F30) and a set of section and gap items. This page records, for each one, whether it is closed, which pull request closed it, and what is left.
 
-**Basis.** This is the final record. It describes `main` at `f5a0a2d`, after pull requests #88 to #115 merged on 20 December 2026, checked against that code and the built CLI in a last documentation pass (branch `docs/final-sweep`). #97 to #99 were Dependabot pull requests that #107 superseded; #109, a Dependabot update to `actions/setup-node`, is open. #120, opened after that pass, closed four items that were still open in the code, and #121 two more (Yarn 1 workspace changes that `yarn.lock` misses, and Bun's local pin), and #123 added Netlify as a deployment target; they are recorded under [Package managers and deploy targets](#package-managers-and-deploy-targets-after-the-final-pass). User-visible changes are summarised in [`cli/CHANGELOG.md`](../cli/CHANGELOG.md). All pull requests are on [GitHub](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr).
+**Basis.** This is the final record. The first documentation pass (branch `docs/final-sweep`) checked `main` at `f5a0a2d`, after pull requests #88 to #115 merged on 20 December 2026, against that code and the built CLI. #97 to #99 were Dependabot pull requests that #107 superseded; #109, a Dependabot update to `actions/setup-node`, has since merged. #120 closed four items that were still open in the code, #121 two more (Yarn 1 workspace changes that `yarn.lock` misses, and Bun's local pin), and #123 added Netlify as a deployment target; they are recorded under [Package managers and deploy targets](#package-managers-and-deploy-targets-after-the-final-pass). #125 made generated Pro CI pass on its first push to GitHub, 1.4.5 was published from `main` on 21 December 2026, and generated projects were deployed to Vercel, Netlify, Railway and Render and tested against live Clerk and Supabase accounts (see [Real deploys and first pushes](#real-deploys-and-first-pushes-21-december-2026)); #131 fixed what the Clerk test found. The site and documentation were checked against `main` again after #133 (branch `docs/site-and-docs-refresh`). User-visible changes are summarised in [`cli/CHANGELOG.md`](../cli/CHANGELOG.md). All pull requests are on [GitHub](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr).
 
 | PR | Branch | Scope |
 | --- | --- | --- |
@@ -37,6 +37,11 @@ The edge-case analysis of 20 December 2026 tested `main` at `84185bd` and the pu
 | #121 | `fix/yarn-bun-guards` | Yarn CI and full-stack Yarn images fail when a workspace's `package.json` disagrees with `yarn.lock`; Bun projects refuse another Bun major at `bun install` (root `preinstall`) |
 | #123 | `feat/deploy-netlify` | Netlify as a deployment target: `netlify.toml` for every frontend framework, Netlify's own install kept to the lockfile, npm and Bun pinned |
 | #125 | `fix/deploy-findings` | Generated Pro CI passes on its first push to GitHub, both stacks, every capability and none (see [First push of generated Pro CI to GitHub](#first-push-of-generated-pro-ci-to-github)); Railway projects install the `railway` package |
+| #126 | `release/1.4.5` | The 1.4.5 changelog |
+| #127 | `docs/real-deploys` | This page: real deploys, first pushes and the live Supabase test |
+| #128, #130 | `fix/lookalike-script`, `fix/lookalike-2fa` | The look-alike script continues past a name npm refuses as too similar and keeps npm's two-factor prompt; `RELEASING.md` records how 1.4.5 was published |
+| #131 | `fix/clerk-publishable-key` | A Clerk backend lists `CLERK_PUBLISHABLE_KEY`, which `@clerk/express` needs (every request answered 500 without it); `doctor --fix` adds it to older projects |
+| #132 | `docs/render-deploy` | This page: the real Render deploy |
 
 **Update after the final pass.** #117 to #119 closed items this page had listed as still open in the code. #118 closed two of them: Pro images installing without a lockfile, and generated Pro CI running Checkov with no accepted findings. They are recorded under [Trust: supply chain and security](#trust-supply-chain-and-security). The extended runtime tier, listed as still open before, completed on `main` for `698a4c2` (Generated Runtime run 50670192730): every job passed, including the all-capability Pro profiles with the Kafka and search probes, the other full-stack frameworks and the pnpm and recommended Compose runs.
 
@@ -49,7 +54,7 @@ The edge-case analysis of 20 December 2026 tested `main` at `84185bd` and the pu
 | F1 | Critical | Flow backends with a database cannot start (Prisma config vs pin) | Closed | #90, #89, #101, #103 | Prisma 6.19.3 with `url = env("DATABASE_URL")` and `postinstall` generate (#90); Docker copies `prisma/` before install (#89); advisory overrides (#101); `doctor` flags old projects (#103) |
 | F2 | Critical | Django Pro fails on its first database connection | Closed | #94, #103 | Tests and CI now run on PostgreSQL, so a regression fails CI; `doctor` flags old projects |
 | F3 | Critical | No `.gitignore` in Flow output; npm drops Pro's | Closed | #91 | |
-| F4 | High | npm `latest` (1.4.4) is not `main`; `RELEASING.md` describes another registry | Partly closed | #108 | Versions are 1.4.5, `RELEASING.md` describes `publish-cli.yml`, `cli/CHANGELOG.md` lists the changes, the look-alike script exists. **Owner:** push the `v1.4.5` and `cli-v1.4.5` tags to publish; run `scripts/register-lookalike-names.sh` |
+| F4 | High | npm `latest` (1.4.4) is not `main`; `RELEASING.md` describes another registry | Closed | #108, #126, #128, #130 | Versions are 1.4.5, `RELEASING.md` describes `publish-cli.yml`, `cli/CHANGELOG.md` lists the changes. 1.4.5 is npm's `latest` since 21 December 2026, published from `297d65f` on `main` (tags `v1.4.5` and `cli-v1.4.5`); the look-alike names are claimed (see [Trust: release state](#trust-release-state-f4)) |
 | F5 | High | CLI crashes on Node 20.0 to 20.18 | Closed | #92, #108 | Verified on Node 20.0.0 in #108 (create, options, schema, dry run, add, doctor, diff, mcp). Generated projects need Node 22.12+; the docs and site now say so |
 | F6 | High | A missing install tool deletes the composed project | Closed | #92 | Re-verified in #108: a failing `pdm` keeps the project and prints the command; a missing `go` writes nothing |
 | F7 | High | Compose references a missing Dockerfile for Vue, Astro, Angular | Closed | #89 | |
@@ -136,7 +141,7 @@ This PR also corrected claims the report did not list: the `--help` text on `DES
 | Provenance | Closed: `praxisVersion` (#92) and `modules` (#102) | #92, #102 |
 | A way to ask for more | Closed: `add`, `doctor` (#103); MCP server and plugin (#105). Generated `AGENTS.md` names `npx praxiflow@<version>` `add` (with the modules this project accepts), `doctor`, `diff`, `client` and `mcp`, and the MCP server has `add_module`, `doctor` and `diff` (#110) | #103, #105, #110 |
 | Flags, `--json`, `schema`, `--dry-run`; valid values in errors | Closed | #105 |
-| MCP server and Claude Code plugin | Closed, with day-two tools (#110). **Owner:** they work only once 1.4.5 is on npm | #105, #110 |
+| MCP server and Claude Code plugin | Closed, with day-two tools (#110) and `doctor_fix` (#119). 1.4.5, the first release with `mcp`, is on npm. **Owner:** load the plugin in a live Claude Code session (see [Owner actions](#owner-actions)) | #105, #110, #119 |
 
 ### Design reference
 
@@ -213,9 +218,9 @@ Two more were listed under "Still open in the code" after #120. #121 closed them
 
 | Fact in the report | Status |
 | --- | --- |
-| npm `latest` is 1.4.4 from commits not on `main` | **Owner:** publish 1.4.5 from `main` with the `cli-v1.4.5` tag (#108 prepares it) |
+| npm `latest` is 1.4.4 from commits not on `main` | Closed: 1.4.5 is `latest`, published on 21 December 2026 from `297d65f` on `main`. The tag's workflow passed the check but npm refused `NPM_TOKEN`, so it was published by hand from that commit; `RELEASING.md` records it and says to renew the secret |
 | `main` versions 1.4.2 and 1.4.1 | Closed: 1.4.5 (#108) |
-| npm ships 40 brand-named styles | Closes when 1.4.5 is published |
+| npm ships 40 brand-named styles | Closed: 1.4.5 ships the 18 heroes |
 | Next publish needs 1.4.5+ | Closed: 1.4.5 (#108) |
 | `RELEASING.md` describes GitHub Packages and `GITHUB_TOKEN` | Closed: describes `praxiflow` on npmjs.org with `NPM_TOKEN` (#108) |
 
@@ -223,7 +228,7 @@ Two more were listed under "Still open in the code" after #120. #121 closed them
 
 | Item | Status | PR |
 | --- | --- | --- |
-| Look-alike names `praxisflow`, `praxis-flow`, `praxissflow` free on npm | Script ready, not run. **Owner:** run `scripts/register-lookalike-names.sh` (see `RELEASING.md`) | #108 |
+| Look-alike names `praxisflow`, `praxis-flow`, `praxissflow` free on npm | Closed: the script ran on 21 December 2026. `praxisflow` and `praxissflow` are published and deprecated with "Run: npx praxiflow"; npm refuses `praxis-flow` to every publisher as too similar to `praxisflow` | #108, #128, #130 |
 | Secrets (F3) | Closed | #91 |
 | Authentication (F16) | Closed | #90, #100, #106 |
 | Generated defaults: ports on all interfaces, `app` password unlabelled | Closed: loopback ports, labelled local defaults | #89, #94, #106 |
@@ -249,7 +254,7 @@ Until this pass no generated Pro workflow had run on GitHub; every check above r
 
 Before pushing, each step was run locally on a freshly generated project, every capability with Kubernetes and Terraform on AWS and the minimal profile (`--capabilities none`): golangci-lint 2.16.0, govulncheck 1.10.0 and gosec 2.29.0 with Go 1.26.12, `go test -race`, `go mod tidy -diff`; ruff, mypy, bandit and pip-audit; and the Docker image of each scanned by Trivy 0.70.0 (trivy-action v0.36.0's default). With `ignore-unfixed` both all-capability images report 0 HIGH or CRITICAL findings; without it the Django image still reports the 51 unfixed Debian findings and no Python finding, since pip is gone.
 
-The runs on GitHub, with every step green (Gitleaks, the stack checks, the Docker build, Trivy, Checkov, the Syft SBOM, and the doctor step, which passes with a notice until 1.4.5 is on npm):
+The runs on GitHub, with every step green (Gitleaks, the stack checks, the Docker build, Trivy, Checkov, the Syft SBOM, and the doctor step, which at the time passed with a notice because 1.4.5 was not yet on npm):
 
 | Repository | Profile | Run | Result |
 | --- | --- | --- | --- |
@@ -274,14 +279,14 @@ The failing first pushes were Go [50748215819](https://github.com/sidhxntt/praxi
 | F9 `go mod tidy` | Closed (#94) |
 | F7, F8 Dockerfiles and database services | Closed (#89) |
 | F10 quiet capabilities | Closed (#94) |
-| F4 publish 1.4.5, `RELEASING.md`, look-alike names | Prepared (#108). **Owner:** publish and run the script |
+| F4 publish 1.4.5, `RELEASING.md`, look-alike names | Closed: published 21 December 2026; look-alike names claimed (#108, #128, #130) |
 | F29 frontend pins and output audit | Closed (#95) |
 
 ### What the foundation still needs: then, in this order
 
 | Item | Status | PR |
 | --- | --- | --- |
-| 1. Test that generated projects run | Closed: runtime, Compose, infrastructure and determinism checks, with capability probes, Checkov and strict tflint (#112). The workflow is not a required check; its `core` tier passes on pull requests, and its `extended` tier has not yet completed on `main` (see below) | #104, #112 |
+| 1. Test that generated projects run | Closed: runtime, Compose, infrastructure and determinism checks, with capability probes, Checkov and strict tflint (#112). The workflow is not a required check; its `core` tier passes on pull requests, and its `extended` tier completed on `main` for `698a4c2` (see the update at the top of this page) | #104, #112 |
 | 2. Write the map into the repo | Closed | #102 |
 | 3. Let the agent drive | Closed | #105 |
 | 4. Stay after day one | Closed | #103 |
@@ -295,7 +300,7 @@ The failing first pushes were Go [50748215819](https://github.com/sidhxntt/praxi
 | --- | --- | --- |
 | Each Pro capability's code; no security review | Closed: every capability exercised on both stacks; line-by-line review with fixes (#106). The runtime harness now probes each capability's code against its real service in CI on both stacks: a job finished by the worker, a scheduled job registered, a JWT used, rotated and revoked, a WebSocket broadcast received, a Kafka message consumed, a document found, an email in Mailpit, an object read back from the S3 gateway, a feature flag evaluated, the metrics endpoint counting requests (#112). Kafka and search run on pushes to `main` and nightly, the rest on every pull request | #106, #112 |
 | Kubernetes and Terraform not validated | Closed: `kubeconform -strict`, `terraform validate` and tflint for three clouds (#104); tflint fails on warnings and Checkov scans the rendered manifests and the Terraform for every cloud, failing on any finding not accepted with a reason; real findings fixed in the templates, among them Django pods that could not start under `runAsNonRoot` (#112). Not applied to a real cluster or cloud. Each generated project is also scanned whole with its own `.checkov.yaml`, as its CI runs it (#118) | #104, #112, #118 |
-| Clerk, Supabase, Redis, Memcached, MongoDB not run | Redis, Memcached and MongoDB run in the runtime check. Clerk and Supabase are checked without real accounts (start and refuse forged tokens). **Owner:** a live test with real Clerk and Supabase accounts | #104, #100 |
+| Clerk, Supabase, Redis, Memcached, MongoDB not run | Closed. Redis, Memcached and MongoDB run in the runtime check; Clerk and Supabase are checked there without real accounts (start and refuse forged tokens). On 21 December 2026 both ran against live accounts: a real session token answered 200, a missing, malformed or tampered one 401. The Clerk test found that `.env.example` lacked `CLERK_PUBLISHABLE_KEY`, fixed in #131 (see [Real deploys](#real-deploys-and-first-pushes-21-december-2026)) | #104, #100, #131 |
 | No Supabase access-rule guidance | Closed: with Supabase auth, `AGENTS.md` has a "Supabase access rules (RLS)" section (the service-role key stays on the server; RLS on every exposed table) | #102 |
 | pnpm, Yarn and Bun untested | Closed for a full-stack, an Astro and an Angular project on all four, including the full-stack Docker images. Other frontends were only surveyed under pnpm | #101, #114 |
 | Heroes in a browser | Closed: every hero built for `next-ts` and `vite-ts`, served and opened at 1440×900 and 390×844 (`heroesBrowser.test.ts`, `heroes-browser.yml`, not a required check): no console errors, no serious or critical axe violations, LCP ≤ 4 s and CLS ≤ 0.1, headline in the Next.js server HTML. Fixed what it found: contrast in six heroes, label-in-name in six, a prohibited `aria-label` in Quanta, hydration layout shifts in Alpina and Hana, a font-swap shift in Ora. Stale `--exclude` entries removed from `ci.yml` | #93, #113 |
@@ -303,24 +308,23 @@ The failing first pushes were Go [50748215819](https://github.com/sidhxntt/praxi
 | Films add 57 MB under names with spaces | Closed: 14 MB under `web/public/films/` | #88 |
 | Windows and macOS runs | Closed for a smoke test: a `generated-runtime.yml` job generates, installs, tests and builds a Next.js starter and two Express backends on `windows-latest` and `macos-latest`, and passed on GitHub (for example on #114). The full runtime check runs on Linux only | #104 |
 | A real `docker compose up` | Closed: Flow per database, a pnpm full-stack workspace, Django and Go | #94, #104, #106, #114 |
-| Praxis's own Vitest suite | Run in every pull request; 947 tests in 73 files pass on `main` with the final documentation pass | all |
+| Praxis's own Vitest suite | Run in every pull request; 1,329 tests in 85 files pass (one file skipped) on `main` after #133, in the site and docs pass (947 in 73 files at the first final pass) | all |
 | Interactive prompts under a real terminal | Closed: PTY tests on macOS and Linux | #105 |
 | Reddit first-hand; other competitors | Not addressed: research, not code | |
 | "Praxis Pro" reads as a paid tier | Closed: the owner kept the name; the site, READMEs, docs and `--help` say it is free and MIT-licensed | #108 |
 
 ## Owner actions
 
+Done since this list was first written: 1.4.5 published from `main`, the look-alike names claimed, the live Clerk and Supabase tests (with the fix in #131), and Dependabot #109 merged. Left:
+
 - **F15 picture licence.** Confirm the terms with www.tobiadonadon.com for redistribution in an MIT npm package and for use in generated projects (including commercial use), or replace the pictures. Until then the `NOTICE` files say the licence is unconfirmed.
-- **Publish 1.4.5.** On the verified `main` commit, push the annotated `v1.4.5` and `cli-v1.4.5` tags as [`RELEASING.md`](../RELEASING.md) describes; `NPM_TOKEN` must be set. Until then `npx praxiflow` installs 1.4.4, the MCP server and plugin fail, and every generated CI skips its doctor step with a notice.
-- **Register the look-alike names.** Logged in to npm as the owner of `praxiflow`, run `scripts/register-lookalike-names.sh --dry-run`, then without `--dry-run`.
-- **Live Clerk and Supabase test.** Run a generated Express project against a real Clerk application and a real Supabase project: sign-in, a valid token accepted on the protected route, a forged or expired one refused.
-- **Load the plugin in a live Claude Code session after publishing.** `/plugin marketplace add sidhxntt/Praxis`, `/plugin install praxiflow@praxis`, then create a project and run `add_module`, `doctor` and `diff` through it. The plugin manifest tests and the scripted MCP client tests pass, but no live session has run it against a published 1.4.5.
-- **Merge Dependabot #109** (`actions/setup-node` 7.1.0 to 7.2.0 in the repository's own workflows) once its checks pass.
+- **Load the plugin in a live Claude Code session.** `/plugin marketplace add sidhxntt/Praxis`, `/plugin install praxiflow@praxis`, then create a project and run `add_module`, `doctor` and `diff` through it. The plugin manifest tests and the scripted MCP client tests pass, and 1.4.5 is on npm, but no live session has run the plugin against it.
+- **Confirm `NPM_TOKEN` on the next release.** The tag workflow for 1.4.5 was refused by npm and the version was published by hand ([`RELEASING.md`](../RELEASING.md)); the secret has been updated since, and the next `cli-v` tag shows whether npm accepts it.
 - **Secret-scan history.** gitleaks over the full history also reported a `password:` in a `filebeat.yml` from commit `dd5210b` (May 2025). Check whether it was ever a real credential, rotate it if so, and add its fingerprint to `.gitleaksignore` if accepted. The placeholder Clerk keys in `cli/scripts/runtime/verify.mjs` are already accepted there.
 
 ## Real deploys and first pushes (21 December 2026)
 
-Generated projects were deployed to the real platforms, pushed to GitHub, and tested against a live auth provider. Every test project was private or throwaway.
+Generated projects were deployed to the real platforms, pushed to GitHub, and tested against live auth providers. Every test project was private or throwaway.
 
 | Target | Project | Result |
 | --- | --- | --- |
@@ -335,4 +339,14 @@ Generated projects were deployed to the real platforms, pushed to GitHub, and te
 
 ## Still open in the code
 
-- **Netlify's package manager release is not confirmed from logs.** Netlify's remote build logs were not readable through its API, so two points stay unconfirmed: that Netlify ran the pinned pnpm and Yarn releases through Corepack, as its documentation says, and whether a set `YARN_FLAGS` replaces Netlify's default Yarn flags (the Yarn build command works either way).
+- **Render's free instance type.** The generated `render.yaml` sets no `plan`, so Render proposes paid instance types when the Blueprint is created; with `plan: free` Render's validator rejects `preDeployCommand`, which runs only on paid instances. The file's comment says so and names the command to run by hand (`db:deploy`, or `db:push` for MongoDB) on the free type. Using the free type means editing the file: add `plan: free` and remove `preDeployCommand` (#132).
+- **Package weight.** Partly closed (#113): the gallery previews (2.8 MB, read by the gallery at run time), the Next.js and Vite copies of each hero component (about 0.6 MB packed) and the MCP SDK's dependencies are still in the package.
+
+## Not verified live
+
+These work as generated and are checked by tests or local runs, but were not confirmed on the real platform:
+
+- **Netlify's package manager release.** Netlify's remote build logs were not readable through its API, so two points stay unconfirmed: that Netlify ran the pinned pnpm and Yarn releases through Corepack, as its documentation says, and whether a set `YARN_FLAGS` replaces Netlify's default Yarn flags (the Yarn build command works either way).
+- **Yarn on Vercel.** Vercel was deployed with npm and pnpm only. If a Vercel build does not use the pinned Yarn release, set `ENABLE_EXPERIMENTAL_COREPACK=1` (see [Standard projects](standard-projects.md#deployment-modules)).
+- **Kubernetes and Terraform.** Validated (`kubeconform -strict`, `terraform validate`, strict tflint, Checkov) for all three clouds, but not applied to a real cluster or cloud account.
+- **The Claude Code plugin.** See [Owner actions](#owner-actions).

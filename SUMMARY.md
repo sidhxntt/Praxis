@@ -104,4 +104,4 @@ The generated repository is a normal standalone project. Praxis is not a runtime
 
 Keeping the effective `praxis.config.json` in the generated repository makes the result inspectable and reproducible: it records which user choices and resolved capabilities produced the project.
 
-The project also gets `AGENTS.md`, `ARCHITECTURE.md` and a one-line `CLAUDE.md`, so a coding agent can read how it is built. Inside it, `praxiflow add`, `doctor`, `diff` and `client` keep working after day one.
+The project also gets `AGENTS.md`, `ARCHITECTURE.md` and a one-line `CLAUDE.md`, so a coding agent can read how it is built. Inside it, `praxiflow add`, `doctor` (with `--fix` for projects from older releases), `diff` and `client` keep working after day one.

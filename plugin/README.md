@@ -28,9 +28,8 @@ claude --plugin-dir ./plugin
 ```
 
 The MCP server needs Node.js 20 or newer and praxiflow 1.4.5 or later, the first
-release with the `mcp` command (1.4.4, npm's `latest` until 1.4.5 is published, has
-none, so `npx -y praxiflow@latest mcp` fails until then). Check the plugin with
-`claude plugin validate ./plugin`.
+release with the `mcp` command; `npx -y praxiflow@latest mcp` runs 1.4.5 or newer
+from npm. Check the plugin with `claude plugin validate ./plugin`.
 
 ## Without the plugin
 

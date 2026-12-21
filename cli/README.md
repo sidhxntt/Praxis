@@ -137,6 +137,10 @@ A configuration file may extend others, so a team file sets the stack once and e
 
 Files named in `extends` (a path or a list, relative to the file) are read first; objects merge key by key and other values are replaced. A preset may leave out `schemaVersion` and Pro's `resolvedCapabilities`. `praxiflow orders --config team.praxis.json` also works with a preset that has no name.
 
+### Deployment targets
+
+`--deploy` takes any combination of `vercel` and `netlify` (they host the frontend, so the project needs one), `railway` and `render` (they host the backend) and `docker`. Praxis writes `vercel.json`, `netlify.toml`, `.railway/railway.ts`, `render.yaml`, or a Dockerfile per app with a Compose file for the database and cache. Each installs from the committed lockfile with the chosen package manager; in a full-stack project Railway, Render and the Docker images build from the workspace root, where the lockfile lives. The install root's `package.json` pins the exact package manager release in `packageManager`, and an install with another major stops (npm with `engine-strict`, pnpm and Yarn 1 through `engines`, Bun through a `preinstall` check). Nothing is deployed for you. On Render, `preDeployCommand` (the database migration) runs only on paid instance types; the comment in `render.yaml` says what to run on the free type.
+
 ### MCP server and Claude Code plugin
 
 `praxiflow mcp` starts an MCP server on stdio with the tools `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` for new projects, and `add_module`, `doctor`, `doctor_fix` and `diff` for a project Praxis generated (they take its folder as `project`). The [Claude Code plugin](https://github.com/sidhxntt/Praxis/tree/main/plugin) wires it up together with a skill that walks an agent through proposing, confirming, previewing and creating a project:
@@ -151,6 +155,8 @@ The MCP server and plugin need praxiflow 1.4.5 or later.
 ### Praxis Pro capabilities
 
 `--type pro` builds a Django/DRF or Go/Gin API with Docker Compose, CI and Dependabot. Pick capabilities with `--capabilities` (`recommended`, `none`, or a list); some add others, and `pro.resolvedCapabilities` in `praxis.config.json` records the result. Autoscaling, high availability and cloud secrets add Kubernetes; edge protection, database resilience and multi-region disaster recovery add Terraform, which needs `--cloud aws|azure|gcp` and also adds Kubernetes. `praxiflow options` prints every capability and what it adds.
+
+Pro images install only what `pdm.lock` or `go.sum` pins. The generated workflow runs Gitleaks, the stack's linters and scanners (ruff, mypy, bandit and pip-audit; or gofmt, `go vet`, golangci-lint, govulncheck and gosec), the tests, Trivy on the image, Checkov with the project's `.checkov.yaml`, a Syft SBOM and `praxiflow doctor`, and it passed on its first push to GitHub on both stacks, with every capability and with none.
 
 ### After day one
 

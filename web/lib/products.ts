@@ -46,7 +46,7 @@ export const products = {
     features: [
       ["Your frontend, natively generated", "Generate Next.js, Vite React, Vue, Astro, or Angular projects in the framework's own conventions—not through a generic wrapper.", ["Next.js", "Vite React", "Vue", "Astro", "Angular"]],
       [`${HEROES} landing-page heroes`, "Preview each animated hero live, on desktop or phone, then drop it into a Next.js or Vite project exactly as it was designed.", ["Live previews", "Desktop + phone", "DESIGN.md"]],
-      ["Backend without lock-in", "Compose Express with PostgreSQL or MongoDB, self-hosted, Clerk or Supabase sign-in, Redis or Memcached, and deployment files for Docker, Vercel, Netlify, Railway or Render.", ["Express", "PostgreSQL", "MongoDB", "Redis"]],
+      ["Backend without lock-in", "Compose Express with PostgreSQL or MongoDB, self-hosted, Clerk or Supabase sign-in, Redis or Memcached, and deployment files for Vercel, Netlify, Railway, Render or Docker that install from your lockfile. The API ships an OpenAPI file its tests keep in step with the routes.", ["Express", "PostgreSQL", "MongoDB", "OpenAPI"]],
       ["Deterministic by design", "The same Praxis version and configuration resolve the same bundled modules, with collision checks before anything is written.", ["praxis.config.json", "--config", "CI"]],
     ],
     metric: [HEROES, "landing-page heroes"],
@@ -58,10 +58,12 @@ export const products = {
     proofDescription:
       "Praxis Flow keeps generated projects understandable by making every important choice visible in the CLI and configuration file.",
     proofCards: [
-      ["Interactive", "Answer a guided questionnaire and see compatibility constraints before generation."],
-      ["Config-driven", "Commit praxis.config.json and reproduce the same project in CI or across a team."],
+      ["Interactive", "Answer a guided questionnaire, see the plan and confirm before anything is written. Each step shows its time, and the next steps paste straight into a shell."],
+      ["Config-driven", "Commit praxis.config.json and reproduce the same project in CI or across a team, or answer every question with a flag."],
       ["Local gallery", "Template previews and source files ship with the CLI; your choice goes straight back to the terminal."],
       ["Atomic output", "Praxis validates the complete composition before writing the destination directory."],
+      ["After day one", "praxiflow add brings one more module with the same wiring, doctor checks the project and doctor --fix repairs older ones, diff shows what changed, and client types your API."],
+      ["Agent-ready", "Every project carries AGENTS.md, ARCHITECTURE.md and CLAUDE.md. praxiflow mcp and the Claude Code plugin let an agent propose, preview, create and extend projects."],
     ],
     ctaTitle: ["Compose your next project", "in one command."],
     ctaDescription: "Start the guided builder, or commit a configuration for repeatable generation.",
@@ -89,8 +91,8 @@ export const products = {
       "Select operational capabilities while Praxis resolves opinionated, stack-specific defaults and their dependencies.",
     features: [
       ["Two production stacks", "Choose Python with Django/DRF or Go with Gin. Each output follows its ecosystem's native project and dependency conventions.", ["Django + DRF", "Go + Gin"]],
-      ["Capabilities over vendor menus", "Ask for authentication, caching, jobs, email, storage, search, realtime, Kafka, or observability; Praxis selects compatible defaults.", ["Auth", "Jobs", "Search", "Kafka"]],
-      ["Operational wiring included", "Generate Docker Compose, health checks, structured configuration, security middleware, an OpenAPI description and CI alongside application code, plus metrics, tracing and logging when you select them.", ["Docker Compose", "Health checks", "OpenTelemetry"]],
+      ["Capabilities over vendor menus", "Ask for authentication, caching, jobs, email, storage, search, realtime or Kafka; Sentry, Prometheus, OpenTelemetry or ELK; autoscaling, high availability, edge protection or disaster recovery. Praxis selects compatible defaults.", ["Auth", "Jobs", "Search", "Kafka", "Prometheus"]],
+      ["Operational wiring included", "Generate Docker Compose, health checks, structured configuration, security middleware, an OpenAPI description and CI alongside application code. Images install only what pdm.lock or go.sum pins, and CI scans for secrets, vulnerable dependencies and misconfigured infrastructure.", ["Docker Compose", "Health checks", "Trivy", "Checkov"]],
       ["Cloud-aware infrastructure", `Docker Compose is always there; Kubernetes and Terraform for AWS, Azure or GCP are opt-in. ${INFRASTRUCTURE_NOTE}`, ["Kubernetes", "AWS", "Azure", "GCP"]],
     ],
     metric: [CAPABILITY_COUNT, "capabilities"],
@@ -105,6 +107,8 @@ export const products = {
       ["Capability graph", "Dependencies are resolved before generation, so selected modules arrive with the wiring they require."],
       ["Stack-specific output", "Django and Go implementations share intent while retaining native architecture and tooling."],
       ["Infrastructure optional", "Start with Docker Compose and add Kubernetes or cloud Terraform only when the project needs it."],
+      ["CI that passes", "Gitleaks; golangci-lint, govulncheck and gosec, or ruff, mypy, bandit and pip-audit; Trivy, Checkov, an SBOM and praxiflow doctor. Green on its first push to GitHub on both stacks, with every capability and with none."],
+      ["After day one", "praxiflow add brings a capability later with the same wiring; doctor, doctor --fix and diff keep the project honest, and client types the API for a frontend."],
       ["Ownership preserved", "Generated source is ordinary application code. Your team owns it, audits it, and evolves it."],
     ],
     ctaTitle: ["Start with production capabilities,", "not boilerplate."],
