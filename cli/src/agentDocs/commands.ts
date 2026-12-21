@@ -265,6 +265,15 @@ const CHECK_RULES: CheckRule[] = [
     match: by(/^(npm ci|(pnpm|yarn|bun) install --frozen-lockfile)$/),
     enforces: () => "Dependencies install exactly as the lockfile pins them; a package.json change without a lockfile update fails",
   },
+  {
+    // The step is in every Flow workflow but runs only when the workflow's
+    // PACKAGE_MANAGER is yarn (`if:`), so other projects do not list it.
+    match: by(/^if ! yarn check --integrity;/),
+    enforces: (_step, project) =>
+      /^ {2}PACKAGE_MANAGER: yarn$/m.test(project.text(CI_WORKFLOW) ?? "")
+        ? "yarn.lock matches every workspace's package.json, not only the root's (Yarn 1's frozen install checks the root alone)"
+        : "",
+  },
   { match: by(/^(npm|pnpm|yarn|bun) run lint$/), enforces: () => "ESLint reports no errors" },
   { match: by(/^(npm|pnpm|yarn|bun) run test$/), enforces: () => "Tests pass" },
   { match: by(/^(npm|pnpm|yarn|bun) run build$/), enforces: () => "The production build succeeds" },

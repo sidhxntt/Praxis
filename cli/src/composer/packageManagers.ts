@@ -227,6 +227,30 @@ function majorOf(version: string): number {
 }
 
 /**
+ * The root `preinstall` script of a Bun project. Bun reads neither
+ * `packageManager` nor `engines`, but it runs the root package's lifecycle
+ * scripts on `bun install` and names itself in npm_config_user_agent
+ * ("bun/1.3.14 ..."). The script fails the install when that Bun's major is not
+ * the one `engines.bun` accepts. It reads both fields from package.json, so it
+ * follows the pin when the pin is raised. Another package manager running it
+ * passes: only Bun is checked. `node` is on PATH in every Bun lifecycle script
+ * (Bun links itself as `node` when Node.js is missing). Bun runs the script
+ * after it has resolved and linked the dependencies, so a plain `bun install`
+ * with another Bun may already have rewritten bun.lock when it fails; with
+ * --frozen-lockfile it cannot.
+ */
+export const BUN_VERSION_GUARD = [
+  "node -e \"",
+  "const p=require('./package.json');",
+  "const want=String(p.engines&&p.engines.bun||'').split('.')[0];",
+  "const agent=String(process.env.npm_config_user_agent||'').split(' ')[0];",
+  "if(want&&agent.startsWith('bun/')&&agent.slice(4).split('.')[0]!==want){",
+  "console.error('This project pins '+p.packageManager+' and installs only with Bun '+p.engines.bun+' (engines.bun in package.json), not Bun '+agent.slice(4)+'. Install the pinned release: https://bun.sh/docs/installation');",
+  "process.exit(1)}",
+  "\"",
+].join("");
+
+/**
  * Pins the package manager at the install root: `packageManager` (read by
  * Corepack, pnpm, Railpack and Vercel), `engines.<manager>` (refuses another
  * major), and for npm an `.npmrc` with engine-strict, without which npm only
@@ -254,6 +278,13 @@ export async function writePackageManagerPin(root: string, config: PraxisConfig)
   engines[config.packageManager] = packageManagerEngines(config);
   packageJson.packageManager = packageManagerSpec(config);
   packageJson.engines = engines;
+  if (config.packageManager === "bun") {
+    const scripts = isRecord(packageJson.scripts) ? packageJson.scripts : {};
+    if (scripts.preinstall !== undefined) {
+      throw new Error('package.json already has a "preinstall" script; Praxis writes it for Bun projects to refuse another Bun major');
+    }
+    packageJson.scripts = { preinstall: BUN_VERSION_GUARD, ...scripts };
+  }
   await writeFile(packagePath, `${JSON.stringify(packageJson, null, 2)}\n`);
 
   if (config.packageManager === "npm") {
@@ -291,6 +322,50 @@ export function dockerPackageManagerSetup(config: LegacyPraxisConfig): string {
     case "pnpm":
     case "yarn": return "corepack enable";
   }
+}
+
+/**
+ * Dockerfile lines that stop a Yarn full-stack image build when a dependency
+ * of the workspace it ships has no entry in yarn.lock. Yarn 1's
+ * `--frozen-lockfile` compares only the root package.json with yarn.lock (a
+ * Yarn 1 defect), so without this a dependency added to `<workspace>/package.json`
+ * alone would install at whatever release the registry serves. Yarn 1 keys
+ * every lockfile entry by the `name@range` a package.json asks for, so a
+ * missing key is a dependency the lockfile does not pin. `yarn check
+ * --integrity` (what CI runs) cannot be used here: the image installs one
+ * workspace, and that check compares the whole workspace's tree.
+ * Without yarn.lock the check passes, and the next step reports the missing
+ * lockfile.
+ */
+export function yarnWorkspaceLockCheck(workspace: "backend" | "frontend"): string {
+  const script = [
+    "const fs = require(\"fs\");",
+    "if (!fs.existsSync(\"yarn.lock\")) process.exit(0);",
+    "const locked = new Set();",
+    "for (const line of fs.readFileSync(\"yarn.lock\", \"utf8\").split(\"\\n\").map((text) => text.trimEnd())) {",
+    "  if (!line.endsWith(\":\") || line.startsWith(\" \") || line.startsWith(\"#\")) continue;",
+    "  for (const key of line.slice(0, -1).split(\", \")) locked.add(key.replace(/^\"|\"$/g, \"\"));",
+    "}",
+    `const manifest = JSON.parse(fs.readFileSync("${workspace}/package.json", "utf8"));`,
+    "const missing = [];",
+    "for (const field of [\"dependencies\", \"devDependencies\", \"optionalDependencies\"]) {",
+    "  for (const [name, range] of Object.entries(manifest[field] || {})) {",
+    "    if (!range.startsWith(\"link:\") && !locked.has(name + \"@\" + range)) missing.push(name + \"@\" + range);",
+    "  }",
+    "}",
+    "if (missing.length > 0) {",
+    `  console.error("yarn.lock has no entry for " + missing.join(", ") + " from ${workspace}/package.json. Run yarn install at the repository root and commit yarn.lock.");`,
+    "  process.exit(1);",
+    "}",
+  ];
+  return [
+    "# Yarn 1's frozen install compares only the root package.json with yarn.lock",
+    `# (a Yarn 1 defect). Stop when one of the ${workspace}'s dependencies has no`,
+    "# yarn.lock entry, instead of installing it at whatever release is newest.",
+    "RUN node -e ' \\",
+    ...script.map((line) => `  ${line} \\`),
+    "  '",
+  ].join("\n");
 }
 
 /**
@@ -355,6 +430,15 @@ export function dependencyNotes(config: LegacyPraxisConfig, policy: InstallPolic
     "",
     pinNote(config),
   ];
+  if (packageManager === "yarn" && config.projectType === "fullstack") {
+    const images = config.deployment.includes("docker")
+      ? ", and each Docker image checks that `yarn.lock` has an entry for every dependency of the workspace it ships"
+      : "";
+    lines.push(
+      "",
+      `Yarn 1's \`--frozen-lockfile\` compares only the root \`package.json\` with \`yarn.lock\`: a dependency added to \`frontend/package.json\` or \`backend/package.json\` without updating \`yarn.lock\` installs at whatever release is newest. CI therefore also runs \`yarn check --integrity\`, which fails when \`yarn.lock\` does not match every workspace${images}. Run \`yarn install\` at the repository root after changing a workspace's dependencies, and commit \`yarn.lock\`.`,
+    );
+  }
   const overrides = Object.keys(policy.overrides);
   if (overrides.length > 0) {
     const where = packageManager === "pnpm"
@@ -394,7 +478,7 @@ function pinNote(config: LegacyPraxisConfig): string {
     case "yarn":
       return `${lead} Run \`corepack enable\` to get exactly that release. Without Corepack, a global Yarn 1 of another 1.x release still installs, and Yarn 1 refuses only another major (\`engines.yarn\`). A Yarn 2 or later run without Corepack reads neither field, so it is not stopped: use Corepack.`;
     case "bun":
-      return `${lead} Bun reads neither \`packageManager\` nor \`engines\`, so nothing stops another release locally: install the pinned one with \`curl -fsSL https://bun.sh/install | bash -s "bun-v${packageManagerVersion(config)}"\` (see https://bun.sh/docs/installation).`;
+      return `${lead} Bun reads neither \`packageManager\` nor \`engines\`, so the root \`preinstall\` script does it: \`bun install\` fails with a message when the Bun running it is another major than \`engines.bun\` allows. Bun runs that script after it has resolved and linked the dependencies, so a plain \`bun install\` with another Bun may already have rewritten \`bun.lock\` (\`bun install --frozen-lockfile\` cannot), and another 1.x release is not stopped. Install the pinned one with \`curl -fsSL https://bun.sh/install | bash -s "bun-v${packageManagerVersion(config)}"\` (see https://bun.sh/docs/installation).`;
   }
 }
 

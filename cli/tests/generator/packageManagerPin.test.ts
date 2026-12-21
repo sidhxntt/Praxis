@@ -1,15 +1,18 @@
-import { access, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { applyAnswers } from "../../src/cli/answers";
 import {
   backendScriptRunner,
+  BUN_VERSION_GUARD,
   DEFAULT_PACKAGE_MANAGER_VERSIONS,
   installFrozen,
   lockfileName,
   usableToolVersion,
   workspaceInstallFiles,
+  writePackageManagerPin,
 } from "../../src/composer/packageManagers";
 import {
   LegacyPraxisConfig,
@@ -292,5 +295,180 @@ describe("Railway builds from the root that holds the lockfile", () => {
     // bun run --filter does not pass SIGTERM on to the server; --cwd does.
     expect(fullstack("bun")).toBe("bun run --cwd backend");
     expect(backendScriptRunner(configFor({ projectType: "backend", packageManager: "bun" }))).toBe("bun run");
+  });
+});
+
+/** Runs a package.json script line as a lifecycle script runs it, with the given user agent. */
+function runScript(command: string, cwd: string, userAgent: string | undefined) {
+  const env = { ...process.env };
+  delete env.npm_config_user_agent;
+  if (userAgent !== undefined) env.npm_config_user_agent = userAgent;
+  return spawnSync("sh", ["-c", command], { cwd, env, encoding: "utf8" });
+}
+
+describe("Bun refuses another major locally (root preinstall)", () => {
+  it.each(cases)("writes the guard for $packageManager only, at the $projectType install root", async ({ packageManager, projectType }) => {
+    const output = await generate({ projectType, packageManager });
+    const root = await json(path.join(output, "package.json"));
+    const scripts = root.scripts as Record<string, string>;
+    if (packageManager === "bun") {
+      expect(scripts.preinstall).toBe(BUN_VERSION_GUARD);
+      // It leads the scripts, so a reader sees it first.
+      expect(Object.keys(scripts)[0]).toBe("preinstall");
+      const readme = await readFile(path.join(output, "README.md"), "utf8");
+      expect(readme).toContain("`preinstall` script");
+      expect(readme).not.toContain("nothing stops another release locally");
+    } else {
+      expect(scripts.preinstall).toBeUndefined();
+    }
+    if (projectType === "fullstack") {
+      for (const workspace of ["frontend", "backend"]) {
+        const member = await json(path.join(output, workspace, "package.json"));
+        expect((member.scripts as Record<string, string>).preinstall, workspace).toBeUndefined();
+      }
+    }
+  });
+
+  it.each(["fullstack", "backend", "frontend"] as const)("passes the pinned major and refuses another Bun major with a clear message (%s)", async (projectType) => {
+    const output = await generate({ projectType, packageManager: "bun" });
+    const guard = ((await json(path.join(output, "package.json"))).scripts as Record<string, string>).preinstall;
+    // INSTALLED.bun is 1.2.23, so engines.bun is 1.x.
+    for (const agent of ["bun/1.2.23 npm/? node/v24.3.0 linux x64", "bun/1.3.14 npm/? node/v24.3.0 darwin arm64"]) {
+      const result = runScript(guard, output, agent);
+      expect(result.status, `${agent}: ${result.stderr}`).toBe(0);
+      expect(result.stderr).toBe("");
+    }
+    const refused = runScript(guard, output, "bun/2.0.1 npm/? node/v24.3.0 linux x64");
+    expect(refused.status).toBe(1);
+    expect(refused.stderr.trim()).toBe(
+      "This project pins bun@1.2.23 and installs only with Bun 1.x (engines.bun in package.json), not Bun 2.0.1. Install the pinned release: https://bun.sh/docs/installation",
+    );
+    expect(runScript(guard, output, "bun/0.8.1 npm/? node/v20.0.0 linux x64").status).toBe(1);
+    // Only Bun is checked: another package manager, or none, passes.
+    expect(runScript(guard, output, "npm/11.17.0 node/v24.3.0 linux x64 workspaces/false").status).toBe(0);
+    expect(runScript(guard, output, undefined).status).toBe(0);
+  });
+
+  it("follows the pin when engines.bun is raised", async () => {
+    const output = await generate({ projectType: "backend", packageManager: "bun" });
+    const packagePath = path.join(output, "package.json");
+    const packageJson = await json(packagePath);
+    packageJson.engines = { bun: "2.x" };
+    await writeFile(packagePath, JSON.stringify(packageJson));
+    const guard = (packageJson.scripts as Record<string, string>).preinstall;
+    expect(runScript(guard, output, "bun/2.0.1 npm/? node/v24.3.0 linux x64").status).toBe(0);
+    expect(runScript(guard, output, "bun/1.3.14 npm/? node/v24.3.0 linux x64").status).toBe(1);
+  });
+
+  it("refuses to overwrite a preinstall script the project already has", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "praxis-pin-"));
+    roots.push(root);
+    await writeFile(path.join(root, "package.json"), JSON.stringify({ name: "x", scripts: { preinstall: "echo hi" } }));
+    await expect(writePackageManagerPin(root, configFor({ projectType: "backend", packageManager: "bun" })))
+      .rejects.toThrow(/already has a "preinstall" script/);
+  });
+
+  it("keeps the guard free of characters a shell or the Bun shell would expand", () => {
+    expect(BUN_VERSION_GUARD).toMatch(/^node -e ".*"$/);
+    const body = BUN_VERSION_GUARD.slice('node -e "'.length, -1);
+    expect(body).not.toMatch(/["$`\\]/);
+  });
+});
+
+/** The Dockerfile's `RUN node -e` line, joined as Docker joins continuation lines. */
+function lockCheckCommand(dockerfile: string): string | undefined {
+  const joined = dockerfile.replace(/\\\n/g, "");
+  return joined.split("\n").find((line) => line.startsWith("RUN node -e "))?.slice("RUN ".length);
+}
+
+const YARN_LOCK = `# THIS IS AN AUTOGENERATED FILE. DO NOT EDIT THIS FILE DIRECTLY.
+# yarn lockfile v1
+
+
+"@types/node@*", "@types/node@22.20.7":
+  version "22.20.7"
+  resolved "https://registry.yarnpkg.com/@types/node/-/node-22.20.7.tgz#abc"
+  dependencies:
+    undici-types "~6.21.0"
+
+cors@2.8.6:
+  version "2.8.6"
+
+undici-types@~6.21.0:
+  version "6.21.0"
+`;
+
+describe("Yarn checks every workspace against yarn.lock", () => {
+  it.each(cases)("CI runs yarn check --integrity after the $packageManager $projectType install", async ({ packageManager, projectType }) => {
+    const output = await generate({ projectType, packageManager });
+    const ci = await readFile(path.join(output, ".github/workflows/ci.yml"), "utf8");
+    // Every Flow CI file is the same text: the step runs only for Yarn.
+    expect(ci).toContain(
+      `        run: ${installFrozen(packageManager)}\n      - name: Check yarn.lock matches every workspace\n`,
+    );
+    expect(ci).toMatch(/ {8}if: env\.PACKAGE_MANAGER == 'yarn'\n {8}run: \|\n {10}if ! yarn check --integrity; then\n {12}echo "::error file=yarn\.lock::[^\n]+"\n {12}exit 1\n {10}fi\n {6}- name: Lint\n/);
+    // AGENTS.md lists the check only where it runs.
+    const agents = await readFile(path.join(output, "AGENTS.md"), "utf8");
+    expect(agents.includes("| Check yarn.lock matches every workspace | yarn.lock matches every workspace's package.json"))
+      .toBe(packageManager === "yarn");
+  });
+
+  it.each(cases)("only a full-stack Yarn image checks its workspace's manifest ($packageManager, $projectType)", async ({ packageManager, projectType }) => {
+    const output = await generate({ projectType, packageManager });
+    for (const file of await filesNamed(output, /^Dockerfile\./)) {
+      const text = await readFile(file, "utf8");
+      const name = path.relative(output, file);
+      const command = lockCheckCommand(text);
+      if (packageManager === "yarn" && projectType === "fullstack") {
+        const workspace = name.split(path.sep)[0];
+        expect(command, name).toContain(`fs.readFileSync("${workspace}/package.json", "utf8")`);
+        // After the workspace manifest is copied, before the install.
+        const check = text.indexOf("RUN node -e ");
+        expect(check, name).toBeGreaterThan(text.indexOf(`COPY ${workspace}/package.json ./${workspace}/`));
+        expect(check, name).toBeLessThan(text.indexOf("yarn install --frozen-lockfile"));
+      } else {
+        expect(command, name).toBeUndefined();
+      }
+    }
+    const readme = await readFile(path.join(output, "README.md"), "utf8");
+    expect(readme.includes("CI therefore also runs `yarn check --integrity`"))
+      .toBe(packageManager === "yarn" && projectType === "fullstack");
+  });
+
+  it.each(["backend", "frontend"])("the %s image's check passes a complete yarn.lock and refuses a missing entry", async (workspace) => {
+    const output = await generate({ projectType: "fullstack", packageManager: "yarn" });
+    const command = lockCheckCommand(await readFile(path.join(output, workspace, `Dockerfile.${workspace}`), "utf8"))!;
+    expect(command).toBeDefined();
+    const context = await mkdtemp(path.join(os.tmpdir(), "praxis-yarn-check-"));
+    roots.push(context);
+    await mkdir(path.join(context, workspace));
+    const manifest = (dependencies: Record<string, string>) =>
+      writeFile(path.join(context, workspace, "package.json"), JSON.stringify({
+        name: `acme-${workspace}`,
+        version: "0.1.0",
+        dependencies,
+        devDependencies: { "@types/node": "22.20.7" },
+        optionalDependencies: { "local-tool": "link:../tools/local" },
+      }));
+    const run = () => spawnSync("sh", ["-c", command], { cwd: context, encoding: "utf8" });
+
+    // No yarn.lock: the check passes and the next step reports the missing file.
+    await manifest({ cors: "2.8.6" });
+    expect(run().status).toBe(0);
+
+    // CRLF line endings, as a Windows checkout may write them.
+    await writeFile(path.join(context, "yarn.lock"), YARN_LOCK.replace(/\n/g, "\r\n"));
+    expect(run().status).toBe(0);
+    await writeFile(path.join(context, "yarn.lock"), YARN_LOCK);
+    const complete = run();
+    expect(complete.status, complete.stderr).toBe(0);
+
+    // A new dependency, and a changed range, that yarn.lock does not pin.
+    await manifest({ cors: "2.8.5", "left-pad": "1.3.0" });
+    const stale = run();
+    expect(stale.status).toBe(1);
+    expect(stale.stderr.trim()).toBe(
+      `yarn.lock has no entry for cors@2.8.5, left-pad@1.3.0 from ${workspace}/package.json. Run yarn install at the repository root and commit yarn.lock.`,
+    );
   });
 });
