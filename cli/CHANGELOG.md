@@ -2,6 +2,12 @@
 
 User-visible changes to the `praxiflow` package. Pull request numbers refer to [github.com/sidhxntt/Praxis](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr). [`docs/edge-case-status.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/edge-case-status.md) maps each fix to the edge-case finding (F1 to F30) it closes.
 
+## Unreleased
+
+### Fixed
+
+- A Clerk backend lists `CLERK_PUBLISHABLE_KEY` in `.env.example` and its README. `@clerk/express` needs it as well as `CLERK_SECRET_KEY`, and without it every request answered 500. `praxiflow doctor` flags projects from 1.4.5 and earlier, and `doctor --fix` adds the key to `.env.example`. Found by a live test against a Clerk development instance; the runtime harness now fails when it has to supply a key `.env.example` does not list.
+
 ## 1.4.5
 
 1.4.4 was published from commits that never reached `main`. 1.4.5 is the first release cut from `main`, so it also carries the earlier `main` work that 1.4.4 lacked.

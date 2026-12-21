@@ -121,6 +121,12 @@ export function fillEnv(example, values) {
 async function writeEnvFile(directory, values) {
   const example = path.join(directory, ".env.example");
   const text = await exists(example) ? await readFile(example, "utf8") : "";
+  // Every value the harness supplies must be one the project documents;
+  // otherwise a key the app needs but .env.example omits goes unnoticed
+  // (a Clerk backend without CLERK_PUBLISHABLE_KEY answered 500 to everything).
+  const listed = new Set([...text.matchAll(/^([A-Z0-9_]+)=/gm)].map((match) => match[1]));
+  const missing = Object.keys(values).filter((key) => !listed.has(key));
+  if (missing.length > 0) throw new Error(`${path.relative(process.cwd(), example)} does not list ${missing.join(", ")}`);
   await writeFile(path.join(directory, ".env"), fillEnv(text, values));
 }
 

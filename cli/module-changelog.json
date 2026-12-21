@@ -474,6 +474,31 @@
           }
         ]
       }
+    ],
+    "auth.clerk": [
+      {
+        "id": "publishable-key",
+        "severity": "critical",
+        "affectedThrough": "1.4.5",
+        "summary": "The backend .env.example lists CLERK_SECRET_KEY but not CLERK_PUBLISHABLE_KEY. @clerk/express needs both, so clerkMiddleware throws \"Publishable key is missing\" and every request, /health aside, answers 500.",
+        "fix": "Add CLERK_PUBLISHABLE_KEY (the pk_test_ or pk_live_ key from the Clerk dashboard) to the backend's .env and .env.example, and to the backend's environment on your host.",
+        "detect": [
+          {
+            "scope": "backend",
+            "file": ".env.example",
+            "pattern": "^(?![\\s\\S]*(?:^|\\n)CLERK_PUBLISHABLE_KEY=)[\\s\\S]*(?:^|\\n)CLERK_SECRET_KEY="
+          }
+        ],
+        "repair": [
+          {
+            "scope": "backend",
+            "file": ".env.example",
+            "action": "patch",
+            "find": "CLERK_SECRET_KEY=",
+            "replace": "CLERK_PUBLISHABLE_KEY=\nCLERK_SECRET_KEY="
+          }
+        ]
+      }
     ]
   }
 }

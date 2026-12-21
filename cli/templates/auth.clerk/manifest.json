@@ -14,7 +14,7 @@
     { "scope": "frontend", "framework": "vite", "dependencies": { "@clerk/clerk-react": "5.61.12" }, "allowBuilds": { "@clerk/shared": false } }
   ],
   "env": [
-    { "scope": "backend", "keys": ["CLERK_SECRET_KEY"] },
+    { "scope": "backend", "keys": ["CLERK_PUBLISHABLE_KEY", "CLERK_SECRET_KEY"] },
     { "scope": "frontend", "framework": "next", "keys": ["NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"] },
     { "scope": "frontend", "framework": "vite", "keys": ["VITE_CLERK_PUBLISHABLE_KEY"] }
   ],
@@ -32,7 +32,7 @@
     { "scope": "frontend", "file": "src/main.jsx", "find": "import App from \"./App\";", "replace": "import App from \"./App\";\nimport { AuthProvider } from \"./auth-provider\";", "language": "javascript", "framework": "vite" },
     { "scope": "frontend", "file": "src/main.jsx", "find": "<App />", "replace": "<AuthProvider><App /></AuthProvider>", "language": "javascript", "framework": "vite" },
     {"scope": "backend", "file": "README.md", "find": "| GET | `/health` | none | Liveness check |\n", "replace": "| GET | `/health` | none | Liveness check |\n| GET | `/api/protected` | Clerk session | Example protected route |\n"},
-    {"scope": "backend", "file": "README.md", "find": "| `PORT` |", "replace": "| `CLERK_SECRET_KEY` | Secret key from the Clerk dashboard, used by `clerkMiddleware` to verify sessions. |\n| `PORT` |"},
+    {"scope": "backend", "file": "README.md", "find": "| `PORT` |", "replace": "| `CLERK_PUBLISHABLE_KEY` | Publishable key from the Clerk dashboard (API keys). `clerkMiddleware` needs it as well as the secret key: without it every request fails with 500. |\n| `CLERK_SECRET_KEY` | Secret key from the Clerk dashboard, used by `clerkMiddleware` to verify sessions. |\n| `PORT` |"},
     {"scope":"backend","file":"openapi/openapi.yaml","find":"  # @praxis:openapi-paths","replace":"  /api/protected:\n    get:\n      operationId: getProtected\n      summary: Example protected route\n      description: \"Requires a Clerk session token, sent as `Authorization: Bearer <token>` (or the Clerk session cookie on the same origin).\"\n      tags: [auth]\n      security:\n        - bearerAuth: []\n      responses:\n        \"200\":\n          description: The token is valid.\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/ProtectedMessage\"\n        \"401\":\n          description: \"No Clerk session, or a malformed or forged token.\"\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/ErrorMessage\"\n        \"500\":\n          $ref: \"#/components/responses/InternalError\"\n  # @praxis:openapi-paths"},
     {"scope":"backend","file":"openapi/openapi.yaml","find":"    # @praxis:openapi-schemas","replace":"    ProtectedMessage:\n      type: object\n      required: [message]\n      properties:\n        message:\n          type: string\n    # @praxis:openapi-schemas"},
     {"scope":"backend","file":"openapi/openapi.yaml","find":"  # @praxis:openapi-components","replace":"  securitySchemes:\n    bearerAuth:\n      type: http\n      scheme: bearer\n      bearerFormat: JWT\n      description: \"A Clerk session token, from `getToken()` in the Clerk frontend SDK.\"\n  # @praxis:openapi-components"}
