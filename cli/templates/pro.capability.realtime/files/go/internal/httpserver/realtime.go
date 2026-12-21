@@ -44,20 +44,22 @@ func realtimeHandler(c *gin.Context, client *redis.Client, origins []string) {
 	if err != nil {
 		return
 	}
-	defer conn.CloseNow()
+	// Close errors are ignored on purpose: the connection is going away either way.
+	defer func() { _ = conn.CloseNow() }()
 	conn.SetReadLimit(maxMessageBytes)
 	ctx, cancel := context.WithCancel(c.Request.Context())
 	defer cancel()
 	channel := "room." + room
 	subscription := client.Subscribe(ctx, channel)
-	defer subscription.Close()
+	defer func() { _ = subscription.Close() }()
 	if _, err := subscription.Receive(ctx); err != nil {
-		conn.Close(websocket.StatusInternalError, "realtime unavailable")
+		_ = conn.Close(websocket.StatusInternalError, "realtime unavailable")
 		return
 	}
 
-	// Both pumps stop when ctx is cancelled, so neither goroutine can outlive the handler.
-	failed := make(chan error, 2)
+	// Both pumps stop when ctx is cancelled, so neither goroutine can outlive the handler. A pump
+	// signals stopped when its side of the connection ends, and the handler then closes the socket.
+	stopped := make(chan struct{}, 2)
 	go func() {
 		messages := subscription.Channel()
 		for {
@@ -66,11 +68,11 @@ func realtimeHandler(c *gin.Context, client *redis.Client, origins []string) {
 				return
 			case message, ok := <-messages:
 				if !ok {
-					failed <- context.Canceled
+					stopped <- struct{}{}
 					return
 				}
 				if err := conn.Write(ctx, websocket.MessageText, []byte(message.Payload)); err != nil {
-					failed <- err
+					stopped <- struct{}{}
 					return
 				}
 			}
@@ -80,25 +82,25 @@ func realtimeHandler(c *gin.Context, client *redis.Client, origins []string) {
 		for {
 			kind, payload, err := conn.Read(ctx)
 			if err != nil {
-				failed <- err
+				stopped <- struct{}{}
 				return
 			}
 			if kind != websocket.MessageText || len(payload) == 0 || !utf8.Valid(payload) {
-				conn.Close(websocket.StatusUnsupportedData, "text messages only")
-				failed <- nil
+				_ = conn.Close(websocket.StatusUnsupportedData, "text messages only")
+				stopped <- struct{}{}
 				return
 			}
 			if err := client.Publish(ctx, channel, payload).Err(); err != nil {
-				failed <- err
+				stopped <- struct{}{}
 				return
 			}
 		}
 	}()
 	select {
-	case <-failed:
+	case <-stopped:
 	case <-ctx.Done():
 	}
-	conn.Close(websocket.StatusNormalClosure, "")
+	_ = conn.Close(websocket.StatusNormalClosure, "")
 }
 
 func environmentValue(key string, fallback string) string {

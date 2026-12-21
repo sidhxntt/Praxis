@@ -8,7 +8,7 @@ import (
 )
 
 func Open(ctx context.Context, address string) (*elasticsearch.Client, error) {
-	client, err := elasticsearch.NewClient(elasticsearch.Config{Addresses: []string{address}})
+	client, err := elasticsearch.New(elasticsearch.WithAddresses(address))
 	if err != nil {
 		return nil, fmt.Errorf("create Elasticsearch client: %w", err)
 	}
@@ -16,7 +16,7 @@ func Open(ctx context.Context, address string) (*elasticsearch.Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("ping Elasticsearch: %w", err)
 	}
-	defer response.Body.Close()
+	defer func() { _ = response.Body.Close() }()
 	if response.IsError() {
 		return nil, fmt.Errorf("ping Elasticsearch: %s", response.Status())
 	}
