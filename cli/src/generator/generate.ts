@@ -5,6 +5,7 @@ import { composeProject } from "../composer/compose";
 import { resolveModules } from "../config/resolver";
 import { praxisVersion, toConfigRecord } from "../config/record";
 import { writeAgentDocs } from "../agentDocs";
+import { writeFingerprints } from "../lifecycle/fingerprints";
 import { PackageManager, PraxisConfig, validateConfig } from "../config/schema";
 import { findExecutable, findGitRoot, readToolVersion, TOOL_HINTS, unsupportedYarn } from "./environment";
 import { SignalTarget, withStagingCleanup } from "./staging";
@@ -107,16 +108,16 @@ export async function generateProject(
     options.templatesRoot ?? path.resolve(__dirname, "../../templates");
   const modules = resolveModules(config);
   const version = options.praxisVersion ?? praxisVersion();
-  // The intent record and the agent files are written inside the composer's
-  // staging folder, so they are part of the same atomic rename as the project.
+  // The intent record, the agent files and the fingerprints of every file are
+  // written inside the composer's staging folder, so they are part of the
+  // same atomic rename as the project.
   await withStagingCleanup(
     destination,
     () => composeProject(config, modules, {
       templatesRoot,
       destination,
       record: toConfigRecord(config, version, modules),
-      beforePublish: (staging) =>
-        writeAgentDocs(staging, config, { templatesRoot, praxisVersion: version, modules }),
+      beforePublish: (staging) => finishStaging(staging, config, { templatesRoot, praxisVersion: version, modules }),
     }),
     options.signals,
   );
@@ -130,6 +131,21 @@ export async function generateProject(
     }
   }
   return destination;
+}
+
+/**
+ * The last step inside the composer's staging folder: the agent files, then
+ * the fingerprint of every file (praxis.fingerprints.json, its digest in
+ * praxis.config.json). Create, dry runs and the foundations add, doctor and
+ * diff compose all finish the same way, so their trees match.
+ */
+export async function finishStaging(
+  staging: string,
+  config: PraxisConfig,
+  options: { templatesRoot: string; praxisVersion: string; modules: string[] },
+): Promise<void> {
+  await writeAgentDocs(staging, config, options);
+  await writeFingerprints(staging, options.praxisVersion);
 }
 
 export function resolveDestination(

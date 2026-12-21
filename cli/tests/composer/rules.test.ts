@@ -351,4 +351,22 @@ describe("output scopes", () => {
     await expect(compose(root, backendConfig(), ["odd"]))
       .rejects.toThrow('odd: overlay has invalid scope "server"');
   });
+
+  it("rejects a framework rewrite with an unknown rule, or a pattern with a rule that is not owned", async () => {
+    const root = await fixtureRoot();
+    await addModule(root, "odd", {
+      ...overlay("backend"),
+      rewrites: [{ scope: "backend", path: "cache.db", rule: "ignore", writtenBy: "a tool" }],
+    }, { "a.txt": "a" });
+    await expect(compose(root, backendConfig(), ["odd"]))
+      .rejects.toThrow('odd: a rewrite needs a string "path", a string "writtenBy" and a "rule" of owned, next-tsconfig, next-agents-blocks');
+
+    const other = await fixtureRoot();
+    await addModule(other, "odd", {
+      ...overlay("backend"),
+      rewrites: [{ scope: "backend", path: "*.json", rule: "next-tsconfig", writtenBy: "a tool" }],
+    }, { "a.txt": "a" });
+    await expect(compose(other, backendConfig(), ["odd"]))
+      .rejects.toThrow('odd: only an "owned" rewrite may name a pattern or folder (*.json)');
+  });
 });

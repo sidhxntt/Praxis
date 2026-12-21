@@ -72,6 +72,11 @@ interface RunTimeOptions {
    * Written for information; the modules are always resolved again.
    */
   modules?: string[];
+  /**
+   * Provenance: "sha256:<hex>" of praxis.fingerprints.json, which records the
+   * SHA-256 of every file as Praxis wrote it.
+   */
+  fingerprints?: string;
 }
 
 export interface LegacyPraxisConfig extends RunTimeOptions {
@@ -117,6 +122,7 @@ const topLevelKeys = new Set([
   "initializeGit",
   "praxisVersion",
   "modules",
+  "fingerprints",
 ]);
 
 export function quickConfig(name: string): LegacyPraxisConfig {
@@ -222,6 +228,7 @@ function validateProConfig(value: Record<string, unknown>): ProPraxisConfig {
     "initializeGit",
     "praxisVersion",
     "modules",
+    "fingerprints",
   ]);
   for (const key of Object.keys(value)) {
     if (!keys.has(key)) throw unknownKey("", key, [...keys]);
@@ -317,7 +324,7 @@ function schemaVersionError(
   return new Error(`${prefix}; got ${JSON.stringify(version) ?? "nothing"}`);
 }
 
-/** Run-time flags, praxisVersion and modules are optional; when present they must be well formed. */
+/** Run-time flags, praxisVersion, modules and fingerprints are optional; when present they must be well formed. */
 function validateCommonOptionalKeys(value: Record<string, unknown>): void {
   for (const key of RUN_TIME_KEYS) {
     if (value[key] !== undefined && typeof value[key] !== "boolean") {
@@ -337,6 +344,12 @@ function validateCommonOptionalKeys(value: Record<string, unknown>): void {
       value.modules.some((item) => typeof item !== "string" || !/^[a-z0-9][a-z0-9.-]*$/.test(item)))
   ) {
     throw new Error("modules must be a list of Praxis module ids such as \"backend.express\"");
+  }
+  if (
+    value.fingerprints !== undefined &&
+    (typeof value.fingerprints !== "string" || !/^sha256:[0-9a-f]{64}$/.test(value.fingerprints))
+  ) {
+    throw new Error("fingerprints must be \"sha256:\" followed by 64 hexadecimal digits");
   }
 }
 

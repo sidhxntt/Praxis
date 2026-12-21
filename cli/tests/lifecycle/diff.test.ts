@@ -2,7 +2,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { formatDiffReport, runDiff } from "../../src/lifecycle/diff";
-import { cleanupScratch, flowConfig, generate, proConfig, VERSION } from "./helpers";
+import { cleanupScratch, flowConfig, generate, proConfig, VERSION, withoutFingerprints } from "./helpers";
 
 afterEach(cleanupScratch);
 
@@ -67,7 +67,9 @@ describe("praxiflow diff", () => {
 
   it("says when the foundation comes from another Praxis version", async () => {
     const project = await generate(flowConfig());
+    await withoutFingerprints(project);
     const report = await runDiff({ cwd: project, praxisVersion: "10.0.0" });
     expect(report.versionNote).toContain(`npx praxiflow@${VERSION} diff`);
+    expect(report.fingerprints).toBe("missing");
   });
 });

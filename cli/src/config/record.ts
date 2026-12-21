@@ -59,7 +59,7 @@ export function toConfigRecord(
   return record;
 }
 
-const PROVENANCE_KEYS: readonly string[] = ["schemaVersion", "praxisVersion", "modules"];
+const PROVENANCE_KEYS: readonly string[] = ["schemaVersion", "praxisVersion", "modules", "fingerprints"];
 
 /** Removes run-time flags from a loaded configuration and reports which were present. */
 export function stripRunTimeKeys<T extends Record<string, unknown>>(
