@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -7,7 +7,11 @@ import { PraxisConfig, ProPraxisConfig } from "../../src/config/schema";
 import { CHECKOV_ACCEPTED as SOURCE, checkovScopes, renderCheckovConfig } from "../../src/generator/checkov";
 import { generateProject } from "../../src/generator/generate";
 import { addModule } from "../../src/lifecycle/add";
-import { flowConfig } from "../lifecycle/helpers";
+import { runDiff } from "../../src/lifecycle/diff";
+import { runDoctor } from "../../src/lifecycle/doctor";
+import { writeFingerprints } from "../../src/lifecycle/fingerprints";
+import { loadModuleChangelog } from "../../src/lifecycle/changelog";
+import { flowConfig, withoutFingerprints } from "../lifecycle/helpers";
 // @ts-expect-error The runtime harness is plain JavaScript.
 import { CHECKOV_ACCEPTED as HARNESS_ACCEPTED } from "../../scripts/runtime/infra.mjs";
 
@@ -113,6 +117,30 @@ describe("Pro images install from a lockfile", () => {
       const runCommand = vi.fn(async () => undefined);
       await generateProject({ ...proConfig(stack, []), installDependencies: true }, { cwd: await tempRoot(), runCommand });
       expect(runCommand).toHaveBeenCalledWith(command, args, expect.any(String));
+    }
+  });
+
+  it("keeps the lockfile out of the fingerprints, and doctor, diff and doctor --fix leave it alone", async () => {
+    for (const [stack, lockfile] of [["python-django", "pdm.lock"], ["go-gin", "go.sum"]] as const) {
+      // The install step runs after composition, so its lockfile is never fingerprinted;
+      // the lifecycle commands treat it as install output, not as a project edit.
+      const runCommand = vi.fn(async (_command: string, _args: string[], cwd: string) => {
+        await writeFile(path.join(cwd, lockfile), `# written by the install step for ${stack}\n`);
+      });
+      const project = await generateProject(
+        { ...proConfig(stack, ["kubernetes"]), installDependencies: true },
+        { cwd: await tempRoot(), runCommand, praxisVersion: "9.9.9" },
+      );
+      const fingerprints = JSON.parse(await read(project, "praxis.fingerprints.json")).files;
+      expect(fingerprints, stack).not.toHaveProperty(lockfile);
+      expect(fingerprints, stack).toHaveProperty(".checkov.yaml");
+      const report = await runDoctor({ cwd: project, praxisVersion: "9.9.9" });
+      expect(report.findings, stack).toEqual([]);
+      const diff = await runDiff({ cwd: project, praxisVersion: "9.9.9" });
+      expect(diff.lockfiles, stack).toEqual([lockfile]);
+      const before = await read(project, lockfile);
+      await runDoctor({ cwd: project, praxisVersion: "9.9.9", fix: true });
+      expect(await read(project, lockfile), stack).toBe(before);
     }
   });
 
@@ -249,6 +277,62 @@ describe("Checkov: the harness and generated projects accept the same findings",
     }
     for (const [id, entry] of Object.entries(SOURCE.inline)) {
       expect([...(found.get(id) ?? [])].sort(), id).toEqual([...entry.resources].sort());
+    }
+  });
+});
+
+describe("doctor --fix brings a project from before the lockfile and Checkov fixes up to date", () => {
+  const repairs = (module: string, id: string) =>
+    loadModuleChangelog().modules[module].find((entry) => entry.id === id)?.repair ?? [];
+
+  /** The project as Praxis wrote it before the fixes: each repair undone, no .checkov.yaml. */
+  async function makeOld(project: string, module: string): Promise<void> {
+    for (const id of ["locked-image", "checkov-config"]) {
+      for (const step of repairs(module, id)) {
+        const file = path.join(project, step.file);
+        const text = await readFile(file, "utf8");
+        expect(text.split(step.replace ?? "").length, `${id} ${step.file}`).toBe(2);
+        await writeFile(file, text.replace(step.replace ?? "", step.find ?? ""));
+      }
+    }
+    await rm(path.join(project, ".checkov.yaml"));
+    const recordPath = path.join(project, "praxis.config.json");
+    const record = JSON.parse(await readFile(recordPath, "utf8"));
+    await writeFile(recordPath, `${JSON.stringify({ ...record, praxisVersion: "1.4.5" }, null, 2)}\n`);
+  }
+
+  it.each([
+    ["python-django", "pro.django", [] as ProCapability[]],
+    ["go-gin", "pro.gin", ["background-jobs", "seed-data", "kubernetes"] as ProCapability[]],
+  ] as const)("on %s, with fingerprints, ends where a fresh project starts", async (stack, module, requested) => {
+    const config = proConfig(stack, [...requested]);
+    const expected = await generateProject(config, { cwd: await tempRoot(), praxisVersion: "9.9.9" });
+    const project = await generateProject(config, { cwd: await tempRoot(), praxisVersion: "9.9.9" });
+    await makeOld(project, module);
+    await writeFingerprints(project, "1.4.5");
+
+    const report = await runDoctor({ cwd: project, praxisVersion: "9.9.9" });
+    const defects = report.findings.filter((item) => item.code === "known-defect").map((item) => item.message);
+    expect(defects.some((message) => message.includes("checkov-config")), stack).toBe(true);
+    expect(defects.some((message) => message.includes("locked-image")), stack).toBe(true);
+
+    await runDoctor({ cwd: project, praxisVersion: "9.9.9", fix: true });
+    for (const file of ["Dockerfile", ".github/workflows/ci.yml", ".checkov.yaml"]) {
+      expect(await read(project, file), `${stack} ${file}`).toBe(await read(expected, file));
+    }
+    const after = await runDoctor({ cwd: project, praxisVersion: "9.9.9" });
+    expect(after.findings.filter((item) => item.code === "known-defect"), stack).toEqual([]);
+  });
+
+  it("patches an unedited Go Dockerfile from its hash when the project has no fingerprints", async () => {
+    for (const requested of [[], ["background-jobs"], ["scheduled-jobs", "seed-data"]] as ProCapability[][]) {
+      const config = proConfig("go-gin", requested);
+      const expected = await generateProject(config, { cwd: await tempRoot(), praxisVersion: "9.9.9" });
+      const project = await generateProject(config, { cwd: await tempRoot(), praxisVersion: "9.9.9" });
+      await makeOld(project, "pro.gin");
+      await withoutFingerprints(project);
+      await runDoctor({ cwd: project, praxisVersion: "9.9.9", fix: true });
+      expect(await read(project, "Dockerfile"), requested.join()).toBe(await read(expected, "Dockerfile"));
     }
   });
 });
