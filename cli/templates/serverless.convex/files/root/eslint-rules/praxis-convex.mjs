@@ -7,8 +7,10 @@
 //                                 validators; every public function and HTTP route
 //                                 carries `// @praxis:auth <mode>` and calls that mode's
 //                                 auth helper first
-//   praxis/no-db-outside-handler  ctx.db only in convex/<feature>/handler.ts
-//   praxis/no-db-in-actions       actions and HTTP actions never use ctx.db
+//   praxis/no-db-outside-handler  the database only in convex/<feature>/handler.ts: any
+//                                 `.db` member, any `{ db }` destructuring, and (typed
+//                                 linting) any value of a Convex database type
+//   praxis/no-db-in-actions       actions and HTTP actions never use the database
 //   praxis/no-cross-feature-imports
 //                                 a feature imports another feature only through its
 //                                 handler.ts; _shared/ never imports a feature
@@ -182,57 +184,145 @@ const functionContract = {
   },
 };
 
-function isCtxDb(node) {
-  return (
-    node.type === "MemberExpression" &&
-    !node.computed &&
-    node.property.type === "Identifier" &&
-    node.property.name === "db" &&
-    node.object.type === "Identifier" &&
-    /ctx$/i.test(node.object.name)
-  );
+// ---------------------------------------------------------------------------
+// Database access. Whatever the context is called and however it is unpacked,
+// these count as reaching the database:
+//   - any `.db` member: `ctx.db`, `c.db`, `this.db`, `ctx["db"]`, ctx[`db`]
+//   - any `db` key in a destructuring pattern: `({ db }) =>`,
+//     `const { db } = ctx`, `({ db: database } = ctx)`
+//   - with typed linting on (eslint.config.mjs turns it on for convex/), any
+//     value whose type is a Convex database reader or writer that does not
+//     come from one of the two forms above: a helper that returns `ctx.db`,
+//     `ctx[key]`, `Reflect.get(ctx, "db")`, a parameter typed DatabaseReader.
+// ---------------------------------------------------------------------------
+
+const DATABASE_TYPE = /^(Generic|Base)Database(Reader|Writer)(WithTable)?$/;
+
+/** Whether a property key (of a member, or of a pattern property) is the name `db`. */
+function keyIsDb(key, computed) {
+  if (!computed) return key.type === "Identifier" ? key.name === "db" : key.type === "Literal" && key.value === "db";
+  if (key.type === "Literal") return key.value === "db";
+  if (key.type === "TemplateLiteral") return key.expressions.length === 0 && key.quasis[0]?.value.cooked === "db";
+  return false;
+}
+
+/** `<anything>.db` or `<anything>["db"]`. */
+function isDbMember(node) {
+  return node?.type === "MemberExpression" && keyIsDb(node.property, node.computed);
+}
+
+/** A `db` property of an object destructuring pattern. */
+function isDbPatternProperty(node) {
+  return node?.type === "Property" && node.parent?.type === "ObjectPattern" && keyIsDb(node.key, node.computed);
+}
+
+/** Whether a TypeScript type is (or may be) a Convex database reader or writer. */
+function isDatabaseType(type, seen = new Set()) {
+  if (!type || seen.has(type)) return false;
+  seen.add(type);
+  if (type.isUnion?.() || type.isIntersection?.()) return type.types.some((part) => isDatabaseType(part, seen));
+  const names = [type.aliasSymbol?.getName?.(), type.getSymbol?.()?.getName?.()];
+  return names.some((name) => typeof name === "string" && DATABASE_TYPE.test(name));
+}
+
+/** The type checker when the file is linted with type information, else null. */
+function typeServices(context) {
+  const services = context.sourceCode.parserServices;
+  if (!services?.program || !services.esTreeNodeToTSNodeMap) return null;
+  const checker = services.program.getTypeChecker();
+  return {
+    typeOf(node) {
+      const tsNode = services.esTreeNodeToTSNodeMap.get(node);
+      return tsNode ? checker.getTypeAtLocation(tsNode) : null;
+    },
+  };
+}
+
+/**
+ * Whether `node` is a new way into the database that no other check reports:
+ * its type is a Convex database, it is not a `.db` member (reported as such),
+ * and it is not derived from a value that is already a database (`db.system`,
+ * `await getDb(ctx)` where `getDb(ctx)` is reported), so each access is
+ * reported once, where it starts.
+ */
+function isNewDatabaseValue(types, node) {
+  if (isDbMember(node) || !isDatabaseType(types.typeOf(node))) return false;
+  if (node.type === "MemberExpression") return !isDatabaseType(types.typeOf(node.object));
+  if (node.type === "AwaitExpression") return !isDatabaseType(types.typeOf(node.argument));
+  return true;
+}
+
+/**
+ * Visitor that calls `report(node)` for every database access in the file.
+ * `report` decides whether that access is allowed where it is.
+ */
+function databaseAccessVisitor(context, report) {
+  const types = typeServices(context);
+  const visitor = {
+    MemberExpression(node) {
+      if (isDbMember(node)) {
+        report(node);
+        return;
+      }
+      if (types && isNewDatabaseValue(types, node)) report(node);
+    },
+    Property(node) {
+      if (isDbPatternProperty(node)) report(node);
+    },
+  };
+  if (!types) return visitor;
+  const typed = (node) => {
+    if (isNewDatabaseValue(types, node)) report(node);
+  };
+  visitor.CallExpression = typed;
+  visitor.NewExpression = typed;
+  visitor.AwaitExpression = typed;
+  /** A parameter typed as a database (`(db: DatabaseReader) => …`). */
+  const parameters = (fn) => {
+    for (const param of fn.params) {
+      const target = param.type === "AssignmentPattern" ? param.left : param;
+      if (target.type === "Identifier" && isDatabaseType(types.typeOf(target))) report(target);
+    }
+  };
+  visitor.FunctionDeclaration = parameters;
+  visitor.FunctionExpression = parameters;
+  visitor.ArrowFunctionExpression = parameters;
+  return visitor;
 }
 
 const noDbOutsideHandler = {
   meta: {
     type: "problem",
-    docs: { description: "ctx.db is used only in a feature's handler.ts." },
+    docs: { description: "The database (ctx.db, however it is reached) is used only in a feature's handler.ts." },
     schema: [],
     messages: {
       dbOutsideHandler:
-        "praxis/no-db-outside-handler: ctx.db is used only in convex/<feature>/handler.ts. Fix: move this read or write into a handler.ts function and call that from here.",
+        "praxis/no-db-outside-handler: the database (`ctx.db`, a destructured `{ db }`, or any value of a Convex database type) is used only in convex/<feature>/handler.ts. Fix: move this read or write into a handler.ts function and call that with `ctx` from here.",
     },
   },
   create(context) {
-    return {
-      MemberExpression(node) {
-        if (isCtxDb(node)) context.report({ node, messageId: "dbOutsideHandler" });
-      },
-    };
+    return databaseAccessVisitor(context, (node) => context.report({ node, messageId: "dbOutsideHandler" }));
   },
 };
 
 const noDbInActions = {
   meta: {
     type: "problem",
-    docs: { description: "Actions and HTTP actions never use ctx.db." },
+    docs: { description: "Actions and HTTP actions never use the database." },
     schema: [],
     messages: {
       dbInAction:
-        "praxis/no-db-in-actions: actions and HTTP actions never use ctx.db. Fix: read with ctx.runQuery(internal.…) and change state with ctx.runMutation(internal.…) through an internal function in internal.ts.",
+        "praxis/no-db-in-actions: actions and HTTP actions never use the database (`ctx.db`, a destructured `{ db }`, or any value of a Convex database type). Fix: read with ctx.runQuery(internal.…) and change state with ctx.runMutation(internal.…) through an internal function in internal.ts.",
     },
   },
   create(context) {
     const inActionsFile = path.basename(context.filename) === "actions.ts";
-    return {
-      MemberExpression(node) {
-        if (!isCtxDb(node)) return;
-        const insideAction = context.sourceCode
-          .getAncestors(node)
-          .some((ancestor) => ACTION_REGISTRARS.has(calleeName(ancestor)));
-        if (inActionsFile || insideAction) context.report({ node, messageId: "dbInAction" });
-      },
-    };
+    return databaseAccessVisitor(context, (node) => {
+      const insideAction = context.sourceCode
+        .getAncestors(node)
+        .some((ancestor) => ACTION_REGISTRARS.has(calleeName(ancestor)));
+      if (inActionsFile || insideAction) context.report({ node, messageId: "dbInAction" });
+    });
   },
 };
 

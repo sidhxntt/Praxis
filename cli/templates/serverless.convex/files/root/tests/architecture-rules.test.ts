@@ -1,6 +1,8 @@
 // @vitest-environment node
 // Every Praxis architecture rule accepts the template's own patterns and
 // fails on a deliberately bad example, with the rule name and the fix.
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { RuleTester } from "eslint";
 import tseslint from "typescript-eslint";
 import { describe, it } from "vitest";
@@ -120,14 +122,108 @@ http.route({
   ],
 });
 
+const dbOutsideHandler = [{ messageId: "dbOutsideHandler" }];
+
 tester.run("praxis/no-db-outside-handler", praxis.rules["no-db-outside-handler"]!, {
-  valid: [{ filename: file("notes/queries.ts"), code: `export const x = async (ctx) => await listNotes(ctx);` }],
+  valid: [
+    { filename: file("notes/queries.ts"), code: `export const x = async (ctx) => await listNotes(ctx);` },
+    { filename: file("notes/queries.ts"), code: `export const x = async ({ auth }) => await auth.getUserIdentity();` },
+    { filename: file("notes/queries.ts"), code: `export const view = { db: "not a database access" };` },
+  ],
   invalid: [
     {
       name: "ctx.db in a transport file",
       filename: file("notes/queries.ts"),
       code: `export const x = async (ctx) => await ctx.db.query("notes").take(10);`,
-      errors: [{ messageId: "dbOutsideHandler" }],
+      errors: dbOutsideHandler,
+    },
+    {
+      name: "a context with another name (c.db)",
+      filename: file("notes/queries.ts"),
+      code: `export const x = async (c) => { await requireUser(c); return await c.db.query("notes").first(); };`,
+      errors: dbOutsideHandler,
+    },
+    {
+      name: "db destructured from the handler's first parameter",
+      filename: file("notes/queries.ts"),
+      code: `
+// @praxis:auth user
+export const list = query({
+  args: {},
+  returns: v.null(),
+  handler: async ({ db, auth }) => {
+    await requireUser({ auth });
+    await db.query("notes").first();
+    return null;
+  },
+});`,
+      errors: dbOutsideHandler,
+    },
+    {
+      name: "db destructured from a context variable, renamed",
+      filename: file("notes/mutations.ts"),
+      code: `export const x = async (context) => { const { db: database } = context; await database.insert("notes", {}); };`,
+      errors: dbOutsideHandler,
+    },
+    {
+      name: "db destructured by assignment",
+      filename: file("notes/mutations.ts"),
+      code: `let db; export const x = async (context) => { ({ db } = context); };`,
+      errors: dbOutsideHandler,
+    },
+    {
+      name: "computed db members",
+      filename: file("notes/queries.ts"),
+      code: "export const x = async (c) => { await c[\"db\"].query(\"notes\").first(); await c[`db`].get(\"notes\", id); };",
+      errors: [...dbOutsideHandler, ...dbOutsideHandler],
+    },
+    {
+      name: "optional chaining",
+      filename: file("_shared/http.ts"),
+      code: `export const x = async (ctx) => ctx?.db?.query("notes");`,
+      errors: dbOutsideHandler,
+    },
+  ],
+});
+
+// With type information (as `npm run lint` runs it), values whose type is a
+// Convex database are caught however they were reached. These cases type-check
+// against the project's real convex/_generated types.
+const typedTester = new RuleTester({
+  languageOptions: {
+    parser: tseslint.parser,
+    ecmaVersion: "latest",
+    sourceType: "module",
+    parserOptions: { projectService: true, tsconfigRootDir: fileURLToPath(new URL("..", import.meta.url)) },
+  },
+});
+const realFile = (relative: string) => fileURLToPath(new URL(`../convex/${relative}`, import.meta.url));
+const typedHeader = `import type { DatabaseReader, QueryCtx } from "../_generated/server";\n`;
+
+typedTester.run("praxis/no-db-outside-handler (typed)", praxis.rules["no-db-outside-handler"]!, {
+  valid: [
+    { name: "the template's own transport file", filename: realFile("notes/queries.ts"), code: readFileSync(realFile("notes/queries.ts"), "utf8") },
+  ],
+  invalid: [
+    {
+      name: "a helper that hands out the database",
+      filename: realFile("notes/queries.ts"),
+      code: `${typedHeader}declare function databaseOf(ctx: QueryCtx): DatabaseReader;
+export const x = async (ctx: QueryCtx) => await databaseOf(ctx).query("notes").first();`,
+      errors: dbOutsideHandler,
+    },
+    {
+      name: "a parameter typed as the database",
+      filename: realFile("notes/queries.ts"),
+      code: `${typedHeader}export async function first(reader: DatabaseReader) { return await reader.query("notes").first(); }`,
+      errors: dbOutsideHandler,
+    },
+    {
+      name: "a computed member whose key is not a literal",
+      filename: realFile("notes/queries.ts"),
+      code: `${typedHeader}declare const key: "db";
+export const x = async (ctx: QueryCtx) => await ctx[key].query("notes").first();`,
+      errors: dbOutsideHandler,
     },
   ],
 });
@@ -150,6 +246,18 @@ tester.run("praxis/no-db-in-actions", praxis.rules["no-db-in-actions"]!, {
       name: "ctx.db inside an internalAction in any file",
       filename: file("notes/internal.ts"),
       code: `export const run = internalAction({ args: {}, returns: v.null(), handler: async (ctx) => { await ctx.db.get("notes", id); return null; } });`,
+      errors: [{ messageId: "dbInAction" }],
+    },
+    {
+      name: "db destructured from an action's context",
+      filename: file("notes/actions.ts"),
+      code: `export const run = action({ args: {}, returns: v.null(), handler: async ({ db }) => { await db.get("notes", id); return null; } });`,
+      errors: [{ messageId: "dbInAction" }],
+    },
+    {
+      name: "c.db inside an HTTP action",
+      filename: file("http.ts"),
+      code: `http.route({ path: "/x", method: "GET", handler: httpAction(async (c) => { await c.db.get("notes", id); return new Response("x"); }) });`,
       errors: [{ messageId: "dbInAction" }],
     },
   ],
