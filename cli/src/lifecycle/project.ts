@@ -90,14 +90,14 @@ export async function composeFoundation(
 ): Promise<Foundation> {
   const parent = await mkdtemp(path.join(os.tmpdir(), "praxis-foundation-"));
   const directory = path.join(parent, config.name);
-  const modules = resolveModules(config);
+  const templatesRoot = options.templatesRoot ?? defaultTemplatesRoot();
+  const modules = resolveModules(config, { templatesRoot });
   try {
-    const templatesRoot = options.templatesRoot ?? defaultTemplatesRoot();
     const version = options.recordVersion ?? praxisVersion();
     await composeProject(config, modules, {
       templatesRoot,
       destination: directory,
-      record: toConfigRecord(config, version, modules),
+      record: toConfigRecord(config, version),
       // Same .checkov.yaml, agent files and fingerprints as a fresh project, so add carries
       // their updates and doctor and diff do not report them as drift.
       beforePublish: (staging) => finishStaging(staging, config, { templatesRoot, praxisVersion: version, modules }),

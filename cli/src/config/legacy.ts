@@ -16,9 +16,18 @@ import { assertValidProjectName, nameTargetsFor } from "./name";
 import { REMOVED_UI_STYLES, unsupportedValue } from "./suggest";
 
 /*
- * The allowed values for each question, in the order the builder offers them.
- * Validation, the CLI flags, `praxiflow schema` and the MCP server all read
- * these lists, so a value added here is accepted everywhere at once.
+ * Praxis 1.x records (schema versions 1, 2 and 3) and the engine view.
+ *
+ * Praxis 2.0 writes schema version 4 (config/v4.ts). Versions 1 to 3 are
+ * still read: validateLegacyConfig checks them with the 1.x rules and
+ * messages, and config/normalize.ts turns them into version 4.
+ *
+ * The same 1.x shape is also the "engine view" (PraxisConfig): the in-memory
+ * form the composer, the agent docs and the lifecycle commands read while the
+ * 1.x templates still serve 2.0 (config/view.ts builds it from a version 4
+ * record). It always carries schemaVersion 3, so validating it again is
+ * lossless. The value lists below are the 1.x lists, including the MongoDB
+ * and Memcached values that are still read (and normalised away).
  */
 export const PROJECT_TYPES = ["fullstack", "frontend", "backend"] as const;
 export const LANGUAGES = ["typescript", "javascript"] as const;
@@ -44,14 +53,14 @@ export type DeploymentTarget = (typeof DEPLOYMENT_TARGETS)[number];
 export type PackageManager = (typeof PACKAGE_MANAGERS)[number];
 
 /**
- * Schema version of the record Praxis writes today, for Flow and Pro alike.
+ * The last 1.x schema version, and the version the engine view carries.
  * Version 3 removed the 40 brand-named UI styles of Praxis 1.4.x and dropped
  * the run-time flags (installDependencies, initializeGit) from the record.
  * Flow version 1 and Pro version 2 are still read.
  */
-export const CURRENT_SCHEMA_VERSION = 3;
-export const FLOW_SCHEMA_VERSIONS = [1, CURRENT_SCHEMA_VERSION] as const;
-export const PRO_SCHEMA_VERSIONS = [2, CURRENT_SCHEMA_VERSION] as const;
+export const LEGACY_SCHEMA_VERSION = 3;
+export const FLOW_SCHEMA_VERSIONS = [1, LEGACY_SCHEMA_VERSION] as const;
+export const PRO_SCHEMA_VERSIONS = [2, LEGACY_SCHEMA_VERSION] as const;
 
 /**
  * Keys that describe one run of the CLI, not the project. They may be set on
@@ -83,6 +92,11 @@ export interface LegacyPraxisConfig extends RunTimeOptions {
   schemaVersion: (typeof FLOW_SCHEMA_VERSIONS)[number];
   name: string;
   projectType: ProjectType;
+  /**
+   * The frontend's language ("typescript" for a backend-only project). The
+   * Express backend is TypeScript whatever this says (F1); the composer
+   * matches `language` selectors per side (composer/manifest.ts).
+   */
   language: Language;
   frontend?: {
     framework: FrontendFramework;
@@ -133,33 +147,8 @@ const topLevelKeys = new Set([
   "fingerprints",
 ]);
 
-export function quickConfig(name: string): LegacyPraxisConfig {
-  return {
-    schemaVersion: 1,
-    name,
-    projectType: "fullstack",
-    language: "typescript",
-    frontend: {
-      framework: "next",
-      styling: "tailwind-shadcn",
-      ui: { mode: "starter" },
-    },
-    backend: {
-      framework: "express",
-      database: "postgres",
-      auth: "self-hosted",
-      cache: "none",
-    },
-    // Deployment files are opt-in: quick mode must not write Vercel, Netlify,
-    // Railway or Docker configuration nobody asked for.
-    deployment: [],
-    packageManager: "npm",
-    installDependencies: true,
-    initializeGit: true,
-  };
-}
-
-export function validateConfig(input: unknown): PraxisConfig {
+/** Validates a 1.x record (or an engine view) with the 1.x rules and messages. */
+export function validateLegacyConfig(input: unknown): PraxisConfig {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new Error("configuration must be an object");
   }
@@ -343,7 +332,12 @@ function schemaVersionError(
   supported: readonly number[],
   prefix = `schemaVersion must be ${supported.join(" or ")}`,
 ): Error {
-  if (typeof version === "number" && version > CURRENT_SCHEMA_VERSION) {
+  if (version === 4) {
+    return new Error(
+      `${prefix} for a configuration with "projectType"; schemaVersion 4 describes the project with "shape", "backend.architecture" and "backend.stack" instead (run praxiflow schema)`,
+    );
+  }
+  if (typeof version === "number" && version > 4) {
     return new Error(
       `${prefix}; this configuration uses schemaVersion ${version}, written by a newer Praxis. Run it with the version in its praxisVersion field: npx praxiflow@<praxisVersion>`,
     );

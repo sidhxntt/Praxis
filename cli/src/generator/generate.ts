@@ -135,7 +135,7 @@ export async function generateProject(
 
   const templatesRoot =
     options.templatesRoot ?? path.resolve(__dirname, "../../templates");
-  const modules = resolveModules(config);
+  const modules = resolveModules(config, { templatesRoot });
   const version = options.praxisVersion ?? praxisVersion();
   const progress = options.progress ?? {};
   progress.composing?.();
@@ -147,7 +147,7 @@ export async function generateProject(
     () => composeProject(config, modules, {
       templatesRoot,
       destination,
-      record: toConfigRecord(config, version, modules),
+      record: toConfigRecord(config, version),
       beforePublish: (staging) => finishStaging(staging, config, { templatesRoot, praxisVersion: version, modules }),
     }),
     options.signals,
