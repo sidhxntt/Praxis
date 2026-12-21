@@ -2,5 +2,5 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "{{packageManager}} run build",
   "devCommand": "{{packageManager}} run dev",
-  "installCommand": "{{packageManager}} install"
+  "installCommand": "{{installFrozen}}"
 }
