@@ -91,7 +91,7 @@ async function expressRoutes(service: string): Promise<string[]> {
     for (const entry of await readdir(directory, { withFileTypes: true })) {
       const file = path.join(directory, entry.name);
       if (entry.isDirectory()) await walk(file);
-      else if (/\.(ts|js)$/.test(entry.name)) sources.set(path.relative(service, file), await readFile(file, "utf8"));
+      else if (/\.(ts|js)$/.test(entry.name)) sources.set(path.relative(service, file).split(path.sep).join("/"), await readFile(file, "utf8"));
     }
   };
   await walk(path.join(service, "src"));
