@@ -3,6 +3,7 @@
 import * as p from "@clack/prompts";
 import { runCli } from "./cli/run";
 import { ReportedError } from "./cli/output";
+import { EXIT_CODES, exitCodeFor } from "./cli/exitCodes";
 import { formatErrorForPeople } from "./cli/errorHints";
 import { isInteractiveTerminal } from "./cli/terminal";
 import { isLifecycleCommand, runLifecycleCommand } from "./lifecycle/cli";
@@ -34,8 +35,8 @@ function releaseTerminalInput(): void {
 run.then(releaseTerminalInput, releaseTerminalInput);
 
 run.catch((error: unknown) => {
-  const exitCode = (error as { exitCode?: unknown } | undefined)?.exitCode;
-  process.exitCode = typeof exitCode === "number" ? exitCode : 1;
+  // Exit codes follow spec 11.5: 2 usage, 3 environment, 4 composition, 5 post-generation, 130 interrupted.
+  process.exitCode = exitCodeFor(error);
   // Already printed as JSON (--json).
   if (error instanceof ReportedError) return;
   const message = error instanceof Error ? error.message : String(error);
@@ -43,7 +44,7 @@ run.catch((error: unknown) => {
   if (message === "Operation cancelled") {
     // Exit now: a prompt library can leave stdin referenced after a cancel,
     // which keeps the process alive on some terminals (seen on Linux).
-    process.exit(130);
+    process.exit(EXIT_CODES.interrupted);
   }
   const text = formatErrorForPeople(error, args);
   if (isInteractiveTerminal() && !isLifecycleCommand(args[0])) p.log.error(text);

@@ -11,6 +11,7 @@ import { LegacyPraxisConfig, PackageManager, PraxisConfig, validateConfig } from
 import { DEFAULT_PACKAGE_MANAGER_VERSIONS, usableToolVersion } from "../composer/packageManagers";
 import { findExecutable, findGitRoot, readToolVersion, TOOL_HINTS, unsupportedYarn } from "./environment";
 import { SignalTarget, withStagingCleanup } from "./staging";
+import { CompositionError } from "../cli/exitCodes";
 
 export interface GenerateOptions {
   cwd?: string;
@@ -149,6 +150,9 @@ export async function generateProject(
       destination,
       record: toConfigRecord(config, version, modules),
       beforePublish: (staging) => finishStaging(staging, config, { templatesRoot, praxisVersion: version, modules }),
+    }).catch((error: unknown) => {
+      // The composer discarded its staging folder; nothing was written (exit code 4).
+      throw new CompositionError(error);
     }),
     options.signals,
   );

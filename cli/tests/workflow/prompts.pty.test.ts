@@ -228,7 +228,8 @@ fsp.rename = async (from, to) => {
         'echo "npm error notarget No matching version found for left-pad@99.0.0." >&2\nexit 1',
     );
     const session = praxis(["broken-app", "--quick", "--no-git"], cwd, env);
-    expect(await exitOf(session)).toBe(1);
+    // Exit code 5: a step after generation failed; the project is kept (spec 11.5).
+    expect(await exitOf(session)).toBe(5);
     const output = session.output();
     expect(output).toMatch(/npm install failed {2}after \d+\.\ds/);
     expect(output).toContain("Last lines from npm install:");
