@@ -69,6 +69,9 @@ jobs:
           image-ref: {{projectName}}:ci
           severity: HIGH,CRITICAL
           exit-code: "1"
+          # Findings with no fixed version yet (Debian marks them "affected" or "fix_deferred") are
+          # not reported: no project can fix them, and a fixed one fails the build once a fix ships.
+          ignore-unfixed: true
       - uses: bridgecrewio/checkov-action@db08ff1b79b9dd4f867e4326eb31be5d7000023a # v12.3145.0
         with:
           directory: .

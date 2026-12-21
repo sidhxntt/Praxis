@@ -45,7 +45,7 @@
       "scope": "root",
       "file": "cmd/api/main.go",
       "find": "\t// @praxis:startup\n\n\trouter, err := httpserver.New(log, cfg.TrustedProxies, pool.Ping)",
-      "replace": "\tcacheClient, err := cache.Open(ctx, os.Getenv(\"REDIS_URL\"))\n\tif err != nil {\n\t\tlog.Error(\"redis startup failed\", \"error\", err)\n\t\tos.Exit(1)\n\t}\n\tdefer cacheClient.Close()\n\t// @praxis:startup\n\n\trouter, err := httpserver.New(log, cfg.TrustedProxies, pool.Ping, cacheClient.Ping)",
+      "replace": "\tcacheClient, err := cache.Open(ctx, os.Getenv(\"REDIS_URL\"))\n\tif err != nil {\n\t\tlog.Error(\"redis startup failed\", \"error\", err)\n\t\tos.Exit(1)\n\t}\n\tdefer func() { _ = cacheClient.Close() }()\n\t// @praxis:startup\n\n\trouter, err := httpserver.New(log, cfg.TrustedProxies, pool.Ping, cacheClient.Ping)",
       "proStack": "go-gin",
       "capability": "redis-cache"
     }

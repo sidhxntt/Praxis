@@ -42,7 +42,7 @@ concurrency:
 
 env:
   NODE_VERSION: 24
-  GO_VERSION: "1.26.5"
+  GO_VERSION: "1.26.12"
   PYTHON_VERSION: "3.13"
 
 jobs:

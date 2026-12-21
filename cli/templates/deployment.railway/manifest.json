@@ -61,5 +61,8 @@
       "find": "    env: {\n",
       "replace": "    env: {\n      // Railpack installs npm projects with \"npm install\" unless this says\n      // otherwise; npm ci installs exactly what package-lock.json pins.\n      RAILPACK_NODE_NPM_INSTALL: \"npm ci\",\n"
     }
+  ],
+  "packages": [
+    { "scope": "root", "devDependencies": { "railway": "3.26.0" } }
   ]
 }

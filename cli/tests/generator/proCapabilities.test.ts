@@ -625,7 +625,7 @@ describe("Pro capability parity", () => {
         expect(await readFile(path.join(destination, "go.mod"), "utf8"))
           .toContain("github.com/elastic/go-elasticsearch/v9 v9.5.0");
         const adapter = await readFile(path.join(destination, "internal/search/elasticsearch.go"), "utf8");
-        expect(adapter).toContain("elasticsearch.NewClient");
+        expect(adapter).toContain("elasticsearch.New(elasticsearch.WithAddresses(address))");
         expect(adapter).toContain("client.Ping");
       }
     },
