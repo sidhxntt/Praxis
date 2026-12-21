@@ -318,6 +318,21 @@ The failing first pushes were Go [50748215819](https://github.com/sidhxntt/praxi
 - **Merge Dependabot #109** (`actions/setup-node` 7.1.0 to 7.2.0 in the repository's own workflows) once its checks pass.
 - **Secret-scan history.** gitleaks over the full history also reported a `password:` in a `filebeat.yml` from commit `dd5210b` (May 2025). Check whether it was ever a real credential, rotate it if so, and add its fingerprint to `.gitleaksignore` if accepted. The placeholder Clerk keys in `cli/scripts/runtime/verify.mjs` are already accepted there.
 
+## Real deploys and first pushes (21 December 2026)
+
+Generated projects were deployed to the real platforms, pushed to GitHub, and tested against a live auth provider. Every test project was private or throwaway.
+
+| Target | Project | Result |
+| --- | --- | --- |
+| Vercel | Next.js frontend, npm (`vercel deploy`) | Built with `npm ci` from `package-lock.json`; the page served |
+| Vercel | Full-stack Vite + Express, pnpm, Root Directory `frontend` | Vercel read `packageManager` and installed with `pnpm install --frozen-lockfile` using pnpm 12.29.0, the pinned release, with no `ENABLE_EXPERIMENTAL_COREPACK`; the page served |
+| Railway | The same full-stack project's backend (`railway config apply`, `railway up`) | `railway config plan` first stopped: `.railway/railway.ts` imports `railway/iac` and no project installed the package; fixed in #125 (`railway@3.26.0` as a root dev dependency). Railpack installed with the frozen pnpm lockfile, built from the workspace root, and `/health` answered `{"status":"ok"}` |
+| Netlify | Angular frontend, Yarn 1; full-stack Next.js + pnpm (sites created through the API, built remotely from GitHub) | Angular served, client-side routes included. Next.js served 404 with no function until `netlify.toml` declared `@netlify/plugin-nextjs` (#123); then one function and 200 |
+| GitHub Actions | Go and Django Pro, every capability and none | The first push failed: gitleaks read `praxis.fingerprints.json` as API keys, then golangci-lint (unpinned), gosec, govulncheck (Go 1.26.5), Trivy (unfixed Debian findings, pip in the Django image) and a chi advisory. #125 fixed each; all four runs passed every step |
+| Supabase | Express + TypeScript backend with `auth.supabase`, against a new hosted project | A real session token: 200 from `/api/protected`; no token, a malformed token and a token with a tampered signature: 401. The project was deleted afterwards |
+
 ## Still open in the code
 
-- **The deploy files were not deployed.** `vercel.json`, `render.yaml` and `.railway/railway.ts` were validated against their schemas or types and their commands run locally (#120), and `netlify.toml` the same way (#123), but no project was deployed to Vercel, Railway or Render. Two Netlify sites were deployed from GitHub (#123: Angular + Yarn, and full-stack Next.js + pnpm, which needed the adapter declared); their remote build logs were not readable through the API, so two points are still unconfirmed: that Netlify ran the pinned pnpm and Yarn releases through Corepack, as its documentation says, and whether a set `YARN_FLAGS` replaces Netlify's default Yarn flags (the Yarn build command works either way). On those platforms npm comes with the Node.js version (npm 11 with Node 24), so an npm pin of another major stops the install by design (`engine-strict`); Vercel uses the pinned pnpm or Yarn release only with `ENABLE_EXPERIMENTAL_COREPACK=1` set in the project.
+- **Render was not deployed.** `render.yaml` was validated against Render's published schema and its build and start commands were run locally (#120), but no project was deployed to Render.
+- **Netlify's package manager release is not confirmed from logs.** Netlify's remote build logs were not readable through its API, so two points stay unconfirmed: that Netlify ran the pinned pnpm and Yarn releases through Corepack, as its documentation says, and whether a set `YARN_FLAGS` replaces Netlify's default Yarn flags (the Yarn build command works either way).
+- **Clerk was not tested against a live instance.** The Clerk middleware's token handling is covered by tests and the runtime harness's forged-token probe, not by a real Clerk development instance.
