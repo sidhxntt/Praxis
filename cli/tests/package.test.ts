@@ -95,7 +95,9 @@ describe("published package contents", () => {
   // change fit.
   const PACKED_BUDGET = 13_500_000;
   const UNPACKED_BUDGET = 19_000_000;
-  const ENTRY_BUDGET = 1_050;
+  // 1,050 -> 1,060 (Praxis 2.0): the serverless.supabase module adds 51 small
+  // files (migration, pgTAP suite, Edge Functions, CI, five frontend connectors).
+  const ENTRY_BUDGET = 1_060;
 
   it("stays inside the package size budget", async () => {
     const report = await packReport();

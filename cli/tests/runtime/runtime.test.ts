@@ -35,7 +35,13 @@ describe("runtime verification targets", () => {
   const templates = path.resolve("templates");
 
   it("cover every Flow module at least once", async () => {
-    const flowModuleIds = (await readdir(templates)).filter((id) => !id.startsWith("ui.") && !id.startsWith("pro."));
+    // serverless.* modules cannot be selected by a 1.x config, so no runtime
+    // target can compose them yet; they are verified against the platform's
+    // local stack (supabase start, supabase test db, functions serve) until the
+    // schema v4 resolver selects them (Praxis 2.0, phase 4).
+    const flowModuleIds = (await readdir(templates)).filter((id) =>
+      !id.startsWith("ui.") && !id.startsWith("pro.") && !id.startsWith("serverless.")
+    );
     const covered = new Set((ALL_TARGETS as Target[]).filter((target) => target.kind === "flow").flatMap((target) => flowModules(target.config)));
     expect(flowModuleIds.filter((id) => !covered.has(id))).toEqual([]);
   });
