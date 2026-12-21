@@ -5,7 +5,7 @@
 # `supabase login`) and SUPABASE_DB_PASSWORD for the migration check.
 set -u
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/.." || exit 2
 trap 'echo "deploy-check: nothing was changed."' EXIT
 
 failed=0

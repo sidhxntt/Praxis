@@ -76,7 +76,7 @@ describe("serverless.supabase manifest", () => {
     ...(manifest.rewrites ?? []),
   ] as unknown as Selected[];
   const selectorKeys = new Set([
-    "scope", "source", "target", "replace", "dependencies", "devDependencies", "scripts", "keys", "path", "rule",
+    "scope", "source", "target", "replace", "dependencies", "devDependencies", "scripts", "allowBuilds", "keys", "path", "rule",
     "writtenBy", "platform", "projectType", "framework", "language",
   ]);
 
@@ -121,6 +121,11 @@ describe("serverless.supabase manifest", () => {
     );
     expect(backend?.devDependencies).toHaveProperty("supabase");
     expect(backend?.devDependencies).toHaveProperty("deno");
+    // The same database lint CI runs: only the project's schemas, failing on warnings.
+    const workflow = read(moduleRoot, "files/backend/.github/workflows/ci.yml");
+    const dbLint = "supabase db lint --schema public,private --level warning --fail-on warning";
+    expect(backend?.scripts?.lint).toContain(dbLint);
+    expect(workflow).toContain(dbLint);
   });
 
   it("never redefines a root script the full-stack workspace already owns", () => {
