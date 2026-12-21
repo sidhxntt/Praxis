@@ -20,7 +20,7 @@ import (
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "healthcheck" {
 		client := &http.Client{Timeout: 2 * time.Second}
-		response, err := client.Get(healthcheckURL(os.Getenv("HTTP_ADDRESS"))) // #nosec G107 -- loopback probe of this process's own listener
+		response, err := client.Get(healthcheckURL(os.Getenv("HTTP_ADDRESS"))) // #nosec G107 G704 -- loopback probe of this process's own listener
 		if err != nil {
 			os.Exit(1)
 		}

@@ -12,9 +12,11 @@ require (
 	// @praxis:dependencies
 )
 
-// Minimum patched versions of transitive dependencies, so govulncheck passes on a fresh project.
+// Minimum patched versions of transitive dependencies, so govulncheck and Trivy pass on a fresh
+// project (chi: GHSA-rjr7-jggh-pgcp, through goth in social-auth).
 // go mod tidy keeps the ones this build uses (marked // indirect) and drops the rest.
 require (
+	github.com/go-chi/chi/v5 v5.5.0
 	github.com/klauspost/compress v1.20.2
 	github.com/quic-go/quic-go v0.59.1
 	golang.org/x/net v0.64.0
