@@ -111,7 +111,7 @@ praxiflow diff                  # show what changed relative to a fresh foundati
 praxiflow client openapi.yaml --out src/api   # typed TypeScript client, no network
 ```
 
-Every generated CI workflow ends with `praxiflow doctor`, run with the version recorded in `praxis.config.json`; until that version is on npm the step prints a notice and passes. A Pro API ships `openapi/openapi.yaml`, so a Flow frontend can call it through `npx praxiflow client <api>/openapi/openapi.yaml --out frontend/src/api`.
+Every generated CI workflow ends with `praxiflow doctor`, run with the version recorded in `praxis.config.json`; until that version is on npm the step prints a notice and passes. An Express backend and a Pro API ship `openapi/openapi.yaml`, so a Flow frontend can call either through `npx praxiflow client <api>/openapi/openapi.yaml --out frontend/src/api` (in a full-stack workspace, `npx praxiflow client backend/openapi/openapi.yaml --out frontend/src/api`, or `frontend/lib/api-client` for Next.js).
 
 Before composing, Praxis checks that the tools it will run (`git`, the package manager, `pdm` or `go`) are installed. If an install step fails afterwards, the project is kept and the error prints the commands to finish. Inside an existing Git repository, `git init` is skipped.
 

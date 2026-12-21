@@ -7,7 +7,7 @@ The Standard backend is a small framework-native Express service. Its architectu
 ```text
 package.json
 .env.example         # PORT=4000, CORS_ORIGIN, plus module keys
-README.md            # run steps, endpoints and environment table, patched per module
+README.md            # run steps, endpoints, API contract and environment table, patched per module
 eslint.config.js
 .github/             # CI workflow and Dependabot (repository root in a full-stack workspace)
 src/
@@ -18,8 +18,11 @@ src/
     prisma.*         # when a database is selected
     cache.*          # when selected
   auth/              # when selected
+openapi/
+  openapi.yaml       # OpenAPI 3.1: every route the server registers, patched per module
 test/
   health.test.ts|js  # Vitest smoke test for /health
+  openapi.test.ts|js # fails when the routes Express registers and openapi.yaml disagree
 prisma/
   schema.prisma      # PostgreSQL/Mongo, url = env("DATABASE_URL")
   migrations/        # PostgreSQL only; first migration ships with self-hosted auth
@@ -48,6 +51,19 @@ flowchart LR
 
 The base `/health` route proves process liveness. It is registered before module middleware, so authentication or service middleware cannot fail a health check. Integration modules may add real example routes and readiness behavior. Errors are forwarded through Express rather than being swallowed by route promises.
 
+## API contract
+
+`openapi/openapi.yaml` (OpenAPI 3.1, `backend/openapi/openapi.yaml` in a full-stack workspace) describes every route the server registers: `GET /health` from the base, and each route a module adds. It is written by hand, and each module that adds a route also patches its operation, schemas and security scheme in at the `# @praxis:openapi-paths`, `# @praxis:openapi-schemas` and `# @praxis:openapi-components` anchors, so `praxiflow add` keeps it in step:
+
+| Module | Operations | Components |
+| --- | --- | --- |
+| base | `GET /health` | `HealthStatus`, `ErrorMessage`, the `InternalError` response the error handler sends |
+| `auth.self-hosted` | `POST /api/auth/register` (201, 400, 409, 429), `POST /api/auth/login` (200, 401, 429), `GET /api/me` (200, 401, 404) | `Credentials`, `User`, `AuthSession`, the `bearerAuth` scheme |
+| `auth.clerk`, `auth.supabase` | `GET /api/protected` (200, 401) | `ProtectedMessage`, the `bearerAuth` scheme (a Clerk session token or a Supabase access token) |
+| `cache.redis`, `cache.memcached` | `GET /api/cache` (200) | `CacheValue` |
+
+Every module operation also lists the 500 the error handler sends. The database modules add no route. The generated `test/openapi.test.ts|js` records each `router.use("/prefix", router)` mount, imports `app` with `START_SERVER=false`, walks Express's router stack and compares its `METHOD /path` list with the file's paths (parsed with the `yaml` dev dependency), so CI fails when a route is added, changed or removed without its operation. A frontend gets a typed client with `praxiflow client` (see [extending generated projects](extending-generated-projects.md#praxiflow-client)); the backend README, the workspace README and `AGENTS.md` give the command.
+
 ## Dependency wiring
 
 The manifest composer patches stable anchors in the base server. Database and cache modules import client helpers, append readiness work to startup tasks, add example routes, and register disconnect functions only after successful initialization. Authentication modules add provider-specific middleware or protected routes. There is no runtime plugin loader: the generated source directly imports the selected integrations.
@@ -71,7 +87,7 @@ Docker deployment builds the service with the selected package manager and adds 
 
 ## Checks
 
-`npm run lint` (ESLint with `typescript-eslint` for TypeScript), `npm test` (Vitest) and `npm run build` are the same steps `.github/workflows/ci.yml` runs on every push and pull request, with actions pinned to commit SHAs. `.github/dependabot.yml` proposes weekly updates for the pinned dependencies and actions. With a database module, the Prisma client must be generated before `npm test`.
+`npm run lint` (ESLint with `typescript-eslint` for TypeScript), `npm test` (Vitest: the health smoke test and the OpenAPI route check) and `npm run build` are the same steps `.github/workflows/ci.yml` runs on every push and pull request, with actions pinned to commit SHAs. `.github/dependabot.yml` proposes weekly updates for the pinned dependencies and actions. With a database module, the Prisma client must be generated before `npm test`.
 
 ## Extension points
 
@@ -80,6 +96,7 @@ Add application routes and services as ordinary Express modules. When extending 
 ## Authoritative sources and tests
 
 - Base: [`cli/templates/backend.express/`](../cli/templates/backend.express/)
-- Integrations: [`database.postgres/`](../cli/templates/database.postgres/), [`database.mongo/`](../cli/templates/database.mongo/), [`auth.self-hosted/`](../cli/templates/auth.self-hosted/), [`cache.redis/`](../cli/templates/cache.redis/), [`cache.memcached/`](../cli/templates/cache.memcached/)
+- Integrations: [`database.postgres/`](../cli/templates/database.postgres/), [`database.mongo/`](../cli/templates/database.mongo/), [`auth.self-hosted/`](../cli/templates/auth.self-hosted/), [`auth.clerk/`](../cli/templates/auth.clerk/), [`auth.supabase/`](../cli/templates/auth.supabase/), [`cache.redis/`](../cli/templates/cache.redis/), [`cache.memcached/`](../cli/templates/cache.memcached/)
+- API contract: [`cli/tests/generator/expressOpenapi.test.ts`](../cli/tests/generator/expressOpenapi.test.ts) validates each variant's `openapi.yaml` against the OpenAPI 3.1 JSON Schema, compares its paths with the routes in the generated source, and runs `praxiflow client` on it
 - Lifecycle contracts: [`cli/tests/generator/lifecycle.test.ts`](../cli/tests/generator/lifecycle.test.ts)
 - Composition matrix: [`cli/tests/generator/matrix.test.ts`](../cli/tests/generator/matrix.test.ts)
