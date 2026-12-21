@@ -33,7 +33,7 @@ export const DETERMINISM_CONFIGS = {
     projectType: "fullstack", language: "typescript", packageManager: "yarn",
     frontend: { framework: "vite", styling: "tailwind-shadcn", ui: { mode: "starter" } },
     backend: { framework: "express", database: "postgres", auth: "none", cache: "none" },
-    deployment: ["docker", "render"],
+    deployment: ["docker", "render", "netlify"],
   },
   "flow-fullstack-bun": {
     projectType: "fullstack", language: "typescript", packageManager: "bun",
@@ -54,7 +54,7 @@ export const DETERMINISM_CONFIGS = {
   "flow-angular": {
     projectType: "frontend", language: "typescript", packageManager: "bun",
     frontend: { framework: "angular", styling: "tailwind-shadcn", ui: { mode: "starter" } },
-    deployment: [],
+    deployment: ["netlify"],
   },
   "pro-go-all": { projectType: "pro-backend", stack: "go-gin", profile: "all", cloud: "azure" },
   "pro-django-all": { projectType: "pro-backend", stack: "python-django", profile: "all", cloud: "aws" },

@@ -151,7 +151,7 @@ const frameworks = ["next", "vite", "vue", "astro", "angular"];
 const databases = ["postgres", "mongo", "none"];
 const auths = ["self-hosted", "clerk", "supabase", "none"];
 const caches = ["redis", "memcached", "none"];
-const deployments = subsets(["vercel", "railway", "render", "docker"]);
+const deployments = subsets(["vercel", "netlify", "railway", "render", "docker"]);
 
 const flow = [];
 for (const language of ["typescript", "javascript"]) {
