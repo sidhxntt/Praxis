@@ -123,6 +123,118 @@
             "replace": ""
           }
         ]
+      },
+      {
+        "id": "checkov-config",
+        "severity": "high",
+        "affectedThrough": "1.4.5",
+        "summary": "The generated CI runs checkov-action over the whole repository with no accepted findings, so it fails on the project's first push: every Pro project on the Dockerfile health check (CKV_DOCKER_2), the OpenAPI file (CKV_OPENAPI_4, CKV_OPENAPI_5) and Compose's local credentials, and Kubernetes or Terraform projects on dozens more.",
+        "fix": "Run praxiflow doctor --fix with a Praxis release that has this fix: it creates .checkov.yaml for the project's modules and adds config_file: .checkov.yaml under the checkov-action step in .github/workflows/ci.yml. With Kubernetes or Terraform, also copy the checkov.io/skip annotations and #checkov:skip comments from a project generated from the same praxis.config.json (npx praxiflow@latest --config praxis.config.json --out ../regenerated) into k8s/ and infra/terraform/.",
+        "detect": [
+          {
+            "scope": "root",
+            "file": ".github/workflows/ci.yml",
+            "pattern": "checkov-action@[^\\n]*\\n\\s+with:\\n\\s+directory: \\.[ \\t]*\\n(?!\\s+(#|config_file))"
+          }
+        ],
+        "repair": [
+          {
+            "scope": "root",
+            "file": ".github/workflows/ci.yml",
+            "action": "patch",
+            "find": "        with:\n          directory: .\n",
+            "replace": "        with:\n          directory: .\n          # The findings Praxis accepts in the files it generated, each with its reason.\n          config_file: .checkov.yaml\n"
+          }
+        ]
+      },
+      {
+        "id": "locked-image",
+        "severity": "medium",
+        "affectedThrough": "1.4.5",
+        "summary": "The Dockerfile copies pyproject.toml without pdm.lock and runs pdm install, so every image build resolves dependencies afresh instead of installing the locked versions and hashes.",
+        "fix": "Run praxiflow doctor --fix with a Praxis release that has this fix (it patches the Dockerfile and the CI install step), then run pdm lock and commit pdm.lock. By hand: in the Dockerfile's builder stage, copy pdm.lock with pyproject.toml and install with pdm install --check --frozen-lockfile --prod --no-editable; in CI, require pdm.lock and install with pdm install --check --frozen-lockfile.",
+        "detect": [
+          {
+            "scope": "root",
+            "file": "Dockerfile",
+            "pattern": "COPY pyproject\\.toml \\./\\s*\\nRUN pdm install --prod"
+          }
+        ],
+        "repair": [
+          {
+            "scope": "root",
+            "file": "Dockerfile",
+            "action": "patch",
+            "sha256": [
+              "dfacb27e22c805ee69d6807d1dc9aa6b0bf76ea54430679e23ce14720720736b"
+            ],
+            "find": "COPY pyproject.toml ./\nRUN pdm install --prod --no-editable\n",
+            "replace": "# pdm.lock pins every package and its hashes, and the image installs exactly that. The build\n# stops when pdm.lock is missing or no longer matches pyproject.toml instead of resolving afresh.\nCOPY pyproject.toml pdm.lock* ./\nRUN test -f pdm.lock || { echo \"pdm.lock is missing. Run 'pdm lock' (or 'pdm install') and commit pdm.lock.\" >&2; exit 1; }\nRUN pdm install --check --frozen-lockfile --prod --no-editable\n"
+          },
+          {
+            "scope": "root",
+            "file": ".github/workflows/ci.yml",
+            "action": "patch",
+            "find": "      - run: pdm install\n",
+            "replace": "      - name: Require a committed pdm.lock\n        run: |\n          if [ ! -f pdm.lock ]; then\n            echo \"::error file=pyproject.toml::pdm.lock is missing. Run 'pdm lock' locally and commit pdm.lock.\"\n            exit 1\n          fi\n      - name: Install exactly what pdm.lock pins\n        run: pdm install --check --frozen-lockfile || { echo \"::error file=pdm.lock::pdm.lock does not match pyproject.toml. Run 'pdm lock' and commit the result.\"; exit 1; }\n"
+          }
+        ]
+      }
+    ],
+    "pro.gin": [
+      {
+        "id": "checkov-config",
+        "severity": "high",
+        "affectedThrough": "1.4.5",
+        "summary": "The generated CI runs checkov-action over the whole repository with no accepted findings, so it fails on the project's first push: every Pro project on the Dockerfile health check (CKV_DOCKER_2), the OpenAPI file (CKV_OPENAPI_4, CKV_OPENAPI_5) and Compose's local credentials, and Kubernetes or Terraform projects on dozens more.",
+        "fix": "Run praxiflow doctor --fix with a Praxis release that has this fix: it creates .checkov.yaml for the project's modules and adds config_file: .checkov.yaml under the checkov-action step in .github/workflows/ci.yml. With Kubernetes or Terraform, also copy the checkov.io/skip annotations and #checkov:skip comments from a project generated from the same praxis.config.json (npx praxiflow@latest --config praxis.config.json --out ../regenerated) into k8s/ and infra/terraform/.",
+        "detect": [
+          {
+            "scope": "root",
+            "file": ".github/workflows/ci.yml",
+            "pattern": "checkov-action@[^\\n]*\\n\\s+with:\\n\\s+directory: \\.[ \\t]*\\n(?!\\s+(#|config_file))"
+          }
+        ],
+        "repair": [
+          {
+            "scope": "root",
+            "file": ".github/workflows/ci.yml",
+            "action": "patch",
+            "find": "        with:\n          directory: .\n",
+            "replace": "        with:\n          directory: .\n          # The findings Praxis accepts in the files it generated, each with its reason.\n          config_file: .checkov.yaml\n"
+          }
+        ]
+      },
+      {
+        "id": "locked-image",
+        "severity": "medium",
+        "affectedThrough": "1.4.5",
+        "summary": "The Dockerfile runs go mod tidy during the build, so the image can resolve module versions that go.sum does not pin, and builds without a committed go.sum.",
+        "fix": "Run praxiflow doctor --fix with a Praxis release that has this fix (it patches the Dockerfile), then run go mod tidy and commit go.sum. By hand: in the Dockerfile's builder stage, delete RUN go mod tidy, add ENV GOFLAGS=-mod=readonly before COPY go.mod go.sum* ./, and follow RUN go mod download with go mod verify.",
+        "detect": [
+          {
+            "scope": "root",
+            "file": "Dockerfile",
+            "pattern": "\\nRUN go mod tidy\\n"
+          }
+        ],
+        "repair": [
+          {
+            "scope": "root",
+            "file": "Dockerfile",
+            "action": "patch",
+            "sha256": [
+              "eacfd4b8a625819fe2543b659689f5baac787629ed9f341e1524e4046b18185a",
+              "5cb8ddbb6bbb3ce1dec8ae78385de013adbacfeeda8bdc7bfc8b05fc9e5a5674",
+              "de7fd6bd3e3881ded6e4ba9d10fcecec0e3608bc7b693566d32126b7ba29dc35",
+              "936eed765a67e4c3189f3ce447c0ec58962db8f0c584828b4193778c3fe4a520",
+              "de5620154fc9772aa052eb1f5d81f7a208feeae6946cf13bdb57385e74271fca",
+              "33a80c95a224fc8d3413d37aea0d15de6d028304fc8cddac6449a3dafd6f3c8b"
+            ],
+            "find": "COPY go.mod go.sum* ./\nRUN go mod download\nCOPY . .\nRUN go mod tidy\n",
+            "replace": "# go.sum pins every module, and the build uses exactly that: -mod=readonly fails instead of\n# changing go.mod or go.sum. The build stops when go.sum is missing.\nENV GOFLAGS=-mod=readonly\nCOPY go.mod go.sum* ./\nRUN test -f go.sum || { echo \"go.sum is missing. Run 'go mod tidy' and commit go.sum.\" >&2; exit 1; }\nRUN go mod download && go mod verify\nCOPY . .\n"
+          }
+        ]
       }
     ]
   }

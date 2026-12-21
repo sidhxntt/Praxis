@@ -18,6 +18,9 @@ kind: Job
 metadata:
   name: load-test
   namespace: {{projectName}}
+  annotations:
+    # Checkov findings accepted for this workload only, with the reason after "=".
+    checkov.io/skip1: "CKV_K8S_40=Third-party images keep the user their image runs as (nginx 101, postgres 70, redis 999, Elasticsearch 1000, ...), so their files stay readable; Praxis images run as 65532 or 10001."
 spec:
   suspend: true
   ttlSecondsAfterFinished: 3600

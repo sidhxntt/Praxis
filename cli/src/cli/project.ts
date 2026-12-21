@@ -180,7 +180,7 @@ export async function planProject(
     const target = path.join(scratch, path.basename(destination));
     const templatesRoot = templatesRootFor(options);
     const version = praxisVersion();
-    // Same record, agent files and fingerprints as a real run, so the file list matches.
+    // Same record, .checkov.yaml, agent files and fingerprints as a real run, so the file list matches.
     await composeProject(validated, modules, {
       templatesRoot,
       destination: target,

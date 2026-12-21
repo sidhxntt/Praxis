@@ -5,6 +5,7 @@ import { composeProject } from "../composer/compose";
 import { resolveModules } from "../config/resolver";
 import { praxisVersion, toConfigRecord } from "../config/record";
 import { writeAgentDocs } from "../agentDocs";
+import { writeCheckovConfig } from "./checkov";
 import { writeFingerprints } from "../lifecycle/fingerprints";
 import { LegacyPraxisConfig, PackageManager, PraxisConfig, validateConfig } from "../config/schema";
 import { DEFAULT_PACKAGE_MANAGER_VERSIONS, usableToolVersion } from "../composer/packageManagers";
@@ -174,7 +175,8 @@ export function cachedToolVersion(name: string, cwd: string): string | undefined
 }
 
 /**
- * The last step inside the composer's staging folder: the agent files, then
+ * The last step inside the composer's staging folder: .checkov.yaml for Pro
+ * projects, the agent files (which describe the CI step that reads it), then
  * the fingerprint of every file (praxis.fingerprints.json, its digest in
  * praxis.config.json). Create, dry runs and the foundations add, doctor and
  * diff compose all finish the same way, so their trees match.
@@ -184,6 +186,7 @@ export async function finishStaging(
   config: PraxisConfig,
   options: { templatesRoot: string; praxisVersion: string; modules: string[] },
 ): Promise<void> {
+  await writeCheckovConfig(staging, config);
   await writeAgentDocs(staging, config, options);
   await writeFingerprints(staging, options.praxisVersion);
 }

@@ -194,6 +194,16 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
+      # Pro images install from go.sum or pdm.lock, which the harness writes on the runner first.
+      - if: startsWith(matrix.group, 'compose-pro-go')
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+      - if: startsWith(matrix.group, 'compose-pro-django')
+        uses: pdm-project/setup-pdm@544d7237314ee09c256785bd360f6b30add38b37 # v4.6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
       - run: npm ci
       - run: npm run build:cli
       - name: docker compose up --build --wait, then check over HTTP

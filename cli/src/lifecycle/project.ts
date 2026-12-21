@@ -98,7 +98,7 @@ export async function composeFoundation(
       templatesRoot,
       destination: directory,
       record: toConfigRecord(config, version, modules),
-      // Same agent files and fingerprints as a fresh project, so add carries
+      // Same .checkov.yaml, agent files and fingerprints as a fresh project, so add carries
       // their updates and doctor and diff do not report them as drift.
       beforePublish: (staging) => finishStaging(staging, config, { templatesRoot, praxisVersion: version, modules }),
     });

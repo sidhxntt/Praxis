@@ -123,7 +123,8 @@ export function flowCommands(project: ProjectSnapshot, config: PraxisConfig): Co
 const SHELL_COMMAND = /^(pdm |go |docker compose |make )/;
 
 const PRO_PURPOSES: ReadonlyArray<readonly [RegExp, string]> = [
-  [/^pdm install$/, "Install dependencies"],
+  [/^pdm install$/, "Install dependencies (writes pdm.lock when it is missing; commit it)"],
+  [/^pdm lock$/, "Update pdm.lock after changing a dependency (commit it; the image and CI install from it)"],
   [/^go mod tidy$/, "Resolve dependencies and write go.sum (commit it)"],
   [/^docker compose up --build$/, "Run the whole stack in Docker"],
   [/^docker compose up -d --wait (.+)$/, "Start the backing services in Docker and wait until they are healthy"],
@@ -211,6 +212,11 @@ const SETUP_STEP = /(actions\/checkout|actions\/setup-|setup-pdm|setup-bun|corep
 const CHECK_RULES: CheckRule[] = [
   { match: by(/gitleaks/), enforces: () => "No secrets anywhere in the Git history (gitleaks)" },
   { match: (step) => /go\.sum is missing/.test(step.run ?? ""), enforces: () => "go.sum is committed" },
+  { match: (step) => /pdm\.lock is missing/.test(step.run ?? ""), enforces: () => "pdm.lock is committed" },
+  {
+    match: by(/^pdm install --check\b/),
+    enforces: () => "Dependencies install exactly as pdm.lock pins them; a pyproject.toml change without `pdm lock` fails",
+  },
   { match: by(/go mod tidy -diff/), enforces: () => "go.mod and go.sum are tidy" },
   { match: by(/^go mod verify$/), enforces: () => "Downloaded modules match go.sum" },
   { match: by(/gofmt -l/), enforces: () => "Every Go file is gofmt-formatted" },
@@ -243,7 +249,13 @@ const CHECK_RULES: CheckRule[] = [
   { match: by(/check --deploy/), enforces: () => "Production settings pass Django's deployment checks" },
   { match: by(/^docker build/), enforces: () => "The production image builds" },
   { match: by(/trivy/), enforces: () => "The image has no HIGH or CRITICAL vulnerability (Trivy)" },
-  { match: by(/checkov/), enforces: () => "Dockerfiles, Compose and infrastructure files pass Checkov's misconfiguration scan" },
+  {
+    match: by(/checkov/),
+    enforces: (_step, project) =>
+      project.files.has(".checkov.yaml")
+        ? "The Dockerfile, workflows, OpenAPI file and any Kubernetes or Terraform files pass Checkov, apart from the findings `.checkov.yaml` accepts, each with its reason"
+        : "Dockerfiles, Compose and infrastructure files pass Checkov's misconfiguration scan",
+  },
   { match: by(/sbom-action/), enforces: () => "An SBOM of the image is published with every run" },
   {
     match: (step) => /(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lock) is missing/.test(step.run ?? ""),

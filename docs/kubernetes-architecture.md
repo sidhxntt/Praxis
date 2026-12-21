@@ -44,4 +44,4 @@ Terraform may provision a cluster, registry, networking, managed database/cache/
 - Module: [`cli/templates/pro.kubernetes/`](../cli/templates/pro.kubernetes/)
 - Capability closure: [`cli/src/config/pro.ts`](../cli/src/config/pro.ts)
 - Matrix: [`cli/tests/generator/proMatrix.test.ts`](../cli/tests/generator/proMatrix.test.ts)
-- Validation: [`cli/scripts/runtime/infra.mjs`](../cli/scripts/runtime/infra.mjs) renders `k8s/base` with Kustomize, checks it and `k8s/tools` with `kubeconform -strict`, and scans them with Checkov (see [Testing](testing.md#generated-infrastructure-and-determinism))
+- Validation: [`cli/scripts/runtime/infra.mjs`](../cli/scripts/runtime/infra.mjs) renders `k8s/base` with Kustomize, checks it and `k8s/tools` with `kubeconform -strict`, and scans them with Checkov, then scans the whole project with its generated `.checkov.yaml` as its CI does (see [Testing](testing.md#generated-infrastructure-and-determinism)). Workloads that Praxis accepts a finding for carry a `checkov.io/skipN` annotation with the reason

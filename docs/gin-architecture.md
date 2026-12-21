@@ -19,10 +19,12 @@ db/
   queries/
 openapi/openapi.yaml
 go.mod
+go.sum                 # written by go mod tidy; commit it
 sqlc.yaml
 Makefile               # deps, generate, test, check, module
-Dockerfile
+Dockerfile             # builds read-only from go.sum
 docker-compose.yml
+.checkov.yaml          # Checkov findings accepted for this project's modules
 k8s/                   # when selected
 infra/terraform/       # when selected
 ```
@@ -30,6 +32,8 @@ infra/terraform/       # when selected
 ## Runtime entry points
 
 `cmd/api/main.go` loads configuration, constructs pools/clients/services, creates the Gin router, starts HTTP, and coordinates signals. `/api healthcheck` probes the API's own `/api/v1/health/live` on the port in `HTTP_ADDRESS` (default `:8080`); the Compose health check runs it, because the distroless image has no shell or `wget`. Capability modules may add `cmd/worker`, `cmd/scheduler` and `cmd/seed`. SQL migrations and sqlc queries form the persistence boundary.
+
+`go.sum` pins every module. Generation's install step (`go mod tidy`) writes it; with `--no-install`, run `go mod tidy` before the first build. The Dockerfile sets `GOFLAGS=-mod=readonly`, copies `go.mod` and `go.sum`, runs `go mod download` and `go mod verify`, and stops when `go.sum` is missing; it never runs `go mod tidy`. CI fails when `go.sum` is missing or `go mod tidy -diff` reports a change.
 
 ## Request lifecycle
 

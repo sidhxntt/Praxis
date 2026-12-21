@@ -17,6 +17,8 @@ Every effective capability writes code, configuration, or infrastructure into th
 docker compose up --build
 ```
 
+The images install from the committed lockfile (`pdm.lock` or `go.sum`, see Locked dependencies below) and stop without it.
+
 Then check `http://localhost:{{backendPort}}/api/v1/health/live`, `/api/v1/health/ready`, and `/api/v1/health/startup`. The Compose file is for local development only: its database credentials are fixed and PostgreSQL is published on `127.0.0.1:5432`.
 
 <!-- @praxis:readme-local -->
@@ -33,6 +35,10 @@ set -a; . ./.env; set +a
 ## Dependency updates
 
 `.github/dependabot.yml` asks Dependabot for weekly update pull requests for every ecosystem in this repository, including the GitHub Actions, which CI pins to full commit SHAs. CI gates on vulnerability scanners, so merge those pull requests promptly to keep the build green when a new advisory lands on a pinned version. Enable Dependabot security updates in the repository settings as well.
+
+## Checkov
+
+CI runs Checkov over the whole repository with `.checkov.yaml`, which Praxis writes for the modules this project has. It lists each finding Praxis accepts in the files it generated, with the reason; findings accepted for one resource only are suppressed on that resource (`checkov.io/skip` annotations in `k8s/`, `#checkov:skip` comments in `infra/terraform/`). Any other finding fails the step. To run the same scan locally: `pipx install checkov`, then `checkov -d . --config-file .checkov.yaml`.
 
 <!-- @praxis:readme-sections -->
 

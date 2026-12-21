@@ -46,6 +46,8 @@ jobs:
       - uses: bridgecrewio/checkov-action@db08ff1b79b9dd4f867e4326eb31be5d7000023a # v12.3145.0
         with:
           directory: .
+          # The findings Praxis accepts in the files it generated, each with its reason.
+          config_file: .checkov.yaml
       - name: Generate Syft SBOM
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
