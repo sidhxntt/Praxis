@@ -126,6 +126,12 @@ export interface TemplateManifest {
   env?: EnvironmentContribution[];
   patches?: PatchDefinition[];
   rewrites?: RewriteDefinition[];
+  /**
+   * "staged": the template ships and is tested on its own, but the resolver
+   * does not select it yet; config/transition.ts keeps serving the module from
+   * its 1.x folders (or PENDING). Remove it when the template is wired in.
+   */
+  status?: "staged";
 }
 
 /**

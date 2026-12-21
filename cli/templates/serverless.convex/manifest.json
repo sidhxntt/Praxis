@@ -1,5 +1,6 @@
 {
   "id": "serverless.convex",
+  "status": "staged",
   "overlays": [
     { "scope": "root", "source": "files/root", "platform": "convex" },
     { "scope": "root", "source": "files/backend-only", "platform": "convex", "projectType": "backend" },

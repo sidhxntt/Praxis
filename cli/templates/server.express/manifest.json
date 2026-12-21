@@ -1,5 +1,6 @@
 {
   "id": "server.express",
+  "status": "staged",
   "overlays": [
     { "scope": "backend", "source": "files/common" },
     { "scope": "backend", "source": "files/typescript" },

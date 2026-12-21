@@ -1,5 +1,6 @@
 {
   "id": "serverless.supabase",
+  "status": "staged",
   "overlays": [
     { "scope": "root", "source": "files/common", "platform": "supabase" },
     { "scope": "root", "source": "files/backend", "platform": "supabase", "projectType": "backend" },

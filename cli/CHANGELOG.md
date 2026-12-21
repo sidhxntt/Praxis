@@ -2,6 +2,69 @@
 
 User-visible changes to the `praxiflow` package. Pull request numbers refer to [github.com/sidhxntt/Praxis](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr). [`docs/edge-case-status.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/edge-case-status.md) maps each fix to the edge-case finding (F1 to F30) it closes.
 
+## Unreleased — 2.0.0
+
+Work in progress on the `feat/praxis-2` branch. The 2.0 templates for Express, Supabase and Convex ship marked `staged`: they are tested on their own, and the resolver keeps generating with the 1.x templates until they are wired in.
+
+### Configuration, resolver and flags
+
+- Breaking: praxis.config.json is written as schema version 4 (shape, a backend that is either server with stack, database, auth, capabilities, infrastructure and deployment, or serverless with platform, auth, capabilities and environments, and a frontend with its own deployment). Versions 1, 2 and 3 are still read and normalised.
+- Breaking: server backends are TypeScript only; a 1.x JavaScript Express backend is generated in TypeScript, with a notice, and a JavaScript frontend stays JavaScript (F1).
+- Breaking: MongoDB is no longer offered; 1.x configurations with it get PostgreSQL, with a notice that names Convex as the document-style option (F2). A database-less backend also gets PostgreSQL.
+- Breaking: Memcached is no longer offered; 1.x configurations with it get the redis-cache capability, with a notice (F3).
+- New flags: --architecture server|serverless, --stack express|django|gin, --platform convex|supabase, --auth none|jwt|clerk|supabase|platform, --auth-options social,fine-grained, --infrastructure compose|kubernetes|terraform, --environments dev,prod,preview.
+- Deprecated but still accepted, each with a one-line notice: --type pro, --stack python-django|go-gin, --auth self-hosted, --backend express, --cache.
+- praxiflow options --json and praxiflow schema describe schema version 4; options lists the serverless refusals and what is not available yet in this build.
+- praxis.config.json records the 2.0 module IDs (workspace.fullstack, server.*, database.postgres, auth.*, capability.*, infra.*, foundation.core, frontend.*, styling.*, ui.*, deployment.*); praxiflow add accepts them as aliases of the 1.x IDs.
+- A configuration that needs a module this build cannot compose yet (serverless, full-stack with Django or Gin, capabilities other than redis-cache on Express, deploy targets for Django and Gin) stops before writing anything, with exit code 2 and the --json error code not_available.
+- Manifest selectors gain architecture, stack and platform; proStack is read as an alias of stack.
+- Fixed: `praxiflow add` on a project created by Praxis 1.x rewrites praxis.config.json as a complete schema version 4 record. The previous record mixed versions 3 and 4, and doctor and diff then refused it. praxisVersion and fingerprints are kept, and add prints a note about the rewrite.
+
+### Express template (staged)
+
+- Added the `server.express` module: the Praxis 2.0 Express + TypeScript backend with the reference layout (composition root, `createApp`, `config/`, `platform/`, `http/`, `modules/`, `jobs/`) and the full production baseline. That covers validated config with production guards, pino JSON logs with request IDs, `/api/v1/health/{live,ready,startup}`, the shared error envelope, Helmet headers, a CORS allow-list, body and timeout limits, global and auth rate limits, a PostgreSQL-backed Idempotency-Key middleware, advisory locks, graceful shutdown, Prisma 7 migrations, an OpenAPI contract test and dependency-cruiser architecture rules.
+- `server.express` ships a multi-stage distroless Dockerfile (non-root numeric user, HEALTHCHECK, `migrate` target). Its CI runs Gitleaks, lint, typecheck, architecture check, unit and PostgreSQL integration tests, a migration drift check, a dependency audit, Semgrep, Trivy, Checkov, a Syft SBOM and `praxiflow doctor`, with every action pinned by SHA; Dependabot covers packages, actions and images.
+- Frontends paired with `server.express` call `/api/v1/health/live` and get an `ApiError` carrying the backend's error envelope (code, details, requestId).
+
+### Supabase template (staged)
+
+- Added: `serverless.supabase` module (Praxis 2.0, phase 4). A Supabase backend built from production patterns. A foundation migration provides a database-enforced rate limiter, an idempotency store and an operational policy table, all with RLS on and callable only by service_role. A 42-assertion pgTAP foundation suite checks them.
+- Added: shared Edge Function modules (config, http, auth, clients, observability, rate_limit, idempotency) and two example functions, `health` (public, rate-limited) and `webhook-example` (shared-secret verified, idempotent). They use the index/handler split, exact npm:/jsr: pins with a frozen deno.lock, and 44 Deno tests.
+- Added: Supabase project tooling: a commented `.env.example`, a secret-name preflight, a deploy dry run, an ordered deploy script (secrets → db push → functions deploy), a manual-setup checklist, generated database types with a staleness check, and root scripts dev/test/lint/types/verify/deploy:check/deploy.
+- Added: CI for Supabase projects: Gitleaks, deno fmt/lint/test, pgTAP against a minimal local stack, `supabase db lint`, security and performance checks, a stale-types check and `praxiflow doctor`, with a deploy job on main. Actions are pinned by SHA and the Supabase CLI and Deno are pinned. Dependabot is included.
+- Added: Supabase client connectors for Next.js, Vite React, Vue, Astro and Angular. They use the publishable (anon) key only, validate env values at first use, and refuse secret or service-role keys.
+- Changed: the package entry budget rises from 1,050 to 1,060 files for the new module.
+
+### Convex template (staged)
+
+- Added the serverless.convex template: a Convex backend that mirrors the Supabase template. It has a declared environment contract (convex/convex.config.ts) and shared helpers for config, HTTP, auth, errors, observability, rate limiting and idempotency. Rate limiting and idempotency are enforced in the database.
+- Convex example feature (notes): transport files split from handler.ts; every public function and route has a @praxis:auth marker and args/returns validators; convex-test suites cover success, unauthenticated, another user and validation failure.
+- Convex foundation suite: every table is private or covered by owner, stranger and unauthenticated tests; private tables cannot be reached from clients; the limiter allows exactly `limit` per window; an idempotent replay returns the first result.
+- Convex ESLint architecture rules: function-contract, no-db-outside-handler, no-db-in-actions and no-cross-feature-imports, plus the Convex plugin's index, read and process.env rules.
+- Convex operations: secret preflight that compares names only, deploy-check dry run, deploy in env-then-code order, a local-backend push with a /health check, and a SHA-pinned CI that checks codegen is current and deploys on main with CONVEX_DEPLOY_KEY.
+- Convex frontend connectors for Next.js, Vite React, Vue, Astro and Angular, each validating its URL setting.
+- New wiki page: Serverless architecture.
+- serverless.convex: the `praxis/no-db-outside-handler` and `praxis/no-db-in-actions` ESLint rules now catch database access whatever the context is called. They report any `.db` or `["db"]` access, any `{ db }` destructuring, and (with typed linting) any value of a Convex database type, such as a helper that returns `ctx.db`. Before, `({ db }) =>` and `(c) => c.db` passed lint.
+- serverless.convex: the foundation suite now fails when a file other than a feature's handler.ts or the two foundation stores reaches the database.
+
+### Foundation library
+
+- Added: a foundation library (cli/src/foundation) that builds praxis.architecture.json (architectureVersion 1) for Express, Django, Gin, Convex and Supabase, with a JSON Schema and stable key order.
+- Added: AGENTS.md, ARCHITECTURE.md, CLAUDE.md, folder notes and docs/decisions/0001-architecture.md (plus a template) rendered from the architecture record; serverless ARCHITECTURE.md states that the platform dictates the layout.
+- Added: enforcement configs generated from the record: .dependency-cruiser.cjs (Express), [tool.importlinter] contracts (Django), .go-arch-lint.yml (Gin), ESLint architecture rules (Convex), and the Supabase checks list.
+- Added: explain(record, path), which returns the layer, rules, allowed imports, importers, generator and docs for any path, in a versioned JSON shape.
+- Added: architecture checks for doctor --architecture: environment reads outside config, modules without a public entry or test, missing anchors, files outside the layers (warning), Supabase tables without RLS, verify_jwt=false functions without a verifier, the service-role key in frontend code, and missing or mismatched Convex @praxis:auth markers. Every finding carries file, line, rule and fix.
+- Dev: dependency-cruiser 18.9.1 (exact) added to the CLI's devDependencies for the enforcement integration test.
+- Fixed: the Supabase check for a service-role key in frontend code now finds bundler-prefixed names (VITE_, NEXT_PUBLIC_, PUBLIC_) and camelCase serviceRoleKey.
+
+### Commands and exit codes
+
+- Added `praxiflow verify [--fast] [--json] [--project <dir>]`. It checks a project in three phases: static (dependencies, architecture record, format, lint, type check, architecture check, OpenAPI contract, doctor), tests (unit, then integration) and runtime (docker compose up --wait, migrate and seed, health endpoints, teardown). Each finding gives the file, line, rule and fix. `--json` prints `{ ok, steps }`.
+- Added `praxiflow schema --output verify`, the versioned JSON Schema (format version 1) of `verify --json`, also shipped as `schema/verify.schema.json`.
+- Added `praxiflow completion bash|zsh|fish` to print shell completion for every command, option and option value.
+- Exit codes now follow one table: 0 success, 1 problems found, 2 usage error, 3 missing tool, 4 composition error (nothing written), 5 install or git failed after generation (project kept), 130 interrupted. A failed install now exits 5 (was 1), a `praxiflow add` conflict exits 4 (was 1), and running a project command outside a project exits 2 (was 1).
+- `praxiflow --help` lists verify, completion, `schema --output` and the exit codes.
+
 ## 1.4.6
 
 Fixes found by testing 1.4.5 against real services.

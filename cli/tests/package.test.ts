@@ -94,7 +94,9 @@ describe("published package contents", () => {
   // the 12.9 MB it is now. Raise it deliberately, in review, never to make a
   // change fit.
   const PACKED_BUDGET = 13_500_000;
-  const UNPACKED_BUDGET = 19_000_000;
+  // Raised from 19,000,000 for the Praxis 2.0 templates shipped beside the 1.x
+  // ones (server.express, serverless.supabase, serverless.convex).
+  const UNPACKED_BUDGET = 19_500_000;
   // Raised from 1,050 for the Praxis 2.0 modules (server.express beside
   // backend.express until the resolver switches over, serverless.supabase,
   // serverless.convex). Lower it again when the 1.x templates are removed.

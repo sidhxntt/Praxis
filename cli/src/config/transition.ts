@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { CAPABILITIES, CLOUD_PROVIDERS } from "./capabilities";
 import { PraxisConfigV4 } from "./v4";
@@ -14,6 +14,8 @@ import { PraxisConfigV4 } from "./v4";
  *   1. A folder named exactly after the module ID (cli/templates/server.express,
  *      serverless.convex, ...) is used when it exists. This is how a slice that
  *      ships a new template takes over from the mapping without touching it.
+ *      A manifest marked "status": "staged" does not take over yet: the template
+ *      ships and is tested, but is wired in by a later slice.
  *      It does not apply to IDs that keep a 1.x folder name (database.postgres,
  *      auth.clerk, frontend.next, ...): that folder is the 1.x template, and the
  *      table says on which backends it serves.
@@ -191,13 +193,20 @@ function isLegacyFolderName(id: string): boolean {
     && !/^auth\.(jwt|social|fine-grained)$/.test(id);
 }
 
+/** A folder named after the module ID takes over unless its manifest is marked staged. */
+function ownTemplateIsLive(manifestPath: string): boolean {
+  if (!existsSync(manifestPath)) return false;
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { status?: unknown };
+  return manifest.status !== "staged";
+}
+
 export type Resolution =
   | { kind: "folders"; folders: readonly string[]; via: "own" | "transition" }
   | { kind: "skip"; reason: string };
 
 /** How one module is composed on one backend; throws NotAvailableYetError for pending modules. */
 export function resolveTemplate(id: string, backend: BackendKind, templatesRoot: string): Resolution {
-  if (!isLegacyFolderName(id) && existsSync(path.join(templatesRoot, id, "manifest.json"))) {
+  if (!isLegacyFolderName(id) && ownTemplateIsLive(path.join(templatesRoot, id, "manifest.json"))) {
     return { kind: "folders", folders: [id], via: "own" };
   }
   const row = TRANSITION[id] ?? sameNameRow(id);

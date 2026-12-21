@@ -134,7 +134,7 @@ describe("the fish script", () => {
     for (const name of COMMAND_NAMES) expect(script).toContain(` -a ${name} -d '`);
     expect(script).toContain("complete -c praxiflow -n '__fish_seen_subcommand_from verify' -l fast -d ");
     expect(script).toContain("complete -c praxiflow -n '__fish_seen_subcommand_from completion' -a 'bash zsh fish'");
-    expect(script).toMatch(/-l type -x -a 'fullstack frontend backend pro'/);
+    expect(script).toMatch(/-l type -x -a 'fullstack backend frontend pro'/);
   });
 
   it.runIf(hasShell("fish"))("parses", () => {
