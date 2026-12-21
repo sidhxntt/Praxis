@@ -30,6 +30,8 @@ Or run without a global install:
 npx praxiflow
 ```
 
+The builder asks one question at a time, shows the plan (project, stack, deploy targets, package manager, folder and the commands it will run) and asks before writing anything. Each step reports its time, and the run ends with next steps printed outside the frame, so they paste straight into a shell. Errors say what to run: a failed install prints the command that finishes it, a missing tool repeats the command line with the flag that skips its step, and a mistyped command, flag or value names the one probably meant. `praxiflow --help` groups the commands and starts with examples. [What a run looks like](cli/README.md#what-a-run-looks-like) shows the output.
+
 For local development:
 
 ```bash
@@ -48,9 +50,13 @@ npm link
 | Standard fullstack | A selected frontend plus Express in `frontend/` and `backend/` |
 | Praxis Pro | Django/DRF or Go/Gin with any of 29 operational capabilities |
 
-Standard projects can select PostgreSQL or MongoDB, Redis or Memcached, self-hosted, Clerk or Supabase authentication, one of 18 landing-page heroes (Next.js and Vite) or the starter, and deployment files for any combination of Vercel, Netlify, Railway, Render and Docker. Docker writes a Dockerfile per app and a Compose file with the chosen database and cache; full-stack images build from the workspace root and, like the generated CI, install exactly what the committed lockfile pins. The package manager is npm, pnpm, Yarn 1 or Bun; generation stops on Yarn 2 or later. Background jobs and email are Pro capabilities, not Express options.
+Standard projects can select PostgreSQL or MongoDB, Redis or Memcached, self-hosted, Clerk or Supabase authentication, one of 18 landing-page heroes (Next.js and Vite) or the starter, and deployment files for any combination of Vercel, Netlify, Railway, Render and Docker. Docker writes a Dockerfile per app and a Compose file with the chosen database and cache; full-stack images build from the workspace root and, like the generated CI, install exactly what the committed lockfile pins. The package manager is npm, pnpm, Yarn 1 or Bun; generation stops on Yarn 2 or later. The install root's `package.json` pins the exact release in `packageManager`, and an install with another major stops: npm (with `engine-strict`), pnpm and Yarn 1 through `engines`, Bun through a `preinstall` check. An Express backend ships `openapi/openapi.yaml`, which a generated test keeps in step with its routes, so `praxiflow client` can write a typed client for the frontend. Clerk's backend needs `CLERK_PUBLISHABLE_KEY` as well as `CLERK_SECRET_KEY`; both are in `.env.example`. Background jobs and email are Pro capabilities, not Express options.
+
+Generated projects have been deployed to Vercel, Netlify, Railway and Render, and their Clerk and Supabase sign-in tested against live accounts; [edge-case status](docs/edge-case-status.md#real-deploys-and-first-pushes-21-december-2026) records each run.
 
 Praxis Pro always provides Docker Compose and can add capabilities for authentication, caching, jobs, email, storage, search, realtime, Kafka, observability, Kubernetes, and AWS/Azure/GCP Terraform. Some capabilities add others: autoscaling, high availability and cloud secrets add Kubernetes; edge protection, database resilience and multi-region disaster recovery add Terraform, which needs a cloud. `praxiflow options` lists every capability and what it adds.
+
+Pro images install only what `pdm.lock` or `go.sum` pins. The generated GitHub Actions workflow runs Gitleaks; ruff, mypy, bandit, pip-audit and the tests on PostgreSQL (Django) or gofmt, `go vet`, `go test -race`, golangci-lint (pinned), govulncheck and gosec (Go); Trivy on the Docker image; Checkov with the project's `.checkov.yaml`; a Syft SBOM; and `praxiflow doctor`. It passed on its first push to GitHub on both stacks, with every capability (Kubernetes and Terraform included) and with none. See [Praxis Pro](docs/praxis-pro.md#generated-ci-and-updates).
 
 ## How generation works
 
