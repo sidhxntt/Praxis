@@ -153,7 +153,7 @@ praxiflow doctor                     # in the project
 praxiflow doctor path/to/project --json
 praxiflow doctor --strict            # warnings fail too
 praxiflow doctor --ignore "src/app/page.tsx"   # a file removed on purpose
-praxiflow doctor --fix               # apply known fixes to unedited files; record fingerprints
+praxiflow doctor --fix               # known fixes, files newer templates write; record fingerprints
 praxiflow doctor --fix --force       # also change files you edited
 ```
 
@@ -192,8 +192,9 @@ Without fingerprints (projects from Praxis 1.4.5 before this change, and every e
 Without `--fix`, `doctor` writes nothing and ends with what `--fix` would change (`fixes` in `--json`, each `planned` or `skipped` with the reason). With `--fix` it:
 
 1. applies the `repair` steps of every known defect the project still has, each defect whole or not at all (half a fix, such as deleting `prisma.config.ts` while the schema still has no `url`, can leave a project worse off);
-2. records fingerprints when the project has none, or has ones that do not match its record;
-3. writes `praxis.config.json` with the new provenance: `fingerprints`, and for a record from an older schema (`schemaVersion` 1 or 2, no `modules`, run-time flags saved), today's form with the same choices. `praxisVersion` stays what it was, or absent, so known defects stay checked for the version that wrote the project;
+2. creates the files today's templates write that the project never had, because its templates are newer than the project: for example `openapi/openapi.yaml` and `test/openapi.test.ts` (or `.js`) in an Express backend generated before #117, without which `doctor` reports them missing and `add` of a module that adds a route stops. Each is written as today's foundation has it, and never over an existing file. The dependencies its module declares and the project lacks (`yaml` for the OpenAPI test) are added to `package.json` without changing any entry there; run the install afterwards to update the lockfile. With fingerprints, such a file is one Praxis never recorded for the project, so a file you deleted stays a `file-missing` error and is not brought back. Without fingerprints, every foundation file the project lacks counts, when another version wrote it; pass `--ignore` for files removed on purpose;
+3. records fingerprints when the project has none, or has ones that do not match its record;
+4. writes `praxis.config.json` with the new provenance: `fingerprints`, and for a record from an older schema (`schemaVersion` 1 or 2, no `modules`, run-time flags saved), today's form with the same choices. `praxisVersion` stays what it was, or absent, so known defects stay checked for the version that wrote the project;
 
 and then reports on the project as it is after the fix. Files are swapped in the way `add` does it: staged beside the project, originals kept until every rename has succeeded.
 

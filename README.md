@@ -141,12 +141,12 @@ Run these inside a generated project (each has `--help`):
 ```bash
 praxiflow add cache.redis            # add one module with the same wiring create would write
 praxiflow doctor                     # compare the project with praxis.config.json; non-zero exit for CI
-praxiflow doctor --fix               # apply known fixes to unedited files; record fingerprints
+praxiflow doctor --fix               # known fixes, files newer templates write; record fingerprints
 praxiflow diff                       # regenerate the foundation in a temp folder and show what changed
 praxiflow client openapi.yaml --out src/api   # typed TypeScript client from an OpenAPI file
 ```
 
-`add` only adds: it does not replace a module (Memcached with Redis, Clerk with Supabase), remove one or change the project type. `doctor` and `diff` use `praxis.fingerprints.json`, the SHA-256 of every file as Praxis wrote it, to tell your edits from template changes, so they stay exact when a later Praxis version runs them. `doctor` also flags known defects of older releases from [`cli/module-changelog.json`](cli/module-changelog.json); `doctor --fix` repairs them where the files are still as Praxis wrote them and records fingerprints for projects from before them, 1.4.4 and earlier included. Every generated CI workflow runs it with the Praxis version recorded in `praxis.config.json` (the step passes with a notice until that version is on npm). See [After day one](docs/extending-generated-projects.md#after-day-one-add-doctor-diff-and-client).
+`add` only adds: it does not replace a module (Memcached with Redis, Clerk with Supabase), remove one or change the project type. `doctor` and `diff` use `praxis.fingerprints.json`, the SHA-256 of every file as Praxis wrote it, to tell your edits from template changes, so they stay exact when a later Praxis version runs them. `doctor` also flags known defects of older releases from [`cli/module-changelog.json`](cli/module-changelog.json); `doctor --fix` repairs them where the files are still as Praxis wrote them, creates files newer templates write that the project never had (such as an older Express backend's `openapi/openapi.yaml`), never over an existing file, and records fingerprints for projects from before them, 1.4.4 and earlier included. Every generated CI workflow runs it with the Praxis version recorded in `praxis.config.json` (the step passes with a notice until that version is on npm). See [After day one](docs/extending-generated-projects.md#after-day-one-add-doctor-diff-and-client).
 
 ## Repository layout
 
