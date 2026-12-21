@@ -249,16 +249,19 @@ describe("composeProject", () => {
         packages: [
           { scope: "backend", dependencies: { redis: "6.2.1" }, cache: "redis" },
           { scope: "backend", dependencies: { memjs: "1.3.2" }, cache: "memcached" },
+          { scope: "backend", dependencies: { "no-cache": "1.0.0" }, cache: "none" },
         ],
         env: [
           { scope: "backend", keys: ["REDIS_ONLY"], cache: "redis" },
           { scope: "backend", keys: ["MEMCACHED_ONLY"], cache: "memcached" },
+          { scope: "backend", keys: ["NO_CACHE"], cache: "none" },
         ],
       },
       { "src/lib/cache.ts": "export const cache = 'redis';\n" },
     );
+    // No cache. The 1.x "memcached" selector is still read, and never matches in 2.0 (F3).
     const config = quickConfig("acme");
-    config.backend!.cache = "memcached";
+    config.backend!.cache = "none";
     config.deployment = [];
     const destination = path.join(root, "output", "acme");
 
@@ -273,9 +276,9 @@ describe("composeProject", () => {
     const packageJson = JSON.parse(
       await readFile(path.join(destination, "backend/package.json"), "utf8"),
     );
-    expect(packageJson.dependencies).toEqual({ memjs: "1.3.2" });
+    expect(packageJson.dependencies).toEqual({ "no-cache": "1.0.0" });
     expect(await readFile(path.join(destination, "backend/.env.example"), "utf8"))
-      .toBe("MEMCACHED_ONLY=\n");
+      .toBe("NO_CACHE=\n");
   });
 
   it("filters and tokenizes Pro contributions by stack, capability, and cloud", async () => {
