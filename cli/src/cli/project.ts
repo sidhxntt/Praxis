@@ -9,8 +9,14 @@ import { toConfigRecord, praxisVersion } from "../config/record";
 import { writeAgentDocs } from "../agentDocs";
 import { resolveModules } from "../config/resolver";
 import { PraxisConfig, validateConfig } from "../config/schema";
-import { findExecutable, findGitRoot, readToolVersion, TOOL_HINTS, unsupportedYarn } from "../generator/environment";
-import { generateProject, installCommand, resolveDestination } from "../generator/generate";
+import { findExecutable, findGitRoot, TOOL_HINTS, unsupportedYarn } from "../generator/environment";
+import {
+  cachedToolVersion,
+  generateProject,
+  installCommand,
+  resolveDestination,
+  withPinnedPackageManager,
+} from "../generator/generate";
 import { flowSteps } from "../workflow/runCreate";
 import { proNextSteps } from "../workflow/proNextSteps";
 import { AnswerFlags, applyAnswers, hasAnswers } from "./answers";
@@ -145,7 +151,12 @@ export async function planProject(
   options: LocationOptions = {},
 ): Promise<PlanResult> {
   const cwd = path.resolve(options.cwd ?? process.cwd());
-  const validated = validateConfig(config);
+  // The same packageManager pin a real run would write.
+  const validated = withPinnedPackageManager(
+    validateConfig(config),
+    (name) => findExecutable(name),
+    (name) => cachedToolVersion(name, cwd),
+  );
   const destination = resolveDestination(validated, cwd, options.outDir);
   const modules = resolveModules(validated);
   const warnings: string[] = [];
@@ -156,7 +167,7 @@ export async function planProject(
         `${step.command} is not on PATH; a real run would stop before writing anything (${TOOL_HINTS[step.command] ?? "install it"}), unless ${step.command === "git" ? "--no-git" : "--no-install"} is passed.`,
       );
     } else if (step.command === "yarn") {
-      const reason = unsupportedYarn(readToolVersion("yarn", cwd));
+      const reason = unsupportedYarn(cachedToolVersion("yarn", cwd));
       if (reason) warnings.push(`A real run would stop before writing anything. ${reason}`);
     }
   }
@@ -208,7 +219,12 @@ export async function createProject(
   options: CreateOptions = {},
 ): Promise<CreateResult> {
   const cwd = path.resolve(options.cwd ?? process.cwd());
-  const validated = validateConfig(config);
+  // Resolved here so the reported record is the one generation writes.
+  const validated = withPinnedPackageManager(
+    validateConfig(config),
+    (name) => findExecutable(name),
+    (name) => cachedToolVersion(name, cwd),
+  );
   const warnings: string[] = [];
   const commandsRun: PlannedCommand[] = [];
   let files: string[] | undefined;

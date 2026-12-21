@@ -353,8 +353,9 @@ describe("Railway and Render provision the database and migrate before deploy", 
     const railway = await readFile(path.join(output, ".railway", "railway.ts"), "utf8");
     expect(railway).toContain('import { defineRailway, postgres, preserve, project, service } from "railway/iac";');
     expect(railway).toContain('const db = postgres("postgres");');
-    expect(railway).toContain('rootDirectory: "backend",');
-    expect(railway).toContain('preDeploy: "pnpm run db:deploy",');
+    // Full-stack: built from the workspace root, scripts filtered to the backend.
+    expect(railway).not.toContain("rootDirectory");
+    expect(railway).toContain('preDeploy: "pnpm --filter ./backend run db:deploy",');
     expect(railway).toContain("DATABASE_URL: db.env.DATABASE_URL,");
     expect(railway).toContain("JWT_SECRET: preserve(),");
     expect(railway).toContain("CORS_ORIGIN: preserve(),");
@@ -364,7 +365,7 @@ describe("Railway and Render provision the database and migrate before deploy", 
 
     const render = await readFile(path.join(output, "render.yaml"), "utf8");
     expect(render).toContain("databases:\n  # Managed PostgreSQL. The backend's DATABASE_URL references it.\n  - name: deploy-pg-db\n");
-    expect(render).toContain("    preDeployCommand: pnpm run db:deploy\n");
+    expect(render).toContain("    preDeployCommand: pnpm --filter ./backend run db:deploy\n");
     expect(render).toContain("      - key: DATABASE_URL\n        fromDatabase:\n          name: deploy-pg-db\n          property: connectionString\n");
     expect(render).toContain("      - key: JWT_SECRET\n        sync: false\n");
     expect(render.match(/key: DATABASE_URL/g)).toHaveLength(1);

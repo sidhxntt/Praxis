@@ -104,9 +104,7 @@ export async function generateProject(
     const reason = unsupportedYarn(readVersion("yarn"));
     if (reason) throw new Error(`Nothing was generated. ${reason}`);
   }
-  if (config.projectType !== "pro-backend") {
-    config = { ...config, packageManagerVersion: pinnedVersion(config, lookup, readVersion) };
-  }
+  config = withPinnedPackageManager(config, lookup, readVersion);
 
   const templatesRoot =
     options.templatesRoot ?? path.resolve(__dirname, "../../templates");
@@ -138,10 +136,20 @@ export async function generateProject(
 }
 
 /**
- * The package manager release the project pins: the one the configuration
- * records, else the installed tool's (the one that writes the lockfile when
- * Praxis installs), else the default kept in composer/packageManagers.ts.
+ * The configuration with `packageManagerVersion` set to the release the
+ * project pins: the one the configuration records, else the installed tool's
+ * (the one that writes the lockfile when Praxis installs), else the default
+ * kept in composer/packageManagers.ts. Pro configurations are returned as is.
  */
+export function withPinnedPackageManager<T extends PraxisConfig>(
+  config: T,
+  lookup: ((name: string) => string | undefined) | undefined,
+  readVersion: ((name: string) => string | undefined) | undefined,
+): T {
+  if (config.projectType === "pro-backend") return config;
+  return { ...config, packageManagerVersion: pinnedVersion(config as LegacyPraxisConfig, lookup, readVersion) };
+}
+
 function pinnedVersion(
   config: LegacyPraxisConfig,
   lookup: ((name: string) => string | undefined) | undefined,
@@ -158,7 +166,7 @@ function pinnedVersion(
 const toolVersions = new Map<string, string | undefined>();
 
 /** readToolVersion, run once per tool and folder in this process. */
-function cachedToolVersion(name: string, cwd: string): string | undefined {
+export function cachedToolVersion(name: string, cwd: string): string | undefined {
   const key = `${name}\0${cwd}`;
   if (!toolVersions.has(key)) toolVersions.set(key, readToolVersion(name, cwd));
   return toolVersions.get(key);
