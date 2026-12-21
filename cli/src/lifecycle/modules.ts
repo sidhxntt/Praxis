@@ -54,6 +54,43 @@ export class AddUsageError extends Error {
   readonly exitCode = 2;
 }
 
+export interface AddableModule {
+  /** The id to pass to praxiflow add. */
+  id: string;
+  /** The module implies Terraform and the project has no cloud yet: pass --cloud. */
+  needsCloud?: boolean;
+}
+
+/**
+ * The modules `praxiflow add` would accept for this exact configuration: not
+ * already present, not in a slot another module holds, and passing the same
+ * validation and compatibility rules as create.
+ */
+export function modulesAddableTo(config: PraxisConfig): AddableModule[] {
+  const result: AddableModule[] = [];
+  const seen = new Set<string>();
+  const push = (module: AddableModule) => {
+    if (seen.has(module.id)) return;
+    seen.add(module.id);
+    result.push(module);
+  };
+  for (const id of addableModules(config)) {
+    try {
+      const change = addModuleToConfig(config, id);
+      if (!change.alreadyPresent) push({ id: change.module });
+    } catch (error) {
+      if (config.projectType !== "pro-backend" || !(error instanceof AddUsageError) || !/needs a cloud/.test(error.message)) continue;
+      try {
+        const change = addModuleToConfig(config, id, { cloud: cloudProviders[0] });
+        if (!change.alreadyPresent) push({ id: change.module, needsCloud: true });
+      } catch {
+        // Not addable with a cloud either.
+      }
+    }
+  }
+  return result;
+}
+
 export interface ConfigChange {
   /** The module id as Praxis names it, e.g. cache.redis or pro.capability.sentry. */
   module: string;

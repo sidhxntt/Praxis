@@ -13,4 +13,10 @@ export default defineConfig([
     files: ["*.{js,mjs}"],
     languageOptions: { globals: globals.node },
   },
+  {
+    // Modules under src/ run in the browser too (the API client calls fetch
+    // and Headers).
+    files: ["src/**/*.{js,mjs,ts}"],
+    languageOptions: { globals: globals.browser },
+  },
 ]);

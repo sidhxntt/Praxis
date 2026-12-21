@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { proCapabilities } from "../../src/config/pro";
 import { loadModuleChangelog } from "../../src/lifecycle/changelog";
 import { formatDoctorReport, runDoctor } from "../../src/lifecycle/doctor";
-import { cleanupScratch, flowConfig, generate, proConfig, scratch, VERSION } from "./helpers";
+import { cleanupScratch, flowConfig, generate, proConfig, scratch, VERSION, withoutFingerprints } from "./helpers";
 
 afterEach(cleanupScratch);
 
@@ -98,9 +98,8 @@ describe("praxiflow doctor", () => {
   it("folds per-file differences into one warning when another version wrote the project", async () => {
     const project = await generate(flowConfig({ backend: { framework: "express", database: "none", auth: "none", cache: "redis" } }));
     await rm(path.join(project, "eslint.config.js"));
-    const recordPath = path.join(project, "praxis.config.json");
-    const record = JSON.parse(await readFile(recordPath, "utf8"));
-    await writeFile(recordPath, JSON.stringify({ ...record, praxisVersion: "1.0.0" }));
+    // Without fingerprints, as before Praxis recorded them.
+    await withoutFingerprints(project, { praxisVersion: "1.0.0" });
     const report = await doctor(project);
     const folded = report.findings.find((item) => item.code === "foundation-changed");
     expect(folded).toMatchObject({ severity: "warning", message: expect.stringContaining("npx praxiflow@1.0.0 doctor") });
@@ -164,7 +163,8 @@ describe("praxiflow doctor", () => {
     expect(changelog.modules["database.mongo"].map((entry) => entry.id)).toContain("F1");
     expect(changelog.modules["pro.django"].map((entry) => entry.id)).toContain("F2");
     for (const entries of Object.values(changelog.modules)) {
-      for (const entry of entries) expect(entry.affectedThrough).toBe("1.4.4");
+      // 1.4.4 is the last published release; 1.4.5 entries cover projects from main before their fix.
+      for (const entry of entries) expect(["1.4.4", "1.4.5"]).toContain(entry.affectedThrough);
     }
   });
 });

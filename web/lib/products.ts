@@ -33,7 +33,7 @@ export const products = {
       line1: "Your whole stack,",
       line2: "composed to order.",
       lede: "Pick the stack. Praxis validates every choice and writes one coherent, reproducible repository.",
-      result: "Resolved 8 modules, composed them in staging, then wrote my-app/. Nothing partial.",
+      result: "Resolved 6 modules, composed them in staging, then wrote my-app/. Nothing partial.",
       stat: [HEROES, "landing-page heroes ship with the CLI"] as [string, string],
       meta: "Next.js · Vite · Vue · Astro · Angular · Express",
     },
@@ -50,7 +50,7 @@ export const products = {
       ["Deterministic by design", "The same Praxis version and configuration resolve the same bundled modules, with collision checks before anything is written.", ["praxis.config.json", "--config", "CI"]],
     ],
     metric: [HEROES, "landing-page heroes"],
-    metricNote: "Every hero ships as one self-contained React component with its pictures and its design brief in DESIGN.md.",
+    metricNote: "Every hero ships as one self-contained React component with its pictures, self-hosted fonts, a theme.css of its design tokens and a DESIGN.md that lists its props.",
     tryTitle: ["Try the", "questionnaire."],
     tryIntro:
       "The questions the CLI asks, read from its own catalog. Choices it would reject are greyed out with the reason, and you finish with a command that creates the project without prompts.",
@@ -90,7 +90,7 @@ export const products = {
     features: [
       ["Two production stacks", "Choose Python with Django/DRF or Go with Gin. Each output follows its ecosystem's native project and dependency conventions.", ["Django + DRF", "Go + Gin"]],
       ["Capabilities over vendor menus", "Ask for authentication, caching, jobs, email, storage, search, realtime, Kafka, or observability; Praxis selects compatible defaults.", ["Auth", "Jobs", "Search", "Kafka"]],
-      ["Operational wiring included", "Generate Docker Compose, health checks, structured configuration, security middleware, and observability alongside application code.", ["Docker Compose", "Health checks", "OpenTelemetry"]],
+      ["Operational wiring included", "Generate Docker Compose, health checks, structured configuration, security middleware, an OpenAPI description and CI alongside application code, plus metrics, tracing and logging when you select them.", ["Docker Compose", "Health checks", "OpenTelemetry"]],
       ["Cloud-aware infrastructure", `Docker Compose is always there; Kubernetes and Terraform for AWS, Azure or GCP are opt-in. ${INFRASTRUCTURE_NOTE}`, ["Kubernetes", "AWS", "Azure", "GCP"]],
     ],
     metric: [CAPABILITY_COUNT, "capabilities"],

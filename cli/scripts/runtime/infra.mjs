@@ -3,21 +3,27 @@
 // Validates the Kubernetes manifests and Terraform that Praxis Pro generates.
 //
 //   node scripts/runtime/infra.mjs [--kubernetes] [--terraform] [--cloud aws,azure,gcp]
-//                                  [--no-tflint] [--out DIR] [--keep]
+//                                  [--no-tflint] [--no-checkov] [--out DIR] [--keep]
 //
 // Kubernetes: `kubectl kustomize k8s/base` (or `kustomize build`) piped to
 // kubeconform -strict against the pinned Kubernetes version's schemas. Custom
 // resources are validated against the community CRD catalog when it has a
-// schema; only the kinds listed in SKIPPED_KINDS are skipped.
+// schema; only the kinds listed in SKIPPED_KINDS are skipped. Then Checkov
+// scans the rendered manifests and k8s/tools.
 //
-// Terraform: per cloud, `terraform fmt -check`, `terraform init -backend=false`,
-// `terraform validate`, then tflint with that cloud's ruleset (errors fail,
-// warnings are printed).
+// Terraform: per cloud, `terraform fmt -check`, Checkov, `terraform init
+// -backend=false`, `terraform validate`, then tflint with that cloud's ruleset
+// (errors and warnings fail).
+//
+// Checkov fails on any finding that CHECKOV_ACCEPTED does not list with a reason. Each
+// project is also scanned whole with its own generated .checkov.yaml, as its CI does,
+// and that scan must have no failed check at all.
 //
 // Each check runs for the smallest profile that writes the files and for the
 // all-capability profile, which adds the optional manifests and .tf files.
 
-import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
@@ -33,6 +39,85 @@ const CRD_CATALOG = "https://raw.githubusercontent.com/datreeio/CRDs-catalog/mai
 export const SKIPPED_KINDS = [];
 
 export const CLOUDS = ["aws", "azure", "gcp"];
+
+/** The Checkov release CI installs (pip install checkov==CHECKOV_VERSION). */
+export const CHECKOV_VERSION = "3.4.15";
+
+/**
+ * The Checkov findings Praxis accepts, each with its reason, read from the file the
+ * generator writes each Pro project's .checkov.yaml from (src/generator/checkov-accepted.json),
+ * so the harness and the generated CI accept the same list. `checks` is skipped everywhere
+ * here; `inline` entries are suppressed on their resources in the templates themselves
+ * (checkov.io/skipN annotations, #checkov:skip comments), so Checkov reports them as skipped.
+ */
+export const CHECKOV_SOURCE = JSON.parse(readFileSync(path.join(cliRoot, "src/generator/checkov-accepted.json"), "utf8"));
+
+/** Check id to { reason, scope } for every check accepted project-wide. docs/testing.md summarises them. */
+export const CHECKOV_ACCEPTED = CHECKOV_SOURCE.checks;
+
+/** Failed Checkov checks (from a JSON report) that CHECKOV_ACCEPTED does not cover. */
+export function unacceptedFindings(report, accepted = CHECKOV_ACCEPTED) {
+  const blocks = Array.isArray(report) ? report : [report];
+  const findings = [];
+  for (const block of blocks) {
+    for (const failed of block?.results?.failed_checks ?? []) {
+      if (accepted[failed.check_id]) continue;
+      findings.push({ check: failed.check_id, name: failed.check_name, resource: failed.resource, file: failed.file_path });
+    }
+  }
+  return findings;
+}
+
+async function checkov(directory, framework, outputDirectory) {
+  await rm(outputDirectory, { recursive: true, force: true });
+  await mkdir(outputDirectory, { recursive: true });
+  const result = await capture("checkov", [
+    "--directory", directory, "--framework", framework, "--quiet", "--compact", "--skip-download",
+    "--output", "json", "--output-file-path", outputDirectory,
+  ], { timeout: 15 * 60_000 });
+  let report;
+  try {
+    report = JSON.parse(await readFile(path.join(outputDirectory, "results_json.json"), "utf8"));
+  } catch {
+    throw new Error(`checkov wrote no JSON report (exit ${result.code}):\n${result.output.slice(-3000)}`);
+  }
+  const findings = unacceptedFindings(report);
+  const summary = (Array.isArray(report) ? report : [report]).map((block) => block?.summary).filter(Boolean)
+    .map((value) => `${value.passed} passed, ${value.failed} failed (accepted or not)`).join("; ");
+  log(`checkov ${framework}: ${summary || "no resources"}`);
+  if (findings.length) {
+    throw new Error(`checkov found ${findings.length} finding(s) that are not accepted in CHECKOV_ACCEPTED:\n${findings
+      .map((finding) => `  ${finding.check} ${finding.resource} (${finding.file}): ${finding.name}`).join("\n")}`);
+  }
+}
+
+/**
+ * Checkov over the whole generated project with its own .checkov.yaml, as the generated
+ * CI's checkov-action step runs it (every framework: Dockerfile, workflows, OpenAPI,
+ * secrets, raw and Kustomize-rendered manifests, Terraform). Nothing beyond what the
+ * project's configuration and inline suppressions accept may fail.
+ */
+async function checkovProject(project, outputDirectory) {
+  await rm(outputDirectory, { recursive: true, force: true });
+  await mkdir(outputDirectory, { recursive: true });
+  const result = await capture("checkov", [
+    "--directory", project, "--config-file", path.join(project, ".checkov.yaml"), "--quiet", "--compact", "--skip-download",
+    "--output", "json", "--output-file-path", outputDirectory,
+  ], { cwd: project, timeout: 15 * 60_000 });
+  let report;
+  try {
+    report = JSON.parse(await readFile(path.join(outputDirectory, "results_json.json"), "utf8"));
+  } catch {
+    throw new Error(`checkov wrote no JSON report (exit ${result.code}):\n${result.output.slice(-3000)}`);
+  }
+  const blocks = Array.isArray(report) ? report : [report];
+  log(`checkov project: ${blocks.map((block) => `${block?.check_type} ${block?.summary?.passed ?? 0} passed, ${block?.summary?.failed ?? 0} failed, ${block?.summary?.skipped ?? 0} skipped`).join("; ")}`);
+  const findings = unacceptedFindings(report, {});
+  if (findings.length) {
+    throw new Error(`checkov with the project's .checkov.yaml found ${findings.length} finding(s); the generated CI would fail:\n${findings
+      .map((finding) => `  ${finding.check} ${finding.resource} (${finding.file}): ${finding.name}`).join("\n")}`);
+  }
+}
 
 export const TFLINT_RULESETS = {
   aws: { name: "aws", source: "github.com/terraform-linters/tflint-ruleset-aws", version: "0.45.0" },
@@ -108,7 +193,7 @@ function kubeconformArgs(files) {
   ];
 }
 
-async function checkKubernetes(cli, root, results) {
+async function checkKubernetes(cli, root, options, results) {
   for (const stack of ["go-gin", "python-django"]) {
     // The cloud changes the secret store and storage classes, so the full profile runs once per cloud.
     const profiles = [["kubernetes", ["kubernetes"], undefined], ...CLOUDS.map((cloud) => [`all-${cloud}`, [...cli.pro.proCapabilities], cloud])];
@@ -128,6 +213,17 @@ async function checkKubernetes(cli, root, results) {
         }
         log(`\n--- ${label}: kubectl kustomize k8s/base | kubeconform -strict`);
         await run("kubeconform", kubeconformArgs(files), { cwd: project });
+        if (options.checkov) {
+          // Checkov reads the rendered output, so the Kustomize namespace and labels count.
+          log(`\n--- ${label}: checkov (rendered k8s/base and k8s/tools)`);
+          const scan = path.join(root, `${name}.checkov`);
+          await rm(scan, { recursive: true, force: true });
+          await mkdir(scan, { recursive: true });
+          for (const file of files) await copyFile(file, path.join(scan, path.basename(file)));
+          await checkov(scan, "kubernetes", path.join(root, `${name}.checkov-report`));
+          log(`\n--- ${label}: checkov over the project with its .checkov.yaml (as the generated CI runs it)`);
+          await checkovProject(project, path.join(root, `${name}.checkov-project-report`));
+        }
         results.push({ check: label, status: "passed" });
       } catch (error) {
         results.push({ check: label, status: "failed", error: String(error?.message ?? error) });
@@ -152,14 +248,21 @@ async function checkTerraform(cli, root, clouds, options, results) {
           return run(executable, args, { cwd: directory, env, timeout: 15 * 60_000 });
         };
         await step("terraform fmt -check", "terraform", ["fmt", "-check", "-diff", "-recursive"]);
+        if (options.checkov) {
+          // Before init, so the downloaded providers and modules are not scanned.
+          log(`\n--- ${label}: checkov`);
+          await checkov(directory, "terraform", path.join(root, `tf-${cloud}-${profile}.checkov-report`));
+          log(`\n--- ${label}: checkov over the project with its .checkov.yaml (as the generated CI runs it)`);
+          await checkovProject(project, path.join(root, `tf-${cloud}-${profile}.checkov-project-report`));
+        }
         await step("terraform init -backend=false", "terraform", ["init", "-backend=false", "-input=false", "-no-color"]);
         await step("terraform validate", "terraform", ["validate", "-no-color"]);
         if (options.tflint) {
           const config = path.join(root, `tflint-${cloud}.hcl`);
           await writeFile(config, tflintConfig(cloud));
           await step("tflint --init", "tflint", ["--init", "--config", config]);
-          // Errors fail the check; warnings (such as an unused variable) are printed for review.
-          await step("tflint", "tflint", ["--config", config, "--format", "compact", "--minimum-failure-severity", "error"]);
+          // Warnings fail too (an unused variable, a deprecated attribute): the templates have none.
+          await step("tflint", "tflint", ["--config", config, "--format", "compact", "--minimum-failure-severity", "warning"]);
         }
         results.push({ check: label, status: "passed" });
       } catch (error) {
@@ -171,11 +274,12 @@ async function checkTerraform(cli, root, clouds, options, results) {
 }
 
 function parseArgs(args) {
-  const options = { kubernetes: false, terraform: false, tflint: true, clouds: CLOUDS, out: undefined, keep: false };
+  const options = { kubernetes: false, terraform: false, tflint: true, checkov: true, clouds: CLOUDS, out: undefined, keep: false };
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
     if (argument === "--kubernetes" || argument === "--terraform" || argument === "--keep") options[argument.slice(2)] = true;
     else if (argument === "--no-tflint") options.tflint = false;
+    else if (argument === "--no-checkov") options.checkov = false;
     else if (argument === "--cloud") {
       options.clouds = (args[++index] ?? "").split(",").filter(Boolean);
       for (const cloud of options.clouds) if (!CLOUDS.includes(cloud)) usage(`unknown cloud "${cloud}"`);
@@ -190,7 +294,7 @@ function parseArgs(args) {
 }
 
 function usage(message) {
-  process.stderr.write(`${message}\nUsage: node scripts/runtime/infra.mjs [--kubernetes] [--terraform] [--cloud aws,azure,gcp] [--no-tflint] [--out DIR] [--keep]\n`);
+  process.stderr.write(`${message}\nUsage: node scripts/runtime/infra.mjs [--kubernetes] [--terraform] [--cloud aws,azure,gcp] [--no-tflint] [--no-checkov] [--out DIR] [--keep]\n`);
   process.exit(2);
 }
 
@@ -200,7 +304,7 @@ async function main() {
   const root = options.out ? path.resolve(options.out) : await mkdtemp(path.join(os.tmpdir(), "praxis-infra-"));
   await mkdir(root, { recursive: true });
   const results = [];
-  if (options.kubernetes) await checkKubernetes(cli, root, results);
+  if (options.kubernetes) await checkKubernetes(cli, root, options, results);
   if (options.terraform) await checkTerraform(cli, root, options.clouds, options, results);
   log("\n| Check | Result |\n| --- | --- |");
   for (const result of results) log(`| ${result.check} | ${result.status} |`);

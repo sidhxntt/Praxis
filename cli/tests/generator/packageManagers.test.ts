@@ -7,7 +7,9 @@ import {
   PackageManager,
   validateConfig,
 } from "../../src/config/schema";
+import { installFrozen, lockfileName } from "../../src/composer/packageManagers";
 import { generateProject } from "../../src/generator/generate";
+import { unsupportedYarn } from "../../src/generator/environment";
 
 const templatesRoot = path.resolve(__dirname, "../../templates");
 const roots: string[] = [];
@@ -351,8 +353,9 @@ describe("Railway and Render provision the database and migrate before deploy", 
     const railway = await readFile(path.join(output, ".railway", "railway.ts"), "utf8");
     expect(railway).toContain('import { defineRailway, postgres, preserve, project, service } from "railway/iac";');
     expect(railway).toContain('const db = postgres("postgres");');
-    expect(railway).toContain('rootDirectory: "backend",');
-    expect(railway).toContain('preDeploy: "pnpm run db:deploy",');
+    // Full-stack: built from the workspace root, scripts filtered to the backend.
+    expect(railway).not.toContain("rootDirectory");
+    expect(railway).toContain('preDeploy: "pnpm --filter ./backend run db:deploy",');
     expect(railway).toContain("DATABASE_URL: db.env.DATABASE_URL,");
     expect(railway).toContain("JWT_SECRET: preserve(),");
     expect(railway).toContain("CORS_ORIGIN: preserve(),");
@@ -362,7 +365,7 @@ describe("Railway and Render provision the database and migrate before deploy", 
 
     const render = await readFile(path.join(output, "render.yaml"), "utf8");
     expect(render).toContain("databases:\n  # Managed PostgreSQL. The backend's DATABASE_URL references it.\n  - name: deploy-pg-db\n");
-    expect(render).toContain("    preDeployCommand: pnpm run db:deploy\n");
+    expect(render).toContain("    preDeployCommand: pnpm --filter ./backend run db:deploy\n");
     expect(render).toContain("      - key: DATABASE_URL\n        fromDatabase:\n          name: deploy-pg-db\n          property: connectionString\n");
     expect(render).toContain("      - key: JWT_SECRET\n        sync: false\n");
     expect(render.match(/key: DATABASE_URL/g)).toHaveLength(1);
@@ -409,5 +412,28 @@ describe("Docker Compose database ports", () => {
         ? '"127.0.0.1:${POSTGRES_PORT:-5432}:5432"'
         : '"127.0.0.1:${MONGO_PORT:-27017}:27017"',
     );
+  });
+});
+
+describe("frozen installs", () => {
+  it.each([
+    ["npm", "package-lock.json", "npm ci", "npm ci --omit=dev --workspace backend"],
+    ["pnpm", "pnpm-lock.yaml", "pnpm install --frozen-lockfile", "pnpm install --frozen-lockfile --prod --filter ./backend"],
+    ["yarn", "yarn.lock", "yarn install --frozen-lockfile", "yarn install --frozen-lockfile --production"],
+    ["bun", "bun.lock", "bun install --frozen-lockfile", "bun install --frozen-lockfile --production --filter ./backend"],
+  ] as const)("%s reproduces %s", (packageManager, lockfile, whole, filtered) => {
+    expect(lockfileName(packageManager)).toBe(lockfile);
+    expect(installFrozen(packageManager)).toBe(whole);
+    expect(installFrozen(packageManager, { production: true, workspace: "backend" })).toBe(filtered);
+  });
+});
+
+describe("Yarn Berry", () => {
+  it.each(["2.4.3", "3.8.7", "4.5.1"])("rejects Yarn %s with a way forward", (version) => {
+    expect(unsupportedYarn(version)).toMatch(/Yarn 1 \(classic\)[\s\S]*Plug'n'Play[\s\S]*yarn@1/);
+  });
+
+  it.each(["1.22.22", "1.22.19", undefined, "not a version"])("accepts Yarn 1 and unknown versions (%s)", (version) => {
+    expect(unsupportedYarn(version)).toBeUndefined();
   });
 });

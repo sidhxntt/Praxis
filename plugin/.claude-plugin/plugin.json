@@ -2,7 +2,7 @@
   "name": "praxiflow",
   "displayName": "Praxis",
   "version": "0.1.0",
-  "description": "Create new web and backend projects with Praxis from a plain description: propose a validated stack, explain each choice, preview the files, then generate.",
+  "description": "Create new web and backend projects with Praxis from a plain description: propose a validated stack, explain each choice, preview the files, then generate. Later, add a module to a generated project, check it with doctor and see what changed with diff.",
   "author": {
     "name": "Praxis",
     "url": "https://github.com/sidhxntt/Praxis"

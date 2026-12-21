@@ -62,7 +62,7 @@ For non-template work, start with the README, inspect repository status, route t
 | Fix generated file | output `praxis.config.json` | resolved modules, overlay source, all patches targeting file |
 | Change UI style | `cli/scripts/ui/` | generated `ui.<style>`, previews, UI quality/matrix tests |
 | Change local gallery | `cli/src/ui/` | `templates/ui.catalog`, gallery browser tests |
-| Change website | `web/` | `web/package.json`, Vercel config, web build |
+| Change website | `web/` | `web/package.json`, `web/lib/cli-options.json` (`npm run web:options`), web build |
 | Change Wiki | `docs/` | renderer, link checker, Wiki workflow |
 
 ## Generation trace algorithm
@@ -137,4 +137,4 @@ Agents should prefer these stable data sources over prose lists:
 - UI style IDs/metadata: `cli/src/ui/catalog.ts` and `cli/templates/ui.catalog/catalog.json`;
 - module declarations: `cli/templates/*/manifest.json`;
 - published package allowlist: `cli/package.json#files`;
-- CI truth: `.github/workflows/ci.yml`, `ui-matrix.yml` and `flow-output.yml`.
+- CI truth: `.github/workflows/ci.yml`, `ui-matrix.yml`, `flow-output.yml`, `generated-runtime.yml` and `heroes-browser.yml`.

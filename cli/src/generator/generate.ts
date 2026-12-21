@@ -5,8 +5,11 @@ import { composeProject } from "../composer/compose";
 import { resolveModules } from "../config/resolver";
 import { praxisVersion, toConfigRecord } from "../config/record";
 import { writeAgentDocs } from "../agentDocs";
-import { PackageManager, PraxisConfig, validateConfig } from "../config/schema";
-import { findExecutable, findGitRoot, TOOL_HINTS } from "./environment";
+import { writeCheckovConfig } from "./checkov";
+import { writeFingerprints } from "../lifecycle/fingerprints";
+import { LegacyPraxisConfig, PackageManager, PraxisConfig, validateConfig } from "../config/schema";
+import { DEFAULT_PACKAGE_MANAGER_VERSIONS, usableToolVersion } from "../composer/packageManagers";
+import { findExecutable, findGitRoot, readToolVersion, TOOL_HINTS, unsupportedYarn } from "./environment";
 import { SignalTarget, withStagingCleanup } from "./staging";
 
 export interface GenerateOptions {
@@ -21,6 +24,13 @@ export interface GenerateOptions {
    * responsible for its own commands.
    */
   findExecutable?: (name: string) => string | undefined;
+  /**
+   * Reads a tool's version (`<name> --version`) before composing: the package
+   * manager's release becomes the project's `packageManager` pin, and Yarn 2
+   * and later are refused when Praxis installs. Defaults like findExecutable:
+   * it runs the tool, except when a custom runCommand is given and this is not.
+   */
+  readToolVersion?: (name: string) => string | undefined;
   /** Receives notes about the run, such as a skipped git init. */
   onNote?: (message: string) => void;
   /** Version recorded in praxis.config.json. Defaults to the running CLI's. */
@@ -64,7 +74,7 @@ export async function generateProject(
   input: PraxisConfig,
   options: GenerateOptions = {},
 ): Promise<string> {
-  const config = validateConfig(input);
+  let config = validateConfig(input);
   const cwd = path.resolve(options.cwd ?? process.cwd());
   const destination = resolveDestination(config, cwd, options.outDir);
   const note = options.onNote ?? (() => undefined);
@@ -90,21 +100,28 @@ export async function generateProject(
   const lookup = options.findExecutable
     ?? (options.runCommand ? undefined : (name: string) => findExecutable(name));
   if (lookup) assertToolsAvailable(steps, lookup);
+  const readVersion = options.readToolVersion
+    ?? (options.runCommand ? undefined : (name: string) => cachedToolVersion(name, cwd));
+  if (readVersion && steps.some((step) => step.command === "yarn")) {
+    const reason = unsupportedYarn(readVersion("yarn"));
+    if (reason) throw new Error(`Nothing was generated. ${reason}`);
+  }
+  config = withPinnedPackageManager(config, lookup, readVersion);
 
   const templatesRoot =
     options.templatesRoot ?? path.resolve(__dirname, "../../templates");
   const modules = resolveModules(config);
   const version = options.praxisVersion ?? praxisVersion();
-  // The intent record and the agent files are written inside the composer's
-  // staging folder, so they are part of the same atomic rename as the project.
+  // The intent record, the agent files and the fingerprints of every file are
+  // written inside the composer's staging folder, so they are part of the
+  // same atomic rename as the project.
   await withStagingCleanup(
     destination,
     () => composeProject(config, modules, {
       templatesRoot,
       destination,
       record: toConfigRecord(config, version, modules),
-      beforePublish: (staging) =>
-        writeAgentDocs(staging, config, { templatesRoot, praxisVersion: version, modules }),
+      beforePublish: (staging) => finishStaging(staging, config, { templatesRoot, praxisVersion: version, modules }),
     }),
     options.signals,
   );
@@ -118,6 +135,60 @@ export async function generateProject(
     }
   }
   return destination;
+}
+
+/**
+ * The configuration with `packageManagerVersion` set to the release the
+ * project pins: the one the configuration records, else the installed tool's
+ * (the one that writes the lockfile when Praxis installs), else the default
+ * kept in composer/packageManagers.ts. Pro configurations are returned as is.
+ */
+export function withPinnedPackageManager<T extends PraxisConfig>(
+  config: T,
+  lookup: ((name: string) => string | undefined) | undefined,
+  readVersion: ((name: string) => string | undefined) | undefined,
+): T {
+  if (config.projectType === "pro-backend") return config;
+  return { ...config, packageManagerVersion: pinnedVersion(config as LegacyPraxisConfig, lookup, readVersion) };
+}
+
+function pinnedVersion(
+  config: LegacyPraxisConfig,
+  lookup: ((name: string) => string | undefined) | undefined,
+  readVersion: ((name: string) => string | undefined) | undefined,
+): string {
+  if (config.packageManagerVersion !== undefined) return config.packageManagerVersion;
+  const packageManager = config.packageManager;
+  const installed = readVersion && (!lookup || lookup(packageManager))
+    ? usableToolVersion(packageManager, readVersion(packageManager))
+    : undefined;
+  return installed ?? DEFAULT_PACKAGE_MANAGER_VERSIONS[packageManager];
+}
+
+const toolVersions = new Map<string, string | undefined>();
+
+/** readToolVersion, run once per tool and folder in this process. */
+export function cachedToolVersion(name: string, cwd: string): string | undefined {
+  const key = `${name}\0${cwd}`;
+  if (!toolVersions.has(key)) toolVersions.set(key, readToolVersion(name, cwd));
+  return toolVersions.get(key);
+}
+
+/**
+ * The last step inside the composer's staging folder: .checkov.yaml for Pro
+ * projects, the agent files (which describe the CI step that reads it), then
+ * the fingerprint of every file (praxis.fingerprints.json, its digest in
+ * praxis.config.json). Create, dry runs and the foundations add, doctor and
+ * diff compose all finish the same way, so their trees match.
+ */
+export async function finishStaging(
+  staging: string,
+  config: PraxisConfig,
+  options: { templatesRoot: string; praxisVersion: string; modules: string[] },
+): Promise<void> {
+  await writeCheckovConfig(staging, config);
+  await writeAgentDocs(staging, config, options);
+  await writeFingerprints(staging, options.praxisVersion);
 }
 
 export function resolveDestination(

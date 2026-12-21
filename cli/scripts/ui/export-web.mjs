@@ -41,13 +41,10 @@ export async function exportToWeb(webRoot = path.resolve(cliRoot, "../web")) {
   }
 
   // The heroes' self-hosted fonts, under public/fonts/ where their CSS looks for them.
-  for (const id of ids) {
-    const source = path.join(templatesRoot, `ui.${id}`, "files", "shared", "public", "fonts");
-    let families = [];
-    try { families = await readdir(source); } catch { continue; }
-    for (const family of families) {
-      await cp(path.join(source, family), path.join(publicRoot, "fonts", family), { recursive: true });
-    }
+  // They are stored once each in the shared font store.
+  const fontStore = path.join(templatesRoot, "ui.catalog", "fonts");
+  for (const family of await readdir(fontStore)) {
+    await cp(path.join(fontStore, family), path.join(publicRoot, "fonts", family), { recursive: true });
   }
 
   const catalog = JSON.parse(await readFile(path.join(templatesRoot, "ui.catalog", "catalog.json"), "utf8"));

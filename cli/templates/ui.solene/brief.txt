@@ -601,7 +601,7 @@ const CSS = `
 
 /* the two small lines over the picture */
 .sln-meta { position: absolute; top: 1.25cqi; margin: 0; font-size: max(11px, 0.86cqi); line-height: 1.38; font-weight: 400; color: var(--sln-ink); letter-spacing: .005em; }
-.sln-meta span { display: block; opacity: .58; }
+.sln-meta span { display: block; opacity: .8; }
 .sln-meta-l { left: 2.7cqi; }
 .sln-meta-r { right: 2.7cqi; text-align: right; }
 

@@ -8,6 +8,8 @@
 // This file is plain data (no CLI import), so CI can plan its matrix from a
 // checkout without building anything.
 
+import { CORE_PROBE_CAPABILITIES } from "./probes.mjs";
+
 const short = (language) => (language === "typescript" ? "ts" : "js");
 
 function frontend(framework, language, tier = "core") {
@@ -72,6 +74,20 @@ function pro(stack, profile, tier, cloud) {
   };
 }
 
+/** A Pro project with every capability whose probe needs no Kafka or Elasticsearch. */
+function probed(stack, tier) {
+  const short = stack === "go-gin" ? "go" : "django";
+  return {
+    id: `pro-${short}-capabilities`,
+    group: `pro-${short}-capabilities`,
+    tier,
+    kind: "pro",
+    mode: "host",
+    profile: "capabilities",
+    config: { projectType: "pro-backend", stack, profile: "capabilities", capabilities: [...CORE_PROBE_CAPABILITIES] },
+  };
+}
+
 const none = { database: "none", auth: "none", cache: "none" };
 
 export const RUNTIME_TARGETS = [
@@ -116,6 +132,10 @@ export const RUNTIME_TARGETS = [
   pro("python-django", "minimal", "core"),
   pro("go-gin", "recommended", "core"),
   pro("python-django", "recommended", "core"),
+  // Functional probes of the capabilities on every pull request; Kafka and search
+  // (and everything else at once) in the all-capability profiles.
+  probed("go-gin", "core"),
+  probed("python-django", "core"),
   pro("go-gin", "all", "extended", "aws"),
   pro("python-django", "all", "extended", "gcp"),
 ];
@@ -131,6 +151,21 @@ export const COMPOSE_TARGETS = [
     id: "compose-flow-fullstack-postgres",
     group: "compose-flow-postgres",
     mode: "compose",
+  },
+  {
+    // A pnpm workspace: both images build from the root, where the lockfile
+    // and pnpm-workspace.yaml (allowBuilds) live. Angular brings its own
+    // build scripts (esbuild, lmdb, @parcel/watcher).
+    ...fullstack("angular", "typescript", { database: "postgres", auth: "self-hosted", cache: "none" },
+      { tier: "extended", deployment: ["docker"] }),
+    id: "compose-flow-fullstack-pnpm",
+    group: "compose-flow-pnpm",
+    mode: "compose",
+    config: {
+      ...fullstack("angular", "typescript", { database: "postgres", auth: "self-hosted", cache: "none" },
+        { deployment: ["docker"] }).config,
+      packageManager: "pnpm",
+    },
   },
   {
     ...backend("compose-flow-express-mongo", "compose-flow-mongo", "typescript",

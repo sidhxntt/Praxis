@@ -248,7 +248,7 @@ The front matter's `components` entries are the contract. The starter's `compone
 - New components reuse `rounded-control` for anything clickable and `rounded-surface` for anything that contains content.
 - Every interactive element has a visible focus state (`focus-visible:ring-2 ring-ring`) and a hit area of at least 44px.
 - Headlines are red DM Serif Display, centred, with one italic line; body copy stays ink.
-- Amounts and card numbers use tabular figures; currency gains are green (#1a8f4c), the only other colour.
+- Amounts and card numbers use tabular figures; currency gains are green (#188647, 4.6:1 on white), the only other colour.
 
 ## Customising the hero
 
@@ -298,7 +298,7 @@ The full brief of the Sora hero: how its first screen is built, layer by layer.
    - Pose: lies back −58°, rolled 16°, yawed −6°; centre at (0.2, 3.5, 5.2) on desktop.
    - The back (seen mid-flip): navy enamel #1c2142 → #2b3266 with a near-black magnetic stripe at 16–33 % of the height, the same sheen and specular. It is the thickness slab, which wins the depth test when the card is turned over.
 4. **Headline (DOM)**: "Money that" / *"moves with you"* centred, DM Serif Display 400 (second line italic), `clamp(56px, 9.17cqi, 140px)`, line-height .9, tracking −0.03em, colour = tone. Top 96 px.
-5. **Foreground UI (DOM)**: receipt bottom-left (56 px / 52 px, 236 px wide, white, radius 14, soft red-tinted shadow): "Coffee · Lisbon" + "Just now" in 55 % ink, then "€3.20" Inter Tight 600 20 px tabular + "0% FX" in #1a8f4c. Right: "One card for 40 currencies. No fees abroad, ever." 15 px, right-aligned, with a white halo so it reads over the tiles.
+5. **Foreground UI (DOM)**: receipt bottom-left (56 px / 52 px, 236 px wide, white, radius 14, soft red-tinted shadow): "Coffee · Lisbon" + "Just now" in 62 % ink, then "€3.20" Inter Tight 600 20 px tabular + "0% FX" in #188647 (both 4.5:1 on white). Right: "One card for 40 currencies. No fees abroad, ever." 15 px, right-aligned, with a white halo so it reads over the tiles.
 6. **Nav**: "● Sora" (tone, 600 18 px) left; Card · Savings · Business (14 px, 80 % ink); "Get the card" pill in tone, white text.
 
 Fonts: DM Serif Display (headline, card wordmark), Inter Tight 400/500/600 (UI), JetBrains Mono 500 (card number).

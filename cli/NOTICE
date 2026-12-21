@@ -18,7 +18,8 @@ This package also contains third-party material that the MIT License does not co
 
 2. Fonts
 
-   Where:  templates/ui.*/files/shared/public/fonts/<family>/
+   Where:  templates/ui.catalog/fonts/<family>/ (stored once; copied into a
+           generated project's public/fonts/<family>/)
    Source: Google Fonts families, as packaged by Fontsource (@fontsource and
            @fontsource-variable on npm).
    Licence: SIL Open Font License 1.1. Each family's licence and copyright line

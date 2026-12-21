@@ -12,6 +12,15 @@ import { PraxisConfig } from "../config/schema";
 import { findExecutable, TOOL_HINTS } from "../generator/environment";
 import { installCommand } from "../generator/generate";
 import { withStagingCleanup } from "../generator/staging";
+import {
+  FINGERPRINTS_FILE,
+  fingerprintsDigest,
+  isProvenanceFile,
+  readFingerprints,
+  serializeFingerprints,
+  sha256,
+} from "./fingerprints";
+import { loadFrameworkRewrites } from "./framework";
 import { addModuleToConfig } from "./modules";
 import { CONFIG_FILE, composeFoundation, defaultTemplatesRoot, loadProject } from "./project";
 import { sameFile, TreeFile } from "./tree";
@@ -150,6 +159,8 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
     try {
       const oldPlan = await planProject(project.config, before.modules, { templatesRoot });
       const newPlan = await planProject(next, after.modules, { templatesRoot });
+      const oldRewrites = await loadFrameworkRewrites(project.config, templatesRoot, before.modules);
+      const newRewrites = await loadFrameworkRewrites(next, templatesRoot, after.modules);
       const oldKeys = new Set(oldPlan.contributions.map((item) => item.key));
       const newKeys = new Set(newPlan.contributions.map((item) => item.key));
       const added = newPlan.contributions.filter((item) => !oldKeys.has(item.key));
@@ -165,16 +176,24 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
       const edited: string[] = [];
       const problems: string[] = [];
       const current = new Map<string, TreeFile | undefined>();
+      /** Files that already match the new foundation, so their fingerprint follows it. */
+      const alreadyCurrent: string[] = [];
       for (const file of paths) {
         const ours = await readProjectFile(project.root, file);
         current.set(file, ours);
-        if (file === CONFIG_FILE) continue;
+        if (isProvenanceFile(file)) continue;
         const target = after.tree.get(file);
-        if (sameFile(ours, before.tree.get(file))) {
-          if (sameFile(ours, target)) continue;
-          results.set(file, target);
-          changes.push({ path: file, action: actionFor(ours, target), method: "foundation" });
-        } else if (!sameFile(ours, target)) {
+        if (oldRewrites.same(file, ours, before.tree.get(file))) {
+          // Untouched since generation, apart from what a framework such as
+          // Next.js rewrote: take the new foundation and keep the framework's part.
+          const result = newRewrites.carry(file, ours, target);
+          if (sameFile(ours, result)) {
+            alreadyCurrent.push(file);
+            continue;
+          }
+          results.set(file, result);
+          changes.push({ path: file, action: actionFor(ours, result), method: "foundation" });
+        } else if (!newRewrites.same(file, ours, target)) {
           edited.push(file);
         }
       }
@@ -248,9 +267,43 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
         await rm(work, { recursive: true, force: true });
       }
 
+      // praxis.fingerprints.json: a file that takes the new foundation gets its
+      // fingerprint; a file Praxis wrote that received the module's wiring at
+      // its anchors gets the fingerprint of the result; an edited file keeps
+      // differing from its fingerprint. A project without valid fingerprints
+      // is left as it is (praxiflow doctor --fix records them).
+      const prints = await readFingerprints(project.root, project.record);
+      let fingerprintsText: string | undefined;
+      if (prints.status === "valid") {
+        const files = { ...prints.fingerprints.files };
+        const follow = (file: string) => {
+          const target = after.tree.get(file);
+          if (target) files[file] = sha256(target.contents);
+          else delete files[file];
+        };
+        for (const change of changes) {
+          const result = results.get(change.path);
+          if (!result) delete files[change.path];
+          else if (change.method === "foundation") follow(change.path);
+          else {
+            const ours = current.get(change.path);
+            const recorded = files[change.path];
+            if (ours && typeof recorded === "string" && sha256(ours.contents) === recorded) files[change.path] = sha256(result.contents);
+            else follow(change.path);
+          }
+        }
+        for (const file of alreadyCurrent) follow(file);
+        fingerprintsText = serializeFingerprints({ praxisVersion: prints.fingerprints.praxisVersion, files });
+        results.set(FINGERPRINTS_FILE, { contents: Buffer.from(fingerprintsText), executable: false });
+        changes.push({ path: FINGERPRINTS_FILE, action: "update", method: "record" });
+      } else if (prints.status === "invalid") {
+        notes.push(`${prints.reason}, so it was not updated. praxiflow doctor --fix records the fingerprints again.`);
+      }
+
       // praxis.config.json: update only what the configuration change touches,
       // keeping any field this version of Praxis does not write.
       const record = updatedRecord(project.record, project.config, next, recordVersion);
+      if (fingerprintsText) record.fingerprints = fingerprintsDigest(fingerprintsText);
       results.set(CONFIG_FILE, {
         contents: Buffer.from(`${JSON.stringify(record, null, 2)}\n`),
         executable: false,
@@ -299,7 +352,7 @@ function actionFor(before: TreeFile | undefined, after: TreeFile | undefined): C
   return "update";
 }
 
-async function readProjectFile(root: string, file: string): Promise<TreeFile | undefined> {
+export async function readProjectFile(root: string, file: string): Promise<TreeFile | undefined> {
   const absolute = path.join(root, ...file.split("/"));
   try {
     const contents = await readFile(absolute);
@@ -354,12 +407,13 @@ function environmentAdditions(
  * backup folder beside the project; if any step fails, everything moved so far
  * is put back. Signals are held off while files are being swapped.
  */
-async function swapIntoProject(
+export async function swapIntoProject(
   root: string,
   results: Map<string, TreeFile | undefined>,
+  label = "add",
 ): Promise<void> {
   const parent = path.dirname(root);
-  const prefix = `.${path.basename(root)}.praxis-add-`;
+  const prefix = `.${path.basename(root)}.praxis-${label}-`;
   let staging = "";
   await withStagingCleanup(root, async () => {
     staging = await mkdtemp(path.join(parent, prefix));

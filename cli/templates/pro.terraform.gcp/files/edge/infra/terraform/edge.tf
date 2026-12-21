@@ -11,6 +11,14 @@ resource "google_compute_security_policy" "this" {
     }
   }
   rule {
+    action      = "deny(403)"
+    priority    = 1001
+    description = "Log4j (CVE-2021-44228) lookups"
+    match {
+      expr { expression = "evaluatePreconfiguredWaf('cve-canary')" }
+    }
+  }
+  rule {
     action   = "allow"
     priority = 2147483647
     match {

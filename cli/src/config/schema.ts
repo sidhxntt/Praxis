@@ -72,6 +72,11 @@ interface RunTimeOptions {
    * Written for information; the modules are always resolved again.
    */
   modules?: string[];
+  /**
+   * Provenance: "sha256:<hex>" of praxis.fingerprints.json, which records the
+   * SHA-256 of every file as Praxis wrote it.
+   */
+  fingerprints?: string;
 }
 
 export interface LegacyPraxisConfig extends RunTimeOptions {
@@ -92,6 +97,13 @@ export interface LegacyPraxisConfig extends RunTimeOptions {
   };
   deployment: DeploymentTarget[];
   packageManager: PackageManager;
+  /**
+   * The exact release written to package.json's `packageManager` field, and
+   * used by the Dockerfiles, CI and deploy files. Recorded so a regenerated
+   * project pins the same release. When absent, generation uses the installed
+   * tool's version, or the default in composer/packageManagers.ts.
+   */
+  packageManagerVersion?: string;
 }
 
 export interface ProPraxisConfig extends RunTimeOptions {
@@ -113,10 +125,12 @@ const topLevelKeys = new Set([
   "backend",
   "deployment",
   "packageManager",
+  "packageManagerVersion",
   "installDependencies",
   "initializeGit",
   "praxisVersion",
   "modules",
+  "fingerprints",
 ]);
 
 export function quickConfig(name: string): LegacyPraxisConfig {
@@ -205,10 +219,29 @@ export function validateConfig(input: unknown): PraxisConfig {
   if (!(PACKAGE_MANAGERS as readonly unknown[]).includes(value.packageManager)) {
     throw unsupportedValue("packageManager is unsupported", value.packageManager, PACKAGE_MANAGERS);
   }
+  validatePackageManagerVersion(value.packageManager as PackageManager, value.packageManagerVersion);
   validateCommonOptionalKeys(value);
   assertValidProjectName(value.name, nameTargetsFor({ projectType }));
 
   return value as unknown as PraxisConfig;
+}
+
+/**
+ * packageManagerVersion is optional; when present it is an exact release
+ * (x.y.z) of a major Praxis supports: Yarn means Yarn 1.
+ */
+function validatePackageManagerVersion(packageManager: PackageManager, version: unknown): void {
+  if (version === undefined) return;
+  if (typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version)) {
+    throw new Error(
+      `packageManagerVersion must be an exact release such as 1.22.22; got ${JSON.stringify(version)}`,
+    );
+  }
+  if (packageManager === "yarn" && !version.startsWith("1.")) {
+    throw new Error(
+      `packageManagerVersion ${version} is not Yarn 1: Praxis Flow projects support Yarn 1 (classic) only`,
+    );
+  }
 }
 
 function validateProConfig(value: Record<string, unknown>): ProPraxisConfig {
@@ -222,6 +255,7 @@ function validateProConfig(value: Record<string, unknown>): ProPraxisConfig {
     "initializeGit",
     "praxisVersion",
     "modules",
+    "fingerprints",
   ]);
   for (const key of Object.keys(value)) {
     if (!keys.has(key)) throw unknownKey("", key, [...keys]);
@@ -317,7 +351,7 @@ function schemaVersionError(
   return new Error(`${prefix}; got ${JSON.stringify(version) ?? "nothing"}`);
 }
 
-/** Run-time flags, praxisVersion and modules are optional; when present they must be well formed. */
+/** Run-time flags, praxisVersion, modules and fingerprints are optional; when present they must be well formed. */
 function validateCommonOptionalKeys(value: Record<string, unknown>): void {
   for (const key of RUN_TIME_KEYS) {
     if (value[key] !== undefined && typeof value[key] !== "boolean") {
@@ -337,6 +371,12 @@ function validateCommonOptionalKeys(value: Record<string, unknown>): void {
       value.modules.some((item) => typeof item !== "string" || !/^[a-z0-9][a-z0-9.-]*$/.test(item)))
   ) {
     throw new Error("modules must be a list of Praxis module ids such as \"backend.express\"");
+  }
+  if (
+    value.fingerprints !== undefined &&
+    (typeof value.fingerprints !== "string" || !/^sha256:[0-9a-f]{64}$/.test(value.fingerprints))
+  ) {
+    throw new Error("fingerprints must be \"sha256:\" followed by 64 hexadecimal digits");
   }
 }
 

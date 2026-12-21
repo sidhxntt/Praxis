@@ -123,13 +123,15 @@ export function flowCommands(project: ProjectSnapshot, config: PraxisConfig): Co
 const SHELL_COMMAND = /^(pdm |go |docker compose |make )/;
 
 const PRO_PURPOSES: ReadonlyArray<readonly [RegExp, string]> = [
-  [/^pdm install$/, "Install dependencies"],
+  [/^pdm install$/, "Install dependencies (writes pdm.lock when it is missing; commit it)"],
+  [/^pdm lock$/, "Update pdm.lock after changing a dependency (commit it; the image and CI install from it)"],
   [/^go mod tidy$/, "Resolve dependencies and write go.sum (commit it)"],
   [/^docker compose up --build$/, "Run the whole stack in Docker"],
   [/^docker compose up -d --wait (.+)$/, "Start the backing services in Docker and wait until they are healthy"],
   [/^docker compose run --rm migrate$/, "Apply the SQL migrations in a one-off container"],
   [/manage\.py migrate$/, "Apply migrations"],
   [/manage\.py runserver$/, "Run the API on the host with the development settings"],
+  [/^pdm run schema$/, "Regenerate openapi/openapi.yaml from the views (commit it)"],
   [/^go run \.\/cmd\/api$/, "Run the API on the host"],
   [/^make module /, "Rename the Go module path"],
 ];
@@ -205,11 +207,16 @@ interface CheckRule {
 const by = (pattern: RegExp) => (step: CiStep) => pattern.test(step.run ?? step.uses ?? "");
 
 /** Steps that only prepare the runner; they enforce nothing. */
-const SETUP_STEP = /(actions\/checkout|actions\/setup-|setup-pdm|setup-bun|corepack enable|^(npm|pnpm|yarn|bun) install$|^pdm install$|^go mod download$)/;
+const SETUP_STEP = /(actions\/checkout|actions\/setup-|setup-pdm|setup-bun|corepack enable|^npm install --global "?npm@|^(npm|pnpm|yarn|bun) install$|^pdm install$|^go mod download$)/;
 
 const CHECK_RULES: CheckRule[] = [
   { match: by(/gitleaks/), enforces: () => "No secrets anywhere in the Git history (gitleaks)" },
   { match: (step) => /go\.sum is missing/.test(step.run ?? ""), enforces: () => "go.sum is committed" },
+  { match: (step) => /pdm\.lock is missing/.test(step.run ?? ""), enforces: () => "pdm.lock is committed" },
+  {
+    match: by(/^pdm install --check\b/),
+    enforces: () => "Dependencies install exactly as pdm.lock pins them; a pyproject.toml change without `pdm lock` fails",
+  },
   { match: by(/go mod tidy -diff/), enforces: () => "go.mod and go.sum are tidy" },
   { match: by(/^go mod verify$/), enforces: () => "Downloaded modules match go.sum" },
   { match: by(/gofmt -l/), enforces: () => "Every Go file is gofmt-formatted" },
@@ -236,16 +243,45 @@ const CHECK_RULES: CheckRule[] = [
   { match: by(/bandit/), enforces: () => "Bandit finds no security issues in the application code" },
   { match: by(/pip-audit/), enforces: () => "No known vulnerability in the pinned Python dependencies" },
   { match: by(/makemigrations --check/), enforces: () => "Every model change has a committed migration" },
+  { match: by(/^pdm run schema-check\b/), enforces: () => "openapi/openapi.yaml matches the views, and drf-spectacular reports no warning" },
   { match: by(/manage\.py migrate/), enforces: () => "Migrations apply cleanly to PostgreSQL" },
   { match: by(/^pdm run pytest$/), enforces: () => "Tests pass against PostgreSQL" },
   { match: by(/check --deploy/), enforces: () => "Production settings pass Django's deployment checks" },
   { match: by(/^docker build/), enforces: () => "The production image builds" },
   { match: by(/trivy/), enforces: () => "The image has no HIGH or CRITICAL vulnerability (Trivy)" },
-  { match: by(/checkov/), enforces: () => "Dockerfiles, Compose and infrastructure files pass Checkov's misconfiguration scan" },
+  {
+    match: by(/checkov/),
+    enforces: (_step, project) =>
+      project.files.has(".checkov.yaml")
+        ? "The Dockerfile, workflows, OpenAPI file and any Kubernetes or Terraform files pass Checkov, apart from the findings `.checkov.yaml` accepts, each with its reason"
+        : "Dockerfiles, Compose and infrastructure files pass Checkov's misconfiguration scan",
+  },
   { match: by(/sbom-action/), enforces: () => "An SBOM of the image is published with every run" },
+  {
+    match: (step) => /(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lock) is missing/.test(step.run ?? ""),
+    enforces: () => "The lockfile is committed",
+  },
+  {
+    match: by(/^(npm ci|(pnpm|yarn|bun) install --frozen-lockfile)$/),
+    enforces: () => "Dependencies install exactly as the lockfile pins them; a package.json change without a lockfile update fails",
+  },
+  {
+    // The step is in every Flow workflow but runs only when the workflow's
+    // PACKAGE_MANAGER is yarn (`if:`), so other projects do not list it.
+    match: by(/^if ! yarn check --integrity;/),
+    enforces: (_step, project) =>
+      /^ {2}PACKAGE_MANAGER: yarn$/m.test(project.text(CI_WORKFLOW) ?? "")
+        ? "yarn.lock matches every workspace's package.json, not only the root's (Yarn 1's frozen install checks the root alone)"
+        : "",
+  },
   { match: by(/^(npm|pnpm|yarn|bun) run lint$/), enforces: () => "ESLint reports no errors" },
   { match: by(/^(npm|pnpm|yarn|bun) run test$/), enforces: () => "Tests pass" },
   { match: by(/^(npm|pnpm|yarn|bun) run build$/), enforces: () => "The production build succeeds" },
+  {
+    match: by(/praxiflow@\S* doctor/),
+    enforces: () =>
+      "The project still matches praxis.config.json: module files, @praxis: anchors, wiring and dependencies (praxiflow doctor with the recorded Praxis version; passes with a notice while that version is not on npm)",
+  },
 ];
 
 /** The checks the generated CI workflow runs, in order, with what each enforces. */

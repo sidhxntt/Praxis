@@ -176,8 +176,11 @@ describe("Docker deployment output", () => {
     for (const port of ports) expect(port).toMatch(/^127\.0\.0\.1:/);
     expect(compose).toContain("local-development default");
     expect(compose).toMatch(/Local-development credentials[^\n]*\n\s+POSTGRES_USER: app\n\s+POSTGRES_PASSWORD: app/);
-    expect(await exists(path.join(output, "frontend/.dockerignore"))).toBe(true);
-    expect(await exists(path.join(output, "backend/.dockerignore"))).toBe(true);
+    // Both images build from the repository root, so one .dockerignore there
+    // applies to both.
+    expect(await exists(path.join(output, ".dockerignore"))).toBe(true);
+    expect(await exists(path.join(output, "frontend/.dockerignore"))).toBe(false);
+    expect(await exists(path.join(output, "backend/.dockerignore"))).toBe(false);
   });
 
   it.runIf(dockerAvailable())("produces compose files that docker compose accepts", async () => {
@@ -213,6 +216,156 @@ describe("Docker deployment output", () => {
   }, 30_000);
 });
 
+describe("full-stack images build from the workspace root (F19)", () => {
+  const fullstack = (
+    packageManager: PackageManager,
+    database: "none" | "postgres" = "postgres",
+    framework: FrontendFramework = "next",
+  ): Input => ({
+    name: `ws-${packageManager}-${database}-${framework}`,
+    projectType: "fullstack",
+    language: "typescript",
+    frontend: { framework, styling: "tailwind-shadcn" },
+    backend: { framework: "express", database, auth: "none", cache: "none" },
+    deployment: ["docker"],
+    packageManager,
+  });
+
+  it("points both compose services at the root context and their Dockerfiles", async () => {
+    const output = await generate(fullstack("pnpm"));
+    const compose = await readFile(path.join(output, "docker-compose.yml"), "utf8");
+    expect(compose).toContain("    build:\n      context: .\n      dockerfile: backend/Dockerfile.backend\n");
+    expect(compose).toContain("    build:\n      context: .\n      dockerfile: frontend/Dockerfile.frontend\n");
+    expect(compose).not.toMatch(/context: \.\/(backend|frontend)/);
+    const ignore = (await readFile(path.join(output, ".dockerignore"), "utf8")).split("\n");
+    for (const pattern of ["**/node_modules", "**/.env", "**/.env.*", "!**/.env.example", "**/.next", "**/.npmrc"]) {
+      expect(ignore, pattern).toContain(pattern);
+    }
+  });
+
+  it.each([
+    {
+      packageManager: "npm" as const,
+      lockfile: "package-lock.json",
+      backend: "npm ci --workspace backend",
+      backendProd: "npm ci --omit=dev --workspace backend",
+      frontend: "npm ci --workspace frontend",
+      frontendProd: "npm ci --omit=dev --workspace frontend",
+    },
+    {
+      packageManager: "pnpm" as const,
+      lockfile: "pnpm-lock.yaml",
+      backend: "pnpm install --frozen-lockfile --filter ./backend",
+      backendProd: "pnpm install --frozen-lockfile --prod --filter ./backend",
+      frontend: "pnpm install --frozen-lockfile --filter ./frontend",
+      frontendProd: "pnpm install --frozen-lockfile --prod --filter ./frontend",
+    },
+    {
+      // Yarn 1 has no filtered install: it installs every workspace.
+      packageManager: "yarn" as const,
+      lockfile: "yarn.lock",
+      backend: "yarn install --frozen-lockfile",
+      backendProd: "yarn install --frozen-lockfile --production",
+      frontend: "yarn install --frozen-lockfile",
+      frontendProd: "yarn install --frozen-lockfile --production",
+    },
+    {
+      packageManager: "bun" as const,
+      lockfile: "bun.lock",
+      backend: "bun install --frozen-lockfile --filter ./backend",
+      backendProd: "bun install --frozen-lockfile --production --filter ./backend",
+      frontend: "bun install --frozen-lockfile --filter ./frontend",
+      frontendProd: "bun install --frozen-lockfile --production --filter ./frontend",
+    },
+  ])("installs each $packageManager package from the root lockfile and install policy", async (expected) => {
+    const output = await generate(fullstack(expected.packageManager, "none"));
+    const backend = await readFile(path.join(output, "backend/Dockerfile.backend"), "utf8");
+    const frontend = await readFile(path.join(output, "frontend/Dockerfile.frontend"), "utf8");
+    for (const [name, dockerfile] of [["backend", backend], ["frontend", frontend]] as const) {
+      expect(dockerfile, name).not.toMatch(/\{\{\w+\}\}/);
+      // The root manifest, the lockfile, pnpm-workspace.yaml (allowBuilds and
+      // overrides) and every workspace manifest the lockfile describes.
+      expect(dockerfile, name).toContain(`COPY package.json ${expected.lockfile}* pnpm-workspace.yaml* ./\n`);
+      if (expected.packageManager === "yarn") {
+        // Yarn 1 installs every workspace whose package.json is present, so
+        // each image gets only its own workspace's manifest.
+        expect(dockerfile, name).toContain(`COPY ${name}/package.json ./${name}/\n`);
+        const other = name === "backend" ? "frontend" : "backend";
+        expect(dockerfile, name).not.toContain(`COPY ${other}/package.json`);
+      } else {
+        expect(dockerfile, name).toContain("COPY backend/package.json ./backend/\n");
+        expect(dockerfile, name).toContain("COPY frontend/package.json ./frontend/\n");
+      }
+      expect(dockerfile, name).toContain(`RUN test -f ${expected.lockfile} || {`);
+      expect(dockerfile, name).toMatch(/RUN --mount=type=cache,target=\S+ /);
+      expect(dockerfile, name).not.toMatch(new RegExp(`\\b${expected.packageManager} install\\s*$`, "m"));
+    }
+    expect(backend).toContain(` ${expected.backend}\n`);
+    expect(backend).toContain(` ${expected.backendProd}\n`);
+    expect(backend).toContain("COPY backend ./backend\nWORKDIR /app/backend\n");
+    expect(frontend).toContain(` ${expected.frontend}\n`);
+    expect(frontend).toContain(` ${expected.frontendProd}\n`);
+    expect(frontend).toContain("COPY frontend ./frontend\nWORKDIR /app/frontend\n");
+  });
+
+  it("generates the Prisma client in the backend folder and runs prisma from PATH", async () => {
+    const output = await generate(fullstack("pnpm", "postgres", "vue"));
+    const backend = await readFile(path.join(output, "backend/Dockerfile.backend"), "utf8");
+    expect(backend).toContain("COPY backend/prisma ./backend/prisma\n");
+    expect(backend).toContain("ENV PATH=/app/backend/node_modules/.bin:/app/node_modules/.bin:$PATH");
+    expect(backend).toContain("RUN prisma generate && pnpm run build");
+    const compose = await readFile(path.join(output, "docker-compose.yml"), "utf8");
+    expect(compose).toContain('command: ["sh", "-c", "prisma migrate deploy && exec node dist/server.js"]');
+    const frontend = await readFile(path.join(output, "frontend/Dockerfile.frontend"), "utf8");
+    expect(frontend).toContain("COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf");
+    expect(frontend).toContain("COPY --from=build /app/frontend/dist /usr/share/nginx/html");
+  });
+
+  it.each(["npm", "pnpm", "yarn", "bun"] as const)(
+    "keeps the backend's Prisma schema out of the %s frontend image",
+    async (packageManager) => {
+      // No install in the frontend image covers the backend: npm, pnpm and Bun
+      // filter to the frontend, and Yarn 1 sees only the frontend's manifest,
+      // so the backend's postinstall (prisma generate) never runs there.
+      const output = await generate(fullstack(packageManager, "postgres"));
+      const frontend = await readFile(path.join(output, "frontend/Dockerfile.frontend"), "utf8");
+      expect(frontend).not.toContain("backend/prisma");
+      expect(await readFile(path.join(output, "backend/Dockerfile.backend"), "utf8"))
+        .toContain("COPY backend/prisma ./backend/prisma\n");
+    },
+  );
+
+  it("keeps single-package images on their own folder with a frozen install", async () => {
+    const backendOnly = await generate({
+      name: "single-backend",
+      projectType: "backend",
+      language: "typescript",
+      backend: { framework: "express", database: "postgres", auth: "none", cache: "none" },
+      deployment: ["docker"],
+      packageManager: "pnpm",
+    });
+    const backend = await readFile(path.join(backendOnly, "Dockerfile.backend"), "utf8");
+    expect(backend).not.toMatch(/backend\/|frontend\//);
+    expect(backend).toContain("COPY package.json pnpm-lock.yaml* pnpm-workspace.yaml* ./\n");
+    expect(backend).toMatch(/RUN (--mount=type=cache,target=\S+ )+pnpm install --frozen-lockfile\n/);
+    expect(backend).toContain("ENV PATH=/app/node_modules/.bin:$PATH");
+    expect(await readFile(path.join(backendOnly, "docker-compose.yml"), "utf8"))
+      .toContain("      context: .\n      dockerfile: Dockerfile.backend\n");
+
+    const frontendOnly = await generate({
+      name: "single-frontend",
+      projectType: "frontend",
+      language: "typescript",
+      frontend: { framework: "vue", styling: "tailwind-shadcn" },
+      deployment: ["docker"],
+    });
+    const frontend = await readFile(path.join(frontendOnly, "Dockerfile.frontend"), "utf8");
+    expect(frontend).toContain("COPY package.json package-lock.json* pnpm-workspace.yaml* ./\n");
+    expect(frontend).toMatch(/RUN --mount=type=cache,target=\S+ npm ci\n/);
+    expect(frontend).not.toContain("frontend/");
+  });
+});
+
 describe("deployment files use the chosen package manager (F19)", () => {
   it.each(["pnpm", "yarn", "bun"] as const)("uses %s everywhere", async (packageManager) => {
     const output = await generate({
@@ -233,18 +386,19 @@ describe("deployment files use the chosen package manager (F19)", () => {
     ];
     for (const file of files) {
       const text = await readFile(path.join(output, file), "utf8");
-      // The only npm left is the one that bootstraps Bun inside the image.
+      // The only npm left is the one that installs Bun inside the image.
       const withoutBootstrap = text
-        .replace(/case "\$PACKAGE_MANAGER" in npm\) ;; bun\) npm install -g bun@1 ;;/g, "")
-        .replace(/npm ships with Node|Bun is installed from npm/g, "");
+        .replace(/npm install --global bun@\S+/g, "")
+        .replace(/# npm and Bun are installed at it/g, "");
       expect(withoutBootstrap, file).not.toMatch(/\bnpm\b/);
-      expect(text, file).toContain(`${packageManager} run`);
+      // A script run, filtered to the backend workspace where it applies.
+      expect(text, file).toMatch(new RegExp(`\\b${packageManager}\\b[^\\n]*\\brun\\b`));
       expect(text, file).not.toContain("{{");
     }
     const vercel = JSON.parse(await readFile(path.join(output, "frontend/vercel.json"), "utf8"));
-    expect(vercel.installCommand).toBe(`${packageManager} install`);
+    expect(vercel.installCommand).toBe(`${packageManager} install --frozen-lockfile`);
     const render = await readFile(path.join(output, "render.yaml"), "utf8");
-    expect(render).toContain("rootDir: backend");
+    expect(render).not.toContain("rootDir");
     expect(render).not.toMatch(/key: NODE_ENV/);
   });
 
@@ -258,7 +412,8 @@ describe("deployment files use the chosen package manager (F19)", () => {
     });
     const render = await readFile(path.join(output, "render.yaml"), "utf8");
     expect(render).not.toContain("rootDir");
-    expect(render).toContain("buildCommand: npm install && npm run build");
+    expect(render).not.toContain("buildFilter");
+    expect(render).toContain("buildCommand: npm ci && npm run build");
   });
 });
 

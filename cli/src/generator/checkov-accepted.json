@@ -1,0 +1,364 @@
+{
+  "$comment": [
+    "Checkov findings Praxis accepts in the Pro projects it generates, each with its reason.",
+    "checks: skipped project-wide. The generator writes the ones for the project's modules (scope) into .checkov.yaml, which the generated CI passes to checkov-action; cli/scripts/runtime/infra.mjs accepts the same list.",
+    "paths: skipped in .checkov.yaml with skip-path.",
+    "inline: accepted only for the named resources, by a suppression on the resource itself in the templates (checkov.io/skipN annotations in Kubernetes manifests, #checkov:skip comments in Terraform). A test checks that the templates carry exactly these.",
+    "Scopes: project (every Pro project), kubernetes, aws, azure, gcp."
+  ],
+  "checks": {
+    "CKV_DOCKER_2": {
+      "scope": "project",
+      "reason": "One image runs the API, the worker, the scheduler and the seed job, so a HEALTHCHECK for the API would mark the others unhealthy. Compose sets the API's health check, and Kubernetes uses its own probes and ignores HEALTHCHECK."
+    },
+    "CKV_OPENAPI_4": {
+      "scope": "project",
+      "reason": "The health probes are public, so openapi/openapi.yaml has no global security requirement; give each protected operation its own."
+    },
+    "CKV_OPENAPI_5": {
+      "scope": "project",
+      "reason": "The health probes are public, so openapi/openapi.yaml has no global security requirement; give each protected operation its own."
+    },
+    "CKV_K8S_21": {
+      "scope": "kubernetes",
+      "reason": "The base manifests leave the namespace to Kustomize (namespace in k8s/base/kustomization.yaml). Checkov's kubernetes scan reads them unrendered; its kustomize scan and kubectl apply -k see the namespace."
+    },
+    "CKV2_K8S_6": {
+      "scope": "kubernetes",
+      "reason": "Only the API gets a NetworkPolicy; the in-cluster datastores and tools are stand-ins for managed services, and their policies depend on which ones a team keeps and on its CNI."
+    },
+    "CKV_K8S_15": {
+      "scope": "kubernetes",
+      "reason": "Images are pinned to versions (digests at release time, CKV_K8S_43); imagePullPolicy Always only adds a registry round trip per start."
+    },
+    "CKV_K8S_35": {
+      "scope": "kubernetes",
+      "reason": "Generated applications read configuration from environment variables (twelve-factor); values still come from the praxis-secrets Secret."
+    },
+    "CKV_K8S_43": {
+      "scope": "kubernetes",
+      "reason": "Templates pin image versions; immutable digests are applied per release (see k8s/README.md)."
+    },
+    "CKV2_AWS_11": {
+      "scope": "aws",
+      "reason": "VPC flow logs are a cost/retention decision; enable them in the landing zone."
+    },
+    "CKV2_AWS_30": {
+      "scope": "aws",
+      "reason": "PostgreSQL query logging can record personal data; enable it deliberately."
+    },
+    "CKV2_AWS_31": {
+      "scope": "aws",
+      "reason": "WAF logging needs a Firehose or log bucket that the landing zone owns."
+    },
+    "CKV2_AWS_62": {
+      "scope": "aws",
+      "reason": "The bucket has no consumer for event notifications."
+    },
+    "CKV_AWS_18": {
+      "scope": "aws",
+      "reason": "S3 access logs need a separate log bucket that the landing zone owns."
+    },
+    "CKV_AWS_118": {
+      "scope": "aws",
+      "reason": "RDS enhanced monitoring needs an IAM role and costs extra; Performance Insights is on."
+    },
+    "CKV_AWS_129": {
+      "scope": "aws",
+      "reason": "RDS log exports are a cost/retention decision."
+    },
+    "CKV_AWS_144": {
+      "scope": "aws",
+      "reason": "Cross-region copies come from the disaster-recovery capability (backups), not bucket replication."
+    },
+    "CKV2_AZURE_21": {
+      "scope": "azure",
+      "reason": "Storage analytics logging is a cost/retention decision."
+    },
+    "CKV_AZURE_33": {
+      "scope": "azure",
+      "reason": "Queue service logging: the accounts hold no queues."
+    },
+    "CKV_AZURE_136": {
+      "scope": "azure",
+      "reason": "Geo-redundant PostgreSQL backups come with the disaster-recovery capability."
+    },
+    "CKV_AZURE_165": {
+      "scope": "azure",
+      "reason": "Registry geo-replication needs a Premium registry; add it with a second region."
+    },
+    "CKV_GCP_26": {
+      "scope": "gcp",
+      "reason": "VPC flow logs are a cost/retention decision."
+    },
+    "CKV_GCP_62": {
+      "scope": "gcp",
+      "reason": "Bucket access logs need a log bucket that the landing zone owns."
+    },
+    "CKV2_GCP_13": {
+      "scope": "gcp",
+      "reason": "Per-statement duration logging is verbose and can record data; Query Insights is on."
+    },
+    "CKV_GCP_108": {
+      "scope": "gcp",
+      "reason": "Query Insights records client addresses only when asked (record_client_address = false by choice)."
+    },
+    "CKV_GCP_109": {
+      "scope": "gcp",
+      "reason": "Cloud SQL's default log levels are kept."
+    },
+    "CKV_GCP_110": {
+      "scope": "gcp",
+      "reason": "pgAudit needs the extension and an audit policy per application."
+    },
+    "CKV_GCP_111": {
+      "scope": "gcp",
+      "reason": "Statement logging can record personal data; enable it deliberately."
+    },
+    "CKV_GCP_137": {
+      "scope": "gcp",
+      "reason": "Cloud SQL's default error verbosity is kept."
+    },
+    "CKV_GCP_145": {
+      "scope": "gcp",
+      "reason": "Statement logging can record personal data; enable it deliberately."
+    },
+    "CKV2_AWS_64": {
+      "scope": "aws",
+      "reason": "The KMS keys use AWS's default key policy (account root); attach a custom policy in the landing zone."
+    },
+    "CKV_AWS_191": {
+      "scope": "aws",
+      "reason": "ElastiCache is encrypted at rest with the AWS-managed key."
+    },
+    "CKV_AWS_354": {
+      "scope": "aws",
+      "reason": "Performance Insights uses the AWS-managed key."
+    },
+    "CKV2_AZURE_1": {
+      "scope": "azure",
+      "reason": "Storage uses Microsoft-managed keys with infrastructure encryption; customer-managed keys need a Key Vault key lifecycle."
+    },
+    "CKV_AZURE_117": {
+      "scope": "azure",
+      "reason": "AKS disk encryption sets need a customer-managed key lifecycle."
+    },
+    "CKV_GCP_84": {
+      "scope": "gcp",
+      "reason": "Artifact Registry uses Google-managed encryption."
+    },
+    "CKV_AWS_38": {
+      "scope": "aws",
+      "reason": "The EKS API endpoint is public so CI can deploy; restrict public_access_cidrs to your runners and offices."
+    },
+    "CKV_AWS_39": {
+      "scope": "aws",
+      "reason": "The EKS API endpoint is public so CI can deploy; restrict public_access_cidrs to your runners and offices."
+    },
+    "CKV_AZURE_6": {
+      "scope": "azure",
+      "reason": "The AKS API endpoint is public so CI can deploy; set authorized IP ranges for your runners and offices."
+    },
+    "CKV_AZURE_115": {
+      "scope": "azure",
+      "reason": "A private AKS cluster needs a jump host or private runners."
+    },
+    "CKV_AZURE_109": {
+      "scope": "azure",
+      "reason": "Key Vault network rules depend on where operators and CI run."
+    },
+    "CKV2_AZURE_32": {
+      "scope": "azure",
+      "reason": "Private endpoints need private DNS zones that the landing zone owns."
+    },
+    "CKV2_AZURE_33": {
+      "scope": "azure",
+      "reason": "Private endpoints need private DNS zones that the landing zone owns; public network access is disabled."
+    },
+    "CKV2_AZURE_57": {
+      "scope": "azure",
+      "reason": "PostgreSQL uses VNet integration (a delegated subnet) instead of a private endpoint."
+    },
+    "CKV2_AZURE_31": {
+      "scope": "azure",
+      "reason": "AKS manages the node subnet's security groups; the PostgreSQL subnet is delegated."
+    },
+    "CKV2_GCP_18": {
+      "scope": "gcp",
+      "reason": "GKE creates the firewall rules its nodes need; add organisation rules in the landing zone."
+    },
+    "CKV2_AWS_57": {
+      "scope": "aws",
+      "reason": "Rotating the database secret needs a rotation Lambda tied to the application's connection handling."
+    },
+    "CKV_AWS_31": {
+      "scope": "aws",
+      "reason": "In-transit encryption is on; a Redis AUTH token needs secret delivery to every client."
+    },
+    "CKV_AWS_161": {
+      "scope": "aws",
+      "reason": "Applications authenticate to PostgreSQL with the generated password from Secrets Manager."
+    },
+    "CKV_AZURE_41": {
+      "scope": "azure",
+      "reason": "The database password secret is rotated by process, not by expiry."
+    },
+    "CKV_AZURE_116": {
+      "scope": "azure",
+      "reason": "The Azure Policy add-on needs organisation policy assignments."
+    },
+    "CKV_AZURE_164": {
+      "scope": "azure",
+      "reason": "Content trust needs a Premium registry and signing keys."
+    },
+    "CKV_AZURE_166": {
+      "scope": "azure",
+      "reason": "Image quarantine needs a Premium registry and a scanner."
+    },
+    "CKV_AZURE_167": {
+      "scope": "azure",
+      "reason": "Retention of untagged manifests needs a Premium registry."
+    },
+    "CKV_AZURE_237": {
+      "scope": "azure",
+      "reason": "Dedicated data endpoints need a Premium registry."
+    },
+    "CKV_AZURE_171": {
+      "scope": "azure",
+      "reason": "Kubernetes upgrades follow the team's change process rather than an automatic channel."
+    },
+    "CKV_AZURE_226": {
+      "scope": "azure",
+      "reason": "Ephemeral OS disks depend on the VM size's cache."
+    },
+    "CKV_AZURE_227": {
+      "scope": "azure",
+      "reason": "Host encryption needs the EncryptionAtHost feature registered on the subscription."
+    },
+    "CKV_AZURE_232": {
+      "scope": "azure",
+      "reason": "One system node pool runs everything at this size; add a user pool and taints when it grows."
+    },
+    "CKV_AZURE_43": {
+      "scope": "azure",
+      "reason": "Storage account names are built from the project name and trimmed to 24 characters; Checkov cannot evaluate the expression."
+    },
+    "CKV_GCP_6": {
+      "scope": "gcp",
+      "reason": "Cloud SQL requires encrypted connections (ssl_mode ENCRYPTED_ONLY); Checkov only accepts client-certificate mode."
+    },
+    "CKV_GCP_65": {
+      "scope": "gcp",
+      "reason": "Google Groups for RBAC need a Workspace domain."
+    },
+    "CKV_GCP_66": {
+      "scope": "gcp",
+      "reason": "Binary Authorization needs attestors and a signing pipeline."
+    },
+    "CKV_GCP_69": {
+      "scope": "gcp",
+      "reason": "The GKE metadata server is enabled on the node pool (workload_metadata_config), which Checkov does not read."
+    },
+    "CKV_GCP_79": {
+      "scope": "gcp",
+      "reason": "PostgreSQL 17 is the version the generated application is tested with."
+    },
+    "CKV_AWS_394": {
+      "scope": "aws",
+      "reason": "Two zones are taken from the region's available zones; pinning zone ids is a landing-zone choice."
+    }
+  },
+  "paths": {
+    "docker-compose.yml": {
+      "scope": "project",
+      "reason": "docker-compose.yml is for local development only and holds fixed, labelled local credentials (app/app and the like), which Checkov's secret scan reports. Only that scan reads the file; gitleaks still scans the whole repository and its history."
+    }
+  },
+  "inline": {
+    "CKV_K8S_14": {
+      "scope": "kubernetes",
+      "resources": [
+        "api",
+        "worker",
+        "scheduler",
+        "seed"
+      ],
+      "reason": "praxis-api is a placeholder image (newTag: latest) that the release pipeline replaces with `kustomize edit set image` and a digest."
+    },
+    "CKV_K8S_22": {
+      "scope": "kubernetes",
+      "resources": [
+        "postgres",
+        "redis",
+        "elasticsearch"
+      ],
+      "reason": "PostgreSQL, Redis and Elasticsearch write sockets, temp files and keystores outside their data volume."
+    },
+    "CKV_K8S_23": {
+      "scope": "kubernetes",
+      "resources": [
+        "log-forwarder"
+      ],
+      "reason": "The log forwarder runs as root, with no capabilities and a read-only root, to read node log files."
+    },
+    "CKV_K8S_40": {
+      "scope": "kubernetes",
+      "resources": [
+        "nginx",
+        "postgres",
+        "redis",
+        "elasticsearch",
+        "object-storage",
+        "log-forwarder",
+        "load-test"
+      ],
+      "reason": "Third-party images keep the user their image runs as (nginx 101, postgres 70, redis 999, Elasticsearch 1000, ...), so their files stay readable; Praxis images run as 65532 or 10001."
+    },
+    "CKV_K8S_8": {
+      "scope": "kubernetes",
+      "resources": [
+        "worker",
+        "scheduler",
+        "log-forwarder"
+      ],
+      "reason": "Workers, the scheduler and the log forwarder serve no HTTP; Kubernetes restarts them when the process exits."
+    },
+    "CKV_K8S_9": {
+      "scope": "kubernetes",
+      "resources": [
+        "worker",
+        "scheduler",
+        "log-forwarder"
+      ],
+      "reason": "Workers, the scheduler and the log forwarder receive no Service traffic, so readiness does not apply."
+    },
+    "CKV_AZURE_206": {
+      "scope": "azure",
+      "resources": [
+        "cache"
+      ],
+      "reason": "The Redis persistence account keeps zone-redundant (ZRS) copies; geo-replication is a cost decision."
+    },
+    "CKV2_AZURE_38": {
+      "scope": "azure",
+      "resources": [
+        "cache"
+      ],
+      "reason": "The Redis persistence account is rewritten by Redis; soft delete would keep every snapshot."
+    },
+    "CKV2_AZURE_40": {
+      "scope": "azure",
+      "resources": [
+        "cache"
+      ],
+      "reason": "Azure Cache for Redis persistence authenticates to its storage account with a shared key."
+    },
+    "CKV2_AZURE_41": {
+      "scope": "azure",
+      "resources": [
+        "cache"
+      ],
+      "reason": "Azure Cache for Redis persistence authenticates to its storage account with a shared key."
+    }
+  }
+}

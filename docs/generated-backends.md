@@ -49,7 +49,7 @@ flowchart TD
 
 Example request path with JWT and fine-grained authorization:
 
-1. ASGI/Uvicorn receives the request.
+1. Gunicorn's Uvicorn worker receives the request through ASGI.
 2. Django middleware establishes request context and telemetry.
 3. JWT authentication validates the token and creates an authenticated principal.
 4. authorization policy evaluates the principal/resource/action.
@@ -71,7 +71,7 @@ flowchart TD
     Queries --> PG[(PostgreSQL)]
     Main --> Signals[graceful shutdown]
     Worker[optional cmd/worker] --> Jobs[job services]
-    Scheduler[optional scheduler] --> Jobs
+    Scheduler[optional cmd/scheduler] --> Jobs
     Jobs --> Redis[(Redis)]
 ```
 

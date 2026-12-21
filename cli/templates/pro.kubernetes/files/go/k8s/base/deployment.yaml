@@ -2,6 +2,9 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: api
+  annotations:
+    # Checkov findings accepted for this workload only, with the reason after "=".
+    checkov.io/skip1: "CKV_K8S_14=praxis-api is a placeholder image (newTag: latest) that the release pipeline replaces with `kustomize edit set image` and a digest."
 spec:
   replicas: 1
   # @praxis:replicas
@@ -25,6 +28,9 @@ spec:
       terminationGracePeriodSeconds: 45
       securityContext:
         runAsNonRoot: true
+        # The image's non-root user (distroless "nonroot"); the migrate image would otherwise run as root.
+        runAsUser: 65532
+        runAsGroup: 65532
         seccompProfile:
           type: RuntimeDefault
       initContainers:
@@ -42,6 +48,9 @@ spec:
             - name: migrations
               mountPath: /migrations
               readOnly: true
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

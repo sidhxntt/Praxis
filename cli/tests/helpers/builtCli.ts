@@ -46,6 +46,8 @@ function sourceHash(): string {
   walk(path.join(cliRoot, "src"));
   hash.update(readFileSync(path.join(cliRoot, "package.json")));
   hash.update(readFileSync(path.join(cliRoot, "tsconfig.json")));
+  // Bump when the staged layout changes, so a cached build with the old layout is not reused.
+  hash.update("layout 2: module-changelog.json");
   return hash.digest("hex").slice(0, 16);
 }
 
@@ -88,6 +90,8 @@ export function buildCli(): BuiltCli {
       });
       copyFileSync(path.join(cliRoot, "package.json"), path.join(staging, "package.json"));
       symlinkSync(path.join(cliRoot, "templates"), path.join(staging, "templates"), "dir");
+      // doctor reads it from the package root, as in the published package.
+      symlinkSync(path.join(cliRoot, "module-changelog.json"), path.join(staging, "module-changelog.json"), "file");
       symlinkSync(path.join(repositoryRoot, "node_modules"), path.join(staging, "node_modules"), "dir");
       rmSync(root, { recursive: true, force: true });
       renameSync(staging, root);

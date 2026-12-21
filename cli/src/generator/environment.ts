@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { accessSync, constants, existsSync, statSync } from "node:fs";
 import path from "node:path";
 
@@ -25,6 +26,42 @@ export function findExecutable(
     }
   }
   return undefined;
+}
+
+/** The first line `<name> --version` prints, or undefined when it cannot run. */
+export function readToolVersion(name: string, cwd?: string): string | undefined {
+  try {
+    const result = spawnSync(name, ["--version"], {
+      cwd,
+      encoding: "utf8",
+      timeout: 15_000,
+      // npm, pnpm and Yarn are .cmd shims on Windows, which only a shell runs.
+      shell: process.platform === "win32",
+      env: { ...process.env, COREPACK_ENABLE_DOWNLOAD_PROMPT: "0" },
+    });
+    if (result.status !== 0) return undefined;
+    return result.stdout.trim().split(/\r?\n/)[0] || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Praxis Flow projects support Yarn 1 (classic) only. Yarn 2 and later
+ * ("Berry") install with Plug'n'Play by default, write a different lockfile
+ * and replace `--frozen-lockfile` with `--immutable`, so the generated
+ * workspace, Dockerfiles and CI would not work with it. Returns the reason to
+ * stop, or undefined when the version is Yarn 1 or unknown.
+ */
+export function unsupportedYarn(version: string | undefined): string | undefined {
+  const major = version === undefined ? Number.NaN : Number.parseInt(version, 10);
+  if (Number.isNaN(major) || major < 2) return undefined;
+  return (
+    `Praxis Flow projects use Yarn 1 (classic), but "yarn --version" reports ${version}. ` +
+    `Yarn ${major} installs with Plug'n'Play and its own lockfile format, which the generated workspace, Dockerfiles and CI do not support. ` +
+    `Install Yarn 1 (npm install --global yarn@1), choose another package manager with --pm npm, pnpm or bun, ` +
+    `or pass --no-install and install later with Yarn 1.`
+  );
 }
 
 /** Where to get each tool Praxis may run after composing. */

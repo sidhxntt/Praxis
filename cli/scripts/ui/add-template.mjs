@@ -17,6 +17,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { parseBrief } from "./brief.mjs";
+import { heroManifest, loadFontRegistry, templateFonts } from "./design.mjs";
 
 const cliRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const templatesRoot = path.join(cliRoot, "templates");
@@ -66,20 +67,11 @@ export async function writeTemplate({ id, brief, description, traits, theme }) {
   await write(path.join(root, "brief.txt"), brief);
   let existing = {};
   try { existing = JSON.parse(await readFile(path.join(root, "template.json"), "utf8")); } catch { /* a new template */ }
-  await write(path.join(root, "manifest.json"), `${JSON.stringify({
-    id: `ui.${id}`,
-    overlays: [
-      // replace: the hero's DESIGN.md takes the place of the starter's.
-      { scope: "frontend", source: "files/shared", replace: true },
-      ...TARGETS.map((target) => ({
-        scope: "frontend",
-        source: `files/${target.dir}`,
-        framework: target.framework,
-        language: target.language,
-        replace: true,
-      })),
-    ],
-  }, null, 2)}\n`);
+  // A new template has no design tokens yet, so no fonts; build-design.mjs
+  // rewrites the manifest with them once template.json has its "design".
+  const registry = await loadFontRegistry();
+  const fonts = existing.design ? templateFonts({ id, ...existing }, registry) : [];
+  await write(path.join(root, "manifest.json"), `${JSON.stringify(heroManifest(id, fonts, registry), null, 2)}\n`);
   await write(path.join(root, "template.json"), `${JSON.stringify({
     id,
     name: parsed.name,

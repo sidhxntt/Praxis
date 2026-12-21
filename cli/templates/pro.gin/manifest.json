@@ -15,7 +15,14 @@
       "scope": "root",
       "file": "README.md",
       "find": "<!-- @praxis:readme-sections -->",
-      "replace": "## Go module path\n\nThe module path is `example.com/{{projectName}}`, derived from the project name. It builds and tests as is. Before another module imports this code, rename it to the repository's real import path; this rewrites `go.mod` and every import, then rebuilds:\n\n```sh\nmake module MODULE=github.com/your-org/{{projectName}}\n```\n\n<!-- @praxis:readme-sections -->",
+      "replace": "## Locked dependencies\n\n`go.sum` pins every module. `go mod tidy` writes it (generation runs it unless you passed `--no-install`); commit it. The Docker image builds with `GOFLAGS=-mod=readonly` from the committed `go.mod` and `go.sum`, verifies the downloaded modules and stops when `go.sum` is missing; it never runs `go mod tidy`. CI fails when `go.sum` is missing or `go mod tidy` would change either file. After changing an import or a version, run `go mod tidy` and commit both files.\n\n## Go module path\n\nThe module path is `example.com/{{projectName}}`, derived from the project name. It builds and tests as is. Before another module imports this code, rename it to the repository's real import path; this rewrites `go.mod` and every import, then rebuilds:\n\n```sh\nmake module MODULE=github.com/your-org/{{projectName}}\n```\n\n<!-- @praxis:readme-sections -->",
+      "proStack": "go-gin"
+    },
+    {
+      "scope": "root",
+      "file": "README.md",
+      "find": "<!-- @praxis:readme-sections -->",
+      "replace": "## API contract and a typed client\n\n`openapi/openapi.yaml` describes every route the API serves: the health probes and each route a capability adds. It is written by hand, so change it in the same commit as the route. `go test ./...` runs `TestOpenAPIDescribesEveryRoute`, which fails when the routes the router registers and the paths in the file disagree.\n\nA Praxis Flow frontend, or any TypeScript frontend, gets a typed client from this file: one dependency-free `index.ts` built on `fetch`. Run this from the folder that holds both projects, with the frontend in a folder named frontend:\n\n```sh\nnpx praxiflow client {{projectName}}/openapi/openapi.yaml --out frontend/src/api\n```\n\nPass the API address to `createClient({ baseUrl })` (locally `http://localhost:{{backendPort}}`), and regenerate the client whenever this file changes.\n\n<!-- @praxis:readme-sections -->",
       "proStack": "go-gin"
     }
   ],

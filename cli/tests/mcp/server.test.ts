@@ -88,7 +88,7 @@ describe("praxiflow mcp", () => {
     if (workspace) rmSync(workspace, { recursive: true, force: true });
   });
 
-  it("initializes and lists the five tools", async () => {
+  it("initializes and lists the nine tools", async () => {
     const init = await client.request("initialize", {
       protocolVersion: "2025-06-18",
       capabilities: {},
@@ -103,8 +103,14 @@ describe("praxiflow mcp", () => {
     const list = await client.request("tools/list");
     const tools = list.result!.tools as Array<{ name: string; inputSchema: Record<string, any>; annotations?: Record<string, unknown> }>;
     expect(tools.map((tool) => tool.name).sort()).toEqual([
-      "create_project", "dry_run", "list_options", "propose_config", "validate_config",
+      "add_module", "create_project", "diff", "doctor", "doctor_fix", "dry_run", "list_options", "propose_config", "validate_config",
     ]);
+    expect(tools.find((tool) => tool.name === "doctor")!.annotations).toMatchObject({ readOnlyHint: true });
+    expect(tools.find((tool) => tool.name === "diff")!.annotations).toMatchObject({ readOnlyHint: true });
+    expect(tools.find((tool) => tool.name === "doctor_fix")!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
+    expect(tools.find((tool) => tool.name === "add_module")!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
+    expect(tools.find((tool) => tool.name === "add_module")!.inputSchema.required).toEqual(["module"]);
+    expect(init.result!.instructions).toContain("add_module");
     const create = tools.find((tool) => tool.name === "create_project")!;
     expect(create.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
     expect(create.inputSchema.properties.answers.properties.framework.enum).toEqual(["next", "vite", "vue", "astro", "angular"]);
@@ -162,6 +168,97 @@ describe("praxiflow mcp", () => {
     const { data, isError } = await client.call("create_project", { answers: { type: "frontend" }, name: "billing", git: false });
     expect(isError).toBe(true);
     expect(data).toMatchObject({ ok: false, error: { code: "destination_exists" } });
+  });
+
+  it("doctor and diff report a fresh project as clean", async () => {
+    const created = await client.call("create_project", { answers: { type: "backend", database: "none", cache: "none" }, name: "orders-api", git: false });
+    expect(created.isError).toBe(false);
+    const doctor = await client.call("doctor", { project: "orders-api" });
+    expect(doctor.isError, JSON.stringify(doctor.data)).toBe(false);
+    expect(doctor.data).toMatchObject({ ok: true, root: path.join(workspace, "orders-api"), findings: [] });
+    const diff = await client.call("diff", { project: "orders-api" });
+    expect(diff.data).toMatchObject({ ok: true, changed: false, entries: [] });
+  });
+
+  it("doctor lists the fixes and doctor_fix records fingerprints for a project without them", async () => {
+    const created = await client.call("create_project", { answers: { type: "backend", database: "none", cache: "none" }, name: "legacy-api", git: false });
+    expect(created.isError).toBe(false);
+    const project = path.join(workspace, "legacy-api");
+    rmSync(path.join(project, "praxis.fingerprints.json"));
+    const recordPath = path.join(project, "praxis.config.json");
+    const record = JSON.parse(readFileSync(recordPath, "utf8"));
+    delete record.fingerprints;
+    writeFileSync(recordPath, `${JSON.stringify(record, null, 2)}\n`);
+
+    const doctor = await client.call("doctor", { project: "legacy-api" });
+    expect(doctor.data).toMatchObject({ ok: true, fingerprints: "missing", fixes: [expect.objectContaining({ id: "fingerprints", status: "planned" })] });
+    expect(existsSync(path.join(project, "praxis.fingerprints.json"))).toBe(false);
+
+    const fixed = await client.call("doctor_fix", { project: "legacy-api" });
+    expect(fixed.isError, JSON.stringify(fixed.data)).toBe(false);
+    expect(fixed.data).toMatchObject({ ok: true, fixed: true, fingerprints: "valid", findings: [], fixes: [expect.objectContaining({ status: "applied" })] });
+    expect(existsSync(path.join(project, "praxis.fingerprints.json"))).toBe(true);
+  });
+
+  it("add_module previews with dryRun, then adds the module and updates AGENTS.md", async () => {
+    const project = path.join(workspace, "orders-api");
+    const agentsBefore = readFileSync(path.join(project, "AGENTS.md"), "utf8");
+    const preview = await client.call("add_module", { project: "orders-api", module: "cache.redis", dryRun: true });
+    expect(preview.isError).toBe(false);
+    expect(preview.data).toMatchObject({ ok: true, status: "dry-run", module: "cache.redis", addedModules: ["cache.redis"] });
+    expect(preview.data.changes.map((change: { path: string }) => change.path)).toEqual(
+      expect.arrayContaining(["AGENTS.md", "praxis.config.json", "src/lib/cache.ts"]),
+    );
+    expect(existsSync(path.join(project, "src/lib/cache.ts"))).toBe(false);
+    expect(readFileSync(path.join(project, "AGENTS.md"), "utf8")).toBe(agentsBefore);
+
+    const added = await client.call("add_module", { project: "orders-api", module: "redis" });
+    expect(added.isError).toBe(false);
+    expect(added.data).toMatchObject({ ok: true, status: "added", module: "cache.redis", environment: [{ file: ".env.example", keys: ["CACHE_URL"] }] });
+    expect(added.data.nextSteps).toEqual(expect.arrayContaining(["Install the new dependencies: npm install"]));
+    expect(existsSync(path.join(project, "src/lib/cache.ts"))).toBe(true);
+    const record = JSON.parse(readFileSync(path.join(project, "praxis.config.json"), "utf8"));
+    expect(record.backend.cache).toBe("redis");
+    const agents = readFileSync(path.join(project, "AGENTS.md"), "utf8");
+    expect(agents).toContain("Redis cache");
+    expect(agents.slice(agents.indexOf("### Modules you can add"))).not.toContain("`cache.redis`");
+
+    const doctor = await client.call("doctor", { project: "orders-api" });
+    expect(doctor.data).toMatchObject({ ok: true, findings: [] });
+    expect(doctor.data.modules).toContain("cache.redis");
+    const again = await client.call("add_module", { project: "orders-api", module: "cache.redis" });
+    expect(again.data).toMatchObject({ ok: true, status: "already-present", changes: [] });
+  });
+
+  it("doctor finds drift, and diff shows it", async () => {
+    const project = path.join(workspace, "orders-api");
+    rmSync(path.join(project, "src/lib/cache.ts"));
+    const doctor = await client.call("doctor", { project: "orders-api" });
+    expect(doctor.isError).toBe(false);
+    expect(doctor.data.ok).toBe(false);
+    expect(doctor.data.findings).toEqual(expect.arrayContaining([
+      expect.objectContaining({ severity: "error", code: "module-missing", module: "cache.redis" }),
+    ]));
+    const diff = await client.call("diff", { project: "orders-api", stat: true });
+    expect(diff.data).toMatchObject({ changed: true, entries: [expect.objectContaining({ path: "src/lib/cache.ts", status: "deleted" })] });
+    expect(diff.data.entries[0].patch).toBeUndefined();
+  });
+
+  it("day-two tools return machine-readable errors", async () => {
+    const unknown = await client.call("add_module", { project: "orders-api", module: "cache.sqlite" });
+    expect(unknown.isError).toBe(true);
+    expect(unknown.data).toMatchObject({ ok: false, error: { code: "usage" } });
+    expect(unknown.data.error.message).toContain("Modules you can add");
+    const replace = await client.call("add_module", { project: "orders-api", module: "cache.memcached" });
+    expect(replace.data).toMatchObject({ ok: false, error: { code: "usage" } });
+    const missing = await client.call("diff", { project: "no-such-project" });
+    expect(missing.data).toMatchObject({ ok: false, error: { code: "project_not_found" } });
+    const conflict = path.join(workspace, "orders-api", "src/server.ts");
+    writeFileSync(conflict, readFileSync(conflict, "utf8").replace(/^.*@praxis:startup.*$/m, ""));
+    const refused = await client.call("add_module", { project: "orders-api", module: "database.postgres" });
+    expect(refused.isError).toBe(true);
+    expect(refused.data).toMatchObject({ ok: false, error: { code: "add_conflict", module: "database.postgres" } });
+    expect(refused.data.error.problems.length).toBeGreaterThan(0);
   });
 
   it("wrote nothing but protocol messages on stdout, and exits when stdin closes", async () => {

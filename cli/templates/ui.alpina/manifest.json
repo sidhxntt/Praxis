@@ -33,6 +33,16 @@
       "framework": "vite",
       "language": "javascript",
       "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/fonts/archivo",
+      "target": "public/fonts/archivo"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/fonts/inter-tight",
+      "target": "public/fonts/inter-tight"
     }
   ]
 }

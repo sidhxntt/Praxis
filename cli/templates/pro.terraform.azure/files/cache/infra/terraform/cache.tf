@@ -18,12 +18,18 @@ resource "azurerm_redis_cache" "this" {
 }
 
 resource "azurerm_storage_account" "cache" {
-  name                          = substr("${replace(local.name, "-", "")}cache", 0, 24)
-  resource_group_name           = azurerm_resource_group.this.name
-  location                      = azurerm_resource_group.this.location
-  account_tier                  = "Standard"
-  account_replication_type      = "ZRS"
-  min_tls_version               = "TLS1_2"
-  public_network_access_enabled = false
-  tags                          = local.tags
+  # Checkov findings accepted for this storage account only.
+  #checkov:skip=CKV_AZURE_206:The Redis persistence account keeps zone-redundant (ZRS) copies; geo-replication is a cost decision.
+  #checkov:skip=CKV2_AZURE_38:The Redis persistence account is rewritten by Redis; soft delete would keep every snapshot.
+  #checkov:skip=CKV2_AZURE_40:Azure Cache for Redis persistence authenticates to its storage account with a shared key.
+  #checkov:skip=CKV2_AZURE_41:Azure Cache for Redis persistence authenticates to its storage account with a shared key.
+  name                            = substr("${replace(local.name, "-", "")}cache", 0, 24)
+  resource_group_name             = azurerm_resource_group.this.name
+  location                        = azurerm_resource_group.this.location
+  account_tier                    = "Standard"
+  account_replication_type        = "ZRS"
+  min_tls_version                 = "TLS1_2"
+  public_network_access_enabled   = false
+  allow_nested_items_to_be_public = false
+  tags                            = local.tags
 }

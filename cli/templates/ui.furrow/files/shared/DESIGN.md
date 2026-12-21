@@ -343,7 +343,7 @@ White, radius 16, 248px wide, padding 14px, a deep soft shadow. Mono header "FIE
 ### Type and colour
 
 - Geist 400/500/600 for everything read; Geist Mono 400/500, uppercase with tracking .08–.1em, for tags, chips, keys and buttons. No serif.
-- Cream #f1efe2, ink #171b10, dark olive #2f3a1c (buttons, mark), lime #e4f36a (tag, lit row, the line of light, the done state), muted text #6b6f5e and #8b8e7e, hairlines #eeefe6, white for everything that floats. The six sensor colours and the chart's pink and blue are the only other colours.
+- Cream #f1efe2, ink #171b10, dark olive #2f3a1c (buttons, mark), lime #e4f36a (tag, lit row, the line of light, the done state), muted text #6b6f5e and #6c6f62, hairlines #eeefe6, white for everything that floats. The six sensor colours and the chart's pink and blue are the only other colours.
 
 ### Motion (one idea: the survey)
 

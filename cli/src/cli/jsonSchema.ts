@@ -177,6 +177,11 @@ export function buildConfigSchema(): Schema {
         items: { type: "string", minLength: 1 },
         description: "Provenance: the template modules this Praxis version composed, in order. Praxis resolves modules again when it reads the file and notes any difference.",
       },
+      fingerprints: {
+        type: "string",
+        pattern: "^sha256:[0-9a-f]{64}$",
+        description: "Provenance: the SHA-256 of praxis.fingerprints.json, which records a SHA-256 of every file as Praxis wrote it. praxiflow doctor and diff use it to tell the project's edits from template changes in later Praxis versions. Written by create, add and doctor --fix.",
+      },
       name,
       projectType: {
         enum: ["fullstack", "frontend", "backend", "pro-backend"],
@@ -192,6 +197,12 @@ export function buildConfigSchema(): Schema {
         description: `${describe("deploy")} An empty list writes no deployment files.`,
       },
       packageManager: { enum: [...PACKAGE_MANAGERS], description: describe("packageManager") },
+      packageManagerVersion: {
+        type: "string",
+        pattern: "^\\d+\\.\\d+\\.\\d+$",
+        description:
+          "Exact release of the package manager, written to package.json's packageManager field and used by the Dockerfiles, CI and deploy files. Praxis records the installed tool's version (or its default) when it generates a project; keep it to regenerate with the same pin. Yarn must be 1.x.",
+      },
       pro,
       installDependencies: {
         type: "boolean",
@@ -213,6 +224,7 @@ export function buildConfigSchema(): Schema {
             backend: false,
             deployment: false,
             packageManager: false,
+            packageManagerVersion: false,
           },
         },
       },

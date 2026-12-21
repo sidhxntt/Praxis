@@ -18,6 +18,7 @@ const require = createRequire(import.meta.url);
 const dist = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../dist");
 const { generateProject } = require(path.join(dist, "generator/generate.js"));
 const { validateConfig } = require(path.join(dist, "config/schema.js"));
+const { renderCheckovConfig } = require(path.join(dist, "generator/checkov.js"));
 const { resolveModules } = require(path.join(dist, "config/resolver.js"));
 const { proCapabilities, resolveProCapabilities } = require(path.join(dist, "config/pro.js"));
 
@@ -80,6 +81,26 @@ async function checkOutput(label, config, output) {
   if (config.projectType === "pro-backend" && config.pro.stack === "python-django") {
     const mode = (await stat(path.join(output, "manage.py"))).mode & 0o777;
     if (mode !== 0o755) problems.push(`manage.py mode ${mode.toString(8)}`);
+  }
+  if (config.projectType === "pro-backend") {
+    // The image installs only from the lockfile, whatever the capabilities patch into the Dockerfile.
+    const dockerfile = (await readFile(path.join(output, "Dockerfile"), "utf8")).replace(/"[^"\n]*"/g, '""');
+    if (config.pro.stack === "python-django") {
+      if (!dockerfile.includes("COPY pyproject.toml pdm.lock* ./")) problems.push("Dockerfile does not copy pdm.lock");
+      const installs = dockerfile.match(/\bpdm (install|sync|lock)\b[^\n]*/g) ?? [];
+      if (installs.join() !== "pdm install --check --frozen-lockfile --prod --no-editable") problems.push(`Dockerfile installs with ${installs.join(", ") || "nothing"}`);
+    } else {
+      const readonly = dockerfile.indexOf("ENV GOFLAGS=-mod=readonly");
+      if (readonly < 0 || /go mod tidy/.test(dockerfile)) problems.push("Dockerfile does not build read-only from go.sum");
+      if ([...dockerfile.matchAll(/go build /g)].some((match) => (match.index ?? 0) < readonly)) problems.push("Dockerfile builds before GOFLAGS=-mod=readonly");
+    }
+    let checkov;
+    try {
+      checkov = await readFile(path.join(output, ".checkov.yaml"), "utf8");
+    } catch {
+      checkov = undefined;
+    }
+    if (checkov !== renderCheckovConfig(config)) problems.push(".checkov.yaml is missing or not the one for this capability set");
   }
   for (const file of files) {
     if (path.basename(file) === "package.json") {
@@ -226,14 +247,17 @@ for (let n = 0; n < proRandom; n += 1) {
 for (const stack of ["python-django", "go-gin"]) {
   for (const set of proSets) {
     const requested = [...new Set(Array.isArray(set) ? set : set.capabilities)];
+    // Terraform can be implied (edge protection, database resilience, disaster
+    // recovery), and the CLI then asks for a cloud, so check the resolved set.
+    const resolved = resolveProCapabilities(requested);
     const cloud = Array.isArray(set)
-      ? requested.includes("terraform") ? ["aws", "azure", "gcp"][Math.floor(random() * 3)] : undefined
+      ? resolved.includes("terraform") ? ["aws", "azure", "gcp"][Math.floor(random() * 3)] : undefined
       : set.cloud;
     const input = {
       schemaVersion: 2,
       name: `pro-${index++}`,
       projectType: "pro-backend",
-      pro: { stack, requestedCapabilities: requested, resolvedCapabilities: resolveProCapabilities(requested), cloud },
+      pro: { stack, requestedCapabilities: requested, resolvedCapabilities: resolved, cloud },
       installDependencies: false,
       initializeGit: false,
     };

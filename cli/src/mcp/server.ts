@@ -9,6 +9,12 @@ import { buildConfigSchema } from "../cli/jsonSchema";
 import { errorDocument } from "../cli/output";
 import { createProject, planProject, prepareConfig } from "../cli/project";
 import { proposeConfig, summarize } from "../cli/propose";
+import { findExecutable } from "../generator/environment";
+import { AddConflictError, AddInstallError, addModule, runCommand } from "../lifecycle/add";
+import { runDiff } from "../lifecycle/diff";
+import { runDoctor } from "../lifecycle/doctor";
+import { AddUsageError } from "../lifecycle/modules";
+import { ProjectNotFoundError } from "../lifecycle/project";
 
 /**
  * `praxiflow mcp`: an MCP server on stdio so an AI agent can drive Praxis.
@@ -20,7 +26,8 @@ export const SERVER_INSTRUCTIONS = `Praxis creates new projects from a validated
 Typical flow: propose_config with the user's own words, show the user the summary and each explanation, adjust with answers if they disagree, then dry_run, then create_project.
 list_options lists every question and value; validate_config checks a configuration and lists valid values for anything wrong.
 Every configuration can be given as "config" (praxis.config.json shape, may "extends" a team preset), as "answers" (one value per builder question), or both (answers win).
-Nothing is written except by create_project, which never overwrites an existing folder.`;
+Nothing is written except by create_project, which never overwrites an existing folder, and add_module.
+After day one, on a project Praxis generated (pass its folder as "project"): doctor checks it against praxis.config.json, diff shows what changed since generation, add_module adds a module (dryRun first; the project's AGENTS.md lists the modules it accepts), and doctor_fix applies the known fixes doctor lists under "fixes" (show them to the user first).`;
 
 function answersShape(): Record<string, z.ZodTypeAny> {
   const shape: Record<string, z.ZodTypeAny> = {};
@@ -98,6 +105,25 @@ function result(value: unknown, isError = false) {
 
 function failure(error: unknown) {
   return result(errorDocument(error), true);
+}
+
+/**
+ * Errors from add_module, doctor and diff, with codes an agent can branch on:
+ * project_not_found, usage (unknown module, or one add cannot apply to this
+ * project), add_conflict (with the problems; nothing was written) and
+ * install_failed (the module was added; the install command failed).
+ */
+function lifecycleFailure(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  if (error instanceof ProjectNotFoundError) return result({ ok: false, error: { code: "project_not_found", message } }, true);
+  if (error instanceof AddUsageError) return result({ ok: false, error: { code: "usage", message } }, true);
+  if (error instanceof AddConflictError) {
+    return result({ ok: false, error: { code: "add_conflict", message, module: error.module, problems: error.problems } }, true);
+  }
+  if (error instanceof AddInstallError) {
+    return result({ ok: false, error: { code: "install_failed", message }, result: error.result }, true);
+  }
+  return failure(error);
 }
 
 export function createMcpServer(): McpServer {
@@ -207,6 +233,132 @@ export function createMcpServer(): McpServer {
         return result({ ok: true, dryRun: false, ...created });
       } catch (error) {
         return failure(error);
+      }
+    },
+  );
+
+  const projectInput = {
+    project: z
+      .string()
+      .optional()
+      .describe("Folder of the generated project (the one with praxis.config.json), or any folder inside it. Relative paths resolve against the server's working directory, which is the default."),
+  };
+  const projectDirectory = (project: string | undefined) => path.resolve(process.cwd(), project ?? ".");
+
+  server.registerTool(
+    "add_module",
+    {
+      title: "Add a module to an existing project",
+      description:
+        "praxiflow add: applies one module (for example cache.redis, auth.self-hosted, deployment.docker, ui.ora, or a Pro capability such as sentry or pro.terraform.aws) to a generated project as if it had been chosen at create time, and updates praxis.config.json and AGENTS.md. Files the project has not edited take the new foundation; edited files get the module's wiring at the @praxis: anchors. A conflict stops it before anything is written. Run with dryRun first and show the user the changes. The project's AGENTS.md lists the modules this project accepts.",
+      inputSchema: {
+        ...projectInput,
+        module: z.string().min(1).describe("Module id, for example cache.redis or sentry."),
+        cloud: z.enum(["aws", "azure", "gcp"]).optional().describe("Cloud for Terraform, when the module implies it and the project has none yet."),
+        dryRun: z.boolean().optional().describe("Report every file that would change; write nothing. Default false."),
+        install: z.boolean().optional().describe("Run the project's install command afterwards. Default false, because installs can take minutes; the result names the command."),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args: { project?: string; module: string; cloud?: string; dryRun?: boolean; install?: boolean }) => {
+      try {
+        const added = await addModule(args.module, {
+          cwd: projectDirectory(args.project),
+          cloud: args.cloud,
+          dryRun: args.dryRun ?? false,
+          install: args.install ?? false,
+          // stdout carries only protocol messages.
+          runCommand: (command, commandArgs, cwd) => runCommand(command, commandArgs, cwd, true),
+          findExecutable: (name) => findExecutable(name),
+        });
+        const nextSteps = [
+          ...(added.status === "added" && !(args.install ?? false) && added.install ? [`Install the new dependencies: ${added.install}`] : []),
+          ...added.environment.map(({ file, keys }) => `Set ${keys.join(", ")} in ${file.replace(/\.example$/, "")} (see ${file}).`),
+          ...(added.status === "added" ? ["Check the project with the doctor tool."] : []),
+        ];
+        return result({ ok: true, ...added, nextSteps });
+      } catch (error) {
+        return lifecycleFailure(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "doctor",
+    {
+      title: "Check a project against praxis.config.json",
+      description:
+        "praxiflow doctor: checks a generated project against its praxis.config.json: every module's files present, @praxis: anchors intact (exactly once), wiring, dependencies and environment keys in place, the recorded Praxis version, and known defects from the module changelog. With the project's recorded fingerprints (fingerprints: \"valid\") the check is exact with any Praxis version: files-edited lists the project's own edits, upgrade-available the template changes since, and errors are real problems. fixes lists what doctor_fix would change. Writes nothing. ok is false when it finds an error (or a warning with strict).",
+      inputSchema: {
+        ...projectInput,
+        strict: z.boolean().optional().describe("Fail on warnings as well as errors."),
+        ignore: z.array(z.string()).optional().describe("gitignore-style patterns for files removed on purpose."),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async (args: { project?: string; strict?: boolean; ignore?: string[] }) => {
+      try {
+        const report = await runDoctor({
+          cwd: projectDirectory(args.project),
+          strict: args.strict ?? false,
+          ignore: args.ignore ?? [],
+        });
+        // A failing check is an answer, not a tool failure: ok carries it.
+        return result({ ...report });
+      } catch (error) {
+        return lifecycleFailure(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "doctor_fix",
+    {
+      title: "Apply the known fixes doctor lists",
+      description:
+        "praxiflow doctor --fix: applies the module changelog's known fixes (for projects from Praxis 1.4.4 and earlier, the Prisma config of F1 and Django's CONN_MAX_AGE of F2) to files that are still as Praxis wrote them, each fix whole or not at all; creates the files today's templates write that the project never had (for example openapi/openapi.yaml in an Express backend from before it), with the dependencies they need, never over an existing file; and records fingerprints for a project that has none, so later doctor and diff runs are exact. Edited files are left alone unless force is true. Run doctor first and show the user its fixes. Returns the doctor report of the project after the fix, with fixes marked applied or skipped.",
+      inputSchema: {
+        ...projectInput,
+        force: z.boolean().optional().describe("Also change files edited since Praxis wrote them (a patch still needs its text exactly once). Default false; ask the user first."),
+        strict: z.boolean().optional().describe("Fail on warnings as well as errors."),
+        ignore: z.array(z.string()).optional().describe("gitignore-style patterns for files removed on purpose."),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args: { project?: string; force?: boolean; strict?: boolean; ignore?: string[] }) => {
+      try {
+        const report = await runDoctor({
+          cwd: projectDirectory(args.project),
+          fix: true,
+          force: args.force ?? false,
+          strict: args.strict ?? false,
+          ignore: args.ignore ?? [],
+        });
+        return result({ ...report });
+      } catch (error) {
+        return lifecycleFailure(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "diff",
+    {
+      title: "Show what changed since generation",
+      description:
+        "praxiflow diff: regenerates the project's praxis.config.json into a temporary folder and compares it with the project. Returns each added, modified or deleted file with line counts and, unless stat is true, a unified patch. With the project's recorded fingerprints, entries are only the project's own changes and upgrades lists files that differ only because today's templates changed (patches from the project to today's template). Lockfiles are listed by name, gitignored files and what a framework rewrites by itself are skipped, and files holding secrets (.env) are never printed. Writes nothing.",
+      inputSchema: {
+        ...projectInput,
+        stat: z.boolean().optional().describe("Leave out the patches; names and line counts only. Default false."),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async (args: { project?: string; stat?: boolean }) => {
+      try {
+        const report = await runDiff({ cwd: projectDirectory(args.project), stat: args.stat ?? false });
+        return result({ ok: true, changed: report.entries.length > 0, ...report });
+      } catch (error) {
+        return lifecycleFailure(error);
       }
     },
   );

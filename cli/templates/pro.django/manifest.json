@@ -10,6 +10,13 @@
       "find": "<!-- @praxis:readme-local -->",
       "replace": "## Run the API outside Docker\n\n```sh\npdm install\ndocker compose up -d --wait postgres\npdm run python manage.py migrate\npdm run python manage.py runserver\n```\n\nThe development settings connect to `localhost:5432` with the local Compose credentials, so only the database runs in Docker. Tests use the same PostgreSQL with the production connection pool: run `pdm run pytest` while the database is up.\n\n<!-- @praxis:readme-local -->",
       "proStack": "python-django"
+    },
+    {
+      "scope": "root",
+      "file": "README.md",
+      "find": "<!-- @praxis:readme-sections -->",
+      "replace": "## Locked dependencies\n\n`pdm.lock` pins every package and its hashes. `pdm install` writes it when it is missing (generation runs it unless you passed `--no-install`); commit it. The Docker image and CI install exactly what it pins with `pdm install --check`, and both stop when `pdm.lock` is missing or no longer matches `pyproject.toml`. After changing a dependency in `pyproject.toml`, update the lock and commit both files:\n\n```sh\npdm lock\n```\n\nDependabot can update `pyproject.toml` but not `pdm.lock`, so its pip pull requests fail CI until you run `pdm lock` on the branch and push the result.\n\n## API contract and a typed client\n\n`openapi/openapi.yaml` describes every API route. drf-spectacular generates it from the views, and it is committed so frontends can build against it. After changing a view, serializer or URL, regenerate it and commit the result:\n\n```sh\npdm run schema\n```\n\nCI runs `pdm run schema-check`, which fails when the committed file is out of date or drf-spectacular reports any warning (a view it cannot describe). The running API also serves the schema at `/api/schema/` and Swagger UI at `/api/docs/`.\n\nA Praxis Flow frontend, or any TypeScript frontend, gets a typed client from this file: one dependency-free `index.ts` built on `fetch`. Run this from the folder that holds both projects, with the frontend in a folder named frontend:\n\n```sh\nnpx praxiflow client {{projectName}}/openapi/openapi.yaml --out frontend/src/api\n```\n\nPass the API address to `createClient({ baseUrl })` (locally `http://localhost:{{backendPort}}`), and regenerate the client whenever this file changes.\n\n<!-- @praxis:readme-sections -->",
+      "proStack": "python-django"
     }
   ],
   "env": [

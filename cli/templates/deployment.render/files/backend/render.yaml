@@ -4,10 +4,11 @@ services:
   - type: web
     name: {{projectName}}-backend
     runtime: node
-    buildCommand: {{packageManager}} install && {{packageManager}} run build
+    # Installs exactly what {{lockfile}} pins, as CI and the Docker images do.
+    buildCommand: {{installFrozen}} && {{backendRun}} build
     # NODE_ENV is set for the server only, so the build still installs the
     # development dependencies it needs.
-    startCommand: NODE_ENV=production {{packageManager}} run start
+    startCommand: NODE_ENV=production {{backendRun}} start
     healthCheckPath: /health
     envVars:
       # @praxis:render-variables

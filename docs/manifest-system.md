@@ -11,6 +11,7 @@ interface TemplateManifest {
   packages?: PackageContribution[];
   env?: EnvironmentContribution[];
   patches?: PatchDefinition[];
+  rewrites?: RewriteDefinition[];
 }
 ```
 
@@ -27,6 +28,7 @@ A contribution may constrain any of:
 | `projectType` | `frontend`, `backend`, `fullstack`, `pro-backend` |
 | `cache` | `redis`, `memcached`, `none` |
 | `database` | `postgres`, `mongo`, `none` (Flow backends; never matches Pro) |
+| `packageManager` | `npm`, `pnpm`, `yarn`, `bun` (Flow; never matches Pro) |
 | `proStack` | `python-django`, `go-gin` |
 | `capability` | One canonical Pro capability |
 | `cloud` | `aws`, `azure`, `gcp` |
@@ -45,7 +47,7 @@ Scope keeps the same module portable between standalone and fullstack layouts. A
 
 ## Overlays
 
-An overlay copies a module-local directory into its resolved output scope. Paths are confined; absolute paths and traversal outside the module/output are rejected. By default, copying over an existing file is an error. `replace: true` makes replacement explicit—used by UI styles to replace a framework starter page.
+An overlay copies a directory (`source`, relative to the module) into its resolved output scope, or into `target`, a subfolder of that scope. `source` may name a folder elsewhere in the templates tree so that files several modules ship are stored once: each UI hero copies its font families from `../ui.catalog/fonts/<family>` with `target: "public/fonts/<family>"`. Paths are confined; a `source` outside the templates root, a `target` outside the output scope and absolute paths are rejected. By default, copying over an existing file is an error. `replace: true` makes replacement explicit—used by UI styles to replace a framework starter page.
 
 Tokens such as `{{projectName}}` are replaced in text file contents and in file and directory names during copy.
 
@@ -69,6 +71,10 @@ Contributions merge `dependencies`, `devDependencies`, and `scripts` into the `p
 - A `package.json` in the scope that does not parse, or is not a JSON object, fails composition instead of being replaced.
 - Every version a Flow template writes is exact (`5.3.0`, never `^5.3.0`); `tests/generator/packageManagers.test.ts` fails on a range. The same Praxis version and the same `praxis.config.json` therefore always write the same dependency list, and the lockfile from the project's first install pins the transitive tree. The generated README says to commit it.
 - In a fullstack workspace each member `package.json` starts with `name` and `version` (`0.1.0`); Yarn 1 skips a workspace without a version.
+- Yarn means Yarn 1 (classic). Yarn 2 and later install with Plug'n'Play, write another lockfile format and replace `--frozen-lockfile` with `--immutable`, so the workspace, Dockerfiles and CI would not work with them. Generation reads `yarn --version` before writing anything and stops on 2 or later with a way forward (install Yarn 1, pick npm, pnpm or Bun, or pass `--no-install`); `--dry-run` reports the same as a warning.
+- Generated CI, Docker images, `vercel.json` and `render.yaml` install with a frozen lockfile (`npm ci`, `pnpm install --frozen-lockfile`, `yarn install --frozen-lockfile`, `bun install --frozen-lockfile`); Railway's Railpack does the same for pnpm, Yarn and Bun on its own, and `.railway/railway.ts` sets `RAILPACK_NODE_NPM_INSTALL: "npm ci"` for npm. Generation's own install writes the lockfile; a project made with `--no-install` gets one from its first install. CI checks that the lockfile is committed and fails with an annotation that names it and the command that writes it; the Docker builds stop with the same message. Yarn 1's `--frozen-lockfile` compares only the root `package.json` with `yarn.lock`, not a workspace's (a Yarn 1 defect), so every Flow CI file has a step that runs only for Yarn, `yarn check --integrity` after the install, which fails when the lockfile the install resolved differs from the committed one; a full-stack Yarn image, which installs one workspace and so cannot use that check, stops before its install when a dependency of its workspace has no `name@range` entry in `yarn.lock` (`yarnWorkspaceLockCheck`, emitted with the `workspaceManifests` lines). The composer's `lockfile`, `installFrozen` and `install{Backend,Frontend}[Production]` tokens hold the per-package-manager file and commands, `backendRun` the prefix that runs a backend script (from the workspace root in a full-stack project), and `workspaceManifests{Backend,Frontend}` the `COPY` lines of a full-stack image.
+- The install root's `package.json` pins the package manager: `packageManager` is an exact release (`pnpm@12.29.0`) and `engines.<manager>` accepts only its major (`12.x`). The release is the one `praxis.config.json` records in `packageManagerVersion`, else the installed tool's (`<manager> --version`, read before composing; with `--no-install` too), else `DEFAULT_PACKAGE_MANAGER_VERSIONS` in `cli/src/composer/packageManagers.ts`, the one place the defaults live. A version that cannot be the pin (a prerelease, Yarn 2 or later) falls back to the default. The release is recorded, so regenerating from the record pins the same one, and an answer flag that changes the package manager drops it. The Dockerfiles (`packageManagerSetup`: `npm install --global npm@<release>`, `npm install --global bun@<release>`, or `corepack enable` for pnpm and Yarn) and CI (`PACKAGE_MANAGER_VERSION`) use the same release.
+- What enforces the pin at install time differs per manager. npm ignores `packageManager`; the generated `.npmrc` sets `engine-strict=true`, so npm refuses to install with another major (and refuses a dependency whose `engines` excludes the running Node.js). pnpm 10 and later switch to the pinned release themselves (checked with pnpm 10.34 and 12.29), and pnpm always enforces the root `engines.pnpm`. Yarn 1 always enforces the root `engines.yarn`; Corepack runs exactly the pinned release, while a global Yarn 1 of another 1.x release still installs, and a Yarn 2 or later run without Corepack reads neither field. Bun reads neither field, but it runs the root package's lifecycle scripts, so a Bun project's root `package.json` gets a `preinstall` script (`BUN_VERSION_GUARD`) that fails `bun install` with a message when the running Bun (from `npm_config_user_agent`) is another major than `engines.bun`; it reads both fields at run time, so it follows a raised pin, and lets every other package manager through. Bun runs that script after resolving and linking, so a plain `bun install` with another major may already have rewritten `bun.lock` (a frozen install cannot), and `bun install --filter` (the full-stack images and Render) does not run it; CI, the images and Render install the pinned Bun anyway. Writing it fails if the root `package.json` already has a `preinstall` script.
 
 ### Install policy: `overrides` and `allowBuilds`
 
@@ -119,6 +125,24 @@ Anchors are deliberately preserved in replacement text when later capabilities m
 - The replacement is inserted literally: `$&`, `$$` and `$1` are not substitution patterns.
 - Matching tolerates CRLF. If the target file has Windows line endings, the anchor and replacement are matched and inserted as LF and the file keeps CRLF.
 - An empty `find` fills a placeholder file that is empty or contains only whitespace; against a file with content it is ambiguous and fails.
+
+## Framework rewrites
+
+A frontend framework writes some files by itself on install, `dev` or `build`. A frontend module declares them under `rewrites`, so `praxiflow doctor`, `diff` and `add` do not report the framework's work as drift and `add` keeps it:
+
+```json
+{ "scope": "frontend", "path": "next-env.d.ts", "language": "typescript", "rule": "owned", "writtenBy": "next dev and next build" }
+```
+
+`path` is relative to the scope, with the same selectors as overlays. `rule` says how much of the file the framework owns:
+
+| Rule | Meaning |
+| --- | --- |
+| `owned` | The framework writes the whole file and may delete it. `path` may be a gitignore-style pattern: a folder (`.astro/`) or a glob (`*.tsbuildinfo`, `vite.config.*.timestamp-*.mjs`) |
+| `next-tsconfig` | Next.js adds its `next` plugin and `.next` type folders to `tsconfig.json` and reformats it; any other change is the project's |
+| `next-agents-blocks` | `next dev` keeps `<!-- BEGIN:nextjs-agent-* -->` blocks in `AGENTS.md`; the rest of the file is the project's |
+
+A pattern in an unanchored form (`.astro/`) matches at any depth below the scope folder; `frontend/.astro/` in a full-stack project. Only `owned` may name a pattern; an unknown rule fails composition. The rules are implemented in [`cli/src/lifecycle/framework.ts`](../cli/src/lifecycle/framework.ts). What each framework declares, and how the lists were found, is under [Files a framework rewrites](extending-generated-projects.md#files-a-framework-rewrites).
 
 ## Module interaction example
 

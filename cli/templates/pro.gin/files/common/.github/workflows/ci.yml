@@ -46,9 +46,22 @@ jobs:
       - uses: bridgecrewio/checkov-action@db08ff1b79b9dd4f867e4326eb31be5d7000023a # v12.3145.0
         with:
           directory: .
+          # The findings Praxis accepts in the files it generated, each with its reason.
+          config_file: .checkov.yaml
       - name: Generate Syft SBOM
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
           image: {{projectName}}:ci
           artifact-name: {{projectName}}-sbom.spdx.json
           format: spdx-json
+      - name: Praxis doctor
+        # Checks the project against praxis.config.json with the Praxis version that wrote it
+        # (module files, @praxis: anchors, wiring, dependencies). Until that version is
+        # published on npm, the step prints a notice and passes instead of failing.
+        run: |
+          version=$(node -p "require('./praxis.config.json').praxisVersion")
+          if [ -z "$(npm view "praxiflow@$version" version 2>/dev/null)" ]; then
+            echo "::notice file=praxis.config.json::praxiflow@$version is not on the npm registry yet, so praxiflow doctor was skipped."
+            exit 0
+          fi
+          npx --yes "praxiflow@$version" doctor

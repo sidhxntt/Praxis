@@ -63,7 +63,7 @@ praxiflow infra --type pro --capabilities terraform --cloud gcp
 | `--auth` | `self-hosted`, `clerk`, `supabase`, `none` |
 | `--cache` | `redis`, `memcached`, `none` |
 | `--deploy` | comma-separated `vercel`, `railway`, `render`, `docker`, or `none` |
-| `--package-manager`, `--pm` | `npm`, `pnpm`, `yarn`, `bun` |
+| `--package-manager`, `--pm` | `npm`, `pnpm`, `yarn` (Yarn 1; generation stops on Yarn 2 and later), `bun` |
 | `--stack` | `python-django`, `go-gin` |
 | `--capabilities` | comma-separated Pro capabilities, `recommended` or `none` |
 | `--cloud` | `aws`, `azure`, `gcp` (with Terraform) |
@@ -87,7 +87,7 @@ Files named in `extends` (a path or a list, relative to the file) are read first
 
 ### MCP server and Claude Code plugin
 
-`praxiflow mcp` starts an MCP server on stdio with the tools `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project`. The [Claude Code plugin](https://github.com/sidhxntt/Praxis/tree/main/plugin) wires it up together with a skill that walks an agent through proposing, confirming, previewing and creating a project:
+`praxiflow mcp` starts an MCP server on stdio with the tools `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` for new projects, and `add_module`, `doctor`, `doctor_fix` and `diff` for a project Praxis generated (they take its folder as `project`). The [Claude Code plugin](https://github.com/sidhxntt/Praxis/tree/main/plugin) wires it up together with a skill that walks an agent through proposing, confirming, previewing and creating a project:
 
 ```text
 /plugin marketplace add sidhxntt/Praxis
@@ -107,16 +107,19 @@ Inside a generated project:
 ```bash
 praxiflow add cache.redis       # add one module with the wiring create would write (add only adds)
 praxiflow doctor                # check the project against praxis.config.json; non-zero exit for CI
+praxiflow doctor --fix          # known fixes, files newer templates write; record fingerprints
 praxiflow diff                  # show what changed relative to a fresh foundation
 praxiflow client openapi.yaml --out src/api   # typed TypeScript client, no network
 ```
+
+`praxis.fingerprints.json` records the SHA-256 of every file as Praxis wrote it, so `doctor` and `diff` tell your edits from template changes with any Praxis version; `doctor --fix` applies the known fixes of older releases to unedited files, creates files newer templates write that the project never had (never over an existing file), and records fingerprints for a project without them. Every generated CI workflow ends with `praxiflow doctor`, run with the version recorded in `praxis.config.json`; until that version is on npm the step prints a notice and passes. An Express backend and a Pro API ship `openapi/openapi.yaml`, so a Flow frontend can call either through `npx praxiflow client <api>/openapi/openapi.yaml --out frontend/src/api` (in a full-stack workspace, `npx praxiflow client backend/openapi/openapi.yaml --out frontend/src/api`, or `frontend/lib/api-client` for Next.js).
 
 Before composing, Praxis checks that the tools it will run (`git`, the package manager, `pdm` or `go`) are installed. If an install step fails afterwards, the project is kept and the error prints the commands to finish. Inside an existing Git repository, `git init` is skipped.
 
 `praxis.config.json` records the project, not the run: it carries a `$schema` reference, `schemaVersion` 3, the `praxisVersion` that wrote it and the resolved `modules`, and leaves out `--no-install` and `--no-git`.
 
-Every generated project includes `AGENTS.md` (commands for the chosen package manager, the rules its CI enforces, the `@praxis:` anchors and the extension rules for its stack), `ARCHITECTURE.md`, and a one-line `CLAUDE.md` that points Claude Code at `AGENTS.md`. The README links them and shows how to regenerate with the same Praxis version.
+Every generated project includes `AGENTS.md` (commands for the chosen package manager, the rules its CI enforces, the `@praxis:` anchors, the extension rules for its stack, and the version-pinned `npx praxiflow@<version>` commands with the modules it can still add), `ARCHITECTURE.md`, and a one-line `CLAUDE.md` that points Claude Code at `AGENTS.md`. The README links them and shows how to regenerate with the same Praxis version.
 
 Generated backend projects include `.env.example`; copy it to `.env` and configure every required value before starting the backend. Every generated project includes a README, a `.gitignore` that keeps `.env`, dependencies and build output out of Git, and a `.gitattributes` that keeps line endings LF; every generated frontend includes a `DESIGN.md` and a `theme.css` of design tokens, the selected hero's or the starter's.
 
-Full documentation is available in the [Praxis repository](https://github.com/sidhxntt/Praxis) and [GitHub Wiki](https://github.com/sidhxntt/Praxis/wiki).
+Full documentation is available in the [Praxis repository](https://github.com/sidhxntt/Praxis) and [GitHub Wiki](https://github.com/sidhxntt/Praxis/wiki). Changes per release are in [`CHANGELOG.md`](https://github.com/sidhxntt/Praxis/blob/main/cli/CHANGELOG.md), which also ships in the package.

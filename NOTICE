@@ -21,10 +21,20 @@ that the MIT License does not cover.
 
 2. Fonts
 
-   Where:  cli/templates/ui.*/files/shared/public/fonts/<family>/
+   Where:  cli/templates/ui.catalog/fonts/<family>/ (stored once; copied into
+           a generated project's public/fonts/<family>/)
            cli/gallery-app/app/fonts/ (the gallery page's own fonts)
+           web/public/fonts/ (the website's copies)
    Source: Google Fonts families, as packaged by Fontsource (@fontsource and
            @fontsource-variable on npm); cli/scripts/ui/fonts.json pins each
            package and version.
    Licence: SIL Open Font License 1.1. Each family's licence and copyright line
            is in LICENSE.txt beside its files.
+
+3. OpenAPI 3.1 JSON Schema
+
+   Where:  cli/tests/generator/fixtures/openapi-3.1.schema.json (a test
+           fixture; not in the npm package)
+   Source: https://spec.openapis.org/oas/3.1/schema/2022-10-07, published by
+           the OpenAPI Initiative, unchanged.
+   Licence: Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).

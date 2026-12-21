@@ -8,7 +8,7 @@
 | `web/` | Public Next.js product website; its questionnaire reads `web/lib/cli-options.json` (`praxiflow options --json`) | Deployed separately, at praxissflow.netlify.app |
 | `docs/` | Human/agent documentation source and design records | Rendered to GitHub Wiki |
 | `scripts/` | Documentation tooling, the website options export (`export-cli-options.mjs`) and the owner-run `register-lookalike-names.sh` | Repository only |
-| `.github/workflows/` | CI, UI matrix, Flow output audit, generated-project runtime, secret scan, npm publish (`publish-cli.yml`), releases, Wiki publication | GitHub Actions |
+| `.github/workflows/` | CI, UI matrix, heroes in a browser, Flow output audit, generated-project runtime and infrastructure, secret scan, npm publish (`publish-cli.yml`), releases, Wiki publication | GitHub Actions |
 | `package.json` | Private npm workspace and shared commands | Not published |
 
 ## CLI source map
@@ -35,8 +35,8 @@
 | `cli/src/composer/manifest.ts` | Manifest type system |
 | `cli/src/composer/compose.ts` | Atomic overlays, patches, packages, env, and token replacement |
 | `cli/src/generator/generate.ts` | Resolve, compose, optionally install and initialize Git |
-| `cli/src/lifecycle/` | `add`, `doctor`, `diff` and `client` for existing projects ([After day one](extending-generated-projects.md#after-day-one-add-doctor-diff-and-client)) |
-| `cli/module-changelog.json` | Known defects in already-generated modules, read by `praxiflow doctor` |
+| `cli/src/lifecycle/` | `add`, `doctor` (and `doctor --fix`), `diff` and `client` for existing projects; `fingerprints.ts` (the per-file record that keeps them exact across versions) and `framework.ts` (the rules for files frameworks rewrite, which each frontend manifest lists under `rewrites`) ([After day one](extending-generated-projects.md#after-day-one-add-doctor-diff-and-client)) |
+| `cli/module-changelog.json` | Known defects in already-generated modules, read by `praxiflow doctor`, with the repairs `doctor --fix` applies |
 | `cli/src/agentDocs/` | Render `AGENTS.md`, `ARCHITECTURE.md` and `CLAUDE.md` into each generated project from its staged files and the manifests |
 | `cli/src/ui/` | UI catalog, gallery server, browser/terminal selection |
 | `cli/templates/` | Bundled manifest modules and generated UI artifacts |

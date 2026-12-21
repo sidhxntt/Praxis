@@ -1,14 +1,16 @@
 # Praxis plugin for Claude Code
 
 This plugin lets Claude create projects with Praxis from a plain
-description. It adds:
+description, and change them afterwards. It adds:
 
 - the `praxiflow` MCP server (`npx -y praxiflow@latest mcp`), with the
   tools `list_options`, `validate_config`, `propose_config`, `dry_run` and
-  `create_project`;
+  `create_project` for new projects, and `add_module`, `doctor`,
+  `doctor_fix` and `diff` for a project Praxis already generated;
 - the `praxiflow` skill, which teaches Claude the flow: ask what the user
   is building, propose a configuration and explain each choice, preview
-  it, create it, and hand over the next steps.
+  it, create it, and hand over the next steps; and later add a module with
+  a preview first, check the project and show what changed.
 
 ## Install
 

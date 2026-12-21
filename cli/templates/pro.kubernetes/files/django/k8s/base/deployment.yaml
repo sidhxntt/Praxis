@@ -2,6 +2,9 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: api
+  annotations:
+    # Checkov findings accepted for this workload only, with the reason after "=".
+    checkov.io/skip1: "CKV_K8S_14=praxis-api is a placeholder image (newTag: latest) that the release pipeline replaces with `kustomize edit set image` and a digest."
 spec:
   replicas: 1
   # @praxis:replicas
@@ -25,6 +28,9 @@ spec:
       terminationGracePeriodSeconds: 45
       securityContext:
         runAsNonRoot: true
+        # The image's numeric "app" user (see Dockerfile), so the kubelet can verify it is not root.
+        runAsUser: 10001
+        runAsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
       initContainers:
@@ -46,6 +52,9 @@ spec:
                   name: praxis-secrets
                   key: database-password
             # @praxis:init-env
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { cpu: "1", memory: 512Mi }
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

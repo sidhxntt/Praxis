@@ -2,6 +2,11 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: scheduler
+  annotations:
+    # Checkov findings accepted for this workload only, with the reason after "=".
+    checkov.io/skip1: "CKV_K8S_14=praxis-api is a placeholder image (newTag: latest) that the release pipeline replaces with `kustomize edit set image` and a digest."
+    checkov.io/skip2: "CKV_K8S_8=Workers, the scheduler and the log forwarder serve no HTTP; Kubernetes restarts them when the process exits."
+    checkov.io/skip3: "CKV_K8S_9=Workers, the scheduler and the log forwarder receive no Service traffic, so readiness does not apply."
 spec:
   replicas: 1
   selector:
@@ -12,7 +17,7 @@ spec:
     spec:
       serviceAccountName: {{projectName}}
       automountServiceAccountToken: false
-      securityContext: { runAsNonRoot: true, seccompProfile: { type: RuntimeDefault } }
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: scheduler
           image: praxis-api

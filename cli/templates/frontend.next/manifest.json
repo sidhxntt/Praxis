@@ -32,5 +32,11 @@
     },
     "allowBuilds": { "fsevents": false }
   }],
-  "env": [{ "scope": "frontend", "keys": ["NEXT_PUBLIC_APP_URL"] }]
+  "env": [{ "scope": "frontend", "keys": ["NEXT_PUBLIC_APP_URL"] }],
+  "rewrites": [
+    { "scope": "frontend", "path": "next-env.d.ts", "language": "typescript", "rule": "owned", "writtenBy": "next dev and next build" },
+    { "scope": "frontend", "path": "tsconfig.json", "language": "typescript", "rule": "next-tsconfig", "writtenBy": "next build (it adds the next plugin and its type folders)" },
+    { "scope": "frontend", "path": "AGENTS.md", "rule": "next-agents-blocks", "writtenBy": "next dev (its managed AGENTS.md blocks)" },
+    { "scope": "frontend", "path": ".next/", "rule": "owned", "writtenBy": "next dev and next build (build output and Turbopack cache)" }
+  ]
 }

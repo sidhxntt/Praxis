@@ -3,20 +3,17 @@ resource "aws_elasticache_subnet_group" "this" {
   subnet_ids = aws_subnet.private[*].id
 }
 
+# Redis only answers connections (security groups are stateful), so it gets no egress rule.
 resource "aws_security_group" "cache" {
-  name   = "${local.name}-cache"
-  vpc_id = aws_vpc.this.id
+  name        = "${local.name}-cache"
+  description = "Redis for ${local.name}: port 6379 from inside the VPC only"
+  vpc_id      = aws_vpc.this.id
   ingress {
+    description = "Redis from the VPC"
     from_port   = 6379
     to_port     = 6379
     protocol    = "tcp"
     cidr_blocks = [aws_vpc.this.cidr_block]
-  }
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
   }
 }
 

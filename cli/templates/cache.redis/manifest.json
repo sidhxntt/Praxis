@@ -72,6 +72,20 @@
       "cache": "redis",
       "find": "| `PORT` |",
       "replace": "| `CACHE_URL` | Redis address. The server checks it at startup and refuses to start if it cannot connect. A local one: `docker run -d --name {{projectName}}-redis -p 6379:6379 redis:7-alpine`. |\n| `PORT` |"
+    },
+    {
+      "scope": "backend",
+      "file": "openapi/openapi.yaml",
+      "cache": "redis",
+      "find": "  # @praxis:openapi-paths",
+      "replace": "  /api/cache:\n    get:\n      operationId: cacheCheck\n      summary: Cache round trip\n      description: Writes and reads one Redis key to prove the cache works.\n      tags: [cache]\n      responses:\n        \"200\":\n          description: The value read back from the cache.\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/CacheValue\"\n        \"500\":\n          $ref: \"#/components/responses/InternalError\"\n  # @praxis:openapi-paths"
+    },
+    {
+      "scope": "backend",
+      "file": "openapi/openapi.yaml",
+      "cache": "redis",
+      "find": "    # @praxis:openapi-schemas",
+      "replace": "    CacheValue:\n      type: object\n      required: [value]\n      properties:\n        value:\n          type: [string, \"null\"]\n    # @praxis:openapi-schemas"
     }
   ]
 }

@@ -12,6 +12,7 @@ Praxis is free and MIT-licensed, and so is **Praxis Pro**, the production-backen
 - [Technical documentation](docs/index.md) — the source for the [Praxis GitHub Wiki](https://github.com/sidhxntt/Praxis/wiki).
 - [Template Agent Guide](docs/template-agent-guide.md) — the bounded-context workflow for changing template behavior.
 - [Release guide](RELEASING.md) — verified tagging and npm publishing.
+- [Changelog](cli/CHANGELOG.md) — user-visible changes in each `praxiflow` release.
 - [Edge-case status](docs/edge-case-status.md) — each finding of the edge-case analysis, and the pull request that closed it.
 
 ## Install and run
@@ -47,7 +48,7 @@ npm link
 | Standard fullstack | A selected frontend plus Express in `frontend/` and `backend/` |
 | Praxis Pro | Django/DRF or Go/Gin with any of 29 operational capabilities |
 
-Standard projects can select PostgreSQL or MongoDB, Redis or Memcached, self-hosted, Clerk or Supabase authentication, one of 18 landing-page heroes (Next.js and Vite) or the starter, and deployment files for any combination of Vercel, Railway, Render and Docker. Docker writes a Dockerfile per app and a Compose file with the chosen database and cache. Background jobs and email are Pro capabilities, not Express options.
+Standard projects can select PostgreSQL or MongoDB, Redis or Memcached, self-hosted, Clerk or Supabase authentication, one of 18 landing-page heroes (Next.js and Vite) or the starter, and deployment files for any combination of Vercel, Railway, Render and Docker. Docker writes a Dockerfile per app and a Compose file with the chosen database and cache; full-stack images build from the workspace root and, like the generated CI, install exactly what the committed lockfile pins. The package manager is npm, pnpm, Yarn 1 or Bun; generation stops on Yarn 2 or later. Background jobs and email are Pro capabilities, not Express options.
 
 Praxis Pro always provides Docker Compose and can add capabilities for authentication, caching, jobs, email, storage, search, realtime, Kafka, observability, Kubernetes, and AWS/Azure/GCP Terraform. Some capabilities add others: autoscaling, high availability and cloud secrets add Kubernetes; edge protection, database resilience and multi-region disaster recovery add Terraform, which needs a cloud. `praxiflow options` lists every capability and what it adds.
 
@@ -127,11 +128,11 @@ praxiflow shop --type fullstack --framework vite --database mongo --pm pnpm --js
 praxiflow propose "a booking site for my yoga studio where clients log in"
 ```
 
-`praxiflow mcp` runs an MCP server with the tools `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project`. The Claude Code plugin in [`plugin/`](plugin/README.md) adds it with a skill that proposes a configuration from a plain description, explains each choice, previews the files and creates the project.
+`praxiflow mcp` runs an MCP server with the tools `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` for new projects, and `add_module`, `doctor`, `doctor_fix` and `diff` for a project Praxis generated (they take its folder as `project`). The Claude Code plugin in [`plugin/`](plugin/README.md) adds it with a skill that proposes a configuration from a plain description, explains each choice, previews the files and creates the project.
 
 `praxisVersion` and `modules` (the resolved module list) are provenance: they tie the file to the release that wrote it, and modules are always resolved again when the file is loaded. The generated repository is independent at runtime: Praxis is a generator, not an application dependency.
 
-Every generated repository also carries `AGENTS.md` (commands, the rules CI enforces, the `@praxis:` anchors, and the extension rules for its stack), a one-line `CLAUDE.md` that points Claude Code at it, and `ARCHITECTURE.md` (request flow, startup and shutdown order, configuration, and what each composed module contributed). Its README links both and prints `npx praxiflow@<version> --config praxis.config.json --out <dir>` for regenerating with the same version.
+Every generated repository also carries `AGENTS.md` (commands, the rules CI enforces, the `@praxis:` anchors, the extension rules for its stack, and "Changing the foundation": the version-pinned `npx praxiflow@<version>` commands and the modules this project can still add), a one-line `CLAUDE.md` that points Claude Code at it, and `ARCHITECTURE.md` (request flow, startup and shutdown order, configuration, and what each composed module contributed). Its README links both and prints `npx praxiflow@<version> --config praxis.config.json --out <dir>` for regenerating with the same version.
 
 ## After day one
 
@@ -140,11 +141,12 @@ Run these inside a generated project (each has `--help`):
 ```bash
 praxiflow add cache.redis            # add one module with the same wiring create would write
 praxiflow doctor                     # compare the project with praxis.config.json; non-zero exit for CI
+praxiflow doctor --fix               # known fixes, files newer templates write; record fingerprints
 praxiflow diff                       # regenerate the foundation in a temp folder and show what changed
 praxiflow client openapi.yaml --out src/api   # typed TypeScript client from an OpenAPI file
 ```
 
-`add` only adds: it does not replace a module (Memcached with Redis, Clerk with Supabase), remove one or change the project type. `doctor` also flags known defects of older releases from [`cli/module-changelog.json`](cli/module-changelog.json). See [After day one](docs/extending-generated-projects.md#after-day-one-add-doctor-diff-and-client).
+`add` only adds: it does not replace a module (Memcached with Redis, Clerk with Supabase), remove one or change the project type. `doctor` and `diff` use `praxis.fingerprints.json`, the SHA-256 of every file as Praxis wrote it, to tell your edits from template changes, so they stay exact when a later Praxis version runs them. `doctor` also flags known defects of older releases from [`cli/module-changelog.json`](cli/module-changelog.json); `doctor --fix` repairs them where the files are still as Praxis wrote them, creates files newer templates write that the project never had (such as an older Express backend's `openapi/openapi.yaml`), never over an existing file, and records fingerprints for projects from before them, 1.4.4 and earlier included. Every generated CI workflow runs it with the Praxis version recorded in `praxis.config.json` (the step passes with a notice until that version is on npm). See [After day one](docs/extending-generated-projects.md#after-day-one-add-doctor-diff-and-client).
 
 ## Repository layout
 

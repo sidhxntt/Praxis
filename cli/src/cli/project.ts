@@ -1,16 +1,22 @@
 import { spawn } from "node:child_process";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { composeProject } from "../composer/compose";
 import { completePartialConfig } from "../config/load";
 import { resolvePresetObject } from "../config/preset";
 import { toConfigRecord, praxisVersion } from "../config/record";
-import { writeAgentDocs } from "../agentDocs";
 import { resolveModules } from "../config/resolver";
 import { PraxisConfig, validateConfig } from "../config/schema";
-import { findExecutable, findGitRoot, TOOL_HINTS } from "../generator/environment";
-import { generateProject, installCommand, resolveDestination } from "../generator/generate";
+import { findExecutable, findGitRoot, TOOL_HINTS, unsupportedYarn } from "../generator/environment";
+import {
+  cachedToolVersion,
+  finishStaging,
+  generateProject,
+  installCommand,
+  resolveDestination,
+  withPinnedPackageManager,
+} from "../generator/generate";
 import { flowSteps } from "../workflow/runCreate";
 import { proNextSteps } from "../workflow/proNextSteps";
 import { AnswerFlags, applyAnswers, hasAnswers } from "./answers";
@@ -110,6 +116,10 @@ function postCommands(config: PraxisConfig, destination: string, warnings: strin
   return commands;
 }
 
+async function readRecord(directory: string): Promise<Record<string, unknown>> {
+  return JSON.parse(await readFile(path.join(directory, "praxis.config.json"), "utf8")) as Record<string, unknown>;
+}
+
 /** Lists files under `root`, relative and sorted, skipping what installs and Git add. */
 export async function listFiles(root: string): Promise<string[]> {
   const skip = new Set(["node_modules", ".git", ".venv", "__pycache__", ".pdm-build"]);
@@ -145,7 +155,12 @@ export async function planProject(
   options: LocationOptions = {},
 ): Promise<PlanResult> {
   const cwd = path.resolve(options.cwd ?? process.cwd());
-  const validated = validateConfig(config);
+  // The same packageManager pin a real run would write.
+  const validated = withPinnedPackageManager(
+    validateConfig(config),
+    (name) => findExecutable(name),
+    (name) => cachedToolVersion(name, cwd),
+  );
   const destination = resolveDestination(validated, cwd, options.outDir);
   const modules = resolveModules(validated);
   const warnings: string[] = [];
@@ -155,6 +170,9 @@ export async function planProject(
       warnings.push(
         `${step.command} is not on PATH; a real run would stop before writing anything (${TOOL_HINTS[step.command] ?? "install it"}), unless ${step.command === "git" ? "--no-git" : "--no-install"} is passed.`,
       );
+    } else if (step.command === "yarn") {
+      const reason = unsupportedYarn(cachedToolVersion("yarn", cwd));
+      if (reason) warnings.push(`A real run would stop before writing anything. ${reason}`);
     }
   }
   const scratch = await mkdtemp(path.join(os.tmpdir(), "praxis-dry-run-"));
@@ -162,13 +180,12 @@ export async function planProject(
     const target = path.join(scratch, path.basename(destination));
     const templatesRoot = templatesRootFor(options);
     const version = praxisVersion();
-    // Same record and agent files as a real run, so the file list matches.
+    // Same record, .checkov.yaml, agent files and fingerprints as a real run, so the file list matches.
     await composeProject(validated, modules, {
       templatesRoot,
       destination: target,
       record: toConfigRecord(validated, version, modules),
-      beforePublish: (staging) =>
-        writeAgentDocs(staging, validated, { templatesRoot, praxisVersion: version, modules }),
+      beforePublish: (staging) => finishStaging(staging, validated, { templatesRoot, praxisVersion: version, modules }),
     });
     const files = await listFiles(target);
     // Exactly what the real run would see when computing next steps.
@@ -178,7 +195,8 @@ export async function planProject(
     return {
       destination,
       projectName: validated.name,
-      config: toConfigRecord(validated),
+      // The record as written, including its fingerprint digest.
+      config: await readRecord(target),
       modules,
       files,
       commands,
@@ -205,7 +223,12 @@ export async function createProject(
   options: CreateOptions = {},
 ): Promise<CreateResult> {
   const cwd = path.resolve(options.cwd ?? process.cwd());
-  const validated = validateConfig(config);
+  // Resolved here so the reported record is the one generation writes.
+  const validated = withPinnedPackageManager(
+    validateConfig(config),
+    (name) => findExecutable(name),
+    (name) => cachedToolVersion(name, cwd),
+  );
   const warnings: string[] = [];
   const commandsRun: PlannedCommand[] = [];
   let files: string[] | undefined;
@@ -232,7 +255,7 @@ export async function createProject(
   return {
     destination,
     projectName: validated.name,
-    config: toConfigRecord(validated, praxisVersion()),
+    config: await readRecord(destination),
     modules: resolveModules(validated),
     files,
     commands: planned,
