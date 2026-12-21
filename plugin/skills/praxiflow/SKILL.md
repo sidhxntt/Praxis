@@ -12,7 +12,7 @@ produces the same project.
 
 ## Tools
 
-The plugin's MCP server (`praxiflow`) gives you eight tools:
+The plugin's MCP server (`praxiflow`) gives you nine tools:
 
 | Tool | Use it to |
 | --- | --- |

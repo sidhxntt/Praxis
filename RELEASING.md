@@ -62,6 +62,8 @@ The product is "Praxis Flow", the package is `praxiflow` and the site is `praxis
 
 npm itself refuses a new name that is too similar to an existing package (`E403 … Package name too similar to existing package`). Once `praxisflow` existed, npm refused `praxis-flow` for that reason, and it refuses it to every publisher, so the script reports such a name as safe and moves on. A rerun also deprecates a name it published earlier but did not deprecate.
 
+Status: the script ran on 21 December 2026. `praxisflow@1.0.0` and `praxissflow@1.0.0` are on npm and deprecated with "This name only redirects to praxiflow. Run: npx praxiflow"; npm refused `praxis-flow` as too similar, so nobody can publish it. Run the script again only to claim a new look-alike name added to it.
+
 Run it once, by hand, as the owner (it is not part of any workflow):
 
 ```sh
@@ -82,5 +84,5 @@ If step 5 published but step 6 failed, create the release by hand with `gh relea
 | Version | Published | From |
 | --- | --- | --- |
 | 1.4.3 | npm | tag `cli-v1.4.3`, commit `a3f52c7`, not an ancestor of `main` |
-| 1.4.4 | npm `latest` (6 October 2026) | tag `cli-v1.4.4`, commit `2378596`, not an ancestor of `main`; ships the 40 removed brand-named styles |
+| 1.4.4 | npm (6 October 2026) | tag `cli-v1.4.4`, commit `2378596`, not an ancestor of `main`; ships the 40 removed brand-named styles |
 | 1.4.5 | npm `latest` (21 December 2026) | tag `cli-v1.4.5`, commit `297d65f` on `main`; the tag's workflow passed the check but npm refused `NPM_TOKEN` (`E404` on `PUT`), so it was published by hand from that commit with `npm publish --access public --ignore-scripts`. Renew the `NPM_TOKEN` secret before the next release |
