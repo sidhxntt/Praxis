@@ -38,6 +38,9 @@ describe("errors for people", () => {
     expect(formatErrorForPeople(new Error("railway requires a backend project"))).toBe(
       "railway requires a backend project\nrailway hosts the backend. Remove it from --deploy, or choose a project with a backend: --type fullstack.",
     );
+    expect(formatErrorForPeople(new Error("netlify requires a frontend project"))).toBe(
+      "netlify requires a frontend project\nnetlify hosts the frontend. Remove it from --deploy, or choose a project with a frontend: --type fullstack.",
+    );
     expect(formatErrorForPeople(new Error("self-hosted authentication requires a database"))).toContain("--database postgres or mongo");
     expect(formatErrorForPeople(new Error("cloud is required when Terraform is selected. Valid values: aws, azure, gcp")))
       .toContain("add --cloud aws, --cloud azure or --cloud gcp");
@@ -62,5 +65,8 @@ describe("did you mean", () => {
     expect(nearestValue("auth", allowedValues("capabilities"))).toBeUndefined();
     expect(nearestValue("sqlite", allowedValues("database"))).toBeUndefined();
     expect(nearestValue("mongodb", allowedValues("database"))).toBe("mongo");
+    expect(allowedValues("deploy")).toEqual(["vercel", "netlify", "railway", "render", "docker", "none"]);
+    expect(nearestValue("netlfy", allowedValues("deploy"))).toBe("netlify");
+    expect(nearestValue("netl", allowedValues("deploy"))).toBe("netlify");
   });
 });

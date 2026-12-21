@@ -59,6 +59,19 @@ describe("the plan shown before writing", () => {
     ]);
   });
 
+  it("names Netlify in the plan and in the equivalent command", () => {
+    const config = flow({
+      projectType: "frontend",
+      frontend: { framework: "astro", styling: "tailwind-shadcn", ui: { mode: "starter" } },
+      backend: undefined,
+      deployment: ["netlify", "docker"],
+    });
+    expect(describeConfig(config)).toContainEqual(["Deploy", "Netlify, Docker"]);
+    const args = configToArguments(config);
+    expect(args.join(" ")).toContain("--deploy netlify,docker");
+    expect(fromArguments(args).deployment).toEqual(["netlify", "docker"]);
+  });
+
   it("describes a Pro project with the capabilities it adds", () => {
     expect(describeConfig(pro(["realtime", "terraform"], "gcp"))).toEqual([
       ["Project", "Production backend (Pro): Go + Gin"],
