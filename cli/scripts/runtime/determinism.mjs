@@ -27,6 +27,20 @@ export const DETERMINISM_CONFIGS = {
     backend: { framework: "express", database: "postgres", auth: "self-hosted", cache: "redis" },
     deployment: ["docker", "vercel", "render"],
   },
+  // Yarn's full-stack images and CI carry the workspace lockfile checks; Bun's
+  // root package.json carries the preinstall guard.
+  "flow-fullstack-yarn": {
+    projectType: "fullstack", language: "typescript", packageManager: "yarn",
+    frontend: { framework: "vite", styling: "tailwind-shadcn", ui: { mode: "starter" } },
+    backend: { framework: "express", database: "postgres", auth: "none", cache: "none" },
+    deployment: ["docker", "render"],
+  },
+  "flow-fullstack-bun": {
+    projectType: "fullstack", language: "typescript", packageManager: "bun",
+    frontend: { framework: "next", styling: "tailwind-shadcn", ui: { mode: "starter" } },
+    backend: { framework: "express", database: "mongo", auth: "none", cache: "none" },
+    deployment: ["docker", "railway"],
+  },
   "flow-vite-hero": {
     projectType: "frontend", language: "javascript", packageManager: "pnpm",
     frontend: { framework: "vite", styling: "tailwind-shadcn", ui: { mode: "template", style: "nocturne" } },
