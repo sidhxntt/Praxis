@@ -1,0 +1,32 @@
+/**
+ * The Praxis 2.0 agent foundation as a library of pure functions: stack
+ * descriptors, the architecture record, agent files, enforcement configs,
+ * explain and the architecture checks. Commands (sync, explain, doctor
+ * --architecture) are wired on top of these elsewhere.
+ */
+export * from "./types";
+export {
+  FOLDER_NOTE_FILE,
+  isServerlessPlatform,
+  isServerStack,
+  SERVERLESS_LAYOUT_STATEMENT,
+  STACK_DESCRIPTORS,
+  stackDescriptor,
+} from "./stacks";
+export type { GeneratorDescriptor, LayerDescriptor, StackDescriptor } from "./stacks";
+export {
+  ARCHITECTURE_RECORD_FILE,
+  ARCHITECTURE_VERSION,
+  ArchitectureInputError,
+  architectureRecordJsonSchema,
+  architectureRecordSchema,
+  architectureSchemaUrl,
+  buildArchitectureRecord,
+  canonicalArchitectureRecord,
+  parseArchitectureRecord,
+  serializeArchitectureRecord,
+  verifyCommand,
+} from "./record";
+export type { ArchitectureInput } from "./record";
+export { featureForPath, layerForPath } from "./model";
+export { globSource, globToRegExp, matchesAnyGlob, matchesGlob, normalizePath } from "./glob";

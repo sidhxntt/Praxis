@@ -1,0 +1,142 @@
+/**
+ * Types of the architecture record (`praxis.architecture.json`, spec 10.1)
+ * and of the findings the architecture checks return.
+ */
+
+export const SERVER_STACKS = ["express", "django", "gin"] as const;
+export type ServerStack = (typeof SERVER_STACKS)[number];
+
+export const SERVERLESS_PLATFORMS = ["convex", "supabase"] as const;
+export type ServerlessPlatform = (typeof SERVERLESS_PLATFORMS)[number];
+
+/** A server stack or a serverless platform: the key of a stack descriptor. */
+export type BackendKind = ServerStack | ServerlessPlatform;
+
+export const NODE_PACKAGE_MANAGERS = ["npm", "pnpm", "yarn", "bun"] as const;
+export type NodePackageManager = (typeof NODE_PACKAGE_MANAGERS)[number];
+
+export type Language = "typescript" | "python" | "go";
+
+export const GENERATOR_IDS = ["resource", "endpoint", "function", "rpc", "internal", "job", "migration"] as const;
+export type GeneratorId = (typeof GENERATOR_IDS)[number];
+
+export interface ArchitectureLayer {
+  id: string;
+  /** One sentence: what the layer is for. */
+  description: string;
+  /** Globs relative to the record's `root`. A file belongs to the first layer that matches it. */
+  paths: string[];
+  /**
+   * Layers this layer may import. `"*"` allows everything; `"<layer>:public"`
+   * allows only the public files of another feature in that layer. A layer
+   * may always import its own files.
+   */
+  mayImport: string[];
+  /** Generators that write code into this layer. */
+  generators: GeneratorId[];
+}
+
+export interface ModuleRules {
+  /** The layer that holds feature modules. */
+  layer: string;
+  /** Folder that holds one folder per feature, relative to `root`. */
+  root: string;
+  /** Folder names under `root` that are not features. */
+  exclude: string[];
+  /** The file every feature must have, or null when the language has none (Go packages). */
+  publicEntry: string | null;
+  /** Files another feature may import. Empty: features never import each other's files. */
+  publicFiles: string[];
+  /** Files only the feature itself uses. */
+  internal: string[];
+  /**
+   * The call order inside a feature, as stages of file names. A file may
+   * import files of the next stage only, never an earlier stage or one
+   * further down.
+   */
+  flow: string[][];
+  /** Where data access is allowed, or null when the stack has no single seam for it. */
+  dataAccess: { allowedIn: string[]; targets: string[] } | null;
+  /** Globs, relative to a feature folder, of which at least one file must exist. */
+  tests: string[];
+}
+
+export interface EnforcementInfo {
+  /** The tool that enforces the layers. */
+  tool: string;
+  /** Exact versions of the packages that tool needs, by package name. */
+  packages: Record<string, string>;
+  /** The config file Praxis writes from the record, relative to `root`. */
+  config: string;
+  /** The command that runs the check, from the project root. */
+  command: string;
+}
+
+export interface FolderNote {
+  /** The note's path, relative to `root`. */
+  path: string;
+  layer: string;
+}
+
+export interface ArchitectureRecordBase {
+  $schema: string;
+  architectureVersion: 1;
+  praxisVersion: string;
+  language: Language;
+  packageManager: NodePackageManager;
+  /** Folder of the backend relative to the project root ("" for the root). Every other path is relative to it. */
+  root: string;
+  /** Folder of the frontend relative to the project root, or null when there is none. */
+  frontend: string | null;
+  layers: ArchitectureLayer[];
+  moduleRules: ModuleRules;
+  /** The contracts code must match, by kind (`openapi`, `database`, `migrations`, …). */
+  contracts: Record<string, string>;
+  /** `@praxis:` anchors each file must keep, by file. */
+  anchors: Record<string, string[]>;
+  /** The only files that may read the environment. */
+  envAccess: string[];
+  /** Test files: exempt from the environment rule and the layer rules. */
+  tests: string[];
+  /** Which files count as source for the layer check. */
+  sources: { include: string[]; exclude: string[] };
+  features: string[];
+  capabilities: string[];
+  commands: Record<string, string>;
+  generators: GeneratorId[];
+  folderNotes: FolderNote[];
+  enforcement: EnforcementInfo;
+}
+
+export interface ServerArchitectureRecord extends ArchitectureRecordBase {
+  architecture: "server";
+  stack: ServerStack;
+}
+
+export interface ServerlessArchitectureRecord extends ArchitectureRecordBase {
+  architecture: "serverless";
+  platform: ServerlessPlatform;
+}
+
+export type ArchitectureRecord = ServerArchitectureRecord | ServerlessArchitectureRecord;
+
+export type FindingSeverity = "error" | "warning";
+
+/** One problem an architecture check found (spec 10.3). */
+export interface Finding {
+  /** Project-root-relative path. */
+  file: string;
+  /** 1-based line, or null when the problem is the file as a whole (or its absence). */
+  line: number | null;
+  rule: string;
+  severity: FindingSeverity;
+  message: string;
+  fix: string;
+}
+
+/** Project files by project-root-relative POSIX path. */
+export type ProjectFiles = ReadonlyMap<string, string> | Readonly<Record<string, string>>;
+
+export function backendKind(record: ArchitectureRecord): BackendKind {
+  return record.architecture === "server" ? record.stack : record.platform;
+}
