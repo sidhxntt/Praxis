@@ -37,6 +37,29 @@ export interface GenerateOptions {
   praxisVersion?: string;
   /** Receives SIGINT/SIGTERM while composing. Defaults to process. */
   signals?: SignalTarget;
+  /** Hears each step as it starts and ends, for progress output. */
+  progress?: GenerateProgress;
+  /**
+   * Captures the output of the install and Git commands instead of passing
+   * the terminal through, and hands each line to progress.commandOutput. The
+   * last lines are kept on a PostGenerateError. Ignored with a custom
+   * runCommand. For the interactive terminal, where a spinner owns the line.
+   */
+  captureOutput?: boolean;
+}
+
+/**
+ * Progress of one generation. Composing starts only after the tool checks
+ * pass, so a missing tool is reported before any step has begun.
+ */
+export interface GenerateProgress {
+  composing?(): void;
+  composed?(destination: string): void;
+  /** `remaining` starts with `step` and lists every command still to run. */
+  commandStarted?(step: ProjectCommand, remaining: readonly ProjectCommand[]): void;
+  commandOutput?(line: string): void;
+  commandFinished?(step: ProjectCommand): void;
+  commandFailed?(step: ProjectCommand): void;
 }
 
 export interface ProjectCommand {
@@ -58,6 +81,8 @@ export class PostGenerateError extends Error {
     readonly failed: ProjectCommand,
     readonly remaining: ProjectCommand[],
     readonly cause: unknown,
+    /** The last lines the failed command printed, when its output was captured. */
+    readonly output: readonly string[] = [],
   ) {
     const display = (step: ProjectCommand) => [step.command, ...step.args].join(" ");
     const detail = cause instanceof Error ? cause.message : String(cause);
@@ -112,6 +137,8 @@ export async function generateProject(
     options.templatesRoot ?? path.resolve(__dirname, "../../templates");
   const modules = resolveModules(config);
   const version = options.praxisVersion ?? praxisVersion();
+  const progress = options.progress ?? {};
+  progress.composing?.();
   // The intent record, the agent files and the fingerprints of every file are
   // written inside the composer's staging folder, so they are part of the
   // same atomic rename as the project.
@@ -125,14 +152,29 @@ export async function generateProject(
     }),
     options.signals,
   );
+  progress.composed?.(destination);
 
-  const run = options.runCommand ?? runCommand;
+  const output: string[] = [];
+  const capture = options.captureOutput && !options.runCommand;
+  const run = options.runCommand
+    ?? (capture
+      ? (command: string, args: string[], directory: string) =>
+          runCapturedCommand(command, args, directory, (line) => {
+            output.push(line);
+            if (output.length > OUTPUT_TAIL_LINES) output.shift();
+            progress.commandOutput?.(line);
+          })
+      : runCommand);
   for (const [index, step] of steps.entries()) {
+    output.length = 0;
+    progress.commandStarted?.(step, steps.slice(index));
     try {
       await run(step.command, step.args, destination);
     } catch (error) {
-      throw new PostGenerateError(destination, step, steps.slice(index + 1), error);
+      progress.commandFailed?.(step);
+      throw new PostGenerateError(destination, step, steps.slice(index + 1), error, [...output]);
     }
+    progress.commandFinished?.(step);
   }
   return destination;
 }
@@ -234,9 +276,22 @@ function assertToolsAvailable(
   const lines = missing.map((step) =>
     `  - ${step.command} ${step.purpose} (${TOOL_HINTS[step.command] ?? "install it and add it to PATH"}); or pass ${step.skipFlag}`,
   );
-  throw new Error(
+  throw new MissingToolsError(
     `Nothing was generated because required tools are missing from PATH:\n${lines.join("\n")}`,
+    missing,
   );
+}
+
+/** A tool Praxis would run after composing is not on PATH; nothing was written. */
+export class MissingToolsError extends Error {
+  constructor(message: string, readonly missing: readonly ProjectCommand[]) {
+    super(message);
+    this.name = "MissingToolsError";
+  }
+  /** The flags that skip the steps needing the missing tools. */
+  get skipFlags(): string[] {
+    return [...new Set(this.missing.map((step) => step.skipFlag))];
+  }
 }
 
 export function installCommand(config: PraxisConfig): ProjectCommand {
@@ -260,6 +315,61 @@ function packageManagerInstall(packageManager: PackageManager): {
 
 function quoteIfNeeded(value: string): string {
   return /^[\w./-]+$/.test(value) ? value : JSON.stringify(value);
+}
+
+/** How many lines of a captured command's output a PostGenerateError keeps. */
+export const OUTPUT_TAIL_LINES = 40;
+
+/** Removes colour and cursor codes a tool may print even into a pipe. */
+export function stripControlCodes(text: string): string {
+  // eslint-disable-next-line no-control-regex
+  return text.replace(/\u001b\[[0-9;?]*[ -/]*[@-~]/g, "").replace(/\u001b\][^\u0007]*\u0007/g, "");
+}
+
+/**
+ * Runs a command with its output piped instead of shown, handing each
+ * non-empty line (carriage-return progress included) to onLine. Stdin is
+ * closed, so a tool that would ask a question fails instead of waiting for an
+ * answer nobody sees; Corepack downloads without asking, as for the version
+ * check.
+ */
+export function runCapturedCommand(
+  command: string,
+  args: string[],
+  cwd: string,
+  onLine: (line: string) => void,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, {
+      cwd,
+      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, COREPACK_ENABLE_DOWNLOAD_PROMPT: "0" },
+    });
+    const read = (stream: NodeJS.ReadableStream) => {
+      let partial = "";
+      const emit = (line: string) => {
+        const clean = stripControlCodes(line).trimEnd();
+        if (clean.trim()) onLine(clean);
+      };
+      stream.setEncoding("utf8");
+      stream.on("data", (chunk: string) => {
+        const lines = (partial + chunk).split(/\r\n|\n|\r/);
+        partial = lines.pop() ?? "";
+        lines.forEach(emit);
+      });
+      stream.on("end", () => {
+        emit(partial);
+        partial = "";
+      });
+    };
+    read(child.stdout!);
+    read(child.stderr!);
+    child.once("error", reject);
+    child.once("close", (code, signal) => {
+      if (code === 0) resolve();
+      else reject(new Error(signal ? `${command} was stopped by ${signal}` : `${command} exited with code ${code}`));
+    });
+  });
 }
 
 function runCommand(command: string, args: string[], cwd: string): Promise<void> {
