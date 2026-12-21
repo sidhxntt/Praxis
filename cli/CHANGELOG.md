@@ -2,12 +2,6 @@
 
 User-visible changes to the `praxiflow` package. Pull request numbers refer to [github.com/sidhxntt/Praxis](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr). [`docs/edge-case-status.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/edge-case-status.md) maps each fix to the edge-case finding (F1 to F30) it closes.
 
-## Unreleased
-
-### Added
-
-- Netlify as a deployment target: `--deploy netlify` (alone or with other targets), the builder, `praxiflow options`, the JSON Schema, `propose`, the MCP server and `praxiflow add deployment.netlify`. It writes `netlify.toml` at the repository root for Next.js (publish `.next`, with Netlify's OpenNext adapter `@netlify/plugin-nextjs` declared, since Netlify adds it by itself only to sites created in its UI), Vite and Vue (`dist`, single-page fallback), Astro (`dist`) and Angular (`dist/app/browser`, single-page fallback), with `NODE_VERSION` 24. Netlify's own install runs from the lockfile (`PNPM_FLAGS`, `YARN_FLAGS`, `BUN_FLAGS` set to `--frozen-lockfile`; for npm a no-op install followed by `npm ci`), `NPM_VERSION` and `BUN_VERSION` pin npm and Bun, and a full-stack project sets `base = "frontend"`, so Netlify installs the workspace from the root lockfile and builds only the frontend. Like Vercel, Netlify needs a frontend: backend-only projects are refused.
-
 ## 1.4.5
 
 1.4.4 was published from commits that never reached `main`. 1.4.5 is the first release cut from `main`, so it also carries the earlier `main` work that 1.4.4 lacked.
@@ -46,6 +40,7 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 
 ### Added
 
+- Netlify as a deployment target: `--deploy netlify` (alone or with other targets), the builder, `praxiflow options`, the JSON Schema, `propose`, the MCP server and `praxiflow add deployment.netlify`. It writes `netlify.toml` at the repository root for Next.js (publish `.next`, with Netlify's OpenNext adapter `@netlify/plugin-nextjs` declared, since Netlify adds it by itself only to sites created in its UI), Vite and Vue (`dist`, single-page fallback), Astro (`dist`) and Angular (`dist/app/browser`, single-page fallback), with `NODE_VERSION` 24. Netlify's own install runs from the lockfile (`PNPM_FLAGS`, `YARN_FLAGS`, `BUN_FLAGS` set to `--frozen-lockfile`; for npm a no-op install followed by `npm ci`), `NPM_VERSION` and `BUN_VERSION` pin npm and Bun, and a full-stack project sets `base = "frontend"`, so Netlify installs the workspace from the root lockfile and builds only the frontend. Like Vercel, Netlify needs a frontend: backend-only projects are refused.
 - **Agent files in every project.** `AGENTS.md` (commands for the chosen package manager, the rules CI enforces, the `@praxis:` anchors, the extension rules for the stack, and "Changing the foundation" with the pinned `npx praxiflow@<version>` commands and the modules this project can add), `ARCHITECTURE.md` and a one-line `CLAUDE.md` (#102, #110).
 - **Package manager pin.** The install root's `package.json` sets `packageManager` to an exact release (the installed tool's, or a default) and `engines.<manager>` to its major; npm projects get `.npmrc` with `engine-strict=true`, so npm, pnpm and Yarn 1 refuse to install with another major. Dockerfiles and CI use the same release, and `praxis.config.json` records it as `packageManagerVersion` (#120). Bun reads neither field, so a Bun project's root `package.json` gets a `preinstall` script that fails `bun install` with another Bun major than `engines.bun` (#121).
 - **Provenance.** `praxis.config.json` records `$schema`, the `praxisVersion` that wrote it and the resolved `modules`. A version mismatch prints `npx praxiflow@<version>` for an identical result (#92, #102).
