@@ -35,7 +35,10 @@ describe("runtime verification targets", () => {
   const templates = path.resolve("templates");
 
   it("cover every Flow module at least once", async () => {
-    const flowModuleIds = (await readdir(templates)).filter((id) => !id.startsWith("ui.") && !id.startsWith("pro."));
+    // server.* are the 2.0 stack modules; the resolver does not select them yet, so no
+    // Flow target can cover them. They join the targets when the resolver switches over.
+    const flowModuleIds = (await readdir(templates))
+      .filter((id) => !id.startsWith("ui.") && !id.startsWith("pro.") && !id.startsWith("server."));
     const covered = new Set((ALL_TARGETS as Target[]).filter((target) => target.kind === "flow").flatMap((target) => flowModules(target.config)));
     expect(flowModuleIds.filter((id) => !covered.has(id))).toEqual([]);
   });
