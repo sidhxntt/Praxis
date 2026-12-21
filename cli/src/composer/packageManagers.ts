@@ -294,6 +294,50 @@ export function dockerPackageManagerSetup(config: LegacyPraxisConfig): string {
 }
 
 /**
+ * Dockerfile lines that stop a Yarn full-stack image build when a dependency
+ * of the workspace it ships has no entry in yarn.lock. Yarn 1's
+ * `--frozen-lockfile` compares only the root package.json with yarn.lock (a
+ * Yarn 1 defect), so without this a dependency added to `<workspace>/package.json`
+ * alone would install at whatever release the registry serves. Yarn 1 keys
+ * every lockfile entry by the `name@range` a package.json asks for, so a
+ * missing key is a dependency the lockfile does not pin. `yarn check
+ * --integrity` (what CI runs) cannot be used here: the image installs one
+ * workspace, and that check compares the whole workspace's tree.
+ * Without yarn.lock the check passes, and the next step reports the missing
+ * lockfile.
+ */
+export function yarnWorkspaceLockCheck(workspace: "backend" | "frontend"): string {
+  const script = [
+    "const fs = require(\"fs\");",
+    "if (!fs.existsSync(\"yarn.lock\")) process.exit(0);",
+    "const locked = new Set();",
+    "for (const line of fs.readFileSync(\"yarn.lock\", \"utf8\").split(\"\\n\").map((text) => text.trimEnd())) {",
+    "  if (!line.endsWith(\":\") || line.startsWith(\" \") || line.startsWith(\"#\")) continue;",
+    "  for (const key of line.slice(0, -1).split(\", \")) locked.add(key.replace(/^\"|\"$/g, \"\"));",
+    "}",
+    `const manifest = JSON.parse(fs.readFileSync("${workspace}/package.json", "utf8"));`,
+    "const missing = [];",
+    "for (const field of [\"dependencies\", \"devDependencies\", \"optionalDependencies\"]) {",
+    "  for (const [name, range] of Object.entries(manifest[field] || {})) {",
+    "    if (!range.startsWith(\"link:\") && !locked.has(name + \"@\" + range)) missing.push(name + \"@\" + range);",
+    "  }",
+    "}",
+    "if (missing.length > 0) {",
+    `  console.error("yarn.lock has no entry for " + missing.join(", ") + " from ${workspace}/package.json. Run yarn install at the repository root and commit yarn.lock.");`,
+    "  process.exit(1);",
+    "}",
+  ];
+  return [
+    "# Yarn 1's frozen install compares only the root package.json with yarn.lock",
+    `# (a Yarn 1 defect). Stop when one of the ${workspace}'s dependencies has no`,
+    "# yarn.lock entry, instead of installing it at whatever release is newest.",
+    "RUN node -e ' \\",
+    ...script.map((line) => `  ${line} \\`),
+    "  '",
+  ].join("\n");
+}
+
+/**
  * The prefix that runs a backend package script, so that `<prefix> build`
  * builds the backend. In a full-stack workspace it is filtered to the
  * backend workspace and runs from the repository root; in a backend-only
@@ -355,6 +399,15 @@ export function dependencyNotes(config: LegacyPraxisConfig, policy: InstallPolic
     "",
     pinNote(config),
   ];
+  if (packageManager === "yarn" && config.projectType === "fullstack") {
+    const images = config.deployment.includes("docker")
+      ? ", and each Docker image checks that `yarn.lock` has an entry for every dependency of the workspace it ships"
+      : "";
+    lines.push(
+      "",
+      `Yarn 1's \`--frozen-lockfile\` compares only the root \`package.json\` with \`yarn.lock\`: a dependency added to \`frontend/package.json\` or \`backend/package.json\` without updating \`yarn.lock\` installs at whatever release is newest. CI therefore also runs \`yarn check --integrity\`, which fails when \`yarn.lock\` does not match every workspace${images}. Run \`yarn install\` at the repository root after changing a workspace's dependencies, and commit \`yarn.lock\`.`,
+    );
+  }
   const overrides = Object.keys(policy.overrides);
   if (overrides.length > 0) {
     const where = packageManager === "pnpm"

@@ -42,6 +42,7 @@ import {
   workspaceInstallFiles,
   writeInstallPolicy,
   writePackageManagerPin,
+  yarnWorkspaceLockCheck,
 } from "./packageManagers";
 
 export interface ComposeOptions {
@@ -527,7 +528,10 @@ function packageManagerTokens(config: PraxisConfig): Record<string, string> {
  * and then install only the target, so they get both manifests. Yarn 1 has no
  * filtered install and installs every workspace whose package.json is present,
  * so it gets only the target's: the image then holds that workspace's
- * dependencies (and the root's) instead of the whole workspace's.
+ * dependencies (and the root's) instead of the whole workspace's. Yarn's
+ * frozen install does not compare a workspace's package.json with yarn.lock,
+ * so the Yarn lines also check that every dependency of the target has a
+ * lockfile entry.
  */
 function workspaceManifests(packageManager: PackageManager, target: "backend" | "frontend"): string {
   if (packageManager === "yarn") {
@@ -536,6 +540,7 @@ function workspaceManifests(packageManager: PackageManager, target: "backend" | 
       `# package.json is present. Only the ${target}'s is copied, so the image holds`,
       `# the ${target}'s dependencies alone; the install still reads the committed lockfile.`,
       `COPY ${target}/package.json ./${target}/`,
+      yarnWorkspaceLockCheck(target),
     ].join("\n");
   }
   return [
