@@ -1,0 +1,10 @@
+# Real environment files: .env.development.local (local stack) and
+# .env.production.local (the source for `supabase secrets set`). Only
+# .env.example is committed.
+.env
+.env.*.local
+functions/.env
+
+# Supabase CLI state
+.temp/
+.branches/

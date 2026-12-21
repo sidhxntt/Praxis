@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "rateLimits": {
+    "health": { "windowSeconds": 60, "limit": 120 }
+  },
+  "idempotency": { "ttlSeconds": 86400 },
+  "requestBody": { "maxBytes": 65536 }
+}
