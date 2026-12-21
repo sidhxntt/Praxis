@@ -439,6 +439,7 @@ export function dependencyNotes(config: LegacyPraxisConfig, policy: InstallPolic
       `Yarn 1's \`--frozen-lockfile\` compares only the root \`package.json\` with \`yarn.lock\`: a dependency added to \`frontend/package.json\` or \`backend/package.json\` without updating \`yarn.lock\` installs at whatever release is newest. CI therefore also runs \`yarn check --integrity\`, which fails when \`yarn.lock\` does not match every workspace${images}. Run \`yarn install\` at the repository root after changing a workspace's dependencies, and commit \`yarn.lock\`.`,
     );
   }
+  if (config.deployment.includes("netlify")) lines.push("", netlifyNote(config));
   const overrides = Object.keys(policy.overrides);
   if (overrides.length > 0) {
     const where = packageManager === "pnpm"
@@ -463,6 +464,29 @@ export function dependencyNotes(config: LegacyPraxisConfig, policy: InstallPolic
     lines.push("", "Dependabot's `bun` ecosystem reads the text `bun.lock` that Bun 1.2 and later write. It cannot update the older binary `bun.lockb`; if your project has one, run `bun install --save-text-lockfile` once and commit `bun.lock` instead.");
   }
   return `${lines.join("\n")}\n`;
+}
+
+/**
+ * The README paragraph on how Netlify installs this project. Netlify runs its
+ * own install before the build command and has no setting to skip it, so
+ * netlify.toml makes that install frozen (pnpm, Yarn, Bun) or a no-op that
+ * the build command follows with `npm ci` (npm).
+ */
+function netlifyNote(config: LegacyPraxisConfig): string {
+  const where = config.projectType === "fullstack"
+    ? "`netlify.toml` at the repository root sets the base directory to `frontend/`, where Netlify installs and builds; from there the install covers the whole workspace and reads the root lockfile, and only the frontend is built."
+    : "`netlify.toml` at the repository root builds the site.";
+  const version = packageManagerVersion(config);
+  switch (config.packageManager) {
+    case "npm":
+      return `${where} Netlify runs its own \`npm install\` before the build command and has no setting to skip it, so \`NPM_FLAGS = "--dry-run"\` makes that install write nothing and the build command starts with \`npm ci\`. \`NPM_VERSION\` makes Netlify install npm ${version}.`;
+    case "pnpm":
+      return `${where} Netlify runs \`pnpm install\` itself before the build command; \`PNPM_FLAGS = "--frozen-lockfile"\` makes it install from \`pnpm-lock.yaml\` without changing it. Netlify enables Corepack, which runs the pnpm release \`packageManager\` names.`;
+    case "yarn":
+      return `${where} Netlify runs \`yarn install\` itself before the build command; \`YARN_FLAGS = "--frozen-lockfile --no-ignore-optional"\` makes it install from \`yarn.lock\` without changing it. Netlify documents \`--ignore-optional\` among its default Yarn flags, which leaves out the native binaries the build tools load, and Yarn 1 does not let a later \`--no-ignore-optional\` undo it, so the build command starts with \`yarn install --frozen-lockfile --check-files\`, which adds any file \`yarn.lock\` pins that is missing. Netlify enables Corepack, which runs the Yarn release \`packageManager\` names.`;
+    case "bun":
+      return `${where} Netlify runs \`bun install\` itself before the build command; \`BUN_FLAGS = "--frozen-lockfile"\` makes it install from \`bun.lock\` without changing it, and \`BUN_VERSION\` makes Netlify install Bun ${version}.`;
+  }
 }
 
 /** The README paragraph on the `packageManager` pin and what enforces it. */

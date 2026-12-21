@@ -120,7 +120,7 @@ export const RUNTIME_TARGETS = [
   fullstack("next", "typescript", { database: "postgres", auth: "self-hosted", cache: "redis" },
     { deployment: ["vercel", "render"] }),
   fullstack("vite", "javascript", { database: "mongo", auth: "self-hosted", cache: "none" },
-    { tier: "extended", group: "flow-fullstack-more" }),
+    { tier: "extended", group: "flow-fullstack-more", deployment: ["netlify"] }),
   fullstack("vue", "typescript", { database: "postgres", auth: "none", cache: "memcached" },
     { tier: "extended", group: "flow-fullstack-more" }),
   fullstack("astro", "typescript", none, { tier: "extended", group: "flow-fullstack-more" }),

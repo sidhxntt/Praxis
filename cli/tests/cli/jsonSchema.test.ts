@@ -68,7 +68,7 @@ describe("praxis.config.json JSON Schema", () => {
           for (const ui of projectType === "backend" ? [undefined] : [{ mode: "starter" }, { mode: "template", style: "quanta" }]) {
             for (const database of projectType === "frontend" ? [undefined] : ["postgres", "mongo", "none"]) {
               for (const auth of projectType === "frontend" ? [undefined] : ["self-hosted", "clerk", "supabase", "none"]) {
-                for (const deployment of subsets(["vercel", "railway", "render", "docker"])) {
+                for (const deployment of subsets(["vercel", "netlify", "railway", "render", "docker"])) {
                   const config: Record<string, unknown> = {
                     schemaVersion: 3,
                     name: "app",
@@ -114,6 +114,19 @@ describe("praxis.config.json JSON Schema", () => {
     expect(disagreements).toEqual([]);
     expect(samples.some((config) => praxisAccepts(config))).toBe(true);
     expect(samples.some((config) => !praxisAccepts(config))).toBe(true);
+  });
+
+  it("offers Netlify as a deployment target for projects with a frontend only", () => {
+    const schema = buildConfigSchema() as { properties: { deployment: { items: { enum: string[] } } } };
+    expect(schema.properties.deployment.items.enum).toEqual(["vercel", "netlify", "railway", "render", "docker"]);
+    const frontend = { schemaVersion: 3, name: "app", projectType: "frontend", language: "typescript", frontend: { framework: "astro", styling: "tailwind-shadcn" }, packageManager: "npm" };
+    const backend = { schemaVersion: 3, name: "app", projectType: "backend", language: "typescript", backend: { framework: "express", database: "none", auth: "none", cache: "none" }, packageManager: "npm" };
+    for (const deployment of [["netlify"], ["docker", "netlify"], ["vercel", "netlify"]]) {
+      expect(validateSchema({ ...frontend, deployment }), deployment.join()).toBe(true);
+      expect(praxisAccepts({ ...frontend, deployment }), deployment.join()).toBe(true);
+      expect(validateSchema({ ...backend, deployment }), deployment.join()).toBe(false);
+      expect(praxisAccepts({ ...backend, deployment }), deployment.join()).toBe(false);
+    }
   });
 
   it.each([

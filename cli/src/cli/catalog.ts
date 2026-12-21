@@ -252,6 +252,7 @@ export const QUESTIONS: readonly Question[] = [
     values: [
       ...values(DEPLOYMENT_TARGETS, {
         vercel: ["Vercel", "Hosts the frontend. Needs a frontend."],
+        netlify: ["Netlify", "Hosts the frontend. Needs a frontend."],
         railway: ["Railway", "Hosts the API. Needs a backend."],
         render: ["Render", "Hosts the API. Needs a backend."],
         docker: ["Docker", "Dockerfiles and a Compose file for any host."],
@@ -323,7 +324,7 @@ export const RULES: readonly string[] = [
   "Angular requires TypeScript.",
   "Landing-page heroes (--ui <style>) require next or vite.",
   "Self-hosted authentication requires a database.",
-  "Vercel requires a frontend (fullstack or frontend).",
+  "Vercel and Netlify require a frontend (fullstack or frontend).",
   "Railway and Render require a backend (fullstack or backend).",
   "Terraform requires --cloud aws, azure or gcp; --cloud is only allowed with Terraform.",
   "Some capabilities add others: see each capability's description. The added ones are written to pro.resolvedCapabilities.",
@@ -418,7 +419,7 @@ export const CONSTRAINTS = {
   /** Auth providers that require a database other than "none". */
   authRequiresDatabase: ["self-hosted"],
   /** Deployment targets and the part of the project each one needs. */
-  deployRequires: { vercel: "frontend", railway: "backend", render: "backend" },
+  deployRequires: { vercel: "frontend", netlify: "frontend", railway: "backend", render: "backend" },
   /** The capability that requires --cloud; --cloud is rejected without it. */
   cloudRequiredBy: "terraform",
   /** Capabilities each capability adds directly; the closure applies them recursively. */

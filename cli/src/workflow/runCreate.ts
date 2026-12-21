@@ -703,7 +703,10 @@ async function selectCapabilities(
 
 async function selectDeployments(projectType: ProjectType): Promise<DeploymentTarget[]> {
   const options: Array<{ value: DeploymentTarget; label: string }> = [];
-  if (projectType !== "backend") options.push({ value: "vercel", label: "Vercel" });
+  if (projectType !== "backend") {
+    options.push({ value: "vercel", label: "Vercel" });
+    options.push({ value: "netlify", label: "Netlify" });
+  }
   if (projectType !== "frontend") {
     options.push({ value: "railway", label: "Railway" });
     options.push({ value: "render", label: "Render" });

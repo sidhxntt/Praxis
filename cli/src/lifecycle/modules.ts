@@ -11,6 +11,7 @@ import {
   AuthProvider,
   CacheProvider,
   Database,
+  DEPLOYMENT_TARGETS,
   DeploymentTarget,
   LegacyPraxisConfig,
   PraxisConfig,
@@ -22,7 +23,7 @@ import { isUiStyleId, supportsUiTemplates, UI_STYLE_IDS, UiStyleId } from "../ui
 const DATABASES: Database[] = ["postgres", "mongo"];
 const AUTHS: AuthProvider[] = ["self-hosted", "clerk", "supabase"];
 const CACHES: CacheProvider[] = ["redis", "memcached"];
-const DEPLOYMENTS: DeploymentTarget[] = ["vercel", "railway", "render", "docker"];
+const DEPLOYMENTS: readonly DeploymentTarget[] = DEPLOYMENT_TARGETS;
 
 /** Module ids `praxiflow add` accepts for a project of this kind. */
 export function addableModules(config: PraxisConfig): string[] {

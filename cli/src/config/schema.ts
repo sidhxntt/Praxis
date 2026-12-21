@@ -28,7 +28,7 @@ export const BACKEND_FRAMEWORKS = ["express"] as const;
 export const DATABASES = ["postgres", "mongo", "none"] as const;
 export const AUTH_PROVIDERS = ["self-hosted", "clerk", "supabase", "none"] as const;
 export const CACHE_PROVIDERS = ["redis", "memcached", "none"] as const;
-export const DEPLOYMENT_TARGETS = ["vercel", "railway", "render", "docker"] as const;
+export const DEPLOYMENT_TARGETS = ["vercel", "netlify", "railway", "render", "docker"] as const;
 export const PACKAGE_MANAGERS = ["npm", "pnpm", "yarn", "bun"] as const;
 
 export type ProjectType = (typeof PROJECT_TYPES)[number];
@@ -150,8 +150,8 @@ export function quickConfig(name: string): LegacyPraxisConfig {
       auth: "self-hosted",
       cache: "none",
     },
-    // Deployment files are opt-in: quick mode must not write Vercel, Railway
-    // or Docker configuration nobody asked for.
+    // Deployment files are opt-in: quick mode must not write Vercel, Netlify,
+    // Railway or Docker configuration nobody asked for.
     deployment: [],
     packageManager: "npm",
     installDependencies: true,

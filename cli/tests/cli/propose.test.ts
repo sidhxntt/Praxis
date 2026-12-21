@@ -103,6 +103,15 @@ describe("proposeConfig", () => {
     const { config, notes } = proposeConfig("a REST API deployed on vercel");
     expect(config).toMatchObject({ projectType: "backend", deployment: [] });
     expect(notes.join(" ")).toContain("Vercel hosts frontends");
+    const api = proposeConfig("a REST API deployed on netlify");
+    expect(api.config).toMatchObject({ projectType: "backend", deployment: [] });
+    expect(api.notes.join(" ")).toContain("Netlify hosts frontends");
+  });
+
+  it("deploys a site with a frontend to Netlify when Netlify is named", () => {
+    const { config } = proposeConfig("a portfolio site for my photography, hosted on netlify with docker");
+    expect(config.projectType).not.toBe("backend");
+    expect(config.deployment).toEqual(["netlify", "docker"]);
   });
 
   it("uses the given name", () => {

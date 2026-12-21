@@ -433,7 +433,7 @@ describe("agent files content", () => {
     expect(quick).not.toContain("auth.clerk");
     const hero = ids("vite hero fullstack with docker (bun)");
     expect(hero.filter((id) => /^(cache|auth|database|ui)\./.test(id))).toEqual([]);
-    expect(hero.filter((id) => id.startsWith("deployment."))).toEqual(["deployment.railway"]);
+    expect(hero.filter((id) => id.startsWith("deployment."))).toEqual(["deployment.netlify", "deployment.railway"]);
     const go = ids("go with jwt and kubernetes");
     expect(go).toContain("pro.capability.sentry");
     expect(go).not.toContain("pro.kubernetes");

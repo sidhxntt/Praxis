@@ -249,12 +249,13 @@
       "items": {
         "enum": [
           "vercel",
+          "netlify",
           "railway",
           "render",
           "docker"
         ]
       },
-      "description": "Deployment targets. Flag: --deploy. vercel: Hosts the frontend. Needs a frontend. railway: Hosts the API. Needs a backend. render: Hosts the API. Needs a backend. docker: Dockerfiles and a Compose file for any host. An empty list writes no deployment files."
+      "description": "Deployment targets. Flag: --deploy. vercel: Hosts the frontend. Needs a frontend. netlify: Hosts the frontend. Needs a frontend. railway: Hosts the API. Needs a backend. render: Hosts the API. Needs a backend. docker: Dockerfiles and a Compose file for any host. An empty list writes no deployment files."
     },
     "packageManager": {
       "enum": [
@@ -544,7 +545,10 @@
           "deployment": {
             "items": {
               "not": {
-                "const": "vercel"
+                "enum": [
+                  "vercel",
+                  "netlify"
+                ]
               }
             }
           }

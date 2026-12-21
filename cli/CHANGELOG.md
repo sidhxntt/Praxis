@@ -2,6 +2,12 @@
 
 User-visible changes to the `praxiflow` package. Pull request numbers refer to [github.com/sidhxntt/Praxis](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr). [`docs/edge-case-status.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/edge-case-status.md) maps each fix to the edge-case finding (F1 to F30) it closes.
 
+## Unreleased
+
+### Added
+
+- Netlify as a deployment target: `--deploy netlify` (alone or with other targets), the builder, `praxiflow options`, the JSON Schema, `propose`, the MCP server and `praxiflow add deployment.netlify`. It writes `netlify.toml` at the repository root for Next.js (publish `.next`, with Netlify's OpenNext adapter `@netlify/plugin-nextjs` declared, since Netlify adds it by itself only to sites created in its UI), Vite and Vue (`dist`, single-page fallback), Astro (`dist`) and Angular (`dist/app/browser`, single-page fallback), with `NODE_VERSION` 24. Netlify's own install runs from the lockfile (`PNPM_FLAGS`, `YARN_FLAGS`, `BUN_FLAGS` set to `--frozen-lockfile`; for npm a no-op install followed by `npm ci`), `NPM_VERSION` and `BUN_VERSION` pin npm and Bun, and a full-stack project sets `base = "frontend"`, so Netlify installs the workspace from the root lockfile and builds only the frontend. Like Vercel, Netlify needs a frontend: backend-only projects are refused.
+
 ## 1.4.5
 
 1.4.4 was published from commits that never reached `main`. 1.4.5 is the first release cut from `main`, so it also carries the earlier `main` work that 1.4.4 lacked.
