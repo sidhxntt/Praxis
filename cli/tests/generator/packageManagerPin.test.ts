@@ -6,11 +6,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { applyAnswers } from "../../src/cli/answers";
 import {
   backendScriptRunner,
+  BUN_VERSION_GUARD,
   DEFAULT_PACKAGE_MANAGER_VERSIONS,
   installFrozen,
   lockfileName,
   usableToolVersion,
   workspaceInstallFiles,
+  writePackageManagerPin,
 } from "../../src/composer/packageManagers";
 import {
   LegacyPraxisConfig,
@@ -293,6 +295,83 @@ describe("Railway builds from the root that holds the lockfile", () => {
     // bun run --filter does not pass SIGTERM on to the server; --cwd does.
     expect(fullstack("bun")).toBe("bun run --cwd backend");
     expect(backendScriptRunner(configFor({ projectType: "backend", packageManager: "bun" }))).toBe("bun run");
+  });
+});
+
+/** Runs a package.json script line as a lifecycle script runs it, with the given user agent. */
+function runScript(command: string, cwd: string, userAgent: string | undefined) {
+  const env = { ...process.env };
+  delete env.npm_config_user_agent;
+  if (userAgent !== undefined) env.npm_config_user_agent = userAgent;
+  return spawnSync("sh", ["-c", command], { cwd, env, encoding: "utf8" });
+}
+
+describe("Bun refuses another major locally (root preinstall)", () => {
+  it.each(cases)("writes the guard for $packageManager only, at the $projectType install root", async ({ packageManager, projectType }) => {
+    const output = await generate({ projectType, packageManager });
+    const root = await json(path.join(output, "package.json"));
+    const scripts = root.scripts as Record<string, string>;
+    if (packageManager === "bun") {
+      expect(scripts.preinstall).toBe(BUN_VERSION_GUARD);
+      // It leads the scripts, so a reader sees it first.
+      expect(Object.keys(scripts)[0]).toBe("preinstall");
+      const readme = await readFile(path.join(output, "README.md"), "utf8");
+      expect(readme).toContain("`preinstall` script");
+      expect(readme).not.toContain("nothing stops another release locally");
+    } else {
+      expect(scripts.preinstall).toBeUndefined();
+    }
+    if (projectType === "fullstack") {
+      for (const workspace of ["frontend", "backend"]) {
+        const member = await json(path.join(output, workspace, "package.json"));
+        expect((member.scripts as Record<string, string>).preinstall, workspace).toBeUndefined();
+      }
+    }
+  });
+
+  it.each(["fullstack", "backend", "frontend"] as const)("passes the pinned major and refuses another Bun major with a clear message (%s)", async (projectType) => {
+    const output = await generate({ projectType, packageManager: "bun" });
+    const guard = ((await json(path.join(output, "package.json"))).scripts as Record<string, string>).preinstall;
+    // INSTALLED.bun is 1.2.23, so engines.bun is 1.x.
+    for (const agent of ["bun/1.2.23 npm/? node/v24.3.0 linux x64", "bun/1.3.14 npm/? node/v24.3.0 darwin arm64"]) {
+      const result = runScript(guard, output, agent);
+      expect(result.status, `${agent}: ${result.stderr}`).toBe(0);
+      expect(result.stderr).toBe("");
+    }
+    const refused = runScript(guard, output, "bun/2.0.1 npm/? node/v24.3.0 linux x64");
+    expect(refused.status).toBe(1);
+    expect(refused.stderr.trim()).toBe(
+      "This project pins bun@1.2.23 and installs only with Bun 1.x (engines.bun in package.json), not Bun 2.0.1. Install the pinned release: https://bun.sh/docs/installation",
+    );
+    expect(runScript(guard, output, "bun/0.8.1 npm/? node/v20.0.0 linux x64").status).toBe(1);
+    // Only Bun is checked: another package manager, or none, passes.
+    expect(runScript(guard, output, "npm/11.17.0 node/v24.3.0 linux x64 workspaces/false").status).toBe(0);
+    expect(runScript(guard, output, undefined).status).toBe(0);
+  });
+
+  it("follows the pin when engines.bun is raised", async () => {
+    const output = await generate({ projectType: "backend", packageManager: "bun" });
+    const packagePath = path.join(output, "package.json");
+    const packageJson = await json(packagePath);
+    packageJson.engines = { bun: "2.x" };
+    await writeFile(packagePath, JSON.stringify(packageJson));
+    const guard = (packageJson.scripts as Record<string, string>).preinstall;
+    expect(runScript(guard, output, "bun/2.0.1 npm/? node/v24.3.0 linux x64").status).toBe(0);
+    expect(runScript(guard, output, "bun/1.3.14 npm/? node/v24.3.0 linux x64").status).toBe(1);
+  });
+
+  it("refuses to overwrite a preinstall script the project already has", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "praxis-pin-"));
+    roots.push(root);
+    await writeFile(path.join(root, "package.json"), JSON.stringify({ name: "x", scripts: { preinstall: "echo hi" } }));
+    await expect(writePackageManagerPin(root, configFor({ projectType: "backend", packageManager: "bun" })))
+      .rejects.toThrow(/already has a "preinstall" script/);
+  });
+
+  it("keeps the guard free of characters a shell or the Bun shell would expand", () => {
+    expect(BUN_VERSION_GUARD).toMatch(/^node -e ".*"$/);
+    const body = BUN_VERSION_GUARD.slice('node -e "'.length, -1);
+    expect(body).not.toMatch(/["$`\\]/);
   });
 });
 

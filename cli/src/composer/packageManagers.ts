@@ -227,6 +227,30 @@ function majorOf(version: string): number {
 }
 
 /**
+ * The root `preinstall` script of a Bun project. Bun reads neither
+ * `packageManager` nor `engines`, but it runs the root package's lifecycle
+ * scripts on `bun install` and names itself in npm_config_user_agent
+ * ("bun/1.3.14 ..."). The script fails the install when that Bun's major is not
+ * the one `engines.bun` accepts. It reads both fields from package.json, so it
+ * follows the pin when the pin is raised. Another package manager running it
+ * passes: only Bun is checked. `node` is on PATH in every Bun lifecycle script
+ * (Bun links itself as `node` when Node.js is missing). Bun runs the script
+ * after it has resolved and linked the dependencies, so a plain `bun install`
+ * with another Bun may already have rewritten bun.lock when it fails; with
+ * --frozen-lockfile it cannot.
+ */
+export const BUN_VERSION_GUARD = [
+  "node -e \"",
+  "const p=require('./package.json');",
+  "const want=String(p.engines&&p.engines.bun||'').split('.')[0];",
+  "const agent=String(process.env.npm_config_user_agent||'').split(' ')[0];",
+  "if(want&&agent.startsWith('bun/')&&agent.slice(4).split('.')[0]!==want){",
+  "console.error('This project pins '+p.packageManager+' and installs only with Bun '+p.engines.bun+' (engines.bun in package.json), not Bun '+agent.slice(4)+'. Install the pinned release: https://bun.sh/docs/installation');",
+  "process.exit(1)}",
+  "\"",
+].join("");
+
+/**
  * Pins the package manager at the install root: `packageManager` (read by
  * Corepack, pnpm, Railpack and Vercel), `engines.<manager>` (refuses another
  * major), and for npm an `.npmrc` with engine-strict, without which npm only
@@ -254,6 +278,13 @@ export async function writePackageManagerPin(root: string, config: PraxisConfig)
   engines[config.packageManager] = packageManagerEngines(config);
   packageJson.packageManager = packageManagerSpec(config);
   packageJson.engines = engines;
+  if (config.packageManager === "bun") {
+    const scripts = isRecord(packageJson.scripts) ? packageJson.scripts : {};
+    if (scripts.preinstall !== undefined) {
+      throw new Error('package.json already has a "preinstall" script; Praxis writes it for Bun projects to refuse another Bun major');
+    }
+    packageJson.scripts = { preinstall: BUN_VERSION_GUARD, ...scripts };
+  }
   await writeFile(packagePath, `${JSON.stringify(packageJson, null, 2)}\n`);
 
   if (config.packageManager === "npm") {
@@ -447,7 +478,7 @@ function pinNote(config: LegacyPraxisConfig): string {
     case "yarn":
       return `${lead} Run \`corepack enable\` to get exactly that release. Without Corepack, a global Yarn 1 of another 1.x release still installs, and Yarn 1 refuses only another major (\`engines.yarn\`). A Yarn 2 or later run without Corepack reads neither field, so it is not stopped: use Corepack.`;
     case "bun":
-      return `${lead} Bun reads neither \`packageManager\` nor \`engines\`, so nothing stops another release locally: install the pinned one with \`curl -fsSL https://bun.sh/install | bash -s "bun-v${packageManagerVersion(config)}"\` (see https://bun.sh/docs/installation).`;
+      return `${lead} Bun reads neither \`packageManager\` nor \`engines\`, so the root \`preinstall\` script does it: \`bun install\` fails with a message when the Bun running it is another major than \`engines.bun\` allows. Bun runs that script after it has resolved and linked the dependencies, so a plain \`bun install\` with another Bun may already have rewritten \`bun.lock\` (\`bun install --frozen-lockfile\` cannot), and another 1.x release is not stopped. Install the pinned one with \`curl -fsSL https://bun.sh/install | bash -s "bun-v${packageManagerVersion(config)}"\` (see https://bun.sh/docs/installation).`;
   }
 }
 
