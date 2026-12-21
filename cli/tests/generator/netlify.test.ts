@@ -171,16 +171,27 @@ describe("deployment.netlify", () => {
       const ci = await readFile(path.join(output, ".github/workflows/ci.yml"), "utf8");
       expect(ci).toContain(`node-version: ${environment.NODE_VERSION}\n`);
 
-      // Single-page apps fall back to index.html; Next.js (the OpenNext
-      // adapter, applied by Netlify) and Astro's static pages need no rule.
+      // Single-page apps fall back to index.html; Next.js (routed by the
+      // OpenNext adapter) and Astro's static pages need no rule.
       if (framework === "vite" || framework === "vue" || framework === "angular") {
         expect(parsed.redirects).toEqual([{ from: "/*", to: "/index.html", status: 200 }]);
       } else {
         expect(parsed).not.toHaveProperty("redirects");
       }
-      // Netlify applies @netlify/plugin-nextjs by itself and advises against pinning it.
-      expect(parsed).not.toHaveProperty("plugins");
-      expect(Object.keys(parsed).sort()).toEqual(["$schema", "build", ...(parsed.redirects ? ["redirects"] : [])].sort());
+      // Next.js declares the OpenNext adapter, unpinned: Netlify adds it by
+      // itself only to sites created in its UI, and a real deploy of a site
+      // created through the API served .next/ as static files (404, no
+      // functions) until netlify.toml declared it. Nothing else has plugins.
+      if (framework === "next") {
+        expect(parsed.plugins).toEqual([{ package: "@netlify/plugin-nextjs" }]);
+        expect(frontendPackage.dependencies?.["@netlify/plugin-nextjs"]).toBeUndefined();
+        expect(frontendPackage.devDependencies?.["@netlify/plugin-nextjs"]).toBeUndefined();
+      } else {
+        expect(parsed).not.toHaveProperty("plugins");
+      }
+      expect(Object.keys(parsed).sort()).toEqual(
+        ["$schema", "build", ...(parsed.redirects ? ["redirects"] : []), ...(parsed.plugins ? ["plugins"] : [])].sort(),
+      );
 
       // The README says how Netlify installs; the record lists the module.
       expect(await readFile(path.join(output, "README.md"), "utf8")).toContain("`netlify.toml` at the repository root");
@@ -219,6 +230,8 @@ describe("deployment.netlify", () => {
     }
     const parsed = parseToml(await readFile(path.join(output, "netlify.toml"), "utf8")) as unknown as NetlifyToml;
     expect(parsed.build).toMatchObject({ base: "frontend", command: "pnpm run build", publish: ".next" });
+    expect(parsed.plugins).toEqual([{ package: "@netlify/plugin-nextjs" }]);
+    expect(validateNetlify({ ...parsed, plugins: [{ package: 1 }] })).toBe(false);
     // The schema check has teeth: wrong types are refused.
     expect(validateNetlify({ ...parsed, build: { ...parsed.build, publish: 1 } })).toBe(false);
     expect(validateNetlify({ ...parsed, redirects: [{ from: "/*", to: "/index.html", status: "200" }] })).toBe(false);
