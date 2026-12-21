@@ -64,5 +64,7 @@ export type {
   ImportLinterContract,
   SupabaseCheck,
 } from "./enforcement";
+export { explain, EXPLAIN_SCHEMA_VERSION } from "./explain";
+export type { Explanation } from "./explain";
 export { featureForPath, layerForPath } from "./model";
 export { globSource, globToRegExp, matchesAnyGlob, matchesGlob, normalizePath } from "./glob";
