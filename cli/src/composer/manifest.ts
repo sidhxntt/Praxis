@@ -6,6 +6,7 @@ export interface ManifestSelector {
   projectType?: "frontend" | "backend" | "fullstack" | "pro-backend";
   cache?: "redis" | "memcached" | "none";
   database?: "postgres" | "mongo" | "none";
+  packageManager?: "npm" | "pnpm" | "yarn" | "bun";
   proStack?: "python-django" | "go-gin";
   capability?: import("../config/pro").ProCapability;
   cloud?: "aws" | "azure" | "gcp";

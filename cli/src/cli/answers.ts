@@ -204,6 +204,12 @@ export function applyAnswers(
     ? answers.deploy.filter((target) => target !== "none")
     : keep(base.deployment) ?? [];
   config.packageManager = answers.packageManager ?? keep(base.packageManager) ?? "npm";
+  // The recorded release belongs to the recorded package manager: keep it only
+  // while the package manager stays the same.
+  const baseVersion = keep(base.packageManagerVersion);
+  if (baseVersion !== undefined && config.packageManager === keep(base.packageManager)) {
+    config.packageManagerVersion = baseVersion;
+  }
   return config;
 }
 

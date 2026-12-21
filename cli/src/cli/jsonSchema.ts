@@ -192,6 +192,12 @@ export function buildConfigSchema(): Schema {
         description: `${describe("deploy")} An empty list writes no deployment files.`,
       },
       packageManager: { enum: [...PACKAGE_MANAGERS], description: describe("packageManager") },
+      packageManagerVersion: {
+        type: "string",
+        pattern: "^\\d+\\.\\d+\\.\\d+$",
+        description:
+          "Exact release of the package manager, written to package.json's packageManager field and used by the Dockerfiles, CI and deploy files. Praxis records the installed tool's version (or its default) when it generates a project; keep it to regenerate with the same pin. Yarn must be 1.x.",
+      },
       pro,
       installDependencies: {
         type: "boolean",
@@ -213,6 +219,7 @@ export function buildConfigSchema(): Schema {
             backend: false,
             deployment: false,
             packageManager: false,
+            packageManagerVersion: false,
           },
         },
       },

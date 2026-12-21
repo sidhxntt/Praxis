@@ -260,6 +260,11 @@
       ],
       "description": "Package manager. Flag: --package-manager. npm: Ships with Node.js. pnpm: Fast and disk-efficient. yarn: Yarn 1 (classic). Yarn 2 and later are not supported. bun: The Bun runtime's package manager."
     },
+    "packageManagerVersion": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "Exact release of the package manager, written to package.json's packageManager field and used by the Dockerfiles, CI and deploy files. Praxis records the installed tool's version (or its default) when it generates a project; keep it to regenerate with the same pin. Yarn must be 1.x."
+    },
     "pro": {
       "type": "object",
       "description": "Production Backend settings. Required when projectType is pro-backend.",
@@ -434,7 +439,8 @@
           "frontend": false,
           "backend": false,
           "deployment": false,
-          "packageManager": false
+          "packageManager": false,
+          "packageManagerVersion": false
         }
       }
     },

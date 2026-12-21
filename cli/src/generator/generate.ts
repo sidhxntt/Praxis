@@ -5,7 +5,8 @@ import { composeProject } from "../composer/compose";
 import { resolveModules } from "../config/resolver";
 import { praxisVersion, toConfigRecord } from "../config/record";
 import { writeAgentDocs } from "../agentDocs";
-import { PackageManager, PraxisConfig, validateConfig } from "../config/schema";
+import { LegacyPraxisConfig, PackageManager, PraxisConfig, validateConfig } from "../config/schema";
+import { DEFAULT_PACKAGE_MANAGER_VERSIONS, usableToolVersion } from "../composer/packageManagers";
 import { findExecutable, findGitRoot, readToolVersion, TOOL_HINTS, unsupportedYarn } from "./environment";
 import { SignalTarget, withStagingCleanup } from "./staging";
 
@@ -22,9 +23,10 @@ export interface GenerateOptions {
    */
   findExecutable?: (name: string) => string | undefined;
   /**
-   * Reads a tool's version (`<name> --version`) before composing, to refuse
-   * Yarn 2 and later. Defaults like findExecutable: it runs the tool, except
-   * when a custom runCommand is given and this is not.
+   * Reads a tool's version (`<name> --version`) before composing: the package
+   * manager's release becomes the project's `packageManager` pin, and Yarn 2
+   * and later are refused when Praxis installs. Defaults like findExecutable:
+   * it runs the tool, except when a custom runCommand is given and this is not.
    */
   readToolVersion?: (name: string) => string | undefined;
   /** Receives notes about the run, such as a skipped git init. */
@@ -70,7 +72,7 @@ export async function generateProject(
   input: PraxisConfig,
   options: GenerateOptions = {},
 ): Promise<string> {
-  const config = validateConfig(input);
+  let config = validateConfig(input);
   const cwd = path.resolve(options.cwd ?? process.cwd());
   const destination = resolveDestination(config, cwd, options.outDir);
   const note = options.onNote ?? (() => undefined);
@@ -97,10 +99,13 @@ export async function generateProject(
     ?? (options.runCommand ? undefined : (name: string) => findExecutable(name));
   if (lookup) assertToolsAvailable(steps, lookup);
   const readVersion = options.readToolVersion
-    ?? (options.runCommand ? undefined : (name: string) => readToolVersion(name, cwd));
+    ?? (options.runCommand ? undefined : (name: string) => cachedToolVersion(name, cwd));
   if (readVersion && steps.some((step) => step.command === "yarn")) {
     const reason = unsupportedYarn(readVersion("yarn"));
     if (reason) throw new Error(`Nothing was generated. ${reason}`);
+  }
+  if (config.projectType !== "pro-backend") {
+    config = { ...config, packageManagerVersion: pinnedVersion(config, lookup, readVersion) };
   }
 
   const templatesRoot =
@@ -130,6 +135,33 @@ export async function generateProject(
     }
   }
   return destination;
+}
+
+/**
+ * The package manager release the project pins: the one the configuration
+ * records, else the installed tool's (the one that writes the lockfile when
+ * Praxis installs), else the default kept in composer/packageManagers.ts.
+ */
+function pinnedVersion(
+  config: LegacyPraxisConfig,
+  lookup: ((name: string) => string | undefined) | undefined,
+  readVersion: ((name: string) => string | undefined) | undefined,
+): string {
+  if (config.packageManagerVersion !== undefined) return config.packageManagerVersion;
+  const packageManager = config.packageManager;
+  const installed = readVersion && (!lookup || lookup(packageManager))
+    ? usableToolVersion(packageManager, readVersion(packageManager))
+    : undefined;
+  return installed ?? DEFAULT_PACKAGE_MANAGER_VERSIONS[packageManager];
+}
+
+const toolVersions = new Map<string, string | undefined>();
+
+/** readToolVersion, run once per tool and folder in this process. */
+function cachedToolVersion(name: string, cwd: string): string | undefined {
+  const key = `${name}\0${cwd}`;
+  if (!toolVersions.has(key)) toolVersions.set(key, readToolVersion(name, cwd));
+  return toolVersions.get(key);
 }
 
 export function resolveDestination(

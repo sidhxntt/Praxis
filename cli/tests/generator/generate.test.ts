@@ -136,7 +136,7 @@ describe("generateProject", () => {
     expect(await readdir(root)).toEqual([]);
   });
 
-  it("generates with Yarn 1, and does not ask for Yarn's version when it does not install", async () => {
+  it("generates with Yarn 1, and does not refuse Yarn 2+ when it does not install", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "praxis-generate-"));
     roots.push(root);
     const runCommand = vi.fn(async () => undefined);
@@ -154,7 +154,11 @@ describe("generateProject", () => {
       packageManager: "yarn",
       installDependencies: false,
     }), { cwd: root, runCommand, findExecutable: (name) => `/usr/bin/${name}`, readToolVersion });
-    expect(readToolVersion).not.toHaveBeenCalled();
+    // The version is read for the packageManager pin; Yarn 4 cannot be the
+    // pin, so the default Yarn 1 release is pinned instead.
+    expect(readToolVersion).toHaveBeenCalledWith("yarn");
+    const pinned = JSON.parse(await readFile(path.join(root, "no-install-app", "package.json"), "utf8"));
+    expect(pinned.packageManager).toMatch(/^yarn@1\.\d+\.\d+$/);
   });
 
   it("skips git init inside an existing repository", async () => {
