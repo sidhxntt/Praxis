@@ -10,6 +10,7 @@ import {
 import { praxisVersion, toConfigRecord } from "../config/record";
 import { resolveModules } from "../config/resolver";
 import { CURRENT_SCHEMA_VERSION, PraxisConfig } from "../config/schema";
+import { installCommand } from "../generator/generate";
 import { readProjectFile, swapIntoProject } from "./add";
 import { ChangelogEntry, ChangelogRepair, loadModuleChangelog, ModuleChangelog } from "./changelog";
 import {
@@ -91,11 +92,15 @@ const FOUNDATION_CODES: ReadonlySet<DoctorFinding["code"]> = new Set<DoctorFindi
 
 /** A change praxiflow doctor --fix makes, or would make. */
 export interface DoctorFix {
-  /** The module changelog entry (F1, F2, ...), or "fingerprints". */
+  /**
+   * The module changelog entry (F1, F2, ...); "template" for a file (and its
+   * module's dependencies) today's templates write that the project never
+   * had; or "fingerprints".
+   */
   id: string;
   module?: string;
   file: string;
-  action: "delete" | "patch" | "json-set" | "record";
+  action: "delete" | "patch" | "json-set" | "create" | "record";
   /** planned: doctor --fix would make it; applied: it did; skipped: it will not, see detail. */
   status: "planned" | "applied" | "skipped";
   /** What it does, or why it is skipped. */
@@ -331,7 +336,7 @@ async function diagnose(options: DoctorOptions): Promise<Diagnosis> {
       options.changelog ?? loadModuleChangelog(),
       findings,
     );
-    await planFixes(project, running, foundation, prints.status, fingerprints, rewrites, defects, options.force === true, fixes, writes);
+    await planFixes(project, running, foundation, plan, prints.status, fingerprints, rewrites, ignored, defects, options.force === true, fixes, writes);
     return finish(project.root, project, foundation.modules);
   } finally {
     await foundation.dispose();
@@ -511,9 +516,11 @@ async function planFixes(
   project: LoadedProject,
   running: string,
   foundation: Foundation,
+  plan: ProjectPlan,
   status: DoctorReport["fingerprints"],
   fingerprints: Fingerprints | undefined,
   rewrites: FrameworkRewrites,
+  ignored: (file: string) => boolean,
   defects: Array<{ module: string; entry: ChangelogEntry }>,
   force: boolean,
   fixes: DoctorFix[],
@@ -590,6 +597,10 @@ async function planFixes(
     }
   }
 
+  if (await planNewTemplateFiles(project, running, foundation.tree, plan, files, rewrites, ignored, current, fixes, writes)) {
+    fingerprintsChanged = true;
+  }
+
   let next: Fingerprints | undefined;
   if (files && fingerprintsChanged) next = { praxisVersion: fingerprints!.praxisVersion, files };
   if (!files) {
@@ -613,6 +624,111 @@ async function planFixes(
   const record = migratedRecord(project, running, foundation.modules);
   record.fingerprints = fingerprintsDigest(text);
   writes.set(CONFIG_FILE, { contents: Buffer.from(`${JSON.stringify(record, null, 2)}\n`), executable: false });
+}
+
+/**
+ * Files today's templates write that the project never had, because its
+ * template is newer than the project (Express's openapi/openapi.yaml and
+ * test/openapi.test.ts since #117): created as today's foundation has them,
+ * never over an existing file, with the dependencies their module declares
+ * and the project lacks added to package.json (an existing entry is never
+ * changed). With fingerprints, such a file is one Praxis did not record for
+ * the project; without them, any foundation file the project lacks when
+ * another version wrote it (at the same version, a missing file was
+ * deleted). Files removed on purpose are kept out with --ignore. Returns
+ * whether the fingerprints changed.
+ */
+async function planNewTemplateFiles(
+  project: LoadedProject,
+  running: string,
+  foundation: Tree,
+  plan: ProjectPlan,
+  files: Record<string, string | null> | undefined,
+  rewrites: FrameworkRewrites,
+  ignored: (file: string) => boolean,
+  current: (file: string) => Promise<TreeFile | undefined>,
+  fixes: DoctorFix[],
+  writes: Map<string, TreeFile | undefined>,
+): Promise<boolean> {
+  let changed = false;
+  const newer = (file: string) =>
+    files ? !Object.prototype.hasOwnProperty.call(files, file) : project.writtenBy !== running;
+  const owners = fileOwners(plan);
+  const gaining = new Set<string>();
+  for (const [file, today] of foundation) {
+    if (isProvenanceFile(file) || ignored(file) || rewrites.mayBeAbsent(file) || !newer(file)) continue;
+    if (await current(file)) continue;
+    const module = owners.get(file);
+    writes.set(file, today);
+    fixes.push({
+      id: "template",
+      ...(module ? { module } : {}),
+      file,
+      action: "create",
+      status: "planned",
+      detail: `Create it as Praxis ${running} writes it; the project does not have it (pass --ignore if it was removed on purpose).`,
+    });
+    if (files) {
+      files[file] = sha256(today.contents);
+      changed = true;
+    }
+    if (module) gaining.add(module);
+  }
+
+  const additions = new Map<string, { module: string; names: string[] }>();
+  for (const item of plan.contributions) {
+    if (item.kind !== "package" || !gaining.has(item.module) || ignored(item.path)) continue;
+    const ours = await current(item.path);
+    if (!ours) continue;
+    let packageJson: Record<string, Record<string, string> | unknown>;
+    try {
+      packageJson = JSON.parse(ours.contents.toString("utf8")) as Record<string, unknown>;
+    } catch {
+      continue;
+    }
+    const declared = new Set<string>();
+    for (const field of ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"]) {
+      const value = packageJson[field];
+      if (value && typeof value === "object") for (const name of Object.keys(value)) declared.add(name);
+    }
+    const names: string[] = [];
+    for (const field of ["dependencies", "devDependencies"] as const) {
+      const wanted = Object.entries(item.contribution[field] ?? {}).filter(([name]) => !declared.has(name));
+      if (wanted.length === 0) continue;
+      const existing = (packageJson[field] && typeof packageJson[field] === "object" ? packageJson[field] : {}) as Record<string, string>;
+      const merged: Record<string, string> = { ...existing };
+      for (const [name, version] of wanted) {
+        merged[name] = version;
+        names.push(`${name}@${version}`);
+      }
+      packageJson[field] = Object.fromEntries(Object.entries(merged).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+    }
+    if (names.length === 0) continue;
+    const text = ours.contents.toString("utf8");
+    const indent = /^[ \t]*\{\s*\n([ \t]+)"/.exec(text)?.[1] ?? "  ";
+    const result = { contents: Buffer.from(`${JSON.stringify(packageJson, null, indent)}\n`), executable: ours.executable };
+    writes.set(item.path, result);
+    const entry = additions.get(item.path) ?? { module: item.module, names: [] };
+    entry.names.push(...names);
+    additions.set(item.path, entry);
+    const recorded = files?.[item.path];
+    if (files && typeof recorded === "string" && sha256((await readProjectFile(project.root, item.path))?.contents ?? "") === recorded) {
+      files[item.path] = sha256(result.contents);
+      changed = true;
+    }
+  }
+  const install = installCommand(project.config);
+  for (const [file, { module, names }] of additions) {
+    fixes.push({
+      id: "template",
+      module,
+      file,
+      action: "json-set",
+      status: "planned",
+      detail: `Add ${names.join(", ")}, which the new files need (no existing entry changes). Run ${[install.command, ...install.args].join(" ")} afterwards to update the lockfile.`,
+    });
+  }
+  return changed;
 }
 
 type RepairResult =

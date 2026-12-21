@@ -54,13 +54,13 @@ const SPECS: Record<LifecycleCommand, Spec> = {
   doctor: {
     usage: "praxiflow doctor [dir] [--json] [--strict] [--ignore <pattern>]... [--fix [--force]]",
     summary:
-      "Check the project against praxis.config.json: module files present, @praxis: anchors intact, config and code agreeing, praxisVersion against this version, and known defects from the module changelog. The fingerprints Praxis records for every file keep the check exact with any Praxis version: your edits, template changes since (upgrades) and real problems are reported apart. Without --fix it writes nothing and lists what --fix would change. --fix applies the module changelog's known fixes to files still as Praxis wrote them (projects from 1.4.4 and earlier included) and records fingerprints for a project that has none; edited files are left alone unless --force is given. Exits 1 when it finds a problem, so it can run in CI.",
+      "Check the project against praxis.config.json: module files present, @praxis: anchors intact, config and code agreeing, praxisVersion against this version, and known defects from the module changelog. The fingerprints Praxis records for every file keep the check exact with any Praxis version: your edits, template changes since (upgrades) and real problems are reported apart. Without --fix it writes nothing and lists what --fix would change. --fix applies the module changelog's known fixes to files still as Praxis wrote them (projects from 1.4.4 and earlier included), creates the files today's templates write that the project never had (with the dependencies they need; an existing file is never overwritten, and --ignore keeps out files removed on purpose), and records fingerprints for a project that has none; edited files are left alone unless --force is given. Exits 1 when it finds a problem, so it can run in CI.",
     flags: {
       "--project": { value: "dir", description: "The project folder (same as the dir argument)" },
       "--json": { description: "Print the report as JSON" },
       "--strict": { description: "Fail on warnings as well as errors" },
       "--ignore": { value: "pattern", repeat: true, description: "Skip files removed on purpose (gitignore syntax; repeatable)" },
-      "--fix": { description: "Apply the known fixes to unedited files and record fingerprints" },
+      "--fix": { description: "Apply known fixes to unedited files, add files newer templates write, record fingerprints" },
       "--force": { description: "With --fix: also change files edited since Praxis wrote them" },
     },
     positionals: { min: 0, max: 1 },

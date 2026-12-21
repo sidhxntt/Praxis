@@ -316,7 +316,7 @@ export function createMcpServer(): McpServer {
     {
       title: "Apply the known fixes doctor lists",
       description:
-        "praxiflow doctor --fix: applies the module changelog's known fixes (for projects from Praxis 1.4.4 and earlier, the Prisma config of F1 and Django's CONN_MAX_AGE of F2) to files that are still as Praxis wrote them, each fix whole or not at all, and records fingerprints for a project that has none, so later doctor and diff runs are exact. Edited files are left alone unless force is true. Run doctor first and show the user its fixes. Returns the doctor report of the project after the fix, with fixes marked applied or skipped.",
+        "praxiflow doctor --fix: applies the module changelog's known fixes (for projects from Praxis 1.4.4 and earlier, the Prisma config of F1 and Django's CONN_MAX_AGE of F2) to files that are still as Praxis wrote them, each fix whole or not at all; creates the files today's templates write that the project never had (for example openapi/openapi.yaml in an Express backend from before it), with the dependencies they need, never over an existing file; and records fingerprints for a project that has none, so later doctor and diff runs are exact. Edited files are left alone unless force is true. Run doctor first and show the user its fixes. Returns the doctor report of the project after the fix, with fixes marked applied or skipped.",
       inputSchema: {
         ...projectInput,
         force: z.boolean().optional().describe("Also change files edited since Praxis wrote them (a patch still needs its text exactly once). Default false; ask the user first."),

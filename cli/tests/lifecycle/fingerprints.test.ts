@@ -187,6 +187,83 @@ describe("add keeps the fingerprints current", () => {
   });
 });
 
+describe("files missing because the template is newer", () => {
+  /** An Express backend as Praxis wrote it before #117: no OpenAPI file, test or yaml dependency. */
+  async function beforeOpenApi(): Promise<string> {
+    const project = await generate(flowConfig());
+    await rm(path.join(project, "openapi"), { recursive: true });
+    await rm(path.join(project, "test/openapi.test.ts"));
+    const packagePath = path.join(project, "package.json");
+    const packageJson = JSON.parse(await readFile(packagePath, "utf8"));
+    delete packageJson.devDependencies.yaml;
+    await writeFile(packagePath, `${JSON.stringify(packageJson, null, 2)}\n`);
+    return project;
+  }
+
+  it("doctor --fix creates them and their dependencies, never over an existing file, so add works again", async () => {
+    const project = await beforeOpenApi();
+    await withoutFingerprints(project, { praxisVersion: "1.4.5" });
+    await writeFile(path.join(project, "test/openapi.test.ts"), "// mine\n");
+    const blocked = await addModule("cache.redis", { cwd: project, praxisVersion: VERSION, install: false }).catch((error) => error);
+    expect(String(blocked)).toContain("openapi/openapi.yaml");
+
+    let report = await runDoctor({ cwd: project, praxisVersion: VERSION });
+    expect(report.fixes.map((item) => `${item.status} ${item.action} ${item.file}`)).toEqual([
+      "planned create openapi/openapi.yaml",
+      "planned json-set package.json",
+      "planned record praxis.fingerprints.json",
+    ]);
+    expect(report.fixes[1].detail).toMatch(/Add yaml@[\d.]+, which the new files need .* Run npm install afterwards/);
+
+    report = await runDoctor({ cwd: project, praxisVersion: VERSION, fix: true });
+    expect(report.fixed).toBe(true);
+    const fresh = await generate(flowConfig());
+    expect(await read(project, "openapi/openapi.yaml")).toBe(await read(fresh, "openapi/openapi.yaml"));
+    // An existing file is never overwritten.
+    expect(await read(project, "test/openapi.test.ts")).toBe("// mine\n");
+    expect((await readJson(project, "package.json")).devDependencies.yaml)
+      .toBe((await readJson(fresh, "package.json")).devDependencies.yaml);
+    expect(report.findings.filter((item) => item.severity === "error")).toEqual([]);
+
+    const added = await addModule("cache.redis", { cwd: project, praxisVersion: VERSION, install: false });
+    expect(added.status).toBe("added");
+    expect(await read(project, "openapi/openapi.yaml")).toContain("/api/cache");
+  });
+
+  it("with fingerprints, creates only files Praxis never wrote for the project; a deleted one stays an error", async () => {
+    const project = await generate(flowConfig());
+    const prints = JSON.parse(await read(project, FINGERPRINTS_FILE));
+    // Recorded as if written before the OpenAPI file existed.
+    delete prints.files["openapi/openapi.yaml"];
+    const text = `${JSON.stringify(prints, null, 2)}\n`;
+    await writeFile(path.join(project, FINGERPRINTS_FILE), text);
+    const record = await readJson(project, "praxis.config.json");
+    record.fingerprints = `sha256:${sha(text)}`;
+    await writeFile(path.join(project, "praxis.config.json"), `${JSON.stringify(record, null, 2)}\n`);
+    await rm(path.join(project, "openapi"), { recursive: true });
+    await rm(path.join(project, "test/health.test.ts"));
+
+    const report = await runDoctor({ cwd: project, praxisVersion: VERSION });
+    expect(report.fixes.map((item) => `${item.action} ${item.file}`)).toEqual(["create openapi/openapi.yaml"]);
+    expect(report.findings).toContainEqual(expect.objectContaining({ code: "file-missing", severity: "error", file: "test/health.test.ts" }));
+    expect(report.findings.find((item) => item.code === "upgrade-available")?.message).toContain("openapi/openapi.yaml");
+
+    const fixed = await runDoctor({ cwd: project, praxisVersion: VERSION, fix: true });
+    expect(existsSync(path.join(project, "openapi/openapi.yaml"))).toBe(true);
+    expect(existsSync(path.join(project, "test/health.test.ts"))).toBe(false);
+    expect(fixed.fingerprints).toBe("valid");
+    expect(codes(fixed)).not.toContain("upgrade-available");
+  });
+
+  it("--ignore keeps a file removed on purpose from coming back", async () => {
+    const project = await beforeOpenApi();
+    await withoutFingerprints(project, { praxisVersion: "1.4.5" });
+    const report = await runDoctor({ cwd: project, praxisVersion: VERSION, fix: true, ignore: ["openapi/", "test/openapi.test.ts"] });
+    expect(report.fixes.map((item) => item.action)).toEqual(["record"]);
+    expect(existsSync(path.join(project, "openapi/openapi.yaml"))).toBe(false);
+  });
+});
+
 describe("a project from Praxis 1.4.4 (no praxisVersion, modules or fingerprints)", () => {
   it("doctor lists the fixes without writing; doctor --fix applies them and records the provenance", async () => {
     const project = await oldProject("express-postgres");
