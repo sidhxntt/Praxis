@@ -128,12 +128,13 @@ describe("Flow safety net (F23, F25)", () => {
     },
   );
 
-  it.each(["typescript", "javascript"] as const)(
+  // Server backends are TypeScript only (F1): the JavaScript Express backend is gone.
+  it.each(["typescript"] as const)(
     "gives a %s Express backend a health test, a lint config, CI and Dependabot",
     async (language) => {
       const output = await generate({ projectType: "backend", language, backend });
       const packageJson = await readJson(path.join(output, "package.json"));
-      const extension = language === "typescript" ? "ts" : "js";
+      const extension = "ts";
       const server = await readFile(path.join(output, `src/server.${extension}`), "utf8");
 
       expect(packageJson.scripts).toMatchObject({ lint: "eslint .", test: "vitest run" });

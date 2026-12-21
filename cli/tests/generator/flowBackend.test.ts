@@ -46,7 +46,8 @@ const envValue = (contents: string, key: string) =>
   contents.split("\n").find((line) => line.startsWith(`${key}=`))?.slice(key.length + 1);
 
 describe("Flow backend: Prisma (F1)", () => {
-  it.each(["postgres", "mongo"] as const)(
+  // MongoDB is no longer offered (F2): PostgreSQL is the only server database.
+  it.each(["postgres"] as const)(
     "keeps the %s Prisma schema, config and pinned version in agreement",
     async (database) => {
       const output = await generate(fullstack("next", { database }));
@@ -80,13 +81,6 @@ describe("Flow backend: Prisma (F1)", () => {
     }
     expect(migration).toContain('CREATE UNIQUE INDEX "User_email_key"');
     expect((await readJson(output, "backend/package.json")).scripts["db:migrate"]).toBe("prisma migrate dev");
-  });
-
-  it("keeps the MongoDB _id mapping off PostgreSQL and on MongoDB", async () => {
-    const mongo = await generate(fullstack("next", { database: "mongo", auth: "self-hosted" }));
-    expect(await read(mongo, "backend/prisma/schema.prisma")).toContain('@map("_id")');
-    expect(await exists(mongo, "backend/prisma/migrations")).toBe(false);
-    expect((await readJson(mongo, "backend/package.json")).scripts["db:push"]).toBe("prisma db push");
   });
 
   it("documents the migrate step in the backend README", async () => {
@@ -134,11 +128,12 @@ describe("Flow backend: PORT (F13)", () => {
 });
 
 describe("Flow backend: self-hosted auth (F16)", () => {
+  // The language is the frontend's: the Express backend is TypeScript either way (F1).
   it.each(["typescript", "javascript"] as const)(
-    "wires requireAuth, a protected route, a rate limit and a startup secret check (%s)",
+    "wires requireAuth, a protected route, a rate limit and a startup secret check (%s frontend)",
     async (language) => {
       const output = await generate(fullstack("next", { auth: "self-hosted" }, language));
-      const extension = language === "typescript" ? "ts" : "js";
+      const extension = "ts";
       const server = await read(output, `backend/src/server.${extension}`);
       expect(server).toContain('app.get("/api/me", requireAuth, meHandler)');
       const check = server.indexOf("assertAuthConfig();");

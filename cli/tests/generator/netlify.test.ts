@@ -196,7 +196,8 @@ describe("deployment.netlify", () => {
       // The README says how Netlify installs; the record lists the module.
       expect(await readFile(path.join(output, "README.md"), "utf8")).toContain("`netlify.toml` at the repository root");
       const record = JSON.parse(await readFile(path.join(output, "praxis.config.json"), "utf8"));
-      expect(record.deployment).toEqual(["netlify"]);
+      // Schema version 4 records the frontend's targets under frontend.deployment.
+      expect(record.frontend.deployment).toEqual(["netlify"]);
       expect(record.modules).toContain("deployment.netlify");
       // netlify build writes .netlify/ locally; it stays out of Git.
       expect(await readFile(path.join(output, ".gitignore"), "utf8")).toMatch(/^\.netlify$/m);
@@ -204,16 +205,15 @@ describe("deployment.netlify", () => {
   );
 
   it("is refused for a backend-only project, as Vercel is", () => {
-    const backend = validateConfig({
+    expect(() => validateConfig({
       schemaVersion: 3,
       name: "api",
       projectType: "backend",
       language: "typescript",
-      backend: { framework: "express", database: "none", auth: "none", cache: "none" },
+      backend: { framework: "express", database: "postgres", auth: "none", cache: "none" },
       deployment: ["netlify"],
       packageManager: "npm",
-    });
-    expect(() => resolveModules(backend)).toThrow("netlify requires a frontend project");
+    })).toThrow("netlify requires a frontend project");
   });
 
   it("combines with every other target in a full-stack workspace", async () => {

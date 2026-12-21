@@ -27,25 +27,24 @@ const openApiSchema = (await readFile(path.join(__dirname, "fixtures/openapi-3.1
   .replaceAll('"$dynamicRef": "#meta"', '"$ref": "#/$defs/schema"');
 const validateOpenApi = new Ajv2020({ strict: false, validateFormats: false, allErrors: true }).compile(JSON.parse(openApiSchema));
 
+// Every server backend has PostgreSQL in 2.0; MongoDB and Memcached are no longer offered (F2, F3).
 interface Backend {
-  database: "postgres" | "mongo" | "none";
+  database: "postgres";
   auth: "self-hosted" | "clerk" | "supabase" | "none";
-  cache: "redis" | "memcached" | "none";
+  cache: "redis" | "none";
 }
 
 const backends: Array<[string, Backend]> = [
-  ["no modules", { database: "none", auth: "none", cache: "none" }],
+  ["postgres only", { database: "postgres", auth: "none", cache: "none" }],
   ["postgres, self-hosted auth, redis", { database: "postgres", auth: "self-hosted", cache: "redis" }],
-  ["mongo, self-hosted auth, memcached", { database: "mongo", auth: "self-hosted", cache: "memcached" }],
   ["postgres, clerk", { database: "postgres", auth: "clerk", cache: "none" }],
-  ["supabase, redis", { database: "none", auth: "supabase", cache: "redis" }],
-  ["mongo, clerk, memcached", { database: "mongo", auth: "clerk", cache: "memcached" }],
+  ["supabase, redis", { database: "postgres", auth: "supabase", cache: "redis" }],
 ];
 
+// The language is the frontend's: the Express backend is TypeScript (F1), next to a JavaScript frontend too.
 type Variant = [label: string, language: "typescript" | "javascript", type: "backend" | "fullstack", backend: Backend];
-const variants: Variant[] = (["typescript", "javascript"] as const).flatMap((language) =>
-  (["backend", "fullstack"] as const).flatMap((type) =>
-    backends.map(([label, backend]): Variant => [`${language} ${type}: ${label}`, language, type, backend])));
+const variants: Variant[] = ([["typescript", "backend"], ["typescript", "fullstack"], ["javascript", "fullstack"]] as const).flatMap(([language, type]) =>
+  backends.map(([label, backend]): Variant => [`${language} ${type}: ${label}`, language, type, backend]));
 
 function config(language: Variant[1], type: Variant[2], backend: Backend, framework = language === "typescript" ? "next" : "vite") {
   return validateConfig({
@@ -184,8 +183,7 @@ describe("Express OpenAPI contract", { timeout: 120_000 }, () => {
     if (backend.cache !== "none") expect(routes).toContain("GET /api/cache");
 
     // The generated project checks the same thing at run time, from the Express router itself.
-    const extension = language === "typescript" ? "ts" : "js";
-    const test = await readFile(path.join(service, `test/openapi.test.${extension}`), "utf8");
+    const test = await readFile(path.join(service, "test/openapi.test.ts"), "utf8");
     expect(test).toContain('process.env.START_SERVER = "false"');
     expect(test).toContain(".router.stack");
     const manifest = JSON.parse(await readFile(path.join(service, "package.json"), "utf8"));
@@ -193,7 +191,7 @@ describe("Express OpenAPI contract", { timeout: 120_000 }, () => {
   });
 
   it("the validator is not vacuous: it rejects a response without a description and a server without a url", async () => {
-    const { service } = await backendOf("backend", { database: "none", auth: "none", cache: "redis" });
+    const { service } = await backendOf("backend", { database: "postgres", auth: "none", cache: "redis" });
     const document = parseDocument(await readFile(path.join(service, SCHEMA), "utf8"), SCHEMA) as JsonObject;
     expect(validateOpenApi(document)).toBe(true);
     const broken = structuredClone(document) as { paths: { "/health": { get: { responses: { "200": JsonObject } } } } };
@@ -230,7 +228,7 @@ describe("Express OpenAPI contract", { timeout: 120_000 }, () => {
   });
 
   it("names a client folder beside the Next.js API helper", async () => {
-    const project = await generate(config("typescript", "fullstack", { database: "none", auth: "clerk", cache: "none" }));
+    const project = await generate(config("typescript", "fullstack", { database: "postgres", auth: "clerk", cache: "none" }));
     const command = "client backend/openapi/openapi.yaml --out frontend/lib/api-client";
     expect(await readFile(path.join(project, "README.md"), "utf8")).toContain(`npx praxiflow ${command}`);
     expect(await readFile(path.join(project, "AGENTS.md"), "utf8")).toContain(`npx praxiflow@${VERSION} ${command}`);
@@ -240,10 +238,10 @@ describe("Express OpenAPI contract", { timeout: 120_000 }, () => {
   });
 
   it("a standalone backend's AGENTS.md gives the command from the folder that holds both projects", async () => {
-    const { project } = await backendOf("backend", { database: "none", auth: "none", cache: "none" }, "javascript");
+    const { project } = await backendOf("backend", { database: "postgres", auth: "none", cache: "none" });
     const agents = await readFile(path.join(project, "AGENTS.md"), "utf8");
     expect(agents).toContain(`npx praxiflow@${VERSION} client app/openapi/openapi.yaml --out frontend/src/api`);
-    expect(agents).toContain("`test/openapi.test.js`");
+    expect(agents).toContain("`test/openapi.test.ts`");
   });
 });
 
@@ -255,7 +253,7 @@ describe("praxiflow client from the built CLI", { timeout: 180_000 }, () => {
   afterAll(() => cli?.cleanup());
 
   it("succeeds on a generated Flow project", async () => {
-    const project = await generate(config("javascript", "backend", { database: "postgres", auth: "supabase", cache: "memcached" }));
+    const project = await generate(config("typescript", "backend", { database: "postgres", auth: "supabase", cache: "redis" }));
     const output = execFileSync(process.execPath, [cli.entry, "client", SCHEMA, "--out", "client"], { cwd: project, encoding: "utf8" });
     expect(output).toMatch(/Wrote .*client[/\\]index\.ts: 3 operations/);
     expect(existsSync(path.join(project, "client/index.ts"))).toBe(true);

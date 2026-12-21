@@ -16,7 +16,9 @@ afterEach(async () => {
   );
 });
 
-async function generateBackend(cache: "redis" | "memcached" = "redis"): Promise<string> {
+// Server backends are TypeScript with PostgreSQL in 2.0 (F1, F2); vitest loads
+// the generated TypeScript sources, and a stub stands in for the Prisma client.
+async function generateBackend(): Promise<string> {
   const root = await mkdtemp(path.join(os.tmpdir(), "praxis-lifecycle-"));
   roots.push(root);
   return generateProject(
@@ -24,12 +26,12 @@ async function generateBackend(cache: "redis" | "memcached" = "redis"): Promise<
       schemaVersion: 1,
       name: "api",
       projectType: "backend",
-      language: "javascript",
+      language: "typescript",
       backend: {
         framework: "express",
-        database: "none",
+        database: "postgres",
         auth: "none",
-        cache,
+        cache: "redis",
       },
       deployment: [],
       packageManager: "npm",
@@ -40,7 +42,13 @@ async function generateBackend(cache: "redis" | "memcached" = "redis"): Promise<
   );
 }
 
-const generateRedisBackend = () => generateBackend("redis");
+const generateRedisBackend = async () => {
+  const project = await generateBackend();
+  await addStubPackage(project, "@prisma/client", { type: "module", exports: "./index.js" }, {
+    "index.js": "export class PrismaClient { async $connect() {} async $disconnect() {} }\n",
+  });
+  return project;
+};
 
 async function addCorsStub(project: string): Promise<void> {
   await addStubPackage(project, "cors", { type: "module", exports: "./index.js" }, {
@@ -251,34 +259,4 @@ return { isOpen: false, on() {}, async connect() { this.isOpen = true; }, async 
       .__praxisRedisQuits;
   });
 
-  it("disconnects Memcached exactly once when readiness fails", async () => {
-    const project = await generateBackend("memcached");
-    await addStubPackage(
-      project,
-      "memjs",
-      { type: "module", exports: "./index.js" },
-      {
-        "index.js": `export const Client = { create() {
-return { set(_key, _value, _options, done) { done(new Error("readiness failed")); }, get() {}, quit() { globalThis.__praxisMemcachedQuits = (globalThis.__praxisMemcachedQuits ?? 0) + 1; } };
-} };
-`,
-      },
-    );
-    const cache = (await import(
-      `${pathToFileURL(path.join(project, "src/lib/cache.js")).href}?memcached=${Date.now()}`
-    )) as { connectCache: () => Promise<void>; disconnectCache: () => Promise<void> };
-
-    await expect(cache.connectCache()).rejects.toThrow("readiness failed");
-    expect(
-      (globalThis as typeof globalThis & { __praxisMemcachedQuits?: number })
-        .__praxisMemcachedQuits,
-    ).toBe(1);
-    await cache.disconnectCache();
-    expect(
-      (globalThis as typeof globalThis & { __praxisMemcachedQuits?: number })
-        .__praxisMemcachedQuits,
-    ).toBe(1);
-    delete (globalThis as typeof globalThis & { __praxisMemcachedQuits?: number })
-      .__praxisMemcachedQuits;
-  });
 });

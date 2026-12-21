@@ -282,7 +282,7 @@ describe("generateProject", () => {
 
     const destination = await generateProject(config, { cwd: root, praxisVersion: "1.2.3" });
     const record = JSON.parse(await readFile(path.join(destination, "praxis.config.json"), "utf8"));
-    expect(record).toMatchObject({ schemaVersion: 3, praxisVersion: "1.2.3", name: "acme" });
+    expect(record).toMatchObject({ schemaVersion: 4, praxisVersion: "1.2.3", name: "acme", shape: "fullstack" });
     expect(record).not.toHaveProperty("installDependencies");
     expect(record).not.toHaveProperty("initializeGit");
     // The record is a valid configuration on its own.

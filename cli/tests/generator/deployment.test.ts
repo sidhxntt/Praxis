@@ -109,7 +109,6 @@ describe("Docker deployment output", () => {
 
   it.each([
     { database: "postgres" as const, image: "postgres:16-alpine", url: "postgresql://app:app@postgres:5432/app", apply: "prisma migrate deploy" },
-    { database: "mongo" as const, image: "mongo:7", url: "mongodb://mongo:27017/app", apply: "prisma db push" },
   ])("adds a healthy $database service and an internal DATABASE_URL (F8)", async ({ database, image, url, apply }) => {
     const output = await generate({
       name: `docker-${database}`,
@@ -135,7 +134,7 @@ describe("Docker deployment output", () => {
     const output = await generate({
       name: "docker-db-cache",
       projectType: "backend",
-      language: "javascript",
+      language: "typescript",
       backend: { framework: "express", database: "postgres", auth: "none", cache: "redis" },
       deployment: ["docker"],
     });
@@ -144,10 +143,10 @@ describe("Docker deployment output", () => {
     expect(compose).toContain(
       "    depends_on:\n      cache:\n        condition: service_healthy\n      postgres:\n        condition: service_healthy\n",
     );
-    expect(compose).toContain("exec node src/server.js");
+    expect(compose).toContain("exec node dist/server.js");
   });
 
-  it("writes no database wiring when no database is chosen", async () => {
+  it("gives a 1.x backend without a database PostgreSQL, since every server backend has it in 2.0", async () => {
     const output = await generate({
       name: "docker-no-db",
       projectType: "backend",
@@ -156,9 +155,8 @@ describe("Docker deployment output", () => {
       deployment: ["docker"],
     });
     const compose = await readFile(path.join(output, "docker-compose.yml"), "utf8");
-    expect(compose).not.toMatch(/postgres|mongo|DATABASE_URL|depends_on/);
-    expect(await readFile(path.join(output, "Dockerfile.backend"), "utf8"))
-      .not.toContain("prisma");
+    expect(compose).toContain("DATABASE_URL: postgresql://app:app@postgres:5432/app");
+    expect(await readFile(path.join(output, "Dockerfile.backend"), "utf8")).toContain("prisma generate");
   });
 
   it("binds published ports to loopback and labels local defaults", async () => {
@@ -278,7 +276,8 @@ describe("full-stack images build from the workspace root (F19)", () => {
       frontendProd: "bun install --frozen-lockfile --production --filter ./frontend",
     },
   ])("installs each $packageManager package from the root lockfile and install policy", async (expected) => {
-    const output = await generate(fullstack(expected.packageManager, "none"));
+    // Every server backend has PostgreSQL in 2.0: the backend image installs the workspace and runs prisma generate.
+    const output = await generate(fullstack(expected.packageManager, "postgres"));
     const backend = await readFile(path.join(output, "backend/Dockerfile.backend"), "utf8");
     const frontend = await readFile(path.join(output, "frontend/Dockerfile.frontend"), "utf8");
     for (const [name, dockerfile] of [["backend", backend], ["frontend", frontend]] as const) {
@@ -301,7 +300,7 @@ describe("full-stack images build from the workspace root (F19)", () => {
       expect(dockerfile, name).not.toMatch(new RegExp(`\\b${expected.packageManager} install\\s*$`, "m"));
     }
     expect(backend).toContain(` ${expected.backend}\n`);
-    expect(backend).toContain(` ${expected.backendProd}\n`);
+    expect(backend).toContain("RUN prisma generate");
     expect(backend).toContain("COPY backend ./backend\nWORKDIR /app/backend\n");
     expect(frontend).toContain(` ${expected.frontend}\n`);
     expect(frontend).toContain(` ${expected.frontendProd}\n`);
@@ -438,7 +437,8 @@ describe("database selector", () => {
 
   it.each([
     { projectType: "frontend" as const, database: undefined, expected: [] },
-    { projectType: "backend" as const, database: "none" as const, expected: ["none.txt"] },
+    // A 1.x database "none" is read as PostgreSQL in 2.0.
+    { projectType: "backend" as const, database: "none" as const, expected: ["postgres.txt"] },
     { projectType: "backend" as const, database: "postgres" as const, expected: ["postgres.txt"] },
   ])("matches $projectType projects with database $database", async ({ projectType, database, expected }) => {
     const root = await fixture();
