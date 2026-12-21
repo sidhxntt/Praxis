@@ -1,0 +1,17 @@
+# Node tooling (the pinned Supabase CLI and Deno come from package.json)
+node_modules/
+
+# Environment: commit only supabase/.env.example
+.env
+.env.*
+!.env.example
+*.local
+
+# Supabase CLI state
+supabase/.temp/
+supabase/.branches/
+supabase/functions/.env
+
+# Logs and editor state
+*.log
+.DS_Store

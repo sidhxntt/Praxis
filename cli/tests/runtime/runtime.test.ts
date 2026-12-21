@@ -35,10 +35,13 @@ describe("runtime verification targets", () => {
   const templates = path.resolve("templates");
 
   it("cover every Flow module at least once", async () => {
-    // server.* are the 2.0 stack modules; the resolver does not select them yet, so no
-    // Flow target can cover them. They join the targets when the resolver switches over.
-    const flowModuleIds = (await readdir(templates))
-      .filter((id) => !id.startsWith("ui.") && !id.startsWith("pro.") && !id.startsWith("server."));
+    // server.* and serverless.* are 2.0 modules the resolver does not select for a
+    // runtime target yet; server.express is verified by its own template test and
+    // serverless.* against the platform's local stack. They join the targets when
+    // the resolver switches over.
+    const flowModuleIds = (await readdir(templates)).filter((id) =>
+      !id.startsWith("ui.") && !id.startsWith("pro.") && !id.startsWith("server.") && !id.startsWith("serverless.")
+    );
     const covered = new Set((ALL_TARGETS as Target[]).filter((target) => target.kind === "flow").flatMap((target) => flowModules(target.config)));
     expect(flowModuleIds.filter((id) => !covered.has(id))).toEqual([]);
   });

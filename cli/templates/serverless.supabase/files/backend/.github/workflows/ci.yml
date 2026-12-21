@@ -1,0 +1,126 @@
+# Supabase CI: secrets scan, Edge Function format/lint/tests, the pgTAP suites
+# against a local stack, database lint and security checks, the generated-types
+# check and praxiflow doctor. On main, a deploy job follows in the fixed order
+# secrets -> supabase db push -> supabase functions deploy (scripts/deploy.sh).
+#
+# Actions are pinned to commit SHAs; Dependabot (.github/dependabot.yml) proposes
+# updates. Deno and the Supabase CLI are pinned here and in package.json; keep
+# the two in step.
+name: Supabase
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  DENO_VERSION: "2.9.9"
+  SUPABASE_CLI_VERSION: "3.7.0"
+  DENO_CONFIG: supabase/functions/deno.json
+
+jobs:
+  check:
+    name: Lint, test and verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: ${{ env.DENO_VERSION }}
+      - name: Edge Functions format
+        run: deno fmt --check --config "$DENO_CONFIG"
+      - name: Edge Functions lint
+        run: deno lint --config "$DENO_CONFIG"
+      - name: Edge Functions tests
+        # The lockfile is frozen: an import that changed without `deno.lock` fails here.
+        run: deno test -A --config "$DENO_CONFIG"
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Start the local stack (database services only)
+        # Auth, Storage and Realtime stay up because migrations may touch their
+        # schemas; the gateway, Studio, mail, logging and the edge runtime are not needed.
+        run: supabase start -x imgproxy,kong,mailpit,postgrest,studio,edge-runtime,logflare,vector,supavisor
+      - name: Database tests (pgTAP)
+        run: supabase test db
+      - name: Database lint
+        run: supabase db lint --schema public,private --level warning --fail-on warning
+      - name: Security and performance checks
+        run: |
+          supabase issues --type security --severity warning --fail-on warning
+          supabase issues --type performance --severity warning --fail-on warning
+      - name: Generated types are current
+        run: |
+          supabase gen types --lang typescript --schema public > "$RUNNER_TEMP/database.ts"
+          if ! diff -u types/database.ts "$RUNNER_TEMP/database.ts"; then
+            echo "::error file=types/database.ts::types/database.ts is stale. Run the types script and commit the result."
+            exit 1
+          fi
+      - name: Praxis doctor
+        # Checks the project against praxis.config.json with the Praxis version
+        # that wrote it. Until that version is on npm, the step prints a notice.
+        run: |
+          if [ -z "$(npm view "praxiflow@{{praxisVersion}}" version 2>/dev/null)" ]; then
+            echo "::notice file=praxis.config.json::praxiflow@{{praxisVersion}} is not on the npm registry yet, so praxiflow doctor was skipped."
+            exit 0
+          fi
+          npx --yes "praxiflow@{{praxisVersion}}" doctor
+
+  deploy:
+    name: Deploy (secrets, migrations, functions)
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    concurrency:
+      group: supabase-deploy
+      cancel-in-progress: false
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+      SUPABASE_FUNCTION_SECRETS: ${{ secrets.SUPABASE_FUNCTION_SECRETS }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require the deploy secrets
+        run: |
+          missing=""
+          for name in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_REF SUPABASE_FUNCTION_SECRETS; do
+            eval "value=\${$name:-}"
+            [ -n "$value" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing. See docs/operations/manual-setup.md."
+            exit 1
+          fi
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - name: Link the project
+        run: supabase link --project-ref "$SUPABASE_PROJECT_REF" --yes
+      - name: Write the function secrets file
+        run: |
+          umask 077
+          printf '%s\n' "$SUPABASE_FUNCTION_SECRETS" > "$RUNNER_TEMP/functions.env"
+      - name: Deploy (secrets -> db push -> functions deploy)
+        run: SECRETS_ENV_FILE="$RUNNER_TEMP/functions.env" sh scripts/deploy.sh
+      - name: Remove the function secrets file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/functions.env"
