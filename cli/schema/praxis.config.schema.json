@@ -47,6 +47,11 @@
       },
       "description": "Provenance: the template modules this Praxis version composed, in order. Praxis resolves modules again when it reads the file and notes any difference."
     },
+    "fingerprints": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "description": "Provenance: the SHA-256 of praxis.fingerprints.json, which records a SHA-256 of every file as Praxis wrote it. praxiflow doctor and diff use it to tell the project's edits from template changes in later Praxis versions. Written by create, add and doctor --fix."
+    },
     "name": {
       "type": "string",
       "minLength": 1,

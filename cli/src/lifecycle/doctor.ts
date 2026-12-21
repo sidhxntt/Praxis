@@ -7,11 +7,23 @@ import {
   ProjectPlan,
   scopePrefix,
 } from "../composer/compose";
-import { praxisVersion } from "../config/record";
+import { praxisVersion, toConfigRecord } from "../config/record";
 import { resolveModules } from "../config/resolver";
-import { PraxisConfig } from "../config/schema";
-import { ChangelogEntry, loadModuleChangelog, ModuleChangelog } from "./changelog";
-import { loadFrameworkRewrites } from "./framework";
+import { CURRENT_SCHEMA_VERSION, PraxisConfig } from "../config/schema";
+import { readProjectFile, swapIntoProject } from "./add";
+import { ChangelogEntry, ChangelogRepair, loadModuleChangelog, ModuleChangelog } from "./changelog";
+import {
+  classifyFile,
+  FileState,
+  Fingerprints,
+  FINGERPRINTS_FILE,
+  fingerprintsDigest,
+  isProvenanceFile,
+  readFingerprints,
+  serializeFingerprints,
+  sha256,
+} from "./fingerprints";
+import { FrameworkRewrites, loadFrameworkRewrites } from "./framework";
 import { addableModules, addModuleToConfig } from "./modules";
 import {
   compareVersions,
@@ -19,10 +31,11 @@ import {
   CONFIG_FILE,
   defaultTemplatesRoot,
   findProjectRoot,
+  Foundation,
   loadProject,
   LoadedProject,
 } from "./project";
-import { createPathMatcher, Tree } from "./tree";
+import { createPathMatcher, Tree, TreeFile } from "./tree";
 
 export type Severity = "error" | "warning" | "info";
 
@@ -44,12 +57,18 @@ export interface DoctorFinding {
     | "version-older"
     | "version-unknown"
     | "known-defect"
-    | "foundation-changed";
+    | "foundation-changed"
+    | "files-edited"
+    | "file-edited"
+    | "upgrade-available"
+    | "template-changed"
+    | "fingerprints-missing"
+    | "fingerprints-invalid";
   message: string;
   module?: string;
   file?: string;
   fix?: string;
-  /** For foundation-changed: the individual differences it stands for. */
+  /** For foundation-changed, files-edited and upgrade-available: the individual items it stands for. */
   details?: DoctorFinding[];
 }
 
@@ -57,6 +76,8 @@ export interface DoctorFinding {
  * Checks that compare the project with today's foundation file by file. When
  * another Praxis version wrote the project, a difference may come from the
  * templates having changed between versions rather than from the project.
+ * The recorded fingerprints tell the two apart; without them, these findings
+ * are folded into one foundation-changed warning.
  */
 const FOUNDATION_CODES: ReadonlySet<DoctorFinding["code"]> = new Set<DoctorFinding["code"]>([
   "file-missing",
@@ -68,14 +89,37 @@ const FOUNDATION_CODES: ReadonlySet<DoctorFinding["code"]> = new Set<DoctorFindi
   "module-undeclared",
 ]);
 
+/** A change praxiflow doctor --fix makes, or would make. */
+export interface DoctorFix {
+  /** The module changelog entry (F1, F2, ...), or "fingerprints". */
+  id: string;
+  module?: string;
+  file: string;
+  action: "delete" | "patch" | "json-set" | "record";
+  /** planned: doctor --fix would make it; applied: it did; skipped: it will not, see detail. */
+  status: "planned" | "applied" | "skipped";
+  /** What it does, or why it is skipped. */
+  detail: string;
+}
+
 export interface DoctorReport {
   root: string;
   ok: boolean;
   runningVersion: string;
   writtenBy?: string;
   modules: string[];
+  /**
+   * valid: the project's fingerprints are trusted, so the per-file checks are
+   * exact whatever version runs them. missing (projects from before
+   * fingerprints) or invalid: doctor compares with today's templates.
+   */
+  fingerprints: "valid" | "missing" | "invalid";
   summary: { errors: number; warnings: number; infos: number };
   findings: DoctorFinding[];
+  /** What --fix changes (planned or skipped), or changed (applied). */
+  fixes: DoctorFix[];
+  /** True when --fix wrote to the project. */
+  fixed: boolean;
 }
 
 export interface DoctorOptions {
@@ -87,6 +131,13 @@ export interface DoctorOptions {
   /** gitignore-style patterns for files the project removed on purpose. */
   ignore?: string[];
   changelog?: ModuleChangelog;
+  /**
+   * Apply the known fixes from the module changelog to files that are as
+   * Praxis wrote them, and record fingerprints when the project has none.
+   */
+  fix?: boolean;
+  /** With fix: also change files edited since Praxis wrote them. */
+  force?: boolean;
 }
 
 const ANCHOR = /(?:\/\/|#|<!--|\/\*|\{\/\*)\s*@praxis:[A-Za-z0-9_.-]+/;
@@ -101,25 +152,60 @@ const ANCHOR = /(?:\/\/|#|<!--|\/\*|\{\/\*)\s*@praxis:[A-Za-z0-9_.-]+/;
  * module may be wired in that the config does not list. The recorded
  * praxisVersion is compared with the running one, and the module changelog
  * flags defects Praxis has fixed since the project was written.
+ *
+ * With the fingerprints Praxis records at generation, each difference is
+ * sorted exactly, whatever version runs doctor: the project's own edits,
+ * template changes since (an upgrade is available), and real defects.
+ *
+ * With `fix`, the changelog's repairs are applied to files that are still as
+ * Praxis wrote them, and fingerprints are recorded for a project that has
+ * none; the report then describes the project after the fix.
  */
 export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorReport> {
+  const first = await diagnose(options);
+  if (!options.fix || first.writes.size === 0) return first.report;
+  await swapIntoProject(first.report.root, first.writes, "doctor");
+  const after = await diagnose({ ...options, fix: false });
+  return {
+    ...after.report,
+    fixed: true,
+    fixes: first.report.fixes.map((item) => item.status === "planned" ? { ...item, status: "applied" } : item),
+  };
+}
+
+interface Diagnosis {
+  report: DoctorReport;
+  /** Files --fix writes (undefined deletes), keyed by project path. */
+  writes: Map<string, TreeFile | undefined>;
+}
+
+async function diagnose(options: DoctorOptions): Promise<Diagnosis> {
   const running = options.praxisVersion ?? praxisVersion();
   const start = path.resolve(options.cwd ?? process.cwd());
   const findings: DoctorFinding[] = [];
-  const finish = (root: string, project?: LoadedProject, modules: string[] = []): DoctorReport => {
+  const writes = new Map<string, TreeFile | undefined>();
+  const fixes: DoctorFix[] = [];
+  let fingerprintStatus: DoctorReport["fingerprints"] = "missing";
+  const finish = (root: string, project?: LoadedProject, modules: string[] = []): Diagnosis => {
     const summary = {
       errors: findings.filter((item) => item.severity === "error").length,
       warnings: findings.filter((item) => item.severity === "warning").length,
       infos: findings.filter((item) => item.severity === "info").length,
     };
     return {
-      root,
-      ok: summary.errors === 0 && (!options.strict || summary.warnings === 0),
-      runningVersion: running,
-      writtenBy: project?.writtenBy,
-      modules,
-      summary,
-      findings,
+      writes,
+      report: {
+        root,
+        ok: summary.errors === 0 && (!options.strict || summary.warnings === 0),
+        runningVersion: running,
+        writtenBy: project?.writtenBy,
+        modules,
+        fingerprints: fingerprintStatus,
+        summary,
+        findings,
+        fixes,
+        fixed: false,
+      },
     };
   };
 
@@ -146,7 +232,10 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorRepo
     return finish(root);
   }
 
-  checkVersion(project, running, findings);
+  const prints = await readFingerprints(project.root, project.record);
+  fingerprintStatus = prints.status;
+  const fingerprints = prints.status === "valid" ? prints.fingerprints : undefined;
+  checkVersion(project, running, fingerprints, findings);
 
   const templatesRoot = options.templatesRoot ?? defaultTemplatesRoot();
   const foundation = await composeFoundation(project.config, {
@@ -159,16 +248,21 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorRepo
     const ignored = createPathMatcher(options.ignore ?? []);
     const owners = fileOwners(plan);
     const missing = new Set<string>();
+    // With fingerprints, a file today's templates write that Praxis did not
+    // write for this project is a template change, not a missing file.
+    const recorded = (file: string) =>
+      !fingerprints || Object.prototype.hasOwnProperty.call(fingerprints.files, file);
 
     // Module files, and the files Praxis itself writes (README, DESIGN.md).
     const byModule = new Map<string, string[]>();
     for (const file of foundation.tree.keys()) {
-      if (file === CONFIG_FILE || ignored(file)) continue;
+      if (isProvenanceFile(file) || ignored(file)) continue;
       if (await exists(project.root, file)) continue;
       // Files a framework deletes and writes again (next-env.d.ts, Next's own
       // frontend/AGENTS.md) come back on the next run.
       if (rewrites.mayBeAbsent(file)) continue;
       missing.add(file);
+      if (!recorded(file)) continue;
       const owner = owners.get(file);
       if (owner) byModule.set(owner, [...(byModule.get(owner) ?? []), file]);
       else {
@@ -181,7 +275,7 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorRepo
       }
     }
     for (const [module, files] of byModule) {
-      const total = [...owners.values()].filter((owner) => owner === module).length;
+      const total = [...owners].filter(([file, owner]) => owner === module && recorded(file)).length;
       if (files.length === total) {
         findings.push({
           severity: "error",
@@ -209,27 +303,62 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorRepo
     await checkPackages(project.root, plan, missing, ignored, findings);
     await checkEnvironment(project.root, plan, ignored, findings);
     await checkUndeclaredModules(project, plan, foundation.tree, templatesRoot, findings);
-    if (project.writtenBy !== running) groupVersionDifferences(project, running, findings);
-    await checkChangelog(
+    if (fingerprints) {
+      await sortByFingerprints(project, running, foundation.tree, fingerprints, rewrites, ignored, findings);
+    } else {
+      if (project.writtenBy !== running) groupVersionDifferences(project, running, findings);
+      findings.push(
+        prints.status === "invalid"
+          ? {
+            severity: "warning",
+            code: "fingerprints-invalid",
+            file: FINGERPRINTS_FILE,
+            message: `${prints.reason}, so doctor cannot use it and compares the project with today's templates.`,
+            fix: "praxiflow doctor --fix records the fingerprints again.",
+          }
+          : {
+            severity: "info",
+            code: "fingerprints-missing",
+            file: FINGERPRINTS_FILE,
+            message: `The project has no ${FINGERPRINTS_FILE} (Praxis records it from 1.4.5 on), so doctor compares it with today's templates and cannot tell your edits from template changes.`,
+            fix: "praxiflow doctor --fix records the fingerprints, after which every check is exact.",
+          },
+      );
+    }
+    const defects = await checkChangelog(
       project,
       foundation.modules,
       options.changelog ?? loadModuleChangelog(),
       findings,
     );
+    await planFixes(project, running, foundation, prints.status, fingerprints, rewrites, defects, options.force === true, fixes, writes);
     return finish(project.root, project, foundation.modules);
   } finally {
     await foundation.dispose();
   }
 }
 
-function checkVersion(project: LoadedProject, running: string, findings: DoctorFinding[]): void {
+function checkVersion(
+  project: LoadedProject,
+  running: string,
+  fingerprints: Fingerprints | undefined,
+  findings: DoctorFinding[],
+): void {
   if (!project.writtenBy) {
-    findings.push({
-      severity: "warning",
-      code: "version-unknown",
-      file: CONFIG_FILE,
-      message: `${CONFIG_FILE} has no praxisVersion: it was written before Praxis recorded its version, so known defects are checked for every older release.`,
-    });
+    findings.push(fingerprints
+      ? {
+        severity: "info",
+        code: "version-unknown",
+        file: CONFIG_FILE,
+        message: `${CONFIG_FILE} has no praxisVersion: it was written before Praxis recorded its version. Its fingerprints (recorded by Praxis ${fingerprints.praxisVersion}) keep the checks exact; known defects are checked for every older release.`,
+      }
+      : {
+        severity: "warning",
+        code: "version-unknown",
+        file: CONFIG_FILE,
+        message: `${CONFIG_FILE} has no praxisVersion: it was written before Praxis recorded its version, so known defects are checked for every older release.`,
+        fix: "praxiflow doctor --fix applies the known fixes and records fingerprints, which make later checks exact.",
+      });
     return;
   }
   const order = compareVersions(project.writtenBy, running);
@@ -246,17 +375,19 @@ function checkVersion(project: LoadedProject, running: string, findings: DoctorF
       severity: "info",
       code: "version-older",
       file: CONFIG_FILE,
-      message: `The project was written by Praxis ${project.writtenBy}; you are running ${running}. praxiflow diff shows how today's foundation differs.`,
+      message: fingerprints
+        ? `The project was written by Praxis ${project.writtenBy}; you are running ${running}. Its recorded fingerprints keep this check exact: your edits, template changes since ${project.writtenBy} and real problems are reported apart.`
+        : `The project was written by Praxis ${project.writtenBy}; you are running ${running}, and the project has no fingerprints, so differences from today's templates cannot be told from your edits. For an exact check run npx praxiflow@${project.writtenBy} doctor.`,
     });
   }
 }
 
 /**
- * With a project written by another (or an unrecorded) Praxis version, the
- * per-file comparisons are folded into one warning: they cannot tell template
- * changes between versions from changes to the project. Version-independent
- * findings (a module with none of its files, a duplicated anchor, a known
- * defect) stay as they are.
+ * Without fingerprints, and with a project written by another (or an
+ * unrecorded) Praxis version, the per-file comparisons are folded into one
+ * warning: they cannot tell template changes between versions from changes to
+ * the project. Version-independent findings (a module with none of its files,
+ * a duplicated anchor, a known defect) stay as they are.
  */
 function groupVersionDifferences(project: LoadedProject, running: string, findings: DoctorFinding[]): void {
   const details = findings.filter((finding) => FOUNDATION_CODES.has(finding.code));
@@ -264,8 +395,8 @@ function groupVersionDifferences(project: LoadedProject, running: string, findin
   for (const detail of details) findings.splice(findings.indexOf(detail), 1);
   const files = details.filter((detail) => detail.code === "file-missing").length;
   const exact = project.writtenBy
-    ? `For an exact check run npx praxiflow@${project.writtenBy} doctor.`
-    : "For an exact check run doctor with the Praxis version that wrote the project.";
+    ? `For an exact check run npx praxiflow@${project.writtenBy} doctor, or record fingerprints with praxiflow doctor --fix.`
+    : "praxiflow doctor --fix records fingerprints, after which the check is exact.";
   const writer = project.writtenBy ? `Praxis ${project.writtenBy}` : "an unrecorded Praxis version";
   findings.push({
     severity: "warning",
@@ -277,6 +408,314 @@ function groupVersionDifferences(project: LoadedProject, running: string, findin
     fix: "praxiflow diff shows each difference.",
     details,
   });
+}
+
+/**
+ * With fingerprints, each per-file finding is sorted by what happened to its
+ * file: a file the project has not touched cannot have drifted, so a finding
+ * on it is a template change (an upgrade is available); a file the project
+ * changed while the templates did not gives an exact finding; a file both
+ * changed (or one whose origin is unknown) is the only case left ambiguous.
+ * The project's edits and the available upgrades are listed as notes.
+ */
+async function sortByFingerprints(
+  project: LoadedProject,
+  running: string,
+  foundation: Tree,
+  fingerprints: Fingerprints,
+  rewrites: FrameworkRewrites,
+  ignored: (file: string) => boolean,
+  findings: DoctorFinding[],
+): Promise<void> {
+  const states = new Map<string, FileState>();
+  const paths = [...new Set([...Object.keys(fingerprints.files), ...foundation.keys()])].sort();
+  for (const file of paths) {
+    if (isProvenanceFile(file) || ignored(file)) continue;
+    const ours = await readProjectFile(project.root, file);
+    states.set(file, classifyFile(file, ours, foundation.get(file), fingerprints, rewrites));
+  }
+  const upgrades: DoctorFinding[] = [];
+  const ambiguous: DoctorFinding[] = [];
+  for (const finding of [...findings]) {
+    if (!FOUNDATION_CODES.has(finding.code) || !finding.file) continue;
+    const state = states.get(finding.file);
+    if (!state) continue;
+    if (state.unknown || (state.edited && state.drift)) ambiguous.push(finding);
+    else if (!state.edited) upgrades.push(finding);
+    else continue;
+    findings.splice(findings.indexOf(finding), 1);
+  }
+  const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+  const list = (files: string[]) => files.length <= 8 ? files.join(", ") : `${files.slice(0, 8).join(", ")} and ${files.length - 8} more`;
+
+  if (ambiguous.length > 0) {
+    const exact = project.writtenBy && project.writtenBy !== running
+      ? ` For an exact check of these, run npx praxiflow@${project.writtenBy} doctor.`
+      : "";
+    findings.push({
+      severity: "warning",
+      code: "foundation-changed",
+      message:
+        `${plural(ambiguous.length, "difference")} from the ${running} foundation are in files that both the project and the templates changed, or that predate the fingerprints, so doctor cannot tell whose change it is; --json lists them.${exact}`,
+      fix: "praxiflow diff shows each difference.",
+      details: ambiguous,
+    });
+  }
+
+  const edited = [...states].filter(([, state]) => state.edited).map(([file]) => file);
+  if (edited.length > 0) {
+    findings.push({
+      severity: "info",
+      code: "files-edited",
+      message: `${plural(edited.length, "file")} changed since Praxis wrote ${edited.length === 1 ? "it" : "them"} (your edits, additions and deletions): ${list(edited)}.`,
+      fix: "praxiflow diff shows each change.",
+      details: edited.map((file) => ({
+        severity: "info" as const,
+        code: "file-edited" as const,
+        file,
+        message: `${file} differs from what Praxis wrote.`,
+      })),
+    });
+  }
+
+  const drifted = [...states].filter(([, state]) => state.drift).map(([file]) => file);
+  if (drifted.length > 0) {
+    const untouched = drifted.filter((file) => !states.get(file)!.edited).length;
+    findings.push({
+      severity: "info",
+      code: "upgrade-available",
+      message:
+        `Praxis ${running} writes ${plural(drifted.length, "file")} differently from the version that wrote this project` +
+        `${untouched ? ` (${untouched} of them unedited)` : ""}: ${list(drifted)}. These are template changes, not drift.` +
+        `${upgrades.length ? ` ${plural(upgrades.length, "check")} that differ only because of them are listed in --json.` : ""}`,
+      fix: "praxiflow diff lists each upgrade as a patch from the project's file to today's template.",
+      details: [
+        ...drifted.map((file) => ({
+          severity: "info" as const,
+          code: "template-changed" as const,
+          file,
+          message: `Praxis ${running} writes ${file} differently${states.get(file)!.edited ? "; the project also changed it" : ""}.`,
+        })),
+        ...upgrades,
+      ],
+    });
+  }
+}
+
+/**
+ * Plans what --fix does: the repair steps of every known defect the project
+ * still has, applied only to files as Praxis wrote them (unless force), and
+ * fingerprints for a project without valid ones. Nothing is written here.
+ */
+async function planFixes(
+  project: LoadedProject,
+  running: string,
+  foundation: Foundation,
+  status: DoctorReport["fingerprints"],
+  fingerprints: Fingerprints | undefined,
+  rewrites: FrameworkRewrites,
+  defects: Array<{ module: string; entry: ChangelogEntry }>,
+  force: boolean,
+  fixes: DoctorFix[],
+  writes: Map<string, TreeFile | undefined>,
+): Promise<void> {
+  const files = fingerprints ? { ...fingerprints.files } : undefined;
+  let fingerprintsChanged = false;
+  const current = async (file: string): Promise<TreeFile | undefined> =>
+    writes.has(file) ? writes.get(file) : readProjectFile(project.root, file);
+
+  // A known fix is applied whole or not at all: half of one (prisma.config.ts
+  // deleted while the schema still has no url) can leave a project worse off.
+  for (const { module, entry } of defects) {
+    const steps: Array<{ fix: DoctorFix; contents?: TreeFile; remove: boolean; unedited: boolean }> = [];
+    let blocked = false;
+    for (const step of entry.repair ?? []) {
+      const prefix = scopePrefix(step.scope, project.config);
+      if (prefix === undefined) continue;
+      const file = prefix ? `${prefix}/${step.file}` : step.file;
+      const ours = await current(file);
+      const base = { id: entry.id, module, file, action: step.action };
+      if (!ours) {
+        if (step.action !== "delete") {
+          steps.push({ fix: { ...base, status: "skipped", detail: `${file} is missing.` }, remove: false, unedited: false });
+          blocked = true;
+        }
+        continue;
+      }
+      const recordedHash = files?.[file];
+      const unedited = typeof recordedHash === "string"
+        ? sha256(ours.contents) === recordedHash
+        : (step.sha256 ?? []).includes(sha256(ours.contents));
+      const edited = typeof recordedHash === "string"
+        ? `${file} was edited since Praxis wrote it`
+        : step.sha256?.length
+          ? `${file} is not as the affected Praxis versions wrote it, so it may have been edited`
+          : `${file} differs from project to project and this project has no fingerprints, so Praxis cannot tell whether it was edited`;
+      const result = repair(step, ours, unedited || force);
+      if (result.status === "done") continue;
+      if (result.status === "skipped") {
+        blocked = true;
+        steps.push({
+          fix: { ...base, status: "skipped", detail: result.reason === "edited" ? `${edited}; --force applies it anyway.` : result.reason },
+          remove: false,
+          unedited,
+        });
+        continue;
+      }
+      steps.push({
+        fix: { ...base, status: "planned", detail: result.detail },
+        contents: result.contents,
+        remove: result.contents === undefined,
+        unedited,
+      });
+    }
+    if (blocked) {
+      const reasons = steps.filter((item) => item.fix.status === "skipped").map((item) => item.fix.file);
+      for (const item of steps) {
+        fixes.push(item.fix.status === "skipped"
+          ? item.fix
+          : { ...item.fix, status: "skipped", detail: `${item.fix.detail} Not done: ${entry.id} is fixed whole or not at all, and ${reasons.join(", ")} cannot be changed.` });
+      }
+      continue;
+    }
+    for (const item of steps) {
+      writes.set(item.fix.file, item.contents);
+      fixes.push(item.fix);
+      // A repaired file that was as Praxis wrote it is still Praxis's.
+      if (files && item.unedited) {
+        if (item.contents) files[item.fix.file] = sha256(item.contents.contents);
+        else delete files[item.fix.file];
+        fingerprintsChanged = true;
+      }
+    }
+  }
+
+  let next: Fingerprints | undefined;
+  if (files && fingerprintsChanged) next = { praxisVersion: fingerprints!.praxisVersion, files };
+  if (!files) {
+    next = await baselineFingerprints(project, running, foundation.tree, rewrites, current);
+    const unknown = Object.values(next.files).filter((value) => value === null).length;
+    fixes.push({
+      id: "fingerprints",
+      file: FINGERPRINTS_FILE,
+      action: "record",
+      status: "planned",
+      detail:
+        `Record the SHA-256 of ${Object.keys(next.files).length} files in ${FINGERPRINTS_FILE} and its digest in ${CONFIG_FILE}` +
+        (status === "invalid" ? ", replacing fingerprints that do not match the record" : "") +
+        (unknown ? `; ${unknown} that differ from the ${running} foundation are recorded as of unknown origin, so Praxis never treats them as unedited` : "") +
+        ".",
+    });
+  }
+  if (!next) return;
+  const text = serializeFingerprints(next);
+  writes.set(FINGERPRINTS_FILE, { contents: Buffer.from(text), executable: false });
+  const record = migratedRecord(project, running, foundation.modules);
+  record.fingerprints = fingerprintsDigest(text);
+  writes.set(CONFIG_FILE, { contents: Buffer.from(`${JSON.stringify(record, null, 2)}\n`), executable: false });
+}
+
+type RepairResult =
+  | { status: "change"; contents: TreeFile | undefined; detail: string }
+  | { status: "done" }
+  | { status: "skipped"; reason: string };
+
+function repair(step: ChangelogRepair, ours: TreeFile, allowed: boolean): RepairResult {
+  const text = ours.contents.toString("utf8");
+  if (step.action === "delete") {
+    if (!allowed) return { status: "skipped", reason: "edited" };
+    return { status: "change", contents: undefined, detail: `Delete ${step.file}.` };
+  }
+  if (step.action === "patch") {
+    const crlf = text.includes("\r\n");
+    const body = crlf ? text.replace(/\r\n/g, "\n") : text;
+    const count = occurrences(body, step.find!);
+    if (count === 0) return { status: "skipped", reason: "The text this fix changes is not in the file; fix it by hand." };
+    if (count > 1) return { status: "skipped", reason: "The text this fix changes appears more than once; fix it by hand." };
+    if (!allowed) return { status: "skipped", reason: "edited" };
+    let patched = body.replace(step.find!, () => step.replace!);
+    if (crlf) patched = patched.replace(/\n/g, "\r\n");
+    return {
+      status: "change",
+      contents: { contents: Buffer.from(patched), executable: ours.executable },
+      detail: step.replace ? `Replace ${JSON.stringify(step.find)} with ${JSON.stringify(step.replace)}.` : `Remove ${JSON.stringify(step.find)}.`,
+    };
+  }
+  let value: Record<string, unknown>;
+  try {
+    value = JSON.parse(text) as Record<string, unknown>;
+  } catch {
+    return { status: "skipped", reason: "The file is not valid JSON; fix it by hand." };
+  }
+  const keys = step.key!;
+  let parent: Record<string, unknown> = value;
+  for (const key of keys.slice(0, -1)) {
+    const child = parent[key];
+    if (child === undefined) parent[key] = {};
+    else if (!child || typeof child !== "object" || Array.isArray(child)) {
+      return { status: "skipped", reason: `${keys.slice(0, keys.indexOf(key) + 1).join(".")} is not an object; fix it by hand.` };
+    }
+    parent = parent[key] as Record<string, unknown>;
+  }
+  const last = keys[keys.length - 1];
+  const name = keys.join(".");
+  if (JSON.stringify(parent[last]) === JSON.stringify(step.value)) return { status: "done" };
+  // Adding a missing key overwrites nothing; changing a value the project set needs --force.
+  if (parent[last] !== undefined && !allowed) {
+    return { status: "skipped", reason: `${name} is ${JSON.stringify(parent[last])}, not ${JSON.stringify(step.value)}; --force replaces it.` };
+  }
+  parent[last] = step.value;
+  const indent = /^[ \t]*\{\s*\n([ \t]+)"/.exec(text)?.[1] ?? "  ";
+  return {
+    status: "change",
+    contents: { contents: Buffer.from(`${JSON.stringify(value, null, indent)}\n`), executable: ours.executable },
+    detail: `Set ${name} to ${JSON.stringify(step.value)}.`,
+  };
+}
+
+/**
+ * Fingerprints for a project that has none. With the version that wrote it,
+ * generation is deterministic, so today's foundation is exactly what Praxis
+ * wrote. With another or an unrecorded version, a file that matches today's
+ * foundation gets its fingerprint; one that differs is recorded as of unknown
+ * origin (null), because it may hold the project's edits, and Praxis never
+ * treats it as unedited; a foundation file the project does not have is left
+ * out, so it shows as a template change rather than a deletion.
+ */
+async function baselineFingerprints(
+  project: LoadedProject,
+  running: string,
+  foundation: Tree,
+  rewrites: FrameworkRewrites,
+  current: (file: string) => Promise<TreeFile | undefined>,
+): Promise<Fingerprints> {
+  const files: Record<string, string | null> = {};
+  const exact = project.writtenBy === running;
+  for (const [file, today] of foundation) {
+    if (isProvenanceFile(file)) continue;
+    if (exact) {
+      files[file] = sha256(today.contents);
+      continue;
+    }
+    const ours = await current(file);
+    if (!ours && !rewrites.mayBeAbsent(file)) continue;
+    files[file] = rewrites.same(file, ours, today) ? sha256(today.contents) : null;
+  }
+  return { praxisVersion: running, files };
+}
+
+/**
+ * praxis.config.json with the provenance this version writes. A record from
+ * an older schema (no modules, run-time flags saved) is rewritten in today's
+ * form with the same choices; praxisVersion stays what it was, or absent, so
+ * known defects stay checked for the version that wrote the project.
+ */
+function migratedRecord(project: LoadedProject, running: string, modules: string[]): Record<string, unknown> {
+  const stored = project.record;
+  if (stored.schemaVersion === CURRENT_SCHEMA_VERSION && Array.isArray(stored.modules)) return { ...stored };
+  const record = toConfigRecord(project.config, project.writtenBy ?? running, modules);
+  if (!project.writtenBy) delete record.praxisVersion;
+  return record;
 }
 
 /** File path to the module whose overlay writes it. */
@@ -514,7 +953,8 @@ async function checkChangelog(
   modules: string[],
   changelog: ModuleChangelog,
   findings: DoctorFinding[],
-): Promise<void> {
+): Promise<Array<{ module: string; entry: ChangelogEntry }>> {
+  const defects: Array<{ module: string; entry: ChangelogEntry }> = [];
   const seen = new Set<string>();
   for (const module of modules) {
     for (const entry of changelog.modules[module] ?? []) {
@@ -532,10 +972,12 @@ async function checkChangelog(
         module,
         file: entry.detect?.[0]?.file,
         message: `${entry.id} (${entry.severity}) in ${module}, written by ${version}: ${entry.summary}`,
-        fix: entry.fix,
+        fix: entry.repair?.length ? `${entry.fix} praxiflow doctor --fix does this where the files are as Praxis wrote them.` : entry.fix,
       });
+      defects.push({ module, entry });
     }
   }
+  return defects;
 }
 
 async function detect(project: LoadedProject, entry: ChangelogEntry): Promise<"present" | "absent" | "unknown"> {
@@ -580,10 +1022,20 @@ async function readText(root: string, file: string, decode = true): Promise<stri
 export function formatDoctorReport(report: DoctorReport): string {
   const lines: string[] = [`praxiflow doctor: ${report.root}`];
   if (report.modules.length > 0) lines.push(`Modules: ${report.modules.join(", ")}`);
+  const exact = report.fingerprints === "valid"
+    ? "exact, from the recorded fingerprints"
+    : "against today's templates (no valid fingerprints)";
   lines.push(
-    `Written by Praxis ${report.writtenBy ?? "(unrecorded)"}; checked with ${report.runningVersion}.`,
+    `Written by Praxis ${report.writtenBy ?? "(unrecorded)"}; checked with ${report.runningVersion}, ${exact}.`,
     "",
   );
+  if (report.fixed) {
+    const applied = report.fixes.filter((item) => item.status === "applied");
+    lines.push(`Fixed (${applied.length} change${applied.length === 1 ? "" : "s"}):`);
+    for (const item of applied) lines.push(`  ${describeFix(item)}`);
+    for (const item of report.fixes.filter((fix) => fix.status === "skipped")) lines.push(`  skipped ${describeFix(item)}`);
+    lines.push("", "The project now:", "");
+  }
   const label: Record<Severity, string> = { error: "ERROR", warning: "WARN ", info: "INFO " };
   for (const severity of ["error", "warning", "info"] as const) {
     for (const finding of report.findings.filter((item) => item.severity === severity)) {
@@ -592,9 +1044,27 @@ export function formatDoctorReport(report: DoctorReport): string {
     }
   }
   if (report.findings.length > 0) lines.push("");
+  if (!report.fixed && report.fixes.length > 0) {
+    const planned = report.fixes.filter((item) => item.status === "planned");
+    if (planned.length > 0) {
+      lines.push("praxiflow doctor --fix would:");
+      for (const item of planned) lines.push(`  ${describeFix(item)}`);
+    }
+    const skipped = report.fixes.filter((item) => item.status === "skipped");
+    if (skipped.length > 0) {
+      lines.push(planned.length > 0 ? "and would leave:" : "praxiflow doctor --fix would leave:");
+      for (const item of skipped) lines.push(`  ${describeFix(item)}`);
+    }
+    lines.push("");
+  }
   const { errors, warnings, infos } = report.summary;
   lines.push(
     `${report.ok ? "OK" : "FAILED"}: ${errors} error${errors === 1 ? "" : "s"}, ${warnings} warning${warnings === 1 ? "" : "s"}, ${infos} note${infos === 1 ? "" : "s"}.`,
   );
   return lines.join("\n");
+}
+
+function describeFix(item: DoctorFix): string {
+  const source = item.id === "fingerprints" ? "" : ` (${item.id}${item.module ? `, ${item.module}` : ""})`;
+  return `${item.file}${source}: ${item.detail}`;
 }

@@ -286,7 +286,9 @@ function changingTheFoundation(context: RenderContext): string {
     ? bullets([...groups].map(([group, ids]) => `${group}: ${ids.join(", ")}`))
     : "None: every module Praxis offers for this kind of project is already part of it, or would replace one that is.";
 
-  const notes: string[] = [];
+  const notes: string[] = [
+    `${code("praxis.fingerprints.json")} records the SHA-256 of every file as Praxis wrote it, so doctor and diff can tell this project's edits from template changes in other Praxis versions. Commit it and do not edit it; add keeps it up to date.`,
+  ];
   if (ciRunsDoctor) {
     notes.push(
       `${code(CI_WORKFLOW)} runs doctor with the Praxis version recorded in ${code("praxis.config.json")}. Until that version is published on npm, the step prints a notice and passes instead of failing.`,
