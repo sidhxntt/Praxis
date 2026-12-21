@@ -1,0 +1,35 @@
+// The database contract. Change it with `{{packageManager}} run db:migrate -- --name <change>`,
+// which writes a migration in prisma/migrations; commit both. Deployments apply
+// migrations with `{{packageManager}} run migrate` as their own step, never at API start.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Responses stored for requests sent with an Idempotency-Key header
+/// (src/platform/idempotency.ts). Expired rows are deleted while the API runs.
+model IdempotencyKey {
+  scope               String
+  key                 String
+  fingerprint         String
+  status              String
+  responseStatus      Int?      @map("response_status")
+  responseBody        String?   @map("response_body")
+  responseContentType String?   @map("response_content_type")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lockedUntil         DateTime? @map("locked_until") @db.Timestamptz(3)
+  expiresAt           DateTime  @map("expires_at") @db.Timestamptz(3)
+
+  @@id([scope, key])
+  @@index([expiresAt])
+  @@map("idempotency_keys")
+}
+
+// @praxis:models

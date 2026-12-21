@@ -95,7 +95,9 @@ describe("published package contents", () => {
   // change fit.
   const PACKED_BUDGET = 13_500_000;
   const UNPACKED_BUDGET = 19_000_000;
-  const ENTRY_BUDGET = 1_050;
+  // Raised from 1,050 for server.express (Praxis 2.0), which ships beside
+  // backend.express until the resolver switches over and backend.express goes.
+  const ENTRY_BUDGET = 1_150;
 
   it("stays inside the package size budget", async () => {
     const report = await packReport();
