@@ -23,7 +23,8 @@ function proConfig(overrides: Record<string, unknown> = {}) {
 
 describe("Praxis Pro configuration", () => {
   it("accepts a minimal Django configuration", () => {
-    expect(validateConfig(proConfig())).toEqual(proConfig());
+    // The engine view always carries schemaVersion 3, the last 1.x shape.
+    expect(validateConfig(proConfig())).toEqual(proConfig({ schemaVersion: 3 }));
   });
 
   it("accepts a minimal Go configuration", () => {
@@ -34,7 +35,7 @@ describe("Praxis Pro configuration", () => {
         resolvedCapabilities: [],
       },
     });
-    expect(validateConfig(config)).toEqual(config);
+    expect(validateConfig(config)).toEqual({ ...config, schemaVersion: 3 });
   });
 
   it("requires schema version 2 for Pro", () => {

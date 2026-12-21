@@ -8,6 +8,7 @@ import { formatHelp } from "../../src/cli/help";
 import { prepareConfig } from "../../src/cli/project";
 import type { PraxisConfig } from "../../src/config/schema";
 import * as web from "../../../web/lib/questionnaire";
+import { formatWebOptions, projectForWeb } from "../../../scripts/export-cli-options.mjs";
 
 /**
  * The website's questionnaire (web/components/questionnaire.tsx) is built only
@@ -66,12 +67,20 @@ function walk(
 }
 
 describe("website questionnaire", () => {
-  it("reads web/lib/cli-options.json, which is exactly `praxiflow options --json`", () => {
-    const committed = JSON.parse(readFileSync(OPTIONS_FILE, "utf8"));
+  it("reads web/lib/cli-options.json, which is exactly the website's projection of `praxiflow options --json`", () => {
+    const committed = readFileSync(OPTIONS_FILE, "utf8");
     expect(
       committed,
       "web/lib/cli-options.json is stale. Run: npm run build:cli && npm run web:options",
-    ).toEqual(JSON.parse(JSON.stringify(optionsCatalog())));
+    ).toBe(formatWebOptions(JSON.parse(JSON.stringify(optionsCatalog()))));
+  });
+
+  it("projects only values the CLI offers today, never a removed one", () => {
+    const projected = projectForWeb(JSON.parse(JSON.stringify(optionsCatalog()))) as { questions: Array<{ key: string; values: Array<{ value: string }> }> };
+    const values = projected.questions.flatMap((question) => question.values.map((value) => `${question.key}=${value.value}`));
+    for (const removed of ["database=mongo", "database=none", "cache=memcached", "auth=self-hosted", "stack=python-django", "stack=go-gin"]) {
+      expect(values).not.toContain(removed);
+    }
   });
 
   it("offers only flags the CLI documents, including the run options", () => {
@@ -102,11 +111,17 @@ describe("website questionnaire", () => {
       const args = web.commandFor("flow", answers);
       const config = (await run(args)) as unknown as Record<string, any>;
       expect(config.projectType, args.join(" ")).toBe(answers.type);
-      expect(config.language).toBe(answers.language);
+      // The frontend's language; a backend-only project is TypeScript (F1).
+      expect(config.language).toBe(answers.language ?? "typescript");
       expect(config.deployment).toEqual(answers.deploy ?? []);
       if (answers.framework) expect(config.frontend.framework).toBe(answers.framework);
-      if (answers.database) {
-        expect(config.backend).toMatchObject({ database: answers.database, auth: answers.auth, cache: answers.cache });
+      if (answers.auth) {
+        // The engine view keeps the 1.x names: jwt is self-hosted, redis-cache is cache redis.
+        expect(config.backend).toMatchObject({
+          database: "postgres",
+          auth: answers.auth === "jwt" ? "self-hosted" : answers.auth,
+          cache: answers.cache === "redis-cache" ? "redis" : "none",
+        });
       }
     }
 
@@ -135,7 +150,8 @@ describe("website questionnaire", () => {
     for (const type of ["fullstack", "frontend", "backend"]) {
       for (const step of web.flowSteps({ type, framework: "next" })) asked.add(step.id);
     }
-    for (const question of optionsCatalog().questions as Array<{ key: string; appliesTo: string[]; values: unknown[] }>) {
+    const projected = projectForWeb(JSON.parse(JSON.stringify(optionsCatalog()))) as { questions: Array<{ key: string; appliesTo: string[]; values: unknown[] }> };
+    for (const question of projected.questions) {
       if (question.appliesTo.includes("pro") && question.key !== "type") continue;
       if (question.values.length < 2) continue;
       expect(asked, question.key).toContain(question.key);
@@ -194,7 +210,9 @@ describe("website questionnaire", () => {
       const args = web.commandFor("pro", answers);
       const config = (await run(args)) as unknown as { pro: { requestedCapabilities: string[]; resolvedCapabilities: string[]; cloud?: string } };
       const requested = web.requestedCapabilities(answers);
-      expect(config.pro.requestedCapabilities, args.join(" ")).toEqual(requested);
+      // 2.0: fine-grained permissions choose the built-in JWT accounts (--auth jwt) too.
+      const chosen = requested.includes("fine-grained-auth") && !requested.includes("jwt-auth") ? ["jwt-auth", ...requested] : requested;
+      expect(config.pro.requestedCapabilities, args.join(" ")).toEqual(chosen);
       expect(config.pro.resolvedCapabilities, args.join(" ")).toEqual(web.resolveCapabilities(requested));
       const asksCloud = web.proSteps(answers).some((step) => step.id === "cloud");
       expect(asksCloud, args.join(" ")).toBe(config.pro.resolvedCapabilities.includes("terraform"));

@@ -1,9 +1,112 @@
 import { describe, expect, it } from "vitest";
 import { quickConfig } from "../../src/config/schema";
-import { resolveModules } from "../../src/config/resolver";
+import { resolveModuleIds, resolveModules } from "../../src/config/resolver";
+import { NotAvailableYetError } from "../../src/config/transition";
+import { parseConfigV4 } from "../../src/config/v4";
 
-describe("resolveModules", () => {
-  it("expands a fullstack configuration in deterministic order", () => {
+function server(stack: "express" | "django" | "gin", backend: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) {
+  return parseConfigV4({
+    schemaVersion: 4,
+    name: "acme",
+    shape: "backend",
+    backend: { architecture: "server", stack, auth: { provider: "jwt" }, ...backend },
+    ...(stack === "express" ? { packageManager: "npm" } : {}),
+    ...extra,
+  });
+}
+
+describe("resolveModuleIds", () => {
+  it("orders every family by the one rule: workspace, stack, database, auth, capabilities, infrastructure, foundation, frontend, deployment", () => {
+    expect(resolveModuleIds(quickConfig("acme"))).toEqual([
+      "workspace.fullstack",
+      "server.express",
+      "database.postgres",
+      "auth.jwt",
+      "infra.compose",
+      "foundation.core",
+      "frontend.next",
+      "styling.tailwind-shadcn",
+    ]);
+  });
+
+  it("names a Django backend with every capability family in canonical order", () => {
+    const config = server("django", {
+      auth: { provider: "jwt", social: true, fineGrained: true },
+      capabilities: { requested: ["sentry", "background-jobs", "disaster-recovery"] },
+      infrastructure: { kubernetes: true, terraform: "gcp" },
+    });
+    expect(resolveModuleIds(config)).toEqual([
+      "server.django",
+      "database.postgres",
+      "auth.jwt",
+      "auth.social",
+      "auth.fine-grained",
+      "capability.redis-cache",
+      "capability.background-jobs",
+      "capability.sentry",
+      "capability.autoscaling",
+      "capability.high-availability",
+      "capability.edge-protection",
+      "capability.database-resilience",
+      "capability.disaster-recovery",
+      "capability.cloud-secrets",
+      "infra.compose",
+      "infra.kubernetes",
+      "infra.terraform.shared",
+      "infra.terraform.gcp",
+      "foundation.core",
+    ]);
+  });
+
+  it("names a serverless backend by its platform and puts the frontend after the foundation", () => {
+    const config = parseConfigV4({
+      schemaVersion: 4,
+      name: "notes",
+      shape: "fullstack",
+      backend: { architecture: "serverless", platform: "convex", auth: { provider: "clerk" }, capabilities: { requested: ["scheduled-jobs"] } },
+      frontend: { framework: "vite", ui: { mode: "template", style: "ora" }, deployment: ["vercel"] },
+      packageManager: "pnpm",
+    });
+    expect(resolveModuleIds(config)).toEqual([
+      "workspace.fullstack",
+      "serverless.convex",
+      "auth.clerk",
+      "capability.background-jobs",
+      "capability.scheduled-jobs",
+      "foundation.core",
+      "frontend.vite",
+      "styling.tailwind-shadcn",
+      "ui.ora",
+      "deployment.vercel",
+    ]);
+  });
+
+  it("writes each deployment module once, in composition order, whichever side lists it", () => {
+    const config = parseConfigV4({
+      schemaVersion: 4,
+      name: "shop",
+      shape: "fullstack",
+      backend: { architecture: "server", stack: "express", auth: { provider: "none" }, deployment: ["docker", "render"] },
+      frontend: { framework: "next", deployment: ["docker", "netlify"] },
+      packageManager: "npm",
+    });
+    expect(resolveModuleIds(config).filter((id) => id.startsWith("deployment."))).toEqual([
+      "deployment.netlify",
+      "deployment.render",
+      "deployment.docker",
+    ]);
+  });
+
+  it("gives a frontend-only project no backend modules", () => {
+    const view = { ...quickConfig("site"), projectType: "frontend" as const, backend: undefined };
+    expect(resolveModuleIds(view)).toEqual(["foundation.core", "frontend.next", "styling.tailwind-shadcn"]);
+  });
+});
+
+describe("resolveModules (the template folders composed today)", () => {
+  it("serves the Express quick defaults with the 1.x templates, in the 1.x composition order", () => {
+    // The 1.x backend templates patch files the frontend module writes, so the
+    // frontend is composed first while they serve 2.0; the record keeps the 2.0 order.
     expect(resolveModules(quickConfig("acme"))).toEqual([
       "base.workspace",
       "frontend.next",
@@ -14,71 +117,20 @@ describe("resolveModules", () => {
     ]);
   });
 
-  it("requires a database for self-hosted authentication", () => {
+  it("composes redis-cache on Express with cache.redis, after auth", () => {
     const config = quickConfig("acme");
-    config.backend!.database = "none";
-    expect(() => resolveModules(config)).toThrow(
-      "self-hosted authentication requires a database",
-    );
-  });
-
-  it("rejects backend hosting for frontend-only projects", () => {
-    const config = quickConfig("acme");
-    config.projectType = "frontend";
-    config.backend = undefined;
-    config.deployment = ["railway"];
-    expect(() => resolveModules(config)).toThrow(
-      "railway requires a backend project",
-    );
-  });
-
-  it("rejects Vercel for backend-only projects", () => {
-    const config = quickConfig("acme");
-    config.projectType = "backend";
-    config.frontend = undefined;
-    config.deployment = ["vercel"];
-    expect(() => resolveModules(config)).toThrow(
-      "vercel requires a frontend project",
-    );
-  });
-
-  it.each([
-    ["redis", "cache.redis"],
-    ["memcached", "cache.memcached"],
-  ] as const)("appends the %s cache module after auth", (cache, moduleId) => {
-    const config = quickConfig("acme");
-    config.backend!.cache = cache;
+    config.backend!.cache = "redis";
     const modules = resolveModules(config);
-
-    expect(modules.indexOf(moduleId)).toBe(
-      modules.indexOf("auth.self-hosted") + 1,
-    );
+    expect(modules.indexOf("cache.redis")).toBe(modules.indexOf("auth.self-hosted") + 1);
   });
 
-  it("does not append a cache module when cache is none", () => {
-    expect(resolveModules(quickConfig("acme"))).not.toContain("cache.none");
-  });
-
-  it("appends the selected UI module after the frontend starter modules", () => {
+  it("composes the selected hero after the frontend starter modules", () => {
     const config = quickConfig("acme");
     config.frontend!.ui = { mode: "template", style: "ora" };
-
-    const modules = resolveModules(config);
-
-    expect(modules.slice(0, 4)).toEqual([
-      "base.workspace",
-      "frontend.next",
-      "styling.tailwind-shadcn",
-      "ui.ora",
-    ]);
+    expect(resolveModules(config).slice(0, 4)).toEqual(["base.workspace", "frontend.next", "styling.tailwind-shadcn", "ui.ora"]);
   });
 
-  it("does not append a UI module in starter mode", () => {
-    expect(resolveModules(quickConfig("acme")).some((id) => id.startsWith("ui.")))
-      .toBe(false);
-  });
-
-  it("resolves Pro modules in core, adapter, capability, and infrastructure order", () => {
+  it("serves Pro configurations in core, stack, capability and infrastructure order, as 1.x did", () => {
     expect(resolveModules({
       schemaVersion: 2,
       name: "acme-api",
@@ -116,5 +168,24 @@ describe("resolveModules", () => {
       "pro.terraform.shared",
       "pro.terraform.gcp",
     ]);
+  });
+
+  it("refuses what this build cannot compose, naming the module and the reason", () => {
+    const express = server("express", { capabilities: { requested: ["sentry"] } });
+    expect(() => resolveModules(express)).toThrow(NotAvailableYetError);
+    expect(() => resolveModules(express)).toThrow("capability.sentry (on express) is not available yet in this build");
+    const supabase = parseConfigV4({
+      schemaVersion: 4,
+      name: "notes",
+      shape: "backend",
+      backend: { architecture: "serverless", platform: "supabase", auth: { provider: "platform" } },
+      packageManager: "npm",
+    });
+    expect(() => resolveModules(supabase)).toThrow("serverless.supabase (on supabase) is not available yet in this build");
+    try {
+      resolveModules(supabase);
+    } catch (error) {
+      expect((error as NotAvailableYetError).exitCode).toBe(2);
+    }
   });
 });

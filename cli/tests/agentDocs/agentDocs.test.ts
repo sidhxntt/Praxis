@@ -3,7 +3,7 @@ import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { resolveModules } from "../../src/config/resolver";
+import { resolveModuleIds, resolveModules } from "../../src/config/resolver";
 import { PraxisConfig } from "../../src/config/schema";
 import { generateProject } from "../../src/generator/generate";
 import { readCiSteps } from "../../src/agentDocs/project";
@@ -295,9 +295,11 @@ describe.each(Object.keys(CASES))("agent files for %s", (label) => {
   it("records praxisVersion and the resolved modules in praxis.config.json", () => {
     const record = JSON.parse(read(project(), "praxis.config.json"));
     expect(record.praxisVersion).toBe(VERSION);
-    expect(record.modules).toEqual(resolveModules(config));
+    // The record lists the 2.0 module IDs; ARCHITECTURE.md describes the templates that composed them.
+    expect(record.schemaVersion).toBe(4);
+    expect(record.modules).toEqual(resolveModuleIds(config));
     const architecture = read(project(), "ARCHITECTURE.md");
-    for (const id of record.modules) expect(architecture).toContain(`\n### ${id}\n`);
+    for (const id of resolveModules(config)) expect(architecture).toContain(`\n### ${id}\n`);
   });
 
   it("links the agent files from the README and says how to regenerate with the same version", () => {
@@ -427,9 +429,11 @@ describe("agent files content", () => {
   it("lists only modules whose slot is free and leaves out the ones already present", () => {
     const ids = (label: string) => listedModules(read(projects.get(label)!, "AGENTS.md")).map((item) => item.id);
     const quick = ids("quick fullstack (npm)");
-    expect(quick).toEqual(expect.arrayContaining(["cache.redis", "cache.memcached", "deployment.docker", "ui.ora"]));
+    expect(quick).toEqual(expect.arrayContaining(["cache.redis", "deployment.docker", "ui.ora"]));
     expect(quick).not.toContain("database.postgres");
+    // MongoDB and Memcached are no longer offered (F2, F3).
     expect(quick).not.toContain("database.mongo");
+    expect(quick).not.toContain("cache.memcached");
     expect(quick).not.toContain("auth.clerk");
     const hero = ids("vite hero fullstack with docker (bun)");
     expect(hero.filter((id) => /^(cache|auth|database|ui)\./.test(id))).toEqual([]);

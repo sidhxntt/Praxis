@@ -1,0 +1,255 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { CAPABILITIES, CLOUD_PROVIDERS } from "./capabilities";
+import { PraxisConfigV4 } from "./v4";
+
+/*
+ * Praxis 2.0 names modules after the new model (spec section 4.3), but most
+ * of them are still served by the 1.x templates in cli/templates. This file
+ * is the one place that says which template folder serves each new module ID
+ * today, on which backend, and which modules are not available yet.
+ *
+ * How a module ID becomes template folders, for one backend:
+ *
+ *   1. A folder named exactly after the module ID (cli/templates/server.express,
+ *      serverless.convex, ...) is used when it exists. This is how a slice that
+ *      ships a new template takes over from the mapping without touching it.
+ *      It does not apply to IDs that keep a 1.x folder name (database.postgres,
+ *      auth.clerk, frontend.next, ...): that folder is the 1.x template, and the
+ *      table says on which backends it serves.
+ *   2. Otherwise TRANSITION names the folders that serve the ID on that backend.
+ *      An empty list means another module's template already covers it.
+ *   3. Otherwise PENDING says the module is not available yet: generation stops
+ *      with NotAvailableYetError (exit code 2, nothing written), or, for a
+ *      `skip` entry, the module composes nothing.
+ *
+ * When a template moves to its new name, delete its TRANSITION row; when a
+ * pending module ships, delete its PENDING entry. The tests in
+ * cli/tests/config/transition.test.ts check that every module the resolver
+ * can produce is covered.
+ */
+
+/** Which backend a module is composed for; "none" is a frontend-only project. */
+export type BackendKind = "none" | "express" | "django" | "gin" | "convex" | "supabase";
+
+export function backendKind(config: PraxisConfigV4): BackendKind {
+  const backend = config.backend;
+  if (!backend) return "none";
+  return backend.architecture === "server" ? backend.stack : backend.platform;
+}
+
+type Row = Partial<Record<BackendKind | "*", readonly string[]>>;
+
+const PRO_STACKS = (folders: readonly string[]): Row => ({ django: folders, gin: folders });
+
+/** New module ID -> the 1.x template folders that serve it, per backend ("*" for every backend). */
+export const TRANSITION: Readonly<Record<string, Row>> = {
+  "workspace.fullstack": { express: ["base.workspace"] },
+  "server.express": { express: ["backend.express"] },
+  "server.django": { django: ["pro.core", "pro.django"] },
+  "server.gin": { gin: ["pro.core", "pro.gin"] },
+  // PostgreSQL is part of the Django and Gin templates themselves.
+  "database.postgres": { express: ["database.postgres"], django: [], gin: [] },
+  "auth.jwt": { express: ["auth.self-hosted"], ...PRO_STACKS(["pro.capability.jwt-auth"]) },
+  "auth.clerk": { express: ["auth.clerk"] },
+  "auth.supabase": { express: ["auth.supabase"] },
+  "auth.social": PRO_STACKS(["pro.capability.social-auth"]),
+  "auth.fine-grained": PRO_STACKS(["pro.capability.fine-grained-auth"]),
+  "capability.redis-cache": { express: ["cache.redis"], ...PRO_STACKS(["pro.capability.redis-cache"]) },
+  ...Object.fromEntries(
+    CAPABILITIES.filter(
+      (capability) =>
+        !["jwt-auth", "social-auth", "fine-grained-auth", "redis-cache", "kubernetes", "terraform"].includes(capability),
+    ).map((capability) => [`capability.${capability}`, PRO_STACKS([`pro.capability.${capability}`])]),
+  ),
+  // Express has no Compose module of its own yet; deployment.docker writes its Compose file.
+  "infra.compose": { express: [], ...PRO_STACKS(["pro.compose"]) },
+  "infra.kubernetes": PRO_STACKS(["pro.kubernetes"]),
+  "infra.terraform.shared": PRO_STACKS(["pro.terraform.shared"]),
+  ...Object.fromEntries(
+    CLOUD_PROVIDERS.map((cloud) => [`infra.terraform.${cloud}`, PRO_STACKS([`pro.terraform.${cloud}`])]),
+  ),
+};
+
+/** Families whose IDs did not change: frontend.*, styling.*, ui.* everywhere; deployment.* for Express and frontends. */
+function sameNameRow(id: string): Row | undefined {
+  if (/^(frontend|styling|ui)\./.test(id)) return { "*": [id] };
+  if (id.startsWith("deployment.")) return { express: [id], none: [id] };
+  return undefined;
+}
+
+export interface PendingEntry {
+  /** A module ID, or a family such as "capability.*". */
+  module: string;
+  /** The backends it is pending on; every backend when left out. */
+  on?: readonly BackendKind[];
+  /** Why, and what to choose instead, as the end of one sentence. */
+  reason: string;
+  /** Compose nothing for it instead of stopping generation. */
+  skip?: true;
+}
+
+/** The one list of modules this build cannot compose yet. */
+export const PENDING: readonly PendingEntry[] = [
+  {
+    module: "serverless.convex",
+    reason: "the Convex backend arrives with the serverless templates; choose --architecture server for now",
+  },
+  {
+    module: "serverless.supabase",
+    reason: "the Supabase backend arrives with the serverless templates; choose --architecture server for now",
+  },
+  {
+    module: "foundation.core",
+    skip: true,
+    reason: "the architecture record and regenerated agent files arrive with the foundation templates; until then the agent files are written as in 1.x",
+  },
+  {
+    module: "workspace.fullstack",
+    on: ["django", "gin", "convex", "supabase"],
+    reason: "full-stack projects pair a frontend with Express only in this build; choose --stack express, or a backend-only project",
+  },
+  {
+    module: "auth.clerk",
+    on: ["django", "gin"],
+    reason: "Clerk on Django and Gin arrives with the restructured stacks; choose --auth jwt or --auth none",
+  },
+  {
+    module: "auth.supabase",
+    on: ["django", "gin"],
+    reason: "Supabase Auth on Django and Gin arrives with the restructured stacks; choose --auth jwt or --auth none",
+  },
+  {
+    module: "auth.social",
+    on: ["express"],
+    reason: "social sign-in on Express arrives with the Express capabilities; choose --stack django or --stack gin for it now",
+  },
+  {
+    module: "auth.fine-grained",
+    on: ["express"],
+    reason: "fine-grained permissions on Express arrive with the Express capabilities; choose --stack django or --stack gin for them now",
+  },
+  {
+    module: "capability.*",
+    on: ["express"],
+    reason: "Express gains the operational capabilities in phase 2 (redis-cache is available now); choose --stack django or --stack gin for them now",
+  },
+  {
+    module: "infra.*",
+    on: ["express"],
+    reason: "Kubernetes and Terraform for Express arrive with the language-neutral infrastructure templates; choose --stack django or --stack gin for them now",
+  },
+  {
+    module: "auth.*",
+    on: ["convex", "supabase"],
+    reason: "serverless authentication arrives with the serverless templates",
+  },
+  {
+    module: "capability.*",
+    on: ["convex", "supabase"],
+    reason: "serverless capabilities arrive with the serverless templates",
+  },
+  {
+    module: "deployment.*",
+    on: ["convex", "supabase"],
+    reason: "frontend deployment next to a serverless backend arrives with the serverless templates",
+  },
+  {
+    module: "deployment.*",
+    on: ["django", "gin"],
+    reason: "Docker, Railway and Render targets for Django and Gin arrive with the restructured stacks; Django and Gin projects already ship Docker Compose and a Dockerfile",
+  },
+];
+
+/** A configuration that needs a module this build cannot compose yet. Nothing is written. */
+export class NotAvailableYetError extends Error {
+  readonly exitCode = 2;
+  constructor(readonly module: string, readonly backend: BackendKind, reason: string) {
+    super(
+      `${module}${backend === "none" ? "" : ` (on ${backend})`} is not available yet in this build: ${reason}.`,
+    );
+    this.name = "NotAvailableYetError";
+  }
+}
+
+export function pendingEntry(id: string, backend: BackendKind): PendingEntry | undefined {
+  return PENDING.find((entry) => {
+    const matches = entry.module.endsWith(".*")
+      ? id.startsWith(entry.module.slice(0, -1))
+      : entry.module === id;
+    return matches && (!entry.on || entry.on.includes(backend));
+  });
+}
+
+/**
+ * Module IDs that keep a 1.x folder name (database.postgres, auth.clerk,
+ * frontend.next, deployment.docker, ...). auth.jwt, auth.social and
+ * auth.fine-grained are new names in an old family.
+ */
+function isLegacyFolderName(id: string): boolean {
+  return /^(base|backend|database|auth|cache|deployment|frontend|styling|ui|pro)\./.test(id)
+    && !/^auth\.(jwt|social|fine-grained)$/.test(id);
+}
+
+export type Resolution =
+  | { kind: "folders"; folders: readonly string[]; via: "own" | "transition" }
+  | { kind: "skip"; reason: string };
+
+/** How one module is composed on one backend; throws NotAvailableYetError for pending modules. */
+export function resolveTemplate(id: string, backend: BackendKind, templatesRoot: string): Resolution {
+  if (!isLegacyFolderName(id) && existsSync(path.join(templatesRoot, id, "manifest.json"))) {
+    return { kind: "folders", folders: [id], via: "own" };
+  }
+  const row = TRANSITION[id] ?? sameNameRow(id);
+  const folders = row?.[backend] ?? row?.["*"];
+  if (folders) return { kind: "folders", folders, via: "transition" };
+  const pending = pendingEntry(id, backend);
+  if (pending?.skip) return { kind: "skip", reason: pending.reason };
+  if (pending) throw new NotAvailableYetError(id, backend, pending.reason);
+  throw new Error(`Praxis has no template for module ${id} on ${backend}; this is a bug in config/transition.ts`);
+}
+
+const FRONTEND_FAMILY = /^(frontend|styling|ui)\./;
+
+/**
+ * The 1.x templates were written for the 1.x composition order, in which the
+ * frontend modules come right after the workspace and before the backend
+ * (backend.express, auth.clerk and auth.supabase patch frontend files the
+ * frontend module writes). While the server stack is served by a 1.x
+ * template, its project is composed in that order; the module IDs recorded
+ * in praxis.config.json keep the 2.0 order.
+ */
+export function compositionOrder(modules: readonly string[], backend: BackendKind, templatesRoot: string): string[] {
+  const stack = modules.find((id) => id.startsWith("server."));
+  if (!stack) return [...modules];
+  const resolution = resolveTemplate(stack, backend, templatesRoot);
+  if (resolution.kind !== "folders" || resolution.via !== "transition") return [...modules];
+  const frontend = modules.filter((id) => FRONTEND_FAMILY.test(id));
+  const rest = modules.filter((id) => !FRONTEND_FAMILY.test(id));
+  const workspace = rest[0] === "workspace.fullstack" ? 1 : 0;
+  return [...rest.slice(0, workspace), ...frontend, ...rest.slice(workspace)];
+}
+
+/** The template folders that compose `modules` on `backend`, in order, without duplicates. */
+export function templateFolders(
+  modules: readonly string[],
+  backend: BackendKind,
+  templatesRoot: string,
+): string[] {
+  // The backend itself first, so a configuration this build cannot compose
+  // is refused for its backend (serverless.convex) before anything around it.
+  const stack = modules.find((id) => id.startsWith("server.") || id.startsWith("serverless."));
+  if (stack) resolveTemplate(stack, backend, templatesRoot);
+  const folders: string[] = [];
+  for (const id of compositionOrder(modules, backend, templatesRoot)) {
+    const resolution = resolveTemplate(id, backend, templatesRoot);
+    if (resolution.kind === "skip") continue;
+    for (const folder of resolution.folders) if (!folders.includes(folder)) folders.push(folder);
+  }
+  return folders;
+}
+
+/** Where the shipped templates live: cli/templates, two levels above src/config and dist/config. */
+export function defaultTemplatesRoot(): string {
+  return path.resolve(__dirname, "../../templates");
+}

@@ -136,9 +136,15 @@ describe("praxiflow doctor", () => {
     const project = await generate(proConfig("python-django", []));
     const recordPath = path.join(project, "praxis.config.json");
     const record = JSON.parse(await readFile(recordPath, "utf8"));
-    delete record.praxisVersion;
-    record.schemaVersion = 2;
-    await writeFile(recordPath, JSON.stringify(record));
+    // The record as Praxis 1.x wrote it before it recorded its version.
+    await writeFile(recordPath, JSON.stringify({
+      schemaVersion: 2,
+      name: record.name,
+      projectType: "pro-backend",
+      pro: { stack: "python-django", requestedCapabilities: [], resolvedCapabilities: [] },
+      modules: ["pro.core", "pro.django", "pro.compose"],
+      fingerprints: record.fingerprints,
+    }));
     const settings = path.join(project, "config/settings/base.py");
     await writeFile(settings, (await readFile(settings, "utf8")).replace('"OPTIONS": {', '"CONN_MAX_AGE": 60,\n    "OPTIONS": {"pool": True},\n    "UNUSED": {'));
     const report = await doctor(project);

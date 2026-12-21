@@ -82,8 +82,8 @@ Examples:
   npx praxiflow                                   # answer a few questions
   npx praxiflow my-app --quick                    # recommended stack
   npx praxiflow site --type frontend --framework astro
-  npx praxiflow shop --type fullstack --framework vite --database mongo
-  npx praxiflow api --type pro --stack go-gin --capabilities recommended
+  npx praxiflow shop --type fullstack --framework vite --auth clerk
+  npx praxiflow api --type backend --stack gin --capabilities recommended
   npx praxiflow site --type frontend --dry-run    # write nothing
   npx praxiflow propose "a booking site for my yoga studio"
   cd my-app && npx praxiflow add cache.redis
@@ -117,8 +117,12 @@ Frontend UI:
   Next.js, Vite, Vue, and Astro support JavaScript and TypeScript.
 ${paragraph("Choose a plain Tailwind + shadcn starter or, with Next.js or Vite, one of the landing-page heroes. Template selection uses a private local visual gallery with a terminal fallback. Every frontend includes DESIGN.md and theme.css: the hero's design, or the starter's.")}
 
-Praxis Pro (--type pro):
-  A Django/DRF or Go/Gin API with Docker Compose and the capabilities you pick.
+Backends (--architecture server|serverless):
+  Server: TypeScript + Express, Python + Django/DRF or Go + Gin, each with
+  PostgreSQL. Django and Gin take Docker Compose and the capabilities you pick;
+  Express takes redis-cache in this build. Serverless (Convex, Supabase) is
+  not available yet in this build. --type pro and --stack python-django|go-gin
+  still work, with a deprecation notice.
 ${paragraph(`${capabilitiesAdding("kubernetes")} add Kubernetes.`)}
 ${paragraph(`${capabilitiesAdding("terraform")} add Terraform, which needs --cloud.`)}
   Free and MIT-licensed, like the rest of Praxis.
@@ -141,7 +145,7 @@ export function formatNonInteractiveUsage(): string {
 
 Run Praxis non-interactively with one of:
   praxiflow <project-name> --quick [--no-install] [--no-git] [--out <dir>]
-  praxiflow <project-name> --type <fullstack|frontend|backend|pro> [answer flags]
+  praxiflow <project-name> --type <fullstack|frontend|backend> [answer flags]
   praxiflow --config <praxis.config.json> [<project-name>] [--no-install] [--no-git] [--out <dir>]
 Add --json for machine-readable output and --dry-run to write nothing.
 "praxiflow options" lists every answer flag and its values.

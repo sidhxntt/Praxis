@@ -131,7 +131,7 @@ describe("praxiflow mcp", () => {
     expect(bad.isError).toBe(false);
     expect(bad.data).toMatchObject({ valid: false, ok: false, error: { code: "invalid_value", validValues: ["postgres", "mongo", "none"] } });
     const good = await client.call("validate_config", { answers: { type: "frontend", framework: "vue" }, name: "site" });
-    expect(good.data).toMatchObject({ valid: true, modules: ["frontend.vue", "styling.tailwind-shadcn"], config: { name: "site" } });
+    expect(good.data).toMatchObject({ valid: true, modules: ["foundation.core", "frontend.vue", "styling.tailwind-shadcn"], config: { name: "site" } });
   });
 
   it("propose_config explains each choice", async () => {
@@ -173,7 +173,8 @@ describe("praxiflow mcp", () => {
     expect(data.nextSteps).toContain("go mod tidy");
     for (const file of data.files as string[]) expect(existsSync(path.join(workspace, "billing", file))).toBe(true);
     const record = JSON.parse(readFileSync(path.join(workspace, "billing", "praxis.config.json"), "utf8"));
-    expect(record).toMatchObject({ name: "billing", pro: { stack: "go-gin", resolvedCapabilities: ["redis-cache"] } });
+    // The 1.x preset is read; the record is schema version 4.
+    expect(record).toMatchObject({ schemaVersion: 4, name: "billing", backend: { stack: "gin", capabilities: { resolved: ["redis-cache"] } } });
   });
 
   it("create_project refuses an existing folder with a machine-readable error", async () => {
@@ -183,7 +184,7 @@ describe("praxiflow mcp", () => {
   });
 
   it("doctor and diff report a fresh project as clean", async () => {
-    const created = await client.call("create_project", { answers: { type: "backend", database: "none", cache: "none" }, name: "orders-api", git: false });
+    const created = await client.call("create_project", { answers: { type: "backend", auth: "none" }, name: "orders-api", git: false });
     expect(created.isError).toBe(false);
     const doctor = await client.call("doctor", { project: "orders-api" });
     expect(doctor.isError, JSON.stringify(doctor.data)).toBe(false);
@@ -193,7 +194,7 @@ describe("praxiflow mcp", () => {
   });
 
   it("doctor lists the fixes and doctor_fix records fingerprints for a project without them", async () => {
-    const created = await client.call("create_project", { answers: { type: "backend", database: "none", cache: "none" }, name: "legacy-api", git: false });
+    const created = await client.call("create_project", { answers: { type: "backend", auth: "none" }, name: "legacy-api", git: false });
     expect(created.isError).toBe(false);
     const project = path.join(workspace, "legacy-api");
     rmSync(path.join(project, "praxis.fingerprints.json"));
@@ -230,7 +231,7 @@ describe("praxiflow mcp", () => {
     expect(added.data.nextSteps).toEqual(expect.arrayContaining(["Install the new dependencies: npm install"]));
     expect(existsSync(path.join(project, "src/lib/cache.ts"))).toBe(true);
     const record = JSON.parse(readFileSync(path.join(project, "praxis.config.json"), "utf8"));
-    expect(record.backend.cache).toBe("redis");
+    expect(record.backend.capabilities.requested).toEqual(["redis-cache"]);
     const agents = readFileSync(path.join(project, "AGENTS.md"), "utf8");
     expect(agents).toContain("Redis cache");
     expect(agents.slice(agents.indexOf("### Modules you can add"))).not.toContain("`cache.redis`");
@@ -267,9 +268,9 @@ describe("praxiflow mcp", () => {
     expect(missing.data).toMatchObject({ ok: false, error: { code: "project_not_found" } });
     const conflict = path.join(workspace, "orders-api", "src/server.ts");
     writeFileSync(conflict, readFileSync(conflict, "utf8").replace(/^.*@praxis:startup.*$/m, ""));
-    const refused = await client.call("add_module", { project: "orders-api", module: "database.postgres" });
+    const refused = await client.call("add_module", { project: "orders-api", module: "auth.self-hosted" });
     expect(refused.isError).toBe(true);
-    expect(refused.data).toMatchObject({ ok: false, error: { code: "add_conflict", module: "database.postgres" } });
+    expect(refused.data).toMatchObject({ ok: false, error: { code: "add_conflict", module: "auth.self-hosted" } });
     expect(refused.data.error.problems.length).toBeGreaterThan(0);
   });
 

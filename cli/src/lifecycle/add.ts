@@ -7,7 +7,9 @@ import {
   planProject,
   PlannedContribution,
 } from "../composer/compose";
-import { praxisVersion, toConfigRecord } from "../config/record";
+import { LEGACY_RECORD_KEYS } from "../config/legacy";
+import { isLegacyConfig } from "../config/normalize";
+import { configSchemaUrl, praxisVersion, toConfigRecord } from "../config/record";
 import { PraxisConfig } from "../config/schema";
 import { findExecutable, TOOL_HINTS } from "../generator/environment";
 import { installCommand } from "../generator/generate";
@@ -302,7 +304,10 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
 
       // praxis.config.json: update only what the configuration change touches,
       // keeping any field this version of Praxis does not write.
-      const record = updatedRecord(project.record, project.config, next, recordVersion);
+      const record = updatedRecord(project.record, project.config, next, recordVersion, running);
+      if (isLegacyConfig(project.record)) {
+        notes.push(`${CONFIG_FILE} was written in schema version ${String(project.record.schemaVersion)}; it is now rewritten in schema version 4 with the same choices.`);
+      }
       if (fingerprintsText) record.fingerprints = fingerprintsDigest(fingerprintsText);
       results.set(CONFIG_FILE, {
         contents: Buffer.from(`${JSON.stringify(record, null, 2)}\n`),
@@ -363,21 +368,54 @@ export async function readProjectFile(root: string, file: string): Promise<TreeF
   }
 }
 
+/**
+ * The record add writes: the stored one with only what the configuration
+ * change touches updated, keeping any field this version of Praxis does not
+ * write. A 1.x record is first rewritten whole as schema version 4 (field by
+ * field merging would leave a record that is half of each format); the
+ * provenance policy still holds: praxisVersion stays what it was, or absent.
+ */
 function updatedRecord(
   stored: Record<string, unknown>,
   previous: PraxisConfig,
   next: PraxisConfig,
   version: string,
+  running: string,
 ): Record<string, unknown> {
   const before = toConfigRecord(previous, version);
   const after = toConfigRecord(next, version);
-  const record: Record<string, unknown> = { ...stored };
+  const record = isLegacyConfig(stored) ? legacyRecordAsV4(stored, before, running) : { ...stored };
   for (const [key, value] of Object.entries(after)) {
     if (JSON.stringify(before[key]) !== JSON.stringify(value)) record[key] = value;
   }
   for (const key of Object.keys(before)) {
     if (!(key in after)) delete record[key];
   }
+  return record;
+}
+
+/**
+ * A 1.x record as the version 4 record `current` (toConfigRecord of the same
+ * choices), keeping the stored praxisVersion (or its absence), the stored
+ * fingerprints and any key neither format defines. "$schema" points at the
+ * running version's schema, the first that describes version 4.
+ */
+function legacyRecordAsV4(
+  stored: Record<string, unknown>,
+  current: Record<string, unknown>,
+  running: string,
+): Record<string, unknown> {
+  const record: Record<string, unknown> = { ...current, $schema: configSchemaUrl(running) };
+  if (typeof stored.praxisVersion === "string") record.praxisVersion = stored.praxisVersion;
+  else delete record.praxisVersion;
+  const modules = record.modules;
+  delete record.modules;
+  for (const [key, value] of Object.entries(stored)) {
+    if (key in current || LEGACY_RECORD_KEYS.includes(key)) continue;
+    record[key] = value;
+  }
+  record.modules = modules;
+  if (stored.fingerprints !== undefined) record.fingerprints = stored.fingerprints;
   return record;
 }
 

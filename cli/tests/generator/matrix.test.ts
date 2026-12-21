@@ -68,7 +68,8 @@ describe("bundled template matrix", () => {
       .toContain("The backend will not work correctly until its environment is configured.");
   });
 
-  it("generates a TypeScript Next/Mongo fullstack workspace with Clerk", async () => {
+  // MongoDB is no longer offered (F2); this was the Next/Mongo case.
+  it("generates a TypeScript Next/Postgres fullstack workspace with Clerk", async () => {
     const output = await generate({
       name: "saas",
       projectType: "fullstack",
@@ -76,7 +77,7 @@ describe("bundled template matrix", () => {
       frontend: { framework: "next", styling: "tailwind-shadcn" },
       backend: {
         framework: "express",
-        database: "mongo",
+        database: "postgres",
         auth: "clerk",
         cache: "none",
       },
@@ -89,7 +90,7 @@ describe("bundled template matrix", () => {
     expect(await readFile(path.join(output, "backend/src/server.ts"), "utf8"))
       .toContain('app.get("/api/protected", requireAuth');
     expect(await readFile(path.join(output, "backend/prisma/schema.prisma"), "utf8"))
-      .toContain('provider = "mongodb"');
+      .toContain('provider = "postgresql"');
     expect(JSON.parse(await readFile(path.join(output, "backend/package.json"), "utf8")).dependencies.prisma)
       .toBe("6.19.3");
     await expect(access(path.join(output, "frontend/app/protected/page.tsx")))
@@ -108,7 +109,9 @@ describe("bundled template matrix", () => {
       .toContain("Copy `.env.example` to `.env`");
   });
 
-  it("generates a JavaScript Vite fullstack workspace with Supabase and no database", async () => {
+  // A JavaScript frontend now pairs with a TypeScript backend (F1), and every
+  // server backend has PostgreSQL (a 1.x database "none" reads as postgres).
+  it("generates a JavaScript Vite frontend with a TypeScript Express backend, Supabase auth and PostgreSQL", async () => {
     const output = await generate({
       name: "portal",
       projectType: "fullstack",
@@ -122,17 +125,19 @@ describe("bundled template matrix", () => {
       },
       deployment: ["render"],
     });
-    expect(await readFile(path.join(output, "backend/src/server.js"), "utf8"))
+    expect(await readFile(path.join(output, "backend/src/server.ts"), "utf8"))
       .toContain('app.get("/api/protected", requireAuth');
+    await expect(access(path.join(output, "backend/src/server.js"))).rejects.toThrow();
+    await expect(access(path.join(output, "backend/tsconfig.json"))).resolves.toBeUndefined();
     expect(JSON.parse(await readFile(path.join(output, "backend/package.json"), "utf8")).scripts.build)
-      .toBe("node --check src/server.js");
+      .not.toContain("node --check");
     await expect(access(path.join(output, "frontend/src/lib/supabase.js")))
       .resolves.toBeUndefined();
     await expect(access(path.join(output, "frontend/src/ProtectedExample.jsx")))
       .resolves.toBeUndefined();
     expect(await readFile(path.join(output, "frontend/.env.example"), "utf8"))
       .not.toContain("NEXT_PUBLIC_SUPABASE_URL");
-    await expect(access(path.join(output, "backend/prisma"))).rejects.toThrow();
+    await expect(access(path.join(output, "backend/prisma/schema.prisma"))).resolves.toBeUndefined();
   });
 
   it("generates a TypeScript backend with a working Redis cache module", async () => {
@@ -164,33 +169,24 @@ describe("bundled template matrix", () => {
     expect(server).toContain('await cacheSet("praxis:example"');
   });
 
-  it("generates a JavaScript backend with a working Memcached cache module", async () => {
+  // Memcached is no longer offered (F3): a 1.x memcached configuration gets the Redis cache.
+  it("gives a 1.x Memcached backend the Redis cache module", async () => {
     const output = await generate({
       name: "memcached-api",
       projectType: "backend",
-      language: "javascript",
+      language: "typescript",
       backend: {
         framework: "express",
-        database: "none",
+        database: "postgres",
         auth: "none",
         cache: "memcached",
       },
       deployment: [],
     });
     const packageJson = JSON.parse(await readFile(path.join(output, "package.json"), "utf8"));
-    expect(packageJson.dependencies.memjs).toBe("1.3.2");
-    expect(packageJson.dependencies.redis).toBeUndefined();
-    expect(packageJson.devDependencies?.["@types/memjs"]).toBeUndefined();
-    expect(await readFile(path.join(output, ".env.example"), "utf8"))
-      .toContain("CACHE_URL=localhost:11211");
-    const cacheHelper = await readFile(path.join(output, "src/lib/cache.js"), "utf8");
-    expect(cacheHelper).toContain("Client.create");
-    expect(cacheHelper).toContain("{ expires: 5 }");
-    const server = await readFile(path.join(output, "src/server.js"), "utf8");
-    expect(server).toContain("await connectCache()");
-    expect(server).toContain("shutdownTasks.push(disconnectCache)");
-    expect(server).toContain('app.get("/api/cache"');
-    expect(server).toContain('await cacheSet("praxis:example"');
+    expect(packageJson.dependencies.redis).toBe("6.2.1");
+    expect(packageJson.dependencies.memjs).toBeUndefined();
+    expect(await readFile(path.join(output, ".env.example"), "utf8")).toContain("CACHE_URL=redis://localhost:6379");
   });
 
   it.each([
@@ -204,15 +200,6 @@ describe("bundled template matrix", () => {
       expectedUrl: "redis://cache:6379",
     },
     {
-      label: "Memcached for a backend-only project",
-      name: "memcached-docker-api",
-      projectType: "backend" as const,
-      language: "javascript" as const,
-      cache: "memcached" as const,
-      expectedImage: "memcached:1.6-alpine",
-      expectedUrl: "cache:11211",
-    },
-    {
       label: "Redis for a Next fullstack project",
       name: "redis-next-docker",
       projectType: "fullstack" as const,
@@ -223,14 +210,14 @@ describe("bundled template matrix", () => {
       expectedUrl: "redis://cache:6379",
     },
     {
-      label: "Memcached for a Vite fullstack project",
-      name: "memcached-vite-docker",
+      label: "Redis for a JavaScript Vite fullstack project",
+      name: "redis-vite-docker",
       projectType: "fullstack" as const,
       language: "javascript" as const,
       framework: "vite" as const,
-      cache: "memcached" as const,
-      expectedImage: "memcached:1.6-alpine",
-      expectedUrl: "cache:11211",
+      cache: "redis" as const,
+      expectedImage: "redis:7-alpine",
+      expectedUrl: "redis://cache:6379",
     },
   ])("adds $label to Docker Compose", async ({
     name,

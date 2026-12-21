@@ -169,12 +169,13 @@ describe("Prisma advisories are overridden for every package manager", () => {
     expect((await json(path.join(output, "backend/package.json"))).overrides).toBeUndefined();
   });
 
+  // Every server backend has Prisma in 2.0, so a frontend is the project without the Prisma overrides.
   it("writes no overrides when no module needs them", async () => {
     const output = await generate({
       name: "no-overrides",
-      projectType: "backend",
+      projectType: "frontend",
       language: "typescript",
-      backend: backend("none"),
+      frontend: { framework: "vite", styling: "tailwind-shadcn" },
       deployment: [],
     });
     expect((await json(path.join(output, "package.json"))).overrides).toBeUndefined();
@@ -216,18 +217,17 @@ describe("dependency build scripts are approved for the packages a project uses"
     expect(workspace).not.toContain("prisma");
   });
 
-  it("approves only the JavaScript backend's own scripts and refuses Clerk's telemetry notice", async () => {
+  // The JavaScript backend (and its esbuild-free approval list) is gone in 2.0 (F1).
+  it("refuses Clerk's telemetry notice and approves Prisma for a Clerk backend", async () => {
     const output = await generate({
-      name: "builds-js",
+      name: "builds-clerk",
       projectType: "backend",
-      language: "javascript",
-      backend: backend("mongo", "clerk"),
+      language: "typescript",
+      backend: backend("postgres", "clerk"),
       deployment: [],
       packageManager: "pnpm",
     });
     const workspace = await readFile(path.join(output, "pnpm-workspace.yaml"), "utf8");
-    // No tsx in a JavaScript backend, so no esbuild.
-    expect(workspace).not.toContain("esbuild");
     expect(workspace).toContain('  "@clerk/shared": false\n');
     expect(workspace).toContain('  "prisma": true\n');
   });
@@ -372,33 +372,11 @@ describe("Railway and Render provision the database and migrate before deploy", 
     expect(render).not.toContain("@praxis:");
   });
 
-  it("asks for a replica-set DATABASE_URL and pushes the schema for MongoDB", async () => {
-    const output = await deploy("deploy-mongo", "mongo");
-    const railway = await readFile(path.join(output, ".railway", "railway.ts"), "utf8");
-    expect(railway).not.toContain("postgres");
-    expect(railway).toContain("DATABASE_URL: preserve(),");
-    expect(railway).toContain('preDeploy: "pnpm run db:push",');
-    expect(railway).not.toContain("rootDirectory");
-    const render = await readFile(path.join(output, "render.yaml"), "utf8");
-    expect(render).not.toContain("databases:");
-    expect(render).toContain("      - key: DATABASE_URL\n        sync: false\n");
-    expect(render).toContain("    preDeployCommand: pnpm run db:push\n");
-  });
-
-  it("adds no database or migration step without a database", async () => {
-    const output = await deploy("deploy-none", "none");
-    const railway = await readFile(path.join(output, ".railway", "railway.ts"), "utf8");
-    expect(railway).not.toMatch(/postgres|preDeploy|DATABASE_URL/);
-    expect(railway).toContain("CORS_ORIGIN: preserve(),");
-    const render = await readFile(path.join(output, "render.yaml"), "utf8");
-    expect(render).not.toMatch(/databases:|preDeployCommand|DATABASE_URL/);
-    expect(render).toContain("      - key: CORS_ORIGIN\n        sync: false\n");
-    expect(render).not.toContain("@praxis:");
-  });
+  // The MongoDB (db push) and database-less variants are gone in 2.0 (F2; every server backend has PostgreSQL).
 });
 
 describe("Docker Compose database ports", () => {
-  it.each(["postgres", "mongo"] as const)("lets a busy host port be overridden for %s", async (database) => {
+  it.each(["postgres"] as const)("lets a busy host port be overridden for %s", async (database) => {
     const output = await generate({
       name: `ports-${database}`,
       projectType: "backend",

@@ -415,10 +415,13 @@ async function resolveCreateConfig(
     return resolveProAnswers(name, command, session);
   }
   name = await ensureNameFits(name, nameTargetsFor({ projectType }), command, session);
-  let language = await select<Language>("Language", [
-    ["typescript", "TypeScript", "recommended"],
-    ["javascript", "JavaScript"],
-  ]);
+  // Server backends are TypeScript only (F1): the language question is the frontend's.
+  let language: Language = projectType === "backend"
+    ? "typescript"
+    : await select<Language>("Language", [
+        ["typescript", "TypeScript", "recommended"],
+        ["javascript", "JavaScript"],
+      ]);
   let frontendFramework: FrontendFramework | undefined;
   if (projectType !== "backend") {
     while (!frontendFramework) {
@@ -454,15 +457,10 @@ async function resolveCreateConfig(
   const frontendUi = uiMode === "template"
     ? { mode: "template" as const, style: await resolveUiStyle() }
     : projectType === "backend" ? undefined : { mode: "starter" as const };
-  const database = projectType === "frontend"
-    ? undefined
-    : await select<Database>("Database", [
-        ["postgres", "PostgreSQL", "recommended; relational, with Prisma"],
-        ["mongo", "MongoDB", "documents, with Prisma"],
-        ["none", "None"],
-      ]);
+  // PostgreSQL is the only server database (F2), so it is not a question.
+  const database: Database | undefined = projectType === "frontend" ? undefined : "postgres";
   const authOptions: Array<Choice<AuthProvider>> = [
-    ...(database === "none" ? [] : [["self-hosted", "Self-hosted", "email and password accounts in your database"]] as Array<Choice<AuthProvider>>),
+    ["self-hosted", "Self-hosted", "email and password accounts in your database"],
     ["clerk", "Clerk", "hosted sign-in; needs a Clerk account"],
     ["supabase", "Supabase Auth", "hosted sign-in; needs a Supabase project"],
     ["none", "None"],
@@ -474,7 +472,6 @@ async function resolveCreateConfig(
     ? undefined
     : await select<CacheProvider>("Cache", [
         ["redis", "Redis"],
-        ["memcached", "Memcached"],
         ["none", "None", "add one later with praxiflow add"],
       ]);
   const deployment = await selectDeployments(projectType);

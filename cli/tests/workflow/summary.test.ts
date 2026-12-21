@@ -46,14 +46,14 @@ describe("the plan shown before writing", () => {
     const config = flow({
       projectType: "fullstack",
       frontend: { framework: "vite", styling: "tailwind-shadcn", ui: { mode: "template", style: "ora" } },
-      backend: { framework: "express", database: "mongo", auth: "supabase", cache: "redis" },
+      backend: { framework: "express", database: "postgres", auth: "supabase", cache: "redis" },
       deployment: ["vercel", "docker"],
       packageManager: "pnpm",
     });
     expect(describeConfig(config)).toEqual([
       ["Project", "Full-stack, TypeScript"],
       ["Frontend", "Vite (React), Tailwind + shadcn/ui, Ora landing page"],
-      ["Backend", "Express, MongoDB, Supabase Auth, Redis cache"],
+      ["Backend", "Express, PostgreSQL, Supabase Auth, Redis cache"],
       ["Deploy", "Vercel, Docker"],
       ["Packages", "pnpm"],
     ]);
@@ -87,7 +87,7 @@ describe("the same project as answer flags", () => {
     ["quick", flow()],
     ["frontend with a hero", flow({ projectType: "frontend", backend: undefined, frontend: { framework: "next", styling: "tailwind-shadcn", ui: { mode: "template", style: "sayso" } } })],
     ["backend, no install or git", { ...flow({ projectType: "backend", frontend: undefined, language: "javascript", deployment: ["railway"], packageManager: "bun" }), installDependencies: false, initializeGit: false }],
-    ["full-stack, every service", flow({ backend: { framework: "express", database: "mongo", auth: "clerk", cache: "memcached" }, deployment: ["vercel", "render", "docker"], packageManager: "yarn" })],
+    ["full-stack, every service", flow({ backend: { framework: "express", database: "postgres", auth: "clerk", cache: "redis" }, deployment: ["vercel", "render", "docker"], packageManager: "yarn" })],
     ["Pro with Terraform", pro(["jwt-auth", "terraform"], "aws")],
     ["Pro with nothing", pro([])],
   ];
@@ -103,7 +103,7 @@ describe("the same project as answer flags", () => {
     const command = configToCommand(configs[3][1]);
     expect(command).toBe(
       "npx praxiflow shop --type fullstack --language typescript --framework next --ui starter " +
-        "--database mongo --auth clerk --cache memcached --deploy vercel,render,docker --pm yarn",
+        "--database postgres --auth clerk --capabilities redis-cache --deploy vercel,render,docker --pm yarn",
     );
     const lines = wrapCommand(command, 60);
     for (const line of lines) expect(line.length).toBeLessThanOrEqual(60);
@@ -135,9 +135,8 @@ describe("next steps", () => {
     expect(steps.at(-1)).toBe("npm run dev");
   });
 
-  it("set up a MongoDB replica set, and add nothing for a frontend", () => {
-    const mongo = humanNextSteps(flow({ projectType: "backend", frontend: undefined, backend: { framework: "express", database: "mongo", auth: "none", cache: "none" } }), destination, cwd, everything);
-    expect(mongo).toContain('docker exec shop-mongo mongosh --quiet --eval "rs.initiate()"');
+  // The MongoDB replica-set steps went with MongoDB (F2).
+  it("add nothing for a frontend", () => {
     const site = humanNextSteps(flow({ projectType: "frontend", backend: undefined }), destination, cwd, everything);
     expect(site.some((step) => step.startsWith("docker"))).toBe(false);
   });

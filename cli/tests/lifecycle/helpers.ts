@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { PraxisConfig, validateConfig } from "../../src/config/schema";
 import { resolveProCapabilities, ProCapability } from "../../src/config/pro";
+import { resolveModules } from "../../src/config/resolver";
 import { generateProject } from "../../src/generator/generate";
 
 export const VERSION = "9.9.9";
@@ -25,7 +26,8 @@ export function flowConfig(overrides: Partial<Record<string, unknown>> = {}): Pr
     name: "app",
     projectType: "backend",
     language: "typescript",
-    backend: { framework: "express", database: "none", auth: "none", cache: "none" },
+    // Every server backend has PostgreSQL in 2.0.
+    backend: { framework: "express", database: "postgres", auth: "none", cache: "none" },
     deployment: [],
     packageManager: "npm",
     ...overrides,
@@ -98,4 +100,30 @@ export async function oldProject(kind: "express-postgres" | "django"): Promise<s
     await writeFile(packagePath, `${JSON.stringify(packageJson, null, 2)}\n`);
   }
   return project;
+}
+
+/**
+ * A project whose praxis.config.json is exactly what Praxis 1.4.6 wrote:
+ * schema version 3 with projectType (and pro for a Pro backend), its
+ * praxisVersion, the 1.x template modules and the fingerprints digest. The
+ * files come from today's templates.
+ */
+export async function legacyRecordProject(
+  config: PraxisConfig,
+  writtenBy = "1.4.6",
+): Promise<{ project: string; record: Record<string, unknown> }> {
+  const project = await generate(config);
+  const recordPath = path.join(project, "praxis.config.json");
+  const generated = JSON.parse(await readFile(recordPath, "utf8")) as Record<string, unknown>;
+  const { installDependencies: _install, initializeGit: _git, ...choices } = config as unknown as Record<string, unknown>;
+  const record: Record<string, unknown> = {
+    $schema: `https://unpkg.com/praxiflow@${writtenBy}/schema/praxis.config.schema.json`,
+    schemaVersion: 3,
+    praxisVersion: writtenBy,
+    ...choices,
+    modules: resolveModules(config),
+    fingerprints: generated.fingerprints,
+  };
+  await writeFile(recordPath, `${JSON.stringify(record, null, 2)}\n`);
+  return { project, record };
 }

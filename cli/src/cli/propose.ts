@@ -1,4 +1,4 @@
-import { CURRENT_SCHEMA_VERSION, PraxisConfig, validateConfig } from "../config/schema";
+import { LEGACY_SCHEMA_VERSION, PraxisConfig, validateConfig } from "../config/schema";
 import { ProCapability, resolveProCapabilities } from "../config/pro";
 import { suggestProjectName } from "../config/name";
 import { UI_STYLES, UiStyleId } from "../ui/catalog";
@@ -180,7 +180,7 @@ const NOT_GENERATED: Array<[string[], string]> = [
   [["mobile app", "ios", "android", "react native", "flutter"], "Praxis generates web projects, not mobile apps."],
   [["svelte", "sveltekit", "solid", "nuxt", "remix"], "That framework is not offered; the frameworks are Next.js, Vite (React), Vue, Astro and Angular."],
   [["php", "laravel", "ruby", "rails", "java", "spring", "dotnet", ".net", "rust"], "That backend language is not offered; backends are Express (Flow) or Django and Go (Pro)."],
-  [["mysql", "sqlite", "dynamodb", "firebase", "firestore"], "That database is not offered; the databases are PostgreSQL and MongoDB."],
+  [["mysql", "sqlite", "dynamodb", "firebase", "firestore"], "That database is not offered; PostgreSQL is the server database, and Convex the document-style serverless option."],
   [["graphql"], "The API is REST; GraphQL is not generated."],
   [["wordpress", "shopify", "cms"], "Praxis does not set up a CMS; content lives in the code or your own database."],
 ];
@@ -407,12 +407,13 @@ export function proposeConfig(description: string, options: { name?: string } = 
     let database: string;
     const mongo = text.wants("mongodb", "mongo", "document database", "flexible schema", "unstructured", "json documents");
     const noDatabase = text.rejects("database", "db", "storage", "persistence") ?? text.wants("stateless", "proxy");
+    // PostgreSQL is the only server database in Praxis 2.0 (F2).
     if (mongo) {
-      database = "mongo";
-      explain("backend.database", database, `"${mongo}" fits MongoDB, a document database.`);
+      database = "postgres";
+      explain("backend.database", database, `"${mongo}" asks for a document database; MongoDB is no longer offered, so the server backend uses PostgreSQL (JSONB columns hold documents). The serverless Convex backend is the document-style option.`);
     } else if (noDatabase) {
-      database = "none";
-      explain("backend.database", database, `The description says no ${noDatabase === "stateless" || noDatabase === "proxy" ? `state ("${noDatabase}")` : noDatabase}, so no database.`);
+      database = "postgres";
+      explain("backend.database", database, `The description says no ${noDatabase === "stateless" || noDatabase === "proxy" ? `state ("${noDatabase}")` : noDatabase}, but every server backend includes PostgreSQL in Praxis 2.0; leave it unused if the API keeps no data.`);
     } else {
       database = "postgres";
       explain("backend.database", database, "PostgreSQL is the safe default for users, orders and anything with relations.");
@@ -443,8 +444,8 @@ export function proposeConfig(description: string, options: { name?: string } = 
     const memcached = text.wants("memcached");
     const redis = text.wants("redis", "cache", "caching", "high traffic", "leaderboard", "rate limit", "rate limiting");
     if (memcached) {
-      cache = "memcached";
-      explain("backend.cache", cache, "Memcached was named.");
+      cache = "redis";
+      explain("backend.cache", cache, "Memcached was named; it is no longer offered in Praxis 2.0, and Redis (capability redis-cache) covers caching.");
     } else if (redis) {
       cache = "redis";
       explain("backend.cache", cache, `"${redis}" benefits from an in-memory cache; Redis is the common choice.`);
@@ -491,7 +492,7 @@ export function proposeConfig(description: string, options: { name?: string } = 
   explain("packageManager", packageManager, packageManager === "npm" ? "npm ships with Node.js, so there is nothing extra to install." : `${packageManager} was named.`);
 
   const config = validateConfig({
-    schemaVersion: CURRENT_SCHEMA_VERSION,
+    schemaVersion: LEGACY_SCHEMA_VERSION,
     name,
     projectType,
     language,
@@ -560,7 +561,7 @@ function finishPro(
     if (!cloudTerm) notes.push("The cloud defaulted to AWS. Confirm it before creating the project.");
   }
   const config = validateConfig({
-    schemaVersion: CURRENT_SCHEMA_VERSION,
+    schemaVersion: LEGACY_SCHEMA_VERSION,
     name,
     projectType: "pro-backend",
     pro: {

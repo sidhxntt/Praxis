@@ -133,11 +133,10 @@ fsp.rename = async (from, to) => {
     await answer(session, ACTIVE("Create this project\\?"), KEYS.enter);
     expect(await exitOf(session)).toBe(0);
     const config = JSON.parse(readFileSync(path.join(cwd, "ng-app", "praxis.config.json"), "utf8"));
+    // praxis.config.json is schema version 4.
     expect(config).toMatchObject({
-      projectType: "frontend",
-      language: "typescript",
-      frontend: { framework: "angular", ui: { mode: "starter" } },
-      deployment: [],
+      shape: "frontend",
+      frontend: { framework: "angular", language: "typescript", ui: { mode: "starter" }, deployment: [] },
     });
   }, 60_000);
 
@@ -154,7 +153,7 @@ fsp.rename = async (from, to) => {
     await answer(session, ACTIVE("Create this project\\?"), KEYS.enter);
     expect(await exitOf(session)).toBe(0);
     const config = JSON.parse(readFileSync(path.join(cwd, "vue-app", "praxis.config.json"), "utf8"));
-    expect(config).toMatchObject({ language: "javascript", frontend: { framework: "vue" }, deployment: ["vercel"] });
+    expect(config).toMatchObject({ frontend: { framework: "vue", language: "javascript", deployment: ["vercel"] } });
   }, 60_000);
 
   it("a Pro project with every capability unticked is created with none", async () => {
@@ -177,7 +176,13 @@ fsp.rename = async (from, to) => {
     const code = await exitOf(session);
     expect(code).toBe(0);
     const config = JSON.parse(readFileSync(path.join(cwd, "bare-api", "praxis.config.json"), "utf8"));
-    expect(config.pro).toEqual({ stack: "python-django", requestedCapabilities: [], resolvedCapabilities: [] });
+    expect(config.backend).toMatchObject({
+      architecture: "server",
+      stack: "django",
+      auth: { provider: "none", social: false, fineGrained: false },
+      capabilities: { requested: [], resolved: [] },
+      infrastructure: { kubernetes: false, terraform: null },
+    });
     expect(existsSync(path.join(cwd, "bare-api", "manage.py"))).toBe(true);
   }, 60_000);
 

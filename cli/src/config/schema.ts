@@ -1,141 +1,90 @@
 import {
-  cloudProviders,
-  isProCapability,
-  proCapabilities,
-  ProConfig,
-  proStacks,
-  resolveProCapabilities,
-} from "./pro";
+  AuthProvider,
+  CacheProvider,
+  Database,
+  DeploymentTarget,
+  FrontendFramework,
+  FrontendUi,
+  Language,
+  LegacyPraxisConfig,
+  PackageManager,
+  PraxisConfig,
+  ProjectType,
+  ProPraxisConfig,
+} from "./legacy";
+import { normalizeConfig } from "./normalize";
+import { toEngineConfig } from "./view";
 import {
-  isUiStyleId,
-  supportsUiTemplates,
-  UI_STYLE_IDS,
-  UiStyleId,
-} from "../ui/catalog";
-import { assertValidProjectName, nameTargetsFor } from "./name";
-import { REMOVED_UI_STYLES, unsupportedValue } from "./suggest";
+  DEPLOYMENT_TARGETS_V4,
+  FRONTEND_FRAMEWORKS_V4,
+  FRONTEND_LANGUAGES,
+  PACKAGE_MANAGERS_V4,
+  SCHEMA_VERSION_4,
+  STYLINGS_V4,
+} from "./v4";
 
 /*
- * The allowed values for each question, in the order the builder offers them.
- * Validation, the CLI flags, `praxiflow schema` and the MCP server all read
- * these lists, so a value added here is accepted everywhere at once.
+ * The configuration entry point. Praxis writes schema version 4
+ * (config/v4.ts) and reads versions 1 to 4 (config/normalize.ts).
+ * validateConfig returns the engine view (config/view.ts), the 1.x-shaped
+ * form the composer and the lifecycle commands read while the 1.x templates
+ * serve 2.0.
+ */
+
+export type {
+  AuthProvider,
+  CacheProvider,
+  Database,
+  DeploymentTarget,
+  FrontendFramework,
+  FrontendUi,
+  Language,
+  LegacyPraxisConfig,
+  PackageManager,
+  PraxisConfig,
+  ProjectType,
+  ProPraxisConfig,
+};
+export {
+  FLOW_SCHEMA_VERSIONS,
+  LEGACY_SCHEMA_VERSION,
+  PRO_SCHEMA_VERSIONS,
+  RUN_TIME_KEYS,
+} from "./legacy";
+export type { PraxisConfigV4 } from "./v4";
+
+/** The schema version Praxis writes. Versions 1, 2 and 3 are still read. */
+export const CURRENT_SCHEMA_VERSION = SCHEMA_VERSION_4;
+/** Every schema version Praxis reads. */
+export const READABLE_SCHEMA_VERSIONS = [1, 2, 3, 4] as const;
+
+/*
+ * Allowed values, in the order the builder offers them. MongoDB, Memcached
+ * and a database-less backend are no longer offered (F2, F3); 1.x records
+ * that use them are still read and normalised (config/normalize.ts).
  */
 export const PROJECT_TYPES = ["fullstack", "frontend", "backend"] as const;
-export const LANGUAGES = ["typescript", "javascript"] as const;
-export const FRONTEND_FRAMEWORKS = ["next", "vite", "vue", "astro", "angular"] as const;
-export const STYLINGS = ["tailwind-shadcn"] as const;
+export const LANGUAGES = FRONTEND_LANGUAGES;
+export const FRONTEND_FRAMEWORKS = FRONTEND_FRAMEWORKS_V4;
+export const STYLINGS = STYLINGS_V4;
 export const BACKEND_FRAMEWORKS = ["express"] as const;
-export const DATABASES = ["postgres", "mongo", "none"] as const;
-export const AUTH_PROVIDERS = ["self-hosted", "clerk", "supabase", "none"] as const;
-export const CACHE_PROVIDERS = ["redis", "memcached", "none"] as const;
-export const DEPLOYMENT_TARGETS = ["vercel", "netlify", "railway", "render", "docker"] as const;
-export const PACKAGE_MANAGERS = ["npm", "pnpm", "yarn", "bun"] as const;
-
-export type ProjectType = (typeof PROJECT_TYPES)[number];
-export type Language = (typeof LANGUAGES)[number];
-export type FrontendFramework = (typeof FRONTEND_FRAMEWORKS)[number];
-export type FrontendUi =
-  | { mode: "starter" }
-  | { mode: "template"; style: UiStyleId };
-export type Database = (typeof DATABASES)[number];
-export type AuthProvider = (typeof AUTH_PROVIDERS)[number];
-export type CacheProvider = (typeof CACHE_PROVIDERS)[number];
-export type DeploymentTarget = (typeof DEPLOYMENT_TARGETS)[number];
-export type PackageManager = (typeof PACKAGE_MANAGERS)[number];
+export const DATABASES = ["postgres"] as const;
+export const DEPLOYMENT_TARGETS = DEPLOYMENT_TARGETS_V4;
+export const PACKAGE_MANAGERS = PACKAGE_MANAGERS_V4;
 
 /**
- * Schema version of the record Praxis writes today, for Flow and Pro alike.
- * Version 3 removed the 40 brand-named UI styles of Praxis 1.4.x and dropped
- * the run-time flags (installDependencies, initializeGit) from the record.
- * Flow version 1 and Pro version 2 are still read.
+ * Validates a configuration of any supported schema version and returns the
+ * engine view. Throws the validator's error (with the valid values where a
+ * value is wrong), or NotAvailableYetError when this build cannot compose it.
  */
-export const CURRENT_SCHEMA_VERSION = 3;
-export const FLOW_SCHEMA_VERSIONS = [1, CURRENT_SCHEMA_VERSION] as const;
-export const PRO_SCHEMA_VERSIONS = [2, CURRENT_SCHEMA_VERSION] as const;
-
-/**
- * Keys that describe one run of the CLI, not the project. They may be set on
- * the in-memory configuration, but are never written to praxis.config.json and
- * are ignored when a configuration file is loaded.
- */
-export const RUN_TIME_KEYS = ["installDependencies", "initializeGit"] as const;
-
-interface RunTimeOptions {
-  /** Run-time only; never persisted. Defaults to true. */
-  installDependencies?: boolean;
-  /** Run-time only; never persisted. Defaults to true. */
-  initializeGit?: boolean;
-  /** Version of Praxis that wrote the record. */
-  praxisVersion?: string;
-  /**
-   * Provenance: the modules that version resolved, in composition order.
-   * Written for information; the modules are always resolved again.
-   */
-  modules?: string[];
-  /**
-   * Provenance: "sha256:<hex>" of praxis.fingerprints.json, which records the
-   * SHA-256 of every file as Praxis wrote it.
-   */
-  fingerprints?: string;
+export function validateConfig(input: unknown): PraxisConfig {
+  return toEngineConfig(normalizeConfig(input).config);
 }
 
-export interface LegacyPraxisConfig extends RunTimeOptions {
-  schemaVersion: (typeof FLOW_SCHEMA_VERSIONS)[number];
-  name: string;
-  projectType: ProjectType;
-  language: Language;
-  frontend?: {
-    framework: FrontendFramework;
-    styling: "tailwind-shadcn";
-    ui?: FrontendUi;
-  };
-  backend?: {
-    framework: "express";
-    database: Database;
-    auth: AuthProvider;
-    cache: CacheProvider;
-  };
-  deployment: DeploymentTarget[];
-  packageManager: PackageManager;
-  /**
-   * The exact release written to package.json's `packageManager` field, and
-   * used by the Dockerfiles, CI and deploy files. Recorded so a regenerated
-   * project pins the same release. When absent, generation uses the installed
-   * tool's version, or the default in composer/packageManagers.ts.
-   */
-  packageManagerVersion?: string;
-}
-
-export interface ProPraxisConfig extends RunTimeOptions {
-  schemaVersion: (typeof PRO_SCHEMA_VERSIONS)[number];
-  name: string;
-  projectType: "pro-backend";
-  pro: ProConfig;
-}
-
-export type PraxisConfig = LegacyPraxisConfig | ProPraxisConfig;
-
-const topLevelKeys = new Set([
-  "$schema",
-  "schemaVersion",
-  "name",
-  "projectType",
-  "language",
-  "frontend",
-  "backend",
-  "deployment",
-  "packageManager",
-  "packageManagerVersion",
-  "installDependencies",
-  "initializeGit",
-  "praxisVersion",
-  "modules",
-  "fingerprints",
-]);
-
+/** The recommended defaults: full-stack Next.js with an Express API, PostgreSQL and JWT accounts. */
 export function quickConfig(name: string): LegacyPraxisConfig {
   return {
-    schemaVersion: 1,
+    schemaVersion: 3,
     name,
     projectType: "fullstack",
     language: "typescript",
@@ -157,326 +106,4 @@ export function quickConfig(name: string): LegacyPraxisConfig {
     installDependencies: true,
     initializeGit: true,
   };
-}
-
-export function validateConfig(input: unknown): PraxisConfig {
-  if (!input || typeof input !== "object" || Array.isArray(input)) {
-    throw new Error("configuration must be an object");
-  }
-
-  const value = input as Record<string, unknown>;
-  if (value.projectType === "pro-backend") {
-    return validateProConfig(value);
-  }
-  for (const key of Object.keys(value)) {
-    if (!topLevelKeys.has(key)) {
-      throw unknownKey("", key, [...topLevelKeys]);
-    }
-  }
-
-  if (!(FLOW_SCHEMA_VERSIONS as readonly unknown[]).includes(value.schemaVersion)) {
-    throw schemaVersionError(value.schemaVersion, FLOW_SCHEMA_VERSIONS);
-  }
-  assertValidProjectName(value.name, ["directory"]);
-
-  if (!(PROJECT_TYPES as readonly unknown[]).includes(value.projectType)) {
-    throw unsupportedValue("projectType is unsupported", value.projectType, [...PROJECT_TYPES, "pro-backend"]);
-  }
-  const projectType = value.projectType as ProjectType;
-
-  if (projectType !== "backend" && !value.frontend) {
-    throw new Error("frontend configuration is required");
-  }
-  if (projectType === "backend" && value.frontend) {
-    throw new Error("frontend configuration is not allowed");
-  }
-  if (projectType !== "frontend" && !value.backend) {
-    throw new Error("backend configuration is required");
-  }
-  if (projectType === "frontend" && value.backend) {
-    throw new Error("backend configuration is not allowed");
-  }
-
-  if (!(LANGUAGES as readonly unknown[]).includes(value.language)) {
-    throw unsupportedValue("language must be typescript or javascript", value.language, LANGUAGES);
-  }
-
-  validateFrontend(value.frontend, value.language as Language);
-  validateBackend(value.backend);
-
-  const deployments: readonly unknown[] = DEPLOYMENT_TARGETS;
-  if (!Array.isArray(value.deployment)) {
-    throw new Error("deployment must be a list of targets");
-  }
-  const unsupportedTarget = value.deployment.find((item) => !deployments.includes(item));
-  if (unsupportedTarget !== undefined) {
-    throw unsupportedValue("deployment contains an unsupported target", unsupportedTarget, DEPLOYMENT_TARGETS);
-  }
-  if (new Set(value.deployment).size !== value.deployment.length) {
-    throw new Error("deployment targets must be unique");
-  }
-
-  if (!(PACKAGE_MANAGERS as readonly unknown[]).includes(value.packageManager)) {
-    throw unsupportedValue("packageManager is unsupported", value.packageManager, PACKAGE_MANAGERS);
-  }
-  validatePackageManagerVersion(value.packageManager as PackageManager, value.packageManagerVersion);
-  validateCommonOptionalKeys(value);
-  assertValidProjectName(value.name, nameTargetsFor({ projectType }));
-
-  return value as unknown as PraxisConfig;
-}
-
-/**
- * packageManagerVersion is optional; when present it is an exact release
- * (x.y.z) of a major Praxis supports: Yarn means Yarn 1.
- */
-function validatePackageManagerVersion(packageManager: PackageManager, version: unknown): void {
-  if (version === undefined) return;
-  if (typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version)) {
-    throw new Error(
-      `packageManagerVersion must be an exact release such as 1.22.22; got ${JSON.stringify(version)}`,
-    );
-  }
-  if (packageManager === "yarn" && !version.startsWith("1.")) {
-    throw new Error(
-      `packageManagerVersion ${version} is not Yarn 1: Praxis Flow projects support Yarn 1 (classic) only`,
-    );
-  }
-}
-
-function validateProConfig(value: Record<string, unknown>): ProPraxisConfig {
-  const keys = new Set([
-    "$schema",
-    "schemaVersion",
-    "name",
-    "projectType",
-    "pro",
-    "installDependencies",
-    "initializeGit",
-    "praxisVersion",
-    "modules",
-    "fingerprints",
-  ]);
-  for (const key of Object.keys(value)) {
-    if (!keys.has(key)) throw unknownKey("", key, [...keys]);
-  }
-  if (!(PRO_SCHEMA_VERSIONS as readonly unknown[]).includes(value.schemaVersion)) {
-    throw schemaVersionError(
-      value.schemaVersion,
-      PRO_SCHEMA_VERSIONS,
-      "pro-backend requires schemaVersion 2 or 3",
-    );
-  }
-  assertValidProjectName(value.name, ["directory"]);
-  if (!value.pro || typeof value.pro !== "object" || Array.isArray(value.pro)) {
-    throw new Error("pro configuration is required");
-  }
-  const pro = value.pro as Record<string, unknown>;
-  assertKnownKeys(
-    pro,
-    ["stack", "requestedCapabilities", "resolvedCapabilities", "cloud"],
-    "pro",
-  );
-  if (!proStacks.includes(pro.stack as never)) {
-    throw unsupportedValue("pro stack is unsupported", pro.stack, proStacks);
-  }
-  const requested = validateCapabilityList(
-    pro.requestedCapabilities,
-    "requested Pro capabilities",
-  );
-  const resolved = validateCapabilityList(
-    pro.resolvedCapabilities,
-    "resolved Pro capabilities",
-  );
-  const expected = resolveProCapabilities(requested);
-  if (JSON.stringify(resolved) !== JSON.stringify(expected)) {
-    throw new Error(
-      "resolved Pro capabilities do not match requested capabilities; "
-        + `expected resolvedCapabilities: ${JSON.stringify(expected)}`,
-    );
-  }
-  const terraform = resolved.includes("terraform");
-  if (terraform && !cloudProviders.includes(pro.cloud as never)) {
-    throw unsupportedValue(
-      "cloud is required when Terraform is selected",
-      pro.cloud,
-      cloudProviders,
-    );
-  }
-  if (!terraform && pro.cloud !== undefined) {
-    throw new Error("cloud is only allowed when Terraform is selected");
-  }
-  validateCommonOptionalKeys(value);
-  assertValidProjectName(
-    value.name,
-    nameTargetsFor({
-      projectType: "pro-backend",
-      pro: { stack: pro.stack as string, resolvedCapabilities: resolved },
-    }),
-  );
-  return value as unknown as ProPraxisConfig;
-}
-
-function validateCapabilityList(
-  value: unknown,
-  label: string,
-): import("./pro").ProCapability[] {
-  if (!Array.isArray(value)) {
-    throw new Error(`${label} must be a list`);
-  }
-  const unsupported = value.find((item) => !isProCapability(item));
-  if (unsupported !== undefined) {
-    throw unsupportedValue(
-      `${label} contain an unsupported capability`,
-      unsupported,
-      proCapabilities,
-    );
-  }
-  if (new Set(value).size !== value.length) {
-    throw new Error(`${label} must be unique`);
-  }
-  return value;
-}
-
-function schemaVersionError(
-  version: unknown,
-  supported: readonly number[],
-  prefix = `schemaVersion must be ${supported.join(" or ")}`,
-): Error {
-  if (typeof version === "number" && version > CURRENT_SCHEMA_VERSION) {
-    return new Error(
-      `${prefix}; this configuration uses schemaVersion ${version}, written by a newer Praxis. Run it with the version in its praxisVersion field: npx praxiflow@<praxisVersion>`,
-    );
-  }
-  return new Error(`${prefix}; got ${JSON.stringify(version) ?? "nothing"}`);
-}
-
-/** Run-time flags, praxisVersion, modules and fingerprints are optional; when present they must be well formed. */
-function validateCommonOptionalKeys(value: Record<string, unknown>): void {
-  for (const key of RUN_TIME_KEYS) {
-    if (value[key] !== undefined && typeof value[key] !== "boolean") {
-      throw new Error(`${key} must be boolean`);
-    }
-  }
-  if (
-    value.praxisVersion !== undefined &&
-    (typeof value.praxisVersion !== "string" ||
-      !/^\d+\.\d+\.\d+[0-9A-Za-z.+-]*$/.test(value.praxisVersion))
-  ) {
-    throw new Error("praxisVersion must be a version string such as 1.5.0");
-  }
-  if (
-    value.modules !== undefined &&
-    (!Array.isArray(value.modules) ||
-      value.modules.some((item) => typeof item !== "string" || !/^[a-z0-9][a-z0-9.-]*$/.test(item)))
-  ) {
-    throw new Error("modules must be a list of Praxis module ids such as \"backend.express\"");
-  }
-  if (
-    value.fingerprints !== undefined &&
-    (typeof value.fingerprints !== "string" || !/^sha256:[0-9a-f]{64}$/.test(value.fingerprints))
-  ) {
-    throw new Error("fingerprints must be \"sha256:\" followed by 64 hexadecimal digits");
-  }
-}
-
-function validateFrontend(value: unknown, language: Language): void {
-  if (value === undefined) return;
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error("frontend must be an object");
-  }
-  const frontend = value as Record<string, unknown>;
-  assertKnownKeys(frontend, ["framework", "styling", "ui"], "frontend");
-  if (!(FRONTEND_FRAMEWORKS as readonly unknown[]).includes(frontend.framework)) {
-    throw unsupportedValue(
-      "frontend framework must be next, vite, vue, astro, or angular",
-      frontend.framework,
-      FRONTEND_FRAMEWORKS,
-    );
-  }
-  if (!(STYLINGS as readonly unknown[]).includes(frontend.styling)) {
-    throw unsupportedValue("frontend styling must be tailwind-shadcn", frontend.styling, STYLINGS);
-  }
-  if (frontend.framework === "angular" && language !== "typescript") {
-    throw new Error("Angular templates require TypeScript");
-  }
-  validateFrontendUi(frontend.ui);
-  if (
-    (frontend.ui as { mode?: unknown } | undefined)?.mode === "template" &&
-    !supportsUiTemplates(frontend.framework as string)
-  ) {
-    throw new Error("UI templates are React components and require next or vite");
-  }
-}
-
-function validateFrontendUi(value: unknown): void {
-  if (value === undefined) return;
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error("frontend UI configuration must be an object");
-  }
-  const ui = value as Record<string, unknown>;
-  if (ui.mode === "starter") {
-    assertKnownKeys(ui, ["mode"], "starter UI");
-    return;
-  }
-  if (ui.mode === "template") {
-    assertKnownKeys(ui, ["mode", "style"], "template UI");
-    if (!isUiStyleId(ui.style)) {
-      const replacement =
-        typeof ui.style === "string" ? REMOVED_UI_STYLES[ui.style] : undefined;
-      if (replacement) {
-        throw new Error(
-          `frontend UI style is unsupported: "${ui.style}" was one of the 40 styles removed in schemaVersion 3. The nearest hero is "${replacement}". Valid values: ${UI_STYLE_IDS.join(", ")}`,
-        );
-      }
-      throw unsupportedValue("frontend UI style is unsupported", ui.style, UI_STYLE_IDS);
-    }
-    return;
-  }
-  throw unsupportedValue("frontend UI mode must be starter or template", ui.mode, ["starter", "template"]);
-}
-
-function validateBackend(value: unknown): void {
-  if (value === undefined) return;
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error("backend must be an object");
-  }
-  const backend = value as Record<string, unknown>;
-  assertKnownKeys(
-    backend,
-    ["framework", "database", "auth", "cache"],
-    "backend",
-  );
-  if (!(BACKEND_FRAMEWORKS as readonly unknown[]).includes(backend.framework)) {
-    throw unsupportedValue("backend framework must be express", backend.framework, BACKEND_FRAMEWORKS);
-  }
-  if (!(DATABASES as readonly unknown[]).includes(backend.database)) {
-    throw unsupportedValue("backend database is unsupported", backend.database, DATABASES);
-  }
-  if (!(AUTH_PROVIDERS as readonly unknown[]).includes(backend.auth)) {
-    throw unsupportedValue("backend auth is unsupported", backend.auth, AUTH_PROVIDERS);
-  }
-  if (!(CACHE_PROVIDERS as readonly unknown[]).includes(backend.cache)) {
-    throw unsupportedValue("backend cache is unsupported", backend.cache, CACHE_PROVIDERS);
-  }
-}
-
-function assertKnownKeys(
-  value: Record<string, unknown>,
-  allowed: string[],
-  section: string,
-): void {
-  for (const key of Object.keys(value)) {
-    if (!allowed.includes(key)) {
-      throw unknownKey(`${section} `, key, allowed);
-    }
-  }
-}
-
-/** `unknown <section>configuration key "x". Did you mean "y"? Valid keys: ...` */
-function unknownKey(section: string, key: string, allowed: readonly string[]): Error {
-  const error = unsupportedValue(`unknown ${section}configuration key`, key, allowed);
-  const hint = error.suggestion ? ` Did you mean "${error.suggestion}"?` : "";
-  error.message = `unknown ${section}configuration key "${key}".${hint} Valid keys: ${allowed.join(", ")}`;
-  return error;
 }

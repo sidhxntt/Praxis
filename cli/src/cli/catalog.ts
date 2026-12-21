@@ -1,57 +1,78 @@
 import {
-  AUTH_PROVIDERS,
-  BACKEND_FRAMEWORKS,
-  CACHE_PROVIDERS,
-  DATABASES,
-  DEPLOYMENT_TARGETS,
-  FRONTEND_FRAMEWORKS,
-  LANGUAGES,
-  PACKAGE_MANAGERS,
-  STYLINGS,
-} from "../config/schema";
+  AUTH_CAPABILITIES,
+  CAPABILITIES,
+  Capability,
+  CAPABILITY_IMPLICATIONS,
+  CLOUD_PROVIDERS,
+  INFRASTRUCTURE_CAPABILITIES,
+  RECOMMENDED_CAPABILITIES,
+  serverlessRefusals,
+} from "../config/capabilities";
+import { PENDING } from "../config/transition";
 import {
-  cloudProviders,
-  PRO_CAPABILITY_IMPLICATIONS,
-  ProCapability,
-  proCapabilities,
-  proStacks,
-  recommendedProCapabilities,
-} from "../config/pro";
+  ARCHITECTURES,
+  Architecture,
+  DEPLOYMENT_TARGETS_V4,
+  ENVIRONMENTS,
+  FRONTEND_FRAMEWORKS_V4,
+  FRONTEND_LANGUAGES,
+  PACKAGE_MANAGERS_V4,
+  SCHEMA_VERSION_4,
+  SERVER_DATABASES,
+  SERVER_STACKS,
+  SERVERLESS_PLATFORMS,
+  SHAPES,
+  STYLINGS_V4,
+} from "../config/v4";
 import { UI_STYLES, UI_TEMPLATE_FRAMEWORKS } from "../ui/catalog";
 
 /**
- * Every question the interactive builder asks, as data: the flag that answers
- * it, the allowed values with a plain-language description of each, the
- * default used when the flag is left out, and which project types it applies
- * to. `praxiflow options`, `--help`, the JSON Schema and the MCP server's
- * list_options tool all read this one table.
+ * Every question the builder asks, as data: the flag that answers it, the
+ * allowed values with a plain-language description of each, the default used
+ * when the flag is left out, and which projects it applies to. `praxiflow
+ * options`, `--help`, the JSON Schema and the MCP server's list_options tool
+ * all read this one table.
+ *
+ * Values marked `deprecated` are 1.x spellings that are still accepted: the
+ * flag parser maps them to their 2.0 value and prints a one-line notice.
  */
 
-export type ProjectKind = "fullstack" | "frontend" | "backend" | "pro";
+/** What a project is: its shape. */
+export type ProjectKind = "fullstack" | "frontend" | "backend";
 
 export interface OptionValue {
   value: string;
   label: string;
   description: string;
+  /** Set on a 1.x spelling that is still accepted: what to use instead. */
+  deprecated?: string;
 }
 
 export interface Question {
   /** Key in the answers object, and in list_options output. */
   key: AnswerKey;
   flag: string;
-  /** Where the answer lands in praxis.config.json. */
+  /** Where the answer lands in praxis.config.json (schema version 4). */
   configPath: string;
   question: string;
+  /** The project shapes it applies to. */
   appliesTo: readonly ProjectKind[];
+  /** The backend architectures it applies to; any (or none) when left out. */
+  architectures?: readonly Architecture[];
   /** Whether the flag takes a comma-separated list. */
   multiple: boolean;
   values: readonly OptionValue[];
   /** What a run without this flag uses. */
   defaultDescription: string;
+  /** Set on a 1.x flag that is still accepted: what to use instead. */
+  deprecated?: string;
 }
 
 export type AnswerKey =
   | "type"
+  | "architecture"
+  | "stack"
+  | "platform"
   | "language"
   | "framework"
   | "styling"
@@ -59,17 +80,20 @@ export type AnswerKey =
   | "backend"
   | "database"
   | "auth"
+  | "authOptions"
   | "cache"
-  | "deploy"
-  | "packageManager"
-  | "stack"
   | "capabilities"
-  | "cloud";
+  | "infrastructure"
+  | "cloud"
+  | "environments"
+  | "deploy"
+  | "packageManager";
 
-const FLOW: readonly ProjectKind[] = ["fullstack", "frontend", "backend"];
+const ALL: readonly ProjectKind[] = ["fullstack", "frontend", "backend"];
 const WITH_FRONTEND: readonly ProjectKind[] = ["fullstack", "frontend"];
 const WITH_BACKEND: readonly ProjectKind[] = ["fullstack", "backend"];
-const PRO: readonly ProjectKind[] = ["pro"];
+const SERVER: readonly Architecture[] = ["server"];
+const SERVERLESS: readonly Architecture[] = ["serverless"];
 
 function values(
   ids: readonly string[],
@@ -81,10 +105,14 @@ function values(
   });
 }
 
-export const PRO_CAPABILITY_DETAILS: Record<string, [string, string]> = {
-  "jwt-auth": ["JWT authentication", "Sign-up, login and token-protected endpoints."],
-  "social-auth": ["Social authentication", "Sign in with Google, GitHub and other OAuth providers; adds JWT auth."],
-  "fine-grained-auth": ["Fine-grained authorization", "Roles and per-object permissions; adds JWT auth."],
+function deprecatedValue(value: string, label: string, description: string, deprecated: string): OptionValue {
+  return { value, label, description, deprecated };
+}
+
+export const CAPABILITY_DETAILS: Record<Capability, [string, string]> = {
+  "jwt-auth": ["JWT authentication", "Sign-up, login and token-protected endpoints. Chosen with --auth jwt."],
+  "social-auth": ["Social authentication", "Sign in with Google, GitHub and other OAuth providers. Chosen with --auth-options social."],
+  "fine-grained-auth": ["Fine-grained authorization", "Roles and per-object permissions; adds JWT auth. Chosen with --auth-options fine-grained."],
   "redis-cache": ["Redis caching", "A Redis cache for hot reads and rate limits."],
   "background-jobs": ["Background jobs", "A worker that runs slow work off the request path; adds Redis."],
   "scheduled-jobs": ["Scheduled jobs", "Cron-style recurring tasks; adds background jobs."],
@@ -103,8 +131,8 @@ export const PRO_CAPABILITY_DETAILS: Record<string, [string, string]> = {
   "load-testing": ["Load testing", "Load-test scripts (Locust for Django, k6 for Go)."],
   "compliance-audit": ["Compliance audit controls", "An audit log of who changed what."],
   nginx: ["Nginx reverse proxy", "Nginx in front of the API."],
-  kubernetes: ["Kubernetes", "Kubernetes manifests for the API and its services."],
-  terraform: ["Terraform managed cloud", "Terraform for a managed cluster and database; adds Kubernetes, autoscaling, high availability, cloud secrets, edge protection and database resilience. Needs a cloud."],
+  kubernetes: ["Kubernetes", "Kubernetes manifests for the API and its services. Chosen with --infrastructure kubernetes."],
+  terraform: ["Terraform managed cloud", "Terraform for a managed cluster and database; adds Kubernetes, autoscaling, high availability, cloud secrets, edge protection and database resilience. Needs a cloud. Chosen with --infrastructure terraform."],
   autoscaling: ["Autoscaling", "A HorizontalPodAutoscaler; adds Kubernetes."],
   "high-availability": ["High availability", "Replicas, zone spread and a disruption budget; adds Kubernetes."],
   "edge-protection": ["Edge protection", "Managed edge protection in the Terraform baseline; adds Terraform."],
@@ -113,32 +141,88 @@ export const PRO_CAPABILITY_DETAILS: Record<string, [string, string]> = {
   "cloud-secrets": ["Cloud secrets", "Secrets from the cloud provider through External Secrets Operator; adds Kubernetes."],
 };
 
+/** @deprecated Use CAPABILITY_DETAILS. */
+export const PRO_CAPABILITY_DETAILS: Record<string, [string, string]> = CAPABILITY_DETAILS;
+
 export const QUESTIONS: readonly Question[] = [
   {
     key: "type",
     flag: "--type",
-    configPath: "projectType",
-    question: "Project type",
-    appliesTo: ["fullstack", "frontend", "backend", "pro"],
+    configPath: "shape",
+    question: "What are you building?",
+    appliesTo: ALL,
     multiple: false,
-    values: values(["fullstack", "frontend", "backend", "pro"], {
-      fullstack: ["Fullstack", "A web frontend and an Express API in one workspace."],
-      frontend: ["Frontend", "A website or web app with no server of its own."],
-      backend: ["Backend", "An Express API with no frontend."],
-      pro: ["Production Backend (Pro)", "A Django or Go API with production wiring: Docker Compose, CI, and optional Kubernetes and Terraform. Written as projectType \"pro-backend\"."],
-    }),
+    values: [
+      ...values(SHAPES, {
+        fullstack: ["Full-stack", "A web frontend and a backend in one repository."],
+        backend: ["Backend", "An API with no frontend."],
+        frontend: ["Frontend", "A website or web app with no backend of its own."],
+      }),
+      deprecatedValue(
+        "pro",
+        "Production Backend (Pro)",
+        "The 1.x Django or Go API. Every backend is production-ready in 2.0.",
+        "use --type backend --architecture server --stack django|gin",
+      ),
+    ],
     defaultDescription: "fullstack",
+  },
+  {
+    key: "architecture",
+    flag: "--architecture",
+    configPath: "backend.architecture",
+    question: "Architecture",
+    appliesTo: WITH_BACKEND,
+    multiple: false,
+    values: values(ARCHITECTURES, {
+      server: ["Server", "An API you run: Express, Django or Gin, with PostgreSQL and Docker Compose."],
+      serverless: ["Serverless", "A managed backend platform: Convex or Supabase."],
+    }),
+    defaultDescription: "server",
+  },
+  {
+    key: "stack",
+    flag: "--stack",
+    configPath: "backend.stack",
+    question: "Language and framework",
+    appliesTo: WITH_BACKEND,
+    architectures: SERVER,
+    multiple: false,
+    values: [
+      ...values(SERVER_STACKS, {
+        express: ["TypeScript + Express", "A Node.js API in TypeScript; the reference layout."],
+        django: ["Python + Django/DRF", "Django REST Framework; quick to build with and widely known."],
+        gin: ["Go + Gin", "A compiled Go API; small, fast images and low memory use."],
+      }),
+      deprecatedValue("python-django", "Python + Django/DRF", "The 1.x name of django.", "use --stack django"),
+      deprecatedValue("go-gin", "Go + Gin", "The 1.x name of gin.", "use --stack gin"),
+    ],
+    defaultDescription: "express (django with the deprecated --type pro)",
+  },
+  {
+    key: "platform",
+    flag: "--platform",
+    configPath: "backend.platform",
+    question: "Serverless platform",
+    appliesTo: WITH_BACKEND,
+    architectures: SERVERLESS,
+    multiple: false,
+    values: values(SERVERLESS_PLATFORMS, {
+      convex: ["Convex", "A reactive TypeScript backend with its own document database, functions and scheduler."],
+      supabase: ["Supabase", "PostgreSQL with row-level security, Edge Functions, Auth, Storage and Realtime."],
+    }),
+    defaultDescription: "convex",
   },
   {
     key: "language",
     flag: "--language",
-    configPath: "language",
-    question: "Language",
-    appliesTo: FLOW,
+    configPath: "frontend.language",
+    question: "Frontend language",
+    appliesTo: WITH_FRONTEND,
     multiple: false,
-    values: values(LANGUAGES, {
+    values: values(FRONTEND_LANGUAGES, {
       typescript: ["TypeScript", "Typed JavaScript; catches mistakes before the code runs. Required by Angular."],
-      javascript: ["JavaScript", "Plain JavaScript, no type checking."],
+      javascript: ["JavaScript", "Plain JavaScript, no type checking. Frontends only: server backends are TypeScript, Python or Go."],
     }),
     defaultDescription: "typescript",
   },
@@ -149,7 +233,7 @@ export const QUESTIONS: readonly Question[] = [
     question: "Frontend framework",
     appliesTo: WITH_FRONTEND,
     multiple: false,
-    values: values(FRONTEND_FRAMEWORKS, {
+    values: values(FRONTEND_FRAMEWORKS_V4, {
       next: ["Next.js", "React with routing and server rendering; the widest-used choice. Supports the landing-page heroes."],
       vite: ["Vite (React)", "A fast single-page React app. Supports the landing-page heroes."],
       vue: ["Vue", "Vue 3 single-page app."],
@@ -165,7 +249,7 @@ export const QUESTIONS: readonly Question[] = [
     question: "Styling",
     appliesTo: WITH_FRONTEND,
     multiple: false,
-    values: values(STYLINGS, {
+    values: values(STYLINGS_V4, {
       "tailwind-shadcn": ["Tailwind + shadcn/ui", "Utility CSS with copy-in components."],
     }),
     defaultDescription: "tailwind-shadcn",
@@ -190,14 +274,14 @@ export const QUESTIONS: readonly Question[] = [
   {
     key: "backend",
     flag: "--backend",
-    configPath: "backend.framework",
+    configPath: "backend.stack",
     question: "Backend framework",
     appliesTo: WITH_BACKEND,
+    architectures: SERVER,
     multiple: false,
-    values: values(BACKEND_FRAMEWORKS, {
-      express: ["Express", "A Node.js HTTP API."],
-    }),
+    values: values(["express"], { express: ["Express", "A Node.js HTTP API."] }),
     defaultDescription: "express",
+    deprecated: "use --stack express",
   },
   {
     key: "database",
@@ -205,57 +289,136 @@ export const QUESTIONS: readonly Question[] = [
     configPath: "backend.database",
     question: "Database",
     appliesTo: WITH_BACKEND,
+    architectures: SERVER,
     multiple: false,
-    values: values(DATABASES, {
-      postgres: ["PostgreSQL", "A relational database; the safe default for users, orders and anything with relations. Uses Prisma."],
-      mongo: ["MongoDB", "A document database for loosely structured data. Uses Prisma."],
-      none: ["None", "No database."],
+    values: values(SERVER_DATABASES, {
+      postgres: ["PostgreSQL", "The only server database: migrations, locks, idempotency and readiness checks build on it."],
     }),
     defaultDescription: "postgres",
   },
   {
     key: "auth",
     flag: "--auth",
-    configPath: "backend.auth",
+    configPath: "backend.auth.provider",
     question: "Authentication",
     appliesTo: WITH_BACKEND,
     multiple: false,
-    values: values(AUTH_PROVIDERS, {
-      "self-hosted": ["Self-hosted", "Email and password accounts stored in your database, with JWT tokens. Needs a database."],
-      clerk: ["Clerk", "Hosted sign-in from Clerk; needs a Clerk account."],
-      supabase: ["Supabase Auth", "Hosted sign-in from Supabase; needs a Supabase project."],
-      none: ["None", "No sign-in."],
-    }),
-    defaultDescription: "self-hosted when there is a database, otherwise none",
+    values: [
+      ...values(["none", "jwt", "clerk", "supabase", "platform"], {
+        none: ["None", "No sign-in."],
+        jwt: ["JWT (built-in)", "Email and password accounts in your database, with JWT tokens (capability jwt-auth). Server backends."],
+        clerk: ["Clerk", "Hosted sign-in from Clerk; needs a Clerk account."],
+        supabase: ["Supabase Auth", "Hosted sign-in from Supabase; needs a Supabase project. Server backends."],
+        platform: ["Platform auth", "The serverless platform's own auth (Convex Auth, Supabase Auth). Serverless backends."],
+      }),
+      deprecatedValue("self-hosted", "Self-hosted", "The 1.x name of jwt.", "use --auth jwt"),
+    ],
+    defaultDescription: "jwt on a server backend, platform on a serverless one; with --capabilities and no --auth, jwt when the list has jwt-auth and none otherwise",
+  },
+  {
+    key: "authOptions",
+    flag: "--auth-options",
+    configPath: "backend.auth.social, backend.auth.fineGrained",
+    question: "Authentication options",
+    appliesTo: WITH_BACKEND,
+    multiple: true,
+    values: [
+      ...values(["social", "fine-grained"], {
+        social: ["Social sign-in", "Google, GitHub and other OAuth providers (capability social-auth). With --auth jwt or none on a server backend."],
+        "fine-grained": ["Fine-grained permissions", "Roles and per-object permissions (capability fine-grained-auth). Needs --auth jwt on a server backend."],
+      }),
+      { value: "none", label: "None", description: "Neither." },
+    ],
+    defaultDescription: "none (or what --capabilities lists)",
   },
   {
     key: "cache",
     flag: "--cache",
-    configPath: "backend.cache",
+    configPath: "backend.capabilities.requested",
     question: "Cache",
     appliesTo: WITH_BACKEND,
+    architectures: SERVER,
     multiple: false,
-    values: values(CACHE_PROVIDERS, {
-      redis: ["Redis", "An in-memory cache for hot reads."],
-      memcached: ["Memcached", "A simple in-memory cache."],
+    values: values(["redis", "none"], {
+      redis: ["Redis", "Capability redis-cache."],
       none: ["None", "No cache."],
     }),
     defaultDescription: "none",
+    deprecated: "use --capabilities redis-cache",
+  },
+  {
+    key: "capabilities",
+    flag: "--capabilities",
+    configPath: "backend.capabilities.requested",
+    question: "Capabilities",
+    appliesTo: WITH_BACKEND,
+    multiple: true,
+    values: [
+      ...values(CAPABILITIES, CAPABILITY_DETAILS),
+      { value: "recommended", label: "Recommended", description: "The set the builder pre-ticks: redis-cache, background-jobs, sentry, prometheus, opentelemetry, nginx (plus autoscaling, high-availability and cloud-secrets with kubernetes or terraform)." },
+      { value: "none", label: "None", description: "No capabilities; the core API only." },
+    ],
+    defaultDescription: "recommended on Django and Gin; none on Express, whose capabilities other than redis-cache arrive in phase 2",
+  },
+  {
+    key: "infrastructure",
+    flag: "--infrastructure",
+    configPath: "backend.infrastructure",
+    question: "Infrastructure",
+    appliesTo: WITH_BACKEND,
+    architectures: SERVER,
+    multiple: false,
+    values: values(["compose", "kubernetes", "terraform"], {
+      compose: ["Docker Compose", "Compose only; every server project has it."],
+      kubernetes: ["+ Kubernetes", "Kubernetes manifests too (capability kubernetes)."],
+      terraform: ["+ Terraform", "A managed cluster and database through Terraform, with its Kubernetes manifests (capability terraform). Needs --cloud."],
+    }),
+    defaultDescription: "compose (or what --capabilities lists)",
+  },
+  {
+    key: "cloud",
+    flag: "--cloud",
+    configPath: "backend.infrastructure.terraform",
+    question: "Terraform cloud",
+    appliesTo: WITH_BACKEND,
+    architectures: SERVER,
+    multiple: false,
+    values: values(CLOUD_PROVIDERS, {
+      aws: ["AWS", "Amazon Web Services."],
+      azure: ["Azure", "Microsoft Azure."],
+      gcp: ["GCP", "Google Cloud."],
+    }),
+    defaultDescription: "none; required when Terraform is part of the project",
+  },
+  {
+    key: "environments",
+    flag: "--environments",
+    configPath: "backend.environments",
+    question: "Environments",
+    appliesTo: WITH_BACKEND,
+    architectures: SERVERLESS,
+    multiple: true,
+    values: values(ENVIRONMENTS, {
+      dev: ["Development", "Always included."],
+      prod: ["Production", "Always included."],
+      preview: ["Preview", "Per-branch preview deployments."],
+    }),
+    defaultDescription: "dev,prod",
   },
   {
     key: "deploy",
     flag: "--deploy",
-    configPath: "deployment",
+    configPath: "frontend.deployment, backend.deployment",
     question: "Deployment targets",
-    appliesTo: FLOW,
+    appliesTo: ALL,
     multiple: true,
     values: [
-      ...values(DEPLOYMENT_TARGETS, {
+      ...values(DEPLOYMENT_TARGETS_V4, {
         vercel: ["Vercel", "Hosts the frontend. Needs a frontend."],
         netlify: ["Netlify", "Hosts the frontend. Needs a frontend."],
-        railway: ["Railway", "Hosts the API. Needs a backend."],
-        render: ["Render", "Hosts the API. Needs a backend."],
-        docker: ["Docker", "Dockerfiles and a Compose file for any host."],
+        railway: ["Railway", "Hosts a server backend. Needs a backend."],
+        render: ["Render", "Hosts a server backend. Needs a backend."],
+        docker: ["Docker", "Dockerfiles and a Compose file for any host, for every side of the project."],
       }),
       { value: "none", label: "None", description: "No deployment files." },
     ],
@@ -266,56 +429,15 @@ export const QUESTIONS: readonly Question[] = [
     flag: "--package-manager",
     configPath: "packageManager",
     question: "Package manager",
-    appliesTo: FLOW,
+    appliesTo: ALL,
     multiple: false,
-    values: values(PACKAGE_MANAGERS, {
+    values: values(PACKAGE_MANAGERS_V4, {
       npm: ["npm", "Ships with Node.js."],
       pnpm: ["pnpm", "Fast and disk-efficient."],
       yarn: ["Yarn", "Yarn 1 (classic). Yarn 2 and later are not supported."],
       bun: ["Bun", "The Bun runtime's package manager."],
     }),
-    defaultDescription: "npm",
-  },
-  {
-    key: "stack",
-    flag: "--stack",
-    configPath: "pro.stack",
-    question: "Backend stack",
-    appliesTo: PRO,
-    multiple: false,
-    values: values(proStacks, {
-      "python-django": ["Python + Django/DRF", "Django REST Framework; quick to build with and widely known."],
-      "go-gin": ["Go + Gin", "A compiled Go API; small, fast images and low memory use."],
-    }),
-    defaultDescription: "python-django",
-  },
-  {
-    key: "capabilities",
-    flag: "--capabilities",
-    configPath: "pro.requestedCapabilities",
-    question: "Capabilities",
-    appliesTo: PRO,
-    multiple: true,
-    values: [
-      ...values(proCapabilities, PRO_CAPABILITY_DETAILS),
-      { value: "recommended", label: "Recommended", description: "The set the builder pre-ticks: redis-cache, background-jobs, sentry, prometheus, opentelemetry, nginx (plus autoscaling, high-availability and cloud-secrets with kubernetes or terraform)." },
-      { value: "none", label: "None", description: "No capabilities; the core API only." },
-    ],
-    defaultDescription: "recommended",
-  },
-  {
-    key: "cloud",
-    flag: "--cloud",
-    configPath: "pro.cloud",
-    question: "Terraform cloud",
-    appliesTo: PRO,
-    multiple: false,
-    values: values(cloudProviders, {
-      aws: ["AWS", "Amazon Web Services."],
-      azure: ["Azure", "Microsoft Azure."],
-      gcp: ["GCP", "Google Cloud."],
-    }),
-    defaultDescription: "none; required when terraform is selected",
+    defaultDescription: "npm, for the Node parts (a Django or Gin backend on its own has none)",
   },
 ];
 
@@ -323,16 +445,19 @@ export const QUESTIONS: readonly Question[] = [
 export const RULES: readonly string[] = [
   "Angular requires TypeScript.",
   "Landing-page heroes (--ui <style>) require next or vite.",
-  "Self-hosted authentication requires a database.",
-  "Vercel and Netlify require a frontend (fullstack or frontend).",
-  "Railway and Render require a backend (fullstack or backend).",
+  "Server backends are TypeScript (Express), Python (Django) or Go (Gin): --language sets the frontend's language only.",
+  "PostgreSQL is the only server database. MongoDB and Memcached are no longer offered: for document-style data choose the serverless Convex backend, for caching the redis-cache capability.",
+  "Vercel and Netlify host a frontend; Railway and Render host a server backend; Docker serves every side the project has.",
   "Terraform requires --cloud aws, azure or gcp; --cloud is only allowed with Terraform.",
-  "Some capabilities add others: see each capability's description. The added ones are written to pro.resolvedCapabilities.",
+  "Some capabilities add others: see each capability's description. The added ones are written to backend.capabilities.resolved.",
+  "jwt-auth, social-auth and fine-grained-auth are chosen with --auth and --auth-options (or listed in --capabilities); fine-grained permissions need --auth jwt. kubernetes and terraform are chosen with --infrastructure (or listed in --capabilities).",
+  "A serverless platform refuses the capabilities it manages itself, each with a reason (constraints.serverlessRefusals).",
+  "Not available yet in this build (constraints.notAvailableYet): serverless backends, full-stack projects with Django or Gin, capabilities other than redis-cache on Express, and deploy targets for Django and Gin.",
   "The project name must be lowercase letters, digits and hyphens for most targets (npm, Docker Compose, Kubernetes); errors suggest a valid slug.",
 ];
 
 /**
- * The Pro capability questions the interactive builder asks, in order. A group
+ * The capability questions the interactive builder asks, in order. A group
  * with `offeredWhen` is asked only when the earlier answers include `selected`
  * and none of `notSelected`, so the reliability capabilities are offered only
  * where they write something.
@@ -340,11 +465,11 @@ export const RULES: readonly string[] = [
 export interface CapabilityGroup {
   id: string;
   question: string;
-  capabilities: readonly ProCapability[];
-  offeredWhen?: { selected: ProCapability; notSelected?: readonly ProCapability[] };
+  capabilities: readonly Capability[];
+  offeredWhen?: { selected: Capability; notSelected?: readonly Capability[] };
 }
 
-export const PRO_CAPABILITY_GROUPS: readonly CapabilityGroup[] = [
+export const CAPABILITY_GROUPS: readonly CapabilityGroup[] = [
   {
     id: "authentication",
     question: "Authentication and access",
@@ -398,8 +523,11 @@ export const PRO_CAPABILITY_GROUPS: readonly CapabilityGroup[] = [
   },
 ];
 
+/** @deprecated Use CAPABILITY_GROUPS. */
+export const PRO_CAPABILITY_GROUPS = CAPABILITY_GROUPS;
+
 /** Pre-ticked only once Kubernetes or Terraform is chosen, because they write Kubernetes manifests. */
-export const CLUSTER_ONLY_RECOMMENDED: readonly ProCapability[] = [
+export const CLUSTER_ONLY_RECOMMENDED: readonly Capability[] = [
   "autoscaling",
   "high-availability",
   "cloud-secrets",
@@ -407,26 +535,42 @@ export const CLUSTER_ONLY_RECOMMENDED: readonly ProCapability[] = [
 
 /**
  * The combination rules in RULES, as data, for tools that ask the questions
- * themselves: the website's questionnaire reads them from `praxiflow options
- * --json`. cli/tests/cli/webQuestionnaire.test.ts checks them against the
- * validator.
+ * themselves (the website's questionnaire reads a projection of them, see
+ * scripts/export-cli-options.mjs). cli/tests/cli/webQuestionnaire.test.ts
+ * checks them against the validator.
  */
 export const CONSTRAINTS = {
-  /** Frameworks that require language "typescript". */
+  /** Frameworks that require frontend.language "typescript". */
   typescriptOnlyFrameworks: ["angular"],
   /** Frameworks that offer the landing-page heroes (--ui <style>). */
   heroFrameworks: UI_TEMPLATE_FRAMEWORKS,
-  /** Auth providers that require a database other than "none". */
-  authRequiresDatabase: ["self-hosted"],
   /** Deployment targets and the part of the project each one needs. */
   deployRequires: { vercel: "frontend", netlify: "frontend", railway: "backend", render: "backend" },
+  /** Deployment targets a server backend can use; a serverless backend deploys with its platform. */
+  serverDeployTargets: ["railway", "render", "docker"],
   /** The capability that requires --cloud; --cloud is rejected without it. */
   cloudRequiredBy: "terraform",
   /** Capabilities each capability adds directly; the closure applies them recursively. */
-  capabilityImplications: PRO_CAPABILITY_IMPLICATIONS,
+  capabilityImplications: CAPABILITY_IMPLICATIONS,
+  /** Capabilities chosen through the authentication answer, and the answer that chooses each. */
+  authCapabilities: {
+    "jwt-auth": "--auth jwt",
+    "social-auth": "--auth-options social",
+    "fine-grained-auth": "--auth-options fine-grained (with --auth jwt)",
+  } satisfies Record<(typeof AUTH_CAPABILITIES)[number], string>,
+  /** Capabilities chosen through the infrastructure answer. */
+  infrastructureCapabilities: INFRASTRUCTURE_CAPABILITIES,
   /** What the builder pre-ticks; CLUSTER_ONLY_RECOMMENDED only with Kubernetes or Terraform. */
-  recommendedCapabilities: recommendedProCapabilities,
+  recommendedCapabilities: RECOMMENDED_CAPABILITIES,
   clusterOnlyRecommended: CLUSTER_ONLY_RECOMMENDED,
+  /** Per serverless platform, the capabilities it refuses and why (spec section 6.4). */
+  serverlessRefusals: serverlessRefusals(),
+  /** Modules this build cannot compose yet, the backends where that holds, and why. */
+  notAvailableYet: PENDING.filter((entry) => !entry.skip).map((entry) => ({
+    module: entry.module,
+    ...(entry.on ? { on: entry.on } : {}),
+    reason: entry.reason,
+  })),
 } as const;
 
 export function questionFor(key: AnswerKey): Question {
@@ -435,25 +579,34 @@ export function questionFor(key: AnswerKey): Question {
   return question;
 }
 
+/** Every value the flag accepts, including the deprecated 1.x spellings. */
 export function allowedValues(key: AnswerKey): string[] {
   return questionFor(key).values.map((item) => item.value);
+}
+
+/** The values to offer: what the flag accepts, without the deprecated spellings. */
+export function currentValues(key: AnswerKey): string[] {
+  return questionFor(key).values.filter((item) => !item.deprecated).map((item) => item.value);
 }
 
 /** The catalog as plain JSON, for `praxiflow options --json` and list_options. */
 export function optionsCatalog(): Record<string, unknown> {
   return {
+    schemaVersion: SCHEMA_VERSION_4,
     questions: QUESTIONS.map((question) => ({
       key: question.key,
       flag: question.flag,
       configPath: question.configPath,
       question: question.question,
       appliesTo: question.appliesTo,
+      ...(question.architectures ? { architectures: question.architectures } : {}),
       multiple: question.multiple,
       default: question.defaultDescription,
+      ...(question.deprecated ? { deprecated: question.deprecated } : {}),
       values: question.values,
     })),
     rules: RULES,
     constraints: CONSTRAINTS,
-    capabilityGroups: PRO_CAPABILITY_GROUPS,
+    capabilityGroups: CAPABILITY_GROUPS,
   };
 }

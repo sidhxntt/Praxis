@@ -27,6 +27,8 @@ export interface CreateCommand {
   json?: boolean;
   /** --dry-run: resolve and report what would be written, write nothing. */
   dryRun?: boolean;
+  /** One line per deprecated 1.x flag or value used (--type pro, --stack python-django, ...). */
+  notices?: string[];
 }
 
 export type ParsedCommand =
@@ -64,6 +66,7 @@ interface ParseState {
   json: boolean;
   dryRun: boolean;
   name?: string;
+  notices: string[];
 }
 
 function chooseMode(state: ParseState, candidate: Exclude<CreateMode, "flags">): void {
@@ -75,15 +78,17 @@ function chooseMode(state: ParseState, candidate: Exclude<CreateMode, "flags">):
 
 function answerOption(key: AnswerKey, names: string[], value: string): OptionSpec {
   const question = QUESTIONS.find((item) => item.key === key)!;
-  const shown = question.values.map((item) => item.value);
+  const shown = question.values.filter((item) => !item.deprecated).map((item) => item.value);
   const list = shown.length > 8 ? `${shown.slice(0, 3).join("|")}|... (see praxiflow options)` : shown.join("|");
   return {
     names,
     value,
     group: "answer",
-    description: `${question.question}: ${list}${question.multiple ? ", comma-separated" : ""}`,
+    description: question.deprecated
+      ? `Deprecated: ${question.deprecated}`
+      : `${question.question}: ${list}${question.multiple ? ", comma-separated" : ""}`,
     apply(state, raw) {
-      const parsed = parseAnswer(key, raw!);
+      const parsed = parseAnswer(key, raw!, state.notices);
       if (question.multiple) {
         // Repeating a list flag adds to it: --deploy docker --deploy vercel.
         const previous = (state.answers[key] as string[] | undefined) ?? [];
@@ -119,6 +124,9 @@ export const OPTIONS: readonly OptionSpec[] = [
     },
   },
   answerOption("type", ["--type"], "type"),
+  answerOption("architecture", ["--architecture"], "kind"),
+  answerOption("stack", ["--stack"], "stack"),
+  answerOption("platform", ["--platform"], "name"),
   answerOption("language", ["--language"], "language"),
   answerOption("framework", ["--framework"], "name"),
   answerOption("styling", ["--styling"], "name"),
@@ -126,12 +134,14 @@ export const OPTIONS: readonly OptionSpec[] = [
   answerOption("backend", ["--backend"], "name"),
   answerOption("database", ["--database"], "name"),
   answerOption("auth", ["--auth"], "provider"),
+  answerOption("authOptions", ["--auth-options"], "list"),
   answerOption("cache", ["--cache"], "provider"),
+  answerOption("capabilities", ["--capabilities"], "list"),
+  answerOption("infrastructure", ["--infrastructure"], "level"),
+  answerOption("cloud", ["--cloud"], "provider"),
+  answerOption("environments", ["--environments"], "list"),
   answerOption("deploy", ["--deploy"], "targets"),
   answerOption("packageManager", ["--package-manager", "--pm"], "name"),
-  answerOption("stack", ["--stack"], "stack"),
-  answerOption("capabilities", ["--capabilities"], "list"),
-  answerOption("cloud", ["--cloud"], "provider"),
   {
     names: ["--out"],
     value: "dir",
@@ -275,6 +285,7 @@ export function parseCommand(args: string[]): ParsedCommand {
     answers: {},
     json: false,
     dryRun: false,
+    notices: [],
   };
   const positionals: string[] = [];
   const errors: Error[] = [];
@@ -354,6 +365,7 @@ export function parseCommand(args: string[]): ParsedCommand {
     ...(answers ? { answers } : {}),
     ...(state.json ? { json: true } : {}),
     ...(state.dryRun ? { dryRun: true } : {}),
+    ...(state.notices.length ? { notices: state.notices } : {}),
   };
 }
 

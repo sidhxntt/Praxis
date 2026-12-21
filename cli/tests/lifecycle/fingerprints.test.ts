@@ -297,7 +297,8 @@ describe("a project from Praxis 1.4.4 (no praxisVersion, modules or fingerprints
       .toBe(await readFile(path.join(templatesRoot, "database.postgres/files/common/prisma/schema.prisma"), "utf8"));
     expect((await readJson(project, "package.json")).scripts.postinstall).toBe("prisma generate");
     const record = await readJson(project, "praxis.config.json");
-    expect(record).toMatchObject({ schemaVersion: 3, name: "shop", modules: expect.arrayContaining(["database.postgres"]) });
+    // doctor --fix records the provenance in today's form: schema version 4.
+    expect(record).toMatchObject({ schemaVersion: 4, name: "shop", shape: "backend", modules: expect.arrayContaining(["database.postgres"]) });
     expect(record.fingerprints).toMatch(/^sha256:[0-9a-f]{64}$/);
     expect(record).not.toHaveProperty("praxisVersion");
     expect(record).not.toHaveProperty("installDependencies");

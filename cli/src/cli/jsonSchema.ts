@@ -1,160 +1,61 @@
+import { z } from "zod";
 import {
-  AUTH_PROVIDERS,
-  BACKEND_FRAMEWORKS,
-  CACHE_PROVIDERS,
-  CURRENT_SCHEMA_VERSION,
-  DATABASES,
-  DEPLOYMENT_TARGETS,
-  FLOW_SCHEMA_VERSIONS,
-  FRONTEND_FRAMEWORKS,
-  LANGUAGES,
-  PACKAGE_MANAGERS,
-  PRO_SCHEMA_VERSIONS,
-  STYLINGS,
-} from "../config/schema";
-import { cloudProviders, proCapabilities, proStacks, resolveProCapabilities } from "../config/pro";
-import { UI_STYLE_IDS, UI_TEMPLATE_FRAMEWORKS } from "../ui/catalog";
-import { PRO_CAPABILITY_DETAILS, questionFor } from "./catalog";
+  CAPABILITIES,
+  CLOUD_PROVIDERS,
+  REQUESTABLE_CAPABILITIES,
+  resolveCapabilities,
+  serverlessRefusal,
+  SERVERLESS_PLATFORMS,
+} from "../config/capabilities";
+import {
+  BACKEND_DEPLOYMENT_TARGETS,
+  configV4Shape,
+  FRONTEND_DEPLOYMENT_TARGETS,
+  SCHEMA_VERSION_4,
+} from "../config/v4";
+import { UI_TEMPLATE_FRAMEWORKS } from "../ui/catalog";
 
 type Schema = Record<string, unknown>;
 
-function describe(key: Parameters<typeof questionFor>[0]): string {
-  const question = questionFor(key);
-  const values = question.values
-    .filter((item) => item.value !== "none" || key !== "deploy")
-    .map((item) => `${item.value}: ${item.description}`)
-    .join(" ");
-  return `${question.question}. Flag: ${question.flag}. ${values}`;
-}
-
 /**
  * JSON Schema (draft-07, which every common editor understands) for
- * praxis.config.json and for team presets. It is built from the same value
- * lists validateConfig uses, and the copy committed at
- * cli/schema/praxis.config.schema.json is checked against this output by the
- * test suite. validateConfig remains the authority: the schema expresses the
- * same rules so editors and agents see them before running Praxis.
+ * praxis.config.json schema version 4 and for team presets. The structure and
+ * the descriptions are generated from the Zod schema the validator uses
+ * (config/v4.ts); the compatibility rules JSON Schema can express are added
+ * here. The copy committed at cli/schema/praxis.config.schema.json is checked
+ * against this output by the test suite. The validator remains the authority
+ * (it also recomputes backend.capabilities.resolved and checks the project
+ * name for every place it is written).
+ *
+ * A file with "extends" is a preset: it may leave out anything. Without
+ * "extends" the record must be complete.
  */
 export function buildConfigSchema(): Schema {
-  const name = {
-    type: "string",
-    minLength: 1,
-    maxLength: 214,
-    pattern: "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
-    description:
-      "Project and folder name. Lowercase letters, digits and hyphens work for every target; npm, Docker Compose, Kubernetes and Terraform each add rules that Praxis checks and explains.",
-  };
-  const frontend: Schema = {
-    type: "object",
-    description: "The web frontend. Required for fullstack and frontend projects; not allowed for backend projects.",
-    additionalProperties: false,
-    properties: {
-      framework: { enum: [...FRONTEND_FRAMEWORKS], description: describe("framework") },
-      styling: { enum: [...STYLINGS], description: describe("styling") },
-      ui: {
-        description: "Landing page: the plain starter, or one of the heroes (next and vite only). Defaults to the starter.",
-        oneOf: [
-          {
-            type: "object",
-            additionalProperties: false,
-            required: ["mode"],
-            properties: { mode: { const: "starter" } },
-          },
-          {
-            type: "object",
-            additionalProperties: false,
-            required: ["mode", "style"],
-            properties: {
-              mode: { const: "template" },
-              style: { enum: [...UI_STYLE_IDS], description: describe("ui") },
-            },
-          },
-        ],
-      },
-    },
-    allOf: [
-      {
-        if: {
-          required: ["ui"],
-          properties: { ui: { required: ["mode"], properties: { mode: { const: "template" } } } },
-        },
-        then: { properties: { framework: { enum: [...UI_TEMPLATE_FRAMEWORKS] } } },
-      },
-    ],
-  };
-  const backend: Schema = {
-    type: "object",
-    description: "The Express API. Required for fullstack and backend projects; not allowed for frontend projects.",
-    additionalProperties: false,
-    properties: {
-      framework: { enum: [...BACKEND_FRAMEWORKS], description: describe("backend") },
-      database: { enum: [...DATABASES], description: describe("database") },
-      auth: { enum: [...AUTH_PROVIDERS], description: describe("auth") },
-      cache: { enum: [...CACHE_PROVIDERS], description: describe("cache") },
-    },
-    allOf: [
-      {
-        if: { required: ["auth"], properties: { auth: { const: "self-hosted" } } },
-        then: { properties: { database: { not: { const: "none" } } } },
-      },
-    ],
-  };
-  const terraformCapabilities = proCapabilities.filter((item) =>
-    resolveProCapabilities([item]).includes("terraform"),
-  );
-  const capability = {
-    enum: [...proCapabilities],
-    description: proCapabilities
-      .map((item) => `${item}: ${PRO_CAPABILITY_DETAILS[item][1]}`)
-      .join(" "),
-  };
-  const pro: Schema = {
-    type: "object",
-    description: "Production Backend settings. Required when projectType is pro-backend.",
-    additionalProperties: false,
-    properties: {
-      stack: { enum: [...proStacks], description: describe("stack") },
-      requestedCapabilities: {
-        type: "array",
-        uniqueItems: true,
-        items: capability,
-        description: "Capabilities you asked for.",
-      },
-      resolvedCapabilities: {
-        type: "array",
-        uniqueItems: true,
-        items: capability,
-        description:
-          "requestedCapabilities plus the capabilities they add, in catalog order. Praxis writes it; in a preset it may be left out and is then computed.",
-      },
-      cloud: { enum: [...cloudProviders], description: describe("cloud") },
-    },
-    allOf: [
-      {
-        // Terraform, chosen directly or added by another capability, needs a
-        // cloud; without Terraform a cloud is not allowed.
-        if: {
-          anyOf: [
-            { required: ["requestedCapabilities"], properties: { requestedCapabilities: { contains: { enum: terraformCapabilities } } } },
-            { required: ["resolvedCapabilities"], properties: { resolvedCapabilities: { contains: { const: "terraform" } } } },
-          ],
-        },
-        then: { required: ["cloud"] },
-        else: { properties: { cloud: false } },
-      },
-    ],
-  };
+  const generated = z.toJSONSchema(configV4Shape, { target: "draft-7", io: "input" }) as Schema;
+  const body = structuredClone(generated);
+  delete body.$schema;
+  const complete = takeRequired(body);
+  // Praxis fills schemaVersion when a file leaves it out.
+  complete.required = (complete.required as string[]).filter((key) => key !== "schemaVersion");
 
-  const flowRequired = ["language", "deployment", "packageManager"];
+  const properties = body.properties as Record<string, Schema>;
+  // The directory rule; the validator adds the npm, Compose, Kubernetes and Terraform rules and explains them.
+  Object.assign(properties.name, { minLength: 1, maxLength: 214, pattern: "^[a-zA-Z0-9][a-zA-Z0-9._-]*$" });
+  const backend = properties.backend;
+  const [server, serverless] = backend.anyOf as Schema[];
+  restrictServer(server);
+  restrictServerless(serverless);
+  restrictFrontend(properties.frontend);
+
   return {
     $schema: "http://json-schema.org/draft-07/schema#",
     title: "Praxis configuration (praxis.config.json)",
     description:
-      `The intent record Praxis writes to praxis.config.json, and the format praxiflow --config reads. A file with "extends" is a team preset layered over the files it names, and may leave out any field. Current schemaVersion: ${CURRENT_SCHEMA_VERSION}. Print this schema with: praxiflow schema`,
+      `The intent record Praxis writes to praxis.config.json, and the format praxiflow --config reads. A file with "extends" is a team preset layered over the files it names, and may leave out any field. Current schemaVersion: ${SCHEMA_VERSION_4}; records of versions 1 to 3 are still read and normalised. Print this schema with: praxiflow schema`,
     type: "object",
     additionalProperties: false,
     properties: {
-      $schema: { type: "string", description: "URL of this schema, for editors." },
+      $schema: properties.$schema,
       extends: {
         description:
           "Team preset: a path, or a list of paths, to configuration files this one is laid over. Relative to this file. Objects merge key by key; other values are replaced.",
@@ -163,123 +64,193 @@ export function buildConfigSchema(): Schema {
           { type: "array", minItems: 1, items: { type: "string", minLength: 1 } },
         ],
       },
-      schemaVersion: {
-        enum: [...new Set([...FLOW_SCHEMA_VERSIONS, ...PRO_SCHEMA_VERSIONS])].sort(),
-        description: `Format version. Praxis writes ${CURRENT_SCHEMA_VERSION}; Flow 1 and Pro 2 are still read. Defaults to ${CURRENT_SCHEMA_VERSION} when left out.`,
-      },
-      praxisVersion: {
-        type: "string",
-        pattern: "^\\d+\\.\\d+\\.\\d+[0-9A-Za-z.+-]*$",
-        description: "Version of Praxis that wrote the record. Rerun with npx praxiflow@<praxisVersion> for an identical result.",
-      },
-      modules: {
-        type: "array",
-        items: { type: "string", minLength: 1 },
-        description: "Provenance: the template modules this Praxis version composed, in order. Praxis resolves modules again when it reads the file and notes any difference.",
-      },
-      fingerprints: {
-        type: "string",
-        pattern: "^sha256:[0-9a-f]{64}$",
-        description: "Provenance: the SHA-256 of praxis.fingerprints.json, which records a SHA-256 of every file as Praxis wrote it. praxiflow doctor and diff use it to tell the project's edits from template changes in later Praxis versions. Written by create, add and doctor --fix.",
-      },
-      name,
-      projectType: {
-        enum: ["fullstack", "frontend", "backend", "pro-backend"],
-        description: describe("type").replace("pro:", "pro-backend:"),
-      },
-      language: { enum: [...LANGUAGES], description: describe("language") },
-      frontend,
-      backend,
-      deployment: {
-        type: "array",
-        uniqueItems: true,
-        items: { enum: [...DEPLOYMENT_TARGETS] },
-        description: `${describe("deploy")} An empty list writes no deployment files.`,
-      },
-      packageManager: { enum: [...PACKAGE_MANAGERS], description: describe("packageManager") },
-      packageManagerVersion: {
-        type: "string",
-        pattern: "^\\d+\\.\\d+\\.\\d+$",
-        description:
-          "Exact release of the package manager, written to package.json's packageManager field and used by the Dockerfiles, CI and deploy files. Praxis records the installed tool's version (or its default) when it generates a project; keep it to regenerate with the same pin. Yarn must be 1.x.",
-      },
-      pro,
-      installDependencies: {
-        type: "boolean",
-        description: "Deprecated and ignored when read. A per-run choice: pass --no-install instead.",
-      },
-      initializeGit: {
-        type: "boolean",
-        description: "Deprecated and ignored when read. A per-run choice: pass --no-git instead.",
-      },
+      ...Object.fromEntries(Object.entries(properties).filter(([key]) => key !== "$schema")),
     },
     allOf: [
-      // Pro and Flow records have different sections.
-      {
-        if: { required: ["projectType"], properties: { projectType: { const: "pro-backend" } } },
-        then: {
-          properties: {
-            language: false,
-            frontend: false,
-            backend: false,
-            deployment: false,
-            packageManager: false,
-            packageManagerVersion: false,
-          },
-        },
-      },
-      {
-        if: { required: ["projectType"], properties: { projectType: { not: { const: "pro-backend" } } } },
-        then: { properties: { pro: false } },
-      },
-      { if: { required: ["projectType"], properties: { projectType: { const: "backend" } } }, then: { properties: { frontend: false } } },
-      { if: { required: ["projectType"], properties: { projectType: { const: "frontend" } } }, then: { properties: { backend: false } } },
-      // Angular is TypeScript only.
+      // The shape decides which sections exist.
+      { if: shapeIs("backend"), then: { properties: { frontend: false } } },
+      { if: shapeIs("frontend"), then: { properties: { backend: false } } },
+      // packageManager is for Node parts: a Django or Gin backend on its own has none.
       {
         if: {
-          required: ["frontend"],
-          properties: { frontend: { required: ["framework"], properties: { framework: { const: "angular" } } } },
+          required: ["shape", "backend"],
+          properties: {
+            shape: { const: "backend" },
+            backend: { required: ["stack"], properties: { stack: { enum: ["django", "gin"] } } },
+          },
         },
-        then: { properties: { language: { const: "typescript" } } },
+        then: { properties: { packageManager: false, packageManagerVersion: false } },
       },
-      // Vercel and Netlify host a frontend; Railway and Render host a backend.
+      // Yarn means Yarn 1.
       {
-        if: { required: ["projectType"], properties: { projectType: { const: "backend" } } },
-        then: { properties: { deployment: { items: { not: { enum: ["vercel", "netlify"] } } } } },
+        if: { required: ["packageManager"], properties: { packageManager: { const: "yarn" } } },
+        then: { properties: { packageManagerVersion: { pattern: "^1\\.\\d+\\.\\d+$" } } },
       },
-      {
-        if: { required: ["projectType"], properties: { projectType: { const: "frontend" } } },
-        then: { properties: { deployment: { items: { not: { enum: ["railway", "render"] } } } } },
-      },
-      // A complete record (anything without "extends") needs every section for its type.
+      // A complete record (anything without "extends") has every section its shape needs.
       {
         if: { not: { required: ["extends"] } },
         then: {
-          required: ["name", "projectType"],
-          properties: {
-            frontend: { required: ["framework", "styling"] },
-            backend: { required: ["framework", "database", "auth", "cache"] },
-            pro: { required: ["stack", "requestedCapabilities"] },
-          },
+          ...complete,
           allOf: [
+            ...((complete.allOf as Schema[] | undefined) ?? []),
+            { if: shapeIn(["fullstack", "backend"]), then: { required: ["backend"] } },
+            { if: shapeIn(["fullstack", "frontend"]), then: { required: ["frontend"] } },
             {
-              if: { required: ["projectType"], properties: { projectType: { const: "pro-backend" } } },
-              then: { required: ["pro"] },
-              else: { required: flowRequired },
-            },
-            {
-              if: { required: ["projectType"], properties: { projectType: { enum: ["fullstack", "frontend"] } } },
-              then: { required: ["frontend"] },
-            },
-            {
-              if: { required: ["projectType"], properties: { projectType: { enum: ["fullstack", "backend"] } } },
-              then: { required: ["backend"] },
+              if: {
+                anyOf: [
+                  { required: ["frontend"] },
+                  { required: ["backend"], properties: { backend: { required: ["architecture"], properties: { architecture: { const: "serverless" } } } } },
+                  { required: ["backend"], properties: { backend: { required: ["stack"], properties: { stack: { const: "express" } } } } },
+                ],
+              },
+              then: { required: ["packageManager"] },
             },
           ],
         },
       },
     ],
   };
+}
+
+function shapeIs(shape: string): Schema {
+  return { required: ["shape"], properties: { shape: { const: shape } } };
+}
+
+function shapeIn(shapes: string[]): Schema {
+  return { required: ["shape"], properties: { shape: { enum: shapes } } };
+}
+
+/**
+ * Removes every "required" from `node` (so a preset may leave anything out)
+ * and returns a schema that puts them back, for complete records. A
+ * discriminated union becomes "anyOf" (a partial object may fit more than one
+ * branch), and its required keys apply per branch, keyed on the discriminator.
+ */
+function takeRequired(node: Schema): Schema {
+  const mirror: Schema = {};
+  if (Array.isArray(node.required)) {
+    mirror.required = node.required;
+    delete node.required;
+  }
+  const properties = node.properties as Record<string, Schema> | undefined;
+  if (properties) {
+    const nested: Record<string, Schema> = {};
+    for (const [key, child] of Object.entries(properties)) {
+      const childMirror = takeRequired(child);
+      if (Object.keys(childMirror).length) nested[key] = childMirror;
+    }
+    if (Object.keys(nested).length) mirror.properties = nested;
+  }
+  if (node.items && typeof node.items === "object") takeRequired(node.items as Schema);
+  const branches = (node.oneOf ?? node.anyOf) as Schema[] | undefined;
+  if (branches && branches.every((branch) => branch.type === "object")) {
+    const discriminator = Object.keys((branches[0].properties ?? {}) as Schema).find((key) =>
+      branches.every((branch) => ((branch.properties as Record<string, Schema>)?.[key] as Schema | undefined)?.const !== undefined),
+    );
+    delete node.oneOf;
+    node.anyOf = branches;
+    if (discriminator) {
+      mirror.required = [discriminator];
+      mirror.allOf = branches.map((branch) => ({
+        if: { properties: { [discriminator]: { const: ((branch.properties as Record<string, Schema>)[discriminator]).const } } },
+        then: takeRequired(branch),
+      }));
+    } else {
+      for (const branch of branches) takeRequired(branch);
+    }
+  }
+  return mirror;
+}
+
+function at(node: Schema, ...keys: string[]): Schema {
+  let current = node;
+  for (const key of keys) current = (current.properties as Record<string, Schema>)[key];
+  return current;
+}
+
+function itemsOf(node: Schema): Schema {
+  return node.items as Schema;
+}
+
+function restrictFrontend(frontend: Schema): void {
+  Object.assign(itemsOf(at(frontend, "deployment")), { enum: [...FRONTEND_DEPLOYMENT_TARGETS] });
+  at(frontend, "deployment").uniqueItems = true;
+  frontend.allOf = [
+    {
+      if: { required: ["framework"], properties: { framework: { const: "angular" } } },
+      then: { properties: { language: { const: "typescript" } } },
+    },
+    {
+      if: { required: ["ui"], properties: { ui: { required: ["mode"], properties: { mode: { const: "template" } } } } },
+      then: { properties: { framework: { enum: [...UI_TEMPLATE_FRAMEWORKS] } } },
+    },
+  ];
+}
+
+/** Capabilities that bring in Terraform, which needs a cloud. */
+const TERRAFORM_IMPLIERS = REQUESTABLE_CAPABILITIES.filter((capability) => resolveCapabilities([capability]).includes("terraform"));
+
+function restrictServer(server: Schema): void {
+  const requested = at(server, "capabilities", "requested");
+  requested.items = { enum: [...REQUESTABLE_CAPABILITIES] };
+  requested.uniqueItems = true;
+  at(server, "capabilities", "resolved").uniqueItems = true;
+  Object.assign(itemsOf(at(server, "deployment")), { enum: [...BACKEND_DEPLOYMENT_TARGETS] });
+  at(server, "deployment").uniqueItems = true;
+  server.allOf = [
+    // Fine-grained permissions build on the built-in JWT accounts.
+    {
+      if: { required: ["auth"], properties: { auth: { required: ["fineGrained"], properties: { fineGrained: { const: true } } } } },
+      then: { properties: { auth: { properties: { provider: { const: "jwt" } } } } },
+    },
+    // Clerk and Supabase Auth include social sign-in.
+    {
+      if: { required: ["auth"], properties: { auth: { required: ["social"], properties: { social: { const: true } } } } },
+      then: { properties: { auth: { properties: { provider: { enum: ["none", "jwt"] } } } } },
+    },
+    // A capability that brings in Terraform needs the cloud.
+    {
+      if: {
+        required: ["capabilities"],
+        properties: { capabilities: { required: ["requested"], properties: { requested: { contains: { enum: TERRAFORM_IMPLIERS } } } } },
+      },
+      then: {
+        required: ["infrastructure"],
+        properties: { infrastructure: { required: ["terraform"], properties: { terraform: { enum: [...CLOUD_PROVIDERS] } } } },
+      },
+    },
+  ];
+}
+
+function restrictServerless(serverless: Schema): void {
+  const requested = at(serverless, "capabilities", "requested");
+  const applies = (capability: (typeof CAPABILITIES)[number]) =>
+    SERVERLESS_PLATFORMS.some((platform) => !serverlessRefusal(capability, platform));
+  requested.items = { enum: REQUESTABLE_CAPABILITIES.filter(applies) };
+  requested.uniqueItems = true;
+  at(serverless, "capabilities", "resolved").uniqueItems = true;
+  at(serverless, "environments").uniqueItems = true;
+  serverless.allOf = [
+    ...SERVERLESS_PLATFORMS.map((platform) => ({
+      if: { required: ["platform"], properties: { platform: { const: platform } } },
+      then: {
+        properties: {
+          capabilities: {
+            properties: {
+              requested: {
+                items: { not: { enum: CAPABILITIES.filter((capability) => serverlessRefusal(capability, platform)) } },
+              },
+            },
+          },
+        },
+      },
+    })),
+    // dev and prod are always deployed.
+    {
+      if: { required: ["environments"] },
+      then: { properties: { environments: { allOf: [{ contains: { const: "dev" } }, { contains: { const: "prod" } }] } } },
+    },
+  ];
 }
 
 /** The schema as committed and printed: two-space JSON with a trailing newline. */

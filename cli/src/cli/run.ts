@@ -22,6 +22,8 @@ export interface CliDependencies {
   version?: () => string;
   /** Starts the MCP server; loaded on demand so other commands stay light. */
   mcp?: () => Promise<void>;
+  /** Where one-line notices go (deprecated flags); stderr by default, so --json output stays clean. */
+  warn?: (message: string) => void;
 }
 
 export async function runCli(args: string[], dependencies: CliDependencies): Promise<void> {
@@ -104,16 +106,20 @@ async function dispatch(
     }
   }
 
+  const warn = dependencies.warn ?? ((message: string) => process.stderr.write(`${message}\n`));
+  for (const notice of command.notices ?? []) warn(`praxiflow: ${notice}`);
   await dependencies.create(command, { interactive });
 }
 
 function formatOptionsText(): string {
   const lines: string[] = ["Every builder question, the flag that answers it, and its values.", ""];
   for (const question of QUESTIONS) {
-    lines.push(`${question.question}  ${question.flag} <value${question.multiple ? ",..." : ""}>`);
-    lines.push(`  applies to: ${question.appliesTo.join(", ")}; default: ${question.defaultDescription}`);
+    lines.push(`${question.question}  ${question.flag} <value${question.multiple ? ",..." : ""}>${question.deprecated ? ` (deprecated: ${question.deprecated})` : ""}`);
+    const architectures = question.architectures ? ` (${question.architectures.join(", ")} backends)` : "";
+    lines.push(`  applies to: ${question.appliesTo.join(", ")}${architectures}; default: ${question.defaultDescription}`);
     for (const value of question.values) {
-      lines.push(`  ${value.value.padEnd(22)}${value.description}`);
+      const note = value.deprecated ? ` Deprecated: ${value.deprecated}.` : "";
+      lines.push(`  ${value.value.padEnd(22)}${value.description}${note}`);
     }
     lines.push("");
   }

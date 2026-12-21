@@ -6,7 +6,7 @@ import { composeProject } from "../composer/compose";
 import { completePartialConfig } from "../config/load";
 import { resolvePresetObject } from "../config/preset";
 import { toConfigRecord, praxisVersion } from "../config/record";
-import { resolveModules } from "../config/resolver";
+import { resolveModuleIds, resolveModules } from "../config/resolver";
 import { PraxisConfig, validateConfig } from "../config/schema";
 import { findExecutable, findGitRoot, TOOL_HINTS, unsupportedYarn } from "../generator/environment";
 import {
@@ -62,7 +62,7 @@ export async function prepareConfig(
     }
   }
   const config = validateConfig(raw);
-  return { config, modules: resolveModules(config) };
+  return { config, modules: resolveModuleIds(config) };
 }
 
 export interface PlannedCommand {
@@ -162,7 +162,8 @@ export async function planProject(
     (name) => cachedToolVersion(name, cwd),
   );
   const destination = resolveDestination(validated, cwd, options.outDir);
-  const modules = resolveModules(validated);
+  const templatesRoot = templatesRootFor(options);
+  const modules = resolveModules(validated, { templatesRoot });
   const warnings: string[] = [];
   const commands = postCommands(validated, destination, warnings);
   for (const step of commands) {
@@ -178,13 +179,12 @@ export async function planProject(
   const scratch = await mkdtemp(path.join(os.tmpdir(), "praxis-dry-run-"));
   try {
     const target = path.join(scratch, path.basename(destination));
-    const templatesRoot = templatesRootFor(options);
     const version = praxisVersion();
     // Same record, .checkov.yaml, agent files and fingerprints as a real run, so the file list matches.
     await composeProject(validated, modules, {
       templatesRoot,
       destination: target,
-      record: toConfigRecord(validated, version, modules),
+      record: toConfigRecord(validated, version),
       beforePublish: (staging) => finishStaging(staging, validated, { templatesRoot, praxisVersion: version, modules }),
     });
     const files = await listFiles(target);
@@ -197,7 +197,7 @@ export async function planProject(
       projectName: validated.name,
       // The record as written, including its fingerprint digest.
       config: await readRecord(target),
-      modules,
+      modules: resolveModuleIds(validated),
       files,
       commands,
       nextSteps,
@@ -256,7 +256,7 @@ export async function createProject(
     destination,
     projectName: validated.name,
     config: await readRecord(destination),
-    modules: resolveModules(validated),
+    modules: resolveModuleIds(validated),
     files,
     commands: planned,
     commandsRun,

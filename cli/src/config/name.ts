@@ -96,14 +96,41 @@ export interface NameProblem {
   reason: string;
 }
 
-/** The shape needed to know where a name will be written. */
+/** The shape needed to know where a name will be written: a 1.x record or a version 4 one. */
 export interface NameTargetSource {
   projectType?: string;
   pro?: { stack?: string; resolvedCapabilities?: readonly string[] };
+  shape?: string;
+  frontend?: unknown;
+  backend?: unknown;
+}
+
+interface BackendTargets {
+  architecture?: string;
+  stack?: string;
+  capabilities?: { resolved?: readonly string[] };
 }
 
 /** Targets the given configuration writes the project name into. */
 export function nameTargetsFor(config: NameTargetSource): NameTarget[] {
+  if (config.shape !== undefined && config.projectType === undefined) {
+    const backend = config.backend as BackendTargets | undefined;
+    const capabilities = backend?.capabilities?.resolved ?? [];
+    const nodeParts = config.frontend !== undefined
+      || backend?.architecture === "serverless"
+      || backend?.stack === "express";
+    // Django and Gin write the name into the Compose project (infra.compose);
+    // Express joins them when its Compose template arrives.
+    const compose = backend?.stack === "django" || backend?.stack === "gin";
+    return [
+      "directory",
+      ...(nodeParts ? ["npm" as const] : []),
+      ...(compose ? ["compose" as const] : []),
+      ...(backend?.stack === "django" ? ["python" as const] : []),
+      ...(capabilities.includes("kubernetes") ? ["kubernetes" as const] : []),
+      ...(capabilities.includes("terraform") ? ["terraform" as const] : []),
+    ];
+  }
   if (config.projectType === "pro-backend") {
     const capabilities = config.pro?.resolvedCapabilities ?? [];
     return [

@@ -24,7 +24,7 @@ async function create(args: string[], cwd: string): Promise<{ json?: Record<stri
 describe("--json and --dry-run", () => {
   it("--dry-run --json reports exactly the files a real run writes, and writes nothing", async () => {
     const root = await tempRoot();
-    const args = ["shop", "--type", "fullstack", "--framework", "vite", "--database", "mongo", "--deploy", "docker", "--no-install", "--no-git"];
+    const args = ["shop", "--type", "fullstack", "--framework", "vite", "--database", "postgres", "--deploy", "docker", "--no-install", "--no-git"];
     const { json: plan } = await create([...args, "--dry-run", "--json"], root);
     expect(await readdir(root)).toEqual([]);
     expect(plan).toMatchObject({
@@ -32,7 +32,18 @@ describe("--json and --dry-run", () => {
       dryRun: true,
       destination: path.join(root, "shop"),
       projectName: "shop",
-      modules: ["base.workspace", "frontend.vite", "styling.tailwind-shadcn", "backend.express", "database.mongo", "auth.self-hosted", "deployment.docker"],
+      // The module IDs praxis.config.json records (2.0 names).
+      modules: [
+        "workspace.fullstack",
+        "server.express",
+        "database.postgres",
+        "auth.jwt",
+        "infra.compose",
+        "foundation.core",
+        "frontend.vite",
+        "styling.tailwind-shadcn",
+        "deployment.docker",
+      ],
       commands: [],
     });
     const { json: result } = await create([...args, "--json"], root);
@@ -62,7 +73,7 @@ describe("--json and --dry-run", () => {
     }
     const text = lines.join("");
     expect(text).toContain("Dry run: nothing was written");
-    expect(text).toContain("Modules: frontend.astro, styling.tailwind-shadcn");
+    expect(text).toContain("Modules: foundation.core, frontend.astro, styling.tailwind-shadcn");
     expect(text).toContain("astro.config.mjs");
     expect(await readdir(root)).toEqual([]);
   }, 60_000);
@@ -73,13 +84,20 @@ describe("--json and --dry-run", () => {
       path.join(root, "team.json"),
       JSON.stringify({ projectType: "backend", language: "typescript", backend: { framework: "express", database: "postgres", auth: "self-hosted", cache: "none" }, deployment: [], packageManager: "pnpm" }),
     );
-    const { json } = await create(["billing", "--config", "team.json", "--cache", "redis", "--dry-run", "--json"], root);
+    const { json } = await create(["billing", "--config", "team.json", "--capabilities", "redis-cache", "--dry-run", "--json"], root);
+    // The 1.x preset is read and the record is written as schema version 4.
     expect(json).toMatchObject({
       ok: true,
       projectName: "billing",
-      config: { name: "billing", projectType: "backend", packageManager: "pnpm", backend: { cache: "redis" } },
+      config: {
+        schemaVersion: 4,
+        name: "billing",
+        shape: "backend",
+        packageManager: "pnpm",
+        backend: { stack: "express", auth: { provider: "jwt" }, capabilities: { requested: ["redis-cache"] } },
+      },
     });
-    expect(json!.modules).toContain("cache.redis");
+    expect(json!.modules).toContain("capability.redis-cache");
   }, 60_000);
 
   it("a team preset without a name asks for one", async () => {
@@ -106,7 +124,7 @@ describe("prepareConfig", () => {
     const root = await tempRoot();
     await writeFile(path.join(root, "team.json"), JSON.stringify({ projectType: "frontend", language: "typescript", frontend: { framework: "vue", styling: "tailwind-shadcn" }, deployment: [], packageManager: "npm" }));
     const fromAnswers = await prepareConfig({}, { name: "a", answers: { type: "frontend" } });
-    expect(fromAnswers.modules).toEqual(["frontend.next", "styling.tailwind-shadcn"]);
+    expect(fromAnswers.modules).toEqual(["foundation.core", "frontend.next", "styling.tailwind-shadcn"]);
     const fromPreset = await prepareConfig({ extends: "./team.json", name: "b" }, { baseDirectory: root });
     expect(fromPreset.config).toMatchObject({ name: "b", frontend: { framework: "vue" } });
     await expect(prepareConfig({ projectType: "frontend" })).rejects.toThrow("name is required");

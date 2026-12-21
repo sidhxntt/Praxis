@@ -74,9 +74,11 @@ export function describeConfig(config: PraxisConfig): Array<[string, string]> {
  */
 export function configToArguments(config: PraxisConfig): string[] {
   const args: string[] = [config.name];
+  // The 2.0 flags, so the command runs without deprecation notices.
   if (config.projectType === "pro-backend") {
     const { pro } = config;
-    args.push("--type", "pro", "--stack", pro.stack);
+    args.push("--type", "backend", "--stack", pro.stack === "python-django" ? "django" : "gin");
+    args.push("--auth", pro.requestedCapabilities.includes("jwt-auth") || pro.requestedCapabilities.includes("fine-grained-auth") ? "jwt" : "none");
     args.push("--capabilities", pro.requestedCapabilities.length ? pro.requestedCapabilities.join(",") : "none");
     if (pro.cloud) args.push("--cloud", pro.cloud);
   } else {
@@ -87,7 +89,11 @@ export function configToArguments(config: PraxisConfig): string[] {
       args.push("--ui", ui?.mode === "template" ? ui.style : "starter");
     }
     if (config.backend) {
-      args.push("--database", config.backend.database, "--auth", config.backend.auth, "--cache", config.backend.cache);
+      args.push(
+        "--database", config.backend.database,
+        "--auth", config.backend.auth === "self-hosted" ? "jwt" : config.backend.auth,
+        "--capabilities", config.backend.cache === "redis" ? "redis-cache" : "none",
+      );
     }
     args.push("--deploy", config.deployment.length ? config.deployment.join(",") : "none");
     args.push("--pm", config.packageManager);

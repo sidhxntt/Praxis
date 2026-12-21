@@ -72,7 +72,7 @@ describe("loadConfigFile", () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "praxis-config-"));
     roots.push(root);
     const file = path.join(root, "praxis.config.json");
-    const legacy = quickConfig("acme") as unknown as Record<string, unknown>;
+    const legacy = { ...quickConfig("acme"), schemaVersion: 1 } as unknown as Record<string, unknown>;
     const { cache: _cache, ...backend } = legacy.backend as Record<
       string,
       unknown
@@ -87,7 +87,7 @@ describe("loadConfigFile", () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "praxis-config-"));
     roots.push(root);
     const file = path.join(root, "praxis.config.json");
-    const legacy = quickConfig("acme") as unknown as Record<string, unknown>;
+    const legacy = { ...quickConfig("acme"), schemaVersion: 1 } as unknown as Record<string, unknown>;
     const { ui: _ui, ...frontend } = legacy.frontend as Record<string, unknown>;
     legacy.frontend = frontend;
     await writeFile(file, JSON.stringify(legacy));

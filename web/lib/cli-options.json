@@ -3,8 +3,8 @@
     {
       "key": "type",
       "flag": "--type",
-      "configPath": "projectType",
-      "question": "Project type",
+      "configPath": "shape",
+      "question": "What are you building?",
       "appliesTo": [
         "fullstack",
         "frontend",
@@ -16,35 +16,34 @@
       "values": [
         {
           "value": "fullstack",
-          "label": "Fullstack",
-          "description": "A web frontend and an Express API in one workspace."
-        },
-        {
-          "value": "frontend",
-          "label": "Frontend",
-          "description": "A website or web app with no server of its own."
+          "label": "Full-stack",
+          "description": "A web frontend and a backend in one repository."
         },
         {
           "value": "backend",
           "label": "Backend",
-          "description": "An Express API with no frontend."
+          "description": "An API with no frontend."
+        },
+        {
+          "value": "frontend",
+          "label": "Frontend",
+          "description": "A website or web app with no backend of its own."
         },
         {
           "value": "pro",
-          "label": "Production Backend (Pro)",
-          "description": "A Django or Go API with production wiring: Docker Compose, CI, and optional Kubernetes and Terraform. Written as projectType \"pro-backend\"."
+          "label": "Django or Go backend",
+          "description": "A Django or Gin API: Docker Compose, CI, and optional Kubernetes and Terraform."
         }
       ]
     },
     {
       "key": "language",
       "flag": "--language",
-      "configPath": "language",
-      "question": "Language",
+      "configPath": "frontend.language",
+      "question": "Frontend language",
       "appliesTo": [
         "fullstack",
-        "frontend",
-        "backend"
+        "frontend"
       ],
       "multiple": false,
       "default": "typescript",
@@ -57,7 +56,7 @@
         {
           "value": "javascript",
           "label": "JavaScript",
-          "description": "Plain JavaScript, no type checking."
+          "description": "Plain JavaScript, no type checking. Frontends only: server backends are TypeScript, Python or Go."
         }
       ]
     },
@@ -231,7 +230,7 @@
     {
       "key": "backend",
       "flag": "--backend",
-      "configPath": "backend.framework",
+      "configPath": "backend.stack",
       "question": "Backend framework",
       "appliesTo": [
         "fullstack",
@@ -262,36 +261,31 @@
         {
           "value": "postgres",
           "label": "PostgreSQL",
-          "description": "A relational database; the safe default for users, orders and anything with relations. Uses Prisma."
-        },
-        {
-          "value": "mongo",
-          "label": "MongoDB",
-          "description": "A document database for loosely structured data. Uses Prisma."
-        },
-        {
-          "value": "none",
-          "label": "None",
-          "description": "No database."
+          "description": "The only server database: migrations, locks, idempotency and readiness checks build on it."
         }
       ]
     },
     {
       "key": "auth",
       "flag": "--auth",
-      "configPath": "backend.auth",
+      "configPath": "backend.auth.provider",
       "question": "Authentication",
       "appliesTo": [
         "fullstack",
         "backend"
       ],
       "multiple": false,
-      "default": "self-hosted when there is a database, otherwise none",
+      "default": "jwt",
       "values": [
         {
-          "value": "self-hosted",
-          "label": "Self-hosted",
-          "description": "Email and password accounts stored in your database, with JWT tokens. Needs a database."
+          "value": "none",
+          "label": "None",
+          "description": "No sign-in."
+        },
+        {
+          "value": "jwt",
+          "label": "JWT (built-in)",
+          "description": "Email and password accounts in your database, with JWT tokens (capability jwt-auth). Server backends."
         },
         {
           "value": "clerk",
@@ -301,19 +295,14 @@
         {
           "value": "supabase",
           "label": "Supabase Auth",
-          "description": "Hosted sign-in from Supabase; needs a Supabase project."
-        },
-        {
-          "value": "none",
-          "label": "None",
-          "description": "No sign-in."
+          "description": "Hosted sign-in from Supabase; needs a Supabase project. Server backends."
         }
       ]
     },
     {
       "key": "cache",
-      "flag": "--cache",
-      "configPath": "backend.cache",
+      "flag": "--capabilities",
+      "configPath": "backend.capabilities.requested",
       "question": "Cache",
       "appliesTo": [
         "fullstack",
@@ -323,14 +312,9 @@
       "default": "none",
       "values": [
         {
-          "value": "redis",
+          "value": "redis-cache",
           "label": "Redis",
-          "description": "An in-memory cache for hot reads."
-        },
-        {
-          "value": "memcached",
-          "label": "Memcached",
-          "description": "A simple in-memory cache."
+          "description": "An in-memory cache for hot reads (capability redis-cache)."
         },
         {
           "value": "none",
@@ -342,7 +326,7 @@
     {
       "key": "deploy",
       "flag": "--deploy",
-      "configPath": "deployment",
+      "configPath": "frontend.deployment, backend.deployment",
       "question": "Deployment targets",
       "appliesTo": [
         "fullstack",
@@ -365,17 +349,17 @@
         {
           "value": "railway",
           "label": "Railway",
-          "description": "Hosts the API. Needs a backend."
+          "description": "Hosts a server backend. Needs a backend."
         },
         {
           "value": "render",
           "label": "Render",
-          "description": "Hosts the API. Needs a backend."
+          "description": "Hosts a server backend. Needs a backend."
         },
         {
           "value": "docker",
           "label": "Docker",
-          "description": "Dockerfiles and a Compose file for any host."
+          "description": "Dockerfiles and a Compose file for any host, for every side of the project."
         },
         {
           "value": "none",
@@ -395,7 +379,7 @@
         "backend"
       ],
       "multiple": false,
-      "default": "npm",
+      "default": "npm, for the Node parts (a Django or Gin backend on its own has none)",
       "values": [
         {
           "value": "npm",
@@ -422,21 +406,21 @@
     {
       "key": "stack",
       "flag": "--stack",
-      "configPath": "pro.stack",
-      "question": "Backend stack",
+      "configPath": "backend.stack",
+      "question": "Language and framework",
       "appliesTo": [
         "pro"
       ],
       "multiple": false,
-      "default": "python-django",
+      "default": "django",
       "values": [
         {
-          "value": "python-django",
+          "value": "django",
           "label": "Python + Django/DRF",
           "description": "Django REST Framework; quick to build with and widely known."
         },
         {
-          "value": "go-gin",
+          "value": "gin",
           "label": "Go + Gin",
           "description": "A compiled Go API; small, fast images and low memory use."
         }
@@ -445,28 +429,28 @@
     {
       "key": "capabilities",
       "flag": "--capabilities",
-      "configPath": "pro.requestedCapabilities",
+      "configPath": "backend.capabilities.requested",
       "question": "Capabilities",
       "appliesTo": [
         "pro"
       ],
       "multiple": true,
-      "default": "recommended",
+      "default": "recommended on Django and Gin; none on Express, whose capabilities other than redis-cache arrive in phase 2",
       "values": [
         {
           "value": "jwt-auth",
           "label": "JWT authentication",
-          "description": "Sign-up, login and token-protected endpoints."
+          "description": "Sign-up, login and token-protected endpoints. Chosen with --auth jwt."
         },
         {
           "value": "social-auth",
           "label": "Social authentication",
-          "description": "Sign in with Google, GitHub and other OAuth providers; adds JWT auth."
+          "description": "Sign in with Google, GitHub and other OAuth providers. Chosen with --auth-options social."
         },
         {
           "value": "fine-grained-auth",
           "label": "Fine-grained authorization",
-          "description": "Roles and per-object permissions; adds JWT auth."
+          "description": "Roles and per-object permissions; adds JWT auth. Chosen with --auth-options fine-grained."
         },
         {
           "value": "redis-cache",
@@ -561,12 +545,12 @@
         {
           "value": "kubernetes",
           "label": "Kubernetes",
-          "description": "Kubernetes manifests for the API and its services."
+          "description": "Kubernetes manifests for the API and its services. Chosen with --infrastructure kubernetes."
         },
         {
           "value": "terraform",
           "label": "Terraform managed cloud",
-          "description": "Terraform for a managed cluster and database; adds Kubernetes, autoscaling, high availability, cloud secrets, edge protection and database resilience. Needs a cloud."
+          "description": "Terraform for a managed cluster and database; adds Kubernetes, autoscaling, high availability, cloud secrets, edge protection and database resilience. Needs a cloud. Chosen with --infrastructure terraform."
         },
         {
           "value": "autoscaling",
@@ -613,13 +597,13 @@
     {
       "key": "cloud",
       "flag": "--cloud",
-      "configPath": "pro.cloud",
+      "configPath": "backend.infrastructure.terraform",
       "question": "Terraform cloud",
       "appliesTo": [
         "pro"
       ],
       "multiple": false,
-      "default": "none; required when terraform is selected",
+      "default": "none; required when Terraform is part of the project",
       "values": [
         {
           "value": "aws",
@@ -642,11 +626,14 @@
   "rules": [
     "Angular requires TypeScript.",
     "Landing-page heroes (--ui <style>) require next or vite.",
-    "Self-hosted authentication requires a database.",
-    "Vercel and Netlify require a frontend (fullstack or frontend).",
-    "Railway and Render require a backend (fullstack or backend).",
+    "Server backends are TypeScript (Express), Python (Django) or Go (Gin): --language sets the frontend's language only.",
+    "PostgreSQL is the only server database. MongoDB and Memcached are no longer offered: for document-style data choose the serverless Convex backend, for caching the redis-cache capability.",
+    "Vercel and Netlify host a frontend; Railway and Render host a server backend; Docker serves every side the project has.",
     "Terraform requires --cloud aws, azure or gcp; --cloud is only allowed with Terraform.",
-    "Some capabilities add others: see each capability's description. The added ones are written to pro.resolvedCapabilities.",
+    "Some capabilities add others: see each capability's description. The added ones are written to backend.capabilities.resolved.",
+    "jwt-auth, social-auth and fine-grained-auth are chosen with --auth and --auth-options (or listed in --capabilities); fine-grained permissions need --auth jwt. kubernetes and terraform are chosen with --infrastructure (or listed in --capabilities).",
+    "A serverless platform refuses the capabilities it manages itself, each with a reason (constraints.serverlessRefusals).",
+    "Not available yet in this build (constraints.notAvailableYet): serverless backends, full-stack projects with Django or Gin, capabilities other than redis-cache on Express, and deploy targets for Django and Gin.",
     "The project name must be lowercase letters, digits and hyphens for most targets (npm, Docker Compose, Kubernetes); errors suggest a valid slug."
   ],
   "constraints": {
@@ -657,9 +644,7 @@
       "next",
       "vite"
     ],
-    "authRequiresDatabase": [
-      "self-hosted"
-    ],
+    "authRequiresDatabase": [],
     "deployRequires": {
       "vercel": "frontend",
       "netlify": "frontend",

@@ -52,7 +52,8 @@ describe("proposeConfig", () => {
     expect(proposeConfig("a blog about gardening").config).toMatchObject({ projectType: "frontend", frontend: { framework: "astro" } });
     expect(proposeConfig("REST API for inventory with mongodb, no auth").config).toMatchObject({
       projectType: "backend",
-      backend: { database: "mongo", auth: "none" },
+      // MongoDB is no longer offered (F2).
+      backend: { database: "postgres", auth: "none" },
     });
     expect(proposeConfig("a booking site for my yoga studio where clients log in").config).toMatchObject({
       name: "yoga-studio",
@@ -73,7 +74,8 @@ describe("proposeConfig", () => {
   it("honours negation", () => {
     expect(proposeConfig("a fullstack app without a database").config).toMatchObject({
       projectType: "fullstack",
-      backend: { database: "none", auth: "none" },
+      // Every server backend includes PostgreSQL in 2.0.
+      backend: { database: "postgres", auth: "none" },
     });
     expect(choice("a django api with no redis and no background jobs", "pro.requestedCapabilities")).toEqual(
       ["redis-cache", "background-jobs", "sentry", "prometheus", "opentelemetry", "nginx"],

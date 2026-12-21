@@ -20,10 +20,40 @@ import {
 } from "../config/schema";
 import { isUiStyleId, supportsUiTemplates, UI_STYLE_IDS, UiStyleId } from "../ui/catalog";
 
-const DATABASES: Database[] = ["postgres", "mongo"];
+// MongoDB and Memcached are no longer offered (F2, F3): database.mongo and
+// cache.memcached are only read, as aliases, from 1.x projects.
+const DATABASES: Database[] = ["postgres"];
 const AUTHS: AuthProvider[] = ["self-hosted", "clerk", "supabase"];
-const CACHES: CacheProvider[] = ["redis", "memcached"];
+const CACHES: CacheProvider[] = ["redis"];
 const DEPLOYMENTS: readonly DeploymentTarget[] = DEPLOYMENT_TARGETS;
+
+/**
+ * Module IDs as Praxis 2.0 names them (config/resolver.ts), mapped to the
+ * module ID praxiflow add works with on this kind of project while the 1.x
+ * templates serve 2.0. Old IDs stay valid, so add, doctor and diff keep
+ * working on 1.x projects.
+ */
+function moduleAlias(config: PraxisConfig, requested: string): string | undefined {
+  const pro = config.projectType === "pro-backend";
+  if (requested === "auth.jwt") return pro ? "pro.capability.jwt-auth" : "auth.self-hosted";
+  if (requested === "auth.social") return pro ? "pro.capability.social-auth" : undefined;
+  if (requested === "auth.fine-grained") return pro ? "pro.capability.fine-grained-auth" : undefined;
+  if (requested === "infra.kubernetes") return pro ? "pro.kubernetes" : undefined;
+  const terraform = /^infra\.terraform\.([a-z]+)$/.exec(requested);
+  if (terraform && terraform[1] !== "shared") return pro ? `pro.terraform.${terraform[1]}` : undefined;
+  const capability = /^capability\.([a-z-]+)$/.exec(requested);
+  if (capability) {
+    if (pro) return `pro.capability.${capability[1]}`;
+    return capability[1] === "redis-cache" ? "cache.redis" : undefined;
+  }
+  return undefined;
+}
+
+/** IDs 2.0 no longer composes, with the reason. */
+const REMOVED_MODULES: Readonly<Record<string, string>> = {
+  "database.mongo": "MongoDB is no longer offered in Praxis 2.0 (PostgreSQL is the only server database; Convex is the document-style option)",
+  "cache.memcached": "Memcached is no longer offered in Praxis 2.0 (use capability.redis-cache)",
+};
 
 /** Module ids `praxiflow add` accepts for a project of this kind. */
 export function addableModules(config: PraxisConfig): string[] {
@@ -118,15 +148,33 @@ export function addModuleToConfig(
     ? addToPro(config, module, options.cloud)
     : addToFlow(config, module);
   if (next.alreadyPresent) return next;
-  validateConfig(next.config);
-  resolveModules(next.config);
-  return next;
+  // The validated configuration is canonical (capabilities and targets in
+  // catalog order), so the project matches one created with the module.
+  const validated = validateConfig(next.config);
+  resolveModules(validated);
+  return { ...next, config: validated };
 }
 
 function normalizeModuleId(config: PraxisConfig, requested: string): string {
   if (!requested) throw new AddUsageError("praxiflow add needs a module, for example: praxiflow add cache.redis");
   const known = addableModules(config);
   if (known.includes(requested)) return requested;
+  if (REMOVED_MODULES[requested]) {
+    throw new AddUsageError(`${requested} cannot be added: ${REMOVED_MODULES[requested]}.`);
+  }
+  const alias = moduleAlias(config, requested);
+  if (alias) return alias;
+  if (/^(server|serverless|workspace|foundation)\.|^infra\.(compose|terraform\.shared)$/.test(requested)) {
+    throw new AddUsageError(
+      `${requested} is part of the project's architecture and cannot be added to an existing project. ` +
+        "Generate a new project with the architecture you want instead.",
+    );
+  }
+  if (/^(capability|auth|infra)\./.test(requested)) {
+    throw new AddUsageError(
+      `${requested} is not available for this ${config.projectType} project in this build. Modules you can add: ${known.join(", ")}`,
+    );
+  }
   if (config.projectType === "pro-backend") {
     if (requested === "kubernetes" || requested === "pro.capability.kubernetes") return "pro.kubernetes";
     if (requested === "terraform" || requested === "pro.capability.terraform") return "pro.terraform";

@@ -3,6 +3,9 @@ import path from "node:path";
 import {
   ManifestSelector,
   OutputScope,
+  selectionContext,
+  selectorFitsStack as fitsStack,
+  selectorMatches,
   TemplateManifest,
 } from "../composer/manifest";
 import { PraxisConfig } from "../config/schema";
@@ -52,45 +55,21 @@ export function scopeDirectory(scope: OutputScope, config: PraxisConfig): string
   return scope === available ? "" : undefined;
 }
 
-/** The composer's selector rule: does this contribution apply to this exact configuration? */
-export function selectorApplies(selector: ManifestSelector, config: PraxisConfig): boolean {
-  if (selector.projectType && selector.projectType !== config.projectType) return false;
-  if (config.projectType === "pro-backend") {
-    return !selector.language
-      && !selector.framework
-      && !selector.cache
-      && !selector.database
-      && (!selector.proStack || selector.proStack === config.pro.stack)
-      && (!selector.capability || config.pro.resolvedCapabilities.includes(selector.capability))
-      && (!selector.cloud || selector.cloud === config.pro.cloud);
-  }
-  return (!selector.language || selector.language === config.language)
-    && (!selector.framework || selector.framework === config.frontend?.framework)
-    && (!selector.cache || selector.cache === config.backend?.cache)
-    && (!selector.database || selector.database === config.backend?.database)
-    && !selector.proStack
-    && !selector.capability
-    && !selector.cloud;
+/**
+ * The composer's selector rule (composer/manifest.ts): does this contribution
+ * apply to this exact configuration? The package manager is not considered:
+ * the agent files describe a module whichever package manager writes it.
+ */
+export function selectorApplies(selector: ManifestSelector & { scope?: OutputScope }, config: PraxisConfig): boolean {
+  return selectorMatches({ ...selector, packageManager: undefined }, selectionContext(config));
 }
 
 /**
  * Could this contribution apply to a project with this stack once a different
  * module set is chosen? Selectors that pick a module choice (database, cache,
  * capability, cloud) are ignored; selectors fixed by the stack (project type,
- * language, framework, Pro stack) must match.
+ * language, framework, stack) must match. The rule lives in composer/manifest.ts.
  */
-export function selectorFitsStack(selector: ManifestSelector, config: PraxisConfig): boolean {
-  if (selector.projectType && selector.projectType !== config.projectType) return false;
-  if (config.projectType === "pro-backend") {
-    return !selector.language
-      && !selector.framework
-      && !selector.cache
-      && !selector.database
-      && (!selector.proStack || selector.proStack === config.pro.stack);
-  }
-  return (!selector.language || selector.language === config.language)
-    && (!selector.framework || selector.framework === config.frontend?.framework)
-    && !selector.proStack
-    && !selector.capability
-    && !selector.cloud;
+export function selectorFitsStack(selector: ManifestSelector & { scope?: OutputScope }, config: PraxisConfig): boolean {
+  return fitsStack(selector, selectionContext(config));
 }

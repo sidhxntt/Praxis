@@ -621,7 +621,7 @@ async function planFixes(
   if (!next) return;
   const text = serializeFingerprints(next);
   writes.set(FINGERPRINTS_FILE, { contents: Buffer.from(text), executable: false });
-  const record = migratedRecord(project, running, foundation.modules);
+  const record = migratedRecord(project, running);
   record.fingerprints = fingerprintsDigest(text);
   writes.set(CONFIG_FILE, { contents: Buffer.from(`${JSON.stringify(record, null, 2)}\n`), executable: false });
 }
@@ -826,10 +826,10 @@ async function baselineFingerprints(
  * form with the same choices; praxisVersion stays what it was, or absent, so
  * known defects stay checked for the version that wrote the project.
  */
-function migratedRecord(project: LoadedProject, running: string, modules: string[]): Record<string, unknown> {
+function migratedRecord(project: LoadedProject, running: string): Record<string, unknown> {
   const stored = project.record;
   if (stored.schemaVersion === CURRENT_SCHEMA_VERSION && Array.isArray(stored.modules)) return { ...stored };
-  const record = toConfigRecord(project.config, project.writtenBy ?? running, modules);
+  const record = toConfigRecord(project.config, project.writtenBy ?? running);
   if (!project.writtenBy) delete record.praxisVersion;
   return record;
 }
