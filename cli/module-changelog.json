@@ -179,6 +179,55 @@
             "replace": "      - name: Require a committed pdm.lock\n        run: |\n          if [ ! -f pdm.lock ]; then\n            echo \"::error file=pyproject.toml::pdm.lock is missing. Run 'pdm lock' locally and commit pdm.lock.\"\n            exit 1\n          fi\n      - name: Install exactly what pdm.lock pins\n        run: pdm install --check --frozen-lockfile || { echo \"::error file=pdm.lock::pdm.lock does not match pyproject.toml. Run 'pdm lock' and commit the result.\"; exit 1; }\n"
           }
         ]
+      },
+      {
+        "id": "trivy-unfixed",
+        "severity": "high",
+        "affectedThrough": "1.4.5",
+        "summary": "The CI's Trivy step fails on HIGH findings that have no fixed version yet (the Debian packages of the base image, which Debian marks affected or fix_deferred), so the project's first push fails on vulnerabilities no project can fix.",
+        "fix": "Run praxiflow doctor --fix with a Praxis release that has this fix: it adds ignore-unfixed: true under the trivy-action step in .github/workflows/ci.yml. Findings that have a fixed version still fail the build.",
+        "detect": [
+          {
+            "scope": "root",
+            "file": ".github/workflows/ci.yml",
+            "pattern": "severity: HIGH,CRITICAL\\n\\s+exit-code: \"1\"\\n(?!\\s+(#|ignore-unfixed))"
+          }
+        ],
+        "repair": [
+          {
+            "scope": "root",
+            "file": ".github/workflows/ci.yml",
+            "action": "patch",
+            "find": "          severity: HIGH,CRITICAL\n          exit-code: \"1\"\n",
+            "replace": "          severity: HIGH,CRITICAL\n          exit-code: \"1\"\n          # Findings with no fixed version yet (Debian marks them \"affected\" or \"fix_deferred\") are\n          # not reported: no project can fix them, and a fixed one fails the build once a fix ships.\n          ignore-unfixed: true\n"
+          }
+        ]
+      },
+      {
+        "id": "runtime-pip",
+        "severity": "high",
+        "affectedThrough": "1.4.5",
+        "summary": "The runtime image keeps the base image's pip, whose vendored urllib3, msgpack and setuptools have HIGH findings with fixed versions, so the CI's Trivy step fails although the application never runs pip.",
+        "fix": "Run praxiflow doctor --fix with a Praxis release that has this fix: it adds RUN python -m pip uninstall --yes pip setuptools wheel at the start of the Dockerfile's runtime stage.",
+        "detect": [
+          {
+            "scope": "root",
+            "file": "Dockerfile",
+            "pattern": "FROM python:3\\.13-slim AS runtime\\n(?!(#[^\\n]*\\n)*RUN python -m pip uninstall)"
+          }
+        ],
+        "repair": [
+          {
+            "scope": "root",
+            "file": "Dockerfile",
+            "action": "patch",
+            "sha256": [
+              "742d1772b0d1942c4e03276a78e7082ddc3cc71da6c1e0f5889f1d50aabfc52a"
+            ],
+            "find": "FROM python:3.13-slim AS runtime\n",
+            "replace": "FROM python:3.13-slim AS runtime\n# The application runs from the locked virtual environment and never installs a package at run\n# time, so the base image's own pip (with the urllib3, msgpack and setuptools it vendors) is removed\n# rather than shipped and scanned.\nRUN python -m pip uninstall --yes pip setuptools wheel\n"
+          }
+        ]
       }
     ],
     "pro.gin": [
@@ -233,6 +282,195 @@
             ],
             "find": "COPY go.mod go.sum* ./\nRUN go mod download\nCOPY . .\nRUN go mod tidy\n",
             "replace": "# go.sum pins every module, and the build uses exactly that: -mod=readonly fails instead of\n# changing go.mod or go.sum. The build stops when go.sum is missing.\nENV GOFLAGS=-mod=readonly\nCOPY go.mod go.sum* ./\nRUN test -f go.sum || { echo \"go.sum is missing. Run 'go mod tidy' and commit go.sum.\" >&2; exit 1; }\nRUN go mod download && go mod verify\nCOPY . .\n"
+          }
+        ]
+      },
+      {
+        "id": "golangci-lint-pin",
+        "severity": "high",
+        "affectedThrough": "1.4.5",
+        "summary": "The CI's golangci-lint step names no version, so golangci-lint-action installs the newest golangci-lint, and a release with new checks fails projects that did not change.",
+        "fix": "Run praxiflow doctor --fix with a Praxis release that has this fix: it adds version: v2.16.0 under the golangci-lint-action step in .github/workflows/ci.yml. Raise that version on purpose, together with any code the new release flags.",
+        "detect": [
+          {
+            "scope": "root",
+            "file": ".github/workflows/ci.yml",
+            "pattern": "golangci-lint-action@[^\\n]*\\n(?!\\s+with:)"
+          }
+        ],
+        "repair": [
+          {
+            "scope": "root",
+            "file": ".github/workflows/ci.yml",
+            "action": "patch",
+            "find": "\n      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...\n",
+            "replace": "\n        with:\n          # The linter itself is pinned here, and only here: without a version the action installs\n          # the newest golangci-lint, whose new checks can fail a project that has not changed.\n          version: v2.16.0\n      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...\n"
+          }
+        ]
+      },
+      {
+        "id": "go-patch-release",
+        "severity": "high",
+        "affectedThrough": "1.4.5",
+        "summary": "The CI sets up Go 1.26.5, whose standard library has known vulnerabilities that the generated code reaches (net/http, crypto/tls, html/template and others, fixed in 1.26.6 to 1.26.12), so govulncheck fails.",
+        "fix": "Run praxiflow doctor --fix with a Praxis release that has this fix: it sets go-version: \"1.26.12\" in .github/workflows/ci.yml. The Dockerfile's golang:1.26-alpine already follows the latest 1.26 release.",
+        "detect": [
+          {
+            "scope": "root",
+            "file": ".github/workflows/ci.yml",
+            "pattern": "go-version: \"1\\.26\\.5\""
+          }
+        ],
+        "repair": [
+          {
+            "scope": "root",
+            "file": ".github/workflows/ci.yml",
+            "action": "patch",
+            "find": "go-version: \"1.26.5\"",
+            "replace": "go-version: \"1.26.12\""
+          }
+        ]
+      },
+      {
+        "id": "trivy-unfixed",
+        "severity": "high",
+        "affectedThrough": "1.4.5",
+        "summary": "The CI's Trivy step fails on HIGH findings that have no fixed version yet (the Debian packages of the base image, which Debian marks affected or fix_deferred), so the project's first push fails on vulnerabilities no project can fix.",
+        "fix": "Run praxiflow doctor --fix with a Praxis release that has this fix: it adds ignore-unfixed: true under the trivy-action step in .github/workflows/ci.yml. Findings that have a fixed version still fail the build.",
+        "detect": [
+          {
+            "scope": "root",
+            "file": ".github/workflows/ci.yml",
+            "pattern": "severity: HIGH,CRITICAL\\n\\s+exit-code: \"1\"\\n(?!\\s+(#|ignore-unfixed))"
+          }
+        ],
+        "repair": [
+          {
+            "scope": "root",
+            "file": ".github/workflows/ci.yml",
+            "action": "patch",
+            "find": "          severity: HIGH,CRITICAL\n          exit-code: \"1\"\n",
+            "replace": "          severity: HIGH,CRITICAL\n          exit-code: \"1\"\n          # Findings with no fixed version yet (Debian marks them \"affected\" or \"fix_deferred\") are\n          # not reported: no project can fix them, and a fixed one fails the build once a fix ships.\n          ignore-unfixed: true\n"
+          }
+        ]
+      },
+      {
+        "id": "healthcheck-gosec",
+        "severity": "high",
+        "affectedThrough": "1.4.5",
+        "summary": "gosec 2.29 reports the container health check's loopback request as G704 (SSRF via taint analysis). Its #nosec comment named only G107, so the CI's gosec step fails.",
+        "fix": "Run praxiflow doctor --fix with a Praxis release that has this fix: it changes the comment in cmd/api/main.go to // #nosec G107 G704. The request only reaches this process's own listener.",
+        "detect": [
+          {
+            "scope": "root",
+            "file": "cmd/api/main.go",
+            "pattern": "#nosec G107 -- loopback probe"
+          }
+        ],
+        "repair": [
+          {
+            "scope": "root",
+            "file": "cmd/api/main.go",
+            "action": "patch",
+            "find": "// #nosec G107 -- loopback probe",
+            "replace": "// #nosec G107 G704 -- loopback probe"
+          }
+        ]
+      }
+    ],
+    "pro.capability.redis-cache": [
+      {
+        "id": "deferred-close",
+        "severity": "high",
+        "affectedThrough": "1.4.5",
+        "summary": "cmd/api/main.go defers cacheClient.Close() without checking its error, which golangci-lint's errcheck reports, so the Go CI fails.",
+        "fix": "Run praxiflow doctor --fix with a Praxis release that has this fix: it changes the line to defer func() { _ = cacheClient.Close() }().",
+        "detect": [
+          {
+            "scope": "root",
+            "file": "cmd/api/main.go",
+            "pattern": "\\n\\tdefer cacheClient\\.Close\\(\\)\\n"
+          }
+        ],
+        "repair": [
+          {
+            "scope": "root",
+            "file": "cmd/api/main.go",
+            "action": "patch",
+            "find": "\tdefer cacheClient.Close()\n",
+            "replace": "\tdefer func() { _ = cacheClient.Close() }()\n"
+          }
+        ]
+      }
+    ],
+    "pro.capability.search": [
+      {
+        "id": "errcheck-deprecated",
+        "severity": "high",
+        "affectedThrough": "1.4.5",
+        "summary": "internal/search/elasticsearch.go creates its client with the deprecated elasticsearch.NewClient (staticcheck SA1019) and defers response.Body.Close() unchecked (errcheck), so golangci-lint fails the Go CI.",
+        "fix": "Run praxiflow doctor --fix with a Praxis release that has this fix: it creates the client with elasticsearch.New(elasticsearch.WithAddresses(address)) and checks the deferred Close.",
+        "detect": [
+          {
+            "scope": "root",
+            "file": "internal/search/elasticsearch.go",
+            "pattern": "elasticsearch\\.NewClient\\("
+          }
+        ],
+        "repair": [
+          {
+            "scope": "root",
+            "file": "internal/search/elasticsearch.go",
+            "action": "patch",
+            "sha256": [
+              "cc3aad809cd5c2dd5e7e737474b6af132dec6d9fc3c79f8bf1448a10933141a7"
+            ],
+            "find": "\tclient, err := elasticsearch.NewClient(elasticsearch.Config{Addresses: []string{address}})\n\tif err != nil {\n\t\treturn nil, fmt.Errorf(\"create Elasticsearch client: %w\", err)\n\t}\n\tresponse, err := client.Ping(client.Ping.WithContext(ctx))\n\tif err != nil {\n\t\treturn nil, fmt.Errorf(\"ping Elasticsearch: %w\", err)\n\t}\n\tdefer response.Body.Close()\n",
+            "replace": "\tclient, err := elasticsearch.New(elasticsearch.WithAddresses(address))\n\tif err != nil {\n\t\treturn nil, fmt.Errorf(\"create Elasticsearch client: %w\", err)\n\t}\n\tresponse, err := client.Ping(client.Ping.WithContext(ctx))\n\tif err != nil {\n\t\treturn nil, fmt.Errorf(\"ping Elasticsearch: %w\", err)\n\t}\n\tdefer func() { _ = response.Body.Close() }()\n"
+          }
+        ]
+      }
+    ],
+    "pro.capability.realtime": [
+      {
+        "id": "errcheck",
+        "severity": "high",
+        "affectedThrough": "1.4.5",
+        "summary": "internal/httpserver/realtime.go ignores the errors of conn.CloseNow, conn.Close and subscription.Close and the value it receives from its failed channel, which golangci-lint's errcheck reports, so the Go CI fails.",
+        "fix": "Run praxiflow doctor --fix with a Praxis release that has this fix: it discards each Close error explicitly and signals the end of either pump on a chan struct{} named stopped.",
+        "detect": [
+          {
+            "scope": "root",
+            "file": "internal/httpserver/realtime.go",
+            "pattern": "\\n\\tdefer conn\\.CloseNow\\(\\)\\n"
+          }
+        ],
+        "repair": [
+          {
+            "scope": "root",
+            "file": "internal/httpserver/realtime.go",
+            "action": "patch",
+            "sha256": [
+              "70aa9a076a793723f66e9b82b849d66b8256bfb521b10cae23121713dec11420"
+            ],
+            "find": "\tdefer conn.CloseNow()\n\tconn.SetReadLimit(maxMessageBytes)\n\tctx, cancel := context.WithCancel(c.Request.Context())\n\tdefer cancel()\n\tchannel := \"room.\" + room\n\tsubscription := client.Subscribe(ctx, channel)\n\tdefer subscription.Close()\n\tif _, err := subscription.Receive(ctx); err != nil {\n\t\tconn.Close(websocket.StatusInternalError, \"realtime unavailable\")\n\t\treturn\n\t}\n\n\t// Both pumps stop when ctx is cancelled, so neither goroutine can outlive the handler.\n\tfailed := make(chan error, 2)\n\tgo func() {\n\t\tmessages := subscription.Channel()\n\t\tfor {\n\t\t\tselect {\n\t\t\tcase <-ctx.Done():\n\t\t\t\treturn\n\t\t\tcase message, ok := <-messages:\n\t\t\t\tif !ok {\n\t\t\t\t\tfailed <- context.Canceled\n\t\t\t\t\treturn\n\t\t\t\t}\n\t\t\t\tif err := conn.Write(ctx, websocket.MessageText, []byte(message.Payload)); err != nil {\n\t\t\t\t\tfailed <- err\n\t\t\t\t\treturn\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}()\n\tgo func() {\n\t\tfor {\n\t\t\tkind, payload, err := conn.Read(ctx)\n\t\t\tif err != nil {\n\t\t\t\tfailed <- err\n\t\t\t\treturn\n\t\t\t}\n\t\t\tif kind != websocket.MessageText || len(payload) == 0 || !utf8.Valid(payload) {\n\t\t\t\tconn.Close(websocket.StatusUnsupportedData, \"text messages only\")\n\t\t\t\tfailed <- nil\n\t\t\t\treturn\n\t\t\t}\n\t\t\tif err := client.Publish(ctx, channel, payload).Err(); err != nil {\n\t\t\t\tfailed <- err\n\t\t\t\treturn\n\t\t\t}\n\t\t}\n\t}()\n\tselect {\n\tcase <-failed:\n\tcase <-ctx.Done():\n\t}\n\tconn.Close(websocket.StatusNormalClosure, \"\")\n",
+            "replace": "\t// Close errors are ignored on purpose: the connection is going away either way.\n\tdefer func() { _ = conn.CloseNow() }()\n\tconn.SetReadLimit(maxMessageBytes)\n\tctx, cancel := context.WithCancel(c.Request.Context())\n\tdefer cancel()\n\tchannel := \"room.\" + room\n\tsubscription := client.Subscribe(ctx, channel)\n\tdefer func() { _ = subscription.Close() }()\n\tif _, err := subscription.Receive(ctx); err != nil {\n\t\t_ = conn.Close(websocket.StatusInternalError, \"realtime unavailable\")\n\t\treturn\n\t}\n\n\t// Both pumps stop when ctx is cancelled, so neither goroutine can outlive the handler. A pump\n\t// signals stopped when its side of the connection ends, and the handler then closes the socket.\n\tstopped := make(chan struct{}, 2)\n\tgo func() {\n\t\tmessages := subscription.Channel()\n\t\tfor {\n\t\t\tselect {\n\t\t\tcase <-ctx.Done():\n\t\t\t\treturn\n\t\t\tcase message, ok := <-messages:\n\t\t\t\tif !ok {\n\t\t\t\t\tstopped <- struct{}{}\n\t\t\t\t\treturn\n\t\t\t\t}\n\t\t\t\tif err := conn.Write(ctx, websocket.MessageText, []byte(message.Payload)); err != nil {\n\t\t\t\t\tstopped <- struct{}{}\n\t\t\t\t\treturn\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}()\n\tgo func() {\n\t\tfor {\n\t\t\tkind, payload, err := conn.Read(ctx)\n\t\t\tif err != nil {\n\t\t\t\tstopped <- struct{}{}\n\t\t\t\treturn\n\t\t\t}\n\t\t\tif kind != websocket.MessageText || len(payload) == 0 || !utf8.Valid(payload) {\n\t\t\t\t_ = conn.Close(websocket.StatusUnsupportedData, \"text messages only\")\n\t\t\t\tstopped <- struct{}{}\n\t\t\t\treturn\n\t\t\t}\n\t\t\tif err := client.Publish(ctx, channel, payload).Err(); err != nil {\n\t\t\t\tstopped <- struct{}{}\n\t\t\t\treturn\n\t\t\t}\n\t\t}\n\t}()\n\tselect {\n\tcase <-stopped:\n\tcase <-ctx.Done():\n\t}\n\t_ = conn.Close(websocket.StatusNormalClosure, \"\")\n"
+          }
+        ]
+      }
+    ],
+    "pro.capability.social-auth": [
+      {
+        "id": "chi-advisory",
+        "severity": "high",
+        "affectedThrough": "1.4.5",
+        "summary": "goth requires github.com/go-chi/chi/v5 v5.2.2, which has a HIGH advisory with a fix (GHSA-rjr7-jggh-pgcp, fixed in 5.3.0). Trivy finds it in the api binary, so the Go CI's image scan fails.",
+        "fix": "Run go get github.com/go-chi/chi/v5@v5.5.0, then go mod tidy, and commit go.mod and go.sum. Projects generated with this fix list chi v5.5.0 among the minimum patched versions in go.mod.",
+        "detect": [
+          {
+            "scope": "root",
+            "file": "go.mod",
+            "pattern": "\\tgithub\\.com/go-chi/chi/v5 v5\\.(?:[0-1]\\.\\d+|2\\.[0-2])\\b"
           }
         ]
       }
