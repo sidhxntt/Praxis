@@ -147,6 +147,12 @@ const topLevelKeys = new Set([
   "fingerprints",
 ]);
 
+/**
+ * Every top-level key a 1.x record (flow or Pro) may hold. A key outside this
+ * list and outside version 4 is one no Praxis version writes.
+ */
+export const LEGACY_RECORD_KEYS: readonly string[] = [...topLevelKeys, "pro"];
+
 /** Validates a 1.x record (or an engine view) with the 1.x rules and messages. */
 export function validateLegacyConfig(input: unknown): PraxisConfig {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
