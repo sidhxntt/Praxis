@@ -208,7 +208,7 @@ export function renderDependencyCruiserConfig(record: ArchitectureRecord): strin
   const config = dependencyCruiserConfig(record);
   return [
     ...header(record, "//"),
-    `// Run: ${record.enforcement.command}  (depcruise src test --config ${record.enforcement.config})`,
+    `// Run: ${record.enforcement.command}  (depcruise src test --config ${record.enforcement.config} --output-type err-long, which prints each rule's fix)`,
     "/** @type {import('dependency-cruiser').IConfiguration} */",
     `module.exports = ${JSON.stringify(config, null, 2)};`,
     "",
