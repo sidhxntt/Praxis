@@ -1,10 +1,15 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CloudProvider, ProCapability, ProStack, resolveProCapabilities } from "../../src/config/pro";
-import { ProPraxisConfig } from "../../src/config/schema";
+import { CloudProvider, ProCapability, proCapabilities, ProStack, resolveProCapabilities } from "../../src/config/pro";
+import { PraxisConfig, ProPraxisConfig } from "../../src/config/schema";
+import { CHECKOV_ACCEPTED as SOURCE, checkovScopes, renderCheckovConfig } from "../../src/generator/checkov";
 import { generateProject } from "../../src/generator/generate";
+import { addModule } from "../../src/lifecycle/add";
+import { flowConfig } from "../lifecycle/helpers";
+// @ts-expect-error The runtime harness is plain JavaScript.
+import { CHECKOV_ACCEPTED as HARNESS_ACCEPTED } from "../../scripts/runtime/infra.mjs";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -40,8 +45,24 @@ async function generate(stack: ProStack, requested: ProCapability[] = [], cloud?
 
 const read = (project: string, file: string) => readFile(path.join(project, file), "utf8");
 
+/** The ids under a top-level key of a generated .checkov.yaml, with the comment line above each. */
+function entries(config: string, key: string): Array<{ id: string; comment: string }> {
+  const lines = config.split("\n");
+  const start = lines.indexOf(`${key}:`);
+  if (start < 0) return [];
+  const found: Array<{ id: string; comment: string }> = [];
+  for (let index = start + 1; index < lines.length && lines[index].startsWith("  "); index += 1) {
+    const item = /^ {2}- "?([^"]+)"?$/.exec(lines[index]);
+    if (item) found.push({ id: item[1], comment: lines[index - 1].replace(/^ {2}# /, "") });
+  }
+  return found;
+}
+
 /** A Dockerfile without its quoted messages, which name the commands to run. */
 const commands = (dockerfile: string) => dockerfile.replace(/"[^"\n]*"/g, '""');
+
+const ids = (config: string) => entries(config, "skip-check").map((entry) => entry.id);
+const all = [...proCapabilities];
 
 describe("Pro images install from a lockfile", () => {
   it("copies pdm.lock and installs only what it pins in the Django image", async () => {
@@ -114,5 +135,120 @@ describe("Pro images install from a lockfile", () => {
     expect(agents).toContain("pdm.lock is committed");
     expect(agents).toContain("Dependencies install exactly as pdm.lock pins them");
     expect(agents).toContain("`pdm lock`");
+  });
+});
+
+describe("Checkov configuration in generated Pro projects", () => {
+  it("writes .checkov.yaml only for Pro projects", async () => {
+    const express: PraxisConfig = { ...flowConfig(), installDependencies: false, initializeGit: false };
+    expect(renderCheckovConfig(express)).toBeUndefined();
+    const project = await generateProject(express, { cwd: await tempRoot() });
+    await expect(stat(path.join(project, ".checkov.yaml"))).rejects.toThrow();
+  });
+
+  it.each([
+    ["no Kubernetes or Terraform", [] as ProCapability[], undefined, ["project"]],
+    ["Kubernetes", ["kubernetes"] as ProCapability[], undefined, ["project", "kubernetes"]],
+    ["Terraform on AWS", ["terraform"] as ProCapability[], "aws", ["project", "kubernetes", "aws"]],
+    ["Terraform on Azure", ["terraform"] as ProCapability[], "azure", ["project", "kubernetes", "azure"]],
+    ["Terraform on Google Cloud", all, "gcp", ["project", "kubernetes", "gcp"]],
+  ] as const)("accepts exactly the findings for %s", async (_label, requested, cloud, scopes) => {
+    const config = proConfig("go-gin", [...requested], cloud);
+    expect(checkovScopes(config)).toEqual(scopes);
+    const project = await generateProject(config, { cwd: await tempRoot() });
+    const text = await read(project, ".checkov.yaml");
+    expect(text).toBe(renderCheckovConfig(config));
+    const expected = Object.entries(SOURCE.checks).filter(([, entry]) => (scopes as readonly string[]).includes(entry.scope));
+    expect(ids(text)).toEqual(expected.map(([id]) => id));
+    // Each skipped check sits under a comment with its reason.
+    for (const { id, comment } of entries(text, "skip-check")) expect(comment, id).toBe(SOURCE.checks[id].reason);
+    expect(entries(text, "skip-path")).toEqual([{ id: "docker-compose.yml", comment: SOURCE.paths["docker-compose.yml"].reason }]);
+    if (!scopes.includes("kubernetes" as never)) expect(text).not.toContain("CKV_K8S");
+    for (const other of ["AWS", "AZURE", "GCP"]) {
+      if (!scopes.includes(other.toLowerCase() as never)) expect(text).not.toMatch(new RegExp(`CKV2?_${other}_`));
+    }
+  });
+
+  it("passes .checkov.yaml to the checkov-action step on both stacks", async () => {
+    for (const stack of ["python-django", "go-gin"] as const) {
+      const ci = await read(await generate(stack), ".github/workflows/ci.yml");
+      expect(ci, stack).toMatch(/bridgecrewio\/checkov-action@[0-9a-f]{40} # v[\d.]+\n {8}with:\n {10}directory: \.\n(?: {10}#.*\n)* {10}config_file: \.checkov\.yaml\n/);
+    }
+  });
+
+  it("brings the Kubernetes entries when kubernetes is added later", async () => {
+    const project = await generate("go-gin", ["sentry"]);
+    expect(ids(await read(project, ".checkov.yaml"))).not.toContain("CKV_K8S_21");
+    await addModule("kubernetes", { cwd: project, install: false, praxisVersion: "9.9.9" });
+    expect(ids(await read(project, ".checkov.yaml"))).toContain("CKV_K8S_21");
+  });
+
+  it("gives every accepted finding a reason and a known scope", () => {
+    for (const group of [SOURCE.checks, SOURCE.paths, SOURCE.inline]) {
+      for (const [id, entry] of Object.entries(group)) {
+        expect(entry.reason.length, id).toBeGreaterThan(20);
+        expect(["project", "kubernetes", "aws", "azure", "gcp"], id).toContain(entry.scope);
+      }
+    }
+    for (const id of Object.keys(SOURCE.inline)) expect(SOURCE.checks[id], `${id} is accepted inline and project-wide`).toBeUndefined();
+  });
+});
+
+describe("Checkov: the harness and generated projects accept the same findings", () => {
+  it("reads CHECKOV_ACCEPTED from the generator's list", () => {
+    expect(Object.keys(HARNESS_ACCEPTED)).toEqual(Object.keys(SOURCE.checks));
+    for (const [id, entry] of Object.entries(SOURCE.checks)) expect(HARNESS_ACCEPTED[id].reason).toBe(entry.reason);
+  });
+
+  it("puts every harness-accepted check into some generated .checkov.yaml", () => {
+    const generated = new Set<string>();
+    for (const cloud of ["aws", "azure", "gcp"] as const) {
+      for (const stack of ["go-gin", "python-django"] as const) {
+        for (const id of ids(renderCheckovConfig(proConfig(stack, all, cloud)) ?? "")) generated.add(id);
+      }
+    }
+    expect([...generated].sort()).toEqual(Object.keys(HARNESS_ACCEPTED).sort());
+  });
+
+  it("suppresses each inline finding on exactly the resources the list names, with its reason", async () => {
+    const templates = path.resolve("templates");
+    const found = new Map<string, Set<string>>();
+    const add = (id: string, resource: string, reason: string, where: string) => {
+      const entry = SOURCE.inline[id];
+      expect(entry, `${where}: ${id} is not in inline`).toBeDefined();
+      expect(reason, `${where}: ${id}`).toBe(entry.reason);
+      expect(entry.resources, `${where}: ${id}`).toContain(resource);
+      if (!found.has(id)) found.set(id, new Set());
+      found.get(id)?.add(resource);
+    };
+    const walk = async (directory: string): Promise<string[]> => {
+      const files: string[] = [];
+      for (const item of await readdir(directory, { withFileTypes: true })) {
+        const full = path.join(directory, item.name);
+        if (item.isDirectory()) files.push(...await walk(full));
+        else if (/\.(ya?ml|tf)$/.test(item.name)) files.push(full);
+      }
+      return files;
+    };
+    for (const module of (await readdir(templates)).filter((name) => name.startsWith("pro."))) {
+      for (const file of await walk(path.join(templates, module))) {
+        const text = await readFile(file, "utf8");
+        const where = path.relative(templates, file);
+        for (const document of text.split(/^---$/m)) {
+          const name = /^metadata:\n {2}name: (\S+)/m.exec(document)?.[1] ?? "";
+          for (const match of document.matchAll(/checkov\.io\/skip\d+: "([A-Z0-9_]+)=(.*)"$/gm)) {
+            add(match[1], name, match[2].replace(/\\"/g, "\""), where);
+          }
+        }
+        for (const block of text.matchAll(/^resource "[^"]+" "([^"]+)" \{\n((?: {2}#.*\n)*)/gm)) {
+          for (const match of block[2].matchAll(/#checkov:skip=([A-Z0-9_]+):(.*)$/gm)) add(match[1], block[1], match[2], where);
+        }
+        expect(text.match(/checkov:skip|checkov\.io\/skip/g)?.length ?? 0, `${where} has a suppression the test cannot read`)
+          .toBe([...text.matchAll(/checkov\.io\/skip\d+: "|#checkov:skip=/g)].length);
+      }
+    }
+    for (const [id, entry] of Object.entries(SOURCE.inline)) {
+      expect([...(found.get(id) ?? [])].sort(), id).toEqual([...entry.resources].sort());
+    }
   });
 });

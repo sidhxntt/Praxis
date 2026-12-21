@@ -249,7 +249,13 @@ const CHECK_RULES: CheckRule[] = [
   { match: by(/check --deploy/), enforces: () => "Production settings pass Django's deployment checks" },
   { match: by(/^docker build/), enforces: () => "The production image builds" },
   { match: by(/trivy/), enforces: () => "The image has no HIGH or CRITICAL vulnerability (Trivy)" },
-  { match: by(/checkov/), enforces: () => "Dockerfiles, Compose and infrastructure files pass Checkov's misconfiguration scan" },
+  {
+    match: by(/checkov/),
+    enforces: (_step, project) =>
+      project.files.has(".checkov.yaml")
+        ? "The Dockerfile, workflows, OpenAPI file and any Kubernetes or Terraform files pass Checkov, apart from the findings `.checkov.yaml` accepts, each with its reason"
+        : "Dockerfiles, Compose and infrastructure files pass Checkov's misconfiguration scan",
+  },
   { match: by(/sbom-action/), enforces: () => "An SBOM of the image is published with every run" },
   {
     match: (step) => /(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lock) is missing/.test(step.run ?? ""),

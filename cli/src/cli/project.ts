@@ -6,11 +6,10 @@ import { composeProject } from "../composer/compose";
 import { completePartialConfig } from "../config/load";
 import { resolvePresetObject } from "../config/preset";
 import { toConfigRecord, praxisVersion } from "../config/record";
-import { writeAgentDocs } from "../agentDocs";
 import { resolveModules } from "../config/resolver";
 import { PraxisConfig, validateConfig } from "../config/schema";
 import { findExecutable, findGitRoot, readToolVersion, TOOL_HINTS, unsupportedYarn } from "../generator/environment";
-import { generateProject, installCommand, resolveDestination } from "../generator/generate";
+import { generateProject, installCommand, resolveDestination, writeDerivedFiles } from "../generator/generate";
 import { flowSteps } from "../workflow/runCreate";
 import { proNextSteps } from "../workflow/proNextSteps";
 import { AnswerFlags, applyAnswers, hasAnswers } from "./answers";
@@ -165,13 +164,13 @@ export async function planProject(
     const target = path.join(scratch, path.basename(destination));
     const templatesRoot = templatesRootFor(options);
     const version = praxisVersion();
-    // Same record and agent files as a real run, so the file list matches.
+    // Same record, .checkov.yaml and agent files as a real run, so the file list matches.
     await composeProject(validated, modules, {
       templatesRoot,
       destination: target,
       record: toConfigRecord(validated, version, modules),
       beforePublish: (staging) =>
-        writeAgentDocs(staging, validated, { templatesRoot, praxisVersion: version, modules }),
+        writeDerivedFiles(staging, validated, { templatesRoot, praxisVersion: version, modules }),
     });
     const files = await listFiles(target);
     // Exactly what the real run would see when computing next steps.

@@ -239,8 +239,8 @@ describe("infrastructure validation", () => {
     expect(Array.isArray(SKIPPED_KINDS)).toBe(true);
   });
 
-  it("accepts a Checkov finding only with a reason, and only for the resources it names", () => {
-    for (const [check, entry] of Object.entries(CHECKOV_ACCEPTED as Record<string, { reason: string; resources?: string[] }>)) {
+  it("accepts a Checkov finding only with a reason", () => {
+    for (const [check, entry] of Object.entries(CHECKOV_ACCEPTED as Record<string, { reason: string }>)) {
       expect(entry.reason.length, check).toBeGreaterThan(20);
     }
     const report = {
@@ -248,7 +248,7 @@ describe("infrastructure validation", () => {
       results: {
         failed_checks: [
           { check_id: "CKV_K8S_43", check_name: "digest", resource: "Deployment.app.api", file_path: "/r.yaml" },
-          { check_id: "CKV_K8S_40", check_name: "high uid", resource: "StatefulSet.app.postgres", file_path: "/r.yaml" },
+          // Accepted only on named resources, by a suppression on the resource itself, never project-wide.
           { check_id: "CKV_K8S_40", check_name: "high uid", resource: "Deployment.app.api", file_path: "/r.yaml" },
           { check_id: "CKV_K8S_20", check_name: "privilege escalation", resource: "Deployment.app.api", file_path: "/r.yaml" },
         ],
@@ -256,6 +256,7 @@ describe("infrastructure validation", () => {
     };
     expect(unacceptedFindings([report]).map((finding: { check: string; resource: string }) => `${finding.check} ${finding.resource}`))
       .toEqual(["CKV_K8S_40 Deployment.app.api", "CKV_K8S_20 Deployment.app.api"]);
+    expect(unacceptedFindings([report], {}).length).toBe(3);
     expect(unacceptedFindings({ results: { failed_checks: [] } })).toEqual([]);
   });
 

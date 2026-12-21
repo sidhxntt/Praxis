@@ -5,6 +5,7 @@ import { composeProject } from "../composer/compose";
 import { resolveModules } from "../config/resolver";
 import { praxisVersion, toConfigRecord } from "../config/record";
 import { writeAgentDocs } from "../agentDocs";
+import { writeCheckovConfig } from "./checkov";
 import { PackageManager, PraxisConfig, validateConfig } from "../config/schema";
 import { findExecutable, findGitRoot, readToolVersion, TOOL_HINTS, unsupportedYarn } from "./environment";
 import { SignalTarget, withStagingCleanup } from "./staging";
@@ -116,7 +117,7 @@ export async function generateProject(
       destination,
       record: toConfigRecord(config, version, modules),
       beforePublish: (staging) =>
-        writeAgentDocs(staging, config, { templatesRoot, praxisVersion: version, modules }),
+        writeDerivedFiles(staging, config, { templatesRoot, praxisVersion: version, modules }),
     }),
     options.signals,
   );
@@ -130,6 +131,21 @@ export async function generateProject(
     }
   }
   return destination;
+}
+
+/**
+ * Files written from the configuration after composition, inside the staging
+ * folder: .checkov.yaml for Pro projects, then the agent files (which describe
+ * the CI step that reads it). Every composition (create, dry run, and the
+ * foundation add, doctor and diff compare against) writes the same ones.
+ */
+export async function writeDerivedFiles(
+  staging: string,
+  config: PraxisConfig,
+  options: { templatesRoot: string; praxisVersion: string; modules: string[] },
+): Promise<void> {
+  await writeCheckovConfig(staging, config);
+  await writeAgentDocs(staging, config, options);
 }
 
 export function resolveDestination(

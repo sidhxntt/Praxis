@@ -38,6 +38,16 @@
         ]
       },
       {
+        "id": "checkov-config",
+        "severity": "high",
+        "affectedThrough": "1.4.5",
+        "summary": "The generated CI runs checkov-action over the whole repository with no accepted findings, so it fails on the project's first push: every Pro project on the Dockerfile health check (CKV_DOCKER_2), the OpenAPI file (CKV_OPENAPI_4, CKV_OPENAPI_5) and Compose's local credentials, and Kubernetes or Terraform projects on dozens more.",
+        "fix": "Generate a project from the same praxis.config.json with a Praxis release that has this fix (npx praxiflow@latest --config praxis.config.json --out ../regenerated), copy its .checkov.yaml into this repository, copy the checkov.io/skip annotations and #checkov:skip comments from its k8s/ and infra/terraform/ files, and add config_file: .checkov.yaml under the checkov-action step's with: in .github/workflows/ci.yml.",
+        "detect": [
+          { "scope": "root", "file": ".github/workflows/ci.yml", "pattern": "checkov-action@[^\\n]*\\n\\s+with:\\n\\s+directory: \\.[ \\t]*\\n(?!\\s+(#|config_file))" }
+        ]
+      },
+      {
         "id": "locked-image",
         "severity": "medium",
         "affectedThrough": "1.4.5",
@@ -49,6 +59,16 @@
       }
     ],
     "pro.gin": [
+      {
+        "id": "checkov-config",
+        "severity": "high",
+        "affectedThrough": "1.4.5",
+        "summary": "The generated CI runs checkov-action over the whole repository with no accepted findings, so it fails on the project's first push: every Pro project on the Dockerfile health check (CKV_DOCKER_2), the OpenAPI file (CKV_OPENAPI_4, CKV_OPENAPI_5) and Compose's local credentials, and Kubernetes or Terraform projects on dozens more.",
+        "fix": "Generate a project from the same praxis.config.json with a Praxis release that has this fix (npx praxiflow@latest --config praxis.config.json --out ../regenerated), copy its .checkov.yaml into this repository, copy the checkov.io/skip annotations and #checkov:skip comments from its k8s/ and infra/terraform/ files, and add config_file: .checkov.yaml under the checkov-action step's with: in .github/workflows/ci.yml.",
+        "detect": [
+          { "scope": "root", "file": ".github/workflows/ci.yml", "pattern": "checkov-action@[^\\n]*\\n\\s+with:\\n\\s+directory: \\.[ \\t]*\\n(?!\\s+(#|config_file))" }
+        ]
+      },
       {
         "id": "locked-image",
         "severity": "medium",

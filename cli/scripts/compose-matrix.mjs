@@ -18,6 +18,7 @@ const require = createRequire(import.meta.url);
 const dist = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../dist");
 const { generateProject } = require(path.join(dist, "generator/generate.js"));
 const { validateConfig } = require(path.join(dist, "config/schema.js"));
+const { renderCheckovConfig } = require(path.join(dist, "generator/checkov.js"));
 const { resolveModules } = require(path.join(dist, "config/resolver.js"));
 const { proCapabilities, resolveProCapabilities } = require(path.join(dist, "config/pro.js"));
 
@@ -93,6 +94,13 @@ async function checkOutput(label, config, output) {
       if (readonly < 0 || /go mod tidy/.test(dockerfile)) problems.push("Dockerfile does not build read-only from go.sum");
       if ([...dockerfile.matchAll(/go build /g)].some((match) => (match.index ?? 0) < readonly)) problems.push("Dockerfile builds before GOFLAGS=-mod=readonly");
     }
+    let checkov;
+    try {
+      checkov = await readFile(path.join(output, ".checkov.yaml"), "utf8");
+    } catch {
+      checkov = undefined;
+    }
+    if (checkov !== renderCheckovConfig(config)) problems.push(".checkov.yaml is missing or not the one for this capability set");
   }
   for (const file of files) {
     if (path.basename(file) === "package.json") {
