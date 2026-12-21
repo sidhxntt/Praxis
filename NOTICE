@@ -30,3 +30,11 @@ that the MIT License does not cover.
            package and version.
    Licence: SIL Open Font License 1.1. Each family's licence and copyright line
            is in LICENSE.txt beside its files.
+
+3. OpenAPI 3.1 JSON Schema
+
+   Where:  cli/tests/generator/fixtures/openapi-3.1.schema.json (a test
+           fixture; not in the npm package)
+   Source: https://spec.openapis.org/oas/3.1/schema/2022-10-07, published by
+           the OpenAPI Initiative, unchanged.
+   Licence: Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).

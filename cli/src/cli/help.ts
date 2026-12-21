@@ -41,6 +41,7 @@ Usage:
 After day one (run inside a generated project; each has --help):
   praxiflow add <module>                 Add a module, e.g. cache.redis or sentry
   praxiflow doctor                       Check the project against praxis.config.json
+  praxiflow doctor --fix                 Apply known fixes and newer template files; record fingerprints
   praxiflow diff                         Show changes relative to the foundation
   praxiflow client <openapi> --out <dir> Generate a typed TypeScript API client
 

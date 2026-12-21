@@ -88,7 +88,7 @@ describe("praxiflow mcp", () => {
     if (workspace) rmSync(workspace, { recursive: true, force: true });
   });
 
-  it("initializes and lists the eight tools", async () => {
+  it("initializes and lists the nine tools", async () => {
     const init = await client.request("initialize", {
       protocolVersion: "2025-06-18",
       capabilities: {},
@@ -103,10 +103,11 @@ describe("praxiflow mcp", () => {
     const list = await client.request("tools/list");
     const tools = list.result!.tools as Array<{ name: string; inputSchema: Record<string, any>; annotations?: Record<string, unknown> }>;
     expect(tools.map((tool) => tool.name).sort()).toEqual([
-      "add_module", "create_project", "diff", "doctor", "dry_run", "list_options", "propose_config", "validate_config",
+      "add_module", "create_project", "diff", "doctor", "doctor_fix", "dry_run", "list_options", "propose_config", "validate_config",
     ]);
     expect(tools.find((tool) => tool.name === "doctor")!.annotations).toMatchObject({ readOnlyHint: true });
     expect(tools.find((tool) => tool.name === "diff")!.annotations).toMatchObject({ readOnlyHint: true });
+    expect(tools.find((tool) => tool.name === "doctor_fix")!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
     expect(tools.find((tool) => tool.name === "add_module")!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
     expect(tools.find((tool) => tool.name === "add_module")!.inputSchema.required).toEqual(["module"]);
     expect(init.result!.instructions).toContain("add_module");
@@ -177,6 +178,26 @@ describe("praxiflow mcp", () => {
     expect(doctor.data).toMatchObject({ ok: true, root: path.join(workspace, "orders-api"), findings: [] });
     const diff = await client.call("diff", { project: "orders-api" });
     expect(diff.data).toMatchObject({ ok: true, changed: false, entries: [] });
+  });
+
+  it("doctor lists the fixes and doctor_fix records fingerprints for a project without them", async () => {
+    const created = await client.call("create_project", { answers: { type: "backend", database: "none", cache: "none" }, name: "legacy-api", git: false });
+    expect(created.isError).toBe(false);
+    const project = path.join(workspace, "legacy-api");
+    rmSync(path.join(project, "praxis.fingerprints.json"));
+    const recordPath = path.join(project, "praxis.config.json");
+    const record = JSON.parse(readFileSync(recordPath, "utf8"));
+    delete record.fingerprints;
+    writeFileSync(recordPath, `${JSON.stringify(record, null, 2)}\n`);
+
+    const doctor = await client.call("doctor", { project: "legacy-api" });
+    expect(doctor.data).toMatchObject({ ok: true, fingerprints: "missing", fixes: [expect.objectContaining({ id: "fingerprints", status: "planned" })] });
+    expect(existsSync(path.join(project, "praxis.fingerprints.json"))).toBe(false);
+
+    const fixed = await client.call("doctor_fix", { project: "legacy-api" });
+    expect(fixed.isError, JSON.stringify(fixed.data)).toBe(false);
+    expect(fixed.data).toMatchObject({ ok: true, fixed: true, fingerprints: "valid", findings: [], fixes: [expect.objectContaining({ status: "applied" })] });
+    expect(existsSync(path.join(project, "praxis.fingerprints.json"))).toBe(true);
   });
 
   it("add_module previews with dryRun, then adds the module and updates AGENTS.md", async () => {

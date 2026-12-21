@@ -128,7 +128,7 @@ praxiflow shop --type fullstack --framework vite --database mongo --pm pnpm --js
 praxiflow propose "a booking site for my yoga studio where clients log in"
 ```
 
-`praxiflow mcp` runs an MCP server with the tools `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` for new projects, and `add_module`, `doctor` and `diff` for a project Praxis generated (they take its folder as `project`). The Claude Code plugin in [`plugin/`](plugin/README.md) adds it with a skill that proposes a configuration from a plain description, explains each choice, previews the files and creates the project.
+`praxiflow mcp` runs an MCP server with the tools `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` for new projects, and `add_module`, `doctor`, `doctor_fix` and `diff` for a project Praxis generated (they take its folder as `project`). The Claude Code plugin in [`plugin/`](plugin/README.md) adds it with a skill that proposes a configuration from a plain description, explains each choice, previews the files and creates the project.
 
 `praxisVersion` and `modules` (the resolved module list) are provenance: they tie the file to the release that wrote it, and modules are always resolved again when the file is loaded. The generated repository is independent at runtime: Praxis is a generator, not an application dependency.
 
@@ -141,11 +141,12 @@ Run these inside a generated project (each has `--help`):
 ```bash
 praxiflow add cache.redis            # add one module with the same wiring create would write
 praxiflow doctor                     # compare the project with praxis.config.json; non-zero exit for CI
+praxiflow doctor --fix               # known fixes, files newer templates write; record fingerprints
 praxiflow diff                       # regenerate the foundation in a temp folder and show what changed
 praxiflow client openapi.yaml --out src/api   # typed TypeScript client from an OpenAPI file
 ```
 
-`add` only adds: it does not replace a module (Memcached with Redis, Clerk with Supabase), remove one or change the project type. `doctor` also flags known defects of older releases from [`cli/module-changelog.json`](cli/module-changelog.json), and every generated CI workflow runs it with the Praxis version recorded in `praxis.config.json` (the step passes with a notice until that version is on npm). See [After day one](docs/extending-generated-projects.md#after-day-one-add-doctor-diff-and-client).
+`add` only adds: it does not replace a module (Memcached with Redis, Clerk with Supabase), remove one or change the project type. `doctor` and `diff` use `praxis.fingerprints.json`, the SHA-256 of every file as Praxis wrote it, to tell your edits from template changes, so they stay exact when a later Praxis version runs them. `doctor` also flags known defects of older releases from [`cli/module-changelog.json`](cli/module-changelog.json); `doctor --fix` repairs them where the files are still as Praxis wrote them, creates files newer templates write that the project never had (such as an older Express backend's `openapi/openapi.yaml`), never over an existing file, and records fingerprints for projects from before them, 1.4.4 and earlier included. Every generated CI workflow runs it with the Praxis version recorded in `praxis.config.json` (the step passes with a notice until that version is on npm). See [After day one](docs/extending-generated-projects.md#after-day-one-add-doctor-diff-and-client).
 
 ## Repository layout
 

@@ -1,17 +1,17 @@
 import { spawn } from "node:child_process";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { composeProject } from "../composer/compose";
 import { completePartialConfig } from "../config/load";
 import { resolvePresetObject } from "../config/preset";
 import { toConfigRecord, praxisVersion } from "../config/record";
-import { writeAgentDocs } from "../agentDocs";
 import { resolveModules } from "../config/resolver";
 import { PraxisConfig, validateConfig } from "../config/schema";
 import { findExecutable, findGitRoot, TOOL_HINTS, unsupportedYarn } from "../generator/environment";
 import {
   cachedToolVersion,
+  finishStaging,
   generateProject,
   installCommand,
   resolveDestination,
@@ -116,6 +116,10 @@ function postCommands(config: PraxisConfig, destination: string, warnings: strin
   return commands;
 }
 
+async function readRecord(directory: string): Promise<Record<string, unknown>> {
+  return JSON.parse(await readFile(path.join(directory, "praxis.config.json"), "utf8")) as Record<string, unknown>;
+}
+
 /** Lists files under `root`, relative and sorted, skipping what installs and Git add. */
 export async function listFiles(root: string): Promise<string[]> {
   const skip = new Set(["node_modules", ".git", ".venv", "__pycache__", ".pdm-build"]);
@@ -176,13 +180,12 @@ export async function planProject(
     const target = path.join(scratch, path.basename(destination));
     const templatesRoot = templatesRootFor(options);
     const version = praxisVersion();
-    // Same record and agent files as a real run, so the file list matches.
+    // Same record, agent files and fingerprints as a real run, so the file list matches.
     await composeProject(validated, modules, {
       templatesRoot,
       destination: target,
       record: toConfigRecord(validated, version, modules),
-      beforePublish: (staging) =>
-        writeAgentDocs(staging, validated, { templatesRoot, praxisVersion: version, modules }),
+      beforePublish: (staging) => finishStaging(staging, validated, { templatesRoot, praxisVersion: version, modules }),
     });
     const files = await listFiles(target);
     // Exactly what the real run would see when computing next steps.
@@ -192,7 +195,8 @@ export async function planProject(
     return {
       destination,
       projectName: validated.name,
-      config: toConfigRecord(validated),
+      // The record as written, including its fingerprint digest.
+      config: await readRecord(target),
       modules,
       files,
       commands,
@@ -251,7 +255,7 @@ export async function createProject(
   return {
     destination,
     projectName: validated.name,
-    config: toConfigRecord(validated, praxisVersion()),
+    config: await readRecord(destination),
     modules: resolveModules(validated),
     files,
     commands: planned,

@@ -36,5 +36,8 @@
       },
       "scripts": { "build": "astro check && astro build" }
     }
+  ],
+  "rewrites": [
+    { "scope": "frontend", "path": ".astro/", "rule": "owned", "writtenBy": "astro dev, astro build and astro check (generated types, dev server state and log)" }
   ]
 }
