@@ -164,10 +164,8 @@ export async function runCreate(
       const label = STEP_LABELS[step.command === "git" ? "git" : "install"].done;
       reporter.stop(`${label} (${commandText(step)})`, since(stepStartedAt));
     },
-    commandFailed(step) {
-      if (!running || running.step !== step) return;
-      // Reported in the catch below, once it is known whether Ctrl-C caused it.
-    },
+    // A failed command is reported in the catch below, once it is known
+    // whether Ctrl-C caused it.
   };
   let destination: string;
   try {
