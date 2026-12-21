@@ -4,13 +4,111 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PraxisConfig, quickConfig, validateConfig } from "../../src/config/schema";
-import { generateProject, PostGenerateError } from "../../src/generator/generate";
+import { chmod, writeFile } from "node:fs/promises";
+import {
+  GenerateProgress,
+  generateProject,
+  MissingToolsError,
+  OUTPUT_TAIL_LINES,
+  PostGenerateError,
+  runCapturedCommand,
+} from "../../src/generator/generate";
 import { withStagingCleanup } from "../../src/generator/staging";
 
 const roots: string[] = [];
 
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true })));
+});
+
+/** Records progress events as "name:detail". */
+function recordProgress(events: string[]): GenerateProgress {
+  return {
+    composing: () => events.push("composing"),
+    composed: (destination) => events.push(`composed:${path.basename(destination)}`),
+    commandStarted: (step, remaining) => events.push(`started:${step.command}:${remaining.length}`),
+    commandOutput: (line) => events.push(`output:${line}`),
+    commandFinished: (step) => events.push(`finished:${step.command}`),
+    commandFailed: (step) => events.push(`failed:${step.command}`),
+  };
+}
+
+describe("generation progress and captured output", () => {
+  const unix = process.platform === "win32" ? it.skip : it;
+
+  unix("splits a captured command's output into clean lines", async () => {
+    const lines: string[] = [];
+    await runCapturedCommand("sh", ["-c", "printf 'one\\rtwo\\n\\033[31mred\\033[0m\\n\\n  \\nlast'; printf 'err\\n' >&2"], os.tmpdir(), (line) => lines.push(line));
+    expect(lines.sort()).toEqual(["err", "last", "one", "red", "two"]);
+    await expect(runCapturedCommand("sh", ["-c", "exit 3"], os.tmpdir(), () => undefined)).rejects.toThrow("sh exited with code 3");
+  });
+
+  unix("reports each step, and keeps the last lines of a failed install on the error", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "praxis-generate-"));
+    roots.push(root);
+    const bin = path.join(root, "bin");
+    await mkdir(bin);
+    await writeFile(path.join(bin, "npm"), '#!/bin/sh\ni=1; while [ $i -le 50 ]; do echo "line $i"; i=$((i+1)); done\necho "npm error boom" >&2\nexit 3\n');
+    await chmod(path.join(bin, "npm"), 0o755);
+    const previous = process.env.PATH;
+    process.env.PATH = `${bin}${path.delimiter}${previous ?? ""}`;
+    const events: string[] = [];
+    try {
+      const failure = await generateProject({ ...quickConfig("acme"), initializeGit: false }, {
+        cwd: root,
+        captureOutput: true,
+        progress: recordProgress(events),
+        findExecutable: (name) => path.join(bin, name),
+        readToolVersion: () => "10.9.2",
+      }).catch((error: unknown) => error as PostGenerateError);
+      expect(failure).toBeInstanceOf(PostGenerateError);
+      expect(failure.output).toHaveLength(OUTPUT_TAIL_LINES);
+      expect(failure.output).toContain("npm error boom");
+      expect(failure.output).toContain("line 50");
+      expect(failure.output).not.toContain("line 1");
+      expect(events.slice(0, 3)).toEqual(["composing", "composed:acme", "started:npm:1"]);
+      expect(events.filter((event) => event.startsWith("output:"))).toHaveLength(51);
+      expect(events.at(-1)).toBe("failed:npm");
+    } finally {
+      process.env.PATH = previous;
+    }
+  });
+
+  it("starts no step when a tool is missing", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "praxis-generate-"));
+    roots.push(root);
+    const events: string[] = [];
+    const failure = await generateProject(quickConfig("acme"), {
+      cwd: root,
+      progress: recordProgress(events),
+      findExecutable: (name) => (name === "git" ? "/usr/bin/git" : undefined),
+      readToolVersion: () => undefined,
+    }).catch((error: unknown) => error as MissingToolsError);
+    expect(failure).toBeInstanceOf(MissingToolsError);
+    expect(failure.skipFlags).toEqual(["--no-install"]);
+    expect(events).toEqual([]);
+    expect(await readdir(root)).toEqual([]);
+  });
+
+  it("reports every step of a successful run in order", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "praxis-generate-"));
+    roots.push(root);
+    const events: string[] = [];
+    await generateProject(quickConfig("acme"), {
+      cwd: root,
+      progress: recordProgress(events),
+      findExecutable: (name) => `/usr/bin/${name}`,
+      runCommand: async () => undefined,
+    });
+    expect(events).toEqual([
+      "composing",
+      "composed:acme",
+      "started:npm:2",
+      "finished:npm",
+      "started:git:1",
+      "finished:git",
+    ]);
+  });
 });
 
 describe("generateProject", () => {

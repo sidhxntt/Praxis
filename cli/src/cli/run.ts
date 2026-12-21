@@ -1,4 +1,4 @@
-import { CreateCommand, parseCommand, wantsJson } from "./command";
+import { commandSuggestion, CreateCommand, parseCommand, wantsJson } from "./command";
 import { formatHelp, formatNonInteractiveUsage } from "./help";
 import { isInteractiveTerminal, UsageError } from "./terminal";
 import { praxisVersion } from "../config/record";
@@ -6,6 +6,8 @@ import { errorDocument, describeError, ReportedError, writeJson } from "./output
 import { formatConfigSchema } from "./jsonSchema";
 import { optionsCatalog, QUESTIONS, RULES } from "./catalog";
 import { proposeConfig } from "./propose";
+import { validateConfig } from "../config/schema";
+import { configToCommand, wrapCommand } from "../workflow/summary";
 
 export interface RunContext {
   /** Whether prompts, the splash and ANSI output may be used. */
@@ -68,7 +70,10 @@ async function dispatch(
             ...proposal.explanations.map((item) => `  ${item.field} = ${JSON.stringify(item.value)}: ${item.why}`),
             ...(proposal.notes.length ? ["", "Notes:", ...proposal.notes.map((note) => `  - ${note}`)] : []),
             "",
-            "Configuration (save it as praxis.config.json, then run praxiflow --config praxis.config.json):",
+            "Create it:",
+            ...wrapCommand(configToCommand(validateConfig(proposal.config)), 78).map((line) => `  ${line}`),
+            "",
+            "Or save this configuration as praxis.config.json, then run praxiflow --config praxis.config.json:",
             JSON.stringify(proposal.config, null, 2),
           ].join("\n"),
         );
@@ -87,7 +92,9 @@ async function dispatch(
   const interactive = command.json ? false : dependencies.interactive ?? isInteractiveTerminal();
   if (!interactive) {
     if (command.mode === "custom") {
-      throw new UsageError(formatNonInteractiveUsage());
+      const typo = commandSuggestion(command.projectName);
+      const lead = typo ? `"${command.projectName}" is not a command. Did you mean "praxiflow ${typo}"?\n\n` : "";
+      throw new UsageError(`${lead}${formatNonInteractiveUsage()}`);
     }
     if ((command.mode === "quick" || command.mode === "flags") && !command.projectName) {
       const how = command.mode === "quick" ? "--quick" : "Answer flags";

@@ -1,6 +1,6 @@
 import { AnswerFlags, hasAnswers, parseAnswer } from "./answers";
 import { AnswerKey, QUESTIONS } from "./catalog";
-import { nearestValue } from "../config/suggest";
+import { editDistance, nearestValue } from "../config/suggest";
 import { UsageError } from "./terminal";
 
 /**
@@ -76,7 +76,7 @@ function chooseMode(state: ParseState, candidate: Exclude<CreateMode, "flags">):
 function answerOption(key: AnswerKey, names: string[], value: string): OptionSpec {
   const question = QUESTIONS.find((item) => item.key === key)!;
   const shown = question.values.map((item) => item.value);
-  const list = shown.length > 8 ? `${shown.slice(0, 6).join("|")}|... (praxiflow options)` : shown.join("|");
+  const list = shown.length > 8 ? `${shown.slice(0, 3).join("|")}|... (see praxiflow options)` : shown.join("|");
   return {
     names,
     value,
@@ -205,6 +205,36 @@ function findOption(name: string): OptionSpec | undefined {
 }
 
 const SUBCOMMANDS = ["schema", "mcp", "options", "propose"] as const;
+
+/** Every command name, for "did you mean" when a project name looks like a mistyped one. */
+export const COMMAND_NAMES = ["create", "help", ...SUBCOMMANDS, "add", "doctor", "diff", "client"] as const;
+
+/**
+ * The command a first argument was probably meant to be ("doctr" -> "doctor"),
+ * or undefined. Only a near miss of four letters or more counts, so common
+ * project names ("app", "api", "clients") are not flagged.
+ */
+export function commandSuggestion(argument: string | undefined): string | undefined {
+  if (!argument || argument.length < 4) return undefined;
+  const lowered = argument.toLowerCase();
+  if ((COMMAND_NAMES as readonly string[]).includes(argument)) return undefined;
+  let best: string | undefined;
+  let bestScore = Number.POSITIVE_INFINITY;
+  for (const name of COMMAND_NAMES) {
+    const score = editDistance(lowered, name);
+    if (score < bestScore) {
+      best = name;
+      bestScore = score;
+    }
+  }
+  if (!best) return undefined;
+  if (lowered === best) return best;
+  // One edit for short names; two for longer ones (propose, options).
+  const tolerance = best.length >= 6 ? 2 : 1;
+  // A plural or a longer word that starts with the command is a real name.
+  if (lowered.startsWith(best)) return undefined;
+  return bestScore <= tolerance ? best : undefined;
+}
 
 function requirement(option: OptionSpec, name: string): string {
   const what = option.value === "file" ? "a file path" : option.value === "dir" ? "a folder path" : "a value";

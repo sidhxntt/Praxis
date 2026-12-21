@@ -58,6 +58,24 @@ describe("runCli", () => {
     expect(create).not.toHaveBeenCalled();
   });
 
+  it("names the command a mistyped first argument was probably meant to be", async () => {
+    const create = vi.fn(async () => undefined);
+    await expect(runCli(["doctr"], { create, interactive: false }))
+      .rejects.toThrow(/^"doctr" is not a command\. Did you mean "praxiflow doctor"\?\n\nThe interactive builder needs a terminal/);
+    await expect(runCli(["my-app"], { create, interactive: false })).rejects.toThrow(/^The interactive builder needs a terminal/);
+  });
+
+  it("propose prints a create command that builds the proposal, before the configuration", async () => {
+    const write = vi.fn();
+    await runCli(["propose", "a booking site for my yoga studio"], { create: vi.fn(), write });
+    const text = String(write.mock.calls[0][0]);
+    expect(text).toContain("Create it:\n  npx praxiflow yoga-studio --type fullstack");
+    expect(text.indexOf("Create it:")).toBeLessThan(text.indexOf("Or save this configuration as praxis.config.json"));
+    for (const line of text.split("\n").filter((item) => item.startsWith("  npx") || item.startsWith("    --"))) {
+      expect(line.length).toBeLessThanOrEqual(80);
+    }
+  });
+
   it("requires a name for --quick without a terminal", async () => {
     const create = vi.fn(async () => undefined);
     await expect(runCli(["--quick"], { create, interactive: false }))
