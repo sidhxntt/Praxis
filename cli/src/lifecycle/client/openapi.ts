@@ -44,7 +44,11 @@ export async function generateClient(options: ClientOptions): Promise<ClientResu
   try {
     source = await readFile(input, "utf8");
   } catch (error) {
-    throw new OpenApiError(`Cannot read ${options.input}: ${(error as Error).message}`);
+    const code = (error as NodeJS.ErrnoException).code;
+    const reason = code === "ENOENT"
+      ? "no such file. Pass the path to an OpenAPI file, such as openapi/openapi.yaml in a Praxis backend"
+      : code === "EISDIR" ? "it is a folder; pass the OpenAPI file inside it" : (error as Error).message;
+    throw new OpenApiError(`Cannot read ${options.input}: ${reason}`);
   }
   const document = parseDocument(source, input);
   const display = path.relative(cwd, input) || path.basename(input);
