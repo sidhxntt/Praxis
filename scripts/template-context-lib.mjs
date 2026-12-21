@@ -169,9 +169,11 @@ export async function validateContextMap(map, repositoryRoot) {
   for (const [capability, bundle] of Object.entries(map.capabilityBundles ?? {})) {
     if (!map.bundles[bundle]) failures.push(`${capability} maps to unknown bundle ${bundle}`);
   }
-  const proSource = await readFile(path.join(repositoryRoot, "cli/src/config/pro.ts"), "utf8");
-  const capabilityBlock = proSource.match(/export const proCapabilities = \[([\s\S]*?)\] as const;/)?.[1] ?? "";
+  // The capability catalog moved from config/pro.ts to config/capabilities.ts in Praxis 2.0.
+  const capabilitySource = await readFile(path.join(repositoryRoot, "cli/src/config/capabilities.ts"), "utf8");
+  const capabilityBlock = capabilitySource.match(/export const CAPABILITIES = \[([\s\S]*?)\] as const;/)?.[1] ?? "";
   const capabilities = [...capabilityBlock.matchAll(/"([a-z0-9-]+)"/g)].map((match) => match[1]);
+  if (capabilities.length === 0) failures.push("cannot read the capability list (CAPABILITIES) from cli/src/config/capabilities.ts");
   for (const capability of capabilities) {
     if (!map.capabilityBundles?.[capability]) failures.push(`missing context coverage for Pro capability ${capability}`);
   }

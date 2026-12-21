@@ -4,10 +4,10 @@ import Ajv from "ajv";
 import { describe, expect, it } from "vitest";
 import { buildConfigSchema, formatConfigSchema } from "../../src/cli/jsonSchema";
 import { runCli } from "../../src/cli/run";
+import { REQUESTABLE_CAPABILITIES } from "../../src/config/capabilities";
 import { configSchemaUrl, toConfigRecord } from "../../src/config/record";
-import { resolveModules } from "../../src/config/resolver";
 import { quickConfig, validateConfig } from "../../src/config/schema";
-import { proCapabilities, resolveProCapabilities } from "../../src/config/pro";
+import { parseConfigV4 } from "../../src/config/v4";
 import packageJson from "../../package.json";
 
 const cliRoot = path.resolve(__dirname, "../..");
@@ -15,9 +15,10 @@ const cliRoot = path.resolve(__dirname, "../..");
 const ajv = new Ajv({ allErrors: true, strict: true, strictTypes: false, strictRequired: false, allowUnionTypes: true });
 const validateSchema = ajv.compile(buildConfigSchema());
 
+/** The schema's authority: the version 4 validator (the engine view adds what this build cannot compose yet). */
 function praxisAccepts(config: Record<string, unknown>): boolean {
   try {
-    resolveModules(validateConfig(config));
+    parseConfigV4(config);
     return true;
   } catch {
     return false;
@@ -28,7 +29,9 @@ function subsets<T>(items: readonly T[]): T[][] {
   return items.reduce<T[][]>((all, item) => [...all, ...all.map((set) => [...set, item])], [[]]);
 }
 
-describe("praxis.config.json JSON Schema", () => {
+type Raw = Record<string, unknown>;
+
+describe("praxis.config.json JSON Schema (schema version 4)", () => {
   it("the committed schema file is the generated schema", () => {
     const committed = readFileSync(path.join(cliRoot, "schema", "praxis.config.schema.json"), "utf8");
     expect(committed).toBe(formatConfigSchema());
@@ -51,38 +54,47 @@ describe("praxis.config.json JSON Schema", () => {
     expect(ajv.validateSchema(buildConfigSchema())).toBe(true);
   });
 
-  it("accepts the records Praxis writes, including their $schema key", () => {
-    const record = toConfigRecord(validateConfig(quickConfig("acme")), "1.5.0");
-    expect(record.$schema).toBe(configSchemaUrl("1.5.0"));
-    expect(validateSchema(record)).toBe(true);
-    // And Praxis reads its own record back.
-    expect(praxisAccepts(record)).toBe(true);
+  it("describes schema version 4, with a discriminated backend", () => {
+    const schema = buildConfigSchema() as { properties: Record<string, Raw> };
+    expect(schema.properties.schemaVersion).toMatchObject({ const: 4 });
+    expect(schema.properties).toHaveProperty("shape");
+    expect(schema.properties).not.toHaveProperty("projectType");
+    const branches = (schema.properties.backend as { anyOf: Array<{ properties: Record<string, Raw> }> }).anyOf;
+    expect(branches.map((branch) => branch.properties.architecture.const)).toEqual(["server", "serverless"]);
+    expect(branches[0].properties.stack).toMatchObject({ enum: ["express", "django", "gin"] });
+    expect(branches[1].properties.platform).toMatchObject({ enum: ["convex", "supabase"] });
   });
 
-  it("agrees with the validator on every Flow combination", () => {
+  it("accepts the records Praxis writes, including their $schema key", () => {
+    for (const config of [
+      quickConfig("acme"),
+      { schemaVersion: 3, name: "api", projectType: "pro-backend", pro: { stack: "go-gin", requestedCapabilities: ["kubernetes", "terraform"], resolvedCapabilities: ["kubernetes", "terraform", "autoscaling", "high-availability", "edge-protection", "database-resilience", "cloud-secrets"], cloud: "gcp" } },
+    ]) {
+      const record = toConfigRecord(validateConfig(config), "2.0.0");
+      expect(record.$schema).toBe(configSchemaUrl("2.0.0"));
+      expect(validateSchema(record), JSON.stringify(validateSchema.errors)).toBe(true);
+      // And Praxis reads its own record back.
+      expect(praxisAccepts(record)).toBe(true);
+    }
+  });
+
+  it("agrees with the validator on full-stack, frontend and Express combinations", () => {
     const disagreements: string[] = [];
     let checked = 0;
-    for (const projectType of ["fullstack", "frontend", "backend"]) {
+    for (const shape of ["fullstack", "frontend", "backend"]) {
       for (const language of ["typescript", "javascript"]) {
-        for (const framework of projectType === "backend" ? [undefined] : ["next", "vite", "vue", "astro", "angular"]) {
-          for (const ui of projectType === "backend" ? [undefined] : [{ mode: "starter" }, { mode: "template", style: "quanta" }]) {
-            for (const database of projectType === "frontend" ? [undefined] : ["postgres", "mongo", "none"]) {
-              for (const auth of projectType === "frontend" ? [undefined] : ["self-hosted", "clerk", "supabase", "none"]) {
-                for (const deployment of subsets(["vercel", "netlify", "railway", "render", "docker"])) {
-                  const config: Record<string, unknown> = {
-                    schemaVersion: 3,
-                    name: "app",
-                    projectType,
-                    language,
-                    deployment,
-                    packageManager: "pnpm",
-                  };
-                  if (framework) config.frontend = { framework, styling: "tailwind-shadcn", ui };
-                  if (database) config.backend = { framework: "express", database, auth, cache: "redis" };
+        for (const framework of shape === "backend" ? [undefined] : ["next", "vue", "angular"]) {
+          for (const ui of shape === "backend" ? [undefined] : [{ mode: "starter" }, { mode: "template", style: "quanta" }]) {
+            for (const auth of shape === "frontend" ? [undefined] : [
+              { provider: "none" }, { provider: "jwt", fineGrained: true }, { provider: "clerk", social: true }, { provider: "supabase" },
+            ]) {
+              for (const front of shape === "backend" ? [undefined] : subsets(["vercel", "netlify", "railway", "docker"])) {
+                for (const back of shape === "frontend" ? [undefined] : [[], ["render"], ["netlify"], ["docker", "railway"]]) {
+                  const config: Raw = { schemaVersion: 4, name: "app", shape, packageManager: "pnpm" };
+                  if (framework) config.frontend = { framework, language, ui, deployment: front };
+                  if (auth) config.backend = { architecture: "server", stack: "express", auth, deployment: back };
                   checked += 1;
-                  if (praxisAccepts(config) !== validateSchema(config)) {
-                    disagreements.push(JSON.stringify(config));
-                  }
+                  if (praxisAccepts(config) !== validateSchema(config)) disagreements.push(JSON.stringify(config));
                 }
               }
             }
@@ -90,50 +102,63 @@ describe("praxis.config.json JSON Schema", () => {
         }
       }
     }
-    expect(checked).toBeGreaterThan(4000);
+    expect(checked).toBeGreaterThan(2000);
     expect(disagreements.slice(0, 5)).toEqual([]);
   });
 
-  it("agrees with the validator on Pro configurations", () => {
-    const samples: Array<Record<string, unknown>> = [];
-    for (const stack of ["python-django", "go-gin"]) {
-      for (const capability of [...proCapabilities, undefined]) {
-        const requested = capability ? [capability] : [];
-        const resolved = resolveProCapabilities(requested as never);
-        for (const cloud of [undefined, "aws"]) {
+  it("agrees with the validator on server and serverless backends and their capabilities", () => {
+    const samples: Raw[] = [];
+    for (const stack of ["django", "gin"]) {
+      for (const capability of [...REQUESTABLE_CAPABILITIES, "jwt-auth", "kubernetes", undefined]) {
+        for (const terraform of [null, "aws"]) {
+          for (const kubernetes of [false, true]) {
+            samples.push({
+              schemaVersion: 4,
+              name: "api",
+              shape: "backend",
+              backend: {
+                architecture: "server",
+                stack,
+                auth: { provider: "jwt" },
+                capabilities: { requested: capability ? [capability] : [] },
+                infrastructure: { kubernetes, terraform },
+              },
+            });
+          }
+        }
+      }
+      // A Django or Gin backend on its own has no package manager.
+      samples.push({ schemaVersion: 4, name: "api", shape: "backend", backend: { architecture: "server", stack, auth: { provider: "none" } }, packageManager: "npm" });
+    }
+    for (const platform of ["convex", "supabase"]) {
+      for (const capability of [...REQUESTABLE_CAPABILITIES, undefined]) {
+        for (const environments of [["dev", "prod"], ["dev"], ["dev", "prod", "preview"]]) {
           samples.push({
-            schemaVersion: 3,
-            name: "api",
-            projectType: "pro-backend",
-            pro: { stack, requestedCapabilities: requested, resolvedCapabilities: resolved, ...(cloud ? { cloud } : {}) },
+            schemaVersion: 4,
+            name: "notes",
+            shape: "backend",
+            backend: { architecture: "serverless", platform, auth: { provider: "platform" }, capabilities: { requested: capability ? [capability] : [] }, environments },
+            packageManager: "npm",
           });
         }
       }
+      samples.push({ schemaVersion: 4, name: "notes", shape: "backend", backend: { architecture: "serverless", platform, auth: { provider: "jwt" } }, packageManager: "npm" });
+      samples.push({ schemaVersion: 4, name: "notes", shape: "backend", backend: { architecture: "serverless", platform, auth: { provider: "clerk" } } });
     }
     const disagreements = samples.filter((config) => praxisAccepts(config) !== validateSchema(config));
-    expect(disagreements).toEqual([]);
+    expect(disagreements.slice(0, 3)).toEqual([]);
     expect(samples.some((config) => praxisAccepts(config))).toBe(true);
     expect(samples.some((config) => !praxisAccepts(config))).toBe(true);
   });
 
-  it("offers Netlify as a deployment target for projects with a frontend only", () => {
-    const schema = buildConfigSchema() as { properties: { deployment: { items: { enum: string[] } } } };
-    expect(schema.properties.deployment.items.enum).toEqual(["vercel", "netlify", "railway", "render", "docker"]);
-    const frontend = { schemaVersion: 3, name: "app", projectType: "frontend", language: "typescript", frontend: { framework: "astro", styling: "tailwind-shadcn" }, packageManager: "npm" };
-    const backend = { schemaVersion: 3, name: "app", projectType: "backend", language: "typescript", backend: { framework: "express", database: "none", auth: "none", cache: "none" }, packageManager: "npm" };
-    for (const deployment of [["netlify"], ["docker", "netlify"], ["vercel", "netlify"]]) {
-      expect(validateSchema({ ...frontend, deployment }), deployment.join()).toBe(true);
-      expect(praxisAccepts({ ...frontend, deployment }), deployment.join()).toBe(true);
-      expect(validateSchema({ ...backend, deployment }), deployment.join()).toBe(false);
-      expect(praxisAccepts({ ...backend, deployment }), deployment.join()).toBe(false);
-    }
-  });
-
   it.each([
-    [{ schemaVersion: 3, name: "app", projectType: "frontend", language: "typescript", frontend: { framework: "svelte", styling: "tailwind-shadcn" }, deployment: [], packageManager: "npm" }],
-    [{ schemaVersion: 3, name: "app", projectType: "backend", language: "typescript", backend: { framework: "express", database: "postgres", auth: "none", cache: "none" }, deployment: [], packageManager: "npm", surprise: true }],
-    [{ schemaVersion: 3, name: "My App", projectType: "backend", language: "typescript", backend: { framework: "express", database: "postgres", auth: "none", cache: "none" }, deployment: [], packageManager: "npm" }],
-    [{ schemaVersion: 3, name: "app", projectType: "pro-backend", language: "typescript", pro: { stack: "go-gin", requestedCapabilities: [], resolvedCapabilities: [] } }],
+    [{ schemaVersion: 4, name: "app", shape: "frontend", frontend: { framework: "svelte" }, packageManager: "npm" }],
+    [{ schemaVersion: 4, name: "app", shape: "backend", backend: { architecture: "server", stack: "express", auth: { provider: "none" } }, packageManager: "npm", surprise: true }],
+    [{ schemaVersion: 4, name: "My App", shape: "backend", backend: { architecture: "server", stack: "express", auth: { provider: "none" } }, packageManager: "npm" }],
+    [{ schemaVersion: 4, name: "app", shape: "backend", backend: { architecture: "server", stack: "express", database: "mongo", auth: { provider: "none" } }, packageManager: "npm" }],
+    [{ schemaVersion: 4, name: "app", shape: "backend", backend: { architecture: "server", stack: "rust", auth: { provider: "none" } }, packageManager: "npm" }],
+    [{ schemaVersion: 4, name: "app", shape: "backend", backend: { architecture: "lambda" }, packageManager: "npm" }],
+    [{ schemaVersion: 3, name: "app", shape: "backend", backend: { architecture: "server", stack: "gin", auth: { provider: "none" } } }],
   ])("rejects what the validator rejects: %j", (config) => {
     expect(praxisAccepts(config)).toBe(false);
     expect(validateSchema(config)).toBe(false);
@@ -141,8 +166,10 @@ describe("praxis.config.json JSON Schema", () => {
 
   it("accepts partial team presets that use extends", () => {
     expect(validateSchema({ extends: "../team.json", name: "orders" })).toBe(true);
-    expect(validateSchema({ extends: ["./base.json", "./go.json"], pro: { stack: "go-gin" } })).toBe(true);
+    expect(validateSchema({ extends: ["./base.json", "./go.json"], backend: { stack: "gin" } })).toBe(true);
+    expect(validateSchema({ extends: "./base.json", backend: { capabilities: { requested: ["sentry"] } } })).toBe(true);
     // Without extends, a partial file is incomplete.
     expect(validateSchema({ name: "orders" })).toBe(false);
+    expect(validateSchema({ name: "orders", shape: "backend", backend: { stack: "gin" } })).toBe(false);
   });
 });
