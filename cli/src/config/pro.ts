@@ -1,42 +1,35 @@
+/**
+ * Deprecated: the capability catalog moved to config/capabilities.ts in
+ * Praxis 2.0. These names stay for one release so code written against 1.x
+ * keeps compiling; new code imports from "./capabilities".
+ *
+ * ProStack and ProConfig still describe the 1.x "pro-backend" record, which
+ * Praxis reads (and normalises to schema version 4) and which the transition
+ * engine view uses for Django and Gin.
+ */
+import {
+  CAPABILITIES,
+  CAPABILITY_IMPLICATIONS,
+  Capability,
+  CLOUD_PROVIDERS,
+  CloudProvider,
+  isCapability,
+  RECOMMENDED_CAPABILITIES,
+  resolveCapabilities,
+} from "./capabilities";
+
+export type { CloudProvider } from "./capabilities";
+
+/** 1.x Pro stack names; schema version 4 calls them "django" and "gin". */
 export const proStacks = ["python-django", "go-gin"] as const;
 export type ProStack = (typeof proStacks)[number];
 
-export const cloudProviders = ["aws", "azure", "gcp"] as const;
-export type CloudProvider = (typeof cloudProviders)[number];
-
-export const proCapabilities = [
-  "jwt-auth",
-  "social-auth",
-  "fine-grained-auth",
-  "redis-cache",
-  "background-jobs",
-  "scheduled-jobs",
-  "email-tasks",
-  "object-storage",
-  "search",
-  "realtime",
-  "kafka",
-  "feature-flags",
-  "seed-data",
-  "sentry",
-  "prometheus",
-  "opentelemetry",
-  "elk",
-  "synthetic-monitoring",
-  "load-testing",
-  "compliance-audit",
-  "nginx",
-  "kubernetes",
-  "terraform",
-  "autoscaling",
-  "high-availability",
-  "edge-protection",
-  "database-resilience",
-  "disaster-recovery",
-  "cloud-secrets",
-] as const;
-
-export type ProCapability = (typeof proCapabilities)[number];
+/** @deprecated Use CLOUD_PROVIDERS from ./capabilities. */
+export const cloudProviders = CLOUD_PROVIDERS;
+/** @deprecated Use CAPABILITIES from ./capabilities. */
+export const proCapabilities = CAPABILITIES;
+/** @deprecated Use Capability from ./capabilities. */
+export type ProCapability = Capability;
 
 export interface ProConfig {
   stack: ProStack;
@@ -45,65 +38,18 @@ export interface ProConfig {
   cloud?: CloudProvider;
 }
 
-/**
- * Capabilities pre-ticked in the interactive builder. The Kubernetes reliability entries are
- * offered, and pre-ticked, only after Kubernetes is chosen, so accepting the defaults never
- * selects a capability that would write nothing.
- */
-export const recommendedProCapabilities: ProCapability[] = [
-  "redis-cache",
-  "background-jobs",
-  "sentry",
-  "prometheus",
-  "opentelemetry",
-  "nginx",
-  "autoscaling",
-  "high-availability",
-  "cloud-secrets",
-];
+/** @deprecated Use RECOMMENDED_CAPABILITIES from ./capabilities. */
+export const recommendedProCapabilities: ProCapability[] = [...RECOMMENDED_CAPABILITIES];
 
-/**
- * Every capability must change the generated project. Capabilities realised in the Kubernetes
- * manifests imply Kubernetes; capabilities realised as managed cloud infrastructure imply
- * Terraform. Terraform provisions the cluster and ships the edge and database baseline.
- */
-export const PRO_CAPABILITY_IMPLICATIONS: Readonly<Partial<Record<ProCapability, readonly ProCapability[]>>> = {
-  autoscaling: ["kubernetes"],
-  "high-availability": ["kubernetes"],
-  "cloud-secrets": ["kubernetes"],
-  "edge-protection": ["terraform"],
-  "database-resilience": ["terraform"],
-  "disaster-recovery": ["terraform"],
-  "fine-grained-auth": ["jwt-auth"],
-  "background-jobs": ["redis-cache"],
-  "scheduled-jobs": ["background-jobs"],
-  "email-tasks": ["background-jobs"],
-  realtime: ["redis-cache"],
-  "synthetic-monitoring": ["prometheus"],
-  terraform: [
-    "kubernetes",
-    "autoscaling",
-    "high-availability",
-    "edge-protection",
-    "database-resilience",
-    "cloud-secrets",
-  ],
-};
+/** @deprecated Use CAPABILITY_IMPLICATIONS from ./capabilities. */
+export const PRO_CAPABILITY_IMPLICATIONS = CAPABILITY_IMPLICATIONS;
 
+/** @deprecated Use isCapability from ./capabilities. */
 export function isProCapability(value: unknown): value is ProCapability {
-  return proCapabilities.includes(value as ProCapability);
+  return isCapability(value);
 }
 
-export function resolveProCapabilities(
-  capabilities: ProCapability[],
-): ProCapability[] {
-  const resolved = new Set<ProCapability>();
-  const add = (capability: ProCapability): void => {
-    if (resolved.has(capability)) return;
-    // Mark before recursing: implications can be mutual (terraform and edge-protection).
-    resolved.add(capability);
-    for (const implied of PRO_CAPABILITY_IMPLICATIONS[capability] ?? []) add(implied);
-  };
-  for (const capability of capabilities) add(capability);
-  return proCapabilities.filter((capability) => resolved.has(capability));
+/** @deprecated Use resolveCapabilities from ./capabilities. */
+export function resolveProCapabilities(capabilities: ProCapability[]): ProCapability[] {
+  return resolveCapabilities(capabilities);
 }
