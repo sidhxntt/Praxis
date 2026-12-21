@@ -66,5 +66,18 @@ export type {
 } from "./enforcement";
 export { explain, EXPLAIN_SCHEMA_VERSION } from "./explain";
 export type { Explanation } from "./explain";
+export {
+  CHECK_RULES,
+  checkAnchors,
+  checkConvexAuthMarkers,
+  checkEnvOutsideConfig,
+  checkModules,
+  checkOutsideLayers,
+  checkSupabaseRls,
+  checkSupabaseServiceRole,
+  checkSupabaseVerifyJwt,
+  compareFindings,
+  runArchitectureChecks,
+} from "./checks";
 export { featureForPath, layerForPath } from "./model";
 export { globSource, globToRegExp, matchesAnyGlob, matchesGlob, normalizePath } from "./glob";
