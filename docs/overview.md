@@ -52,7 +52,7 @@ Each selected module has a `manifest.json`. Its selectors determine which overla
 
 Only after the source tree exists does Praxis contact external systems: it runs the selected package manager to install dependencies and runs `git init` in the new project, unless `--no-install` or `--no-git` is given (or, for Git, the destination is already inside a repository). Before composing, it checks that those tools are installed, so a missing tool writes nothing; if an install or `git init` fails afterwards, the project is kept and the CLI prints the command to finish. Those steps are separate from template selection; neither Git nor a remote template branch supplies the generated files.
 
-After day one, `praxiflow add`, `doctor`, `diff` and `client` work inside a generated project; see [After day one](extending-generated-projects.md#after-day-one-add-doctor-diff-and-client).
+After day one, `praxiflow add`, `doctor` (and `doctor --fix`, the migration path for projects from older releases), `diff` and `client` work inside a generated project; see [After day one](extending-generated-projects.md#after-day-one-add-doctor-diff-and-client). Before one exists, `praxiflow options`, `propose` and `schema` describe the choices, and `praxiflow mcp` with the Claude Code plugin in `plugin/` lets an agent propose, preview and create a project.
 
 ## What Praxis generates
 

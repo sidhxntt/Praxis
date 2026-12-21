@@ -40,7 +40,8 @@ The boundary matters: Core explains **how Praxis decides and writes**; Templates
 | Backends | Express with TypeScript or JavaScript | Django/DRF or Go/Gin |
 | Selection | Framework, database, auth, cache, deployment, UI | Stack plus requested/resolved operational capabilities |
 | Local topology | Docker when selected | Docker Compose always supplies the local production shape |
-| Cluster/cloud | Standard deployment modules | Kubernetes and AWS/Azure/GCP Terraform when selected, or when a capability needs them: autoscaling, high availability and cloud secrets add Kubernetes; edge protection, database resilience and disaster recovery add Terraform |
+| Deployment and cluster/cloud | Vercel, Netlify, Railway, Render and Docker files, installing from the lockfile | Kubernetes and AWS/Azure/GCP Terraform when selected, or when a capability needs them: autoscaling, high availability and cloud secrets add Kubernetes; edge protection, database resilience and disaster recovery add Terraform |
+| After generation | `praxiflow add`, `doctor`, `doctor --fix`, `diff`, `client`; MCP server and Claude Code plugin | The same, with capabilities as modules |
 | Architecture guide | [Standard projects](standard-projects.md) | [Praxis Pro](praxis-pro.md) |
 | Licence and price | MIT, free | MIT, free ("Pro" means production, not a paid tier) |
 
