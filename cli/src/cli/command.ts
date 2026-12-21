@@ -2,6 +2,7 @@ import { AnswerFlags, hasAnswers, parseAnswer } from "./answers";
 import { AnswerKey, QUESTIONS } from "./catalog";
 import { editDistance, nearestValue } from "../config/suggest";
 import { UsageError } from "./terminal";
+import { parseVerifyArgs, VerifyCommand } from "../verify/cliSpec";
 
 /**
  * quick: recommended defaults. custom: the interactive builder. config: a
@@ -29,13 +30,23 @@ export interface CreateCommand {
   dryRun?: boolean;
 }
 
+/** The JSON Schemas praxiflow schema prints: --output <name>; config without it. */
+export const SCHEMA_OUTPUTS = ["config", "verify"] as const;
+export type SchemaOutput = (typeof SCHEMA_OUTPUTS)[number];
+
+/** Shells praxiflow completion writes a script for. */
+export const COMPLETION_SHELLS = ["bash", "zsh", "fish"] as const;
+export type CompletionShell = (typeof COMPLETION_SHELLS)[number];
+
 export type ParsedCommand =
   | { kind: "help" }
   | { kind: "version" }
-  | { kind: "schema" }
+  | { kind: "schema"; output?: Exclude<SchemaOutput, "config"> }
   | { kind: "mcp" }
   | { kind: "options"; json: boolean }
   | { kind: "propose"; description: string; name?: string; json: boolean }
+  | { kind: "completion"; shell?: CompletionShell; help: boolean }
+  | VerifyCommand
   | CreateCommand;
 
 /**
@@ -206,8 +217,35 @@ function findOption(name: string): OptionSpec | undefined {
 
 const SUBCOMMANDS = ["schema", "mcp", "options", "propose"] as const;
 
+/** The options each of SUBCOMMANDS accepts (parseSubcommand and parseSchemaArgs enforce them). */
+export const SUBCOMMAND_FLAGS: Readonly<Record<(typeof SUBCOMMANDS)[number], readonly string[]>> = {
+  schema: ["--output", "--json"],
+  mcp: [],
+  options: ["--json"],
+  propose: ["--name", "--json"],
+};
+
 /** Every command name, for "did you mean" when a project name looks like a mistyped one. */
-export const COMMAND_NAMES = ["create", "help", ...SUBCOMMANDS, "add", "doctor", "diff", "client"] as const;
+export const COMMAND_NAMES = [
+  "create", "help", ...SUBCOMMANDS, "add", "doctor", "diff", "client", "verify", "completion",
+] as const;
+export type CommandName = (typeof COMMAND_NAMES)[number];
+
+/** One line per command, for shell completion. */
+export const COMMAND_SUMMARIES: Readonly<Record<CommandName, string>> = {
+  create: "Create a project (same as praxiflow <name>)",
+  help: "Show help",
+  schema: "Print a JSON Schema (praxis.config.json, or --output verify)",
+  mcp: "Start the MCP server on stdio, for AI agents",
+  options: "List every builder question, value and rule",
+  propose: "Propose a configuration for a description",
+  add: "Add a module to the project",
+  doctor: "Check the project against praxis.config.json",
+  diff: "Show changes since generation",
+  client: "Generate a typed TypeScript API client",
+  verify: "Check the project: static checks, tests and runtime",
+  completion: "Print a shell completion script (bash, zsh or fish)",
+};
 
 /**
  * The command a first argument was probably meant to be ("doctr" -> "doctor"),
@@ -247,6 +285,12 @@ export function wantsJson(args: readonly string[]): boolean {
 }
 
 export function parseCommand(args: string[]): ParsedCommand {
+  // Commands with options of their own.
+  if (args[0] === "verify") return parseVerifyArgs(args.slice(1));
+  if (args[0] === "completion") return parseCompletionArgs(args.slice(1));
+  if (args[0] === "schema" && args.slice(1).some((arg) => arg === "--output" || arg.startsWith("--output="))) {
+    return parseSchemaArgs(args.slice(1));
+  }
   const subcommand = (SUBCOMMANDS as readonly string[]).includes(args[0])
     ? (args[0] as (typeof SUBCOMMANDS)[number])
     : undefined;
@@ -386,4 +430,51 @@ function parseSubcommand(
 
 function isHelpFlag(argument: string): boolean {
   return argument === "-h" || argument === "--help";
+}
+
+export const COMPLETION_USAGE = "praxiflow completion <bash|zsh|fish>";
+
+function parseCompletionArgs(args: readonly string[]): ParsedCommand {
+  if (args.some(isHelpFlag)) return { kind: "completion", help: true };
+  const option = args.find((arg) => arg.startsWith("-"));
+  if (option) throw new UsageError(`Unknown option "${option}" for praxiflow completion. Usage: ${COMPLETION_USAGE}`);
+  if (args.length !== 1) {
+    throw new UsageError(`praxiflow completion needs one shell: bash, zsh or fish. Usage: ${COMPLETION_USAGE}`);
+  }
+  const shell = args[0];
+  if (!(COMPLETION_SHELLS as readonly string[]).includes(shell)) {
+    const nearest = nearestValue(shell, COMPLETION_SHELLS);
+    throw new UsageError(
+      `"${shell}" is not a supported shell.${nearest ? ` Did you mean "${nearest}"?` : ""} Usage: ${COMPLETION_USAGE}`,
+    );
+  }
+  return { kind: "completion", shell: shell as CompletionShell, help: false };
+}
+
+function parseSchemaArgs(args: readonly string[]): ParsedCommand {
+  let output: SchemaOutput | undefined;
+  for (let index = 0; index < args.length; index += 1) {
+    const argument = args[index];
+    if (isHelpFlag(argument)) return { kind: "help" };
+    // The schema is JSON already, so --json is accepted and changes nothing.
+    if (argument === "--json") continue;
+    let value: string | undefined;
+    if (argument.startsWith("--output=")) value = argument.slice("--output=".length);
+    else if (argument === "--output") {
+      value = args[index + 1];
+      if (value === undefined || value.startsWith("-")) throw new UsageError(`--output requires a value: ${SCHEMA_OUTPUTS.join(", ")}`);
+      index += 1;
+    } else {
+      throw new UsageError(`praxiflow schema takes only --output <${SCHEMA_OUTPUTS.join("|")}>. Run "praxiflow help" for usage.`);
+    }
+    if (output !== undefined) throw new UsageError("Pass --output once.");
+    if (!(SCHEMA_OUTPUTS as readonly string[]).includes(value)) {
+      const nearest = nearestValue(value, SCHEMA_OUTPUTS);
+      throw new UsageError(
+        `praxiflow schema has no output "${value}".${nearest ? ` Did you mean "${nearest}"?` : ""} Choose one of: ${SCHEMA_OUTPUTS.join(", ")}.`,
+      );
+    }
+    output = value as SchemaOutput;
+  }
+  return output === undefined || output === "config" ? { kind: "schema" } : { kind: "schema", output };
 }

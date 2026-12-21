@@ -2,7 +2,8 @@ import { commandSuggestion, CreateCommand, parseCommand, wantsJson } from "./com
 import { formatHelp, formatNonInteractiveUsage } from "./help";
 import { isInteractiveTerminal, UsageError } from "./terminal";
 import { praxisVersion } from "../config/record";
-import { errorDocument, describeError, ReportedError, writeJson } from "./output";
+import { errorDocument, ReportedError, writeJson } from "./output";
+import { exitCodeFor } from "./exitCodes";
 import { formatConfigSchema } from "./jsonSchema";
 import { optionsCatalog, QUESTIONS, RULES } from "./catalog";
 import { proposeConfig } from "./propose";
@@ -33,7 +34,7 @@ export async function runCli(args: string[], dependencies: CliDependencies): Pro
     if (!json || error instanceof ReportedError) throw error;
     // With --json every failure, including a bad flag, is one JSON document.
     writeJson(errorDocument(error), write);
-    throw new ReportedError(describeError(error).exitCode);
+    throw new ReportedError(exitCodeFor(error));
   }
 }
 
@@ -51,8 +52,24 @@ async function dispatch(
       write((dependencies.version ?? praxisVersion)());
       return;
     case "schema":
-      write(formatConfigSchema().trimEnd());
+      write(
+        command.output === "verify"
+          ? (await import("../verify/schema")).formatVerifySchema().trimEnd()
+          : formatConfigSchema().trimEnd(),
+      );
       return;
+    case "verify": {
+      const { runVerifyCommand } = await import("../verify/command");
+      const code = await runVerifyCommand(command, { write, praxisVersion: (dependencies.version ?? praxisVersion)() });
+      // The report is printed; the entry point only sets the exit code (1: problems found).
+      if (code !== 0) throw new ReportedError(code);
+      return;
+    }
+    case "completion": {
+      const { completionScript, formatCompletionHelp } = await import("./completion");
+      write(command.help || !command.shell ? formatCompletionHelp() : completionScript(command.shell).trimEnd());
+      return;
+    }
     case "options":
       if (command.json) writeJson(optionsCatalog(), write);
       else write(formatOptionsText());
