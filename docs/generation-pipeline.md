@@ -41,20 +41,22 @@ The answer flags (`--type`, `--language`, `--framework`, `--styling`, `--ui`, `-
 
 With `--json`, stdout carries exactly one JSON document: the result, or `{"ok": false, "error": {...}}` with a stable code (`usage`, `invalid_value`, `invalid_config`, `destination_exists`, `missing_tools`, `setup_failed`, `cancelled`, `error`) and, for an unsupported value, the value, the suggestion and the valid values. Child install and Git output is sent to stderr.
 
-The interactive builder needs a terminal on stdin and stdout (and no `CI` or `TERM=dumb`). Without one, the CLI prints the non-interactive usage and exits with code 2 instead of failing inside the prompt library. `--quick` with a name, answer flags with a name, and `--config` run without a terminal and print plain lines with no splash, spinner or ANSI codes; `--config` and answer flags are plain even at a terminal, and `--json` never prompts.
+The interactive builder needs a terminal on stdin and stdout (and no `CI` or `TERM=dumb`). Without one, the CLI prints the non-interactive usage and exits with code 2 instead of failing inside the prompt library. `--quick` with a name, answer flags with a name, and `--config` run without a terminal and print plain lines with no splash, spinner or ANSI codes; `--config` and answer flags are plain even at a terminal, and `--json` never prompts. Plain output still names each step with its duration (`Generated 28 files in site (0.3s)`), and the tools' own output passes through unchanged, so CI logs keep it.
+
+A first argument that is a near miss of a command (`praxiflow doctr`) is still taken as a project name, but the run says which command it probably meant: as a warning before the builder's questions, or ahead of the non-interactive usage. Only names of four letters or more one edit away (two for `options` and `propose`) count, so names such as `app`, `api` or `clients` are not flagged. Unknown options and unsupported values name the nearest valid one, including a value only one valid value starts with (`--type front` suggests `frontend`, `--capabilities redis` suggests `redis-cache`).
 
 Authoritative code: [`cli/src/cli/command.ts`](../cli/src/cli/command.ts).
 
 ## 2. Configuration acquisition
 
-- **Custom:** `runCreate` asks project type, language/framework, UI mode, backend choices, deployment targets, package manager, installation, and Git questions in dependency order. The project name and the destination folder are checked at the first prompt. Rules that depend on later answers (npm, Kubernetes, Terraform) are checked as soon as those answers are known, and only the name is asked again, with a suggested slug. Inside an existing Git repository the Git question is skipped.
+- **Custom:** `runCreate` asks project type, language/framework, UI mode, backend choices, deployment targets, package manager, installation, and Git questions in dependency order. The project name and the destination folder are checked at the first prompt. Rules that depend on later answers (npm, Kubernetes, Terraform) are checked as soon as those answers are known, and only the name is asked again, with a suggested slug. Inside an existing Git repository the Git question is skipped. Options carry a short hint (what each project type, framework or provider is; "not installed" for a package manager, `pdm` or `go` missing from `PATH`), the multiple-choice questions say that space selects and enter confirms, and the install question names the command it runs. After the last question the builder shows the plan (project, frontend, backend, deploy targets, package manager, folder, the commands it will run) and asks "Create this project?"; answering no prints "Nothing was written." and exits with code 130.
 - **Quick:** `quickConfig` produces recommended fullstack defaults (Next.js, Express, PostgreSQL, self-hosted auth) without introducing an unexpected cache or any deployment target.
 - **Answer flags:** `applyAnswers` lays the flags over the builder's defaults for the chosen project type (self-hosted auth only with a database; for Pro, Django with the capabilities the builder pre-ticks). With `--quick` the flags override the quick defaults; with `--config` they override the file.
 - **Config:** `readConfigFile` parses JSON and follows `extends` (team presets): the named files are read first and the file is laid over them, objects merging key by key and other values replaced, with cycles and missing files reported by name. A preset may leave out `schemaVersion` and Pro's `resolvedCapabilities`, which are then filled in. An optional command-line project name overrides the file name, and is required when the file sets none. `installDependencies` and `initializeGit` in older files are ignored with a notice: they are per-run choices, set by `--no-install` and `--no-git`. When the file's `praxisVersion` differs from the running CLI, a notice names `npx praxiflow@<version>` for an identical result. A `modules` list is provenance only: modules are always resolved again, and a notice says which modules were added or dropped when the recorded list differs.
 
 Before any question, the run stops if the current folder already contains `praxis.config.json` and no `--out` was given, since the new project would be nested inside it. `--out <dir>` writes to a folder that must not exist yet; that is how a committed configuration is regenerated into a new folder.
 
-Angular is TypeScript-only. If selected after JavaScript, the workflow makes the constraint explicit and lets the user switch language or reselect a framework; the loop ends as soon as a framework is kept. A deployment or capability multiselect may be submitted empty. Cancelling a question (Ctrl-C or Escape) prints one "Operation cancelled" line and exits with code 130, with nothing written. These paths are tested under a real pseudo-terminal in `cli/tests/workflow/prompts.pty.test.ts`.
+Angular is TypeScript-only. If selected after JavaScript, the workflow makes the constraint explicit and lets the user switch language or reselect a framework; the loop ends as soon as a framework is kept. A deployment or capability multiselect may be submitted empty. Cancelling a question (Ctrl-C or Escape) prints one "Operation cancelled" line and exits with code 130, with nothing written. These paths, the plan and its confirmation, a failed install and Ctrl-C during an install are tested under a real pseudo-terminal in `cli/tests/workflow/prompts.pty.test.ts`.
 
 ## 3. Validation
 
@@ -115,22 +117,30 @@ The same manifests serve existing projects: `planProject` lists what each select
 
 Dependency installation and Git initialization occur after composition. Standard projects use the selected JavaScript package manager. Pro projects use PDM for Django (`pdm install`, which writes `pdm.lock`) or Go modules for Gin (`go mod tidy`, which writes `go.sum`); the Pro Dockerfiles install only from those lockfiles and stop without them. Pro projects also get `.checkov.yaml` (written with the agent files, inside the staging folder) for the generated CI's Checkov step. Before composing, the generator checks that each tool it will run (the package manager, `pdm`, `go`, `git`) is on `PATH`; if one is missing nothing is written, and the error says where to get it and which flag skips the step. It also reads the package manager's `--version` when the tool is on `PATH` (with `--no-install` too) and pins that release in `package.json`, unless `praxis.config.json` already records one; without a usable version it pins the default kept in `cli/src/composer/packageManagers.ts`. If an install or `git init` fails, the composed project is kept and the error prints the command that failed and the commands to finish, for example `cd my-app && pdm install && git init`. When the destination is inside an existing Git repository, `git init` is skipped with a notice so no nested repository is created.
 
+### What the terminal shows
+
+`runCreate` reports each step through `GenerateOptions.progress`: composing (which starts only after the tool checks pass, so a missing tool is reported before any spinner), then each command. At a terminal every step has its own spinner, which shows the time spent after a second and the latest line the tool printed, cut to the terminal width; it ends as `◇  Installed dependencies (npm install)  18.2s` or `■  npm install failed  after 3.1s`. There the install and `git init` output is captured (`captureOutput`) rather than drawn over the spinner, with stdin closed and Corepack's download prompt off; the last 40 lines are kept on the `PostGenerateError`, and the last 15 are shown when the command fails. Plain output, `--json` (stderr) and the MCP server keep the tools' output as before.
+
+After the last step the run ends with `<name> is ready (<time>)`, then, below the frame so that they copy without border characters, the next steps (the same commands as `--json`'s `nextSteps`, plus `docker run` lines for the PostgreSQL, MongoDB, Redis or Memcached the backend needs, taken from the README), where to read more, and, after the interactive builder, the same project as answer flags, wrapped into shell lines with `\`. Ctrl-C during an install or `git init` keeps the project and prints the command that finishes it, with exit code 130.
+
 ## Failure table
 
 | Failure | Result |
 | --- | --- |
 | Invalid arguments/config | No destination or staging directory |
 | Interactive builder without a terminal | Non-interactive usage printed; exit code 2 |
-| Required tool missing from `PATH` | Nothing composed; the error names the tool and the skip flag |
+| Required tool missing from `PATH` | Nothing composed; the error names the tool and the skip flag, and repeats the command line with that flag |
 | Run inside a generated project without `--out` | Rejected before any question |
 | Ctrl-C at a question | One "Operation cancelled" line; exit code 130; nothing written |
+| "No" at "Create this project?" | "Nothing was written."; exit code 130 |
+| Ctrl-C during install or `git init` | Composed destination kept; the step is marked stopped and the command to finish is printed; exit code 130 |
 | Ctrl-C during composition | Staging removed; destination absent; exit code 130 (the interactive spinner leaves the terminal in normal mode so the signal reaches the cleanup) |
 | Missing/invalid manifest | Staging removed; destination absent |
 | Overlay escapes module/output root | Staging removed; destination absent |
 | Patch anchor missing/ambiguous | Staging removed; destination absent |
 | Package or environment conflict, unparsable `package.json` | Staging removed; destination absent |
 | Existing destination | Rejected without modification |
-| Dependency installation fails | Composed destination kept; error names the command and how to finish |
+| Dependency installation fails | Composed destination kept; error names the command and how to finish, from the current folder; at a terminal, the tool's last 15 lines are shown |
 | Git initialization fails | Composed destination kept; error names the command and how to finish |
 | Destination inside a Git repository | `git init` skipped with a notice |
 

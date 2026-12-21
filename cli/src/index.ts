@@ -3,6 +3,7 @@
 import * as p from "@clack/prompts";
 import { runCli } from "./cli/run";
 import { ReportedError } from "./cli/output";
+import { formatErrorForPeople } from "./cli/errorHints";
 import { isInteractiveTerminal } from "./cli/terminal";
 import { isLifecycleCommand, runLifecycleCommand } from "./lifecycle/cli";
 import { runCreate } from "./workflow/runCreate";
@@ -44,6 +45,7 @@ run.catch((error: unknown) => {
     // which keeps the process alive on some terminals (seen on Linux).
     process.exit(130);
   }
-  if (isInteractiveTerminal() && !isLifecycleCommand(args[0])) p.log.error(message);
-  else process.stderr.write(`Error: ${message}\n`);
+  const text = formatErrorForPeople(error, args);
+  if (isInteractiveTerminal() && !isLifecycleCommand(args[0])) p.log.error(text);
+  else process.stderr.write(`Error: ${text}\n`);
 });

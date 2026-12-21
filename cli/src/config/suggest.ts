@@ -60,7 +60,15 @@ export function nearestValue(
   }
   if (best === undefined) return undefined;
   const tolerance = Math.max(2, Math.ceil(Math.min(needle.length, best.length) / 3));
-  return bestScore <= tolerance ? best : undefined;
+  if (bestScore <= tolerance) return best;
+  // A shortened value ("front" for "frontend", "redis" for "redis-cache") that
+  // only one allowed value starts with, or has as one of its words.
+  if (needle.length < 3) return undefined;
+  const partial = allowed.filter((candidate) => {
+    const lowered = candidate.toLowerCase();
+    return lowered.startsWith(needle) || lowered.split(/[-.]/).includes(needle);
+  });
+  return partial.length === 1 ? partial[0] : undefined;
 }
 
 /**
@@ -89,9 +97,9 @@ export class UnsupportedValueError extends Error {
     allowed: readonly string[],
     readonly suggestion: string | undefined,
   ) {
-    const shown = typeof value === "string" ? `"${value}"` : JSON.stringify(value) ?? "nothing";
+    const shown = typeof value === "string" ? `: "${value}"` : value === undefined ? "" : `: ${JSON.stringify(value)}`;
     const hint = suggestion ? ` Did you mean "${suggestion}"?` : "";
-    super(`${lead}: ${shown}.${hint} Valid values: ${allowed.join(", ")}`);
+    super(`${lead}${shown}.${hint} Valid values: ${allowed.join(", ")}`);
     this.name = "UnsupportedValueError";
     this.validValues = [...allowed];
   }

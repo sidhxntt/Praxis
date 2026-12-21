@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -130,6 +130,7 @@ fsp.rename = async (from, to) => {
     await answer(session, ACTIVE("Angular requires TypeScript"), KEYS.enter); // continue with TypeScript
     await answer(session, ACTIVE("Deployment targets"), KEYS.enter); // nothing selected
     await answer(session, ACTIVE("Package manager"), KEYS.enter);
+    await answer(session, ACTIVE("Create this project\\?"), KEYS.enter);
     expect(await exitOf(session)).toBe(0);
     const config = JSON.parse(readFileSync(path.join(cwd, "ng-app", "praxis.config.json"), "utf8"));
     expect(config).toMatchObject({
@@ -150,6 +151,7 @@ fsp.rename = async (from, to) => {
     await answer(session, ACTIVE("Frontend framework"), `${KEYS.down.repeat(2)}${KEYS.enter}`); // Vue
     await answer(session, ACTIVE("Deployment targets"), `${KEYS.space}${KEYS.enter}`); // Vercel
     await answer(session, ACTIVE("Package manager"), KEYS.enter);
+    await answer(session, ACTIVE("Create this project\\?"), KEYS.enter);
     expect(await exitOf(session)).toBe(0);
     const config = JSON.parse(readFileSync(path.join(cwd, "vue-app", "praxis.config.json"), "utf8"));
     expect(config).toMatchObject({ language: "javascript", frontend: { framework: "vue" }, deployment: ["vercel"] });
@@ -171,10 +173,84 @@ fsp.rename = async (from, to) => {
     );
     // Pre-ticked: nginx.
     await answer(session, ACTIVE("Deployment and reliability"), `${KEYS.space}${KEYS.enter}`);
+    await answer(session, ACTIVE("Create this project\\?"), KEYS.enter);
     const code = await exitOf(session);
     expect(code).toBe(0);
     const config = JSON.parse(readFileSync(path.join(cwd, "bare-api", "praxis.config.json"), "utf8"));
     expect(config.pro).toEqual({ stack: "python-django", requestedCapabilities: [], resolvedCapabilities: [] });
     expect(existsSync(path.join(cwd, "bare-api", "manage.py"))).toBe(true);
+  }, 60_000);
+
+  it("shows the plan before writing; declining writes nothing and exits 130", async () => {
+    const cwd = freshDirectory();
+    const session = praxis(["plan-app", "--no-install", "--no-git"], cwd);
+    await answer(session, ACTIVE("Project type"), `${KEYS.down}${KEYS.enter}`); // Frontend
+    await answer(session, ACTIVE("Language"), KEYS.enter);
+    await answer(session, ACTIVE("Frontend framework"), `${KEYS.down.repeat(2)}${KEYS.enter}`); // Vue
+    await answer(session, ACTIVE("Deployment targets"), KEYS.enter);
+    await answer(session, ACTIVE("Package manager"), KEYS.enter);
+    await session.waitFor(/Ready to create/);
+    await answer(session, ACTIVE("Create this project\\?"), `${KEYS.down}${KEYS.enter}`); // No
+    expect(await exitOf(session)).toBe(130);
+    const output = session.output();
+    expect(output).toMatch(/Frontend\s+Vue, Tailwind \+ shadcn\/ui, starter page/);
+    expect(output).toContain("Nothing was written.");
+    expect(readdirSync(cwd)).toEqual([]);
+  }, 60_000);
+
+  it("a quick run reports each step with its time and ends with copyable next steps", async () => {
+    const cwd = freshDirectory();
+    const session = praxis(["fast-app", "--quick", "--no-install", "--no-git"], cwd, { NO_COLOR: "1" });
+    expect(await exitOf(session)).toBe(0);
+    const output = session.output();
+    expect(output).toMatch(/Creating[\s\S]*Project\s+Full-stack, TypeScript/);
+    expect(output).toMatch(/◇ {2}Generated \d+ files in fast-app {2}\d+\.\ds/);
+    expect(output).toMatch(/fast-app is ready \(\d+\.\ds\)/);
+    // Next steps come after the frame, one command per line with no border.
+    expect(output).toMatch(/\nNext steps\n {2}cd fast-app\n/);
+    expect(output).toMatch(/\n {2}npm run dev\n/);
+    expect(existsSync(path.join(cwd, "fast-app", "praxis.config.json"))).toBe(true);
+  }, 60_000);
+
+  /** A folder with a fake npm (and node) first on PATH. */
+  function fakeNpm(script: string): Record<string, string> {
+    const bin = mkdtempSync(path.join(workspace, "bin-"));
+    const npm = path.join(bin, "npm");
+    writeFileSync(npm, `#!/bin/sh\nif [ "$1" = "--version" ]; then echo 10.9.2; exit 0; fi\n${script}\n`);
+    chmodSync(npm, 0o755);
+    return { PATH: `${bin}${path.delimiter}${process.env.PATH ?? ""}` };
+  }
+
+  it("a failed install shows the tool's last lines and the command that finishes the setup", async () => {
+    const cwd = freshDirectory();
+    const env = fakeNpm(
+      'i=1; while [ $i -le 30 ]; do echo "fetch package-$i"; i=$((i+1)); done\n' +
+        'echo "npm error notarget No matching version found for left-pad@99.0.0." >&2\nexit 1',
+    );
+    const session = praxis(["broken-app", "--quick", "--no-git"], cwd, env);
+    expect(await exitOf(session)).toBe(1);
+    const output = session.output();
+    expect(output).toMatch(/npm install failed {2}after \d+\.\ds/);
+    expect(output).toContain("Last lines from npm install:");
+    expect(output).toContain("npm error notarget No matching version found for left-pad@99.0.0.");
+    expect(output).toContain("fetch package-30");
+    expect(output).toContain("The project was generated and kept in broken-app. To finish setting it up, run:");
+    expect(output).toContain("cd broken-app && npm install");
+    expect(existsSync(path.join(cwd, "broken-app", "praxis.config.json"))).toBe(true);
+  }, 60_000);
+
+  it("Ctrl-C during the install keeps the project and says how to finish", async () => {
+    const cwd = freshDirectory();
+    const env = fakeNpm('echo "resolving"; sleep 20');
+    const session = praxis(["slow-app", "--quick", "--no-git"], cwd, env);
+    await session.waitFor(/Installing dependencies \(npm install\)/);
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    session.write(KEYS.ctrlC);
+    expect(await exitOf(session)).toBe(130);
+    const output = session.output();
+    expect(output).toContain("Stopped while running npm install");
+    expect(output).toContain("The project is kept in slow-app. To finish setting it up, run:");
+    expect(output).toContain("cd slow-app && npm install");
+    expect(existsSync(path.join(cwd, "slow-app", "praxis.config.json"))).toBe(true);
   }, 60_000);
 });

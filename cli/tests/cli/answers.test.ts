@@ -190,7 +190,7 @@ describe("applyAnswers", () => {
     expect(() => validateConfig(applyAnswers({ type: "frontend", language: "javascript", framework: "angular" }, { name: "x" })))
       .toThrow("Angular templates require TypeScript");
     expect(() => validateConfig(applyAnswers({ type: "pro", capabilities: ["terraform"] }, { name: "x" })))
-      .toThrow("cloud is required when Terraform is selected: nothing. Valid values: aws, azure, gcp");
+      .toThrow("cloud is required when Terraform is selected. Valid values: aws, azure, gcp");
   });
 });
 
