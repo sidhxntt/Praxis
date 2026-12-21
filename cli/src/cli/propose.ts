@@ -75,47 +75,103 @@ class Text {
   }
 }
 
+/** The name used when the description gives none: the placeholder the CLI's help and builder use. */
+export const DEFAULT_PROJECT_NAME = "my-app";
+
 const STOP_WORDS = new Set([
   "a", "an", "the", "for", "with", "and", "or", "to", "of", "my", "our", "i", "we", "want", "need",
   "build", "make", "create", "simple", "small", "new", "that", "where", "which", "who", "can", "people",
   "users", "app", "application", "site", "website", "web", "page", "using", "in", "on", "is", "it",
   "be", "lets", "let", "should", "some", "their", "them", "like", "would", "please", "just", "also",
-]);
-
-/** Words that say what kind of thing it is, not what it is about. */
-const KIND_WORDS = new Set([
-  "blog", "store", "shop", "portfolio", "api", "dashboard", "landing", "backend", "frontend", "fullstack",
-  "production", "minimal", "rest", "internal", "online", "service", "platform", "tool", "about", "without",
-  "full", "stack", "go", "golang", "django", "python", "kubernetes", "k8s", "terraform", "aws", "gcp", "azure",
-  "next", "nextjs", "vite", "vue", "astro", "angular", "react", "express", "typescript", "javascript",
-  "postgres", "postgresql", "mongodb", "mongo", "redis", "docker", "vercel", "netlify", "railway", "render",
-  "database", "db", "auth", "login", "data", "customers", "clients", "users", "pay", "get", "emails",
-  "team", "deploy",
+  "this", "your", "his", "her", "its", "all", "any", "only", "very", "no", "not", "by", "at", "as",
+  "so", "via", "from", "into", "onto", "one", "basic", "quick", "modern", "cool", "nice", "fun", "great",
+  "good", "awesome", "beautiful", "fast", "free", "tiny", "little", "first", "personal", "real",
 ]);
 
 /**
- * A short slug for the project: what it is for ("a booking site for my yoga
- * studio" -> yoga-studio), else the first words that are not about its kind,
- * with the kind appended when that leaves one word ("a blog about gardening"
- * -> gardening-blog).
+ * Words that say what kind of thing it is, what it is built with or where it
+ * runs. They are never a name: "a Next.js frontend deployed on Netlify, pnpm"
+ * has no name in it.
  */
-function nameFrom(text: Text): string {
+const FILLER_WORDS = new Set([
+  "blog", "store", "shop", "portfolio", "api", "apis", "dashboard", "landing", "backend", "frontend", "fullstack",
+  "front", "back", "end", "production", "minimal", "rest", "restful", "internal", "online", "service", "platform",
+  "tool", "about", "without", "full", "stack", "static", "server", "mobile", "project", "starter", "template",
+  "go", "golang", "gin", "django", "python", "kubernetes", "k8s", "terraform", "aws", "gcp", "azure",
+  "next", "nextjs", "js", "vite", "vue", "vuejs", "astro", "angular", "react", "reactjs", "express", "expressjs",
+  "node", "nodejs", "typescript", "javascript", "tailwind", "shadcn", "svelte", "sveltekit", "nuxt", "remix",
+  "postgres", "postgresql", "mongodb", "mongo", "redis", "memcached", "clerk", "supabase", "graphql",
+  "docker", "container", "vercel", "netlify", "railway", "render", "pnpm", "yarn", "bun", "npm",
+  "deploy", "deployed", "deploying", "deployment", "hosted", "hosting", "host", "built", "made", "running", "runs",
+  "database", "db", "auth", "login", "data", "customers", "clients", "users", "pay", "get", "emails",
+  "team", "startup",
+]);
+
+/** Words that end a name: "called Moonlight with a login" is Moonlight. */
+const CONNECTORS = new Set([
+  "with", "using", "on", "for", "that", "which", "where", "who", "and", "or", "but", "so", "to", "in", "into",
+  "a", "an", "by", "via", "deployed", "hosted", "built", "written", "made", "running", "plus",
+]);
+
+const meaningful = (word: string) => Boolean(word) && !STOP_WORDS.has(word) && !FILLER_WORDS.has(word);
+
+/** The slug for a name the description gives, or undefined when nothing usable is left. */
+function slug(raw: string): string | undefined {
+  return /[a-z0-9]/i.test(raw) ? suggestProjectName(raw) : undefined;
+}
+
+interface NameChoice {
+  value: string;
+  why: string;
+}
+
+/**
+ * The project name, only when the description gives one: a quoted name,
+ * "called X" or "named X", "X app", or what it is for ("a booking site for my
+ * yoga studio" -> yoga-studio). Anything else gets my-app, never a name built
+ * from the words around it.
+ */
+function nameFrom(description: string, text: Text): NameChoice {
+  const rename = "rename it with --name or the positional name";
+  const quoted = /(?:^|[\s(:,])["“'‘]([A-Za-z0-9][^"“”'‘’\n]{1,40}?)["”'’](?=$|[\s,.;:!?)])/.exec(description);
+  const fromQuote = quoted ? slug(quoted[1]) : undefined;
+  if (quoted && fromQuote) return { value: fromQuote, why: `The description gives the name "${quoted[1]}"; ${rename}.` };
+
+  const called = /\b(?:called|named|titled)\s+(?!after\b)(?:the\s+)?([A-Za-z0-9][\w.-]*(?:\s+[A-Za-z0-9][\w.-]*){0,2})/i.exec(description);
+  if (called) {
+    const parts: string[] = [];
+    for (const word of called[1].split(/\s+/)) {
+      if (parts.length > 0 && CONNECTORS.has(word.toLowerCase())) break;
+      parts.push(word.replace(/\.+$/, ""));
+    }
+    const value = slug(parts.join(" "));
+    if (value) return { value, why: `The description calls it "${parts.join(" ")}"; ${rename}.` };
+  }
+
   const words = text.words().map((word) => word.replace(/[^a-z0-9]/g, ""));
-  const meaningful = (word: string) => Boolean(word) && !STOP_WORDS.has(word) && !KIND_WORDS.has(word);
-  const forAt = words.indexOf("for");
-  let core: string[] = [];
+  const appAt = words.findIndex((word, index) => (word === "app" || word === "application") && index > 0 && meaningful(words[index - 1]));
+  if (appAt > 0) {
+    const core: string[] = [];
+    for (let index = appAt - 1; index >= 0 && core.length < 2 && meaningful(words[index]); index--) core.unshift(words[index]);
+    return { value: suggestProjectName(core.join("-")), why: `"${core.join(" ")} ${words[appAt]}" names it; ${rename}.` };
+  }
+
+  const forAt = words.findIndex((word, index) => word === "for" && ["my", "our"].includes(words[index + 1]));
   if (forAt >= 0) {
     const clause: string[] = [];
-    for (const word of words.slice(forAt + 1)) {
-      if (["where", "that", "which", "who", "with", "and", "so", "to", "using"].includes(word)) break;
+    for (const word of words.slice(forAt + 2)) {
+      if (CONNECTORS.has(word)) break;
       clause.push(word);
     }
-    core = clause.filter(meaningful).slice(-2);
+    const core = clause.filter(meaningful).slice(-2);
+    const kind = words.find((word) => ["blog", "store", "shop", "api", "dashboard", "portfolio"].includes(word));
+    if (core.length === 1 && kind) core.push(kind);
+    if (core.length > 0) {
+      return { value: suggestProjectName(core.join("-")), why: `Taken from "for ${words[forAt + 1]} ${clause.join(" ")}" in the description; ${rename}.` };
+    }
   }
-  if (core.length === 0) core = words.filter(meaningful).slice(0, 2);
-  const kind = words.find((word) => ["blog", "store", "shop", "api", "dashboard", "portfolio"].includes(word));
-  if (core.length <= 1 && kind) core.push(kind);
-  return suggestProjectName(core.join("-") || "my-app");
+
+  return { value: DEFAULT_PROJECT_NAME, why: `The description gives no name, so the placeholder ${DEFAULT_PROJECT_NAME}; ${rename}.` };
 }
 
 /** Things people ask for that Praxis does not generate; said plainly instead of guessed at. */
@@ -198,23 +254,40 @@ export function proposeConfig(description: string, options: { name?: string } = 
   const notes: string[] = [];
   const explain = (field: string, value: unknown, why: string) => explanations.push({ field, value, why });
 
-  const name = options.name ?? nameFrom(text);
-  explain("name", name, options.name ? "The name you gave." : `Taken from the description; rename it with --name or the positional name.`);
+  const chosenName = options.name === undefined ? nameFrom(description, text) : { value: options.name, why: "The name you gave." };
+  const name = chosenName.value;
+  explain("name", name, chosenName.why);
 
   // Project type ------------------------------------------------------------
+  // Words for something with screens. Pro reads these to tell a backend from a
+  // request that also wants a frontend.
   const frontendSignal = text.wants(
     "landing page", "website", "web site", "marketing site", "portfolio", "blog", "frontend", "front-end",
-    "ui", "dashboard", "web app", "webapp", "store", "shop", "storefront", "docs site", "documentation site",
-    "homepage", "home page", "spa", "single page",
+    "ui", "dashboard", "web app", "webapp", "online store", "web store", "a store", "the store", "my store",
+    "our store", "shop", "storefront", "docs site", "documentation site", "homepage", "home page", "spa", "single page",
   );
   const noFrontend = text.rejects("frontend", "front-end", "ui", "website", "web app");
-  const backendSignal = text.wants("api", "rest api", "graphql api", "backend", "back-end", "microservice", "webhook", "webhooks", "bot");
+  // Words that mean a frontend and nothing more, unless something else asks for a server.
+  const frontendOnly = text.wants(
+    "frontend", "front-end", "front end", "static site", "static website", "landing page", "website", "web site",
+    "marketing site", "portfolio", "blog", "brochure", "docs site", "documentation site", "homepage", "home page", "site",
+  );
+  const frontendFramework = text.wants("next.js", "nextjs", "vite", "vue", "astro", "angular", "react");
+  const frontendHost = text.wants("vercel", "netlify");
+  // "Deploy to our own server" is about hosting, not about writing a server.
+  const hostingServer = text.wants("own server", "on a server", "to a server", "onto a server", "on our server", "on my server");
+  const backendSignal =
+    text.wants(
+      "api", "apis", "rest api", "restful", "graphql api", "backend", "back-end", "back end", "express", "express.js",
+      "microservice", "webhook", "webhooks", "bot", "endpoint", "endpoints",
+    ) ?? (hostingServer ? undefined : text.wants("server"));
+  // A database, sign-in or a cache needs a server behind the screens.
   const dataSignal = text.wants(
     "users", "accounts", "login", "log in", "sign in", "sign up", "signup", "members", "customers", "orders",
     "save", "store data", "database", "data", "bookings", "booking", "profiles", "posts", "comments",
-    "inventory", "payments", "checkout", "subscriptions", "admin",
+    "inventory", "payments", "checkout", "subscriptions", "admin", "postgres", "postgresql", "mongodb", "mongo",
+    "auth", "authentication", "password", "clerk", "supabase", "redis", "memcached", "cache", "caching",
   );
-  const staticSignal = text.wants("landing page", "marketing site", "portfolio", "blog", "static site", "brochure", "docs site", "documentation site", "homepage", "home page");
   const proStack = text.wants("django", "python", "golang", "go gin", "gin framework", "go backend", "go api", "go service", "written in go", "in go");
   const proSignal = proStack ?? text.wants(
     "kubernetes", "k8s", "terraform", "production-grade", "production grade", "production ready",
@@ -222,6 +295,8 @@ export function proposeConfig(description: string, options: { name?: string } = 
   );
 
   const fullstackSignal = text.wants("fullstack", "full-stack", "full stack");
+  const screens = noFrontend ? undefined : frontendOnly ?? frontendSignal ?? frontendFramework;
+  const hostName = frontendHost === "vercel" ? "Vercel" : "Netlify";
   let projectType: "fullstack" | "frontend" | "backend" | "pro-backend";
   if (fullstackSignal) {
     projectType = "fullstack";
@@ -229,24 +304,41 @@ export function proposeConfig(description: string, options: { name?: string } = 
   } else if (proSignal && (!frontendSignal || noFrontend)) {
     projectType = "pro-backend";
     explain("projectType", projectType, `"${proSignal}" asks for a production backend: Pro adds Docker Compose, CI, health checks and optional Kubernetes or Terraform.`);
-  } else if ((backendSignal || noFrontend) && (!frontendSignal || noFrontend)) {
+  } else if (noFrontend || (backendSignal && !screens)) {
     projectType = "backend";
     explain("projectType", projectType, `"${backendSignal ?? `no ${noFrontend}`}" describes an API with no screens of its own.`);
-  } else if (staticSignal && !dataSignal && !backendSignal) {
+  } else if (screens && backendSignal) {
+    projectType = "fullstack";
+    explain("projectType", projectType, `"${screens}" and "${backendSignal}" ask for screens and an API, so it gets a web frontend and an API in one workspace.`);
+  } else if (screens && dataSignal) {
+    projectType = "fullstack";
+    explain("projectType", projectType, `"${dataSignal}" needs a server behind the "${screens}" screens, so it gets a web frontend and an API.`);
+  } else if (frontendOnly) {
     projectType = "frontend";
-    explain("projectType", projectType, `A "${staticSignal}" shows content and needs no server or database of its own.`);
+    explain("projectType", projectType, `"${frontendOnly}" asks for a frontend, and nothing in the description needs a server or database of its own.`);
+  } else if (frontendFramework && frontendHost) {
+    projectType = "frontend";
+    explain("projectType", projectType, `${frontendFramework} on ${hostName} is a frontend: ${hostName} hosts frontends, and nothing in the description needs a server or database.`);
+  } else if (dataSignal) {
+    projectType = "fullstack";
+    explain("projectType", projectType, `"${dataSignal}" means the app keeps data, so it needs an API; nothing said it has no screens, so it also gets a web frontend.`);
+  } else if (screens) {
+    projectType = "fullstack";
+    explain(
+      "projectType",
+      projectType,
+      `"${screens}" asks for screens, but nothing said whether they need an API, so it gets both, the most flexible start; say "frontend", or name Vercel or Netlify, for a frontend alone.`,
+    );
   } else {
     projectType = "fullstack";
     explain(
       "projectType",
       projectType,
-      dataSignal
-        ? `"${dataSignal}" means the app keeps data, so it gets a web frontend and an API with a database.`
-        : "Nothing narrowed it down, so it gets both a web frontend and an API; this is the most flexible start.",
+      `Nothing in the description says whether it has screens, an API or both, so it gets both, the most flexible start; say "frontend" or "API" to narrow it.`,
     );
   }
   if (proSignal && projectType !== "pro-backend") {
-    notes.push(`"${proSignal}" points at Praxis Pro, but Pro builds backends only and the description also wants a frontend. This proposal is a Flow fullstack project; create the Pro backend separately if you need it.`);
+    notes.push(`"${proSignal}" points at Praxis Pro, but Pro builds backends only and the description also wants a frontend. This proposal is a Flow ${projectType} project; create the Pro backend separately if you need it.`);
   }
 
   for (const [terms, note] of NOT_GENERATED) {
