@@ -164,7 +164,8 @@ describe("praxiflow doctor", () => {
     expect(changelog.modules["database.mongo"].map((entry) => entry.id)).toContain("F1");
     expect(changelog.modules["pro.django"].map((entry) => entry.id)).toContain("F2");
     for (const entries of Object.values(changelog.modules)) {
-      for (const entry of entries) expect(entry.affectedThrough).toBe("1.4.4");
+      // 1.4.4 is the last published release; 1.4.5 entries cover projects from main before their fix.
+      for (const entry of entries) expect(["1.4.4", "1.4.5"]).toContain(entry.affectedThrough);
     }
   });
 });

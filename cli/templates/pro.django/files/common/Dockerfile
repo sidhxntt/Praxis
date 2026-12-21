@@ -1,8 +1,11 @@
 FROM python:3.13-slim AS builder
 RUN pip install --no-cache-dir pdm==2.29.8
 WORKDIR /app
-COPY pyproject.toml ./
-RUN pdm install --prod --no-editable
+# pdm.lock pins every package and its hashes, and the image installs exactly that. The build
+# stops when pdm.lock is missing or no longer matches pyproject.toml instead of resolving afresh.
+COPY pyproject.toml pdm.lock* ./
+RUN test -f pdm.lock || { echo "pdm.lock is missing. Run 'pdm lock' (or 'pdm install') and commit pdm.lock." >&2; exit 1; }
+RUN pdm install --check --frozen-lockfile --prod --no-editable
 
 FROM python:3.13-slim AS runtime
 ENV PATH="/app/.venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1

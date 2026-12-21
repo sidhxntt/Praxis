@@ -15,7 +15,7 @@
       "scope": "root",
       "file": "README.md",
       "find": "<!-- @praxis:readme-sections -->",
-      "replace": "## Go module path\n\nThe module path is `example.com/{{projectName}}`, derived from the project name. It builds and tests as is. Before another module imports this code, rename it to the repository's real import path; this rewrites `go.mod` and every import, then rebuilds:\n\n```sh\nmake module MODULE=github.com/your-org/{{projectName}}\n```\n\n<!-- @praxis:readme-sections -->",
+      "replace": "## Locked dependencies\n\n`go.sum` pins every module. `go mod tidy` writes it (generation runs it unless you passed `--no-install`); commit it. The Docker image builds with `GOFLAGS=-mod=readonly` from the committed `go.mod` and `go.sum`, verifies the downloaded modules and stops when `go.sum` is missing; it never runs `go mod tidy`. CI fails when `go.sum` is missing or `go mod tidy` would change either file. After changing an import or a version, run `go mod tidy` and commit both files.\n\n## Go module path\n\nThe module path is `example.com/{{projectName}}`, derived from the project name. It builds and tests as is. Before another module imports this code, rename it to the repository's real import path; this rewrites `go.mod` and every import, then rebuilds:\n\n```sh\nmake module MODULE=github.com/your-org/{{projectName}}\n```\n\n<!-- @praxis:readme-sections -->",
       "proStack": "go-gin"
     },
     {

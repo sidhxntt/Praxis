@@ -36,6 +36,28 @@
           { "scope": "root", "file": "config/settings/base.py", "pattern": "[\"']CONN_MAX_AGE[\"']\\s*:\\s*[1-9]" },
           { "scope": "root", "file": "config/settings/base.py", "pattern": "[\"']pool[\"']\\s*:\\s*(True|\\{)" }
         ]
+      },
+      {
+        "id": "locked-image",
+        "severity": "medium",
+        "affectedThrough": "1.4.5",
+        "summary": "The Dockerfile copies pyproject.toml without pdm.lock and runs pdm install, so every image build resolves dependencies afresh instead of installing the locked versions and hashes.",
+        "fix": "In the Dockerfile's builder stage, replace COPY pyproject.toml ./ with COPY pyproject.toml pdm.lock ./ and the install with RUN pdm install --check --frozen-lockfile --prod --no-editable; commit pdm.lock (pdm lock writes it). In CI, replace pdm install with pdm install --check --frozen-lockfile.",
+        "detect": [
+          { "scope": "root", "file": "Dockerfile", "pattern": "COPY pyproject\\.toml \\./\\s*\\nRUN pdm install --prod" }
+        ]
+      }
+    ],
+    "pro.gin": [
+      {
+        "id": "locked-image",
+        "severity": "medium",
+        "affectedThrough": "1.4.5",
+        "summary": "The Dockerfile runs go mod tidy during the build, so the image can resolve module versions that go.sum does not pin, and builds without a committed go.sum.",
+        "fix": "In the Dockerfile's builder stage, delete RUN go mod tidy, add ENV GOFLAGS=-mod=readonly before COPY go.mod go.sum* ./, and follow RUN go mod download with go mod verify; commit go.sum (go mod tidy writes it).",
+        "detect": [
+          { "scope": "root", "file": "Dockerfile", "pattern": "\\nRUN go mod tidy\\n" }
+        ]
       }
     ]
   }

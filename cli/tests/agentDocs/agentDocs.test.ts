@@ -173,7 +173,7 @@ function assertCommandExists(project: string, config: PraxisConfig, raw: string)
     expect(match[2], raw).toBe(match[1].replace(/\.example$/, ""));
   } else if ((match = /^make (\S+)/.exec(command))) {
     expect(read(project, "Makefile"), raw).toMatch(new RegExp(`^${match[1]}:`, "m"));
-  } else if (command === "pdm install") {
+  } else if (/^pdm (install( --check --frozen-lockfile)?|lock)$/.test(command)) {
     expect(existsSync(path.join(project, "pyproject.toml")), raw).toBe(true);
   } else if ((match = /^pdm run python (\S+)/.exec(command))) {
     expect(existsSync(path.join(project, match[1])), raw).toBe(true);

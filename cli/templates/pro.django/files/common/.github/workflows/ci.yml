@@ -45,7 +45,14 @@ jobs:
       - uses: pdm-project/setup-pdm@544d7237314ee09c256785bd360f6b30add38b37 # v4.6
         with:
           python-version: "3.13"
-      - run: pdm install
+      - name: Require a committed pdm.lock
+        run: |
+          if [ ! -f pdm.lock ]; then
+            echo "::error file=pyproject.toml::pdm.lock is missing. Run 'pdm lock' locally and commit pdm.lock."
+            exit 1
+          fi
+      - name: Install exactly what pdm.lock pins
+        run: pdm install --check --frozen-lockfile || { echo "::error file=pdm.lock::pdm.lock does not match pyproject.toml. Run 'pdm lock' and commit the result."; exit 1; }
       - run: pdm run ruff check .
       - run: pdm run mypy .
       - run: pdm run bandit -r config core

@@ -81,6 +81,19 @@ async function checkOutput(label, config, output) {
     const mode = (await stat(path.join(output, "manage.py"))).mode & 0o777;
     if (mode !== 0o755) problems.push(`manage.py mode ${mode.toString(8)}`);
   }
+  if (config.projectType === "pro-backend") {
+    // The image installs only from the lockfile, whatever the capabilities patch into the Dockerfile.
+    const dockerfile = (await readFile(path.join(output, "Dockerfile"), "utf8")).replace(/"[^"\n]*"/g, '""');
+    if (config.pro.stack === "python-django") {
+      if (!dockerfile.includes("COPY pyproject.toml pdm.lock* ./")) problems.push("Dockerfile does not copy pdm.lock");
+      const installs = dockerfile.match(/\bpdm (install|sync|lock)\b[^\n]*/g) ?? [];
+      if (installs.join() !== "pdm install --check --frozen-lockfile --prod --no-editable") problems.push(`Dockerfile installs with ${installs.join(", ") || "nothing"}`);
+    } else {
+      const readonly = dockerfile.indexOf("ENV GOFLAGS=-mod=readonly");
+      if (readonly < 0 || /go mod tidy/.test(dockerfile)) problems.push("Dockerfile does not build read-only from go.sum");
+      if ([...dockerfile.matchAll(/go build /g)].some((match) => (match.index ?? 0) < readonly)) problems.push("Dockerfile builds before GOFLAGS=-mod=readonly");
+    }
+  }
   for (const file of files) {
     if (path.basename(file) === "package.json") {
       try {

@@ -614,7 +614,8 @@ async function verifyGo(target, project, checks, context) {
   const env = proEnvironment(context.config, context.services.addresses, port);
   const options = { cwd: project, env };
   await checks.step("go mod tidy", () => retry(() => run("go", ["mod", "tidy"], options)));
-  await checks.step("go build ./...", () => run("go", ["build", "./..."], options));
+  // The image builds the same way: GOFLAGS=-mod=readonly, from the go.sum tidy wrote.
+  await checks.step("go build -mod=readonly ./...", () => run("go", ["build", "-mod=readonly", "./..."], options));
   await checks.step("go vet ./...", () => run("go", ["vet", "./..."], options));
   await checks.step("apply migrations (golang-migrate, as docker compose run migrate does)", () => run("go", [
     "run", "-tags", "postgres", "github.com/golang-migrate/migrate/v4/cmd/migrate@v4.18.3",
@@ -656,6 +657,8 @@ async function verifyDjango(target, project, checks, context) {
   const env = proEnvironment(context.config, context.services.addresses, port);
   const options = { cwd: project, env };
   await checks.step("pdm install", () => retry(() => run("pdm", ["install"], options)));
+  // Generation's install writes pdm.lock, which the image and the generated CI install from with --check.
+  await checks.step("pdm lock --check (pdm install wrote a current pdm.lock)", () => run("pdm", ["lock", "--check"], options));
   await checks.step("manage.py check", () => run("pdm", ["run", "python", "manage.py", "check"], options));
   await checks.step("manage.py makemigrations --check", () => run("pdm", ["run", "python", "manage.py", "makemigrations", "--check", "--dry-run"], options));
   await checks.step("manage.py migrate", () => run("pdm", ["run", "python", "manage.py", "migrate", "--noinput"], options));
@@ -740,6 +743,14 @@ async function verifyCompose(target, project, checks, context) {
   if (target.kind === "flow") {
     await checks.step(`write the ${config.packageManager} lockfile the images install from`, () =>
       retry(() => writeLockfile(config.packageManager, project)));
+  } else if (config.pro.stack === "go-gin") {
+    // The image builds with -mod=readonly from go.sum and stops without it, as generation's install writes it.
+    await checks.step("go mod tidy (writes the go.sum the image builds from)", () =>
+      retry(() => run("go", ["mod", "tidy"], { cwd: project })));
+  } else {
+    // The image runs `pdm install --check` and stops without a current pdm.lock.
+    await checks.step("pdm lock (writes the pdm.lock the image installs from)", () =>
+      retry(() => run("pdm", ["lock"], { cwd: project })));
   }
   const name = `praxis-${target.id}`.toLowerCase();
   const composeFile = path.join(context.workDir, `${target.id}.compose.json`);
