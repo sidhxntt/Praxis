@@ -156,12 +156,37 @@ describe("serverless.convex functions", () => {
     }
   });
 
-  it("uses ctx.db only in handler.ts files and the two foundation stores", () => {
+  it("reaches the database only in handler.ts files and the two foundation stores", () => {
     const allowed = /(^|\/)handler\.ts$|^_shared\/(rateLimit|idempotency)\.ts$/;
+    // Any `.db` / `?.db` / `["db"]` member, whatever the context is called,
+    // and any `db` in a destructuring (`({ db }) =>`, `const { db: d } = ctx`).
+    const databaseAccess = /\.\s*db\b|\[\s*["'`]db["'`]\s*\]|[{,]\s*db\s*[,}:=]/;
     for (const file of deployedModules()) {
       if (allowed.test(file)) continue;
-      const code = readFileSync(path.join(convexDir, file), "utf8").replace(/^\s*\/\/.*$/gm, "");
-      expect(code, file).not.toMatch(/\bctx\.db\b/);
+      const code = readFileSync(path.join(convexDir, file), "utf8")
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/^\s*\/\/.*$/gm, "");
+      expect(code, file).not.toMatch(databaseAccess);
+    }
+  });
+
+  it("recognises every form of database access the architecture forbids outside handler.ts", () => {
+    const databaseAccess = /\.\s*db\b|\[\s*["'`]db["'`]\s*\]|[{,]\s*db\s*[,}:=]/;
+    for (const bad of [
+      "await ctx.db.get(id)",
+      "await c.db.query('notes')",
+      "ctx?.db",
+      'c["db"].query("notes")',
+      "handler: async ({ db, auth }) => {}",
+      "handler: async ({ auth, db }) => {}",
+      "const { db } = ctx;",
+      "const { db: database } = c;",
+      "const {\n  db,\n} = c;",
+    ]) {
+      expect(bad).toMatch(databaseAccess);
+    }
+    for (const fine of ["await listNotes(ctx, user)", "const { auth } = ctx;", "const dbName = 'x';", "feedback.dbg"]) {
+      expect(fine).not.toMatch(databaseAccess);
     }
   });
 

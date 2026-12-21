@@ -4,9 +4,10 @@
 //      feature whose tests cover success, unauthenticated and another user;
 //   2. every public function and HTTP route carries a @praxis:auth marker, and
 //      every public function declares args and returns validators;
-//   3. the private tables are unreachable from clients, the limiter allows
-//      exactly `limit` per window, and an idempotent replay returns the first
-//      result;
+//   3. only handler.ts files (and the two foundation stores) reach the
+//      database; the private tables are unreachable from clients, the limiter
+//      allows exactly `limit` per window, and an idempotent replay returns the
+//      first result;
 //   4. the HTTP routes answer with the shared error envelope.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -26,6 +27,13 @@ const AUTH_MARKER = /^\s*\/\/ @praxis:auth (user|webhook|operator|public \S.*)$/
 const PRIVATE_TABLES = ["rateLimits", "idempotencyKeys"] as const;
 /** The only files allowed to use the private tables. */
 const PRIVATE_TABLE_FILES = ["_shared/rateLimit.ts", "_shared/idempotency.ts"];
+/**
+ * Database access in source text, however the context is named: `x.db`,
+ * `x?.db`, `x["db"]`, and `db` in a destructuring (`({ db }) =>`,
+ * `const { db: d } = ctx`). ESLint's praxis/no-db-outside-handler is the
+ * full check (it also follows types); this is the backstop when lint is skipped.
+ */
+const DATABASE_ACCESS = /\.\s*db\b|\[\s*["'`]db["'`]\s*\]|[{,]\s*db\s*[,}:=]/;
 
 type RegisteredFunction = {
   isPublic?: boolean;
@@ -121,6 +129,17 @@ describe("tables", () => {
       for (const table of PRIVATE_TABLES) {
         expect(read(file).includes(`"${table}"`), `${file} names the private table "${table}"`).toBe(false);
       }
+    }
+  });
+
+  it("only handler.ts files and the two foundation stores reach the database", () => {
+    for (const file of sourceFiles().filter((name) => !name.endsWith(".test.ts"))) {
+      if (file.endsWith("/handler.ts") || PRIVATE_TABLE_FILES.includes(file)) continue;
+      const code = read(file)
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/^\s*\/\/.*$/gm, "");
+      const found = DATABASE_ACCESS.exec(code)?.[0];
+      expect(found, `${file} reaches the database outside a handler.ts (${found})`).toBeUndefined();
     }
   });
 
