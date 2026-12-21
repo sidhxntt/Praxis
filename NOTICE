@@ -38,3 +38,13 @@ that the MIT License does not cover.
    Source: https://spec.openapis.org/oas/3.1/schema/2022-10-07, published by
            the OpenAPI Initiative, unchanged.
    Licence: Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+
+4. Netlify configuration JSON Schema
+
+   Where:  cli/tests/generator/fixtures/netlify.schema.json (a test fixture;
+           not in the npm package)
+   Source: https://open-api.netlify.com/netlify.schema.json, fetched on
+           21 December 2026, unchanged. It is published from
+           packages/config/schema.json in https://github.com/netlify/build.
+   Licence: MIT License, Copyright (c) 2020 Netlify <team@netlify.com>
+           (https://github.com/netlify/build/blob/main/LICENSE).

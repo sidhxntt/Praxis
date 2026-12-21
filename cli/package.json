@@ -84,6 +84,7 @@
     "react-dom": "^19.3.1",
     "react-wrap-balancer": "^1.1.1",
     "sharp": "0.35.6",
+    "smol-toml": "1.9.1",
     "tailwind-merge": "^3.7.3",
     "tailwindcss": "^4.3.3",
     "ts-node": "^10.9.2",

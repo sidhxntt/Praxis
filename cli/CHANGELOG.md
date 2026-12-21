@@ -2,6 +2,12 @@
 
 User-visible changes to the `praxiflow` package. Pull request numbers refer to [github.com/sidhxntt/Praxis](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr). [`docs/edge-case-status.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/edge-case-status.md) maps each fix to the edge-case finding (F1 to F30) it closes.
 
+## Unreleased
+
+### Added
+
+- Netlify as a deployment target: `--deploy netlify` (alone or with other targets), the builder, `praxiflow options`, the JSON Schema, `propose`, the MCP server and `praxiflow add deployment.netlify`. It writes `netlify.toml` at the repository root for Next.js (publish `.next`, with Netlify's OpenNext adapter `@netlify/plugin-nextjs` declared, since Netlify adds it by itself only to sites created in its UI), Vite and Vue (`dist`, single-page fallback), Astro (`dist`) and Angular (`dist/app/browser`, single-page fallback), with `NODE_VERSION` 24. Netlify's own install runs from the lockfile (`PNPM_FLAGS`, `YARN_FLAGS`, `BUN_FLAGS` set to `--frozen-lockfile`; for npm a no-op install followed by `npm ci`), `NPM_VERSION` and `BUN_VERSION` pin npm and Bun, and a full-stack project sets `base = "frontend"`, so Netlify installs the workspace from the root lockfile and builds only the frontend. Like Vercel, Netlify needs a frontend: backend-only projects are refused.
+
 ## 1.4.5
 
 1.4.4 was published from commits that never reached `main`. 1.4.5 is the first release cut from `main`, so it also carries the earlier `main` work that 1.4.4 lacked.
@@ -59,6 +65,8 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 - **Self-hosted auth.** A `requireAuth` middleware and a protected `GET /api/me`, email normalisation, a rate limit on register and login, and a startup check that `JWT_SECRET` is set and at least 32 characters (#90).
 - `.gitignore` and `.gitattributes` (LF line endings) in every generated project (#91).
 - A `NOTICE` in the package and in every project that includes hero pictures: the pictures are credited and their licence is flagged as not yet confirmed (#93).
+- **A clearer run in the terminal.** The interactive builder shows the plan (project, frontend, backend, deploy targets, package manager, folder, the commands it will run) and asks "Create this project?" before writing anything; `--quick` shows the same plan. Each step reports its duration (`◇  Installed dependencies (npm install)  17.8s`); while an install runs, its spinner shows the time spent and the package manager's latest line instead of the tool's output fighting the spinner for the same line. The run ends with `<name> is ready (<time>)`, then the next steps below the frame, so they copy into a shell without border characters, with a `docker run` line for each local service the backend needs, where to read more, and, after the builder, the same project as one `npx praxiflow` command with answer flags. Options carry short hints, a package manager, `pdm` or `go` missing from `PATH` is flagged where it is chosen, multiple-choice questions say that space selects, and the install question names its command. `praxiflow propose` also prints the command that creates the proposal. Plain output (`--config`, answer flags, no terminal) gets the same plan, steps with durations and next steps, without colour; generated files and the `--json` document are unchanged.
+- **Errors that say what to run.** A failed install shows the last lines of the tool's output and `cd <project> && <the remaining commands>` relative to the current folder; Ctrl-C during an install or `git init` keeps the project, prints the same command and exits with 130. A missing tool repeats the command line with the flag that skips its step. A deploy target without the app it hosts, self-hosted auth without a database and Terraform without `--cloud` are reported before anything starts, with the flag that fixes them. A mistyped command (`praxiflow doctr`), a mistyped day-two option (`praxiflow doctor --fx`) and a shortened value (`--type front`, `--capabilities redis`) name the one probably meant. `praxiflow doctor` outside a project says where to run it instead of printing an empty report, `praxiflow client` names a missing input file plainly, and a bare `praxiflow add` lists the modules the project can still add (`--json` too).
 
 ### Changed
 
@@ -69,6 +77,7 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 - Every version a Flow template writes is exact, and each package manager gets its install policy (`overrides`, allowed build scripts) in the file it reads (#101).
 - Generated CI installs with a frozen lockfile and fails with an annotation when the lockfile is not committed; actions are pinned to commit SHAs (#95, #101, #114).
 - Docker Compose host ports for PostgreSQL and MongoDB can be moved with `POSTGRES_PORT` and `MONGO_PORT` (#101).
+- `praxiflow --help` leads with the commands, grouped (create, explore and plan, inside a generated project), and examples, and fits an 80-column terminal; the builder's intro names the Praxis version. An unsupported-value error for a missing value no longer ends in `: nothing` (`cloud is required when Terraform is selected. Valid values: aws, azure, gcp`).
 - The package is smaller: 12.9 MB packed instead of 14.8 MB, with hero fonts stored once and no source maps or type declarations in `dist/` (#113). The legacy branch-cloning code and its splash were removed (#92).
 
 ### Security

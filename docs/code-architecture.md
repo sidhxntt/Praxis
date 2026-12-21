@@ -66,13 +66,15 @@ Each extends the same optional selector vocabulary. This keeps conditional behav
 | --- | --- | --- |
 | `parseCommand` | argv | `ParsedCommand` |
 | `runCli` | `ParsedCommand` | Routes help/create |
-| `runCreate` | create command | Coordinates prompt, spinner, generation, next steps |
+| `runCreate` | create command | Coordinates prompts, the plan and its confirmation, step progress, next steps |
 | `answersToConfig` | standard answers | Validated standard config |
 | `proAnswersToConfig` | Pro answers | Requested/resolved Pro config |
 | `validateConfig` | unknown value | Narrowed `PraxisConfig` or error |
 | `resolveModules` | validated config | Ordered module IDs |
 | `composeProject` | config, modules, paths | Atomically materialized source tree |
-| `generateProject` | config, cwd | Destination path after optional install/Git init |
+| `generateProject` | config, cwd | Destination path after optional install/Git init; reports each step to `progress` |
+| `describeConfig`, `humanNextSteps`, `configToCommand` | validated config | The plan, the next steps and the same project as answer flags, for people ([`workflow/summary.ts`](../cli/src/workflow/summary.ts)) |
+| `formatErrorForPeople` | error, argv | The message plus the command that fixes it ([`cli/errorHints.ts`](../cli/src/cli/errorHints.ts)); `--json` keeps the bare message |
 | `resolveUiStyle` | gallery/terminal interaction | Canonical UI style ID |
 
 ## Extension recipe

@@ -134,7 +134,7 @@ praxiflow add disaster-recovery --cloud aws   # implies Terraform, which needs a
 praxiflow add cache.redis --dry-run --json
 ```
 
-`add` builds the configuration the project would have had with the module and validates it exactly as create does: known values, compatibility rules (self-hosted auth needs a database, Vercel needs a frontend, Terraform needs a cloud), Pro capability implications, and the per-target name rules. It only adds. A slot that already holds another module (`cache.memcached` when asking for `cache.redis`) or a different project type is refused, because that means removing code. A module that is already present, directly or implied by another capability, is reported and nothing changes.
+`add` builds the configuration the project would have had with the module and validates it exactly as create does: known values, compatibility rules (self-hosted auth needs a database, Vercel and Netlify need a frontend, Terraform needs a cloud), Pro capability implications, and the per-target name rules. It only adds. A slot that already holds another module (`cache.memcached` when asking for `cache.redis`) or a different project type is refused, because that means removing code. A module that is already present, directly or implied by another capability, is reported and nothing changes.
 
 Both configurations are then composed into temporary folders, and every file that differs between the two foundations is brought forward:
 

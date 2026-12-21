@@ -262,6 +262,17 @@ async function verifyFlowHost(target, project, checks, context) {
       if (await exists(candidate)) await checks.step(`parse ${path.relative(project, candidate)}`, async () => JSON.parse(await readFile(candidate, "utf8")));
     }
   }
+  // netlify.toml sits at the repository root; its publish directory is
+  // relative to its base directory and must exist after the build.
+  const netlifyToml = path.join(project, "netlify.toml");
+  if (await exists(netlifyToml)) {
+    await checks.step("netlify.toml publish directory exists after the build", async () => {
+      const { parse } = await import("smol-toml");
+      const { build } = parse(await readFile(netlifyToml, "utf8"));
+      const publish = path.join(project, build.base ?? "", build.publish);
+      if (!(await exists(publish))) throw new Error(`netlify.toml publishes ${path.relative(project, publish)}, which the build did not write`);
+    });
+  }
 
   if (backendConfig) {
     const logFile = path.join(context.logDir, "backend.log");

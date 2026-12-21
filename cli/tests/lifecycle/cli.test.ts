@@ -29,8 +29,12 @@ describe("lifecycle command line", () => {
   it("parses flags and rejects mistakes with usage errors", () => {
     expect(parseLifecycleArgs("doctor", ["--ignore", "a", "--ignore=b", "--json"]).flags)
       .toEqual({ "--ignore": ["a", "b"], "--json": true });
-    expect(() => parseLifecycleArgs("add", [])).toThrow(LifecycleUsageError);
+    // A bare add lists the modules instead of failing; extra positionals still fail.
+    expect(parseLifecycleArgs("add", []).positionals).toEqual([]);
+    expect(() => parseLifecycleArgs("add", ["a", "b"])).toThrow(LifecycleUsageError);
     expect(() => parseLifecycleArgs("add", ["cache.redis", "--bogus"])).toThrow(/Unknown option "--bogus"/);
+    expect(() => parseLifecycleArgs("doctor", ["--fx"])).toThrow('Unknown option "--fx" for praxiflow doctor. Did you mean "--fix"?');
+    expect(() => parseLifecycleArgs("diff", ["--stats"])).toThrow(/Did you mean "--stat"\?/);
     expect(() => parseLifecycleArgs("client", ["a.yaml", "--out"])).toThrow(/--out needs a dir/);
     expect(parseLifecycleArgs("add", ["--help"]).help).toBe(true);
   });
@@ -79,6 +83,39 @@ describe("lifecycle command line", () => {
     const json = io(project);
     expect(await runLifecycleCommand("doctor", ["--fix", "--json"], json.io)).toBe(0);
     expect(JSON.parse(json.output[0])).toMatchObject({ ok: true, fixed: false, fixes: [], fingerprints: "valid" });
+  });
+
+  it("a bare add lists what the project can still add; outside a project it says where to run it", async () => {
+    const project = await generate(flowConfig());
+    const listed = io(project);
+    expect(await runLifecycleCommand("add", [], listed.io)).toBe(0);
+    expect(listed.output[0]).toMatch(/^Modules you can add to /);
+    expect(listed.output[0]).toContain("  cache.redis");
+    expect(listed.output[0]).toContain("  deployment.docker");
+    expect(listed.output[0]).not.toContain("frontend.");
+    expect(listed.output[0]).toContain("Add one with: praxiflow add ");
+
+    const asJson = io(project);
+    expect(await runLifecycleCommand("add", ["--json"], asJson.io)).toBe(0);
+    const document = JSON.parse(asJson.output[0]);
+    expect(document.addable.map((item: { id: string }) => item.id)).toContain("cache.redis");
+
+    const outside = io(await scratch());
+    await expect(runLifecycleCommand("add", [], outside.io)).rejects.toThrow(/needs a module and a project[\s\S]*praxiflow add cache.redis/);
+  });
+
+  it("client explains a missing input file without a system error code", async () => {
+    const context = io(await scratch());
+    await expect(runLifecycleCommand("client", ["missing.yaml", "--out", "api"], context.io))
+      .rejects.toThrow("Cannot read missing.yaml: no such file. Pass the path to an OpenAPI file, such as openapi/openapi.yaml in a Praxis backend");
+  });
+
+  it("doctor outside a project says where to run it, without a report", async () => {
+    const outside = io(await scratch());
+    expect(await runLifecycleCommand("doctor", [], outside.io)).toBe(1);
+    expect(outside.output[0]).toMatch(/^praxiflow doctor: No praxis\.config\.json in /);
+    expect(outside.output[0]).toContain("praxiflow doctor <dir>");
+    expect(outside.output[0]).not.toContain("Written by Praxis");
   });
 
   it("add prints the changes and next steps; diff --exit-code reports them", async () => {

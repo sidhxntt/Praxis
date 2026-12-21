@@ -4,6 +4,9 @@ import { findExecutable } from "../generator/environment";
 import { generateClient } from "./client/openapi";
 import { formatDiffReport, runDiff } from "./diff";
 import { formatDoctorReport, runDoctor } from "./doctor";
+import { modulesAddableTo } from "./modules";
+import { loadProject, ProjectNotFoundError } from "./project";
+import { nearestValue } from "../config/suggest";
 
 /** With --json, stdout carries only the JSON result; install output goes to stderr. */
 const runCommandToStderr = (command: string, args: string[], cwd: string) => runCommand(command, args, cwd, true);
@@ -138,7 +141,9 @@ export function parseLifecycleArgs(command: LifecycleCommand, args: string[]): P
     const name = equals > 0 ? argument.slice(0, equals) : argument;
     const flag = spec.flags[name];
     if (!flag) {
-      throw new LifecycleUsageError(`Unknown option "${name}" for praxiflow ${command}. Run "praxiflow ${command} --help".`);
+      const nearest = name.startsWith("--") ? nearestValue(name, Object.keys(spec.flags)) : undefined;
+      const hint = nearest ? ` Did you mean "${nearest}"?` : "";
+      throw new LifecycleUsageError(`Unknown option "${name}" for praxiflow ${command}.${hint} Run "praxiflow ${command} --help".`);
     }
     if (!flag.value) {
       if (equals > 0) throw new LifecycleUsageError(`${name} does not take a value`);
@@ -156,6 +161,8 @@ export function parseLifecycleArgs(command: LifecycleCommand, args: string[]): P
     else parsed.flags[name] = value;
   }
   if (parsed.help) return parsed;
+  // A bare `praxiflow add` lists what the project can add instead of failing.
+  if (command === "add" && parsed.positionals.length === 0) return parsed;
   if (parsed.positionals.length < spec.positionals.min || parsed.positionals.length > spec.positionals.max) {
     throw new LifecycleUsageError(`Usage: ${spec.usage}`);
   }
@@ -183,6 +190,10 @@ export async function runLifecycleCommand(
   const cwd = projectDir ? path.resolve(io.cwd ?? process.cwd(), projectDir) : io.cwd;
   const common = { praxisVersion: io.praxisVersion, templatesRoot: io.templatesRoot };
 
+  if (command === "add" && parsed.positionals.length === 0) {
+    io.write(await formatAddableModules(cwd ?? process.cwd(), json));
+    return 0;
+  }
   if (command === "add") {
     const result = await addModule(parsed.positionals[0], {
       ...common,
@@ -226,6 +237,31 @@ export async function runLifecycleCommand(
       `Use it with: import { createClient } from "<that folder>"; const api = createClient({ baseUrl: ${JSON.stringify(result.baseUrl ?? "http://localhost:8080")} });`,
   );
   return 0;
+}
+
+/**
+ * What `praxiflow add` with no module prints: the modules this project can
+ * still add, or the usage when there is no project here.
+ */
+export async function formatAddableModules(cwd: string, json: boolean): Promise<string> {
+  let project;
+  try {
+    project = await loadProject(cwd);
+  } catch (error) {
+    if (error instanceof ProjectNotFoundError) {
+      throw new LifecycleUsageError(
+        `praxiflow add needs a module and a project. Run it inside a project Praxis generated (or pass --project <dir>), for example: praxiflow add cache.redis\nUsage: ${SPECS.add.usage}`,
+      );
+    }
+    throw error;
+  }
+  const modules = modulesAddableTo(project.config);
+  if (json) return JSON.stringify({ project: project.root, addable: modules }, null, 2);
+  if (modules.length === 0) return `Nothing left to add to ${project.root}: every module that fits is already part of it.`;
+  const lines = [`Modules you can add to ${path.relative(process.cwd(), project.root) || "this project"}:`];
+  for (const module of modules) lines.push(`  ${module.id}${module.needsCloud ? "  (needs --cloud aws|azure|gcp)" : ""}`);
+  lines.push("", `Add one with: praxiflow add ${modules[0].id}`, "Preview first with --dry-run.");
+  return lines.join("\n");
 }
 
 export function formatAddResult(result: AddResult, skippedInstall: boolean): string {

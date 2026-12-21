@@ -38,7 +38,7 @@ const cases: Array<[string, Record<string, unknown>, string[]]> = [
   ["backend.database", withValue(flow, ["backend", "database"], "sqlite"), ["postgres", "mongo", "none"]],
   ["backend.auth", withValue(flow, ["backend", "auth"], "auth0"), ["self-hosted", "clerk", "supabase", "none"]],
   ["backend.cache", withValue(flow, ["backend", "cache"], "valkey"), ["redis", "memcached", "none"]],
-  ["deployment", withValue(flow, ["deployment"], ["netlify"]), ["vercel", "railway", "render", "docker"]],
+  ["deployment", withValue(flow, ["deployment"], ["heroku"]), ["vercel", "netlify", "railway", "render", "docker"]],
   ["packageManager", withValue(flow, ["packageManager"], "deno"), ["npm", "pnpm", "yarn", "bun"]],
   ["unknown key", withValue(flow, ["surprise"], true), ["schemaVersion", "packageManager"]],
   ["unknown backend key", withValue(flow, ["backend", "orm"], "drizzle"), ["database", "cache"]],
@@ -52,6 +52,7 @@ describe("error codes", () => {
   it.each([
     ["Angular templates require TypeScript", "invalid_config"],
     ["vercel requires a frontend project", "invalid_config"],
+    ["netlify requires a frontend project", "invalid_config"],
     ["self-hosted authentication requires a database", "invalid_config"],
     ["destination shop already exists. To regenerate into a new folder, pass --out", "destination_exists"],
     ["Nothing was generated because required tools are missing from PATH:", "missing_tools"],

@@ -1136,6 +1136,13 @@ async function readText(root: string, file: string, decode = true): Promise<stri
 }
 
 export function formatDoctorReport(report: DoctorReport): string {
+  // Outside a project there is no report to give, only where to run it.
+  if (report.findings.length === 1 && report.findings[0].code === "config-missing") {
+    return [
+      `praxiflow doctor: ${report.findings[0].message}`,
+      "Run it inside a project Praxis generated, or pass the project folder: praxiflow doctor <dir>",
+    ].join("\n");
+  }
   const lines: string[] = [`praxiflow doctor: ${report.root}`];
   if (report.modules.length > 0) lines.push(`Modules: ${report.modules.join(", ")}`);
   const exact = report.fingerprints === "valid"

@@ -1,0 +1,207 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { AnswerKey, questionFor } from "../cli/catalog";
+import { shellArgument } from "../cli/text";
+import { LegacyPraxisConfig, PraxisConfig } from "../config/schema";
+import type { ProjectCommand } from "../generator/generate";
+import { flowSteps } from "./runCreate";
+import { proNextSteps } from "./proNextSteps";
+
+/**
+ * What the terminal shows around a create run: the plan before anything is
+ * written, the command that makes the same project without prompts, and the
+ * next steps afterwards. Plain strings, no ANSI codes; the reporter colours
+ * them. The --json document is built elsewhere and does not use these.
+ */
+
+export const DOCS_URL = "https://github.com/sidhxntt/Praxis/wiki";
+
+function label(key: AnswerKey, value: string): string {
+  return questionFor(key).values.find((item) => item.value === value)?.label ?? value;
+}
+
+const PROJECT_TYPE_LABELS: Record<string, string> = {
+  fullstack: "Full-stack",
+  frontend: "Frontend",
+  backend: "Backend",
+};
+
+/** One line per choice, as [label, value] rows. */
+export function describeConfig(config: PraxisConfig): Array<[string, string]> {
+  if (config.projectType === "pro-backend") {
+    const { pro } = config;
+    const requested = new Set<string>(pro.requestedCapabilities);
+    const added = pro.resolvedCapabilities.filter((capability) => !requested.has(capability));
+    const capabilities = pro.resolvedCapabilities.length === 0
+      ? "none (the core API only)"
+      : pro.requestedCapabilities.join(", ") + (added.length ? ` (adds ${added.join(", ")})` : "");
+    return [
+      ["Project", `Production backend (Pro): ${label("stack", pro.stack)}`],
+      ["Capabilities", capabilities],
+      ...(pro.cloud ? [["Cloud", label("cloud", pro.cloud)] as [string, string]] : []),
+    ];
+  }
+  const rows: Array<[string, string]> = [
+    ["Project", `${PROJECT_TYPE_LABELS[config.projectType]}, ${label("language", config.language)}`],
+  ];
+  if (config.frontend) {
+    const ui = config.frontend.ui?.mode === "template"
+      ? `${label("ui", config.frontend.ui.style)} landing page`
+      : "starter page";
+    rows.push(["Frontend", `${label("framework", config.frontend.framework)}, Tailwind + shadcn/ui, ${ui}`]);
+  }
+  if (config.backend) {
+    const { database, auth, cache } = config.backend;
+    const parts = [
+      "Express",
+      database === "none" ? "no database" : label("database", database),
+      auth === "none" ? "no auth" : auth === "self-hosted" ? "self-hosted auth" : /auth$/i.test(label("auth", auth)) ? label("auth", auth) : `${label("auth", auth)} auth`,
+      cache === "none" ? "no cache" : `${label("cache", cache)} cache`,
+    ];
+    rows.push(["Backend", parts.join(", ")]);
+  }
+  rows.push([
+    "Deploy",
+    config.deployment.length ? config.deployment.map((target) => label("deploy", target)).join(", ") : "none",
+  ]);
+  rows.push(["Packages", label("packageManager", config.packageManager)]);
+  return rows;
+}
+
+/**
+ * The answer flags that create the same project without prompts. Every
+ * answer is spelled out, so the command keeps its meaning when defaults change.
+ */
+export function configToArguments(config: PraxisConfig): string[] {
+  const args: string[] = [config.name];
+  if (config.projectType === "pro-backend") {
+    const { pro } = config;
+    args.push("--type", "pro", "--stack", pro.stack);
+    args.push("--capabilities", pro.requestedCapabilities.length ? pro.requestedCapabilities.join(",") : "none");
+    if (pro.cloud) args.push("--cloud", pro.cloud);
+  } else {
+    args.push("--type", config.projectType, "--language", config.language);
+    if (config.frontend) {
+      args.push("--framework", config.frontend.framework);
+      const ui = config.frontend.ui;
+      args.push("--ui", ui?.mode === "template" ? ui.style : "starter");
+    }
+    if (config.backend) {
+      args.push("--database", config.backend.database, "--auth", config.backend.auth, "--cache", config.backend.cache);
+    }
+    args.push("--deploy", config.deployment.length ? config.deployment.join(",") : "none");
+    args.push("--pm", config.packageManager);
+  }
+  if (config.installDependencies === false) args.push("--no-install");
+  if (config.initializeGit === false) args.push("--no-git");
+  return args;
+}
+
+export function configToCommand(config: PraxisConfig, program = "npx praxiflow"): string {
+  return [program, ...configToArguments(config).map(shellArgument)].join(" ");
+}
+
+/**
+ * A command split into shell lines of at most `width` characters, each but
+ * the last ending in " \\", with a flag and its value kept together.
+ */
+export function wrapCommand(command: string, width: number): string[] {
+  const words = command.split(" ");
+  const groups: string[] = [];
+  for (let index = 0; index < words.length; index += 1) {
+    const word = words[index];
+    const next = words[index + 1];
+    if (word.startsWith("--") && next !== undefined && !next.startsWith("-")) {
+      groups.push(`${word} ${next}`);
+      index += 1;
+    } else {
+      groups.push(word);
+    }
+  }
+  const lines: string[] = [];
+  let line = "";
+  for (const group of groups) {
+    const indent = lines.length ? "  " : "";
+    if (line && (indent + line + " " + group).length + 2 > width) {
+      lines.push(line);
+      line = group;
+    } else {
+      line = line ? `${line} ${group}` : group;
+    }
+  }
+  if (line) lines.push(line);
+  return lines.map((text, index) => `${index ? "  " : ""}${text}${index < lines.length - 1 ? " \\" : ""}`);
+}
+
+/** A local service the backend needs before it starts, with the README's command for one. */
+function localServices(config: LegacyPraxisConfig): string[] {
+  if (!config.backend) return [];
+  const name = config.name;
+  const lines: string[] = [];
+  const { database, cache } = config.backend;
+  if (database === "postgres") {
+    lines.push(
+      "# PostgreSQL at DATABASE_URL; a local one with Docker:",
+      `docker run -d --name ${name}-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=app -p 5432:5432 postgres:17`,
+    );
+  } else if (database === "mongo") {
+    lines.push(
+      "# MongoDB (a replica set) at DATABASE_URL; a local one with Docker:",
+      `docker run -d --name ${name}-mongo -p 27017:27017 mongo:8 --replSet rs0`,
+      `docker exec ${name}-mongo mongosh --quiet --eval "rs.initiate()"`,
+    );
+  }
+  if (cache === "redis") {
+    lines.push("# Redis at CACHE_URL; the API will not start without it:", `docker run -d --name ${name}-redis -p 6379:6379 redis:7-alpine`);
+  } else if (cache === "memcached") {
+    lines.push("# Memcached at CACHE_URL; the API will not start without it:", `docker run -d --name ${name}-memcached -p 11211:11211 memcached:1.6-alpine`);
+  }
+  return lines;
+}
+
+/**
+ * The next steps a person copies into a shell: the same commands as the
+ * --json document's nextSteps, with the local services the backend needs
+ * placed before the first command that uses them. Comments start with "#".
+ */
+export function humanNextSteps(
+  config: PraxisConfig,
+  destination: string,
+  cwd: string = process.cwd(),
+  exists: (file: string) => boolean = existsSync,
+): string[] {
+  const relative = path.relative(cwd, destination) || ".";
+  const cd = relative === "." ? [] : [`cd ${shellArgument(relative)}`];
+  if (config.projectType === "pro-backend") return [...cd, ...proNextSteps(config)];
+  const steps = flowSteps(config, destination, exists);
+  const services = localServices(config);
+  if (services.length) {
+    const first = steps.findIndex((step) => /\brun (db:migrate|db:push|dev)\b/.test(step));
+    steps.splice(first < 0 ? steps.length : first, 0, ...services);
+  }
+  return [...cd, ...steps];
+}
+
+/** Where to go after the first run. */
+export function learnMore(config: PraxisConfig, destination: string, cwd: string = process.cwd()): Array<[string, string]> {
+  const relative = path.relative(cwd, destination) || ".";
+  const file = (name: string) => (relative === "." ? name : `${relative}/${name}`);
+  return [
+    [file("README.md"), "how to run, test and deploy it"],
+    [file("AGENTS.md"), "rules and commands for you and your coding agent"],
+    ["praxiflow add", config.projectType === "pro-backend" ? "capabilities you can add later" : "modules you can add later"],
+    ["praxiflow doctor", "check the project against praxis.config.json"],
+    ["Docs", DOCS_URL],
+  ];
+}
+
+/** `cd <project> && <each command>`: what finishes a setup that stopped. */
+export function finishCommand(
+  destination: string,
+  steps: readonly Pick<ProjectCommand, "command" | "args">[],
+  cwd: string = process.cwd(),
+): string {
+  const relative = path.relative(cwd, destination);
+  const folder = relative && !relative.startsWith("..") ? relative : destination;
+  return [`cd ${shellArgument(folder)}`, ...steps.map((step) => [step.command, ...step.args].map(shellArgument).join(" "))].join(" && ");
+}

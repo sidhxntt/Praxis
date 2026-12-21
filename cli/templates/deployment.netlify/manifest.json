@@ -1,0 +1,61 @@
+{
+  "id": "deployment.netlify",
+  "overlays": [
+    { "scope": "root", "source": "files/next", "framework": "next" },
+    { "scope": "root", "source": "files/vite", "framework": "vite" },
+    { "scope": "root", "source": "files/vue", "framework": "vue" },
+    { "scope": "root", "source": "files/astro", "framework": "astro" },
+    { "scope": "root", "source": "files/angular", "framework": "angular" }
+  ],
+  "patches": [
+    {
+      "scope": "root",
+      "projectType": "fullstack",
+      "file": "netlify.toml",
+      "find": "[build]\n",
+      "replace": "[build]\n  # The frontend workspace is the site's base directory: Netlify runs its\n  # install and the build command in frontend/. From there each package\n  # manager installs the whole workspace from the root {{lockfile}}, and the\n  # command builds the frontend alone. publish is relative to frontend/.\n  base = \"frontend\"\n"
+    },
+    {
+      "scope": "root",
+      "packageManager": "npm",
+      "file": "netlify.toml",
+      "find": "  command = \"npm run build\"\n",
+      "replace": "  command = \"npm ci && npm run build\"\n"
+    },
+    {
+      "scope": "root",
+      "packageManager": "npm",
+      "file": "netlify.toml",
+      "find": "  NODE_VERSION = \"24\"\n",
+      "replace": "  NODE_VERSION = \"24\"\n  # The npm release package.json pins (packageManager); Netlify installs it.\n  NPM_VERSION = \"{{packageManagerVersion}}\"\n  # npm has no install that refuses to change the lockfile, so Netlify's own\n  # `npm install` gets --dry-run, which writes nothing, and the build command\n  # starts with `npm ci`, which installs exactly what package-lock.json pins.\n  NPM_FLAGS = \"--dry-run\"\n"
+    },
+    {
+      "scope": "root",
+      "packageManager": "pnpm",
+      "file": "netlify.toml",
+      "find": "  NODE_VERSION = \"24\"\n",
+      "replace": "  NODE_VERSION = \"24\"\n  # Netlify runs `pnpm install` with these flags: it installs exactly what\n  # pnpm-lock.yaml pins and fails instead of changing it. Netlify enables\n  # Corepack, which runs the pnpm release package.json pins (packageManager).\n  PNPM_FLAGS = \"--frozen-lockfile\"\n"
+    },
+    {
+      "scope": "root",
+      "packageManager": "yarn",
+      "file": "netlify.toml",
+      "find": "  NODE_VERSION = \"24\"\n",
+      "replace": "  NODE_VERSION = \"24\"\n  # Netlify runs `yarn install` with these flags: it installs exactly what\n  # yarn.lock pins and fails instead of changing it. Netlify enables Corepack,\n  # which runs the Yarn release package.json pins (packageManager).\n  YARN_FLAGS = \"--frozen-lockfile --no-ignore-optional\"\n"
+    },
+    {
+      "scope": "root",
+      "packageManager": "yarn",
+      "file": "netlify.toml",
+      "find": "  command = \"yarn run build\"\n",
+      "replace": "  # Netlify documents --ignore-optional among its default Yarn flags. That\n  # leaves out the native binaries the build tools load, and a later\n  # --no-ignore-optional does not undo it in Yarn 1, so the command checks\n  # the installed files against yarn.lock and adds any that are missing.\n  command = \"yarn install --frozen-lockfile --check-files && yarn run build\"\n"
+    },
+    {
+      "scope": "root",
+      "packageManager": "bun",
+      "file": "netlify.toml",
+      "find": "  NODE_VERSION = \"24\"\n",
+      "replace": "  NODE_VERSION = \"24\"\n  # The Bun release package.json pins; Netlify installs Bun at it.\n  BUN_VERSION = \"{{packageManagerVersion}}\"\n  # Netlify runs `bun install` with these flags: it installs exactly what\n  # bun.lock pins and fails instead of changing it.\n  BUN_FLAGS = \"--frozen-lockfile\"\n"
+    }
+  ]
+}

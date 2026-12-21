@@ -109,6 +109,33 @@ describe("praxiflow add", () => {
       .resolves.toMatchObject({ status: "already-present" });
   });
 
+  it.each([
+    ["frontend", { projectType: "frontend", frontend: { framework: "angular", styling: "tailwind-shadcn" }, backend: undefined, packageManager: "npm" }],
+    ["fullstack", { projectType: "fullstack", frontend: { framework: "next", styling: "tailwind-shadcn" }, packageManager: "pnpm", deployment: ["docker"] }],
+  ])("adds deployment.netlify to a %s project, byte-identical to create", async (_layout, overrides) => {
+    const base = flowConfig(overrides as Record<string, unknown>);
+    const project = await generate(base);
+    const result = await addModule("deployment.netlify", { ...options, cwd: project });
+
+    expect(result.status).toBe("added");
+    expect(result.addedModules).toEqual(["deployment.netlify"]);
+    expect(result.changes).toContainEqual(expect.objectContaining({ path: "netlify.toml", action: "create" }));
+    const expected = await generate(flowConfig({ ...overrides, deployment: [...base.deployment, "netlify"] } as Record<string, unknown>));
+    expect(await treeText(project)).toEqual(await treeText(expected));
+    const record = JSON.parse(await readFile(path.join(project, "praxis.config.json"), "utf8"));
+    expect(record.deployment).toContain("netlify");
+    await expect(addModule("deployment.netlify", { ...options, cwd: project }))
+      .resolves.toMatchObject({ status: "already-present" });
+  });
+
+  it("refuses deployment.netlify for a backend-only project, as create does", async () => {
+    const project = await generate(flowConfig());
+    const before = await treeText(project);
+    await expect(addModule("deployment.netlify", { ...options, cwd: project }))
+      .rejects.toThrow("netlify requires a frontend project");
+    expect(await treeText(project)).toEqual(before);
+  });
+
   it("adds a database next to Docker: unedited files that lose a variant take the new foundation", async () => {
     const config = flowConfig({ deployment: ["docker"], backend: { framework: "express", database: "none", auth: "none", cache: "redis" } });
     const project = await generate(config);

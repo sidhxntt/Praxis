@@ -38,7 +38,57 @@ praxiflow --version
 praxiflow help
 ```
 
-Options: `--quick`, `--config <file>` (or `--config=<file>`), `--out <dir>`, `--no-install`, `--no-git`, `--dry-run`, `--json`, `-v/--version`, `-h/--help`.
+Options: `--quick`, `--config <file>` (or `--config=<file>`), `--out <dir>`, `--no-install`, `--no-git`, `--dry-run`, `--json`, `-v/--version`, `-h/--help`. `praxiflow --help` groups the commands and starts with examples; each day-two command has its own `--help`.
+
+### What a run looks like
+
+The interactive builder asks one question at a time, each option with a short hint (a package manager, `pdm` or `go` that is not installed says so). After the last question it shows the plan and asks before writing anything:
+
+```text
+◇  Ready to create ─────────────────────────────────────────────╮
+│                                                               │
+│  Project    Full-stack, TypeScript                            │
+│  Frontend   Vite (React), Tailwind + shadcn/ui, starter page  │
+│  Backend    Express, PostgreSQL, self-hosted auth, no cache   │
+│  Deploy     Vercel                                            │
+│  Packages   npm                                               │
+│  Folder     my-shop/                                          │
+│  Then runs  npm install, git init                             │
+│                                                               │
+├───────────────────────────────────────────────────────────────╯
+│
+◆  Create this project?
+```
+
+Each step then reports its time, and the install shows the time spent and the latest line from the package manager while it runs:
+
+```text
+◇  Generated 53 files in my-shop  0.5s
+│
+◐  Installing dependencies (npm install)  52s  found 0 vulnerabilities
+```
+
+```text
+◇  Installed dependencies (npm install)  52.9s
+│
+◇  Initialized a Git repository (git init)  0.1s
+│
+└  my-shop is ready (53.6s). Happy building ✨
+
+Next steps
+  cd my-shop
+  cp frontend/.env.example frontend/.env
+  cp backend/.env.example backend/.env
+  # set JWT_SECRET in backend/.env (32+ random characters)
+  # PostgreSQL at DATABASE_URL; a local one with Docker:
+  docker run -d --name my-shop-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=app -p 5432:5432 postgres:17
+  cd backend && npm run db:migrate && cd ..
+  npm run dev
+```
+
+The next steps sit below the frame, so they copy into a shell as they are: the `cp .env.example` and migration commands, a `docker run` line for each local service the backend needs (PostgreSQL, MongoDB, Redis, Memcached), and `npm run dev`. "Learn more" follows (the project's README and AGENTS.md, `praxiflow add`, `praxiflow doctor`, the docs). After the builder, the same project is also printed as one `npx praxiflow ... --type ... --pm ...` command for scripts and CI. If an install fails, the last lines of the tool's output and the command that finishes the setup are shown (`cd my-shop && npm install && git init`); Ctrl-C during an install keeps the project and prints the same command. A mistyped command (`praxiflow doctr`) or flag (`--framwork`) names the one you probably meant, and so does a shortened value (`--type front`).
+
+`--quick` shows the same plan without asking. `--config`, answer flags and runs without a terminal print the same steps, plan and next steps as plain lines without colour, spinner or frame; `NO_COLOR` turns colour off at a terminal too.
 
 ### Without prompts (CI, scripts and AI agents)
 
@@ -62,7 +112,7 @@ praxiflow infra --type pro --capabilities terraform --cloud gcp
 | `--database` | `postgres`, `mongo`, `none` |
 | `--auth` | `self-hosted`, `clerk`, `supabase`, `none` |
 | `--cache` | `redis`, `memcached`, `none` |
-| `--deploy` | comma-separated `vercel`, `railway`, `render`, `docker`, or `none` |
+| `--deploy` | comma-separated `vercel`, `netlify`, `railway`, `render`, `docker`, or `none` |
 | `--package-manager`, `--pm` | `npm`, `pnpm`, `yarn` (Yarn 1; generation stops on Yarn 2 and later), `bun` |
 | `--stack` | `python-django`, `go-gin` |
 | `--capabilities` | comma-separated Pro capabilities, `recommended` or `none` |
@@ -105,6 +155,7 @@ The MCP server and plugin need praxiflow 1.4.5 or later.
 Inside a generated project:
 
 ```bash
+praxiflow add                   # list the modules this project can still add
 praxiflow add cache.redis       # add one module with the wiring create would write (add only adds)
 praxiflow doctor                # check the project against praxis.config.json; non-zero exit for CI
 praxiflow doctor --fix          # known fixes, files newer templates write; record fingerprints

@@ -358,6 +358,11 @@
           "description": "Hosts the frontend. Needs a frontend."
         },
         {
+          "value": "netlify",
+          "label": "Netlify",
+          "description": "Hosts the frontend. Needs a frontend."
+        },
+        {
           "value": "railway",
           "label": "Railway",
           "description": "Hosts the API. Needs a backend."
@@ -638,7 +643,7 @@
     "Angular requires TypeScript.",
     "Landing-page heroes (--ui <style>) require next or vite.",
     "Self-hosted authentication requires a database.",
-    "Vercel requires a frontend (fullstack or frontend).",
+    "Vercel and Netlify require a frontend (fullstack or frontend).",
     "Railway and Render require a backend (fullstack or backend).",
     "Terraform requires --cloud aws, azure or gcp; --cloud is only allowed with Terraform.",
     "Some capabilities add others: see each capability's description. The added ones are written to pro.resolvedCapabilities.",
@@ -657,6 +662,7 @@
     ],
     "deployRequires": {
       "vercel": "frontend",
+      "netlify": "frontend",
       "railway": "backend",
       "render": "backend"
     },

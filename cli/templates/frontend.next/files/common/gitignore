@@ -30,4 +30,5 @@ pnpm-debug.log*
 
 # Deployment and editor state
 .vercel
+.netlify
 .DS_Store

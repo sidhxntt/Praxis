@@ -5,6 +5,7 @@ import { QUESTIONS } from "../../src/cli/catalog";
 import { formatHelp } from "../../src/cli/help";
 import { runCli } from "../../src/cli/run";
 import { UsageError } from "../../src/cli/terminal";
+import { resolveModules } from "../../src/config/resolver";
 import { quickConfig, validateConfig } from "../../src/config/schema";
 
 describe("answer flags", () => {
@@ -16,6 +17,22 @@ describe("answer flags", () => {
     ]);
     const help = formatHelp();
     for (const question of QUESTIONS) expect(help).toContain(question.flag);
+  });
+
+  it("accepts --deploy netlify alone and comma-combined with other targets", () => {
+    expect(parseCommand(["site", "--type", "frontend", "--deploy", "netlify"])).toMatchObject({
+      mode: "flags",
+      answers: { deploy: ["netlify"] },
+    });
+    const combined = parseCommand(["shop", "--type", "fullstack", "--deploy", "docker,netlify", "--deploy", "render"]);
+    expect(combined).toMatchObject({ answers: { deploy: ["docker", "netlify", "render"] } });
+    if (combined.kind !== "create") throw new Error("expected a create command");
+    const config = validateConfig(applyAnswers(combined.answers ?? {}, { name: "shop" }));
+    expect(config.deployment).toEqual(["docker", "netlify", "render"]);
+    expect(resolveModules(config)).toEqual(expect.arrayContaining(["deployment.docker", "deployment.netlify", "deployment.render"]));
+    // Netlify hosts a frontend: a backend-only project is refused, as with Vercel.
+    const backend = validateConfig(applyAnswers({ type: "backend", deploy: ["netlify"] }, { name: "api" }));
+    expect(() => resolveModules(backend)).toThrow("netlify requires a frontend project");
   });
 
   it("parses every flag into answers and switches to the no-prompt mode", () => {
@@ -53,7 +70,7 @@ describe("answer flags", () => {
     [["--framework", "svelte"], "--framework value is unsupported: \"svelte\". Valid values: next, vite, vue, astro, angular"],
     [["--framework", "nxt"], "Did you mean \"next\"?"],
     [["--database", "sqlite"], "Valid values: postgres, mongo, none"],
-    [["--deploy", "netlify"], "Valid values: vercel, railway, render, docker, none"],
+    [["--deploy", "heroku"], "Valid values: vercel, netlify, railway, render, docker, none"],
     [["--capabilities", "jwt,kafka"], "Valid values: jwt-auth"],
     [["--ui", "apple"], "Valid values: starter, alpina"],
     [["--cloud", "digitalocean"], "Valid values: aws, azure, gcp"],
@@ -173,7 +190,7 @@ describe("applyAnswers", () => {
     expect(() => validateConfig(applyAnswers({ type: "frontend", language: "javascript", framework: "angular" }, { name: "x" })))
       .toThrow("Angular templates require TypeScript");
     expect(() => validateConfig(applyAnswers({ type: "pro", capabilities: ["terraform"] }, { name: "x" })))
-      .toThrow("cloud is required when Terraform is selected: nothing. Valid values: aws, azure, gcp");
+      .toThrow("cloud is required when Terraform is selected. Valid values: aws, azure, gcp");
   });
 });
 

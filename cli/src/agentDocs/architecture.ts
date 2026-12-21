@@ -288,7 +288,7 @@ function infrastructure(context: RenderContext): string | undefined {
   const dockerfiles = [...project.files].filter((file) => /(^|\/)Dockerfile(\.\w+)?$/.test(file)).sort();
   if (dockerfiles.length) lines.push(`Images: ${dockerfiles.map(code).join(", ")}.`);
   const platforms = [...project.files]
-    .filter((file) => /(^|\/)(vercel\.json|railway\.json|render\.yaml)$/.test(file))
+    .filter((file) => /(^|\/)(vercel\.json|netlify\.toml|railway\.json|render\.yaml)$/.test(file))
     .sort();
   if (platforms.length) lines.push(`Platform settings: ${platforms.map(code).join(", ")}.`);
   if (project.directories.has("k8s")) {
