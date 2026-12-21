@@ -1,0 +1,124 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildArchitectureRecord,
+  DECISION_TEMPLATE_FILE,
+  FIRST_DECISION_FILE,
+  renderAgentsMd,
+  renderArchitectureMd,
+  renderClaudeMd,
+  renderDecisionRecord,
+  renderDecisionTemplate,
+  renderFolderNotes,
+  renderFoundationDocs,
+  SERVERLESS_LAYOUT_STATEMENT,
+} from "../../src/foundation";
+import { DECISION, INPUTS, KINDS, recordFor } from "./fixtures";
+
+const NAME = { projectName: "shop" };
+
+describe.each(KINDS)("%s agent files", (kind) => {
+  const record = recordFor(kind);
+
+  it("AGENTS.md matches the snapshot", async () => {
+    await expect(renderAgentsMd(record, NAME)).toMatchFileSnapshot(`__snapshots__/${kind}/AGENTS.md`);
+  });
+
+  it("ARCHITECTURE.md matches the snapshot", async () => {
+    await expect(renderArchitectureMd(record, NAME)).toMatchFileSnapshot(`__snapshots__/${kind}/ARCHITECTURE.md`);
+  });
+
+  it("CLAUDE.md matches the snapshot", async () => {
+    await expect(renderClaudeMd(record)).toMatchFileSnapshot(`__snapshots__/${kind}/CLAUDE.md`);
+  });
+
+  it("the decision record matches the snapshot", async () => {
+    await expect(renderDecisionRecord(record, { ...NAME, ...DECISION })).toMatchFileSnapshot(`__snapshots__/${kind}/0001-architecture.md`);
+  });
+
+  it("every folder note matches its snapshot", async () => {
+    const notes = renderFolderNotes(record);
+    expect(Object.keys(notes)).toEqual(record.folderNotes.map((note) => (record.root ? `${record.root}/${note.path}` : note.path)));
+    for (const [path, contents] of Object.entries(notes)) {
+      await expect(contents).toMatchFileSnapshot(`__snapshots__/${kind}/notes/${path.replace(/\//g, "__")}`);
+    }
+  });
+
+  it("AGENTS.md carries the facts an agent needs", () => {
+    const agents = renderAgentsMd(record, NAME);
+    expect(agents).toContain(record.commands.verify);
+    for (const layer of record.layers) expect(agents).toContain(`\`${layer.id}\``);
+    for (const file of Object.keys(record.anchors)) expect(agents).toContain(`\`${file}\``);
+    for (const id of record.generators) expect(agents).toContain(`npx praxiflow@2.0.0 add ${id}`);
+    expect(agents).toContain("explain <path>");
+    expect(agents.endsWith("\n")).toBe(true);
+    expect(agents).not.toMatch(/\n{3,}/);
+  });
+
+  it("ARCHITECTURE.md has one section per layer with a stable anchor", () => {
+    const architecture = renderArchitectureMd(record, NAME);
+    for (const layer of record.layers) expect(architecture).toContain(`### Layer \`${layer.id}\``);
+    expect(architecture).toContain("docs/decisions/0001-architecture.md");
+  });
+});
+
+describe("serverless ARCHITECTURE.md", () => {
+  it.each(["convex", "supabase"] as const)("%s states plainly that the platform dictates the layout", (kind) => {
+    const architecture = renderArchitectureMd(recordFor(kind));
+    expect(architecture.split("\n\n")[1]).toBe(SERVERLESS_LAYOUT_STATEMENT);
+    expect(architecture).toContain("## The platform model");
+  });
+
+  it.each(["express", "django", "gin"] as const)("%s describes the shared server layout instead", (kind) => {
+    const architecture = renderArchitectureMd(recordFor(kind));
+    expect(architecture).not.toContain(SERVERLESS_LAYOUT_STATEMENT);
+    expect(architecture).toContain("Django, Express and Gin share this contract");
+  });
+});
+
+describe("full-stack paths", () => {
+  it("names the backend folder and prefixes note paths", () => {
+    const record = recordFor("django");
+    const agents = renderAgentsMd(record);
+    expect(agents).toContain("Paths below are relative to `backend/`");
+    expect(agents).toContain("`backend/modules/README.md`");
+    expect(agents).toContain("cd backend && pdm run pytest");
+    expect(Object.keys(renderFolderNotes(record))).toContain("backend/core/platform/README.md");
+  });
+});
+
+describe("decision records", () => {
+  it("lists the plan's reasons and refuses a non-ISO date", () => {
+    const record = recordFor("express");
+    const text = renderDecisionRecord(record, DECISION);
+    expect(text).toContain("| Redis | Needed by background jobs. |");
+    expect(text).toContain("Date: 2026-12-21");
+    expect(renderDecisionRecord(record, { date: "2026-12-21", reasons: [] })).toContain("No reasons were recorded");
+    expect(() => renderDecisionRecord(record, { date: "21/12/2026", reasons: [] })).toThrow(/ISO date/);
+  });
+
+  it("escapes table cells", () => {
+    const text = renderDecisionRecord(recordFor("express"), { date: "2026-12-21", reasons: [{ choice: "A | B", reason: "line one\nline two" }] });
+    expect(text).toContain("| A \\| B | line one line two |");
+  });
+
+  it("the template matches the snapshot", async () => {
+    await expect(renderDecisionTemplate()).toMatchFileSnapshot("__snapshots__/decision-template.md");
+  });
+});
+
+describe("renderFoundationDocs", () => {
+  it("returns every agent file keyed by project path", () => {
+    const record = buildArchitectureRecord({ ...INPUTS.django });
+    const files = renderFoundationDocs(record, { ...NAME, decision: DECISION });
+    expect(Object.keys(files)).toEqual([
+      "AGENTS.md",
+      "ARCHITECTURE.md",
+      "CLAUDE.md",
+      FIRST_DECISION_FILE,
+      DECISION_TEMPLATE_FILE,
+      "backend/core/http/README.md",
+      "backend/core/platform/README.md",
+      "backend/modules/README.md",
+    ]);
+  });
+});

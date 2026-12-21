@@ -28,5 +28,19 @@ export {
   verifyCommand,
 } from "./record";
 export type { ArchitectureInput } from "./record";
+export {
+  DECISION_TEMPLATE_FILE,
+  DECISIONS_DIRECTORY,
+  FIRST_DECISION_FILE,
+  renderAgentsMd,
+  renderArchitectureMd,
+  renderClaudeMd,
+  renderDecisionRecord,
+  renderDecisionTemplate,
+  renderFolderNote,
+  renderFolderNotes,
+  renderFoundationDocs,
+} from "./render";
+export type { DecisionReason, DecisionRecordOptions, FoundationDocsOptions, RenderOptions } from "./render";
 export { featureForPath, layerForPath } from "./model";
 export { globSource, globToRegExp, matchesAnyGlob, matchesGlob, normalizePath } from "./glob";
