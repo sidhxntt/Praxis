@@ -1,0 +1,14 @@
+# Keep the build context small and keep local secrets out of images.
+**/node_modules
+**/dist
+**/.next
+**/.angular
+**/.astro
+**/coverage
+.git
+**/.env
+**/.env.*
+!**/.env.example
+**/npm-debug.log*
+**/yarn-error.log*
+**/.npmrc
