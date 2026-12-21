@@ -12,7 +12,7 @@ import { PraxisConfig } from "../config/schema";
 import { findExecutable, TOOL_HINTS } from "../generator/environment";
 import { installCommand } from "../generator/generate";
 import { withStagingCleanup } from "../generator/staging";
-import { carryFrameworkContent, sameUpToFramework } from "./framework";
+import { loadFrameworkRewrites } from "./framework";
 import { addModuleToConfig } from "./modules";
 import { CONFIG_FILE, composeFoundation, defaultTemplatesRoot, loadProject } from "./project";
 import { sameFile, TreeFile } from "./tree";
@@ -151,6 +151,8 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
     try {
       const oldPlan = await planProject(project.config, before.modules, { templatesRoot });
       const newPlan = await planProject(next, after.modules, { templatesRoot });
+      const oldRewrites = await loadFrameworkRewrites(project.config, templatesRoot, before.modules);
+      const newRewrites = await loadFrameworkRewrites(next, templatesRoot, after.modules);
       const oldKeys = new Set(oldPlan.contributions.map((item) => item.key));
       const newKeys = new Set(newPlan.contributions.map((item) => item.key));
       const added = newPlan.contributions.filter((item) => !oldKeys.has(item.key));
@@ -171,14 +173,14 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
         current.set(file, ours);
         if (file === CONFIG_FILE) continue;
         const target = after.tree.get(file);
-        if (sameUpToFramework(project.config, file, ours, before.tree.get(file))) {
+        if (oldRewrites.same(file, ours, before.tree.get(file))) {
           // Untouched since generation, apart from what a framework such as
           // Next.js rewrote: take the new foundation and keep the framework's part.
-          const result = carryFrameworkContent(project.config, file, ours, target);
+          const result = newRewrites.carry(file, ours, target);
           if (sameFile(ours, result)) continue;
           results.set(file, result);
           changes.push({ path: file, action: actionFor(ours, result), method: "foundation" });
-        } else if (!sameUpToFramework(next, file, ours, target)) {
+        } else if (!newRewrites.same(file, ours, target)) {
           edited.push(file);
         }
       }

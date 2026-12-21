@@ -11,7 +11,7 @@ import { praxisVersion } from "../config/record";
 import { resolveModules } from "../config/resolver";
 import { PraxisConfig } from "../config/schema";
 import { ChangelogEntry, loadModuleChangelog, ModuleChangelog } from "./changelog";
-import { frameworkFile } from "./framework";
+import { loadFrameworkRewrites } from "./framework";
 import { addableModules, addModuleToConfig } from "./modules";
 import {
   compareVersions,
@@ -155,6 +155,7 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorRepo
   });
   try {
     const plan = await planProject(project.config, foundation.modules, { templatesRoot });
+    const rewrites = await loadFrameworkRewrites(project.config, templatesRoot, foundation.modules);
     const ignored = createPathMatcher(options.ignore ?? []);
     const owners = fileOwners(plan);
     const missing = new Set<string>();
@@ -164,8 +165,9 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorRepo
     for (const file of foundation.tree.keys()) {
       if (file === CONFIG_FILE || ignored(file)) continue;
       if (await exists(project.root, file)) continue;
-      // next-env.d.ts and Next's own frontend/AGENTS.md come back on the next run.
-      if (frameworkFile(project.config, file)?.mayBeAbsent) continue;
+      // Files a framework deletes and writes again (next-env.d.ts, Next's own
+      // frontend/AGENTS.md) come back on the next run.
+      if (rewrites.mayBeAbsent(file)) continue;
       missing.add(file);
       const owner = owners.get(file);
       if (owner) byModule.set(owner, [...(byModule.get(owner) ?? []), file]);

@@ -1,7 +1,7 @@
 import { isUtf8 } from "node:buffer";
 import path from "node:path";
 import { praxisVersion } from "../config/record";
-import { sameUpToFramework } from "./framework";
+import { loadFrameworkRewrites } from "./framework";
 import { compareVersions, composeFoundation, defaultTemplatesRoot, loadProject } from "./project";
 import { unifiedDiff } from "./textDiff";
 import { isLockfile, isSecretFile, readTree, TreeFile } from "./tree";
@@ -52,11 +52,13 @@ export interface DiffOptions {
 export async function runDiff(options: DiffOptions = {}): Promise<DiffReport> {
   const running = options.praxisVersion ?? praxisVersion();
   const project = await loadProject(path.resolve(options.cwd ?? process.cwd()), running);
+  const templatesRoot = options.templatesRoot ?? defaultTemplatesRoot();
   const foundation = await composeFoundation(project.config, {
-    templatesRoot: options.templatesRoot ?? defaultTemplatesRoot(),
+    templatesRoot,
     recordVersion: project.writtenBy ?? running,
   });
   try {
+    const rewrites = await loadFrameworkRewrites(project.config, templatesRoot, foundation.modules);
     const keep = new Set(foundation.tree.keys());
     const current = await readTree(project.root, {
       gitignore: true,
@@ -73,9 +75,11 @@ export async function runDiff(options: DiffOptions = {}): Promise<DiffReport> {
         lockfiles.push(file);
         continue;
       }
-      // Files a framework rewrites (Next.js's next-env.d.ts, tsconfig.json and
-      // AGENTS.md blocks) count as unchanged when only the framework's part differs.
-      if (sameUpToFramework(project.config, file, before, after)) continue;
+      // Files a framework rewrites (declared by the frontend module: Next.js's
+      // next-env.d.ts, tsconfig.json and AGENTS.md blocks, Astro's .astro/,
+      // Angular's .angular/ and so on) count as unchanged when only the
+      // framework's part differs.
+      if (rewrites.same(file, before, after)) continue;
       const status: DiffStatus = !before ? "added" : !after ? "deleted" : "modified";
       entries.push(describe(file, status, before, after, options.stat === true));
     }

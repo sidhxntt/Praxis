@@ -21,6 +21,8 @@ import {
   OverlayDefinition,
   PackageContribution,
   PatchDefinition,
+  REWRITE_RULES,
+  RewriteRule,
   TemplateManifest,
 } from "./manifest";
 import { applyDeploymentVariables } from "./deploymentVariables";
@@ -292,6 +294,7 @@ function validateManifest(manifest: TemplateManifest): void {
     ["package contribution", manifest.packages],
     ["environment contribution", manifest.env],
     ["patch", manifest.patches],
+    ["rewrite", manifest.rewrites],
   ];
   for (const [label, items] of groups) {
     for (const item of items ?? []) {
@@ -315,6 +318,21 @@ function validateManifest(manifest: TemplateManifest): void {
       || typeof patch.replace !== "string"
     ) {
       throw new Error(`${manifest.id}: a patch needs string "file", "find" and "replace" fields`);
+    }
+  }
+  for (const rewrite of manifest.rewrites ?? []) {
+    if (
+      typeof rewrite.path !== "string"
+      || !rewrite.path
+      || typeof rewrite.writtenBy !== "string"
+      || !REWRITE_RULES.includes(rewrite.rule)
+    ) {
+      throw new Error(
+        `${manifest.id}: a rewrite needs a string "path", a string "writtenBy" and a "rule" of ${REWRITE_RULES.join(", ")}`,
+      );
+    }
+    if (rewrite.rule !== "owned" && /[*?[\]]|\/$/.test(rewrite.path)) {
+      throw new Error(`${manifest.id}: only an "owned" rewrite may name a pattern or folder (${rewrite.path})`);
     }
   }
 }
@@ -693,6 +711,44 @@ function removeEmptyRecords(packageJson: Record<string, unknown>): void {
 
 async function loadManifests(root: string, moduleIds: string[]): Promise<TemplateManifest[]> {
   return Promise.all(moduleIds.map((id) => loadManifest(root, id)));
+}
+
+/** A framework rewrite from a module manifest, resolved against a project's layout. */
+export interface ResolvedRewrite {
+  module: string;
+  /** Project-relative path, or gitignore-style pattern for "owned" rewrites. */
+  path: string;
+  rule: RewriteRule;
+  writtenBy: string;
+}
+
+/**
+ * The files the frameworks of the selected modules rewrite by themselves, as
+ * their manifests declare them (`rewrites`), with the same selector and scope
+ * rules the composer applies to overlays.
+ */
+export async function resolveRewrites(
+  config: PraxisConfig,
+  moduleIds: string[],
+  templatesRoot: string,
+): Promise<ResolvedRewrite[]> {
+  const rewrites: ResolvedRewrite[] = [];
+  for (const manifest of await loadManifests(templatesRoot, moduleIds)) {
+    for (const rewrite of manifest.rewrites ?? []) {
+      if (!selectorMatches(rewrite, config)) continue;
+      const prefix = scopePrefix(rewrite.scope, config);
+      if (prefix === undefined) continue;
+      let file = rewrite.path;
+      if (prefix) {
+        // An unanchored pattern (`*.tsbuildinfo`, `.astro/`) stays unanchored below the scope folder.
+        const pattern = /[*?[]/.test(file) || file.endsWith("/");
+        const anchored = !pattern || file.replace(/\/$/, "").includes("/");
+        file = `${prefix}/${anchored ? file.replace(/^\//, "") : `**/${file}`}`;
+      }
+      rewrites.push({ module: manifest.id, path: file, rule: rewrite.rule, writtenBy: rewrite.writtenBy });
+    }
+  }
+  return rewrites;
 }
 
 /*

@@ -1,10 +1,11 @@
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { NEXT_AGENTS_MD, NEXT_AGENTS_MD_VERSION } from "../../src/agentDocs/frameworks";
 import { addModule } from "../../src/lifecycle/add";
 import { runDiff } from "../../src/lifecycle/diff";
 import { runDoctor } from "../../src/lifecycle/doctor";
+import { loadFrameworkRewrites } from "../../src/lifecycle/framework";
 import { cleanupScratch, flowConfig, generate, VERSION } from "./helpers";
 
 afterEach(cleanupScratch);
@@ -128,4 +129,127 @@ describe("files Next.js rewrites", () => {
     expect(await readFile(path.join(project, "next-env.d.ts"), "utf8")).toBe(NEXT_ENV_DEV);
     await clean(project);
   });
+});
+
+/**
+ * What each frontend wrote by itself in a real install, build, dev, lint and
+ * test of a generated Praxis project (Vite 8.4, Vue 3 with vue-tsc, Astro
+ * 7.5, Angular 22.3, Next.js 16.5; TypeScript and JavaScript): only these
+ * files, besides the lockfile and build output. Vite's timestamped config is
+ * not written in a normal run (it goes to node_modules/.vite-temp) but is left
+ * beside vite.config when that folder cannot be written.
+ */
+const FRAMEWORK_OUTPUT: Record<string, Array<{ path: string; contents: string; language?: "typescript" }>> = {
+  vite: [
+    { path: "vite.config.ts.timestamp-1797829000759-8f1c2d.mjs", contents: "export default {};\n", language: "typescript" },
+  ],
+  vue: [
+    {
+      path: "tsconfig.tsbuildinfo",
+      contents: '{"root":["./src/main.ts","./src/app.vue"],"version":"5.9.3"}',
+      language: "typescript",
+    },
+    { path: "vite.config.ts.timestamp-1797829000759-8f1c2d.mjs", contents: "export default {};\n", language: "typescript" },
+  ],
+  astro: [
+    { path: ".astro/types.d.ts", contents: '/// <reference types="astro/client" />\n' },
+    { path: ".astro/content.d.ts", contents: "declare module 'astro:content' {}\n" },
+    { path: ".astro/settings.json", contents: '{\n\t"_variables": {\n\t\t"lastUpdateCheck": 1797829000759\n\t}\n}' },
+    { path: ".astro/dev.json", contents: '{"pid":4242,"port":4321}' },
+    { path: ".astro/dev.log", contents: "astro dev\n" },
+  ],
+  angular: [
+    { path: ".angular/cache/22.3.1/app/application/.tsbuildinfo", contents: "{}" },
+    { path: ".angular/cache/22.3.1/app/application/angular-compiler.db", contents: "\u0000db" },
+    { path: ".angular/cache/22.3.1/app/dev-server/.tsbuildinfo", contents: "{}" },
+  ],
+  next: [
+    { path: "next-env.d.ts", contents: NEXT_ENV_DEV, language: "typescript" },
+    { path: ".next/BUILD_ID", contents: "x1" },
+    { path: ".next/cache/.tsbuildinfo", contents: "{}" },
+  ],
+};
+
+const frameworkConfig = (framework: string, language: "typescript" | "javascript", fullstack: boolean) =>
+  fullstack
+    ? flowConfig({
+      projectType: "fullstack",
+      language,
+      frontend: { framework, styling: "tailwind-shadcn", ui: { mode: "starter" } },
+      backend: { framework: "express", database: "none", auth: "none", cache: "none" },
+    })
+    : flowConfig({
+      projectType: "frontend",
+      language,
+      frontend: { framework, styling: "tailwind-shadcn", ui: { mode: "starter" } },
+      backend: undefined,
+    });
+
+describe("files each frontend framework rewrites, declared by its module", () => {
+  it("lists every framework's rewrites in its own manifest", async () => {
+    const declared: Record<string, string[]> = {};
+    for (const framework of Object.keys(FRAMEWORK_OUTPUT)) {
+      const manifest = JSON.parse(await readFile(path.join(templatesRoot, `frontend.${framework}/manifest.json`), "utf8"));
+      declared[framework] = manifest.rewrites.map((item: { path: string }) => item.path);
+    }
+    expect(declared).toEqual({
+      vite: ["vite.config.*.timestamp-*.mjs"],
+      vue: ["tsconfig.tsbuildinfo", "vite.config.*.timestamp-*.mjs"],
+      astro: [".astro/"],
+      angular: [".angular/"],
+      next: ["next-env.d.ts", "tsconfig.json", "AGENTS.md", ".next/"],
+    });
+  });
+
+  it("resolves them below the frontend folder of a full-stack project", async () => {
+    const rewrites = await loadFrameworkRewrites(frameworkConfig("astro", "typescript", true), templatesRoot);
+    expect(rewrites.files.map((file) => file.path)).toEqual(["frontend/**/.astro/"]);
+    expect(rewrites.owns("frontend/.astro/types.d.ts")).toBe(true);
+    expect(rewrites.owns(".astro/types.d.ts")).toBe(false);
+    expect(rewrites.owns("frontend/src/pages/index.astro")).toBe(false);
+    const next = await loadFrameworkRewrites(frameworkConfig("next", "typescript", true), templatesRoot);
+    expect(next.rule("frontend/next-env.d.ts")?.rule).toBe("owned");
+    expect(next.rule("frontend/src/next-env.d.ts")).toBeUndefined();
+    expect(next.rule("frontend/tsconfig.json")?.rule).toBe("next-tsconfig");
+    const vue = await loadFrameworkRewrites(frameworkConfig("vue", "javascript", false), templatesRoot);
+    // vue-tsc only runs for TypeScript.
+    expect(vue.files.map((file) => file.path)).toEqual(["vite.config.*.timestamp-*.mjs"]);
+  });
+
+  for (const framework of Object.keys(FRAMEWORK_OUTPUT)) {
+    for (const language of framework === "angular" ? ["typescript" as const] : ["typescript" as const, "javascript" as const]) {
+      for (const fullstack of [false, true]) {
+        it(`${framework} (${language}, ${fullstack ? "full-stack" : "frontend"}): what the framework writes is not drift, even when .gitignore does not cover it`, async () => {
+          const project = await generate(frameworkConfig(framework, language, fullstack));
+          const app = fullstack ? path.join(project, "frontend") : project;
+          const written = FRAMEWORK_OUTPUT[framework].filter((file) => !file.language || file.language === language);
+          for (const file of written) {
+            await mkdir(path.dirname(path.join(app, file.path)), { recursive: true });
+            await writeFile(path.join(app, file.path), file.contents);
+          }
+          await clean(project);
+
+          // The tolerance comes from the module, not from .gitignore.
+          const gitignore = path.join(app, ".gitignore");
+          await writeFile(gitignore, "node_modules/\n");
+          const diff = await runDiff({ cwd: project, praxisVersion: VERSION });
+          expect(diff.entries.map((entry) => `${entry.status} ${entry.path}`)).toEqual([
+            `modified ${fullstack ? "frontend/" : ""}.gitignore`,
+          ]);
+
+          // add keeps them, and a real edit next to them is still reported.
+          const added = await addModule("deployment.docker", { cwd: project, praxisVersion: VERSION, install: false });
+          expect(added.status).toBe("added");
+          for (const file of written) {
+            expect(await readFile(path.join(app, file.path), "utf8")).toBe(file.contents);
+          }
+          await writeFile(path.join(app, ".astro-notes"), "mine\n");
+          const after = await runDiff({ cwd: project, praxisVersion: VERSION });
+          expect(after.entries.map((entry) => entry.path)).toContain(`${fullstack ? "frontend/" : ""}.astro-notes`);
+          const doctor = await runDoctor({ cwd: project, praxisVersion: VERSION, strict: true });
+          expect(doctor.findings.filter((finding) => finding.severity !== "info")).toEqual([]);
+        });
+      }
+    }
+  }
 });

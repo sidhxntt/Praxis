@@ -57,10 +57,38 @@ export interface PatchDefinition extends ManifestSelector {
   replace: string;
 }
 
+/**
+ * How a framework treats a file it writes by itself:
+ * - owned: the framework writes the whole file (or folder) and may delete it,
+ *   so any content, and its absence, is the framework's;
+ * - next-tsconfig: Next.js adds its plugin and type folders to tsconfig.json
+ *   and reformats it; anything else in the file is the project's;
+ * - next-agents-blocks: next dev keeps its <!-- BEGIN:nextjs-agent-* -->
+ *   blocks in AGENTS.md; the rest of the file is the project's.
+ */
+export type RewriteRule = "owned" | "next-tsconfig" | "next-agents-blocks";
+
+export const REWRITE_RULES: readonly RewriteRule[] = ["owned", "next-tsconfig", "next-agents-blocks"];
+
+/**
+ * A file a framework rewrites on its own during install, dev or build.
+ * praxiflow doctor, diff and add do not report what the framework owns in it
+ * as drift, and add keeps it.
+ */
+export interface RewriteDefinition extends ManifestSelector {
+  scope: OutputScope;
+  /** File relative to the scope, or a gitignore-style pattern (`.astro/`, `*.tsbuildinfo`) with rule "owned". */
+  path: string;
+  rule: RewriteRule;
+  /** The command that writes it, for messages (`next dev and next build`). */
+  writtenBy: string;
+}
+
 export interface TemplateManifest {
   id: string;
   overlays?: OverlayDefinition[];
   packages?: PackageContribution[];
   env?: EnvironmentContribution[];
   patches?: PatchDefinition[];
+  rewrites?: RewriteDefinition[];
 }
