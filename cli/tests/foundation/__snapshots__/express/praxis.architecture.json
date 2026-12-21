@@ -1,0 +1,245 @@
+{
+  "$schema": "https://unpkg.com/praxiflow@2.0.0/schema/praxis.architecture.schema.json",
+  "architectureVersion": 1,
+  "praxisVersion": "2.0.0",
+  "architecture": "server",
+  "stack": "express",
+  "language": "typescript",
+  "packageManager": "npm",
+  "root": "",
+  "frontend": null,
+  "layers": [
+    {
+      "id": "root",
+      "description": "Composition root: loads config, starts platform adapters in order, builds the app, mounts module routers and registers shutdown. The only place modules are wired together.",
+      "paths": [
+        "src/server.ts",
+        "src/app.ts",
+        "src/http/router.ts"
+      ],
+      "mayImport": [
+        "*"
+      ],
+      "generators": []
+    },
+    {
+      "id": "config",
+      "description": "Reads and validates the environment once, at startup, into a typed object (zod). Fails fast with the key name; production refuses unsafe defaults.",
+      "paths": [
+        "src/config/**"
+      ],
+      "mayImport": [],
+      "generators": []
+    },
+    {
+      "id": "platform",
+      "description": "Adapters to the outside world (database, cache, queue, mailer, storage, logger, locks, idempotency). Each has start() and stop() and registers with the lifecycle. No business logic.",
+      "paths": [
+        "src/platform/**"
+      ],
+      "mayImport": [
+        "config"
+      ],
+      "generators": []
+    },
+    {
+      "id": "http",
+      "description": "Middleware stack, error mapping to the error envelope, and the health endpoints. No business logic.",
+      "paths": [
+        "src/http/**"
+      ],
+      "mayImport": [
+        "config",
+        "platform"
+      ],
+      "generators": []
+    },
+    {
+      "id": "modules",
+      "description": "Feature slices. Each owns its routes, service, repository, schemas, errors, jobs and tests, and exposes a public entry (index.ts).",
+      "paths": [
+        "src/modules/*/**"
+      ],
+      "mayImport": [
+        "config",
+        "platform",
+        "http",
+        "modules:public"
+      ],
+      "generators": [
+        "resource",
+        "endpoint",
+        "job"
+      ]
+    },
+    {
+      "id": "jobs",
+      "description": "Worker and scheduler entry points that run tasks the modules define.",
+      "paths": [
+        "src/jobs/**"
+      ],
+      "mayImport": [
+        "config",
+        "platform",
+        "modules:public"
+      ],
+      "generators": []
+    },
+    {
+      "id": "db",
+      "description": "The Prisma schema, migrations and seed script.",
+      "paths": [
+        "prisma/**"
+      ],
+      "mayImport": [
+        "config",
+        "platform"
+      ],
+      "generators": [
+        "migration"
+      ]
+    },
+    {
+      "id": "tests",
+      "description": "Integration and contract tests (real database in CI).",
+      "paths": [
+        "test/**"
+      ],
+      "mayImport": [
+        "*"
+      ],
+      "generators": []
+    }
+  ],
+  "moduleRules": {
+    "layer": "modules",
+    "root": "src/modules",
+    "exclude": [],
+    "publicEntry": "index.ts",
+    "publicFiles": [
+      "index.ts"
+    ],
+    "internal": [
+      "repository.ts",
+      "schemas.ts",
+      "errors.ts"
+    ],
+    "flow": [
+      [
+        "routes.ts"
+      ],
+      [
+        "service.ts"
+      ],
+      [
+        "repository.ts"
+      ]
+    ],
+    "dataAccess": {
+      "allowedIn": [
+        "repository.ts"
+      ],
+      "targets": [
+        "src/platform/database.ts",
+        "@prisma/client"
+      ]
+    },
+    "tests": [
+      "**/*.test.ts"
+    ]
+  },
+  "contracts": {
+    "openapi": "openapi/openapi.yaml",
+    "database": "prisma/schema.prisma",
+    "migrations": "prisma/migrations"
+  },
+  "anchors": {
+    "src/server.ts": [
+      "imports",
+      "config",
+      "platform",
+      "startup",
+      "shutdown"
+    ],
+    "src/app.ts": [
+      "imports",
+      "middleware"
+    ],
+    "src/http/router.ts": [
+      "imports",
+      "routes"
+    ],
+    "prisma/schema.prisma": [
+      "models"
+    ],
+    "openapi/openapi.yaml": [
+      "openapi-paths",
+      "openapi-schemas",
+      "openapi-components"
+    ]
+  },
+  "envAccess": [
+    "src/config/**",
+    "src/server.ts"
+  ],
+  "tests": [
+    "**/*.test.ts",
+    "test/**"
+  ],
+  "sources": {
+    "include": [
+      "src/**/*.ts",
+      "prisma/**/*.ts",
+      "test/**/*.ts"
+    ],
+    "exclude": [
+      "**/*.d.ts"
+    ]
+  },
+  "features": [
+    "orders",
+    "users"
+  ],
+  "capabilities": [
+    "redis-cache",
+    "background-jobs",
+    "sentry"
+  ],
+  "commands": {
+    "dev": "npm run dev",
+    "test": "npm run test",
+    "lint": "npm run lint",
+    "typecheck": "npm run typecheck",
+    "architecture": "npm run lint:architecture",
+    "migrate": "npm run migrate",
+    "verify": "npx praxiflow@2.0.0 verify"
+  },
+  "generators": [
+    "resource",
+    "endpoint",
+    "job",
+    "migration"
+  ],
+  "folderNotes": [
+    {
+      "path": "src/modules/README.md",
+      "layer": "modules"
+    },
+    {
+      "path": "src/platform/README.md",
+      "layer": "platform"
+    },
+    {
+      "path": "src/http/README.md",
+      "layer": "http"
+    }
+  ],
+  "enforcement": {
+    "tool": "dependency-cruiser",
+    "packages": {
+      "dependency-cruiser": "18.9.1"
+    },
+    "config": ".dependency-cruiser.cjs",
+    "command": "npm run lint:architecture"
+  }
+}

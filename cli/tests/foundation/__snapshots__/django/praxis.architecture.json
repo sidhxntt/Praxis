@@ -1,0 +1,225 @@
+{
+  "$schema": "https://unpkg.com/praxiflow@2.0.0/schema/praxis.architecture.schema.json",
+  "architectureVersion": 1,
+  "praxisVersion": "2.0.0",
+  "architecture": "server",
+  "stack": "django",
+  "language": "python",
+  "packageManager": "npm",
+  "root": "backend",
+  "frontend": "frontend",
+  "layers": [
+    {
+      "id": "root",
+      "description": "Composition root: settings, URL configuration, ASGI/WSGI entry points and the Celery app. The only place modules are wired together.",
+      "paths": [
+        "config/**",
+        "manage.py"
+      ],
+      "mayImport": [
+        "*"
+      ],
+      "generators": []
+    },
+    {
+      "id": "config",
+      "description": "Typed access to settings and the environment, with production guards. Fails fast with the key name.",
+      "paths": [
+        "core/config.py"
+      ],
+      "mayImport": [],
+      "generators": []
+    },
+    {
+      "id": "platform",
+      "description": "Adapters to the outside world (database helpers, cache, locks, idempotency, logging, telemetry) and the lifecycle registry. No business logic.",
+      "paths": [
+        "core/platform/**"
+      ],
+      "mayImport": [
+        "config"
+      ],
+      "generators": []
+    },
+    {
+      "id": "http",
+      "description": "Middleware, the DRF exception handler that writes the error envelope, and the health views. No business logic.",
+      "paths": [
+        "core/http/**"
+      ],
+      "mayImport": [
+        "config",
+        "platform"
+      ],
+      "generators": []
+    },
+    {
+      "id": "tooling",
+      "description": "The core Django app shell: apps.py and management commands.",
+      "paths": [
+        "core/__init__.py",
+        "core/apps.py",
+        "core/management/**"
+      ],
+      "mayImport": [
+        "*"
+      ],
+      "generators": []
+    },
+    {
+      "id": "modules",
+      "description": "Feature slices, each a Django app: views (transport), services, repositories, serializers, models, errors, tasks, migrations and tests.",
+      "paths": [
+        "modules/*/**"
+      ],
+      "mayImport": [
+        "config",
+        "platform",
+        "http",
+        "modules:public"
+      ],
+      "generators": [
+        "resource",
+        "endpoint",
+        "job",
+        "migration"
+      ]
+    },
+    {
+      "id": "tests",
+      "description": "Project-level tests (health, contract, integration).",
+      "paths": [
+        "tests/**"
+      ],
+      "mayImport": [
+        "*"
+      ],
+      "generators": []
+    }
+  ],
+  "moduleRules": {
+    "layer": "modules",
+    "root": "modules",
+    "exclude": [],
+    "publicEntry": "__init__.py",
+    "publicFiles": [
+      "__init__.py",
+      "api.py"
+    ],
+    "internal": [
+      "repositories.py",
+      "serializers.py",
+      "models.py",
+      "errors.py"
+    ],
+    "flow": [
+      [
+        "views.py"
+      ],
+      [
+        "services.py"
+      ],
+      [
+        "repositories.py"
+      ]
+    ],
+    "dataAccess": null,
+    "tests": [
+      "tests/**/test_*.py",
+      "test_*.py",
+      "tests.py"
+    ]
+  },
+  "contracts": {
+    "openapi": "openapi/openapi.yaml",
+    "migrations": "modules/*/migrations"
+  },
+  "anchors": {
+    "config/settings/base.py": [
+      "imports",
+      "installed-apps",
+      "middleware-before",
+      "middleware",
+      "settings"
+    ],
+    "config/asgi.py": [
+      "imports",
+      "platform",
+      "startup",
+      "shutdown"
+    ],
+    "config/urls.py": [
+      "imports",
+      "routes"
+    ],
+    "pyproject.toml": [
+      "dependencies",
+      "dev-dependencies"
+    ]
+  },
+  "envAccess": [
+    "config/**",
+    "core/config.py",
+    "manage.py"
+  ],
+  "tests": [
+    "tests/**",
+    "**/tests/**",
+    "**/test_*.py",
+    "**/conftest.py"
+  ],
+  "sources": {
+    "include": [
+      "**/*.py"
+    ],
+    "exclude": [
+      ".venv/**",
+      "venv/**",
+      "**/__pycache__/**"
+    ]
+  },
+  "features": [
+    "orders"
+  ],
+  "capabilities": [
+    "redis-cache",
+    "background-jobs"
+  ],
+  "commands": {
+    "dev": "cd backend && pdm run python manage.py runserver",
+    "test": "cd backend && pdm run pytest",
+    "lint": "cd backend && pdm run ruff check .",
+    "typecheck": "cd backend && pdm run mypy .",
+    "architecture": "cd backend && pdm run lint-imports",
+    "migrate": "cd backend && pdm run python manage.py migrate",
+    "verify": "npx praxiflow@2.0.0 verify"
+  },
+  "generators": [
+    "resource",
+    "endpoint",
+    "job",
+    "migration"
+  ],
+  "folderNotes": [
+    {
+      "path": "modules/README.md",
+      "layer": "modules"
+    },
+    {
+      "path": "core/platform/README.md",
+      "layer": "platform"
+    },
+    {
+      "path": "core/http/README.md",
+      "layer": "http"
+    }
+  ],
+  "enforcement": {
+    "tool": "import-linter",
+    "packages": {
+      "import-linter": "2.18"
+    },
+    "config": "pyproject.toml",
+    "command": "cd backend && pdm run lint-imports"
+  }
+}

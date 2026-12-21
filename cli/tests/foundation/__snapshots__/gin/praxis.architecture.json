@@ -1,0 +1,228 @@
+{
+  "$schema": "https://unpkg.com/praxiflow@2.0.0/schema/praxis.architecture.schema.json",
+  "architectureVersion": 1,
+  "praxisVersion": "2.0.0",
+  "architecture": "server",
+  "stack": "gin",
+  "language": "go",
+  "packageManager": "pnpm",
+  "root": "",
+  "frontend": null,
+  "layers": [
+    {
+      "id": "root",
+      "description": "Composition root: cmd/api builds config, starts platform adapters in order, mounts module routes and handles signals. The only place modules are wired together.",
+      "paths": [
+        "cmd/api/**"
+      ],
+      "mayImport": [
+        "*"
+      ],
+      "generators": []
+    },
+    {
+      "id": "config",
+      "description": "Reads and validates the environment once into a typed Config struct, with production guards.",
+      "paths": [
+        "internal/config/**"
+      ],
+      "mayImport": [],
+      "generators": []
+    },
+    {
+      "id": "platform",
+      "description": "Adapters to the outside world (database pool, cache, locks, idempotency, logger, telemetry) and the lifecycle (ordered Start/Stop with a context). No business logic.",
+      "paths": [
+        "internal/platform/**"
+      ],
+      "mayImport": [
+        "config"
+      ],
+      "generators": []
+    },
+    {
+      "id": "http",
+      "description": "The Gin engine, middleware, error mapping to the envelope, and the health handlers. No business logic.",
+      "paths": [
+        "internal/http/**"
+      ],
+      "mayImport": [
+        "config",
+        "platform",
+        "generated"
+      ],
+      "generators": []
+    },
+    {
+      "id": "modules",
+      "description": "Feature slices, one Go package each: handler (transport), service, repository, DTOs, errors, jobs and tests. Other modules use only its exported identifiers.",
+      "paths": [
+        "internal/modules/*/**"
+      ],
+      "mayImport": [
+        "config",
+        "platform",
+        "http",
+        "generated",
+        "modules:public"
+      ],
+      "generators": [
+        "resource",
+        "endpoint"
+      ]
+    },
+    {
+      "id": "jobs",
+      "description": "Worker and scheduler entry points that run tasks the modules define.",
+      "paths": [
+        "cmd/worker/**",
+        "cmd/scheduler/**"
+      ],
+      "mayImport": [
+        "config",
+        "platform",
+        "generated",
+        "modules:public"
+      ],
+      "generators": []
+    },
+    {
+      "id": "generated",
+      "description": "Code generated from the contracts: sqlc queries (internal/store) and OpenAPI types (internal/api). Never edited by hand.",
+      "paths": [
+        "internal/store/**",
+        "internal/api/**"
+      ],
+      "mayImport": [],
+      "generators": []
+    },
+    {
+      "id": "db",
+      "description": "SQL migrations and the sqlc queries.",
+      "paths": [
+        "db/**"
+      ],
+      "mayImport": [],
+      "generators": [
+        "migration"
+      ]
+    }
+  ],
+  "moduleRules": {
+    "layer": "modules",
+    "root": "internal/modules",
+    "exclude": [],
+    "publicEntry": null,
+    "publicFiles": [],
+    "internal": [
+      "repository.go"
+    ],
+    "flow": [
+      [
+        "handler.go"
+      ],
+      [
+        "service.go"
+      ],
+      [
+        "repository.go"
+      ]
+    ],
+    "dataAccess": {
+      "allowedIn": [
+        "repository.go"
+      ],
+      "targets": [
+        "internal/store"
+      ]
+    },
+    "tests": [
+      "**/*_test.go"
+    ]
+  },
+  "contracts": {
+    "openapi": "openapi/openapi.yaml",
+    "migrations": "db/migrations",
+    "queries": "db/queries",
+    "sqlc": "sqlc.yaml"
+  },
+  "anchors": {
+    "cmd/api/main.go": [
+      "imports",
+      "config",
+      "platform",
+      "startup",
+      "shutdown"
+    ],
+    "cmd/api/routes.go": [
+      "imports",
+      "routes"
+    ],
+    "internal/http/server.go": [
+      "imports",
+      "middleware"
+    ],
+    "go.mod": [
+      "dependencies"
+    ],
+    "openapi/openapi.yaml": [
+      "openapi-paths",
+      "openapi-schemas",
+      "openapi-components"
+    ]
+  },
+  "envAccess": [
+    "internal/config/**",
+    "cmd/**"
+  ],
+  "tests": [
+    "**/*_test.go"
+  ],
+  "sources": {
+    "include": [
+      "**/*.go"
+    ],
+    "exclude": [
+      "vendor/**",
+      "tools.go"
+    ]
+  },
+  "features": [],
+  "capabilities": [],
+  "commands": {
+    "dev": "go run ./cmd/api",
+    "test": "go test -race ./...",
+    "lint": "golangci-lint run",
+    "typecheck": "go vet ./...",
+    "architecture": "go-arch-lint check",
+    "migrate": "make migrate",
+    "verify": "npx praxiflow@2.0.0 verify"
+  },
+  "generators": [
+    "resource",
+    "endpoint",
+    "migration"
+  ],
+  "folderNotes": [
+    {
+      "path": "internal/modules/README.md",
+      "layer": "modules"
+    },
+    {
+      "path": "internal/platform/README.md",
+      "layer": "platform"
+    },
+    {
+      "path": "internal/http/README.md",
+      "layer": "http"
+    }
+  ],
+  "enforcement": {
+    "tool": "go-arch-lint",
+    "packages": {
+      "github.com/fe3dback/go-arch-lint": "v1.19.3"
+    },
+    "config": ".go-arch-lint.yml",
+    "command": "go-arch-lint check"
+  }
+}
