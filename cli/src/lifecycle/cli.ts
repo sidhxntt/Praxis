@@ -33,14 +33,15 @@ export interface LifecycleIo {
   findExecutable?: (name: string) => string | undefined;
 }
 
-interface Spec {
+export interface Spec {
   usage: string;
   summary: string;
   flags: Record<string, { value?: string; description: string; repeat?: boolean }>;
   positionals: { min: number; max: number };
 }
 
-const SPECS: Record<LifecycleCommand, Spec> = {
+/** Usage, summary and flags of each lifecycle command; help and shell completion read them. */
+export const SPECS: Record<LifecycleCommand, Spec> = {
   add: {
     usage: "praxiflow add <module> [--project <dir>] [--cloud <aws|azure|gcp>] [--dry-run] [--no-install] [--json]",
     summary:

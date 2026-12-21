@@ -2,6 +2,19 @@ import { PRO_CAPABILITY_IMPLICATIONS, proCapabilities, ProCapability } from "../
 import { OPTIONS } from "./command";
 import { praxisVersion } from "../config/record";
 import { wrapWords } from "./text";
+import { EXIT_CODES, ExitCodeName } from "./exitCodes";
+
+const EXIT_CODE_TEXT: Readonly<Record<ExitCodeName, string>> = {
+  success: "Success",
+  findings: "Ran and found problems (verify or doctor findings, failing tests)",
+  usage: "Usage error: unknown command, option or value",
+  environment: "A required tool is missing; nothing was written",
+  composition: "Composition conflict or missing anchor; nothing was written",
+  postGeneration: "Install or git init failed; the project was kept",
+  interrupted: "Interrupted (Ctrl-C); staging was removed",
+};
+const EXIT_CODE_ROWS = (Object.keys(EXIT_CODES) as ExitCodeName[])
+  .map((name) => [String(EXIT_CODES[name]), EXIT_CODE_TEXT[name]] as const);
 
 /** The capabilities (other than Terraform) that add `target`, e.g. "autoscaling, high-availability and cloud-secrets". */
 function capabilitiesAdding(target: ProCapability): string {
@@ -65,12 +78,15 @@ ${table([
     ["praxiflow options [--json]", "Every question, value and rule"],
     ["praxiflow propose \"<description>\"", "A configuration for a description"],
     ["praxiflow schema", "JSON Schema of praxis.config.json"],
+    ["praxiflow schema --output verify", "JSON Schema of verify --json"],
     ["praxiflow mcp", "MCP server on stdio, for AI agents"],
+    ["praxiflow completion <bash|zsh|fish>", "Shell completion script"],
     ["praxiflow help", "This help"],
   ], COMMAND_COLUMN)}
 
 Inside a generated project (each has --help):
 ${table([
+    ["praxiflow verify [--fast] [--json]", "Static checks, tests and runtime"],
     ["praxiflow add <module>", "Add a module; alone, list them"],
     ["praxiflow doctor", "Check against praxis.config.json"],
     ["praxiflow doctor --fix", "Apply known fixes and new files"],
@@ -132,6 +148,9 @@ Every project:
   AGENTS.md, ARCHITECTURE.md and CLAUDE.md tell coding agents how it is built.
   If installing dependencies or git init fails, the project is kept and the
   command to finish is printed.
+
+Exit codes:
+${table(EXIT_CODE_ROWS, 8)}
 
 Help forms:
   praxiflow help, praxiflow --help, praxiflow -h; praxiflow <command> --help
