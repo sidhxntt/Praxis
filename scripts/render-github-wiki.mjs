@@ -36,6 +36,7 @@ const pages = [
   ["compose-architecture.md", "Compose-Architecture.md"],
   ["kubernetes-architecture.md", "Kubernetes-Architecture.md"],
   ["terraform-architecture.md", "Terraform-Architecture.md"],
+  ["serverless-architecture.md", "Serverless-Architecture.md"],
   ["extending-generated-projects.md", "Extending-Generated-Projects.md"],
   ["generated-backends.md", "Generated-Backends.md"],
   ["ui-templates.md", "UI-Templates.md"],

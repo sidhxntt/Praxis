@@ -246,8 +246,7 @@ export const MODULE_FAMILY_PAGES: ReadonlyArray<readonly [prefix: string, page: 
   ["pro.terraform.azure", "docs/terraform-architecture.md"],
   ["pro.terraform.gcp", "docs/terraform-architecture.md"],
   ["pro.capability.", "docs/capability-architecture.md"],
-  // Until docs/ has a serverless architecture page (Praxis 2.0, phase 4).
-  ["serverless.supabase", "docs/template-architecture.md"],
+  ["serverless.", "docs/serverless-architecture.md"],
 ];
 
 export const WIKI_BASE_URL = "https://github.com/sidhxntt/Praxis/wiki";

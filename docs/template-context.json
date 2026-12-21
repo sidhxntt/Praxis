@@ -33,7 +33,8 @@
     { "prefix": "pro.terraform.azure", "bundle": "pro-terraform-azure" },
     { "prefix": "pro.terraform.gcp", "bundle": "pro-terraform-gcp" },
     { "prefix": "pro.capability.", "bundle": "capability-architecture" },
-    { "prefix": "serverless.supabase", "bundle": "serverless-supabase" }
+    { "prefix": "serverless.supabase", "bundle": "serverless-supabase" },
+    { "prefix": "serverless.convex", "bundle": "serverless-convex" }
   ],
   "capabilityBundles": {
     "jwt-auth": "capability-jwt-auth",
@@ -78,8 +79,9 @@
     "standard-docker": { "title": "Standard Docker topology", "requires": ["template-foundations"], "pages": ["docs/compose-architecture.md"], "sources": ["cli/templates/deployment.docker"], "tests": ["cli/tests/generator/matrix.test.ts"], "verify": ["npm --workspace cli test -- tests/generator/matrix.test.ts"] },
     "standard-deployment": { "title": "Standard deployment modules", "requires": ["template-foundations"], "pages": ["docs/standard-projects.md"], "sources": ["cli/templates/deployment.vercel", "cli/templates/deployment.netlify", "cli/templates/deployment.railway", "cli/templates/deployment.render"], "tests": ["cli/tests/generator/matrix.test.ts", "cli/tests/generator/netlify.test.ts"], "verify": ["npm --workspace cli test -- tests/generator/matrix.test.ts"] },
     "pro-django": { "title": "Django/DRF Pro architecture", "requires": ["template-foundations"], "pages": ["docs/django-architecture.md"], "sources": ["cli/templates/pro.core", "cli/templates/pro.django"], "tests": ["cli/tests/generator/proRuntime.test.ts"], "verify": ["npm --workspace cli test -- tests/generator/proRuntime.test.ts"] },
+    "serverless-convex": { "title": "Convex serverless architecture", "requires": ["template-foundations"], "pages": ["docs/serverless-architecture.md"], "sources": ["cli/templates/serverless.convex"], "tests": ["cli/tests/generator/serverlessConvexTemplate.test.ts"], "verify": ["npm --workspace cli test -- tests/generator/serverlessConvexTemplate.test.ts"] },
     "pro-gin": { "title": "Go/Gin Pro architecture", "requires": ["template-foundations"], "pages": ["docs/gin-architecture.md"], "sources": ["cli/templates/pro.core", "cli/templates/pro.gin"], "tests": ["cli/tests/generator/proRuntime.test.ts"], "verify": ["npm --workspace cli test -- tests/generator/proRuntime.test.ts"] },
-    "serverless-supabase": { "title": "Supabase serverless backend (Praxis 2.0)", "requires": ["template-foundations"], "pages": ["docs/template-architecture.md"], "sources": ["cli/templates/serverless.supabase"], "tests": ["cli/tests/generator/serverlessSupabaseTemplate.test.ts"], "verify": ["npm --workspace cli test -- tests/generator/serverlessSupabaseTemplate.test.ts"] },
+    "serverless-supabase": { "title": "Supabase serverless architecture", "requires": ["template-foundations"], "pages": ["docs/serverless-architecture.md"], "sources": ["cli/templates/serverless.supabase"], "tests": ["cli/tests/generator/serverlessSupabaseTemplate.test.ts"], "verify": ["npm --workspace cli test -- tests/generator/serverlessSupabaseTemplate.test.ts"] },
     "capability-architecture": { "title": "Praxis Pro capability architecture", "requires": ["template-foundations"], "pages": ["docs/capability-architecture.md"], "sources": ["cli/src/config/pro.ts"], "tests": ["cli/tests/generator/proCapabilities.test.ts"], "verify": ["npm --workspace cli test -- tests/generator/proCapabilities.test.ts"] },
     "pro-compose": { "title": "Praxis Pro Compose topology", "requires": ["capability-architecture"], "pages": ["docs/compose-architecture.md"], "sources": ["cli/templates/pro.compose"], "tests": ["cli/tests/generator/proMatrix.test.ts"], "verify": ["npm --workspace cli test -- tests/generator/proMatrix.test.ts"] },
     "pro-kubernetes": { "title": "Praxis Pro Kubernetes architecture", "requires": ["capability-architecture"], "pages": ["docs/kubernetes-architecture.md"], "sources": ["cli/templates/pro.kubernetes"], "tests": ["cli/tests/generator/proMatrix.test.ts"], "verify": ["npm --workspace cli test -- tests/generator/proMatrix.test.ts"] },

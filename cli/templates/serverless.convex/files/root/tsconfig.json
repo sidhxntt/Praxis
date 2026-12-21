@@ -1,0 +1,18 @@
+{
+  // Type-checks the tests and tooling outside convex/ (convex/tsconfig.json
+  // covers the functions). `npm run typecheck` runs both.
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "resolveJsonModule": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "types": ["node", "vite/client"]
+  },
+  "include": ["tests/**/*.ts", "vitest.config.mts"]
+}

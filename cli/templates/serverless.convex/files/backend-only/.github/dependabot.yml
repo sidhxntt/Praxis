@@ -1,0 +1,22 @@
+# Weekly dependency update pull requests. Dependencies are pinned exactly, and
+# GitHub Actions are pinned to commit SHAs; Dependabot updates the SHA and its
+# comment. Convex, convex-test and the Convex ESLint plugin move together.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
+  - package-ecosystem: {{dependabotEcosystem}}
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      convex:
+        patterns: ["convex", "convex-test", "@convex-dev/*"]
+      tooling:
+        patterns: ["eslint", "@eslint/*", "typescript", "typescript-eslint", "vitest", "vite", "@edge-runtime/*", "@types/*", "globals"]
+  # @praxis:dependabot

@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+
+# Environment: commit only .env.example. .env.local is written by
+# `npx convex dev` (which deployment this checkout targets);
+# .env.development.local and .env.production.local hold deployment values.
+.env
+.env.local
+.env.*.local
+.env.*
+!.env.example
+
+# Convex local backend state (written by `npx convex dev`)
+.convex/
+
+# Build output, caches and coverage
+dist/
+coverage/
+*.tsbuildinfo
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Editor state
+.DS_Store
