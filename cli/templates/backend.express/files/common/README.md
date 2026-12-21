@@ -29,6 +29,18 @@ curl http://localhost:4000/health
 | --- | --- | --- | --- |
 | GET | `/health` | none | Liveness check |
 
+## API contract
+
+`openapi/openapi.yaml` describes every route in the table above (OpenAPI 3.1). Each Praxis module that adds a route adds its operation there too. `test/openapi.test` compares the file with the routes Express registers and fails when they disagree, so change the file in the same commit as a route.
+
+A TypeScript frontend gets a typed, dependency-free client from it. From this folder, with `<dir>` where the frontend keeps its code (for example `../frontend/src/api`):
+
+```sh
+npx praxiflow client openapi/openapi.yaml --out <dir>
+```
+
+Regenerate the client whenever the file changes.
+
 ## Environment
 
 | Variable | Purpose |
