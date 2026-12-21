@@ -28,6 +28,8 @@ export interface ClientResult {
   file: string;
   operations: string[];
   schemas: string[];
+  /** The first server URL in the description, if any. */
+  baseUrl?: string;
 }
 
 /**
@@ -63,7 +65,7 @@ export async function generateClient(options: ClientOptions): Promise<ClientResu
   }
   await mkdir(outDir, { recursive: true });
   await writeFile(file, generated.code);
-  return { file, operations: generated.operations, schemas: generated.schemas };
+  return { file, operations: generated.operations, schemas: generated.schemas, baseUrl: generated.baseUrl };
 }
 
 export function parseDocument(source: string, file = "openapi"): JsonObject {
@@ -161,7 +163,7 @@ function schemasWithDirection(schemas: JsonObject): Set<string> {
 export function renderClient(
   document: JsonObject,
   meta: { source: string; digest: string },
-): { code: string; operations: string[]; schemas: string[] } {
+): { code: string; operations: string[]; schemas: string[]; baseUrl?: string } {
   const components = isObject(document.components) ? document.components : {};
   const schemas = isObject(components.schemas) ? components.schemas : {};
   const context: RenderContext = { document, schemaNames: new Map(), requestNames: new Map(), mode: "response" };
@@ -232,6 +234,7 @@ export function renderClient(
     code: out.join("\n"),
     operations: operations.map((operation) => operation.name),
     schemas: [...context.schemaNames.values()],
+    baseUrl: server ? String(server.url) : undefined,
   };
 }
 

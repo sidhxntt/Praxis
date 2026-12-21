@@ -78,7 +78,7 @@ const SPECS: Record<LifecycleCommand, Spec> = {
   client: {
     usage: "praxiflow client <openapi.json|openapi.yaml> --out <dir> [--force]",
     summary:
-      "Generate a typed TypeScript client (index.ts) from an OpenAPI 3.0 or 3.1 description, such as the openapi/openapi.yaml a Praxis Pro API (Go or Django) ships. Reads only the local file; the client needs nothing but fetch.",
+      "Generate a typed TypeScript client (index.ts) from an OpenAPI 3.0 or 3.1 description, such as the openapi/openapi.yaml a Praxis Express backend or Pro API (Go or Django) ships. Reads only the local file; the client needs nothing but fetch.",
     flags: {
       "--out": { value: "dir", description: "Folder to write index.ts to (required)" },
       "--force": { description: "Overwrite an index.ts that praxiflow did not generate" },
@@ -216,7 +216,7 @@ export async function runLifecycleCommand(
   io.write(
     `Wrote ${result.file}: ${result.operations.length} operation${result.operations.length === 1 ? "" : "s"}` +
       `${result.schemas.length ? ` and ${result.schemas.length} schema type${result.schemas.length === 1 ? "" : "s"}` : ""}.\n` +
-      "Use it with: import { createClient } from \"<that folder>\"; const api = createClient({ baseUrl: \"http://localhost:8080\" });",
+      `Use it with: import { createClient } from "<that folder>"; const api = createClient({ baseUrl: ${JSON.stringify(result.baseUrl ?? "http://localhost:8080")} });`,
   );
   return 0;
 }

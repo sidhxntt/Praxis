@@ -89,10 +89,11 @@ the codes `project_not_found`, `usage`, `add_conflict` (with `problems`;
 nothing was written) and `install_failed`. A module that implies Terraform
 in a project with no cloud yet needs `cloud` (`aws`, `azure` or `gcp`).
 
-A Praxis Pro API (Django or Go) commits `openapi/openapi.yaml`. To call it
-from a TypeScript frontend, run `npx praxiflow client
-<api>/openapi/openapi.yaml --out frontend/src/api` (there is no MCP tool
-for this); the API's README gives the exact command.
+A Praxis Express backend and a Praxis Pro API (Django or Go) commit
+`openapi/openapi.yaml`. To call one from a TypeScript frontend, run `npx
+praxiflow client <api>/openapi/openapi.yaml --out frontend/src/api` (in a
+full-stack workspace, `backend/openapi/openapi.yaml`; there is no MCP tool
+for this); the README and `AGENTS.md` give the exact command.
 
 ## Rules
 
