@@ -42,5 +42,27 @@ export {
   renderFoundationDocs,
 } from "./render";
 export type { DecisionReason, DecisionRecordOptions, FoundationDocsOptions, RenderOptions } from "./render";
+export {
+  convexEslintConfig,
+  dependencyCruiserConfig,
+  enforcementFiles,
+  goArchLintConfig,
+  importLinterConfig,
+  renderConvexEslintConfig,
+  renderDependencyCruiserConfig,
+  renderGoArchLintConfig,
+  renderImportLinterConfig,
+  supabaseChecks,
+} from "./enforcement";
+export type {
+  ConvexEslintConfig,
+  DependencyCruiserConfig,
+  DependencyCruiserRule,
+  EnforcementFile,
+  GoArchLintConfig,
+  ImportLinterConfig,
+  ImportLinterContract,
+  SupabaseCheck,
+} from "./enforcement";
 export { featureForPath, layerForPath } from "./model";
 export { globSource, globToRegExp, matchesAnyGlob, matchesGlob, normalizePath } from "./glob";

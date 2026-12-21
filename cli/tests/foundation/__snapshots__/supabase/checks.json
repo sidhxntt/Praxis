@@ -1,0 +1,58 @@
+[
+  {
+    "id": "rls-enabled",
+    "runner": "praxis",
+    "command": "npx praxiflow@2.0.0 doctor --architecture",
+    "rule": "Every table in the public schema enables row level security in the migration that creates it.",
+    "fix": "Add a new migration with `alter table public.<table> enable row level security;` and its policies; never edit an applied migration."
+  },
+  {
+    "id": "verify-jwt-justified",
+    "runner": "praxis",
+    "command": "npx praxiflow@2.0.0 doctor --architecture",
+    "rule": "A function with verify_jwt = false calls a verifier from _shared/auth.ts or carries a `// @praxis:public <reason>` marker.",
+    "fix": "Call verifyWebhookSecret/verifyStandardWebhook (or the operator check) first in index.ts, or add `// @praxis:public <reason>` and a rate limit."
+  },
+  {
+    "id": "no-service-role-in-frontend",
+    "runner": "praxis",
+    "command": "npx praxiflow@2.0.0 doctor --architecture",
+    "rule": "Frontend code never references the service-role key.",
+    "fix": "Move the privileged step into an Edge Function or a security definer RPC and call that from the frontend."
+  },
+  {
+    "id": "env-outside-config",
+    "runner": "praxis",
+    "command": "npx praxiflow@2.0.0 doctor --architecture",
+    "rule": "Only supabase/functions/_shared/config.ts reads Deno.env.",
+    "fix": "Read the value through _shared/config.ts and pass it to the handler."
+  },
+  {
+    "id": "db-lint",
+    "runner": "tool",
+    "command": "supabase db lint",
+    "rule": "plpgsql functions and the schema pass the Supabase linter.",
+    "fix": "Fix the reported function or object in a new migration."
+  },
+  {
+    "id": "pgtap",
+    "runner": "tool",
+    "command": "supabase test db",
+    "rule": "pgTAP: RLS on every table, the locked rate limiter and idempotency store, and every feature's policy tests.",
+    "fix": "Add the missing policy or grant in a new migration, or the missing test to supabase/tests/."
+  },
+  {
+    "id": "deno-check",
+    "runner": "tool",
+    "command": "deno fmt --check && deno lint && deno test",
+    "rule": "Edge Functions are formatted, lint-clean and their handler tests pass.",
+    "fix": "Run deno fmt, then fix the reported lint errors and failing tests."
+  },
+  {
+    "id": "types-fresh",
+    "runner": "tool",
+    "command": "supabase gen types --lang typescript > types/database.ts && git diff --exit-code -- types/database.ts",
+    "rule": "types/database.ts matches the migrations.",
+    "fix": "Regenerate types/database.ts (npm run types) and commit it."
+  }
+]
