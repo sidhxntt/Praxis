@@ -11,6 +11,7 @@ interface TemplateManifest {
   packages?: PackageContribution[];
   env?: EnvironmentContribution[];
   patches?: PatchDefinition[];
+  rewrites?: RewriteDefinition[];
 }
 ```
 
@@ -121,6 +122,24 @@ Anchors are deliberately preserved in replacement text when later capabilities m
 - The replacement is inserted literally: `$&`, `$$` and `$1` are not substitution patterns.
 - Matching tolerates CRLF. If the target file has Windows line endings, the anchor and replacement are matched and inserted as LF and the file keeps CRLF.
 - An empty `find` fills a placeholder file that is empty or contains only whitespace; against a file with content it is ambiguous and fails.
+
+## Framework rewrites
+
+A frontend framework writes some files by itself on install, `dev` or `build`. A frontend module declares them under `rewrites`, so `praxiflow doctor`, `diff` and `add` do not report the framework's work as drift and `add` keeps it:
+
+```json
+{ "scope": "frontend", "path": "next-env.d.ts", "language": "typescript", "rule": "owned", "writtenBy": "next dev and next build" }
+```
+
+`path` is relative to the scope, with the same selectors as overlays. `rule` says how much of the file the framework owns:
+
+| Rule | Meaning |
+| --- | --- |
+| `owned` | The framework writes the whole file and may delete it. `path` may be a gitignore-style pattern: a folder (`.astro/`) or a glob (`*.tsbuildinfo`, `vite.config.*.timestamp-*.mjs`) |
+| `next-tsconfig` | Next.js adds its `next` plugin and `.next` type folders to `tsconfig.json` and reformats it; any other change is the project's |
+| `next-agents-blocks` | `next dev` keeps `<!-- BEGIN:nextjs-agent-* -->` blocks in `AGENTS.md`; the rest of the file is the project's |
+
+A pattern in an unanchored form (`.astro/`) matches at any depth below the scope folder; `frontend/.astro/` in a full-stack project. Only `owned` may name a pattern; an unknown rule fails composition. The rules are implemented in [`cli/src/lifecycle/framework.ts`](../cli/src/lifecycle/framework.ts). What each framework declares, and how the lists were found, is under [Files a framework rewrites](extending-generated-projects.md#files-a-framework-rewrites).
 
 ## Module interaction example
 
