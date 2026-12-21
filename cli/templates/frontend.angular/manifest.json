@@ -42,5 +42,8 @@
       "lmdb": true,
       "msgpackr-extract": true
     }
-  }]
+  }],
+  "rewrites": [
+    { "scope": "frontend", "path": ".angular/", "rule": "owned", "writtenBy": "ng build and ng serve (the build cache)" }
+  ]
 }

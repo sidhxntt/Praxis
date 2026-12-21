@@ -41,5 +41,8 @@
       "typescript-eslint": "8.75.0"
     }
   }],
-  "env": [{ "scope": "frontend", "keys": ["VITE_APP_URL"] }]
+  "env": [{ "scope": "frontend", "keys": ["VITE_APP_URL"] }],
+  "rewrites": [
+    { "scope": "frontend", "path": "vite.config.*.timestamp-*.mjs", "rule": "owned", "writtenBy": "vite (the bundled config it loads; written beside vite.config only when node_modules/.vite-temp cannot be written, and normally deleted)" }
+  ]
 }

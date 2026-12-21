@@ -40,5 +40,9 @@
       "scripts": { "build": "vue-tsc -b && vite build" }
     }
   ],
-  "env": [{ "scope": "frontend", "keys": ["VITE_APP_URL"] }]
+  "env": [{ "scope": "frontend", "keys": ["VITE_APP_URL"] }],
+  "rewrites": [
+    { "scope": "frontend", "path": "tsconfig.tsbuildinfo", "language": "typescript", "rule": "owned", "writtenBy": "vue-tsc -b in npm run build" },
+    { "scope": "frontend", "path": "vite.config.*.timestamp-*.mjs", "rule": "owned", "writtenBy": "vite (the bundled config it loads; written beside vite.config only when node_modules/.vite-temp cannot be written, and normally deleted)" }
+  ]
 }

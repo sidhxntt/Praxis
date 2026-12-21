@@ -35,8 +35,8 @@
 | `cli/src/composer/manifest.ts` | Manifest type system |
 | `cli/src/composer/compose.ts` | Atomic overlays, patches, packages, env, and token replacement |
 | `cli/src/generator/generate.ts` | Resolve, compose, optionally install and initialize Git |
-| `cli/src/lifecycle/` | `add`, `doctor`, `diff` and `client` for existing projects ([After day one](extending-generated-projects.md#after-day-one-add-doctor-diff-and-client)) |
-| `cli/module-changelog.json` | Known defects in already-generated modules, read by `praxiflow doctor` |
+| `cli/src/lifecycle/` | `add`, `doctor` (and `doctor --fix`), `diff` and `client` for existing projects; `fingerprints.ts` (the per-file record that keeps them exact across versions) and `framework.ts` (the rules for files frameworks rewrite, which each frontend manifest lists under `rewrites`) ([After day one](extending-generated-projects.md#after-day-one-add-doctor-diff-and-client)) |
+| `cli/module-changelog.json` | Known defects in already-generated modules, read by `praxiflow doctor`, with the repairs `doctor --fix` applies |
 | `cli/src/agentDocs/` | Render `AGENTS.md`, `ARCHITECTURE.md` and `CLAUDE.md` into each generated project from its staged files and the manifests |
 | `cli/src/ui/` | UI catalog, gallery server, browser/terminal selection |
 | `cli/templates/` | Bundled manifest modules and generated UI artifacts |

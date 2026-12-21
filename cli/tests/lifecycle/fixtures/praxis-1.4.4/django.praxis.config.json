@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 2,
+  "name": "service",
+  "projectType": "pro-backend",
+  "pro": {
+    "stack": "python-django",
+    "requestedCapabilities": [],
+    "resolvedCapabilities": []
+  },
+  "installDependencies": false,
+  "initializeGit": false
+}

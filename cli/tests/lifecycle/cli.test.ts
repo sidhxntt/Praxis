@@ -8,7 +8,8 @@ import {
   parseLifecycleArgs,
   runLifecycleCommand,
 } from "../../src/lifecycle/cli";
-import { cleanupScratch, flowConfig, generate, scratch, VERSION } from "./helpers";
+import { existsSync } from "node:fs";
+import { cleanupScratch, flowConfig, generate, oldProject, scratch, VERSION } from "./helpers";
 
 afterEach(cleanupScratch);
 
@@ -51,6 +52,33 @@ describe("lifecycle command line", () => {
     expect(await runLifecycleCommand("doctor", ["--json"], broken.io)).toBe(1);
     const report = JSON.parse(broken.output[0]);
     expect(report).toMatchObject({ ok: false, summary: { errors: 1 } });
+  });
+
+  it("doctor lists what --fix would do, --fix applies it, and --force needs --fix", async () => {
+    const help = io(await scratch());
+    expect(await runLifecycleCommand("doctor", ["--help"], help.io)).toBe(0);
+    expect(help.output[0]).toContain("--fix");
+    expect(help.output[0]).toContain("--force");
+    await expect(runLifecycleCommand("doctor", ["--force"], help.io)).rejects.toThrow(/--force only works with --fix/);
+
+    const project = await oldProject("express-postgres");
+    const check = io(project);
+    expect(await runLifecycleCommand("doctor", [], check.io)).toBe(1);
+    expect(check.output[0]).toContain("[known-defect] F1");
+    expect(check.output[0]).toContain("praxiflow doctor --fix would:");
+    expect(check.output[0]).toContain("prisma.config.ts (F1, database.postgres): Delete prisma.config.ts.");
+    expect(check.output[0]).toContain("against today's templates (no valid fingerprints)");
+    expect(existsSync(path.join(project, "prisma.config.ts"))).toBe(true);
+
+    const fix = io(project);
+    expect(await runLifecycleCommand("doctor", ["--fix"], fix.io)).toBe(0);
+    expect(fix.output[0]).toContain("Fixed (4 changes):");
+    expect(fix.output[0]).toContain("exact, from the recorded fingerprints");
+    expect(existsSync(path.join(project, "prisma.config.ts"))).toBe(false);
+
+    const json = io(project);
+    expect(await runLifecycleCommand("doctor", ["--fix", "--json"], json.io)).toBe(0);
+    expect(JSON.parse(json.output[0])).toMatchObject({ ok: true, fixed: false, fixes: [], fingerprints: "valid" });
   });
 
   it("add prints the changes and next steps; diff --exit-code reports them", async () => {

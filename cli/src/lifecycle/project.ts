@@ -5,7 +5,7 @@ import path from "node:path";
 import { composeProject } from "../composer/compose";
 import { readConfigFile } from "../config/load";
 import { praxisVersion, toConfigRecord } from "../config/record";
-import { writeDerivedFiles } from "../generator/generate";
+import { finishStaging } from "../generator/generate";
 import { resolveModules } from "../config/resolver";
 import { PraxisConfig } from "../config/schema";
 import { readTree, Tree } from "./tree";
@@ -98,10 +98,9 @@ export async function composeFoundation(
       templatesRoot,
       destination: directory,
       record: toConfigRecord(config, version, modules),
-      // Same .checkov.yaml and agent files as a fresh project, so add carries their updates and
-      // doctor and diff do not report them as drift.
-      beforePublish: (staging) =>
-        writeDerivedFiles(staging, config, { templatesRoot, praxisVersion: version, modules }),
+      // Same .checkov.yaml, agent files and fingerprints as a fresh project, so add carries
+      // their updates and doctor and diff do not report them as drift.
+      beforePublish: (staging) => finishStaging(staging, config, { templatesRoot, praxisVersion: version, modules }),
     });
     return {
       directory,

@@ -30,9 +30,11 @@ The edge-case analysis of 20 December 2026 tested `main` at `84185bd` and the pu
 | #113 | `test/heroes-browser-package-weight` | Every hero opened in a browser (errors, axe, LCP, CLS, server HTML) with the fixes it found; package size budget; hero fonts stored once |
 | #114 | `fix/fullstack-docker-pm` | Full-stack images built from the workspace root for every package manager; frozen-lockfile CI; Yarn 2+ refused; Astro browser globals |
 | #115 | `fix/go-healthcheck-port` | The Go `healthcheck` subcommand follows `HTTP_ADDRESS` instead of always probing port 8080 |
+| #117 | `feat/express-openapi` | OpenAPI for every Express route, checked by the generated tests; `praxiflow client` for Flow backends and full-stack workspaces |
 | #118 | `feat/pro-lockfiles-checkov` | Pro images and Django CI install only from `pdm.lock` or `go.sum`; generated Pro CI runs Checkov with a `.checkov.yaml` of Praxis's accepted findings |
+| #119 | `feat/lifecycle-exact-doctor` | Framework rewrites declared by each frontend module; fingerprints that keep `doctor` and `diff` exact with any version; `doctor --fix` as the migration path |
 
-**Update after the final pass.** #118 closed two items this page had listed as still open in the code: Pro images installing without a lockfile, and generated Pro CI running Checkov with no accepted findings. They are recorded under [Trust: supply chain and security](#trust-supply-chain-and-security).
+**Update after the final pass.** #117 to #119 closed items this page had listed as still open in the code. #118 closed two of them: Pro images installing without a lockfile, and generated Pro CI running Checkov with no accepted findings. They are recorded under [Trust: supply chain and security](#trust-supply-chain-and-security).
 
 **Status values.** *Closed*: fixed and verified. *Partly closed*: the code part is done and something named is left. *Owner*: needs a decision or an account only the owner has.
 
@@ -61,7 +63,7 @@ The edge-case analysis of 20 December 2026 tested `main` at `84185bd` and the pu
 | F19 | Medium | `Dockerfile.backend` in frontend projects; no `public/`; npm hard-coded | Closed | #89, #91, #101, #114 | Full-stack images build from the repository root (`context: .`, `dockerfile: backend/Dockerfile.backend`), copy the root manifest, lockfile and `pnpm-workspace.yaml`, and install only their package with a frozen lockfile. `docker compose build` and `up --wait` checked for Next + Express + PostgreSQL under npm, pnpm, Yarn 1 and Bun, plus a frontend-only Vue and a backend-only Express (#114) |
 | F20 | Medium | Documented composer rules not enforced | Closed | #91 | See the composer rules below |
 | F21 | Medium | Rerun nests the project; no version; run flags saved; removed styles | Closed | #92, #101, #102 | `--out`, `praxisVersion`, run flags dropped, nearest hero named (#92); exact pins (#101); resolved `modules` (#102) |
-| F22 | Medium | No `add`, `doctor` or module changelog | Closed | #103 | `add` only adds: no replace, remove or project-type change. No migration path for projects from 1.4.4 and earlier |
+| F22 | Medium | No `add`, `doctor` or module changelog | Closed | #103 | `add` only adds: no replace, remove or project-type change. Projects from 1.4.4 and earlier migrate with `doctor --fix` (#119) |
 | F23 | Medium | Flow output has no tests, lint or CI | Closed | #95 | |
 | F24 | Medium | Gallery: no URL, any origin, Google Fonts | Closed | #92, #93 | |
 | F25 | Medium | Generated CI pinned by tag, no dependency updates | Closed | #94, #95, #101, #114, #118 | Actions pinned by SHA; Dependabot in every project; Flow CI installs with a frozen lockfile (#114). Dependabot cannot update `pdm.lock`; Bun projects use its `bun` ecosystem, which reads the text `bun.lock` but not an older binary `bun.lockb`. Django CI now installs with `pdm install --check` (#118), so a Dependabot pip pull request fails until `pdm lock` is pushed to it; the README says so |
@@ -157,13 +159,17 @@ This PR also corrected claims the report did not list: the `--help` text on `DES
 | Removed style names fail (F21) | Closed: nearest hero named, schema version 3 | #92 |
 | Fixed template bugs never reach old projects (F22) | Closed: module changelog read by `doctor` | #103 |
 | First `next build` and `next dev` rewrite `tsconfig.json` and `next-env.d.ts` and add `frontend/AGENTS.md`, which `diff` reported as drift | Closed: shipped as Next.js 16.5 writes them; `doctor`, `diff` and `add` ignore what Next.js owns in them | #110 |
+| Other frameworks' rewrites not recognised | Closed: each frontend manifest lists what its framework writes by itself (`rewrites`), found by installing, building, running `dev`, lint and test of every framework and language: Next.js `next-env.d.ts`, `tsconfig.json`, `AGENTS.md` blocks and `.next/`; Vite's `vite.config.*.timestamp-*.mjs`; Vue's `tsconfig.tsbuildinfo`; Astro's `.astro/`; Angular's `.angular/`. `doctor`, `diff` and `add` honour the list even where `.gitignore` does not cover it | #119 |
+| `doctor` compares an older project with today's templates | Closed: generation records `praxis.fingerprints.json` (the SHA-256 of every file) and its digest in `praxis.config.json`; `doctor` and `diff` tell the project's edits, template changes (upgrades) and real problems apart with any version, and `add` keeps the fingerprints current. Without fingerprints they fall back to today's templates and name `npx praxiflow@<version> doctor` | #119 |
+| No migration path for projects from 1.4.4 and earlier | Closed: `doctor --fix` applies the module changelog's repairs (F1, F2) to files still as Praxis wrote them, each fix whole or not at all, records fingerprints and migrates the record; `--force` for edited files. Django's F2 needs `--force` without fingerprints, since `base.py` differs per project | #119 |
+| Express projects generated before #117 lack `openapi/openapi.yaml` and its test, so `doctor` reports them and `add` of a route module stops | Closed: `doctor --fix` creates the files today's templates write that the project never had, never over an existing file, and adds the dependencies they need (`yaml`) | #119 |
 
 ### Team consistency
 
 | Situation | Status | PR |
 | --- | --- | --- |
 | Same version, same config: identical output | Closed: asserted by the determinism check | #104 |
-| Different Praxis versions | Closed: version recorded, mismatch notice, `npx praxiflow@<version>` in the README | #92, #102 |
+| Different Praxis versions | Closed: version recorded, mismatch notice, `npx praxiflow@<version>` in the README; recorded fingerprints keep `doctor` and `diff` exact when another version runs them (#119) | #92, #102, #119 |
 | A team standard (`extends`) | Closed | #105 |
 | A new teammate clones the repo | Closed | #102, #90, #91 |
 | Rules backed by lint and CI | Closed | #102, #94, #95 |
@@ -172,7 +178,7 @@ This PR also corrected claims the report did not list: the `--help` text on `DES
 | What did the agents change | Closed: `diff` | #103 |
 | Teammates' machines differ (Node, tools, package managers) | Closed: Docker images and CI install the committed lockfile; Yarn means Yarn 1, and generation stops on Yarn 2 or later. Pro images and Django CI too: they install only from `pdm.lock` or `go.sum` (#118) | #92, #89, #101, #114, #118 |
 | Generated inside an existing repository | Closed: `git init` skipped | #92 |
-| Flow frontend and Pro backend contract | Closed: `praxiflow client` from OpenAPI. Go `openapi.yaml` describes every route (health and each capability's, patched per capability; `TestOpenAPIDescribesEveryRoute` compares it with gin's routes); Django commits a warning-free drf-spectacular schema (`pdm run schema`, CI `pdm run schema-check`); both READMEs and `AGENTS.md` give `praxiflow client <backend>/openapi/openapi.yaml --out frontend/src/api`. Express backends still ship no OpenAPI file | #103, #111 |
+| Flow frontend and backend contract | Closed: `praxiflow client` from OpenAPI. Go `openapi.yaml` describes every route (health and each capability's, patched per capability; `TestOpenAPIDescribesEveryRoute` compares it with gin's routes); Django commits a warning-free drf-spectacular schema (`pdm run schema`, CI `pdm run schema-check`); both READMEs and `AGENTS.md` give `praxiflow client <backend>/openapi/openapi.yaml --out frontend/src/api`. Express backends ship `openapi/openapi.yaml` too (`backend/openapi/openapi.yaml` in a full-stack workspace): `/health` and every route `auth.self-hosted`, `auth.clerk`, `auth.supabase`, `cache.redis` and `cache.memcached` add, patched per module at the same `@praxis:openapi-*` anchors; the generated `test/openapi.test.ts\|js` walks Express's router stack with `START_SERVER=false` and fails when it and the file disagree. `expressOpenapi.test.ts` validates every TypeScript and JavaScript, standalone and full-stack variant against the OpenAPI 3.1 JSON Schema, compares its paths with the generated routes and runs `praxiflow client` on it. The backend README, the workspace README and `AGENTS.md` give the command (`--out frontend/lib/api-client` for Next.js, `frontend/src/api` otherwise) | #103, #111, #117 |
 | Rerun of a `--no-install` config | Closed | #92 |
 
 ### Trust: release state (F4)
@@ -258,11 +264,8 @@ This PR also corrected claims the report did not list: the `--help` text on `DES
 
 ## Still open in the code
 
-- **Express has no OpenAPI file.** Only the Pro stacks ship `openapi/openapi.yaml`, so `praxiflow client` has nothing to read for a Flow backend.
 - **Yarn 1 images are large.** Yarn 1 has no filtered install, so each full-stack image installs every workspace's dependencies.
 - **No `packageManager` pin.** Generated `package.json` files do not set `packageManager`, so Corepack chooses the pnpm or Yarn version, and nothing stops a teammate from installing with another major version (Yarn 2 or later is refused only at generation).
 - **Vercel and Render install without a frozen lockfile.** `vercel.json` (`installCommand`) and `render.yaml` (`buildCommand`) run the package manager's plain install, unlike Docker and CI.
 - **Railway and Render root directory.** In a full-stack project their root directory is `backend/` while the lockfile and install policy are at the workspace root. Both were checked against their schemas, not deployed.
-- **Framework rewrites: Next.js only.** `doctor`, `diff` and `add` tolerate the files Next.js rewrites by itself; no other framework's rewrites are recognised.
 - **The extended runtime tier has not completed on `main`.** The all-capability Pro profiles (the only ones with the Kafka and search probes), the other full-stack frameworks and the pnpm and recommended Compose runs are in the `extended` tier, which runs on pushes to `main` and nightly. Every push run so far was cancelled by the next merge or failed before #115; the run for `f5a0a2d` was queued when this page was written. The `core` tier passed on the pull requests, including #112 and #114.
-- **`doctor` compares against today's templates.** An exact check of an older project needs `npx praxiflow@<version> doctor`. Projects from 1.4.4 and earlier have no migration path beyond the known defects in `module-changelog.json`.

@@ -1,5 +1,5 @@
 {
-  "$comment": "Known defects in modules Praxis has already written into projects, keyed by module. praxiflow doctor reads this file: an entry applies when the project uses the module, its praxisVersion is missing or at most affectedThrough, and every detect pattern matches the named file. Add an entry whenever a template fix leaves already-generated projects broken.",
+  "$comment": "Known defects in modules Praxis has already written into projects, keyed by module. praxiflow doctor reads this file: an entry applies when the project uses the module, its praxisVersion is missing or at most affectedThrough, and every detect pattern matches the named file. praxiflow doctor --fix applies the repair steps: delete and patch only touch a file that is as Praxis wrote it (its fingerprint, or one of sha256: the file as the affected versions wrote it), unless --force; json-set only adds a missing key. Add an entry whenever a template fix leaves already-generated projects broken.",
   "modules": {
     "database.postgres": [
       {
@@ -9,7 +9,42 @@
         "summary": "prisma.config.ts imports env from prisma/config and the schema has no datasource url. The pinned Prisma 6 exports only defineConfig, so prisma generate fails and the server throws \"@prisma/client did not initialize yet\".",
         "fix": "Delete prisma.config.ts, add url = env(\"DATABASE_URL\") to the datasource block in prisma/schema.prisma, add \"postinstall\": \"prisma generate\" to package.json scripts, then run the install again.",
         "detect": [
-          { "scope": "backend", "file": "prisma.config.ts", "pattern": "import\\s*\\{[^}]*\\benv\\b[^}]*\\}\\s*from\\s*[\"']prisma/config[\"']" }
+          {
+            "scope": "backend",
+            "file": "prisma.config.ts",
+            "pattern": "import\\s*\\{[^}]*\\benv\\b[^}]*\\}\\s*from\\s*[\"']prisma/config[\"']"
+          }
+        ],
+        "repair": [
+          {
+            "scope": "backend",
+            "file": "prisma.config.ts",
+            "action": "delete",
+            "sha256": [
+              "a6863b170cbc5f508697680fa2dc4088e64a9ac47fbd38098b71693a26908d15"
+            ]
+          },
+          {
+            "scope": "backend",
+            "file": "prisma/schema.prisma",
+            "action": "patch",
+            "find": "datasource db {\n  provider = \"postgresql\"\n}",
+            "replace": "datasource db {\n  provider = \"postgresql\"\n  url      = env(\"DATABASE_URL\")\n}",
+            "sha256": [
+              "0762234cc12feed220a60d461523ff9b2fafb74d0f7f3618a90b68f7cce9f416",
+              "b4b2c10bc7b805c112f3dc5bf0e557b4a40ad6d0f460d3b0e6fa7482ad77977a"
+            ]
+          },
+          {
+            "scope": "backend",
+            "file": "package.json",
+            "action": "json-set",
+            "key": [
+              "scripts",
+              "postinstall"
+            ],
+            "value": "prisma generate"
+          }
         ]
       }
     ],
@@ -21,7 +56,42 @@
         "summary": "prisma.config.ts imports env from prisma/config and the schema has no datasource url. The pinned Prisma 6 exports only defineConfig, so prisma generate fails and the server throws \"@prisma/client did not initialize yet\".",
         "fix": "Delete prisma.config.ts, add url = env(\"DATABASE_URL\") to the datasource block in prisma/schema.prisma, add \"postinstall\": \"prisma generate\" to package.json scripts, then run the install again.",
         "detect": [
-          { "scope": "backend", "file": "prisma.config.ts", "pattern": "import\\s*\\{[^}]*\\benv\\b[^}]*\\}\\s*from\\s*[\"']prisma/config[\"']" }
+          {
+            "scope": "backend",
+            "file": "prisma.config.ts",
+            "pattern": "import\\s*\\{[^}]*\\benv\\b[^}]*\\}\\s*from\\s*[\"']prisma/config[\"']"
+          }
+        ],
+        "repair": [
+          {
+            "scope": "backend",
+            "file": "prisma.config.ts",
+            "action": "delete",
+            "sha256": [
+              "e4000a25e8e754744fe1db7287020586c3e42ad18548251992178bc08f42c4b9"
+            ]
+          },
+          {
+            "scope": "backend",
+            "file": "prisma/schema.prisma",
+            "action": "patch",
+            "find": "datasource db {\n  provider = \"mongodb\"\n}",
+            "replace": "datasource db {\n  provider = \"mongodb\"\n  url      = env(\"DATABASE_URL\")\n}",
+            "sha256": [
+              "6e2ce29f9495fd7c57ba53fb3e104c768c23f0dfe6cb2c8e20da5a47c2017dfa",
+              "97e13f82c14781ba7239b270646d1f4e80bc13b6e86988a4804697e58f122df9"
+            ]
+          },
+          {
+            "scope": "backend",
+            "file": "package.json",
+            "action": "json-set",
+            "key": [
+              "scripts",
+              "postinstall"
+            ],
+            "value": "prisma generate"
+          }
         ]
       }
     ],
@@ -33,8 +103,25 @@
         "summary": "config/settings/base.py sets CONN_MAX_AGE together with psycopg connection pooling. Django refuses that pair on the first database connection (\"Pooling doesn't support persistent connections\"), so migrate and every request fail.",
         "fix": "Remove the \"CONN_MAX_AGE\" entry from DATABASES[\"default\"] in config/settings/base.py (pooling replaces persistent connections), then run python manage.py migrate.",
         "detect": [
-          { "scope": "root", "file": "config/settings/base.py", "pattern": "[\"']CONN_MAX_AGE[\"']\\s*:\\s*[1-9]" },
-          { "scope": "root", "file": "config/settings/base.py", "pattern": "[\"']pool[\"']\\s*:\\s*(True|\\{)" }
+          {
+            "scope": "root",
+            "file": "config/settings/base.py",
+            "pattern": "[\"']CONN_MAX_AGE[\"']\\s*:\\s*[1-9]"
+          },
+          {
+            "scope": "root",
+            "file": "config/settings/base.py",
+            "pattern": "[\"']pool[\"']\\s*:\\s*(True|\\{)"
+          }
+        ],
+        "repair": [
+          {
+            "scope": "root",
+            "file": "config/settings/base.py",
+            "action": "patch",
+            "find": "    \"CONN_MAX_AGE\": 60,\n",
+            "replace": ""
+          }
         ]
       },
       {
