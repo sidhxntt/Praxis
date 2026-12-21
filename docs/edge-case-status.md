@@ -30,6 +30,7 @@ The edge-case analysis of 20 December 2026 tested `main` at `84185bd` and the pu
 | #113 | `test/heroes-browser-package-weight` | Every hero opened in a browser (errors, axe, LCP, CLS, server HTML) with the fixes it found; package size budget; hero fonts stored once |
 | #114 | `fix/fullstack-docker-pm` | Full-stack images built from the workspace root for every package manager; frozen-lockfile CI; Yarn 2+ refused; Astro browser globals |
 | #115 | `fix/go-healthcheck-port` | The Go `healthcheck` subcommand follows `HTTP_ADDRESS` instead of always probing port 8080 |
+| #117 | `feat/express-openapi` | OpenAPI for every Express route, checked by the generated tests; `praxiflow client` for Flow backends and full-stack workspaces |
 
 **Status values.** *Closed*: fixed and verified. *Partly closed*: the code part is done and something named is left. *Owner*: needs a decision or an account only the owner has.
 
@@ -169,7 +170,7 @@ This PR also corrected claims the report did not list: the `--help` text on `DES
 | What did the agents change | Closed: `diff` | #103 |
 | Teammates' machines differ (Node, tools, package managers) | Closed: Docker images and CI install the committed lockfile; Yarn means Yarn 1, and generation stops on Yarn 2 or later | #92, #89, #101, #114 |
 | Generated inside an existing repository | Closed: `git init` skipped | #92 |
-| Flow frontend and Pro backend contract | Closed: `praxiflow client` from OpenAPI. Go `openapi.yaml` describes every route (health and each capability's, patched per capability; `TestOpenAPIDescribesEveryRoute` compares it with gin's routes); Django commits a warning-free drf-spectacular schema (`pdm run schema`, CI `pdm run schema-check`); both READMEs and `AGENTS.md` give `praxiflow client <backend>/openapi/openapi.yaml --out frontend/src/api`. Express backends still ship no OpenAPI file | #103, #111 |
+| Flow frontend and backend contract | Closed: `praxiflow client` from OpenAPI. Go `openapi.yaml` describes every route (health and each capability's, patched per capability; `TestOpenAPIDescribesEveryRoute` compares it with gin's routes); Django commits a warning-free drf-spectacular schema (`pdm run schema`, CI `pdm run schema-check`); both READMEs and `AGENTS.md` give `praxiflow client <backend>/openapi/openapi.yaml --out frontend/src/api`. Express backends ship `openapi/openapi.yaml` too (`backend/openapi/openapi.yaml` in a full-stack workspace): `/health` and every route `auth.self-hosted`, `auth.clerk`, `auth.supabase`, `cache.redis` and `cache.memcached` add, patched per module at the same `@praxis:openapi-*` anchors; the generated `test/openapi.test.ts\|js` walks Express's router stack with `START_SERVER=false` and fails when it and the file disagree. `expressOpenapi.test.ts` validates every TypeScript and JavaScript, standalone and full-stack variant against the OpenAPI 3.1 JSON Schema, compares its paths with the generated routes and runs `praxiflow client` on it. The backend README, the workspace README and `AGENTS.md` give the command (`--out frontend/lib/api-client` for Next.js, `frontend/src/api` otherwise) | #103, #111, #117 |
 | Rerun of a `--no-install` config | Closed | #92 |
 
 ### Trust: release state (F4)
@@ -253,7 +254,7 @@ This PR also corrected claims the report did not list: the `--help` text on `DES
 
 ## Still open in the code
 
-- **Express has no OpenAPI file.** Only the Pro stacks ship `openapi/openapi.yaml`, so `praxiflow client` has nothing to read for a Flow backend.
+- **Express projects generated before #117 have no OpenAPI file.** `doctor` reports `openapi/openapi.yaml` and `test/openapi.test.ts` (or `.js`) missing, and `praxiflow add` of a module that adds a route stops because the file it patches is not there. Regenerating the same configuration (`praxiflow --config praxis.config.json --out <dir>`) and copying both files and the `yaml` dev dependency into the project fixes both.
 - **Yarn 1 images are large.** Yarn 1 has no filtered install, so each full-stack image installs every workspace's dependencies.
 - **No `packageManager` pin.** Generated `package.json` files do not set `packageManager`, so Corepack chooses the pnpm or Yarn version, and nothing stops a teammate from installing with another major version (Yarn 2 or later is refused only at generation).
 - **Vercel and Render install without a frozen lockfile.** `vercel.json` (`installCommand`) and `render.yaml` (`buildCommand`) run the package manager's plain install, unlike Docker and CI.

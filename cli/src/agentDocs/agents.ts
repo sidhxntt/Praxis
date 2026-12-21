@@ -84,21 +84,49 @@ function checks(context: RenderContext): string {
   return lines.join("\n\n");
 }
 
-/** A Pro backend's OpenAPI file: how it stays true, and how a frontend gets a typed client from it. */
+/** Where `praxiflow client` writes a full-stack frontend's client: beside its own API helper. */
+function frontendClientDirectory(config: { frontend?: { framework: string } }): string {
+  return config.frontend?.framework === "next" ? "frontend/lib/api-client" : "frontend/src/api";
+}
+
+/** The backend's OpenAPI file: how it stays true, and how a frontend gets a typed client from it. */
 function apiContract(context: RenderContext): string | undefined {
   const { config, project } = context;
-  const schema = "openapi/openapi.yaml";
-  if (config.projectType !== "pro-backend" || !project.files.has(schema)) return undefined;
-  const upkeep = config.pro.stack === "python-django"
-    ? `drf-spectacular generates ${code(schema)} from the views. After changing a view, serializer or URL, run ${code("pdm run schema")} and commit the file; CI's ${code("pdm run schema-check")} fails when the file is out of date or drf-spectacular reports a warning. When drf-spectacular cannot infer a view's request or response, describe it with ${code("@extend_schema")} rather than leaving the warning.`
-    : `${code(schema)} is written by hand. When you add, change or remove a route in ${code("internal/httpserver")}, change its operation in the same change: ${code("TestOpenAPIDescribesEveryRoute")} fails when the routes the router registers and the paths in the file disagree.`;
-  return [
-    "## API contract",
-    `${code(schema)} describes every route this API serves; it is the contract frontends build against. ${upkeep}`,
-    `A Praxis Flow frontend (or any TypeScript frontend) gets a typed, dependency-free client from it. Run this from the folder that holds both projects, with the frontend in a folder named frontend:`,
-    fence("sh", [`npx praxiflow@${context.praxisVersion} client ${config.name}/${schema} --out frontend/src/api`]),
-    "Regenerate the client whenever the contract changes.",
-  ].join("\n\n");
+  const backend = backendDirectory(config);
+  if (backend === undefined) return undefined;
+  const schema = joinPath(backend, "openapi/openapi.yaml");
+  if (!project.files.has(schema)) return undefined;
+  const praxis = `npx praxiflow@${context.praxisVersion}`;
+  if (config.projectType === "pro-backend") {
+    const upkeep = config.pro.stack === "python-django"
+      ? `drf-spectacular generates ${code(schema)} from the views. After changing a view, serializer or URL, run ${code("pdm run schema")} and commit the file; CI's ${code("pdm run schema-check")} fails when the file is out of date or drf-spectacular reports a warning. When drf-spectacular cannot infer a view's request or response, describe it with ${code("@extend_schema")} rather than leaving the warning.`
+      : `${code(schema)} is written by hand. When you add, change or remove a route in ${code("internal/httpserver")}, change its operation in the same change: ${code("TestOpenAPIDescribesEveryRoute")} fails when the routes the router registers and the paths in the file disagree.`;
+    return [
+      "## API contract",
+      `${code(schema)} describes every route this API serves; it is the contract frontends build against. ${upkeep}`,
+      `A Praxis Flow frontend (or any TypeScript frontend) gets a typed, dependency-free client from it. Run this from the folder that holds both projects, with the frontend in a folder named frontend:`,
+      fence("sh", [`${praxis} client ${config.name}/${schema} --out frontend/src/api`]),
+      "Regenerate the client whenever the contract changes.",
+    ].join("\n\n");
+  }
+  const test = [...project.files].find((file) => file === joinPath(backend, "test/openapi.test.ts") || file === joinPath(backend, "test/openapi.test.js"));
+  const upkeep = `It is written by hand. When you add, change or remove a route, change its operation in the same change${test ? `: ${code(test)} imports the app with START_SERVER=false and fails when the routes Express registers and the paths in the file disagree` : ""}. Describe each status code the route really sends, with the body it sends.`;
+  const lines = ["## API contract", `${code(schema)} describes every route this API serves (OpenAPI 3.1); it is the contract frontends build against. ${upkeep}`];
+  if (config.projectType === "fullstack" && config.frontend) {
+    lines.push(
+      config.language === "typescript"
+        ? "The frontend gets a typed, dependency-free client from it. Run this from the repository root:"
+        : "A TypeScript frontend gets a typed, dependency-free client from it (the client is a TypeScript file). Run this from the repository root:",
+      fence("sh", [`${praxis} client ${schema} --out ${frontendClientDirectory(config)}`]),
+    );
+  } else {
+    lines.push(
+      "A Praxis Flow frontend (or any TypeScript frontend) gets a typed, dependency-free client from it. Run this from the folder that holds both projects, with the frontend in a folder named frontend:",
+      fence("sh", [`${praxis} client ${config.name}/${schema} --out frontend/src/api`]),
+    );
+  }
+  lines.push("Regenerate the client whenever the contract changes.");
+  return lines.join("\n\n");
 }
 
 function unenforcedRules(context: RenderContext): string {
