@@ -8,6 +8,10 @@ RUN test -f pdm.lock || { echo "pdm.lock is missing. Run 'pdm lock' (or 'pdm ins
 RUN pdm install --check --frozen-lockfile --prod --no-editable
 
 FROM python:3.13-slim AS runtime
+# The application runs from the locked virtual environment and never installs a package at run
+# time, so the base image's own pip (with the urllib3, msgpack and setuptools it vendors) is removed
+# rather than shipped and scanned.
+RUN python -m pip uninstall --yes pip setuptools wheel
 ENV PATH="/app/.venv/bin:$PATH" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 # gunicorn 26 opens a control socket under $HOME/.gunicorn; /app stays root-owned so the app user
 # cannot rewrite its own code, and the container does not need the control interface.
