@@ -400,7 +400,11 @@ export function checkSupabaseVerifyJwt(record: ArchitectureRecord, files: Projec
   return findings;
 }
 
-const SERVICE_ROLE = /\bSUPABASE_SERVICE_ROLE_KEY\b|\bservice_role\b/;
+// Matches the key inside any identifier, so bundler-prefixed names such as
+// VITE_SUPABASE_SERVICE_ROLE_KEY, NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY and
+// PUBLIC_SUPABASE_SERVICE_ROLE_KEY are caught (`\b` does not match after `_`),
+// plus camelCase (serviceRoleKey) and the bare `service_role` role name.
+const SERVICE_ROLE = /(?<![A-Za-z0-9])service_role(?![A-Za-z0-9])|service_?role_?key/i;
 const FRONTEND_SOURCE = /\.(?:[cm]?[jt]sx?|vue|astro|svelte|html)$/;
 
 export function checkSupabaseServiceRole(record: ArchitectureRecord, files: ProjectFiles): Finding[] {

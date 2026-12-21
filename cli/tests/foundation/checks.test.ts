@@ -288,6 +288,27 @@ describe("Supabase service-role key in frontend code", () => {
       expect.objectContaining({ file: "frontend/src/lib/supabase.ts", line: 2, rule: CHECK_RULES.supabaseServiceRole }),
     ]);
   });
+
+  it("reports bundler-prefixed and camelCase names that reach the browser", () => {
+    const findings = checkSupabaseServiceRole(recordFor("supabase"), {
+      "frontend/src/vite.ts": "const key = import.meta.env.VITE_SUPABASE_SERVICE_ROLE_KEY;\n",
+      "frontend/src/next.ts": "const key = process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY;\n",
+      "frontend/src/svelte.ts": 'import { PUBLIC_SUPABASE_SERVICE_ROLE_KEY } from "$env/static/public";\n',
+      "frontend/src/camel.ts": "const ok = true;\nexport const client = create(url, config.serviceRoleKey);\n",
+      "frontend/src/role.ts": 'const claims = { role: "service_role" };\n',
+      "frontend/src/clean.ts": "const key = import.meta.env.VITE_SUPABASE_ANON_KEY;\nconst role = 'authenticated';\n",
+      "frontend/docs/NOTES.md": "VITE_SUPABASE_SERVICE_ROLE_KEY must never be set.",
+      "supabase/functions/_shared/clients.ts": 'Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");',
+    });
+    expect(findings.map((f) => [f.file, f.line])).toEqual([
+      ["frontend/src/camel.ts", 2],
+      ["frontend/src/next.ts", 1],
+      ["frontend/src/role.ts", 1],
+      ["frontend/src/svelte.ts", 1],
+      ["frontend/src/vite.ts", 1],
+    ]);
+    expect(findings.every((f) => f.rule === CHECK_RULES.supabaseServiceRole)).toBe(true);
+  });
 });
 
 describe("Convex @praxis:auth markers", () => {
