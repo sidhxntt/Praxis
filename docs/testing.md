@@ -10,6 +10,7 @@ Praxis tests the generator at several boundaries because a passing TypeScript bu
 | Config/workflow | `cli/tests/config/`, `cli/tests/workflow/` | validation, migrations, question order, Pro closure |
 | Composer | `cli/tests/composer/` | overlays, scopes, conflicts, tokens, atomic cleanup; one test per documented manifest rule (`rules.test.ts`); generated `.gitignore` checked with `git check-ignore` (`dotfiles.test.ts`) |
 | Standard generation | `matrix`, `frameworks`, `generate`, `lifecycle` tests | supported standard combinations and runtime lifecycle |
+| Deploy files | `deployment.test.ts`, `packageManagerPin.test.ts`, `netlify.test.ts` | each deploy file uses the chosen package manager, its pinned release and the frozen install; every generated `netlify.toml` (each framework, language, package manager, standalone and full-stack) validates against Netlify's published schema (`fixtures/netlify.schema.json`, see `NOTICE`) and publishes the directory its framework builds to |
 | Pro generation | `pro*.test.ts` | stacks, capabilities, Compose, Kubernetes, Terraform, runtime contracts; images and CI that install only from `pdm.lock` or `go.sum`, and `.checkov.yaml` per capability set (`proLockfilesCheckov.test.ts`) |
 | API contracts | `proOpenapi.test.ts`, `expressOpenapi.test.ts` | each backend's `openapi/openapi.yaml` describes exactly the routes its server registers; Express variants (TypeScript and JavaScript, standalone and full-stack, every route-adding module) validated against the OpenAPI 3.1 JSON Schema; `praxiflow client` output type-checks |
 | UI artifacts | `cli/tests/ui/` | catalog, the four React targets (Next.js and Vite, JavaScript and TypeScript), composition, design tokens and `DESIGN.md`, gallery server and browser, previews, visual structure |
@@ -151,7 +152,7 @@ The determinism check generates each configuration twice, in separate processes 
 
 ## Full composition matrix
 
-`cli/scripts/compose-matrix.mjs` composes, with the built CLI, every standard configuration with the starter UI (7,072 attempted; the invalid ones must be rejected by validation, not by the composer), every UI template on every React target, and a broad Pro set on both stacks: each capability alone, every pair, each capability with Terraform on all three clouds, all capabilities, and a seeded random sample. Each output is checked for a `.gitignore` that covers `.env`, a `.gitattributes`, valid `package.json` files, no unresolved tokens, no `Dockerfile.backend` in a frontend-only project and an executable `manage.py`.
+`cli/scripts/compose-matrix.mjs` composes, with the built CLI, every standard configuration with the starter UI (14,144 attempted, every subset of the five deployment targets; the invalid ones must be rejected by validation, not by the composer), every UI template on every React target, and a broad Pro set on both stacks: each capability alone, every pair, each capability with Terraform on all three clouds, all capabilities, and a seeded random sample. Each output is checked for a `.gitignore` that covers `.env`, a `.gitattributes`, valid `package.json` files, no unresolved tokens, no `Dockerfile.backend` in a frontend-only project and an executable `manage.py`.
 
 ```bash
 npm --workspace cli run build

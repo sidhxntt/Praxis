@@ -62,7 +62,7 @@ praxiflow infra --type pro --capabilities terraform --cloud gcp
 | `--database` | `postgres`, `mongo`, `none` |
 | `--auth` | `self-hosted`, `clerk`, `supabase`, `none` |
 | `--cache` | `redis`, `memcached`, `none` |
-| `--deploy` | comma-separated `vercel`, `railway`, `render`, `docker`, or `none` |
+| `--deploy` | comma-separated `vercel`, `netlify`, `railway`, `render`, `docker`, or `none` |
 | `--package-manager`, `--pm` | `npm`, `pnpm`, `yarn` (Yarn 1; generation stops on Yarn 2 and later), `bun` |
 | `--stack` | `python-django`, `go-gin` |
 | `--capabilities` | comma-separated Pro capabilities, `recommended` or `none` |

@@ -46,7 +46,7 @@ export const products = {
     features: [
       ["Your frontend, natively generated", "Generate Next.js, Vite React, Vue, Astro, or Angular projects in the framework's own conventions—not through a generic wrapper.", ["Next.js", "Vite React", "Vue", "Astro", "Angular"]],
       [`${HEROES} landing-page heroes`, "Preview each animated hero live, on desktop or phone, then drop it into a Next.js or Vite project exactly as it was designed.", ["Live previews", "Desktop + phone", "DESIGN.md"]],
-      ["Backend without lock-in", "Compose Express with PostgreSQL or MongoDB, self-hosted, Clerk or Supabase sign-in, Redis or Memcached, and deployment files for Docker, Vercel, Railway or Render.", ["Express", "PostgreSQL", "MongoDB", "Redis"]],
+      ["Backend without lock-in", "Compose Express with PostgreSQL or MongoDB, self-hosted, Clerk or Supabase sign-in, Redis or Memcached, and deployment files for Docker, Vercel, Netlify, Railway or Render.", ["Express", "PostgreSQL", "MongoDB", "Redis"]],
       ["Deterministic by design", "The same Praxis version and configuration resolve the same bundled modules, with collision checks before anything is written.", ["praxis.config.json", "--config", "CI"]],
     ],
     metric: [HEROES, "landing-page heroes"],
