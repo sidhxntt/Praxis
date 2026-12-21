@@ -3,9 +3,9 @@
 
 FROM node:22-alpine AS base
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 NEXT_TELEMETRY_DISABLED=1
-ARG PACKAGE_MANAGER={{packageManager}}
-# npm ships with Node; pnpm and Yarn come from Corepack; Bun is installed from npm.
-RUN case "$PACKAGE_MANAGER" in npm) ;; bun) npm install -g bun@1 ;; *) corepack enable ;; esac
+# The package manager is {{packageManagerSpec}}, the release package.json pins:
+# npm and Bun are installed at it; Corepack runs pnpm and Yarn at it.
+RUN {{packageManagerSetup}}
 WORKDIR /app
 
 FROM base AS manifests

@@ -8,26 +8,23 @@
 
 FROM node:22-alpine AS base
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-ARG PACKAGE_MANAGER={{packageManager}}
-# npm ships with Node; pnpm and Yarn come from Corepack; Bun is installed from npm.
-RUN case "$PACKAGE_MANAGER" in npm) ;; bun) npm install -g bun@1 ;; *) corepack enable ;; esac
+# The package manager is {{packageManagerSpec}}, the release package.json pins:
+# npm and Bun are installed at it; Corepack runs pnpm and Yarn at it.
+RUN {{packageManagerSetup}}
 WORKDIR /app
 
 FROM base AS manifests
 # The root manifest, the lockfile and pnpm-workspace.yaml (workspace list,
-# build-script approvals and overrides), plus every workspace's package.json:
-# the lockfile describes all of them. Registry credentials (.npmrc) are left
+# build-script approvals and overrides). Registry credentials (.npmrc) are left
 # out so they never land in an image layer.
 COPY package.json {{lockfile}}* pnpm-workspace.yaml* ./
-COPY backend/package.json ./backend/
-COPY frontend/package.json ./frontend/
+{{workspaceManifestsBackend}}
 # Every install below reproduces the lockfile; stop with a clear message when
 # it was never committed.
 RUN test -f {{lockfile}} || { echo "{{lockfile}} is missing: run \"{{packageManager}} install\" at the repository root and commit it. The image installs exactly what the lockfile pins." >&2; exit 1; }
 
 FROM manifests AS build
-# Installs the backend's dependencies (Yarn 1 has no filtered install and
-# installs every workspace).
+# Installs the backend's dependencies.
 # The download cache is a BuildKit cache mount: it speeds up rebuilds and
 # stays out of the image.
 RUN {{installCache}} {{installBackend}}

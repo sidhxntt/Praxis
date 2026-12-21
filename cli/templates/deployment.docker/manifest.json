@@ -58,8 +58,6 @@
     {"scope": "root", "file": "docker-compose.yml", "find": "      PORT: 4000", "replace": "      PORT: 4000\n      CACHE_URL: cache:11211", "cache": "memcached"},
     {"scope": "root", "file": "docker-compose.yml", "find": "    env_file:", "replace": "    depends_on:\n      cache:\n        condition: service_healthy\n    env_file:", "cache": "memcached", "database": "none"},
     {"scope": "root", "file": "docker-compose.yml", "find": "    depends_on:\n      postgres:\n", "replace": "    depends_on:\n      cache:\n        condition: service_healthy\n      postgres:\n", "cache": "memcached", "database": "postgres"},
-    {"scope": "root", "file": "docker-compose.yml", "find": "    depends_on:\n      mongo:\n", "replace": "    depends_on:\n      cache:\n        condition: service_healthy\n      mongo:\n", "cache": "memcached", "database": "mongo"},
-    {"scope": "frontend", "file": "Dockerfile.frontend", "find": "COPY frontend/package.json ./frontend/\n", "replace": "COPY frontend/package.json ./frontend/\n# An install that covers the backend (Yarn 1 installs every workspace) runs its\n# postinstall, which generates the Prisma client from this schema.\nCOPY backend/prisma ./backend/prisma\n", "projectType": "fullstack", "database": "postgres"},
-    {"scope": "frontend", "file": "Dockerfile.frontend", "find": "COPY frontend/package.json ./frontend/\n", "replace": "COPY frontend/package.json ./frontend/\n# An install that covers the backend (Yarn 1 installs every workspace) runs its\n# postinstall, which generates the Prisma client from this schema.\nCOPY backend/prisma ./backend/prisma\n", "projectType": "fullstack", "database": "mongo"}
+    {"scope": "root", "file": "docker-compose.yml", "find": "    depends_on:\n      mongo:\n", "replace": "    depends_on:\n      cache:\n        condition: service_healthy\n      mongo:\n", "cache": "memcached", "database": "mongo"}
   ]
 }
