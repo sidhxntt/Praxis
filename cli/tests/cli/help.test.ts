@@ -29,9 +29,25 @@ describe("formatHelp", () => {
   });
 
   it("names the Pro capabilities that add Kubernetes or Terraform, from the implication graph", () => {
-    const help = formatHelp();
+    // Paragraphs are wrapped to 80 columns; compare the text as one line.
+    const help = formatHelp().replace(/\n +/g, " ");
     expect(help).toContain("Autoscaling, high-availability and cloud-secrets add Kubernetes.");
     expect(help).toContain("Edge-protection, database-resilience and disaster-recovery add Terraform, which needs --cloud.");
+  });
+
+  it("fits an 80-column terminal and leads with the commands and examples", () => {
+    const help = formatHelp();
+    for (const line of help.split("\n")) expect(line.length, line).toBeLessThanOrEqual(80);
+    expect(help).toMatch(/^Praxis Flow \d+\.\d+\.\d+\n/);
+    const order = ["Create a project:", "Explore and plan:", "Inside a generated project", "Examples:", "Answer flags"];
+    const positions = order.map((heading) => help.indexOf(heading));
+    expect(positions.every((position) => position >= 0)).toBe(true);
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+    for (const command of ["add <module>", "doctor", "diff", "client <openapi>", "options", "propose"]) {
+      expect(help).toContain(`praxiflow ${command}`);
+    }
+    expect(help).toContain("npx praxiflow my-app --quick");
+    expect(help).toContain("praxiflow <command> --help");
   });
 
   it("lists every option the parser accepts", () => {
