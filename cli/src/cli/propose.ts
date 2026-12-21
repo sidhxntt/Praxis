@@ -88,7 +88,7 @@ const KIND_WORDS = new Set([
   "production", "minimal", "rest", "internal", "online", "service", "platform", "tool", "about", "without",
   "full", "stack", "go", "golang", "django", "python", "kubernetes", "k8s", "terraform", "aws", "gcp", "azure",
   "next", "nextjs", "vite", "vue", "astro", "angular", "react", "express", "typescript", "javascript",
-  "postgres", "postgresql", "mongodb", "mongo", "redis", "docker", "vercel", "railway", "render",
+  "postgres", "postgresql", "mongodb", "mongo", "redis", "docker", "vercel", "netlify", "railway", "render",
   "database", "db", "auth", "login", "data", "customers", "clients", "users", "pay", "get", "emails",
   "team", "deploy",
 ]);
@@ -368,6 +368,7 @@ export function proposeConfig(description: string, options: { name?: string } = 
   const deployment: string[] = [];
   const targets: Array<[string, string[]]> = [
     ["vercel", ["vercel"]],
+    ["netlify", ["netlify"]],
     ["railway", ["railway"]],
     ["render", ["render.com", "render"]],
     ["docker", ["docker", "container", "containers", "self-host", "self host", "own server", "vps"]],
@@ -375,8 +376,9 @@ export function proposeConfig(description: string, options: { name?: string } = 
   for (const [target, terms] of targets) {
     const term = text.wants(...terms);
     if (!term) continue;
-    if (target === "vercel" && projectType === "backend") {
-      notes.push("Vercel hosts frontends, and this project has none, so Vercel was left out.");
+    if ((target === "vercel" || target === "netlify") && projectType === "backend") {
+      const name = target === "vercel" ? "Vercel" : "Netlify";
+      notes.push(`${name} hosts frontends, and this project has none, so ${name} was left out.`);
       continue;
     }
     if ((target === "railway" || target === "render") && projectType === "frontend") {

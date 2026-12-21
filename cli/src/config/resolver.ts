@@ -25,11 +25,10 @@ export function resolveModules(config: PraxisConfig): string[] {
   if (config.backend?.auth === "self-hosted" && config.backend.database === "none") {
     throw new Error("self-hosted authentication requires a database");
   }
-  if (
-    config.deployment.includes("vercel") &&
-    config.projectType === "backend"
-  ) {
-    throw new Error("vercel requires a frontend project");
+  for (const target of ["vercel", "netlify"] as const) {
+    if (config.deployment.includes(target) && config.projectType === "backend") {
+      throw new Error(`${target} requires a frontend project`);
+    }
   }
   for (const target of ["railway", "render"] as const) {
     if (config.deployment.includes(target) && config.projectType === "frontend") {

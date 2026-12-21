@@ -56,6 +56,7 @@ const CACHE_NAMES: Record<string, string> = { redis: "Redis", memcached: "Memcac
 const DEPLOYMENT_NAMES: Record<string, string> = {
   docker: "Docker Compose",
   vercel: "Vercel",
+  netlify: "Netlify",
   railway: "Railway",
   render: "Render",
 };

@@ -242,10 +242,10 @@ export function buildConfigSchema(): Schema {
         },
         then: { properties: { language: { const: "typescript" } } },
       },
-      // Vercel hosts a frontend; Railway and Render host a backend.
+      // Vercel and Netlify host a frontend; Railway and Render host a backend.
       {
         if: { required: ["projectType"], properties: { projectType: { const: "backend" } } },
-        then: { properties: { deployment: { items: { not: { const: "vercel" } } } } },
+        then: { properties: { deployment: { items: { not: { enum: ["vercel", "netlify"] } } } } },
       },
       {
         if: { required: ["projectType"], properties: { projectType: { const: "frontend" } } },
