@@ -27,7 +27,7 @@ Typical flow: propose_config with the user's own words, show the user the summar
 list_options lists every question and value; validate_config checks a configuration and lists valid values for anything wrong.
 Every configuration can be given as "config" (praxis.config.json shape, may "extends" a team preset), as "answers" (one value per builder question), or both (answers win).
 Nothing is written except by create_project, which never overwrites an existing folder, and add_module.
-After day one, on a project Praxis generated (pass its folder as "project"): doctor checks it against praxis.config.json, diff shows what changed since generation, and add_module adds a module (dryRun first; the project's AGENTS.md lists the modules it accepts).`;
+After day one, on a project Praxis generated (pass its folder as "project"): doctor checks it against praxis.config.json, diff shows what changed since generation, add_module adds a module (dryRun first; the project's AGENTS.md lists the modules it accepts), and doctor_fix applies the known fixes doctor lists under "fixes" (show them to the user first).`;
 
 function answersShape(): Record<string, z.ZodTypeAny> {
   const shape: Record<string, z.ZodTypeAny> = {};
@@ -288,7 +288,7 @@ export function createMcpServer(): McpServer {
     {
       title: "Check a project against praxis.config.json",
       description:
-        "praxiflow doctor: checks a generated project against its praxis.config.json: every module's files present, @praxis: anchors intact (exactly once), wiring, dependencies and environment keys in place, the recorded Praxis version, and known defects from the module changelog. Writes nothing. ok is false when it finds an error (or a warning with strict).",
+        "praxiflow doctor: checks a generated project against its praxis.config.json: every module's files present, @praxis: anchors intact (exactly once), wiring, dependencies and environment keys in place, the recorded Praxis version, and known defects from the module changelog. With the project's recorded fingerprints (fingerprints: \"valid\") the check is exact with any Praxis version: files-edited lists the project's own edits, upgrade-available the template changes since, and errors are real problems. fixes lists what doctor_fix would change. Writes nothing. ok is false when it finds an error (or a warning with strict).",
       inputSchema: {
         ...projectInput,
         strict: z.boolean().optional().describe("Fail on warnings as well as errors."),
@@ -312,11 +312,41 @@ export function createMcpServer(): McpServer {
   );
 
   server.registerTool(
+    "doctor_fix",
+    {
+      title: "Apply the known fixes doctor lists",
+      description:
+        "praxiflow doctor --fix: applies the module changelog's known fixes (for projects from Praxis 1.4.4 and earlier, the Prisma config of F1 and Django's CONN_MAX_AGE of F2) to files that are still as Praxis wrote them, each fix whole or not at all, and records fingerprints for a project that has none, so later doctor and diff runs are exact. Edited files are left alone unless force is true. Run doctor first and show the user its fixes. Returns the doctor report of the project after the fix, with fixes marked applied or skipped.",
+      inputSchema: {
+        ...projectInput,
+        force: z.boolean().optional().describe("Also change files edited since Praxis wrote them (a patch still needs its text exactly once). Default false; ask the user first."),
+        strict: z.boolean().optional().describe("Fail on warnings as well as errors."),
+        ignore: z.array(z.string()).optional().describe("gitignore-style patterns for files removed on purpose."),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args: { project?: string; force?: boolean; strict?: boolean; ignore?: string[] }) => {
+      try {
+        const report = await runDoctor({
+          cwd: projectDirectory(args.project),
+          fix: true,
+          force: args.force ?? false,
+          strict: args.strict ?? false,
+          ignore: args.ignore ?? [],
+        });
+        return result({ ...report });
+      } catch (error) {
+        return lifecycleFailure(error);
+      }
+    },
+  );
+
+  server.registerTool(
     "diff",
     {
       title: "Show what changed since generation",
       description:
-        "praxiflow diff: regenerates the project's praxis.config.json into a temporary folder and compares it with the project. Returns each added, modified or deleted file with line counts and, unless stat is true, a unified patch. Lockfiles are listed by name, gitignored files are skipped, and files holding secrets (.env) are never printed. Writes nothing.",
+        "praxiflow diff: regenerates the project's praxis.config.json into a temporary folder and compares it with the project. Returns each added, modified or deleted file with line counts and, unless stat is true, a unified patch. With the project's recorded fingerprints, entries are only the project's own changes and upgrades lists files that differ only because today's templates changed (patches from the project to today's template). Lockfiles are listed by name, gitignored files and what a framework rewrites by itself are skipped, and files holding secrets (.env) are never printed. Writes nothing.",
       inputSchema: {
         ...projectInput,
         stat: z.boolean().optional().describe("Leave out the patches; names and line counts only. Default false."),

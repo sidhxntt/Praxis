@@ -22,8 +22,9 @@ The plugin's MCP server (`praxiflow`) gives you eight tools:
 | `dry_run` | See the destination, modules and every file that would be written; writes nothing |
 | `create_project` | Write the project. Never writes into an existing folder |
 | `add_module` | Add a module to a project Praxis generated (`project` is its folder); `dryRun: true` lists every change first |
-| `doctor` | Check a generated project against its praxis.config.json: module files, `@praxis:` anchors, wiring, dependencies |
-| `diff` | Show what changed in a generated project since generation |
+| `doctor` | Check a generated project against its praxis.config.json: module files, `@praxis:` anchors, wiring, dependencies; tells the project's edits from template changes; lists the fixes `doctor_fix` would make |
+| `doctor_fix` | Apply the known fixes `doctor` lists to files still as Praxis wrote them, and record fingerprints for an older project; `force: true` also changes edited files |
+| `diff` | Show what changed in a generated project since generation, with template-only differences listed apart as `upgrades` |
 
 Every tool that takes a configuration accepts `config` (the
 praxis.config.json shape), `answers` (one value per builder question, such
@@ -81,6 +82,13 @@ project accepts and the `npx praxiflow@<version>` commands to use.
    returned `nextSteps` (the install command, new environment keys).
 3. Call `doctor` to confirm the project is consistent. `ok: false` with
    findings is an answer, not a failure: explain each finding and its `fix`.
+
+When `doctor` reports a `known-defect` (projects from Praxis 1.4.4 and
+earlier) or `fingerprints: "missing"`, show the user its `fixes`, then call
+`doctor_fix`. It changes only files still as Praxis wrote them, applies
+each fix whole or not at all, and records fingerprints so later checks are
+exact. Pass `force: true` only after the user agrees that edited files may
+change.
 
 `add_module` only adds. Replacing a module (one cache with another) or
 changing the project type means generating a new project. Use `diff` when
