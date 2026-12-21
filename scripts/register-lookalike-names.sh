@@ -132,6 +132,13 @@ MD
     echo "npm publish failed for ${name}; see the error above." >&2
     exit 1
   fi
+  # npm can take a few minutes to make a new package visible; deprecating
+  # before then fails with "No version found".
+  for _ in $(seq 1 30); do
+    npm view "${name}@${VERSION}" version >/dev/null 2>&1 && break
+    echo "wait  ${name}@${VERSION} is still being processed by npm"
+    sleep 10
+  done
   # Deprecation shows the real name on every install; the package keeps working.
   npm deprecate "${name}@${VERSION}" "$DEPRECATION"
 done
