@@ -13,7 +13,7 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 import { toConfigRecord } from "../config/record";
-import { PraxisConfig } from "../config/schema";
+import { PackageManager, PraxisConfig } from "../config/schema";
 import {
   EnvironmentContribution,
   ManifestSelector,
@@ -27,15 +27,21 @@ import {
 } from "./manifest";
 import { applyDeploymentVariables } from "./deploymentVariables";
 import {
+  backendScriptRunner,
   dependabotEcosystem,
   dependencyNotes,
   dockerInstallCache,
+  dockerPackageManagerSetup,
   InstallPolicy,
   installFrozen,
   lockfileName,
   mergeInstallPolicy,
+  packageManagerSpec,
+  packageManagerVersion,
   validateInstallPolicy,
+  workspaceInstallFiles,
   writeInstallPolicy,
+  writePackageManagerPin,
 } from "./packageManagers";
 
 export interface ComposeOptions {
@@ -480,16 +486,30 @@ function replaceTokens(contents: string, config: PraxisConfig): string {
 }
 
 /**
- * The lockfile and the frozen install commands that CI and the Docker images
- * run. A full-stack image builds from the workspace root and installs only the
- * package it ships; a single-package project installs at its root.
+ * The lockfile, the pinned release and the frozen install commands that CI,
+ * the Docker images and the deploy files run. A full-stack image builds from
+ * the workspace root and installs only the package it ships; a single-package
+ * project installs at its root.
  */
 function packageManagerTokens(config: PraxisConfig): Record<string, string> {
   if (config.projectType === "pro-backend") return {};
   const packageManager = config.packageManager;
   const workspace = (name: "backend" | "frontend") =>
     config.projectType === "fullstack" ? name : undefined;
+  const rootFiles = workspaceInstallFiles(packageManager);
   return {
+    packageManagerVersion: packageManagerVersion(config),
+    packageManagerSpec: packageManagerSpec(config),
+    packageManagerSetup: dockerPackageManagerSetup(config),
+    backendRun: backendScriptRunner(config),
+    workspaceManifestsBackend: workspaceManifests(packageManager, "backend"),
+    workspaceManifestsFrontend: workspaceManifests(packageManager, "frontend"),
+    // Railway watch patterns start at the repository root (/); Render build
+    // filter paths are relative to it.
+    railwayWatchPatterns: ["/backend/**", ...rootFiles.map((file) => `/${file}`)]
+      .map((pattern) => JSON.stringify(pattern)).join(", "),
+    renderBuildFilterPaths: ["backend/**", ...rootFiles]
+      .map((file) => `        - ${file}`).join("\n"),
     lockfile: lockfileName(packageManager),
     installCache: dockerInstallCache(packageManager),
     installFrozen: installFrozen(packageManager),
@@ -499,6 +519,31 @@ function packageManagerTokens(config: PraxisConfig): Record<string, string> {
     installFrontend: installFrozen(packageManager, { workspace: workspace("frontend") }),
     installFrontendProduction: installFrozen(packageManager, { production: true, workspace: workspace("frontend") }),
   };
+}
+
+/**
+ * The COPY lines that bring workspace manifests into a full-stack image before
+ * its install. npm, pnpm and Bun check every workspace the lockfile describes
+ * and then install only the target, so they get both manifests. Yarn 1 has no
+ * filtered install and installs every workspace whose package.json is present,
+ * so it gets only the target's: the image then holds that workspace's
+ * dependencies (and the root's) instead of the whole workspace's.
+ */
+function workspaceManifests(packageManager: PackageManager, target: "backend" | "frontend"): string {
+  if (packageManager === "yarn") {
+    return [
+      "# Yarn 1 has no filtered install: it installs every workspace whose",
+      `# package.json is present. Only the ${target}'s is copied, so the image holds`,
+      `# the ${target}'s dependencies alone; the install still reads the committed lockfile.`,
+      `COPY ${target}/package.json ./${target}/`,
+    ].join("\n");
+  }
+  return [
+    "# Every workspace's package.json: the lockfile describes all of them, and",
+    `# the install below picks the ${target}'s dependencies.`,
+    "COPY backend/package.json ./backend/",
+    "COPY frontend/package.json ./frontend/",
+  ].join("\n");
 }
 
 interface OwnedPackageContribution {
@@ -597,12 +642,13 @@ async function applyInstallPolicy(
     && outputDirectory(staging, contribution.scope, config) !== undefined);
   const policy: InstallPolicy = mergeInstallPolicy(selected);
   await writeInstallPolicy(staging, config, policy);
+  await writePackageManagerPin(staging, config);
   const readme = path.join(staging, "README.md");
   if (await exists(readme)) {
     const contents = await readFile(readme, "utf8");
     await writeFile(
       readme,
-      `${contents.replace(/\n*$/, "")}\n\n${dependencyNotes(config.packageManager, policy)}`,
+      `${contents.replace(/\n*$/, "")}\n\n${dependencyNotes(config, policy)}`,
     );
   }
 }
@@ -683,6 +729,7 @@ function selectorMatches(
   }
   if (config.projectType === "pro-backend") {
     return !selector.language
+      && !selector.packageManager
       && !selector.framework
       && !selector.cache
       && !selector.database
@@ -692,6 +739,7 @@ function selectorMatches(
       && (!selector.cloud || selector.cloud === config.pro.cloud);
   }
   return (!selector.language || selector.language === config.language)
+    && (!selector.packageManager || selector.packageManager === config.packageManager)
     && (!selector.framework || selector.framework === config.frontend?.framework)
     && (!selector.cache || selector.cache === config.backend?.cache)
     && (!selector.database || selector.database === config.backend?.database)

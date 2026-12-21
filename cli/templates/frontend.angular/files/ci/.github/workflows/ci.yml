@@ -18,6 +18,8 @@ concurrency:
 
 env:
   PACKAGE_MANAGER: {{packageManager}}
+  # The release package.json pins in "packageManager"; every step below uses it.
+  PACKAGE_MANAGER_VERSION: {{packageManagerVersion}}
 
 jobs:
   check:
@@ -31,12 +33,18 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24
+      - name: Install the pinned npm
+        if: env.PACKAGE_MANAGER == 'npm'
+        run: npm install --global "npm@$PACKAGE_MANAGER_VERSION"
       - name: Enable pnpm or Yarn
+        # Corepack runs the release that package.json's packageManager field names.
         if: env.PACKAGE_MANAGER == 'pnpm' || env.PACKAGE_MANAGER == 'yarn'
         run: corepack enable
       - name: Set up Bun
         if: env.PACKAGE_MANAGER == 'bun'
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.PACKAGE_MANAGER_VERSION }}
       - name: Check the lockfile is committed
         run: |
           if [ ! -f {{lockfile}} ]; then
