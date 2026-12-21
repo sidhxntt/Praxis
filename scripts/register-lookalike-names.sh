@@ -47,6 +47,7 @@ if [ "$dry_run" -eq 0 ]; then
   echo "Publishing as npm user: ${owner}"
 fi
 
+npm_logs="$(npm config get cache)/_logs"
 workdir="$(mktemp -d "${TMPDIR:-/tmp}/praxis-lookalikes.XXXXXX")"
 trap 'rm -rf "$workdir"' EXIT
 
@@ -117,17 +118,20 @@ MD
   fi
 
   echo "publish ${name}@${VERSION}"
-  if ! output="$(cd "$dir" && npm publish --access public 2>&1)"; then
-    if grep -q "too similar to existing package" <<<"$output"; then
+  # npm runs in the terminal itself (no captured output) so its two-factor
+  # prompt, a browser link or a code, works. On failure the reason is read
+  # from the debug log npm just wrote.
+  if ! (cd "$dir" && npm publish --access public); then
+    latest_log="$(ls -t "${npm_logs}"/*-debug-0.log 2>/dev/null | head -n 1)"
+    if [ -n "$latest_log" ] && grep -q "too similar to existing package" "$latest_log"; then
       # npm's own name-similarity rule refuses this name to every publisher,
       # so nobody else can take it either.
       echo "safe  ${name}: npm refuses it as too similar to an existing package"
       continue
     fi
-    echo "$output" >&2
+    echo "npm publish failed for ${name}; see the error above." >&2
     exit 1
   fi
-  echo "$output" | tail -n 1
   # Deprecation shows the real name on every install; the package keeps working.
   npm deprecate "${name}@${VERSION}" "$DEPRECATION"
 done
