@@ -5,7 +5,7 @@ import { findExecutable } from "../generator/environment";
 import { generateClient } from "./client/openapi";
 import { formatDiffReport, runDiff } from "./diff";
 import { formatDoctorReport, runDoctor } from "./doctor";
-import { modulesAddableTo } from "./modules";
+import { displayModuleId, modulesAddableTo } from "./modules";
 import { loadProject, ProjectNotFoundError } from "./project";
 import { nearestValue } from "../config/suggest";
 import type { GeneratorOptions } from "../generators/shared";
@@ -495,12 +495,12 @@ export async function formatAddableModules(cwd: string, json: boolean): Promise<
   } catch (error) {
     if (error instanceof ProjectNotFoundError) {
       throw new LifecycleUsageError(
-        `praxiflow add needs a module and a project. Run it inside a project Praxis generated (or pass --project <dir>), for example: praxiflow add cache.redis\nUsage: ${SPECS.add.usage}`,
+        `praxiflow add needs a module and a project. Run it inside a project Praxis generated (or pass --project <dir>), for example: praxiflow add capability.redis-cache\nUsage: ${SPECS.add.usage}`,
       );
     }
     throw error;
   }
-  const modules = modulesAddableTo(project.config);
+  const modules = modulesAddableTo(project.config).map((module) => ({ ...module, id: displayModuleId(module.id) }));
   if (json) return JSON.stringify({ project: project.root, addable: modules }, null, 2);
   if (modules.length === 0) return `Nothing left to add to ${project.root}: every module that fits is already part of it.`;
   const lines = [`Modules you can add to ${path.relative(process.cwd(), project.root) || "this project"}:`];
@@ -516,8 +516,9 @@ export function formatAddResult(result: AddResult, skippedInstall: boolean): str
     return lines.join("\n");
   }
   const verb = result.status === "dry-run" ? "Would add" : "Added";
-  const implied = result.addedModules.filter((module) => module !== result.module);
-  lines.push(`${verb} ${result.module} to ${result.root}${implied.length ? ` (with ${implied.join(", ")})` : ""}.`);
+  const shown = displayModuleId(result.module);
+  const implied = [...new Set(result.addedModules.map(displayModuleId))].filter((module) => module !== shown);
+  lines.push(`${verb} ${shown} to ${result.root}${implied.length ? ` (with ${implied.join(", ")})` : ""}.`);
   const symbol = { create: "+", update: "~", delete: "-" } as const;
   for (const change of result.changes) {
     const how = change.method === "anchors" ? " (edited file: wired in at the @praxis: anchors)" : "";

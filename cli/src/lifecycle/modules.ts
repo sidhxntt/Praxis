@@ -189,6 +189,24 @@ export function modulesAddableTo(config: PraxisConfig): AddableModule[] {
   return result;
 }
 
+/**
+ * The 2.0 name of a module ID, for what the CLI shows people (status, the
+ * add listing): auth.self-hosted is auth.jwt, cache.redis is
+ * capability.redis-cache, pro.capability.<id> is capability.<id>, and
+ * pro.kubernetes and pro.terraform.<cloud> are infra.*. praxiflow add takes
+ * every one of them. Other IDs are unchanged.
+ */
+export function displayModuleId(id: string): string {
+  if (id === "auth.self-hosted" || id === "pro.capability.jwt-auth") return "auth.jwt";
+  if (id === "pro.capability.social-auth") return "auth.social";
+  if (id === "pro.capability.fine-grained-auth") return "auth.fine-grained";
+  if (id === "cache.redis") return "capability.redis-cache";
+  if (id === "pro.kubernetes") return "infra.kubernetes";
+  if (id.startsWith("pro.terraform.")) return `infra.terraform.${id.slice("pro.terraform.".length)}`;
+  if (id.startsWith("pro.capability.")) return `capability.${id.slice("pro.capability.".length)}`;
+  return id;
+}
+
 export interface ConfigChange {
   /** The module id as Praxis names it, e.g. cache.redis or pro.capability.sentry. */
   module: string;
@@ -245,7 +263,7 @@ function normalizeModuleId(config: PraxisConfig, requested: string): string {
   }
   if (/^(capability|auth|infra)\./.test(requested)) {
     throw new AddUsageError(
-      `${requested} is not available for this ${config.projectType} project in this build. Modules you can add: ${known.join(", ")}`,
+      `${requested} is not available for this ${config.projectType} project in this build. Modules you can add: ${[...new Set(known.map(displayModuleId))].join(", ")}`,
     );
   }
   if (config.projectType === "pro-backend") {
@@ -270,7 +288,7 @@ function normalizeModuleId(config: PraxisConfig, requested: string): string {
     );
   }
   throw new AddUsageError(
-    `Unknown module "${requested}" for this ${config.projectType} project. Modules you can add: ${known.join(", ")}`,
+    `Unknown module "${requested}" for this ${config.projectType} project. Modules you can add: ${[...new Set(known.map(displayModuleId))].join(", ")}`,
   );
 }
 
