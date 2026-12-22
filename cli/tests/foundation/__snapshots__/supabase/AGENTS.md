@@ -89,7 +89,7 @@ Generators and `praxiflow add` insert code at these `@praxis:` comments. Keep th
 ## Enforcement
 
 - praxiflow doctor --architecture, supabase db lint and pgTAP checks the layer rules; config: `supabase/config.toml`, written from `praxis.architecture.json`. Run `npm run lint`.
-- `npx praxiflow@2.0.0 doctor --architecture` adds the checks the tools cannot do: environment reads outside config, features without a public entry or a test, missing anchors, tables without row level security, and verify_jwt = false functions without a verifier, and files outside every layer (a warning).
+- `npx praxiflow@2.0.0 doctor --architecture` adds the checks the tools cannot do: environment reads outside config, features without a public entry or a test, missing anchors, tables without row level security, verify_jwt = false functions without a verifier, the service-role key in frontend code, generated types missing a table, migrations without a header (a warning), and files outside every layer (a warning).
 - A violation fails CI with the rule, the file, the line and the fix.
 
 ## Folder notes

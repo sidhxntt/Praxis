@@ -6,8 +6,10 @@ import {
   checkEnvOutsideConfig,
   checkModules,
   checkOutsideLayers,
+  checkSupabaseMigrationHeaders,
   checkSupabaseRls,
   checkSupabaseServiceRole,
+  checkSupabaseTypes,
   checkSupabaseVerifyJwt,
   runArchitectureChecks,
 } from "../../src/foundation";
@@ -234,6 +236,50 @@ describe("Supabase row level security", () => {
     expect(masked).toContain('"T"');
     expect(masked).not.toMatch(/a''b|-- c|\/\* d|\$x\$/);
     expect(masked.split("\n").length).toBe(2);
+  });
+});
+
+describe("Supabase migration headers", () => {
+  const record = recordFor("supabase");
+  it("accepts the header add migration writes, and warns on a migration without one", () => {
+    const findings = checkSupabaseMigrationHeaders(record, {
+      "supabase/migrations/20261221000000_ok.sql": "-- Migration: ok\n--\n-- What: adds a table.\n-- Why: notes.\n-- Reversible: yes, drop it in a new migration.\n\ncreate table x ();\n",
+      "supabase/migrations/20261222000000_bare.sql": "-- adds a column\nalter table x add column y int;\n-- What: too late\n",
+    });
+    expect(findings).toEqual([
+      expect.objectContaining({
+        file: "supabase/migrations/20261222000000_bare.sql",
+        line: 1,
+        rule: CHECK_RULES.supabaseMigrationHeader,
+        severity: "warning",
+        message: expect.stringContaining("What, Why, Reversible"),
+      }),
+    ]);
+  });
+});
+
+describe("Supabase generated types", () => {
+  const record = recordFor("supabase");
+  const migration = "-- What: x\n-- Why: x\n-- Reversible: x\ncreate table public.notes (id uuid);\nalter table public.notes enable row level security;\ncreate table private.secrets (id int);\n";
+  it("passes when every public table has a type", () => {
+    expect(checkSupabaseTypes(record, {
+      "supabase/migrations/20261221000000_notes.sql": migration,
+      "types/database.ts": "export type Database = {\n  public: {\n    Tables: {\n      notes: {\n        Row: {}\n      }\n    }\n  }\n}\n",
+    })).toEqual([]);
+  });
+  it("fails, naming the migration, when a public table is missing from types/database.ts", () => {
+    const findings = checkSupabaseTypes(record, {
+      "supabase/migrations/20261221000000_notes.sql": migration,
+      "types/database.ts": "export type Database = {\n  public: {\n    Tables: {\n      [_ in never]: never\n    }\n  }\n}\n",
+    });
+    expect(findings).toEqual([
+      expect.objectContaining({
+        file: "types/database.ts",
+        rule: CHECK_RULES.supabaseTypesStale,
+        severity: "error",
+        message: expect.stringContaining("public.notes, which supabase/migrations/20261221000000_notes.sql:4 creates"),
+      }),
+    ]);
   });
 });
 

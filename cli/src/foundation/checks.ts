@@ -18,6 +18,8 @@ export const CHECK_RULES = {
   supabaseRls: "supabase-rls",
   supabaseVerifyJwt: "supabase-verify-jwt",
   supabaseServiceRole: "supabase-service-role-in-frontend",
+  supabaseMigrationHeader: "supabase-migration-header",
+  supabaseTypesStale: "supabase-types-stale",
   convexAuthMarker: "convex-auth-marker",
 } as const;
 
@@ -274,10 +276,18 @@ interface TableState {
   rls: boolean;
 }
 
-export function checkSupabaseRls(record: ArchitectureRecord, files: ProjectFiles): Finding[] {
-  if (backendKind(record) !== "supabase") return [];
-  const map = toMap(files);
+/** The migration files, in the order Supabase applies them (by file name). */
+function migrationFiles(record: ArchitectureRecord, map: Files): string[] {
   const migrations = projectPath(record, record.contracts.migrations ?? "supabase/migrations");
+  return sortedPaths(map).filter((path) => path.startsWith(`${migrations}/`) && path.endsWith(".sql"));
+}
+
+/**
+ * The tables the migrations leave behind ("schema.name" -> where each was
+ * created and whether row level security is on), replaying create, enable /
+ * disable row level security, rename, set schema and drop in file order.
+ */
+function migrationTables(record: ArchitectureRecord, map: Files): Map<string, TableState> {
   const tables = new Map<string, TableState>();
   const events = new RegExp(
     [
@@ -290,8 +300,7 @@ export function checkSupabaseRls(record: ArchitectureRecord, files: ProjectFiles
     "gi",
   );
   const key = (table: { schema: string; name: string }) => `${table.schema}.${table.name}`;
-  const paths = sortedPaths(map).filter((path) => path.startsWith(`${migrations}/`) && path.endsWith(".sql"));
-  for (const path of paths) {
+  for (const path of migrationFiles(record, map)) {
     const sql = maskSql(map.get(path) as string);
     for (const match of sql.matchAll(events)) {
       const groups = match.groups ?? {};
@@ -320,6 +329,12 @@ export function checkSupabaseRls(record: ArchitectureRecord, files: ProjectFiles
       }
     }
   }
+  return tables;
+}
+
+export function checkSupabaseRls(record: ArchitectureRecord, files: ProjectFiles): Finding[] {
+  if (backendKind(record) !== "supabase") return [];
+  const tables = migrationTables(record, toMap(files));
   const findings: Finding[] = [];
   for (const name of [...tables.keys()].sort()) {
     const state = tables.get(name) as TableState;
@@ -331,6 +346,72 @@ export function checkSupabaseRls(record: ArchitectureRecord, files: ProjectFiles
       severity: "error",
       message: `Table ${name} does not have row level security enabled.`,
       fix: `Add a new migration with \`alter table ${name} enable row level security;\` and its policies (or \`revoke all on ${name} from public, anon, authenticated;\` if it is not a client API). Never edit an applied migration.`,
+    });
+  }
+  return findings;
+}
+
+/** The labels every migration header carries (patterns 1.3): what it does, why, and whether and how it is reversible. */
+export const MIGRATION_HEADER_LABELS = ["What", "Why", "Reversible"] as const;
+
+/** The comment lines before a migration's first statement. */
+function leadingComments(sql: string): string {
+  const lines: string[] = [];
+  for (const line of sql.split(/\r?\n/)) {
+    const text = line.trim();
+    if (text === "" || text.startsWith("--")) lines.push(text);
+    else break;
+  }
+  return lines.join("\n");
+}
+
+/** Every migration starts with the header `praxiflow add migration` writes; a warning, as patterns 1.3 says. */
+export function checkSupabaseMigrationHeaders(record: ArchitectureRecord, files: ProjectFiles): Finding[] {
+  if (backendKind(record) !== "supabase") return [];
+  const map = toMap(files);
+  const findings: Finding[] = [];
+  for (const path of migrationFiles(record, map)) {
+    const header = leadingComments(map.get(path) as string);
+    const missing = MIGRATION_HEADER_LABELS.filter((label) => !new RegExp(`^--\\s*${label}\\b[^:\\n]*:`, "im").test(header));
+    if (missing.length === 0) continue;
+    findings.push({
+      file: path,
+      line: 1,
+      rule: CHECK_RULES.supabaseMigrationHeader,
+      severity: "warning",
+      message: `${path} has no header line for ${missing.join(", ")}: a migration says what it does, why, and whether it is reversible and how.`,
+      fix: `Add comment lines at the top: \`-- What: …\`, \`-- Why: …\` and \`-- Reversible: yes (how) | no (why)\`. praxiflow add migration <name> writes them for a new migration.`,
+    });
+  }
+  return findings;
+}
+
+/**
+ * types/database.ts lists every public table the migrations create. The full
+ * comparison (supabase gen types against the migrated database) runs in
+ * verify; this is the check that needs no database.
+ */
+export function checkSupabaseTypes(record: ArchitectureRecord, files: ProjectFiles): Finding[] {
+  if (backendKind(record) !== "supabase") return [];
+  const map = toMap(files);
+  const typesPath = projectPath(record, record.contracts.types ?? "types/database.ts");
+  const types = map.get(typesPath);
+  if (types === undefined) return [];
+  const findings: Finding[] = [];
+  const tables = migrationTables(record, map);
+  for (const name of [...tables.keys()].sort()) {
+    if (!name.startsWith("public.")) continue;
+    const table = name.slice("public.".length);
+    const quoted = table.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (new RegExp(`^\\s+"?${quoted}"?: \\{`, "m").test(types)) continue;
+    const state = tables.get(name) as TableState;
+    findings.push({
+      file: typesPath,
+      line: null,
+      rule: CHECK_RULES.supabaseTypesStale,
+      severity: "error",
+      message: `${typesPath} has no type for ${name}, which ${state.file}:${state.line} creates: the generated types are stale.`,
+      fix: `With the local stack running, regenerate the types (${record.commands.types ?? "supabase gen types --lang typescript --schema public > " + typesPath}) and commit ${typesPath}.`,
     });
   }
   return findings;
@@ -544,6 +625,8 @@ export function runArchitectureChecks(record: ArchitectureRecord, files: Project
     ...checkSupabaseRls(record, map),
     ...checkSupabaseVerifyJwt(record, map),
     ...checkSupabaseServiceRole(record, map),
+    ...checkSupabaseMigrationHeaders(record, map),
+    ...checkSupabaseTypes(record, map),
     ...checkConvexAuthMarkers(record, map),
   ];
   return findings.sort(compareFindings);

@@ -180,6 +180,8 @@ describe("Supabase checks", () => {
       "rls-enabled",
       "verify-jwt-justified",
       "no-service-role-in-frontend",
+      "migration-headers",
+      "types-list-tables",
       "env-outside-config",
       "db-lint",
       "pgtap",
