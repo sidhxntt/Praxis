@@ -214,6 +214,18 @@ describe("the Express route reader", () => {
     for (const operation of operations) expect(lines[operation.line! - 1].trim()).toBe(`${operation.method}:`);
   });
 
+  it("reads a router the app mounts at its root with its absolute path (prometheus's GET /metrics)", async () => {
+    const project = await generate(expressWithAuth());
+    const current = await record(project);
+    const files = await readProjectFiles(project);
+    files.set("src/http/middleware/metrics.ts", 'export const METRICS_PATH = "/metrics";\nrouter.get(METRICS_PATH, async (_request, response) => { response.end(); });\n');
+    expect(expressRoutes(current, files).routes.map((route) => `${route.method} ${route.path}`)).toContain("get /metrics");
+    expect(checkOpenApiRoutes(current, files)).toEqual([expect.objectContaining({ rule: "openapi-route-undocumented", file: "src/http/middleware/metrics.ts" })]);
+    const yaml = files.get("openapi/openapi.yaml")!;
+    files.set("openapi/openapi.yaml", yaml.replace("  # @praxis:openapi-paths", "  /metrics:\n    get:\n      responses:\n        \"200\":\n          description: Metrics.\n  # @praxis:openapi-paths"));
+    expect(checkOpenApiRoutes(current, files)).toEqual([]);
+  });
+
   it("ignores routes in comments and tests, and applies only to Express", async () => {
     const project = await generate(expressWithAuth());
     const current = await record(project);
