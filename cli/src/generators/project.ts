@@ -56,11 +56,11 @@ export async function loadGeneratorProject(start: string, generator: GeneratorKi
     const detail = error instanceof ArchitectureInputError ? error.message : `${ARCHITECTURE_RECORD_FILE} is not valid JSON`;
     throw new GeneratorError("usage", `${detail}\nFix the record (praxiflow sync rewrites the agent files from it), then run the generator again.`);
   }
-  if (record.architecture !== "server" || record.stack !== "express") {
+  if (record.architecture !== "server" || (record.stack !== "express" && record.stack !== "django")) {
     const kind = record.architecture === "server" ? record.stack : record.platform;
     throw new GeneratorError(
       "not_available",
-      `praxiflow add ${generator} writes Express code in this build; this project's backend is ${kind}. ${record.architecture === "server" ? "Django and Gin get generators in phase 3" : "Convex and Supabase get generators in phase 4"} of Praxis 2.0.`,
+      `praxiflow add ${generator} writes Express and Django code in this build; this project's backend is ${kind}. ${record.architecture === "server" ? "Gin gets generators in phase 3" : "Convex and Supabase get generators in phase 4"} of Praxis 2.0.`,
     );
   }
   if (!record.generators.includes(generator) && generator !== "job") {

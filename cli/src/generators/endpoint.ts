@@ -4,6 +4,7 @@ import { camelCase, checkFeatureName, kebabCase, pascalCase } from "./names";
 import { loadGeneratorProject } from "./project";
 import { alreadyExists, finish, GeneratorOptions, importPath, layerFolder, wireAt } from "./shared";
 import { GeneratorError, GeneratorResult } from "./types";
+import { generateDjangoEndpoint, isDjango } from "./django";
 
 export const ENDPOINT_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 export type EndpointMethod = (typeof ENDPOINT_METHODS)[number];
@@ -80,6 +81,7 @@ const IDEMPOTENT = new Set<EndpointMethod>(["POST", "PATCH"]);
  */
 export async function generateEndpoint(module: string, method: string, routePath: string, options: GeneratorOptions = {}): Promise<GeneratorResult> {
   const project = await loadGeneratorProject(options.cwd ?? process.cwd(), "endpoint");
+  if (isDjango(project)) return generateDjangoEndpoint(project, module, method, routePath, options);
   const feature = checkFeatureName(module, "module");
   const route = parseEndpoint(method, routePath);
   if (!project.features.includes(feature)) {

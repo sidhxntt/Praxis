@@ -4,6 +4,7 @@ import { generatorClock, migrationsNamed, nextMigrationTimestamp } from "./prism
 import { folders, loadGeneratorProject } from "./project";
 import { alreadyExists, finish, GeneratorOptions } from "./shared";
 import { GeneratorResult } from "./types";
+import { generateDjangoMigration, isDjango } from "./django";
 
 /**
  * `praxiflow add migration <name>` on Express: an empty Prisma migration,
@@ -13,6 +14,7 @@ import { GeneratorResult } from "./types";
  */
 export async function generateMigration(name: string, options: GeneratorOptions = {}): Promise<GeneratorResult> {
   const project = await loadGeneratorProject(options.cwd ?? process.cwd(), "migration");
+  if (isDjango(project)) return generateDjangoMigration(project, name, options);
   const migration = checkMigrationName(name);
   const changes = new ChangeSet(project.root);
   const migrationsDir = project.path(project.migrations);

@@ -14,6 +14,8 @@ export interface GeneratorOptions {
   now?: Date;
   /** The Prisma CLI calls (migrate diff, generate); tests replace them. */
   prisma?: PrismaTools;
+  /** The Python tools a Django generator runs afterwards (ruff format, pdm run schema); tests replace them. */
+  python?: import("./django/tools").PythonTools;
 }
 
 /** The backend-relative folder of a layer: "src/http" from "src/http/**". */
