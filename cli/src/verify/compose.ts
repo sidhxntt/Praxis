@@ -27,6 +27,7 @@ export const SECRET_NAME = /(?:_SECRET|_SECRET_KEY|_SIGNING_KEY|_PRIVATE_KEY)$/;
 
 export interface ComposeService {
   image?: string;
+  command?: string[] | string | null;
   environment?: Record<string, string | null>;
   ports?: Array<{ target?: number | string; published?: string | number; host_ip?: string } | string | number>;
   depends_on?: Record<string, unknown> | string[];
@@ -168,19 +169,38 @@ const yamlString = (value: string) => JSON.stringify(value);
  * loopback port (`!override` replaces the list instead of adding to it), and
  * a throwaway value for each missing secret of `service`.
  */
-export function overrideYaml(config: ComposeConfig, secrets: Readonly<Record<string, Record<string, string>>> = {}): string {
+export function overrideYaml(
+  config: ComposeConfig,
+  secrets: Readonly<Record<string, Record<string, string>>> = {},
+  /**
+   * Per service: container ports to publish on a chosen host port instead of
+   * a free one Docker picks, and a command that replaces the service's own.
+   * A Kafka broker needs both: clients connect to the address it advertises.
+   */
+  fixed: Readonly<Record<string, { published?: Readonly<Record<number, number>>; command?: readonly string[] }>> = {},
+): string {
   const lines = ["# Written by praxiflow verify for one run; removed when it ends.", "services:"];
   const names = Object.keys(config.services ?? {}).sort();
   let any = false;
   for (const name of names) {
     const ports = targetPorts(config.services?.[name]);
     const values = secrets[name] ?? {};
-    if (ports.length === 0 && Object.keys(values).length === 0) continue;
+    const extra = fixed[name] ?? {};
+    if (ports.length === 0 && Object.keys(values).length === 0 && !extra.command) continue;
     any = true;
     lines.push(`  ${yamlString(name)}:`);
     if (ports.length > 0) {
       lines.push("    ports: !override");
-      for (const port of ports) lines.push(`      - target: ${port}`, '        host_ip: "127.0.0.1"');
+      for (const port of ports) {
+        lines.push(`      - target: ${port}`);
+        const published = extra.published?.[port];
+        if (published !== undefined) lines.push(`        published: "${published}"`);
+        lines.push('        host_ip: "127.0.0.1"');
+      }
+    }
+    if (extra.command) {
+      lines.push("    command: !override");
+      for (const part of extra.command) lines.push(`      - ${yamlString(part)}`);
     }
     if (Object.keys(values).length > 0) {
       lines.push("    environment:");

@@ -14,7 +14,7 @@ Static
 
 Tests
   ✗ unit tests                    <t>  1 problem
-  ✓ test database (PostgreSQL)    <t>
+  ✓ test database and services    <t>
   ✓ integration tests             <t>
 
 Runtime

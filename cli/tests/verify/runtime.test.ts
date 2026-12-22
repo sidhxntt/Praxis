@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { missingSecrets, overrideYaml, postgresUrl, readDotenv, targetPorts } from "../../src/verify/compose";
+import { advertisedCommand, testServices } from "../../src/verify/steps/tests";
 import { loadVerifyProject } from "../../src/verify/project";
 import { runVerify } from "../../src/verify/runner";
 import { defaultSteps } from "../../src/verify/steps";
@@ -44,6 +45,12 @@ const expressCompose = {
   },
 };
 
+/** The same with the Redis service redis-cache brings, which its integration tests use. */
+const expressComposeWithRedis = {
+  services: { ...expressCompose.services, redis: { image: "redis:8.8-alpine", ports: [{ target: 6379 }] } },
+};
+const REDIS_PORT = { "redis 6379": "127.0.0.1:56379" };
+
 const composeYaml = "services:\n  postgres:\n    image: postgres:17-alpine\n  migrate:\n    build: .\n  api:\n    build: .\n";
 
 interface Call extends CommandSpec {
@@ -55,9 +62,9 @@ interface Call extends CommandSpec {
  * A scripted runner: `docker compose ... config` prints `config`, `port <service> <port>`
  * prints a free port, everything else succeeds unless `fail` names a prefix of its display.
  */
-function scriptedDocker(config: unknown, fail: Record<string, Partial<CommandResult>> = {}): CommandRunner & { calls: Call[] } {
+function scriptedDocker(config: unknown, fail: Record<string, Partial<CommandResult>> = {}, extraPorts: Record<string, string> = {}): CommandRunner & { calls: Call[] } {
   const calls: Call[] = [];
-  const ports: Record<string, string> = { "postgres 5432": "127.0.0.1:55432", "api 4000": "127.0.0.1:54000", "api 8080": "0.0.0.0:58080" };
+  const ports: Record<string, string> = { "postgres 5432": "127.0.0.1:55432", "api 4000": "127.0.0.1:54000", "api 8080": "0.0.0.0:58080", ...extraPorts };
   const runner = (async (spec: CommandSpec) => {
     const overrideAt = spec.args.indexOf("-f", spec.args.indexOf("-f") + 1);
     const overrideFile = overrideAt > 0 ? spec.args[overrideAt + 1] : undefined;
@@ -182,6 +189,85 @@ describe("the integration tests' PostgreSQL", () => {
     const up = runner.calls.find((call) => call.args.includes("up"))!;
     expect(up.override).toContain('"postgres":\n    ports: !override\n      - target: 5432\n        host_ip: "127.0.0.1"');
     expect(existsSync(up.args[up.args.indexOf("-f", up.args.indexOf("-f") + 1) + 1])).toBe(false);
+  });
+
+  it("starts the services the capabilities' integration tests need beside it, with the variables the CI job sets", async () => {
+    const redpanda = ["redpanda", "start", "--kafka-addr", "internal://0.0.0.0:9092,external://0.0.0.0:19092", "--advertise-kafka-addr", "internal://redpanda:9092,external://localhost:19092"];
+    const compose = {
+      services: {
+        ...expressCompose.services,
+        api: {
+          ...expressCompose.services.api,
+          environment: { ...expressCompose.services.api.environment, S3_BUCKET: "praxis", S3_ACCESS_KEY: "praxis", S3_SECRET_KEY: "local-development-only-object-storage-secret", S3_REGION: "us-east-1" },
+        },
+        redis: { image: "redis:8.8-alpine", ports: [{ target: 6379 }] },
+        redpanda: { image: "docker.redpanda.com/redpandadata/redpanda:v25.3.6", command: redpanda, ports: [{ target: 19092 }] },
+        "kafka-init": { image: "docker.redpanda.com/redpandadata/redpanda:v25.3.6" },
+        elasticsearch: { image: "docker.elastic.co/elasticsearch/elasticsearch:9.5.0", ports: [{ target: 9200 }] },
+        "object-storage": { image: "versity/versitygw:v1.12.0", ports: [{ target: 7070 }] },
+        mailpit: { image: "axllent/mailpit:v1.27.8", ports: [{ target: 1025 }, { target: 8025 }] },
+      },
+    };
+    const runner = scriptedDocker(compose, {}, {
+      "redis 6379": "127.0.0.1:56379",
+      "elasticsearch 9200": "127.0.0.1:59200",
+      "object-storage 7070": "127.0.0.1:57070",
+      "mailpit 1025": "127.0.0.1:51025",
+      "mailpit 8025": "127.0.0.1:58025",
+    });
+    const project = expressProject({ record: { capabilities: ["jwt-auth", "redis-cache", "background-jobs", "email-tasks", "object-storage", "search", "kafka"] } });
+    const run = await verify(project, { runner, fast: true });
+    expect(run.report.ok).toBe(true);
+    const calls = dockerCalls(runner);
+    expect(calls).toContain("praxis-verify-shop-tests up --wait --wait-timeout 300 postgres redis redpanda elasticsearch object-storage mailpit");
+    expect(calls).toContain("praxis-verify-shop-tests run --rm kafka-init");
+    // Kafka clients connect to the address the broker advertises, so verify picks its host port.
+    const up = runner.calls.find((call) => call.args.includes("up"))!;
+    const published = /"redpanda":\n {4}ports: !override\n {6}- target: 19092\n {8}published: "(\d+)"/.exec(up.override ?? "")?.[1];
+    expect(published).toBeDefined();
+    expect(up.override).toContain(`      - "internal://redpanda:9092,external://127.0.0.1:${published}"`);
+    expect(up.override).toContain('      - "internal://0.0.0.0:9092,external://0.0.0.0:19092"');
+    const integration = runner.calls.find((call) => call.display === "npm run test:integration")!;
+    expect(integration.env).toEqual({
+      DATABASE_URL: "postgresql://app:app@127.0.0.1:55432/app",
+      REDIS_URL: "redis://127.0.0.1:56379/0",
+      KAFKA_BROKERS: `127.0.0.1:${published}`,
+      ELASTICSEARCH_URL: "http://127.0.0.1:59200",
+      S3_ENDPOINT: "http://127.0.0.1:57070",
+      S3_REGION: "us-east-1",
+      S3_BUCKET: "praxis",
+      S3_ACCESS_KEY: "praxis",
+      S3_SECRET_KEY: "local-development-only-object-storage-secret",
+      SMTP_HOST: "127.0.0.1",
+      SMTP_PORT: "51025",
+      SMTP_USE_TLS: "false",
+      MAILPIT_URL: "http://127.0.0.1:58025",
+    });
+    // Migrations need only the database.
+    expect(runner.calls.find((call) => call.display === "npm run migrate")!.env).toEqual({ DATABASE_URL: "postgresql://app:app@127.0.0.1:55432/app" });
+    expect(calls.at(-1)).toBe("praxis-verify-shop-tests down --volumes --remove-orphans");
+  });
+
+  it("fails with the capability when the Compose file lacks a service its integration tests need", async () => {
+    const runner = scriptedDocker(expressCompose);
+    const run = await verify(expressProject({ record: { capabilities: ["jwt-auth", "search"] } }), { runner, fast: true });
+    expect(run.report.steps.find((step) => step.id === "tests.database")).toMatchObject({
+      ok: false,
+      findings: [expect.objectContaining({ rule: "tests/services", message: expect.stringContaining("no service for search") })],
+    });
+    expect(dockerCalls(runner)).not.toContainEqual(expect.stringContaining(" up "));
+  });
+
+  it("chooses services by capability (implied ones included) and rewrites only the advertised Kafka listener", () => {
+    const config = { services: { redis: {}, mailpit: {}, cache: { image: "valkey/valkey:9" } } };
+    expect(testServices(["redis-cache"], config).found.map((item) => item.service)).toEqual(["redis"]);
+    expect(testServices(["jwt-auth"], config)).toEqual({ found: [], missing: [] });
+    expect(testServices(["email-tasks", "kafka"], config)).toMatchObject({ found: [{ service: "mailpit" }], missing: ["kafka"] });
+    expect(testServices(["redis-cache"], { services: { cache: { image: "valkey/valkey:9" } } }).found.map((item) => item.service)).toEqual(["cache"]);
+    expect(advertisedCommand("redpanda start --advertise-kafka-addr=external://localhost:19092", 19092, 41000))
+      .toEqual(["redpanda", "start", "--advertise-kafka-addr=external://127.0.0.1:41000"]);
+    expect(advertisedCommand(["redpanda", "start", "--kafka-addr", "external://0.0.0.0:19092"], 19092, 41000)).toBeUndefined();
+    expect(advertisedCommand(undefined, 19092, 41000)).toBeUndefined();
   });
 
   it("is the one CI provides (CI=true and DATABASE_URL) or PRAXIS_VERIFY_DATABASE_URL, never a local DATABASE_URL", async () => {
@@ -339,7 +425,7 @@ describe("the runtime steps", () => {
 
   it("run the redis-cache spec: readiness follows Redis through docker compose stop and start", async () => {
     const redis = { down: false };
-    const docker = scriptedDocker(expressCompose);
+    const docker = scriptedDocker(expressComposeWithRedis, {}, REDIS_PORT);
     const runner = (async (spec: CommandSpec) => {
       if (spec.args.includes("stop") && spec.args.includes("redis")) redis.down = true;
       if (spec.args.includes("start") && spec.args.includes("redis")) redis.down = false;
@@ -354,7 +440,7 @@ describe("the runtime steps", () => {
   });
 
   it("fail the redis-cache spec when readiness ignores Redis", async () => {
-    const run = await verify(expressProject({ record: { capabilities: ["redis-cache"] } }), { request: fakeApi() });
+    const run = await verify(expressProject({ record: { capabilities: ["redis-cache"] } }), { request: fakeApi(), runner: scriptedDocker(expressComposeWithRedis, {}, REDIS_PORT) });
     expect(run.report.steps.find((step) => step.id === "runtime.probes")).toMatchObject({
       ok: false,
       findings: [expect.objectContaining({ rule: "probe/redis-cache", message: expect.stringContaining("readiness answers 503 while Redis is down: status 200, expected 503") })],
