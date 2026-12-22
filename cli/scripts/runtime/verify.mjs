@@ -509,11 +509,9 @@ function proEnvironment(config, addresses, port) {
       DJANGO_SETTINGS_MODULE: "config.settings.development",
       DJANGO_SECRET_KEY: "runtime-verification-only-secret-key-runtime-verification",
       ALLOWED_HOSTS: "localhost,127.0.0.1",
-      DATABASE_HOST: pg.host,
-      DATABASE_PORT: String(pg.port),
-      DATABASE_NAME: "app",
-      DATABASE_USER: "app",
-      DATABASE_PASSWORD: "app",
+      // The shared names (spec 5.5): one DATABASE_URL, PORT for the listener.
+      DATABASE_URL: `postgresql://app:app@${pg.host}:${pg.port}/app`,
+      PORT: String(port),
     });
   }
   // Every variable a capability needs comes from its spec, with the same name on every stack (spec 5.5).
@@ -650,9 +648,9 @@ async function verifyDjango(target, project, checks, context) {
   await checks.step("manage.py migrate", () => run("pdm", ["run", "python", "manage.py", "migrate", "--noinput"], options));
   await checks.step("pytest (against PostgreSQL, as the generated CI runs it)", () => run("pdm", ["run", "pytest"], { ...options, env: { ...env, DJANGO_SETTINGS_MODULE: "config.settings.test" } }));
   const logFile = path.join(context.logDir, "api.log");
+  // The image's command (config/gunicorn.py: uvicorn workers, the shared timeouts), on loopback.
   const server = startProcess("api", "pdm", [
-    "run", "gunicorn", "config.asgi:application", "--worker-class", "uvicorn_worker.UvicornWorker",
-    "--bind", `127.0.0.1:${port}`, "--workers", "1",
+    "run", "gunicorn", "-c", "config/gunicorn.py", "config.asgi:application", "--bind", `127.0.0.1:${port}`, "--workers", "1",
   ], { ...options, logFile });
   const stop = track(() => server.stop());
   try {

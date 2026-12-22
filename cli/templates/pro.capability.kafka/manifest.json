@@ -1,27 +1,33 @@
 {
   "id": "pro.capability.kafka",
   "overlays": [
-    { "scope": "root", "source": "files/django", "proStack": "python-django", "capability": "kafka" },
-    { "scope": "root", "source": "files/go", "proStack": "go-gin", "capability": "kafka" },
+    {
+      "scope": "root",
+      "source": "files/go",
+      "proStack": "go-gin",
+      "capability": "kafka"
+    },
     {
       "scope": "backend",
       "source": "files/express",
       "stack": "express",
       "capability": "kafka"
+    },
+    {
+      "scope": "root",
+      "source": "files/django",
+      "stack": "django",
+      "capability": "kafka"
     }
   ],
   "patches": [
     {
-      "scope": "root", "file": "pyproject.toml",
-      "find": "  # @praxis:dependencies",
-      "replace": "  \"confluent-kafka==2.12.2\",\n  # @praxis:dependencies",
-      "proStack": "python-django", "capability": "kafka"
-    },
-    {
-      "scope": "root", "file": "go.mod",
+      "scope": "root",
+      "file": "go.mod",
       "find": "\t// @praxis:dependencies",
       "replace": "\tgithub.com/twmb/franz-go v1.21.6\n\t// @praxis:dependencies",
-      "proStack": "go-gin", "capability": "kafka"
+      "proStack": "go-gin",
+      "capability": "kafka"
     },
     {
       "scope": "backend",
@@ -146,13 +152,52 @@
       "replace": "## Events (Kafka)\n\n`src/platform/events.ts` publishes and consumes JSON events with `@platformatic/kafka`, a maintained pure-TypeScript Kafka client. Startup fails when no broker answers or `KAFKA_TOPIC` is missing on a cluster that does not create topics on first use, and `/api/v1/health/ready` answers 503 while the cluster is unreachable. A module that publishes receives `events` from `src/server.ts` and calls `events.publish(key, payload)`; events with the same key stay in order. A module that consumes runs `events.consume(handler, { signal })` from its `jobs.ts`; each record is committed only after its handler resolves, so a crash re-delivers it. Locally, `docker compose up -d --wait redpanda kafka-init` starts a broker on `localhost:19092` and creates the topic.\n\n## Shutdown\n",
       "stack": "express",
       "capability": "kafka"
+    },
+    {
+      "scope": "root",
+      "file": "pyproject.toml",
+      "find": "  # @praxis:dependencies\n",
+      "replace": "  \"confluent-kafka==2.12.2\",\n  # @praxis:dependencies\n",
+      "stack": "django",
+      "capability": "kafka"
+    },
+    {
+      "scope": "root",
+      "file": "config/settings/base.py",
+      "find": "# @praxis:settings\n",
+      "replace": "# Kafka (kafka): core.platform.events reads these. SASL credentials need TLS in production.\nKAFKA = {\n    \"brokers\": app_config.require(os.environ, \"KAFKA_BROKERS\", APP_CONFIG, \"localhost:19092\"),\n    \"topic\": os.environ.get(\"KAFKA_TOPIC\") or \"application-events\",\n    \"group_id\": os.environ.get(\"KAFKA_GROUP_ID\") or \"{{projectName}}\",\n    \"client_id\": \"{{projectName}}\",\n    \"username\": os.environ.get(\"KAFKA_USERNAME\") or \"\",\n    \"password\": os.environ.get(\"KAFKA_PASSWORD\") or \"\",\n    \"tls\": app_config.read_boolean(os.environ, \"KAFKA_TLS\", False),\n}\nif APP_CONFIG.is_production and KAFKA[\"username\"] and not KAFKA[\"tls\"]:\n    raise app_config.ConfigError(\"KAFKA_TLS\", \"must be true in production when KAFKA_USERNAME is set\")\n# @praxis:settings\n",
+      "stack": "django",
+      "capability": "kafka"
+    },
+    {
+      "scope": "root",
+      "file": ".github/workflows/ci.yml",
+      "find": "          # @praxis:production-env\n",
+      "replace": "          KAFKA_BROKERS: localhost:9092\n          # @praxis:production-env\n",
+      "stack": "django",
+      "capability": "kafka"
+    },
+    {
+      "scope": "root",
+      "file": "pyproject.toml",
+      "find": "# @praxis:mypy-overrides\n",
+      "replace": "\n[[tool.mypy.overrides]]\nmodule = [\"confluent_kafka\"]\nignore_missing_imports = true\n# @praxis:mypy-overrides\n",
+      "stack": "django",
+      "capability": "kafka"
     }
   ],
   "env": [
     {
       "scope": "root",
       "projectType": "pro-backend",
-      "keys": ["KAFKA_BROKERS=localhost:19092", "KAFKA_TOPIC=application-events", "KAFKA_GROUP_ID={{projectName}}", "KAFKA_USERNAME=", "KAFKA_PASSWORD=", "KAFKA_TLS=false"],
+      "keys": [
+        "KAFKA_BROKERS=localhost:19092",
+        "KAFKA_TOPIC=application-events",
+        "KAFKA_GROUP_ID={{projectName}}",
+        "KAFKA_USERNAME=",
+        "KAFKA_PASSWORD=",
+        "KAFKA_TLS=false"
+      ],
       "capability": "kafka"
     },
     {

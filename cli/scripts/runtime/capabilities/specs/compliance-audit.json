@@ -8,7 +8,7 @@
   },
   "order": 85,
   "values": {
-    "mutationPath": { "default": "/api/v1/audit-probe-{nonce}", "django": "/api/v1/audit-probe-{nonce}/" }
+    "mutationPath": { "default": "/api/v1/audit-probe-{nonce}" }
   },
   "probes": [
     {

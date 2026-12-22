@@ -374,9 +374,10 @@ const DJANGO: StackDescriptor = {
   anchors: {
     "config/settings/base.py": ["imports", "installed-apps", "middleware-before", "middleware", "settings"],
     "config/runtime.py": ["imports", "platform"],
-    "config/asgi.py": ["imports", "startup", "shutdown"],
+    "config/asgi.py": ["imports", "config", "startup", "shutdown"],
+    "config/wsgi.py": ["imports", "config"],
     "config/urls.py": ["imports", "routes"],
-    "pyproject.toml": ["dependencies", "dev-dependencies"],
+    "pyproject.toml": ["dependencies", "dev-dependencies", "mypy-overrides"],
   },
   envAccess: ["config/**", "core/config.py", "manage.py"],
   tests: ["tests/**", "**/tests/**", "**/test_*.py", "**/conftest.py"],

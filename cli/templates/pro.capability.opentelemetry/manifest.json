@@ -8,12 +8,6 @@
     },
     {
       "scope": "root",
-      "source": "files/django",
-      "proStack": "python-django",
-      "capability": "opentelemetry"
-    },
-    {
-      "scope": "root",
       "source": "files/go",
       "proStack": "go-gin",
       "capability": "opentelemetry"
@@ -22,6 +16,12 @@
       "scope": "backend",
       "source": "files/express",
       "stack": "express",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "root",
+      "source": "files/django",
+      "stack": "django",
       "capability": "opentelemetry"
     }
   ],
@@ -53,15 +53,6 @@
         "OTEL_SERVICE_NAME={{projectName}}"
       ],
       "capability": "opentelemetry",
-      "proStack": "python-django"
-    },
-    {
-      "scope": "root",
-      "keys": [
-        "OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318",
-        "OTEL_SERVICE_NAME={{projectName}}"
-      ],
-      "capability": "opentelemetry",
       "proStack": "go-gin"
     },
     {
@@ -72,57 +63,18 @@
       ],
       "stack": "express",
       "capability": "opentelemetry"
+    },
+    {
+      "scope": "root",
+      "stack": "django",
+      "capability": "opentelemetry",
+      "keys": [
+        "OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318",
+        "OTEL_SERVICE_NAME={{projectName}}"
+      ]
     }
   ],
   "patches": [
-    {
-      "scope": "root",
-      "file": "pyproject.toml",
-      "find": "  # @praxis:dependencies",
-      "replace": "  \"opentelemetry-sdk==1.45.2\",\n  \"opentelemetry-exporter-otlp-proto-http==1.45.2\",\n  \"opentelemetry-instrumentation-django==0.66b2\",\n  \"opentelemetry-instrumentation-asgi==0.66b2\",\n  # @praxis:dependencies",
-      "proStack": "python-django",
-      "capability": "opentelemetry"
-    },
-    {
-      "scope": "root",
-      "file": "config/asgi.py",
-      "find": "# @praxis:imports",
-      "replace": "from core.telemetry import configure_telemetry\n\n# @praxis:imports",
-      "proStack": "python-django",
-      "capability": "opentelemetry"
-    },
-    {
-      "scope": "root",
-      "file": "config/asgi.py",
-      "find": "# @praxis:startup",
-      "replace": "configure_telemetry()",
-      "proStack": "python-django",
-      "capability": "opentelemetry"
-    },
-    {
-      "scope": "root",
-      "file": "config/wsgi.py",
-      "find": "# @praxis:imports",
-      "replace": "from core.telemetry import configure_telemetry\n\n# @praxis:imports",
-      "proStack": "python-django",
-      "capability": "opentelemetry"
-    },
-    {
-      "scope": "root",
-      "file": "config/wsgi.py",
-      "find": "# @praxis:startup",
-      "replace": "configure_telemetry()",
-      "proStack": "python-django",
-      "capability": "opentelemetry"
-    },
-    {
-      "scope": "root",
-      "file": "pyproject.toml",
-      "find": "module = [\"celery\", \"celery.*\"]",
-      "replace": "module = [\"celery\", \"celery.*\", \"opentelemetry.instrumentation.django\"]",
-      "proStack": "python-django",
-      "capability": "opentelemetry"
-    },
     {
       "scope": "root",
       "file": "go.mod",
@@ -265,6 +217,54 @@
       "find": "## Shutdown\n",
       "replace": "## Tracing (OpenTelemetry)\n\nEvery incoming request, Prisma/PostgreSQL query and outgoing HTTP call becomes a span, exported over OTLP/HTTP to `OTEL_EXPORTER_OTLP_ENDPOINT`. Instrumentation must patch modules before the app imports them, so `src/instrumentation.ts` starts the SDK and Node loads it first: `npm start` runs `node --import ./dist/instrumentation.js dist/server.js`, `npm run dev` passes `--import ./src/instrumentation.ts` to tsx, and the image's `CMD` does the same. Run the server any other way and it starts without traces and logs a warning; in production it refuses to start. The lifecycle flushes queued spans on shutdown (within `SHUTDOWN_TASK_TIMEOUT_MS`). `docker compose up` starts the collector (`ops/otel-collector.yml`, the same configuration as the other Praxis stacks), published on `127.0.0.1:4317` and `4318`. Each request gets one server span and one span for its route handler, named after the route template; Express middleware, `GET /metrics`, file system, socket and DNS calls are left out (`src/platform/telemetry.ts`).\n\n## Shutdown\n",
       "stack": "express",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "root",
+      "file": "pyproject.toml",
+      "find": "  # @praxis:dependencies\n",
+      "replace": "  \"opentelemetry-sdk==1.45.2\",\n  \"opentelemetry-exporter-otlp-proto-http==1.45.2\",\n  \"opentelemetry-instrumentation-django==0.66b2\",\n  \"opentelemetry-instrumentation-asgi==0.66b2\",\n  # @praxis:dependencies\n",
+      "stack": "django",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "root",
+      "file": "config/settings/base.py",
+      "find": "# @praxis:settings\n",
+      "replace": "# Tracing (opentelemetry): spans go to the collector at OTEL_EXPORTER_OTLP_ENDPOINT.\nOTEL_EXPORTER_OTLP_ENDPOINT = os.environ.get(\"OTEL_EXPORTER_OTLP_ENDPOINT\") or \"\"\nOTEL_SERVICE_NAME = os.environ.get(\"OTEL_SERVICE_NAME\") or \"{{projectName}}\"\n# @praxis:settings\n",
+      "stack": "django",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "root",
+      "file": "config/asgi.py",
+      "find": "# @praxis:config\n",
+      "replace": "from core.platform.telemetry import configure_telemetry  # noqa: E402\n\nconfigure_telemetry()\n# @praxis:config\n",
+      "stack": "django",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "root",
+      "file": "config/wsgi.py",
+      "find": "# @praxis:config\n",
+      "replace": "from core.platform.telemetry import configure_telemetry  # noqa: E402\n\nconfigure_telemetry()\n# @praxis:config\n",
+      "stack": "django",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "root",
+      "file": "config/runtime.py",
+      "find": "    # @praxis:platform\n",
+      "replace": "    from core.platform.telemetry import Telemetry\n\n    target.lifecycle.register(Telemetry())\n    # @praxis:platform\n",
+      "stack": "django",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "root",
+      "file": "pyproject.toml",
+      "find": "# @praxis:mypy-overrides\n",
+      "replace": "\n[[tool.mypy.overrides]]\nmodule = [\"opentelemetry.instrumentation.django\"]\nignore_missing_imports = true\n# @praxis:mypy-overrides\n",
+      "stack": "django",
       "capability": "opentelemetry"
     }
   ]

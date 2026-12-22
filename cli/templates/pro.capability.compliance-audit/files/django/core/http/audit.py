@@ -1,3 +1,10 @@
+"""The audit trail (compliance-audit): one structured log line per mutating request.
+
+The line matches ops/compliance/audit-event.schema.json. It runs right after the request ID, so
+requests refused by the rate limits or the body limit are audited too. Logs are retained for
+AUDIT_RETENTION_DAYS by the log pipeline.
+"""
+
 import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -20,13 +27,11 @@ class AuditMiddleware:
             event = {
                 "event_type": "audit.http_mutation",
                 "timestamp": datetime.now(UTC).isoformat(),
-                "request_id": response.get(
-                    "X-Request-ID", request.headers.get("X-Request-ID", "unknown")
-                ),
+                "request_id": getattr(request, "request_id", None) or response.get("X-Request-ID", "unknown"),
                 "actor": actor,
                 "method": request.method,
                 "path": request.path,
                 "status": response.status_code,
             }
-            audit_log.info("audit event", extra={"audit_event": event})
+            audit_log.info("audit event", extra={"structured_fields": event})
         return response

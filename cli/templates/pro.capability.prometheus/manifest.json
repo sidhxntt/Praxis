@@ -3,12 +3,6 @@
   "overlays": [
     {
       "scope": "root",
-      "source": "files/django",
-      "proStack": "python-django",
-      "capability": "prometheus"
-    },
-    {
-      "scope": "root",
       "source": "files/go",
       "proStack": "go-gin",
       "capability": "prometheus"
@@ -24,6 +18,12 @@
       "source": "files/express-ops",
       "stack": "express",
       "capability": "prometheus"
+    },
+    {
+      "scope": "root",
+      "source": "files/django",
+      "stack": "django",
+      "capability": "prometheus"
     }
   ],
   "packages": [
@@ -37,46 +37,6 @@
     }
   ],
   "patches": [
-    {
-      "scope": "root",
-      "file": "pyproject.toml",
-      "find": "  # @praxis:dependencies",
-      "replace": "  \"django-prometheus==2.5.0\",\n  # @praxis:dependencies",
-      "proStack": "python-django",
-      "capability": "prometheus"
-    },
-    {
-      "scope": "root",
-      "file": "config/settings/base.py",
-      "find": "    # @praxis:installed-apps",
-      "replace": "    \"django_prometheus\",\n    # @praxis:installed-apps",
-      "proStack": "python-django",
-      "capability": "prometheus"
-    },
-    {
-      "scope": "root",
-      "file": "config/settings/base.py",
-      "find": "    # @praxis:middleware-before",
-      "replace": "    \"django_prometheus.middleware.PrometheusBeforeMiddleware\",\n    # @praxis:middleware-before",
-      "proStack": "python-django",
-      "capability": "prometheus"
-    },
-    {
-      "scope": "root",
-      "file": "config/settings/base.py",
-      "find": "    # @praxis:middleware-after",
-      "replace": "    \"django_prometheus.middleware.PrometheusAfterMiddleware\",\n    # @praxis:middleware-after",
-      "proStack": "python-django",
-      "capability": "prometheus"
-    },
-    {
-      "scope": "root",
-      "file": "config/urls.py",
-      "find": "    # @praxis:urls",
-      "replace": "    path(\"\", include(\"django_prometheus.urls\")),  # serves /metrics\n    # @praxis:urls",
-      "proStack": "python-django",
-      "capability": "prometheus"
-    },
     {
       "scope": "root",
       "file": "go.mod",
@@ -171,6 +131,54 @@
       "find": "## Shutdown\n",
       "replace": "## Metrics (Prometheus)\n\n`GET /metrics` serves `http_requests_total` (by method, route template and status) and `http_request_duration_seconds` (by method and route template), the same names and labels as the Go and Django services, plus Node.js's process metrics. Routes are labelled with their template (`/api/v1/orders/:id`), unmatched requests with `unmatched`, so paths never create new series. `src/http/middleware/metrics.ts` counts every request, the health probes included (`src/app.ts` registers it first); `src/platform/metrics.ts` holds the registry. `docker compose up` starts Prometheus on `127.0.0.1:9090`, scraping the API with `ops/prometheus/prometheus.yml` and alerting with `ops/prometheus/alerts.yml`. The endpoint is unauthenticated: expose it to your Prometheus only, never on the public edge.\n\n## Shutdown\n",
       "stack": "express",
+      "capability": "prometheus"
+    },
+    {
+      "scope": "root",
+      "file": "pyproject.toml",
+      "find": "  # @praxis:dependencies\n",
+      "replace": "  \"django-prometheus==2.5.0\",\n  # @praxis:dependencies\n",
+      "stack": "django",
+      "capability": "prometheus"
+    },
+    {
+      "scope": "root",
+      "file": "config/settings/base.py",
+      "find": "    # @praxis:installed-apps\n",
+      "replace": "    \"django_prometheus\",\n    # @praxis:installed-apps\n",
+      "stack": "django",
+      "capability": "prometheus"
+    },
+    {
+      "scope": "root",
+      "file": "config/settings/base.py",
+      "find": "    # @praxis:middleware-before\n",
+      "replace": "    \"django_prometheus.middleware.PrometheusBeforeMiddleware\",\n    # @praxis:middleware-before\n",
+      "stack": "django",
+      "capability": "prometheus"
+    },
+    {
+      "scope": "root",
+      "file": "config/settings/base.py",
+      "find": "    # @praxis:middleware\n",
+      "replace": "    \"django_prometheus.middleware.PrometheusAfterMiddleware\",\n    # @praxis:middleware\n",
+      "stack": "django",
+      "capability": "prometheus"
+    },
+    {
+      "scope": "root",
+      "file": "config/urls.py",
+      "find": "    # @praxis:routes\n",
+      "replace": "    path(\"\", include(\"django_prometheus.urls\")),  # GET /metrics, outside /api/v1\n    # @praxis:routes\n",
+      "stack": "django",
+      "capability": "prometheus"
+    },
+    {
+      "scope": "root",
+      "file": "pyproject.toml",
+      "find": "# @praxis:mypy-overrides\n",
+      "replace": "\n[[tool.mypy.overrides]]\nmodule = [\"django_prometheus\", \"django_prometheus.*\"]\nignore_missing_imports = true\n# @praxis:mypy-overrides\n",
+      "stack": "django",
       "capability": "prometheus"
     }
   ]

@@ -17,14 +17,6 @@
   "patches": [
     {
       "scope": "root",
-      "file": "config/settings/base.py",
-      "find": "# @praxis:settings",
-      "replace": "CELERY_BEAT_SCHEDULE = {\n    \"example-every-five-minutes\": {\n        \"task\": \"core.tasks.example_task\",\n        \"schedule\": 300.0,\n        \"args\": (\"scheduled-example\",),\n    }\n}\n# @praxis:settings",
-      "proStack": "python-django",
-      "capability": "scheduled-jobs"
-    },
-    {
-      "scope": "root",
       "file": "Dockerfile",
       "find": "    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags=\"-s -w\" -o /out/worker ./cmd/worker",
       "replace": "    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags=\"-s -w\" -o /out/worker ./cmd/worker && \\\n    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags=\"-s -w\" -o /out/scheduler ./cmd/scheduler",
@@ -101,6 +93,30 @@
       "find": "## Shutdown\n",
       "replace": "## Scheduled jobs\n\n`src/jobs/scheduler.ts` lists the schedules in `SCHEDULES`, each a module's job with a five-field cron expression in UTC (`cron: \"0 3 * * *\"`) or an interval (`everyMs`). `praxiflow add job <module> <name> --schedule \"0 3 * * *\"` adds one. The scheduler registers them as BullMQ repeatable jobs on the `<JOBS_QUEUE>-schedules` queue and removes the ones no longer listed; Redis creates one run per tick however many scheduler replicas run, and each run holds the PostgreSQL advisory lock `schedule:<name>`, so a run that outlasts its interval is not overlapped: that tick is skipped and logged. A failed run is not retried; the next tick runs on time.\n\nRun it beside the API with `npm run dev:scheduler` (or `npm run scheduler` after a build); in Compose it is the `scheduler` service. `node dist/jobs/scheduler.js healthcheck` is its container health check.\n\n## Shutdown\n",
       "stack": "express",
+      "capability": "scheduled-jobs"
+    },
+    {
+      "scope": "root",
+      "file": "config/settings/base.py",
+      "find": "# @praxis:settings\n",
+      "replace": "# Celery beat (scheduled-jobs): every entry runs a module's task on a schedule (UTC); the task\n# holds a PostgreSQL advisory lock, so one run happens at a time across the fleet.\nCELERY_TIMEZONE = \"UTC\"\nCELERY_BEAT_SCHEDULE = {\n    \"example-every-five-minutes\": {\"task\": \"example.tick\", \"schedule\": 300.0},\n    # @praxis:schedules\n}\n# @praxis:settings\n",
+      "stack": "django",
+      "capability": "scheduled-jobs"
+    },
+    {
+      "scope": "root",
+      "file": "modules/example/tasks.py",
+      "find": "from celery import shared_task\n",
+      "replace": "from celery import shared_task\n\nfrom core.platform.locks import try_lock\n",
+      "stack": "django",
+      "capability": "scheduled-jobs"
+    },
+    {
+      "scope": "root",
+      "file": "modules/example/tasks.py",
+      "find": "# @praxis:jobs",
+      "replace": "@shared_task(name=\"example.tick\")  # type: ignore[misc]\ndef example_tick() -> bool:\n    \"\"\"Runs every five minutes (CELERY_BEAT_SCHEDULE); skipped when another run holds the lock.\"\"\"\n    with try_lock(\"schedule:example.tick\") as acquired:\n        if not acquired:\n            return False\n        log.info(\"example tick\")\n        return True\n\n\n# @praxis:jobs",
+      "stack": "django",
       "capability": "scheduled-jobs"
     }
   ],

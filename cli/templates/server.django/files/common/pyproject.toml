@@ -82,3 +82,8 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 module = ["*.migrations.*"]
 ignore_errors = true
+
+[[tool.mypy.overrides]]
+module = ["yaml"]
+ignore_missing_imports = true
+# @praxis:mypy-overrides

@@ -7,52 +7,24 @@
       "proStack": "go-gin",
       "capability": "social-auth"
     },
-    { "scope": "backend", "source": "files/express", "stack": "express", "capability": "social-auth" }
+    {
+      "scope": "backend",
+      "source": "files/express",
+      "stack": "express",
+      "capability": "social-auth"
+    }
   ],
   "packages": [
-    { "scope": "backend", "stack": "express", "capability": "social-auth", "dependencies": { "oauth4webapi": "3.8.9" } }
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "social-auth",
+      "dependencies": {
+        "oauth4webapi": "3.8.9"
+      }
+    }
   ],
   "patches": [
-    {
-      "scope": "root",
-      "file": "pyproject.toml",
-      "find": "  # @praxis:dependencies",
-      "replace": "  \"django-allauth[socialaccount]==65.23.2\",\n  # @praxis:dependencies",
-      "proStack": "python-django",
-      "capability": "social-auth"
-    },
-    {
-      "scope": "root",
-      "file": "config/settings/base.py",
-      "find": "    # @praxis:installed-apps",
-      "replace": "    \"django.contrib.sites\",\n    \"allauth\",\n    \"allauth.account\",\n    \"allauth.socialaccount\",\n    \"allauth.socialaccount.providers.github\",\n    \"allauth.socialaccount.providers.google\",\n    # @praxis:installed-apps",
-      "proStack": "python-django",
-      "capability": "social-auth"
-    },
-    {
-      "scope": "root",
-      "file": "config/settings/base.py",
-      "find": "    \"django.contrib.auth.middleware.AuthenticationMiddleware\",",
-      "replace": "    \"django.contrib.auth.middleware.AuthenticationMiddleware\",\n    \"allauth.account.middleware.AccountMiddleware\",",
-      "proStack": "python-django",
-      "capability": "social-auth"
-    },
-    {
-      "scope": "root",
-      "file": "config/settings/base.py",
-      "find": "# @praxis:settings",
-      "replace": "SITE_ID = 1\nAUTHENTICATION_BACKENDS = [\n    \"django.contrib.auth.backends.ModelBackend\",\n    \"allauth.account.auth_backends.AuthenticationBackend\",\n]\nSOCIALACCOUNT_PROVIDERS = {\n    \"github\": {\n        \"APP\": {\n            \"client_id\": os.getenv(\"OAUTH_GITHUB_CLIENT_ID\", \"\"),\n            \"secret\": os.getenv(\"OAUTH_GITHUB_CLIENT_SECRET\", \"\"),\n            \"key\": \"\",\n        },\n        \"SCOPE\": [\"user:email\"],\n    },\n    \"google\": {\n        \"APP\": {\n            \"client_id\": os.getenv(\"OAUTH_GOOGLE_CLIENT_ID\", \"\"),\n            \"secret\": os.getenv(\"OAUTH_GOOGLE_CLIENT_SECRET\", \"\"),\n            \"key\": \"\",\n        },\n        \"SCOPE\": [\"profile\", \"email\"],\n    },\n}\n# @praxis:settings",
-      "proStack": "python-django",
-      "capability": "social-auth"
-    },
-    {
-      "scope": "root",
-      "file": "config/urls.py",
-      "find": "    # @praxis:urls",
-      "replace": "    path(\"api/v1/auth/social/\", include(\"allauth.urls\")),\n    # @praxis:urls",
-      "proStack": "python-django",
-      "capability": "social-auth"
-    },
     {
       "scope": "root",
       "file": "go.mod",
@@ -67,14 +39,6 @@
       "find": "\t// @praxis:routes",
       "replace": "\tif err := registerSocialRoutes(router); err != nil {\n\t\treturn nil, err\n\t}\n\t// @praxis:routes",
       "proStack": "go-gin",
-      "capability": "social-auth"
-    },
-    {
-      "scope": "root",
-      "file": "config/settings/production.py",
-      "find": "# @praxis:settings",
-      "replace": "_OAUTH_SETTINGS = (\n    \"OAUTH_GITHUB_CLIENT_ID\",\n    \"OAUTH_GITHUB_CLIENT_SECRET\",\n    \"OAUTH_GOOGLE_CLIENT_ID\",\n    \"OAUTH_GOOGLE_CLIENT_SECRET\",\n)\nif not all(__import__(\"os\").getenv(name) for name in _OAUTH_SETTINGS):\n    raise ImproperlyConfigured(\"OAuth client IDs and secrets must be configured\")\n# @praxis:settings",
-      "proStack": "python-django",
       "capability": "social-auth"
     },
     {
@@ -187,6 +151,54 @@
       "find": "\n  headers:\n    RequestId:\n",
       "replace": "\n    SocialProvider:\n      name: provider\n      in: path\n      required: true\n      schema:\n        type: string\n        enum: [github, google]\n  headers:\n    RequestId:\n",
       "stack": "express",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "root",
+      "file": "pyproject.toml",
+      "find": "  # @praxis:dependencies\n",
+      "replace": "  \"django-allauth[socialaccount]==65.23.2\",\n  # @praxis:dependencies\n",
+      "stack": "django",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "root",
+      "file": "config/settings/base.py",
+      "find": "    # @praxis:installed-apps\n",
+      "replace": "    \"django.contrib.sites\",\n    \"allauth\",\n    \"allauth.account\",\n    \"allauth.socialaccount\",\n    \"allauth.socialaccount.providers.github\",\n    \"allauth.socialaccount.providers.google\",\n    # @praxis:installed-apps\n",
+      "stack": "django",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "root",
+      "file": "config/settings/base.py",
+      "find": "    \"django.contrib.auth.middleware.AuthenticationMiddleware\",\n",
+      "replace": "    \"django.contrib.auth.middleware.AuthenticationMiddleware\",\n    \"allauth.account.middleware.AccountMiddleware\",\n",
+      "stack": "django",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "root",
+      "file": "config/settings/base.py",
+      "find": "# @praxis:settings\n",
+      "replace": "# Social sign-in (social-auth): GitHub and Google through django-allauth. Production refuses to\n# start without both providers' client IDs and secrets.\nSITE_ID = 1\nAUTHENTICATION_BACKENDS = [\n    \"django.contrib.auth.backends.ModelBackend\",\n    \"allauth.account.auth_backends.AuthenticationBackend\",\n]\nSOCIALACCOUNT_PROVIDERS = {\n    \"github\": {\n        \"APP\": {\n            \"client_id\": app_config.require(os.environ, \"OAUTH_GITHUB_CLIENT_ID\", APP_CONFIG, \"\"),\n            \"secret\": app_config.require(os.environ, \"OAUTH_GITHUB_CLIENT_SECRET\", APP_CONFIG, \"\"),\n            \"key\": \"\",\n        },\n        \"SCOPE\": [\"user:email\"],\n    },\n    \"google\": {\n        \"APP\": {\n            \"client_id\": app_config.require(os.environ, \"OAUTH_GOOGLE_CLIENT_ID\", APP_CONFIG, \"\"),\n            \"secret\": app_config.require(os.environ, \"OAUTH_GOOGLE_CLIENT_SECRET\", APP_CONFIG, \"\"),\n            \"key\": \"\",\n        },\n        \"SCOPE\": [\"profile\", \"email\"],\n    },\n}\n# @praxis:settings\n",
+      "stack": "django",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "root",
+      "file": ".github/workflows/ci.yml",
+      "find": "          # @praxis:production-env\n",
+      "replace": "          OAUTH_GITHUB_CLIENT_ID: ci\n          OAUTH_GITHUB_CLIENT_SECRET: ci-only-github-client-secret-0123456789\n          OAUTH_GOOGLE_CLIENT_ID: ci\n          OAUTH_GOOGLE_CLIENT_SECRET: ci-only-google-client-secret-0123456789\n          # @praxis:production-env\n",
+      "stack": "django",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "root",
+      "file": "config/urls.py",
+      "find": "    # @praxis:routes\n",
+      "replace": "    path(\"api/v1/auth/social/\", include(\"allauth.urls\")),\n    # @praxis:routes\n",
+      "stack": "django",
       "capability": "social-auth"
     }
   ],

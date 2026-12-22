@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from core.config import read_integer, resolve_listen_address  # noqa: E402
 
 _host, _port = resolve_listen_address(os.environ)
-bind = f"{_host or '0.0.0.0'}:{_port}"  # noqa: S104 -- a container listens on every interface
+bind = f"{_host or '0.0.0.0'}:{_port}"  # noqa: S104  # nosec B104 -- a container listens on every interface
 worker_class = "uvicorn_worker.UvicornWorker"
 workers = read_integer(os.environ, "WEB_CONCURRENCY", 2, 1, 64)
 timeout = max(1, read_integer(os.environ, "HTTP_REQUEST_TIMEOUT_MS", 30_000, 1) // 1000)

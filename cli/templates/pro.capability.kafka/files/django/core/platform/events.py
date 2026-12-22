@@ -1,32 +1,38 @@
+"""The Kafka adapter (kafka): publish an event, or iterate over the topic's events.
+
+The brokers, topic, group and credentials are settings.KAFKA (config/settings/base.py, from
+KAFKA_BROKERS, KAFKA_TOPIC, KAFKA_GROUP_ID, KAFKA_USERNAME, KAFKA_PASSWORD and KAFKA_TLS).
+"""
+
 import json
-import os
 from collections.abc import Iterator
 from typing import Any
 
 from confluent_kafka import Consumer, KafkaError, Producer
+from django.conf import settings
 
 
 def _configuration() -> dict[str, object]:
-    configuration: dict[str, object] = {
-        "bootstrap.servers": os.getenv("KAFKA_BROKERS", "localhost:19092"),
-        "client.id": "{{projectName}}",
-    }
-    if username := os.getenv("KAFKA_USERNAME"):
-        configuration.update({
-            "security.protocol": (
-                "SASL_SSL" if os.getenv("KAFKA_TLS") == "true" else "SASL_PLAINTEXT"
-            ),
-            "sasl.mechanism": "PLAIN",
-            "sasl.username": username,
-            "sasl.password": os.environ["KAFKA_PASSWORD"],
-        })
+    kafka = settings.KAFKA
+    configuration: dict[str, object] = {"bootstrap.servers": kafka["brokers"], "client.id": kafka["client_id"]}
+    if kafka["username"]:
+        configuration.update(
+            {
+                "security.protocol": "SASL_SSL" if kafka["tls"] else "SASL_PLAINTEXT",
+                "sasl.mechanism": "PLAIN",
+                "sasl.username": kafka["username"],
+                "sasl.password": kafka["password"],
+            }
+        )
+    elif kafka["tls"]:
+        configuration["security.protocol"] = "SSL"
     return configuration
 
 
 def publish_event(key: str, payload: dict[str, Any]) -> None:
     producer = Producer(_configuration())
     producer.produce(
-        os.getenv("KAFKA_TOPIC", "application-events"),
+        settings.KAFKA["topic"],
         key=key.encode(),
         value=json.dumps(payload, separators=(",", ":")).encode(),
     )
@@ -36,13 +42,14 @@ def publish_event(key: str, payload: dict[str, Any]) -> None:
 
 
 def consume_events() -> Iterator[dict[str, Any]]:
+    """Yields each event of the topic, committing it after the caller has handled it."""
     configuration = _configuration() | {
-        "group.id": os.getenv("KAFKA_GROUP_ID", "{{projectName}}"),
+        "group.id": settings.KAFKA["group_id"],
         "enable.auto.commit": False,
         "auto.offset.reset": "earliest",
     }
     consumer = Consumer(configuration)
-    consumer.subscribe([os.getenv("KAFKA_TOPIC", "application-events")])
+    consumer.subscribe([settings.KAFKA["topic"]])
     try:
         while True:
             message = consumer.poll(1.0)

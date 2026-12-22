@@ -115,7 +115,7 @@ DECLARED_KEYS = (
 )
 
 
-def _text(source: Mapping[str, str], key: str) -> str | None:
+def read_text(source: Mapping[str, str], key: str) -> str | None:
     """A variable's value; an empty one (as in a freshly copied .env.example) is "not set"."""
     value = source.get(key)
     if value is None or value.strip() == "":
@@ -123,8 +123,18 @@ def _text(source: Mapping[str, str], key: str) -> str | None:
     return value.strip()
 
 
+def require(source: Mapping[str, str], key: str, config: AppConfig, development: str | None = None) -> str:
+    """A capability's variable: its value; outside production the development fallback; else required."""
+    value = read_text(source, key)
+    if value is not None:
+        return value
+    if config.is_production or development is None:
+        raise ConfigError(key, "is required in production" if config.is_production else "is required")
+    return development
+
+
 def read_integer(source: Mapping[str, str], key: str, default: int, minimum: int = 0, maximum: int = 3_600_000) -> int:
-    value = _text(source, key)
+    value = read_text(source, key)
     if value is None:
         return default
     if not re.fullmatch(r"-?\d+", value):
@@ -138,7 +148,7 @@ def read_integer(source: Mapping[str, str], key: str, default: int, minimum: int
 
 
 def read_boolean(source: Mapping[str, str], key: str, default: bool) -> bool:
-    value = _text(source, key)
+    value = read_text(source, key)
     if value is None:
         return default
     lowered = value.lower()
@@ -183,7 +193,7 @@ def parse_database_url(key: str, value: str) -> tuple[str, str, str, str, int, d
 def resolve_listen_address(source: Mapping[str, str]) -> tuple[str | None, int]:
     """PORT wins; HTTP_ADDRESS (":8000", "0.0.0.0:8000" or "8000") is accepted as an alias."""
     port = read_integer(source, "PORT", -1, -1, 65_535)
-    alias = _text(source, "HTTP_ADDRESS")
+    alias = read_text(source, "HTTP_ADDRESS")
     host: str | None = None
     if alias is not None:
         match = re.fullmatch(r"(?:(\[[^\]]+\]|[^:]*):)?(\d{1,5})", alias)
@@ -212,7 +222,7 @@ def load_config(source: Mapping[str, str], environment: str) -> AppConfig:
     env: Environment = environment  # type: ignore[assignment]
     production = env == "production"
 
-    secret_key = _text(source, "DJANGO_SECRET_KEY")
+    secret_key = read_text(source, "DJANGO_SECRET_KEY")
     if secret_key is None:
         if production:
             raise ConfigError("DJANGO_SECRET_KEY", "is required in production")
@@ -224,7 +234,7 @@ def load_config(source: Mapping[str, str], environment: str) -> AppConfig:
             raise ConfigError("ALLOWED_HOSTS", "is required in production (the API's host names)")
         hosts = ["testserver", "localhost", "127.0.0.1"] if env == "test" else ["localhost", "127.0.0.1"]
 
-    database_url = _text(source, "DATABASE_URL")
+    database_url = read_text(source, "DATABASE_URL")
     if database_url is None:
         if production:
             raise ConfigError("DATABASE_URL", "is required in production")
@@ -245,7 +255,7 @@ def load_config(source: Mapping[str, str], environment: str) -> AppConfig:
             )
         origins.append(origin)
 
-    log_level = (_text(source, "LOG_LEVEL") or "INFO").upper()
+    log_level = (read_text(source, "LOG_LEVEL") or "INFO").upper()
     if log_level not in LOG_LEVELS:
         raise ConfigError("LOG_LEVEL", f"must be one of {', '.join(LOG_LEVELS)}")
 
@@ -308,9 +318,9 @@ def assert_production_safe(source: Mapping[str, str], keys: tuple[str, ...] = ()
         raise ConfigError("CORS_ORIGIN", 'must list explicit origins in production; "*" is refused')
     if read_boolean(source, "DJANGO_DEBUG", False):
         raise ConfigError("DJANGO_DEBUG", "is refused in production: debug pages expose settings and code")
-    if (_text(source, "LOG_LEVEL") or "").upper() == "DEBUG":
+    if (read_text(source, "LOG_LEVEL") or "").upper() == "DEBUG":
         raise ConfigError("LOG_LEVEL", '"DEBUG" is refused in production because debug logs can carry request data')
-    secret_key = _text(source, "DJANGO_SECRET_KEY") or ""
+    secret_key = read_text(source, "DJANGO_SECRET_KEY") or ""
     if len(secret_key) < MIN_DJANGO_SECRET_LENGTH:
         raise ConfigError(
             "DJANGO_SECRET_KEY",
@@ -318,7 +328,7 @@ def assert_production_safe(source: Mapping[str, str], keys: tuple[str, ...] = ()
         )
     checked = sorted({*DECLARED_KEYS, *keys, *(key for key in source if SECRET_NAME.search(key))})
     for key in checked:
-        value = _text(source, key)
+        value = read_text(source, key)
         if value is None:
             continue
         lowered = value.lower()

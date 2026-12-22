@@ -77,7 +77,7 @@ jobs:
       - name: Architecture check (import-linter)
         run: pdm run architecture
       - name: Static analysis (bandit)
-        run: pdm run bandit -q -r config core modules
+        run: pdm run bandit -q -r config core modules -x "*/tests/*"
       - name: Audit dependencies
         run: pdm run pip-audit
       - name: Check the migrations match the models
@@ -95,12 +95,9 @@ jobs:
           DJANGO_SETTINGS_MODULE: config.settings.production
           DJANGO_SECRET_KEY: ci-only-secret-key-ci-only-secret-key-ci-only-secret-key-0123
           ALLOWED_HOSTS: api.example.com
-          JWT_SIGNING_KEY: ci-only-jwt-signing-key-at-least-32-bytes-long
-          SESSION_SECRET: ci-only-session-secret-at-least-32-bytes-long
-          OAUTH_GITHUB_CLIENT_ID: ci
-          OAUTH_GITHUB_CLIENT_SECRET: ci-only-github-client-secret-0123456789
-          OAUTH_GOOGLE_CLIENT_ID: ci
-          OAUTH_GOOGLE_CLIENT_SECRET: ci-only-google-client-secret-0123456789
+          DATABASE_URL: postgresql://app:ci-only-database-password@localhost:5432/app
+          # Each capability adds the variables production requires of it.
+          # @praxis:production-env
         run: pdm run python manage.py check --deploy --fail-level ERROR
       - name: Praxis doctor
         # Checks the project against praxis.config.json with the Praxis version that wrote it,

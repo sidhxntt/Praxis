@@ -5,19 +5,7 @@
       "scope": "root",
       "source": "files/common",
       "capability": "compliance-audit",
-      "proStack": "python-django"
-    },
-    {
-      "scope": "root",
-      "source": "files/common",
-      "capability": "compliance-audit",
       "proStack": "go-gin"
-    },
-    {
-      "scope": "root",
-      "source": "files/django",
-      "proStack": "python-django",
-      "capability": "compliance-audit"
     },
     {
       "scope": "root",
@@ -30,17 +18,21 @@
       "source": "files/express",
       "stack": "express",
       "capability": "compliance-audit"
+    },
+    {
+      "scope": "root",
+      "source": "files/common",
+      "stack": "django",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "root",
+      "source": "files/django",
+      "stack": "django",
+      "capability": "compliance-audit"
     }
   ],
   "env": [
-    {
-      "scope": "root",
-      "keys": [
-        "AUDIT_RETENTION_DAYS=365"
-      ],
-      "capability": "compliance-audit",
-      "proStack": "python-django"
-    },
     {
       "scope": "root",
       "keys": [
@@ -56,25 +48,17 @@
       ],
       "stack": "express",
       "capability": "compliance-audit"
+    },
+    {
+      "scope": "root",
+      "stack": "django",
+      "capability": "compliance-audit",
+      "keys": [
+        "AUDIT_RETENTION_DAYS=365"
+      ]
     }
   ],
   "patches": [
-    {
-      "scope": "root",
-      "file": "config/settings/base.py",
-      "find": "    # @praxis:middleware-after",
-      "replace": "    \"core.audit.AuditMiddleware\",\n    # @praxis:middleware-after",
-      "proStack": "python-django",
-      "capability": "compliance-audit"
-    },
-    {
-      "scope": "root",
-      "file": "core/logging.py",
-      "find": "        if record.exc_info:",
-      "replace": "        if audit_event := getattr(record, \"audit_event\", None):\n            payload.update(audit_event)\n        if record.exc_info:",
-      "proStack": "python-django",
-      "capability": "compliance-audit"
-    },
     {
       "scope": "root",
       "file": "internal/httpserver/router.go",
@@ -201,6 +185,22 @@
       "find": "## Shutdown\n",
       "replace": "## Audit trail\n\nEvery POST, PUT, PATCH and DELETE, whatever its outcome, writes one audit event when its response finishes (`src/http/middleware/audit.ts`): the method, the path without its query string, the status, the request ID and the actor (the signed-in principal's ID, or `anonymous`). It is stored in the `audit_events` table (model `AuditEvent`, `src/platform/audit.ts`) and logged as a JSON line with `\"msg\": \"audit event\"`, in the shape `ops/compliance/audit-event.schema.json` defines for every Praxis stack. Request bodies, headers and credentials are never recorded. A trigger in the table's migration refuses `UPDATE`, and rows older than `AUDIT_RETENTION_DAYS` are deleted at startup and every hour. `ops/compliance/controls.md` maps the trail to SOC 2, ISO 27001 and GDPR controls and lists what your platform must add.\n\n## Shutdown\n",
       "stack": "express",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "root",
+      "file": "config/settings/base.py",
+      "find": "    \"core.http.middleware.RequestIdMiddleware\",\n",
+      "replace": "    \"core.http.middleware.RequestIdMiddleware\",\n    \"core.http.audit.AuditMiddleware\",\n",
+      "stack": "django",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "root",
+      "file": "config/settings/base.py",
+      "find": "# @praxis:settings\n",
+      "replace": "# The audit trail (compliance-audit): logs are kept at least 90 days in production.\nAUDIT_RETENTION_DAYS = app_config.read_integer(\n    os.environ, \"AUDIT_RETENTION_DAYS\", 365, 90 if APP_CONFIG.is_production else 1, 3_650\n)\n# @praxis:settings\n",
+      "stack": "django",
       "capability": "compliance-audit"
     }
   ]

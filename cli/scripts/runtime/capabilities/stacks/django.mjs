@@ -17,7 +17,7 @@ def report(value):
 /** Program name -> script. */
 export const DJANGO_PROGRAMS = {
   "background-jobs": `${pyReport}
-from core.tasks import example_task
+from modules.example.tasks import example_task
 
 result = example_task.delay("runtime-probe").get(timeout=60)
 if result != {"resource_id": "runtime-probe", "status": "processed"}:
@@ -36,7 +36,7 @@ with shelve.open(os.environ["PRAXIS_PROBE_SCHEDULE"], flag="r") as store:
 entry = entries.get("example-every-five-minutes")
 if entry is None:
     raise SystemExit(f"celery beat registered no example entry: {sorted(entries)}")
-if entry.task != "core.tasks.example_task" or entry.schedule.run_every.total_seconds() != 300:
+if entry.task != "example.tick" or entry.schedule.run_every.total_seconds() != 300:
     raise SystemExit(f"unexpected schedule entry {entry!r}")
 report({"entry": entry.name, "task": entry.task, "seconds": entry.schedule.run_every.total_seconds()})
 `,
@@ -91,7 +91,7 @@ for name, header in {
 report(statuses)
 `,
 
-  // The project's default permission class (core.permissions.HasScopedPermission)
+  // The project's default permission class (core.http.permissions.HasScopedPermission)
   // on a view that declares the permission it needs, as an application writes one.
   "scoped-permission": `${pyReport}
 import os
@@ -184,7 +184,7 @@ report({"status": response.status_code})
 import os
 import signal
 
-from core.events import consume_events, publish_event
+from core.platform.events import consume_events, publish_event
 
 nonce = os.environ["PRAXIS_PROBE_NONCE"]
 publish_event(nonce, {"probe": nonce})
@@ -219,7 +219,7 @@ report({"index": index, "hits": len(hits)})
   "email-tasks": `${pyReport}
 import os
 
-from core.email_tasks import send_email_task
+from modules.notifications.tasks import send_email_task
 
 sent = send_email_task.delay(
     os.environ["PRAXIS_PROBE_SUBJECT"], "Sent by Praxis runtime verification.", os.environ["PRAXIS_PROBE_RECIPIENT"]
@@ -259,7 +259,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.test import RequestFactory
 from waffle import get_waffle_flag_model
 
-from core.flags import is_enabled
+from core.platform.flags import is_enabled
 
 flags = get_waffle_flag_model()
 flags.objects.update_or_create(name="runtime-probe-on", defaults={"everyone": True})

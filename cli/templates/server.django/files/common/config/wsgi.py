@@ -9,7 +9,10 @@ import os
 
 from django.core.wsgi import get_wsgi_application
 
+# @praxis:imports
+
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.production")
+# @praxis:config
 application = get_wsgi_application()
 
 from config.runtime import configure  # noqa: E402  (needs the settings loaded above)

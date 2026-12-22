@@ -22,6 +22,8 @@ from django.core.asgi import get_asgi_application
 # @praxis:imports
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.production")
+# Code that needs the settings before the app is built (instrumentation) runs here.
+# @praxis:config
 django_application = get_asgi_application()
 
 from config.runtime import configure  # noqa: E402  (needs the settings loaded above)

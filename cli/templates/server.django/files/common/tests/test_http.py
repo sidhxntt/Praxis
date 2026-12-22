@@ -11,6 +11,7 @@ from django.http import HttpRequest
 from django.test import Client, override_settings
 from django.urls import path
 from rest_framework import serializers
+from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -26,6 +27,9 @@ class EchoSerializer(serializers.Serializer[dict[str, Any]]):
 
 
 class EchoView(APIView):
+    # Open to anyone whatever the project's default permission is (fine-grained-auth makes it signed-in).
+    permission_classes = [AllowAny]
+    authentication_classes: list[type] = []
     calls = 0
 
     def post(self, request: Request) -> Response:
@@ -36,6 +40,9 @@ class EchoView(APIView):
 
 
 class ConflictView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes: list[type] = []
+
     def get(self, request: Request) -> Response:
         raise ConflictError("Already there.", "order_exists")
 

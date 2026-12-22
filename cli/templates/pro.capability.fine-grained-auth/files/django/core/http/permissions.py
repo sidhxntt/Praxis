@@ -5,7 +5,11 @@ from rest_framework.request import Request
 
 
 class HasScopedPermission(BasePermission):
-    """Require every permission declared by a view's required_permissions tuple."""
+    """The default permission (fine-grained-auth): signed in, and every permission the view lists.
+
+    A view declares ``required_permissions = ("app_label.codename", ...)``; Django's user and group
+    permissions decide. Views that anyone may call set ``permission_classes = [AllowAny]``.
+    """
 
     def has_permission(self, request: Request, view: Any) -> bool:
         if not request.user or not request.user.is_authenticated:

@@ -148,7 +148,12 @@ def to_app_error(exc: BaseException, expose_internal_message: bool) -> AppError:
     if isinstance(exc, drf.ParseError):
         return BadRequestError("The request body is not valid JSON.", "invalid_json")
     if isinstance(exc, drf.NotAuthenticated | drf.AuthenticationFailed):
-        return UnauthorizedError(headers={"WWW-Authenticate": "Bearer"})
+        # DRF sets auth_header when the view has an authenticator; without one the answer is 403.
+        challenge = str(getattr(exc, "auth_header", "") or "")
+        if not challenge:
+            return ForbiddenError()
+        # The challenge names the scheme only ("Bearer"), as on every Praxis stack.
+        return UnauthorizedError(headers={"WWW-Authenticate": challenge.split()[0]})
     if isinstance(exc, drf.PermissionDenied | PermissionDenied):
         return ForbiddenError()
     if isinstance(exc, drf.NotFound | Http404):

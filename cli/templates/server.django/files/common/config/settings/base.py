@@ -9,7 +9,7 @@ apps, middleware and settings at the @praxis: anchors below.
 import os
 from pathlib import Path
 
-from core.config import load_config
+from core import config as app_config
 from core.platform.database import database_settings
 from core.platform.logging import logging_settings
 
@@ -17,7 +17,7 @@ from core.platform.logging import logging_settings
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 ENVIRONMENT = os.environ.get("DJANGO_SETTINGS_MODULE", "config.settings.production").rsplit(".", 1)[-1]
-APP_CONFIG = load_config(os.environ, ENVIRONMENT)
+APP_CONFIG = app_config.load_config(os.environ, ENVIRONMENT)
 
 SECRET_KEY = APP_CONFIG.secret_key
 DEBUG = APP_CONFIG.debug
@@ -91,7 +91,7 @@ USE_TZ = True
 STATIC_URL = "static/"
 DATA_UPLOAD_MAX_MEMORY_SIZE = APP_CONFIG.body_limit_bytes
 FILE_UPLOAD_MAX_MEMORY_SIZE = APP_CONFIG.body_limit_bytes
-CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+CACHES: dict[str, dict[str, object]] = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
 
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",

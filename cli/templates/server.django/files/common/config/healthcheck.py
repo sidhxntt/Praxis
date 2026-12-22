@@ -18,9 +18,9 @@ def main() -> int:
     except ConfigError as error:
         print(error, file=sys.stderr)
         return 1
-    target = "127.0.0.1" if host in (None, "", "0.0.0.0", "::") else host  # noqa: S104
+    target = "127.0.0.1" if host in (None, "", "0.0.0.0", "::") else host  # noqa: S104  # nosec B104
     try:
-        with urllib.request.urlopen(f"http://{target}:{port}{LIVE_PATH}", timeout=2) as response:  # noqa: S310
+        with urllib.request.urlopen(f"http://{target}:{port}{LIVE_PATH}", timeout=2) as response:  # noqa: S310  # nosec B310
             return 0 if response.status == 200 else 1
     except OSError:
         return 1

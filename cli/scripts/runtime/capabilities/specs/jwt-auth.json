@@ -9,9 +9,9 @@
   "order": 20,
   "values": {
     "mePath": { "default": "/api/v1/me", "gin": "/api/v1/auth/me" },
-    "tamperedPath": { "default": "/api/v1/me", "gin": "/api/v1/auth/me", "django": "/api/schema/" },
-    "refreshPath": { "default": "/api/v1/auth/token/refresh", "django": "/api/v1/auth/token/refresh/" },
-    "revokePath": { "default": "/api/v1/auth/token/revoke", "django": "/api/v1/auth/token/revoke/" },
+    "tamperedPath": { "default": "/api/v1/me", "gin": "/api/v1/auth/me" },
+    "refreshPath": { "default": "/api/v1/auth/token/refresh" },
+    "revokePath": { "default": "/api/v1/auth/token/revoke" },
     "email": { "default": "Probe.{nonce}@Example.com" },
     "password": { "default": "runtime-probe-password-0123" }
   },
@@ -72,7 +72,7 @@
       "kind": "http",
       "stacks": ["django"],
       "method": "POST",
-      "path": "/api/v1/auth/token/",
+      "path": "/api/v1/auth/token",
       "json": { "username": "probe-{nonce}@example.com", "password": "wrong-password" },
       "expect": { "status": 401 }
     },
@@ -82,7 +82,7 @@
       "kind": "http",
       "stacks": ["django"],
       "method": "POST",
-      "path": "/api/v1/auth/token/",
+      "path": "/api/v1/auth/token",
       "json": { "username": "probe-{nonce}@example.com", "password": "{v.password}" },
       "expect": { "status": 200, "json": { "access": "$string", "refresh": "$string" } },
       "save": { "access": "access", "refresh": "refresh", "accessSigningInput": "jwtSigningInput:access" }
@@ -101,7 +101,7 @@
       "id": "me-without-token",
       "title": "the protected route refuses a request without a token",
       "kind": "http",
-      "stacks": ["express", "gin"],
+      "stacks": ["express", "django", "gin"],
       "path": "{v.mePath}",
       "expect": { "status": 401 }
     },
@@ -109,7 +109,7 @@
       "id": "me-without-token-envelope",
       "title": "the refusal is the shared error envelope",
       "kind": "http",
-      "stacks": ["express"],
+      "stacks": ["express", "django"],
       "path": "{v.mePath}",
       "expect": { "status": 401, "headers": { "www-authenticate": "Bearer" }, "json": { "error": { "status": 401, "code": "unauthorized", "requestId": "$string" } } }
     },
@@ -117,7 +117,7 @@
       "id": "me-forged",
       "title": "the protected route refuses a forged token",
       "kind": "http",
-      "stacks": ["express", "gin"],
+      "stacks": ["express", "django", "gin"],
       "path": "{v.mePath}",
       "headers": { "authorization": "Bearer forged.token.value" },
       "expect": { "status": 401 }
@@ -162,7 +162,7 @@
       "title": "the API refuses a forged bearer token",
       "kind": "http",
       "stacks": ["django"],
-      "path": "/api/schema/",
+      "path": "{v.mePath}",
       "headers": { "authorization": "Bearer forged.token.value" },
       "expect": { "status": 401 }
     },
@@ -171,7 +171,7 @@
       "title": "the API accepts the access token",
       "kind": "http",
       "stacks": ["django"],
-      "path": "/api/schema/",
+      "path": "{v.mePath}",
       "headers": { "authorization": "Bearer {s.access}" },
       "expect": { "status": 200 }
     },
