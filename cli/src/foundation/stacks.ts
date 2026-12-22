@@ -180,7 +180,7 @@ const EXPRESS: StackDescriptor = {
     publicFiles: ["index.ts"],
     internal: ["repository.ts", "schemas.ts", "errors.ts"],
     flow: [["routes.ts"], ["service.ts"], ["repository.ts"]],
-    dataAccess: { allowedIn: ["repository.ts"], targets: ["src/platform/database.ts", "@prisma/client"] },
+    dataAccess: { allowedIn: ["repository.ts"], targets: ["src/platform/database.ts", "src/generated/**", "@prisma/client"] },
     tests: ["**/*.test.ts"],
   },
   contracts: {
@@ -188,16 +188,21 @@ const EXPRESS: StackDescriptor = {
     database: "prisma/schema.prisma",
     migrations: "prisma/migrations",
   },
+  // The anchors server.express ships, in file order. src/server.ts registers
+  // capability middleware (src/app.ts fixes the order and has no anchors);
+  // src/config/index.ts takes a capability's variables (config), its AppConfig
+  // field (config-shape) and value (config-values); test/support/env.ts its test value.
   anchors: {
-    "src/server.ts": ["imports", "config", "platform", "startup", "shutdown"],
-    "src/app.ts": ["imports", "middleware"],
+    "src/server.ts": ["imports", "config", "platform", "middleware", "shutdown", "startup"],
+    "src/config/index.ts": ["config-shape", "config", "config-values"],
     "src/http/router.ts": ["imports", "routes"],
     "prisma/schema.prisma": ["models"],
     "openapi/openapi.yaml": ["openapi-paths", "openapi-schemas", "openapi-components"],
+    "test/support/env.ts": ["config"],
   },
   envAccess: ["src/config/**", "src/server.ts"],
   tests: ["**/*.test.ts", "test/**"],
-  sources: { include: ["src/**/*.ts", "prisma/**/*.ts", "test/**/*.ts"], exclude: ["**/*.d.ts"] },
+  sources: { include: ["src/**/*.ts", "prisma/**/*.ts", "test/**/*.ts"], exclude: ["**/*.d.ts", "src/generated/**"] },
   folderNotes: [
     { path: "src/modules/README.md", layer: "modules" },
     { path: "src/platform/README.md", layer: "platform" },

@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -44,20 +45,25 @@ describe("praxiflow doctor", () => {
 
   it("fails after a module file is deleted, and --ignore accepts it", async () => {
     const project = await generate(flowConfig({ backend: { framework: "express", database: "none", auth: "none", cache: "redis" } }));
-    await rm(path.join(project, "src/lib/cache.ts"));
+    await rm(path.join(project, "src/platform/cache.ts"));
     const report = await doctor(project);
     expect(report.ok).toBe(false);
     expect(report.findings).toContainEqual(expect.objectContaining({
-      severity: "error", code: "module-missing", module: "cache.redis",
+      severity: "error", code: "file-missing", module: "cache.redis", file: "src/platform/cache.ts",
     }));
     expect(formatDoctorReport(report)).toMatch(/^FAILED: 1 error/m);
-    expect((await doctor(project, { ignore: ["src/lib/cache.ts"] })).ok).toBe(true);
+    expect((await doctor(project, { ignore: ["src/platform/cache.ts"] })).ok).toBe(true);
+    // With every file of the module gone, the module itself is reported.
+    await rm(path.join(project, "test/integration/cache.test.ts"));
+    expect((await doctor(project)).findings).toContainEqual(expect.objectContaining({
+      severity: "error", code: "module-missing", module: "cache.redis",
+    }));
   });
 
   it("reports config-vs-code drift: wiring and dependencies of a listed module", async () => {
     const project = await generate(flowConfig({ backend: { framework: "express", database: "none", auth: "none", cache: "redis" } }));
     const server = path.join(project, "src/server.ts");
-    await writeFile(server, (await readFile(server, "utf8")).replace("  await connectCache();\n", ""));
+    await writeFile(server, (await readFile(server, "utf8")).replace("  rateLimit.store = redisRateLimitStore(cache);\n", ""));
     const packagePath = path.join(project, "package.json");
     const packageJson = JSON.parse(await readFile(packagePath, "utf8"));
     delete packageJson.dependencies.redis;
@@ -79,9 +85,10 @@ describe("praxiflow doctor", () => {
 
   it("warns about a module that is wired in but not recorded", async () => {
     const project = await generate(flowConfig());
-    await mkdir(path.join(project, "src/lib"), { recursive: true });
     const withRedis = await generate(flowConfig({ name: "other", backend: { framework: "express", database: "none", auth: "none", cache: "redis" } }));
-    await writeFile(path.join(project, "src/lib/cache.ts"), await readFile(path.join(withRedis, "src/lib/cache.ts")));
+    for (const file of ["src/platform/cache.ts", "test/integration/cache.test.ts"]) {
+      await writeFile(path.join(project, file), await readFile(path.join(withRedis, file)));
+    }
     const report = await doctor(project);
     expect(report.findings).toContainEqual(expect.objectContaining({ severity: "warning", code: "module-undeclared", module: "cache.redis" }));
     expect(report.ok).toBe(true);
@@ -106,7 +113,8 @@ describe("praxiflow doctor", () => {
     expect(folded?.details).toContainEqual(expect.objectContaining({ code: "file-missing", file: "eslint.config.js" }));
     expect(report.ok).toBe(true);
     // A module with none of its files is version-independent and still fails.
-    await rm(path.join(project, "src/lib/cache.ts"));
+    await rm(path.join(project, "src/platform/cache.ts"));
+    await rm(path.join(project, "test/integration/cache.test.ts"));
     expect((await doctor(project)).findings).toContainEqual(expect.objectContaining({ code: "module-missing", severity: "error" }));
   });
 
@@ -163,14 +171,67 @@ describe("praxiflow doctor", () => {
     expect(report.ok).toBe(false);
   });
 
-  it("ships a well-formed changelog that records F1 and F2", () => {
+  it("ships a well-formed changelog that records F1, F2 and the Node 20 gitleaks pin", () => {
     const changelog = loadModuleChangelog();
     expect(changelog.modules["database.postgres"].map((entry) => entry.id)).toContain("F1");
     expect(changelog.modules["database.mongo"].map((entry) => entry.id)).toContain("F1");
     expect(changelog.modules["pro.django"].map((entry) => entry.id)).toContain("F2");
-    for (const entries of Object.values(changelog.modules)) {
-      // 1.4.4 is the last published release; 1.4.5 entries cover projects from main before their fix.
-      for (const entry of entries) expect(["1.4.4", "1.4.5"]).toContain(entry.affectedThrough);
+    for (const module of ["pro.django", "pro.gin"]) {
+      expect(changelog.modules[module].map((entry) => entry.id)).toContain("gitleaks-node20");
     }
+    for (const entries of Object.values(changelog.modules)) {
+      // 1.4.4 is the last published release; 1.4.5 entries cover projects from main before their fix,
+      // 1.4.6 ones defects every 1.x release wrote.
+      for (const entry of entries) expect(["1.4.4", "1.4.5", "1.4.6"]).toContain(entry.affectedThrough);
+    }
+  });
+
+  it.each(["python-django", "go-gin"] as const)("finds and fixes the Node 20 gitleaks pin a %s project from 1.4.6 carries", async (stack) => {
+    const project = await generate(proConfig(stack, []));
+    const recordPath = path.join(project, "praxis.config.json");
+    const record = JSON.parse(await readFile(recordPath, "utf8"));
+    await writeFile(recordPath, JSON.stringify({ ...record, praxisVersion: "1.4.6" }));
+    const ci = path.join(project, ".github/workflows/ci.yml");
+    const pinned = "gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0";
+    const old = "gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9";
+    // Fresh output already has v3.
+    expect(await readFile(ci, "utf8")).toContain(pinned);
+    expect(codes(await doctor(project))).not.toContain("known-defect");
+    // As 1.4.6 wrote it, with the fingerprint of that file, so --fix knows it is unedited.
+    await writeFile(ci, (await readFile(ci, "utf8")).replace(pinned, old));
+    await withoutFingerprints(project, { praxisVersion: "1.4.6" });
+    const report = await doctor(project);
+    expect(report.findings).toContainEqual(expect.objectContaining({
+      code: "known-defect", module: stack === "go-gin" ? "pro.gin" : "pro.django", message: expect.stringContaining("gitleaks-node20"),
+    }));
+    // Without fingerprints the file's origin is unknown: --force applies the one-line replacement.
+    const fixed = await doctor(project, { fix: true, force: true });
+    expect(fixed.fixes).toContainEqual(expect.objectContaining({ id: "gitleaks-node20", file: ".github/workflows/ci.yml", status: "applied" }));
+    expect(await readFile(ci, "utf8")).toContain(pinned);
+    expect(await readFile(ci, "utf8")).not.toContain("ff98106e4c7b2bc287b24eaf42907196329070c7");
+  });
+
+  it("recognises a 1.x Express layout and adds no 2.0 files to it", async () => {
+    const project = await generate(flowConfig());
+    await rm(path.join(project, "src/platform"), { recursive: true });
+    await mkdir(path.join(project, "src/lib"), { recursive: true });
+    await writeFile(path.join(project, "src/lib/env.ts"), "export const port = 4000;\n");
+    await withoutFingerprints(project, { praxisVersion: "1.4.6" });
+    const report = await doctor(project);
+    expect(report.findings).toContainEqual(expect.objectContaining({ code: "express-layout-1x", severity: "warning", file: "src/server.ts" }));
+    const fixed = await doctor(project, { fix: true });
+    expect(fixed.fixes.filter((fix) => fix.id === "template")).toEqual([]);
+    expect(existsSync(path.join(project, "src/platform/lifecycle.ts"))).toBe(false);
+  });
+
+  it("counts an anchor by its whole name, so config is not config-shape", async () => {
+    const project = await generate(flowConfig());
+    const config = await readFile(path.join(project, "src/config/index.ts"), "utf8");
+    expect(config).toContain("// @praxis:config-shape");
+    expect(codes(await doctor(project))).not.toContain("anchor-duplicated");
+    await writeFile(path.join(project, "src/config/index.ts"), `${config}\n  // @praxis:config\n`);
+    expect((await doctor(project)).findings).toContainEqual(expect.objectContaining({
+      code: "anchor-duplicated", file: "src/config/index.ts", message: expect.stringContaining("appears 2 times"),
+    }));
   });
 });

@@ -8,7 +8,7 @@ import {
   scopePrefix,
 } from "../composer/compose";
 import { praxisVersion, toConfigRecord } from "../config/record";
-import { resolveModules } from "../config/resolver";
+import { resolveModuleIds, resolveModules } from "../config/resolver";
 import { CURRENT_SCHEMA_VERSION, PraxisConfig } from "../config/schema";
 import { installCommand } from "../generator/generate";
 import { readProjectFile, swapIntoProject } from "./add";
@@ -64,7 +64,8 @@ export interface DoctorFinding {
     | "upgrade-available"
     | "template-changed"
     | "fingerprints-missing"
-    | "fingerprints-invalid";
+    | "fingerprints-invalid"
+    | "express-layout-1x";
   message: string;
   module?: string;
   file?: string;
@@ -241,11 +242,13 @@ async function diagnose(options: DoctorOptions): Promise<Diagnosis> {
   fingerprintStatus = prints.status;
   const fingerprints = prints.status === "valid" ? prints.fingerprints : undefined;
   checkVersion(project, running, fingerprints, findings);
+  const expressLayout1x = await checkExpressLayout(project, findings);
 
   const templatesRoot = options.templatesRoot ?? defaultTemplatesRoot();
   const foundation = await composeFoundation(project.config, {
     templatesRoot,
     recordVersion: project.writtenBy ?? running,
+    projectRoot: project.root,
   });
   try {
     const plan = await planProject(project.config, foundation.modules, { templatesRoot });
@@ -332,15 +335,39 @@ async function diagnose(options: DoctorOptions): Promise<Diagnosis> {
     }
     const defects = await checkChangelog(
       project,
-      foundation.modules,
+      changelogModules(project, foundation.modules),
       options.changelog ?? loadModuleChangelog(),
       findings,
     );
-    await planFixes(project, running, foundation, plan, prints.status, fingerprints, rewrites, ignored, defects, options.force === true, fixes, writes);
+    await planFixes(project, running, foundation, plan, prints.status, fingerprints, rewrites, ignored, defects, options.force === true, fixes, writes, expressLayout1x);
     return finish(project.root, project, foundation.modules);
   } finally {
     await foundation.dispose();
   }
+}
+
+/**
+ * Praxis 2.0 composes Express as server.express (src/config, src/platform,
+ * src/http, src/modules). A project Praxis 1.x wrote has src/lib/ instead and
+ * is never restructured in place (spec 14), so the module files doctor
+ * compares it with are the 2.0 ones; say so once, before those findings.
+ */
+async function checkExpressLayout(project: LoadedProject, findings: DoctorFinding[]): Promise<boolean> {
+  const config = project.config;
+  if (config.projectType === "pro-backend" || !config.backend) return false;
+  const backend = config.projectType === "fullstack" ? "backend/" : "";
+  if (await exists(project.root, `${backend}src/platform/lifecycle.ts`)) return false;
+  // 1.x Express kept its helpers in src/lib (env.ts, shutdown.ts); its JavaScript variant had src/server.js.
+  const lib = await exists(project.root, `${backend}src/lib/env.ts`) || await exists(project.root, `${backend}src/lib/env.js`);
+  if (!lib && !(await exists(project.root, `${backend}src/server.js`))) return false;
+  findings.push({
+    severity: "warning",
+    code: "express-layout-1x",
+    file: `${backend}src/server.${await exists(project.root, `${backend}src/server.ts`) ? "ts" : "js"}`,
+    message: "This Express backend has the Praxis 1.x layout (src/lib/). Praxis 2.0 generates Express with src/config, src/platform, src/http and src/modules, so the files below that it reports missing or different are the 2.0 layout's; 1.x projects are not restructured in place. Known defects are still checked for the version that wrote the project.",
+    fix: `Keep using the Praxis version that wrote it (npx praxiflow@${project.writtenBy ?? "<that version>"} doctor), or generate a 2.0 project from the same configuration into a new folder (praxiflow --config ${CONFIG_FILE} --out ../${config.name}-2) and move your code across. doctor --fix applies the known fixes only; it adds no 2.0 files to this layout.`,
+  });
+  return true;
 }
 
 function checkVersion(
@@ -525,6 +552,8 @@ async function planFixes(
   force: boolean,
   fixes: DoctorFix[],
   writes: Map<string, TreeFile | undefined>,
+  /** A 1.x Express layout: today's server.express files are not added to it. */
+  expressLayout1x = false,
 ): Promise<void> {
   const files = fingerprints ? { ...fingerprints.files } : undefined;
   let fingerprintsChanged = false;
@@ -597,7 +626,9 @@ async function planFixes(
     }
   }
 
-  if (await planNewTemplateFiles(project, running, foundation.tree, plan, files, rewrites, ignored, current, fixes, writes)) {
+  // Never on a 1.x Express layout: its foundation is the 2.0 layout, and adding those
+  // files to a src/lib project would leave it half-restructured (spec 14).
+  if (!expressLayout1x && await planNewTemplateFiles(project, running, foundation.tree, plan, files, rewrites, ignored, current, fixes, writes)) {
     fingerprintsChanged = true;
   }
 
@@ -863,7 +894,7 @@ async function checkAnchors(
     const contents = await readText(root, file);
     if (contents === undefined) continue;
     for (const anchor of anchors) {
-      const count = occurrences(contents, anchor);
+      const count = anchorOccurrences(contents, anchor);
       if (count === 0) {
         findings.push({
           severity: "error",
@@ -1064,6 +1095,30 @@ function alternativeConfig(config: PraxisConfig, module: string): PraxisConfig {
   return addModuleToConfig(config, module, { cloud: config.projectType === "pro-backend" ? config.pro.cloud ?? "aws" : undefined }).config;
 }
 
+/**
+ * The modules whose known defects apply to a project: the template folders
+ * today's Praxis composes for it, its 2.0 module IDs, and the modules the
+ * version that wrote it used. A 1.x Express project keeps the database.*,
+ * auth.* and cache.* modules it was written with even though 2.0 composes
+ * server.express instead, so their defects (F1) are still found and fixed.
+ */
+export function changelogModules(project: LoadedProject, composed: readonly string[]): string[] {
+  const modules = new Set<string>(composed);
+  for (const id of resolveModuleIds(project.config)) modules.add(id);
+  const recorded = project.record.modules;
+  if (Array.isArray(recorded)) for (const id of recorded) if (typeof id === "string") modules.add(id);
+  const backend = project.record.backend;
+  if (typeof project.record.projectType === "string" && backend && typeof backend === "object") {
+    // A 1.x Flow record (schema 1 to 3, with or without a module list).
+    const fields = backend as Record<string, unknown>;
+    if (typeof fields.framework === "string") modules.add(`backend.${fields.framework}`);
+    for (const kind of ["database", "auth", "cache"]) {
+      if (typeof fields[kind] === "string" && fields[kind] !== "none") modules.add(`${kind}.${fields[kind]}`);
+    }
+  }
+  return [...modules];
+}
+
 async function checkChangelog(
   project: LoadedProject,
   modules: string[],
@@ -1118,6 +1173,15 @@ function occurrences(contents: string, needle: string): number {
     count += 1;
   }
   return count;
+}
+
+/**
+ * How often an anchor ("// @praxis:config") occurs as a whole name: a longer
+ * anchor that starts with it ("// @praxis:config-shape") is another anchor.
+ */
+function anchorOccurrences(contents: string, anchor: string): number {
+  const pattern = new RegExp(`${anchor.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9_.-])`, "g");
+  return contents.match(pattern)?.length ?? 0;
 }
 
 async function exists(root: string, file: string): Promise<boolean> {

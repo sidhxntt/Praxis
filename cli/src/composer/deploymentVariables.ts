@@ -20,6 +20,9 @@ const RAILWAY_MARKER = /^( *)\/\/ @praxis:railway-variables\n/m;
 const RENDER_FILE = "render.yaml";
 const RENDER_MARKER = /^( *)# @praxis:render-variables\n/m;
 const PLATFORM_KEYS = new Set(["PORT"]);
+// render.yaml sets NODE_ENV=production in the start command only, so the build still
+// installs development dependencies; a dashboard value would reach the build too.
+const RENDER_START_KEYS = new Set(["NODE_ENV"]);
 
 export async function applyDeploymentVariables(
   staging: string,
@@ -50,13 +53,38 @@ function render(contents: string, keys: string[]): string {
   const indent = match[1];
   const declared = new Set([...contents.matchAll(/- key: ([A-Za-z_][A-Za-z0-9_]*)/g)].map((item) => item[1]));
   const lines = keys
-    .filter((key) => !declared.has(key) && !PLATFORM_KEYS.has(key))
+    .filter((key) => !declared.has(key) && !PLATFORM_KEYS.has(key) && !RENDER_START_KEYS.has(key))
     .map((key) => `${indent}- key: ${key}\n${indent}  sync: false\n`);
   if (lines.length === 0 && declared.size === 0) {
     // No variables at all: drop the empty envVars list with its marker.
     return contents.replace(new RegExp(`^ *envVars:\\n${RENDER_MARKER.source.slice(1)}`, "m"), "");
   }
   return contents.replace(RENDER_MARKER, () => lines.join(""));
+}
+
+const BUILD_ARGUMENT_MARKER = /^( *)# @praxis:build-args\n/m;
+/** Variables a frontend build inlines into the bundle: public by definition, needed at build time. */
+const PUBLIC_BUILD_KEY = /^(NEXT_PUBLIC_|VITE_|PUBLIC_)[A-Z0-9_]+$/;
+
+/**
+ * A frontend image is built, not run, with its public variables: Next.js, Vite
+ * and Astro inline NEXT_PUBLIC_*, VITE_* and PUBLIC_* when they build, and the
+ * build context leaves every .env out. The frontend's Dockerfile.frontend and
+ * its Compose service leave a marker line where the composer lists those keys
+ * from the frontend's `.env.example`: an ARG each in the Dockerfile, and an
+ * entry each under the service's build args, which Compose takes from the
+ * environment or a .env beside docker-compose.yml. Without keys the markers go.
+ */
+export async function applyBuildArguments(staging: string, frontendDirectory: string | undefined): Promise<void> {
+  if (frontendDirectory === undefined) return;
+  const keys = (await environmentKeys(frontendDirectory)).filter((key) => PUBLIC_BUILD_KEY.test(key));
+  await rewrite(path.join(frontendDirectory, "Dockerfile.frontend"), (contents) =>
+    contents.replace(BUILD_ARGUMENT_MARKER, (_line, indent: string) => keys.length
+      ? `${indent}# Public settings the build inlines (from .env.example); docker-compose.yml passes them.\n${keys.map((key) => `${indent}ARG ${key}\n`).join("")}`
+      : ""));
+  await rewrite(path.join(staging, "docker-compose.yml"), (contents) =>
+    contents.replace(BUILD_ARGUMENT_MARKER, (_line, indent: string) =>
+      keys.length ? `${indent}args:\n${keys.map((key) => `${indent}  - ${key}\n`).join("")}` : ""));
 }
 
 async function environmentKeys(directory: string): Promise<string[]> {

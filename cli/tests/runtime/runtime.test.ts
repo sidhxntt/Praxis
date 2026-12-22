@@ -35,12 +35,10 @@ describe("runtime verification targets", () => {
   const templates = path.resolve("templates");
 
   it("cover every Flow module at least once", async () => {
-    // server.* and serverless.* are 2.0 modules the resolver does not select for a
-    // runtime target yet; server.express is verified by its own template test and
-    // serverless.* against the platform's local stack. They join the targets when
-    // the resolver switches over.
+    // serverless.* are verified against the platform's local stack, not by this harness,
+    // until the resolver wires them in.
     const flowModuleIds = (await readdir(templates)).filter((id) =>
-      !id.startsWith("ui.") && !id.startsWith("pro.") && !id.startsWith("server.") && !id.startsWith("serverless.")
+      !id.startsWith("ui.") && !id.startsWith("pro.") && !id.startsWith("serverless.")
     );
     const covered = new Set((ALL_TARGETS as Target[]).filter((target) => target.kind === "flow").flatMap((target) => flowModules(target.config)));
     expect(flowModuleIds.filter((id) => !covered.has(id))).toEqual([]);
@@ -54,11 +52,10 @@ describe("runtime verification targets", () => {
     }
   });
 
-  it("include a Compose run for Flow on each database and for each Pro stack", () => {
+  it("include a Compose run for an Express backend, a full-stack project and each Pro stack", () => {
     const compose = COMPOSE_TARGETS as Target[];
-    const databases = new Set(compose.map((target) => (target.config.backend as { database?: string } | undefined)?.database));
-    expect(databases).toContain("postgres");
-    expect(databases).toContain("mongo");
+    const shapes = new Set(compose.filter((target) => target.kind === "flow" && target.config.backend).map((target) => target.config.projectType));
+    expect(shapes).toEqual(new Set(["backend", "fullstack"]));
     for (const stack of ["go-gin", "python-django"]) {
       expect(compose.some((target) => target.tier === "core" && target.config.stack === stack)).toBe(true);
     }
@@ -92,7 +89,9 @@ describe("runtime verification targets", () => {
     expect(servicesFor({ projectType: "pro-backend", pro: { stack: "go-gin", resolvedCapabilities: all } }))
       .toEqual(["postgres", "redis", "elasticsearch", "kafka", "smtp", "s3"]);
     expect(servicesFor({ projectType: "pro-backend", pro: { stack: "go-gin", resolvedCapabilities: [] } })).toEqual(["postgres"]);
-    expect(servicesFor({ projectType: "backend", backend: { database: "mongo", cache: "memcached" } })).toEqual(["mongo", "memcached"]);
+    // Express always has PostgreSQL; a 1.x MongoDB and Memcached read as PostgreSQL and Redis (F2, F3).
+    expect(servicesFor({ projectType: "backend", backend: { database: "mongo", cache: "memcached" } })).toEqual(["postgres", "redis"]);
+    expect(servicesFor({ projectType: "backend", backend: { database: "none", cache: "none" } })).toEqual(["postgres"]);
     expect(servicesFor({ projectType: "frontend" })).toEqual([]);
   });
 

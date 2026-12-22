@@ -141,6 +141,7 @@
       ],
       "targets": [
         "src/platform/database.ts",
+        "src/generated/**",
         "@prisma/client"
       ]
     },
@@ -158,12 +159,14 @@
       "imports",
       "config",
       "platform",
-      "startup",
-      "shutdown"
+      "middleware",
+      "shutdown",
+      "startup"
     ],
-    "src/app.ts": [
-      "imports",
-      "middleware"
+    "src/config/index.ts": [
+      "config-shape",
+      "config",
+      "config-values"
     ],
     "src/http/router.ts": [
       "imports",
@@ -176,6 +179,9 @@
       "openapi-paths",
       "openapi-schemas",
       "openapi-components"
+    ],
+    "test/support/env.ts": [
+      "config"
     ]
   },
   "envAccess": [
@@ -193,7 +199,8 @@
       "test/**/*.ts"
     ],
     "exclude": [
-      "**/*.d.ts"
+      "**/*.d.ts",
+      "src/generated/**"
     ]
   },
   "features": [

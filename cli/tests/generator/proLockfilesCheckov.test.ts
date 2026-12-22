@@ -167,11 +167,12 @@ describe("Pro images install from a lockfile", () => {
 });
 
 describe("Checkov configuration in generated Pro projects", () => {
-  it("writes .checkov.yaml only for Pro projects", async () => {
+  it("writes .checkov.yaml from the Pro accepted findings only for Pro projects; Express ships its own", async () => {
     const express: PraxisConfig = { ...flowConfig(), installDependencies: false, initializeGit: false };
     expect(renderCheckovConfig(express)).toBeUndefined();
     const project = await generateProject(express, { cwd: await tempRoot() });
-    await expect(stat(path.join(project, ".checkov.yaml"))).rejects.toThrow();
+    // server.express's static .checkov.yaml, with its own accepted findings and reasons.
+    expect(await read(project, ".checkov.yaml")).toBe(await readFile(path.resolve(__dirname, "../../templates/server.express/files/common/.checkov.yaml"), "utf8"));
   });
 
   it.each([

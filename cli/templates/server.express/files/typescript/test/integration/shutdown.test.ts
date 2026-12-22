@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { request } from "node:http";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { REQUIRED_TEST_ENV } from "../support/env.js";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 let child: ChildProcess | undefined;
@@ -13,7 +14,7 @@ afterEach(() => {
 
 /** Starts src/server.ts as a real process on a free port and waits until it listens. */
 async function startServer(): Promise<{ port: number; process: ChildProcess; logs: () => Array<Record<string, unknown>> }> {
-  const env: NodeJS.ProcessEnv = { ...process.env, PORT: "0", NODE_ENV: "test", LOG_LEVEL: "info", SHUTDOWN_DRAIN_TIMEOUT_MS: "10000" };
+  const env: NodeJS.ProcessEnv = { ...REQUIRED_TEST_ENV, ...process.env, PORT: "0", NODE_ENV: "test", LOG_LEVEL: "info", SHUTDOWN_DRAIN_TIMEOUT_MS: "10000" };
   delete env.START_SERVER;
   delete env.HTTP_ADDRESS;
   child = spawn(process.execPath, ["--import", "tsx", "src/server.ts"], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });

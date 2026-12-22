@@ -11,11 +11,13 @@ import type { Database } from "../../src/platform/database.js";
 import type { IdempotencyStore } from "../../src/platform/idempotency.js";
 import type { Locks } from "../../src/platform/locks.js";
 import { createLogger, type Logger } from "../../src/platform/logger.js";
+import { REQUIRED_TEST_ENV } from "./env.js";
 import { createMemoryIdempotencyStore } from "./memory-idempotency-store.js";
 
 /** A valid configuration for tests; nothing is contacted at this address. */
 export function testConfig(overrides: Record<string, string> = {}): AppConfig {
   return loadConfig({
+    ...REQUIRED_TEST_ENV,
     NODE_ENV: "test",
     DATABASE_URL: "postgresql://app:app@127.0.0.1:1/app",
     LOG_LEVEL: "silent",

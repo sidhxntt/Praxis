@@ -1,10 +1,11 @@
 import { loadConfig, type AppConfig } from "../../src/config/index.js";
 import { createDatabase, type DatabaseAdapter } from "../../src/platform/database.js";
 import { createLogger } from "../../src/platform/logger.js";
+import { REQUIRED_TEST_ENV } from "../support/env.js";
 
 /** The configuration integration tests share: the real DATABASE_URL, quiet logs. */
 export function integrationConfig(overrides: Record<string, string> = {}): AppConfig {
-  return loadConfig({ NODE_ENV: "test", LOG_LEVEL: "silent", DATABASE_URL: process.env.DATABASE_URL, ...overrides });
+  return loadConfig({ ...REQUIRED_TEST_ENV, NODE_ENV: "test", LOG_LEVEL: "silent", DATABASE_URL: process.env.DATABASE_URL, ...overrides });
 }
 
 /** A started database adapter; stop it in afterAll. */

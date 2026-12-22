@@ -41,9 +41,9 @@ export async function main(): Promise<void> {
   lifecycle.register(createIdempotencyPurger(idempotencyStore, logger));
   const locks = createAdvisoryLocks(database.client);
   const readinessChecks: ReadinessCheck[] = [{ name: "database", check: () => database.check() }];
-  // Rate-limit counters stay in this process's memory unless a capability assigns a shared store here.
-  // eslint-disable-next-line prefer-const -- the redis-cache capability reassigns it at the platform anchor below
-  let rateLimitStore: RateLimitStoreFactory = memoryRateLimitStore;
+  // Rate-limit counters stay in this process's memory unless a capability sets a shared
+  // store here (the redis-cache capability sets rateLimit.store at the platform anchor).
+  const rateLimit: { store: RateLimitStoreFactory } = { store: memoryRateLimitStore };
   // @praxis:platform
 
   const middleware: RequestHandler[] = [];
@@ -55,7 +55,7 @@ export async function main(): Promise<void> {
     logger,
     health: { state, checks: readinessChecks },
     idempotency: idempotencyStore,
-    rateLimitStore,
+    rateLimitStore: rateLimit.store,
     middleware,
     api: { config, db: database.client, locks, logger },
   });

@@ -1,4 +1,4 @@
-import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { PraxisConfig, validateConfig } from "../../src/config/schema";
@@ -93,6 +93,10 @@ export async function oldProject(kind: "express-postgres" | "django"): Promise<s
   } else {
     await copyFile(path.join(OLD, "express-postgres.prisma.config.ts"), path.join(project, "prisma.config.ts"));
     await copyFile(path.join(OLD, "express-postgres.schema.prisma"), path.join(project, "prisma/schema.prisma"));
+    // The 1.x Express layout: helpers in src/lib, no src/platform (Praxis 2.0 does not restructure it).
+    await rm(path.join(project, "src/platform"), { recursive: true });
+    await mkdir(path.join(project, "src/lib"), { recursive: true });
+    await writeFile(path.join(project, "src/lib/env.ts"), "export function readPort(value: string | undefined): number {\n  return Number(value || 4000);\n}\n");
     // 1.4.4 had no postinstall script.
     const packagePath = path.join(project, "package.json");
     const packageJson = JSON.parse(await readFile(packagePath, "utf8"));

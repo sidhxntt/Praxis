@@ -32,7 +32,8 @@ describe("buildArchitectureRecord", () => {
       database: "prisma/schema.prisma",
       migrations: "prisma/migrations",
     });
-    expect(record.anchors["src/server.ts"]).toEqual(["imports", "config", "platform", "startup", "shutdown"]);
+    expect(record.anchors["src/server.ts"]).toEqual(["imports", "config", "platform", "middleware", "shutdown", "startup"]);
+    expect(record.anchors["src/config/index.ts"]).toEqual(["config-shape", "config", "config-values"]);
     expect(record.anchors["src/http/router.ts"]).toContain("routes");
     expect(record.features).toEqual(["orders", "users"]);
     expect(record.capabilities).toEqual(["redis-cache", "background-jobs", "sentry"]);

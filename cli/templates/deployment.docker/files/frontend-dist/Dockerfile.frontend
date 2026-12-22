@@ -18,6 +18,7 @@ RUN test -f {{lockfile}} || { echo "{{lockfile}} is missing: run \"{{packageMana
 # stays out of the image.
 RUN {{installCache}} {{installFrozen}}
 COPY . .
+# @praxis:build-args
 RUN {{packageManager}} run build
 
 FROM nginx:1.27-alpine

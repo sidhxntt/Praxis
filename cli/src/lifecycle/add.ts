@@ -155,9 +155,9 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
 
   const templatesRoot = options.templatesRoot ?? defaultTemplatesRoot();
   const recordVersion = project.writtenBy ?? running;
-  const before = await composeFoundation(project.config, { templatesRoot, recordVersion });
+  const before = await composeFoundation(project.config, { templatesRoot, recordVersion, projectRoot: project.root });
   try {
-    const after = await composeFoundation(next, { templatesRoot, recordVersion });
+    const after = await composeFoundation(next, { templatesRoot, recordVersion, projectRoot: project.root });
     try {
       const oldPlan = await planProject(project.config, before.modules, { templatesRoot });
       const newPlan = await planProject(next, after.modules, { templatesRoot });

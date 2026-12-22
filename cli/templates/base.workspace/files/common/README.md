@@ -23,4 +23,13 @@ If the frontend has a `frontend/.env.example`, copy it to `frontend/.env` and co
 - The backend only accepts browser requests from the origins in `CORS_ORIGIN` in `backend/.env`. It is set to the frontend dev server; add your production frontend URL there when you deploy.
 - The frontend's `lib/api` module (`src/lib/api` or `src/app/api.ts` in some frameworks) holds a typed `apiFetch` helper and an example `getHealth()` call. Next.js projects also include an `/status` page that calls it.
 
+## Commands from the repository root
+
+| Command | What it does |
+| --- | --- |
+| `{{packageManager}} run dev` | Starts the backend and the frontend side by side |
+| `{{packageManager}} run lint` / `test` / `build` | Runs the step in the frontend, then the backend |
+| `{{packageManager}} run verify` | `praxiflow verify` at the version that wrote this project: static checks, tests and the runtime checks |
+| `{{packageManager}} run api:client` | Regenerates the frontend's typed API client from `backend/openapi/openapi.yaml` into `frontend/{{apiClientDirectory}}` |
+
 See `frontend/README.md` and `backend/README.md` for component-specific setup.

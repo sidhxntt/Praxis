@@ -104,16 +104,16 @@ describe("resolveModuleIds", () => {
 });
 
 describe("resolveModules (the template folders composed today)", () => {
-  it("serves the Express quick defaults with the 1.x templates, in the 1.x composition order", () => {
-    // The 1.x backend templates patch files the frontend module writes, so the
-    // frontend is composed first while they serve 2.0; the record keeps the 2.0 order.
+  it("serves the Express quick defaults with server.express and foundation.core, the frontend first", () => {
+    // The stack and auth.clerk wire the frontend they serve, so the frontend is
+    // composed right after the workspace; the record keeps the 2.0 order.
     expect(resolveModules(quickConfig("acme"))).toEqual([
       "base.workspace",
       "frontend.next",
       "styling.tailwind-shadcn",
-      "backend.express",
-      "database.postgres",
+      "server.express",
       "auth.self-hosted",
+      "foundation.core",
     ]);
   });
 

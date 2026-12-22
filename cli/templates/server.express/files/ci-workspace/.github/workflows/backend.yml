@@ -96,7 +96,7 @@ jobs:
       - name: Type check
         run: {{packageManager}} run typecheck
       - name: Architecture check (dependency-cruiser)
-        run: {{packageManager}} run arch
+        run: {{packageManager}} run lint:architecture
       - name: Unit, health and contract tests
         run: {{packageManager}} run test
       - name: Apply migrations

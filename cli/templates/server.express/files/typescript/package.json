@@ -9,7 +9,6 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
-    "arch": "depcruise src --config .dependency-cruiser.cjs --output-type err-long",
     "migrate": "prisma migrate deploy",
     "db:migrate": "prisma migrate dev",
     "db:generate": "prisma generate",

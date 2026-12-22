@@ -19,7 +19,7 @@ describe("explain", () => {
     expect(result.rules).toEqual(expect.arrayContaining([
       "Only orders's index.ts may be imported by other features; this file is internal to orders.",
       "repository.ts is the last step of routes.ts -> service.ts -> repository.ts: it imports no other step.",
-      "Data access (src/platform/database.ts, @prisma/client) belongs here.",
+      "Data access (src/platform/database.ts, src/generated/**, @prisma/client) belongs here.",
       "Do not read the environment here; only src/config/**, src/server.ts may. Receive config instead.",
     ]));
     expect(result.docs).toEqual(["src/modules/README.md", "ARCHITECTURE.md#layer-modules", "AGENTS.md"]);
@@ -35,7 +35,7 @@ describe("explain", () => {
   it("explains the flow position of a route file", () => {
     const result = explain(express, "src/modules/orders/routes.ts");
     expect(result.rules).toContain("routes.ts may import service.ts of its own feature, not repository.ts.");
-    expect(result.rules).toContain("No data access here: src/platform/database.ts, @prisma/client only in repository.ts.");
+    expect(result.rules).toContain("No data access here: src/platform/database.ts, src/generated/**, @prisma/client only in repository.ts.");
   });
 
   it("explains a layer file with anchors", () => {
@@ -44,7 +44,7 @@ describe("explain", () => {
     expect(result.mayImport).toEqual(["*"]);
     expect(result.importedBy).toEqual(["root", "tests"]);
     expect(result.rules).toContain("This file may read the environment; validate every value and fail with the key name.");
-    expect(result.rules).toContain("Keep its anchors: @praxis:imports, @praxis:config, @praxis:platform, @praxis:startup, @praxis:shutdown.");
+    expect(result.rules).toContain("Keep its anchors: @praxis:imports, @praxis:config, @praxis:platform, @praxis:middleware, @praxis:shutdown, @praxis:startup.");
     expect(result.generator).toBeNull();
   });
 

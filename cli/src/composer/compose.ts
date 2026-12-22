@@ -12,7 +12,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
-import { toConfigRecord } from "../config/record";
+import { praxisVersion, toConfigRecord } from "../config/record";
 import { PackageManager, PraxisConfig } from "../config/schema";
 import {
   EnvironmentContribution,
@@ -28,7 +28,7 @@ import {
   TemplateManifest,
   validateSelector,
 } from "./manifest";
-import { applyDeploymentVariables } from "./deploymentVariables";
+import { applyBuildArguments, applyDeploymentVariables } from "./deploymentVariables";
 import {
   backendScriptRunner,
   dependabotEcosystem,
@@ -69,6 +69,10 @@ export async function composeProject(
   options: ComposeOptions,
 ): Promise<void> {
   await assertDestinationAvailable(options.destination);
+  // {{praxisVersion}} in templates is the version the record names: the running
+  // CLI for a new project, the version that wrote it for doctor, diff and add.
+  const recorded = options.record?.praxisVersion;
+  if (typeof recorded === "string") config = { ...config, praxisVersion: recorded };
   await mkdir(path.dirname(options.destination), { recursive: true });
   const staging = await mkdtemp(
     path.join(path.dirname(options.destination), `.${path.basename(options.destination)}.praxis-`),
@@ -99,6 +103,7 @@ export async function composeProject(
     await applyPackages(staging, config, packages);
     await applyEnvironment(staging, config, manifests.flatMap((item) => item.env ?? []));
     await applyDeploymentVariables(staging, outputDirectory(staging, "backend", config));
+    await applyBuildArguments(staging, outputDirectory(staging, "frontend", config));
     await ensureProjectReadmes(staging, config);
     await applyInstallPolicy(staging, config, packages);
     await ensureFrontendDesign(staging, config);
@@ -466,6 +471,12 @@ function replaceTokens(contents: string, config: PraxisConfig): string {
     : [];
   const tokens: Record<string, string> = {
     projectName: config.name,
+    // The exact praxiflow release generated CI and the record's commands run
+    // (npx praxiflow@<version> doctor | verify): the version that wrote the
+    // project when the configuration records one, otherwise the running CLI.
+    praxisVersion: config.praxisVersion ?? praxisVersion(),
+    // Where `praxiflow client` writes a full-stack frontend's typed API client.
+    apiClientDirectory: config.projectType !== "pro-backend" && config.frontend?.framework === "next" ? "lib/api-client" : "src/api",
     packageManager:
       config.projectType === "pro-backend"
         ? config.pro.stack === "python-django" ? "pdm" : "go"

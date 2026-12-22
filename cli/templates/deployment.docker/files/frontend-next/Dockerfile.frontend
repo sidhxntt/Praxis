@@ -22,6 +22,7 @@ FROM manifests AS build
 RUN {{installCache}} {{installFrozen}}
 COPY . .
 # public/ is optional in Next.js; create it so the runtime stage can always copy it.
+# @praxis:build-args
 RUN mkdir -p public && {{packageManager}} run build
 
 FROM manifests AS runtime

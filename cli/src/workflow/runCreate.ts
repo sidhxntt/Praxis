@@ -747,19 +747,17 @@ export function flowSteps(
   if (config.projectType === "frontend") copyEnv(".");
   if (config.backend) {
     copyEnv(backendDir);
+    const envFile = backendDir === "." ? ".env" : "backend/.env";
+    // The Compose PostgreSQL started below; .env.example's URL is a placeholder on purpose.
+    steps.push(`# in ${envFile}, set DATABASE_URL=postgresql://app:app@localhost:5432/app`);
     if (config.backend.auth === "self-hosted") {
-      steps.push(`# set JWT_SECRET in ${backendDir === "." ? "" : "backend/"}.env (32+ random characters)`);
+      steps.push(`# in ${envFile}, set JWT_SIGNING_KEY to 32+ random characters`);
     }
   }
   if (!config.installDependencies) steps.push(`${pm} install`);
-  const database = config.backend?.database;
-  if (database && database !== "none") {
-    const script = database === "postgres" ? "db:migrate" : "db:push";
-    steps.push(
-      backendDir === "."
-        ? `${pm} run ${script}`
-        : `cd backend && ${pm} run ${script} && cd ..`,
-    );
+  if (config.backend) {
+    // Applies the committed migrations (prisma migrate deploy); the API never migrates at start.
+    steps.push(backendDir === "." ? `${pm} run migrate` : `cd backend && ${pm} run migrate && cd ..`);
   }
   // In a fullstack workspace the root `dev` script starts the backend and the frontend together.
   steps.push(`${pm} run dev`);

@@ -220,21 +220,21 @@ describe("praxiflow mcp", () => {
     expect(preview.isError).toBe(false);
     expect(preview.data).toMatchObject({ ok: true, status: "dry-run", module: "cache.redis", addedModules: ["cache.redis"] });
     expect(preview.data.changes.map((change: { path: string }) => change.path)).toEqual(
-      expect.arrayContaining(["AGENTS.md", "praxis.config.json", "src/lib/cache.ts"]),
+      expect.arrayContaining(["AGENTS.md", "praxis.config.json", "src/platform/cache.ts"]),
     );
-    expect(existsSync(path.join(project, "src/lib/cache.ts"))).toBe(false);
+    expect(existsSync(path.join(project, "src/platform/cache.ts"))).toBe(false);
     expect(readFileSync(path.join(project, "AGENTS.md"), "utf8")).toBe(agentsBefore);
 
     const added = await client.call("add_module", { project: "orders-api", module: "redis" });
     expect(added.isError).toBe(false);
-    expect(added.data).toMatchObject({ ok: true, status: "added", module: "cache.redis", environment: [{ file: ".env.example", keys: ["CACHE_URL"] }] });
+    expect(added.data).toMatchObject({ ok: true, status: "added", module: "cache.redis", environment: [{ file: ".env.example", keys: ["REDIS_CONNECT_TIMEOUT_MS", "REDIS_URL"] }] });
     expect(added.data.nextSteps).toEqual(expect.arrayContaining(["Install the new dependencies: npm install"]));
-    expect(existsSync(path.join(project, "src/lib/cache.ts"))).toBe(true);
+    expect(existsSync(path.join(project, "src/platform/cache.ts"))).toBe(true);
     const record = JSON.parse(readFileSync(path.join(project, "praxis.config.json"), "utf8"));
     expect(record.backend.capabilities.requested).toEqual(["redis-cache"]);
-    const agents = readFileSync(path.join(project, "AGENTS.md"), "utf8");
-    expect(agents).toContain("Redis cache");
-    expect(agents.slice(agents.indexOf("### Modules you can add"))).not.toContain("`cache.redis`");
+    // The agent files are written from the architecture record, which now lists the capability.
+    expect(readFileSync(path.join(project, "AGENTS.md"), "utf8")).toContain("`redis-cache`");
+    expect(JSON.parse(readFileSync(path.join(project, "praxis.architecture.json"), "utf8")).capabilities).toEqual(["redis-cache"]);
 
     const doctor = await client.call("doctor", { project: "orders-api" });
     expect(doctor.data).toMatchObject({ ok: true, findings: [] });
@@ -245,15 +245,15 @@ describe("praxiflow mcp", () => {
 
   it("doctor finds drift, and diff shows it", async () => {
     const project = path.join(workspace, "orders-api");
-    rmSync(path.join(project, "src/lib/cache.ts"));
+    rmSync(path.join(project, "src/platform/cache.ts"));
     const doctor = await client.call("doctor", { project: "orders-api" });
     expect(doctor.isError).toBe(false);
     expect(doctor.data.ok).toBe(false);
     expect(doctor.data.findings).toEqual(expect.arrayContaining([
-      expect.objectContaining({ severity: "error", code: "module-missing", module: "cache.redis" }),
+      expect.objectContaining({ severity: "error", code: "file-missing", module: "cache.redis", file: "src/platform/cache.ts" }),
     ]));
     const diff = await client.call("diff", { project: "orders-api", stat: true });
-    expect(diff.data).toMatchObject({ changed: true, entries: [expect.objectContaining({ path: "src/lib/cache.ts", status: "deleted" })] });
+    expect(diff.data).toMatchObject({ changed: true, entries: [expect.objectContaining({ path: "src/platform/cache.ts", status: "deleted" })] });
     expect(diff.data.entries[0].patch).toBeUndefined();
   });
 
@@ -266,8 +266,9 @@ describe("praxiflow mcp", () => {
     expect(replace.data).toMatchObject({ ok: false, error: { code: "usage" } });
     const missing = await client.call("diff", { project: "no-such-project" });
     expect(missing.data).toMatchObject({ ok: false, error: { code: "project_not_found" } });
-    const conflict = path.join(workspace, "orders-api", "src/server.ts");
-    writeFileSync(conflict, readFileSync(conflict, "utf8").replace(/^.*@praxis:startup.*$/m, ""));
+    // JWT auth mounts its module at the router's routes anchor.
+    const conflict = path.join(workspace, "orders-api", "src/http/router.ts");
+    writeFileSync(conflict, readFileSync(conflict, "utf8").replace(/^.*@praxis:routes.*$/m, ""));
     const refused = await client.call("add_module", { project: "orders-api", module: "auth.self-hosted" });
     expect(refused.isError).toBe(true);
     expect(refused.data).toMatchObject({ ok: false, error: { code: "add_conflict", module: "auth.self-hosted" } });

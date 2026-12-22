@@ -126,12 +126,12 @@ describe("next steps", () => {
     // Every --json step is there, in the same order.
     const json = flowSteps(config as never, destination, everything);
     expect(steps.filter((step) => json.includes(step))).toEqual(json);
-    const docker = steps.indexOf("docker run -d --name shop-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=app -p 5432:5432 postgres:17");
-    const redis = steps.indexOf("docker run -d --name shop-redis -p 6379:6379 redis:7-alpine");
-    const migrate = steps.findIndex((step) => step.includes("db:migrate"));
-    expect(docker).toBeGreaterThan(0);
-    expect(redis).toBeGreaterThan(docker);
-    expect(migrate).toBeGreaterThan(redis);
+    // PostgreSQL and Redis from the project's docker-compose.yml, before the migrations need them.
+    const services = steps.indexOf("docker compose up -d --wait postgres redis");
+    const migrate = steps.findIndex((step) => step.includes("run migrate"));
+    expect(services).toBeGreaterThan(0);
+    expect(migrate).toBeGreaterThan(services);
+    expect(steps.some((step) => step.includes("db:migrate"))).toBe(false);
     expect(steps.at(-1)).toBe("npm run dev");
   });
 

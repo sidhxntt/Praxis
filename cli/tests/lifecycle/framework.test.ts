@@ -203,7 +203,10 @@ describe("files each frontend framework rewrites, declared by its module", () =>
 
   it("resolves them below the frontend folder of a full-stack project", async () => {
     const rewrites = await loadFrameworkRewrites(frameworkConfig("astro", "typescript", true), templatesRoot);
-    expect(rewrites.files.map((file) => file.path)).toEqual(["frontend/**/.astro/"]);
+    // The Express backend's generated Prisma client is owned too, below backend/.
+    expect(rewrites.files.map((file) => file.path)[0]).toBe("frontend/**/.astro/");
+    expect(rewrites.owns("backend/src/generated/prisma/client.ts")).toBe(true);
+    expect(rewrites.owns("frontend/src/generated/prisma/client.ts")).toBe(false);
     expect(rewrites.owns("frontend/.astro/types.d.ts")).toBe(true);
     expect(rewrites.owns(".astro/types.d.ts")).toBe(false);
     expect(rewrites.owns("frontend/src/pages/index.astro")).toBe(false);

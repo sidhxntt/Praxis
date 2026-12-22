@@ -18,7 +18,8 @@ import { PraxisConfigV4 } from "./v4";
  *      ships and is tested, but is wired in by a later slice.
  *      It does not apply to IDs that keep a 1.x folder name (database.postgres,
  *      auth.clerk, frontend.next, ...): that folder is the 1.x template, and the
- *      table says on which backends it serves.
+ *      table says on which backends it serves. Nor does it apply on a backend
+ *      where PENDING names the module itself (foundation.core on Django).
  *   2. Otherwise TRANSITION names the folders that serve the ID on that backend.
  *      An empty list means another module's template already covers it.
  *   3. Otherwise PENDING says the module is not available yet: generation stops
@@ -47,11 +48,10 @@ const PRO_STACKS = (folders: readonly string[]): Row => ({ django: folders, gin:
 /** New module ID -> the 1.x template folders that serve it, per backend ("*" for every backend). */
 export const TRANSITION: Readonly<Record<string, Row>> = {
   "workspace.fullstack": { express: ["base.workspace"] },
-  "server.express": { express: ["backend.express"] },
   "server.django": { django: ["pro.core", "pro.django"] },
   "server.gin": { gin: ["pro.core", "pro.gin"] },
-  // PostgreSQL is part of the Django and Gin templates themselves.
-  "database.postgres": { express: ["database.postgres"], django: [], gin: [] },
+  // PostgreSQL (Prisma on Express) is part of the server stack templates themselves.
+  "database.postgres": { express: [], django: [], gin: [] },
   "auth.jwt": { express: ["auth.self-hosted"], ...PRO_STACKS(["pro.capability.jwt-auth"]) },
   "auth.clerk": { express: ["auth.clerk"] },
   "auth.supabase": { express: ["auth.supabase"] },
@@ -64,7 +64,8 @@ export const TRANSITION: Readonly<Record<string, Row>> = {
         !["jwt-auth", "social-auth", "fine-grained-auth", "redis-cache", "kubernetes", "terraform"].includes(capability),
     ).map((capability) => [`capability.${capability}`, PRO_STACKS([`pro.capability.${capability}`])]),
   ),
-  // Express has no Compose module of its own yet; deployment.docker writes its Compose file.
+  // server.express writes its own Compose file (the API, PostgreSQL, the migrate job and
+  // the services capabilities add) until the language-neutral infra templates (spec 7.4).
   "infra.compose": { express: [], ...PRO_STACKS(["pro.compose"]) },
   "infra.kubernetes": PRO_STACKS(["pro.kubernetes"]),
   "infra.terraform.shared": PRO_STACKS(["pro.terraform.shared"]),
@@ -103,8 +104,9 @@ export const PENDING: readonly PendingEntry[] = [
   },
   {
     module: "foundation.core",
+    on: ["none", "django", "gin"],
     skip: true,
-    reason: "the architecture record and regenerated agent files arrive with the foundation templates; until then the agent files are written as in 1.x",
+    reason: "the architecture record and the agent files written from it cover Express in this build; Django and Gin get them with the restructured stacks (phase 3), and frontend-only projects keep the agent files written as in 1.x",
   },
   {
     module: "workspace.fullstack",
@@ -204,15 +206,22 @@ export type Resolution =
   | { kind: "folders"; folders: readonly string[]; via: "own" | "transition" }
   | { kind: "skip"; reason: string };
 
-/** How one module is composed on one backend; throws NotAvailableYetError for pending modules. */
+/**
+ * How one module is composed on one backend; throws NotAvailableYetError for
+ * pending modules. A PENDING entry that names the module itself (not a family
+ * such as capability.*) on this backend wins over the module's own folder:
+ * foundation.core ships a folder for Express while Django, Gin and
+ * frontend-only projects keep the 1.x agent files.
+ */
 export function resolveTemplate(id: string, backend: BackendKind, templatesRoot: string): Resolution {
-  if (!isLegacyFolderName(id) && ownTemplateIsLive(path.join(templatesRoot, id, "manifest.json"))) {
+  const pending = pendingEntry(id, backend);
+  const named = pending !== undefined && pending.module === id;
+  if (!named && !isLegacyFolderName(id) && ownTemplateIsLive(path.join(templatesRoot, id, "manifest.json"))) {
     return { kind: "folders", folders: [id], via: "own" };
   }
   const row = TRANSITION[id] ?? sameNameRow(id);
   const folders = row?.[backend] ?? row?.["*"];
-  if (folders) return { kind: "folders", folders, via: "transition" };
-  const pending = pendingEntry(id, backend);
+  if (folders && !named) return { kind: "folders", folders, via: "transition" };
   if (pending?.skip) return { kind: "skip", reason: pending.reason };
   if (pending) throw new NotAvailableYetError(id, backend, pending.reason);
   throw new Error(`Praxis has no template for module ${id} on ${backend}; this is a bug in config/transition.ts`);
@@ -221,19 +230,15 @@ export function resolveTemplate(id: string, backend: BackendKind, templatesRoot:
 const FRONTEND_FAMILY = /^(frontend|styling|ui)\./;
 
 /**
- * The 1.x templates were written for the 1.x composition order, in which the
- * frontend modules come right after the workspace and before the backend
- * (backend.express, auth.clerk and auth.supabase patch frontend files the
- * frontend module writes). While the server stack is served by a 1.x
- * template, its project is composed in that order; the module IDs recorded
- * in praxis.config.json keep the 2.0 order.
+ * The order the composer applies modules in. The frontend modules come right
+ * after the workspace and before the backend, as in 1.x: the server stack,
+ * auth.clerk and auth.supabase wire the frontend they serve (its API client,
+ * auth provider and pages) by writing and patching files the frontend module
+ * writes. The module IDs recorded in praxis.config.json keep the 2.0 order.
  */
-export function compositionOrder(modules: readonly string[], backend: BackendKind, templatesRoot: string): string[] {
-  const stack = modules.find((id) => id.startsWith("server."));
-  if (!stack) return [...modules];
-  const resolution = resolveTemplate(stack, backend, templatesRoot);
-  if (resolution.kind !== "folders" || resolution.via !== "transition") return [...modules];
+export function compositionOrder(modules: readonly string[]): string[] {
   const frontend = modules.filter((id) => FRONTEND_FAMILY.test(id));
+  if (frontend.length === 0) return [...modules];
   const rest = modules.filter((id) => !FRONTEND_FAMILY.test(id));
   const workspace = rest[0] === "workspace.fullstack" ? 1 : 0;
   return [...rest.slice(0, workspace), ...frontend, ...rest.slice(workspace)];
@@ -250,7 +255,7 @@ export function templateFolders(
   const stack = modules.find((id) => id.startsWith("server.") || id.startsWith("serverless."));
   if (stack) resolveTemplate(stack, backend, templatesRoot);
   const folders: string[] = [];
-  for (const id of compositionOrder(modules, backend, templatesRoot)) {
+  for (const id of compositionOrder(modules)) {
     const resolution = resolveTemplate(id, backend, templatesRoot);
     if (resolution.kind === "skip") continue;
     for (const folder of resolution.folders) if (!folders.includes(folder)) folders.push(folder);

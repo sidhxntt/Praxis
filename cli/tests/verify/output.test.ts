@@ -54,12 +54,16 @@ function stripTimings(text: string): string {
     .replace(new RegExp(praxisVersion().replace(/\./g, "\\."), "g"), "<version>");
 }
 
+// The commands come from the project's praxis.architecture.json. The fake matches by
+// prefix, so the scripts whose names extend another's are listed first and pass.
 const failingRunner = () => fakeRunner({
+  "npm run lint:architecture": { code: 0, output: "" },
+  "npm run test:integration": { code: 0, output: "" },
   "npm run lint": {
     code: 1,
     output: `\n${"PROJECT"}/src/server.ts\n  92:7  error  'unusedThing' is assigned a value but never used  @typescript-eslint/no-unused-vars\n\n✖ 1 problem (1 error, 0 warnings)\n`,
   },
-  "npx tsc --noEmit": { code: 2, output: "src/server.ts(92,7): error TS2322: Type 'string' is not assignable to type 'number'.\n" },
+  "npm run typecheck": { code: 2, output: "src/server.ts(92,7): error TS2322: Type 'string' is not assignable to type 'number'.\n" },
   "npm run test": { code: 1, output: " FAIL  test/health.test.ts > GET /health > responds 200\nAssertionError: expected 500 to be 200\n" },
 });
 

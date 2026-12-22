@@ -59,6 +59,8 @@ export interface AppConfig {
   idempotency: { ttlSeconds: number; lockSeconds: number };
   health: { checkTimeoutMs: number };
   shutdown: { drainTimeoutMs: number; taskTimeoutMs: number };
+  // Settings capabilities add (auth, redis, ...), each under its own key.
+  // @praxis:config-shape
 }
 
 export class ConfigError extends Error {
@@ -93,9 +95,10 @@ const postgresUrl = z.string({ error: (issue) => (issue.input === undefined ? "i
 );
 
 /**
- * Every variable the API reads. Capabilities add theirs at the anchor; a
- * variable named *_SECRET, *_SECRET_KEY, *_SIGNING_KEY or *_PRIVATE_KEY gets
- * the production secret checks automatically.
+ * Every variable the API reads. Capabilities add theirs at the config anchor,
+ * the matching field of AppConfig at config-shape and its value at
+ * config-values; a variable named *_SECRET, *_SECRET_KEY, *_SIGNING_KEY or
+ * *_PRIVATE_KEY gets the production secret checks automatically.
  */
 export const environmentSchema = z.object({
   NODE_ENV: withDefault(z.enum(NODE_ENVIRONMENTS), "development"),
@@ -180,6 +183,7 @@ export function loadConfig(source: EnvironmentSource): AppConfig {
     },
     health: { checkTimeoutMs: env.HEALTH_CHECK_TIMEOUT_MS },
     shutdown: { drainTimeoutMs: env.SHUTDOWN_DRAIN_TIMEOUT_MS, taskTimeoutMs: env.SHUTDOWN_TASK_TIMEOUT_MS },
+    // @praxis:config-values
   };
   if (config.http.headersTimeoutMs > config.http.requestTimeoutMs) {
     throw new ConfigError("HTTP_HEADERS_TIMEOUT_MS", `(${config.http.headersTimeoutMs}) must not exceed HTTP_REQUEST_TIMEOUT_MS (${config.http.requestTimeoutMs})`);
