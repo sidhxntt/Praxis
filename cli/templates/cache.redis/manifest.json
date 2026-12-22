@@ -74,7 +74,7 @@
       "projectType": "backend",
       "file": ".github/workflows/ci.yml",
       "find": "    services:\n      postgres:\n",
-      "replace": "    services:\n      redis:\n        image: redis:8.8-alpine\n        ports:\n          - \"6379:6379\"\n        options: >-\n          --health-cmd \"redis-cli ping\"\n          --health-interval 5s\n          --health-timeout 3s\n          --health-retries 10\n      postgres:\n",
+      "replace": "    services:\n      redis:\n        image: redis:8.8.6-alpine\n        ports:\n          - \"6379:6379\"\n        options: >-\n          --health-cmd \"redis-cli ping\"\n          --health-interval 5s\n          --health-timeout 3s\n          --health-retries 10\n      postgres:\n",
       "stack": "express"
     },
     {
@@ -90,7 +90,7 @@
       "projectType": "fullstack",
       "file": ".github/workflows/backend.yml",
       "find": "    services:\n      postgres:\n",
-      "replace": "    services:\n      redis:\n        image: redis:8.8-alpine\n        ports:\n          - \"6379:6379\"\n        options: >-\n          --health-cmd \"redis-cli ping\"\n          --health-interval 5s\n          --health-timeout 3s\n          --health-retries 10\n      postgres:\n",
+      "replace": "    services:\n      redis:\n        image: redis:8.8.6-alpine\n        ports:\n          - \"6379:6379\"\n        options: >-\n          --health-cmd \"redis-cli ping\"\n          --health-interval 5s\n          --health-timeout 3s\n          --health-retries 10\n      postgres:\n",
       "stack": "express"
     },
     {

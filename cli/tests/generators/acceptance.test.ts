@@ -38,7 +38,7 @@ describe.skipIf(!enabled)("Express generators, end to end (PRAXIS_GENERATORS_E2E
   beforeAll(() => {
     cli = buildCli();
     workspace = mkdtempSync(path.join(os.tmpdir(), "praxis-generators-e2e-"));
-    execFileSync("docker", ["run", "-d", "--rm", "--name", container, "-p", `127.0.0.1:${port}:5432`, "-e", "POSTGRES_USER=app", "-e", "POSTGRES_PASSWORD=app", "-e", "POSTGRES_DB=app", "postgres:17-alpine"]);
+    execFileSync("docker", ["run", "-d", "--rm", "--name", container, "-p", `127.0.0.1:${port}:5432`, "-e", "POSTGRES_USER=app", "-e", "POSTGRES_PASSWORD=app", "-e", "POSTGRES_DB=app", "postgres:17.12-alpine"]);
     const created = run(process.execPath, [cli.entry, "api", "--type", "backend", "--stack", "express", "--auth", "none", "--no-git", "--no-install"], workspace);
     expect(created.status, created.output).toBe(0);
     project = path.join(workspace, "api");

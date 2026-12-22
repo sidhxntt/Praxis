@@ -6,7 +6,7 @@ import { integrationConfig } from "./support.js";
 
 // Like DATABASE_URL, a missing Redis fails the run instead of skipping it.
 if (!process.env.REDIS_URL) {
-  throw new Error("The background-jobs integration tests need REDIS_URL, for example: docker run -d -p 6379:6379 redis:8.8-alpine");
+  throw new Error("The background-jobs integration tests need REDIS_URL, for example: docker run -d -p 6379:6379 redis:8.8.6-alpine");
 }
 
 const logger = createLogger({ level: "silent", service: "test" });

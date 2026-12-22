@@ -298,7 +298,7 @@
       "scope": "root",
       "file": "docker-compose.yml",
       "find": "  # @praxis:services",
-      "replace": "  redis:\n    image: redis:8.8-alpine\n    command: [\"redis-server\", \"--appendonly\", \"yes\"]\n    ports:\n      - \"127.0.0.1:${REDIS_PORT:-6379}:6379\"\n    volumes:\n      - redis-data:/data\n    healthcheck:\n      test: [\"CMD\", \"redis-cli\", \"ping\"]\n      interval: 5s\n      timeout: 3s\n      retries: 10\n    restart: unless-stopped\n  # @praxis:services",
+      "replace": "  redis:\n    image: redis:8.8.6-alpine\n    command: [\"redis-server\", \"--appendonly\", \"yes\"]\n    ports:\n      - \"127.0.0.1:${REDIS_PORT:-6379}:6379\"\n    volumes:\n      - redis-data:/data\n    healthcheck:\n      test: [\"CMD\", \"redis-cli\", \"ping\"]\n      interval: 5s\n      timeout: 3s\n      retries: 10\n    restart: unless-stopped\n  # @praxis:services",
       "capability": "redis-cache"
     },
     {

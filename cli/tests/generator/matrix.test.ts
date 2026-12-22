@@ -171,7 +171,7 @@ describe("bundled template matrix", () => {
     expect(await readFile(path.join(output, "src/config/index.ts"), "utf8")).toContain("redis: { url: env.REDIS_URL");
     // CI starts the Redis the cache's integration tests and the shutdown test use.
     const ci = await readFile(path.join(output, ".github/workflows/ci.yml"), "utf8");
-    expect(ci).toContain("      redis:\n        image: redis:8.8-alpine\n");
+    expect(ci).toContain("      redis:\n        image: redis:8.8.6-alpine\n");
     expect(ci).toContain("      REDIS_URL: redis://localhost:6379/0\n");
   });
 
@@ -216,7 +216,7 @@ describe("bundled template matrix", () => {
       deployment: ["docker"],
     });
     const compose = await readFile(path.join(output, "docker-compose.yml"), "utf8");
-    expect(compose).toContain("  redis:\n    image: redis:8.8-alpine\n");
+    expect(compose).toContain("  redis:\n    image: redis:8.8.6-alpine\n");
     expect(compose).toContain("REDIS_URL: redis://redis:6379/0");
     expect(compose).toMatch(/ {2}api:[\s\S]*depends_on:[\s\S]*\n {6}redis:\n {8}condition: service_healthy/);
     if (projectType === "fullstack") {

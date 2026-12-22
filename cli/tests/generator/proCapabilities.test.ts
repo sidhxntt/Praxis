@@ -124,7 +124,7 @@ describe("Pro capability parity", () => {
     async (stack) => {
       const destination = await generate(stack, ["realtime"]);
       expect(await readFile(path.join(destination, "docker-compose.yml"), "utf8"))
-        .toContain("redis:8.8-alpine");
+        .toContain("redis:8.8.6-alpine");
       const project = await readFile(path.join(destination, "pyproject.toml"), "utf8");
       expect(project).toContain("channels==4.3.2");
       expect(project).toContain("channels-redis==4.3.0");
@@ -259,7 +259,7 @@ describe("Pro capability parity", () => {
     async (stack) => {
       const destination = await generate(stack, ["redis-cache"]);
       const compose = await readFile(path.join(destination, "docker-compose.yml"), "utf8");
-      expect(compose).toContain("redis:8.8-alpine");
+      expect(compose).toContain("redis:8.8.6-alpine");
       expect(compose).toContain('["CMD", "redis-cli", "ping"]');
       expect(compose).toContain("condition: service_healthy");
       expect(await readFile(path.join(destination, ".env.example"), "utf8"))
@@ -279,7 +279,7 @@ describe("Pro capability parity", () => {
     async (stack) => {
       const destination = await generate(stack, []);
       const compose = await readFile(path.join(destination, "docker-compose.yml"), "utf8");
-      expect(compose).not.toContain("redis:8.8-alpine");
+      expect(compose).not.toContain("redis:8.8.6-alpine");
       expect(await readFile(path.join(destination, ".env.example"), "utf8"))
         .not.toContain("REDIS_URL");
     },

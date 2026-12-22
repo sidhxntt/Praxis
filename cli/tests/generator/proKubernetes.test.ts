@@ -113,7 +113,7 @@ describe("Praxis Pro Kubernetes output", () => {
       expect(kustomization).toContain("namespace.yaml");
       expect(kustomization).toContain("postgres.yaml");
       expect(kustomization).not.toContain("secret.example.yaml");
-      expect(postgres).toContain("postgres:17-alpine");
+      expect(postgres).toContain("postgres:17.12-alpine");
       expect(postgres).toContain("volumeClaimTemplates:");
       expect(postgres).toContain("pg_isready");
       const operations = await readFile(path.join(destination, "k8s/README.md"), "utf8");

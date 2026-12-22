@@ -22,7 +22,7 @@ A local PostgreSQL for development:
 
 ```sh
 docker run -d --name {{projectName}}-db -p 127.0.0.1:5432:5432 \
-  -e POSTGRES_USER=app -e POSTGRES_PASSWORD=app -e POSTGRES_DB=app postgres:17-alpine
+  -e POSTGRES_USER=app -e POSTGRES_PASSWORD=app -e POSTGRES_DB=app postgres:17.12-alpine
 # then in .env: DATABASE_URL=postgresql://app:app@localhost:5432/app
 ```
 
