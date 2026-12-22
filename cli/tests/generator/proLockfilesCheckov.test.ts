@@ -99,8 +99,10 @@ describe("Pro images install from a lockfile", () => {
     expect(readonly).toBeLessThan(guard);
     expect(guard).toBeLessThan(download);
     expect(download).toBeLessThan(source);
+    // One build of ./cmd/... writes every binary (api, migrate and each capability's) into /out/.
     const builds = [...dockerfile.matchAll(/go build /g)].map((match) => match.index ?? 0);
-    expect(builds.length).toBe(1 + requested.length);
+    expect(builds.length).toBe(1);
+    expect(dockerfile).toContain('RUN go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/...');
     for (const build of builds) expect(build).toBeGreaterThan(source);
   });
 
@@ -324,9 +326,10 @@ describe("doctor --fix brings a project from before the lockfile and Checkov fix
     await writeFile(recordPath, `${JSON.stringify({ ...record, praxisVersion: "1.4.5" }, null, 2)}\n`);
   }
 
+  // pro.gin's repairs patch the 1.x Gin Dockerfile and CI, which server.gin replaced; doctor
+  // still finds them in a project a 1.x release wrote (changelogModules keeps pro.gin).
   it.each([
     ["python-django", "pro.django", [] as ProCapability[]],
-    ["go-gin", "pro.gin", ["background-jobs", "seed-data", "kubernetes"] as ProCapability[]],
   ] as const)("on %s, with fingerprints, ends where a fresh project starts", async (stack, module, requested) => {
     const config = proConfig(stack, [...requested]);
     const expected = await generateProject(config, { cwd: await tempRoot(), praxisVersion: "9.9.9" });
@@ -347,15 +350,12 @@ describe("doctor --fix brings a project from before the lockfile and Checkov fix
     expect(after.findings.filter((item) => item.code === "known-defect"), stack).toEqual([]);
   });
 
-  it("patches an unedited Go Dockerfile from its hash when the project has no fingerprints", async () => {
+  it("finds no pro.gin defect in a fresh Gin project, which has the 2.0 layout", async () => {
     for (const requested of [[], ["background-jobs"], ["scheduled-jobs", "seed-data"]] as ProCapability[][]) {
-      const config = proConfig("go-gin", requested);
-      const expected = await generateProject(config, { cwd: await tempRoot(), praxisVersion: "9.9.9" });
-      const project = await generateProject(config, { cwd: await tempRoot(), praxisVersion: "9.9.9" });
-      await makeOld(project, "pro.gin");
-      await withoutFingerprints(project);
-      await runDoctor({ cwd: project, praxisVersion: "9.9.9", fix: true });
-      expect(await read(project, "Dockerfile"), requested.join()).toBe(await read(expected, "Dockerfile"));
+      const project = await generateProject(proConfig("go-gin", requested), { cwd: await tempRoot(), praxisVersion: "9.9.9" });
+      await withoutFingerprints(project, { praxisVersion: "1.4.5" });
+      const report = await runDoctor({ cwd: project, praxisVersion: "9.9.9" });
+      expect(report.findings.filter((item) => item.code === "known-defect" && item.module === "pro.gin"), requested.join()).toEqual([]);
     }
   });
 });

@@ -155,8 +155,7 @@ describe("resolveModules (the template folders composed today)", () => {
       installDependencies: false,
       initializeGit: false,
     })).toEqual([
-      "pro.core",
-      "pro.gin",
+      "server.gin",
       "pro.capability.redis-cache",
       "pro.capability.realtime",
       "pro.capability.autoscaling",
@@ -168,6 +167,7 @@ describe("resolveModules (the template folders composed today)", () => {
       "infra.kubernetes",
       "infra.terraform.shared",
       "infra.terraform.gcp",
+      "foundation.core",
     ]);
   });
 

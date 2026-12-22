@@ -40,12 +40,15 @@ describe("runtime verification targets", () => {
     // serverless.* are verified against the platform's local stack, not by this harness,
     // until the resolver wires them in. The Kubernetes manifests and Terraform are
     // validated by scripts/runtime/infra.mjs (kubeconform, Checkov, tflint, terraform validate).
+    // server.gin is the Gin stack, which the pro-go targets verify.
     const flowModuleIds = (await readdir(templates)).filter((id) =>
       !id.startsWith("ui.") && !id.startsWith("pro.") && !id.startsWith("serverless.")
-      && id !== "infra.kubernetes" && !id.startsWith("infra.terraform.")
+      && id !== "infra.kubernetes" && !id.startsWith("infra.terraform.") && id !== "server.gin"
     );
     const covered = new Set((ALL_TARGETS as Target[]).filter((target) => target.kind === "flow").flatMap((target) => flowModules(target.config)));
     expect(flowModuleIds.filter((id) => !covered.has(id))).toEqual([]);
+    const gin = (ALL_TARGETS as Target[]).filter((target) => target.kind === "pro" && (target.config as { stack?: string }).stack === "go-gin");
+    expect(gin.map((target) => target.id)).toEqual(expect.arrayContaining(["pro-go-minimal", "pro-go-all", "compose-pro-go-all"]));
   });
 
   it("cover both Pro stacks at the minimal, recommended and all-capability profiles", () => {
@@ -247,11 +250,14 @@ describe("capability probes", () => {
     expect(module).toBe("example.com/probe-go");
     for (const [id, source] of Object.entries(GO_PROGRAMS as Record<string, (module: string) => string>)) {
       const text = source(module as string);
-      const packages = [...text.matchAll(new RegExp(`"${module}/internal/([a-z]+)"`, "g"))].map((match) => match[1]);
+      const packages = [...text.matchAll(new RegExp(`"${module}/internal/([a-z/]+)"`, "g"))].map((match) => match[1]);
       expect(packages.length, id).toBeGreaterThan(0);
-      for (const name of packages) {
-        const directory = path.join(project, "internal", name);
-        const code = (await Promise.all((await readdir(directory)).map((file) => readFile(path.join(directory, file), "utf8")))).join("\n");
+      for (const folder of packages) {
+        // internal/http is package httpx; every other package is named after its folder.
+        const name = folder === "http" ? "httpx" : folder.split("/").at(-1)!;
+        const directory = path.join(project, "internal", folder);
+        const files = (await readdir(directory)).filter((file) => file.endsWith(".go") && !file.endsWith("_test.go"));
+        const code = (await Promise.all(files.map((file) => readFile(path.join(directory, file), "utf8")))).join("\n");
         for (const [, identifier] of text.matchAll(new RegExp(`\\b${name}\\.([A-Z][A-Za-z]*)`, "g"))) {
           expect(code, `${id}: ${name}.${identifier}`).toMatch(new RegExp(`(func|type|const|var)\\s+(\\([^)]*\\)\\s*)?${identifier}\\b|^\\s+${identifier}\\s+=`, "m"));
         }
@@ -279,11 +285,11 @@ describe("capability probes", () => {
     const values = (capability: string, name: string) => SPEC_BY_CAPABILITY[capability].values[name] as Record<string, string>;
     const metrics = values("prometheus", "metricsPath").default;
     expect(metrics).toBe("/metrics");
-    expect(await readFile(path.join(goProject, "internal/httpserver/router.go"), "utf8")).toContain(`router.GET("${metrics}"`);
+    expect(await readFile(path.join(goProject, "internal/http/server.go"), "utf8")).toContain(`engine.GET("${metrics}"`);
     // django_prometheus.urls serves "metrics", included at the root.
     expect(await readFile(path.join(djangoProject, "config/urls.py"), "utf8")).toContain('path("", include("django_prometheus.urls"))');
     const room = values("realtime", "roomPath");
-    expect(await readFile(path.join(goProject, "internal/httpserver/realtime.go"), "utf8")).toContain('"/ws/v1/rooms/:room"');
+    expect(await readFile(path.join(goProject, "internal/modules/realtime/handler.go"), "utf8")).toContain('RoomsPath = "/ws/v1/rooms/:room"');
     expect(room.default.replace("{nonce}", "lobby")).toBe("/ws/v1/rooms/probe-lobby");
     const routing = await readFile(path.join(djangoProject, "core/routing.py"), "utf8");
     const pattern = new RegExp((routing.match(/re_path\(r"([^"]+)"/)?.[1] as string).replace("(?P<", "(?<"));

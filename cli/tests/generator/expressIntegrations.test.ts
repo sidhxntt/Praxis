@@ -188,8 +188,8 @@ describe("Express integration capabilities", () => {
     expect(JSON.parse(await read(projects.search!, "package.json")).scripts.dev).toBe("tsx watch src/server.ts");
   });
 
-  it("keeps Django and Gin to their own entries", async () => {
-    for (const stack of ["django", "gin"] as const) {
+  it("keeps Django to its own entries (Gin has the same settings since its restructure)", async () => {
+    for (const stack of ["django"] as const) {
       const project = projects[stack]!;
       const example = await read(project, ".env.example");
       expect(example, stack).toMatch(/^S3_SECRET_KEY=$/m);

@@ -135,9 +135,12 @@ describe("go-arch-lint config", () => {
   it("lets the composition root depend on anything and the rest on what the record allows", () => {
     expect(config.deps.root).toEqual({ anyProjectDeps: true });
     expect(config.deps.platform).toEqual({ mayDependOn: ["config", "platform"] });
-    expect(config.deps.modules.mayDependOn).toEqual(["config", "platform", "http", "modules", "generated"]);
+    expect(config.deps.modules.mayDependOn).toEqual(["config", "platform", "http", "modules"]);
     expect(config.deps.http.mayDependOn).not.toContain("modules");
+    expect(config.deps.jobs.mayDependOn).toEqual(["config", "platform", "modules", "jobs", "db"]);
     expect(config.allow.ignoreNotFoundComponents).toBe(true);
+    // Passing a module's value into an http function is the inversion that keeps the layers apart.
+    expect(config.allow.deepScan).toBe(false);
     expect(config.excludeFiles).toEqual(["^.*_test\\.go$"]);
   });
 });

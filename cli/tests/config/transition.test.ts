@@ -121,7 +121,7 @@ describe("the transition from new module IDs to today's templates", () => {
     expect(folders("workspace.fullstack", "express")).toEqual(["base.workspace"]);
     expect(folders("server.express", "express")).toEqual(["server.express"]);
     expect(folders("server.django", "django")).toEqual(["pro.core", "pro.django"]);
-    expect(folders("server.gin", "gin")).toEqual(["pro.core", "pro.gin"]);
+    expect(folders("server.gin", "gin")).toEqual(["server.gin"]);
     expect(folders("auth.jwt", "express")).toEqual(["auth.self-hosted"]);
     expect(folders("auth.jwt", "gin")).toEqual(["pro.capability.jwt-auth"]);
     expect(folders("capability.redis-cache", "express")).toEqual(["cache.redis"]);
@@ -159,12 +159,12 @@ describe("the transition from new module IDs to today's templates", () => {
     expect(Object.keys(TRANSITION)).toContain("capability.kafka");
   });
 
-  it("has no module pending on every backend, and skips foundation.core on Django, Gin and frontend-only projects", () => {
+  it("has no module pending on every backend, and skips foundation.core on Django and frontend-only projects", () => {
     expect(PENDING.filter((entry) => !entry.on).map((entry) => entry.module)).toEqual([]);
-    for (const backend of ["none", "django", "gin"] as const) {
+    for (const backend of ["none", "django"] as const) {
       expect(resolveTemplate("foundation.core", backend, defaultTemplatesRoot()), backend).toMatchObject({ kind: "skip" });
     }
-    for (const backend of ["express", "convex", "supabase"] as const) {
+    for (const backend of ["express", "gin", "convex", "supabase"] as const) {
       expect(resolveTemplate("foundation.core", backend, defaultTemplatesRoot()), backend).toEqual({ kind: "folders", folders: ["foundation.core"], via: "own" });
     }
   });

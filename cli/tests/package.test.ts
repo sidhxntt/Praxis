@@ -78,7 +78,7 @@ describe("published package contents", () => {
       "server.express/files/typescript",
       "base.workspace/files/common",
       "pro.django/files/common",
-      "pro.gin/files/common",
+      "server.gin/files/common",
     ]) {
       expect(files.has(`templates/${template}/gitignore`), template).toBe(true);
     }
@@ -94,7 +94,10 @@ describe("published package contents", () => {
   // compiler's source maps and type declarations; the budget keeps it near
   // the 12.9 MB it is now. Raise it deliberately, in review, never to make a
   // change fit.
-  const PACKED_BUDGET = 13_500_000;
+  // Raised from 13,500,000 for the Gin restructure (phase 3): server.gin and the Gin overlays
+  // of the 29 capabilities (333 kB unpacked, with their unit and integration tests) replace
+  // pro.gin and the capabilities' files/go; 13.53 MB packed together.
+  const PACKED_BUDGET = 13_600_000;
   // Raised from 19,000,000 for the Praxis 2.0 templates shipped beside the 1.x
   // ones (server.express, serverless.supabase, serverless.convex), then from
   // 19,500,000 when wave 2 met on feat/praxis-2: each slice fitted alone, but
@@ -103,8 +106,9 @@ describe("published package contents", () => {
   // no assets; then from 19,750,000 when the five Express capability groups
   // (auth, jobs, integrations, observability, operations) met there: their
   // Express overlays and tests in the pro.capability.* folders are 20.08 MB
-  // together. Lower it again when the 1.x templates are removed.
-  const UNPACKED_BUDGET = 20_250_000;
+  // together; then from 20,250,000 for the Gin restructure (server.gin and the Gin capability
+  // overlays, 20.39 MB together). Lower it again when the 1.x templates are removed.
+  const UNPACKED_BUDGET = 20_500_000;
   // Raised from 1,050 for the Praxis 2.0 modules (server.express beside
   // backend.express until the resolver switches over, serverless.supabase,
   // serverless.convex), then from 1,250 for the Express overlays of the five
