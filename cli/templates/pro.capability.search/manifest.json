@@ -75,7 +75,7 @@
       "scope": "backend",
       "file": "src/config/index.ts",
       "find": "  // @praxis:config\n",
-      "replace": "  // Search (src/platform/search.ts).\n  ELASTICSEARCH_URL: z.preprocess(blankToUndefined, z.string({ error: (issue) => (issue.input === undefined ? \"is required\" : \"must be text\") }).refine((value) => /^https?:\\/\\/[^\\s/]+(\\/.*)?$/.test(value) && URL.canParse(value), \"must be an http(s) URL such as http://localhost:9200\")),\n  ELASTICSEARCH_API_KEY: optional(z.string()),\n  ELASTICSEARCH_REQUEST_TIMEOUT_MS: duration(5_000),\n  // @praxis:config\n",
+      "replace": "  // Search (src/platform/search.ts).\n  ELASTICSEARCH_URL: z.preprocess(\n    blankToUndefined,\n    z\n      .string({ error: (issue) => (issue.input === undefined ? \"is required\" : \"must be text\") })\n      .refine(\n        (value) => /^https?:\\/\\/[^\\s/]+(\\/.*)?$/.test(value) && URL.canParse(value),\n        \"must be an http(s) URL such as http://localhost:9200\",\n      ),\n  ),\n  ELASTICSEARCH_API_KEY: optional(z.string()),\n  ELASTICSEARCH_REQUEST_TIMEOUT_MS: duration(5_000),\n  // @praxis:config\n",
       "stack": "express",
       "capability": "search"
     },
@@ -91,7 +91,7 @@
       "scope": "backend",
       "file": "src/config/index.ts",
       "find": "    // @praxis:config-values\n",
-      "replace": "    search: readSearchConfig(env, { isProduction, fail: (key, detail) => { throw new ConfigError(key, detail); } }),\n    // @praxis:config-values\n",
+      "replace": "    search: readSearchConfig(env, {\n      isProduction,\n      fail: (key, detail) => {\n        throw new ConfigError(key, detail);\n      },\n    }),\n    // @praxis:config-values\n",
       "stack": "express",
       "capability": "search"
     },

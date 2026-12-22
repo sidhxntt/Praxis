@@ -77,22 +77,27 @@ export class ConfigError extends Error {
 export const DEFAULT_PORT = 4000;
 
 /** An empty value (as in a freshly copied .env.example) means "not set". */
-const blankToUndefined = (value: unknown) =>
-  typeof value === "string" && value.trim() === "" ? undefined : value;
+const blankToUndefined = (value: unknown) => (typeof value === "string" && value.trim() === "" ? undefined : value);
 
 const optional = <T extends z.ZodType>(schema: T) => z.preprocess(blankToUndefined, schema.optional());
 const withDefault = <T extends z.ZodType>(schema: T, fallback: z.input<T>) =>
   z.preprocess(blankToUndefined, schema.default(fallback as never));
 
 const integer = (min: number, max: number) =>
-  z.coerce.number({ error: "must be a number" }).int("must be a whole number").min(min, `must be at least ${min}`).max(max, `must be at most ${max}`);
+  z.coerce
+    .number({ error: "must be a number" })
+    .int("must be a whole number")
+    .min(min, `must be at least ${min}`)
+    .max(max, `must be at most ${max}`);
 
 const duration = (fallback: number, min = 1, max = 3_600_000) => withDefault(integer(min, max), fallback);
 
-const postgresUrl = z.string({ error: (issue) => (issue.input === undefined ? "is required" : "must be text") }).refine(
-  (value) => /^postgres(ql)?:\/\/[^\s]+$/.test(value),
-  "must be a PostgreSQL connection string such as postgresql://user:password@localhost:5432/app",
-);
+const postgresUrl = z
+  .string({ error: (issue) => (issue.input === undefined ? "is required" : "must be text") })
+  .refine(
+    (value) => /^postgres(ql)?:\/\/[^\s]+$/.test(value),
+    "must be a PostgreSQL connection string such as postgresql://user:password@localhost:5432/app",
+  );
 
 /**
  * Every variable the API reads. Capabilities add theirs at the config anchor,
@@ -149,7 +154,10 @@ export function loadConfig(source: EnvironmentSource): AppConfig {
     if (origin === "*") return origin;
     const normalised = toOrigin(origin);
     if (!normalised) {
-      throw new ConfigError("CORS_ORIGIN", `has "${origin}", which is not an origin such as https://app.example.com (scheme, host and optional port, no path)`);
+      throw new ConfigError(
+        "CORS_ORIGIN",
+        `has "${origin}", which is not an origin such as https://app.example.com (scheme, host and optional port, no path)`,
+      );
     }
     return normalised;
   });
@@ -186,7 +194,10 @@ export function loadConfig(source: EnvironmentSource): AppConfig {
     // @praxis:config-values
   };
   if (config.http.headersTimeoutMs > config.http.requestTimeoutMs) {
-    throw new ConfigError("HTTP_HEADERS_TIMEOUT_MS", `(${config.http.headersTimeoutMs}) must not exceed HTTP_REQUEST_TIMEOUT_MS (${config.http.requestTimeoutMs})`);
+    throw new ConfigError(
+      "HTTP_HEADERS_TIMEOUT_MS",
+      `(${config.http.headersTimeoutMs}) must not exceed HTTP_REQUEST_TIMEOUT_MS (${config.http.requestTimeoutMs})`,
+    );
   }
   if (isProduction) assertProductionSafe(source);
   return config;
@@ -198,12 +209,9 @@ export function loadConfig(source: EnvironmentSource): AppConfig {
  * checked for placeholders and secret length: every variable the schema
  * declares.
  */
-export function assertProductionSafe(
-  source: EnvironmentSource,
-  keys: readonly string[] = Object.keys(environmentSchema.shape),
-): void {
+export function assertProductionSafe(source: EnvironmentSource, keys: readonly string[] = Object.keys(environmentSchema.shape)): void {
   if (readList(source.CORS_ORIGIN).includes("*")) {
-    throw new ConfigError("CORS_ORIGIN", "must list explicit origins in production; \"*\" is refused");
+    throw new ConfigError("CORS_ORIGIN", 'must list explicit origins in production; "*" is refused');
   }
   const level = source.LOG_LEVEL?.trim();
   if (level === "debug" || level === "trace") {
@@ -239,7 +247,8 @@ export function resolveListenAddress(env: { PORT?: number | undefined; HTTP_ADDR
 export function readListenAddress(source: EnvironmentSource): ListenAddress {
   const schema = environmentSchema.pick({ PORT: true, HTTP_ADDRESS: true });
   const result = schema.safeParse(source);
-  if (!result.success) throw new ConfigError(String(result.error.issues[0]?.path[0] ?? "PORT"), result.error.issues[0]?.message ?? "is invalid");
+  if (!result.success)
+    throw new ConfigError(String(result.error.issues[0]?.path[0] ?? "PORT"), result.error.issues[0]?.message ?? "is invalid");
   return resolveListenAddress(result.data);
 }
 

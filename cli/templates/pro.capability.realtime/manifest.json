@@ -89,7 +89,7 @@
       "scope": "backend",
       "file": "src/config/index.ts",
       "find": "    // @praxis:config-values\n",
-      "replace": "    realtime: readRealtimeConfig(env.WEBSOCKET_ORIGINS, { isProduction, fail: (key, detail) => { throw new ConfigError(key, detail); } }),\n    // @praxis:config-values\n",
+      "replace": "    realtime: readRealtimeConfig(env.WEBSOCKET_ORIGINS, {\n      isProduction,\n      fail: (key, detail) => {\n        throw new ConfigError(key, detail);\n      },\n    }),\n    // @praxis:config-values\n",
       "stack": "express",
       "capability": "realtime"
     },

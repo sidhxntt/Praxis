@@ -3,11 +3,18 @@ import { JOBS } from "../../src/jobs/worker.js";
 import { resolveSmtp } from "../../src/platform/mailer.js";
 import { testConfig } from "../support/app.js";
 
-const smtp = (env: Record<string, string>) => testConfig({ SMTP_HOST: "smtp.example.net", EMAIL_FROM: "Acme <noreply@acme.test>", ...env }).smtp;
+const smtp = (env: Record<string, string>) =>
+  testConfig({ SMTP_HOST: "smtp.example.net", EMAIL_FROM: "Acme <noreply@acme.test>", ...env }).smtp;
 
 describe("the SMTP settings the worker sends with", () => {
   it("default to port 587 with STARTTLS required", () => {
-    expect(resolveSmtp(smtp({}), false)).toMatchObject({ host: "smtp.example.net", port: 587, secure: false, requireTls: true, from: "Acme <noreply@acme.test>" });
+    expect(resolveSmtp(smtp({}), false)).toMatchObject({
+      host: "smtp.example.net",
+      port: 587,
+      secure: false,
+      requireTls: true,
+      from: "Acme <noreply@acme.test>",
+    });
     expect(resolveSmtp(smtp({ SMTP_PORT: "465" }), true)).toMatchObject({ secure: true, requireTls: false });
     expect(resolveSmtp(smtp({ SMTP_PORT: "1025", SMTP_USE_TLS: "false" }), false)).toMatchObject({ requireTls: false });
   });
@@ -21,7 +28,10 @@ describe("the SMTP settings the worker sends with", () => {
 
   it("take both credentials or neither", () => {
     expect(() => resolveSmtp(smtp({ SMTP_USERNAME: "mailer" }), false)).toThrow("SMTP_PASSWORD must be set together");
-    expect(resolveSmtp(smtp({ SMTP_USERNAME: "mailer", SMTP_PASSWORD: "app-password" }), false).auth).toEqual({ user: "mailer", pass: "app-password" });
+    expect(resolveSmtp(smtp({ SMTP_USERNAME: "mailer", SMTP_PASSWORD: "app-password" }), false).auth).toEqual({
+      user: "mailer",
+      pass: "app-password",
+    });
   });
 
   it("refuse, in production, to send credentials without TLS", () => {

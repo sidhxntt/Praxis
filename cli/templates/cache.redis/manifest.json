@@ -31,7 +31,7 @@
       "scope": "backend",
       "file": "src/config/index.ts",
       "find": "  // @praxis:config\n",
-      "replace": "  REDIS_URL: z.preprocess(blankToUndefined, z.string({ error: (issue) => (issue.input === undefined ? \"is required\" : \"must be text\") }).refine((value) => /^rediss?:\\/\\/\\S+$/.test(value), \"must be a Redis URL such as redis://localhost:6379/0\")),\n  REDIS_CONNECT_TIMEOUT_MS: duration(5_000),\n  // @praxis:config\n",
+      "replace": "  REDIS_URL: z.preprocess(\n    blankToUndefined,\n    z\n      .string({ error: (issue) => (issue.input === undefined ? \"is required\" : \"must be text\") })\n      .refine((value) => /^rediss?:\\/\\/\\S+$/.test(value), \"must be a Redis URL such as redis://localhost:6379/0\"),\n  ),\n  REDIS_CONNECT_TIMEOUT_MS: duration(5_000),\n  // @praxis:config\n",
       "stack": "express"
     },
     {

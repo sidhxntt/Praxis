@@ -21,9 +21,13 @@ export const SERVICE_NAME = "{{projectName}}-seed";
 export async function seed(db: Database, config: SeedConfig["seed"], logger: Logger): Promise<void> {
   // service_metadata ("seed" = SEED_METADATA_VALUE): inserted once, updated only when the value changes.
   const created = await db.serviceMetadata.createMany({ data: [{ key: "seed", value: config.metadataValue }], skipDuplicates: true });
-  const updated = created.count > 0
-    ? { count: 0 }
-    : await db.serviceMetadata.updateMany({ where: { key: "seed", value: { not: config.metadataValue } }, data: { value: config.metadataValue } });
+  const updated =
+    created.count > 0
+      ? { count: 0 }
+      : await db.serviceMetadata.updateMany({
+          where: { key: "seed", value: { not: config.metadataValue } },
+          data: { value: config.metadataValue },
+        });
   logger.info({ key: "seed", created: created.count > 0, updated: updated.count > 0 }, "service metadata seeded");
   // @praxis:seed
 }

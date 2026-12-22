@@ -9,7 +9,9 @@ import { integrationConfig } from "./support.js";
 // A real SMTP server (Mailpit) and its HTTP API, as the generated CI starts them.
 for (const key of ["REDIS_URL", "SMTP_HOST", "SMTP_PORT", "MAILPIT_URL"]) {
   if (!process.env[key]) {
-    throw new Error(`The email-tasks integration tests need ${key}. Start Mailpit with docker run -d -p 1025:1025 -p 8025:8025 axllent/mailpit:v1.27.8 and set SMTP_HOST=localhost SMTP_PORT=1025 MAILPIT_URL=http://localhost:8025`);
+    throw new Error(
+      `The email-tasks integration tests need ${key}. Start Mailpit with docker run -d -p 1025:1025 -p 8025:8025 axllent/mailpit:v1.27.8 and set SMTP_HOST=localhost SMTP_PORT=1025 MAILPIT_URL=http://localhost:8025`,
+    );
   }
 }
 
@@ -32,7 +34,9 @@ async function delivered(subject: string): Promise<Array<{ Subject: string; To: 
   const query = encodeURIComponent(`subject:"${subject}"`);
   for (let attempt = 0; attempt < 50; attempt += 1) {
     const response = await fetch(`${process.env.MAILPIT_URL}/api/v1/search?query=${query}`);
-    const body = (await response.json()) as { messages?: Array<{ Subject: string; To: Array<{ Address: string }>; From: { Address: string } }> };
+    const body = (await response.json()) as {
+      messages?: Array<{ Subject: string; To: Array<{ Address: string }>; From: { Address: string } }>;
+    };
     if (body.messages?.length) return body.messages;
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
@@ -44,7 +48,13 @@ beforeAll(async () => {
   await mailer.start!();
   queue = createJobQueue(config.jobs, config.redis, logger);
   await queue.start!();
-  worker = createJobWorker({ jobs: config.jobs, redis: config.redis, handlers: { "notifications.sendEmail": notificationsJobs.sendEmail }, context: { logger, mailer }, logger });
+  worker = createJobWorker({
+    jobs: config.jobs,
+    redis: config.redis,
+    handlers: { "notifications.sendEmail": notificationsJobs.sendEmail },
+    context: { logger, mailer },
+    logger,
+  });
   await worker.start();
 });
 

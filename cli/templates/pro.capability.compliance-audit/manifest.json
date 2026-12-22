@@ -111,7 +111,7 @@
       "scope": "backend",
       "file": "src/config/index.ts",
       "find": "  if (isProduction) assertProductionSafe(source);\n",
-      "replace": "  if (isProduction) assertProductionSafe(source);\n  if (isProduction && config.audit.retentionDays < 90) {\n    throw new ConfigError(\"AUDIT_RETENTION_DAYS\", `must be at least 90 in production (it is ${config.audit.retentionDays}); audit regimes such as SOC 2 and PCI DSS expect a year`);\n  }\n",
+      "replace": "  if (isProduction) assertProductionSafe(source);\n  if (isProduction && config.audit.retentionDays < 90) {\n    throw new ConfigError(\n      \"AUDIT_RETENTION_DAYS\",\n      `must be at least 90 in production (it is ${config.audit.retentionDays}); audit regimes such as SOC 2 and PCI DSS expect a year`,\n    );\n  }\n",
       "stack": "express",
       "capability": "compliance-audit"
     },

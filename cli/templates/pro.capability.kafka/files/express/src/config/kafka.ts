@@ -34,12 +34,15 @@ type Fail = (key: string, detail: string) => never;
 
 export function readKafkaConfig(env: KafkaEnvironment, options: { isProduction: boolean; fail: Fail }): KafkaConfig {
   const { fail } = options;
-  const brokers = env.KAFKA_BROKERS.split(",").map((item) => item.trim()).filter(Boolean).map((item) => {
-    const match = /^([A-Za-z0-9.-]+|\[[0-9A-Fa-f:]+\]):(\d{1,5})$/.exec(item);
-    const port = Number(match?.[2]);
-    if (!match?.[1] || port < 1 || port > 65_535) return fail("KAFKA_BROKERS", `has "${item}", which is not host:port`);
-    return { host: match[1].replace(/^\[|\]$/g, ""), port };
-  });
+  const brokers = env.KAFKA_BROKERS.split(",")
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .map((item) => {
+      const match = /^([A-Za-z0-9.-]+|\[[0-9A-Fa-f:]+\]):(\d{1,5})$/.exec(item);
+      const port = Number(match?.[2]);
+      if (!match?.[1] || port < 1 || port > 65_535) return fail("KAFKA_BROKERS", `has "${item}", which is not host:port`);
+      return { host: match[1].replace(/^\[|\]$/g, ""), port };
+    });
   if (brokers.length === 0) fail("KAFKA_BROKERS", "must list at least one broker as host:port");
   if (Boolean(env.KAFKA_USERNAME) !== Boolean(env.KAFKA_PASSWORD)) {
     fail(env.KAFKA_USERNAME ? "KAFKA_PASSWORD" : "KAFKA_USERNAME", "must be set together with the other SASL credential");

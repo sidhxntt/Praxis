@@ -52,7 +52,11 @@ describe("loadConfig", () => {
   });
 
   it("normalises CORS origins and reads trusted proxies", () => {
-    const config = loadConfig({ ...base, CORS_ORIGIN: "http://localhost:3000/, https://app.example.com", TRUSTED_PROXIES: "loopback, 10.0.0.0/8" });
+    const config = loadConfig({
+      ...base,
+      CORS_ORIGIN: "http://localhost:3000/, https://app.example.com",
+      TRUSTED_PROXIES: "loopback, 10.0.0.0/8",
+    });
     expect(config.cors.origins).toEqual(["http://localhost:3000", "https://app.example.com"]);
     expect(config.http.trustedProxies).toEqual(["loopback", "10.0.0.0/8"]);
     expect(loadConfig({ ...base, TRUSTED_PROXIES: "1" }).http.trustedProxies).toBe(1);
@@ -86,7 +90,9 @@ describe("production guards", () => {
     expect(configError(() => assertProductionSafe({ JWT_SIGNING_KEY: "short" }, keys)).key).toBe("JWT_SIGNING_KEY");
     expect(configError(() => assertProductionSafe({ SESSION_SECRET: "x".repeat(31) }, keys)).key).toBe("SESSION_SECRET");
     expect(() => assertProductionSafe({ JWT_SIGNING_KEY: "k".repeat(32), SESSION_SECRET: "s".repeat(40) }, keys)).not.toThrow();
-    expect(configError(() => assertProductionSafe({ JWT_SIGNING_KEY: "change-me-change-me-change-me-change-me" }, keys)).key).toBe("JWT_SIGNING_KEY");
+    expect(configError(() => assertProductionSafe({ JWT_SIGNING_KEY: "change-me-change-me-change-me-change-me" }, keys)).key).toBe(
+      "JWT_SIGNING_KEY",
+    );
   });
 
   it("allows development values outside production", () => {

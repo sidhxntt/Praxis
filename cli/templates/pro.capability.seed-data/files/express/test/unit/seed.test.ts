@@ -14,8 +14,12 @@ describe("the seed's configuration", () => {
   it("names the variable at fault", () => {
     expect(() => loadSeedConfig({})).toThrow("DATABASE_URL is required");
     expect(() => loadSeedConfig({ ...base, SEED_ADMIN_EMAIL: "admin@example.com" })).toThrow("SEED_ADMIN_PASSWORD must be set together");
-    expect(() => loadSeedConfig({ ...base, SEED_ADMIN_EMAIL: "admin", SEED_ADMIN_PASSWORD: "long-enough-password" })).toThrow("SEED_ADMIN_EMAIL");
-    expect(() => loadSeedConfig({ ...base, SEED_ADMIN_EMAIL: "admin@example.com", SEED_ADMIN_PASSWORD: "short" })).toThrow("SEED_ADMIN_PASSWORD must be at least 12 characters");
+    expect(() => loadSeedConfig({ ...base, SEED_ADMIN_EMAIL: "admin", SEED_ADMIN_PASSWORD: "long-enough-password" })).toThrow(
+      "SEED_ADMIN_EMAIL",
+    );
+    expect(() => loadSeedConfig({ ...base, SEED_ADMIN_EMAIL: "admin@example.com", SEED_ADMIN_PASSWORD: "short" })).toThrow(
+      "SEED_ADMIN_PASSWORD must be at least 12 characters",
+    );
   });
 
   it("reads the admin account when both values are set", () => {
@@ -24,7 +28,13 @@ describe("the seed's configuration", () => {
   });
 
   it("refuses example placeholders in production", () => {
-    expect(() => loadSeedConfig({ ...base, NODE_ENV: "production", SEED_ADMIN_EMAIL: "admin@example.com", SEED_ADMIN_PASSWORD: "change-me-change-me" }))
-      .toThrow('SEED_ADMIN_PASSWORD still contains the example placeholder "change-me"');
+    expect(() =>
+      loadSeedConfig({
+        ...base,
+        NODE_ENV: "production",
+        SEED_ADMIN_EMAIL: "admin@example.com",
+        SEED_ADMIN_PASSWORD: "change-me-change-me",
+      }),
+    ).toThrow('SEED_ADMIN_PASSWORD still contains the example placeholder "change-me"');
   });
 });

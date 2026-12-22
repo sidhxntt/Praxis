@@ -1,11 +1,5 @@
 import bcrypt from "bcryptjs";
-import {
-  signAccessToken,
-  signRefreshToken,
-  verifyRefreshToken,
-  type AuthConfig,
-  type Principal,
-} from "../../http/middleware/auth.js";
+import { signAccessToken, signRefreshToken, verifyRefreshToken, type AuthConfig, type Principal } from "../../http/middleware/auth.js";
 import { EmailTakenError, InvalidCredentialsError, InvalidRefreshTokenError, UserNotFoundError } from "./errors.js";
 import type { RevocationsRepository, UsersRepository } from "./repository.js";
 import type { AuthSession, LoginInput, PublicUser, RefreshInput, RegisterInput, TokenPair } from "./schemas.js";
@@ -60,7 +54,7 @@ export function createAuthService({ users, revocations, config, cost = BCRYPT_CO
 
     async login(input: LoginInput): Promise<AuthSession> {
       const user = await users.findByEmail(input.email);
-      const matches = await bcrypt.compare(input.password, user?.passwordHash ?? await decoyHash());
+      const matches = await bcrypt.compare(input.password, user?.passwordHash ?? (await decoyHash()));
       if (!user || !matches) throw new InvalidCredentialsError();
       return session(user);
     },

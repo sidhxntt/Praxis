@@ -31,12 +31,13 @@ import {
 export type SchedulerConfig = AppConfig["scheduler"];
 
 /** One schedule: a name ("<module>.<job>"), when it runs, and the module's task. */
-export type ScheduledJob<Context> = { name: string; run: JobHandler<Context> } & (
+export type ScheduledJob<Context> = { name: string; run: JobHandler<Context> } &
   /** A five-field cron expression (minute hour day-of-month month day-of-week), in UTC. */
-  | { cron: string; everyMs?: undefined }
-  /** A fixed interval in milliseconds (at least a second). */
-  | { everyMs: number; cron?: undefined }
-);
+  (
+    | { cron: string; everyMs?: undefined }
+    /** A fixed interval in milliseconds (at least a second). */
+    | { everyMs: number; cron?: undefined }
+  );
 
 export interface RegisteredSchedule {
   name: string;
@@ -103,11 +104,9 @@ export async function runScheduled<Context extends { logger: Logger }>(
   lockTimeoutMs: number,
 ): Promise<boolean> {
   const logger = context.logger.child({ schedule: schedule.name });
-  const result = await locks.tryWithLock(
-    `schedule:${schedule.name}`,
-    () => schedule.run({}, { ...context, logger }),
-    { timeoutMs: lockTimeoutMs },
-  );
+  const result = await locks.tryWithLock(`schedule:${schedule.name}`, () => schedule.run({}, { ...context, logger }), {
+    timeoutMs: lockTimeoutMs,
+  });
   if (!result.acquired) logger.warn("scheduled run skipped: the previous run still holds the lock");
   return result.acquired;
 }
@@ -148,16 +147,27 @@ export function createJobScheduler<Context extends { logger: Logger }>(options: 
 
       consumer = connectRedis(redis, "consumer", logger);
       await consumer.connect();
-      worker = new Worker(queueName, async (job) => {
-        const schedule = byName.get(job.name);
-        if (!schedule) throw new PermanentJobError(`no schedule named "${job.name}" is listed in src/jobs/scheduler.ts`);
-        await runScheduled(schedule, options.locks, options.context, options.scheduler.lockTimeoutMs);
-      }, { connection: consumer, concurrency: Math.max(1, schedules.length), autorun: true });
+      worker = new Worker(
+        queueName,
+        async (job) => {
+          const schedule = byName.get(job.name);
+          if (!schedule) throw new PermanentJobError(`no schedule named "${job.name}" is listed in src/jobs/scheduler.ts`);
+          await runScheduled(schedule, options.locks, options.context, options.scheduler.lockTimeoutMs);
+        },
+        { connection: consumer, concurrency: Math.max(1, schedules.length), autorun: true },
+      );
       worker.on("failed", (job, error) => logger.error({ schedule: job?.name, err: error }, "scheduled run failed"));
       worker.on("completed", (job) => logger.info({ schedule: job.name }, "scheduled run finished"));
       worker.on("error", (error) => logger.error({ err: error }, "scheduler error"));
       await worker.waitUntilReady();
-      stopHeartbeat = startHeartbeat(options.heartbeatFile, workerAlive(() => worker, () => consumer), logger);
+      stopHeartbeat = startHeartbeat(
+        options.heartbeatFile,
+        workerAlive(
+          () => worker,
+          () => consumer,
+        ),
+        logger,
+      );
       logger.info({ queue: queueName, schedules: schedules.map((schedule) => schedule.name) }, "schedules registered");
     },
     async close() {

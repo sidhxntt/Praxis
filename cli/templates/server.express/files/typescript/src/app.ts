@@ -68,11 +68,13 @@ export function createApp(deps: AppDependencies): Express {
   app.use(AUTH_PREFIX, rateLimiter({ name: "auth", ...config.rateLimit.auth, store: deps.rateLimitStore }));
   app.use(jsonBody(config.http.bodyLimitBytes));
   if (deps.authenticate) app.use(deps.authenticate);
-  app.use(idempotency({
-    store: deps.idempotency,
-    ttlSeconds: config.idempotency.ttlSeconds,
-    lockSeconds: config.idempotency.lockSeconds,
-  }));
+  app.use(
+    idempotency({
+      store: deps.idempotency,
+      ttlSeconds: config.idempotency.ttlSeconds,
+      lockSeconds: config.idempotency.lockSeconds,
+    }),
+  );
   for (const middleware of deps.middleware ?? []) app.use(middleware);
 
   app.use(API_PREFIX, createApiRouter(deps.api));

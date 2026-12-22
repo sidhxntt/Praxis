@@ -63,9 +63,13 @@ export function createAuditTrail(db: Database, logger: Logger, config: { retenti
 /** Applies the retention period once at startup and then every interval, while the API runs. */
 export function createAuditPurger(trail: AuditTrail, logger: Logger, intervalMs = 60 * 60_000): LifecycleComponent {
   let timer: NodeJS.Timeout | undefined;
-  const purge = () => trail.purge()
-    .then((count) => { if (count > 0) logger.info({ count }, "audit events past their retention deleted"); })
-    .catch((error: unknown) => logger.warn({ err: error }, "could not delete audit events past their retention"));
+  const purge = () =>
+    trail
+      .purge()
+      .then((count) => {
+        if (count > 0) logger.info({ count }, "audit events past their retention deleted");
+      })
+      .catch((error: unknown) => logger.warn({ err: error }, "could not delete audit events past their retention"));
   return {
     name: "audit-purger",
     async start() {

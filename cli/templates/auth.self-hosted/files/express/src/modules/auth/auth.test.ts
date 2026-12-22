@@ -91,7 +91,10 @@ describe("auth module (JWT)", () => {
     const { app } = buildApp({ db: fakeDatabase() });
     await withServer(app, async (base) => {
       await fetch(`${base}/api/v1/auth/register`, json(credentials));
-      for (const attempt of [{ email: "ada@example.com", password: "wrong-password" }, { email: "nobody@example.com", password: "x" }]) {
+      for (const attempt of [
+        { email: "ada@example.com", password: "wrong-password" },
+        { email: "nobody@example.com", password: "x" },
+      ]) {
         const response = await fetch(`${base}/api/v1/auth/login`, json(attempt));
         expect(response.status).toBe(401);
         expect((await readError(response)).code).toBe("invalid_credentials");
@@ -126,7 +129,11 @@ describe("auth module (JWT)", () => {
       expect((await me(tampered(session.token))).status).toBe(401);
       expect((await me(session.refresh)).status).toBe(401);
       const otherKey = jwt.sign({ email: credentials.email, token_type: "access" }, `${config.auth.signingKey}-other`, {
-        algorithm: "HS256", subject: session.user.id, issuer: "{{projectName}}-api", jwtid: randomUUID(), expiresIn: 60,
+        algorithm: "HS256",
+        subject: session.user.id,
+        issuer: "{{projectName}}-api",
+        jwtid: randomUUID(),
+        expiresIn: 60,
       });
       expect((await me(otherKey)).status).toBe(401);
       const unsigned = `${Buffer.from(JSON.stringify({ alg: "none", typ: "JWT" })).toString("base64url")}.${session.token.split(".")[1]}.`;
@@ -139,7 +146,11 @@ describe("auth module (JWT)", () => {
     const { app, config } = buildApp({ db: fakeDatabase() });
     await withServer(app, async (base) => {
       const expired = jwt.sign({ email: credentials.email, token_type: "access" }, config.auth.signingKey, {
-        algorithm: "HS256", subject: randomUUID(), issuer: "{{projectName}}-api", jwtid: randomUUID(), expiresIn: -10,
+        algorithm: "HS256",
+        subject: randomUUID(),
+        issuer: "{{projectName}}-api",
+        jwtid: randomUUID(),
+        expiresIn: -10,
       });
       expect((await fetch(`${base}/api/v1/me`, { headers: { Authorization: `Bearer ${expired}` } })).status).toBe(401);
     });

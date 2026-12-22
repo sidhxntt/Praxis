@@ -84,6 +84,8 @@ jobs:
           fi
       - name: Install
         run: {{installFrozen}}
+      - name: Format check (Prettier)
+        run: {{packageManager}} run format:check
       - name: Lint
         run: {{packageManager}} run lint
       - name: Type check

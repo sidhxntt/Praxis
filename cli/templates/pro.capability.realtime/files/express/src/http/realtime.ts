@@ -40,7 +40,13 @@ export const HEARTBEAT_INTERVAL_MS = 30_000;
  * Go's path.Match, which coder/websocket uses; the comparison ignores case.
  */
 function hostMatches(pattern: string, host: string): boolean {
-  const expression = new RegExp(`^${pattern.toLowerCase().split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join("[^/]*")}$`);
+  const expression = new RegExp(
+    `^${pattern
+      .toLowerCase()
+      .split("*")
+      .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
+      .join("[^/]*")}$`,
+  );
   return expression.test(host.toLowerCase());
 }
 
@@ -113,8 +119,8 @@ function refuse(socket: Duplex, status: number, code: string, message: string): 
   const text = JSON.stringify(body);
   const reason = { 400: "Bad Request", 403: "Forbidden", 404: "Not Found", 503: "Service Unavailable" }[status] ?? "Error";
   socket.end(
-    `HTTP/1.1 ${status} ${reason}\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: ${Buffer.byteLength(text)}\r\n`
-      + `X-Request-ID: ${body.error.requestId}\r\nConnection: close\r\n\r\n${text}`,
+    `HTTP/1.1 ${status} ${reason}\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: ${Buffer.byteLength(text)}\r\n` +
+      `X-Request-ID: ${body.error.requestId}\r\nConnection: close\r\n\r\n${text}`,
   );
 }
 
@@ -197,16 +203,21 @@ export function attachRealtime(server: Server, options: RealtimeOptions): Realti
       closing = true;
       clearInterval(heartbeat);
       const open = [...sockets.clients];
-      await Promise.all(open.map((socket) => new Promise<void>((resolve) => {
-        if (socket.readyState === socket.CLOSED) return resolve();
-        // A client that does not answer the close frame is cut off after 2 s.
-        const timer = setTimeout(() => socket.terminate(), 2_000);
-        socket.once("close", () => {
-          clearTimeout(timer);
-          resolve();
-        });
-        socket.close(1001, "server shutting down");
-      })));
+      await Promise.all(
+        open.map(
+          (socket) =>
+            new Promise<void>((resolve) => {
+              if (socket.readyState === socket.CLOSED) return resolve();
+              // A client that does not answer the close frame is cut off after 2 s.
+              const timer = setTimeout(() => socket.terminate(), 2_000);
+              socket.once("close", () => {
+                clearTimeout(timer);
+                resolve();
+              });
+              socket.close(1001, "server shutting down");
+            }),
+        ),
+      );
       await new Promise<void>((resolve) => sockets.close(() => resolve()));
     },
   };

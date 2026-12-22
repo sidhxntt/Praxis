@@ -145,9 +145,7 @@ export function toAppError(error: unknown, options: { exposeInternalMessage: boo
   if (Number.isInteger(status) && status >= 400 && status < 500 && candidate.expose === true) {
     return new AppError(status, "bad_request", typeof candidate.message === "string" ? candidate.message : "The request is malformed.");
   }
-  const message = options.exposeInternalMessage && error instanceof Error && error.message
-    ? error.message
-    : INTERNAL_ERROR_MESSAGE;
+  const message = options.exposeInternalMessage && error instanceof Error && error.message ? error.message : INTERNAL_ERROR_MESSAGE;
   return new AppError(500, "internal_error", message, { cause: error });
 }
 

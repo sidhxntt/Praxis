@@ -41,7 +41,11 @@ export function identify(config: AuthConfig): RequestHandler {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   return async (request, response, next) => {
-    if (request.headers.authorization === undefined || request.get("Idempotency-Key") === undefined || !["POST", "PATCH"].includes(request.method)) {
+    if (
+      request.headers.authorization === undefined ||
+      request.get("Idempotency-Key") === undefined ||
+      !["POST", "PATCH"].includes(request.method)
+    ) {
       next();
       return;
     }

@@ -33,7 +33,7 @@
       "scope": "backend",
       "file": "src/config/index.ts",
       "find": "  // @praxis:config\n",
-      "replace": "  JWT_SIGNING_KEY: z.preprocess(blankToUndefined, z.string({ error: (issue) => (issue.input === undefined ? \"is required\" : \"must be text\") })),\n  JWT_TTL_SECONDS: withDefault(integer(60, 24 * 3_600), 900),\n  JWT_REFRESH_TTL_SECONDS: withDefault(integer(300, 90 * 24 * 3_600), 604_800),\n  // @praxis:config\n"
+      "replace": "  JWT_SIGNING_KEY: z.preprocess(\n    blankToUndefined,\n    z.string({ error: (issue) => (issue.input === undefined ? \"is required\" : \"must be text\") }),\n  ),\n  JWT_TTL_SECONDS: withDefault(integer(60, 24 * 3_600), 900),\n  JWT_REFRESH_TTL_SECONDS: withDefault(integer(300, 90 * 24 * 3_600), 604_800),\n  // @praxis:config\n"
     },
     {
       "scope": "backend",

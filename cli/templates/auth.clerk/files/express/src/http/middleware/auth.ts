@@ -25,8 +25,7 @@ const unauthorized = () =>
 // A malformed or forged token makes Clerk throw while decoding it. That is the
 // caller's fault, so it is a 401; configuration errors still reach the error handler.
 function isTokenError(error: unknown): boolean {
-  return error instanceof SyntaxError
-    || (error instanceof Error && /token|jwt|jws|signature/i.test(`${error.name} ${error.message}`));
+  return error instanceof SyntaxError || (error instanceof Error && /token|jwt|jws|signature/i.test(`${error.name} ${error.message}`));
 }
 
 /** Whether the request carries Clerk credentials: a bearer token or the session cookie. */

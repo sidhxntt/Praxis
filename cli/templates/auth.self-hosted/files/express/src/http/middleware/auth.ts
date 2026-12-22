@@ -63,13 +63,14 @@ function verify(config: AuthConfig, token: string, type: TokenType): RefreshClai
   try {
     const payload = jwt.verify(token, config.signingKey, { algorithms: [ALGORITHM], issuer: ISSUER });
     if (
-      typeof payload === "string"
-      || payload.token_type !== type
-      || typeof payload.sub !== "string"
-      || typeof payload.email !== "string"
-      || typeof payload.jti !== "string"
-      || typeof payload.exp !== "number"
-    ) return undefined;
+      typeof payload === "string" ||
+      payload.token_type !== type ||
+      typeof payload.sub !== "string" ||
+      typeof payload.email !== "string" ||
+      typeof payload.jti !== "string" ||
+      typeof payload.exp !== "number"
+    )
+      return undefined;
     return { principal: { id: payload.sub, email: payload.email }, id: payload.jti, expiresAt: new Date(payload.exp * 1000) };
   } catch {
     return undefined;

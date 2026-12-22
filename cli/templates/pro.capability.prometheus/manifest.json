@@ -161,7 +161,7 @@
       "scope": "backend",
       "file": "test/contract/openapi.test.ts",
       "find": "    for (const path of Object.keys(document.paths ?? {})) expect(path).toMatch(/^\\/api\\/v1\\/[^/].*[^/]$/);\n",
-      "replace": "    // GET /metrics is Prometheus's path on every Praxis stack, outside /api/v1 (prometheus capability).\n    for (const path of Object.keys(document.paths ?? {}).filter((item) => item !== \"/metrics\")) expect(path).toMatch(/^\\/api\\/v1\\/[^/].*[^/]$/);\n",
+      "replace": "    // GET /metrics is Prometheus's path on every Praxis stack, outside /api/v1 (prometheus capability).\n    for (const path of Object.keys(document.paths ?? {}).filter((item) => item !== \"/metrics\"))\n      expect(path).toMatch(/^\\/api\\/v1\\/[^/].*[^/]$/);\n",
       "stack": "express",
       "capability": "prometheus"
     },

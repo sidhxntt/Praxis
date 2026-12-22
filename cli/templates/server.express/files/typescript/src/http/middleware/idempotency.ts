@@ -69,9 +69,13 @@ export function idempotency(options: IdempotencyOptions): RequestHandler {
       case "mismatch":
         throw new ConflictError("This Idempotency-Key was already used for a different request.", "idempotency_key_reused");
       case "in_progress":
-        throw new ConflictError("A request with this Idempotency-Key is still being processed. Retry shortly.", "idempotency_request_in_progress", {
-          headers: { "Retry-After": "1" },
-        });
+        throw new ConflictError(
+          "A request with this Idempotency-Key is still being processed. Retry shortly.",
+          "idempotency_request_in_progress",
+          {
+            headers: { "Retry-After": "1" },
+          },
+        );
       case "started":
         recordResponse(request, response, { store, scope, key, fingerprint });
         next();
@@ -156,7 +160,8 @@ function recordResponse(request: Request, response: Response, claim: Claim): voi
   response.on("close", () => {
     if (settled || response.writableFinished) return;
     settled = true;
-    store.release({ scope, key, fingerprint })
+    store
+      .release({ scope, key, fingerprint })
       .catch((error: unknown) => request.log.error({ err: error }, "could not release the idempotency key"));
   });
 }

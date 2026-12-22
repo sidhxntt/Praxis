@@ -57,7 +57,7 @@ describe("Idempotency-Key middleware", () => {
       await post(url, key, { item: "book" });
       const reused = await post(url, key, { item: "lamp" });
       expect(reused.status).toBe(409);
-      expect((await readError(reused))).toMatchObject({ status: 409, code: "idempotency_key_reused" });
+      expect(await readError(reused)).toMatchObject({ status: 409, code: "idempotency_key_reused" });
       expect(calls()).toBe(1);
     });
   });
@@ -76,7 +76,9 @@ describe("Idempotency-Key middleware", () => {
   it("answers 409 idempotency_request_in_progress while the first request runs", async () => {
     let release: () => void = () => undefined;
     const slow = route("POST", "/api/v1/_test/orders", async (_request, response) => {
-      await new Promise<void>((resolve) => { release = resolve; });
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
       response.status(201).json({ ok: true });
     });
     const { app } = buildApp({ middleware: [slow] });

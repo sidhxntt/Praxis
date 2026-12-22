@@ -46,11 +46,18 @@ describe("social sign-in configuration", () => {
   it("in production needs a provider and an explicit https (or loopback) callback URL, and Secure cookies", () => {
     expect(failure(production).key).toBe("OAUTH_GITHUB_CLIENT_ID");
     expect(failure({ ...production, ...github }).key).toBe("OAUTH_GITHUB_CALLBACK_URL");
-    expect(failure({ ...production, ...github, OAUTH_GITHUB_CALLBACK_URL: "http://api.example.com/api/v1/auth/social/github/callback" }).message)
-      .toMatch(/https/);
-    const config = loadConfig({ ...production, ...github, OAUTH_GITHUB_CALLBACK_URL: "https://api.example.com/api/v1/auth/social/github/callback" });
+    expect(
+      failure({ ...production, ...github, OAUTH_GITHUB_CALLBACK_URL: "http://api.example.com/api/v1/auth/social/github/callback" }).message,
+    ).toMatch(/https/);
+    const config = loadConfig({
+      ...production,
+      ...github,
+      OAUTH_GITHUB_CALLBACK_URL: "https://api.example.com/api/v1/auth/social/github/callback",
+    });
     expect(config.social.secureCookies).toBe(true);
     // The local Compose stack runs in production mode on localhost.
-    expect(() => loadConfig({ ...production, ...github, OAUTH_GITHUB_CALLBACK_URL: "http://localhost:4000/api/v1/auth/social/github/callback" })).not.toThrow();
+    expect(() =>
+      loadConfig({ ...production, ...github, OAUTH_GITHUB_CALLBACK_URL: "http://localhost:4000/api/v1/auth/social/github/callback" }),
+    ).not.toThrow();
   });
 });

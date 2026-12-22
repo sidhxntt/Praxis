@@ -23,11 +23,13 @@ describe("queueEmail", () => {
     const queue = fakeQueue();
     const id = await queueEmail(queue, { to: "ada@example.com", subject: " Welcome ", text: "Hello" }, { jobId: "welcome-1" });
     expect(id).toBe("job-1");
-    expect(queue.added).toEqual([{
-      name: SEND_EMAIL_JOB,
-      payload: { to: ["ada@example.com"], subject: "Welcome", text: "Hello" },
-      options: { jobId: "welcome-1" },
-    }]);
+    expect(queue.added).toEqual([
+      {
+        name: SEND_EMAIL_JOB,
+        payload: { to: ["ada@example.com"], subject: "Welcome", text: "Hello" },
+        options: { jobId: "welcome-1" },
+      },
+    ]);
   });
 
   it("refuses an invalid message with a 422 naming the field, and queues nothing", async () => {
@@ -42,13 +44,22 @@ describe("queueEmail", () => {
 describe("job notifications.sendEmail", () => {
   it("sends the queued email through the mailer", async () => {
     const sent: OutgoingEmail[] = [];
-    const mailer = { async send(message: OutgoingEmail) { sent.push(message); return { messageId: "<1@test>" }; } };
+    const mailer = {
+      async send(message: OutgoingEmail) {
+        sent.push(message);
+        return { messageId: "<1@test>" };
+      },
+    };
     await notificationsJobs.sendEmail({ to: ["ada@example.com"], subject: "Welcome", text: "Hello" }, { logger, mailer });
     expect(sent).toEqual([{ to: ["ada@example.com"], subject: "Welcome", text: "Hello" }]);
   });
 
   it("fails an invalid payload at once and lets an SMTP failure be retried", async () => {
-    const mailer = { async send(): Promise<{ messageId: string }> { throw new Error("421 try again later"); } };
+    const mailer = {
+      async send(): Promise<{ messageId: string }> {
+        throw new Error("421 try again later");
+      },
+    };
     await expect(notificationsJobs.sendEmail({ subject: "x" }, { logger, mailer })).rejects.toBeInstanceOf(PermanentJobError);
     const transient = notificationsJobs.sendEmail({ to: "ada@example.com", subject: "Hi", text: "Hello" }, { logger, mailer });
     await expect(transient).rejects.toThrow("421 try again later");

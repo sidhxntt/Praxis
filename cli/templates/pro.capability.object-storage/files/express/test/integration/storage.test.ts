@@ -8,7 +8,9 @@ import { integrationConfig } from "./support.js";
 const variables = ["S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY"] as const;
 const missing = variables.filter((name) => !process.env[name]);
 if (missing.length > 0) {
-  throw new Error(`The object-storage integration tests need ${missing.join(", ")}: start the gateway with docker compose up -d object-storage and use the S3_* values from docker-compose.yml.`);
+  throw new Error(
+    `The object-storage integration tests need ${missing.join(", ")}: start the gateway with docker compose up -d object-storage and use the S3_* values from docker-compose.yml.`,
+  );
 }
 
 let storage: StorageAdapter;
@@ -16,7 +18,10 @@ const prefix = `test/${randomUUID()}`;
 
 beforeAll(async () => {
   const env = Object.fromEntries(variables.map((name) => [name, process.env[name]!]));
-  storage = createStorage(integrationConfig({ ...env, S3_REGION: process.env.S3_REGION ?? "us-east-1" }).storage, createLogger({ level: "silent", service: "test" }));
+  storage = createStorage(
+    integrationConfig({ ...env, S3_REGION: process.env.S3_REGION ?? "us-east-1" }).storage,
+    createLogger({ level: "silent", service: "test" }),
+  );
   await storage.start!();
 });
 
@@ -56,7 +61,10 @@ describe("S3-compatible object storage", () => {
 
   it("refuses a bucket that does not exist", async () => {
     const env = Object.fromEntries(variables.map((name) => [name, process.env[name]!]));
-    const other = createStorage(integrationConfig({ ...env, S3_BUCKET: `missing-${randomUUID().slice(0, 8)}` }).storage, createLogger({ level: "silent", service: "test" }));
+    const other = createStorage(
+      integrationConfig({ ...env, S3_BUCKET: `missing-${randomUUID().slice(0, 8)}` }).storage,
+      createLogger({ level: "silent", service: "test" }),
+    );
     await expect(other.start!()).rejects.toThrow(/is not usable/);
     await other.stop!();
   });

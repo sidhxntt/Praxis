@@ -16,7 +16,13 @@ describe("error envelope", () => {
   it("has exactly status, code, message, details (when present) and requestId", () => {
     const validation = new ValidationError({ email: ["Enter a valid email."] }, "Email is invalid.");
     expect(toEnvelope(validation, "req-1")).toEqual({
-      error: { status: 422, code: "validation_failed", message: "Email is invalid.", details: { email: ["Enter a valid email."] }, requestId: "req-1" },
+      error: {
+        status: 422,
+        code: "validation_failed",
+        message: "Email is invalid.",
+        details: { email: ["Enter a valid email."] },
+        requestId: "req-1",
+      },
     });
     expect(toEnvelope(new NotFoundError(), "req-2")).toEqual({
       error: { status: 404, code: "not_found", message: "The resource does not exist.", requestId: "req-2" },
@@ -36,8 +42,14 @@ describe("error envelope", () => {
   });
 
   it("maps body-parser failures to their own codes", () => {
-    expect(toAppError({ type: "entity.too.large", limit: 10 }, { exposeInternalMessage: false })).toMatchObject({ status: 413, code: "payload_too_large" });
-    expect(toAppError({ type: "entity.parse.failed" }, { exposeInternalMessage: false })).toMatchObject({ status: 400, code: "invalid_json" });
+    expect(toAppError({ type: "entity.too.large", limit: 10 }, { exposeInternalMessage: false })).toMatchObject({
+      status: 413,
+      code: "payload_too_large",
+    });
+    expect(toAppError({ type: "entity.parse.failed" }, { exposeInternalMessage: false })).toMatchObject({
+      status: 400,
+      code: "invalid_json",
+    });
     expect(toAppError({ type: "charset.unsupported" }, { exposeInternalMessage: false })).toMatchObject({ status: 415 });
   });
 

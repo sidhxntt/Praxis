@@ -29,18 +29,23 @@ function registeredRoutes(stack: RouterLayer[], prefix = ""): string[] {
   return stack.flatMap((layer) => {
     if (layer.route) {
       const route = `${prefix}${layer.route.path}`.replace(/[:*](\w+)/g, "{$1}");
-      return Object.keys(layer.route.methods).filter((method) => method !== "_all").map((method) => `${method.toUpperCase()} ${route}`);
+      return Object.keys(layer.route.methods)
+        .filter((method) => method !== "_all")
+        .map((method) => `${method.toUpperCase()} ${route}`);
     }
     const nested = layer.handle?.stack;
     const mount = mounts.get(layer.handle);
-    return nested ? registeredRoutes(nested, `${prefix}${mount === "/" ? "" : mount ?? ""}`) : [];
+    return nested ? registeredRoutes(nested, `${prefix}${mount === "/" ? "" : (mount ?? "")}`) : [];
   });
 }
 
 /** Every "METHOD /path" an OpenAPI document describes. */
 function describedRoutes(document: { paths?: Record<string, Record<string, unknown>> }): string[] {
   return Object.entries(document.paths ?? {}).flatMap(([route, item]) =>
-    Object.keys(item).filter((key) => METHODS.has(key)).map((method) => `${method.toUpperCase()} ${route}`));
+    Object.keys(item)
+      .filter((key) => METHODS.has(key))
+      .map((method) => `${method.toUpperCase()} ${route}`),
+  );
 }
 
 describe("openapi/openapi.yaml", () => {
@@ -48,11 +53,7 @@ describe("openapi/openapi.yaml", () => {
     const document = parse(await readFile(new URL("../../openapi/openapi.yaml", import.meta.url), "utf8"));
     expect(document.openapi).toMatch(/^3\.1\./);
     const routes = registeredRoutes((app as unknown as { router: { stack: RouterLayer[] } }).router.stack);
-    expect(routes).toEqual(expect.arrayContaining([
-      "GET /api/v1/health/live",
-      "GET /api/v1/health/ready",
-      "GET /api/v1/health/startup",
-    ]));
+    expect(routes).toEqual(expect.arrayContaining(["GET /api/v1/health/live", "GET /api/v1/health/ready", "GET /api/v1/health/startup"]));
     // When this fails, add, change or remove the route's operation in openapi/openapi.yaml.
     expect(describedRoutes(document).sort()).toEqual(routes.sort());
   });

@@ -3,7 +3,12 @@ import { createRuntimeState, probeLiveness } from "../../src/http/health.js";
 import { buildApp, withServer } from "../support/app.js";
 
 const healthy = { name: "database", check: async () => undefined };
-const failing = { name: "database", check: async () => { throw new Error("connection refused"); } };
+const failing = {
+  name: "database",
+  check: async () => {
+    throw new Error("connection refused");
+  },
+};
 
 async function get(url: string, path: string) {
   const response = await fetch(`${url}${path}`);

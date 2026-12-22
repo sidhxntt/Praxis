@@ -273,11 +273,21 @@ export function createJobWorker<Context extends { logger: Logger }>(options: Job
       worker.on("failed", (job, error) => {
         if (!job) return logger.error({ err: error }, "job failed");
         const retry = willRetry(job, error);
-        logger[retry ? "warn" : "error"]({ job: job.name, jobId: job.id, attempt: job.attemptsMade, err: error }, retry ? "job failed; it will be retried" : "job failed permanently");
+        logger[retry ? "warn" : "error"](
+          { job: job.name, jobId: job.id, attempt: job.attemptsMade, err: error },
+          retry ? "job failed; it will be retried" : "job failed permanently",
+        );
       });
       worker.on("error", (error) => logger.error({ err: error }, "worker error"));
       await worker.waitUntilReady();
-      stopHeartbeat = startHeartbeat(options.heartbeatFile, workerAlive(() => worker, () => client), logger);
+      stopHeartbeat = startHeartbeat(
+        options.heartbeatFile,
+        workerAlive(
+          () => worker,
+          () => client,
+        ),
+        logger,
+      );
       logger.info({ queue: name, concurrency: options.concurrency ?? jobs.concurrency }, "worker taking jobs");
     },
     async close() {

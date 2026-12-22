@@ -37,7 +37,12 @@ export function captureLogger(level: AppConfig["log"]["level"] = "info"): { logg
   const logger = createLogger({ level, service: "test", destination });
   return {
     logger,
-    lines: () => chunks.join("").split("\n").filter(Boolean).map((line) => JSON.parse(line) as Record<string, unknown>),
+    lines: () =>
+      chunks
+        .join("")
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as Record<string, unknown>),
   };
 }
 

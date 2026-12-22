@@ -167,7 +167,7 @@
       "scope": "backend",
       "file": "src/config/index.ts",
       "find": "  // @praxis:config\n",
-      "replace": "  OTEL_EXPORTER_OTLP_ENDPOINT: optional(z.string().regex(/^https?:\\/\\/[^\\s/]+(\\/\\S*)?$/, \"must be an http(s) URL such as http://otel-collector:4318\")),\n  OTEL_SERVICE_NAME: optional(z.string().regex(/^[\\w.-]{1,128}$/, \"must be at most 128 letters, digits, dots, dashes or underscores\")),\n  // Read by the OpenTelemetry SDK itself; validated here so production can refuse debug output.\n  OTEL_LOG_LEVEL: optional(z.preprocess((value) => (typeof value === \"string\" ? value.trim().toUpperCase() : value), z.enum([\"NONE\", \"ERROR\", \"WARN\", \"INFO\", \"DEBUG\", \"VERBOSE\", \"ALL\"], { error: \"must be NONE, ERROR, WARN, INFO, DEBUG, VERBOSE or ALL\" }))),\n  // @praxis:config\n",
+      "replace": "  OTEL_EXPORTER_OTLP_ENDPOINT: optional(\n    z.string().regex(/^https?:\\/\\/[^\\s/]+(\\/\\S*)?$/, \"must be an http(s) URL such as http://otel-collector:4318\"),\n  ),\n  OTEL_SERVICE_NAME: optional(z.string().regex(/^[\\w.-]{1,128}$/, \"must be at most 128 letters, digits, dots, dashes or underscores\")),\n  // Read by the OpenTelemetry SDK itself; validated here so production can refuse debug output.\n  OTEL_LOG_LEVEL: optional(\n    z.preprocess(\n      (value) => (typeof value === \"string\" ? value.trim().toUpperCase() : value),\n      z.enum([\"NONE\", \"ERROR\", \"WARN\", \"INFO\", \"DEBUG\", \"VERBOSE\", \"ALL\"], {\n        error: \"must be NONE, ERROR, WARN, INFO, DEBUG, VERBOSE or ALL\",\n      }),\n    ),\n  ),\n  // @praxis:config\n",
       "stack": "express",
       "capability": "opentelemetry"
     },
@@ -191,7 +191,7 @@
       "scope": "backend",
       "file": "src/config/index.ts",
       "find": "  if (isProduction) assertProductionSafe(source);\n",
-      "replace": "  if (isProduction) assertProductionSafe(source);\n  if (isProduction && !env.OTEL_EXPORTER_OTLP_ENDPOINT) {\n    throw new ConfigError(\"OTEL_EXPORTER_OTLP_ENDPOINT\", \"is required in production: without it every span is sent to localhost and lost\");\n  }\n  if (isProduction && (env.OTEL_LOG_LEVEL === \"DEBUG\" || env.OTEL_LOG_LEVEL === \"VERBOSE\" || env.OTEL_LOG_LEVEL === \"ALL\")) {\n    throw new ConfigError(\"OTEL_LOG_LEVEL\", `\"${env.OTEL_LOG_LEVEL}\" is refused in production because OpenTelemetry's debug output can carry request data; use INFO or WARN`);\n  }\n",
+      "replace": "  if (isProduction) assertProductionSafe(source);\n  if (isProduction && !env.OTEL_EXPORTER_OTLP_ENDPOINT) {\n    throw new ConfigError(\"OTEL_EXPORTER_OTLP_ENDPOINT\", \"is required in production: without it every span is sent to localhost and lost\");\n  }\n  if (isProduction && (env.OTEL_LOG_LEVEL === \"DEBUG\" || env.OTEL_LOG_LEVEL === \"VERBOSE\" || env.OTEL_LOG_LEVEL === \"ALL\")) {\n    throw new ConfigError(\n      \"OTEL_LOG_LEVEL\",\n      `\"${env.OTEL_LOG_LEVEL}\" is refused in production because OpenTelemetry's debug output can carry request data; use INFO or WARN`,\n    );\n  }\n",
       "stack": "express",
       "capability": "opentelemetry"
     },

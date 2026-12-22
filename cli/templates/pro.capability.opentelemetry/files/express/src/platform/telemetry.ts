@@ -61,7 +61,8 @@ export function createTelemetry(options: { isProduction: boolean; logger: Logger
     name: "telemetry",
     async start() {
       if (sdk) return;
-      const message = "OpenTelemetry is not running: start the API with `node --import ./dist/instrumentation.js dist/server.js` (npm start, npm run dev and the image do)";
+      const message =
+        "OpenTelemetry is not running: start the API with `node --import ./dist/instrumentation.js dist/server.js` (npm start, npm run dev and the image do)";
       // Production refuses to run without traces; elsewhere (tests, a bare tsx run) it is a warning.
       if (options.isProduction) throw new Error(message);
       options.logger.warn(message);

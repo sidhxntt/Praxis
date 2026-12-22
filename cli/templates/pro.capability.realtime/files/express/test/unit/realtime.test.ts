@@ -4,14 +4,19 @@ import { buildApp, readError, testConfig, withServer } from "../support/app.js";
 
 describe("WEBSOCKET_ORIGINS", () => {
   it("reads host patterns in the Go format, and full origins as their host", () => {
-    expect(testConfig({ WEBSOCKET_ORIGINS: "localhost:3000, https://App.Example.com/,*.example.org" }).realtime.origins)
-      .toEqual(["localhost:3000", "app.example.com", "*.example.org"]);
+    expect(testConfig({ WEBSOCKET_ORIGINS: "localhost:3000, https://App.Example.com/,*.example.org" }).realtime.origins).toEqual([
+      "localhost:3000",
+      "app.example.com",
+      "*.example.org",
+    ]);
     expect(testConfig().realtime.origins).toEqual([]);
   });
 
   it("refuses a value that is not a host pattern, and * in production", () => {
     expect(() => testConfig({ WEBSOCKET_ORIGINS: "not a host" })).toThrow(/WEBSOCKET_ORIGINS has "not a host"/);
-    expect(() => testConfig({ NODE_ENV: "production", WEBSOCKET_ORIGINS: "*" })).toThrow(/WEBSOCKET_ORIGINS must list explicit hosts in production/);
+    expect(() => testConfig({ NODE_ENV: "production", WEBSOCKET_ORIGINS: "*" })).toThrow(
+      /WEBSOCKET_ORIGINS must list explicit hosts in production/,
+    );
     expect(testConfig({ WEBSOCKET_ORIGINS: "*" }).realtime.origins).toEqual(["*"]);
   });
 });

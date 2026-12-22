@@ -6,7 +6,9 @@ import { integrationConfig } from "./support.js";
 
 // Like DATABASE_URL, a missing broker fails the run instead of skipping it.
 if (!process.env.KAFKA_BROKERS) {
-  throw new Error("The Kafka integration tests need KAFKA_BROKERS, for example: docker compose up -d --wait redpanda, then KAFKA_BROKERS=localhost:19092");
+  throw new Error(
+    "The Kafka integration tests need KAFKA_BROKERS, for example: docker compose up -d --wait redpanda, then KAFKA_BROKERS=localhost:19092",
+  );
 }
 
 let events: EventsAdapter;
@@ -27,12 +29,15 @@ async function consumeUntil(found: (event: ConsumedEvent) => boolean, groupId = 
   const timer = setTimeout(() => controller.abort(), 60_000);
   let match: ConsumedEvent | undefined;
   try {
-    await events.consume(async (event) => {
-      if (found(event)) {
-        match = event;
-        controller.abort();
-      }
-    }, { signal: controller.signal, groupId });
+    await events.consume(
+      async (event) => {
+        if (found(event)) {
+          match = event;
+          controller.abort();
+        }
+      },
+      { signal: controller.signal, groupId },
+    );
   } finally {
     clearTimeout(timer);
   }

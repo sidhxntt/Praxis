@@ -73,7 +73,7 @@
       "scope": "backend",
       "file": "src/config/index.ts",
       "find": "  // @praxis:config\n",
-      "replace": "  JOBS_QUEUE: withDefault(z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/, \"must be lowercase letters, digits and hyphens, such as jobs\"), \"jobs\"),\n  JOBS_CONCURRENCY: withDefault(integer(1, 1_000), 5),\n  JOBS_ATTEMPTS: withDefault(integer(1, 100), 3),\n  JOBS_BACKOFF_MS: duration(1_000, 0),\n  JOBS_SHUTDOWN_TIMEOUT_MS: duration(30_000),\n  // @praxis:config\n",
+      "replace": "  JOBS_QUEUE: withDefault(\n    z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/, \"must be lowercase letters, digits and hyphens, such as jobs\"),\n    \"jobs\",\n  ),\n  JOBS_CONCURRENCY: withDefault(integer(1, 1_000), 5),\n  JOBS_ATTEMPTS: withDefault(integer(1, 100), 3),\n  JOBS_BACKOFF_MS: duration(1_000, 0),\n  JOBS_SHUTDOWN_TIMEOUT_MS: duration(30_000),\n  // @praxis:config\n",
       "stack": "express",
       "capability": "background-jobs"
     },

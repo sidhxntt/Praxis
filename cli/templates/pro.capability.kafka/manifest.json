@@ -51,7 +51,7 @@
       "scope": "backend",
       "file": "src/config/index.ts",
       "find": "  // @praxis:config\n",
-      "replace": "  // Kafka (src/platform/events.ts); the same names as on every Praxis stack.\n  KAFKA_BROKERS: z.preprocess(blankToUndefined, z.string({ error: (issue) => (issue.input === undefined ? \"is required\" : \"must be text\") })),\n  KAFKA_TOPIC: withDefault(z.string().regex(/^[A-Za-z0-9._-]{1,249}$/, \"must be a topic name: letters, digits, dots, underscores and hyphens\"), \"application-events\"),\n  KAFKA_GROUP_ID: withDefault(z.string().min(1).max(255), \"{{projectName}}\"),\n  KAFKA_CLIENT_ID: withDefault(z.string().regex(/^[A-Za-z0-9._-]{1,255}$/, \"must be letters, digits, dots, underscores and hyphens\"), \"{{projectName}}\"),\n  KAFKA_USERNAME: optional(z.string()),\n  KAFKA_PASSWORD: optional(z.string()),\n  KAFKA_TLS: withDefault(z.enum([\"true\", \"false\"], { error: \"must be true or false\" }), \"false\"),\n  KAFKA_TIMEOUT_MS: duration(10_000),\n  // @praxis:config\n",
+      "replace": "  // Kafka (src/platform/events.ts); the same names as on every Praxis stack.\n  KAFKA_BROKERS: z.preprocess(\n    blankToUndefined,\n    z.string({ error: (issue) => (issue.input === undefined ? \"is required\" : \"must be text\") }),\n  ),\n  KAFKA_TOPIC: withDefault(\n    z.string().regex(/^[A-Za-z0-9._-]{1,249}$/, \"must be a topic name: letters, digits, dots, underscores and hyphens\"),\n    \"application-events\",\n  ),\n  KAFKA_GROUP_ID: withDefault(z.string().min(1).max(255), \"{{projectName}}\"),\n  KAFKA_CLIENT_ID: withDefault(\n    z.string().regex(/^[A-Za-z0-9._-]{1,255}$/, \"must be letters, digits, dots, underscores and hyphens\"),\n    \"{{projectName}}\",\n  ),\n  KAFKA_USERNAME: optional(z.string()),\n  KAFKA_PASSWORD: optional(z.string()),\n  KAFKA_TLS: withDefault(z.enum([\"true\", \"false\"], { error: \"must be true or false\" }), \"false\"),\n  KAFKA_TIMEOUT_MS: duration(10_000),\n  // @praxis:config\n",
       "stack": "express",
       "capability": "kafka"
     },
@@ -67,7 +67,7 @@
       "scope": "backend",
       "file": "src/config/index.ts",
       "find": "    // @praxis:config-values\n",
-      "replace": "    kafka: readKafkaConfig(env, { isProduction, fail: (key, detail) => { throw new ConfigError(key, detail); } }),\n    // @praxis:config-values\n",
+      "replace": "    kafka: readKafkaConfig(env, {\n      isProduction,\n      fail: (key, detail) => {\n        throw new ConfigError(key, detail);\n      },\n    }),\n    // @praxis:config-values\n",
       "stack": "express",
       "capability": "kafka"
     },

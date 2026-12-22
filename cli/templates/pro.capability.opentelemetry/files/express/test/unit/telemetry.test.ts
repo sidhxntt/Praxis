@@ -9,9 +9,13 @@ const production = { NODE_ENV: "production", LOG_LEVEL: "info", OTEL_EXPORTER_OT
 
 describe("OpenTelemetry configuration", () => {
   it("exports to the local collector by default, as the project's service", () => {
-    expect(testConfig({ OTEL_EXPORTER_OTLP_ENDPOINT: "" }).telemetry).toMatchObject({ endpoint: "http://localhost:4318", serviceName: "{{projectName}}" });
-    expect(testConfig({ OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318/", OTEL_SERVICE_NAME: "orders" }).telemetry)
-      .toMatchObject({ endpoint: "http://otel-collector:4318", serviceName: "orders" });
+    expect(testConfig({ OTEL_EXPORTER_OTLP_ENDPOINT: "" }).telemetry).toMatchObject({
+      endpoint: "http://localhost:4318",
+      serviceName: "{{projectName}}",
+    });
+    expect(testConfig({ OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-collector:4318/", OTEL_SERVICE_NAME: "orders" }).telemetry).toMatchObject(
+      { endpoint: "http://otel-collector:4318", serviceName: "orders" },
+    );
   });
 
   it("keeps span export within the shutdown task timeout", () => {

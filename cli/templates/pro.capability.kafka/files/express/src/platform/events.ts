@@ -94,7 +94,9 @@ export function createEvents(config: AppConfig["kafka"], logger: Logger): Events
   async function topicMetadata(autocreateTopics: boolean): Promise<void> {
     const metadata = await producer.metadata({ topics: [topic], autocreateTopics, forceUpdate: true });
     if (!metadata.topics.has(topic)) {
-      throw new Error(`Kafka topic "${topic}" does not exist and the cluster does not create topics on first use; create it (docker compose's kafka-init does)`);
+      throw new Error(
+        `Kafka topic "${topic}" does not exist and the cluster does not create topics on first use; create it (docker compose's kafka-init does)`,
+      );
     }
   }
 
@@ -128,7 +130,13 @@ export function createEvents(config: AppConfig["kafka"], logger: Logger): Events
       try {
         if (options.signal.aborted) return;
         for await (const message of stream as AsyncIterable<Message<string, string, string, string>>) {
-          await handler({ key: message.key, value: parse(message.value), topic: message.topic, partition: message.partition, offset: message.offset });
+          await handler({
+            key: message.key,
+            value: parse(message.value),
+            topic: message.topic,
+            partition: message.partition,
+            offset: message.offset,
+          });
           await message.commit();
           if (options.signal.aborted) break;
         }

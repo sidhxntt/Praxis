@@ -74,7 +74,7 @@
       "scope": "backend",
       "file": "src/config/index.ts",
       "find": "  // @praxis:config\n",
-      "replace": "  SUPABASE_URL: z.preprocess(blankToUndefined, z.url({ error: (issue) => (issue.input === undefined ? \"is required\" : \"must be a URL such as https://<project>.supabase.co\") })),\n  SUPABASE_SERVICE_ROLE_KEY: z.preprocess(blankToUndefined, z.string({ error: (issue) => (issue.input === undefined ? \"is required\" : \"must be text\") })),\n  // @praxis:config\n"
+      "replace": "  SUPABASE_URL: z.preprocess(\n    blankToUndefined,\n    z.url({ error: (issue) => (issue.input === undefined ? \"is required\" : \"must be a URL such as https://<project>.supabase.co\") }),\n  ),\n  SUPABASE_SERVICE_ROLE_KEY: z.preprocess(\n    blankToUndefined,\n    z.string({ error: (issue) => (issue.input === undefined ? \"is required\" : \"must be text\") }),\n  ),\n  // @praxis:config\n"
     },
     {
       "scope": "backend",

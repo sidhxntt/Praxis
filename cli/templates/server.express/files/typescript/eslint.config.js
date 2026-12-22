@@ -18,11 +18,14 @@ export default defineConfig([
     files: ["src/**/*.ts"],
     ignores: ["src/server.ts"],
     rules: {
-      "no-restricted-properties": ["error", {
-        object: "process",
-        property: "env",
-        message: "Only src/server.ts reads process.env. Add the variable to src/config/index.ts and pass the typed value in.",
-      }],
+      "no-restricted-properties": [
+        "error",
+        {
+          object: "process",
+          property: "env",
+          message: "Only src/server.ts reads process.env. Add the variable to src/config/index.ts and pass the typed value in.",
+        },
+      ],
     },
   },
 ]);

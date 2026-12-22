@@ -4,14 +4,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { JOBS } from "../../src/jobs/worker.js";
 import { createLogger } from "../../src/platform/logger.js";
-import {
-  checkHeartbeat,
-  createJobQueue,
-  defaultJobOptions,
-  jobProcessor,
-  PermanentJobError,
-  willRetry,
-} from "../../src/platform/queue.js";
+import { checkHeartbeat, createJobQueue, defaultJobOptions, jobProcessor, PermanentJobError, willRetry } from "../../src/platform/queue.js";
 import { testConfig } from "../support/app.js";
 
 const logger = createLogger({ level: "silent", service: "test" });
@@ -35,9 +28,11 @@ describe("jobProcessor", () => {
   it("runs the handler registered for the job's name with its payload and a child logger", async () => {
     const calls: Array<{ payload: unknown; hasLogger: boolean; extra: unknown }> = [];
     const process = jobProcessor(
-      { "orders.sync": async (payload, context: { logger: typeof logger; extra: string }) => {
-        calls.push({ payload, hasLogger: typeof context.logger.info === "function", extra: context.extra });
-      } },
+      {
+        "orders.sync": async (payload, context: { logger: typeof logger; extra: string }) => {
+          calls.push({ payload, hasLogger: typeof context.logger.info === "function", extra: context.extra });
+        },
+      },
       { logger, extra: "shared" },
     );
     await process({ id: "1", name: "orders.sync", data: { orderId: 7 }, attemptsMade: 0 });

@@ -27,7 +27,8 @@ const post = (body: unknown): RequestInit => ({
 });
 
 /** The jti of a JWT, so the test can delete the revocation rows it made. */
-const tokenId = (token: string) => (JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8")) as { jti: string }).jti;
+const tokenId = (token: string) =>
+  (JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8")) as { jti: string }).jti;
 
 describe("auth module against PostgreSQL", () => {
   it("stores users once per email and signs them in", async () => {

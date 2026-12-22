@@ -1,0 +1,14 @@
+# Prettier formats the API's TypeScript and JavaScript (npm run format,
+# checked by npm run format:check in CI and praxiflow verify). Every other
+# file keeps the format of the tool that writes it: Praxis (the agent files,
+# OpenAPI, Compose, the CI workflow), Prisma (schema and migrations), npm.
+**/*.*
+!**/*.ts
+!**/*.js
+!**/*.mjs
+!**/*.cjs
+node_modules/
+dist/
+src/generated/
+# Written from praxis.architecture.json by praxiflow sync.
+.dependency-cruiser.cjs

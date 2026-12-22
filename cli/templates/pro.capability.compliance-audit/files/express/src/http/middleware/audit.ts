@@ -23,15 +23,17 @@ export function auditTrail(trail: AuditTrail): RequestHandler {
       if (recorded) return;
       recorded = true;
       const principal = response.locals.principal as { id?: unknown } | undefined;
-      trail.record({
-        event_type: AUDIT_EVENT_TYPE,
-        timestamp: new Date().toISOString(),
-        request_id: request.id,
-        actor: typeof principal?.id === "string" && principal.id ? principal.id : "anonymous",
-        method: request.method,
-        path,
-        status: response.statusCode,
-      }).catch((error: unknown) => request.log.error({ err: error, path }, "audit event could not be stored"));
+      trail
+        .record({
+          event_type: AUDIT_EVENT_TYPE,
+          timestamp: new Date().toISOString(),
+          request_id: request.id,
+          actor: typeof principal?.id === "string" && principal.id ? principal.id : "anonymous",
+          method: request.method,
+          path,
+          status: response.statusCode,
+        })
+        .catch((error: unknown) => request.log.error({ err: error, path }, "audit event could not be stored"));
     };
     response.on("finish", record);
     response.on("close", record);

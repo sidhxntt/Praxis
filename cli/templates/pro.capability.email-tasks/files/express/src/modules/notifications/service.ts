@@ -11,11 +11,7 @@ export const SEND_EMAIL_JOB = "notifications.sendEmail";
  * jobId derived from what the email is about (`welcome-${user.id}`) to send it
  * once however often the caller retries. Returns the job ID.
  */
-export async function queueEmail(
-  queue: Pick<JobQueue, "enqueue">,
-  message: EmailMessage,
-  options: EnqueueOptions = {},
-): Promise<string> {
+export async function queueEmail(queue: Pick<JobQueue, "enqueue">, message: EmailMessage, options: EnqueueOptions = {}): Promise<string> {
   const email = parse(emailMessageSchema, message);
   return queue.enqueue(SEND_EMAIL_JOB, email, options);
 }
