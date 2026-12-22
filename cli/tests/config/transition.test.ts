@@ -195,6 +195,8 @@ describe("the transition from new module IDs to today's templates", () => {
         "jwt-auth", "social-auth", "fine-grained-auth", "kubernetes", "terraform", "redis-cache",
         // Realised in the infrastructure templates, which serve Express.
         "autoscaling", "high-availability", "cloud-secrets", "edge-protection", "database-resilience", "disaster-recovery",
+        // Express overlays in their pro.capability folders (synthetic-monitoring also needs prometheus).
+        "nginx", "load-testing", "synthetic-monitoring",
       ].includes(id))
       .map((id) => `capability.${id}`);
     expect(express.map((entry) => entry.module).sort()).toEqual(capabilityModules.sort());

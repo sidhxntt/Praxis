@@ -84,7 +84,9 @@ export const TRANSITION: Readonly<Record<string, Row>> = {
       `capability.${capability}`,
       INFRASTRUCTURE_ONLY.includes(capability)
         ? { express: [], ...PRO_STACKS([`pro.capability.${capability}`]) }
-        : PRO_STACKS([`pro.capability.${capability}`]),
+        // Express overlays live in the same 1.x folder, selected by stack "express";
+        // its PENDING entry (below) refuses the capability until its slice deletes it.
+        : { express: [`pro.capability.${capability}`], ...PRO_STACKS([`pro.capability.${capability}`]) },
     ]),
   ),
   // infra.compose, infra.kubernetes and infra.terraform.* have their own,
@@ -171,10 +173,7 @@ export const PENDING: readonly PendingEntry[] = [
   { module: "capability.prometheus", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
   { module: "capability.opentelemetry", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
   { module: "capability.elk", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
-  { module: "capability.synthetic-monitoring", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
-  { module: "capability.load-testing", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
   { module: "capability.compliance-audit", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
-  { module: "capability.nginx", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
   {
     module: "auth.clerk",
     on: ["convex", "supabase"],

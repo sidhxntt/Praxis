@@ -102,12 +102,14 @@ describe("one template per artefact", () => {
     expect(files(path.join(templates, "infra.kubernetes")).filter((file) => file.endsWith("deployment.yaml")))
       .toEqual(["files/common/k8s/base/deployment.yaml"]);
     // No overlay of the Compose and Kubernetes templates is chosen by stack, except the
-    // Gin migration files (data golang-migrate reads) and the load-testing tool.
+    // Gin migration files (data golang-migrate reads) and the load-testing tool (k6 on
+    // Gin and Express, Locust on Django).
     const byStack = (id: string) => ((JSON.parse(readFileSync(path.join(templates, id, "manifest.json"), "utf8")) as TemplateManifest).overlays ?? [])
-      .filter((overlay) => overlay.stack || overlay.proStack).map((overlay) => overlay.source);
+      .filter((overlay) => overlay.stack || overlay.proStack).map((overlay) => `${overlay.source} (${overlay.stack ?? overlay.proStack})`);
     expect(byStack("infra.compose")).toEqual([]);
     expect(byStack("infra.kubernetes").sort()).toEqual([
-      "files/gin-migrations", "files/gin-migrations-jwt", "files/load-testing-k6", "files/load-testing-locust",
+      "files/gin-migrations (gin)", "files/gin-migrations-jwt (gin)",
+      "files/load-testing-k6 (express)", "files/load-testing-k6 (gin)", "files/load-testing-locust (django)",
     ]);
   });
 
