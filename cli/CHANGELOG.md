@@ -4,7 +4,7 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 
 ## Unreleased — 2.0.0
 
-Work in progress on the `feat/praxis-2` branch. Express generates with its 2.0 template (`server.express`); the Supabase and Convex templates still ship marked `staged`: they are tested on their own, and the resolver wires them in later.
+Work in progress on the `feat/praxis-2` branch. Express generates with its 2.0 template (`server.express`); Convex and Supabase projects generate end to end (`--architecture serverless --platform convex|supabase`) with platform auth.
 
 ### Configuration, resolver and flags
 
