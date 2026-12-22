@@ -94,8 +94,8 @@
     {
       "scope": "backend",
       "file": "README.md",
-      "find": "| `npm run migrate` |",
-      "replace": "| `npm run seed` | Writes the seed data (`prisma/seed.ts`) to `DATABASE_URL`; safe to run again |\n| `npm run migrate` |",
+      "find": "| `{{packageManager}} run migrate` |",
+      "replace": "| `{{packageManager}} run seed` | Writes the seed data (`prisma/seed.ts`) to `DATABASE_URL`; safe to run again |\n| `{{packageManager}} run migrate` |",
       "stack": "express",
       "capability": "seed-data"
     },
@@ -103,15 +103,15 @@
       "scope": "backend",
       "file": "README.md",
       "find": "| `SHUTDOWN_TASK_TIMEOUT_MS` | `5000` | Longest each adapter may take to stop |\n",
-      "replace": "| `SHUTDOWN_TASK_TIMEOUT_MS` | `5000` | Longest each adapter may take to stop |\n| `SEED_METADATA_VALUE` | `seeded` | The value `npm run seed` stores in the `service_metadata` row `seed` |\n",
+      "replace": "| `SHUTDOWN_TASK_TIMEOUT_MS` | `5000` | Longest each adapter may take to stop |\n| `SEED_METADATA_VALUE` | `seeded` | The value `{{packageManager}} run seed` stores in the `service_metadata` row `seed` |\n",
       "stack": "express",
       "capability": "seed-data"
     },
     {
       "scope": "backend",
       "file": "README.md",
-      "find": "| `SEED_METADATA_VALUE` | `seeded` | The value `npm run seed` stores in the `service_metadata` row `seed` |\n",
-      "replace": "| `SEED_METADATA_VALUE` | `seeded` | The value `npm run seed` stores in the `service_metadata` row `seed` |\n| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | empty | An account `npm run seed` creates (once; never reset). Both or neither; the password needs 12+ characters |\n",
+      "find": "| `SEED_METADATA_VALUE` | `seeded` | The value `{{packageManager}} run seed` stores in the `service_metadata` row `seed` |\n",
+      "replace": "| `SEED_METADATA_VALUE` | `seeded` | The value `{{packageManager}} run seed` stores in the `service_metadata` row `seed` |\n| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | empty | An account `{{packageManager}} run seed` creates (once; never reset). Both or neither; the password needs 12+ characters |\n",
       "stack": "express",
       "capability": "jwt-auth"
     },
@@ -119,7 +119,7 @@
       "scope": "backend",
       "file": "README.md",
       "find": "## Shutdown\n",
-      "replace": "## Seed data\n\n`prisma/seed.ts` writes the data a fresh database needs; run it after the migrations with `npm run seed`. Every write inserts what is missing and changes only what differs, so running it again changes nothing. Add your rows to `seed()` the same way (`createMany` with `skipDuplicates`, `updateMany` for values that may change). It reads `DATABASE_URL` and the `SEED_*` variables only (`loadSeedConfig` in `src/config/index.ts`). The image ships it compiled (`node dist/seed/prisma/seed.js`): `docker compose run --rm seed` in Compose, the suspended `seed` Job in Kubernetes.\n\n## Shutdown\n",
+      "replace": "## Seed data\n\n`prisma/seed.ts` writes the data a fresh database needs; run it after the migrations with `{{packageManager}} run seed`. Every write inserts what is missing and changes only what differs, so running it again changes nothing. Add your rows to `seed()` the same way (`createMany` with `skipDuplicates`, `updateMany` for values that may change). It reads `DATABASE_URL` and the `SEED_*` variables only (`loadSeedConfig` in `src/config/index.ts`). The image ships it compiled (`node dist/seed/prisma/seed.js`): `docker compose run --rm seed` in Compose, the suspended `seed` Job in Kubernetes.\n\n## Shutdown\n",
       "stack": "express",
       "capability": "seed-data"
     }
