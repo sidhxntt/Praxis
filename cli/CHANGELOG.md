@@ -142,6 +142,13 @@ Work in progress on the `feat/praxis-2` branch. Express generates with its 2.0 t
 - Added the MCP tools `sync`, `explain` and `status`. They take the same inputs as the commands and return the same JSON. A test checks that every command that reads or changes a project has a tool.
 - The generated `AGENTS.md` says `sync --force` rewrites an agent file edited by hand, and points at `status` for drift, stale agent files and the next command.
 
+### Capability specs
+
+- Added a language-neutral behavioural spec for each of the 29 capabilities (spec 7.2): the services it needs, the environment it requires, and ordered probes over HTTP or, where HTTP cannot reach, a stack-specific program that prints `PRAXIS_PROBE <json>`. Behaviour a stack does not have yet is reported as pending there with the reason, not as a failure. The format is in `cli/scripts/runtime/capabilities/README.md`.
+- Changed: `praxiflow verify`'s capability probes run these specs. On Express, jwt-auth registers (and is refused a duplicate), logs in (and is refused a wrong password), and checks `/api/v1/me` without a token (the error envelope and `WWW-Authenticate: Bearer`), with a forged token and with the token; refresh rotation and revocation are pending on Express. redis-cache stops Redis with `docker compose stop`, expects `/api/v1/health/ready` to answer 503 while `live` stays 200, and readiness to recover once Redis is back. Parts of a spec only the runtime harness runs are listed in a note.
+- Changed: the probes' HTTP requests no longer follow redirects, so a redirect can be checked as one.
+- Express capabilities other than redis-cache are each refused with their own "not available yet" entry (the reason is unchanged).
+
 ## 1.4.6
 
 Fixes found by testing 1.4.5 against real services.

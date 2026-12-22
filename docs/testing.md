@@ -17,7 +17,7 @@ Praxis tests the generator at several boundaries because a passing TypeScript bu
 | Complete UI matrix | `uiMatrix.test.ts`, `ui:matrix` | all 18 templates plus starter across every React target |
 | Flow safety net | `flowSafety.test.ts` | lint, test, CI and Dependabot files in every Flow output; shadcn aliases; patched framework pins |
 | Flow output | `cli/scripts/flow/verify.mjs`, `flow-output.yml` | `npm audit` on every generated starter and backend; install, lint, test and build of each |
-| Generated runtime | `cli/scripts/runtime/verify.mjs`, `generated-runtime.yml` | every Flow module and both Pro stacks (minimal, recommended, all capabilities) installed, built, started against real services, probed over HTTP and tested; each Pro capability probed against its real service (`probes.mjs`); the Compose path; Windows and macOS smoke |
+| Generated runtime | `cli/scripts/runtime/verify.mjs`, `generated-runtime.yml` | every Flow module and both Pro stacks (minimal, recommended, all capabilities) installed, built, started against real services, probed over HTTP and tested; each capability's spec run against its real services (`capabilities/specs`, `capabilities/runner.mjs`); the Compose path; Windows and macOS smoke |
 | Generated infrastructure | `cli/scripts/runtime/infra.mjs` | `kubeconform -strict` and Checkov on the Kubernetes manifests; `terraform fmt`, `init`, `validate`, tflint (warnings fail) and Checkov for AWS, Azure and GCP; Checkov over each whole project with its generated `.checkov.yaml`, as its CI runs it |
 | Determinism | `cli/scripts/runtime/determinism.mjs`, `cli/tests/runtime/` | the same config twice gives byte-identical output |
 | Heroes in a browser | `heroesBrowser.test.ts`, `heroes-browser.yml` | every hero built for `next-ts` and `vite-ts`, served and opened at desktop and phone size: no console errors, no serious or critical axe violations, LCP and CLS budgets, headline in the Next.js server HTML |
@@ -94,31 +94,52 @@ PRAXIS_HERO_BROWSER=next-ts,vite-ts npm --workspace cli exec -- vitest run tests
 
 Targets cover every Flow module at least once (a test enforces this) and both Pro stacks at the minimal, recommended and all-capability profiles, plus `pro-go-capabilities` and `pro-django-capabilities`, which carry every capability with a probe except Kafka and search. Compose targets run `docker compose up --build --wait` on the generated file, with every port moved to a free loopback port, for one Flow project per database, a pnpm full-stack workspace (Angular, built from the workspace root), a Flow frontend, and each Pro stack. The generated images install with a frozen lockfile, so a target first writes the lockfile on the host, as generation's own install does: the package manager's lockfile for Flow, `go mod tidy` (`go.sum`) for Go and `pdm lock` for Django. In host mode, Go builds with `-mod=readonly` and Django checks `pdm lock --check` after `pdm install`.
 
-### Capability probes
+### Capability specs
 
-`cli/scripts/runtime/probes.mjs` gives each Pro capability a functional probe that runs against the real service behind it, on both stacks. What has an HTTP route is checked over HTTP; the rest runs through the project's own code: on Go, a small program per capability is written to `praxisprobe/<capability>/main.go` inside the generated module and calls its `internal/` packages; on Django, a script runs through `manage.py shell -c`.
+Each of the 29 capabilities has one language-neutral behavioural spec, `cli/scripts/runtime/capabilities/specs/<capability>.json` (spec section 7.2; the format is in [`cli/scripts/runtime/capabilities/README.md`](../cli/scripts/runtime/capabilities/README.md)). A spec names the services the capability needs, the environment it requires (the same variable names on every stack, each listed in the generated `.env.example`) and an ordered list of probes. The same file runs against Express, Django and Gin; per-stack values keep Django and Gin on their 1.x paths beside the shared `/api/v1` conventions, and behaviour a stack does not have yet is marked pending there with the reason, never left out. A capability is done on a stack only when its spec passes there.
 
-| Capability | Go | Django |
+What has an HTTP route is checked over HTTP. Where HTTP cannot reach a behaviour, a program probe runs the project's own code and prints `PRAXIS_PROBE <json>`: on Gin, a small Go program written to `praxisprobe/<program>/main.go` inside the generated module, calling its `internal/` packages; on Django, a script run through `manage.py shell -c`; on Express, an npm script. The harness runs the specs through `capabilities/runner.mjs` in three contexts:
+
+| Context | Capabilities | How |
 | --- | --- | --- |
-| `prometheus` | `/metrics` counts `GET /api/v1/health/live` by route | `/metrics` counts requests by method |
-| `jwt-auth` | `internal/auth` issues a pair; `/api/v1/auth/me` accepts the access token and refuses none, a forged one and the refresh token; refresh rotates, a used or revoked refresh token gets 401 | a user obtains a pair from `/api/v1/auth/token/`; the API refuses a forged bearer and accepts the access token; a view requiring login, run with the project's `REST_FRAMEWORK` settings, accepts only the access token; refresh rotates, revoke blacklists |
-| `feature-flags` | `flags.Configure` with `FEATURE_FLAGS`: on, off, unknown-uses-fallback, bad entry refused | Waffle flags for everyone on and off, unknown off |
-| `object-storage` | `storage.Open`, put, get, compare, delete on the S3 gateway | `default_storage` save, read, presigned URL fetch, delete |
-| `realtime` | a foreign `Origin` is refused; a second client in the room receives the first one's message | the same, through Channels and the Redis channel layer |
-| `background-jobs` | `jobs.EnqueueExample` finished by the worker; an invalid payload is archived without retries | `example_task.delay()` returns its result from the Celery worker |
-| `email-tasks` | `jobs.EnqueueEmail`; the worker sends it and the message arrives in Mailpit | `send_email_task.delay()`; the message arrives in Mailpit |
-| `kafka` | `events.Publish`, then `events.Consume` sees the event | `publish_event`, then `consume_events` sees it |
-| `search` | index a document with the `search.Open` client and find it | index and search through the `django_elasticsearch_dsl` connection |
-| `scheduled-jobs` | the asynq scheduler registers `@every 5m` for the example task | celery beat persists the example entry in its schedule store |
+| host | jwt-auth, social-auth, fine-grained-auth, redis-cache, background-jobs, scheduled-jobs, email-tasks, object-storage, search, realtime, kafka, feature-flags, seed-data, sentry, prometheus, compliance-audit | the API, worker and scheduler run on the host against harness services; HTTP, program, WebSocket, structured-log, SQL and command probes; a service can be stopped and started |
+| compose | nginx, opentelemetry, elk, synthetic-monitoring, load-testing | the project's own `docker-compose.yml`; probes call published service ports, read a service's log or run a tool service |
+| static | kubernetes, terraform, autoscaling, high-availability, cloud-secrets, edge-protection, database-resilience, disaster-recovery | content assertions on the generated files, and `infra.mjs`'s checks (kubeconform, Checkov, `terraform validate`, tflint); `infra.mjs --specs` runs them on the all-capability project of each stack and cloud, beside the tools they need |
 
-The Django stack ships no route that requires a login (applications add their own), which is why its protected-route check builds that view in the probe. Pull requests run the probes in the `pro-*-recommended` and `pro-*-capabilities` targets; pushes to `main` and the nightly run add the all-capability targets, the only ones with Kafka and Elasticsearch. To reproduce one probe on a small machine, narrow a Pro target's capabilities:
+What each spec proves, in short:
+
+| Capability | Probes |
+| --- | --- |
+| `jwt-auth` | a token is issued (Express: register and login; Django: the token endpoint; Gin: `internal/auth`, which has no login route); the protected route refuses no token, a forged one and a refresh token; refresh rotates once; revoke works (pending on Express) |
+| `social-auth` | starting a GitHub sign-in redirects to GitHub with the client ID and a server-generated state, ignoring a caller-supplied one; a callback without the state cookie is refused |
+| `fine-grained-auth` | the guarded route refuses anonymous and unauthorised subjects and admits the allowed one (Gin: the Casbin `/api/v1/admin` route; Django: `HasScopedPermission` on a view that declares a model permission) |
+| `redis-cache` | ready with Redis, 503 while it is stopped (live stays 200), ready again once it is back |
+| `background-jobs`, `scheduled-jobs`, `email-tasks` | the worker runs the example job (Gin also archives an invalid one); the scheduler holds the every-five-minutes entry; a queued email arrives in Mailpit |
+| `object-storage`, `search`, `kafka`, `feature-flags` | put, read back and delete an object (Django also through a presigned URL); index a document and find it; publish an event and consume it; flags evaluate as configured |
+| `realtime` | a foreign origin is refused; a second client receives the first one's message |
+| `seed-data` | the seed command populates the database, and a second run duplicates nothing |
+| `sentry` | a failing handler, called with a bearer token and a cookie, reaches a fake DSN receiver (a harness container that records envelopes) without either |
+| `prometheus` | the metrics endpoint counts the requests served |
+| `compliance-audit` | a POST writes one audit event to the structured log that satisfies the project's `ops/compliance/audit-event.schema.json` |
+| `opentelemetry` | a request produces a span the project's collector records (its debug exporter turned to detailed for the run) |
+| `elk` | a log line for a unique path reaches Elasticsearch through Filebeat and Logstash |
+| `nginx` | nginx answers its health check; the API's readiness answers through it with the security headers and no version; `/metrics` is not served |
+| `synthetic-monitoring` | the blackbox check `ops/prometheus/prometheus.yml` configures passes, and Prometheus scrapes it as up |
+| `load-testing` | a short smoke run of the project's load-test service (k6 on Gin, Locust on Django) exits 0 |
+| infrastructure | the manifests or Terraform the capability adds are there with the settings it promises, and pass kubeconform or `terraform validate` (Kubernetes and Terraform also Checkov and tflint) |
+
+Pull requests run the host specs that need no Kafka or Elasticsearch in the `pro-*-capabilities` targets; pushes to `main` and the nightly run add the all-capability targets (Kafka and search) and the `compose-pro-*-operations` targets (the compose specs; only the API and the services those specs name are started). The harness prints a table of every spec it ran, with the stack, target, result and passed, failed and pending probes, and writes it under `capabilities` in `--json`. `node cli/scripts/runtime/capabilities/runner.mjs --status` lists, per capability and stack, whether this build generates it or why it is pending. To reproduce one spec on a small machine, narrow a Pro target's capabilities:
 
 ```bash
 node cli/scripts/runtime/verify.mjs --target pro-go-all --capabilities kafka
 node cli/scripts/runtime/verify.mjs --target pro-django-capabilities
+node cli/scripts/runtime/verify.mjs --target compose-pro-go-operations --capabilities nginx
+node cli/scripts/runtime/infra.mjs --specs --stack go-gin --cloud aws   # the static specs
 ```
 
-Services start with Docker on free loopback ports: PostgreSQL 16, MongoDB 8 as a single-node replica set, Redis, Memcached, and for the all-capability profile Elasticsearch, Redpanda, Mailpit and an S3 server (Mailpit and the S3 server also for the capability targets). If `PRAXIS_RUNTIME_<SERVICE>=host:port` is set, the script uses that service instead (`PRAXIS_RUNTIME_SMTP_HTTP` gives Mailpit's API address); CI does this for its PostgreSQL, Redis, Memcached, Mailpit and S3 gateway service containers.
+`praxiflow verify` reads the same specs (bundled into the package as `dist/capability-specs.json`): its runtime phase runs each recorded capability's HTTP probes against the Compose stack, stops and starts Compose services where a spec does, and reports the rest (programs, logs, SQL, WebSockets, tools) as run only by the harness.
+
+Services start with Docker on free loopback ports: PostgreSQL 16, MongoDB 8 as a single-node replica set, Redis, Memcached, and what the capability specs name: Elasticsearch and Redpanda for the all-capability profile, Mailpit, an S3 server and the fake Sentry DSN receiver also for the capability targets. Set `PRAXIS_RUNTIME_LABEL=<name>` to prefix the containers and Compose projects the harness creates. If `PRAXIS_RUNTIME_<SERVICE>=host:port` is set, the script uses that service instead (`PRAXIS_RUNTIME_SMTP_HTTP` gives Mailpit's API address); CI does this for its PostgreSQL, Redis, Memcached, Mailpit and S3 gateway service containers.
 
 ```bash
 npm run build:cli
