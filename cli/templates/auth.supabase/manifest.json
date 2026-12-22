@@ -167,6 +167,18 @@
       "replace": "<Button>Get started</Button>\n        <ProtectedExample />",
       "language": "javascript",
       "framework": "vite"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "// @praxis:imports",
+      "replace": "import { identify } from \"./http/middleware/auth.js\";\n// @praxis:imports"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "    idempotency: idempotencyStore,\n",
+      "replace": "    // Supabase access tokens are checked before Idempotency-Key, which scopes keys to the caller.\n    authenticate: identify(config.auth),\n    idempotency: idempotencyStore,\n"
     }
   ]
 }

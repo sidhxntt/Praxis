@@ -25,6 +25,13 @@ export interface AppDependencies {
   idempotency: IdempotencyStore;
   /** Where rate-limit counters live; this process's memory when omitted. */
   rateLimitStore?: RateLimitStoreFactory;
+  /**
+   * The auth provider's identify step (src/http/middleware/auth.ts), when auth
+   * is selected: it records the principal of valid credentials and never
+   * refuses a request (routes refuse with requireAuth). It runs right before
+   * Idempotency-Key, which scopes keys to that principal.
+   */
+  authenticate?: RequestHandler;
   /** Middleware from capabilities (the middleware anchor in src/server.ts), run before the API routes. */
   middleware?: RequestHandler[];
   /** What module routers receive. */
@@ -37,7 +44,8 @@ export interface AppDependencies {
  *
  *   1. health probes (before everything, so they never depend on the rest)
  *   2. request ID → access log → security headers → CORS
- *   3. rate limits (global, then the stricter auth limit) → JSON body limit → Idempotency-Key
+ *   3. rate limits (global, then the stricter auth limit) → JSON body limit
+ *      → authenticate (when auth is selected) → Idempotency-Key, scoped to the principal
  *   4. capability middleware
  *   5. /api/v1 routes → 404 → error envelope
  */
@@ -59,6 +67,7 @@ export function createApp(deps: AppDependencies): Express {
   app.use(rateLimiter({ name: "global", ...config.rateLimit.global, store: deps.rateLimitStore }));
   app.use(AUTH_PREFIX, rateLimiter({ name: "auth", ...config.rateLimit.auth, store: deps.rateLimitStore }));
   app.use(jsonBody(config.http.bodyLimitBytes));
+  if (deps.authenticate) app.use(deps.authenticate);
   app.use(idempotency({
     store: deps.idempotency,
     ttlSeconds: config.idempotency.ttlSeconds,

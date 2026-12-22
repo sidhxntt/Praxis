@@ -13,7 +13,7 @@ import { UnauthorizedError } from "../errors.js";
 
 export type AuthConfig = AppConfig["auth"];
 
-/** Who is calling: set on response.locals by requireAuth. */
+/** Who is calling: set on response.locals by identify or requireAuth. */
 export interface Principal {
   /** The Clerk user id. */
   id: string;
@@ -29,14 +29,52 @@ function isTokenError(error: unknown): boolean {
     || (error instanceof Error && /token|jwt|jws|signature/i.test(`${error.name} ${error.message}`));
 }
 
+/** Whether the request carries Clerk credentials: a bearer token or the session cookie. */
+function hasCredentials(request: Parameters<RequestHandler>[0]): boolean {
+  return request.headers.authorization !== undefined || /(?:^|;\s*)__session=/.test(request.headers.cookie ?? "");
+}
+
+/**
+ * The identify step (AppDependencies.authenticate in src/app.ts): runs before
+ * Idempotency-Key and never refuses a request. A valid Clerk session records
+ * its principal, so Idempotency-Key scopes keys to the caller; credentials
+ * Clerk refuses mark the request (response.locals.authenticationFailed), so
+ * its 401 is never stored. A request without credentials is not sent to Clerk.
+ */
+export function identify(config: AuthConfig): RequestHandler {
+  const clerk = clerkMiddleware({ secretKey: config.secretKey, publishableKey: config.publishableKey });
+  return (request, response, next) => {
+    if (!hasCredentials(request)) {
+      next();
+      return;
+    }
+    const done = (error?: unknown) => {
+      if (error !== undefined && !isTokenError(error)) {
+        next(error);
+        return;
+      }
+      const userId = error === undefined ? getAuth(request).userId : null;
+      if (userId) response.locals.principal = { id: userId } satisfies Principal;
+      else response.locals.authenticationFailed = true;
+      next();
+    };
+    Promise.resolve(clerk(request, response, done)).catch(done);
+  };
+}
+
 /**
  * Lets the request through only with a valid Clerk session, and records its
  * principal; otherwise 401 `unauthorized` in the error envelope. The keys come
  * from the typed config (src/config), never from the environment directly.
+ * When identify already accepted the session, its principal is used as it is.
  */
 export function requireAuth(config: AuthConfig): RequestHandler {
   const clerk = clerkMiddleware({ secretKey: config.secretKey, publishableKey: config.publishableKey });
   return (request, response, next) => {
+    if (response.locals.principal !== undefined) {
+      next();
+      return;
+    }
     const done = (error?: unknown) => {
       if (error !== undefined) {
         next(isTokenError(error) ? unauthorized() : error);

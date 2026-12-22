@@ -25,10 +25,13 @@ describe("auth.clerk backend (server.express layout)", () => {
     expect(config).toContain("CLERK_PUBLISHABLE_KEY");
   });
 
-  it("mounts the auth module at the router's anchor, not in the composition root", () => {
+  it("mounts the auth module at the router's anchor; the composition root only wires identify before Idempotency-Key", () => {
     const router = manifest.patches.filter((patch) => patch.file === "src/http/router.ts").map((patch) => patch.replace).join("\n");
     expect(router).toContain("router.use(createAuthRouter(deps));");
-    expect(manifest.patches.some((patch) => patch.file.startsWith("src/server."))).toBe(false);
+    const server = manifest.patches.filter((patch) => patch.file.startsWith("src/server."));
+    expect(server.map((patch) => patch.find)).toEqual(["// @praxis:imports", "    idempotency: idempotencyStore,\n"]);
+    expect(server.map((patch) => patch.replace).join("\n")).toContain("authenticate: identify(config.auth),");
+    expect(server.map((patch) => patch.replace).join("\n")).not.toContain("createAuthRouter");
   });
 
   it("keeps key-shaped test values out of the file, so secret scanners do not flag it", () => {
