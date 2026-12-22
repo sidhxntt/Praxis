@@ -120,10 +120,11 @@ describe("the transition from new module IDs to today's templates", () => {
     };
     expect(folders("workspace.fullstack", "express")).toEqual(["base.workspace"]);
     expect(folders("server.express", "express")).toEqual(["server.express"]);
-    // server.django has its own folder (phase 3) and takes over from pro.core + pro.django.
+    // server.django and server.gin have their own folders (phase 3) and take over from pro.core + pro.django / pro.gin.
     expect(resolveTemplate("server.django", "django", root)).toEqual({ kind: "folders", folders: ["server.django"], via: "own" });
     expect(TRANSITION["server.django"]).toBeUndefined();
-    expect(folders("server.gin", "gin")).toEqual(["pro.core", "pro.gin"]);
+    expect(folders("server.gin", "gin")).toEqual(["server.gin"]);
+    expect(TRANSITION["server.gin"]).toBeUndefined();
     expect(folders("auth.jwt", "express")).toEqual(["auth.self-hosted"]);
     expect(folders("auth.jwt", "gin")).toEqual(["pro.capability.jwt-auth"]);
     expect(folders("capability.redis-cache", "express")).toEqual(["cache.redis"]);
@@ -161,12 +162,12 @@ describe("the transition from new module IDs to today's templates", () => {
     expect(Object.keys(TRANSITION)).toContain("capability.kafka");
   });
 
-  it("has no module pending on every backend, and skips foundation.core on Gin and frontend-only projects", () => {
+  it("has no module pending on every backend, and skips foundation.core on frontend-only projects", () => {
     expect(PENDING.filter((entry) => !entry.on).map((entry) => entry.module)).toEqual([]);
-    for (const backend of ["none", "gin"] as const) {
+    for (const backend of ["none"] as const) {
       expect(resolveTemplate("foundation.core", backend, defaultTemplatesRoot()), backend).toMatchObject({ kind: "skip" });
     }
-    for (const backend of ["express", "django", "convex", "supabase"] as const) {
+    for (const backend of ["express", "django", "gin", "convex", "supabase"] as const) {
       expect(resolveTemplate("foundation.core", backend, defaultTemplatesRoot()), backend).toEqual({ kind: "folders", folders: ["foundation.core"], via: "own" });
     }
   });

@@ -11,7 +11,7 @@
 ## Decision
 
 - Architecture: Go + Gin (server architecture)
-- Layers: `root`, `config`, `platform`, `http`, `modules`, `jobs`, `generated`, `db` (see `ARCHITECTURE.md`)
+- Layers: `root`, `config`, `platform`, `http`, `modules`, `jobs`, `db` (see `ARCHITECTURE.md`)
 - Capabilities: none
 - Backend dependencies: Go modules (go.mod, go.sum)
 - Enforcement: go-arch-lint, configured in `.go-arch-lint.yml`

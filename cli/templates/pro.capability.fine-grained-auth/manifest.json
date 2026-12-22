@@ -2,15 +2,15 @@
   "id": "pro.capability.fine-grained-auth",
   "overlays": [
     {
-      "scope": "root",
-      "source": "files/go",
-      "proStack": "go-gin",
+      "scope": "backend",
+      "source": "files/express",
+      "stack": "express",
       "capability": "fine-grained-auth"
     },
     {
       "scope": "backend",
-      "source": "files/express",
-      "stack": "express",
+      "source": "files/gin",
+      "stack": "gin",
       "capability": "fine-grained-auth"
     },
     {
@@ -31,38 +31,6 @@
     }
   ],
   "patches": [
-    {
-      "scope": "root",
-      "file": "go.mod",
-      "find": "\t// @praxis:dependencies",
-      "replace": "\tgithub.com/casbin/casbin/v2 v2.135.0\n\t// @praxis:dependencies",
-      "proStack": "go-gin",
-      "capability": "fine-grained-auth"
-    },
-    {
-      "scope": "root",
-      "file": "internal/httpserver/router.go",
-      "find": "\t// @praxis:imports",
-      "replace": "\n\t\"example.com/{{projectName}}/internal/authorization\"\n\t// @praxis:imports",
-      "proStack": "go-gin",
-      "capability": "fine-grained-auth"
-    },
-    {
-      "scope": "root",
-      "file": "internal/httpserver/router.go",
-      "find": "\t// @praxis:routes",
-      "replace": "\trouter.GET(\"/api/v1/admin\", auth.RequireBearer(), authorization.Require(\"admin\", \"read\"), func(c *gin.Context) {\n\t\tc.JSON(http.StatusOK, gin.H{\"status\": \"authorized\"})\n\t})\n\t// @praxis:routes",
-      "proStack": "go-gin",
-      "capability": "fine-grained-auth"
-    },
-    {
-      "scope": "root",
-      "file": "openapi/openapi.yaml",
-      "find": "  # @praxis:openapi-paths",
-      "replace": "  /api/v1/admin:\n    get:\n      operationId: adminStatus\n      summary: An example route the Casbin policy guards\n      description: Requires a bearer token whose subject the policy allows to read admin.\n      tags: [admin]\n      security:\n        - bearerAuth: []\n      responses:\n        \"200\":\n          description: The subject may read admin.\n          content:\n            application/json:\n              schema:\n                type: object\n                required: [status]\n                properties:\n                  status:\n                    type: string\n                    enum: [authorized]\n        \"401\":\n          $ref: \"#/components/responses/Unauthorized\"\n        \"403\":\n          description: The policy denies the subject.\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/ErrorMessage\"\n  # @praxis:openapi-paths",
-      "proStack": "go-gin",
-      "capability": "fine-grained-auth"
-    },
     {
       "scope": "backend",
       "file": "src/http/router.ts",
@@ -125,6 +93,54 @@
       "find": "\n  headers:\n    RequestId:\n",
       "replace": "\n    RoleUserId:\n      name: userId\n      in: path\n      required: true\n      schema:\n        type: string\n        format: uuid\n    RoleName:\n      name: role\n      in: path\n      required: true\n      description: A role of src/http/policy.ts (ROLES).\n      schema:\n        type: string\n        enum: [admin]\n  headers:\n    RequestId:\n",
       "stack": "express",
+      "capability": "fine-grained-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "go.mod",
+      "find": "\t// @praxis:dependencies",
+      "replace": "\tgithub.com/casbin/casbin/v2 v2.135.0\n\t// @praxis:dependencies",
+      "stack": "gin",
+      "capability": "fine-grained-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/modules/roles\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "fine-grained-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:routes\n",
+      "replace": "\troles.Register(api, roles.NewService(roles.NewRepository(deps.DB)), authentication)\n\t// @praxis:routes\n",
+      "stack": "gin",
+      "capability": "fine-grained-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "openapi/openapi.yaml",
+      "find": "  # @praxis:openapi-paths",
+      "replace": "  /api/v1/admin:\n    get:\n      operationId: adminStatus\n      summary: An example route only admins may read\n      tags: [roles]\n      security:\n        - bearerAuth: []\n      responses:\n        \"200\":\n          description: The caller is an admin.\n          content:\n            application/json:\n              schema:\n                type: object\n                required: [status]\n                properties:\n                  status:\n                    type: string\n                    enum: [authorized]\n        \"401\":\n          $ref: \"#/components/responses/Error\"\n        \"403\":\n          $ref: \"#/components/responses/Error\"\n  /api/v1/users/{userId}/roles:\n    get:\n      operationId: listUserRoles\n      summary: A user's roles (the user themselves, or an admin)\n      tags: [roles]\n      security:\n        - bearerAuth: []\n      parameters:\n        - name: userId\n          in: path\n          required: true\n          schema:\n            type: string\n            format: uuid\n      responses:\n        \"200\":\n          description: The user's roles.\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/Roles\"\n        \"401\":\n          $ref: \"#/components/responses/Error\"\n        \"403\":\n          $ref: \"#/components/responses/Error\"\n  /api/v1/users/{userId}/roles/{role}:\n    put:\n      operationId: grantUserRole\n      summary: Grant a role (admins only)\n      tags: [roles]\n      security:\n        - bearerAuth: []\n      parameters:\n        - name: userId\n          in: path\n          required: true\n          schema:\n            type: string\n            format: uuid\n        - name: role\n          in: path\n          required: true\n          schema:\n            type: string\n            enum: [admin]\n      responses:\n        \"200\":\n          description: The user's roles.\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/Roles\"\n        \"401\":\n          $ref: \"#/components/responses/Error\"\n        \"403\":\n          $ref: \"#/components/responses/Error\"\n        \"404\":\n          $ref: \"#/components/responses/Error\"\n    delete:\n      operationId: revokeUserRole\n      summary: Revoke a role (admins only)\n      tags: [roles]\n      security:\n        - bearerAuth: []\n      parameters:\n        - name: userId\n          in: path\n          required: true\n          schema:\n            type: string\n            format: uuid\n        - name: role\n          in: path\n          required: true\n          schema:\n            type: string\n            enum: [admin]\n      responses:\n        \"200\":\n          description: The user's roles.\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/Roles\"\n        \"401\":\n          $ref: \"#/components/responses/Error\"\n        \"403\":\n          $ref: \"#/components/responses/Error\"\n        \"404\":\n          $ref: \"#/components/responses/Error\"\n  # @praxis:openapi-paths",
+      "stack": "gin",
+      "capability": "fine-grained-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "openapi/openapi.yaml",
+      "find": "    # @praxis:openapi-schemas",
+      "replace": "    Roles:\n      type: object\n      additionalProperties: false\n      required: [roles]\n      properties:\n        roles:\n          type: array\n          # Each role at most once: as many as internal/modules/roles/service.go lists in Known.\n          maxItems: 1\n          uniqueItems: true\n          items:\n            type: string\n            enum: [admin]\n    # @praxis:openapi-schemas",
+      "stack": "gin",
+      "capability": "fine-grained-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "<!-- @praxis:readme-sections -->",
+      "replace": "## Roles\n\nFine-grained permissions are an allow-list policy in `internal/http/authorize.go` (Casbin): `admin` may do everything. A user's roles live in `user_roles` and are read on every request, so a grant or a revocation applies on the user's next request. Guard a route with `httpx.Authorize(rolesService.RolesOf, \"<object>\", \"<action>\")` after `httpx.RequireAuth`. Grant the first admin with SQL once the user has registered; admins then grant roles with `PUT /api/v1/users/{userId}/roles/admin`:\n\n```sh\ndocker compose exec postgres psql -U app -d app -c \"INSERT INTO user_roles (user_id, role) SELECT id, 'admin' FROM users WHERE email = 'you@example.com'\"\n```\n\n<!-- @praxis:readme-sections -->",
+      "stack": "gin",
       "capability": "fine-grained-auth"
     },
     {

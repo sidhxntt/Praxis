@@ -99,8 +99,8 @@ export class NoArchitectureRecordError extends Error {
   readonly exitCode = 2;
   constructor(readonly root: string) {
     super(
-      `${root} has no ${ARCHITECTURE_RECORD_FILE}. Praxis 2.0 writes it for Express projects in this build; ` +
-        "Django, Gin, serverless and frontend-only projects, and projects from Praxis 1.x, keep their agent files as generated, " +
+      `${root} has no ${ARCHITECTURE_RECORD_FILE}. Praxis 2.0 writes it for Express and Gin projects in this build; ` +
+        "Django, serverless and frontend-only projects, and projects from Praxis 1.x, keep their agent files as generated, " +
         "and praxiflow doctor checks them.",
     );
     this.name = "NoArchitectureRecordError";

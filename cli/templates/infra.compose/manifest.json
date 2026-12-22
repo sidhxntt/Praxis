@@ -223,6 +223,14 @@
       "find": "      # @praxis:api-environment",
       "replace": "      # nginx forwards the client address and X-Request-ID from the private Docker network.\n      TRUSTED_PROXIES: uniquelocal\n      # @praxis:api-environment",
       "capability": "nginx",
+      "stack": "gin"
+    },
+    {
+      "scope": "root",
+      "file": "docker-compose.yml",
+      "find": "      # @praxis:api-environment",
+      "replace": "      # nginx forwards the client address and X-Request-ID from the private Docker network.\n      TRUSTED_PROXIES: uniquelocal\n      # @praxis:api-environment",
+      "capability": "nginx",
       "stack": "django"
     },
     {

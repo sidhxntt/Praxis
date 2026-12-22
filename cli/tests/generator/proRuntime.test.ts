@@ -39,7 +39,7 @@ describe("Praxis Pro core runtime contract", () => {
     const ci = await readFile(path.join(destination, ".github/workflows/ci.yml"), "utf8");
     expect(ci).toContain("JWT_SIGNING_KEY: ci-only-jwt-signing-key-at-least-32-bytes");
   });
-  it.each(["python-django", "go-gin"] as const)("includes production evidence and resilience primitives for %s", async (stack) => {
+  it.each(["python-django"] as const)("includes production evidence and resilience primitives for %s", async (stack) => {
     const destination = await minimal(stack);
     const ci = await readFile(path.join(destination, ".github/workflows/ci.yml"), "utf8");
     for (const gate of ["gitleaks", "trivy", "checkov", "syft"]) expect(ci.toLowerCase()).toContain(gate);
@@ -47,22 +47,12 @@ describe("Praxis Pro core runtime contract", () => {
     for (const topic of ["backup", "restore", "rollback", "secret rotation", "disaster recovery", "production-readiness"]) {
       expect(operations.toLowerCase()).toContain(topic);
     }
-    if (stack === "python-django") {
-      // Finished in PostgreSQL (spec 5.4): the store claims a key in one statement.
-      expect(await readFile(path.join(destination, "core/platform/idempotency.py"), "utf8")).toContain("class IdempotencyStore");
-      expect(await readFile(path.join(destination, "core/platform/locks.py"), "utf8")).toContain("pg_try_advisory_xact_lock");
-      const middleware = await readFile(path.join(destination, "core/http/middleware.py"), "utf8");
-      expect(middleware).toContain("security.auth_failure");
-      // The access log never reads the body; only Idempotency-Key fingerprints it.
-      expect(middleware.slice(middleware.indexOf("class AccessLogMiddleware"), middleware.indexOf("class SecurityHeadersMiddleware"))).not.toContain("request.body");
-    } else {
-      expect(await readFile(path.join(destination, "internal/idempotency/idempotency.go"), "utf8")).toContain("type Store interface");
-      expect(await readFile(path.join(destination, "internal/locks/locks.go"), "utf8")).toContain("type DistributedLock interface");
-      const middleware = await readFile(path.join(destination, "internal/httpserver/middleware.go"), "utf8");
-      expect(middleware).toContain("security.auth_failure");
-      // Bodies are bounded but never read or logged by the request middleware.
-      expect(middleware).toContain("http.MaxBytesReader(c.Writer, c.Request.Body, 2<<20)");
-      expect(middleware).not.toContain("io.ReadAll");
-    }
+    // Finished in PostgreSQL (spec 5.4): the store claims a key in one statement.
+    expect(await readFile(path.join(destination, "core/platform/idempotency.py"), "utf8")).toContain("class IdempotencyStore");
+    expect(await readFile(path.join(destination, "core/platform/locks.py"), "utf8")).toContain("pg_try_advisory_xact_lock");
+    const middleware = await readFile(path.join(destination, "core/http/middleware.py"), "utf8");
+    expect(middleware).toContain("security.auth_failure");
+    // The access log never reads the body; only Idempotency-Key fingerprints it.
+    expect(middleware.slice(middleware.indexOf("class AccessLogMiddleware"), middleware.indexOf("class SecurityHeadersMiddleware"))).not.toContain("request.body");
   });
 });

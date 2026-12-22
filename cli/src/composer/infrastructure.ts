@@ -60,7 +60,12 @@ export type MigrationRunner =
   /** The golang-migrate image reading the SQL files (Compose bind mount, Kubernetes ConfigMap). */
   | { kind: "migrate-tool"; image: string; composeCommand: readonly string[]; kubernetesArgs: readonly string[] }
   /** A separate image built from the Dockerfile's migrate target. */
-  | { kind: "migrate-image"; image: string; command: readonly string[]; composeEnvironment: readonly string[] };
+  | { kind: "migrate-image"; image: string; command: readonly string[]; composeEnvironment: readonly string[] }
+  /**
+   * A command of the API image (Gin's /migrate, which embeds db/migrations): a
+   * one-shot Compose service built like the API, and an init container of the API image.
+   */
+  | { kind: "api-binary"; entrypoint: readonly string[]; composeEnvironment: readonly string[] };
 
 export interface StackInfrastructure {
   /** The port the API listens on inside its container. */
@@ -310,29 +315,42 @@ export const STACK_INFRASTRUCTURE: Readonly<Record<ServerStack, StackInfrastruct
     port: 8080,
     user: {
       id: 65532,
-      note: "The image's non-root user (distroless \"nonroot\"); the migrate image would otherwise run as root.",
+      note: "The image's non-root user (distroless \"nonroot\"), so the kubelet can verify it is not root.",
     },
+    // cmd/migrate, built into the API image with db/migrations embedded: a new
+    // migration needs no Compose or Kubernetes change.
     migrations: {
-      kind: "migrate-tool",
-      image: "migrate/migrate:v4.18.3",
-      composeCommand: ["-path", "/migrations", "-database", "postgres://app:app@postgres:5432/app?sslmode=disable", "up"],
-      kubernetesArgs: ["-path", "/migrations", "-database", "$(DATABASE_URL)", "up"],
+      kind: "api-binary",
+      entrypoint: ["/migrate"],
+      composeEnvironment: ["APP_ENV: development", "DATABASE_URL: postgres://app:app@postgres:5432/app?sslmode=disable"],
     },
     compose: {
-      header: () => LOCAL_ONLY_HEADER,
+      header: () => [
+        "# The local stack for {{projectName}}: PostgreSQL, a one-shot migrate job, the API and",
+        "# every service the selected capabilities need.",
+        "#",
+        "#   docker compose up --build --wait     build, migrate once, start; returns when healthy",
+        "#   docker compose run --rm migrate      apply new migrations later",
+        "#   docker compose down                  stop (add --volumes to drop the database)",
+        "#",
+        ...LOCAL_ONLY_HEADER,
+      ],
       projectName: true,
       apiEnvironment: [
         "APP_ENV: development",
         "DATABASE_URL: postgres://app:app@postgres:5432/app?sslmode=disable",
-        "HTTP_ADDRESS: :8080",
+        "PORT: \"8080\"",
       ],
+      // A .env beside the Compose file fills what the environment above leaves out (secrets,
+      // provider credentials); the lines above win.
+      envFile: true,
       healthcheck: ["CMD", "/api", "healthcheck"],
       healthcheckStartPeriod: "10s",
       databaseEnvironment: ["DATABASE_URL: postgres://app:app@postgres:5432/app?sslmode=disable"],
     },
     kubernetes: {
-      config: ["APP_ENV: production", "HTTP_ADDRESS: :8080"],
-      logLevel: "INFO",
+      config: ["APP_ENV: production", "PORT: \"8080\""],
+      logLevel: "info",
       configAfterLogLevel: ["TRUSTED_PROXIES: 10.0.0.0/8"],
       databaseSecrets: DATABASE_URL_SECRET,
       probes: {},
@@ -340,17 +358,25 @@ export const STACK_INFRASTRUCTURE: Readonly<Record<ServerStack, StackInfrastruct
         api: { requests: "{ cpu: 100m, memory: 128Mi }", limits: "{ cpu: \"1\", memory: 512Mi }" },
         migrate: { requests: "{ cpu: 50m, memory: 64Mi }", limits: "{ cpu: 500m, memory: 256Mi }" },
       },
-      secretsNote: PRO_SECRETS_NOTE,
+      // Filled in per project from the API's secrets (ginSecrets).
+      secretsNote: [],
     },
+    // The worker, the scheduler and the seed are commands of the API image (cmd/...)
+    // and load the same configuration as the API.
     jobs: {
-      useDatabase: false,
-      appConfig: false,
+      useDatabase: true,
+      appConfig: true,
+      apiSecrets: true,
+      envFile: true,
+      environment: ["APP_ENV: development", "DATABASE_URL: postgres://app:app@postgres:5432/app?sslmode=disable"],
       worker: {
         entrypoint: ["/worker"],
+        healthcheck: ["CMD", "/worker", "healthcheck"],
         resources: { requests: "{ cpu: 100m, memory: 128Mi }", limits: "{ cpu: \"1\", memory: 512Mi }" },
       },
       scheduler: {
         entrypoint: ["/scheduler"],
+        healthcheck: ["CMD", "/scheduler", "healthcheck"],
         resources: { requests: "{ cpu: 50m, memory: 64Mi }", limits: "{ cpu: 500m, memory: 256Mi }" },
       },
       seed: {
@@ -407,6 +433,19 @@ function expressSecrets(config: PraxisConfig): SecretValue[] {
   // credentials are optional keys (infra.kubernetes), one pair per provider used.
   const social = config.projectType !== "pro-backend" && config.backend?.server?.auth?.social ? ["SESSION_SECRET"] : [];
   return [...DATABASE_URL_SECRET, ...[...names, ...social].map((name) => ({ name, key: secretKey(name) }))];
+}
+
+/**
+ * The Gin API's praxis-secrets values: the database, then the signing keys its
+ * capabilities read (internal/config refuses them under 32 characters in production).
+ */
+function ginSecrets(config: PraxisConfig): SecretValue[] {
+  const resolved = selectionContext(config).capabilities;
+  const names = [
+    ...(resolved.includes("jwt-auth") ? ["JWT_SIGNING_KEY"] : []),
+    ...(resolved.includes("social-auth") ? ["SESSION_SECRET"] : []),
+  ];
+  return [...DATABASE_URL_SECRET, ...names.map((name) => ({ name, key: secretKey(name) }))];
 }
 
 /** The variables the seed reads besides the database: the admin account too when the API has JWT auth. */
@@ -469,7 +508,8 @@ export function infrastructureTokens(config: PraxisConfig): TokenSource {
   const healthcheck = (process: ProcessStart) => (process.healthcheck
     ? `    healthcheck:\n      test: ${list(process.healthcheck)}\n      interval: 10s\n      timeout: 3s\n      retries: 5\n      start_period: 20s\n`
     : "");
-  const secrets = () => (stack === "express" ? expressSecrets(config) : row.kubernetes.databaseSecrets);
+  const secrets = () => (stack === "express" ? expressSecrets(config) : stack === "gin" ? ginSecrets(config) : row.kubernetes.databaseSecrets);
+  // Every server stack now runs its migrations in a one-shot migrate service the API waits for.
   const databaseReady = () => "      migrate:\n        condition: service_completed_successfully\n";
   const composeBuild = () => `      context: .\n${fullstack ? "      dockerfile: backend/Dockerfile\n" : ""}`;
   const migrations = row.migrations;
@@ -495,7 +535,9 @@ export function infrastructureTokens(config: PraxisConfig): TokenSource {
           "    restart: \"no\"\n",
         ].join("");
       }
-      const head = migrations.kind === "migrate-tool"
+      const head = migrations.kind === "api-binary"
+        ? `  migrate:\n    build:\n${composeBuild()}    entrypoint: ${list(migrations.entrypoint)}\n    environment:\n${lines(6, migrations.composeEnvironment)}`
+        : migrations.kind === "migrate-tool"
         ? [
             "  migrate:\n",
             `    image: ${migrations.image}\n`,
@@ -550,6 +592,11 @@ export function infrastructureTokens(config: PraxisConfig): TokenSource {
       if (migrations.kind === "migrate-tool") {
         return `          image: ${migrations.image}\n          args: ${list(migrations.kubernetesArgs)}\n${secretsBlock}`;
       }
+      if (migrations.kind === "api-binary") {
+        return `          image: ${API_IMAGE}\n          command: ${list(migrations.entrypoint)}\n`
+          + "          envFrom:\n            - configMapRef:\n                name: app-config\n"
+          + secretsBlock;
+      }
       return `          image: ${migrations.image}\n          command: ${list(migrations.command)}\n${secretsBlock}`;
     },
     kubernetesMigrateVolumeMounts: () => (migrations.kind === "migrate-tool"
@@ -575,7 +622,7 @@ export function infrastructureTokens(config: PraxisConfig): TokenSource {
       if (row.kubernetes.secretsNote.length > 0) return row.kubernetes.secretsNote.join("\n");
       const keys = secrets().map(({ key }) => `\`${key}\``);
       const named = keys.length === 1 ? keys[0] : `${keys.slice(0, -1).join(", ")} and ${keys[keys.length - 1]}`;
-      return `The ${stack === "express" ? "Express" : stack} API requires ${named}.`;
+      return `The ${stack === "express" ? "Express" : stack === "gin" ? "Gin" : stack} API requires ${named}.`;
     },
     kubernetesJobEnvFrom: () => (jobs().appConfig ? "          envFrom: [{ configMapRef: { name: app-config } }]\n" : ""),
     kubernetesJobSecrets: () => (jobs().apiSecrets

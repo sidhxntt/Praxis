@@ -2,21 +2,21 @@
   "id": "pro.capability.compliance-audit",
   "overlays": [
     {
-      "scope": "root",
-      "source": "files/common",
-      "capability": "compliance-audit",
-      "proStack": "go-gin"
-    },
-    {
-      "scope": "root",
-      "source": "files/go",
-      "proStack": "go-gin",
+      "scope": "backend",
+      "source": "files/express",
+      "stack": "express",
       "capability": "compliance-audit"
     },
     {
       "scope": "backend",
-      "source": "files/express",
-      "stack": "express",
+      "source": "files/common",
+      "stack": "gin",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "backend",
+      "source": "files/gin",
+      "stack": "gin",
       "capability": "compliance-audit"
     },
     {
@@ -34,19 +34,19 @@
   ],
   "env": [
     {
-      "scope": "root",
-      "keys": [
-        "AUDIT_RETENTION_DAYS=365"
-      ],
-      "capability": "compliance-audit",
-      "proStack": "go-gin"
-    },
-    {
       "scope": "backend",
       "keys": [
         "AUDIT_RETENTION_DAYS=365"
       ],
       "stack": "express",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "root",
+      "keys": [
+        "AUDIT_RETENTION_DAYS=365"
+      ],
+      "stack": "gin",
       "capability": "compliance-audit"
     },
     {
@@ -59,14 +59,6 @@
     }
   ],
   "patches": [
-    {
-      "scope": "root",
-      "file": "internal/httpserver/router.go",
-      "find": "\trouter.Use(gin.Recovery(), requestContext(log))",
-      "replace": "\trouter.Use(gin.Recovery(), requestContext(log), auditTrail(log))",
-      "proStack": "go-gin",
-      "capability": "compliance-audit"
-    },
     {
       "scope": "backend",
       "file": "src/config/index.ts",
@@ -185,6 +177,30 @@
       "find": "## Shutdown\n",
       "replace": "## Audit trail\n\nEvery POST, PUT, PATCH and DELETE, whatever its outcome, writes one audit event when its response finishes (`src/http/middleware/audit.ts`): the method, the path without its query string, the status, the request ID and the actor (the signed-in principal's ID, or `anonymous`). It is stored in the `audit_events` table (model `AuditEvent`, `src/platform/audit.ts`) and logged as a JSON line with `\"msg\": \"audit event\"`, in the shape `ops/compliance/audit-event.schema.json` defines for every Praxis stack. Request bodies, headers and credentials are never recorded. A trigger in the table's migration refuses `UPDATE`, and rows older than `AUDIT_RETENTION_DAYS` are deleted at startup and every hour. `ops/compliance/controls.md` maps the trail to SOC 2, ISO 27001 and GDPR controls and lists what your platform must add.\n\n## Shutdown\n",
       "stack": "express",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config-shape\n",
+      "replace": "\n\tAudit Audit\n\t// @praxis:config-shape\n",
+      "stack": "gin",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config\n",
+      "replace": "\tcfg.Audit = r.audit(production)\n\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/http/server.go",
+      "find": "\t// @praxis:middleware\n",
+      "replace": "\tengine.Use(auditTrail(opts.Log))\n\t// @praxis:middleware\n",
+      "stack": "gin",
       "capability": "compliance-audit"
     },
     {

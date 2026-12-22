@@ -1,7 +1,7 @@
 import { readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { ARCHITECTURE_RECORD_FILE, parseArchitectureRecord, renderAgentsMd } from "../../src/foundation";
+import { ARCHITECTURE_RECORD_FILE, buildArchitectureRecord, parseArchitectureRecord, renderAgentsMd } from "../../src/foundation";
 import { generateEndpoint, generateJob, generateMigration, generateResource, GeneratorError, GeneratorResult } from "../../src/generators";
 import { parseYaml } from "../../src/lifecycle/client/yaml";
 import { parseDocument } from "../../src/lifecycle/client/openapi";
@@ -427,13 +427,14 @@ describe("projects the generators do not cover", () => {
     expect(elsewhere.code).toBe("project_not_found");
   });
 
-  it("refuses a backend other than Express and Django, naming the phase that brings it", async () => {
+  it("refuses a backend without generators, naming the phase that brings it", async () => {
     const project = await expressProject();
     await generateMigration("first", { cwd: project, now: NOW });
     const recordPath = path.join(project, ARCHITECTURE_RECORD_FILE);
-    await writeFile(recordPath, (await readFile(recordPath, "utf8")).replace('"stack": "express"', '"stack": "gin"'));
+    const serverless = buildArchitectureRecord({ platform: "supabase", capabilities: [], features: [], praxisVersion: parseArchitectureRecord(JSON.parse(await readFile(recordPath, "utf8"))).praxisVersion, packageManager: "npm" });
+    await writeFile(recordPath, `${JSON.stringify(serverless, null, 2)}\n`);
     const error = await refusal(generateResource("orders", { cwd: project, now: NOW, prisma: stubPrisma() }));
     expect([error.code, error.exitCode]).toEqual(["not_available", 2]);
-    expect(error.message).toContain("this project's backend is gin. Gin gets generators in phase 3");
+    expect(error.message).toContain("this project's backend is supabase. Convex and Supabase get generators in phase 4");
   });
 });

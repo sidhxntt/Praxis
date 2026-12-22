@@ -25,12 +25,16 @@ async function generate(stack: ProStack, requested: ProCapability[]) {
 }
 
 describe("Praxis Pro Kubernetes output", () => {
-  it("packages JWT revocation migration into the Go migration job", async () => {
+  it("runs the Go migrations, the auth tables included, from the API image's /migrate", async () => {
     const destination = await generate("go-gin", ["kubernetes", "jwt-auth"]);
+    // The migrations are embedded in the binary (db/migrations.go), so no ConfigMap carries them.
     const kustomization = await readFile(path.join(destination, "k8s/base/kustomization.yaml"), "utf8");
-    expect(kustomization).toContain("migrations/000002_jwt.up.sql");
-    expect(await readFile(path.join(destination, "k8s/base/migrations/000002_jwt.up.sql"), "utf8"))
+    expect(kustomization).not.toContain("migrations/");
+    expect(await readFile(path.join(destination, "db/migrations/000002_auth.up.sql"), "utf8"))
       .toContain("CREATE TABLE revoked_jwt");
+    const deployment = await readFile(path.join(destination, "k8s/base/deployment.yaml"), "utf8");
+    expect(deployment).toContain("initContainers:");
+    expect(deployment).toContain('command: ["/migrate"]');
   });
   it.each(["python-django", "go-gin"] as const)(
     "injects external SMTP configuration into the %s email worker",
@@ -103,7 +107,7 @@ describe("Praxis Pro Kubernetes output", () => {
       expect(deployment).toContain("resources:");
       expect(deployment).toContain("maxUnavailable: 0");
       expect(deployment).toContain(stack === "python-django" ? "containerPort: 8000" : "containerPort: 8080");
-      expect(deployment).toContain(stack === "python-django" ? 'command: ["python", "manage.py", "migrate", "--noinput"]' : "migrate/migrate:v4.18.3");
+      expect(deployment).toContain(stack === "python-django" ? 'command: ["python", "manage.py", "migrate", "--noinput"]' : 'command: ["/migrate"]');
       expect(service).toContain(stack === "python-django" ? "targetPort: 8000" : "targetPort: 8080");
       expect(network).toContain("policyTypes:");
       expect(kustomization).toContain("namespace.yaml");
@@ -117,9 +121,8 @@ describe("Praxis Pro Kubernetes output", () => {
       expect(operations).toContain("kubectl kustomize");
       expect(operations).toContain("External Secrets Operator");
       if (stack === "go-gin") {
-        expect(kustomization).toContain("migrations/000001_core.up.sql");
-        expect(await readFile(path.join(destination, "k8s/base/migrations/000001_core.up.sql"), "utf8"))
-          .toContain("CREATE TABLE service_metadata");
+        expect(deployment).not.toContain("migrate/migrate");
+        expect(kustomization).not.toContain("migrations/");
       }
     },
   );

@@ -2,15 +2,15 @@
   "id": "pro.capability.feature-flags",
   "overlays": [
     {
-      "scope": "root",
-      "source": "files/go",
-      "proStack": "go-gin",
+      "scope": "backend",
+      "source": "files/express",
+      "stack": "express",
       "capability": "feature-flags"
     },
     {
       "scope": "backend",
-      "source": "files/express",
-      "stack": "express",
+      "source": "files/gin",
+      "stack": "gin",
       "capability": "feature-flags"
     },
     {
@@ -21,30 +21,6 @@
     }
   ],
   "patches": [
-    {
-      "scope": "root",
-      "file": "go.mod",
-      "find": "\t// @praxis:dependencies",
-      "replace": "\tgithub.com/open-feature/go-sdk v1.18.0\n\t// @praxis:dependencies",
-      "proStack": "go-gin",
-      "capability": "feature-flags"
-    },
-    {
-      "scope": "root",
-      "file": "cmd/api/main.go",
-      "find": "\t// @praxis:imports",
-      "replace": "\n\t\"example.com/{{projectName}}/internal/flags\"\n\t// @praxis:imports",
-      "proStack": "go-gin",
-      "capability": "feature-flags"
-    },
-    {
-      "scope": "root",
-      "file": "cmd/api/main.go",
-      "find": "\t// @praxis:startup",
-      "replace": "\tif err := flags.Configure(); err != nil {\n\t\tlog.Error(\"feature flag configuration failed\", \"error\", err)\n\t\tos.Exit(1)\n\t}\n\t// @praxis:startup",
-      "proStack": "go-gin",
-      "capability": "feature-flags"
-    },
     {
       "scope": "backend",
       "file": "src/config/index.ts",
@@ -110,6 +86,62 @@
       "capability": "feature-flags"
     },
     {
+      "scope": "backend",
+      "file": "go.mod",
+      "find": "\t// @praxis:dependencies",
+      "replace": "\tgithub.com/open-feature/go-sdk v1.20.1\n\t// @praxis:dependencies",
+      "stack": "gin",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config-shape\n",
+      "replace": "\n\tFeatureFlags map[string]bool\n\t// @praxis:config-shape\n",
+      "stack": "gin",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config\n",
+      "replace": "\tcfg.FeatureFlags = r.featureFlags()\n\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/flags\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:platform\n",
+      "replace": "\tdeps.Flags = lifecycle.Register(lc, flags.New(cfg.FeatureFlags))\n\t// @praxis:platform\n",
+      "stack": "gin",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/flags\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:module-dependencies\n",
+      "replace": "\n\tFlags *flags.Flags\n\t// @praxis:module-dependencies\n",
+      "stack": "gin",
+      "capability": "feature-flags"
+    },
+    {
       "scope": "root",
       "file": "pyproject.toml",
       "find": "  # @praxis:dependencies\n",
@@ -136,20 +168,20 @@
   ],
   "env": [
     {
-      "scope": "root",
-      "keys": [
-        "FEATURE_FLAGS="
-      ],
-      "proStack": "go-gin",
-      "capability": "feature-flags"
-    },
-    {
       "scope": "backend",
       "stack": "express",
       "capability": "feature-flags",
       "keys": [
         "FEATURE_FLAGS="
       ]
+    },
+    {
+      "scope": "root",
+      "keys": [
+        "FEATURE_FLAGS="
+      ],
+      "stack": "gin",
+      "capability": "feature-flags"
     }
   ],
   "packages": [

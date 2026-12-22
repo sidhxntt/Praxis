@@ -2,43 +2,19 @@
   "id": "pro.capability.search",
   "overlays": [
     {
-      "scope": "root",
-      "source": "files/go",
-      "proStack": "go-gin",
-      "capability": "search"
-    },
-    {
       "scope": "backend",
       "source": "files/express",
       "stack": "express",
       "capability": "search"
+    },
+    {
+      "scope": "backend",
+      "source": "files/gin",
+      "stack": "gin",
+      "capability": "search"
     }
   ],
   "patches": [
-    {
-      "scope": "root",
-      "file": "go.mod",
-      "find": "\t// @praxis:dependencies",
-      "replace": "\tgithub.com/elastic/go-elasticsearch/v9 v9.5.0\n\t// @praxis:dependencies",
-      "proStack": "go-gin",
-      "capability": "search"
-    },
-    {
-      "scope": "root",
-      "file": "cmd/api/main.go",
-      "find": "\t// @praxis:imports",
-      "replace": "\n\t\"example.com/{{projectName}}/internal/search\"\n\t// @praxis:imports",
-      "proStack": "go-gin",
-      "capability": "search"
-    },
-    {
-      "scope": "root",
-      "file": "cmd/api/main.go",
-      "find": "\t// @praxis:startup",
-      "replace": "\tif _, err := search.Open(ctx, os.Getenv(\"ELASTICSEARCH_URL\")); err != nil {\n\t\tlog.Error(\"Elasticsearch startup failed\", \"error\", err)\n\t\tos.Exit(1)\n\t}\n\t// @praxis:startup",
-      "proStack": "go-gin",
-      "capability": "search"
-    },
     {
       "scope": "backend",
       "file": "src/config/index.ts",
@@ -148,6 +124,70 @@
       "capability": "search"
     },
     {
+      "scope": "backend",
+      "file": "internal/config/config_test.go",
+      "find": "\t\t// @praxis:config\n",
+      "replace": "\n\t\t\"ELASTICSEARCH_URL\": \"https://search.internal:9200\",\n\t\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "search"
+    },
+    {
+      "scope": "backend",
+      "file": "go.mod",
+      "find": "\t// @praxis:dependencies",
+      "replace": "\tgithub.com/elastic/go-elasticsearch/v9 v9.6.0\n\tgo.opentelemetry.io/otel v1.48.0\n\tgo.opentelemetry.io/otel/trace v1.48.0\n\t// @praxis:dependencies",
+      "stack": "gin",
+      "capability": "search"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config-shape\n",
+      "replace": "\n\tSearch Search\n\t// @praxis:config-shape\n",
+      "stack": "gin",
+      "capability": "search"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config\n",
+      "replace": "\tcfg.Search = r.search(production)\n\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "search"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/search\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "search"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:platform\n",
+      "replace": "\tsearchClient, err := search.New(cfg.Search)\n\tif err != nil {\n\t\tlog.Error(\"startup failed\", \"error\", err)\n\t\treturn 1\n\t}\n\tlifecycle.Register(lc, searchClient)\n\thealth.Add(httpx.Check{Name: \"search\", Run: searchClient.Check})\n\tdeps.Search = searchClient\n\t// @praxis:platform\n",
+      "stack": "gin",
+      "capability": "search"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/search\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "search"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:module-dependencies\n",
+      "replace": "\n\tSearch *search.Search\n\t// @praxis:module-dependencies\n",
+      "stack": "gin",
+      "capability": "search"
+    },
+    {
       "scope": "root",
       "file": "pyproject.toml",
       "find": "  # @praxis:dependencies\n",
@@ -198,6 +238,15 @@
         "ELASTICSEARCH_API_KEY=",
         "ELASTICSEARCH_REQUEST_TIMEOUT_MS=5000"
       ]
+    },
+    {
+      "scope": "root",
+      "keys": [
+        "ELASTICSEARCH_API_KEY=",
+        "ELASTICSEARCH_REQUEST_TIMEOUT_MS=5000"
+      ],
+      "stack": "gin",
+      "capability": "search"
     }
   ],
   "packages": [

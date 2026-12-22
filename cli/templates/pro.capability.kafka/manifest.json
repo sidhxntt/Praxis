@@ -2,15 +2,15 @@
   "id": "pro.capability.kafka",
   "overlays": [
     {
-      "scope": "root",
-      "source": "files/go",
-      "proStack": "go-gin",
+      "scope": "backend",
+      "source": "files/express",
+      "stack": "express",
       "capability": "kafka"
     },
     {
       "scope": "backend",
-      "source": "files/express",
-      "stack": "express",
+      "source": "files/gin",
+      "stack": "gin",
       "capability": "kafka"
     },
     {
@@ -21,14 +21,6 @@
     }
   ],
   "patches": [
-    {
-      "scope": "root",
-      "file": "go.mod",
-      "find": "\t// @praxis:dependencies",
-      "replace": "\tgithub.com/twmb/franz-go v1.21.6\n\t// @praxis:dependencies",
-      "proStack": "go-gin",
-      "capability": "kafka"
-    },
     {
       "scope": "backend",
       "file": "package.json",
@@ -154,6 +146,70 @@
       "capability": "kafka"
     },
     {
+      "scope": "backend",
+      "file": "internal/config/config_test.go",
+      "find": "\t\t// @praxis:config\n",
+      "replace": "\n\t\t\"KAFKA_BROKERS\": \"kafka.internal:9092\",\n\t\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "file": "go.mod",
+      "find": "\t// @praxis:dependencies",
+      "replace": "\tgithub.com/twmb/franz-go v1.22.4\n\t// @praxis:dependencies",
+      "stack": "gin",
+      "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config-shape\n",
+      "replace": "\n\tKafka Kafka\n\t// @praxis:config-shape\n",
+      "stack": "gin",
+      "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config\n",
+      "replace": "\tcfg.Kafka = r.kafka(production)\n\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/events\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:platform\n",
+      "replace": "\teventBus, err := events.New(cfg.Kafka)\n\tif err != nil {\n\t\tlog.Error(\"startup failed\", \"error\", err)\n\t\treturn 1\n\t}\n\tlifecycle.Register(lc, eventBus)\n\thealth.Add(httpx.Check{Name: \"events\", Run: eventBus.Check})\n\tdeps.Events = eventBus\n\t// @praxis:platform\n",
+      "stack": "gin",
+      "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/events\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:module-dependencies\n",
+      "replace": "\n\tEvents *events.Events\n\t// @praxis:module-dependencies\n",
+      "stack": "gin",
+      "capability": "kafka"
+    },
+    {
       "scope": "root",
       "file": "pyproject.toml",
       "find": "  # @praxis:dependencies\n",
@@ -214,6 +270,15 @@
         "KAFKA_TLS=false",
         "KAFKA_TIMEOUT_MS=10000"
       ]
+    },
+    {
+      "scope": "root",
+      "keys": [
+        "KAFKA_CLIENT_ID={{projectName}}",
+        "KAFKA_TIMEOUT_MS=10000"
+      ],
+      "stack": "gin",
+      "capability": "kafka"
     }
   ],
   "packages": [

@@ -100,6 +100,10 @@ function fakeApi(overrides: Record<string, number> = {}, redis = { down: false }
     }
     if (key === "GET /api/v1/health/live") return { status: 200, body: JSON.stringify({ status: "ok" }) };
     if (key === "POST /api/v1/auth/register") {
+      // bcrypt reads 72 bytes: a longer password is a validation error, as on every stack.
+      if (Buffer.byteLength(body!.password, "utf8") > 72) {
+        return { status: 422, body: JSON.stringify({ error: { status: 422, code: "validation_failed", message: "invalid", details: { password: ["Use at most 72 bytes."] }, requestId: "01JREQUEST" } }) };
+      }
       const email = body!.email.toLowerCase();
       if (users.has(email)) return envelope(409, "conflict");
       users.add(email);
@@ -273,11 +277,12 @@ describe("the runtime steps", () => {
     const up = runner.calls.find((call) => call.args.includes("up") && call.args.includes("--build"))!;
     expect(up.override).toMatch(/"api":\n {4}ports: !override\n {6}- target: 4000\n {8}host_ip: "127\.0\.0\.1"\n {4}environment:\n {6}JWT_SIGNING_KEY: "[0-9a-f]{48}"\n {6}STRIPE_SECRET: "[0-9a-f]{48}"\n/);
     expect(up.override).not.toContain("CORS_ORIGIN");
-    // The jwt-auth spec: register (twice: a conflict), log in (and a wrong password), then /me
+    // The jwt-auth spec: register (twice: a conflict, then a password over bcrypt's 72 bytes),
+    // log in (and a wrong password), then /me
     // without a token (and its error envelope), with a forged token, with the real token's
     // signature replaced and with the token.
     expect(request.requests.map(({ url, options }) => `${options.method} ${new URL(url).pathname}`)).toEqual([
-      "POST /api/v1/auth/register", "POST /api/v1/auth/register", "POST /api/v1/auth/login", "POST /api/v1/auth/login",
+      "POST /api/v1/auth/register", "POST /api/v1/auth/register", "POST /api/v1/auth/register", "POST /api/v1/auth/login", "POST /api/v1/auth/login",
       "GET /api/v1/me", "GET /api/v1/me", "GET /api/v1/me", "GET /api/v1/me", "GET /api/v1/me",
     ]);
     expect(request.requests.map(({ options }) => options.headers?.authorization).filter(Boolean)).toEqual([

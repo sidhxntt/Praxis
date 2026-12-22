@@ -151,33 +151,39 @@ Plan (dry run: nothing was written):
   Package manager  Go modules, locked in go.sum
 
   Project tree
-    orders/                  <n> files
-    ├── .github/             <n> files
-    │   └── workflows/       <n> files
-    ├── cmd/                 <n> files
-    │   ├── api/             <n> files
-    │   ├── scheduler/       <n> files
-    │   └── worker/          <n> files
-    ├── db/                  <n> files
-    │   ├── migrations/      <n> files
-    │   └── queries/         <n> files
-    ├── docs/                <n> files
-    ├── internal/            <n> files
-    │   ├── auth/            <n> files
-    │   ├── cache/           <n> files
-    │   ├── config/          <n> files
-    │   ├── database/        <n> files
-    │   ├── httpserver/      <n> files
-    │   ├── idempotency/     <n> files
-    │   ├── jobs/            <n> files
-    │   └── locks/           <n> files
-    ├── k8s/                 <n> files
-    │   └── base/            <n> files
-    │       └── migrations/  <n> files
-    ├── openapi/             <n> files
-    ├── ops/                 <n> files
-    │   └── prometheus/      <n> files
-    └── <n> files             .checkov.yaml, .dockerignore, .env.example, …
+    orders/                   <n> files
+    ├── .github/              <n> files
+    │   └── workflows/        <n> files
+    ├── cmd/                  <n> files
+    │   ├── api/              <n> files
+    │   ├── migrate/          <n> files
+    │   ├── scheduler/        <n> files
+    │   └── worker/           <n> files
+    ├── db/                   <n> files
+    │   └── migrations/       <n> files
+    ├── docs/                 <n> files
+    │   └── decisions/        <n> files
+    ├── internal/             <n> files
+    │   ├── config/           <n> files
+    │   ├── http/             <n> files
+    │   ├── modules/          <n> files
+    │   │   ├── auth/         <n> files
+    │   │   └── example/      <n> files
+    │   └── platform/         <n> files
+    │       ├── cache/        <n> files
+    │       ├── database/     <n> files
+    │       ├── heartbeat/    <n> files
+    │       ├── idempotency/  <n> files
+    │       ├── lifecycle/    <n> files
+    │       ├── locks/        <n> files
+    │       ├── logger/       <n> files
+    │       └── queue/        <n> files
+    ├── k8s/                  <n> files
+    │   └── base/             <n> files
+    ├── openapi/              <n> files
+    ├── ops/                  <n> files
+    │   └── prometheus/       <n> files
+    └── <n> files              .checkov.yaml, .dockerignore, .env.example, …
 
   Modules
     server.gin                       Gin API in Go, production baseline
@@ -198,8 +204,8 @@ Plan (dry run: nothing was written):
                                      services — on every server backend
     infra.kubernetes                 Kubernetes manifests — needed by
                                      Autoscaling
-    foundation.core                  AGENTS.md, ARCHITECTURE.md and
-                                     CLAUDE.md
+    foundation.core                  Architecture record, agent files,
+                                     checks
 
   Commands that will run
     none (no install, no git init)
@@ -213,33 +219,39 @@ exports[`the plan > modules nobody asked for say what needs them > terminal 1`] 
 │  Package manager  Go modules, locked in go.sum
 │
 │  Project tree
-│    orders/                  <n> files
-│    ├── .github/             <n> files
-│    │   └── workflows/       <n> files
-│    ├── cmd/                 <n> files
-│    │   ├── api/             <n> files
-│    │   ├── scheduler/       <n> files
-│    │   └── worker/          <n> files
-│    ├── db/                  <n> files
-│    │   ├── migrations/      <n> files
-│    │   └── queries/         <n> files
-│    ├── docs/                <n> files
-│    ├── internal/            <n> files
-│    │   ├── auth/            <n> files
-│    │   ├── cache/           <n> files
-│    │   ├── config/          <n> files
-│    │   ├── database/        <n> files
-│    │   ├── httpserver/      <n> files
-│    │   ├── idempotency/     <n> files
-│    │   ├── jobs/            <n> files
-│    │   └── locks/           <n> files
-│    ├── k8s/                 <n> files
-│    │   └── base/            <n> files
-│    │       └── migrations/  <n> files
-│    ├── openapi/             <n> files
-│    ├── ops/                 <n> files
-│    │   └── prometheus/      <n> files
-│    └── <n> files             .checkov.yaml, .dockerignore, .env.example, …
+│    orders/                   <n> files
+│    ├── .github/              <n> files
+│    │   └── workflows/        <n> files
+│    ├── cmd/                  <n> files
+│    │   ├── api/              <n> files
+│    │   ├── migrate/          <n> files
+│    │   ├── scheduler/        <n> files
+│    │   └── worker/           <n> files
+│    ├── db/                   <n> files
+│    │   └── migrations/       <n> files
+│    ├── docs/                 <n> files
+│    │   └── decisions/        <n> files
+│    ├── internal/             <n> files
+│    │   ├── config/           <n> files
+│    │   ├── http/             <n> files
+│    │   ├── modules/          <n> files
+│    │   │   ├── auth/         <n> files
+│    │   │   └── example/      <n> files
+│    │   └── platform/         <n> files
+│    │       ├── cache/        <n> files
+│    │       ├── database/     <n> files
+│    │       ├── heartbeat/    <n> files
+│    │       ├── idempotency/  <n> files
+│    │       ├── lifecycle/    <n> files
+│    │       ├── locks/        <n> files
+│    │       ├── logger/       <n> files
+│    │       └── queue/        <n> files
+│    ├── k8s/                  <n> files
+│    │   └── base/             <n> files
+│    ├── openapi/              <n> files
+│    ├── ops/                  <n> files
+│    │   └── prometheus/       <n> files
+│    └── <n> files              .checkov.yaml, .dockerignore, .env.example, …
 │
 │  Modules
 │    server.gin                       Gin API in Go, production baseline
@@ -259,8 +271,8 @@ exports[`the plan > modules nobody asked for say what needs them > terminal 1`] 
 │                                     services — on every server backend
 │    infra.kubernetes                 Kubernetes manifests — needed by
 │                                     Autoscaling
-│    foundation.core                  AGENTS.md, ARCHITECTURE.md and
-│                                     CLAUDE.md
+│    foundation.core                  Architecture record, agent files,
+│                                     checks
 │
 │  Commands that will run
 │    none (no install, no git init)

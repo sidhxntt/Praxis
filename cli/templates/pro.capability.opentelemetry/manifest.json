@@ -7,15 +7,15 @@
       "capability": "opentelemetry"
     },
     {
-      "scope": "root",
-      "source": "files/go",
-      "proStack": "go-gin",
+      "scope": "backend",
+      "source": "files/express",
+      "stack": "express",
       "capability": "opentelemetry"
     },
     {
       "scope": "backend",
-      "source": "files/express",
-      "stack": "express",
+      "source": "files/gin",
+      "stack": "gin",
       "capability": "opentelemetry"
     },
     {
@@ -47,21 +47,21 @@
   ],
   "env": [
     {
-      "scope": "root",
-      "keys": [
-        "OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318",
-        "OTEL_SERVICE_NAME={{projectName}}"
-      ],
-      "capability": "opentelemetry",
-      "proStack": "go-gin"
-    },
-    {
       "scope": "backend",
       "keys": [
         "OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318",
         "OTEL_SERVICE_NAME={{projectName}}"
       ],
       "stack": "express",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "root",
+      "keys": [
+        "OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318",
+        "OTEL_SERVICE_NAME={{projectName}}"
+      ],
+      "stack": "gin",
       "capability": "opentelemetry"
     },
     {
@@ -75,46 +75,6 @@
     }
   ],
   "patches": [
-    {
-      "scope": "root",
-      "file": "go.mod",
-      "find": "\t// @praxis:dependencies",
-      "replace": "\tgo.opentelemetry.io/otel v1.47.0\n\tgo.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp v1.47.0\n\tgo.opentelemetry.io/otel/sdk v1.47.0\n\tgo.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin v0.72.0\n\t// @praxis:dependencies",
-      "proStack": "go-gin",
-      "capability": "opentelemetry"
-    },
-    {
-      "scope": "root",
-      "file": "cmd/api/main.go",
-      "find": "\t// @praxis:imports",
-      "replace": "\n\t\"example.com/{{projectName}}/internal/telemetry\"\n\t// @praxis:imports",
-      "proStack": "go-gin",
-      "capability": "opentelemetry"
-    },
-    {
-      "scope": "root",
-      "file": "cmd/api/main.go",
-      "find": "\t// @praxis:startup",
-      "replace": "\tshutdownTelemetry, err := telemetry.Configure(ctx, os.Getenv(\"OTEL_EXPORTER_OTLP_ENDPOINT\"), \"{{projectName}}\")\n\tif err != nil {\n\t\tlog.Error(\"telemetry startup failed\", \"error\", err)\n\t\tos.Exit(1)\n\t}\n\tdefer func() {\n\t\tshutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)\n\t\tdefer cancel()\n\t\tif shutdownErr := shutdownTelemetry(shutdownCtx); shutdownErr != nil {\n\t\t\tlog.Error(\"telemetry shutdown failed\", \"error\", shutdownErr)\n\t\t}\n\t}()\n\t// @praxis:startup",
-      "proStack": "go-gin",
-      "capability": "opentelemetry"
-    },
-    {
-      "scope": "root",
-      "file": "internal/httpserver/router.go",
-      "find": "\t// @praxis:imports",
-      "replace": "\n\t\"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin\"\n\t// @praxis:imports",
-      "proStack": "go-gin",
-      "capability": "opentelemetry"
-    },
-    {
-      "scope": "root",
-      "file": "internal/httpserver/router.go",
-      "find": "\t// @praxis:middleware",
-      "replace": "\trouter.Use(otelgin.Middleware(\"{{projectName}}\"))\n\t// @praxis:middleware",
-      "proStack": "go-gin",
-      "capability": "opentelemetry"
-    },
     {
       "scope": "backend",
       "file": "src/config/index.ts",
@@ -217,6 +177,70 @@
       "find": "## Shutdown\n",
       "replace": "## Tracing (OpenTelemetry)\n\nEvery incoming request, Prisma/PostgreSQL query and outgoing HTTP call becomes a span, exported over OTLP/HTTP to `OTEL_EXPORTER_OTLP_ENDPOINT`. Instrumentation must patch modules before the app imports them, so `src/instrumentation.ts` starts the SDK and Node loads it first: `npm start` runs `node --import ./dist/instrumentation.js dist/server.js`, `npm run dev` passes `--import ./src/instrumentation.ts` to tsx, and the image's `CMD` does the same. Run the server any other way and it starts without traces and logs a warning; in production it refuses to start. The lifecycle flushes queued spans on shutdown (within `SHUTDOWN_TASK_TIMEOUT_MS`). `docker compose up` starts the collector (`ops/otel-collector.yml`, the same configuration as the other Praxis stacks), published on `127.0.0.1:4317` and `4318`. Each request gets one server span and one span for its route handler, named after the route template; Express middleware, `GET /metrics`, file system, socket and DNS calls are left out (`src/platform/telemetry.ts`).\n\n## Shutdown\n",
       "stack": "express",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "backend",
+      "file": "go.mod",
+      "find": "\t// @praxis:dependencies",
+      "replace": "\tgo.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin v0.73.0\n\tgo.opentelemetry.io/otel v1.48.0\n\tgo.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp v1.48.0\n\tgo.opentelemetry.io/otel/sdk v1.48.0\n\t// @praxis:dependencies",
+      "stack": "gin",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config-shape\n",
+      "replace": "\n\tTelemetry Telemetry\n\t// @praxis:config-shape\n",
+      "stack": "gin",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config\n",
+      "replace": "\tcfg.Telemetry = r.telemetry(production)\n\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config_test.go",
+      "find": "\t\t// @praxis:config\n",
+      "replace": "\n\t\t\"OTEL_EXPORTER_OTLP_ENDPOINT\": \"https://otel.internal:4318\",\n\t\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/telemetry\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:platform\n",
+      "replace": "\tlifecycle.Register(lc, telemetry.New(cfg.Telemetry))\n\t// @praxis:platform\n",
+      "stack": "gin",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/http/server.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/http/server.go",
+      "find": "\t// @praxis:middleware-first\n",
+      "replace": "\tengine.Use(otelgin.Middleware(cfg.Telemetry.ServiceName))\n\t// @praxis:middleware-first\n",
+      "stack": "gin",
       "capability": "opentelemetry"
     },
     {

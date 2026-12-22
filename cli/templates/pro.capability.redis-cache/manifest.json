@@ -3,42 +3,18 @@
   "overlays": [
     {
       "scope": "root",
-      "source": "files/go",
-      "proStack": "go-gin",
+      "source": "files/django",
+      "stack": "django",
       "capability": "redis-cache"
     },
     {
-      "scope": "root",
-      "source": "files/django",
-      "stack": "django",
+      "scope": "backend",
+      "source": "files/gin",
+      "stack": "gin",
       "capability": "redis-cache"
     }
   ],
   "patches": [
-    {
-      "scope": "root",
-      "file": "go.mod",
-      "find": "\t// @praxis:dependencies",
-      "replace": "\tgithub.com/redis/go-redis/v9 v9.21.0\n\t// @praxis:dependencies",
-      "proStack": "go-gin",
-      "capability": "redis-cache"
-    },
-    {
-      "scope": "root",
-      "file": "cmd/api/main.go",
-      "find": "\t// @praxis:imports",
-      "replace": "\n\t\"example.com/{{projectName}}/internal/cache\"\n\t// @praxis:imports",
-      "proStack": "go-gin",
-      "capability": "redis-cache"
-    },
-    {
-      "scope": "root",
-      "file": "cmd/api/main.go",
-      "find": "\t// @praxis:startup\n\n\trouter, err := httpserver.New(log, cfg.TrustedProxies, pool.Ping)",
-      "replace": "\tcacheClient, err := cache.Open(ctx, os.Getenv(\"REDIS_URL\"))\n\tif err != nil {\n\t\tlog.Error(\"redis startup failed\", \"error\", err)\n\t\tos.Exit(1)\n\t}\n\tdefer func() { _ = cacheClient.Close() }()\n\t// @praxis:startup\n\n\trouter, err := httpserver.New(log, cfg.TrustedProxies, pool.Ping, cacheClient.Ping)",
-      "proStack": "go-gin",
-      "capability": "redis-cache"
-    },
     {
       "scope": "root",
       "file": "pyproject.toml",
@@ -78,6 +54,70 @@
       "replace": "\n[[tool.mypy.overrides]]\nmodule = [\"django_redis\", \"django_redis.*\"]\nignore_missing_imports = true\n# @praxis:mypy-overrides\n",
       "stack": "django",
       "capability": "redis-cache"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config_test.go",
+      "find": "\t\t// @praxis:config\n",
+      "replace": "\n\t\t\"REDIS_URL\": \"redis://cache.internal:6379/0\",\n\t\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "redis-cache"
+    },
+    {
+      "scope": "backend",
+      "file": "go.mod",
+      "find": "\t// @praxis:dependencies",
+      "replace": "\tgithub.com/redis/go-redis/v9 v9.24.1\n\t// @praxis:dependencies",
+      "stack": "gin",
+      "capability": "redis-cache"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config-shape\n",
+      "replace": "\n\tRedis Redis\n\t// @praxis:config-shape\n",
+      "stack": "gin",
+      "capability": "redis-cache"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config\n",
+      "replace": "\tcfg.Redis = r.redis(production)\n\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "redis-cache"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/cache\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "redis-cache"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:platform\n",
+      "replace": "\tredisCache, err := cache.New(cfg.Redis)\n\tif err != nil {\n\t\tlog.Error(\"startup failed\", \"error\", err)\n\t\treturn 1\n\t}\n\tlifecycle.Register(lc, redisCache)\n\thealth.Add(httpx.Check{Name: \"cache\", Run: redisCache.Check})\n\t// The rate limits count in Redis, so they hold across every instance.\n\trateLimitStore = redisCache.RateLimits()\n\tdeps.Cache = redisCache\n\t// @praxis:platform\n",
+      "stack": "gin",
+      "capability": "redis-cache"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/cache\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "redis-cache"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:module-dependencies\n",
+      "replace": "\n\tCache *cache.Cache\n\t// @praxis:module-dependencies\n",
+      "stack": "gin",
+      "capability": "redis-cache"
     }
   ],
   "env": [
@@ -86,6 +126,14 @@
       "keys": [
         "REDIS_URL=redis://localhost:6379/0"
       ],
+      "capability": "redis-cache"
+    },
+    {
+      "scope": "root",
+      "keys": [
+        "REDIS_CONNECT_TIMEOUT_MS=5000"
+      ],
+      "stack": "gin",
       "capability": "redis-cache"
     }
   ]

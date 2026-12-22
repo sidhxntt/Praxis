@@ -1,0 +1,38 @@
+# Environment: commit only .env.example
+.env
+.env.*
+!.env.example
+
+# Go build output
+/bin/
+/out/
+/api
+/migrate
+*.exe
+*.test
+*.out
+
+# Tests and coverage
+coverage.txt
+coverage.html
+*.log
+
+# Vendored modules are restored by go mod
+vendor/
+
+# Terraform state and local variables (infra/terraform)
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+*.tfvars
+*.tfvars.json
+!*.example.tfvars
+backend.hcl
+
+# Praxis runtime verification scratch
+/.runtime-bin/
+/praxisprobe/
+
+# Editor state
+.DS_Store

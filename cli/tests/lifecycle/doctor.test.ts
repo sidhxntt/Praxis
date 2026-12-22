@@ -224,6 +224,21 @@ describe("praxiflow doctor", () => {
     expect(existsSync(path.join(project, "src/platform/lifecycle.ts"))).toBe(false);
   });
 
+  it("recognises a 1.x Gin layout, still checks pro.gin defects and adds no 2.0 files to it", async () => {
+    const project = await generate(proConfig("go-gin", []));
+    await rm(path.join(project, "internal/platform"), { recursive: true });
+    await mkdir(path.join(project, "internal/httpserver"), { recursive: true });
+    await writeFile(path.join(project, "internal/httpserver/router.go"), "package httpserver\n");
+    await withoutFingerprints(project, { praxisVersion: "1.4.6" });
+    const report = await doctor(project);
+    expect(report.findings).toContainEqual(expect.objectContaining({ code: "gin-layout-1x", severity: "warning", file: "internal/httpserver/router.go" }));
+    const fixed = await doctor(project, { fix: true });
+    expect(fixed.fixes.filter((fix) => fix.id === "template")).toEqual([]);
+    expect(existsSync(path.join(project, "internal/platform/lifecycle/lifecycle.go"))).toBe(false);
+    // A fresh 2.0 Gin project is not mistaken for one.
+    expect(codes(await doctor(await generate(proConfig("go-gin", []))))).not.toContain("gin-layout-1x");
+  });
+
   it("counts an anchor by its whole name, so config is not config-shape", async () => {
     const project = await generate(flowConfig());
     const config = await readFile(path.join(project, "src/config/index.ts"), "utf8");

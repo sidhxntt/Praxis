@@ -1,5 +1,6 @@
 import { ChangeSet, hasAnchor } from "./changes";
 import { checkFeatureName, checkJobName, kebabCase } from "./names";
+import { ginJob } from "./gin";
 import { loadGeneratorProject } from "./project";
 import { alreadyExists, finish, GeneratorOptions, importPath, layerFolder, wireAt } from "./shared";
 import { GeneratorError, GeneratorResult } from "./types";
@@ -45,7 +46,7 @@ export async function generateJob(module: string, name: string, options: JobOpti
       "capability_missing",
       `praxiflow add job${schedule ? " --schedule" : ""} needs the ${capability} capability, which writes the ${schedule ? "scheduler" : "worker"} the job is registered with, and this project does not have it ` +
         `(praxis.architecture.json lists: ${capabilities.length ? capabilities.join(", ") : "no capabilities"}). ` +
-        `Generate the project with --capabilities ${capability} (it brings the ${schedule ? "worker and the scheduler" : "worker"}); praxiflow add does not add a capability to an existing ${isDjango(project) ? "Django" : "Express"} project yet. Nothing was written.`,
+        `Generate the project with --capabilities ${capability} (it brings the ${schedule ? "worker and the scheduler" : "worker"}); praxiflow add does not add a capability to an existing project yet. Nothing was written.`,
     );
   }
   if (isDjango(project)) return generateDjangoJob(project, module, name, schedule, options);
@@ -55,6 +56,7 @@ export async function generateJob(module: string, name: string, options: JobOpti
       `There is no module ${feature} in ${project.path(project.modulesRoot)}${project.features.length ? ` (modules: ${project.features.join(", ")})` : ""}. Create it with: praxiflow add resource ${feature}`,
     );
   }
+  if (project.record.architecture === "server" && project.record.stack === "gin") return ginJob(project, feature, job, schedule, options);
   const changes = new ChangeSet(project.root);
   const moduleDir = `${project.modulesRoot}/${feature}`;
   const jobsDir = layerFolder(project, "jobs", "src/jobs");

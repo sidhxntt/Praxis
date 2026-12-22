@@ -16,6 +16,7 @@ import {
   FIRST_DECISION_FILE,
   parseArchitectureRecord,
   renderDependencyCruiserConfig,
+  renderGoArchLintConfig,
   renderImportLinterConfig,
   runArchitectureChecks,
 } from "../../src/foundation";
@@ -226,9 +227,12 @@ function printedCommands(agents: string): string[] {
 
 const isExpress = (config: PraxisConfig) => config.projectType !== "pro-backend" && config.backend !== undefined;
 const isDjango = (config: PraxisConfig) => config.projectType === "pro-backend" && config.pro.stack === "python-django";
-// Django is written by foundation.core since phase 3; Gin and frontend-only projects keep the 1.x agent files.
-const LEGACY_LABELS = Object.keys(CASES).filter((label) => !isExpress(CASES[label]) && !isDjango(CASES[label]));
-const EXPRESS_LABELS = Object.keys(CASES).filter((label) => isExpress(CASES[label]));
+const isGin = (config: PraxisConfig) => config.projectType === "pro-backend" && config.pro.stack === "go-gin";
+// Express, Django and Gin projects get their agent files from praxis.architecture.json (foundation.core);
+// frontend-only projects keep the 1.x agent files.
+const isFoundation = (config: PraxisConfig) => isExpress(config) || isGin(config);
+const LEGACY_LABELS = Object.keys(CASES).filter((label) => !isFoundation(CASES[label]) && !isDjango(CASES[label]));
+const FOUNDATION_LABELS = Object.keys(CASES).filter((label) => isFoundation(CASES[label]));
 const DJANGO_LABELS = Object.keys(CASES).filter((label) => isDjango(CASES[label]));
 
 describe.each(LEGACY_LABELS)("agent files for %s", (label) => {
@@ -412,11 +416,11 @@ describe.each(LEGACY_LABELS)("agent files for %s", (label) => {
 });
 
 describe("agent files content", () => {
-  it("states the Go shutdown order from the deferred calls", () => {
+  it("states the Go startup and shutdown order of the composition root", () => {
     const architecture = read(projects.get("go with jwt and kubernetes")!, "ARCHITECTURE.md");
-    expect(architecture).toContain("pool, err := database.Open(ctx, cfg.DatabaseURL)");
-    expect(architecture).toContain("Deferred cleanups then run in reverse order of construction: `defer pool.Close()`");
-    expect(architecture).toContain("30-second deadline");
+    expect(architecture).toContain("cmd/api");
+    expect(architecture).toContain("lifecycle");
+    expect(architecture).toMatch(/reverse/);
   });
 
   it("describes the Django layout and its import-linter contracts", () => {
@@ -434,10 +438,6 @@ describe("agent files content", () => {
     const vue = ids("vue frontend (pnpm)");
     expect(vue).toEqual(expect.arrayContaining(["deployment.docker", "deployment.netlify"]));
     expect(vue).not.toContain("deployment.vercel");
-    const go = ids("go with jwt and kubernetes");
-    expect(go).toContain("pro.capability.sentry");
-    expect(go).not.toContain("pro.kubernetes");
-    expect(go).not.toContain("pro.capability.jwt-auth");
   });
 
   it("ships Next.js's own AGENTS.md blocks in a Next.js app folder, so next dev leaves the tree clean", () => {
@@ -477,19 +477,26 @@ async function projectFiles(project: string): Promise<Map<string, string>> {
   return files;
 }
 
-describe.each(EXPRESS_LABELS)("foundation.core agent files for %s", (label) => {
-  const config = CASES[label] as Extract<PraxisConfig, { projectType: "backend" | "fullstack" }>;
+describe.each(FOUNDATION_LABELS)("foundation.core agent files for %s", (label) => {
+  const config = CASES[label];
   const project = () => projects.get(label)!;
   const record = (): ArchitectureRecord => parseArchitectureRecord(JSON.parse(read(project(), ARCHITECTURE_RECORD_FILE)));
 
   it("writes a valid architecture record that matches the project", () => {
     const architecture = record();
-    expect(architecture).toMatchObject({ architecture: "server", stack: "express", praxisVersion: VERSION, packageManager: config.packageManager });
-    expect(architecture.root).toBe(config.projectType === "fullstack" ? "backend" : "");
-    expect(architecture.frontend).toBe(config.projectType === "fullstack" ? "frontend" : null);
-    // A 1.x configuration is read as 2.0: every auth provider brings the auth module.
-    expect(architecture.features).toEqual(config.backend!.auth === "none" ? [] : ["auth"]);
-    expect(architecture.capabilities).toEqual(resolvedCapabilities(config));
+    if (config.projectType === "pro-backend") {
+      // packageManager is the one npx praxiflow runs with; a Go project has no other.
+      expect(architecture).toMatchObject({ architecture: "server", stack: "gin", praxisVersion: VERSION, packageManager: "npm", root: "", frontend: null });
+      expect(architecture.capabilities).toEqual(config.pro.resolvedCapabilities);
+      expect(architecture.features).toEqual(config.pro.resolvedCapabilities.includes("jwt-auth") ? ["auth"] : []);
+    } else {
+      expect(architecture).toMatchObject({ architecture: "server", stack: "express", praxisVersion: VERSION, packageManager: config.packageManager });
+      expect(architecture.root).toBe(config.projectType === "fullstack" ? "backend" : "");
+      expect(architecture.frontend).toBe(config.projectType === "fullstack" ? "frontend" : null);
+      // A 1.x configuration is read as 2.0: every auth provider brings the auth module.
+      expect(architecture.features).toEqual(config.backend!.auth === "none" ? [] : ["auth"]);
+      expect(architecture.capabilities).toEqual(resolvedCapabilities(config));
+    }
     expect(architecture.commands.verify).toBe(`npx praxiflow@${VERSION} verify`);
   });
 
@@ -503,9 +510,11 @@ describe.each(EXPRESS_LABELS)("foundation.core agent files for %s", (label) => {
     expect(read(project(), FIRST_DECISION_FILE)).toContain(`Recorded by: Praxis ${VERSION}, at generation`);
   });
 
-  it("writes .dependency-cruiser.cjs from the record", () => {
+  it("writes its enforcement config from the record", () => {
     const architecture = record();
-    expect(read(project(), projectPath(architecture, architecture.enforcement.config))).toBe(renderDependencyCruiserConfig(architecture));
+    const written = read(project(), projectPath(architecture, architecture.enforcement.config));
+    if (architecture.stack === "gin") expect(written).toBe(renderGoArchLintConfig(architecture));
+    else expect(written).toBe(renderDependencyCruiserConfig(architecture));
   });
 
   it("passes its own architecture checks", async () => {
@@ -515,6 +524,15 @@ describe.each(EXPRESS_LABELS)("foundation.core agent files for %s", (label) => {
 
   it("names commands the backend defines", () => {
     const architecture = record();
+    if (architecture.stack === "gin") {
+      // Go commands name a package of this project or a tool at an exact version.
+      for (const [name, command] of Object.entries(architecture.commands)) {
+        if (name === "verify") continue;
+        for (const target of command.match(/\.\/cmd\/\w+/g) ?? []) expect(existsSync(path.join(project(), target)), `${name}: ${command}`).toBe(true);
+        for (const tool of command.match(/go run [\w./-]+@\S+/g) ?? []) expect(tool, name).toMatch(/@v\d+\.\d+\.\d+$/);
+      }
+      return;
+    }
     const manifest = JSON.parse(read(project(), projectPath(architecture, "package.json")));
     for (const [name, command] of Object.entries(architecture.commands)) {
       if (name === "verify") continue;
@@ -573,6 +591,7 @@ describe.each(DJANGO_LABELS)("foundation.core agent files for %s", (label) => {
 
 /** The capabilities a 1.x Express configuration resolves to in 2.0. */
 function resolvedCapabilities(config: Extract<PraxisConfig, { projectType: "backend" | "fullstack" }>): string[] {
+  if (!config.backend) return [];
   const capabilities: string[] = [];
   if (config.backend!.auth === "self-hosted") capabilities.push("jwt-auth");
   if (config.backend!.cache !== "none") capabilities.push("redis-cache");

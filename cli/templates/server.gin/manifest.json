@@ -1,0 +1,43 @@
+{
+  "id": "server.gin",
+  "overlays": [
+    { "scope": "backend", "source": "files/common" }
+  ],
+  "env": [
+    {
+      "scope": "root",
+      "keys": [
+        "APP_ENV=development",
+        "AUTH_RATE_LIMIT_MAX=20",
+        "AUTH_RATE_LIMIT_WINDOW_MS=900000",
+        "CORS_ORIGIN=",
+        "DATABASE_CONNECT_TIMEOUT_MS=5000",
+        "DATABASE_POOL_MAX=10",
+        "DATABASE_STATEMENT_TIMEOUT_MS=5000",
+        "DATABASE_URL=",
+        "HEALTH_CHECK_TIMEOUT_MS=2000",
+        "HTTP_BODY_LIMIT_BYTES=1048576",
+        "HTTP_HEADERS_TIMEOUT_MS=10000",
+        "HTTP_KEEP_ALIVE_TIMEOUT_MS=5000",
+        "HTTP_REQUEST_TIMEOUT_MS=30000",
+        "IDEMPOTENCY_TTL_SECONDS=86400",
+        "LOG_LEVEL=info",
+        "PORT=8080",
+        "RATE_LIMIT_MAX=300",
+        "RATE_LIMIT_WINDOW_MS=60000",
+        "SHUTDOWN_DRAIN_TIMEOUT_MS=10000",
+        "SHUTDOWN_TASK_TIMEOUT_MS=5000",
+        "TRUSTED_PROXIES="
+      ]
+    }
+  ],
+  "patches": [
+    {
+      "scope": "backend",
+      "file": ".github/dependabot.yml",
+      "find": "  # @praxis:dependabot",
+      "replace": "  - package-ecosystem: terraform\n    directory: /infra/terraform\n    schedule:\n      interval: weekly\n  # @praxis:dependabot",
+      "capability": "terraform"
+    }
+  ]
+}

@@ -14,12 +14,6 @@
     {
       "scope": "root", "file": "ops/prometheus/prometheus.yml",
       "find": "scrape_configs:",
-      "replace": "scrape_configs:\n  - job_name: blackbox-http\n    metrics_path: /probe\n    params: { module: [http_2xx] }\n    static_configs:\n      - targets: [\"http://api:8080/api/v1/health/live\"]\n    relabel_configs:\n      - { source_labels: [__address__], target_label: __param_target }\n      - { source_labels: [__param_target], target_label: instance }\n      - { target_label: __address__, replacement: \"blackbox-exporter:9115\" }",
-      "proStack": "go-gin", "capability": "synthetic-monitoring"
-    },
-    {
-      "scope": "root", "file": "ops/prometheus/prometheus.yml",
-      "find": "scrape_configs:",
       "replace": "scrape_configs:\n  - job_name: blackbox-http\n    metrics_path: /probe\n    params: { module: [http_2xx] }\n    static_configs:\n      - targets: [\"http://api:{{backendPort}}/api/v1/health/live\"]\n    relabel_configs:\n      - { source_labels: [__address__], target_label: __param_target }\n      - { source_labels: [__param_target], target_label: instance }\n      - { target_label: __address__, replacement: \"blackbox-exporter:9115\" }",
       "stack": "express", "capability": "synthetic-monitoring"
     },
@@ -28,6 +22,14 @@
       "find": "## Shutdown\n",
       "replace": "## Synthetic monitoring\n\nThe `blackbox-exporter` service (`ops/blackbox.yml`) checks `{{healthLivePath}}` from outside the API, the way a user's request would arrive, and Prometheus scrapes the result as the `blackbox-http` job (`ops/prometheus/prometheus.yml`): `probe_success` is 1 while the check passes, and `probe_duration_seconds` is how long it took. Alert on `probe_success == 0`. In Kubernetes, `k8s/base/blackbox-exporter.yaml` runs the exporter and the in-cluster Prometheus scrapes it the same way. Add a target for each public URL you want checked (the frontend, a key API route).\n\n## Shutdown\n",
       "stack": "express", "capability": "synthetic-monitoring"
+    },
+    {
+      "scope": "backend",
+      "file": "ops/prometheus/prometheus.yml",
+      "find": "scrape_configs:",
+      "replace": "scrape_configs:\n  - job_name: blackbox-http\n    metrics_path: /probe\n    params: { module: [http_2xx] }\n    static_configs:\n      - targets: [\"http://api:8080/api/v1/health/live\"]\n    relabel_configs:\n      - { source_labels: [__address__], target_label: __param_target }\n      - { source_labels: [__param_target], target_label: instance }\n      - { target_label: __address__, replacement: \"blackbox-exporter:9115\" }",
+      "stack": "gin",
+      "capability": "synthetic-monitoring"
     }
   ]
 }

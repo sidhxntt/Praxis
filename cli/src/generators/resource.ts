@@ -5,6 +5,7 @@ import { componentNames, operationIds, pathItems, pathShape, requireComponents, 
 import { FieldSpec, parseFields, relationFieldName } from "./fields";
 import { camelCase, checkFeatureName, kebabCase, pascalCase, resourceNames, ResourceNames } from "./names";
 import { addBackRelation, findReferencedModel, idColumn, isScalarType, migrationsNamed, nextMigrationTimestamp, parsePrismaModels, PrismaModel, generatorClock } from "./prisma";
+import { ginResource } from "./gin";
 import { folders, GeneratorProject, loadGeneratorProject } from "./project";
 import { recordFeature } from "./record";
 import { alreadyExists, anchorFile, finish, GeneratorOptions, importPath, layerFolder, wireAt } from "./shared";
@@ -30,6 +31,7 @@ export async function generateResource(name: string, options: ResourceOptions = 
   const feature = checkFeatureName(name);
   const names = resourceNames(feature);
   const specs = parseFields(options.fields);
+  if (project.record.architecture === "server" && project.record.stack === "gin") return ginResource(project, feature, specs, options);
   const changes = new ChangeSet(project.root);
   const notes: string[] = [];
   const moduleDir = `${project.modulesRoot}/${feature}`;

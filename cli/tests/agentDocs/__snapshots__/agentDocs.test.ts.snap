@@ -30,40 +30,6 @@ exports[`agent files for angular frontend > keeps the document outline stable 1`
 }
 `;
 
-exports[`agent files for go with jwt and kubernetes > keeps the document outline stable 1`] = `
-{
-  "agents": [
-    "# AGENTS.md — go-app",
-    "## Stack",
-    "## Commands",
-    "### Set up",
-    "### Run",
-    "### Make targets",
-    "## Before you finish a change",
-    "## Rules enforced by CI",
-    "## API contract",
-    "## Rules CI does not enforce",
-    "### Go/Gin",
-    "### Infrastructure",
-    "## Praxis anchors",
-    "## Changing the foundation",
-    "### Modules you can add",
-    "## Regenerating",
-  ],
-  "architecture": [
-    "# How go-app is put together",
-    "## Stack",
-    "## Directory map",
-    "## Request flow",
-    "## Startup and shutdown",
-    "## Configuration and environment",
-    "## Infrastructure",
-    "## Composed modules",
-    "## Further reading",
-  ],
-}
-`;
-
 exports[`agent files for vue frontend (pnpm) > keeps the document outline stable 1`] = `
 {
   "agents": [

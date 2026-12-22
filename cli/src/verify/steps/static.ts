@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { frozenInstall, resolveCommand } from "../commands";
 import { dependencyCruiserFindings, isDependencyCruiserOutput } from "../depcruise";
+import { goArchLintFindings, isGoArchLintOutput } from "../goarchlint";
 import { importLinterFindings, isImportLinterOutput } from "../importlinter";
 import { capFindings } from "../parse";
 import { ARCHITECTURE_FILE, describeStack, stackId } from "../project";
@@ -162,13 +163,12 @@ export const architectureStep = commandStep({
       });
       if (findings.length > 0) return { ok: false, findings: capFindings(findings) };
     }
-    // dependency-cruiser names the rule and its fix for each forbidden import.
-    if (!isDependencyCruiserOutput(result.output)) return undefined;
-    const findings = dependencyCruiserFindings(result.output, {
-      root: context.project.root,
-      cwd: resolved.spec.cwd,
-      display: resolved.spec.display,
-    });
+    const options = { root: context.project.root, cwd: resolved.spec.cwd, display: resolved.spec.display };
+    // dependency-cruiser (Express) names the rule and its fix for each forbidden import;
+    // go-arch-lint (Gin) the component, the import and the file and line.
+    const findings = isDependencyCruiserOutput(result.output)
+      ? dependencyCruiserFindings(result.output, options)
+      : isGoArchLintOutput(result.output) ? goArchLintFindings(result.output, options) : [];
     return findings.length > 0 ? { ok: false, findings: capFindings(findings) } : undefined;
   },
   notConfigured: (context) =>

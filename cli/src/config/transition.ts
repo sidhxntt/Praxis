@@ -19,7 +19,7 @@ import { PraxisConfigV4 } from "./v4";
  *      It does not apply to IDs that keep a 1.x folder name (database.postgres,
  *      auth.clerk, frontend.next, ...): that folder is the 1.x template, and the
  *      table says on which backends it serves. Nor does it apply on a backend
- *      where PENDING names the module itself (foundation.core on Django).
+ *      where PENDING names the module itself (foundation.core on a frontend-only project).
  *   2. Otherwise TRANSITION names the folders that serve the ID on that backend.
  *      An empty list means another module's template already covers it.
  *   3. Otherwise PENDING says the module is not available yet: generation stops
@@ -66,7 +66,6 @@ export const TRANSITION: Readonly<Record<string, Row>> = {
   // CI) is written by serverless.convex or serverless.supabase themselves:
   // the platform folder sits at the root beside frontend/ (spec 8.1).
   "workspace.fullstack": { express: ["base.workspace"], convex: [], supabase: [] },
-  "server.gin": { gin: ["pro.core", "pro.gin"] },
   // PostgreSQL (Prisma on Express) is part of the server stack templates themselves.
   "database.postgres": { express: [], django: [], gin: [] },
   "auth.jwt": { express: ["auth.self-hosted"], ...PRO_STACKS(["pro.capability.jwt-auth"]) },
@@ -125,9 +124,9 @@ export interface PendingEntry {
 export const PENDING: readonly PendingEntry[] = [
   {
     module: "foundation.core",
-    on: ["none", "gin"],
+    on: ["none"],
     skip: true,
-    reason: "the architecture record and the agent files written from it cover Express, Django, Convex and Supabase in this build; Gin gets them with its restructured stack (phase 3), and frontend-only projects keep the agent files written as in 1.x",
+    reason: "the architecture record and the agent files written from it cover Express, Django, Gin, Convex and Supabase in this build; frontend-only projects keep the agent files written as in 1.x",
   },
   {
     module: "workspace.fullstack",

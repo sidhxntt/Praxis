@@ -2,43 +2,19 @@
   "id": "pro.capability.object-storage",
   "overlays": [
     {
-      "scope": "root",
-      "source": "files/go",
-      "proStack": "go-gin",
-      "capability": "object-storage"
-    },
-    {
       "scope": "backend",
       "source": "files/express",
       "stack": "express",
       "capability": "object-storage"
+    },
+    {
+      "scope": "backend",
+      "source": "files/gin",
+      "stack": "gin",
+      "capability": "object-storage"
     }
   ],
   "patches": [
-    {
-      "scope": "root",
-      "file": "go.mod",
-      "find": "\t// @praxis:dependencies",
-      "replace": "\tgithub.com/aws/aws-sdk-go-v2 v1.40.0\n\tgithub.com/aws/aws-sdk-go-v2/config v1.32.0\n\tgithub.com/aws/aws-sdk-go-v2/credentials v1.19.0\n\tgithub.com/aws/aws-sdk-go-v2/service/s3 v1.106.2\n\t// @praxis:dependencies",
-      "proStack": "go-gin",
-      "capability": "object-storage"
-    },
-    {
-      "scope": "root",
-      "file": "cmd/api/main.go",
-      "find": "\t// @praxis:imports",
-      "replace": "\n\t\"example.com/{{projectName}}/internal/storage\"\n\t// @praxis:imports",
-      "proStack": "go-gin",
-      "capability": "object-storage"
-    },
-    {
-      "scope": "root",
-      "file": "cmd/api/main.go",
-      "find": "\t// @praxis:startup",
-      "replace": "\tstorageClient, err := storage.Open(ctx, os.Getenv(\"S3_ENDPOINT\"), os.Getenv(\"S3_REGION\"), os.Getenv(\"S3_ACCESS_KEY\"), os.Getenv(\"S3_SECRET_KEY\"))\n\tif err != nil {\n\t\tlog.Error(\"object storage startup failed\", \"error\", err)\n\t\tos.Exit(1)\n\t}\n\tif err := storage.Check(ctx, storageClient, os.Getenv(\"S3_BUCKET\")); err != nil {\n\t\tlog.Error(\"object storage readiness failed\", \"error\", err)\n\t\tos.Exit(1)\n\t}\n\t// @praxis:startup",
-      "proStack": "go-gin",
-      "capability": "object-storage"
-    },
     {
       "scope": "backend",
       "file": "src/config/index.ts",
@@ -148,6 +124,62 @@
       "capability": "object-storage"
     },
     {
+      "scope": "backend",
+      "file": "go.mod",
+      "find": "\t// @praxis:dependencies",
+      "replace": "\tgithub.com/aws/aws-sdk-go-v2 v1.51.1\n\tgithub.com/aws/aws-sdk-go-v2/config v1.34.2\n\tgithub.com/aws/aws-sdk-go-v2/credentials v1.22.2\n\tgithub.com/aws/aws-sdk-go-v2/service/s3 v1.119.2\n\t// @praxis:dependencies",
+      "stack": "gin",
+      "capability": "object-storage"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config-shape\n",
+      "replace": "\n\tStorage Storage\n\t// @praxis:config-shape\n",
+      "stack": "gin",
+      "capability": "object-storage"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config\n",
+      "replace": "\tcfg.Storage = r.storage(production)\n\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "object-storage"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/storage\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "object-storage"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:platform\n",
+      "replace": "\tobjectStorage, err := storage.New(ctx, cfg.Storage)\n\tif err != nil {\n\t\tlog.Error(\"startup failed\", \"error\", err)\n\t\treturn 1\n\t}\n\tdeps.Storage = lifecycle.Register(lc, objectStorage)\n\t// @praxis:platform\n",
+      "stack": "gin",
+      "capability": "object-storage"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/storage\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "object-storage"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:module-dependencies\n",
+      "replace": "\n\tStorage *storage.Storage\n\t// @praxis:module-dependencies\n",
+      "stack": "gin",
+      "capability": "object-storage"
+    },
+    {
       "scope": "root",
       "file": "pyproject.toml",
       "find": "  # @praxis:dependencies\n",
@@ -198,6 +230,15 @@
         "S3_PRESIGN_TTL_SECONDS=900",
         "S3_REQUEST_TIMEOUT_MS=10000"
       ]
+    },
+    {
+      "scope": "root",
+      "keys": [
+        "S3_PRESIGN_TTL_SECONDS=900",
+        "S3_REQUEST_TIMEOUT_MS=10000"
+      ],
+      "stack": "gin",
+      "capability": "object-storage"
     }
   ],
   "packages": [

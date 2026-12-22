@@ -1,15 +1,15 @@
 # internal/platform/ — platform layer
 
-Adapters to the outside world (database pool, cache, locks, idempotency, logger, telemetry) and the lifecycle (ordered Start/Stop with a context). No business logic.
+Adapters to the outside world (database, cache, queue, mailer, storage, logger, locks, idempotency), one package each under internal/platform/<adapter>, and the lifecycle (ordered Start/Stop with a context). No business logic.
 
 Belongs here:
 
-- One package per adapter under internal/platform/<adapter>/.
-- internal/platform/lifecycle.
+- One package per external system with Name, Start and Stop.
+- internal/platform/lifecycle: start in order, stop in reverse, each within a timeout.
 
 Does not belong here:
 
-- Business rules.
+- Business rules or feature types.
 - Imports from modules or http.
 
 Imports and generators:

@@ -2,35 +2,19 @@
   "id": "pro.capability.scheduled-jobs",
   "overlays": [
     {
-      "scope": "root",
-      "source": "files/go",
-      "proStack": "go-gin",
-      "capability": "scheduled-jobs"
-    },
-    {
       "scope": "backend",
       "source": "files/express",
       "stack": "express",
       "capability": "scheduled-jobs"
+    },
+    {
+      "scope": "backend",
+      "source": "files/gin",
+      "stack": "gin",
+      "capability": "scheduled-jobs"
     }
   ],
   "patches": [
-    {
-      "scope": "root",
-      "file": "Dockerfile",
-      "find": "    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags=\"-s -w\" -o /out/worker ./cmd/worker",
-      "replace": "    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags=\"-s -w\" -o /out/worker ./cmd/worker && \\\n    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags=\"-s -w\" -o /out/scheduler ./cmd/scheduler",
-      "proStack": "go-gin",
-      "capability": "scheduled-jobs"
-    },
-    {
-      "scope": "root",
-      "file": "Dockerfile",
-      "find": "COPY --from=builder /out/worker /worker",
-      "replace": "COPY --from=builder /out/worker /worker\nCOPY --from=builder /out/scheduler /scheduler",
-      "proStack": "go-gin",
-      "capability": "scheduled-jobs"
-    },
     {
       "scope": "backend",
       "file": "src/config/index.ts",

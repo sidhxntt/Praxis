@@ -11,9 +11,10 @@
   "layers": [
     {
       "id": "root",
-      "description": "Composition root: cmd/api builds config, starts platform adapters in order, mounts module routes and handles signals. The only place modules are wired together.",
+      "description": "Composition root: cmd/api loads config, registers platform adapters with the lifecycle in order, builds the router, mounts module routes (routes.go) and handles signals; cmd/migrate applies the migrations. The only place modules are wired together.",
       "paths": [
-        "cmd/api/**"
+        "cmd/api/**",
+        "cmd/migrate/**"
       ],
       "mayImport": [
         "*"
@@ -22,7 +23,7 @@
     },
     {
       "id": "config",
-      "description": "Reads and validates the environment once into a typed Config struct, with production guards.",
+      "description": "Reads and validates the environment once into a typed Config struct. Fails fast with the variable's name; production refuses unsafe defaults.",
       "paths": [
         "internal/config/**"
       ],
@@ -31,7 +32,7 @@
     },
     {
       "id": "platform",
-      "description": "Adapters to the outside world (database pool, cache, locks, idempotency, logger, telemetry) and the lifecycle (ordered Start/Stop with a context). No business logic.",
+      "description": "Adapters to the outside world (database, cache, queue, mailer, storage, logger, locks, idempotency), one package each under internal/platform/<adapter>, and the lifecycle (ordered Start/Stop with a context). No business logic.",
       "paths": [
         "internal/platform/**"
       ],
@@ -42,20 +43,19 @@
     },
     {
       "id": "http",
-      "description": "The Gin engine, middleware, error mapping to the envelope, and the health handlers. No business logic.",
+      "description": "The Gin engine, middleware (request ID, access log, security headers, CORS, rate limits, body limit, Idempotency-Key), the error envelope and the health probes. No business logic.",
       "paths": [
         "internal/http/**"
       ],
       "mayImport": [
         "config",
-        "platform",
-        "generated"
+        "platform"
       ],
       "generators": []
     },
     {
       "id": "modules",
-      "description": "Feature slices, one Go package each: handler (transport), service, repository, DTOs, errors, jobs and tests. Other modules use only its exported identifiers.",
+      "description": "Feature slices, one Go package each: handler (transport), service (business logic), repository (data access), DTOs, errors, jobs and tests. Other modules use only its exported identifiers.",
       "paths": [
         "internal/modules/*/**"
       ],
@@ -63,7 +63,6 @@
         "config",
         "platform",
         "http",
-        "generated",
         "modules:public"
       ],
       "generators": [
@@ -73,32 +72,23 @@
     },
     {
       "id": "jobs",
-      "description": "Worker and scheduler entry points that run tasks the modules define.",
+      "description": "Worker, scheduler and seed entry points that run tasks the modules define.",
       "paths": [
         "cmd/worker/**",
-        "cmd/scheduler/**"
+        "cmd/scheduler/**",
+        "cmd/seed/**"
       ],
       "mayImport": [
         "config",
         "platform",
-        "generated",
-        "modules:public"
+        "modules:public",
+        "db"
       ],
-      "generators": []
-    },
-    {
-      "id": "generated",
-      "description": "Code generated from the contracts: sqlc queries (internal/store) and OpenAPI types (internal/api). Never edited by hand.",
-      "paths": [
-        "internal/store/**",
-        "internal/api/**"
-      ],
-      "mayImport": [],
       "generators": []
     },
     {
       "id": "db",
-      "description": "SQL migrations and the sqlc queries.",
+      "description": "SQL migrations (db/migrations, golang-migrate file names), embedded into cmd/migrate by db/migrations.go.",
       "paths": [
         "db/**"
       ],
@@ -133,33 +123,44 @@
         "repository.go"
       ],
       "targets": [
-        "internal/store"
+        "github.com/jackc/pgx/v5",
+        "internal/platform/database"
       ]
     },
     "tests": [
-      "**/*_test.go"
+      "*_test.go"
     ]
   },
   "contracts": {
     "openapi": "openapi/openapi.yaml",
-    "migrations": "db/migrations",
-    "queries": "db/queries",
-    "sqlc": "sqlc.yaml"
+    "migrations": "db/migrations"
   },
   "anchors": {
     "cmd/api/main.go": [
       "imports",
       "config",
       "platform",
-      "startup",
-      "shutdown"
+      "shutdown",
+      "startup"
     ],
     "cmd/api/routes.go": [
       "imports",
+      "module-dependencies",
       "routes"
+    ],
+    "cmd/api/openapi_test.go": [
+      "config"
+    ],
+    "internal/config/config.go": [
+      "config-shape",
+      "config"
+    ],
+    "internal/config/config_test.go": [
+      "config"
     ],
     "internal/http/server.go": [
       "imports",
+      "middleware-first",
       "middleware"
     ],
     "go.mod": [
@@ -168,6 +169,7 @@
     "openapi/openapi.yaml": [
       "openapi-paths",
       "openapi-schemas",
+      "openapi-responses",
       "openapi-components"
     ]
   },
@@ -184,7 +186,7 @@
     ],
     "exclude": [
       "vendor/**",
-      "tools.go"
+      "praxisprobe/**"
     ]
   },
   "features": [],
@@ -192,10 +194,12 @@
   "commands": {
     "dev": "go run ./cmd/api",
     "test": "go test -race ./...",
-    "lint": "golangci-lint run",
-    "typecheck": "go vet ./...",
-    "architecture": "go-arch-lint check",
-    "migrate": "make migrate",
+    "test:integration": "go test -race -tags integration ./...",
+    "lint": "go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run",
+    "typecheck": "go vet ./... && go vet -tags integration ./...",
+    "architecture": "go run github.com/fe3dback/go-arch-lint@v1.19.3 check",
+    "contract": "go test -run 'TestOpenAPIDescribesEveryRoute|TestEveryRouteIsUnderTheAPIPrefix' ./cmd/api",
+    "migrate": "go run ./cmd/migrate",
     "verify": "npx praxiflow@2.0.0 verify"
   },
   "generators": [
@@ -223,6 +227,6 @@
       "github.com/fe3dback/go-arch-lint": "v1.19.3"
     },
     "config": ".go-arch-lint.yml",
-    "command": "go-arch-lint check"
+    "command": "go run github.com/fe3dback/go-arch-lint@v1.19.3 check"
   }
 }

@@ -2,15 +2,15 @@
   "id": "pro.capability.sentry",
   "overlays": [
     {
-      "scope": "root",
-      "source": "files/go",
-      "proStack": "go-gin",
+      "scope": "backend",
+      "source": "files/express",
+      "stack": "express",
       "capability": "sentry"
     },
     {
       "scope": "backend",
-      "source": "files/express",
-      "stack": "express",
+      "source": "files/gin",
+      "stack": "gin",
       "capability": "sentry"
     },
     {
@@ -32,21 +32,21 @@
   ],
   "env": [
     {
-      "scope": "root",
-      "keys": [
-        "SENTRY_DSN=",
-        "SENTRY_TRACES_SAMPLE_RATE=0.0"
-      ],
-      "capability": "sentry",
-      "proStack": "go-gin"
-    },
-    {
       "scope": "backend",
       "keys": [
         "SENTRY_DSN=",
         "SENTRY_ENVIRONMENT="
       ],
       "stack": "express",
+      "capability": "sentry"
+    },
+    {
+      "scope": "root",
+      "keys": [
+        "SENTRY_DSN=",
+        "SENTRY_TRACES_SAMPLE_RATE=0.0"
+      ],
+      "stack": "gin",
       "capability": "sentry"
     },
     {
@@ -60,38 +60,6 @@
     }
   ],
   "patches": [
-    {
-      "scope": "root",
-      "file": "go.mod",
-      "find": "\t// @praxis:dependencies",
-      "replace": "\tgithub.com/getsentry/sentry-go v0.46.2\n\t// @praxis:dependencies",
-      "proStack": "go-gin",
-      "capability": "sentry"
-    },
-    {
-      "scope": "root",
-      "file": "cmd/api/main.go",
-      "find": "\t// @praxis:imports",
-      "replace": "\n\t\"github.com/getsentry/sentry-go\"\n\t// @praxis:imports",
-      "proStack": "go-gin",
-      "capability": "sentry"
-    },
-    {
-      "scope": "root",
-      "file": "cmd/api/main.go",
-      "find": "\t// @praxis:startup",
-      "replace": "\tif dsn := os.Getenv(\"SENTRY_DSN\"); dsn != \"\" {\n\t\tif err := sentry.Init(sentry.ClientOptions{Dsn: dsn, Environment: cfg.Environment, SendDefaultPII: false}); err != nil {\n\t\t\tlog.Error(\"Sentry startup failed\", \"error\", err)\n\t\t\tos.Exit(1)\n\t\t}\n\t\tdefer sentry.Flush(2 * time.Second)\n\t}\n\t// @praxis:startup",
-      "proStack": "go-gin",
-      "capability": "sentry"
-    },
-    {
-      "scope": "root",
-      "file": "internal/httpserver/router.go",
-      "find": "\t// @praxis:middleware",
-      "replace": "\trouter.Use(sentryRecovery())\n\t// @praxis:middleware",
-      "proStack": "go-gin",
-      "capability": "sentry"
-    },
     {
       "scope": "backend",
       "file": "src/config/index.ts",
@@ -170,6 +138,54 @@
       "find": "## Shutdown\n",
       "replace": "## Error reporting (Sentry)\n\n`src/platform/sentry.ts` reports every error that becomes a 5xx (`src/http/middleware/error-reporting.ts`, registered just before the error handler in `src/app.ts`) and uncaught exceptions to `SENTRY_DSN`, tagged with the request ID. Client errors (4xx) are not reported. Events carry the method, the path without its query string and only the `accept`, `content-type`, `content-length`, `user-agent` and `x-request-id` headers: never `Authorization`, cookies, API keys, request bodies or the client IP (`scrubEvent` removes them from anything an integration attaches). The SDK is started by the lifecycle and flushed on shutdown. It sends errors only: traces come from the opentelemetry capability.\n\n## Shutdown\n",
       "stack": "express",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "go.mod",
+      "find": "\t// @praxis:dependencies",
+      "replace": "\tgithub.com/getsentry/sentry-go v0.50.1\n\t// @praxis:dependencies",
+      "stack": "gin",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config-shape\n",
+      "replace": "\n\tSentry Sentry\n\t// @praxis:config-shape\n",
+      "stack": "gin",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config\n",
+      "replace": "\tcfg.Sentry = r.sentry(environment)\n\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/errortracking\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:platform\n",
+      "replace": "\tlifecycle.Register(lc, errortracking.New(cfg.Sentry))\n\t// @praxis:platform\n",
+      "stack": "gin",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/http/server.go",
+      "find": "\t// @praxis:middleware\n",
+      "replace": "\tengine.Use(errorReporting())\n\t// @praxis:middleware\n",
+      "stack": "gin",
       "capability": "sentry"
     },
     {

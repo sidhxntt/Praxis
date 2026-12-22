@@ -2,12 +2,6 @@
   "id": "pro.capability.seed-data",
   "overlays": [
     {
-      "scope": "root",
-      "source": "files/go",
-      "proStack": "go-gin",
-      "capability": "seed-data"
-    },
-    {
       "scope": "backend",
       "source": "files/express",
       "stack": "express",
@@ -20,6 +14,12 @@
       "capability": "jwt-auth"
     },
     {
+      "scope": "backend",
+      "source": "files/gin",
+      "stack": "gin",
+      "capability": "seed-data"
+    },
+    {
       "scope": "root",
       "source": "files/django",
       "stack": "django",
@@ -27,22 +27,6 @@
     }
   ],
   "patches": [
-    {
-      "scope": "root",
-      "file": "Dockerfile",
-      "find": "CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags=\"-s -w\" -o /out/api ./cmd/api",
-      "replace": "CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags=\"-s -w\" -o /out/api ./cmd/api && \\\n    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags=\"-s -w\" -o /out/seed ./cmd/seed",
-      "proStack": "go-gin",
-      "capability": "seed-data"
-    },
-    {
-      "scope": "root",
-      "file": "Dockerfile",
-      "find": "COPY --from=builder /out/api /api",
-      "replace": "COPY --from=builder /out/api /api\nCOPY --from=builder /out/seed /seed",
-      "proStack": "go-gin",
-      "capability": "seed-data"
-    },
     {
       "scope": "backend",
       "file": "src/config/index.ts",
@@ -124,6 +108,22 @@
       "capability": "seed-data"
     },
     {
+      "scope": "backend",
+      "file": "cmd/seed/main.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/modules/auth\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "jwt-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/seed/main.go",
+      "find": "\t\t// @praxis:seed\n",
+      "replace": "\t\tif seed.AdminEmail != \"\" {\n\t\t\tif err := auth.SeedAccount(ctx, tx, seed.AdminEmail, seed.AdminPassword); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n\t\t}\n\t\t// @praxis:seed\n",
+      "stack": "gin",
+      "capability": "jwt-auth"
+    },
+    {
       "scope": "root",
       "file": "config/settings/base.py",
       "find": "# @praxis:settings\n",
@@ -133,16 +133,6 @@
     }
   ],
   "env": [
-    {
-      "scope": "root",
-      "keys": [
-        "SEED_ADMIN_EMAIL=",
-        "SEED_ADMIN_PASSWORD=",
-        "SEED_METADATA_VALUE="
-      ],
-      "proStack": "go-gin",
-      "capability": "seed-data"
-    },
     {
       "scope": "backend",
       "stack": "express",
@@ -159,6 +149,16 @@
         "SEED_ADMIN_EMAIL=",
         "SEED_ADMIN_PASSWORD="
       ]
+    },
+    {
+      "scope": "root",
+      "keys": [
+        "SEED_ADMIN_EMAIL=",
+        "SEED_ADMIN_PASSWORD=",
+        "SEED_METADATA_VALUE="
+      ],
+      "stack": "gin",
+      "capability": "seed-data"
     },
     {
       "scope": "root",

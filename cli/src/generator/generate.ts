@@ -243,7 +243,7 @@ export async function finishStaging(
   await writeCheckovConfig(staging, config);
   // foundation.core: the architecture record and the agent files, folder notes,
   // decision record and enforcement config written from it. Projects without it
-  // (Django, Gin, frontend-only in this build) get the 1.x agent files.
+  // (Django and frontend-only projects in this build) get the 1.x agent files.
   if (composesFoundation(options.modules)) await writeFoundation(staging, config, options);
   else await writeAgentDocs(staging, config, options);
   await writeFingerprints(staging, options.praxisVersion);

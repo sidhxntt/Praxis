@@ -8,18 +8,6 @@
     },
     {
       "scope": "backend",
-      "source": "files/gin-migrations",
-      "capability": "kubernetes",
-      "stack": "gin"
-    },
-    {
-      "scope": "backend",
-      "source": "files/gin-migrations-jwt",
-      "capability": "jwt-auth",
-      "stack": "gin"
-    },
-    {
-      "scope": "backend",
       "source": "files/worker",
       "capability": "background-jobs"
     },
@@ -228,21 +216,6 @@
       "find": "  # @praxis:resources",
       "replace": "  - elasticsearch.yaml\n  # @praxis:resources",
       "capability": "search"
-    },
-    {
-      "scope": "backend",
-      "file": "k8s/base/kustomization.yaml",
-      "find": "  # @praxis:images",
-      "replace": "configMapGenerator:\n  - name: database-migrations\n    files:\n      - migrations/000001_core.up.sql\n  # @praxis:images",
-      "stack": "gin"
-    },
-    {
-      "scope": "backend",
-      "file": "k8s/base/kustomization.yaml",
-      "find": "      - migrations/000001_core.up.sql",
-      "replace": "      - migrations/000001_core.up.sql\n      - migrations/000002_jwt.up.sql",
-      "capability": "jwt-auth",
-      "stack": "gin"
     },
     {
       "scope": "backend",
