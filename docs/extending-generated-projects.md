@@ -21,14 +21,14 @@ The bullets in the stack sections below are copied verbatim into each generated 
 
 Add an auth provider, a capability, infrastructure or a deployment target with `praxiflow add <module>` instead of wiring it by hand: it applies the module's manifest at the `@praxis:` anchors, with the same validation as create, and updates `praxis.config.json`. Keep the anchors; `add` needs each exactly once. `praxiflow doctor` reports missing module files, removed anchors and config-versus-code drift, and `praxiflow diff` shows what changed relative to the foundation. Both use `praxis.fingerprints.json`, the SHA-256 of every file as Praxis wrote it, to tell your edits from template changes in later Praxis versions; commit it and do not edit it. Details are under [After day one](#after-day-one-add-doctor-diff-and-client).
 
-## Frontend
+## Standard frontend
 
 - Follow the framework's own conventions for routes, pages and components.
 - Use the design tokens in the theme file and the rules in DESIGN.md instead of one-off colours, fonts or spacing.
 - Keep one UI component tree; in Next.js and Vite projects, add shadcn/ui components with the shadcn CLI so they land in it through the @/ alias.
 - Never put a secret in a frontend environment variable: every variable with a public prefix is sent to the browser.
 
-## Express
+## Standard Express
 
 - Keep routes thin; put reusable policy in services.
 - Isolate each external integration behind a small module.
