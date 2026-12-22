@@ -94,8 +94,12 @@ describe("published package contents", () => {
   // change fit.
   const PACKED_BUDGET = 13_500_000;
   // Raised from 19,000,000 for the Praxis 2.0 templates shipped beside the 1.x
-  // ones (server.express, serverless.supabase, serverless.convex).
-  const UNPACKED_BUDGET = 19_500_000;
+  // ones (server.express, serverless.supabase, serverless.convex), then from
+  // 19,500,000 when wave 2 met on feat/praxis-2: each slice fitted alone, but
+  // the generators, verify, sync/explain/status (with three --json schemas in
+  // schema/) and the state-machine builder together are 19.56 MB of code and
+  // no assets. Lower it again when the 1.x templates are removed.
+  const UNPACKED_BUDGET = 19_750_000;
   // Raised from 1,050 for the Praxis 2.0 modules (server.express beside
   // backend.express until the resolver switches over, serverless.supabase,
   // serverless.convex). Lower it again when the 1.x templates are removed.
