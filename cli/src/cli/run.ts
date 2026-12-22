@@ -57,7 +57,9 @@ async function dispatch(
       write(
         command.output === "verify"
           ? (await import("../verify/schema")).formatVerifySchema().trimEnd()
-          : formatConfigSchema().trimEnd(),
+          : command.output
+            ? (await import("../generators/schema")).formatGeneratorSchema(command.output).trimEnd()
+            : formatConfigSchema().trimEnd(),
       );
       return;
     case "verify": {

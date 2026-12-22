@@ -7,6 +7,8 @@ import { formatDoctorReport, runDoctor } from "./doctor";
 import { modulesAddableTo } from "./modules";
 import { loadProject, ProjectNotFoundError } from "./project";
 import { nearestValue } from "../config/suggest";
+import type { GeneratorOptions } from "../generators/shared";
+import { isGeneratorKind } from "../generators/types";
 
 /** With --json, stdout carries only the JSON result; install output goes to stderr. */
 const runCommandToStderr = (command: string, args: string[], cwd: string) => runCommand(command, args, cwd, true);
@@ -31,6 +33,10 @@ export interface LifecycleIo {
   templatesRoot?: string;
   runCommand?: (command: string, args: string[], cwd: string) => Promise<void>;
   findExecutable?: (name: string) => string | undefined;
+  /** Overrides for the feature generators (the Prisma CLI calls, the clock). */
+  generators?: Partial<GeneratorOptions>;
+  /** Where a generator's refusal goes without --json; stderr by default. */
+  writeError?: (text: string) => void;
 }
 
 export interface Spec {
@@ -45,13 +51,15 @@ export const SPECS: Record<LifecycleCommand, Spec> = {
   add: {
     usage: "praxiflow add <module> [--project <dir>] [--cloud <aws|azure|gcp>] [--dry-run] [--no-install] [--json]",
     summary:
-      "Apply one module (for example cache.redis, auth.self-hosted, deployment.docker or a Pro capability such as sentry) to the project, as if it had been chosen at create time. Files you have not edited take the new foundation; edited files get the module's wiring at the @praxis: anchors. Conflicts, missing or duplicated anchors and incompatible modules stop it before anything is written, and praxis.config.json is updated in the same step.",
+      "Apply one module (for example cache.redis, auth.self-hosted, deployment.docker or a Pro capability such as sentry) to the project, as if it had been chosen at create time. Files you have not edited take the new foundation; edited files get the module's wiring at the @praxis: anchors. Conflicts, missing or duplicated anchors and incompatible modules stop it before anything is written, and praxis.config.json is updated in the same step. On an Express project the feature generators write feature code instead: add resource <name> [--fields ...], add endpoint <module> <METHOD> <path>, add job <module> <name> [--schedule ...] and add migration <name> (each has --help); they never overwrite a file (exit code 4).",
     flags: {
       "--project": { value: "dir", description: "The project folder (default: the current folder or the nearest one above it with praxis.config.json)" },
       "--cloud": { value: "cloud", description: "Cloud for Terraform when the module implies it" },
       "--dry-run": { description: "Show what would change; write nothing" },
       "--no-install": { description: "Skip the install command afterwards" },
       "--json": { description: "Print the result as JSON" },
+      "--fields": { value: "fields", description: "add resource: the columns, as name:type,... (title:string,price:int,ownerId:ref(users))" },
+      "--schedule": { value: "cron", description: "add job: run the job on this cron schedule (\"0 3 * * *\")" },
     },
     positionals: { min: 1, max: 1 },
   },
@@ -164,6 +172,8 @@ export function parseLifecycleArgs(command: LifecycleCommand, args: string[]): P
   if (parsed.help) return parsed;
   // A bare `praxiflow add` lists what the project can add instead of failing.
   if (command === "add" && parsed.positionals.length === 0) return parsed;
+  // The feature generators check their own arguments.
+  if (command === "add" && isGeneratorKind(parsed.positionals[0])) return parsed;
   if (parsed.positionals.length < spec.positionals.min || parsed.positionals.length > spec.positionals.max) {
     throw new LifecycleUsageError(`Usage: ${spec.usage}`);
   }
@@ -177,9 +187,19 @@ export async function runLifecycleCommand(
   io: LifecycleIo,
 ): Promise<number> {
   const parsed = parseLifecycleArgs(command, args);
+  const generator = command === "add" && isGeneratorKind(parsed.positionals[0]) ? parsed.positionals[0] : undefined;
   if (parsed.help) {
-    io.write(formatLifecycleHelp(command));
+    io.write(generator ? (await import("../generators/cli")).formatGeneratorHelp(generator) : formatLifecycleHelp(command));
     return 0;
+  }
+  if (generator) {
+    const { runGeneratorCommand } = await import("../generators/cli");
+    return runGeneratorCommand(generator, parsed.positionals.slice(1), parsed.flags, {
+      write: io.write,
+      writeError: io.writeError,
+      cwd: io.cwd,
+      options: io.generators,
+    });
   }
   const flag = (name: string) => parsed.flags[name];
   const json = flag("--json") === true;
@@ -196,6 +216,11 @@ export async function runLifecycleCommand(
     return 0;
   }
   if (command === "add") {
+    for (const name of ["--fields", "--schedule"]) {
+      if (flag(name) !== undefined) {
+        throw new LifecycleUsageError(`${name} belongs to the feature generators (${name === "--fields" ? "praxiflow add resource" : "praxiflow add job"}), not to adding a module.`);
+      }
+    }
     const result = await addModule(parsed.positionals[0], {
       ...common,
       cwd,
