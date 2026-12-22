@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { assertProductionSafe, ConfigError, loadConfig, readListenAddress } from "../../src/config/index.js";
+import { REQUIRED_TEST_ENV } from "../support/env.js";
 
-const base = { DATABASE_URL: "postgresql://app:app@localhost:5432/app" };
+const base = { ...REQUIRED_TEST_ENV, DATABASE_URL: "postgresql://app:app@localhost:5432/app" };
 const production = { ...base, NODE_ENV: "production", CORS_ORIGIN: "https://app.example.com" };
 
 function configError(run: () => unknown): ConfigError {

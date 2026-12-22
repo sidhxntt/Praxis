@@ -89,7 +89,7 @@ jobs:
       - name: Type check
         run: {{packageManager}} run typecheck
       - name: Architecture check (dependency-cruiser)
-        run: {{packageManager}} run arch
+        run: {{packageManager}} run lint:architecture
       - name: Unit, health and contract tests
         run: {{packageManager}} run test
       - name: Apply migrations
@@ -115,16 +115,15 @@ jobs:
             bun) bun audit --prod --audit-level=high ;;
           esac
       - name: Praxis doctor
-        # Checks the project against praxis.config.json with the Praxis version that wrote it
-        # (module files, @praxis: anchors, wiring, dependencies). Until that version is
-        # published on npm, the step prints a notice and passes instead of failing.
+        # Checks the project against praxis.config.json with the Praxis version that wrote it,
+        # {{praxisVersion}} (module files, @praxis: anchors, wiring, dependencies, the agent
+        # files). Until that version is published on npm, the step prints a notice and passes.
         run: |
-          version=$(node -p "require('./praxis.config.json').praxisVersion")
-          if [ -z "$(npm view "praxiflow@$version" version 2>/dev/null)" ]; then
-            echo "::notice file=praxis.config.json::praxiflow@$version is not on the npm registry yet, so praxiflow doctor was skipped."
+          if [ -z "$(npm view "praxiflow@{{praxisVersion}}" version 2>/dev/null)" ]; then
+            echo "::notice file=praxis.config.json::praxiflow@{{praxisVersion}} is not on the npm registry yet, so praxiflow doctor was skipped."
             exit 0
           fi
-          npx --yes "praxiflow@$version" doctor
+          npx --yes "praxiflow@{{praxisVersion}}" doctor
 
   sast:
     name: Static analysis (Semgrep)

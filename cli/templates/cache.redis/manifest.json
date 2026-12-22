@@ -1,91 +1,183 @@
 {
   "id": "cache.redis",
   "overlays": [
-    { "scope": "backend", "source": "files/typescript", "language": "typescript", "cache": "redis" },
-    { "scope": "backend", "source": "files/javascript", "language": "javascript", "cache": "redis" }
+    {
+      "scope": "backend",
+      "source": "files/express",
+      "stack": "express"
+    }
   ],
   "packages": [
-    { "scope": "backend", "cache": "redis", "dependencies": { "redis": "6.2.1" } }
+    {
+      "scope": "backend",
+      "stack": "express",
+      "dependencies": {
+        "redis": "6.4.0"
+      }
+    }
   ],
   "env": [
-    { "scope": "backend", "cache": "redis", "keys": ["CACHE_URL=redis://localhost:6379"] }
+    {
+      "scope": "backend",
+      "stack": "express",
+      "keys": [
+        "REDIS_URL=redis://localhost:6379/0",
+        "REDIS_CONNECT_TIMEOUT_MS=5000"
+      ]
+    }
   ],
   "patches": [
     {
       "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config\n",
+      "replace": "  REDIS_URL: z.preprocess(blankToUndefined, z.string({ error: (issue) => (issue.input === undefined ? \"is required\" : \"must be text\") }).refine((value) => /^rediss?:\\/\\/\\S+$/.test(value), \"must be a Redis URL such as redis://localhost:6379/0\")),\n  REDIS_CONNECT_TIMEOUT_MS: duration(5_000),\n  // @praxis:config\n",
+      "stack": "express"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config-shape\n",
+      "replace": "  /** Redis (src/platform/cache.ts). */\n  redis: { url: string; connectTimeoutMs: number };\n  // @praxis:config-shape\n",
+      "stack": "express"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "    // @praxis:config-values\n",
+      "replace": "    redis: { url: env.REDIS_URL, connectTimeoutMs: env.REDIS_CONNECT_TIMEOUT_MS },\n    // @praxis:config-values\n",
+      "stack": "express"
+    },
+    {
+      "scope": "backend",
+      "file": "test/support/env.ts",
+      "find": "  // @praxis:config\n",
+      "replace": "  REDIS_URL: \"redis://127.0.0.1:1/0\",\n  // @praxis:config\n",
+      "stack": "express"
+    },
+    {
+      "scope": "backend",
       "file": "src/server.ts",
-      "language": "typescript",
-      "cache": "redis",
       "find": "// @praxis:imports",
-      "replace": "// @praxis:imports\nimport { cacheGet, cacheSet, connectCache, disconnectCache } from \"./lib/cache.js\";"
+      "replace": "import { createCache, redisRateLimitStore } from \"./platform/cache.js\";\n// @praxis:imports",
+      "stack": "express"
     },
     {
       "scope": "backend",
       "file": "src/server.ts",
-      "language": "typescript",
-      "cache": "redis",
-      "find": "// @praxis:middleware",
-      "replace": "// @praxis:middleware\n\napp.get(\"/api/cache\", async (_request, response, next) => {\n  try {\n    await cacheSet(\"praxis:example\", \"Cache is working\");\n    response.json({ value: await cacheGet(\"praxis:example\") });\n  } catch (error) {\n    next(error);\n  }\n});"
+      "find": "  // @praxis:platform\n",
+      "replace": "  const cache = lifecycle.register(createCache(config.redis, logger));\n  readinessChecks.push({ name: \"cache\", check: () => cache.check() });\n  rateLimit.store = redisRateLimitStore(cache);\n  // @praxis:platform\n",
+      "stack": "express"
     },
     {
       "scope": "backend",
-      "file": "src/server.ts",
-      "language": "typescript",
-      "cache": "redis",
-      "find": "  // @praxis:startup",
-      "replace": "  // @praxis:startup\n  await connectCache();\n  shutdownTasks.push(disconnectCache);"
+      "projectType": "backend",
+      "file": "docker-compose.yml",
+      "find": "  # @praxis:services",
+      "replace": "  redis:\n    image: redis:8.8-alpine\n    command: [\"redis-server\", \"--appendonly\", \"yes\"]\n    ports:\n      # Set REDIS_PORT if 6379 is taken.\n      - \"127.0.0.1:${REDIS_PORT:-6379}:6379\"\n    volumes:\n      - redis-data:/data\n    healthcheck:\n      test: [\"CMD\", \"redis-cli\", \"ping\"]\n      interval: 5s\n      timeout: 3s\n      retries: 10\n    restart: unless-stopped\n  # @praxis:services",
+      "stack": "express"
     },
     {
       "scope": "backend",
-      "file": "src/server.js",
-      "language": "javascript",
-      "cache": "redis",
-      "find": "// @praxis:imports",
-      "replace": "// @praxis:imports\nimport { cacheGet, cacheSet, connectCache, disconnectCache } from \"./lib/cache.js\";"
+      "projectType": "backend",
+      "file": "docker-compose.yml",
+      "find": "      # @praxis:api-environment",
+      "replace": "      REDIS_URL: redis://redis:6379/0\n      # @praxis:api-environment",
+      "stack": "express"
     },
     {
       "scope": "backend",
-      "file": "src/server.js",
-      "language": "javascript",
-      "cache": "redis",
-      "find": "// @praxis:middleware",
-      "replace": "// @praxis:middleware\n\napp.get(\"/api/cache\", async (_request, response, next) => {\n  try {\n    await cacheSet(\"praxis:example\", \"Cache is working\");\n    response.json({ value: await cacheGet(\"praxis:example\") });\n  } catch (error) {\n    next(error);\n  }\n});"
+      "projectType": "backend",
+      "file": "docker-compose.yml",
+      "find": "      # @praxis:api-dependencies",
+      "replace": "      redis:\n        condition: service_healthy\n      # @praxis:api-dependencies",
+      "stack": "express"
     },
     {
       "scope": "backend",
-      "file": "src/server.js",
-      "language": "javascript",
-      "cache": "redis",
-      "find": "  // @praxis:startup",
-      "replace": "  // @praxis:startup\n  await connectCache();\n  shutdownTasks.push(disconnectCache);"
+      "projectType": "backend",
+      "file": "docker-compose.yml",
+      "find": "volumes:\n  postgres-data:\n",
+      "replace": "volumes:\n  postgres-data:\n  redis-data:\n",
+      "stack": "express"
+    },
+    {
+      "scope": "root",
+      "projectType": "fullstack",
+      "file": "docker-compose.yml",
+      "find": "  # @praxis:services",
+      "replace": "  redis:\n    image: redis:8.8-alpine\n    command: [\"redis-server\", \"--appendonly\", \"yes\"]\n    ports:\n      # Set REDIS_PORT if 6379 is taken.\n      - \"127.0.0.1:${REDIS_PORT:-6379}:6379\"\n    volumes:\n      - redis-data:/data\n    healthcheck:\n      test: [\"CMD\", \"redis-cli\", \"ping\"]\n      interval: 5s\n      timeout: 3s\n      retries: 10\n    restart: unless-stopped\n  # @praxis:services",
+      "stack": "express"
+    },
+    {
+      "scope": "root",
+      "projectType": "fullstack",
+      "file": "docker-compose.yml",
+      "find": "      # @praxis:api-environment",
+      "replace": "      REDIS_URL: redis://redis:6379/0\n      # @praxis:api-environment",
+      "stack": "express"
+    },
+    {
+      "scope": "root",
+      "projectType": "fullstack",
+      "file": "docker-compose.yml",
+      "find": "      # @praxis:api-dependencies",
+      "replace": "      redis:\n        condition: service_healthy\n      # @praxis:api-dependencies",
+      "stack": "express"
+    },
+    {
+      "scope": "root",
+      "projectType": "fullstack",
+      "file": "docker-compose.yml",
+      "find": "volumes:\n  postgres-data:\n",
+      "replace": "volumes:\n  postgres-data:\n  redis-data:\n",
+      "stack": "express"
+    },
+    {
+      "scope": "root",
+      "projectType": "backend",
+      "file": ".github/workflows/ci.yml",
+      "find": "    services:\n      postgres:\n",
+      "replace": "    services:\n      redis:\n        image: redis:8.8-alpine\n        ports:\n          - \"6379:6379\"\n        options: >-\n          --health-cmd \"redis-cli ping\"\n          --health-interval 5s\n          --health-timeout 3s\n          --health-retries 10\n      postgres:\n",
+      "stack": "express"
+    },
+    {
+      "scope": "root",
+      "projectType": "backend",
+      "file": ".github/workflows/ci.yml",
+      "find": "      DATABASE_URL: postgresql://app:app@localhost:5432/app\n",
+      "replace": "      DATABASE_URL: postgresql://app:app@localhost:5432/app\n      # The Redis service above; the cache's integration tests and the shutdown test use it.\n      REDIS_URL: redis://localhost:6379/0\n",
+      "stack": "express"
+    },
+    {
+      "scope": "root",
+      "projectType": "fullstack",
+      "file": ".github/workflows/backend.yml",
+      "find": "    services:\n      postgres:\n",
+      "replace": "    services:\n      redis:\n        image: redis:8.8-alpine\n        ports:\n          - \"6379:6379\"\n        options: >-\n          --health-cmd \"redis-cli ping\"\n          --health-interval 5s\n          --health-timeout 3s\n          --health-retries 10\n      postgres:\n",
+      "stack": "express"
+    },
+    {
+      "scope": "root",
+      "projectType": "fullstack",
+      "file": ".github/workflows/backend.yml",
+      "find": "      DATABASE_URL: postgresql://app:app@localhost:5432/app\n",
+      "replace": "      DATABASE_URL: postgresql://app:app@localhost:5432/app\n      # The Redis service above; the cache's integration tests and the shutdown test use it.\n      REDIS_URL: redis://localhost:6379/0\n",
+      "stack": "express"
     },
     {
       "scope": "backend",
       "file": "README.md",
-      "cache": "redis",
-      "find": "| GET | `/health` | none | Liveness check |\n",
-      "replace": "| GET | `/health` | none | Liveness check |\n| GET | `/api/cache` | none | Writes and reads one Redis key to prove the cache works |\n"
+      "find": "| `DATABASE_URL` | required | PostgreSQL connection string |\n",
+      "replace": "| `DATABASE_URL` | required | PostgreSQL connection string |\n| `REDIS_URL` | required | Redis connection string (`redis://host:6379/0`, `rediss://` for TLS). The cache, the readiness check and the shared rate-limit counters use it |\n| `REDIS_CONNECT_TIMEOUT_MS` | `5000` | Longest to wait for Redis at startup |\n",
+      "stack": "express"
     },
     {
       "scope": "backend",
       "file": "README.md",
-      "cache": "redis",
-      "find": "| `PORT` |",
-      "replace": "| `CACHE_URL` | Redis address. The server checks it at startup and refuses to start if it cannot connect. A local one: `docker run -d --name {{projectName}}-redis -p 6379:6379 redis:7-alpine`. |\n| `PORT` |"
-    },
-    {
-      "scope": "backend",
-      "file": "openapi/openapi.yaml",
-      "cache": "redis",
-      "find": "  # @praxis:openapi-paths",
-      "replace": "  /api/cache:\n    get:\n      operationId: cacheCheck\n      summary: Cache round trip\n      description: Writes and reads one Redis key to prove the cache works.\n      tags: [cache]\n      responses:\n        \"200\":\n          description: The value read back from the cache.\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/CacheValue\"\n        \"500\":\n          $ref: \"#/components/responses/InternalError\"\n  # @praxis:openapi-paths"
-    },
-    {
-      "scope": "backend",
-      "file": "openapi/openapi.yaml",
-      "cache": "redis",
-      "find": "    # @praxis:openapi-schemas",
-      "replace": "    CacheValue:\n      type: object\n      required: [value]\n      properties:\n        value:\n          type: [string, \"null\"]\n    # @praxis:openapi-schemas"
+      "find": "## Shutdown\n",
+      "replace": "## Cache (Redis)\n\n`src/platform/cache.ts` is the Redis adapter: started before the API listens (startup fails when Redis is unreachable), stopped after the database on shutdown, and checked by `/api/v1/health/ready`, which answers 503 while Redis is down. It also keeps the rate-limit counters, so the global and auth limits hold across every instance. A module that caches receives `cache` from `src/server.ts` in its dependencies and uses `get`, `set(key, value, ttlSeconds)` and `delete`; nothing else creates a Redis client.\n\n## Shutdown\n",
+      "stack": "express"
     }
   ]
 }

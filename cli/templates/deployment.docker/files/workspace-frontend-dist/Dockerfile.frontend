@@ -26,6 +26,7 @@ RUN test -f {{lockfile}} || { echo "{{lockfile}} is missing: run \"{{packageMana
 RUN {{installCache}} {{installFrontend}}
 COPY frontend ./frontend
 WORKDIR /app/frontend
+# @praxis:build-args
 RUN {{packageManager}} run build
 
 FROM nginx:1.27-alpine

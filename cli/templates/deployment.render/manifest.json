@@ -7,41 +7,6 @@
   "patches": [
     {
       "scope": "root",
-      "database": "postgres",
-      "file": "render.yaml",
-      "find": "services:\n",
-      "replace": "databases:\n  # Managed PostgreSQL. The backend's DATABASE_URL references it.\n  - name: {{projectName}}-db\n    databaseName: app\n    # An empty allow list accepts private-network connections only.\n    ipAllowList: []\n\nservices:\n"
-    },
-    {
-      "scope": "root",
-      "database": "postgres",
-      "file": "render.yaml",
-      "find": "    healthCheckPath: /health\n",
-      "replace": "    healthCheckPath: /health\n    # Applies prisma/migrations before a deploy goes live. Render runs\n    # preDeployCommand on paid instance types; on the free type, run\n    # `{{backendRun}} db:deploy` from a shell after each schema change.\n    preDeployCommand: {{backendRun}} db:deploy\n"
-    },
-    {
-      "scope": "root",
-      "database": "postgres",
-      "file": "render.yaml",
-      "find": "    envVars:\n",
-      "replace": "    envVars:\n      - key: DATABASE_URL\n        fromDatabase:\n          name: {{projectName}}-db\n          property: connectionString\n"
-    },
-    {
-      "scope": "root",
-      "database": "mongo",
-      "file": "render.yaml",
-      "find": "    healthCheckPath: /health\n",
-      "replace": "    healthCheckPath: /health\n    # Creates collections and indexes from prisma/schema.prisma before a deploy\n    # goes live. Render runs preDeployCommand on paid instance types.\n    preDeployCommand: {{backendRun}} db:push\n"
-    },
-    {
-      "scope": "root",
-      "database": "mongo",
-      "file": "render.yaml",
-      "find": "    envVars:\n",
-      "replace": "    envVars:\n      # Render has no managed MongoDB. Prisma needs a replica set and a database\n      # name in the URL, for example a MongoDB Atlas cluster.\n      - key: DATABASE_URL\n        sync: false\n"
-    },
-    {
-      "scope": "root",
       "packageManager": "bun",
       "file": "render.yaml",
       "find": "    envVars:\n",
