@@ -30,7 +30,7 @@ import { EXPRESS_PROGRAMS } from "../../scripts/runtime/capabilities/stacks/expr
 // @ts-expect-error -- plain ESM scripts without type declarations
 import { COMPOSE_TARGETS, EXPRESS_INTEGRATION_CAPABILITIES } from "../../scripts/runtime/targets.mjs";
 // @ts-expect-error -- plain ESM scripts without type declarations
-import { projectConfig } from "../../scripts/runtime/verify.mjs";
+import { capabilitiesOf, projectConfig } from "../../scripts/runtime/verify.mjs";
 
 /**
  * The harness side of the capability specs (spec 7.2): every probe a spec
@@ -77,6 +77,11 @@ describe("the capability specs in the harness", () => {
           if (probe.kind === "command") expect(probe.command, `${spec.capability} ${probe.id}`).toBe("seed");
         }
       }
+      // On Express, every capability this build generates there.
+      if (availability(spec.capability, "express", transition).status !== "available") continue;
+      for (const probe of probesForStack(spec, "express", "aws").run) {
+        if (probe.kind === "program") expect(EXPRESS_PROGRAMS, `${spec.capability} ${probe.id} on express`).toHaveProperty([probe.program!]);
+      }
     }
   });
 
@@ -99,6 +104,25 @@ describe("the capability specs in the harness", () => {
       const own = key === "express" ? specs.filter((spec) => INTEGRATIONS.includes(spec.capability)) : specs;
       for (const spec of own) for (const name of Object.keys(spec.env)) expect(listed.has(name), `${spec.capability} ${name} in ${path.basename(project)}`).toBe(true);
     }
+  });
+
+  it("use only variables an Express project with the capabilities documents, and name its Compose services", async () => {
+    const target = COMPOSE_TARGETS.find((item: { id: string }) => item.id === "compose-express-observability");
+    const config = projectConfig(target, pro);
+    const capabilities = capabilitiesOf(config);
+    expect(capabilities).toEqual(expect.arrayContaining(["sentry", "prometheus", "opentelemetry", "elk", "compliance-audit"]));
+    const project = await generateProject(validateConfig(config), { cwd: path.join(root, target.id) });
+    const example = await readFile(path.join(project, ".env.example"), "utf8");
+    const listed = new Set([...example.matchAll(/^([A-Z0-9_]+)=/gm)].map((match) => match[1]));
+    for (const spec of specsFor(capabilities)) for (const key of Object.keys(spec.env)) expect(listed.has(key), `${spec.capability} ${key}`).toBe(true);
+    const compose = await readFile(path.join(project, "docker-compose.yml"), "utf8");
+    const declared = (name: string) => new RegExp(`^  ${name}:\\s*$`, "m").test(compose);
+    for (const service of specComposeServices(capabilities)) expect(declared(service), service).toBe(true);
+    for (const spec of specsFor(capabilities, "compose")) {
+      for (const service of Object.keys(spec.composeOverrides ?? {})) expect(declared(service), `override ${service}`).toBe(true);
+    }
+    // The schema the compliance-audit log probe validates against, beside the backend.
+    await expect(readFile(path.join(project, "ops/compliance/audit-event.schema.json"), "utf8")).resolves.toContain("audit.http_mutation");
   });
 
   it("hold their file assertions on the all-capability projects, for every stack and cloud", async () => {
@@ -171,9 +195,10 @@ describe("the capability specs in the harness", () => {
     for (const capability of ["jwt-auth", "social-auth", "fine-grained-auth", "redis-cache"]) {
       expect(availability(capability, "express", transition), capability).toEqual({ status: "available" });
     }
-    expect(availability("sentry", "express", transition)).toEqual({
+    const pending = transition.PENDING.find((entry: { module: string; on?: string[] }) => entry.module.startsWith("capability.") && entry.on?.includes("express"))!.module;
+    expect(availability(pending.slice("capability.".length), "express", transition)).toEqual({
       status: "pending",
-      reason: expect.stringContaining("capability.sentry (on express) is not available yet in this build"),
+      reason: expect.stringContaining(`${pending} (on express) is not available yet in this build`),
     });
     // Kubernetes, Terraform and the capabilities realised in them come from the
     // language-neutral infrastructure templates, which serve Express too.
@@ -181,7 +206,9 @@ describe("the capability specs in the harness", () => {
       "kubernetes", "terraform", "autoscaling", "high-availability", "cloud-secrets",
       "edge-protection", "database-resilience", "disaster-recovery",
     ];
-    for (const capability of [...infrastructure, ...INTEGRATIONS]) {
+    // These have an Express overlay in their own folders.
+    const observability = ["sentry", "prometheus", "opentelemetry", "elk", "compliance-audit"];
+    for (const capability of [...infrastructure, ...INTEGRATIONS, ...observability]) {
       expect(availability(capability, "express", transition), capability).toEqual({ status: "available" });
     }
     for (const stack of ["django", "gin"]) {
@@ -190,7 +217,7 @@ describe("the capability specs in the harness", () => {
     // Brought to Express in phase 2.
     const jobs = ["background-jobs", "scheduled-jobs", "email-tasks", "seed-data"];
     for (const capability of jobs) expect(availability(capability, "express", transition), capability).toEqual({ status: "available" });
-    for (const capability of CAPABILITIES.filter((item) => !["jwt-auth", "social-auth", "fine-grained-auth", "redis-cache", ...infrastructure, ...jobs, ...INTEGRATIONS].includes(item))) {
+    for (const capability of CAPABILITIES.filter((item) => !["jwt-auth", "social-auth", "fine-grained-auth", "redis-cache", ...infrastructure, ...jobs, ...INTEGRATIONS, ...observability].includes(item))) {
       expect(availability(capability, "express", transition).status, capability).toBe("pending");
     }
   });

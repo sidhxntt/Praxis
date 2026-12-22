@@ -55,6 +55,20 @@ describe("buildArchitectureRecord", () => {
     expect(scheduled.generators).toContain("job");
   });
 
+  it("puts the opentelemetry preload in the composition root, and lets it read the environment, only with that capability", () => {
+    const root = (capabilities: string[]) => {
+      const record = buildArchitectureRecord({ ...INPUTS.express, capabilities });
+      return { paths: record.layers.find((layer) => layer.id === "root")!.paths, envAccess: record.envAccess };
+    };
+    expect(root(["sentry"])).toEqual({ paths: ["src/server.ts", "src/app.ts", "src/http/router.ts"], envAccess: ["src/config/**", "src/server.ts"] });
+    expect(root(["opentelemetry"])).toEqual({
+      paths: ["src/server.ts", "src/app.ts", "src/http/router.ts", "src/instrumentation.ts"],
+      envAccess: ["src/config/**", "src/server.ts", "src/instrumentation.ts"],
+    });
+    // Django and Gin start OpenTelemetry in their own composition roots.
+    expect(buildArchitectureRecord({ ...INPUTS.gin, capabilities: ["opentelemetry"] }).envAccess).not.toContain("src/instrumentation.ts");
+  });
+
   it("prefixes backend commands in a full-stack project but runs verify from the root", () => {
     const record = recordFor("django");
     expect(record.root).toBe("backend");

@@ -167,6 +167,12 @@ function expressWith(id, capabilities, { tier = "extended", group = id, mode = "
 /** The integration capabilities on Express (object storage, search, realtime, Kafka, feature flags). */
 export const EXPRESS_INTEGRATION_CAPABILITIES = ["object-storage", "search", "realtime", "kafka", "feature-flags"];
 
+/** The engine view's `server` entry: the capabilities an Express backend has beyond auth and cache. */
+const server = (requested) => ({ requested, infrastructure: { kubernetes: false, terraform: null } });
+
+/** The observability and audit capabilities on Express (spec 7.3); --capabilities narrows them to one. */
+export const EXPRESS_OBSERVABILITY = ["sentry", "prometheus", "opentelemetry", "elk", "compliance-audit"];
+
 export const RUNTIME_TARGETS = [
   // Every Flow frontend starter, in both languages where offered.
   frontend("next", "typescript"),
@@ -206,6 +212,10 @@ export const RUNTIME_TARGETS = [
   // services), and one with all five together.
   ...EXPRESS_INTEGRATION_CAPABILITIES.map((capability) => expressWith(`express-${capability}`, [capability])),
   expressWith("express-integrations", EXPRESS_INTEGRATION_CAPABILITIES),
+  // The Express capabilities: the host specs (sentry, prometheus, compliance-audit) here,
+  // the Compose ones (opentelemetry, elk) in compose-express-observability.
+  backend("express-observability", "express-observability", "typescript",
+    { ...plain, auth: "self-hosted", server: server(EXPRESS_OBSERVABILITY) }, { tier: "extended" }),
 
   // Full-stack workspaces: the frontend and the API started side by side.
   fullstack("next", "typescript", { database: "postgres", auth: "self-hosted", cache: "redis" },
@@ -294,6 +304,13 @@ export const COMPOSE_TARGETS = [
   expressCapabilities("compose-express-jobs", EXPRESS_JOBS, { mode: "compose", tier: "core" }),
   // The builder's recommended project: full-stack Next.js and Express, which pre-ticks background jobs.
   expressCapabilities("compose-fullstack-express-jobs", EXPRESS_JOBS, { mode: "compose", group: "compose-express-jobs", shape: "fullstack" }),
+  {
+    // Only the API and the services the compose specs name start (not Kibana).
+    ...backend("compose-express-observability", "compose-express-observability", "typescript",
+      { ...plain, server: server(EXPRESS_OBSERVABILITY) }, { tier: "extended", deployment: ["docker"] }),
+    mode: "compose",
+    composeUp: "specs",
+  },
 ];
 
 export const ALL_TARGETS = [...RUNTIME_TARGETS, ...COMPOSE_TARGETS];

@@ -12,6 +12,28 @@
       "source": "files/go",
       "proStack": "go-gin",
       "capability": "prometheus"
+    },
+    {
+      "scope": "backend",
+      "source": "files/express",
+      "stack": "express",
+      "capability": "prometheus"
+    },
+    {
+      "scope": "root",
+      "source": "files/express-ops",
+      "stack": "express",
+      "capability": "prometheus"
+    }
+  ],
+  "packages": [
+    {
+      "scope": "backend",
+      "dependencies": {
+        "@prometheus-io/client": "0.16.1"
+      },
+      "stack": "express",
+      "capability": "prometheus"
     }
   ],
   "patches": [
@@ -93,6 +115,62 @@
       "find": "  # @praxis:openapi-paths",
       "replace": "  /metrics:\n    get:\n      operationId: metrics\n      summary: Prometheus metrics\n      tags: [observability]\n      responses:\n        \"200\":\n          description: Metrics in the Prometheus text exposition format.\n          content:\n            text/plain:\n              schema:\n                type: string\n  # @praxis:openapi-paths",
       "proStack": "go-gin",
+      "capability": "prometheus"
+    },
+    {
+      "scope": "backend",
+      "file": "src/app.ts",
+      "find": "import type { Logger } from \"./platform/logger.js\";\n",
+      "replace": "import type { Logger } from \"./platform/logger.js\";\nimport { createMetricsRouter, requestMetrics } from \"./http/middleware/metrics.js\";\nimport { httpMetrics } from \"./platform/metrics.js\";\n",
+      "stack": "express",
+      "capability": "prometheus"
+    },
+    {
+      "scope": "backend",
+      "file": "src/app.ts",
+      "find": "  app.use(createHealthRouter(",
+      "replace": "  // Every request is counted by route template, the health probes included, and GET /metrics\n  // serves the counts (prometheus capability); both come before the probes.\n  app.use(requestMetrics(httpMetrics));\n  app.use(createMetricsRouter(httpMetrics));\n\n  app.use(createHealthRouter(",
+      "stack": "express",
+      "capability": "prometheus"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "// @praxis:imports",
+      "replace": "import { createProcessMetrics } from \"./platform/metrics.js\";\n// @praxis:imports",
+      "stack": "express",
+      "capability": "prometheus"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "  // @praxis:platform\n",
+      "replace": "  lifecycle.register(createProcessMetrics());\n  // @praxis:platform\n",
+      "stack": "express",
+      "capability": "prometheus"
+    },
+    {
+      "scope": "backend",
+      "file": "openapi/openapi.yaml",
+      "find": "  # @praxis:openapi-paths",
+      "replace": "  /metrics:\n    get:\n      operationId: getMetrics\n      summary: Prometheus metrics\n      description: >-\n        http_requests_total and http_request_duration_seconds by method and route template, and\n        the Node.js process metrics, in the Prometheus text format. Unauthenticated, as on every\n        Praxis stack: keep it off the public edge.\n      responses:\n        \"200\":\n          description: Metrics in the Prometheus text exposition format.\n          content:\n            text/plain:\n              schema:\n                type: string\n  # @praxis:openapi-paths",
+      "stack": "express",
+      "capability": "prometheus"
+    },
+    {
+      "scope": "backend",
+      "file": "test/contract/openapi.test.ts",
+      "find": "    for (const path of Object.keys(document.paths ?? {})) expect(path).toMatch(/^\\/api\\/v1\\/[^/].*[^/]$/);\n",
+      "replace": "    // GET /metrics is Prometheus's path on every Praxis stack, outside /api/v1 (prometheus capability).\n    for (const path of Object.keys(document.paths ?? {}).filter((item) => item !== \"/metrics\")) expect(path).toMatch(/^\\/api\\/v1\\/[^/].*[^/]$/);\n",
+      "stack": "express",
+      "capability": "prometheus"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "## Shutdown\n",
+      "replace": "## Metrics (Prometheus)\n\n`GET /metrics` serves `http_requests_total` (by method, route template and status) and `http_request_duration_seconds` (by method and route template), the same names and labels as the Go and Django services, plus Node.js's process metrics. Routes are labelled with their template (`/api/v1/orders/:id`), unmatched requests with `unmatched`, so paths never create new series. `src/http/middleware/metrics.ts` counts every request, the health probes included (`src/app.ts` registers it first); `src/platform/metrics.ts` holds the registry. `docker compose up` starts Prometheus on `127.0.0.1:9090`, scraping the API with `ops/prometheus/prometheus.yml` and alerting with `ops/prometheus/alerts.yml`. The endpoint is unauthenticated: expose it to your Prometheus only, never on the public edge.\n\n## Shutdown\n",
+      "stack": "express",
       "capability": "prometheus"
     }
   ]

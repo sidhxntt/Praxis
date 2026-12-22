@@ -4,7 +4,7 @@
   "context": "host",
   "services": ["sentry"],
   "env": {
-    "SENTRY_DSN": "http://praxis-runtime@{service.sentry.host}:{service.sentry.port}/1"
+    "SENTRY_DSN": "http://praxisruntime@{service.sentry.host}:{service.sentry.port}/1"
   },
   "order": 80,
   "values": {

@@ -138,6 +138,15 @@ export function harnessConfig(target, config, pro) {
   };
 }
 
+/** The closure of a capability list under its implications, from the built CLI when there is one. */
+function resolveCapabilities(capabilities) {
+  try {
+    return require(path.join(cliRoot, "dist/config/capabilities.js")).resolveCapabilities(capabilities);
+  } catch {
+    return [...new Set(capabilities)];
+  }
+}
+
 /**
  * The capabilities a target's project has. Pro: its resolved set. Express (a 1.x
  * Flow config): self-hosted auth is jwt-auth, a Redis or Memcached cache is
@@ -156,16 +165,18 @@ export function capabilitiesOf(config) {
   if (config.backend.server?.auth?.fineGrained) capabilities.push("fine-grained-auth");
   if (config.backend.cache && config.backend.cache !== "none") capabilities.push("redis-cache");
   const requested = config.backend.server?.requested ?? [];
-  if (requested.length === 0) return capabilities;
-  // The implication graph is the CLI's (config/capabilities.ts), from the build.
-  const { resolveCapabilities } = require(path.join(cliRoot, "dist/config/capabilities.js"));
-  return resolveCapabilities([...capabilities, ...requested]);
+  return requested.length ? resolveCapabilities([...capabilities, ...requested]) : capabilities;
 }
 
-/** The variables the capability specs require, filled with the harness's service addresses (spec 5.5 names). */
-function specEnvironmentFor(config, addresses, stack) {
+/**
+ * The variables the capability specs of a project need, filled from the harness
+ * services (spec 5.5 names). The stack is the project's unless given.
+ */
+function specEnvironmentFor(config, addresses, stack = config.projectType === "pro-backend" ? specStack(config.pro.stack) : "express") {
+  const capabilities = capabilitiesOf(config);
+  if (!capabilities.length) return {};
   const engine = loadEngine();
-  const specs = engine.specsFor(capabilitiesOf(config), engine.loadSpecs(SPECS_DIRECTORY));
+  const specs = engine.specsFor(capabilities, engine.loadSpecs(SPECS_DIRECTORY));
   return engine.specEnvironment(specs, { stack, nonce: "", project: { name: config.name, root: "" }, services: addresses });
 }
 
@@ -499,9 +510,7 @@ function proEnvironment(config, addresses, port) {
     });
   }
   // Every variable a capability needs comes from its spec, with the same name on every stack (spec 5.5).
-  const engine = loadEngine();
-  const specs = engine.specsFor(capabilitiesOf(config), engine.loadSpecs(SPECS_DIRECTORY));
-  Object.assign(env, engine.specEnvironment(specs, { stack: specStack(config.pro.stack), nonce: "", project: { name: config.name, root: "" }, services: addresses }));
+  Object.assign(env, specEnvironmentFor(config, addresses));
   return env;
 }
 
@@ -889,17 +898,19 @@ async function verifyCompose(target, project, checks, context) {
       if (!match) throw new Error(`${service}:${port} is not published (${output})`);
       return `http://127.0.0.1:${match[1]}`;
     };
+    // The compose capability specs (OpenTelemetry, ELK, nginx, ...) against the project's own stack.
+    const runComposeSpecs = async (stack, apiPort, cloud) => {
+      const specs = specsFor(capabilities, "compose");
+      if (!specs.length) return;
+      const engine = loadEngine();
+      const executors = composeExecutors(engine, { compose, published, apiPort, root: backendDir, cloud, workDir: context.workDir });
+      const scope = { nonce: newNonce(), project: { name: config.name, root: backendDir }, services: {}, cloud };
+      await runSpecs({ engine, specs, stack, executors, scope, checks, results: checks.result.capabilities });
+    };
     if (config.projectType === "pro-backend") {
       const apiPort = config.pro.stack === "go-gin" ? 8080 : 8000;
       await checkHealth(checks, await published("api", apiPort), undefined);
-      const specs = specsFor(capabilities, "compose");
-      if (specs.length) {
-        const engine = loadEngine();
-        const stack = specStack(config.pro.stack);
-        const executors = composeExecutors(engine, { compose, published, apiPort, root: project, cloud: config.pro.cloud, workDir: context.workDir });
-        const scope = { nonce: newNonce(), project: { name: config.name, root: project }, services: {}, cloud: config.pro.cloud };
-        await runSpecs({ engine, specs, stack, executors, scope, checks, results: checks.result.capabilities });
-      }
+      await runComposeSpecs(specStack(config.pro.stack), apiPort, config.pro.cloud);
       return;
     }
     if (config.backend) {
@@ -926,6 +937,8 @@ async function verifyCompose(target, project, checks, context) {
         // worker, scheduler, Mailpit, seed service and integration services).
         await runComposeHostSpecs(checks, context, { project, backendDir, compose, published, api, normalized: harnessCompose, kafkaPort });
       }
+      // The compose specs (OpenTelemetry, ELK, ...), before the checks below stop PostgreSQL and the API.
+      await runComposeSpecs("express", 4000, config.backend.server?.infrastructure?.terraform ?? undefined);
       // Readiness follows the database: 503 while it is down, ready again once it is back.
       await checks.step("docker compose stop postgres", () => run("docker", [...compose, "stop", "postgres"], { quiet: true }));
       await checks.expect("/api/v1/health/ready with PostgreSQL stopped", `${api}/api/v1/health/ready`, {
@@ -1040,9 +1053,18 @@ function selectTargets(options) {
   return options.capabilities ? withCapabilities(targets, options.capabilities.split(",")) : targets;
 }
 
-/** Replaces the capability set of the Pro targets (--capabilities); Flow targets are unchanged. */
+/**
+ * Replaces the capability set of the Pro targets and of the Express capability
+ * targets (those whose backend has a `server` entry) for --capabilities; other
+ * Flow targets are unchanged.
+ */
 export function withCapabilities(targets, capabilities) {
-  return targets.map((target) => (target.kind === "pro" ? { ...target, config: { ...target.config, capabilities } } : target));
+  return targets.map((target) => {
+    if (target.kind === "pro") return { ...target, config: { ...target.config, capabilities } };
+    const server = target.config.backend?.server;
+    if (!server) return target;
+    return { ...target, config: { ...target.config, backend: { ...target.config.backend, server: { ...server, requested: [...capabilities] } } } };
+  });
 }
 
 async function main() {

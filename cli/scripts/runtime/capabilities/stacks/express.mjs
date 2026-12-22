@@ -8,7 +8,9 @@
 // sets win) and prints one line `PRAXIS_PROBE <json>`. It runs with tsx's ES
 // module hook only: @platformatic/kafka requires its own ES modules, which
 // tsx's CommonJS hook would load a second time. A name with no program here
-// falls back to the project's own `praxis:probe` npm script.
+// falls back to the project's own `praxis:probe` npm script. Most Express
+// specs are HTTP probes; `sentry-error` runs the project's own app with a
+// failing handler against the fake Sentry receiver.
 
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -50,6 +52,17 @@ const nonce = process.env.PRAXIS_PROBE_NONCE ?? "probe";
 
 function report(value: unknown): void {
   console.log("${MARKER}" + JSON.stringify(value));
+}
+`;
+
+/** Loads .env only: a program that builds the project's configuration itself. */
+const barePrelude = `// Written by Praxis runtime verification; not part of the generated project.
+import { existsSync } from "node:fs";
+
+if (existsSync(".env")) process.loadEnvFile(".env");
+
+function report(value: unknown): void {
+  console.log(${JSON.stringify(MARKER)} + JSON.stringify(value));
 }
 `;
 
@@ -173,6 +186,50 @@ try {
   await flags.stop!();
   if (!on || off || !unknownFallback) throw new Error(\`flags evaluated to on=\${on} off=\${off} unknown=\${unknownFallback}\`);
   report({ on, off, unknownFallback });`),
+
+  // The project's own app (src/app.ts) and Sentry adapter (src/platform/sentry.ts), with a
+  // handler that fails, called with a bearer token and a session cookie.
+  "sentry-error": `${barePrelude}
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
+import type { RequestHandler } from "express";
+import { createApp } from "../src/app.js";
+import { loadConfig } from "../src/config/index.js";
+import { createRuntimeState } from "../src/http/health.js";
+import { createLogger } from "../src/platform/logger.js";
+import { createSentry } from "../src/platform/sentry.js";
+
+const config = loadConfig(process.env);
+const logger = createLogger({ level: "silent", service: "praxis-probe" });
+const sentry = createSentry(config.sentry, logger);
+await sentry.start!();
+const message = process.env.PRAXIS_PROBE_MESSAGE ?? "praxis sentry probe";
+const secret = process.env.PRAXIS_PROBE_SECRET ?? "praxis-secret";
+const failing: RequestHandler = (request, _response, next) => {
+  if (request.path === "/api/v1/praxis-probe/fail") throw new Error(message);
+  next();
+};
+// Nothing below touches the database: the failing handler answers before any module route.
+const app = createApp({
+  config,
+  logger,
+  health: { state: Object.assign(createRuntimeState(), { started: true }), checks: [] },
+  idempotency: {} as never,
+  middleware: [failing],
+  api: { config, logger, db: {} as never, locks: {} as never },
+});
+const server = app.listen(0, "127.0.0.1");
+await once(server, "listening");
+const { port } = server.address() as AddressInfo;
+const response = await fetch(\`http://127.0.0.1:\${port}/api/v1/praxis-probe/fail\`, {
+  headers: { Authorization: \`Bearer \${secret}\`, Cookie: \`session=\${secret}\` },
+});
+await response.text();
+server.close();
+if (!(await sentry.flush(10_000))) throw new Error("Sentry did not send the event within 10 seconds");
+await sentry.stop!();
+report({ status: response.status });
+`,
 };
 
 /** Writes the programs the specs name into praxisprobe/; returns the ones written. */

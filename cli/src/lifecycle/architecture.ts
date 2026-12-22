@@ -257,8 +257,9 @@ export function expressRoutes(record: ArchitectureRecord, files: ReadonlyMap<str
       for (const route of found) routes.push({ ...route, path: openApiPath(joinPaths(prefix, mount, route.path)) });
       continue;
     }
-    // Routes outside the modules (the health probes, the realtime capability's /ws/v1/rooms) are
-    // registered on routers the app mounts at its root, so a path from the root is served as written.
+    // Routes outside the modules (the health probes, the realtime capability's /ws/v1/rooms,
+    // prometheus's GET /metrics) are registered on routers the app mounts at its root, so a path
+    // from the root is served as written.
     if (file.startsWith(http) && file !== router) {
       for (const route of routeCalls(file, source)) {
         const absolute = route.path.startsWith("/") ? route.path : joinPaths(prefix, route.path);

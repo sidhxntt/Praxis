@@ -156,7 +156,7 @@ fsp.rename = async (from, to) => {
         stack: "express",
         database: "postgres",
         auth: { provider: "jwt", social: false, fineGrained: false },
-        capabilities: { requested: ["redis-cache", "background-jobs"], resolved: ["jwt-auth", "redis-cache", "background-jobs"] },
+        capabilities: { requested: ["redis-cache", "background-jobs", "sentry", "prometheus", "opentelemetry"], resolved: ["jwt-auth", "redis-cache", "background-jobs", "sentry", "prometheus", "opentelemetry"] },
         infrastructure: { kubernetes: false, terraform: null },
         deployment: ["docker"],
       },
@@ -200,7 +200,7 @@ fsp.rename = async (from, to) => {
         stack: "gin",
         auth: { provider: "jwt" },
         // Kept from before the change: still valid on Gin.
-        capabilities: { requested: ["redis-cache", "background-jobs"] },
+        capabilities: { requested: ["redis-cache", "background-jobs", "sentry", "prometheus", "opentelemetry"] },
         deployment: [],
       },
     });

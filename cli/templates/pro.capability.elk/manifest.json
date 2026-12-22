@@ -1,6 +1,39 @@
 {
   "id": "pro.capability.elk",
   "overlays": [
-    { "scope": "root", "source": "files/common", "capability": "elk" }
+    {
+      "scope": "root",
+      "source": "files/common",
+      "capability": "elk",
+      "proStack": "python-django"
+    },
+    {
+      "scope": "root",
+      "source": "files/common",
+      "capability": "elk",
+      "proStack": "go-gin"
+    },
+    {
+      "scope": "backend",
+      "source": "files/express",
+      "stack": "express",
+      "capability": "elk"
+    },
+    {
+      "scope": "root",
+      "source": "files/express-ops",
+      "stack": "express",
+      "capability": "elk"
+    }
+  ],
+  "patches": [
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "## Shutdown\n",
+      "replace": "## Logs (ELK)\n\nThe API writes one JSON object per line to standard output (`src/platform/logger.ts`): `level`, `time`, `service`, `msg`, and `requestId` on every request line. `docker compose up` ships them: Filebeat (`ops/elk/filebeat.yml`) reads the containers' logs, Logstash (`ops/elk/logstash.conf`) parses each JSON line into fields (Filebeat's own `host` object becomes `beat_host`, so it never collides with the API's `host` text field) and writes it to Elasticsearch in daily `praxis-*` indices, and Kibana is on `127.0.0.1:5601`. Search a request by its `requestId`, the value of the `X-Request-ID` response header. Credentials are redacted before a line is written, so they never reach the index. `test/unit/log-shipping.test.ts` checks the line format the pipeline relies on. Elasticsearch runs with security off and a 512 MB heap: local use only.\n\n## Shutdown\n",
+      "stack": "express",
+      "capability": "elk"
+    }
   ]
 }

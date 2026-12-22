@@ -48,6 +48,12 @@ export interface StackDescriptor {
   contracts: Record<string, string>;
   anchors: Record<string, string[]>;
   envAccess: string[];
+  /**
+   * Files a capability adds outside every layer's globs. The record puts each in
+   * its layer (and, with readsEnvironment, in envAccess) only when the project
+   * has the capability, so other projects' records do not name it.
+   */
+  capabilityFiles?: Array<{ capability: string; layer: string; path: string; readsEnvironment?: boolean }>;
   tests: string[];
   sources: { include: string[]; exclude: string[] };
   folderNotes: FolderNote[];
@@ -214,6 +220,9 @@ const EXPRESS: StackDescriptor = {
     "test/support/env.ts": ["config"],
   },
   envAccess: ["src/config/**", "src/server.ts"],
+  // opentelemetry's preload: Node loads it with --import before src/server.ts, so the SDK
+  // patches Express, http and pg before the app imports them. It reads the same typed config.
+  capabilityFiles: [{ capability: "opentelemetry", layer: "root", path: "src/instrumentation.ts", readsEnvironment: true }],
   tests: ["**/*.test.ts", "test/**"],
   sources: { include: ["src/**/*.ts", "prisma/**/*.ts", "test/**/*.ts"], exclude: ["**/*.d.ts", "src/generated/**"] },
   folderNotes: [

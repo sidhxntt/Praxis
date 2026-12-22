@@ -29,7 +29,7 @@ describe("the builder state machine", () => {
       'ask auth -> "jwt"',
       "ask authOptions -> []",
       // The recommended capabilities Express supports in this build.
-      'ask capabilities -> ["redis-cache","background-jobs"]',
+      'ask capabilities -> ["redis-cache","background-jobs","sentry","prometheus","opentelemetry"]',
       'ask infrastructure -> "compose"',
       'ask backendDeploy -> ["docker"]',
       'ask framework -> "next"',
@@ -49,7 +49,7 @@ describe("the builder state machine", () => {
         stack: "express",
         database: "postgres",
         auth: { provider: "jwt", social: false, fineGrained: false },
-        capabilities: { requested: ["redis-cache", "background-jobs"], resolved: ["jwt-auth", "redis-cache", "background-jobs"] },
+        capabilities: { requested: ["redis-cache", "background-jobs", "sentry", "prometheus", "opentelemetry"], resolved: ["jwt-auth", "redis-cache", "background-jobs", "sentry", "prometheus", "opentelemetry"] },
         infrastructure: { kubernetes: false, terraform: null },
         deployment: ["docker"],
       },
@@ -105,10 +105,11 @@ describe("the builder state machine", () => {
       ["gin", true],
     ]);
     const capabilities = screen("capabilities");
-    // Express composes redis-cache, the jobs and integration capabilities and those realised in Kubernetes and Terraform.
+    // Express composes redis-cache, the jobs, integration and observability capabilities and those realised in Kubernetes and Terraform.
     expect(capabilities.kind === "checklist" && capabilities.choices.filter((choice) => !choice.disabled).map((choice) => choice.value))
       .toEqual([
         "redis-cache", "background-jobs", "scheduled-jobs", "email-tasks", "object-storage", "search", "realtime", "kafka", "feature-flags", "seed-data",
+        "sentry", "prometheus", "opentelemetry", "elk", "compliance-audit",
         "autoscaling", "high-availability", "cloud-secrets", "edge-protection", "database-resilience", "disaster-recovery",
       ]);
   });
@@ -133,7 +134,7 @@ describe("the builder state machine", () => {
       stack: "gin",
       auth: { provider: "jwt" },
       // Still valid on Gin, so kept without asking.
-      capabilities: { requested: ["redis-cache", "background-jobs"] },
+      capabilities: { requested: ["redis-cache", "background-jobs", "sentry", "prometheus", "opentelemetry"] },
       deployment: [],
     });
     // A Gin backend on its own has no Node parts: the package manager answer is kept but not used.
