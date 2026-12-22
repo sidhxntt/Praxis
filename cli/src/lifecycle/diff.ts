@@ -71,6 +71,7 @@ export async function runDiff(options: DiffOptions = {}): Promise<DiffReport> {
   const foundation = await composeFoundation(project.config, {
     templatesRoot,
     recordVersion: project.writtenBy ?? running,
+    projectRoot: project.root,
   });
   try {
     const rewrites = await loadFrameworkRewrites(project.config, templatesRoot, foundation.modules);

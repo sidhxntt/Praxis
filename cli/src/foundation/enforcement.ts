@@ -179,10 +179,16 @@ export function dependencyCruiserConfig(record: ArchitectureRecord): DependencyC
     to: { circular: true },
   });
 
+  // Folders the record excludes from the sources (generated code such as the
+  // Prisma client) are recorded as targets, so the data-access rule sees them,
+  // but not followed: their own imports are not the project's architecture.
+  const generated = record.sources.exclude
+    .filter((glob) => glob.endsWith("/**") && !/[*?]/.test(glob.slice(0, -3)))
+    .map((glob) => `^${escapeRegExp(normalizePath(glob.slice(0, -3)))}/`);
   return {
     forbidden,
     options: {
-      doNotFollow: { path: "(^|/)node_modules/" },
+      doNotFollow: { path: ["(^|/)node_modules/", ...generated].join("|") },
       exclude: { path: "(^|/)(dist|coverage)/" },
       tsPreCompilationDeps: true,
       tsConfig: { fileName: "tsconfig.json" },

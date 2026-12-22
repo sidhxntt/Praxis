@@ -6,6 +6,7 @@ import { resolveModules } from "../config/resolver";
 import { praxisVersion, toConfigRecord } from "../config/record";
 import { writeAgentDocs } from "../agentDocs";
 import { writeCheckovConfig } from "./checkov";
+import { composesFoundation, writeFoundation } from "./foundation";
 import { writeFingerprints } from "../lifecycle/fingerprints";
 import { LegacyPraxisConfig, PackageManager, PraxisConfig, validateConfig } from "../config/schema";
 import { DEFAULT_PACKAGE_MANAGER_VERSIONS, usableToolVersion } from "../composer/packageManagers";
@@ -230,10 +231,14 @@ export function cachedToolVersion(name: string, cwd: string): string | undefined
 export async function finishStaging(
   staging: string,
   config: PraxisConfig,
-  options: { templatesRoot: string; praxisVersion: string; modules: string[] },
+  options: { templatesRoot: string; praxisVersion: string; modules: string[]; decisionDate?: string },
 ): Promise<void> {
   await writeCheckovConfig(staging, config);
-  await writeAgentDocs(staging, config, options);
+  // foundation.core: the architecture record and the agent files, folder notes,
+  // decision record and enforcement config written from it. Projects without it
+  // (Django, Gin, frontend-only in this build) get the 1.x agent files.
+  if (composesFoundation(options.modules)) await writeFoundation(staging, config, options);
+  else await writeAgentDocs(staging, config, options);
   await writeFingerprints(staging, options.praxisVersion);
 }
 
