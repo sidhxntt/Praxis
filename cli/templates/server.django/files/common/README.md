@@ -17,7 +17,7 @@ Every effective capability writes code, configuration, or infrastructure into th
 docker compose up --build
 ```
 
-The image installs from the committed lockfile (`pdm.lock`, see Locked dependencies below) and stops without it. A one-shot `migrate` service applies the migrations before the API starts.
+The images install from the committed lockfile (`pdm.lock`, see Locked dependencies below) and stop without it. A one-shot `migrate` service applies the migrations before the API starts.
 
 Then check `http://localhost:{{backendPort}}/api/v1/health/live`, `/api/v1/health/ready`, and `/api/v1/health/startup`. The Compose file is for local development only: its database credentials are fixed and PostgreSQL is published on `127.0.0.1:5432`.
 

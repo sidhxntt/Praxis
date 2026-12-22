@@ -73,9 +73,9 @@ describe("buildArchitectureRecord", () => {
     const record = recordFor("django");
     expect(record.root).toBe("backend");
     expect(record.frontend).toBe("frontend");
-    expect(record.commands.test).toBe("cd backend && pdm run pytest");
+    expect(record.commands.test).toBe("cd backend && pdm run test");
     expect(record.commands.verify).toBe("npx praxiflow@2.0.0 verify");
-    expect(record.enforcement.command).toBe("cd backend && pdm run lint-imports");
+    expect(record.enforcement.command).toBe("cd backend && pdm run architecture");
   });
 
   it("uses the package manager for Node commands", () => {

@@ -87,7 +87,8 @@ export async function loadGeneratorProject(start: string, generator: GeneratorKi
     migrations: record.contracts.migrations ?? "prisma/migrations",
     features: [],
   };
-  project.features = await folders(path.join(project.backendDir, ...project.modulesRoot.split("/")));
+  // Only folders that can be features: Python's __pycache__ and dot folders are not.
+  project.features = (await folders(path.join(project.backendDir, ...project.modulesRoot.split("/")))).filter((name) => /^[a-z][a-z0-9_]*$/.test(name));
   return project;
 }
 

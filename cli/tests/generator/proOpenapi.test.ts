@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import ts from "typescript";
@@ -45,16 +46,20 @@ async function ginRoutes(project: string): Promise<string[]> {
  * in config/urls.py, and core/urls.py under its include prefix. Admin, allauth, Prometheus and
  * the schema views themselves are not API operations.
  */
+/** The DRF routes config/urls.py mounts: each URLconf it includes from the project, read statically. */
 async function djangoRoutes(project: string): Promise<string[]> {
   const root = await readFile(path.join(project, "config/urls.py"), "utf8");
-  const core = await readFile(path.join(project, "core/urls.py"), "utf8");
   const views = (source: string, prefix: string) =>
-    [...source.matchAll(/path\("([^"]*)",\s*(\w+)\.as_view\(/g)]
-      .filter(([, , view]) => !view.startsWith("Spectacular"))
-      .map(([, route]) => `/${prefix}${route}`);
-  const corePrefix = /path\("([^"]*)",\s*include\("core\.urls"\)\)/.exec(root)?.[1];
-  expect(corePrefix).toBeDefined();
-  return [...views(root, ""), ...views(core, corePrefix!)].sort();
+    [...source.matchAll(/path\("([^"]*)",\s*([\w.]+)\.as_view\(/g)]
+      .map(([, route]) => `/${prefix}${route}`.replace(/<(?:\w+:)?(\w+)>/g, "{$1}"));
+  const routes: string[] = [];
+  for (const [, prefix, module] of root.matchAll(/path\("([^"]*)",\s*include\("([\w.]+)"\)\)/g)) {
+    const file = path.join(project, ...module.split(".")) + ".py";
+    if (!existsSync(file)) continue; // a package's own URLconf (allauth, django_prometheus): not DRF routes
+    routes.push(...views(await readFile(file, "utf8"), prefix));
+  }
+  expect(routes).toContain("/api/v1/health/live");
+  return routes.sort();
 }
 
 function typeCheck(file: string): string[] {
@@ -103,7 +108,7 @@ describe("Pro OpenAPI contract", { timeout: 120_000 }, () => {
     async (_label, capabilities) => {
       const project = await generate(proConfig("python-django", capabilities, cloudFor(capabilities)));
       expect(await describedOperations(project)).toEqual(
-        (await djangoRoutes(project)).map((route) => `${route.includes("/auth/token/") ? "POST" : "GET"} ${route}`).sort(),
+        (await djangoRoutes(project)).map((route) => `${route.includes("/auth/token") ? "POST" : "GET"} ${route}`).sort(),
       );
       const document = parseDocument(await readFile(path.join(project, "openapi/openapi.yaml"), "utf8"));
       expect((document.info as Record<string, unknown>).title).toBe("service API");
@@ -114,7 +119,7 @@ describe("Pro OpenAPI contract", { timeout: 120_000 }, () => {
       const command = await readFile(path.join(project, "core/management/commands/openapi.py"), "utf8");
       expect(command).toContain('"--fail-on-warn"');
       // The health views carry explicit schemas, so drf-spectacular has nothing to guess.
-      const views = await readFile(path.join(project, "core/views.py"), "utf8");
+      const views = await readFile(path.join(project, "core/http/health.py"), "utf8");
       for (const operation of ["healthLive", "healthReady", "healthStartup"]) expect(views).toContain(`operation_id="${operation}"`);
     },
   );
@@ -129,8 +134,14 @@ describe("Pro OpenAPI contract", { timeout: 120_000 }, () => {
     expect(await readFile(path.join(project, "README.md"), "utf8"))
       .toContain("npx praxiflow client service/openapi/openapi.yaml --out frontend/src/api");
     const agents = await readFile(path.join(project, "AGENTS.md"), "utf8");
-    expect(agents).toContain("## API contract");
-    expect(agents).toContain("npx praxiflow@9.9.9 client service/openapi/openapi.yaml --out frontend/src/api");
-    expect(agents).toContain(stack === "go-gin" ? "TestOpenAPIDescribesEveryRoute" : "pdm run schema-check");
+    if (stack === "go-gin") {
+      expect(agents).toContain("## API contract");
+      expect(agents).toContain("npx praxiflow@9.9.9 client service/openapi/openapi.yaml --out frontend/src/api");
+      expect(agents).toContain("TestOpenAPIDescribesEveryRoute");
+    } else {
+      // Django's AGENTS.md is written from praxis.architecture.json, which names the contract check.
+      expect(agents).toContain("openapi/openapi.yaml");
+      expect(agents).toContain("pdm run schema-check");
+    }
   });
 });

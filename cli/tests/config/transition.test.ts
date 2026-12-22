@@ -120,7 +120,9 @@ describe("the transition from new module IDs to today's templates", () => {
     };
     expect(folders("workspace.fullstack", "express")).toEqual(["base.workspace"]);
     expect(folders("server.express", "express")).toEqual(["server.express"]);
-    expect(folders("server.django", "django")).toEqual(["pro.core", "pro.django"]);
+    // server.django has its own folder (phase 3) and takes over from pro.core + pro.django.
+    expect(resolveTemplate("server.django", "django", root)).toEqual({ kind: "folders", folders: ["server.django"], via: "own" });
+    expect(TRANSITION["server.django"]).toBeUndefined();
     expect(folders("server.gin", "gin")).toEqual(["pro.core", "pro.gin"]);
     expect(folders("auth.jwt", "express")).toEqual(["auth.self-hosted"]);
     expect(folders("auth.jwt", "gin")).toEqual(["pro.capability.jwt-auth"]);
@@ -159,12 +161,12 @@ describe("the transition from new module IDs to today's templates", () => {
     expect(Object.keys(TRANSITION)).toContain("capability.kafka");
   });
 
-  it("has no module pending on every backend, and skips foundation.core on Django, Gin and frontend-only projects", () => {
+  it("has no module pending on every backend, and skips foundation.core on Gin and frontend-only projects", () => {
     expect(PENDING.filter((entry) => !entry.on).map((entry) => entry.module)).toEqual([]);
-    for (const backend of ["none", "django", "gin"] as const) {
+    for (const backend of ["none", "gin"] as const) {
       expect(resolveTemplate("foundation.core", backend, defaultTemplatesRoot()), backend).toMatchObject({ kind: "skip" });
     }
-    for (const backend of ["express", "convex", "supabase"] as const) {
+    for (const backend of ["express", "django", "convex", "supabase"] as const) {
       expect(resolveTemplate("foundation.core", backend, defaultTemplatesRoot()), backend).toEqual({ kind: "folders", folders: ["foundation.core"], via: "own" });
     }
   });
@@ -192,10 +194,10 @@ describe("the transition from new module IDs to today's templates", () => {
   });
 
   it("lets a PENDING entry that names a module beat that module's own folder on its backends", async () => {
-    // foundation.core has a folder (it serves Express), yet Django keeps the 1.x agent files.
-    const templatesRoot = await templatesWith("foundation.core", "pro.core", "pro.django");
+    // foundation.core has a folder (it serves Express and Django), yet Gin keeps the 1.x agent files.
+    const templatesRoot = await templatesWith("foundation.core", "pro.core", "pro.gin");
     expect(resolveTemplate("foundation.core", "express", templatesRoot)).toEqual({ kind: "folders", folders: ["foundation.core"], via: "own" });
-    expect(resolveTemplate("foundation.core", "django", templatesRoot)).toMatchObject({ kind: "skip" });
+    expect(resolveTemplate("foundation.core", "gin", templatesRoot)).toMatchObject({ kind: "skip" });
     // An entry naming the module beats the module's own folder, so a folder cannot take over
     // before its slice deletes the line; redis-cache has none, so its own folder would.
     const withFolders = await templatesWith("capability.redis-cache", "capability.sentry", "auth.supabase");
@@ -276,12 +278,12 @@ describe("the transition from new module IDs to today's templates", () => {
 
   it("does not let a 1.x folder that keeps its name take over on another backend", async () => {
     const templatesRoot = await templatesWith("database.postgres", "auth.clerk", "infra.compose");
-    const django = parseConfigV4({
+    const gin = parseConfigV4({
       schemaVersion: 4,
       name: "payments",
       shape: "backend",
-      backend: { architecture: "server", stack: "django", auth: { provider: "jwt" }, capabilities: { requested: [] } },
+      backend: { architecture: "server", stack: "gin", auth: { provider: "jwt" }, capabilities: { requested: [] } },
     });
-    expect(resolveModules(django, { templatesRoot })).toEqual(["pro.core", "pro.django", "pro.capability.jwt-auth", "infra.compose"]);
+    expect(resolveModules(gin, { templatesRoot })).toEqual(["pro.core", "pro.gin", "pro.capability.jwt-auth", "infra.compose"]);
   });
 });

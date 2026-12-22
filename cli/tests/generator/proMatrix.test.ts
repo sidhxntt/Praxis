@@ -36,7 +36,7 @@ describe("Praxis Pro release matrix", () => {
         const config = JSON.parse(await readFile(path.join(destination, "praxis.config.json"), "utf8"));
         expect(config.backend.capabilities.resolved).toEqual(resolveProCapabilities(capabilities));
         const readme = await readFile(path.join(destination, "README.md"), "utf8");
-        expect(readme).toContain(`Stack: \`${stack}\``);
+        expect(readme).toContain(stack === "python-django" ? "Stack: Python + Django REST Framework" : `Stack: \`${stack}\``);
         expect(readme).toContain("Explicitly selected:");
         expect(readme).toContain("Automatically implied:");
         expect(readme).toContain("Every effective capability writes code, configuration, or infrastructure");

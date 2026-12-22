@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { frozenInstall, resolveCommand } from "../commands";
 import { dependencyCruiserFindings, isDependencyCruiserOutput } from "../depcruise";
+import { importLinterFindings, isImportLinterOutput } from "../importlinter";
 import { capFindings } from "../parse";
 import { ARCHITECTURE_FILE, describeStack, stackId } from "../project";
 import { tool } from "../tools";
@@ -151,8 +152,18 @@ export const architectureStep = commandStep({
   fixAt: (display, location) =>
     `Change the import at ${location} so it follows the layer rules in ARCHITECTURE.md (import other modules only through their public entry), then run: ${display}`,
   interpret(context, resolved, result) {
+    if (result.code === 0 || result.error || result.timedOut) return undefined;
+    // import-linter (Django): each broken contract's imports, with the contract's guidance as the fix.
+    if (context.project.record && isImportLinterOutput(result.output)) {
+      const findings = importLinterFindings(result.output, {
+        root: context.project.root,
+        backendDir: context.project.backendDir,
+        display: resolved.spec.display,
+      });
+      if (findings.length > 0) return { ok: false, findings: capFindings(findings) };
+    }
     // dependency-cruiser names the rule and its fix for each forbidden import.
-    if (result.code === 0 || result.error || result.timedOut || !isDependencyCruiserOutput(result.output)) return undefined;
+    if (!isDependencyCruiserOutput(result.output)) return undefined;
     const findings = dependencyCruiserFindings(result.output, {
       root: context.project.root,
       cwd: resolved.spec.cwd,

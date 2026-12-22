@@ -427,13 +427,13 @@ describe("projects the generators do not cover", () => {
     expect(elsewhere.code).toBe("project_not_found");
   });
 
-  it("refuses a backend other than Express, naming the phase that brings it", async () => {
+  it("refuses a backend other than Express and Django, naming the phase that brings it", async () => {
     const project = await expressProject();
     await generateMigration("first", { cwd: project, now: NOW });
     const recordPath = path.join(project, ARCHITECTURE_RECORD_FILE);
-    await writeFile(recordPath, (await readFile(recordPath, "utf8")).replace('"stack": "express"', '"stack": "django"'));
+    await writeFile(recordPath, (await readFile(recordPath, "utf8")).replace('"stack": "express"', '"stack": "gin"'));
     const error = await refusal(generateResource("orders", { cwd: project, now: NOW, prisma: stubPrisma() }));
     expect([error.code, error.exitCode]).toEqual(["not_available", 2]);
-    expect(error.message).toContain("this project's backend is django. Django and Gin get generators in phase 3");
+    expect(error.message).toContain("this project's backend is gin. Gin gets generators in phase 3");
   });
 });

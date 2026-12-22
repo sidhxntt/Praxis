@@ -1,10 +1,10 @@
 # backend/core/http/ — http layer
 
-Middleware, the DRF exception handler that writes the error envelope, and the health views. No business logic.
+Middleware (request ID, access log, security headers, rate limits, body limit, Idempotency-Key), the error envelope (errors.py), cursor pagination and the health probes. No business logic.
 
 Belongs here:
 
-- Middleware, errors.py (exception handler), health.py.
+- middleware.py, errors.py (AppError and the DRF exception handler), pagination.py, health.py.
 
 Does not belong here:
 

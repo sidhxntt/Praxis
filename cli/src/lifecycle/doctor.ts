@@ -1243,6 +1243,14 @@ export function changelogModules(project: LoadedProject, composed: readonly stri
       if (typeof fields[kind] === "string" && fields[kind] !== "none") modules.add(`${kind}.${fields[kind]}`);
     }
   }
+  // Django was written by pro.core and pro.django before server.django (phase 3): a project from
+  // those releases keeps their defects (the entries' affectedThrough limits them to 1.x versions).
+  const pro = project.record.pro as { stack?: unknown } | undefined;
+  const server = project.record.backend as { stack?: unknown } | undefined;
+  if (pro?.stack === "python-django" || server?.stack === "django") {
+    modules.add("pro.core");
+    modules.add("pro.django");
+  }
   return [...modules];
 }
 

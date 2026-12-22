@@ -16,6 +16,7 @@ import {
   FIRST_DECISION_FILE,
   parseArchitectureRecord,
   renderDependencyCruiserConfig,
+  renderImportLinterConfig,
   runArchitectureChecks,
 } from "../../src/foundation";
 import { projectPath } from "../../src/foundation/model";
@@ -224,8 +225,11 @@ function printedCommands(agents: string): string[] {
 }
 
 const isExpress = (config: PraxisConfig) => config.projectType !== "pro-backend" && config.backend !== undefined;
-const LEGACY_LABELS = Object.keys(CASES).filter((label) => !isExpress(CASES[label]));
+const isDjango = (config: PraxisConfig) => config.projectType === "pro-backend" && config.pro.stack === "python-django";
+// Django is written by foundation.core since phase 3; Gin and frontend-only projects keep the 1.x agent files.
+const LEGACY_LABELS = Object.keys(CASES).filter((label) => !isExpress(CASES[label]) && !isDjango(CASES[label]));
 const EXPRESS_LABELS = Object.keys(CASES).filter((label) => isExpress(CASES[label]));
+const DJANGO_LABELS = Object.keys(CASES).filter((label) => isDjango(CASES[label]));
 
 describe.each(LEGACY_LABELS)("agent files for %s", (label) => {
   const config = CASES[label];
@@ -415,16 +419,14 @@ describe("agent files content", () => {
     expect(architecture).toContain("30-second deadline");
   });
 
-  it("lists the Django middleware in order and the CI rules from pyproject.toml", () => {
+  it("describes the Django layout and its import-linter contracts", () => {
     const project = projects.get("django recommended")!;
-    const architecture = read(project, "ARCHITECTURE.md");
-    const flow = section(architecture, "Request flow");
-    expect(flow.indexOf("django_prometheus.middleware.PrometheusBeforeMiddleware"))
-      .toBeLessThan(flow.indexOf("django.middleware.security.SecurityMiddleware"));
     const agents = read(project, "AGENTS.md");
-    expect(agents).toContain("rule sets E, F, I, B, S, UP");
-    expect(agents).toContain("mypy passes in strict mode");
-    expect(agents).toContain("Every model change has a committed migration");
+    expect(agents).toContain("modules/<feature>/");
+    expect(agents).toContain("pdm run architecture");
+    const architecture = read(project, "ARCHITECTURE.md");
+    expect(architecture).toContain("core/platform");
+    expect(architecture).toContain("import-linter");
   });
 
   it("lists only modules whose slot is free and leaves out the ones already present", () => {
@@ -526,6 +528,46 @@ describe.each(EXPRESS_LABELS)("foundation.core agent files for %s", (label) => {
     expect(readme).toContain("## Working on this project with agents");
     expect(readme).toContain(ARCHITECTURE_RECORD_FILE);
     expect(readme).toContain(`npx praxiflow@${VERSION} --config praxis.config.json`);
+  });
+});
+
+describe.each(DJANGO_LABELS)("foundation.core agent files for %s", (label) => {
+  const project = () => projects.get(label)!;
+  const record = (): ArchitectureRecord => parseArchitectureRecord(JSON.parse(read(project(), ARCHITECTURE_RECORD_FILE)));
+
+  it("writes a valid architecture record that matches the project", () => {
+    expect(record()).toMatchObject({ architecture: "server", stack: "django", language: "python", root: "", frontend: null, praxisVersion: VERSION });
+    expect(record().commands.verify).toBe(`npx praxiflow@${VERSION} verify`);
+  });
+
+  it("writes the agent files, the folder notes and decision record 0001 from it", () => {
+    for (const file of ["AGENTS.md", "ARCHITECTURE.md", "CLAUDE.md", FIRST_DECISION_FILE, DECISION_TEMPLATE_FILE]) {
+      expect(existsSync(path.join(project(), file)), file).toBe(true);
+    }
+    for (const note of record().folderNotes) expect(existsSync(path.join(project(), note.path)), note.path).toBe(true);
+    expect(read(project(), FIRST_DECISION_FILE)).toContain("Server architecture, Python + Django REST Framework");
+  });
+
+  it("writes the import-linter contracts into pyproject.toml from the record, once", () => {
+    const pyproject = read(project(), "pyproject.toml");
+    expect(pyproject.split("[tool.importlinter]")).toHaveLength(2);
+    expect(pyproject.endsWith(renderImportLinterConfig(record()))).toBe(true);
+  });
+
+  it("passes its own architecture checks", async () => {
+    const findings = runArchitectureChecks(record(), await projectFiles(project()));
+    expect(findings.filter((finding) => finding.severity === "error")).toEqual([]);
+  });
+
+  it("names commands pyproject.toml defines", () => {
+    const pyproject = read(project(), "pyproject.toml");
+    for (const [name, command] of Object.entries(record().commands)) {
+      if (name === "verify") continue;
+      const script = /^pdm run ([\w-]+)/.exec(command)?.[1];
+      expect(script, `${name}: ${command}`).toBeDefined();
+      // A pdm script, or a tool the dependencies install (celery, python).
+      if (!["celery", "python"].includes(script!)) expect(pyproject, `${name}: ${command}`).toContain(`\n${script} = `);
+    }
   });
 });
 

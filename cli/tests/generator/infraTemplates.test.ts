@@ -161,15 +161,16 @@ describe("infra.compose", () => {
     for (const service of Object.values(compose.services)) {
       for (const published of service.ports ?? []) expect(published).toMatch(/^127\.0\.0\.1:/);
     }
-    expect(api.healthcheck?.test.join(" ")).toMatch(stack === "django" ? /\/api\/v1\/health\/live/ : /healthcheck/);
+    expect(api.healthcheck?.test.join(" ")).toMatch(/healthcheck/);
+    // Every stack migrates in a one-shot service before the API starts, never in its start command.
+    expect(api.depends_on).toEqual({ migrate: { condition: "service_completed_successfully" } });
+    expect(migrate.depends_on).toEqual({ postgres: { condition: "service_healthy" } });
+    expect(api.command).toBeUndefined();
     if (stack === "django") {
-      // Django migrates in its start command until its restructure (phase 3).
-      expect(migrate).toBeUndefined();
-      expect(api.depends_on).toEqual({ postgres: { condition: "service_healthy" } });
-    } else {
-      expect(api.depends_on).toEqual({ migrate: { condition: "service_completed_successfully" } });
-      expect(migrate.depends_on).toEqual({ postgres: { condition: "service_healthy" } });
-      expect(api.command).toBeUndefined();
+      // Django's migrate service runs the API image with manage.py migrate.
+      expect(migrate.command).toEqual(["python", "manage.py", "migrate", "--noinput"]);
+      expect(migrate.build?.target).toBeUndefined();
+      expect(api.environment?.DATABASE_URL).toBe("postgresql://app:app@postgres:5432/app");
     }
     if (stack === "express") {
       // Express builds the migrate job from its image's migrate target and runs the production image.

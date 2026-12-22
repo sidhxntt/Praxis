@@ -11,7 +11,7 @@
   "layers": [
     {
       "id": "root",
-      "description": "Composition root: settings, URL configuration, ASGI/WSGI entry points and the Celery app. The only place modules are wired together.",
+      "description": "Composition root: settings, the root URLconf, the ASGI/WSGI entry points, the platform wiring (config/runtime.py), Gunicorn's and Celery's configuration. The only place modules are wired together.",
       "paths": [
         "config/**",
         "manage.py"
@@ -23,7 +23,7 @@
     },
     {
       "id": "config",
-      "description": "Typed access to settings and the environment, with production guards. Fails fast with the key name.",
+      "description": "The typed configuration: reads and validates the environment once (load_config), with production guards. Fails fast with the key name.",
       "paths": [
         "core/config.py"
       ],
@@ -32,7 +32,7 @@
     },
     {
       "id": "platform",
-      "description": "Adapters to the outside world (database helpers, cache, locks, idempotency, logging, telemetry) and the lifecycle registry. No business logic.",
+      "description": "Adapters to the outside world (database, locks, idempotency, logging, cache, queue, mailer, storage, telemetry) and the lifecycle registry. Each adapter has start() and stop(). No business logic.",
       "paths": [
         "core/platform/**"
       ],
@@ -43,7 +43,7 @@
     },
     {
       "id": "http",
-      "description": "Middleware, the DRF exception handler that writes the error envelope, and the health views. No business logic.",
+      "description": "Middleware (request ID, access log, security headers, rate limits, body limit, Idempotency-Key), the error envelope (errors.py), cursor pagination and the health probes. No business logic.",
       "paths": [
         "core/http/**"
       ],
@@ -55,11 +55,13 @@
     },
     {
       "id": "tooling",
-      "description": "The core Django app shell: apps.py and management commands.",
+      "description": "The core Django app shell: apps.py, its migrations (idempotency_keys) and management commands.",
       "paths": [
         "core/__init__.py",
         "core/apps.py",
-        "core/management/**"
+        "core/migrations/**",
+        "core/management/**",
+        "modules/__init__.py"
       ],
       "mayImport": [
         "*"
@@ -68,7 +70,7 @@
     },
     {
       "id": "modules",
-      "description": "Feature slices, each a Django app: views (transport), services, repositories, serializers, models, errors, tasks, migrations and tests.",
+      "description": "Feature slices, each a Django app: views (transport), services, repositories, serializers, models, errors, tasks, migrations and tests, with a public entry (__init__.py and api.py).",
       "paths": [
         "modules/*/**"
       ],
@@ -81,13 +83,12 @@
       "generators": [
         "resource",
         "endpoint",
-        "job",
-        "migration"
+        "job"
       ]
     },
     {
       "id": "tests",
-      "description": "Project-level tests (health, contract, integration).",
+      "description": "Project-level tests (health, contract, the http layer, integration against PostgreSQL).",
       "paths": [
         "tests/**"
       ],
@@ -123,7 +124,15 @@
         "repositories.py"
       ]
     ],
-    "dataAccess": null,
+    "dataAccess": {
+      "allowedIn": [
+        "repositories.py",
+        "models.py"
+      ],
+      "targets": [
+        "models.py"
+      ]
+    },
     "tests": [
       "tests/**/test_*.py",
       "test_*.py",
@@ -142,11 +151,19 @@
       "middleware",
       "settings"
     ],
+    "config/runtime.py": [
+      "imports",
+      "platform"
+    ],
     "config/asgi.py": [
       "imports",
-      "platform",
+      "config",
       "startup",
       "shutdown"
+    ],
+    "config/wsgi.py": [
+      "imports",
+      "config"
     ],
     "config/urls.py": [
       "imports",
@@ -154,7 +171,12 @@
     ],
     "pyproject.toml": [
       "dependencies",
-      "dev-dependencies"
+      "dev-dependencies",
+      "mypy-overrides"
+    ],
+    "config/celery.py": [
+      "imports",
+      "platform"
     ]
   },
   "envAccess": [
@@ -186,12 +208,16 @@
     "background-jobs"
   ],
   "commands": {
-    "dev": "cd backend && pdm run python manage.py runserver",
-    "test": "cd backend && pdm run pytest",
-    "lint": "cd backend && pdm run ruff check .",
-    "typecheck": "cd backend && pdm run mypy .",
-    "architecture": "cd backend && pdm run lint-imports",
-    "migrate": "cd backend && pdm run python manage.py migrate",
+    "dev": "cd backend && pdm run dev",
+    "test": "cd backend && pdm run test",
+    "test:integration": "cd backend && pdm run test-integration",
+    "format": "cd backend && pdm run format-check",
+    "lint": "cd backend && pdm run lint",
+    "typecheck": "cd backend && pdm run typecheck",
+    "architecture": "cd backend && pdm run architecture",
+    "contract": "cd backend && pdm run schema-check",
+    "migrate": "cd backend && pdm run migrate",
+    "worker": "cd backend && pdm run celery -A config worker --loglevel INFO",
     "verify": "npx praxiflow@2.0.0 verify"
   },
   "generators": [
@@ -220,6 +246,6 @@
       "import-linter": "2.18"
     },
     "config": "pyproject.toml",
-    "command": "cd backend && pdm run lint-imports"
+    "command": "cd backend && pdm run architecture"
   }
 }

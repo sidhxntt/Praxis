@@ -102,9 +102,11 @@ describe("object storage uses a pullable S3-compatible server", () => {
 
 describe("health and server runtime", () => {
   it("answers Django readiness with 503 when a dependency fails", async () => {
-    const views = await read(await generate("python-django", []), "core/views.py");
-    expect(views).toContain('Response({"status": "unavailable"}, status=503)');
-    expect(views).toMatch(/try:\n\s+check\(\)\n\s+except Exception:/);
+    const health = await read(await generate("python-django", []), "core/http/health.py");
+    expect(health).toContain('return 503, "unavailable"');
+    // A failed or timed-out check is "not ready", never a server error.
+    expect(health).toContain("error = future.exception()");
+    expect(health).toContain('log.warning("readiness check timed out"');
   });
 
   it("disables the gunicorn control socket the app user cannot create", async () => {
@@ -123,7 +125,8 @@ describe("health and server runtime", () => {
       "config/settings/production.py",
     );
     expect(production).not.toMatch(/(^|[^."(])os\.getenv/m);
-    expect(production).toContain('if len(SIMPLE_JWT["SIGNING_KEY"]) < 32:');
+    // Production guards live in the typed config (core/config.py), not in star-imported settings.
+    expect(production).not.toContain("SIMPLE_JWT");
   });
 });
 
@@ -244,13 +247,11 @@ describe("local Compose and proxy hardening", () => {
     },
   );
 
-  it("sends Django Kubernetes probes with an allowed Host header", async () => {
+  it("answers Django Kubernetes probes before the Host check, so they need no Host header", async () => {
     const destination = await generate("python-django", ["kubernetes"]);
     const deployment = await read(destination, "k8s/base/deployment.yaml");
     for (const probe of ["startup", "ready", "live"]) {
-      expect(deployment).toContain(
-        `httpGet: { path: /api/v1/health/${probe}, port: http, httpHeaders: [{ name: Host, value: api }] }`,
-      );
+      expect(deployment).toContain(`httpGet: { path: /api/v1/health/${probe}, port: http }`);
     }
     expect(await read(destination, "k8s/base/configmap.yaml")).toMatch(/ALLOWED_HOSTS: api,/);
   });
@@ -267,9 +268,9 @@ describe("local Compose and proxy hardening", () => {
       const destination = await generate(stack, []);
       const middleware = await read(
         destination,
-        stack === "go-gin" ? "internal/httpserver/middleware.go" : "core/middleware.py",
+        stack === "go-gin" ? "internal/httpserver/middleware.go" : "core/http/middleware.py",
       );
-      expect(middleware).toContain("[A-Za-z0-9._-]{1,128}");
+      expect(middleware).toContain(stack === "go-gin" ? "[A-Za-z0-9._-]{1,128}" : "[A-Za-z0-9._:-]{1,128}");
     },
   );
 });

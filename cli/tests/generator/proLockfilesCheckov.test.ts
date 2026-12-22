@@ -110,7 +110,7 @@ describe("Pro images install from a lockfile", () => {
     const install = ci.indexOf("run: pdm install --check --frozen-lockfile ||");
     expect(guard).toBeGreaterThan(ci.indexOf("setup-pdm"));
     expect(install).toBeGreaterThan(guard);
-    expect(install).toBeLessThan(ci.indexOf("pdm run ruff"));
+    expect(install).toBeLessThan(ci.indexOf("pdm run format-check"));
     expect(ci).toContain("pdm.lock does not match pyproject.toml. Run 'pdm lock' and commit the result.");
     expect(ci).not.toMatch(/run: pdm install\s*$/m);
   });
@@ -164,7 +164,7 @@ describe("Pro images install from a lockfile", () => {
   it("names the lockfile steps in AGENTS.md", async () => {
     const agents = await read(await generate("python-django"), "AGENTS.md");
     expect(agents).toContain("pdm.lock is committed");
-    expect(agents).toContain("Dependencies install exactly as pdm.lock pins them");
+    expect(agents).toContain("dependencies install exactly as pdm.lock pins them");
     expect(agents).toContain("`pdm lock`");
   });
 });
@@ -324,8 +324,9 @@ describe("doctor --fix brings a project from before the lockfile and Checkov fix
     await writeFile(recordPath, `${JSON.stringify({ ...record, praxisVersion: "1.4.5" }, null, 2)}\n`);
   }
 
+  // Django is server.django since phase 3: these repairs are text replacements in the 1.x pro.django
+  // files, so they are exercised on Gin's 1.x template; tests/lifecycle/doctor.test.ts covers Django's.
   it.each([
-    ["python-django", "pro.django", [] as ProCapability[]],
     ["go-gin", "pro.gin", ["background-jobs", "seed-data", "kubernetes"] as ProCapability[]],
   ] as const)("on %s, with fingerprints, ends where a fresh project starts", async (stack, module, requested) => {
     const config = proConfig(stack, [...requested]);

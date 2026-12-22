@@ -162,7 +162,10 @@ describe("F2: Django connects to PostgreSQL with pooling", () => {
   it("never combines persistent connections with the psycopg pool", async () => {
     const destination = await generate("python-django", [...recommendedProCapabilities]);
     const base = await readFile(path.join(destination, "config/settings/base.py"), "utf8");
-    expect(base).toContain('"pool"');
+    expect(base).toContain('DATABASES = {"default": database_settings(APP_CONFIG.database)}');
+    const database = await readFile(path.join(destination, "core/platform/database.py"), "utf8");
+    expect(database).toContain('"pool": {"min_size": 1, "max_size": config.pool_max');
+    expect(database).not.toMatch(/"CONN_MAX_AGE"\s*:\s*[1-9]/);
     expect(base).not.toMatch(/"CONN_MAX_AGE"\s*:\s*[1-9]/);
     for (const file of ["development.py", "production.py", "test.py"]) {
       expect(await readFile(path.join(destination, "config/settings", file), "utf8"))
@@ -180,13 +183,13 @@ describe("F2: Django connects to PostgreSQL with pooling", () => {
     expect(ci).toContain("DJANGO_SETTINGS_MODULE: config.settings.test");
     const makemigrations = ci.indexOf("makemigrations --check");
     expect(makemigrations).toBeGreaterThan(0);
-    expect(ci.indexOf("manage.py migrate --noinput")).toBeGreaterThan(makemigrations);
+    expect(ci.indexOf("run: pdm run migrate")).toBeGreaterThan(makemigrations);
   });
 
-  it("refuses a production start without a database password", async () => {
+  it("refuses a production start without a database URL", async () => {
     const destination = await generate("python-django");
-    const production = await readFile(path.join(destination, "config/settings/production.py"), "utf8");
-    expect(production).toContain("DATABASE_PASSWORD must be configured");
+    const config = await readFile(path.join(destination, "core/config.py"), "utf8");
+    expect(config).toContain('raise ConfigError("DATABASE_URL", "is required in production")');
   });
 });
 
@@ -235,7 +238,9 @@ describe("Pro smaller points: local runs, secrets and module path", () => {
 
   it("lets Django run outside Compose against the published database", async () => {
     const destination = await generate("python-django");
-    expect(await readFile(path.join(destination, ".env.example"), "utf8")).toContain("DATABASE_HOST=localhost\n");
+    // Without DATABASE_URL, development connects to the Compose PostgreSQL on localhost:5432.
+    expect(await readFile(path.join(destination, ".env.example"), "utf8")).toContain("DATABASE_URL=\n");
+    expect(await readFile(path.join(destination, "core/config.py"), "utf8")).toContain('LOCAL_DATABASE_URL = "postgresql://app:app@localhost:5432/app"');
     const compose = await readFile(path.join(destination, "docker-compose.yml"), "utf8");
     expect(compose).toContain('"127.0.0.1:${POSTGRES_PORT:-5432}:5432"');
     expect(proNextSteps(proConfig("python-django", []))).toEqual([
@@ -245,7 +250,7 @@ describe("Pro smaller points: local runs, secrets and module path", () => {
       "pdm run python manage.py runserver",
     ]);
     const readme = await readFile(path.join(destination, "README.md"), "utf8");
-    expect(readme).toContain("pdm run python manage.py runserver");
+    expect(readme).toContain("pdm run dev");
   });
 
   it("derives the Go module path from the project name and documents the rename", async () => {

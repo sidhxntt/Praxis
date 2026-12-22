@@ -230,6 +230,7 @@ export const MODULE_FAMILY_PAGES: ReadonlyArray<readonly [prefix: string, page: 
   ["ui.", "docs/ui-templates.md"],
   ["backend.", "docs/express-architecture.md"],
   ["server.express", "docs/express-architecture.md"],
+  ["server.django", "docs/django-architecture.md"],
   ["foundation.core", "docs/express-architecture.md"],
   ["base.", "docs/fullstack-architecture.md"],
   ["database.", "docs/express-architecture.md"],

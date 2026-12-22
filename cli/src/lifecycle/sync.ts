@@ -6,6 +6,8 @@ import {
   ArchitectureInputError,
   ArchitectureRecord,
   enforcementFiles,
+  mergeTomlSection,
+  readTomlSection,
   parseArchitectureRecord,
   renderAgentsMd,
   renderArchitectureMd,
@@ -144,8 +146,8 @@ export function renderAgentFiles(record: ArchitectureRecord, projectName: string
   const notes = renderFolderNotes(record);
   for (const file of Object.keys(notes).sort()) files.push({ path: file, kind: "folder-note", contents: notes[file] });
   for (const file of enforcementFiles(record)) {
-    // Django's import-linter contracts live in a section of pyproject.toml: a
-    // later slice merges them; sync leaves pyproject.toml as it is.
+    // Django's import-linter contracts live in a section of pyproject.toml;
+    // planSync merges that section into the file the project has.
     if (file.kind === "file") files.push({ path: file.path, kind: "enforcement", contents: file.contents });
   }
   return files;
@@ -233,6 +235,37 @@ export async function planSync(project: LoadedProject, options: { force?: boolea
     }
     entry.action = ours ? "update" : "create";
     writes.set(file.path, { contents: wanted, executable: ours?.executable ?? false });
+  }
+
+  // Django: the [tool.importlinter] section of pyproject.toml. Only the section is compared,
+  // since dependencies and tool settings in the rest of the file are the project's own.
+  const previousSections = new Map(enforcementFiles(record).filter((item) => item.kind === "toml-section").map((item) => [item.path, item.contents]));
+  for (const file of enforcementFiles(next)) {
+    if (file.kind !== "toml-section") continue;
+    insideProject(project.root, file.path, `${file.path} (from ${ARCHITECTURE_RECORD_FILE})`);
+    const ours = await readProjectFile(project.root, file.path);
+    if (!ours) continue;
+    const text = ours.contents.toString("utf8");
+    const current = readTomlSection(text, file.section!);
+    const entry: SyncFile = { path: file.path, kind: "enforcement", action: "unchanged", forced: false, reason: "" };
+    files.push(entry);
+    if (current === file.contents) {
+      entry.reason = `Its [${file.section}] section is already what ${ARCHITECTURE_RECORD_FILE} gives.`;
+      continue;
+    }
+    if (current !== undefined && current !== previousSections.get(file.path)) {
+      if (!force) {
+        entry.action = "skip";
+        entry.reason = `Its [${file.section}] section was edited since Praxis wrote it, so sync leaves it; --force writes it from ${ARCHITECTURE_RECORD_FILE}.`;
+        continue;
+      }
+      entry.forced = true;
+    }
+    entry.action = "update";
+    entry.reason = entry.forced
+      ? `Its [${file.section}] section was edited since Praxis wrote it; --force writes it from ${ARCHITECTURE_RECORD_FILE}.`
+      : `Its [${file.section}] section is as Praxis wrote it and ${ARCHITECTURE_RECORD_FILE} now gives something else.`;
+    writes.set(file.path, { contents: Buffer.from(mergeTomlSection(text, file.section!, file.contents)), executable: ours.executable });
   }
 
   if (discovered.ignored.length) {

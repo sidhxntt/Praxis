@@ -192,12 +192,12 @@ describe("the jobs capabilities on Express", () => {
 });
 
 describe("the jobs capability manifests", () => {
-  it("select every Express entry by stack and keep every Django and Gin entry on its Pro stack", () => {
+  it("select every entry by stack: Express and Django by stack, Gin by its Pro stack", () => {
     for (const capability of JOBS) {
       const manifest = JSON.parse(readFileSync(path.join(templatesRoot, `pro.capability.${capability}`, "manifest.json"), "utf8")) as TemplateManifest;
       const entries = [...(manifest.overlays ?? []), ...(manifest.packages ?? []), ...(manifest.env ?? []), ...(manifest.patches ?? [])];
       for (const entry of entries) {
-        const selected = entry.stack === "express" || entry.proStack === "python-django" || entry.proStack === "go-gin";
+        const selected = entry.stack === "express" || entry.stack === "django" || entry.proStack === "go-gin";
         expect(selected, `${capability}: ${JSON.stringify(entry).slice(0, 120)}`).toBe(true);
       }
       for (const dependency of (manifest.packages ?? []).flatMap((entry) => Object.values(entry.dependencies ?? {}))) expect(dependency).toMatch(EXACT);

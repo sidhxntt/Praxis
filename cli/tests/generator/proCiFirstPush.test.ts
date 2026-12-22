@@ -101,7 +101,7 @@ describe("generated Pro CI passes on its first push", () => {
   it("removes pip from the Django runtime image and keeps it in the builder", async () => {
     const project = await generateProject(proConfig("python-django", all), { cwd: await tempRoot() });
     const dockerfile = await read(project, "Dockerfile");
-    const [builder, runtime] = dockerfile.split(/^FROM python:3\.13-slim AS runtime$/m);
+    const [builder, runtime] = dockerfile.split(/^FROM python:3\.13\.\d+-slim-trixie AS runtime$/m);
     expect(runtime).toBeDefined();
     expect(builder).toContain("pip install --no-cache-dir pdm==");
     const lines = runtime.split("\n").filter((line) => line && !line.startsWith("#"));
@@ -193,12 +193,14 @@ describe("doctor --fix brings a project from before the first-push CI fixes up t
     }
   }
 
-  it.each<ProStack>(["go-gin", "python-django"])("on %s with every capability, with fingerprints, ends where a fresh project starts", async (stack) => {
+  // Django is server.django since phase 3: these repairs are text replacements in the 1.x pro.django
+  // files, so they are exercised on Gin's 1.x template; tests/lifecycle/doctor.test.ts covers Django's.
+  it.each<ProStack>(["go-gin"])("on %s with every capability, with fingerprints, ends where a fresh project starts", async (stack) => {
     const config = proConfig(stack, all);
     const expected = await generateProject(config, { cwd: await tempRoot(), praxisVersion: "9.9.9" });
     const project = await generateProject(config, { cwd: await tempRoot(), praxisVersion: "9.9.9" });
     const undone = await makeOld(project, stack);
-    expect(undone.length, stack).toBe(stack === "go-gin" ? 7 : 2);
+    expect(undone.length, stack).toBe(7);
     await writeFingerprints(project, "1.4.5");
 
     const report = await runDoctor({ cwd: project, praxisVersion: "9.9.9" });
@@ -225,7 +227,7 @@ describe("doctor --fix brings a project from before the first-push CI fixes up t
   });
 
   it("patches the files a capability writes whole from their hash when the project has no fingerprints", async () => {
-    for (const stack of ["go-gin", "python-django"] as const) {
+    for (const stack of ["go-gin"] as const) {
       const config = proConfig(stack, ["realtime", "search"]);
       const expected = await generateProject(config, { cwd: await tempRoot(), praxisVersion: "9.9.9" });
       const project = await generateProject(config, { cwd: await tempRoot(), praxisVersion: "9.9.9" });
