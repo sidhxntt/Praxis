@@ -18,7 +18,8 @@
       "source": "files/express",
       "stack": "express",
       "capability": "background-jobs"
-    }
+    },
+    {"scope": "root", "source": "files/supabase", "platform": "supabase", "capability": "background-jobs"}
   ],
   "patches": [
     {
@@ -188,7 +189,8 @@
       "replace": "- The worker (and the scheduler) run as processes of their own (`npm run worker`, `npm run scheduler`), each its own composition root: on SIGTERM they stop taking work, wait for the running jobs (`JOBS_SHUTDOWN_TIMEOUT_MS`), then close their adapters. The API only enqueues (`deps.queue`).\n",
       "stack": "express",
       "capability": "background-jobs"
-    }
+    },
+    {"scope": "root", "file": "supabase/config.toml", "find": "# @praxis:functions", "replace": "[functions.jobs_worker]\n# Operator-only: runs queued jobs (public.claim_jobs). The bearer must be the service-role\n# key (verifyServiceRoleBearer); call it from pg_cron, a database webhook or an operator.\nverify_jwt = false\nentrypoint = \"./functions/jobs_worker/index.ts\"\nimport_map = \"./functions/jobs_worker/deno.json\"\n\n# @praxis:functions", "platform": "supabase", "capability": "background-jobs"}
   ],
   "packages": [
     {

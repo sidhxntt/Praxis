@@ -12,7 +12,8 @@
       "source": "files/express",
       "stack": "express",
       "capability": "search"
-    }
+    },
+    {"scope": "root", "source": "files/supabase", "platform": "supabase", "capability": "search"}
   ],
   "patches": [
     {

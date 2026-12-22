@@ -78,14 +78,33 @@ function sampleValue(column: SqlColumn, which: 0 | 1 | 2 = 0): string {
   return values[field.type]?.[which] ?? "null";
 }
 
-export function renderResourceMigration(names: ResourceNames, columns: SqlColumn[], migration: string): string {
+/** Who the signed-in user is in SQL: Supabase Auth's uuid, or Clerk's user id (the sub claim, text). */
+export type AuthIdentity = "platform" | "clerk";
+
+const CALLER: Readonly<Record<AuthIdentity, string>> = {
+  platform: "(select auth.uid())",
+  clerk: "(select auth.jwt() ->> 'sub')",
+};
+
+export interface ResourceSqlOptions {
+  identity?: AuthIdentity;
+  /** compliance-audit: audit the new table. */
+  audit?: boolean;
+}
+
+export function renderResourceMigration(names: ResourceNames, columns: SqlColumn[], migration: string, options: ResourceSqlOptions = {}): string {
   const table = names.feature;
   const qualified = `public.${table}`;
+  const identity = options.identity ?? "platform";
+  const caller = CALLER[identity];
+  const owner = identity === "clerk"
+    ? "  owner_id text not null default (auth.jwt() ->> 'sub') constraint " + `${table}_owner_id_length check (char_length(owner_id) between 1 and 255)`
+    : "  owner_id uuid not null default auth.uid() references auth.users (id) on delete cascade";
   const lines = [
     renderHeader({
       name: migration,
       what: [
-        `creates ${qualified}, the ${names.labelPlural} resource: an owner (auth.users), its fields and timestamps,`,
+        `creates ${qualified}, the ${names.labelPlural} resource: an owner (${identity === "clerk" ? "the Clerk user id" : "auth.users"}), its fields and timestamps,`,
         "row level security with owner-only policies, grants for authenticated only, and the updated_at trigger.",
       ],
       why: [`written by praxiflow add resource ${table}; every row belongs to the signed-in user who created it.`],
@@ -111,7 +130,7 @@ export function renderResourceMigration(names: ResourceNames, columns: SqlColumn
     `create table ${qualified} (`,
     [
       "  id uuid primary key default gen_random_uuid()",
-      "  owner_id uuid not null default auth.uid() references auth.users (id) on delete cascade",
+      owner,
       ...columns.map((column) => `  ${columnLine(column, table)}`),
       "  created_at timestamptz not null default now()",
       "  updated_at timestamptz not null default now()",
@@ -134,30 +153,33 @@ export function renderResourceMigration(names: ResourceNames, columns: SqlColumn
     `revoke all on table ${qualified} from public, anon, authenticated;`,
     `grant select, insert, update, delete on table ${qualified} to authenticated;`,
     "",
-    "-- (select auth.uid()) is evaluated once per query, not once per row.",
+    `-- ${caller} is evaluated once per query, not once per row.`,
     `create policy "${table}: owners read their rows"`,
     `  on ${qualified} for select to authenticated`,
-    "  using ((select auth.uid()) = owner_id);",
+    `  using (${caller} = owner_id);`,
     "",
     `create policy "${table}: owners create their rows"`,
     `  on ${qualified} for insert to authenticated`,
-    "  with check ((select auth.uid()) = owner_id);",
+    `  with check (${caller} = owner_id);`,
     "",
     `create policy "${table}: owners update their rows"`,
     `  on ${qualified} for update to authenticated`,
-    "  using ((select auth.uid()) = owner_id)",
-    "  with check ((select auth.uid()) = owner_id);",
+    `  using (${caller} = owner_id)`,
+    `  with check (${caller} = owner_id);`,
     "",
     `create policy "${table}: owners delete their rows"`,
     `  on ${qualified} for delete to authenticated`,
-    "  using ((select auth.uid()) = owner_id);",
+    `  using (${caller} = owner_id);`,
     "",
+    ...(options.audit ? ["-- compliance-audit: every insert, update and delete writes an audit row.", `select private.enable_audit('${qualified}');`, ""] : []),
   ];
   return lines.join("\n");
 }
 
 const OWNER = "11111111-1111-4111-8111-111111111111";
 const STRANGER = "22222222-2222-4222-8222-222222222222";
+/** The same two users as Clerk ids (sub claims), for a Clerk project's suites. */
+const CLERK_IDS: Readonly<Record<string, string>> = { [OWNER]: "user_praxis_owner", [STRANGER]: "user_praxis_stranger" };
 
 /** The test users every generated suite creates (inside its transaction). */
 function fixtureUsers(): string[] {
@@ -169,10 +191,10 @@ function fixtureUsers(): string[] {
   ];
 }
 
-function asUser(id: string): string[] {
+function asUser(id: string, identity: AuthIdentity = "platform"): string[] {
   return [
     "set local role authenticated;",
-    `set local request.jwt.claims to '{"sub":"${id}","role":"authenticated"}';`,
+    `set local request.jwt.claims to '{"sub":"${identity === "clerk" ? CLERK_IDS[id] : id}","role":"authenticated"}';`,
   ];
 }
 
@@ -231,8 +253,9 @@ const FIXTURE_FUNCTION = [
 ];
 
 /** The pgTAP suite of a resource: RLS on, grants, and owner / stranger / anon behaviour. */
-export function renderResourceTest(names: ResourceNames, columns: SqlColumn[], file: string): string {
+export function renderResourceTest(names: ResourceNames, columns: SqlColumn[], file: string, identity: AuthIdentity = "platform"): string {
   const table = names.feature;
+  const ownerValue = identity === "clerk" ? CLERK_IDS[OWNER] : OWNER;
   const qualified = `public.${table}`;
   const parents = columns.filter((column) => column.references && column.references !== "auth.users");
   const insertColumns = columns.map((column) => column.field.column);
@@ -240,7 +263,7 @@ export function renderResourceTest(names: ResourceNames, columns: SqlColumn[], f
   const insert = insertColumns.length
     ? `insert into ${qualified} (${insertColumns.join(", ")}) values (${insertValues.join(", ")})`
     : `insert into ${qualified} default values`;
-  const strangerInsert = `insert into ${qualified} (${["owner_id", ...insertColumns].join(", ")}) values (${[`'${OWNER}'`, ...insertValues].join(", ")})`;
+  const strangerInsert = `insert into ${qualified} (${["owner_id", ...insertColumns].join(", ")}) values (${[`'${ownerValue}'`, ...insertValues].join(", ")})`;
   // The column the update tests change: the first plain field, else created_at.
   const changeable = columns.find((column) => !column.references && column.field.type !== "uuid");
   const column = changeable?.field.column ?? "created_at";
@@ -263,7 +286,7 @@ export function renderResourceTest(names: ResourceNames, columns: SqlColumn[], f
     "",
     `select plan(${tests.length + 13});`,
     "",
-    ...fixtureUsers(),
+    ...(identity === "clerk" ? ["-- Clerk users are not in auth.users: the suite signs in with their ids as the sub claim."] : fixtureUsers()),
     "",
   ];
   if (parents.length) {
@@ -277,14 +300,14 @@ export function renderResourceTest(names: ResourceNames, columns: SqlColumn[], f
     ...tests,
     "",
     "-- The owner",
-    ...asUser(OWNER),
+    ...asUser(OWNER, identity),
     `select lives_ok($$ ${insert} $$, 'the owner creates a row (owner_id defaults to the caller)');`,
     `select is(${count}, 1, 'the owner reads their row');`,
     `select lives_ok($$ update ${qualified} set ${column} = ${value(1)} $$, 'the owner updates their row');`,
     `select is(${holds(1)}, true, 'the owner''s change is stored');`,
     "",
     "-- A stranger: row level security hides the owner's rows, so updates and deletes change nothing.",
-    ...asUser(STRANGER),
+    ...asUser(STRANGER, identity),
     `select is(${count}, 0, 'a stranger reads none of the owner''s rows');`,
     `select lives_ok($$ update ${qualified} set ${column} = ${value(2)} $$, 'a stranger''s update runs');`,
     `select lives_ok($$ delete from ${qualified} $$, 'a stranger''s delete runs');`,
@@ -297,7 +320,7 @@ export function renderResourceTest(names: ResourceNames, columns: SqlColumn[], f
     "",
     "-- The owner again",
     "reset role;",
-    ...asUser(OWNER),
+    ...asUser(OWNER, identity),
     `select is(${holds(1)}, true, 'the stranger''s update changed nothing');`,
     `select is(${count}, 1, 'the stranger''s delete removed nothing');`,
     `select lives_ok($$ delete from ${qualified} $$, 'the owner deletes their row');`,
@@ -313,12 +336,12 @@ export function renderResourceTest(names: ResourceNames, columns: SqlColumn[], f
 
 export type RpcRole = "authenticated" | "service_role";
 
-export function renderRpcMigration(name: string, role: RpcRole, migration: string): string {
+export function renderRpcMigration(name: string, role: RpcRole, migration: string, identity: AuthIdentity = "platform"): string {
   const signature = `public.${name}()`;
   const body = role === "authenticated"
     ? [
       "declare",
-      "  v_caller uuid := (select auth.uid());",
+      identity === "clerk" ? "  v_caller text := (select auth.jwt() ->> 'sub');" : "  v_caller uuid := (select auth.uid());",
       "begin",
       "  -- A capability, not a permission fix: check the caller first, then do one privileged step.",
       "  if v_caller is null then",
@@ -361,7 +384,7 @@ export function renderRpcMigration(name: string, role: RpcRole, migration: strin
   ].join("\n");
 }
 
-export function renderRpcTest(name: string, role: RpcRole, file: string): string {
+export function renderRpcTest(name: string, role: RpcRole, file: string, identity: AuthIdentity = "platform"): string {
   const signature = `public.${name}()`;
   const tests = [
     `select ok((select prosecdef from pg_catalog.pg_proc where oid = '${signature}'::regprocedure), '${name} is security definer');`,
@@ -376,11 +399,10 @@ export function renderRpcTest(name: string, role: RpcRole, file: string): string
   ];
   const calls = role === "authenticated"
     ? [
-      ...fixtureUsers(),
-      "",
+      ...(identity === "clerk" ? [] : [...fixtureUsers(), ""]),
       "set local role authenticated;",
       `select throws_ok($$ select ${signature} $$, '42501', null, 'without a signed-in caller it refuses');`,
-      `set local request.jwt.claims to '{"sub":"${OWNER}","role":"authenticated"}';`,
+      `set local request.jwt.claims to '{"sub":"${identity === "clerk" ? CLERK_IDS[OWNER] : OWNER}","role":"authenticated"}';`,
       `select is(${signature} ->> 'ok', 'true', 'a signed-in caller gets the result');`,
       "reset role;",
     ]

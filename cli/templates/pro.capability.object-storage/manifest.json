@@ -12,7 +12,8 @@
       "source": "files/express",
       "stack": "express",
       "capability": "object-storage"
-    }
+    },
+    {"scope": "root", "source": "files/supabase", "platform": "supabase", "capability": "object-storage"}
   ],
   "patches": [
     {

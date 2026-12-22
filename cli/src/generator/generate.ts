@@ -7,6 +7,7 @@ import { praxisVersion, toConfigRecord } from "../config/record";
 import { writeAgentDocs } from "../agentDocs";
 import { writeCheckovConfig } from "./checkov";
 import { composesFoundation, writeFoundation } from "./foundation";
+import { writeSupabaseTypes } from "./supabaseTypes";
 import { writeFingerprints } from "../lifecycle/fingerprints";
 import { LegacyPraxisConfig, PackageManager, PraxisConfig, validateConfig } from "../config/schema";
 import { DEFAULT_PACKAGE_MANAGER_VERSIONS, usableToolVersion } from "../composer/packageManagers";
@@ -241,6 +242,8 @@ export async function finishStaging(
   },
 ): Promise<void> {
   await writeCheckovConfig(staging, config);
+  // Supabase: types/database.ts as supabase gen types writes it for the capabilities' migrations.
+  await writeSupabaseTypes(staging, config, options.templatesRoot);
   // foundation.core: the architecture record and the agent files, folder notes,
   // decision record and enforcement config written from it. Projects without it
   // (Django, Gin, frontend-only in this build) get the 1.x agent files.

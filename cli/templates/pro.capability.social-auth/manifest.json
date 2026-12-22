@@ -188,7 +188,9 @@
       "replace": "\n    SocialProvider:\n      name: provider\n      in: path\n      required: true\n      schema:\n        type: string\n        enum: [github, google]\n  headers:\n    RequestId:\n",
       "stack": "express",
       "capability": "social-auth"
-    }
+    },
+    {"scope": "root", "file": "supabase/config.toml", "find": "[auth.email]\n", "replace": "[auth.external.github]\n# social-auth: sign in with GitHub. Create an OAuth app with the callback\n# <API URL>/auth/v1/callback (http://127.0.0.1:54321/auth/v1/callback locally) and set\n# both variables in supabase/.env locally and in the dashboard (hosted); see\n# docs/operations/manual-setup.md.\nenabled = true\nclient_id = \"env(SUPABASE_AUTH_EXTERNAL_GITHUB_CLIENT_ID)\"\nsecret = \"env(SUPABASE_AUTH_EXTERNAL_GITHUB_SECRET)\"\nredirect_uri = \"\"\n\n[auth.external.google]\n# social-auth: sign in with Google, the same way (an OAuth client of type Web application).\nenabled = true\nclient_id = \"env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)\"\nsecret = \"env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)\"\nredirect_uri = \"\"\nskip_nonce_check = false\n\n[auth.email]\n", "platform": "supabase", "capability": "social-auth"},
+    {"scope": "root", "file": "docs/operations/manual-setup.md", "find": "## 6. Before the first deploy\n", "replace": "## Social sign-in (GitHub, Google)\n\n- [ ] Create a GitHub OAuth app and a Google OAuth client with the callback `https://<project-ref>.supabase.co/auth/v1/callback`.\n- [ ] **Authentication -> Providers:** enable GitHub and Google with their client ids and secrets.\n- [ ] Locally, put `SUPABASE_AUTH_EXTERNAL_GITHUB_CLIENT_ID`, `SUPABASE_AUTH_EXTERNAL_GITHUB_SECRET`, `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` in `supabase/.env` (gitignored); `supabase start` reads them into `config.toml`.\n- [ ] Add the frontend's URLs to **Authentication -> URL Configuration** (the redirect allow-list).\n\n## 6. Before the first deploy\n", "platform": "supabase", "capability": "social-auth"}
   ],
   "env": [
     {

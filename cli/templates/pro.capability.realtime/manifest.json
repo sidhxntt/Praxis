@@ -8,7 +8,8 @@
       "source": "files/express",
       "stack": "express",
       "capability": "realtime"
-    }
+    },
+    {"scope": "root", "source": "files/supabase", "platform": "supabase", "capability": "realtime"}
   ],
   "patches": [
     {

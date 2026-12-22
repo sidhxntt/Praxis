@@ -12,8 +12,25 @@
       "title": "the load-test tool service runs a short smoke and exits 0 (k6 fails on a broken threshold, Locust on a failed request)",
       "kind": "compose-run",
       "service": "load-test",
-      "environment": { "DURATION": "15s", "REQUEST_RATE": "5" },
-      "expect": { "exitCode": 0 }
+      "environment": {
+        "DURATION": "15s",
+        "REQUEST_RATE": "5"
+      },
+      "expect": {
+        "exitCode": 0
+      }
+    },
+    {
+      "id": "supabase-k6-passes",
+      "title": "the k6 test passes its thresholds against the running health function",
+      "kind": "command",
+      "command": "load-test",
+      "expect": {
+        "exitCode": 0
+      },
+      "stacks": [
+        "supabase"
+      ]
     }
   ]
 }

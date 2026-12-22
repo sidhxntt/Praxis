@@ -427,7 +427,8 @@
                       "seed-data",
                       "sentry",
                       "synthetic-monitoring",
-                      "load-testing"
+                      "load-testing",
+                      "compliance-audit"
                     ]
                   },
                   "uniqueItems": true
@@ -564,7 +565,6 @@
                               "prometheus",
                               "opentelemetry",
                               "elk",
-                              "compliance-audit",
                               "nginx",
                               "kubernetes",
                               "terraform",

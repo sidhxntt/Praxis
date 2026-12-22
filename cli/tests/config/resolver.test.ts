@@ -182,6 +182,15 @@ describe("resolveModules (the template folders composed today)", () => {
     expect(resolveModules(observed)).toEqual(expect.arrayContaining([
       "pro.capability.sentry", "pro.capability.prometheus", "pro.capability.opentelemetry", "pro.capability.elk", "pro.capability.compliance-audit",
     ]));
+    const convex = parseConfigV4({
+      schemaVersion: 4,
+      name: "notes",
+      shape: "backend",
+      backend: { architecture: "serverless", platform: "convex", auth: { provider: "platform" }, capabilities: { requested: ["sentry"] } },
+      packageManager: "npm",
+    });
+    expect(() => resolveModules(convex)).toThrow("capability.sentry (on convex) is not available yet in this build");
+    // On Supabase the capabilities that apply compose from their pro.capability folders.
     const supabase = parseConfigV4({
       schemaVersion: 4,
       name: "notes",
@@ -189,9 +198,9 @@ describe("resolveModules (the template folders composed today)", () => {
       backend: { architecture: "serverless", platform: "supabase", auth: { provider: "platform" }, capabilities: { requested: ["sentry"] } },
       packageManager: "npm",
     });
-    expect(() => resolveModules(supabase)).toThrow("capability.sentry (on supabase) is not available yet in this build");
+    expect(resolveModules(supabase)).toEqual(expect.arrayContaining(["serverless.supabase", "pro.capability.sentry"]));
     try {
-      resolveModules(supabase);
+      resolveModules(convex);
     } catch (error) {
       expect((error as NotAvailableYetError).exitCode).toBe(2);
     }

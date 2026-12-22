@@ -40,7 +40,7 @@ One behavioural spec per capability (spec section 7.2), as a JSON file in `specs
 
 Every probe has `id` (kebab-case), `title` and `kind`. Optional on every kind:
 
-- `stacks`: only these stacks run it (a behaviour only one stack's 1.x API exposes, or a stack-specific way to reach it).
+- `stacks`: only these stacks run it (a behaviour only one stack's 1.x API exposes, or a stack-specific way to reach it). A probe without `stacks` runs on every server stack (express, django, gin); Supabase runs only the probes that name `supabase`, because it reaches each capability through its own services.
 - `pending`: `{ "<stack>": "reason" }`. The behaviour is not built on that stack yet; the probe is reported as pending there, never as a failure. The slice that builds it deletes the entry.
 - `clouds`: only for projects whose Terraform targets one of these clouds.
 - `retry`: `{ "attempts": n, "delayMs": ms }`, for eventually consistent results.
@@ -106,6 +106,10 @@ node scripts/runtime/capabilities/runner.mjs --status               # per capabi
 ```
 
 The harness prints a table of every spec it ran (capability, stack, target, result, passed, failed and pending probes) and writes it under `capabilities` in `--json`. Set `PRAXIS_RUNTIME_LABEL=<name>` to prefix the containers and Compose projects it creates.
+
+## Supabase
+
+Supabase probes (`stacks: ["supabase"]`, ids starting `supabase-`) run against `praxiflow verify`'s local stack, so verify runs all of them: `http` against the API gateway (target `api`, or `mailpit` for the stack's Mailpit), with `{service.supabase.anonKey}` and `{service.supabase.serviceRoleKey}`; `sql` in the stack's database (several statements print the last result); `file`; `command` (`seed`, `synthetic`, `load-test`, in `src/verify/supabaseProbes.ts`); and the `realtime-insert` program (a Realtime subscription that must receive an insert). A signed-in user is created with the Auth admin API and signs in with a password. `node scripts/runtime/supabase.mjs --target supabase-capabilities` generates a project with every capability that applies and runs its verify.
 
 ## Adding or changing a spec
 

@@ -2,16 +2,25 @@
   "capability": "email-tasks",
   "title": "A queued email is sent by the worker and arrives at the SMTP server",
   "context": "host",
-  "services": ["redis", "smtp"],
-  "processes": ["worker"],
+  "services": [
+    "redis",
+    "smtp"
+  ],
+  "processes": [
+    "worker"
+  ],
   "env": {
     "SMTP_HOST": "{service.smtp.host}",
     "SMTP_PORT": "{service.smtp.port}"
   },
   "order": 62,
   "values": {
-    "subject": { "default": "Praxis runtime probe {nonce}" },
-    "recipient": { "default": "probe-{nonce}@example.com" }
+    "subject": {
+      "default": "Praxis runtime probe {nonce}"
+    },
+    "recipient": {
+      "default": "probe-{nonce}@example.com"
+    }
   },
   "probes": [
     {
@@ -19,7 +28,10 @@
       "title": "an email is queued for the worker, and the worker sends it",
       "kind": "program",
       "program": "email-tasks",
-      "env": { "PRAXIS_PROBE_SUBJECT": "{v.subject}", "PRAXIS_PROBE_RECIPIENT": "{v.recipient}" }
+      "env": {
+        "PRAXIS_PROBE_SUBJECT": "{v.subject}",
+        "PRAXIS_PROBE_RECIPIENT": "{v.recipient}"
+      }
     },
     {
       "id": "arrives",
@@ -27,8 +39,104 @@
       "kind": "http",
       "target": "service:smtp.http",
       "path": "/api/v1/search?query=subject%3A%22Praxis%20runtime%20probe%20{nonce}%22",
-      "retry": { "attempts": 60, "delayMs": 1000 },
-      "expect": { "status": 200, "json": { "messages": { "$some": { "Subject": "{v.subject}", "To": { "$some": { "Address": "{v.recipient}" } } } } } }
+      "retry": {
+        "attempts": 60,
+        "delayMs": 1000
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "messages": {
+            "$some": {
+              "Subject": "{v.subject}",
+              "To": {
+                "$some": {
+                  "Address": "{v.recipient}"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "supabase-enqueue-email",
+      "title": "an email job is queued",
+      "kind": "http",
+      "method": "POST",
+      "path": "/rest/v1/rpc/enqueue_job",
+      "headers": {
+        "apikey": "{service.supabase.serviceRoleKey}",
+        "authorization": "Bearer {service.supabase.serviceRoleKey}"
+      },
+      "json": {
+        "p_name": "send_email",
+        "p_payload": {
+          "to": "probe-{nonce}@example.com",
+          "subject": "Praxis probe {nonce}",
+          "text": "Hello from the probe",
+          "idempotencyKey": "{nonce}"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-worker-sends",
+      "title": "the worker sends it",
+      "kind": "http",
+      "method": "POST",
+      "path": "/functions/v1/jobs_worker",
+      "headers": {
+        "apikey": "{service.supabase.serviceRoleKey}",
+        "authorization": "Bearer {service.supabase.serviceRoleKey}"
+      },
+      "json": {
+        "dryRun": false,
+        "limit": 100
+      },
+      "retry": {
+        "attempts": 5,
+        "delayMs": 1000
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "processed": {
+            "$gte": 1
+          },
+          "failed": 0
+        }
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-delivered",
+      "title": "Mailpit received it",
+      "kind": "http",
+      "target": "mailpit",
+      "path": "/api/v1/search?query=to:probe-{nonce}@example.com",
+      "retry": {
+        "attempts": 10,
+        "delayMs": 1000
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "messages_count": {
+            "$gte": 1
+          }
+        }
+      },
+      "stacks": [
+        "supabase"
+      ]
     }
   ]
 }

@@ -65,7 +65,10 @@ export const httpGet: HttpGet = async (url, timeoutMs) => {
 export const httpRequest: HttpRequest = async (url, options) => {
   try {
     const headers: Record<string, string> = { ...options.headers };
-    if (options.json !== undefined) headers["content-type"] = "application/json";
+    // A probe may send a JSON body with another declared type (to check that it is refused).
+    if (options.json !== undefined && !Object.keys(headers).some((name) => name.toLowerCase() === "content-type")) {
+      headers["content-type"] = "application/json";
+    }
     const response = await fetch(url, {
       method: options.method,
       headers,

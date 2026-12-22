@@ -18,7 +18,8 @@
       "source": "files/express",
       "stack": "express",
       "capability": "email-tasks"
-    }
+    },
+    {"scope": "root", "source": "files/supabase", "platform": "supabase", "capability": "email-tasks"}
   ],
   "patches": [
     {
@@ -168,7 +169,14 @@
       "stack": "express",
       "capability": "email-tasks",
       "projectType": "fullstack"
-    }
+    },
+    {"scope": "root", "file": "supabase/functions/jobs_worker/jobs.ts", "find": "  // @praxis:jobs", "replace": "  /** Sends one email: payload { to, subject, text } (patterns 1.4: gated, logged when off). */\n  send_email: async (payload, context) => {\n    const message = checkMessage(payload);\n    const outcome = await context.sendEmail({\n      ...message,\n      idempotencyKey: String(payload.idempotencyKey ?? message.subject),\n    });\n    context.logger.info(\"email_job\", { outcome });\n  },\n  // @praxis:jobs", "platform": "supabase", "capability": "email-tasks"},
+    {"scope": "root", "file": "supabase/functions/jobs_worker/jobs.ts", "find": "import type { Logger } from \"../_shared/observability.ts\";\n", "replace": "import { checkMessage, type EmailSender } from \"../_shared/email.ts\";\nimport type { Logger } from \"../_shared/observability.ts\";\n", "platform": "supabase", "capability": "email-tasks"},
+    {"scope": "root", "file": "supabase/functions/jobs_worker/jobs.ts", "find": "  // @praxis:job-context", "replace": "  sendEmail: EmailSender;\n  // @praxis:job-context", "platform": "supabase", "capability": "email-tasks"},
+    {"scope": "root", "file": "supabase/functions/jobs_worker/index.ts", "find": "        // @praxis:job-wiring", "replace": "        sendEmail: emailSender(env, {\n          logger: createLogger({ fn: FUNCTION_NAME, requestId: \"email\", sink: options.sink }),\n        }),\n        // @praxis:job-wiring", "platform": "supabase", "capability": "email-tasks"},
+    {"scope": "root", "file": "supabase/functions/jobs_worker/index.ts", "find": "import { errorResponse, HttpError } from \"../_shared/http.ts\";\n", "replace": "import { emailSender } from \"../_shared/email.ts\";\nimport { errorResponse, HttpError } from \"../_shared/http.ts\";\n", "platform": "supabase", "capability": "email-tasks"},
+    {"scope": "root", "file": "supabase/functions/jobs_worker/handler_test.ts", "find": "    context: {},\n", "replace": "    context: { sendEmail: () => Promise.resolve(\"skipped\") },\n", "platform": "supabase", "capability": "email-tasks"},
+    {"scope": "root", "file": "supabase/.env.example", "find": "WEBHOOK_EXAMPLE_SECRET=\n", "replace": "WEBHOOK_EXAMPLE_SECRET=\n\n# Email (email-tasks). Delivery is live only when EMAIL_ENABLED is exactly \"true\"\n# and the provider's variables are set; otherwise functions log what they would\n# have sent. Differs per environment.\nEMAIL_ENABLED=\n# mailpit (local: the stack's Mailpit, http://supabase_inbucket_<project_id>:8025 from\n# the edge runtime) or resend (production).\nEMAIL_PROVIDER=\n# The sender address, on a domain the provider has verified.\nEMAIL_FROM=\nMAILPIT_URL=\n# Resend API key (https://resend.com/api-keys); production only. Secret.\nRESEND_API_KEY=\n", "platform": "supabase", "capability": "email-tasks"}
   ],
   "env": [
     {

@@ -35,9 +35,11 @@ describe("the capability catalog (config/capabilities.ts)", () => {
     const applies = ["social-auth", "fine-grained-auth", "background-jobs", "scheduled-jobs", "email-tasks", "object-storage",
       "search", "realtime", "feature-flags", "seed-data", "sentry", "synthetic-monitoring", "load-testing"];
     expect(serverlessCapabilities("convex")).toEqual(CAPABILITIES.filter((id) => applies.includes(id)));
-    expect(serverlessCapabilities("supabase")).toEqual(CAPABILITIES.filter((id) => applies.includes(id)));
+    // compliance-audit applies on Supabase as an append-only audit table filled by triggers.
+    expect(serverlessCapabilities("supabase")).toEqual(CAPABILITIES.filter((id) => applies.includes(id) || id === "compliance-audit"));
     for (const capability of CAPABILITIES.filter((id) => !applies.includes(id))) {
       for (const platform of ["convex", "supabase"] as const) {
+        if (platform === "supabase" && capability === "compliance-audit") continue;
         const reason = serverlessRefusal(capability, platform);
         expect(reason, `${capability} on ${platform}`).toMatch(new RegExp(`^${capability} `));
         expect(reason!.split("\n")).toHaveLength(1);

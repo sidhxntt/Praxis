@@ -12,7 +12,8 @@
       "source": "files/express",
       "stack": "express",
       "capability": "scheduled-jobs"
-    }
+    },
+    {"scope": "root", "source": "files/supabase", "platform": "supabase", "capability": "scheduled-jobs"}
   ],
   "patches": [
     {

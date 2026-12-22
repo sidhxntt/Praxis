@@ -2,14 +2,20 @@
   "capability": "sentry",
   "title": "An unhandled error reaches the Sentry DSN, without the request's credentials",
   "context": "host",
-  "services": ["sentry"],
+  "services": [
+    "sentry"
+  ],
   "env": {
     "SENTRY_DSN": "http://praxisruntime@{service.sentry.host}:{service.sentry.port}/1"
   },
   "order": 80,
   "values": {
-    "message": { "default": "praxis sentry probe {nonce}" },
-    "secret": { "default": "praxis-secret-{nonce}" }
+    "message": {
+      "default": "praxis sentry probe {nonce}"
+    },
+    "secret": {
+      "default": "praxis-secret-{nonce}"
+    }
   },
   "probes": [
     {
@@ -17,8 +23,15 @@
       "title": "a handler that fails, called with a bearer token and a cookie, answers 500 through the project's error reporting",
       "kind": "program",
       "program": "sentry-error",
-      "env": { "PRAXIS_PROBE_MESSAGE": "{v.message}", "PRAXIS_PROBE_SECRET": "{v.secret}" },
-      "expect": { "json": { "status": 500 } }
+      "env": {
+        "PRAXIS_PROBE_MESSAGE": "{v.message}",
+        "PRAXIS_PROBE_SECRET": "{v.secret}"
+      },
+      "expect": {
+        "json": {
+          "status": 500
+        }
+      }
     },
     {
       "id": "event-received",
@@ -26,8 +39,43 @@
       "kind": "http",
       "target": "service:sentry",
       "path": "/envelopes",
-      "retry": { "attempts": 20, "delayMs": 1000 },
-      "expect": { "status": 200, "contains": ["{v.message}"], "notContains": ["{v.secret}"] }
+      "retry": {
+        "attempts": 20,
+        "delayMs": 1000
+      },
+      "expect": {
+        "status": 200,
+        "contains": [
+          "{v.message}"
+        ],
+        "notContains": [
+          "{v.secret}"
+        ]
+      }
+    },
+    {
+      "id": "supabase-reporter-wired",
+      "title": "every function's configuration registers the Sentry reporter",
+      "kind": "file",
+      "file": "supabase/functions/_shared/config.ts",
+      "contains": [
+        "registerErrorReporter(sentryReporter("
+      ],
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-no-credentials",
+      "title": "events leave out request headers, cookies and bodies (Deno test in the project)",
+      "kind": "file",
+      "file": "supabase/functions/_shared/sentry_test.ts",
+      "contains": [
+        "without credentials or bodies"
+      ],
+      "stacks": [
+        "supabase"
+      ]
     }
   ]
 }

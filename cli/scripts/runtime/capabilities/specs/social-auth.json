@@ -2,7 +2,9 @@
   "capability": "social-auth",
   "title": "A social sign-in redirects to the provider with a state the server generated, and a callback without that state is refused",
   "context": "host",
-  "services": ["postgres"],
+  "services": [
+    "postgres"
+  ],
   "env": {
     "OAUTH_GITHUB_CLIENT_ID": "runtime-github",
     "OAUTH_GITHUB_CLIENT_SECRET": "runtime-github-client-secret-0123456789abcdef",
@@ -12,57 +14,165 @@
   },
   "order": 22,
   "values": {
-    "providerRedirect": { "default": "^https://github\\.com/login/oauth/authorize\\?(?=.*client_id=runtime-github)(?=.*state=[^&]+)(?!.*state=attacker-chosen)" }
+    "providerRedirect": {
+      "default": "^https://github\\.com/login/oauth/authorize\\?(?=.*client_id=runtime-github)(?=.*state=[^&]+)(?!.*state=attacker-chosen)"
+    }
   },
   "probes": [
     {
       "id": "start",
       "title": "starting a GitHub sign-in redirects to GitHub with the client ID and a server-generated state, ignoring a caller-supplied one",
       "kind": "http",
-      "stacks": ["express", "gin"],
+      "stacks": [
+        "express",
+        "gin"
+      ],
       "path": "/api/v1/auth/social/github?state=attacker-chosen",
-      "expect": { "status": [302, 303, 307], "headers": { "location": { "$regex": "{v.providerRedirect}" } } }
+      "expect": {
+        "status": [
+          302,
+          303,
+          307
+        ],
+        "headers": {
+          "location": {
+            "$regex": "{v.providerRedirect}"
+          }
+        }
+      }
     },
     {
       "id": "state-cookie",
       "title": "the start sets the sealed state in an HttpOnly, SameSite=Lax cookie scoped to the social routes",
       "kind": "http",
-      "stacks": ["express"],
+      "stacks": [
+        "express"
+      ],
       "path": "/api/v1/auth/social/github",
-      "expect": { "status": 302, "headers": { "set-cookie": { "$regex": "^praxis_oauth_state=[^;]+(?=.*; HttpOnly)(?=.*; SameSite=Lax)(?=.*; Path=/api/v1/auth/social/(;|$))(?=.*; Max-Age=600(;|$))" }, "cache-control": "no-store" } }
+      "expect": {
+        "status": 302,
+        "headers": {
+          "set-cookie": {
+            "$regex": "^praxis_oauth_state=[^;]+(?=.*; HttpOnly)(?=.*; SameSite=Lax)(?=.*; Path=/api/v1/auth/social/(;|$))(?=.*; Max-Age=600(;|$))"
+          },
+          "cache-control": "no-store"
+        }
+      }
     },
     {
       "id": "unknown-provider",
       "title": "a provider the API does not know is a 404 in the error envelope",
       "kind": "http",
-      "stacks": ["express"],
+      "stacks": [
+        "express"
+      ],
       "path": "/api/v1/auth/social/facebook",
-      "expect": { "status": 404, "json": { "error": { "status": 404, "code": "unknown_provider", "requestId": "$string" } } }
+      "expect": {
+        "status": 404,
+        "json": {
+          "error": {
+            "status": 404,
+            "code": "unknown_provider",
+            "requestId": "$string"
+          }
+        }
+      }
     },
     {
       "id": "start-allauth",
       "title": "starting a GitHub sign-in redirects to GitHub with the client ID and a server-generated state, ignoring a caller-supplied one",
       "kind": "program",
-      "stacks": ["django"],
+      "stacks": [
+        "django"
+      ],
       "program": "social-start",
-      "env": { "PRAXIS_PROBE_PATH": "/api/v1/auth/social/github/login/?state=attacker-chosen" },
-      "expect": { "json": { "status": 302, "location": { "$regex": "{v.providerRedirect}" } } }
+      "env": {
+        "PRAXIS_PROBE_PATH": "/api/v1/auth/social/github/login/?state=attacker-chosen"
+      },
+      "expect": {
+        "json": {
+          "status": 302,
+          "location": {
+            "$regex": "{v.providerRedirect}"
+          }
+        }
+      }
     },
     {
       "id": "callback-without-state",
       "title": "a callback that does not carry the state cookie is refused",
       "kind": "http",
-      "stacks": ["express", "gin"],
+      "stacks": [
+        "express",
+        "gin"
+      ],
       "path": "/api/v1/auth/social/github/callback?code=forged-code&state=forged-state",
-      "expect": { "status": 401 }
+      "expect": {
+        "status": 401
+      }
     },
     {
       "id": "callback-envelope",
       "title": "the refusal is the shared error envelope",
       "kind": "http",
-      "stacks": ["express"],
+      "stacks": [
+        "express"
+      ],
       "path": "/api/v1/auth/social/github/callback?code=forged-code&state=forged-state",
-      "expect": { "status": 401, "json": { "error": { "status": 401, "code": "social_sign_in_failed", "requestId": "$string" } } }
+      "expect": {
+        "status": 401,
+        "json": {
+          "error": {
+            "status": 401,
+            "code": "social_sign_in_failed",
+            "requestId": "$string"
+          }
+        }
+      }
+    },
+    {
+      "id": "supabase-providers-listed",
+      "title": "Supabase Auth offers GitHub and Google sign-in",
+      "kind": "http",
+      "path": "/auth/v1/settings",
+      "headers": {
+        "apikey": "{service.supabase.anonKey}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "external": {
+            "github": true,
+            "google": true
+          }
+        }
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-github-redirect",
+      "title": "the GitHub sign-in starts at GitHub with the configured client",
+      "kind": "http",
+      "path": "/auth/v1/authorize?provider=github&redirect_to=http%3A%2F%2F127.0.0.1%3A3000",
+      "headers": {
+        "apikey": "{service.supabase.anonKey}"
+      },
+      "expect": {
+        "status": [
+          302,
+          303
+        ],
+        "headers": {
+          "location": {
+            "$regex": "^https://github\\.com/login/oauth/authorize\\?.*client_id=praxis-verify-github"
+          }
+        }
+      },
+      "stacks": [
+        "supabase"
+      ]
     }
   ]
 }

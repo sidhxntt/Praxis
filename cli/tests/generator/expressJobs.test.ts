@@ -197,7 +197,7 @@ describe("the jobs capability manifests", () => {
       const manifest = JSON.parse(readFileSync(path.join(templatesRoot, `pro.capability.${capability}`, "manifest.json"), "utf8")) as TemplateManifest;
       const entries = [...(manifest.overlays ?? []), ...(manifest.packages ?? []), ...(manifest.env ?? []), ...(manifest.patches ?? [])];
       for (const entry of entries) {
-        const selected = entry.stack === "express" || entry.proStack === "python-django" || entry.proStack === "go-gin";
+        const selected = entry.stack === "express" || entry.proStack === "python-django" || entry.proStack === "go-gin" || entry.platform === "supabase";
         expect(selected, `${capability}: ${JSON.stringify(entry).slice(0, 120)}`).toBe(true);
       }
       for (const dependency of (manifest.packages ?? []).flatMap((entry) => Object.values(entry.dependencies ?? {}))) expect(dependency).toMatch(EXACT);

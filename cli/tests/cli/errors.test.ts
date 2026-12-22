@@ -117,11 +117,11 @@ describe("unsupported values in a schema version 4 record", () => {
   it("reports a configuration this build cannot compose yet as not_available, exit code 2", () => {
     let error: unknown;
     try {
-      validateConfig({ ...v4, shape: "backend", frontend: undefined, backend: { architecture: "serverless", platform: "supabase", auth: { provider: "platform" }, capabilities: { requested: ["sentry"] } } });
+      validateConfig({ ...v4, shape: "backend", frontend: undefined, backend: { architecture: "serverless", platform: "convex", auth: { provider: "platform" }, capabilities: { requested: ["sentry"] } } });
     } catch (caught) {
       error = caught;
     }
     expect(describeError(error)).toMatchObject({ code: "not_available", exitCode: 2 });
-    expect((error as Error).message).toContain("capability.sentry (on supabase) is not available yet in this build");
+    expect((error as Error).message).toContain("capability.sentry (on convex) is not available yet in this build");
   });
 });

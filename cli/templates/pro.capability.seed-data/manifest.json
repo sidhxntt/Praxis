@@ -24,7 +24,8 @@
       "source": "files/express-jwt",
       "stack": "express",
       "capability": "jwt-auth"
-    }
+    },
+    {"scope": "root", "source": "files/supabase", "platform": "supabase", "capability": "seed-data", "replace": true}
   ],
   "patches": [
     {

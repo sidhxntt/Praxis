@@ -207,13 +207,12 @@ function stackMatches(selector: ManifestSelector & { scope?: OutputScope }, cont
 }
 
 /**
- * Capability and cloud selectors apply on the server stacks. On Express the
- * capability modules are still mostly pending (config/transition.ts), so the
- * entries that match there are the language-neutral infrastructure's
- * (infra.compose, infra.kubernetes, infra.terraform.*) and redis-cache's.
+ * Capability and cloud selectors apply on the server stacks and on Supabase,
+ * whose capability entries sit in the same pro.capability.<id> folders,
+ * selected by platform "supabase" (config/transition.ts says which apply).
  */
 function capabilitySelectorsApply(context: SelectionContext): boolean {
-  return context.architecture === "server";
+  return context.architecture === "server" || context.platform === "supabase";
 }
 
 /** Does this manifest entry apply to this exact configuration? */

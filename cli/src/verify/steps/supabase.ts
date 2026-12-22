@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { capFindings, tail } from "../parse";
 import { fileExecutor, probeFindings, runCapabilitySpecs } from "../probes";
-import { httpExecutor, type ProbeExecutors } from "../capabilitySpecs";
+import { httpExecutor, ProbeUnsupportedError, type ProbeExecutors } from "../capabilitySpecs";
+import { capabilityStartEnv, realtimeInsert, supabaseCommand as capabilityCommand } from "../supabaseProbes";
 import {
   dbLintFindings,
   DENO_CONFIG,
@@ -115,7 +116,9 @@ export const supabaseStartStep: VerifyStep = {
       spawnSync(stop.command, stop.args, { cwd: stop.cwd, stdio: "ignore", timeout: 120_000 });
       removeWorkdir(stack);
     });
-    const start = supabaseCommand(context, stack, ["start", "-x", excludedServices(context).join(",")]);
+    const started = supabaseCommand(context, stack, ["start", "-x", excludedServices(context).join(",")]);
+    // Provider credentials a capability's config.toml reads through env(...): throwaway values.
+    const start = { ...started, env: { ...started.env, ...capabilityStartEnv(context.project.record?.capabilities ?? []) } };
     const result = await context.run(start, { timeoutMs: START_TIMEOUT_MS });
     if (!succeeded(result)) {
       return failedCommand(context, { spec: start, requires: [], source: "default", needsDependencies: false }, result, {
@@ -412,18 +415,40 @@ export function supabaseExecutors(context: VerifyContext, stack: SupabaseStack):
   return {
     http: httpExecutor((target) => {
       if (target === "api") return stack.apiUrl;
+      const mailpit = stack.ports["local_smtp.port"] ?? stack.ports["inbucket.port"];
+      if (target === "mailpit" && mailpit) return `http://127.0.0.1:${mailpit}`;
       throw new Error(`the Supabase stack has no target "${target}"`);
     }, (url, options) => context.request(url, { ...options, timeoutMs: 15_000 })),
+    command: (probe) => capabilityCommand(context, stack, probe.command!),
+    async program(probe) {
+      if (probe.program !== "realtime-insert") throw new ProbeUnsupportedError(`the program "${probe.program}" runs in the runtime harness`);
+      const env = probe.env ?? {};
+      const headers = { apikey: stack.keys!.anonKey, authorization: `Bearer ${env.PRAXIS_PROBE_TOKEN}`, prefer: "return=minimal" };
+      return realtimeInsert({
+        apiUrl: stack.apiUrl,
+        anonKey: stack.keys!.anonKey,
+        token: env.PRAXIS_PROBE_TOKEN!,
+        room: env.PRAXIS_PROBE_ROOM!,
+        insert: () =>
+          context.request(`${stack.apiUrl}/rest/v1/messages`, {
+            method: "POST",
+            headers,
+            json: { room: env.PRAXIS_PROBE_ROOM, body: "praxis verify" },
+            timeoutMs: 15_000,
+          }),
+      });
+    },
     async sql(probe) {
       const spec: CommandSpec = {
         command: "docker",
-        args: ["exec", `supabase_db_${stack.projectId}`, "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-tAc", probe.query!],
+        args: ["exec", `supabase_db_${stack.projectId}`, "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-q", "-tAc", probe.query!],
         cwd: context.project.root,
         display: "docker exec supabase_db_<project> psql",
       };
       const result = await context.run(spec, { timeoutMs: 60_000 });
       if (!succeeded(result)) throw new Error(`the query failed: ${result.error ?? result.output.trim()}`);
-      return { text: result.output.trim().split(/\r?\n/)[0] ?? "" };
+      // Several statements print a result each; the last one is the answer.
+      return { text: result.output.trim().split(/\r?\n/).filter((line) => line.trim() !== "").at(-1) ?? "" };
     },
     file: fileExecutor(context),
   };

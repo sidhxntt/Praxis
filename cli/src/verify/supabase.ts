@@ -5,6 +5,7 @@ import path from "node:path";
 import { readDotenv, throwawaySecret } from "./compose";
 import type { CommandSpec, Finding, VerifyContext } from "./types";
 import type { VerifyProject } from "./project";
+import { capabilityFunctionEnv } from "./supabaseProbes";
 
 /**
  * The local Supabase stack for `praxiflow verify` (patterns 1.10).
@@ -43,6 +44,8 @@ export interface SupabaseStack {
   apiUrl: string;
   /** The database's published port. */
   dbPort: number;
+  /** Every port the copy's config.toml publishes, by "<section>.<key>" (local_smtp.port is Mailpit's web API). */
+  ports: Record<string, number>;
   /** From `supabase status -o json`, once the stack is up. */
   keys?: SupabaseKeys;
   /** The env file the functions are served with. */
@@ -125,11 +128,12 @@ export function portSettings(toml: string): number {
  * config.toml for the copy: its own project_id, and the given ports in the
  * order the `*port = n` settings appear. Returns the API and database ports.
  */
-export function rewriteConfigToml(toml: string, projectId: string, ports: readonly number[]): { text: string; api?: number; db?: number } {
+export function rewriteConfigToml(toml: string, projectId: string, ports: readonly number[]): { text: string; api?: number; db?: number; ports: Record<string, number> } {
   let section = "";
   let next = 0;
   let api: number | undefined;
   let db: number | undefined;
+  const assigned: Record<string, number> = {};
   const lines = toml.split("\n").map((line) => {
     const header = /^\s*\[([^\]]+)\]\s*(?:#.*)?$/.exec(line);
     if (header) {
@@ -143,9 +147,10 @@ export function rewriteConfigToml(toml: string, projectId: string, ports: readon
     if (port === undefined) return line;
     if (section === "api" && match[2] === "port") api = port;
     if (section === "db" && match[2] === "port") db = port;
+    assigned[`${section}.${match[2]}`] = port;
     return `${match[1]}${match[2]}${match[3]}${port}${match[5]}`;
   });
-  return { text: lines.join("\n"), api, db };
+  return { text: lines.join("\n"), api, db, ports: assigned };
 }
 
 /** Names .env.example declares; secret-like ones it leaves empty get a throwaway value. */
@@ -182,13 +187,15 @@ export async function prepareWorkdir(context: VerifyContext): Promise<SupabaseSt
   const rewritten = rewriteConfigToml(toml, projectId, await freePorts(portSettings(toml)));
   writeFileSync(configFile, rewritten.text);
   const envFile = path.join(workdir, "functions.env");
-  const lines = Object.entries(functionEnv(project)).map(([name, value]) => `${name}=${value}`);
+  const env = { ...functionEnv(project), ...capabilityFunctionEnv(project.record?.capabilities ?? [], projectId) };
+  const lines = Object.entries(env).map(([name, value]) => `${name}=${value}`);
   writeFileSync(envFile, `${lines.join("\n")}\n`, { mode: 0o600 });
   return {
     workdir,
     projectId,
     apiUrl: `http://127.0.0.1:${rewritten.api ?? 54321}`,
     dbPort: rewritten.db ?? 54322,
+    ports: rewritten.ports,
     envFile,
   };
 }

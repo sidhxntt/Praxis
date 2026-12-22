@@ -12,7 +12,8 @@
       "source": "files/express",
       "stack": "express",
       "capability": "sentry"
-    }
+    },
+    {"scope": "root", "source": "files/supabase", "platform": "supabase", "capability": "sentry"}
   ],
   "packages": [
     {
@@ -189,6 +190,9 @@
       "replace": "## Error reporting (Sentry)\n\n`src/platform/sentry.ts` reports every error that becomes a 5xx (`src/http/middleware/error-reporting.ts`, registered just before the error handler in `src/app.ts`) and uncaught exceptions to `SENTRY_DSN`, tagged with the request ID. Client errors (4xx) are not reported. Events carry the method, the path without its query string and only the `accept`, `content-type`, `content-length`, `user-agent` and `x-request-id` headers: never `Authorization`, cookies, API keys, request bodies or the client IP (`scrubEvent` removes them from anything an integration attaches). The SDK is started by the lifecycle and flushed on shutdown. It sends errors only: traces come from the opentelemetry capability.\n\n## Shutdown\n",
       "stack": "express",
       "capability": "sentry"
-    }
+    },
+    {"scope": "root", "file": "supabase/functions/_shared/config.ts", "find": "import policyJson from \"./operational_policy.json\" with { type: \"json\" };\n", "replace": "import policyJson from \"./operational_policy.json\" with { type: \"json\" };\nimport { registerErrorReporter } from \"./observability.ts\";\nimport { sentryReporter } from \"./sentry.ts\";\n", "platform": "supabase", "capability": "sentry"},
+    {"scope": "root", "file": "supabase/functions/_shared/config.ts", "find": "export const operationalPolicy: OperationalPolicy = validatePolicy(policyJson);\n", "replace": "export const operationalPolicy: OperationalPolicy = validatePolicy(policyJson);\n\n// sentry: every function reports its error log lines to Sentry when SENTRY_DSN is set.\nconst sentryDsn = optionalEnv(denoEnv(), \"SENTRY_DSN\");\nif (sentryDsn) {\n  registerErrorReporter(sentryReporter({ dsn: sentryDsn, environment: optionalEnv(denoEnv(), \"SENTRY_ENVIRONMENT\") }));\n}\n", "platform": "supabase", "capability": "sentry"},
+    {"scope": "root", "file": "supabase/.env.example", "find": "WEBHOOK_EXAMPLE_SECRET=\n", "replace": "WEBHOOK_EXAMPLE_SECRET=\n\n# Sentry DSN for the Edge Functions (Project Settings -> Client Keys), https only.\n# Empty: errors are only logged. Differs per environment (or set SENTRY_ENVIRONMENT).\nSENTRY_DSN=\nSENTRY_ENVIRONMENT=\n", "platform": "supabase", "capability": "sentry"}
   ]
 }

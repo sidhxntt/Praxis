@@ -164,8 +164,9 @@ describe("schema version 4", () => {
   it("refuses a capability that does not apply to a serverless platform, with a one-line reason (spec 6.4)", () => {
     expect(() => parseConfigV4(serverless("convex", { capabilities: { requested: ["kafka"] } })))
       .toThrow("kafka is platform-managed on a serverless backend, so Praxis does not offer it there");
-    expect(() => parseConfigV4(serverless("supabase", { capabilities: { requested: ["compliance-audit"] } })))
-      .toThrow("compliance-audit is not offered on Supabase yet");
+    expect(() => parseConfigV4(serverless("convex", { capabilities: { requested: ["compliance-audit"] } })))
+      .toThrow("compliance-audit is platform-managed on a serverless backend");
+    expect(() => parseConfigV4(serverless("supabase", { capabilities: { requested: ["compliance-audit"] } }))).not.toThrow();
     // An implication the platform provides itself is not added: jobs need no Redis on Convex.
     const parsed = parseConfigV4(serverless("convex", { capabilities: { requested: ["email-tasks", "realtime", "synthetic-monitoring"] } }));
     expect(parsed.backend!.capabilities.resolved).toEqual(["background-jobs", "email-tasks", "realtime", "synthetic-monitoring"]);

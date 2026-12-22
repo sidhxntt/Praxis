@@ -1,0 +1,32 @@
+# Synthetic monitoring: calls the health function every 15 minutes and fails
+# (GitHub notifies the repository's watchers) when it is down, wrong or slower
+# than SYNTHETIC_MAX_MS. Set the SYNTHETIC_URL repository variable to
+# https://<project-ref>.supabase.co/functions/v1/health.
+name: Synthetic check
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  health:
+    name: Health function answers
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: vars.SYNTHETIC_URL != ''
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Check the health function
+        env:
+          SYNTHETIC_URL: ${{ vars.SYNTHETIC_URL }}
+          SYNTHETIC_MAX_MS: ${{ vars.SYNTHETIC_MAX_MS || '2000' }}
+        run: node scripts/synthetic-check.mjs

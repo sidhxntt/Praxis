@@ -171,6 +171,9 @@ export async function generateSupabaseResource(name: string, options: SupabaseGe
       return { field, references: `public.${table}` };
     }
     if (tables.includes(`public.${target}`)) return { field, references: `public.${target}` };
+    if (target === "users" && project.authProvider === "clerk") {
+      throw new GeneratorError("usage", `Field "${field.name}" references users, but with Clerk the users are not in auth.users. Store the Clerk user id as text (${field.name.replace(/Id$/, "")}ClerkId:string), or reference a table of your own.`);
+    }
     if (target === "users") return { field, references: "auth.users" };
     throw new GeneratorError(
       "usage",
@@ -181,8 +184,9 @@ export async function generateSupabaseResource(name: string, options: SupabaseGe
   const migrationName = `create_${table}`;
   const migration = migrationFile(project, migrationName, now);
   const test = testFile(project, table);
-  await changes.create(`${project.migrations}/${migration}`, renderResourceMigration(names, columns, migration.replace(/\.sql$/, "")));
-  await changes.create(`${project.tests}/${test}`, renderResourceTest(names, columns, test));
+  const audit = project.record.capabilities.includes("compliance-audit");
+  await changes.create(`${project.migrations}/${migration}`, renderResourceMigration(names, columns, migration.replace(/\.sql$/, ""), { identity: project.authProvider, audit }));
+  await changes.create(`${project.tests}/${test}`, renderResourceTest(names, columns, test, project.authProvider));
   const commands = project.record.commands;
   return finishWithTypes("resource", project, changes, options, {
     module: table,
@@ -219,6 +223,12 @@ export async function generateSupabaseFunction(name: string, options: SupabaseGe
   const project = await loadSupabaseProject(options.cwd ?? process.cwd(), "function");
   const fn = checkFeatureName(name, "function");
   const mode = checkAuthMode(options.auth);
+  if (mode === "user" && project.authProvider === "clerk") {
+    throw new GeneratorError(
+      "not_available",
+      "With Clerk on Supabase, signed-in users reach the database directly (row level security on auth.jwt() ->> 'sub'); an Edge Function would have to verify the Clerk session token against Clerk's keys, which this build does not write. Use praxiflow add rpc <name> --role authenticated, or --auth webhook, hook, public or operator. Nothing was written.",
+    );
+  }
   if (project.functionNames.includes(fn)) {
     throw alreadyExists(`${project.functions}/${fn}`, "A function is generated once; edit its handler.ts.");
   }
@@ -306,8 +316,8 @@ export async function generateSupabaseRpc(name: string, options: SupabaseGenerat
   }
   const migration = migrationFile(project, `rpc_${rpc}`, options.now ?? generatorClock());
   const test = testFile(project, `rpc_${rpc}`);
-  await changes.create(`${project.migrations}/${migration}`, renderRpcMigration(rpc, role, migration.replace(/\.sql$/, "")));
-  await changes.create(`${project.tests}/${test}`, renderRpcTest(rpc, role, test));
+  await changes.create(`${project.migrations}/${migration}`, renderRpcMigration(rpc, role, migration.replace(/\.sql$/, ""), project.authProvider));
+  await changes.create(`${project.tests}/${test}`, renderRpcTest(rpc, role, test, project.authProvider));
   return finishWithTypes("rpc", project, changes, options, {
     module: null,
     summary: { model: `public.${rpc}()`, migration: `${project.migrations}/${migration}` },

@@ -16,6 +16,8 @@ export interface SupabaseProject {
   root: string;
   record: ArchitectureRecord;
   name: string | undefined;
+  /** Who signs users in: Supabase Auth (platform) or Clerk (third-party auth: the user id is auth.jwt() ->> 'sub', text). */
+  authProvider: "platform" | "clerk";
   /** Project-relative folders and files. */
   functions: string;
   migrations: string;
@@ -82,9 +84,11 @@ export async function loadSupabaseProject(start: string, generator: GeneratorKin
     throw missing;
   }
   let name: string | undefined;
+  let authProvider: SupabaseProject["authProvider"] = "platform";
   try {
-    const config = JSON.parse(await readFile(path.join(root, CONFIG_FILE), "utf8")) as { name?: unknown };
+    const config = JSON.parse(await readFile(path.join(root, CONFIG_FILE), "utf8")) as { name?: unknown; backend?: { auth?: { provider?: unknown } } };
     name = typeof config.name === "string" ? config.name : undefined;
+    if (config.backend?.auth?.provider === "clerk") authProvider = "clerk";
   } catch {
     name = undefined;
   }
@@ -97,6 +101,7 @@ export async function loadSupabaseProject(start: string, generator: GeneratorKin
     root,
     record,
     name,
+    authProvider,
     functions,
     migrations,
     tests,

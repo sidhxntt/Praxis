@@ -21,7 +21,7 @@ import { cleanupScratch, NOW, scratch, snapshot, VERSION } from "./helpers";
 afterAll(cleanupScratch);
 
 /** A Supabase backend as this build generates it (no install, no git). */
-async function supabaseProject(capabilities: string[] = []): Promise<string> {
+async function supabaseProject(capabilities: string[] = [], provider = "platform"): Promise<string> {
   return generateProject(
     {
       schemaVersion: 4,
@@ -30,7 +30,7 @@ async function supabaseProject(capabilities: string[] = []): Promise<string> {
       packageManager: "npm",
       installDependencies: false,
       initializeGit: false,
-      backend: { architecture: "serverless", platform: "supabase", auth: { provider: "platform" }, capabilities: { requested: capabilities } },
+      backend: { architecture: "serverless", platform: "supabase", auth: { provider }, capabilities: { requested: capabilities } },
     } as never,
     { cwd: await scratch(), praxisVersion: VERSION },
   );
@@ -233,7 +233,7 @@ describe("add rpc, migration and job on Supabase", () => {
     expect([refused.code, refused.exitCode]).toEqual(["capability_missing", 2]);
   });
 
-  it.skip("add job writes the pg_cron schedule and its function", async () => {
+  it("add job writes the pg_cron schedule and its function", async () => {
     const project = await supabaseProject(["scheduled-jobs"]);
     const result = await generateJob("", "purge_old", { cwd: project, now: NOW, schedule: "0 3 * * *", supabase: stubTypes() } as never);
     expect(result.summary.job).toBe("purge-old");
@@ -266,5 +266,30 @@ describe("praxiflow add on a Supabase project", () => {
     );
     expect(await runGeneratorCommand("function", ["x"], { "--auth": "user" }, { write: (text) => out.push(text), writeError: (text) => errors.push(text), cwd: express })).toBe(2);
     expect(errors.pop()).toContain("writes Supabase code");
+  });
+});
+
+describe("generators on a Supabase project with Clerk", () => {
+  it("key rows and callers to the Clerk user id (auth.jwt() ->> 'sub'), and refuse what Clerk cannot do here", async () => {
+    const project = await supabaseProject([], "clerk");
+    const types = stubTypes();
+    const resource = await generateResource("notes", { cwd: project, now: NOW, fields: "title:string", supabase: types } as never);
+    const sql = await read(project, resource.summary.migration!);
+    expect(sql).toContain("owner_id text not null default (auth.jwt() ->> 'sub')");
+    expect(sql).not.toContain("auth.uid()");
+    expect(sql.match(/\(select auth\.jwt\(\) ->> 'sub'\) = owner_id/g)).toHaveLength(5);
+    const test = await read(project, "supabase/tests/01_notes_test.sql");
+    expect(test).toContain('"sub":"user_praxis_owner"');
+    expect(test).not.toContain("insert into auth.users");
+    const rpc = await generateSupabaseRpc("close_note", { cwd: project, now: NOW, role: "authenticated", supabase: types } as never);
+    expect(await read(project, rpc.summary.migration!)).toContain("v_caller text := (select auth.jwt() ->> 'sub');");
+    expect((await refusal(generateSupabaseFunction("me", { cwd: project, auth: "user" }))).code).toBe("not_available");
+    expect((await refusal(generateResource("likes", { cwd: project, fields: "userId:ref(users)", supabase: types } as never))).message).toContain("not in auth.users");
+  });
+
+  it("audit generated tables when compliance-audit is selected", async () => {
+    const project = await supabaseProject(["compliance-audit"]);
+    const resource = await generateResource("notes", { cwd: project, now: NOW, supabase: stubTypes() } as never);
+    expect(await read(project, resource.summary.migration!)).toContain("select private.enable_audit('public.notes');");
   });
 });

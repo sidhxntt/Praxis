@@ -30,7 +30,8 @@
       "source": "files/express",
       "stack": "express",
       "capability": "compliance-audit"
-    }
+    },
+    {"scope": "root", "source": "files/supabase", "platform": "supabase", "capability": "compliance-audit"}
   ],
   "env": [
     {
