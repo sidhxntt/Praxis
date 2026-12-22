@@ -27,7 +27,7 @@
       "scope": "backend",
       "file": "config/settings/base.py",
       "find": "# @praxis:settings\n",
-      "replace": "# Redis (redis-cache): the default cache, the shared rate-limit counters and a readiness check.\nREDIS_URL = app_config.require(os.environ, \"REDIS_URL\", APP_CONFIG, \"redis://localhost:6379/0\")\nCACHES = {\n    \"default\": {\n        \"BACKEND\": \"django_redis.cache.RedisCache\",\n        \"LOCATION\": REDIS_URL,\n        \"OPTIONS\": {\n            \"CLIENT_CLASS\": \"django_redis.client.DefaultClient\",\n            \"SOCKET_CONNECT_TIMEOUT\": 2,\n            \"SOCKET_TIMEOUT\": 2,\n        },\n        \"TIMEOUT\": 300,\n    }\n}\n# @praxis:settings\n",
+      "replace": "# Redis (redis-cache): the default cache, the shared rate-limit counters and a readiness check.\n# REDIS_CONNECT_TIMEOUT_MS bounds each connection attempt (5 seconds by default, as on every stack).\nREDIS_URL = app_config.require(os.environ, \"REDIS_URL\", APP_CONFIG, \"redis://localhost:6379/0\")\nREDIS_CONNECT_TIMEOUT_MS = app_config.read_integer(os.environ, \"REDIS_CONNECT_TIMEOUT_MS\", 5_000, 1)\nCACHES = {\n    \"default\": {\n        \"BACKEND\": \"django_redis.cache.RedisCache\",\n        \"LOCATION\": REDIS_URL,\n        \"OPTIONS\": {\n            \"CLIENT_CLASS\": \"django_redis.client.DefaultClient\",\n            \"SOCKET_CONNECT_TIMEOUT\": REDIS_CONNECT_TIMEOUT_MS / 1000,\n            \"SOCKET_TIMEOUT\": 2,\n        },\n        \"TIMEOUT\": 300,\n    }\n}\n# @praxis:settings\n",
       "stack": "django",
       "capability": "redis-cache"
     },
@@ -144,6 +144,14 @@
         "REDIS_CONNECT_TIMEOUT_MS=5000"
       ],
       "stack": "gin",
+      "capability": "redis-cache"
+    },
+    {
+      "scope": "backend",
+      "keys": [
+        "REDIS_CONNECT_TIMEOUT_MS=5000"
+      ],
+      "stack": "django",
       "capability": "redis-cache"
     }
   ]

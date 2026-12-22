@@ -43,7 +43,7 @@
       "scope": "backend",
       "file": "config/settings/base.py",
       "find": "# @praxis:settings\n",
-      "replace": "# JWT authentication (jwt-auth): access tokens for 15 minutes, refresh tokens for 7 days, each\n# refresh token used once (rotated, then revoked). JWT_SIGNING_KEY is required in production\n# (at least 32 characters, core/config.py).\nJWT_SIGNING_KEY = app_config.require(\n    os.environ, \"JWT_SIGNING_KEY\", APP_CONFIG, f\"{ENVIRONMENT}-only-jwt-signing-key-0123456789abcdef\"\n)\nSIMPLE_JWT = {\n    \"SIGNING_KEY\": JWT_SIGNING_KEY,\n    \"ALGORITHM\": \"HS256\",\n    \"ISSUER\": \"{{projectName}}-api\",\n    \"ACCESS_TOKEN_LIFETIME\": __import__(\"datetime\").timedelta(minutes=15),\n    \"REFRESH_TOKEN_LIFETIME\": __import__(\"datetime\").timedelta(days=7),\n    \"ROTATE_REFRESH_TOKENS\": True,\n    \"BLACKLIST_AFTER_ROTATION\": True,\n    \"UPDATE_LAST_LOGIN\": False,\n}\n# @praxis:settings\n",
+      "replace": "# JWT authentication (jwt-auth): access tokens for JWT_TTL_SECONDS (15 minutes by default),\n# refresh tokens for JWT_REFRESH_TTL_SECONDS (7 days), each refresh token used once (rotated,\n# then revoked). JWT_SIGNING_KEY is required in production (at least 32 characters,\n# core/config.py). A lifetime outside its range (1 minute to 1 day, 5 minutes to 90 days)\n# stops the process with the variable's name, as on every stack.\nJWT_SIGNING_KEY = app_config.require(\n    os.environ, \"JWT_SIGNING_KEY\", APP_CONFIG, f\"{ENVIRONMENT}-only-jwt-signing-key-0123456789abcdef\"\n)\nJWT_TTL_SECONDS = app_config.read_integer(os.environ, \"JWT_TTL_SECONDS\", 900, 60, 24 * 3_600)\nJWT_REFRESH_TTL_SECONDS = app_config.read_integer(os.environ, \"JWT_REFRESH_TTL_SECONDS\", 604_800, 300, 90 * 86_400)\nSIMPLE_JWT = {\n    \"SIGNING_KEY\": JWT_SIGNING_KEY,\n    \"ALGORITHM\": \"HS256\",\n    \"ISSUER\": \"{{projectName}}-api\",\n    \"ACCESS_TOKEN_LIFETIME\": __import__(\"datetime\").timedelta(seconds=JWT_TTL_SECONDS),\n    \"REFRESH_TOKEN_LIFETIME\": __import__(\"datetime\").timedelta(seconds=JWT_REFRESH_TTL_SECONDS),\n    \"ROTATE_REFRESH_TOKENS\": True,\n    \"BLACKLIST_AFTER_ROTATION\": True,\n    \"UPDATE_LAST_LOGIN\": False,\n}\n# @praxis:settings\n",
       "stack": "django",
       "capability": "jwt-auth"
     },
@@ -193,6 +193,15 @@
         "JWT_REFRESH_TTL_SECONDS=604800"
       ],
       "stack": "gin",
+      "capability": "jwt-auth"
+    },
+    {
+      "scope": "backend",
+      "keys": [
+        "JWT_TTL_SECONDS=900",
+        "JWT_REFRESH_TTL_SECONDS=604800"
+      ],
+      "stack": "django",
       "capability": "jwt-auth"
     }
   ]
