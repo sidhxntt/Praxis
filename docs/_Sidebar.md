@@ -27,7 +27,7 @@
 - [[Standard projects|Standard-Projects]]
 - [[Standard frontend|Standard-Frontend-Architecture]]
 - [[Express backend|Express-Architecture]]
-- [[Standard fullstack|Fullstack-Architecture]]
+- [[Full-stack|Fullstack-Architecture]]
 - [[Praxis Pro|Praxis-Pro]]
 - [[Django and DRF|Django-Architecture]]
 - [[Go and Gin|Gin-Architecture]]
