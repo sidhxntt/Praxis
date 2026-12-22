@@ -65,7 +65,10 @@ export const TRANSITION: Readonly<Record<string, Row>> = {
   // A serverless full-stack project's root (workspace package.json, README,
   // CI) is written by serverless.convex or serverless.supabase themselves:
   // the platform folder sits at the root beside frontend/ (spec 8.1).
-  "workspace.fullstack": { express: ["base.workspace"], convex: [], supabase: [] },
+  // On Express, Django and Gin, base.workspace writes the root: the workspace
+  // package.json whose scripts call into each side, the CI workflow with the
+  // frontend, typed-client and end-to-end jobs, and the README (spec 8).
+  "workspace.fullstack": { express: ["base.workspace"], django: ["base.workspace"], gin: ["base.workspace"], convex: [], supabase: [] },
   // PostgreSQL (Prisma on Express) is part of the server stack templates themselves.
   "database.postgres": { express: [], django: [], gin: [] },
   "auth.jwt": { express: ["auth.self-hosted"], ...PRO_STACKS(["pro.capability.jwt-auth"]) },
@@ -114,15 +117,15 @@ export const TRANSITION: Readonly<Record<string, Row>> = {
 
 /**
  * Families whose IDs did not change: frontend.*, styling.*, ui.* everywhere;
- * deployment.* for Express and frontends, and the frontend hosts (Vercel,
- * Netlify) beside a serverless backend, which its platform deploys.
+ * deployment.* for the server stacks and frontends, and the frontend hosts
+ * (Vercel, Netlify) beside a serverless backend, which its platform deploys.
  */
 function sameNameRow(id: string): Row | undefined {
   if (/^(frontend|styling|ui)\./.test(id)) return { "*": [id] };
   if (id === "deployment.vercel" || id === "deployment.netlify") {
-    return { express: [id], none: [id], convex: [id], supabase: [id] };
+    return { express: [id], django: [id], gin: [id], none: [id], convex: [id], supabase: [id] };
   }
-  if (id.startsWith("deployment.")) return { express: [id], none: [id] };
+  if (id.startsWith("deployment.")) return { express: [id], django: [id], gin: [id], none: [id] };
   return undefined;
 }
 
@@ -144,11 +147,6 @@ export const PENDING: readonly PendingEntry[] = [
     on: ["none"],
     skip: true,
     reason: "the architecture record and the agent files written from it cover Express, Django, Gin, Convex and Supabase in this build; frontend-only projects keep the agent files written as in 1.x",
-  },
-  {
-    module: "workspace.fullstack",
-    on: ["django", "gin"],
-    reason: "full-stack projects pair a frontend with Express, Convex or Supabase in this build; choose --stack express, --architecture serverless, or a backend-only project",
   },
   {
     module: "auth.clerk",
@@ -175,12 +173,7 @@ export const PENDING: readonly PendingEntry[] = [
   {
     module: "deployment.docker",
     on: ["convex", "supabase"],
-    reason: "a Docker image of the frontend beside a serverless backend arrives with the full-stack Compose work (phase 5); deploy the frontend with --deploy vercel or --deploy netlify, and the backend with its platform",
-  },
-  {
-    module: "deployment.*",
-    on: ["django", "gin"],
-    reason: "Docker, Railway and Render targets for Django and Gin arrive with the restructured stacks; Django and Gin projects already ship Docker Compose and a Dockerfile",
+    reason: "a Docker image of the frontend beside a serverless backend is not built in this release: the frontend imports the platform's generated code from the repository root, outside the frontend image, and the platform hosts the backend; deploy the frontend with --deploy vercel or --deploy netlify, and the backend with its platform",
   },
 ];
 

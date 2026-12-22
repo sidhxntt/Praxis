@@ -13,7 +13,7 @@ import {
   cachedToolVersion,
   finishStaging,
   generateProject,
-  installCommand,
+  installCommands,
   resolveDestination,
   withPinnedPackageManager,
 } from "../generator/generate";
@@ -69,6 +69,8 @@ export interface PlannedCommand {
   command: string;
   args: string[];
   purpose: string;
+  /** Where it runs, relative to the project root (backend for a Django or Gin backend beside a frontend). */
+  cwd?: string;
 }
 
 export interface PlanResult {
@@ -102,8 +104,9 @@ function templatesRootFor(options: LocationOptions): string {
 function postCommands(config: PraxisConfig, destination: string, warnings: string[]): PlannedCommand[] {
   const commands: PlannedCommand[] = [];
   if (config.installDependencies ?? true) {
-    const { command, args, purpose } = installCommand(config);
-    commands.push({ command, args, purpose });
+    for (const { command, args, purpose, cwd } of installCommands(config)) {
+      commands.push({ command, args, purpose, ...(cwd ? { cwd } : {}) });
+    }
   }
   if (config.initializeGit ?? true) {
     const repository = findGitRoot(path.dirname(destination));

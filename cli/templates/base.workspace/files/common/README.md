@@ -31,5 +31,14 @@ If the frontend has a `frontend/.env.example`, copy it to `frontend/.env` and co
 | `{{packageManager}} run lint` / `test` / `build` | Runs the step in the frontend, then the backend |
 | `{{packageManager}} run verify` | `praxiflow verify` at the version that wrote this project: static checks, tests and the runtime checks |
 | `{{packageManager}} run api:client` | Regenerates the frontend's typed API client from `backend/openapi/openapi.yaml` into `frontend/{{apiClientDirectory}}` |
+| `{{packageManager}} run e2e` | Calls the running stack through the frontend's typed client (start it with `docker compose up --build --wait`) |
+
+## The whole stack in Docker
+
+`docker compose up --build --wait` builds and starts PostgreSQL, the one-shot migrations, the API on port 4000, the frontend on http://localhost:3000 and every service the capabilities need. `docker-compose.yml` allows the Compose frontend and the frontend's dev server through `CORS_ORIGIN`.
+
+## CI
+
+`.github/workflows/ci.yml` runs on every push: install, lint, test and build, a check that the committed typed client (`frontend/{{apiClientDirectory}}`) matches `backend/openapi/openapi.yaml`, and an end-to-end job that starts the stack with Docker Compose and runs `e2e/api.e2e.mts`. `.github/workflows/backend.yml` runs the API's production checks when `backend/` changes.
 
 See `frontend/README.md` and `backend/README.md` for component-specific setup.

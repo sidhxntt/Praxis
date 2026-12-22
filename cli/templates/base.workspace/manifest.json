@@ -1,7 +1,54 @@
 {
   "id": "base.workspace",
   "overlays": [
-    { "scope": "root", "source": "files/common" },
-    { "scope": "root", "source": "files/ci" }
+    {
+      "scope": "root",
+      "source": "files/common",
+      "stack": "express"
+    },
+    {
+      "scope": "root",
+      "source": "files/ci",
+      "stack": "express"
+    },
+    {
+      "scope": "root",
+      "source": "files/polyglot",
+      "stack": "django"
+    },
+    {
+      "scope": "root",
+      "source": "files/polyglot",
+      "stack": "gin"
+    },
+    {
+      "scope": "root",
+      "source": "files/django",
+      "stack": "django"
+    },
+    {
+      "scope": "root",
+      "source": "files/gin",
+      "stack": "gin"
+    },
+    {
+      "scope": "root",
+      "source": "files/e2e"
+    }
+  ],
+  "patches": [
+    {
+      "scope": "root",
+      "file": ".github/workflows/ci.yml",
+      "find": "          npx --yes \"praxiflow@$version\" doctor\n",
+      "replace": "          npx --yes \"praxiflow@$version\" doctor\n\n  api-client:\n    name: Typed API client matches the OpenAPI contract\n    runs-on: ubuntu-latest\n    timeout-minutes: 10\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0\n        with:\n          node-version: 24\n      - name: Regenerate frontend/{{apiClientDirectory}} from backend/openapi/openapi.yaml\n        # The committed client must be what praxiflow client writes from the committed contract:\n        # a route changed without \"{{packageManager}} run api:client\" fails here. Uses the Praxis\n        # version that wrote the project ({{praxisVersion}}); until it is on npm, the step prints a\n        # notice and passes.\n        run: |\n          if [ -z \"$(npm view \"praxiflow@{{praxisVersion}}\" version 2>/dev/null)\" ]; then\n            echo \"::notice file=praxis.config.json::praxiflow@{{praxisVersion}} is not on the npm registry yet, so the typed-client check was skipped.\"\n            exit 0\n          fi\n          npx --yes \"praxiflow@{{praxisVersion}}\" client backend/openapi/openapi.yaml --out frontend/{{apiClientDirectory}}\n          if [ -n \"$(git status --porcelain -- frontend/{{apiClientDirectory}})\" ]; then\n            git --no-pager diff -- frontend/{{apiClientDirectory}}\n            echo \"::error file=frontend/{{apiClientDirectory}}/index.ts::The typed API client does not match backend/openapi/openapi.yaml. Run \\\"{{packageManager}} run api:client\\\" at the repository root and commit frontend/{{apiClientDirectory}}.\"\n            exit 1\n          fi\n\n  e2e:\n    name: End to end (Docker Compose and the typed client)\n    runs-on: ubuntu-latest\n    timeout-minutes: 30\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n        with:\n          persist-credentials: false\n      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0\n        with:\n          node-version: 24\n      - name: Throwaway secrets for this run\n        # The secret settings backend/.env.example leaves blank (*_SECRET, *_SECRET_KEY,\n        # *_SIGNING_KEY, *_PRIVATE_KEY) get random values for this run only, in backend/.env,\n        # which the Compose services read. Nothing is stored or uploaded.\n        run: |\n          sed -nE 's/^([A-Z0-9_]*(_SECRET|_SECRET_KEY|_SIGNING_KEY|_PRIVATE_KEY))=.*/\\1/p' backend/.env.example \\\n            | while read -r key; do echo \"$key=$(openssl rand -hex 24)\"; done > backend/.env\n      - name: Public settings for the frontend image\n        # The image build stops when a public setting is missing (public-env.mjs); this run takes\n        # the .env.example values, with a placeholder where one is blank.\n        run: |\n          if [ -f frontend/public-env.mjs ]; then\n            node frontend/public-env.mjs example >> \"$GITHUB_ENV\"\n          fi\n      - name: Start the stack\n        run: docker compose up --build --wait --wait-timeout 600\n      - name: Call the API through the frontend's typed client\n        run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON e2e/api.e2e.mts\n      - name: Service logs\n        if: failure()\n        run: docker compose logs --no-color --tail 200\n      - name: Stop the stack\n        if: always()\n        run: docker compose down --volumes\n"
+    },
+    {
+      "scope": "root",
+      "framework": "next",
+      "file": "e2e/api.e2e.mts",
+      "find": "// @praxis:e2e-checks\n",
+      "replace": "\nawait check(\"the frontend's server side reaches the API inside the stack (/status)\", async () => {\n  // Next.js renders /status on the server, through API_INTERNAL_URL (http://api:{{backendPort}} in Compose).\n  const response = await fetch(`${frontendUrl}/status`);\n  const html = await response.text();\n  expect(response.ok, `GET ${frontendUrl}/status answered ${response.status}`);\n  expect(html.includes(\"<strong>ok</strong>\"), \"/status does not show the API as ok: check API_INTERNAL_URL\");\n});\n// @praxis:e2e-checks\n"
+    }
   ]
 }

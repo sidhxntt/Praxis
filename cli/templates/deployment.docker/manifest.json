@@ -1,30 +1,129 @@
 {
   "id": "deployment.docker",
   "overlays": [
-    {"scope": "root", "source": "files/root-frontend", "projectType": "frontend"},
-    {"scope": "frontend", "source": "files/frontend-next", "projectType": "frontend", "framework": "next"},
-    {"scope": "frontend", "source": "files/frontend-dist", "projectType": "frontend", "framework": "vite"},
-    {"scope": "frontend", "source": "files/frontend-dist", "projectType": "frontend", "framework": "vue"},
-    {"scope": "frontend", "source": "files/frontend-dist", "projectType": "frontend", "framework": "astro"},
-    {"scope": "frontend", "source": "files/frontend-angular", "projectType": "frontend", "framework": "angular"},
-    {"scope": "frontend", "source": "files/workspace-frontend-next", "projectType": "fullstack", "framework": "next"},
-    {"scope": "frontend", "source": "files/workspace-frontend-dist", "projectType": "fullstack", "framework": "vite"},
-    {"scope": "frontend", "source": "files/workspace-frontend-dist", "projectType": "fullstack", "framework": "vue"},
-    {"scope": "frontend", "source": "files/workspace-frontend-dist", "projectType": "fullstack", "framework": "astro"},
-    {"scope": "frontend", "source": "files/workspace-frontend-angular", "projectType": "fullstack", "framework": "angular"},
-    {"scope": "frontend", "source": "files/nginx", "framework": "vite"},
-    {"scope": "frontend", "source": "files/nginx", "framework": "vue"},
-    {"scope": "frontend", "source": "files/nginx-static", "framework": "astro"},
-    {"scope": "frontend", "source": "files/nginx", "framework": "angular"},
-    {"scope": "frontend", "source": "files/context", "projectType": "frontend"},
-    {"scope": "root", "source": "files/context", "projectType": "fullstack"}
+    {
+      "scope": "root",
+      "source": "files/root-frontend",
+      "projectType": "frontend"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/frontend-next",
+      "projectType": "frontend",
+      "framework": "next"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/frontend-dist",
+      "projectType": "frontend",
+      "framework": "vite"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/frontend-dist",
+      "projectType": "frontend",
+      "framework": "vue"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/frontend-dist",
+      "projectType": "frontend",
+      "framework": "astro"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/frontend-angular",
+      "projectType": "frontend",
+      "framework": "angular"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/workspace-frontend-next",
+      "projectType": "fullstack",
+      "framework": "next"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/workspace-frontend-dist",
+      "projectType": "fullstack",
+      "framework": "vite"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/workspace-frontend-dist",
+      "projectType": "fullstack",
+      "framework": "vue"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/workspace-frontend-dist",
+      "projectType": "fullstack",
+      "framework": "astro"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/workspace-frontend-angular",
+      "projectType": "fullstack",
+      "framework": "angular"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/nginx",
+      "framework": "vite"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/nginx",
+      "framework": "vue"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/nginx-static",
+      "framework": "astro"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/nginx",
+      "framework": "angular"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/context",
+      "projectType": "frontend"
+    }
   ],
   "patches": [
-    {"scope": "root", "projectType": "fullstack", "stack": "express", "file": "docker-compose.yml", "find": "  # @praxis:services", "replace": "  frontend:\n    build:\n      context: .\n      dockerfile: frontend/Dockerfile.frontend\n      # @praxis:build-args\n    ports:\n      - \"127.0.0.1:3000:3000\"\n    depends_on:\n      api:\n        condition: service_healthy\n    restart: unless-stopped\n  # @praxis:services"},
-    {"scope": "root", "file": "docker-compose.yml", "find": "\"127.0.0.1:3000:3000\"", "replace": "\"127.0.0.1:3000:80\"", "framework": "vite"},
-    {"scope": "root", "file": "docker-compose.yml", "find": "\"127.0.0.1:3000:3000\"", "replace": "\"127.0.0.1:3000:80\"", "framework": "vue"},
-    {"scope": "root", "file": "docker-compose.yml", "find": "\"127.0.0.1:3000:3000\"", "replace": "\"127.0.0.1:3000:80\"", "framework": "astro"},
-    {"scope": "root", "file": "docker-compose.yml", "find": "\"127.0.0.1:3000:3000\"", "replace": "\"127.0.0.1:3000:80\"", "framework": "angular"},
-    {"scope": "root", "projectType": "fullstack", "stack": "express", "framework": "next", "file": "docker-compose.yml", "find": "    ports:\n      - \"127.0.0.1:3000:3000\"\n", "replace": "    environment:\n      # Server-side requests (the /status page) reach the API inside this network;\n      # the browser still uses NEXT_PUBLIC_API_URL.\n      API_INTERNAL_URL: http://api:4000\n    ports:\n      - \"127.0.0.1:3000:3000\"\n"}
+    {
+      "scope": "root",
+      "projectType": "frontend",
+      "file": "docker-compose.yml",
+      "find": "\"127.0.0.1:3000:3000\"",
+      "replace": "\"127.0.0.1:3000:80\"",
+      "framework": "vite"
+    },
+    {
+      "scope": "root",
+      "projectType": "frontend",
+      "file": "docker-compose.yml",
+      "find": "\"127.0.0.1:3000:3000\"",
+      "replace": "\"127.0.0.1:3000:80\"",
+      "framework": "vue"
+    },
+    {
+      "scope": "root",
+      "projectType": "frontend",
+      "file": "docker-compose.yml",
+      "find": "\"127.0.0.1:3000:3000\"",
+      "replace": "\"127.0.0.1:3000:80\"",
+      "framework": "astro"
+    },
+    {
+      "scope": "root",
+      "projectType": "frontend",
+      "file": "docker-compose.yml",
+      "find": "\"127.0.0.1:3000:3000\"",
+      "replace": "\"127.0.0.1:3000:80\"",
+      "framework": "angular"
+    }
   ]
 }

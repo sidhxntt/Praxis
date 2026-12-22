@@ -1,0 +1,25 @@
+{
+  "name": "{{projectName}}",
+  "private": true,
+  "workspaces": ["frontend"],
+  "scripts": {
+    "dev": "concurrently --kill-others-on-fail --names backend,frontend --prefix-colors magenta,cyan \"{{packageManager}}:dev:backend\" \"{{packageManager}}:dev:frontend\"",
+    "dev:frontend": "cd frontend && {{packageManager}} run dev",
+    "dev:backend": "node scripts/backend.mjs go run ./cmd/api",
+    "lint": "{{packageManager}} run lint:frontend && {{packageManager}} run lint:backend",
+    "lint:frontend": "cd frontend && {{packageManager}} run lint",
+    "lint:backend": "cd backend && go vet ./... && go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run",
+    "test": "{{packageManager}} run test:frontend && {{packageManager}} run test:backend",
+    "test:frontend": "cd frontend && {{packageManager}} run test",
+    "test:backend": "cd backend && go test ./...",
+    "build": "{{packageManager}} run build:frontend && {{packageManager}} run build:backend",
+    "build:frontend": "cd frontend && {{packageManager}} run build",
+    "build:backend": "cd backend && go build ./...",
+    "verify": "npx --yes praxiflow@{{praxisVersion}} verify",
+    "api:client": "npx --yes praxiflow@{{praxisVersion}} client backend/openapi/openapi.yaml --out frontend/{{apiClientDirectory}}",
+    "e2e": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON e2e/api.e2e.mts"
+  },
+  "devDependencies": {
+    "concurrently": "9.2.5"
+  }
+}

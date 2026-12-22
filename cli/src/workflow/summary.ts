@@ -35,10 +35,29 @@ export function describeConfig(config: PraxisConfig): Array<[string, string]> {
     const capabilities = pro.resolvedCapabilities.length === 0
       ? "none (the core API only)"
       : pro.requestedCapabilities.join(", ") + (added.length ? ` (adds ${added.join(", ")})` : "");
+    if (config.frontend) {
+      // A Django or Gin backend beside a frontend (spec 8).
+      const ui = config.frontend.ui?.mode === "template"
+        ? `${label("ui", config.frontend.ui.style)} landing page`
+        : "starter page";
+      const deployment = config.deployment ?? [];
+      return [
+        ["Project", `Full-stack, ${label("language", config.language ?? "typescript")}`],
+        ["Frontend", `${label("framework", config.frontend.framework)}, Tailwind + shadcn/ui, ${ui}`],
+        ["Backend", `${label("stack", pro.stack)}, PostgreSQL`],
+        ["Capabilities", capabilities],
+        ...(pro.cloud ? [["Cloud", label("cloud", pro.cloud)] as [string, string]] : []),
+        ["Deploy", deployment.length ? deployment.map((target) => label("deploy", target)).join(", ") : "none"],
+        ["Packages", label("packageManager", config.packageManager ?? "npm")],
+      ];
+    }
     return [
       ["Project", `Production backend (Pro): ${label("stack", pro.stack)}`],
       ["Capabilities", capabilities],
       ...(pro.cloud ? [["Cloud", label("cloud", pro.cloud)] as [string, string]] : []),
+      ...(config.deployment?.length
+        ? [["Deploy", config.deployment.map((target) => label("deploy", target)).join(", ")] as [string, string]]
+        : []),
     ];
   }
   const rows: Array<[string, string]> = [
@@ -88,10 +107,17 @@ export function configToArguments(config: PraxisConfig): string[] {
   // The 2.0 flags, so the command runs without deprecation notices.
   if (config.projectType === "pro-backend") {
     const { pro } = config;
-    args.push("--type", "backend", "--stack", pro.stack === "python-django" ? "django" : "gin");
+    args.push("--type", config.frontend ? "fullstack" : "backend", "--stack", pro.stack === "python-django" ? "django" : "gin");
+    if (config.frontend) {
+      args.push("--language", config.language ?? "typescript", "--framework", config.frontend.framework);
+      const ui = config.frontend.ui;
+      args.push("--ui", ui?.mode === "template" ? ui.style : "starter");
+    }
     args.push("--auth", pro.requestedCapabilities.includes("jwt-auth") || pro.requestedCapabilities.includes("fine-grained-auth") ? "jwt" : "none");
     args.push("--capabilities", pro.requestedCapabilities.length ? pro.requestedCapabilities.join(",") : "none");
     if (pro.cloud) args.push("--cloud", pro.cloud);
+    if (config.deployment?.length) args.push("--deploy", config.deployment.join(","));
+    if (config.frontend) args.push("--pm", config.packageManager ?? "npm");
   } else {
     args.push("--type", config.projectType, "--language", config.language);
     if (config.frontend) {

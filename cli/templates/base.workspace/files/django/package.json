@@ -1,0 +1,25 @@
+{
+  "name": "{{projectName}}",
+  "private": true,
+  "workspaces": ["frontend"],
+  "scripts": {
+    "dev": "concurrently --kill-others-on-fail --names backend,frontend --prefix-colors magenta,cyan \"{{packageManager}}:dev:backend\" \"{{packageManager}}:dev:frontend\"",
+    "dev:frontend": "cd frontend && {{packageManager}} run dev",
+    "dev:backend": "node scripts/backend.mjs pdm run dev",
+    "lint": "{{packageManager}} run lint:frontend && {{packageManager}} run lint:backend",
+    "lint:frontend": "cd frontend && {{packageManager}} run lint",
+    "lint:backend": "cd backend && pdm run format-check && pdm run lint && pdm run typecheck && pdm run architecture",
+    "test": "{{packageManager}} run test:frontend && {{packageManager}} run test:backend",
+    "test:frontend": "cd frontend && {{packageManager}} run test",
+    "test:backend": "cd backend && pdm run test",
+    "build": "{{packageManager}} run build:frontend",
+    "build:frontend": "cd frontend && {{packageManager}} run build",
+    "verify": "npx --yes praxiflow@{{praxisVersion}} verify",
+    "api:schema": "cd backend && pdm run schema",
+    "api:client": "npx --yes praxiflow@{{praxisVersion}} client backend/openapi/openapi.yaml --out frontend/{{apiClientDirectory}}",
+    "e2e": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON e2e/api.e2e.mts"
+  },
+  "devDependencies": {
+    "concurrently": "9.2.5"
+  }
+}

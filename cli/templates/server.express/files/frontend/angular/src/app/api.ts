@@ -1,9 +1,9 @@
-// Typed client for the Express API in ../backend (every route is under /api/v1).
+// Typed client for the {{serverStackName}} API in ../backend (every route is under /api/v1).
 // Angular has no .env loading; change API_URL here (or move it into an environment file)
 // when the backend runs elsewhere. The backend allows http://localhost:4200 through CORS_ORIGIN.
 // For a client typed from every route, run from the workspace root:
 //   npx praxiflow client backend/openapi/openapi.yaml --out frontend/src/api
-export const API_URL = "http://localhost:4000";
+export const API_URL = "http://localhost:{{backendPort}}";
 
 export interface HealthResponse {
   status: "ok";

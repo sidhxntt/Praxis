@@ -1,11 +1,11 @@
-// Client for the Express API in ../backend (every route is under /api/v1).
+// Client for the {{serverStackName}} API in ../backend (every route is under /api/v1).
 // Set NEXT_PUBLIC_API_URL in .env; the backend allows this app's origin through CORS_ORIGIN.
-export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/+$/, "");
+export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:{{backendPort}}").replace(/\/+$/, "");
 
 /**
  * Where code that runs on the server (server components such as /status, route
  * handlers) calls the API. Inside Docker Compose, localhost is the frontend's
- * own container, so docker-compose.yml sets API_INTERNAL_URL to http://api:4000;
+ * own container, so docker-compose.yml sets API_INTERNAL_URL to http://api:{{backendPort}};
  * without it, server-side calls use API_URL too. The browser always uses API_URL.
  */
 const SERVER_API_URL = (process.env.API_INTERNAL_URL || API_URL).replace(/\/+$/, "");

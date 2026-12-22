@@ -1,6 +1,6 @@
-// Client for the Express API in ../backend (every route is under /api/v1).
+// Client for the {{serverStackName}} API in ../backend (every route is under /api/v1).
 // Set PUBLIC_API_URL in .env; the backend allows this app's origin through CORS_ORIGIN.
-export const API_URL = (import.meta.env.PUBLIC_API_URL || "http://localhost:4000").replace(/\/+$/, "");
+export const API_URL = (import.meta.env.PUBLIC_API_URL || "http://localhost:{{backendPort}}").replace(/\/+$/, "");
 
 /**
  * The backend's error envelope: { "error": { status, code, message, details?, requestId } }.

@@ -10,7 +10,8 @@
     "test": "cd frontend && {{packageManager}} run test && cd ../backend && {{packageManager}} run test",
     "build": "cd frontend && {{packageManager}} run build && cd ../backend && {{packageManager}} run build",
     "verify": "npx --yes praxiflow@{{praxisVersion}} verify",
-    "api:client": "npx --yes praxiflow@{{praxisVersion}} client backend/openapi/openapi.yaml --out frontend/{{apiClientDirectory}}"
+    "api:client": "npx --yes praxiflow@{{praxisVersion}} client backend/openapi/openapi.yaml --out frontend/{{apiClientDirectory}}",
+    "e2e": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON e2e/api.e2e.mts"
   },
   "devDependencies": {
     "concurrently": "9.2.5"

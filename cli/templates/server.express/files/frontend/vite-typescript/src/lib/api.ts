@@ -1,9 +1,9 @@
 /// <reference types="vite/client" />
-// Typed client for the Express API in ../backend (every route is under /api/v1).
+// Typed client for the {{serverStackName}} API in ../backend (every route is under /api/v1).
 // Set VITE_API_URL in .env; the backend allows this app's origin through CORS_ORIGIN.
 // For a client typed from every route, run from the workspace root:
 //   npx praxiflow client backend/openapi/openapi.yaml --out frontend/src/api
-export const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:4000").replace(/\/+$/, "");
+export const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:{{backendPort}}").replace(/\/+$/, "");
 
 export interface HealthResponse {
   status: "ok";
