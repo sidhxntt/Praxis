@@ -1,0 +1,48 @@
+{
+  "name": "starter-express-typescript",
+  "description": "edwinhern/express-typescript (MIT) at 983fa0413659cd921c5754b00f7817903eb91364 (master, 2026-03-25), unchanged.",
+  "provenance": {
+    "repository": "https://github.com/edwinhern/express-typescript",
+    "commit": "983fa0413659cd921c5754b00f7817903eb91364",
+    "tarball": "https://codeload.github.com/edwinhern/express-typescript/tar.gz/983fa0413659cd921c5754b00f7817903eb91364",
+    "tarballSha256": "af950c088d77452f5d0c87da7ed82b4700494a684e05c0e0ceb5a4496f583a6d"
+  },
+  "image": { "dockerfile": "Dockerfile", "context": "." },
+  "app": {
+    "port": 8080,
+    "env": {
+      "NODE_ENV": "production",
+      "PORT": "8080",
+      "HOST": "0.0.0.0"
+    }
+  },
+  "database": null,
+  "migrate": null,
+  "http": {
+    "live": "/health-check",
+    "ready": null,
+    "post": "/users"
+  },
+  "passwords": null,
+  "ci": {
+    "emulate": {
+      "./.github/actions/setup-pnpm": {
+        "note": "the repository's composite action: pnpm from packageManager (Corepack), then pnpm install --frozen-lockfile",
+        "commands": [
+          "echo COREPACK_ENABLE_DOWNLOAD_PROMPT=0 >> \"$GITHUB_ENV\"",
+          "export COREPACK_ENABLE_DOWNLOAD_PROMPT=0",
+          "corepack enable",
+          "pnpm install --frozen-lockfile"
+        ]
+      },
+      "biomejs/setup-biome": {
+        "note": "setup-biome with version latest; latest on 2026-12-22 is @biomejs/biome 2.6.11",
+        "commands": ["npm install --global @biomejs/biome@2.6.11"]
+      },
+      "docker/build-push-action": {
+        "note": "the build half only (push needs registry credentials): docker build of the repository",
+        "commands": ["docker build --tag p1probes-starter-ci:local ."]
+      }
+    }
+  }
+}

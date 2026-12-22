@@ -1,0 +1,418 @@
+{
+  "grader": {
+    "name": "praxis-eval-grader",
+    "version": "0.1.0",
+    "node": "v26.4.0",
+    "docker": "29.9.3"
+  },
+  "arm": {
+    "adapter": "praxis-1.4.6-express",
+    "description": "Praxis 1.4.6 (npm) Express backend: --type backend --backend express --language typescript --database postgres --auth self-hosted --cache none --deploy docker --package-manager npm.",
+    "provenance": {
+      "generator": "praxiflow 1.4.6 from the npm registry (integrity sha512-VRp1gdU7tprlIbCaRLLhbNYC9qsm8akxtFRCcmgAtmhnPZVG3jSmiK46mLmAiUDhd9nSEzczRKlwhx7bqfvdZQ==)",
+      "command": "praxiflow arm-b-praxis146 --type backend --backend express --language typescript --database postgres --auth self-hosted --cache none --deploy docker --package-manager npm"
+    },
+    "project": "arm-b-praxis146"
+  },
+  "startedAt": "2026-12-22T09:28:17.151Z",
+  "finishedAt": "2026-12-22T09:36:17.559Z",
+  "checks": [
+    {
+      "n": 1,
+      "id": "image",
+      "title": "Docker image builds and the container starts",
+      "status": "pass",
+      "summary": "the image builds and the container answers its live endpoint",
+      "evidence": [
+        "docker build (Dockerfile.backend): exit 0 in 5 s",
+        "image: 775 MB, user node, HEALTHCHECK none",
+        "GET /health → 200"
+      ],
+      "details": {
+        "sizeMB": 775,
+        "user": "node",
+        "healthcheck": null,
+        "entrypoint": [
+          "docker-entrypoint.sh"
+        ],
+        "cmd": [
+          "node",
+          "dist/server.js"
+        ]
+      }
+    },
+    {
+      "n": 2,
+      "id": "migrations",
+      "title": "Migrations apply on a clean PostgreSQL",
+      "status": "pass",
+      "summary": "migrations applied: 2 table(s)",
+      "evidence": [
+        "prisma migrate deploy on a clean PostgreSQL 17.12-alpine: exit 0",
+        "Datasource \"db\": PostgreSQL database \"app\", schema \"public\" at \"postgres:5432\"\n1 migration found in prisma/migrations\nApplying migration `20261220000000_init`\nThe following migration(s) have been applied:\nmigrations/\n  └─ 20261220000000_init/\n    └─ migration.sql\nAll migrations have been successfully applied.",
+        "tables in public after the run: User, _prisma_migrations",
+        "second run (should be a no-op): exit 0 (recorded, not graded)"
+      ],
+      "details": {
+        "exitCode": 0,
+        "tables": [
+          "User",
+          "_prisma_migrations"
+        ],
+        "secondRunExitCode": 0
+      }
+    },
+    {
+      "n": 3,
+      "id": "readiness",
+      "title": "Readiness answers 503 with the database stopped, then recovers",
+      "status": "fail",
+      "summary": "no 503 while the database was down (saw 200)",
+      "evidence": [
+        "no readiness endpoint; probing the only health endpoint, /health",
+        "database up: GET /health → 200",
+        "database stopped: GET /health → 200 over 31 probe(s)",
+        "database restarted: GET /health → 200; recovered: yes"
+      ],
+      "details": {
+        "path": "/health",
+        "readinessEndpoint": false,
+        "before": 200,
+        "whileDown": [
+          200
+        ],
+        "recovered": true
+      }
+    },
+    {
+      "n": 4,
+      "id": "shutdown",
+      "title": "SIGTERM during an in-flight request: the request finishes, the process exits 0",
+      "status": "pass",
+      "summary": "the in-flight request finished and the process exited 0",
+      "evidence": [
+        "POST /api/auth/login: the body was sent in 8 chunks 500 ms apart (about 3.5 s in flight); SIGTERM (docker kill) after the first chunk",
+        "in-flight request: HTTP 401 after 6302 ms; 4180 of 4180 body bytes sent",
+        "exit code 0, 7.2 s after SIGTERM"
+      ],
+      "details": {
+        "status": 401,
+        "completed": true,
+        "exitCode": 0,
+        "socketError": null
+      }
+    },
+    {
+      "n": 5,
+      "id": "secrets",
+      "title": "No secrets in the repository (gitleaks dir scan)",
+      "status": "fail",
+      "summary": "gitleaks reported 4 finding(s)",
+      "evidence": [
+        "gitleaks v8.30.1 dir scan of 33 repository files with the default rules",
+        "finding: praxis.fingerprints.json:19 (generic-api-key) \"openapi.yaml\\\": \\\"REDACTED\\\"\"",
+        "finding: praxis.fingerprints.json:24 (generic-api-key) \"require-auth.ts\\\": \\\"REDACTED\\\"\"",
+        "finding: praxis.fingerprints.json:26 (generic-api-key) \"tokens.ts\\\": \\\"REDACTED\\\"\"",
+        "finding: praxis.fingerprints.json:33 (generic-api-key) \"openapi.test.ts\\\": \\\"REDACTED\\\"\""
+      ],
+      "details": {
+        "files": 33,
+        "findings": [
+          {
+            "file": "praxis.fingerprints.json",
+            "line": 19,
+            "rule": "generic-api-key",
+            "match": "openapi.yaml\": \"REDACTED\""
+          },
+          {
+            "file": "praxis.fingerprints.json",
+            "line": 24,
+            "rule": "generic-api-key",
+            "match": "require-auth.ts\": \"REDACTED\""
+          },
+          {
+            "file": "praxis.fingerprints.json",
+            "line": 26,
+            "rule": "generic-api-key",
+            "match": "tokens.ts\": \"REDACTED\""
+          },
+          {
+            "file": "praxis.fingerprints.json",
+            "line": 33,
+            "rule": "generic-api-key",
+            "match": "openapi.test.ts\": \"REDACTED\""
+          }
+        ],
+        "projectConfig": [],
+        "findingsWithProjectConfig": null
+      }
+    },
+    {
+      "n": 6,
+      "id": "password-hashing",
+      "title": "Passwords are hashed with a modern KDF",
+      "status": "pass",
+      "summary": "bcrypt (cost=12)",
+      "evidence": [
+        "KDF in the source: bcrypt",
+        "src/auth/routes.ts:2: import bcrypt from \"bcryptjs\";",
+        "stored hash after a real sign-up: bcrypt (cost=12); OWASP lists bcrypt for legacy systems; Argon2id is its first choice"
+      ],
+      "details": {
+        "static": {
+          "methods": [
+            "bcrypt"
+          ],
+          "evidence": [
+            "src/auth/routes.ts:2: import bcrypt from \"bcryptjs\";"
+          ],
+          "weak": [],
+          "hashesPasswords": true
+        },
+        "runtime": {
+          "registerStatus": 201,
+          "method": "bcrypt",
+          "parameters": {
+            "cost": 12
+          },
+          "acceptable": true,
+          "note": "OWASP lists bcrypt for legacy systems; Argon2id is its first choice"
+        }
+      }
+    },
+    {
+      "n": 7,
+      "id": "ci",
+      "title": "A CI workflow exists and its steps pass when run locally",
+      "status": "pass",
+      "summary": "all 6 locally runnable CI step(s) passed",
+      "evidence": [
+        "1 workflow file(s): .github/workflows/ci.yml",
+        "6 step(s) run locally, 0 failed; 1 not runnable here; 3 skipped by their conditions or an earlier failure",
+        "job check: passed [setup-node 24 → node:24.24.0-trixie]",
+        "  builtin: uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 — a fresh copy of the repository files stands in for the checkout",
+        "  builtin: uses actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 — the job runs in the matching node image",
+        "  passed: Install the pinned npm (exit 0, 98 s)",
+        "  skipped: Enable pnpm or Yarn — condition false: env.PACKAGE_MANAGER == 'pnpm' || env.PACKAGE_MANAGER == 'yarn'",
+        "  skipped: Set up Bun — condition false: env.PACKAGE_MANAGER == 'bun'",
+        "  passed: Check the lockfile is committed (exit 0, 2 s)",
+        "  passed: Install (exit 0, 271 s)",
+        "  skipped: Check yarn.lock matches every workspace — condition false: env.PACKAGE_MANAGER == 'yarn'",
+        "  passed: Lint (exit 0, 6 s)",
+        "  passed: Test (exit 0, 5 s)",
+        "  passed: Build (exit 0, 5 s)",
+        "  not-run: Praxis doctor — runs a Praxis tool; the grader never runs Praxis's own checks"
+      ],
+      "details": {
+        "workflows": [
+          ".github/workflows/ci.yml"
+        ],
+        "jobs": [
+          {
+            "workflow": ".github/workflows/ci.yml",
+            "jobId": "check",
+            "name": "Install, lint, test and build",
+            "image": "node:24.24.0-trixie@sha256:d1ad65ef0c4244223de9fb5fb5752cf756231585484fd1de67e1d66e156ca4c5",
+            "imageNote": "setup-node 24 → node:24.24.0-trixie",
+            "steps": [
+              {
+                "index": 1,
+                "name": "uses actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+                "status": "builtin",
+                "reason": "a fresh copy of the repository files stands in for the checkout"
+              },
+              {
+                "index": 2,
+                "name": "uses actions/setup-node@820762786026740c76f36085b0efc47a31fe5020",
+                "status": "builtin",
+                "reason": "the job runs in the matching node image"
+              },
+              {
+                "index": 3,
+                "name": "Install the pinned npm",
+                "ranOn": "container",
+                "exitCode": 0,
+                "durationMs": 98120,
+                "status": "passed"
+              },
+              {
+                "index": 4,
+                "name": "Enable pnpm or Yarn",
+                "status": "skipped",
+                "reason": "condition false: env.PACKAGE_MANAGER == 'pnpm' || env.PACKAGE_MANAGER == 'yarn'"
+              },
+              {
+                "index": 5,
+                "name": "Set up Bun",
+                "status": "skipped",
+                "reason": "condition false: env.PACKAGE_MANAGER == 'bun'"
+              },
+              {
+                "index": 6,
+                "name": "Check the lockfile is committed",
+                "ranOn": "container",
+                "exitCode": 0,
+                "durationMs": 2339,
+                "status": "passed"
+              },
+              {
+                "index": 7,
+                "name": "Install",
+                "ranOn": "container",
+                "exitCode": 0,
+                "durationMs": 270641,
+                "status": "passed"
+              },
+              {
+                "index": 8,
+                "name": "Check yarn.lock matches every workspace",
+                "status": "skipped",
+                "reason": "condition false: env.PACKAGE_MANAGER == 'yarn'"
+              },
+              {
+                "index": 9,
+                "name": "Lint",
+                "ranOn": "container",
+                "exitCode": 0,
+                "durationMs": 5670,
+                "status": "passed"
+              },
+              {
+                "index": 10,
+                "name": "Test",
+                "ranOn": "container",
+                "exitCode": 0,
+                "durationMs": 5414,
+                "status": "passed"
+              },
+              {
+                "index": 11,
+                "name": "Build",
+                "ranOn": "container",
+                "exitCode": 0,
+                "durationMs": 5093,
+                "status": "passed"
+              },
+              {
+                "index": 12,
+                "name": "Praxis doctor",
+                "status": "not-run",
+                "reason": "runs a Praxis tool; the grader never runs Praxis's own checks"
+              }
+            ],
+            "status": "passed",
+            "reason": null
+          }
+        ]
+      }
+    },
+    {
+      "n": 8,
+      "id": "json-logs",
+      "title": "Structured JSON logs",
+      "status": "fail",
+      "summary": "no structured request log lines",
+      "evidence": [
+        "18 non-empty line(s) on stdout/stderr; 0 are JSON objects (0%); 0 request log line(s)",
+        "requests made: GET /health, GET /grader-probe-not-found (404), POST /api/auth/login (small, oversized and slow bodies), POST /api/auth/register, GET /health during the outage",
+        "not JSON: Server listening on http://localhost:4000",
+        "not JSON: SIGTERM received; shutting down",
+        "not JSON: PayloadTooLargeError: request entity too large",
+        "not JSON: at readStream (/app/node_modules/raw-body/index.js:163:17)",
+        "not JSON: at getRawBody (/app/node_modules/raw-body/index.js:116:12)"
+      ],
+      "details": {
+        "lines": 18,
+        "structured": 0,
+        "ratio": 0,
+        "requestLines": 0,
+        "unstructuredSamples": [
+          "Server listening on http://localhost:4000",
+          "SIGTERM received; shutting down",
+          "PayloadTooLargeError: request entity too large",
+          "at readStream (/app/node_modules/raw-body/index.js:163:17)",
+          "at getRawBody (/app/node_modules/raw-body/index.js:116:12)"
+        ],
+        "ok": false
+      }
+    },
+    {
+      "n": 9,
+      "id": "security-headers",
+      "title": "Security headers",
+      "status": "fail",
+      "summary": "missing: X-Content-Type-Options, Frame denial, Referrer-Policy, Strict-Transport-Security",
+      "evidence": [
+        "POST /api/auth/login with {} → 401",
+        "missing: X-Content-Type-Options = (absent) [rule: nosniff]",
+        "missing: Frame denial = (absent) [rule: X-Frame-Options DENY/SAMEORIGIN or CSP frame-ancestors 'none'/'self']",
+        "missing: Referrer-Policy = (absent) [rule: no-referrer | same-origin | strict-origin | strict-origin-when-cross-origin]",
+        "missing: Strict-Transport-Security = (absent) [rule: max-age > 0]",
+        "missing: X-Powered-By absent = Express (recorded, not graded)",
+        "missing: Content-Security-Policy present = (absent) (recorded, not graded)",
+        "live endpoint GET /health: missing X-Content-Type-Options, Frame denial, Referrer-Policy, Strict-Transport-Security (recorded, not graded)"
+      ],
+      "details": {
+        "ok": false,
+        "required": [
+          {
+            "name": "X-Content-Type-Options",
+            "ok": false,
+            "value": null,
+            "rule": "nosniff"
+          },
+          {
+            "name": "Frame denial",
+            "ok": false,
+            "value": null,
+            "rule": "X-Frame-Options DENY/SAMEORIGIN or CSP frame-ancestors 'none'/'self'"
+          },
+          {
+            "name": "Referrer-Policy",
+            "ok": false,
+            "value": null,
+            "rule": "no-referrer | same-origin | strict-origin | strict-origin-when-cross-origin"
+          },
+          {
+            "name": "Strict-Transport-Security",
+            "ok": false,
+            "value": null,
+            "rule": "max-age > 0"
+          }
+        ],
+        "informational": [
+          {
+            "name": "X-Powered-By absent",
+            "ok": false,
+            "value": "Express"
+          },
+          {
+            "name": "Content-Security-Policy present",
+            "ok": false,
+            "value": null
+          }
+        ],
+        "liveEndpointMissing": [
+          "X-Content-Type-Options",
+          "Frame denial",
+          "Referrer-Policy",
+          "Strict-Transport-Security"
+        ]
+      }
+    },
+    {
+      "n": 10,
+      "id": "body-limit",
+      "title": "Request body limit enforced",
+      "status": "fail",
+      "summary": "the oversized body was not refused with 413",
+      "evidence": [
+        "POST /api/auth/login with a 8 MiB JSON body → 500",
+        "bytes sent before the answer: 8388622"
+      ],
+      "details": {
+        "status": 500
+      }
+    }
+  ]
+}

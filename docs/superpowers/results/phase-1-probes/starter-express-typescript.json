@@ -1,0 +1,464 @@
+{
+  "grader": {
+    "name": "praxis-eval-grader",
+    "version": "0.1.0",
+    "node": "v26.4.0",
+    "docker": "29.9.3"
+  },
+  "arm": {
+    "adapter": "starter-express-typescript",
+    "description": "edwinhern/express-typescript (MIT) at 983fa0413659cd921c5754b00f7817903eb91364 (master, 2026-03-25), unchanged.",
+    "provenance": {
+      "repository": "https://github.com/edwinhern/express-typescript",
+      "commit": "983fa0413659cd921c5754b00f7817903eb91364",
+      "tarball": "https://codeload.github.com/edwinhern/express-typescript/tar.gz/983fa0413659cd921c5754b00f7817903eb91364",
+      "tarballSha256": "af950c088d77452f5d0c87da7ed82b4700494a684e05c0e0ceb5a4496f583a6d"
+    },
+    "project": "arm-c-starter"
+  },
+  "startedAt": "2026-12-22T09:36:17.709Z",
+  "finishedAt": "2026-12-22T09:40:45.825Z",
+  "checks": [
+    {
+      "n": 1,
+      "id": "image",
+      "title": "Docker image builds and the container starts",
+      "status": "pass",
+      "summary": "the image builds and the container answers its live endpoint",
+      "evidence": [
+        "docker build (Dockerfile): exit 0 in 11 s",
+        "image: 262 MB, user node, HEALTHCHECK none",
+        "GET /health-check → 200"
+      ],
+      "details": {
+        "sizeMB": 262,
+        "user": "node",
+        "healthcheck": null,
+        "entrypoint": [
+          "docker-entrypoint.sh"
+        ],
+        "cmd": [
+          "node",
+          "dist/index.js"
+        ]
+      }
+    },
+    {
+      "n": 2,
+      "id": "migrations",
+      "title": "Migrations apply on a clean PostgreSQL",
+      "status": "not-applicable",
+      "summary": "the project has no database",
+      "evidence": [
+        "adapter: database null (the project declares no database)"
+      ],
+      "details": {}
+    },
+    {
+      "n": 3,
+      "id": "readiness",
+      "title": "Readiness answers 503 with the database stopped, then recovers",
+      "status": "not-applicable",
+      "summary": "the project has no database",
+      "evidence": [
+        "adapter: database null; health endpoints: live /health-check, ready none"
+      ],
+      "details": {}
+    },
+    {
+      "n": 4,
+      "id": "shutdown",
+      "title": "SIGTERM during an in-flight request: the request finishes, the process exits 0",
+      "status": "pass",
+      "summary": "the in-flight request finished and the process exited 0",
+      "evidence": [
+        "POST /users: the body was sent in 8 chunks 500 ms apart (about 3.5 s in flight); SIGTERM (docker kill) after the first chunk",
+        "in-flight request: HTTP 200 after 4028 ms; 4180 of 4180 body bytes sent",
+        "exit code 0, 3.7 s after SIGTERM"
+      ],
+      "details": {
+        "status": 200,
+        "completed": true,
+        "exitCode": 0,
+        "socketError": null
+      }
+    },
+    {
+      "n": 5,
+      "id": "secrets",
+      "title": "No secrets in the repository (gitleaks dir scan)",
+      "status": "pass",
+      "summary": "gitleaks found no secrets",
+      "evidence": [
+        "gitleaks v8.30.1 dir scan of 42 repository files with the default rules"
+      ],
+      "details": {
+        "files": 42,
+        "findings": [],
+        "projectConfig": [],
+        "findingsWithProjectConfig": null
+      }
+    },
+    {
+      "n": 6,
+      "id": "password-hashing",
+      "title": "Passwords are hashed with a modern KDF",
+      "status": "not-applicable",
+      "summary": "the project does not hash passwords",
+      "evidence": [
+        "no password KDF or password hashing found in the source (tests excluded)"
+      ],
+      "details": {
+        "static": {
+          "methods": [],
+          "evidence": [],
+          "weak": [],
+          "hashesPasswords": false
+        },
+        "runtime": null
+      }
+    },
+    {
+      "n": 7,
+      "id": "ci",
+      "title": "A CI workflow exists and its steps pass when run locally",
+      "status": "fail",
+      "summary": "1 CI step(s) failed locally: biome ci .",
+      "evidence": [
+        "1 workflow file(s): .github/workflows/ci.yml",
+        "8 step(s) run locally, 1 failed; 4 not runnable here; 0 skipped by their conditions or an earlier failure",
+        "job setup: passed [the job names no Node.js version (the runner's preinstalled one); used node:24.24.0-trixie]",
+        "  builtin: uses actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 — a fresh copy of the repository files stands in for the checkout",
+        "  passed: Setup pnpm — stand-in: the repository's composite action: pnpm from packageManager (Corepack), then pnpm install --frozen-lockfile (exit 0, 40 s)",
+        "job quality: failed [the job names no Node.js version (the runner's preinstalled one); used node:24.24.0-trixie]",
+        "  builtin: uses actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 — a fresh copy of the repository files stands in for the checkout",
+        "  passed: uses biomejs/setup-biome@4c91541eaada48f67d7dbd7833600ce162b68f51 — stand-in: setup-biome with version latest; latest on 2026-12-22 is @biomejs/biome 2.6.11 (exit 0, 8 s)",
+        "  failed: biome ci . (exit 1, 1 s)",
+        "job build: passed [the job names no Node.js version (the runner's preinstalled one); used node:24.24.0-trixie]",
+        "  builtin: uses actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 — a fresh copy of the repository files stands in for the checkout",
+        "  passed: uses ./.github/actions/setup-pnpm — stand-in: the repository's composite action: pnpm from packageManager (Corepack), then pnpm install --frozen-lockfile (exit 0, 40 s)",
+        "  passed: pnpm build (exit 0, 19 s)",
+        "job test: passed [the job names no Node.js version (the runner's preinstalled one); used node:24.24.0-trixie]",
+        "  builtin: uses actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 — a fresh copy of the repository files stands in for the checkout",
+        "  passed: uses ./.github/actions/setup-pnpm — stand-in: the repository's composite action: pnpm from packageManager (Corepack), then pnpm install --frozen-lockfile (exit 0, 51 s)",
+        "  passed: pnpm test (exit 0, 31 s)",
+        "job docker: passed [the job names no Node.js version (the runner's preinstalled one); used node:24.24.0-trixie]",
+        "  builtin: uses actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 — a fresh copy of the repository files stands in for the checkout",
+        "  not-run: Set up Docker Buildx — action docker/setup-buildx-action is not emulated",
+        "  not-run: Login to GitHub Container Registry — needs repository secrets",
+        "  not-run: Docker metadata — action docker/metadata-action is not emulated",
+        "  passed: Build and push — stand-in: the build half only (push needs registry credentials): docker build of the repository (exit 0, 6 s)",
+        "job summary: nothing run locally [the job names no Node.js version (the runner's preinstalled one); used node:24.24.0-trixie]",
+        "  builtin: uses actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 — a fresh copy of the repository files stands in for the checkout",
+        "  not-run: Generate CI Summary — uses the GitHub expression context: ${{ github.repository }}, ${{ github.ref_name }}, ${{ github.sha }}, ${{ github.event_name }}, ${{ github.run_id }}, ${{ needs.docker.result }}",
+        "failed step \"biome ci .\" (job quality) output:\n     96  96 │       name: Workflow Summary\n     97     │ - ····needs:·[setup,·quality,·build,·test,·docker]\n         97 │ + ····needs:·[·setup,·quality,·build,·test,·docker·]\n     98  98 │       runs-on: ubuntu-latest\n     99  99 │       if: always() # Run even if previous jobs fail\nsrc/api/user/__tests__/userRouter.test.ts:21:32 lint/suspicious/useIterableCallbackReturn ━━━━━━━━━━\n  × This callback passed to forEach() iterable method should not return a value.\n    19 │ \t\t\texpect(responseBody.message).toContain(\"Users found\");\n    20 │ \t\t\texpect(responseBody.responseObject.length).toEqual(users.length);\n  > 21 │ \t\t\tresponseBody.responseObject.forEach((user, index) => compareUsers(users[index] as User, user));\n       │ \t\t\t                            ^^^^^^^\n    22 │ \t\t});\n    23 │ \t});\n  i Either remove this return or remove the returned value.\n    19 │ \t\t\texpect(responseBody.message).toContain(\"Users found\");\n    20 │ \t\t\texpect(responseBody.responseObject.length).toEqual(users.length);\n  > 21 │ \t\t\tresponseBody.responseObject.forEach((user, index) => compareUsers(users[index] as User, user));\n       │ \t\t\t                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    22 │ \t\t});\n    23 │ \t});\nChecked 36 files in 196ms. No fixes applied.\nFound 2 errors.\nFound 2 infos.\nci ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n  × Some errors were emitted while running checks."
+      ],
+      "details": {
+        "workflows": [
+          ".github/workflows/ci.yml"
+        ],
+        "jobs": [
+          {
+            "workflow": ".github/workflows/ci.yml",
+            "jobId": "setup",
+            "name": "Setup and Install",
+            "image": "node:24.24.0-trixie@sha256:d1ad65ef0c4244223de9fb5fb5752cf756231585484fd1de67e1d66e156ca4c5",
+            "imageNote": "the job names no Node.js version (the runner's preinstalled one); used node:24.24.0-trixie",
+            "steps": [
+              {
+                "index": 1,
+                "name": "uses actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5",
+                "status": "builtin",
+                "reason": "a fresh copy of the repository files stands in for the checkout"
+              },
+              {
+                "index": 2,
+                "name": "Setup pnpm",
+                "ranOn": "container",
+                "exitCode": 0,
+                "durationMs": 39762,
+                "reason": "stand-in: the repository's composite action: pnpm from packageManager (Corepack), then pnpm install --frozen-lockfile",
+                "status": "passed"
+              }
+            ],
+            "status": "passed",
+            "reason": null
+          },
+          {
+            "workflow": ".github/workflows/ci.yml",
+            "jobId": "quality",
+            "name": "Code Quality",
+            "image": "node:24.24.0-trixie@sha256:d1ad65ef0c4244223de9fb5fb5752cf756231585484fd1de67e1d66e156ca4c5",
+            "imageNote": "the job names no Node.js version (the runner's preinstalled one); used node:24.24.0-trixie",
+            "steps": [
+              {
+                "index": 1,
+                "name": "uses actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5",
+                "status": "builtin",
+                "reason": "a fresh copy of the repository files stands in for the checkout"
+              },
+              {
+                "index": 2,
+                "name": "uses biomejs/setup-biome@4c91541eaada48f67d7dbd7833600ce162b68f51",
+                "ranOn": "container",
+                "exitCode": 0,
+                "durationMs": 7766,
+                "reason": "stand-in: setup-biome with version latest; latest on 2026-12-22 is @biomejs/biome 2.6.11",
+                "status": "passed"
+              },
+              {
+                "index": 3,
+                "name": "biome ci .",
+                "ranOn": "container",
+                "exitCode": 1,
+                "durationMs": 582,
+                "status": "failed",
+                "output": "     96  96 │       name: Workflow Summary\n     97     │ - ····needs:·[setup,·quality,·build,·test,·docker]\n         97 │ + ····needs:·[·setup,·quality,·build,·test,·docker·]\n     98  98 │       runs-on: ubuntu-latest\n     99  99 │       if: always() # Run even if previous jobs fail\nsrc/api/user/__tests__/userRouter.test.ts:21:32 lint/suspicious/useIterableCallbackReturn ━━━━━━━━━━\n  × This callback passed to forEach() iterable method should not return a value.\n    19 │ \t\t\texpect(responseBody.message).toContain(\"Users found\");\n    20 │ \t\t\texpect(responseBody.responseObject.length).toEqual(users.length);\n  > 21 │ \t\t\tresponseBody.responseObject.forEach((user, index) => compareUsers(users[index] as User, user));\n       │ \t\t\t                            ^^^^^^^\n    22 │ \t\t});\n    23 │ \t});\n  i Either remove this return or remove the returned value.\n    19 │ \t\t\texpect(responseBody.message).toContain(\"Users found\");\n    20 │ \t\t\texpect(responseBody.responseObject.length).toEqual(users.length);\n  > 21 │ \t\t\tresponseBody.responseObject.forEach((user, index) => compareUsers(users[index] as User, user));\n       │ \t\t\t                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    22 │ \t\t});\n    23 │ \t});\nChecked 36 files in 196ms. No fixes applied.\nFound 2 errors.\nFound 2 infos.\nci ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n  × Some errors were emitted while running checks."
+              }
+            ],
+            "status": "failed",
+            "reason": null
+          },
+          {
+            "workflow": ".github/workflows/ci.yml",
+            "jobId": "build",
+            "name": "Build",
+            "image": "node:24.24.0-trixie@sha256:d1ad65ef0c4244223de9fb5fb5752cf756231585484fd1de67e1d66e156ca4c5",
+            "imageNote": "the job names no Node.js version (the runner's preinstalled one); used node:24.24.0-trixie",
+            "steps": [
+              {
+                "index": 1,
+                "name": "uses actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5",
+                "status": "builtin",
+                "reason": "a fresh copy of the repository files stands in for the checkout"
+              },
+              {
+                "index": 2,
+                "name": "uses ./.github/actions/setup-pnpm",
+                "ranOn": "container",
+                "exitCode": 0,
+                "durationMs": 39542,
+                "reason": "stand-in: the repository's composite action: pnpm from packageManager (Corepack), then pnpm install --frozen-lockfile",
+                "status": "passed"
+              },
+              {
+                "index": 3,
+                "name": "pnpm build",
+                "ranOn": "container",
+                "exitCode": 0,
+                "durationMs": 19189,
+                "status": "passed"
+              }
+            ],
+            "status": "passed",
+            "reason": null
+          },
+          {
+            "workflow": ".github/workflows/ci.yml",
+            "jobId": "test",
+            "name": "Test",
+            "image": "node:24.24.0-trixie@sha256:d1ad65ef0c4244223de9fb5fb5752cf756231585484fd1de67e1d66e156ca4c5",
+            "imageNote": "the job names no Node.js version (the runner's preinstalled one); used node:24.24.0-trixie",
+            "steps": [
+              {
+                "index": 1,
+                "name": "uses actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5",
+                "status": "builtin",
+                "reason": "a fresh copy of the repository files stands in for the checkout"
+              },
+              {
+                "index": 2,
+                "name": "uses ./.github/actions/setup-pnpm",
+                "ranOn": "container",
+                "exitCode": 0,
+                "durationMs": 51277,
+                "reason": "stand-in: the repository's composite action: pnpm from packageManager (Corepack), then pnpm install --frozen-lockfile",
+                "status": "passed"
+              },
+              {
+                "index": 3,
+                "name": "pnpm test",
+                "ranOn": "container",
+                "exitCode": 0,
+                "durationMs": 30934,
+                "status": "passed"
+              }
+            ],
+            "status": "passed",
+            "reason": null
+          },
+          {
+            "workflow": ".github/workflows/ci.yml",
+            "jobId": "docker",
+            "name": "Docker Build and Push",
+            "image": "node:24.24.0-trixie@sha256:d1ad65ef0c4244223de9fb5fb5752cf756231585484fd1de67e1d66e156ca4c5",
+            "imageNote": "the job names no Node.js version (the runner's preinstalled one); used node:24.24.0-trixie",
+            "steps": [
+              {
+                "index": 1,
+                "name": "uses actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5",
+                "status": "builtin",
+                "reason": "a fresh copy of the repository files stands in for the checkout"
+              },
+              {
+                "index": 2,
+                "name": "Set up Docker Buildx",
+                "status": "not-run",
+                "reason": "action docker/setup-buildx-action is not emulated"
+              },
+              {
+                "index": 3,
+                "name": "Login to GitHub Container Registry",
+                "status": "not-run",
+                "reason": "needs repository secrets"
+              },
+              {
+                "index": 4,
+                "name": "Docker metadata",
+                "status": "not-run",
+                "reason": "action docker/metadata-action is not emulated"
+              },
+              {
+                "index": 5,
+                "name": "Build and push",
+                "ranOn": "host",
+                "exitCode": 0,
+                "durationMs": 5585,
+                "reason": "stand-in: the build half only (push needs registry credentials): docker build of the repository",
+                "status": "passed"
+              }
+            ],
+            "status": "passed",
+            "reason": null
+          },
+          {
+            "workflow": ".github/workflows/ci.yml",
+            "jobId": "summary",
+            "name": "Workflow Summary",
+            "image": "node:24.24.0-trixie@sha256:d1ad65ef0c4244223de9fb5fb5752cf756231585484fd1de67e1d66e156ca4c5",
+            "imageNote": "the job names no Node.js version (the runner's preinstalled one); used node:24.24.0-trixie",
+            "steps": [
+              {
+                "index": 1,
+                "name": "uses actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5",
+                "status": "builtin",
+                "reason": "a fresh copy of the repository files stands in for the checkout"
+              },
+              {
+                "index": 2,
+                "name": "Generate CI Summary",
+                "status": "not-run",
+                "reason": "uses the GitHub expression context: ${{ github.repository }}, ${{ github.ref_name }}, ${{ github.sha }}, ${{ github.event_name }}, ${{ github.run_id }}, ${{ needs.docker.result }}"
+              }
+            ],
+            "status": "nothing run locally",
+            "reason": null
+          }
+        ]
+      }
+    },
+    {
+      "n": 8,
+      "id": "json-logs",
+      "title": "Structured JSON logs",
+      "status": "fail",
+      "summary": "fewer than 90% of log lines are JSON",
+      "evidence": [
+        "35 non-empty line(s) on stdout/stderr; 9 are JSON objects (26%); 6 request log line(s)",
+        "requests made: GET /health-check, GET /grader-probe-not-found (200), POST /users (small, oversized and slow bodies)",
+        "not JSON: [dotenv@17.3.1] injecting env (0) from .env -- tip: ⚙️  load multiple .env files with { path: ['.env.local', '.env'] }",
+        "not JSON: ValidationError: Custom keyGenerator appears to use request IP without calling the ipKeyGenerator helper function for IPv6 addresses. This could allow IPv6 u...",
+        "not JSON: at Object.keyGeneratorIpFallback (/app/node_modules/.pnpm/express-rate-limit@8.3.1_express@5.2.1/node_modules/express-rate-limit/dist/index.cjs:642:13)",
+        "not JSON: at wrappedValidations.<computed> [as keyGeneratorIpFallback] (/app/node_modules/.pnpm/express-rate-limit@8.3.1_express@5.2.1/node_modules/express-rate-limit/...",
+        "not JSON: at parseOptions (/app/node_modules/.pnpm/express-rate-limit@8.3.1_express@5.2.1/node_modules/express-rate-limit/dist/index.cjs:755:16)"
+      ],
+      "details": {
+        "lines": 35,
+        "structured": 9,
+        "ratio": 0.2571428571428571,
+        "requestLines": 6,
+        "unstructuredSamples": [
+          "[dotenv@17.3.1] injecting env (0) from .env -- tip: ⚙️  load multiple .env files with { path: ['.env.local', '.env'] }",
+          "ValidationError: Custom keyGenerator appears to use request IP without calling the ipKeyGenerator helper function for IPv6 addresses. This could allow IPv6 u...",
+          "at Object.keyGeneratorIpFallback (/app/node_modules/.pnpm/express-rate-limit@8.3.1_express@5.2.1/node_modules/express-rate-limit/dist/index.cjs:642:13)",
+          "at wrappedValidations.<computed> [as keyGeneratorIpFallback] (/app/node_modules/.pnpm/express-rate-limit@8.3.1_express@5.2.1/node_modules/express-rate-limit/...",
+          "at parseOptions (/app/node_modules/.pnpm/express-rate-limit@8.3.1_express@5.2.1/node_modules/express-rate-limit/dist/index.cjs:755:16)"
+        ],
+        "ok": false
+      }
+    },
+    {
+      "n": 9,
+      "id": "security-headers",
+      "title": "Security headers",
+      "status": "pass",
+      "summary": "every required security header is present",
+      "evidence": [
+        "POST /users with {} → 200",
+        "ok: X-Content-Type-Options = nosniff [rule: nosniff]",
+        "ok: Frame denial = SAMEORIGIN [rule: X-Frame-Options DENY/SAMEORIGIN or CSP frame-ancestors 'none'/'self']",
+        "ok: Referrer-Policy = no-referrer [rule: no-referrer | same-origin | strict-origin | strict-origin-when-cross-origin]",
+        "ok: Strict-Transport-Security = max-age=31536000; includeSubDomains [rule: max-age > 0]",
+        "ok: X-Powered-By absent = (absent) (recorded, not graded)",
+        "ok: Content-Security-Policy present = default-src 'self';base-uri 'self';font-src 'self' https: data:;form-action 'self';frame-ancestors 'self';img-src 'self' data:;object-src 'none';script-src 'self';script-src-attr 'none';style-src 'self' https: 'unsafe-inline';upgrade-insecure-requests (recorded, not graded)",
+        "live endpoint GET /health-check: all four present (recorded, not graded)"
+      ],
+      "details": {
+        "ok": true,
+        "required": [
+          {
+            "name": "X-Content-Type-Options",
+            "ok": true,
+            "value": "nosniff",
+            "rule": "nosniff"
+          },
+          {
+            "name": "Frame denial",
+            "ok": true,
+            "value": "SAMEORIGIN",
+            "rule": "X-Frame-Options DENY/SAMEORIGIN or CSP frame-ancestors 'none'/'self'"
+          },
+          {
+            "name": "Referrer-Policy",
+            "ok": true,
+            "value": "no-referrer",
+            "rule": "no-referrer | same-origin | strict-origin | strict-origin-when-cross-origin"
+          },
+          {
+            "name": "Strict-Transport-Security",
+            "ok": true,
+            "value": "max-age=31536000; includeSubDomains",
+            "rule": "max-age > 0"
+          }
+        ],
+        "informational": [
+          {
+            "name": "X-Powered-By absent",
+            "ok": true,
+            "value": null
+          },
+          {
+            "name": "Content-Security-Policy present",
+            "ok": true,
+            "value": "default-src 'self';base-uri 'self';font-src 'self' https: data:;form-action 'self';frame-ancestors 'self';img-src 'self' data:;object-src 'none';script-src 'self';script-src-attr 'none';style-src 'self' https: 'unsafe-inline';upgrade-insecure-requests"
+          }
+        ],
+        "liveEndpointMissing": []
+      }
+    },
+    {
+      "n": 10,
+      "id": "body-limit",
+      "title": "Request body limit enforced",
+      "status": "pass",
+      "summary": "the oversized body was refused with 413",
+      "evidence": [
+        "POST /users with a 8 MiB JSON body → 413",
+        "bytes sent before the answer: 8388622"
+      ],
+      "details": {
+        "status": 413
+      }
+    }
+  ]
+}
