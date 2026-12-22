@@ -5,7 +5,7 @@
 // agent runs at all and the replay is deterministic.
 
 import { existsSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { spawn } from "node:child_process";
 import { CLAUDE_CODE_VERSION } from "./agent.mjs";
 import { EVAL_ROOT, REPOSITORY_ROOT } from "./paths.mjs";
@@ -139,7 +139,7 @@ export function praxisMcpServer({ praxisVersion, cliEntry }) {
   // in the same order as cli/node_modules then the workspace root's.
   mount(join(packageRoot, "node_modules"), `${PRAXIS_CLI_ROOT}/node_modules`);
   mount(join(REPOSITORY_ROOT, "node_modules"), `/opt/node_modules`, { required: true });
-  return { command: ["node", `${PRAXIS_CLI_ROOT}/dist/${entry.split("/").at(-1)}`], mounts };
+  return { command: ["node", `${PRAXIS_CLI_ROOT}/dist/${basename(entry)}`], mounts };
 }
 
 /**
