@@ -12,11 +12,13 @@ Every command takes `--help`. Every command that changes a project takes `--dry-
 | `praxiflow` (inside a project) | The [status view](#praxiflow-status): architecture, drift, stale agent files, what can be added, an available upgrade, and the command to run next |
 | `praxiflow create <name> [flags]` | Create without questions (the bare `praxiflow <name> --…` form works too) |
 | `praxiflow add <module>` | Add infrastructure (a module or capability) to the project; alone, list what can be added. See [After day one](extending-generated-projects.md#after-day-one-add-doctor-diff-and-client) |
-| `praxiflow add resource\|endpoint\|job\|migration …` | Write feature code on Express: a feature module, one route, a background job, an empty migration. See [Feature generators](extending-generated-projects.md#feature-generators-add-resource-endpoint-job-and-migration) |
+| `praxiflow add resource\|endpoint\|job\|migration …` | Write feature code on Express, Django and Gin: a feature module, one route, a background job, an empty migration. See [Feature generators](agent-foundation.md#feature-generators) |
+| `praxiflow add resource\|function\|internal\|job\|migration …` | Convex: a feature, a function, an internal function, a job, a migration |
+| `praxiflow add resource\|function\|rpc\|job\|migration …` | Supabase: a table with RLS, an Edge Function, a security definer RPC, a `pg_cron` job, a migration |
 | `praxiflow verify [--fast] [--json]` | [Check the project](#praxiflow-verify): static checks, tests and runtime |
 | `praxiflow doctor [--fix] [--json]` | Drift from `praxis.config.json`, known defects, and [stale agent files](#stale-agent-files) |
 | `praxiflow diff` | What changed relative to a freshly composed foundation |
-| `praxiflow upgrade [--dry-run] [--out <dir>] [--json]` | [Move the project onto this version's foundation](#praxiflow-upgrade): applies fingerprint-exact changes, lists the rest |
+| `praxiflow upgrade [--dry-run] [--out <dir>] [--json]` | [Move the project onto this version's foundation](#praxiflow-upgrade): applies fingerprint-exact changes, lists the rest; on a 1.x project, generates the 2.0 project into a new folder ([Migration from 1.x](migration-from-1x.md)) |
 | `praxiflow sync [--dry-run] [--force] [--json]` | [Regenerate the agent files](#praxiflow-sync) from `praxis.architecture.json` and the code |
 | `praxiflow explain <path> [--json]` | [Explain a path](#praxiflow-explain): layer, rules, imports, generator and docs |
 | `praxiflow status [--json]` | The status view, also as JSON |
@@ -27,6 +29,8 @@ Every command takes `--help`. Every command that changes a project takes `--dry-
 Every command's `--help` starts with examples, then the usage, what it does and its options. `praxiflow schema --output <command>` prints the JSON Schema of each command's `--json` output (`config`, `create`, `options`, `propose`, `add`, `add-<generator>`, `doctor`, `diff`, `upgrade`, `verify`, `sync`, `explain`, `status`); the schemas are committed in `cli/schema/` and carry their format version in their title. `cli/tests/cli/outputSchemas.test.ts` validates real outputs, failures included, against them.
 
 The 1.x flags still work with a one-line deprecation notice on stderr: `--type pro` (use `--type backend --architecture server --stack django|gin`), `--stack python-django|go-gin` (`--stack django|gin`), `--auth self-hosted` (`--auth jwt`), `--backend express` (`--stack express`) and `--cache redis` (`--capabilities redis-cache`).
+
+The feature generators work on all five backends. A generator a project cannot run (for example `add job` without background-jobs, or `add endpoint` on a serverless platform) exits 2 with the command to use instead; the record's `generators` lists the ones a project has.
 
 ## Exit codes
 
@@ -68,8 +72,8 @@ Each check's command comes from `praxis.architecture.json` (`commands.<purpose>`
 
 `praxis.architecture.json` is the source of the agent files. `sync` makes them match it and the code:
 
-1. It reads the record and sets its `features` to the feature folders the code has (`src/modules/<feature>` on Express; a name starts with a lowercase letter and has only lowercase letters, digits and underscores, other folders are listed under `ignored`). The rest of the record, your edits included, is kept.
-2. It writes `AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, the folder notes (`src/modules/README.md`, `src/platform/README.md`, `src/http/README.md`) and the enforcement config (`.dependency-cruiser.cjs`) from the record.
+1. It reads the record and sets its `features` to the feature folders the code has (`src/modules/<feature>` on Express, `modules/<feature>` on Django, `internal/modules/<feature>` on Gin, the feature folders under `convex/` and the functions under `supabase/functions/`; a name starts with a lowercase letter and has only lowercase letters, digits and underscores, other folders are listed under `ignored`). The rest of the record, your edits included, is kept.
+2. It writes `AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, the folder notes (on Express `src/modules/README.md`, `src/platform/README.md`, `src/http/README.md`; the equivalents on each stack) and the enforcement config (`.dependency-cruiser.cjs`, the `[tool.importlinter]` section of `pyproject.toml`, `.go-arch-lint.yml`, Convex's `eslint.architecture.mjs`) from the record.
 
 ```bash
 praxiflow sync --dry-run     # list what would change
@@ -82,7 +86,7 @@ It is safe to run at any time. A file you edited (or deleted) since Praxis wrote
 
 Changing the architecture itself means editing `praxis.architecture.json` (a layer's paths, a command), running `sync`, and adding a decision record in `docs/decisions/`. Decision records are history: `sync` never rewrites them.
 
-In this build only Express projects have an architecture record. In a Django, Gin, serverless or frontend-only project, or one written by Praxis 1.x, `sync` exits 2 with `no_architecture_record`.
+Every backend Praxis 2.0 writes has an architecture record. In a frontend-only project, or one written by Praxis 1.x, `sync` exits 2 with `no_architecture_record`.
 
 ### Stale agent files
 
@@ -210,7 +214,10 @@ The scripts complete commands, options and their values (answer values, clouds, 
 | `verify` | `verify` | `project`, `fast` |
 | `add resource <name>` | `add_resource` | `project`, `name`, `fields`, `dryRun` |
 | `add endpoint <module> <METHOD> <path>` | `add_endpoint` | `project`, `module`, `method`, `path`, `dryRun` |
-| `add job <module> <name>` | `add_job` | `project`, `module`, `name`, `schedule`, `dryRun` |
+| `add job …` | `add_job` | `project`, `module` (left out on Supabase), `name`, `schedule`, `function` (Supabase), `dryRun` |
 | `add migration <name>` | `add_migration` | `project`, `name`, `dryRun` |
+| `add function …` | `add_function` | `project`, `feature` (Convex), `name`, `auth`, `kind`, `dryRun` |
+| `add internal <feature> <name>` | `add_internal` | `project`, `feature`, `name`, `dryRun` |
+| `add rpc <name>` | `add_rpc` | `project`, `name`, `role`, `dryRun` |
 
-The parity test checks each command's flags against its tool's inputs (`--json` is how the CLI asks for the document every tool returns, `--exit-code` is the tool's `changed`, and `install` stands for `--no-install`, off by default for agents because installs take minutes), and compares the CLI's `--json` output with the tool's for `doctor`, `diff`, `add_module`, `upgrade`, `sync`, `explain` and `status`. `client` reads an OpenAPI file rather than a project and has no tool. The Claude Code plugin's skill (`plugin/skills/praxiflow/SKILL.md`) teaches the flow: propose, create, the generators for every feature, edit, verify.
+Before a project exists, `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` serve the builder. The parity test checks each command's flags against its tool's inputs (`--json` is how the CLI asks for the document every tool returns, `--exit-code` is the tool's `changed`, and `install` stands for `--no-install`, off by default for agents because installs take minutes), and compares the CLI's `--json` output with the tool's for `doctor`, `diff`, `add_module`, `upgrade`, `sync`, `explain` and `status`. `client` reads an OpenAPI file rather than a project and has no tool. The Claude Code plugin's skill (`plugin/skills/praxiflow/SKILL.md`) teaches the flow: propose, create, the generators for every feature, edit, verify.

@@ -1,187 +1,179 @@
-# Praxis Flow
+# Praxis
 
-Praxis Flow is a configuration-driven CLI that generates standalone frontend, backend, fullstack, and production-backend repositories. A user’s choices become a validated `praxis.config.json` **intent record**; Praxis resolves maintained modules and composes them atomically into a project.
+**The architecture foundation for agentic development.**
 
-It does not clone a preassembled Git branch for every template combination. The published `praxiflow` package contains the CLI and its template catalog, while the configuration selects the modules that apply.
+Coding agents are fast, but they pick a different architecture on every prompt and skip the operational work production needs. Praxis gives your project, and the people and agents working on it, one deliberate, documented, production-ready architecture, and keeps it enforced after day one. You choose the architecture once; agents build features inside it.
 
-Praxis is free and MIT-licensed, and so is **Praxis Pro**, the production-backend project type of the same CLI: "Pro" means production, not a paid tier, and there is no licence key or account. The hero pictures carry their own [NOTICE](NOTICE): their licence is not yet confirmed.
+Praxis is one CLI, published on npm as [`praxiflow`](https://www.npmjs.com/package/praxiflow). It writes ordinary framework code that your team owns (Express, Django, Gin, Convex or Supabase, with a Next.js, Vite React, Vue, Astro or Angular frontend), with no runtime dependency on Praxis. It is free and MIT-licensed; the hero pictures carry their own [NOTICE](NOTICE): their licence is not yet confirmed.
 
 ## Start here
 
-- [Configuration-to-project summary](SUMMARY.md) — the short explanation of intent, validation, resolution, ordering, and staging.
-- [Technical documentation](docs/index.md) — the source for the [Praxis GitHub Wiki](https://github.com/sidhxntt/Praxis/wiki).
-- [Template Agent Guide](docs/template-agent-guide.md) — the bounded-context workflow for changing template behavior.
-- [Release guide](RELEASING.md) — verified tagging and npm publishing.
-- [Changelog](cli/CHANGELOG.md) — user-visible changes in each `praxiflow` release.
-- [Edge-case status](docs/edge-case-status.md) — each finding of the edge-case analysis, and the pull request that closed it.
+- [Technical documentation](docs/index.md): the source for the [Praxis GitHub Wiki](https://github.com/sidhxntt/Praxis/wiki).
+- [Backend layout contract](docs/layout-contract.md) and [Agent foundation](docs/agent-foundation.md): what every generated backend follows, and what keeps it on that path.
+- [Migration from 1.x](docs/migration-from-1x.md): what changed in 2.0 and how to move a project.
+- [Configuration-to-project summary](SUMMARY.md): intent, validation, resolution, ordering and staging, for beginners.
+- [Template Agent Guide](docs/template-agent-guide.md): the bounded-context workflow for changing templates.
+- [Release guide](RELEASING.md) and [changelog](cli/CHANGELOG.md).
+- [Edge-case status](docs/edge-case-status.md): the 1.x edge-case findings and the pull requests that closed them.
 
 ## Install and run
 
-The CLI needs Node.js 20 or newer. The JavaScript projects it writes need Node.js 22.12 or newer (Astro 22.23.4, Angular 22.22.3), the minimum of their pinned frameworks and Vitest. Pro projects need `pdm` (Django) or `go` (Gin) to install; Praxis checks for every tool it will run before writing anything.
+The CLI needs Node.js 20 or newer. The JavaScript projects it writes need Node.js 22.12 or newer (Astro 22.23.4, Angular 22.22.3), the minimum of their pinned frameworks and Vitest. Django projects need `pdm` and Gin projects `go` to install; serverless projects use the Convex or Supabase CLI pinned in the project. Praxis checks for every tool it will run before writing anything.
+
+```bash
+npx praxiflow
+```
+
+Or install it globally:
 
 ```bash
 npm install --global praxiflow
 praxiflow
 ```
 
-Or run without a global install:
+The builder asks one question at a time, starting with what you are building and the architecture, shows the plan (the folder tree, each module and why it was added, the commands it will run, the pinned package manager) and asks before writing anything. Any answer can be changed from the plan without starting again. Pressing Enter through every question gives a sound default: full-stack Next.js and Express with PostgreSQL, JWT, the recommended capabilities, Docker Compose, Docker and npm.
+
+For local development of Praxis itself:
 
 ```bash
-npx praxiflow
-```
-
-The builder asks one question at a time, shows the plan (project, stack, deploy targets, package manager, folder and the commands it will run) and asks before writing anything. Each step reports its time, and the run ends with next steps printed outside the frame, so they paste straight into a shell. Errors say what to run: a failed install prints the command that finishes it, a missing tool repeats the command line with the flag that skips its step, and a mistyped command, flag or value names the one probably meant. `praxiflow --help` groups the commands and starts with examples. [What a run looks like](cli/README.md#what-a-run-looks-like) shows the output.
-
-For local development:
-
-```bash
-npm install
+npm ci
 npm run build:cli
-cd cli
-npm link
+cd cli && npm link
 ```
 
-## What Praxis can generate
+## Architecture first
 
-| Project family | Output |
-| --- | --- |
-| Standard frontend | Next.js, Vite React, Vue, Astro, or Angular with JavaScript/TypeScript support where the framework permits it |
-| Standard backend | Express with JavaScript or TypeScript |
-| Standard fullstack | A selected frontend plus Express in `frontend/` and `backend/` |
-| Praxis Pro | Django/DRF or Go/Gin with any of 29 operational capabilities |
+| | Server | Serverless |
+| --- | --- | --- |
+| Backends | TypeScript + Express, Python + Django/DRF, Go + Gin (`--stack`) | Convex, Supabase (`--platform`) |
+| Data | PostgreSQL, migrations in the repository | the platform's database (Convex tables; Supabase PostgreSQL with RLS) |
+| Layout | the [backend layout contract](docs/layout-contract.md): composition root, config, platform, http, modules, jobs, db | the platform's folders, with the same conventions |
+| Capabilities | all 29 on every stack | the ones that apply to the platform; the rest are refused with a reason |
+| Infrastructure | Docker Compose always; Kubernetes and Terraform for AWS, Azure or GCP when chosen | the platform deploys |
+| Frontend | Next.js, Vite React, Vue, Astro or Angular, 18 landing-page heroes for Next.js and Vite, deployed to Vercel, Netlify or Docker | the same, with the platform's client wired in |
 
-Standard projects can select PostgreSQL or MongoDB, Redis or Memcached, self-hosted, Clerk or Supabase authentication, one of 18 landing-page heroes (Next.js and Vite) or the starter, and deployment files for any combination of Vercel, Netlify, Railway, Render and Docker. Docker writes a Dockerfile per app and a Compose file with the chosen database and cache; full-stack images build from the workspace root and, like the generated CI, install exactly what the committed lockfile pins. The package manager is npm, pnpm, Yarn 1 or Bun; generation stops on Yarn 2 or later. The install root's `package.json` pins the exact release in `packageManager`, and an install with another major stops: npm (with `engine-strict`), pnpm and Yarn 1 through `engines`, Bun through a `preinstall` check. An Express backend ships `openapi/openapi.yaml`, which a generated test keeps in step with its routes, so `praxiflow client` can write a typed client for the frontend. Clerk's backend needs `CLERK_PUBLISHABLE_KEY` as well as `CLERK_SECRET_KEY`; both are in `.env.example`. Background jobs and email are Pro capabilities, not Express options.
+Every backend gets the production baseline without asking: typed configuration with production guards, JSON logs with request IDs, one error envelope, `/api/v1/health/{live,ready,startup}`, security headers, a CORS allow-list, body and rate limits, a PostgreSQL-backed `Idempotency-Key`, advisory locks, graceful shutdown, migrations as their own step, a non-root image that installs only from the lockfile, and a CI with SHA-pinned actions, Gitleaks, the stack's lint, type check and tests, a dependency audit, SAST, Trivy, Checkov, an SBOM, the architecture check, `praxiflow doctor` and `praxiflow verify --fast`. See [Server backends](docs/server-backends.md), [Serverless architecture](docs/serverless-architecture.md) and the [capability matrix](docs/capability-architecture.md).
 
-Generated projects have been deployed to Vercel, Netlify, Railway and Render, and their Clerk and Supabase sign-in tested against live accounts; [edge-case status](docs/edge-case-status.md#real-deploys-and-first-pushes-21-december-2026) records each run.
+In this build, full-stack projects pair a frontend with Express, Convex or Supabase; Django and Gin are backend-only, with JWT or no auth, and ship Compose and a Dockerfile rather than platform deploy targets. `praxiflow options` lists everything this build cannot create yet, with the reason.
 
-Praxis Pro always provides Docker Compose and can add capabilities for authentication, caching, jobs, email, storage, search, realtime, Kafka, observability, Kubernetes, and AWS/Azure/GCP Terraform. Some capabilities add others: autoscaling, high availability and cloud secrets add Kubernetes; edge protection, database resilience and multi-region disaster recovery add Terraform, which needs a cloud. `praxiflow options` lists every capability and what it adds.
+## The agent foundation
 
-Pro images install only what `pdm.lock` or `go.sum` pins. The generated GitHub Actions workflow runs Gitleaks; ruff, mypy, bandit, pip-audit and the tests on PostgreSQL (Django) or gofmt, `go vet`, `go test -race`, golangci-lint (pinned), govulncheck and gosec (Go); Trivy on the Docker image; Checkov with the project's `.checkov.yaml`; a Syft SBOM; and `praxiflow doctor`. It passed on its first push to GitHub on both stacks, with every capability (Kubernetes and Terraform included) and with none. See [Praxis Pro](docs/praxis-pro.md#generated-ci-and-updates).
+Every generated backend carries:
+
+- **`praxis.architecture.json`**, the machine-readable record of its layers, rules, contracts, anchors, features, capabilities, commands and generators;
+- **agent files written from it**: `AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, folder notes and `docs/decisions/0001-architecture.md`;
+- **enforcement generated from it**: dependency-cruiser (Express), import-linter (Django), go-arch-lint (Gin), ESLint rules (Convex), SQL and RLS checks (Supabase), plus `praxiflow doctor --architecture`;
+- **feature generators**: `praxiflow add resource orders --fields "title:string,total:int"` writes the module, model, migration, OpenAPI entries, router registration and tests the Praxis way;
+- **one check for agents**: `praxiflow verify` runs the static checks, the tests and the runtime probes, and reports every finding with its file, line, rule and fix;
+- **MCP tools** for every command that reads or changes a project (`praxiflow mcp`), and a Claude Code plugin in [`plugin/`](plugin/README.md).
+
+```bash
+praxiflow                                        # status: architecture, drift, stale agent files, the next command
+praxiflow add resource orders --fields "title:string,total:int,customerId:ref(customers)"
+praxiflow verify --fast --json                   # static checks and tests, one JSON document
+praxiflow explain src/modules/orders/service.ts  # layer, rules, imports and the generator for a path
+praxiflow sync                                   # rewrite the agent files and enforcement from the record
+praxiflow add sentry                             # add a capability with the wiring create would write
+praxiflow doctor                                 # drift from praxis.config.json and known defects; non-zero for CI
+praxiflow diff                                   # what changed since generation
+praxiflow client openapi/openapi.yaml --out ../frontend/lib/api-client   # a typed TypeScript client
+```
+
+[Agent foundation](docs/agent-foundation.md) describes each piece; [CLI commands](docs/cli-commands.md) lists every command and the exit codes (0 success, 1 problems found, 2 usage, 3 a missing tool, 4 a composition conflict, 5 a failed install or `git init` with the project kept, 130 interrupted).
+
+## Without prompts, and from an AI agent
+
+Every question has a flag (`praxiflow options` lists them), so a project can be created with no terminal:
+
+```bash
+praxiflow shop --type fullstack --stack express --framework vite --capabilities background-jobs,sentry --pm pnpm --json
+praxiflow api --type backend --stack gin --auth jwt --capabilities recommended --infrastructure kubernetes
+praxiflow notes --type fullstack --architecture serverless --platform convex --framework next --auth clerk
+praxiflow propose "a booking site for my yoga studio where clients log in"
+```
+
+`--json` prints one machine-readable result or error, and `--dry-run` prints the plan without writing anything. `praxiflow mcp` runs the MCP server: `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` for new projects, and `status`, `verify`, `doctor`, `doctor_fix`, `diff`, `sync`, `explain`, `add_module` and the generator tools for a project Praxis generated.
+
+## Configuration files
+
+Every project records its choices in `praxis.config.json` (schema version 4):
+
+```json
+{
+  "$schema": "https://unpkg.com/praxiflow@2.0.0/schema/praxis.config.schema.json",
+  "schemaVersion": 4,
+  "praxisVersion": "2.0.0",
+  "name": "shop",
+  "shape": "fullstack",
+  "backend": {
+    "architecture": "server",
+    "stack": "express",
+    "database": "postgres",
+    "auth": { "provider": "jwt", "social": false, "fineGrained": false },
+    "capabilities": {
+      "requested": ["background-jobs", "sentry"],
+      "resolved": ["jwt-auth", "redis-cache", "background-jobs", "sentry"]
+    },
+    "infrastructure": { "kubernetes": false, "terraform": null },
+    "deployment": ["docker"]
+  },
+  "frontend": {
+    "framework": "next",
+    "language": "typescript",
+    "styling": "tailwind-shadcn",
+    "ui": { "mode": "starter" },
+    "deployment": ["docker"]
+  },
+  "packageManager": "npm",
+  "packageManagerVersion": "11.17.0",
+  "modules": ["workspace.fullstack", "server.express", "database.postgres", "auth.jwt", "capability.redis-cache", "capability.background-jobs", "capability.sentry", "infra.compose", "foundation.core", "frontend.next", "styling.tailwind-shadcn", "deployment.docker"],
+  "fingerprints": "sha256:…"
+}
+```
+
+A serverless backend replaces `stack`, `database`, `infrastructure` and `deployment` with `"platform": "convex" | "supabase"` and `"environments": ["dev", "prod"]`. `praxisVersion`, `modules` and `fingerprints` are provenance: modules are always resolved again, and `resolved` capabilities are recomputed, never trusted. Configurations from Praxis 1.x (schema versions 1 to 3) are still read and normalised ([Migration from 1.x](docs/migration-from-1x.md)).
+
+```bash
+praxiflow --config praxis.config.json --out ../shop-again   # the same project, byte for byte, with the same version
+```
+
+A file can extend team presets, so the team sets the stack once and each service sets only its name: `{ "extends": "../team.praxis.json", "name": "orders" }`.
 
 ## How generation works
 
 ```text
-CLI answers or praxis.config.json
-→ schema validation
-→ ordered module IDs and capability closure
-→ manifest-driven composition in staging
-→ standalone generated repository
+CLI answers, flags or praxis.config.json
+→ schema version 4 validation (1.x records normalised first)
+→ ordered modules: workspace → stack → database → auth → capabilities → infrastructure → foundation → frontend → deployment
+→ manifest-driven composition in a staging folder
+→ foundation.core: the architecture record, agent files and enforcement config
+→ atomic rename into place → install → git init
 ```
 
-The resolver orders prerequisites before dependants. For example, Redis is resolved before background jobs, so cache configuration and environment keys exist before worker integration is applied. The composer then processes module manifests in that order:
-
-- **Overlays** add framework-native files.
-- **Package contributions** merge dependencies and scripts.
-- **Environment contributions** extend `.env.example`.
-- **Patches** integrate selected features at declared anchors.
-
-All work happens in a temporary staging directory. Praxis publishes the destination only after every contribution succeeds; a package conflict, a missing or ambiguous patch anchor or any other composition error leaves no partial project behind. Dependency installation and `git init` run after that (skip them with `--no-install` and `--no-git`); if one fails, the project is kept and the CLI prints the command to finish. Inside an existing Git repository, `git init` is skipped.
-
-## Configuration files
-
-Use a saved configuration for reproducible generation:
-
-```bash
-praxiflow --config praxis.config.json
-# from inside a generated project, regenerate into a new folder:
-praxiflow --config praxis.config.json --out ../my-app-regenerated
-```
-
-```json
-{
-  "$schema": "https://unpkg.com/praxiflow@1.4.5/schema/praxis.config.schema.json",
-  "schemaVersion": 3,
-  "praxisVersion": "1.4.5",
-  "name": "my-app",
-  "projectType": "fullstack",
-  "language": "typescript",
-  "frontend": {
-    "framework": "next",
-    "styling": "tailwind-shadcn",
-    "ui": { "mode": "starter" }
-  },
-  "backend": {
-    "framework": "express",
-    "database": "postgres",
-    "auth": "self-hosted",
-    "cache": "redis"
-  },
-  "deployment": ["docker"],
-  "packageManager": "npm",
-  "modules": [
-    "base.workspace",
-    "frontend.next",
-    "styling.tailwind-shadcn",
-    "backend.express",
-    "database.postgres",
-    "auth.self-hosted",
-    "cache.redis",
-    "deployment.docker"
-  ]
-}
-```
-
-Installing dependencies and running `git init` are per-run choices (`--no-install`, `--no-git`), so they are not part of the file. Files with `schemaVersion` 1 (Flow) or 2 (Pro) are still read. `praxiflow schema` prints the JSON Schema the `$schema` key points to.
-
-A file can extend team presets, so the team sets the stack once and each service sets only its name: `{ "extends": "../team.praxis.json", "name": "orders" }`. Objects merge key by key and other values are replaced.
-
-## Without prompts, and from an AI agent
-
-Every question in the builder also has a flag (`--type`, `--framework`, `--database`, `--auth`, `--deploy`, `--stack`, `--capabilities`, and the rest; `praxiflow options` lists them), so a project can be created with no terminal and no config file. `--json` prints one machine-readable result or error, and `--dry-run` reports what would be written without writing it.
-
-```bash
-praxiflow shop --type fullstack --framework vite --database mongo --pm pnpm --json
-praxiflow propose "a booking site for my yoga studio where clients log in"
-```
-
-`praxiflow mcp` runs an MCP server with the tools `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` for new projects, and `status`, `add_module`, `doctor`, `doctor_fix`, `diff`, `explain` and `sync` for a project Praxis generated (they take its folder as `project`, and return what the command prints with `--json`). The Claude Code plugin in [`plugin/`](plugin/README.md) adds it with a skill that proposes a configuration from a plain description, explains each choice, previews the files and creates the project.
-
-`praxisVersion` and `modules` (the resolved module list) are provenance: they tie the file to the release that wrote it, and modules are always resolved again when the file is loaded. The generated repository is independent at runtime: Praxis is a generator, not an application dependency.
-
-Every generated repository also carries `AGENTS.md` (commands, the rules CI enforces, the `@praxis:` anchors, the extension rules for its stack, and "Changing the foundation": the version-pinned `npx praxiflow@<version>` commands and the modules this project can still add), a one-line `CLAUDE.md` that points Claude Code at it, and `ARCHITECTURE.md` (request flow, startup and shutdown order, configuration, and what each composed module contributed). Its README links both and prints `npx praxiflow@<version> --config praxis.config.json --out <dir>` for regenerating with the same version.
-
-## After day one
-
-Run these inside a generated project (each has `--help`):
-
-```bash
-praxiflow                            # status: architecture, drift, stale agent files, the next command
-praxiflow verify --fast              # format, lint, type check, architecture, contracts, doctor, tests
-praxiflow sync                       # regenerate AGENTS.md, ARCHITECTURE.md, folder notes from praxis.architecture.json
-praxiflow explain src/modules/users/service.ts   # layer, rules, imports and generator for a path
-praxiflow add cache.redis            # add one module with the same wiring create would write
-praxiflow doctor                     # compare the project with praxis.config.json; non-zero exit for CI
-praxiflow doctor --fix               # known fixes, files newer templates write; record fingerprints
-praxiflow diff                       # regenerate the foundation in a temp folder and show what changed
-praxiflow client openapi.yaml --out src/api   # typed TypeScript client from an OpenAPI file
-```
-
-`add` only adds: it does not replace a module (Memcached with Redis, Clerk with Supabase), remove one or change the project type. `doctor` and `diff` use `praxis.fingerprints.json`, the SHA-256 of every file as Praxis wrote it, to tell your edits from template changes, so they stay exact when a later Praxis version runs them. `doctor` also flags known defects of older releases from [`cli/module-changelog.json`](cli/module-changelog.json); `doctor --fix` repairs them where the files are still as Praxis wrote them, creates files newer templates write that the project never had (such as an older Express backend's `openapi/openapi.yaml`), never over an existing file, and records fingerprints for projects from before them, 1.4.4 and earlier included. Every generated CI workflow runs it with the Praxis version recorded in `praxis.config.json` (the step passes with a notice until that version is on npm). See [After day one](docs/extending-generated-projects.md#after-day-one-add-doctor-diff-and-client). [CLI commands](docs/cli-commands.md) describes `verify`, `sync`, `explain`, `status`, shell completion (`praxiflow completion bash|zsh|fish`) and the exit codes: 0 success, 1 problems found, 2 usage (outside a project included), 3 a missing tool, 4 a composition conflict (`add` included), 5 a failed install or `git init` (the project is kept), 130 interrupted.
+Modules contribute overlays (framework-native files), package and environment contributions, and patches at declared `@praxis:` anchors. A package conflict, a missing or ambiguous anchor or any other composition error leaves no partial project behind (exit code 4). Installation and `git init` run afterwards (skip them with `--no-install` and `--no-git`); if one fails, the project is kept and the CLI prints the command that finishes it. The same version and configuration always write the same bytes.
 
 ## Repository layout
 
 | Path | Responsibility |
 | --- | --- |
-| `cli/` | Publishable generator, templates, UI catalog, and generator tests |
-| `web/` | Independently deployed public website; its questionnaire reads `web/lib/cli-options.json`, the output of `praxiflow options --json` |
-| `docs/` | Canonical Markdown source for the GitHub Wiki |
+| `cli/` | The published `praxiflow` package: CLI, templates, foundation library, generators, `verify`, MCP server, tests and the runtime harness |
+| `web/` | The public website; its questionnaire reads `web/lib/cli-options.json`, the output of `praxiflow options --json` |
+| `docs/` | Canonical Markdown source for the GitHub Wiki, and the design specs |
+| `eval/` | The agent evaluation: tasks, arms, runner, a grader with no Praxis code, and the report ([Agent evaluation](docs/agent-evaluation.md)) |
 | `plugin/` | Claude Code plugin: the `praxiflow` skill and MCP server wiring |
 | `scripts/` | Documentation validation, context resolution, Wiki rendering, the website options export and the owner-run look-alike name registration |
 
 ## Checks
 
 ```bash
-npm run docs:check
-npm --workspace cli test
+npm ci
 npm run build:cli
+npm --workspace cli test
+npm run docs:check
 npm run web:options:check   # the website questionnaire matches the CLI
 npm run build:web
+node cli/scripts/runtime/verify.mjs --list   # runtime harness targets; needs Docker
+node cli/scripts/runtime/determinism.mjs     # same config twice, identical bytes
 ```
 
-The context resolver is available for focused template work:
-
-```bash
-node scripts/resolve-template-context.mjs --config /path/to/praxis.config.json
-```
-
-For detailed architecture, runtime ownership, extension points, and verification boundaries, continue in the [technical documentation](docs/index.md).
+For detailed architecture, runtime ownership, extension points and verification boundaries, continue in the [technical documentation](docs/index.md).

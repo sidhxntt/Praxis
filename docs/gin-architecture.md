@@ -76,7 +76,7 @@ A Gin project Praxis 1.x wrote has `internal/httpserver` and the `migrate/migrat
 
 - Template: [`cli/templates/server.gin`](../cli/templates/server.gin); capability overlays: `cli/templates/pro.capability.*/files/gin`.
 - Layers, anchors and commands: the Gin descriptor in [`cli/src/foundation/stacks.ts`](../cli/src/foundation/stacks.ts); generators: [`cli/src/generators/gin`](../cli/src/generators/gin).
-- Tests: `cli/tests/generator/serverGinTemplate.test.ts`, the Pro tests (`cli/tests/generator/pro*.test.ts`), `cli/tests/foundation` (Gin snapshots), and the runtime harness targets `pro-go-*` and `compose-pro-go-*` (`cli/scripts/runtime/targets.mjs`).
+- Tests: `cli/tests/generator/serverGinTemplate.test.ts`, the capability and stack generator tests (`cli/tests/generator/pro*.test.ts`, named after the 1.x module family), `cli/tests/foundation` (Gin snapshots), and the runtime harness targets `pro-go-*` and `compose-pro-go-*` (`cli/scripts/runtime/targets.mjs`).
 
 ```sh
 go test -race ./...                       # unit, health and contract tests

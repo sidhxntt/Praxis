@@ -81,10 +81,10 @@ export function TemplateCarousel() {
     <div className="cv">
       <header className="cv-top">
         <nav className="cv-bar" aria-label="Preview">
-          <Link href="/" className="cv-brand" aria-label="Praxis Flow home">
+          <Link href="/" className="cv-brand" aria-label="Praxis home">
             <Icon d={ICONS.back} className="cv-brand-back" />
             <span className="cv-dot" aria-hidden="true" />
-            Praxis Flow
+            Praxis
           </Link>
           <span className="cv-crumb" aria-hidden="true">/</span>
           <span className="cv-section">UI templates</span>

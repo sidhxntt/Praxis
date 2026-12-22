@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { products, type ProductKey } from "./products";
-import { flowFAQs, proFAQs } from "./faqs";
+import { faqs } from "./faqs";
 
 /** The canonical origin. Override with NEXT_PUBLIC_SITE_URL (e.g. for a custom domain). */
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://praxissflow.netlify.app").replace(/\/$/, "");
@@ -10,50 +10,30 @@ export const NPM_URL = "https://www.npmjs.com/package/praxiflow";
 export const AUTHOR = { name: "sidhxntt", url: "https://github.com/sidhxntt" };
 
 export const seo = {
-  flow: {
+  praxis: {
     path: "/",
-    title: "Praxis Flow — Compose full-stack project foundations from one CLI",
-    shortTitle: "Praxis Flow",
+    title: "Praxis — The architecture foundation for agentic development",
+    shortTitle: "Praxis",
     description:
-      "Praxis Flow is a free, open-source CLI that composes Next.js, Vite React, Vue, Astro or Angular frontends, Express backends, databases, auth, caching, deployment and animated landing-page heroes into one validated, reproducible repository.",
+      "Praxis is a free, open-source CLI (praxiflow) that gives a project and its coding agents one production-ready architecture and keeps it enforced: Express, Django or Gin with PostgreSQL, or Convex and Supabase, with Next.js, Vite React, Vue, Astro or Angular frontends, an architecture record, feature generators, verify and MCP tools.",
     keywords: [
+      "architecture for AI coding agents",
+      "agentic development",
+      "Claude Code",
+      "MCP server",
+      "production-ready backend",
       "project generator",
-      "scaffolding CLI",
-      "full-stack starter",
+      "Express TypeScript",
+      "Django REST framework",
+      "Go Gin",
+      "Convex",
+      "Supabase",
       "Next.js starter",
-      "Vite React template",
-      "Vue starter",
-      "Astro starter",
-      "Angular starter",
-      "Express boilerplate",
-      "PostgreSQL",
-      "MongoDB",
-      "Redis",
-      "landing page templates",
-      "praxis.config.json",
-      "praxiflow",
-      "create app CLI",
-    ],
-  },
-  pro: {
-    path: "/pro",
-    title: "Praxis Pro — Production Django/DRF and Go/Gin backends, composed by capability",
-    shortTitle: "Praxis Pro",
-    description:
-      "Praxis Pro, part of the free, MIT-licensed praxiflow CLI, generates production backends in Django/DRF or Go/Gin from the capabilities you select: JWT and social auth, Redis, background jobs, search, Kafka, OpenTelemetry, Docker, Kubernetes and Terraform for AWS, Azure or GCP.",
-    keywords: [
-      "Django REST framework boilerplate",
-      "Go Gin boilerplate",
-      "production backend generator",
-      "backend scaffolding",
+      "architecture enforcement",
       "Docker Compose",
       "Kubernetes manifests",
-      "Terraform AWS",
-      "Terraform Azure",
-      "Terraform GCP",
-      "OpenTelemetry",
-      "background jobs",
-      "Kafka",
+      "Terraform",
+      "praxis.config.json",
       "praxiflow",
     ],
   },
@@ -88,9 +68,7 @@ export function structuredData(product: ProductKey) {
   const s = seo[product];
   const p = products[product];
   const url = `${SITE_URL}${s.path === "/" ? "/" : s.path}`;
-  const faqs = product === "flow" ? flowFAQs : proFAQs;
-  const breadcrumb = [{ name: "Praxis Flow", item: `${SITE_URL}/` }];
-  if (product === "pro") breadcrumb.push({ name: "Praxis Pro", item: `${SITE_URL}/pro` });
+  const breadcrumb = [{ name: "Praxis", item: `${SITE_URL}/` }];
 
   return {
     "@context": "https://schema.org",
@@ -100,7 +78,7 @@ export function structuredData(product: ProductKey) {
         "@id": `${SITE_URL}/#website`,
         url: `${SITE_URL}/`,
         name: "Praxis",
-        alternateName: ["Praxis Flow", "praxiflow"],
+        alternateName: ["praxiflow"],
         inLanguage: "en",
         publisher: { "@id": `${SITE_URL}/#author` },
       },
@@ -118,7 +96,7 @@ export function structuredData(product: ProductKey) {
         description: s.description,
         url,
         applicationCategory: "DeveloperApplication",
-        applicationSubCategory: "Project generator",
+        applicationSubCategory: "Architecture foundation for agentic development",
         operatingSystem: "macOS, Linux, Windows (Node.js 20 or later)",
         softwareRequirements: "Node.js >= 20",
         installUrl: NPM_URL,

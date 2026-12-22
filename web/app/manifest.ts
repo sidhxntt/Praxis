@@ -3,9 +3,9 @@ import { seo } from "@/lib/site";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Praxis Flow",
+    name: "Praxis",
     short_name: "Praxis",
-    description: seo.flow.description,
+    description: seo.praxis.description,
     start_url: "/",
     display: "standalone",
     background_color: "#f3f7ff",

@@ -2,6 +2,8 @@ import {
   createReactComponent,
   IconActivityHeartbeat,
   IconBox,
+  IconBrandAngular,
+  IconBrandAstro,
   IconBrandAws,
   IconBrandAzure,
   IconBrandDjango,
@@ -10,14 +12,14 @@ import {
   IconBrandGoogle,
   IconBrandNextjs,
   IconBrandNodejs,
+  IconBrandSupabase,
   IconBrandTerraform,
-  IconBrandTypescript,
   IconBrandVercel,
   IconBrandVite,
   IconBrandVue,
-  IconCloudUpload,
   IconDatabase,
   IconPalette,
+  IconRobot,
   IconServer2,
   IconStack2,
   IconTopologyStar3,
@@ -37,38 +39,34 @@ const IconBrandNetlify = createReactComponent("outline", "brand-netlify", "Brand
 
 export function StackStrip({ product }: { product: ProductKey }) {
   const content = products[product];
-  // Railway, Render, PostgreSQL, Redis, Kafka and Kubernetes have no Tabler brand icon,
+  // Convex, PostgreSQL, Redis, Kafka and Kubernetes have no Tabler brand icon,
   // so they get a generic one with their name underneath.
-  const items =
-    product === "flow"
-      ? ([
-          ["Next.js", IconBrandNextjs, "Frontend"],
-          ["Vite React", IconBrandVite, "Frontend"],
-          ["Vue", IconBrandVue, "Frontend"],
-          ["Express", IconBrandNodejs, "Backend"],
-          ["PostgreSQL", IconDatabase, "Data"],
-          ["UI heroes", IconPalette, "Tooling"],
-          ["Vercel", IconBrandVercel, "Deploy"],
-          ["Netlify", IconBrandNetlify, "Deploy"],
-          ["Railway", IconServer2, "Deploy"],
-          ["Render", IconCloudUpload, "Deploy"],
-          ["Docker", IconBrandDocker, "Deploy"],
-          ["JS + TS", IconBrandTypescript, "Language"],
-        ] as const)
-      : ([
-          ["Django + DRF", IconBrandDjango, "Backend"],
-          ["Go + Gin", IconBrandGolang, "Backend"],
-          ["PostgreSQL", IconDatabase, "Data"],
-          ["Redis", IconStack2, "Data"],
-          ["Kafka", IconTopologyStar3, "Events"],
-          ["OpenTelemetry", IconActivityHeartbeat, "Observe"],
-          ["Docker", IconBrandDocker, "Deploy"],
-          ["Kubernetes", IconBox, "Deploy"],
-          ["Terraform", IconBrandTerraform, "Infra"],
-          ["AWS", IconBrandAws, "Cloud"],
-          ["Azure", IconBrandAzure, "Cloud"],
-          ["Google Cloud", IconBrandGoogle, "Cloud"],
-        ] as const);
+  const items = [
+    ["Express", IconBrandNodejs, "Server"],
+    ["Django + DRF", IconBrandDjango, "Server"],
+    ["Go + Gin", IconBrandGolang, "Server"],
+    ["Convex", IconServer2, "Serverless"],
+    ["Supabase", IconBrandSupabase, "Serverless"],
+    ["PostgreSQL", IconDatabase, "Data"],
+    ["Next.js", IconBrandNextjs, "Frontend"],
+    ["Vite React", IconBrandVite, "Frontend"],
+    ["Vue", IconBrandVue, "Frontend"],
+    ["Astro", IconBrandAstro, "Frontend"],
+    ["Angular", IconBrandAngular, "Frontend"],
+    ["UI heroes", IconPalette, "Design"],
+    ["Redis", IconStack2, "Data"],
+    ["Kafka", IconTopologyStar3, "Events"],
+    ["OpenTelemetry", IconActivityHeartbeat, "Observe"],
+    ["MCP", IconRobot, "Agents"],
+    ["Docker", IconBrandDocker, "Deploy"],
+    ["Kubernetes", IconBox, "Deploy"],
+    ["Terraform", IconBrandTerraform, "Infra"],
+    ["AWS", IconBrandAws, "Cloud"],
+    ["Azure", IconBrandAzure, "Cloud"],
+    ["Google Cloud", IconBrandGoogle, "Cloud"],
+    ["Vercel", IconBrandVercel, "Deploy"],
+    ["Netlify", IconBrandNetlify, "Deploy"],
+  ] as const;
 
   return (
     <section aria-label="Supported stack" className="border-b border-ink/[0.07] bg-white">

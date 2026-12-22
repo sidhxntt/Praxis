@@ -12,13 +12,12 @@ import { Footer } from "./footer";
 import { products, type ProductKey } from "@/lib/products";
 import { structuredData } from "@/lib/site";
 
-export function navLinks(product: ProductKey) {
-  const p = products[product];
+export function navLinks() {
   return [
     { label: "Product", href: "#product" },
     { label: "How it works", href: "#how" },
+    { label: "Try it", href: "#try" },
     { label: "FAQ", href: "#faqs" },
-    { label: p.other.name, href: p.other.href },
   ];
 }
 
@@ -49,7 +48,7 @@ export function ProductPage({ product }: { product: ProductKey }) {
         stat={[p.hero.stat[0], p.hero.stat[1]]}
         meta={p.hero.meta}
         command={p.command}
-        links={navLinks(product)}
+        links={navLinks()}
         navCta={{ label: "Agent Wiki", href: p.wiki }}
         ground={c.brand}
         accent={c.soft}

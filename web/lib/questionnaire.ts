@@ -11,6 +11,13 @@
  */
 import options from "./cli-options.json";
 
+/**
+ * The two question paths of the catalog projection (scripts/export-cli-options.mjs):
+ * "flow" for frontends and Express, "pro" for a Django or Gin backend ("Django or Go
+ * backend" in the type question, `--type pro` in the command it produces). They are
+ * internal names of the projection's 1.x shape, not products: the site shows one
+ * questionnaire (`questionnaireSteps`, `questionnaireCommand`).
+ */
 export type Product = "flow" | "pro";
 export type ProjectKind = "fullstack" | "frontend" | "backend" | "pro";
 
@@ -142,7 +149,7 @@ function parts(kind: string): Set<string> {
 }
 
 /**
- * Praxis Flow: the questions for fullstack, frontend and backend projects, in
+ * Frontends and Express: the questions for fullstack, frontend and backend projects, in
  * the catalog's order. Questions with a single possible value (styling,
  * backend framework) take it without being asked, as in the CLI.
  */
@@ -183,7 +190,7 @@ const CAPABILITY_ORDER = question("capabilities")
   .values.map((value) => value.value)
   .filter((value) => value !== "recommended" && value !== "none");
 
-/** Requested capabilities plus everything they imply, in canonical order (as pro.resolvedCapabilities). */
+/** Requested capabilities plus everything they imply, in canonical order (as backend.capabilities.resolved). */
 export function resolveCapabilities(requested: readonly string[]): string[] {
   const resolved = new Set<string>();
   const add = (capability: string) => {
@@ -219,7 +226,7 @@ export function requestedCapabilities(answers: Answers): string[] {
 }
 
 /**
- * Praxis Pro: the stack, the capability groups in the builder's order (the
+ * Django and Gin: the stack, the capability groups in the builder's order (the
  * reliability groups only once Kubernetes or Terraform is chosen), then the
  * cloud when Terraform is part of the resolved set.
  */
@@ -255,6 +262,25 @@ export function stepsFor(product: Product, answers: Answers): Step[] {
   return product === "flow" ? flowSteps(answers) : proSteps(answers);
 }
 
+/** Whether the answers so far take the Django or Gin path of the projection. */
+export function isServerStackPath(answers: Answers): boolean {
+  return first(answers.type) === "pro";
+}
+
+/**
+ * The site's one questionnaire: "What are you building?" first, then the questions
+ * for the chosen path (frontends and Express, or a Django or Gin backend).
+ */
+export function questionnaireSteps(answers: Answers): Step[] {
+  if (!isServerStackPath(answers)) return flowSteps(answers);
+  return [step("type"), ...proSteps(answers)];
+}
+
+/** The command the site's questionnaire produces for the answers. */
+export function questionnaireCommand(answers: Answers): string[] {
+  return isServerStackPath(answers) ? commandFor("pro", answers) : commandFor("flow", answers);
+}
+
 /** The non-interactive command that creates the answered project: `npx praxiflow <name> --type ...`. */
 export function commandFor(product: Product, answers: Answers, name = product === "flow" ? "my-app" : "my-api"): string[] {
   const args = ["npx", "praxiflow", name];
@@ -285,7 +311,7 @@ export function commandFor(product: Product, answers: Answers, name = product ==
   return [...args, ...run];
 }
 
-/** Notes on what the resolved Pro capabilities need: Kubernetes, Terraform and a cloud. */
+/** Notes on what the resolved capabilities need: Kubernetes, Terraform and a cloud. */
 export function infrastructureNotes(requested: readonly string[], cloud?: string): string[] {
   const resolved = resolveCapabilities(requested);
   const notes: string[] = [];

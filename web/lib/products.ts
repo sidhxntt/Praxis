@@ -1,10 +1,11 @@
 import uiTemplates from "./ui-templates.json";
 import { catalog, capabilityLabel } from "./questionnaire";
 
-export type ProductKey = "flow" | "pro";
+/** Praxis is one product (Praxis 2.0); the key names the page content. */
+export type ProductKey = "praxis";
 const HEROES = String(uiTemplates.length);
 
-// Pro capability facts, read from the CLI's catalog (web/lib/cli-options.json).
+// Capability facts, read from the CLI's catalog (web/lib/cli-options.json).
 const CAPABILITY_IDS = catalog.questions
   .find((question) => question.key === "capabilities")!
   .values.map((value) => value.value)
@@ -19,101 +20,54 @@ const listOf = (ids: string[]) => {
 /** Which capabilities add Kubernetes or Terraform, e.g. "Autoscaling, high availability and cloud secrets add Kubernetes. ..." */
 export const INFRASTRUCTURE_NOTE = `${listOf(directlyAdding("kubernetes"))} add Kubernetes. ${listOf(directlyAdding("terraform"))} add Terraform, which also adds Kubernetes and needs AWS, Azure or GCP.`;
 
+export const TAGLINE = "The architecture foundation for agentic development.";
 const WIKI = "https://github.com/sidhxntt/Praxis/wiki/Agent-Guide";
 
 export const products = {
-  flow: {
-    name: "Praxis Flow",
-    shortName: "Flow",
-    other: { name: "Praxis Pro", href: "/pro" },
+  praxis: {
+    name: "Praxis",
+    tagline: TAGLINE,
     command: "npx praxiflow",
     wiki: WIKI,
     colors: { brand: "#2563eb", soft: "#bfdbfe", ink: "#1d4ed8", deep: "#172554", shade: "#99a8db", halo: "#dbeafe", paper: "#f3f7ff" },
     hero: {
-      line1: "Your whole stack,",
-      line2: "composed to order.",
-      lede: "Pick the stack. Praxis validates every choice and writes one coherent, reproducible repository.",
-      result: "Resolved 6 modules, composed them in staging, then wrote my-app/. Nothing partial.",
-      stat: [HEROES, "landing-page heroes ship with the CLI"] as [string, string],
-      meta: "Next.js · Vite · Vue · Astro · Angular · Express",
+      line1: "One architecture,",
+      line2: "enforced over time.",
+      lede: "The architecture foundation for agentic development. Choose server or serverless once; Praxis writes a production-ready project and keeps every agent's change inside its architecture.",
+      result: "Resolved Express with PostgreSQL, JWT and background jobs, wrote shop/ and praxis.architecture.json. Nothing partial.",
+      stat: ["5", "backends, one layout contract"] as [string, string],
+      meta: "Express · Django · Gin · Convex · Supabase",
     },
     film: { src: "/films/praxis-flow-story.mp4", poster: "/films/flow-poster.webp", title: "Watch the story", duration: "0:49" },
-    stackLine: "Praxis Flow generates native projects across the tools teams already use.",
+    stackLine: "Praxis writes ordinary framework code, in each framework's own idiom, that your team owns.",
     previewTitle: "Create a project",
-    featureTitle: ["Built around", "explicit choices."],
+    featureTitle: ["Architecture first,", "production by default."],
     featureIntro:
-      "Choose the parts of your stack. Praxis validates compatibility, composes versioned modules, and writes a complete source tree.",
+      "Agents are fast but pick a different architecture on every prompt and skip the operational work production needs. Praxis gives the project one deliberate, documented architecture and keeps it enforced.",
     features: [
-      ["Your frontend, natively generated", "Generate Next.js, Vite React, Vue, Astro, or Angular projects in the framework's own conventions—not through a generic wrapper.", ["Next.js", "Vite React", "Vue", "Astro", "Angular"]],
-      [`${HEROES} landing-page heroes`, "Preview each animated hero live, on desktop or phone, then drop it into a Next.js or Vite project exactly as it was designed.", ["Live previews", "Desktop + phone", "DESIGN.md"]],
-      ["Backend without lock-in", "Compose Express with PostgreSQL or MongoDB, self-hosted, Clerk or Supabase sign-in, Redis or Memcached, and deployment files for Vercel, Netlify, Railway, Render or Docker that install from your lockfile. The API ships an OpenAPI file its tests keep in step with the routes.", ["Express", "PostgreSQL", "MongoDB", "OpenAPI"]],
-      ["Deterministic by design", "The same Praxis version and configuration resolve the same bundled modules, with collision checks before anything is written.", ["praxis.config.json", "--config", "CI"]],
+      ["Server or serverless, chosen once", "TypeScript + Express, Python + Django/DRF or Go + Gin with PostgreSQL, or Convex and Supabase. Every server stack follows the same layout contract: one composition root, config, platform adapters, an HTTP layer and feature modules.", ["Express", "Django", "Gin", "Convex", "Supabase"]],
+      ["Production-ready from the first commit", "Typed config with production guards, JSON logs with request IDs, one error envelope, health probes, rate limits, idempotency, migrations as their own step, a non-root image and a CI with pinned actions and security scans. There is no thin variant.", ["Health probes", "Idempotency", "Trivy", "Checkov"]],
+      ["A foundation agents can read and check", "praxis.architecture.json drives AGENTS.md, the feature generators and the stack's own enforcement. praxiflow add resource writes a module the Praxis way; praxiflow verify reports every finding with its file, line, rule and fix.", ["praxis.architecture.json", "add resource", "verify", "MCP"]],
+      [`${CAPABILITY_COUNT} capabilities, ${HEROES} heroes`, `Jobs, email, storage, search, realtime, Kafka, observability, Kubernetes and Terraform on every server stack, and the ones that apply on Convex and Supabase. Next.js, Vite React, Vue, Astro or Angular frontends, with ${HEROES} landing-page heroes for Next.js and Vite.`, ["Capabilities", "Kubernetes", "Terraform", "Heroes"]],
     ],
-    metric: [HEROES, "landing-page heroes"],
-    metricNote: "Every hero ships as one self-contained React component with its pictures, self-hosted fonts, a theme.css of its design tokens and a DESIGN.md that lists its props.",
+    metric: [CAPABILITY_COUNT, "capabilities on every server stack"],
+    metricNote: `Each one arrives with the wiring it depends on and a behavioural spec that proves it runs: Redis before jobs, settings before the patches that extend them. ${INFRASTRUCTURE_NOTE}`,
     tryTitle: ["Try the", "questionnaire."],
     tryIntro:
       "The questions the CLI asks, read from its own catalog. Choices it would reject are greyed out with the reason, and you finish with a command that creates the project without prompts.",
-    proofTitle: ["One flow.", "Every decision explicit."],
+    proofTitle: ["Chosen once.", "Enforced every day."],
     proofDescription:
-      "Praxis Flow keeps generated projects understandable by making every important choice visible in the CLI and configuration file.",
+      "The architecture is written down for people and agents, generated from one record, and checked on every change, so it does not drift.",
     proofCards: [
-      ["Interactive", "Answer a guided questionnaire, see the plan and confirm before anything is written. Each step shows its time, and the next steps paste straight into a shell."],
-      ["Config-driven", "Commit praxis.config.json and reproduce the same project in CI or across a team, or answer every question with a flag."],
-      ["Local gallery", "Template previews and source files ship with the CLI; your choice goes straight back to the terminal."],
-      ["Atomic output", "Praxis validates the complete composition before writing the destination directory."],
-      ["After day one", "praxiflow add brings one more module with the same wiring, doctor checks the project and doctor --fix repairs older ones, diff shows what changed, and client types your API."],
-      ["Agent-ready", "Every project carries AGENTS.md, ARCHITECTURE.md and CLAUDE.md. praxiflow mcp and the Claude Code plugin let an agent propose, preview, create and extend projects."],
+      ["Architecture record", "praxis.architecture.json lists the layers, rules, contracts, anchors, features and commands. AGENTS.md, ARCHITECTURE.md, the folder notes and the enforcement config are written from it, and praxiflow sync keeps them current."],
+      ["Feature generators", "add resource, endpoint, job and migration (and function, internal or rpc on serverless) write code at the anchors, deterministic and never overwriting, and leave the project passing its own lint, tests and architecture check."],
+      ["One check for agents", "praxiflow verify runs format, lint, types, the architecture check, the OpenAPI contract, doctor, the tests and the runtime probes, with one JSON result. The generated CI runs it too."],
+      ["Enforcement in CI", "dependency-cruiser, import-linter, go-arch-lint, ESLint rules or SQL and RLS checks, generated from the record. A route that reaches into another module's repository fails with the rule and the fix."],
+      ["MCP and Claude Code", "Every command that reads or changes a project is an MCP tool with the same inputs and output. The Claude Code plugin's skill proposes, creates, generates and verifies."],
+      ["Ownership preserved", "Generated source is ordinary framework code with no runtime dependency on Praxis. Your team owns it, audits it and evolves it."],
     ],
-    ctaTitle: ["Compose your next project", "in one command."],
-    ctaDescription: "Start the guided builder, or commit a configuration for repeatable generation.",
-  },
-  pro: {
-    name: "Praxis Pro",
-    shortName: "Pro",
-    other: { name: "Praxis Flow", href: "/" },
-    command: "npx praxiflow",
-    wiki: WIKI,
-    colors: { brand: "#047857", soft: "#a7f3d0", ink: "#065f46", deep: "#022c22", shade: "#8fbfae", halo: "#d1fae5", paper: "#f1faf6" },
-    hero: {
-      line1: "Production APIs,",
-      line2: "built by capability.",
-      lede: "Django/DRF or Go/Gin with the capabilities you pick, from auth and jobs to Terraform, wired in. Free and MIT-licensed, in the same CLI.",
-      result: "Resolved Django + DRF with Redis, jobs and OpenTelemetry, then wrote api/. Nothing partial.",
-      stat: [CAPABILITY_COUNT, "capabilities to compose"] as [string, string],
-      meta: "Django/DRF · Go/Gin · Docker · Kubernetes · Terraform",
-    },
-    film: { src: "/films/praxis-pro-story.mp4", poster: "/films/pro-poster.webp", title: "Watch the story", duration: "0:53" },
-    stackLine: "Praxis Pro generates production backends across the tools operations teams already run.",
-    previewTitle: "Production Backend (Praxis Pro)",
-    featureTitle: ["Capabilities,", "not vendor menus."],
-    featureIntro:
-      "Select operational capabilities while Praxis resolves opinionated, stack-specific defaults and their dependencies.",
-    features: [
-      ["Two production stacks", "Choose Python with Django/DRF or Go with Gin. Each output follows its ecosystem's native project and dependency conventions.", ["Django + DRF", "Go + Gin"]],
-      ["Capabilities over vendor menus", "Ask for authentication, caching, jobs, email, storage, search, realtime or Kafka; Sentry, Prometheus, OpenTelemetry or ELK; autoscaling, high availability, edge protection or disaster recovery. Praxis selects compatible defaults.", ["Auth", "Jobs", "Search", "Kafka", "Prometheus"]],
-      ["Operational wiring included", "Generate Docker Compose, health checks, structured configuration, security middleware, an OpenAPI description and CI alongside application code. Images install only what pdm.lock or go.sum pins, and CI scans for secrets, vulnerable dependencies and misconfigured infrastructure.", ["Docker Compose", "Health checks", "Trivy", "Checkov"]],
-      ["Cloud-aware infrastructure", `Docker Compose is always there; Kubernetes and Terraform for AWS, Azure or GCP are opt-in. ${INFRASTRUCTURE_NOTE}`, ["Kubernetes", "AWS", "Azure", "GCP"]],
-    ],
-    metric: [CAPABILITY_COUNT, "capabilities"],
-    metricNote: "Each one arrives with the wiring it depends on: Redis before jobs, settings before the patches that extend them.",
-    tryTitle: ["Try the", "capability picker."],
-    tryIntro:
-      "The Production Backend questions from the CLI, in its order and with its defaults pre-ticked. See what each capability adds, including Kubernetes and Terraform, and copy the command.",
-    proofTitle: ["Production,", "composed."],
-    proofDescription:
-      "praxis.config.json records the capabilities you asked for and the ones they added, and each one is generated from bundled, tested modules.",
-    proofCards: [
-      ["Capability graph", "Dependencies are resolved before generation, so selected modules arrive with the wiring they require."],
-      ["Stack-specific output", "Django and Go implementations share intent while retaining native architecture and tooling."],
-      ["Infrastructure optional", "Start with Docker Compose and add Kubernetes or cloud Terraform only when the project needs it."],
-      ["CI that passes", "Gitleaks; golangci-lint, govulncheck and gosec, or ruff, mypy, bandit and pip-audit; Trivy, Checkov, an SBOM and praxiflow doctor. Green on its first push to GitHub on both stacks, with every capability and with none."],
-      ["After day one", "praxiflow add brings a capability later with the same wiring; doctor, doctor --fix and diff keep the project honest, and client types the API for a frontend."],
-      ["Ownership preserved", "Generated source is ordinary application code. Your team owns it, audits it, and evolves it."],
-    ],
-    ctaTitle: ["Start with production capabilities,", "not boilerplate."],
-    ctaDescription:
-      "Run npx praxiflow and choose Production Backend (Pro). Praxis Pro is free and MIT-licensed: there is no paid tier, licence key or account.",
+    ctaTitle: ["Give your agents", "an architecture."],
+    ctaDescription: "Start the guided builder, or commit a configuration for repeatable generation. Praxis is free and MIT-licensed.",
   },
 } as const;
 
@@ -121,9 +75,9 @@ export type ProductContent = (typeof products)[ProductKey];
 
 /** The generation pipeline, as the README describes it. */
 export const pipeline = [
-  ["Intent", "CLI answers or praxis.config.json"],
-  ["Validate", "Schema checks every choice and combination"],
-  ["Resolve", "Ordered module IDs and capability closure"],
+  ["Intent", "CLI answers, flags or praxis.config.json"],
+  ["Validate", "Schema version 4 checks every choice and combination"],
+  ["Resolve", "Ordered modules and capability closure"],
   ["Compose", "Overlays, packages, env and patches, in staging"],
-  ["Publish", "A standalone repository, written all at once"],
+  ["Foundation", "The architecture record, agent files and enforcement"],
 ] as const;

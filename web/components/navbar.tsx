@@ -18,8 +18,8 @@ export function SiteNav({ product }: { product: ProductKey }) {
   const links = [
     { label: "Product", href: "#product" },
     { label: "How it works", href: "#how" },
+    { label: "Try it", href: "#try" },
     { label: "FAQ", href: "#faqs" },
-    { label: p.other.name, href: p.other.href },
   ];
 
   return (

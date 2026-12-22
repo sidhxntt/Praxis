@@ -2,7 +2,7 @@
 
 Praxis 2.0 generates Express as `server.express`: the reference implementation of the backend layout contract (spec section 5). It is TypeScript only, always has PostgreSQL through Prisma, and ships the full production baseline from the first commit: typed configuration, structured logs, request IDs, an error envelope, health probes, rate limits, idempotent retries, advisory locks, graceful shutdown, a hardened image, Compose and CI with security scanners. `foundation.core` adds the architecture record and the agent files written from it.
 
-Django and Gin stay on their 1.x templates until phase 3. Express projects that Praxis 1.x wrote (with `src/lib/`) are not restructured in place; see [1.x projects](#1x-projects).
+Django and Gin follow the same contract ([Backend layout contract](layout-contract.md)). Express projects that Praxis 1.x wrote (with `src/lib/`) are not restructured in place; see [1.x projects](#1x-projects).
 
 ## Generated directory map
 
@@ -40,7 +40,7 @@ Adapters start in registration order before the port opens (a failure stops what
 
 ## Dependency wiring
 
-There is no runtime plugin loader: the generated source imports the selected integrations directly. Modules plug in at the standard anchors: `// @praxis:imports`, `config`, `platform`, `middleware`, `shutdown`, `startup` in `src/server.ts`; `imports` and `routes` in `src/http/router.ts`; `imports`, `platform` and `jobs` in `src/jobs/worker.ts` and `imports`, `platform` and `schedules` in `src/jobs/scheduler.ts` (the job generator's anchors); `imports` and `seed` in `prisma/seed.ts`; `config` (variables), `config-shape` (the `AppConfig` field) and `config-values` (its value) in `src/config/index.ts`; `config` in `test/support/env.ts` (the test value of a required variable); `models` in `prisma/schema.prisma`; the three `openapi-*` anchors; and `services`, `api-environment` and `api-dependencies` in `docker-compose.yml`, the same names as the Pro Compose files.
+There is no runtime plugin loader: the generated source imports the selected integrations directly. Modules plug in at the standard anchors: `// @praxis:imports`, `config`, `platform`, `middleware`, `shutdown`, `startup` in `src/server.ts`; `imports` and `routes` in `src/http/router.ts`; `imports`, `platform` and `jobs` in `src/jobs/worker.ts` and `imports`, `platform` and `schedules` in `src/jobs/scheduler.ts` (the job generator's anchors); `imports` and `seed` in `prisma/seed.ts`; `config` (variables), `config-shape` (the `AppConfig` field) and `config-values` (its value) in `src/config/index.ts`; `config` in `test/support/env.ts` (the test value of a required variable); `models` in `prisma/schema.prisma`; the three `openapi-*` anchors; and `services`, `api-environment` and `api-dependencies` in `docker-compose.yml`, the same names the Django and Gin Compose files use.
 
 ## Request lifecycle
 
