@@ -121,6 +121,19 @@ describe("builder screens at a terminal", () => {
       futureContext(),
     )).toMatchSnapshot();
   });
+
+  it("Clerk on Supabase: social sign-in, fine-grained permissions, the capabilities and frameworks it refuses", async () => {
+    expect(await scenario(
+      { name: "notes" },
+      [
+        ["architecture", "serverless"],
+        ["platform", "supabase"],
+        ["auth", "clerk"],
+        ["capabilities", ["sentry"]],
+      ],
+      testContext(),
+    )).toMatchSnapshot();
+  });
 });
 
 /* ---------------------------------------------------------------------------

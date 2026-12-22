@@ -256,6 +256,29 @@ fsp.rename = async (from, to) => {
     expect(existsSync(path.join(cwd, "notes", "convex"))).toBe(false);
   }, 150_000);
 
+  it("Clerk on Supabase: what the validator refuses is shown disabled, with the reason", async () => {
+    const cwd = freshDirectory();
+    const session = praxis(["clerk-notes", "--no-install", "--no-git", "--dry-run"], cwd);
+    await answer(session, ACTIVE("What are you building\\?"), KEYS.enter); // Full-stack
+    await answer(session, ACTIVE("Architecture"), `${KEYS.down}${KEYS.enter}`); // Serverless
+    await answer(session, ACTIVE("Serverless platform"), `${KEYS.down}${KEYS.enter}`); // Supabase
+    await answer(session, ACTIVE("Authentication"), `${KEYS.down}${KEYS.enter}`); // Clerk
+    await session.waitFor(/Clerk includes social sign-in/);
+    await answer(session, ACTIVE("Authentication options"), KEYS.enter);
+    await session.waitFor(/Search keys its documents/);
+    await answer(session, ACTIVE("Capabilities"), KEYS.enter);
+    await answer(session, ACTIVE("Environments"), KEYS.enter);
+    await session.waitFor(/Clerk on Supabase needs a frontend/);
+    for (const question of ["Frontend framework", "Frontend language", "Design", "Frontend deploy targets", "Package manager"]) {
+      await answer(session, ACTIVE(question), KEYS.enter);
+    }
+    await session.waitFor(/◇\s+Plan[\s\S]*auth\.clerk/, 30_000);
+    await answer(session, ACTIVE("Finish the dry run\\?"), KEYS.enter);
+    expect(await exitOf(session, 60_000)).toBe(0);
+    // A dry run writes nothing.
+    expect(readdirSync(cwd)).toEqual([]);
+  }, 120_000);
+
   it("shows the plan before writing; stopping there writes nothing and exits 130", async () => {
     const cwd = freshDirectory();
     const session = praxis(["plan-app", "--no-install", "--no-git"], cwd);

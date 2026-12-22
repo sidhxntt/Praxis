@@ -1,5 +1,292 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
+exports[`builder screens at a terminal > Clerk on Supabase: social sign-in, fine-grained permissions, the capabilities and frameworks it refuses 1`] = `
+"
+[shape: as drawn]
+│
+◆  What are you building?
+│  ● Full-stack (recommended)
+│      A web frontend and a backend in one repository.
+│  ○ Backend only
+│      An API with no frontend.
+│  ○ Frontend only
+│      A website or web app with no backend of its own.
+└
+
+[shape: answered]
+│
+◇  What are you building?
+│  Full-stack
+
+[architecture: as drawn]
+│
+◆  Architecture
+│  ● Server (recommended)
+│      An API you run: Express, Django or Gin, with PostgreSQL and Docker
+│      Compose.
+│  ○ Serverless
+│      A managed backend platform: Convex or Supabase.
+└
+
+[architecture: answered]
+│
+◇  Architecture
+│  Serverless
+
+[platform: as drawn]
+│
+◆  Serverless platform
+│  ● Convex (recommended)
+│      A reactive TypeScript backend with its own document database, functions
+│      and scheduler.
+│  ○ Supabase
+│      PostgreSQL with row-level security, Edge Functions, Auth, Storage and
+│      Realtime.
+└
+
+[platform: answered]
+│
+◇  Serverless platform
+│  Supabase
+
+[auth: as drawn]
+│
+◆  Authentication
+│  ● Supabase Auth (recommended)
+│      Sign-in from the platform itself (Supabase Auth).
+│  ○ Clerk
+│      Hosted sign-in from Clerk; needs a Clerk account.
+└
+
+[auth: answered]
+│
+◇  Authentication
+│  Clerk
+
+[authOptions: as drawn]
+│
+◆  Authentication options (space to select, enter to confirm)
+│  – Social sign-in ¹
+│  – Fine-grained permissions ²
+│  ¹ Clerk includes social sign-in: turn on the connections in the Clerk
+│    dashboard.
+│  ² Fine-grained-auth puts roles into Supabase Auth tokens (an access token
+│    hook); with Clerk, put roles in the Clerk session token instead
+│    (backend.auth.fineGrained false).
+└
+
+[authOptions: answered]
+│
+◇  Authentication options
+│  none
+
+[capabilities: as drawn]
+│
+◆  Capabilities (space to select, enter to confirm)
+│  Application services
+│  – Redis caching ¹
+│  ◻ Background jobs
+│      A worker that runs slow work off the request path; adds Redis
+│  ◻ Scheduled jobs
+│  ◻ Asynchronous email
+│  – Object storage ²
+│  – Elasticsearch search ³
+│  – Realtime WebSockets ⁴
+│  – Kafka event streaming ⁵
+│  ◻ Feature flags
+│  ◻ Development seed data
+│  Observability and operations
+│  ◻ Sentry error monitoring
+│  – Prometheus metrics ⁶
+│  – OpenTelemetry tracing ⁷
+│  – ELK log aggregation ⁸
+│  ◻ Synthetic uptime checks
+│  ◻ Load testing
+│  ◻ Compliance audit controls
+│  Deployment and reliability
+│  – Nginx reverse proxy ⁹
+│  – Autoscaling (10)
+│  – High availability (11)
+│  – Cloud secrets (12)
+│  – Edge protection (13)
+│  – Database resilience (14)
+│  – Multi-region disaster recovery (15)
+│  ¹ Redis-cache is platform-managed on a serverless backend, so Praxis does
+│    not offer it there.
+│  ² Object-storage keys its folder policies to Supabase Auth users
+│    (auth.uid()); with --auth clerk on Supabase it is not offered yet.
+│  ³ Search keys its documents to Supabase Auth users (auth.uid()); with --auth
+│    clerk on Supabase it is not offered yet.
+│  ⁴ Realtime keys its messages to Supabase Auth users (auth.uid()); with
+│    --auth clerk on Supabase it is not offered yet.
+│  ⁵ Kafka is platform-managed on a serverless backend, so Praxis does not
+│    offer it there.
+│  ⁶ Prometheus is platform-managed on a serverless backend, so Praxis does not
+│    offer it there.
+│  ⁷ Opentelemetry is platform-managed on a serverless backend, so Praxis does
+│    not offer it there.
+│  ⁸ Elk is platform-managed on a serverless backend, so Praxis does not offer
+│    it there.
+│  ⁹ Nginx is platform-managed on a serverless backend, so Praxis does not
+│    offer it there.
+│  (10) Autoscaling is platform-managed on a serverless backend, so Praxis does
+│    not offer it there.
+│  (11) High-availability is platform-managed on a serverless backend, so Praxis
+│    does not offer it there.
+│  (12) Cloud-secrets is platform-managed on a serverless backend, so Praxis does
+│    not offer it there.
+│  (13) Edge-protection is platform-managed on a serverless backend, so Praxis
+│    does not offer it there.
+│  (14) Database-resilience is platform-managed on a serverless backend, so Praxis
+│    does not offer it there.
+│  (15) Disaster-recovery is platform-managed on a serverless backend, so Praxis
+│    does not offer it there.
+└
+
+[capabilities: answered]
+│
+◇  Capabilities
+│  Sentry error monitoring
+
+[environments: as drawn]
+│
+◆  Environments (space to select, enter to confirm)
+│  ◼ Development (always)
+│  ◼ Production (always)
+│  ◻ Preview
+│      Per-branch preview deployments.
+└
+
+[environments: answered]
+│
+◇  Environments
+│  Development, Production
+
+[framework: as drawn]
+│
+◆  Frontend framework
+│  ● Next.js (recommended)
+│      React with routing and server rendering; the widest-used choice. Supports
+│      the landing-page heroes.
+│  ○ Vite (React)
+│      A fast single-page React app. Supports the landing-page heroes.
+│  – Vue
+│      Clerk on Supabase needs a frontend whose Clerk SDK hands its session to
+│      the Supabase client: Next.js or Vite (React). Choose one, or Supabase
+│      Auth.
+│  – Astro
+│      Clerk on Supabase needs a frontend whose Clerk SDK hands its session to
+│      the Supabase client: Next.js or Vite (React). Choose one, or Supabase
+│      Auth.
+│  – Angular
+│      Clerk on Supabase needs a frontend whose Clerk SDK hands its session to
+│      the Supabase client: Next.js or Vite (React). Choose one, or Supabase
+│      Auth.
+└
+
+[framework: answered]
+│
+◇  Frontend framework
+│  Next.js
+
+[language: as drawn]
+│
+◆  Frontend language
+│  ● TypeScript (recommended)
+│      Typed JavaScript; catches mistakes before the code runs. Required by
+│      Angular.
+│  ○ JavaScript
+│      Plain JavaScript, no type checking.
+└
+
+[language: answered]
+│
+◇  Frontend language
+│  TypeScript
+
+[design: as drawn]
+│
+◆  Design
+│  ● Starter page (recommended)
+│      A plain Tailwind + shadcn/ui page to build on.
+│  ○ Landing-page hero
+│      Choose one of 18 heroes, in the browser gallery or here.
+└
+
+[design: answered]
+│
+◇  Design
+│  Starter page
+
+[frontendDeploy: as drawn]
+│
+◆  Frontend deploy targets (space to select, enter to confirm)
+│  ◻ Vercel
+│      Vercel project configuration.
+│  ◻ Netlify
+│  – Docker ¹
+│  ¹ Not available yet: a Docker image of the frontend beside a serverless
+│    backend is not built in this release: the frontend imports the platform's
+│    generated code from the repository root, outside the frontend image, and
+│    the platform hosts the backend; deploy the frontend with --deploy vercel
+│    or --deploy netlify, and the backend with its platform.
+└
+
+[frontendDeploy: answered]
+│
+◇  Frontend deploy targets
+│  none
+
+[packageManager: as drawn]
+│
+◆  Package manager
+│  ● npm (recommended)
+│      Ships with Node.js.
+│  ○ pnpm
+│      Fast and disk-efficient.
+│  ○ Yarn
+│      Yarn 1 (classic) only.
+│  ○ Bun
+│      The Bun runtime's package manager.
+└
+
+[packageManager: answered]
+│
+◇  Package manager
+│  npm
+
+[Plan]
+│
+◇  Plan
+│  (the plan: see plan.test.ts)
+
+[action: as drawn]
+│
+◆  Create this project?
+│  ● Yes, create it (recommended)
+│  ○ Change: Project name  notes
+│  ○ Change: What you are building  Full-stack
+│  ○ Change: Architecture  Serverless
+│  ○ Change: Platform  Supabase
+│  ○ Change: Authentication  Clerk
+│  ○ Change: Authentication options  none
+│  ○ Change: Capabilities  Sentry error monitoring
+│  ○ Change: Environments  Development, Production
+│  ○ Change: Frontend framework  Next.js
+│  ○ Change: Frontend language  TypeScript
+│  ○ Change: Design  Starter page
+│  ○ Change: Frontend deploy targets  none
+│  ○ Change: Package manager  npm
+│  ○ No, stop here  nothing is written
+└
+
+[action: answered]
+│
+◇  Create this project?
+│  Yes, create it
+"
+`;
+
 exports[`builder screens at a terminal > a Django backend with Terraform, a name asked again, and the cloud question 1`] = `
 "
 [shape: as drawn]
@@ -1275,9 +1562,11 @@ exports[`builder screens at a terminal > the serverless path (once the platforms
 [authOptions: as drawn]
 │
 ◆  Authentication options (space to select, enter to confirm)
-│  ◻ Social sign-in
-│      Google, GitHub and other OAuth providers.
+│  – Social sign-in ¹
 │  ◻ Fine-grained permissions
+│      Roles and per-object permissions.
+│  ¹ Clerk includes social sign-in: turn on the connections in the Clerk
+│    dashboard.
 └
 
 [authOptions: answered]
@@ -1371,12 +1660,15 @@ exports[`builder screens at a terminal > the serverless path (once the platforms
 │      the landing-page heroes.
 │  ○ Vite (React)
 │      A fast single-page React app. Supports the landing-page heroes.
-│  ○ Vue
-│      Vue 3 single-page app.
-│  ○ Astro
-│      Content-first sites such as blogs and docs; ships little JavaScript.
-│  ○ Angular
-│      Google's batteries-included framework; TypeScript only.
+│  – Vue
+│      Clerk on Convex needs a frontend whose Clerk SDK hands its session to the
+│      Convex client: Next.js or Vite (React). Choose one, or Convex Auth.
+│  – Astro
+│      Clerk on Convex needs a frontend whose Clerk SDK hands its session to the
+│      Convex client: Next.js or Vite (React). Choose one, or Convex Auth.
+│  – Angular
+│      Clerk on Convex needs a frontend whose Clerk SDK hands its session to the
+│      Convex client: Next.js or Vite (React). Choose one, or Convex Auth.
 └
 
 [framework: answered]

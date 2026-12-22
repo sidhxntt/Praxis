@@ -9,6 +9,10 @@ import { PraxisConfig } from "../../src/config/schema";
 import { planProject } from "../../src/cli/project";
 import { planModel, renderPlan } from "../../src/workflow/plan";
 import { futureContext, scriptedIO, testContext } from "./builderHarness";
+import { CONSTRAINTS } from "../../src/cli/catalog";
+import { EXIT_CODES, exitCodeFor } from "../../src/cli/exitCodes";
+import { REQUESTABLE_CAPABILITIES } from "../../src/config/capabilities";
+import { FRONTEND_FRAMEWORKS_V4 } from "../../src/config/v4";
 
 const planner = async () => ["(plan)"];
 
@@ -335,6 +339,87 @@ describe("the builder state machine", () => {
     const plan = io.plans.at(-1)!.join("\n");
     expect(plan).toContain("serverless.convex");
     expect(plan).toContain("convex/");
+  });
+
+  it.each(["convex", "supabase"] as const)("Clerk on %s: the choices the validator refuses are disabled with the reason (constraints.clerkOnServerless)", async (platform) => {
+    const rule = CONSTRAINTS.clerkOnServerless[platform] as { frameworks: readonly string[]; includesSocial: boolean; refusals: Record<string, string> };
+    const io = scriptedIO([
+      ["shape", "fullstack"],
+      ["architecture", "serverless"],
+      ["platform", platform],
+      ["auth", "clerk"],
+    ]);
+    const { answers } = await runBuilder({ name: "notes" }, testContext(), io, planner);
+    const screen = (step: string) => io.screens.find((item) => item.step === step)!.screen;
+    const disabled = (step: string) => {
+      const shown = screen(step);
+      return shown.kind === "select" || shown.kind === "checklist"
+        ? Object.fromEntries(shown.choices.filter((choice) => choice.disabled).map((choice) => [choice.value, choice.disabled]))
+        : {};
+    };
+    // The --auth values come from constraints.authProviders.
+    const auth = screen("auth");
+    expect(auth.kind === "select" && auth.choices.map((choice) => choice.value)).toEqual([...CONSTRAINTS.authProviders.serverless]);
+    // Social sign-in: Clerk brings its own; fine-grained permissions where the platform refuses them beside Clerk.
+    const authOptions = disabled("authOptions");
+    expect(Object.keys(authOptions)).toEqual([
+      ...(rule.includesSocial ? ["social"] : []),
+      ...(rule.refusals["fine-grained-auth"] ? ["fine-grained"] : []),
+    ]);
+    if (rule.includesSocial) expect(authOptions.social).toMatch(/^Clerk includes social sign-in/);
+    if (rule.refusals["fine-grained-auth"]) expect(authOptions["fine-grained"]).toContain(rule.refusals["fine-grained-auth"].slice(1));
+    // Capabilities: the platform's own refusals and Clerk's, each with its reason.
+    const capabilities = disabled("capabilities");
+    for (const [capability, reason] of Object.entries(rule.refusals)) {
+      if (capability === "fine-grained-auth") continue;
+      expect(capabilities[capability], capability).toContain(reason.slice(1));
+    }
+    for (const capability of Object.keys(CONSTRAINTS.serverlessRefusals[platform])) {
+      if (REQUESTABLE_CAPABILITIES.includes(capability as never)) expect(capabilities[capability], capability).toBeDefined();
+    }
+    // Frameworks: only those whose Clerk SDK hands the session to the platform client.
+    const frameworks = disabled("framework");
+    expect(Object.keys(frameworks)).toEqual(FRONTEND_FRAMEWORKS_V4.filter((framework) => !rule.frameworks.includes(framework)));
+    for (const reason of Object.values(frameworks)) expect(reason).toMatch(new RegExp(`^Clerk on ${platform === "convex" ? "Convex" : "Supabase"} needs a frontend`));
+    // The validator agrees: each disabled choice, taken anyway, is refused with exit code 2.
+    const base = answersToRecord(answers) as Record<string, any>;
+    const variants = [
+      ...Object.keys(frameworks).map((framework) => ({ ...base, frontend: { ...base.frontend, framework, language: "typescript" } })),
+      ...Object.keys(capabilities).map((capability) => ({ ...base, backend: { ...base.backend, capabilities: { requested: [capability] } } })),
+      ...(authOptions.social ? [{ ...base, backend: { ...base.backend, auth: { ...base.backend.auth, social: true } } }] : []),
+      ...(authOptions["fine-grained"] ? [{ ...base, backend: { ...base.backend, auth: { ...base.backend.auth, fineGrained: true } } }] : []),
+    ];
+    for (const variant of variants) {
+      const error = (() => {
+        try {
+          normalizeConfig(variant);
+        } catch (caught) {
+          return caught;
+        }
+        return undefined;
+      })();
+      expect(error, JSON.stringify(variant)).toBeDefined();
+      expect(exitCodeFor(error)).toBe(EXIT_CODES.usage);
+    }
+  });
+
+  it("choosing Clerk on a platform from the plan asks again, with the reason, a framework it does not support", async () => {
+    const io = scriptedIO([
+      ["shape", "fullstack"],
+      ["architecture", "serverless"],
+      ["platform", "supabase"],
+      ["authOptions", ["social"]],
+      ["capabilities", ["search", "sentry"]],
+      ["framework", "vue"],
+      ["action", "change:auth"],
+      ["auth", "clerk"],
+      ["framework", "next"],
+    ]);
+    const { answers } = await runBuilder({ name: "notes" }, testContext(), io, planner);
+    expect(io.events).toContainEqual(expect.stringMatching(/^warn Authentication options: asked again because Social sign-in is no longer available\. Clerk includes social sign-in/));
+    expect(io.events).toContainEqual(expect.stringMatching(/^warn Capabilities: asked again because Elasticsearch search is no longer available\. Search keys its documents/));
+    expect(io.events).toContainEqual(expect.stringMatching(/^warn Frontend framework: asked again because Vue is no longer available\. Clerk on Supabase needs a frontend/));
+    expect(answers).toMatchObject({ auth: "clerk", authOptions: [], capabilities: ["sentry"], framework: "next" });
   });
 
   it("switching from server to serverless asks again only what the platform refuses", async () => {

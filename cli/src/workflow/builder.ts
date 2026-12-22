@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import type { Writable } from "node:stream";
 import pc from "picocolors";
-import { CAPABILITY_DETAILS, CAPABILITY_GROUPS, OptionValue, questionFor, AnswerKey } from "../cli/catalog";
+import { CAPABILITY_DETAILS, CAPABILITY_GROUPS, CONSTRAINTS, OptionValue, questionFor, AnswerKey } from "../cli/catalog";
 import { recommendedCapabilities } from "../cli/answers";
 import {
   Capability,
@@ -184,6 +184,39 @@ function capabilityHint(capability: Capability): string {
 
 const PLATFORM_LABELS: Record<ServerlessPlatform, string> = { convex: "Convex", supabase: "Supabase" };
 
+/** A refusal reason from the catalog as a sentence: capitalised, ending in a full stop. */
+function sentence(reason: string): string {
+  const text = `${reason.charAt(0).toUpperCase()}${reason.slice(1)}`;
+  return text.endsWith(".") ? text : `${text}.`;
+}
+
+interface ClerkOnPlatform {
+  platform: ServerlessPlatform;
+  frameworks: readonly string[];
+  includesSocial: boolean;
+  refusals: Partial<Record<Capability, string>>;
+}
+
+/**
+ * What Clerk on the chosen serverless platform refuses, from the catalog's
+ * constraints.clerkOnServerless (the validator's rules as data), or
+ * undefined when the answers are not Clerk on a platform.
+ */
+function clerkOnPlatform(answers: BuilderAnswers): ClerkOnPlatform | undefined {
+  if (!isServerless(answers) || answers.auth !== "clerk") return undefined;
+  const platform = answers.platform ?? "convex";
+  const rule = CONSTRAINTS.clerkOnServerless[platform] as Omit<ClerkOnPlatform, "platform">;
+  return { platform, ...rule };
+}
+
+/** Why a framework cannot be used with Clerk on the chosen platform, or undefined. */
+function clerkFrameworkRefusal(answers: BuilderAnswers, framework: string): string | undefined {
+  const clerk = clerkOnPlatform(answers);
+  if (!clerk || clerk.frameworks.includes(framework)) return undefined;
+  const names = clerk.frameworks.map((item) => catalogValue("framework", item)?.label ?? item);
+  return `Clerk on ${PLATFORM_LABELS[clerk.platform]} needs a frontend whose Clerk SDK hands its session to the ${PLATFORM_LABELS[clerk.platform]} client: ${names.join(" or ")}. Choose one, or ${PLATFORM_LABELS[clerk.platform]} Auth.`;
+}
+
 /* ---------------------------------------------------------------------------
  * The steps, in the order spec 4.1 asks them
  * ------------------------------------------------------------------------- */
@@ -327,21 +360,21 @@ export const STEPS: readonly Step[] = [
         return {
           kind: "select",
           message: "Authentication",
-          choices: [
-            option("auth", "platform", {
-              label: `${PLATFORM_LABELS[platform]} Auth`,
-              hint: `Sign-in from the platform itself (${PLATFORM_LABELS[platform]} Auth).`,
-              recommended: true,
-            }),
-            option("auth", "clerk", { disabled: notAvailable(context.unavailable("auth.clerk", backend)) }),
-          ],
+          choices: CONSTRAINTS.authProviders.serverless.map((provider) =>
+            provider === "platform"
+              ? option("auth", provider, {
+                label: `${PLATFORM_LABELS[platform]} Auth`,
+                hint: `Sign-in from the platform itself (${PLATFORM_LABELS[platform]} Auth).`,
+                recommended: true,
+              })
+              : option("auth", provider, { disabled: notAvailable(context.unavailable(`auth.${provider}`, backend)) })),
         };
       }
       const modules: Record<string, string | undefined> = { jwt: "auth.jwt", clerk: "auth.clerk", supabase: "auth.supabase" };
       return {
         kind: "select",
         message: "Authentication",
-        choices: (["none", "jwt", "clerk", "supabase"] as const).map((provider) =>
+        choices: CONSTRAINTS.authProviders.server.map((provider) =>
           option("auth", provider, {
             ...(provider === "jwt" ? { recommended: true, hint: "Email and password accounts in your database, with JWT tokens." } : {}),
             ...(provider === "supabase" ? { hint: "Hosted sign-in from Supabase; needs a Supabase project." } : {}),
@@ -356,8 +389,11 @@ export const STEPS: readonly Step[] = [
     applies: (answers) => isServer(answers) || isServerless(answers),
     screen: (answers, context) => {
       const backend = backendKindOf(answers);
-      const hosted = isServer(answers) && (answers.auth === "clerk" || answers.auth === "supabase");
+      const clerk = clerkOnPlatform(answers);
+      const hosted = (isServer(answers) && (answers.auth === "clerk" || answers.auth === "supabase"))
+        || Boolean(clerk?.includesSocial);
       const hostedName = answers.auth === "clerk" ? "Clerk" : "Supabase Auth";
+      const fineGrainedRefusal = clerk?.refusals["fine-grained-auth"];
       return {
         kind: "checklist",
         message: "Authentication options",
@@ -366,14 +402,16 @@ export const STEPS: readonly Step[] = [
           option("authOptions", "social", {
             hint: "Google, GitHub and other OAuth providers.",
             disabled: hosted
-              ? `${hostedName} includes social sign-in.`
+              ? `${hostedName} includes social sign-in${clerk ? ": turn on the connections in the Clerk dashboard" : ""}.`
               : notAvailable(context.unavailable("auth.social", backend)),
           }),
           option("authOptions", "fine-grained", {
             hint: "Roles and per-object permissions.",
             disabled: isServer(answers) && answers.auth !== "jwt"
               ? "Fine-grained permissions build on the built-in JWT accounts: choose JWT (built-in) authentication."
-              : notAvailable(context.unavailable("auth.fine-grained", backend)),
+              : fineGrainedRefusal
+                ? sentence(fineGrainedRefusal)
+                : notAvailable(context.unavailable("auth.fine-grained", backend)),
           }),
         ],
       };
@@ -386,11 +424,12 @@ export const STEPS: readonly Step[] = [
     screen: (answers, context) => {
       const backend = backendKindOf(answers);
       const platform = isServerless(answers) ? answers.platform : undefined;
+      const clerk = clerkOnPlatform(answers);
       const choices: Choice[] = [];
       for (const group of CAPABILITY_GROUP_TITLES) {
         for (const capability of group.capabilities) {
           if (!REQUESTABLE_CAPABILITIES.includes(capability)) continue;
-          const refusal = platform ? serverlessRefusal(capability, platform) : undefined;
+          const refusal = (platform ? serverlessRefusal(capability, platform) : undefined) ?? clerk?.refusals[capability];
           choices.push({
             value: capability,
             label: CAPABILITY_DETAILS[capability][0],
@@ -398,7 +437,7 @@ export const STEPS: readonly Step[] = [
             group: group.title,
             recommended: !platform && recommendedCapabilities().includes(capability),
             disabled: refusal
-              ? `${refusal.charAt(0).toUpperCase()}${refusal.slice(1)}.`
+              ? sentence(refusal)
               : notAvailable(firstUnavailable(context, capabilityModules(capability, answers), backend)),
           });
         }
@@ -488,7 +527,8 @@ export const STEPS: readonly Step[] = [
       choices: (["next", "vite", "vue", "astro", "angular"] as const).map((framework) =>
         option("framework", framework, {
           recommended: framework === "next",
-          disabled: notAvailable(context.unavailable(`frontend.${framework}`, backendKindOf(answers))),
+          disabled: clerkFrameworkRefusal(answers, framework)
+            ?? notAvailable(context.unavailable(`frontend.${framework}`, backendKindOf(answers))),
         })),
     }),
   },
