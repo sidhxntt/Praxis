@@ -80,6 +80,11 @@ export interface Probe {
   retry?: ProbeRetry;
   /** Values to remember for later probes: name -> "json.path", "header:<name>", "status" or "output". */
   save?: Record<string, string>;
+  /**
+   * Earlier probes (ids) whose effect this one checks, when it reads no value
+   * they saved: where one of them does not run, this one does not either.
+   */
+  after?: string[];
   expect?: ProbeExpect;
 
   // http
@@ -190,7 +195,7 @@ const SPEC_KEYS = new Set([
   "$schema", "capability", "title", "context", "services", "composeServices", "composeOverrides", "processes", "env", "order", "values", "probes",
 ]);
 const PROBE_KEYS = new Set([
-  "id", "title", "kind", "stacks", "pending", "clouds", "retry", "save", "expect", "target", "method", "path", "headers", "json",
+  "id", "title", "kind", "stacks", "pending", "clouds", "retry", "save", "after", "expect", "target", "method", "path", "headers", "json",
   "followRedirects", "program", "command", "env", "origin", "mode", "send", "service", "action", "source", "match", "schema", "query",
   "file", "exists", "contains", "matches", "byCloud", "check", "environment",
 ]);
@@ -262,6 +267,10 @@ export function validateSpec(spec: unknown, file = "spec"): string[] {
     if (probe.kind === "infra" && !INFRA_CHECKS.includes(probe.check as InfraCheck)) problems.push(`${where}: check must be one of ${INFRA_CHECKS.join(", ")}`);
     if (probe.kind === "service" && !["stop", "start"].includes(probe.action as string)) problems.push(`${where}: action must be stop or start`);
     if (probe.kind === "websocket" && !["refused", "broadcast"].includes(probe.mode as string)) problems.push(`${where}: mode must be refused or broadcast`);
+    if (probe.after !== undefined) {
+      const after = probe.after as unknown;
+      if (!Array.isArray(after) || after.some((id) => typeof id !== "string" || !ids.has(id) || id === probe.id)) problems.push(`${where}: after must list ids of earlier probes`);
+    }
     if (probe.retry !== undefined) {
       const retry = probe.retry as Partial<ProbeRetry>;
       if (!Number.isInteger(retry.attempts) || (retry.attempts ?? 0) < 1 || !Number.isInteger(retry.delayMs)) problems.push(`${where}: retry needs whole attempts (>= 1) and delayMs`);
@@ -631,7 +640,9 @@ export interface RunSpecOptions {
  * Runs a spec's probes for a stack, in order. A probe that fails stops the
  * spec (later probes usually depend on it). Pending probes are reported, not
  * run; a kind without an executor is reported as unsupported and the spec
- * continues, so `praxiflow verify` can run the HTTP part of a spec.
+ * continues, so `praxiflow verify` can run the HTTP part of a spec. A probe
+ * that reads a value ({s.name}) an unsupported probe would have saved is
+ * unsupported too.
  */
 export async function runSpec(spec: CapabilitySpec, options: RunSpecOptions): Promise<SpecResult> {
   const sleep = options.sleep ?? ((milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds)));
@@ -643,17 +654,43 @@ export async function runSpec(spec: CapabilitySpec, options: RunSpecOptions): Pr
     options.onProbe?.(result);
   };
   const { run, pending } = probesForStack(spec, options.stack, scope.cloud);
+  // Values a probe that could not run here would have saved. A later probe that
+  // reads one cannot run either: it is reported as unsupported, not failed.
+  const unavailable = new Set<string>();
+  /** Probes that were pending or could not run here; a probe `after` one of them is not run either. */
+  const skipped = new Map<string, ProbeStatus>();
+  const unsupportedHere = (probe: Probe, detail: string, durationMs = 0) => {
+    for (const name of Object.keys(probe.save ?? {})) unavailable.add(name);
+    skipped.set(probe.id, "unsupported");
+    report({ id: probe.id, title: probe.title, kind: probe.kind, status: "unsupported", detail, durationMs });
+  };
   for (const probe of spec.probes) {
     const waiting = pending.find((item) => item.probe === probe);
     if (waiting) {
+      skipped.set(probe.id, "pending");
       report({ id: probe.id, title: probe.title, kind: probe.kind, status: "pending", detail: waiting.reason, durationMs: 0 });
       continue;
     }
     if (!run.includes(probe)) continue;
+    const before = (probe.after ?? []).find((id) => skipped.has(id));
+    if (before && skipped.get(before) === "pending") {
+      skipped.set(probe.id, "pending");
+      report({ id: probe.id, title: probe.title, kind: probe.kind, status: "pending", detail: `runs after ${before}, which is pending here`, durationMs: 0 });
+      continue;
+    }
+    if (before) {
+      unsupportedHere(probe, `runs after ${before}, which does not run here`);
+      continue;
+    }
+    const needs = savedReferences(probe).filter((name) => unavailable.has(name));
+    if (needs.length > 0) {
+      unsupportedHere(probe, `needs ${needs.map((name) => `{s.${name}}`).join(", ")}, saved by a probe that does not run here`);
+      continue;
+    }
     const started = now();
     const executor = options.executors[probe.kind];
     if (!executor) {
-      report({ id: probe.id, title: probe.title, kind: probe.kind, status: "unsupported", detail: `${probe.kind} probes do not run here`, durationMs: 0 });
+      unsupportedHere(probe, `${probe.kind} probes do not run here`);
       continue;
     }
     let failure: string | undefined;
@@ -679,7 +716,7 @@ export async function runSpec(spec: CapabilitySpec, options: RunSpecOptions): Pr
     }
     const durationMs = Math.max(0, Math.round(now() - started));
     if (unsupported) {
-      report({ id: probe.id, title: probe.title, kind: probe.kind, status: "unsupported", detail: unsupported, durationMs });
+      unsupportedHere(probe, unsupported, durationMs);
       continue;
     }
     if (failure) {
@@ -693,6 +730,11 @@ export async function runSpec(spec: CapabilitySpec, options: RunSpecOptions): Pr
   const ranAny = results.some((result) => result.status === "passed");
   const status: SpecStatus = failed ? "failed" : unsupportedAny ? "partial" : ranAny ? "passed" : "pending";
   return { capability: spec.capability, stack: options.stack, status, probes: results };
+}
+
+/** The saved values ({s.<name>}) a probe reads. */
+function savedReferences(probe: Probe): string[] {
+  return [...new Set([...JSON.stringify(probe).matchAll(/\{s\.([A-Za-z][\w-]*)/g)].map((match) => match[1]!))];
 }
 
 /** The HTTP executor both runners share: `request` performs the call and never throws (status 0 on a connection error). */
