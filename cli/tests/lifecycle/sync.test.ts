@@ -5,6 +5,7 @@ import Ajv from "ajv";
 import { afterEach, describe, expect, it } from "vitest";
 import { validateConfig } from "../../src/config/schema";
 import { ArchitectureInputError } from "../../src/foundation";
+import { runDiff } from "../../src/lifecycle/diff";
 import { runDoctor } from "../../src/lifecycle/doctor";
 import { runLifecycleCommand } from "../../src/lifecycle/cli";
 import { readFingerprints, sha256 } from "../../src/lifecycle/fingerprints";
@@ -102,6 +103,35 @@ describe("praxiflow sync", () => {
     // Running it again changes nothing (idempotent).
     const again = await sync(project);
     expect(again.written).toBe(false);
+  });
+
+  it.each([
+    ["convex", "convex/orders", "handler.ts"],
+    ["supabase", "supabase/functions/orders", "index.ts"],
+  ] as const)("on %s, a feature folder synced into the record leaves doctor and diff clean", async (platform, folder, entry) => {
+    const project = await generate(validateConfig({
+      schemaVersion: 4,
+      name: "notes",
+      shape: "backend",
+      packageManager: "npm",
+      backend: { architecture: "serverless", platform, auth: { provider: "platform" } },
+    }));
+    await mkdir(path.join(project, folder), { recursive: true });
+    await writeFile(path.join(project, folder, entry), "export const orders = {};\n");
+    expect((await doctor(project)).findings.find((finding) => finding.code === "agent-files-stale")).toBeDefined();
+
+    const report = await sync(project);
+    expect(report.features.added).toEqual(["orders"]);
+    expect((await record(project)).features).toContain("orders");
+
+    // doctor, diff and add compose the foundation with the project's feature
+    // folders, so the record and agent files sync wrote are not drift.
+    const after = await doctor(project);
+    expect(after.findings.filter((finding) => finding.severity !== "info")).toEqual([]);
+    expect(after.findings.find((finding) => finding.code === "upgrade-available")).toBeUndefined();
+    const diff = await runDiff({ cwd: project, praxisVersion: VERSION });
+    expect(diff.entries.map((item) => item.path)).not.toContain("praxis.architecture.json");
+    expect(diff.entries.map((item) => item.path)).not.toContain("AGENTS.md");
   });
 
   it("drops a deleted module folder from the record", async () => {
