@@ -37,7 +37,7 @@
   "scripts": {
     "dev": "ts-node ./src/index.ts",
     "prod": "node ./dist/index.js",
-    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc && node -e \"require('node:fs').chmodSync('dist/index.js',0o755)\"",
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc && node -e \"const fs=require('node:fs');fs.chmodSync('dist/index.js',0o755);const d='scripts/runtime/capabilities/specs';fs.writeFileSync('dist/capability-specs.json',JSON.stringify(Object.fromEntries(fs.readdirSync(d).filter((f)=>f.endsWith('.json')).sort().map((f)=>[f,JSON.parse(fs.readFileSync(d+'/'+f,'utf8'))]))))\"",
     "test": "vitest run",
     "schema": "npm run build && node dist/index.js schema > schema/praxis.config.schema.json",
     "test:pro": "vitest run --exclude '.worktrees/**' tests/generator/pro*.test.ts",
