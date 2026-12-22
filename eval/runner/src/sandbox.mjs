@@ -56,7 +56,7 @@ export async function buildImage({ log = () => {} } = {}) {
   return IMAGE_TAG;
 }
 
-/** The container name a run uses: lowercase, and prefixed with the slice id. */
+/** A container name Docker accepts: lowercase, with anything else replaced. */
 export const containerName = (name) => name.toLowerCase().replace(/[^a-z0-9_.-]/g, "-");
 
 /**
@@ -138,7 +138,7 @@ export function praxisMcpServer({ praxisVersion, cliEntry }) {
   // Node walks up from /opt/praxis/dist, so these two resolve the dependencies
   // in the same order as cli/node_modules then the workspace root's.
   mount(join(packageRoot, "node_modules"), `${PRAXIS_CLI_ROOT}/node_modules`);
-  mount(join(REPOSITORY_ROOT, "node_modules"), `/opt/node_modules`, { required: true });
+  mount(join(REPOSITORY_ROOT, "node_modules"), "/opt/node_modules", { required: true });
   return { command: ["node", `${PRAXIS_CLI_ROOT}/dist/${basename(entry)}`], mounts };
 }
 
