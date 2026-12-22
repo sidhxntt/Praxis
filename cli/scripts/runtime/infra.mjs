@@ -193,6 +193,92 @@ function kubeconformArgs(files) {
   ];
 }
 
+const TERRAFORM_ENV = () => ({
+  TF_PLUGIN_CACHE_DIR: process.env.TF_PLUGIN_CACHE_DIR ?? path.join(os.tmpdir(), "praxis-terraform-plugin-cache"),
+  TF_IN_AUTOMATION: "1",
+  CHECKPOINT_DISABLE: "1",
+});
+
+const INFRA_TOOLS = {
+  kubeconform: "kubeconform (go install github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0)",
+  "checkov-kubernetes": `checkov (pip install checkov==${CHECKOV_VERSION})`,
+  terraform: "terraform",
+  tflint: "tflint (go install github.com/terraform-linters/tflint@v0.66.0, or a release from GitHub)",
+  "checkov-terraform": `checkov (pip install checkov==${CHECKOV_VERSION})`,
+  "checkov-project": `checkov (pip install checkov==${CHECKOV_VERSION})`,
+};
+
+const infraRuns = new Map();
+
+/**
+ * One infrastructure check from a capability spec (`kind: "infra"`), against a
+ * generated project: kubeconform, terraform (fmt -check, init -backend=false,
+ * validate), tflint, or Checkov over the rendered manifests, the Terraform or the
+ * whole project with its .checkov.yaml. Each check runs once per project, however
+ * many specs name it. Throws with what failed.
+ */
+export function runInfraCheck(check, { project, cloud, workDir }) {
+  const key = `${project}\0${check}`;
+  if (!infraRuns.has(key)) infraRuns.set(key, infraCheck(check, { project, cloud, workDir }));
+  return infraRuns.get(key);
+}
+
+async function infraCheck(check, { project, cloud, workDir }) {
+  const scratch = path.join(workDir, `infra-${check}`);
+  await mkdir(scratch, { recursive: true });
+  const tool = check.startsWith("checkov") ? "checkov" : check;
+  // capture() reports a command that could not start as exit code -1.
+  if ((await capture(tool, [tool === "kubeconform" ? "-v" : "--version"], { timeout: 120_000 })).code === -1) {
+    throw new Error(`${tool} is not installed; install ${INFRA_TOOLS[check]}`);
+  }
+  if (check === "kubeconform" || check === "checkov-kubernetes") {
+    const rendered = path.join(scratch, "rendered.yaml");
+    await writeFile(rendered, await render(path.join(project, "k8s/base")));
+    const files = [rendered];
+    try {
+      for (const file of await readdir(path.join(project, "k8s/tools"))) if (/\.ya?ml$/.test(file)) files.push(path.join(project, "k8s/tools", file));
+    } catch {
+      // No tools directory for this profile.
+    }
+    if (check === "kubeconform") {
+      await run("kubeconform", kubeconformArgs(files), { cwd: project });
+      return;
+    }
+    const scan = path.join(scratch, "scan");
+    await mkdir(scan, { recursive: true });
+    for (const file of files) await copyFile(file, path.join(scan, path.basename(file)));
+    await checkov(scan, "kubernetes", path.join(scratch, "report"));
+    return;
+  }
+  if (check === "checkov-project") {
+    await checkovProject(project, path.join(scratch, "report"));
+    return;
+  }
+  const directory = path.join(project, "infra/terraform");
+  if (check === "checkov-terraform") {
+    await checkov(directory, "terraform", path.join(scratch, "report"));
+    return;
+  }
+  const env = TERRAFORM_ENV();
+  await mkdir(env.TF_PLUGIN_CACHE_DIR, { recursive: true });
+  const step = (executable, args) => run(executable, args, { cwd: directory, env, timeout: 15 * 60_000 });
+  if (check === "terraform") {
+    await step("terraform", ["fmt", "-check", "-diff", "-recursive"]);
+    await step("terraform", ["init", "-backend=false", "-input=false", "-no-color"]);
+    await step("terraform", ["validate", "-no-color"]);
+    return;
+  }
+  if (check === "tflint") {
+    if (!cloud) throw new Error("tflint needs the project's cloud (the Terraform module's provider)");
+    const config = path.join(scratch, `tflint-${cloud}.hcl`);
+    await writeFile(config, tflintConfig(cloud));
+    await step("tflint", ["--init", "--config", config]);
+    await step("tflint", ["--config", config, "--format", "compact", "--minimum-failure-severity", "warning"]);
+    return;
+  }
+  throw new Error(`unknown infrastructure check "${check}"`);
+}
+
 async function checkKubernetes(cli, root, options, results) {
   for (const stack of ["go-gin", "python-django"]) {
     // The cloud changes the secret store and storage classes, so the full profile runs once per cloud.
@@ -234,9 +320,8 @@ async function checkKubernetes(cli, root, options, results) {
 }
 
 async function checkTerraform(cli, root, clouds, options, results) {
-  const pluginCache = path.join(os.tmpdir(), "praxis-terraform-plugin-cache");
-  await mkdir(pluginCache, { recursive: true });
-  const env = { TF_PLUGIN_CACHE_DIR: process.env.TF_PLUGIN_CACHE_DIR ?? pluginCache, TF_IN_AUTOMATION: "1", CHECKPOINT_DISABLE: "1" };
+  const env = TERRAFORM_ENV();
+  await mkdir(env.TF_PLUGIN_CACHE_DIR, { recursive: true });
   for (const cloud of clouds) {
     for (const [profile, requested] of [["terraform", ["terraform"]], ["all", [...cli.pro.proCapabilities]]]) {
       const label = `terraform ${cloud} ${profile}`;
