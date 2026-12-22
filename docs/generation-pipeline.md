@@ -81,10 +81,10 @@ base.workspace
 frontend.next
 styling.tailwind-shadcn
 ui.ora
-backend.express
-database.postgres
+server.express
 auth.self-hosted
 cache.redis
+foundation.core
 deployment.vercel
 deployment.docker
 ```

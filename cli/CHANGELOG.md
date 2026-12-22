@@ -4,7 +4,7 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 
 ## Unreleased — 2.0.0
 
-Work in progress on the `feat/praxis-2` branch. The 2.0 templates for Express, Supabase and Convex ship marked `staged`: they are tested on their own, and the resolver keeps generating with the 1.x templates until they are wired in.
+Work in progress on the `feat/praxis-2` branch. Express generates with its 2.0 template (`server.express`); the Supabase and Convex templates still ship marked `staged`: they are tested on their own, and the resolver wires them in later.
 
 ### Configuration, resolver and flags
 
@@ -20,11 +20,28 @@ Work in progress on the `feat/praxis-2` branch. The 2.0 templates for Express, S
 - Manifest selectors gain architecture, stack and platform; proStack is read as an alias of stack.
 - Fixed: `praxiflow add` on a project created by Praxis 1.x rewrites praxis.config.json as a complete schema version 4 record. The previous record mixed versions 3 and 4, and doctor and diff then refused it. praxisVersion and fingerprints are kept, and add prints a note about the rewrite.
 
-### Express template (staged)
+### Express template
 
 - Added the `server.express` module: the Praxis 2.0 Express + TypeScript backend with the reference layout (composition root, `createApp`, `config/`, `platform/`, `http/`, `modules/`, `jobs/`) and the full production baseline. That covers validated config with production guards, pino JSON logs with request IDs, `/api/v1/health/{live,ready,startup}`, the shared error envelope, Helmet headers, a CORS allow-list, body and timeout limits, global and auth rate limits, a PostgreSQL-backed Idempotency-Key middleware, advisory locks, graceful shutdown, Prisma 7 migrations, an OpenAPI contract test and dependency-cruiser architecture rules.
 - `server.express` ships a multi-stage distroless Dockerfile (non-root numeric user, HEALTHCHECK, `migrate` target). Its CI runs Gitleaks, lint, typecheck, architecture check, unit and PostgreSQL integration tests, a migration drift check, a dependency audit, Semgrep, Trivy, Checkov, a Syft SBOM and `praxiflow doctor`, with every action pinned by SHA; Dependabot covers packages, actions and images.
 - Frontends paired with `server.express` call `/api/v1/health/live` and get an `ApiError` carrying the backend's error envelope (code, details, requestId).
+
+### Express switchover: server.express, foundation.core, deployment and auth
+
+- Breaking: every Express project (backend-only, and full-stack with each of the five frontends) is generated with `server.express`: the 2.0 layout (`src/config`, `src/platform`, `src/http`, `src/modules`, `src/jobs`) with the full production baseline, routes under `/api/v1` and health at `/api/v1/health/{live,ready,startup}`. Django and Gin are unchanged apart from the CI pin below.
+- Breaking: JWT auth (`auth.jwt`, from `auth.self-hosted`) is `src/modules/auth` plus `src/http/middleware/auth.ts`: `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/me`, tokens signed with `JWT_SIGNING_KEY` (was `JWT_SECRET`), valid for `JWT_TTL_SECONDS`, a `users` table migration, and integration tests against PostgreSQL. Clerk and Supabase Auth protect `GET /api/v1/me` (was `/api/protected`) through `requireAuth(config.auth)`, with their keys read from the typed config; a missing or forged token is a 401 in the error envelope.
+- Breaking: the redis-cache capability on Express is `src/platform/cache.ts`: one Redis client in the lifecycle, a readiness check (`/ready` is 503 while Redis is down), `get`/`set`/`delete`, and a Redis store behind the global and auth rate limits, so they hold across instances. The variable is `REDIS_URL` (was `CACHE_URL`); the `/api/cache` demo route is gone. CI starts Redis for the integration tests.
+- Breaking: every Express project has `docker-compose.yml` (PostgreSQL, a one-shot `migrate` service from the image's `migrate` target, the API from the production image, Redis with redis-cache; ports on 127.0.0.1); the API never migrates at start. The Docker deploy target adds the frontend image and service; the backend image is server.express's own `Dockerfile` (was `Dockerfile.backend`).
+- Breaking: Railway and Render run `migrate` (prisma migrate deploy) before a deploy goes live and check `/api/v1/health/ready`; Render's blueprint no longer asks for `NODE_ENV`, which its start command sets.
+- Added: `foundation.core` writes `praxis.architecture.json`, `AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, the folder notes in `src/modules`, `src/platform` and `src/http`, `docs/decisions/0001-architecture.md` (with the plan's reasons) and `template.md`, and `.dependency-cruiser.cjs` generated from the record, for Express projects; all are fingerprinted. The script is `lint:architecture` (was `arch`). Django, Gin and frontend-only projects keep the 1.x agent files.
+- Added: full-stack root scripts `verify` (`npx praxiflow@<version> verify`) and `api:client` (`praxiflow client` from `backend/openapi/openapi.yaml` into the frontend's client folder).
+- Added: frontend images receive the frontend's public build-time variables (`NEXT_PUBLIC_*`, `VITE_*`, `PUBLIC_*` from its `.env.example`) as Docker build args, from the environment or a `.env` beside `docker-compose.yml`. A Clerk Next.js frontend can now be built into an image.
+- Added: the composer fills `{{praxisVersion}}` with the version the record names, so generated CI runs `npx praxiflow@<version> doctor` with the exact version that wrote the project.
+- Changed: next steps for an Express project start PostgreSQL (and Redis) with `docker compose up -d --wait`, set `DATABASE_URL` and `JWT_SIGNING_KEY`, and run `migrate`.
+- Fixed: Django and Gin CI pinned gitleaks/gitleaks-action v2.3.9, a Node 20 action GitHub removed from its runners on 16 September 2026, so the secret scan failed before scanning. They now pin v3.0.0 (`e0c47f4f`). `doctor` reports the old pin in projects written by 1.4.6 and earlier (`gitleaks-node20` in the module changelog), and `doctor --fix` replaces it where `ci.yml` is as Praxis wrote it (with `--force` otherwise).
+- Fixed: `doctor` counted an anchor inside a longer one (`@praxis:config` in `@praxis:config-shape`) and reported it duplicated.
+- Changed: `doctor` on an Express project with the 1.x layout (`src/lib/`) says so once (`express-layout-1x`); `doctor --fix` then applies known fixes only and adds no 2.0 files. Known defects are checked for the modules the project was written with, so F1 is still found in 1.x Express projects.
+- Removed: the 1.x template folders `backend.express`, `database.postgres`, `database.mongo` and `cache.memcached`; their IDs stay readable as aliases in 1.x records.
 
 ### Supabase template (staged)
 

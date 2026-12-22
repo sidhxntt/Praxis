@@ -1,102 +1,101 @@
 # Express backend architecture
 
-The Standard backend is a small framework-native Express service. Its architecture is functional module composition: a base server exposes stable anchors, and selected database, authentication, cache, and deployment manifests contribute imports, routes, startup tasks, and shutdown tasks.
+Praxis 2.0 generates Express as `server.express`: the reference implementation of the backend layout contract (spec section 5). It is TypeScript only, always has PostgreSQL through Prisma, and ships the full production baseline from the first commit: typed configuration, structured logs, request IDs, an error envelope, health probes, rate limits, idempotent retries, advisory locks, graceful shutdown, a hardened image, Compose and CI with security scanners. `foundation.core` adds the architecture record and the agent files written from it.
+
+Django and Gin stay on their 1.x templates until phase 3. Express projects that Praxis 1.x wrote (with `src/lib/`) are not restructured in place; see [1.x projects](#1x-projects).
 
 ## Generated directory map
 
 ```text
-package.json
-.env.example         # PORT=4000, CORS_ORIGIN, plus module keys
-README.md            # run steps, endpoints, API contract and environment table, patched per module
-eslint.config.js
-.github/             # CI workflow and Dependabot (repository root in a full-stack workspace)
 src/
-  server.ts|js
-  lib/
-    env.ts|js        # readPort (empty PORT means 4000), readList
-    shutdown.ts|js
-    prisma.*         # when a database is selected
-    cache.*          # when selected
-  auth/              # when selected
-openapi/
-  openapi.yaml       # OpenAPI 3.1: every route the server registers, patched per module
-test/
-  health.test.ts|js  # Vitest smoke test for /health
-  openapi.test.ts|js # fails when the routes Express registers and openapi.yaml disagree
-prisma/
-  schema.prisma      # PostgreSQL/Mongo, url = env("DATABASE_URL")
-  migrations/        # PostgreSQL only; first migration ships with self-hosted auth
-Dockerfile.backend   # Docker deployment when selected
-.dockerignore        # Docker deployment when selected
+├── server.ts          composition root: the only file that reads the environment; anchors below
+├── app.ts             createApp(deps): middleware order and the /api/v1 router, built without side effects
+├── config/index.ts    loadConfig(): zod-validated, typed; production guards
+├── platform/          lifecycle, logger (pino), database (Prisma + pg), locks, idempotency, cache (redis-cache)
+├── http/              middleware (request-id, access-log, security headers, CORS, body limit, rate limit,
+│                      idempotency, auth when selected, error handler), errors, health, router
+├── modules/<feature>/ index.ts, routes.ts, service.ts, repository.ts, schemas.ts, errors.ts, tests
+└── jobs/              worker and scheduler entry points (the jobs capabilities)
+prisma/                schema.prisma, migrations/
+openapi/openapi.yaml   the API contract
+test/                  unit, health, contract and integration tests; test/support/env.ts
+Dockerfile             multi-stage; distroless runtime; a `migrate` target
+docker-compose.yml     PostgreSQL, the one-shot migrate service, the API (repository root in a workspace)
+.dependency-cruiser.cjs  written from praxis.architecture.json
+.github/workflows/     ci.yml (backend.yml beside the workspace's ci.yml in a full-stack project)
 ```
 
-Exact optional paths come from module manifests. Inspect the resolved modules rather than assuming all directories exist.
+In a full-stack project the backend is `backend/`, Compose and the CI files sit at the repository root, and the image builds from the root (where the workspace's lockfile and install policy live) with `backend/Dockerfile`.
 
 ## Runtime entry points
 
-`src/server.ts` or `src/server.js` creates and exports the Express app, registers `/health`, CORS and JSON middleware, routes and a JSON error handler, executes startup tasks, listens, and installs signal handling. `src/lib/shutdown.*` owns the memoized shutdown controller. `src/lib/env.*` reads `PORT` (missing or empty means 4000, anything else must be an integer port) and `CORS_ORIGIN` (comma-separated origins; empty sends no CORS headers). When `START_SERVER` is `false`, startup is skipped: the smoke test sets it, imports `app`, listens on an ephemeral port and calls `/health` without connecting to a database or cache.
-
-## Request lifecycle
-
-```mermaid
-flowchart LR
-    Client --> Express
-    Express --> Middleware
-    Middleware --> Auth[optional auth]
-    Auth --> Route
-    Route --> DB[optional database]
-    Route --> Cache[optional cache]
-    Route --> Response
-```
-
-The base `/health` route proves process liveness. It is registered before module middleware, so authentication or service middleware cannot fail a health check. Integration modules may add real example routes and readiness behavior. Errors are forwarded through Express rather than being swallowed by route promises.
-
-## API contract
-
-`openapi/openapi.yaml` (OpenAPI 3.1, `backend/openapi/openapi.yaml` in a full-stack workspace) describes every route the server registers: `GET /health` from the base, and each route a module adds. It is written by hand, and each module that adds a route also patches its operation, schemas and security scheme in at the `# @praxis:openapi-paths`, `# @praxis:openapi-schemas` and `# @praxis:openapi-components` anchors, so `praxiflow add` keeps it in step:
-
-| Module | Operations | Components |
-| --- | --- | --- |
-| base | `GET /health` | `HealthStatus`, `ErrorMessage`, the `InternalError` response the error handler sends |
-| `auth.self-hosted` | `POST /api/auth/register` (201, 400, 409, 429), `POST /api/auth/login` (200, 401, 429), `GET /api/me` (200, 401, 404) | `Credentials`, `User`, `AuthSession`, the `bearerAuth` scheme |
-| `auth.clerk`, `auth.supabase` | `GET /api/protected` (200, 401) | `ProtectedMessage`, the `bearerAuth` scheme (a Clerk session token or a Supabase access token) |
-| `cache.redis`, `cache.memcached` | `GET /api/cache` (200) | `CacheValue` |
-
-Every module operation also lists the 500 the error handler sends. The database modules add no route. The generated `test/openapi.test.ts|js` records each `router.use("/prefix", router)` mount, imports `app` with `START_SERVER=false`, walks Express's router stack and compares its `METHOD /path` list with the file's paths (parsed with the `yaml` dev dependency), so CI fails when a route is added, changed or removed without its operation. A frontend gets a typed client with `praxiflow client` (see [extending generated projects](extending-generated-projects.md#praxiflow-client)); the backend README, the workspace README and `AGENTS.md` give the command.
-
-## Dependency wiring
-
-The manifest composer patches stable anchors in the base server. Database and cache modules import client helpers, append readiness work to startup tasks, add example routes, and register disconnect functions only after successful initialization. Authentication modules add provider-specific middleware or protected routes. There is no runtime plugin loader: the generated source directly imports the selected integrations.
+`src/server.ts` is the composition root: it reads `.env` when present, calls `loadConfig(process.env)`, builds the logger, registers each platform adapter with `platform/lifecycle.ts`, builds the app with `createApp` and listens. `node dist/server.js healthcheck` is the container's `HEALTHCHECK` (it probes the live endpoint and exits 0 or 1). `START_SERVER=false` lets tests import the files without starting anything; `src/app.ts` builds the same app with test doubles.
 
 ## Startup, readiness, and shutdown
 
-Startup loads environment variables before constructing clients, runs dependency readiness before listening, and rolls back initialized resources when startup fails. Shutdown is globally memoized: it first stops accepting/drains HTTP traffic, then settles dependency cleanup. Redis and Memcached readiness failures close their clients before rethrowing.
+Adapters start in registration order before the port opens (a failure stops what started and exits 1) and stop in reverse after the last request drained. `/api/v1/health/ready` answers 503 before startup finishes, while shutting down and whenever a registered check (the database; Redis with `redis-cache`) fails; `/startup` answers 200 once the port is open. SIGTERM and SIGINT run one memoised shutdown: mark not-ready, close the server and drain (`SHUTDOWN_DRAIN_TIMEOUT_MS`), stop workers, stop adapters (each within `SHUTDOWN_TASK_TIMEOUT_MS`), exit 0 (1 when a step failed). A second signal does not run it again.
+
+## Dependency wiring
+
+There is no runtime plugin loader: the generated source imports the selected integrations directly. Modules plug in at the standard anchors: `// @praxis:imports`, `config`, `platform`, `middleware`, `shutdown`, `startup` in `src/server.ts`; `imports` and `routes` in `src/http/router.ts`; `config` (variables), `config-shape` (the `AppConfig` field) and `config-values` (its value) in `src/config/index.ts`; `config` in `test/support/env.ts` (the test value of a required variable); `models` in `prisma/schema.prisma`; the three `openapi-*` anchors; and `services`, `api-environment` and `api-dependencies` in `docker-compose.yml`, the same names as the Pro Compose files.
+
+## Request lifecycle
+
+`src/app.ts` fixes the order: health probes first (so they never depend on auth, rate limits or a module), then request ID, access log, security headers, CORS, the global rate limit and the stricter one on `/api/v1/auth`, the JSON body limit, `Idempotency-Key`, capability middleware, the `/api/v1` router, 404 and the error envelope.
+
+- **Routes** live under `/api/v1`; paths are strict (no trailing slash, case-sensitive).
+- **Health:** `GET /api/v1/health/live` (200 `{"status":"ok"}`), `/ready` (200 `{"status":"ready"}`, 503 `{"status":"unavailable"}` when the database or another registered check fails, before startup and while shutting down), `/startup`.
+- **Errors:** `{ "error": { "status", "code", "message", "details"?, "requestId" } }`; no stack in any response.
+- **OpenAPI:** `openapi/openapi.yaml` describes every route. `test/contract/openapi.test.ts` walks Express's router and fails when the two disagree. Modules add their operations at the anchors, so `praxiflow add` keeps it in step. A full-stack workspace's `api:client` script runs `praxiflow client` into the frontend.
 
 ## Capability integration
 
-Standard projects call these choices database/auth/cache modules rather than Pro capabilities:
+| Module (folder) | What it adds |
+| --- | --- |
+| `auth.jwt` (`auth.self-hosted`) | `src/modules/auth` (register, login, me; bcrypt; users repository), `src/http/middleware/auth.ts` (HS256 tokens signed with `JWT_SIGNING_KEY`, `requireAuth`, `principalOf`), the `users` migration, `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/me` |
+| `auth.clerk` | `src/http/middleware/auth.ts` (Clerk's middleware with the keys from config; a malformed token is a 401), `src/modules/auth` with `GET /api/v1/me`; the frontend provider and pages as before |
+| `auth.supabase` | `src/http/middleware/auth.ts` (access tokens checked with Supabase), `src/modules/auth` with `GET /api/v1/me`; the frontend client as before |
+| `capability.redis-cache` (`cache.redis`) | `src/platform/cache.ts` (one client in the lifecycle, a readiness check, `get`/`set`/`delete`), the Redis store behind both rate limits, the Compose and CI services, `REDIS_URL` |
+| `foundation.core` | `praxis.architecture.json`, `AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, the folder notes in `src/modules`, `src/platform`, `src/http`, `docs/decisions/0001-architecture.md` and `template.md`, `.dependency-cruiser.cjs`, the `lint:architecture` script |
 
-- PostgreSQL or MongoDB contributes the Prisma schema, client lifecycle and Prisma 6 (`prisma` and `@prisma/client` pinned to the same version, both runtime dependencies). The schema reads `url = env("DATABASE_URL")`; there is no `prisma.config.ts`. A `postinstall` script runs `prisma generate`. PostgreSQL adds `db:migrate` (`prisma migrate dev`) and `db:deploy` (`prisma migrate deploy`) and ships `prisma/migrations`; MongoDB uses `db:push` because Prisma has no MongoDB migrations.
-- Self-hosted auth depends on a selected database. It adds `POST /api/auth/register`, `POST /api/auth/login`, a `requireAuth` middleware and the protected `GET /api/me`. Emails are trimmed and lowercased, register and login share a rate limit (10 per IP per 15 minutes), and `assertAuthConfig()` runs first in startup, so a missing or short `JWT_SECRET` (under 32 characters) stops the server before it connects to the database or serves a request. The `User` model maps `id` to `_id` on MongoDB only, and the first PostgreSQL migration creates it. Clerk and Supabase are external identity providers with a protected `GET /api/protected`. Clerk's backend reads `CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` (`@clerk/express` fails every request without the publishable key); Supabase's reads `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Both were run against live accounts: a real session token is accepted, a missing, malformed or tampered one gets 401.
-- Redis or Memcached contributes an async client, readiness check, cache route, and disconnect hook.
-- `none` contributes no integration code or dependency.
+Auth routes register under `/api/v1/auth` (the stricter `AUTH_RATE_LIMIT_*` limit) except `/api/v1/me`, which a frontend calls often. Every provider answers a missing or forged token with 401 `unauthorized` in the envelope. Capability settings are typed: a capability adds its variables to the schema, its field to `AppConfig` and the value to `loadConfig`, and its test value to `test/support/env.ts`.
+
+PostgreSQL is part of `server.express` (`database.postgres` composes nothing extra). The 1.x template folders `backend.express`, `database.postgres`, `database.mongo` and `cache.memcached` were removed: `doctor`, `diff` and `add` always compose today's templates, and the 1.x IDs stay readable as aliases.
+
+## Database and migrations
+
+`prisma/schema.prisma` is the data contract (Prisma 7 with `prisma.config.ts` and the `pg` driver adapter; the client is generated into `src/generated/`). Migrations are committed and applied by their own command, never at API start: `npm run migrate` (`prisma migrate deploy`), the image's `migrate` target, the Compose `migrate` service, Railway's `preDeploy` and Render's `preDeployCommand`. The pool has a size, a connect timeout and a statement timeout. CI checks that the migrations match the schema.
 
 ## Infrastructure relationship
 
-Docker deployment builds the service with the selected package manager and adds the selected database and cache services with health checks and internal URLs (`DATABASE_URL`, `CACHE_URL`). The backend waits for them to be healthy. With a database, the image generates the Prisma client and the Compose command applies the schema (`prisma migrate deploy` for PostgreSQL, `prisma db push` for MongoDB) before starting the server. The application still owns migrations and dependency readiness; Compose controls container ordering and health conditions, not domain behavior. Standard Express does not generate Kubernetes or Terraform.
+`docker compose up --build --wait` starts PostgreSQL, runs the `migrate` service once, then starts the API from the production image and returns when its health check passes. Every port is published on `127.0.0.1`. With `redis-cache`, Redis joins and the API waits for it. With the Docker deploy target in a full-stack project, the frontend image joins too and receives its public build-time variables (`NEXT_PUBLIC_*`, `VITE_*`, `PUBLIC_*` from its `.env.example`) as build args.
+
+| Target | Backend |
+| --- | --- |
+| Docker | The image (`Dockerfile`: lockfile-only install, distroless runtime, non-root user 65532, `HEALTHCHECK` on the live probe) and its `migrate` target |
+| Railway | `.railway/railway.ts`: managed PostgreSQL, `preDeploy` runs `migrate`, health check `/api/v1/health/ready` |
+| Render | `render.yaml`: managed PostgreSQL, `preDeployCommand` runs `migrate`, `healthCheckPath: /api/v1/health/ready`, `NODE_ENV=production` in the start command only |
+
+Vercel and Netlify deploy the frontend only and are unchanged.
 
 ## Checks
 
-`npm run lint` (ESLint with `typescript-eslint` for TypeScript), `npm test` (Vitest: the health smoke test and the OpenAPI route check) and `npm run build` are the same steps `.github/workflows/ci.yml` runs on every push and pull request, with actions pinned to commit SHAs. `.github/dependabot.yml` proposes weekly updates for the pinned dependencies and actions. With a database module, the Prisma client must be generated before `npm test`.
+The project's own CI runs Gitleaks (gitleaks-action v3), lint (including the rule that only `src/server.ts` reads `process.env`), the type check, the architecture check (`lint:architecture`, dependency-cruiser from the record), unit, health and contract tests, migrations and the drift check, integration tests against PostgreSQL (and Redis with `redis-cache`), the build, the production dependency audit, Semgrep, Trivy, Checkov, a Syft SBOM and `npx praxiflow@<version> doctor`, with actions pinned to commit SHAs.
 
 ## Extension points
 
-Add application routes and services as ordinary Express modules. When extending Praxis templates, preserve base anchors, use selectors for language/project type, contribute packages/env through manifests, make startup rollback-safe, and register idempotent cleanup. Do not patch generated files by position or scan the output to rediscover configuration.
+New features go in `src/modules/<feature>/` (routes → service → repository, a public `index.ts`, schemas, errors and a test) and are mounted at the `routes` anchor of `src/http/router.ts`, with their operations in `openapi/openapi.yaml` in the same change. Adapters go in `src/platform/` with `start` and `stop`, registered in `src/server.ts`. A new setting goes through `src/config/index.ts` (variable, `AppConfig` field, value) and, when required, a test value in `test/support/env.ts`. The generated `.dependency-cruiser.cjs`, the ESLint rule on `process.env` and the contract test keep these rules. When extending Praxis templates, preserve the anchors, contribute packages and environment through manifests, and keep startup rollback-safe and cleanup idempotent.
+
+## 1.x projects
+
+`doctor` reads 1.x Express records through the aliases and still checks the known defects of the modules the project was written with (F1 for `database.postgres`). When the backend has the 1.x layout (`src/lib/`), it says so once (`express-layout-1x`) and `doctor --fix` applies the known fixes only: it adds no `server.express` files to that layout. To move to 2.0, generate a new project from the same `praxis.config.json` into another folder and move the code across.
 
 ## Authoritative sources and tests
 
-- Base: [`cli/templates/backend.express/`](../cli/templates/backend.express/)
-- Integrations: [`database.postgres/`](../cli/templates/database.postgres/), [`database.mongo/`](../cli/templates/database.mongo/), [`auth.self-hosted/`](../cli/templates/auth.self-hosted/), [`auth.clerk/`](../cli/templates/auth.clerk/), [`auth.supabase/`](../cli/templates/auth.supabase/), [`cache.redis/`](../cli/templates/cache.redis/), [`cache.memcached/`](../cli/templates/cache.memcached/)
-- API contract: [`cli/tests/generator/expressOpenapi.test.ts`](../cli/tests/generator/expressOpenapi.test.ts) validates each variant's `openapi.yaml` against the OpenAPI 3.1 JSON Schema, compares its paths with the routes in the generated source, and runs `praxiflow client` on it
-- Lifecycle contracts: [`cli/tests/generator/lifecycle.test.ts`](../cli/tests/generator/lifecycle.test.ts)
-- Composition matrix: [`cli/tests/generator/matrix.test.ts`](../cli/tests/generator/matrix.test.ts)
+- Base: [`cli/templates/server.express/`](../cli/templates/server.express/)
+- Modules: [`auth.self-hosted/`](../cli/templates/auth.self-hosted/), [`auth.clerk/`](../cli/templates/auth.clerk/), [`auth.supabase/`](../cli/templates/auth.supabase/), [`cache.redis/`](../cli/templates/cache.redis/), [`foundation.core/`](../cli/templates/foundation.core/), [`cli/src/generator/foundation.ts`](../cli/src/generator/foundation.ts)
+- Layout and Compose: [`cli/tests/generator/serverExpressTemplate.test.ts`](../cli/tests/generator/serverExpressTemplate.test.ts)
+- API contract: [`cli/tests/generator/expressOpenapi.test.ts`](../cli/tests/generator/expressOpenapi.test.ts)
+- Lifecycle: [`cli/tests/generator/lifecycle.test.ts`](../cli/tests/generator/lifecycle.test.ts)
+- Composition matrix and deployment: [`cli/tests/generator/matrix.test.ts`](../cli/tests/generator/matrix.test.ts), [`cli/tests/generator/deployment.test.ts`](../cli/tests/generator/deployment.test.ts)
+- Agent files: [`cli/tests/agentDocs/agentDocs.test.ts`](../cli/tests/agentDocs/agentDocs.test.ts)

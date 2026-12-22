@@ -4,25 +4,26 @@ This page traces runtime relationships inside generated outputs. Praxis itself i
 
 For stack-specific directory maps, dependency wiring, lifecycle, capability integration, and extension points, use the canonical [Express](express-architecture.md), [Django/DRF](django-architecture.md), and [Go/Gin](gin-architecture.md) architecture pages.
 
-## Standard Express backend
+## Express backend (server.express)
 
 ```mermaid
 flowchart TD
-    Entry[src/server] --> App[Express application]
-    App --> Health[health/readiness routes]
-    App --> API[application routes]
-    API --> DB[optional database module]
-    API --> Auth[optional auth middleware/client]
-    API --> Cache[optional cache client]
-    Entry --> Startup[connect dependencies]
-    Entry --> Shutdown[signal handlers]
-    Startup --> Listen[HTTP listen]
-    Shutdown --> Close[close server/cache/database]
+    Entry[src/server.ts composition root] --> Config[src/config loadConfig]
+    Entry --> Lifecycle[src/platform/lifecycle]
+    Lifecycle --> DB[platform/database: Prisma + pg]
+    Lifecycle --> Cache[platform/cache: redis-cache]
+    Entry --> App[src/app.ts createApp]
+    App --> Health[/api/v1/health live, ready, startup/]
+    App --> Middleware[request id, logs, headers, CORS, rate limits, body limit, idempotency]
+    Middleware --> Router[src/http/router.ts under /api/v1]
+    Router --> Modules[src/modules/feature: routes to service to repository]
+    Modules --> DB
+    Entry --> Shutdown[SIGTERM: not ready, drain, stop workers, stop adapters in reverse]
 ```
 
-The base backend owns process lifecycle. Database/cache modules patch imports, startup readiness, example routes, and shutdown hooks into stable anchors. Authentication adds middleware/client setup appropriate to self-hosted, Clerk, or Supabase. Docker adds matching services and internal environment URLs.
+The composition root is the only file that reads the environment and wires adapters, middleware and modules together. Adapters start in order before the port opens and stop in reverse after the last request drained. Health is mounted before every other middleware; `/ready` answers 503 while the database (or Redis, with `redis-cache`) is down. Modules patch the standard anchors (`imports`, `config`, `platform`, `middleware`, `startup`, `shutdown`, `routes`, the config, OpenAPI, Prisma and Compose anchors), and authentication lives in `src/http/middleware/auth.ts` plus `src/modules/auth`. Migrations run as their own step (`migrate`, the image's `migrate` target, the Compose `migrate` service, the platforms' pre-deploy commands), never at API start.
 
-Important invariant: dependency readiness occurs before the server announces readiness; shutdown stops accepting traffic before closing shared clients.
+Important invariants: dependency readiness happens before the server listens; shutdown stops accepting traffic and drains before closing shared clients; only `repository.ts` touches the database, enforced by the generated `.dependency-cruiser.cjs`.
 
 ## Django/DRF Pro backend
 
@@ -104,7 +105,7 @@ Compose is developer/local production-shape wiring. Kubernetes expresses workloa
 
 ## Finding the exact generated file
 
-1. Read the output's `ARCHITECTURE.md`: it lists what each composed module contributed. `praxis.config.json` records the choices and, in `modules`, the resolved module list.
+1. Read the output's `ARCHITECTURE.md`. In an Express project it is written from `praxis.architecture.json` (layers, rules, contracts, anchors); in Django and Gin projects it lists what each composed module contributed. `praxis.config.json` records the choices and, in `modules`, the resolved module list.
 2. To check that list against today's templates, reproduce `resolveModules(config)` using [`cli/src/config/resolver.ts`](../cli/src/config/resolver.ts), or run `praxiflow doctor` inside the project.
 3. For each selected module, inspect matching entries in its `manifest.json`.
 4. Follow the overlay `source` and output `scope`.

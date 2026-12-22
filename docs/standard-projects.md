@@ -24,14 +24,14 @@ The files are written at the project root. No backend, database, auth, or cache 
 Selected modules:
 
 ```text
-backend.express
-[database.<provider>]
-[auth.<provider>]
-[cache.<provider>]
+server.express
+[auth.self-hosted | auth.clerk | auth.supabase]
+[cache.redis]
+foundation.core
 deployment.<target>...
 ```
 
-The backend is written at the project root. Vercel and Netlify host frontends, so the compatibility rules reject them for backend-only projects.
+These are the template folders composed today; `praxis.config.json` records the 2.0 module IDs (`server.express`, `database.postgres`, `auth.jwt`, `capability.redis-cache`, `infra.compose`, `foundation.core`, ...). The backend is written at the project root. Vercel and Netlify host frontends, so the compatibility rules reject them for backend-only projects.
 
 ### Fullstack
 
@@ -42,10 +42,10 @@ base.workspace
 frontend.<framework>
 styling.tailwind-shadcn
 [ui.<style>]
-backend.express
-[database.<provider>]
-[auth.<provider>]
-[cache.<provider>]
+server.express
+[auth.self-hosted | auth.clerk | auth.supabase]
+[cache.redis]
+foundation.core
 deployment.<target>...
 ```
 
@@ -53,31 +53,26 @@ deployment.<target>...
 
 ## Standard backend composition
 
-`backend.express` supplies the server lifecycle, health endpoint, package scripts, and environment baseline. Optional modules layer on behavior:
+`server.express` supplies the 2.0 layout and its production baseline: the composition root, typed config, platform adapters (PostgreSQL through Prisma among them), the HTTP layer with health probes under `/api/v1`, the OpenAPI contract, the image, Compose and CI. Optional modules layer on behavior, and `foundation.core` writes the architecture record and the agent files last:
 
 ```mermaid
 flowchart TD
-    Express[backend.express] --> DB{database}
-    DB -->|postgres| Postgres[database.postgres]
-    DB -->|mongo| Mongo[database.mongo]
-    DB -->|none| NoDB[No database module]
-    Postgres --> Auth{auth}
-    Mongo --> Auth
-    NoDB --> Auth
-    Auth --> Self[auth.self-hosted]
-    Auth --> Clerk[auth.clerk]
-    Auth --> Supabase[auth.supabase]
-    Auth --> None[No auth module]
-    Self --> Cache{cache}
+    Express[server.express, PostgreSQL included] --> Auth{auth}
+    Auth -->|jwt| Self[auth.self-hosted]
+    Auth -->|clerk| Clerk[auth.clerk]
+    Auth -->|supabase| Supabase[auth.supabase]
+    Auth -->|none| None[No auth module]
+    Self --> Cache{redis-cache}
     Clerk --> Cache
     Supabase --> Cache
     None --> Cache
     Cache --> Redis[cache.redis]
-    Cache --> Memcached[cache.memcached]
     Cache --> NoCache[No cache module]
+    Redis --> Foundation[foundation.core]
+    NoCache --> Foundation
 ```
 
-Self-hosted authentication requires a database. External auth providers can be selected without a local database because identity storage is external.
+Every Express backend has PostgreSQL (F2): a 1.x MongoDB or `none` reads as PostgreSQL, and Memcached as the redis-cache capability (F3). See [Express backend architecture](express-architecture.md).
 
 ## Deployment modules
 
@@ -115,5 +110,5 @@ The frontend and backend remain separate packages. Database and cache clients ar
 
 - Selection rules: [`cli/src/config/resolver.ts`](../cli/src/config/resolver.ts)
 - Configuration compatibility: [`cli/src/config/schema.ts`](../cli/src/config/schema.ts)
-- Standard manifests: [`cli/templates/backend.express/`](../cli/templates/backend.express/), [`cli/templates/database.postgres/`](../cli/templates/database.postgres/), [`cli/templates/deployment.docker/`](../cli/templates/deployment.docker/), [`cli/templates/deployment.netlify/`](../cli/templates/deployment.netlify/)
+- Standard manifests: [`cli/templates/server.express/`](../cli/templates/server.express/), [`cli/templates/foundation.core/`](../cli/templates/foundation.core/), [`cli/templates/deployment.docker/`](../cli/templates/deployment.docker/), [`cli/templates/deployment.netlify/`](../cli/templates/deployment.netlify/)
 - Matrix tests: [`cli/tests/generator/matrix.test.ts`](../cli/tests/generator/matrix.test.ts); Netlify: [`cli/tests/generator/netlify.test.ts`](../cli/tests/generator/netlify.test.ts)
