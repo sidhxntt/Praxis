@@ -173,7 +173,11 @@ function flowToV4(config: LegacyPraxisConfig): NormalizedConfig {
       architecture: "server",
       stack: "express",
       database: "postgres",
-      auth: { provider: auth === "self-hosted" ? "jwt" : auth, social: false, fineGrained: false },
+      auth: {
+        provider: auth === "self-hosted" ? "jwt" : auth,
+        social: server?.auth?.social ?? false,
+        fineGrained: server?.auth?.fineGrained ?? false,
+      },
       // The engine view of an Express backend with infrastructure carries it as `server`.
       capabilities: {
         requested: [

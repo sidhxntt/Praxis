@@ -73,15 +73,18 @@ export function toEngineConfig(config: PraxisConfigV4): PraxisConfig {
 
 /**
  * What an Express backend chose beyond the 1.x shape (Kubernetes, Terraform,
- * the capabilities realised in them), carried as `server` so the composer's
+ * the capabilities realised in them, social sign-in and fine-grained
+ * permissions), carried as `server` so the composer's
  * selectors see it. Left out when `cache` says everything, so the view of
  * every other Express backend is the 1.x shape it always was.
  */
 function expressServerView(backend: ServerBackend): { server?: ExpressServerView } {
   const { requested } = backend.capabilities;
   const { kubernetes, terraform } = backend.infrastructure;
-  if (!kubernetes && terraform === null && requested.every((capability) => capability === "redis-cache")) return {};
-  return { server: { requested: [...requested], infrastructure: { kubernetes, terraform } } };
+  const { social, fineGrained } = backend.auth;
+  const auth = social || fineGrained ? { auth: { social, fineGrained } } : {};
+  if (!kubernetes && terraform === null && !social && !fineGrained && requested.every((capability) => capability === "redis-cache")) return {};
+  return { server: { requested: [...requested], infrastructure: { kubernetes, terraform }, ...auth } };
 }
 
 function proView(config: PraxisConfigV4, backend: ServerBackend): Omit<ProPraxisConfig, "installDependencies" | "initializeGit"> {
