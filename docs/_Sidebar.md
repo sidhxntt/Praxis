@@ -36,6 +36,7 @@
 - [[Terraform clouds|Terraform-Architecture]]
 - [[Serverless (Convex, Supabase)|Serverless-Architecture]]
 - [[Extension guide|Extending-Generated-Projects]]
+- [[CLI commands and exit codes|CLI-Commands]]
 - [[Backend comparison|Generated-Backends]]
 
 ## Agent context

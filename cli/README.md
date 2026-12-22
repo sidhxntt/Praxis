@@ -143,7 +143,7 @@ Files named in `extends` (a path or a list, relative to the file) are read first
 
 ### MCP server and Claude Code plugin
 
-`praxiflow mcp` starts an MCP server on stdio with the tools `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` for new projects, and `add_module`, `doctor`, `doctor_fix` and `diff` for a project Praxis generated (they take its folder as `project`). The [Claude Code plugin](https://github.com/sidhxntt/Praxis/tree/main/plugin) wires it up together with a skill that walks an agent through proposing, confirming, previewing and creating a project:
+`praxiflow mcp` starts an MCP server on stdio with the tools `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` for new projects, and `status`, `add_module`, `doctor`, `doctor_fix`, `diff`, `explain` and `sync` for a project Praxis generated (they take its folder as `project`). The [Claude Code plugin](https://github.com/sidhxntt/Praxis/tree/main/plugin) wires it up together with a skill that walks an agent through proposing, confirming, previewing and creating a project:
 
 ```text
 /plugin marketplace add sidhxntt/Praxis
@@ -163,6 +163,10 @@ Pro images install only what `pdm.lock` or `go.sum` pins. The generated workflow
 Inside a generated project:
 
 ```bash
+praxiflow                       # status: architecture, drift, stale agent files, the next command
+praxiflow verify --fast         # static checks and tests; --json for agents
+praxiflow sync                  # regenerate the agent files from praxis.architecture.json
+praxiflow explain src/modules/users/service.ts   # layer, rules, imports, generator
 praxiflow add                   # list the modules this project can still add
 praxiflow add cache.redis       # add one module with the wiring create would write (add only adds)
 praxiflow doctor                # check the project against praxis.config.json; non-zero exit for CI

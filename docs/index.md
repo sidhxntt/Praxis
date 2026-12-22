@@ -48,7 +48,7 @@ The boundary matters: Core explains **how Praxis decides and writes**; Templates
 ## Choose your path
 
 - **Evaluating Praxis:** [Overview](overview.md) → [System architecture](architecture.md) → [Standard projects](standard-projects.md) or [Praxis Pro](praxis-pro.md).
-- **Using a generated repository:** [Template architecture](template-architecture.md) → choose the generated stack → [extension guide](extending-generated-projects.md).
+- **Using a generated repository:** [Template architecture](template-architecture.md) → choose the generated stack → [extension guide](extending-generated-projects.md) → [CLI commands](cli-commands.md) (`status`, `verify`, `sync`, `explain`, exit codes).
 - **Changing the generator:** [Core internals](core-internals.md) → [code architecture](code-architecture.md) → [generation pipeline](generation-pipeline.md) → [testing](testing.md).
 - **Coding agent working on templates:** start with the [Template Agent Guide](template-agent-guide.md), then resolve the exact context bundle.
 - **Publishing documentation:** [Wiki publishing](wiki-publishing.md).

@@ -111,16 +111,19 @@ If the improvement belongs in future generated projects, change the relevant man
 
 ## After day one: add, doctor, diff and client
 
-`praxiflow` keeps working on a project after it is generated. Four commands run inside a generated repository (or take its folder) and use the same templates, manifests and `@praxis:` anchors that composed it. Each prints plain text, takes `--help`, and is safe to run from CI or an agent.
+`praxiflow` keeps working on a project after it is generated. These commands run inside a generated repository (or take its folder) and use the same templates, manifests and `@praxis:` anchors that composed it. Each prints plain text, takes `--help`, and is safe to run from CI or an agent. `praxiflow` alone inside a project shows its status and the command to run next; `verify`, `sync`, `explain`, `status` and every exit code are described in [CLI commands](cli-commands.md).
 
 | Command | What it does | Exit code |
 | --- | --- | --- |
-| `praxiflow add <module>` | Applies one module to the project as if it had been chosen at create time | 0 on success, 1 on a conflict, 2 on a usage error |
-| `praxiflow doctor [dir]` | Checks the project against `praxis.config.json`; with `--fix`, applies known fixes to unedited files and records fingerprints | 1 when it finds a problem |
+| `praxiflow add <module>` | Applies one module to the project as if it had been chosen at create time | 0 on success, 2 on a usage error or outside a project, 4 on a conflict (nothing written), 5 when the install afterwards fails (the module is kept) |
+| `praxiflow doctor [dir]` | Checks the project against `praxis.config.json` and reports stale agent files; with `--fix`, applies known fixes to unedited files and records fingerprints | 1 when it finds a problem |
+| `praxiflow sync` | Regenerates `AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, the folder notes and the enforcement config from `praxis.architecture.json` and the feature folders; leaves files you edited unless `--force` | 0; 2 without a record |
+| `praxiflow explain <path>` | The layer, rules, imports, generator and docs for a path | 0; 2 outside the project or without a record |
+| `praxiflow status` | The project at a glance and the command to run next | 0 |
 | `praxiflow diff [dir]` | Shows what changed relative to a freshly generated foundation | 0, or 1 with `--exit-code` when anything changed |
 | `praxiflow client <openapi> --out <dir>` | Writes a typed TypeScript client from an OpenAPI 3.0 or 3.1 file | 1 on an unreadable or unsupported description |
 
-Because `add`, `doctor`, `diff` and `client` are commands, a project with one of those names is created with the `create` alias: `praxiflow create doctor --quick`.
+Because `add`, `doctor`, `diff`, `client`, `sync`, `explain`, `status` and `verify` are commands, a project with one of those names is created with the `create` alias: `praxiflow create doctor --quick`.
 
 ### praxiflow add
 
@@ -218,7 +221,7 @@ praxiflow diff --json --exit-code
 
 ### MCP tools
 
-`praxiflow mcp` exposes the same commands to agents as the tools `add_module` (`project`, `module`, optional `cloud`, `dryRun`, and `install`, which defaults to false), `doctor` (`project`, `strict`, `ignore`; read-only, and its `fixes` list what a fix would change), `doctor_fix` (`project`, `force`, `strict`, `ignore`: `doctor --fix`) and `diff` (`project`, `stat`). `project` is the generated project's folder, or any folder inside it, relative to the server's working directory. Each returns the same JSON as the command's `--json`; `diff` adds `changed`, and `add_module` adds `nextSteps`. A failing doctor check is a result with `ok: false`, not a tool error. Tool errors carry `error.code`: `project_not_found`, `usage` (unknown module, or one `add` refuses for this project), `add_conflict` (with `problems`; nothing was written) or `install_failed`. `cli/tests/mcp/server.test.ts` drives them through a scripted JSON-RPC client.
+`praxiflow mcp` exposes the same commands to agents as the tools `add_module` (`project`, `module`, optional `cloud`, `dryRun`, and `install`, which defaults to false), `doctor` (`project`, `strict`, `ignore`; read-only, and its `fixes` list what a fix would change), `doctor_fix` (`project`, `force`, `strict`, `ignore`: `doctor --fix`), `diff` (`project`, `stat`), and `status` (`project`), `explain` (`project`, `path`) and `sync` (`project`, `dryRun`, `force`), whose inputs and outputs `cli/tests/mcp/parity.test.ts` holds equal to the commands' (see [CLI commands](cli-commands.md#mcp-tools)). `project` is the generated project's folder, or any folder inside it, relative to the server's working directory. Each returns the same JSON as the command's `--json`; `diff` adds `changed`, and `add_module` adds `nextSteps`. A failing doctor check is a result with `ok: false`, not a tool error. Tool errors carry `error.code`: `project_not_found`, `usage` (unknown module, or one `add` refuses for this project), `add_conflict` (with `problems`; nothing was written) or `install_failed`, and for `sync` and `explain` also `no_architecture_record` and `invalid_architecture_record`. `cli/tests/mcp/server.test.ts` drives them through a scripted JSON-RPC client.
 
 ### praxiflow client
 
