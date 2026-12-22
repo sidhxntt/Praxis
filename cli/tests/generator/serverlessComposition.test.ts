@@ -83,6 +83,8 @@ describe.each(PLATFORMS)("%s, backend-only", (platform) => {
       expect(existsSync(path.join(project, note.path)), note.path).toBe(true);
     }
     expect(await read(project, "ARCHITECTURE.md")).toContain("The platform dictates this layout.");
+    // praxiflow verify's architecture step: ESLint with the record's layer rules on Convex.
+    expect(scripts["lint:architecture"]).toBe(platform === "convex" ? "eslint convex tests" : undefined);
     const decision = await read(project, "docs/decisions/0001-architecture.md");
     expect(decision).toContain(`Serverless architecture on ${platform === "convex" ? "Convex" : "Supabase"}`);
     expect(decision).toContain("Rate limiting and idempotency enforced in the database");
