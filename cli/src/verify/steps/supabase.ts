@@ -5,7 +5,7 @@ import path from "node:path";
 import { capFindings, tail } from "../parse";
 import { fileExecutor, probeFindings, runCapabilitySpecs } from "../probes";
 import { httpExecutor, ProbeUnsupportedError, type ProbeExecutors } from "../capabilitySpecs";
-import { capabilityStartEnv, realtimeInsert, supabaseCommand as capabilityCommand } from "../supabaseProbes";
+import { configTomlEnv, realtimeInsert, supabaseCommand as capabilityCommand } from "../supabaseProbes";
 import {
   dbLintFindings,
   DENO_CONFIG,
@@ -117,8 +117,9 @@ export const supabaseStartStep: VerifyStep = {
       removeWorkdir(stack);
     });
     const started = supabaseCommand(context, stack, ["start", "-x", excludedServices(context).join(",")]);
-    // Provider credentials a capability's config.toml reads through env(...): throwaway values.
-    const start = { ...started, env: { ...started.env, ...capabilityStartEnv(context.project.record?.capabilities ?? []) } };
+    // Provider credentials and the Clerk domain config.toml reads through env(...): throwaway values.
+    const toml = readFileSync(path.join(stack.workdir, "supabase", "config.toml"), "utf8");
+    const start = { ...started, env: { ...started.env, ...configTomlEnv(toml) } };
     const result = await context.run(start, { timeoutMs: START_TIMEOUT_MS });
     if (!succeeded(result)) {
       return failedCommand(context, { spec: start, requires: [], source: "default", needsDependencies: false }, result, {

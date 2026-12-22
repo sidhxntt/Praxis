@@ -43,6 +43,11 @@ const base = (name, backend = {}, extra = {}) => ({
 export const SUPABASE_TARGETS = [
   { id: "supabase-backend", description: "a fresh backend-only project", config: base("sb-fresh") },
   {
+    id: "supabase-vite",
+    description: "a fresh full-stack project with a Vite React frontend",
+    config: base("sb-vite", {}, { shape: "fullstack", frontend: { framework: "vite", language: "typescript" } }),
+  },
+  {
     id: "supabase-generators",
     description: "add resource, add function --auth (every mode), add rpc, add migration, add job, then verify",
     config: base("sb-generators", { capabilities: { requested: ["scheduled-jobs"] } }),

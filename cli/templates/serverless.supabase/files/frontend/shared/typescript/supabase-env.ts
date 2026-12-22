@@ -61,7 +61,8 @@ export function readSupabaseEnv(
       `Missing ${names.publishableKey}. Set it to the project's publishable (anon) key.`,
     );
   }
-  if (publishableKey.startsWith("sb_secret_") || jwtRole(publishableKey) === "service_role") {
+  // A JWT key must be the anon role; any other role (the service role) bypasses row level security.
+  if (publishableKey.startsWith("sb_secret_") || !["anon", "authenticated"].includes(jwtRole(publishableKey) ?? "anon")) {
     throw new SupabaseEnvError(
       names.publishableKey,
       `${names.publishableKey} holds a secret or service-role key. Use the publishable (anon) key; secret keys belong in Edge Functions only.`,

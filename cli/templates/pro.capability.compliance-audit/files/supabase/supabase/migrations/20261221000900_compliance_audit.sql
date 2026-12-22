@@ -2,7 +2,7 @@
 --
 -- What: private.audit_events, an append-only record of every insert, update
 --   and delete on the tables audited with private.enable_audit(table): who
---   (auth.uid() and the database role), when, which row, and the row before and
+--   (the token's sub claim and the database role), when, which row, and the row before and
 --   after. Updates and deletes of audit rows are refused.
 --
 -- Why: the compliance-audit capability. The audit row is written by a trigger in
@@ -18,8 +18,9 @@
 create table private.audit_events (
   id bigint generated always as identity primary key,
   occurred_at timestamptz not null default now(),
-  -- The signed-in user (null for service_role and pg_cron work) and the database role.
-  actor_id uuid default auth.uid(),
+  -- The signed-in user's id from the token's sub claim (a Supabase Auth uuid, or a
+  -- Clerk user id with --auth clerk); null for service_role and pg_cron work.
+  actor_id text default (auth.jwt() ->> 'sub'),
   actor_role text not null default current_user,
   table_schema text not null,
   table_name text not null,

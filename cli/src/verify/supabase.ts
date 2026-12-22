@@ -5,7 +5,7 @@ import path from "node:path";
 import { readDotenv, throwawaySecret } from "./compose";
 import type { CommandSpec, Finding, VerifyContext } from "./types";
 import type { VerifyProject } from "./project";
-import { capabilityFunctionEnv } from "./supabaseProbes";
+import { capabilityFunctionEnv, withoutUnreachableIssuers } from "./supabaseProbes";
 
 /**
  * The local Supabase stack for `praxiflow verify` (patterns 1.10).
@@ -184,7 +184,7 @@ export async function prepareWorkdir(context: VerifyContext): Promise<SupabaseSt
   const configFile = path.join(workdir, SUPABASE_FOLDER, "config.toml");
   const toml = readFileSync(configFile, "utf8");
   const projectId = verifyProjectId(context.env.PRAXIS_RUNTIME_LABEL ? `${context.env.PRAXIS_RUNTIME_LABEL}-${project.name}` : project.name);
-  const rewritten = rewriteConfigToml(toml, projectId, await freePorts(portSettings(toml)));
+  const rewritten = rewriteConfigToml(withoutUnreachableIssuers(toml, context.env), projectId, await freePorts(portSettings(toml)));
   writeFileSync(configFile, rewritten.text);
   const envFile = path.join(workdir, "functions.env");
   const env = { ...functionEnv(project), ...capabilityFunctionEnv(project.record?.capabilities ?? [], projectId) };

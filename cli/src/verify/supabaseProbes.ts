@@ -13,16 +13,42 @@ import type { CommandSpec, VerifyContext } from "./types";
 /** The k6 image the load test runs in; the same pin as the server stacks' Compose load-test service. */
 export const K6_IMAGE = "grafana/k6:1.3.0";
 
-/** The environment the local stack's services need for a capability (provider credentials verify invents). */
-export function capabilityStartEnv(capabilities: readonly string[]): Record<string, string> {
-  return capabilities.includes("social-auth")
-    ? {
-      SUPABASE_AUTH_EXTERNAL_GITHUB_CLIENT_ID: "praxis-verify-github",
-      SUPABASE_AUTH_EXTERNAL_GITHUB_SECRET: "praxis-verify-github-secret",
-      SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID: "praxis-verify-google",
-      SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: "praxis-verify-google-secret",
-    }
-    : {};
+/** Throwaway values for the variables config.toml reads with env(...) that a probe checks. */
+const KNOWN_CONFIG_ENV: Readonly<Record<string, string>> = {
+  SUPABASE_AUTH_EXTERNAL_GITHUB_CLIENT_ID: "praxis-verify-github",
+  SUPABASE_AUTH_EXTERNAL_GITHUB_SECRET: "praxis-verify-github-secret",
+  SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID: "praxis-verify-google",
+  SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: "praxis-verify-google-secret",
+};
+
+/**
+ * config.toml for a throwaway stack: `supabase start` fetches a third-party
+ * auth issuer's OpenID configuration, so without a real CLERK_DOMAIN in the
+ * environment the copy's [auth.third_party.clerk] block is turned off. The
+ * database, its policies and the pgTAP suites (which set the claims) do not
+ * depend on it.
+ */
+export function withoutUnreachableIssuers(toml: string, env: Readonly<Record<string, string | undefined>>): string {
+  if (env.CLERK_DOMAIN?.trim()) return toml;
+  let section = "";
+  return toml.split("\n").map((line) => {
+    const header = /^\s*\[([^\]]+)\]/.exec(line);
+    if (header) section = header[1].trim();
+    return section === "auth.third_party.clerk" && /^\s*enabled\s*=/.test(line) ? "enabled = false" : line;
+  }).join("\n");
+}
+
+/**
+ * The environment `supabase start` needs for config.toml's env(...) values
+ * (provider credentials, the Clerk domain): a throwaway value for each one,
+ * so the stack starts without the person's supabase/.env.
+ */
+export function configTomlEnv(toml: string): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [, name] of toml.matchAll(/env\(([A-Z][A-Z0-9_]*)\)/g)) {
+    env[name] = KNOWN_CONFIG_ENV[name] ?? `praxis-verify-${name.toLowerCase().replace(/_/g, "-")}`;
+  }
+  return env;
 }
 
 /** Function variables verify sets for a capability: local services only, never a real provider. */
