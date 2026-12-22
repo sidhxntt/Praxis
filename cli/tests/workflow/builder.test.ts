@@ -5,6 +5,9 @@ import { describe, expect, it } from "vitest";
 import { answersToRecord } from "../../src/workflow/answers";
 import { actionScreen, BuilderDeclinedError, runBuilder, STEPS } from "../../src/workflow/builder";
 import { normalizeConfig } from "../../src/config/normalize";
+import { PraxisConfig } from "../../src/config/schema";
+import { planProject } from "../../src/cli/project";
+import { planModel, renderPlan } from "../../src/workflow/plan";
 import { futureContext, scriptedIO, testContext } from "./builderHarness";
 
 const planner = async () => ["(plan)"];
@@ -92,14 +95,12 @@ describe("the builder state machine", () => {
     await runBuilder({ name: "shop" }, testContext(), io, planner);
     const screen = (step: string) => io.screens.find((item) => item.step === step)!.screen;
     const architecture = screen("architecture");
-    expect(architecture.kind === "select" && architecture.choices[1]).toMatchObject({
-      value: "serverless",
-      disabled: expect.stringMatching(/^Not available yet: the Convex backend arrives with the serverless templates/),
-    });
+    // Convex and Supabase compose full-stack projects in this build, so serverless is offered.
+    expect(architecture.kind === "select" && architecture.choices[1]).toMatchObject({ value: "serverless", disabled: undefined });
     const stack = screen("stack");
     expect(stack.kind === "select" && stack.choices.map((choice) => [choice.value, choice.disabled !== undefined])).toEqual([
       ["express", false],
-      // Full-stack pairs a frontend with Express only in this build.
+      // Full-stack pairs a frontend with Express, Convex or Supabase in this build.
       ["django", true],
       ["gin", true],
     ]);
@@ -285,6 +286,46 @@ describe("the builder state machine", () => {
       capabilities: { requested: ["realtime", "sentry"], resolved: ["realtime", "sentry"] },
       environments: ["dev", "prod", "preview"],
     });
+  });
+
+  it("the serverless flow with this build's availability: what the platforms cannot have yet is disabled, with the reason", async () => {
+    const io = scriptedIO([
+      ["shape", "fullstack"],
+      ["architecture", "serverless"],
+      ["platform", "convex"],
+    ]);
+    // The real plan: a dry composition of the configuration the builder hands over.
+    const cwd = await mkdtemp(path.join(os.tmpdir(), "praxis-builder-serverless-"));
+    const realPlanner = async (config: PraxisConfig) => renderPlan(planModel(await planProject(config, { cwd }), cwd));
+    let answers;
+    try {
+      ({ answers } = await runBuilder({ name: "notes" }, testContext({ cwd }), io, realPlanner));
+    } finally {
+      await rm(cwd, { recursive: true, force: true });
+    }
+    const screen = (step: string) => io.screens.find((item) => item.step === step)!.screen;
+    const disabled = (step: string) => {
+      const shown = screen(step);
+      return shown.kind === "select" || shown.kind === "checklist"
+        ? shown.choices.filter((choice) => choice.disabled).map((choice) => choice.value)
+        : [];
+    };
+    expect(disabled("platform")).toEqual([]);
+    expect(disabled("auth")).toEqual(["clerk"]);
+    expect(disabled("authOptions")).toEqual(["social", "fine-grained"]);
+    const capabilities = screen("capabilities");
+    expect(capabilities.kind === "checklist" && capabilities.choices.every((choice) => choice.disabled)).toBe(true);
+    expect(disabled("frontendDeploy")).toEqual(["docker"]);
+    expect(recordOf(answers).backend).toEqual({
+      architecture: "serverless",
+      platform: "convex",
+      auth: { provider: "platform", social: false, fineGrained: false },
+      capabilities: { requested: [], resolved: [] },
+      environments: ["dev", "prod"],
+    });
+    const plan = io.plans.at(-1)!.join("\n");
+    expect(plan).toContain("serverless.convex");
+    expect(plan).toContain("convex/");
   });
 
   it("switching from server to serverless asks again only what the platform refuses", async () => {

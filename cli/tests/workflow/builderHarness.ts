@@ -97,9 +97,10 @@ export function testContext(overrides: Partial<BuilderContext> = {}): BuilderCon
 export const everythingAvailable: BuilderContext["unavailable"] = () => undefined;
 
 /**
- * A context for flows this build cannot compose yet (serverless): nothing is
- * pending, and the answers are checked as a version 4 record only, since the
- * engine view refuses what it cannot compose.
+ * A context for flows this build cannot compose yet (Clerk, social sign-in and
+ * capabilities on a serverless platform): nothing is pending, and the answers
+ * are checked as a version 4 record only, since the engine view refuses what
+ * it cannot compose.
  */
 export function futureContext(overrides: Partial<BuilderContext> = {}): BuilderContext {
   return testContext({

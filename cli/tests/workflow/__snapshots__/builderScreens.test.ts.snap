@@ -24,9 +24,8 @@ exports[`builder screens at a terminal > a Django backend with Terraform, a name
 │  ● Server (recommended)
 │      An API you run: Express, Django or Gin, with PostgreSQL and Docker
 │      Compose.
-│  – Serverless
-│      Not available yet: the Convex backend arrives with the serverless
-│      templates; choose --architecture server for now.
+│  ○ Serverless
+│      A managed backend platform: Convex or Supabase.
 └
 
 [architecture: answered]
@@ -414,9 +413,8 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 │  ● Server (recommended)
 │      An API you run: Express, Django or Gin, with PostgreSQL and Docker
 │      Compose.
-│  – Serverless
-│      Not available yet: the Convex backend arrives with the serverless
-│      templates; choose --architecture server for now.
+│  ○ Serverless
+│      A managed backend platform: Convex or Supabase.
 └
 
 [architecture: answered]
@@ -693,9 +691,8 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 │  ● Server (recommended)
 │      An API you run: Express, Django or Gin, with PostgreSQL and Docker
 │      Compose.
-│  – Serverless
-│      Not available yet: the Convex backend arrives with the serverless
-│      templates; choose --architecture server for now.
+│  ○ Serverless
+│      A managed backend platform: Convex or Supabase.
 └
 
 [architecture: answered]
@@ -709,11 +706,13 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 │  ● TypeScript + Express (recommended)
 │      A Node.js API in TypeScript; the reference layout.
 │  – Python + Django/DRF
-│      Not available yet: full-stack projects pair a frontend with Express only
-│      in this build; choose --stack express, or a backend-only project.
+│      Not available yet: full-stack projects pair a frontend with Express,
+│      Convex or Supabase in this build; choose --stack express, --architecture
+│      serverless, or a backend-only project.
 │  – Go + Gin
-│      Not available yet: full-stack projects pair a frontend with Express only
-│      in this build; choose --stack express, or a backend-only project.
+│      Not available yet: full-stack projects pair a frontend with Express,
+│      Convex or Supabase in this build; choose --stack express, --architecture
+│      serverless, or a backend-only project.
 └
 
 [stack: answered]
@@ -990,9 +989,8 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 │  ● Server (recommended)
 │      An API you run: Express, Django or Gin, with PostgreSQL and Docker
 │      Compose.
-│  – Serverless
-│      Not available yet: the Convex backend arrives with the serverless
-│      templates; choose --architecture server for now.
+│  ○ Serverless
+│      A managed backend platform: Convex or Supabase.
 └
 
 [architecture: answered]
@@ -1006,11 +1004,13 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 │  ● TypeScript + Express (recommended)
 │      A Node.js API in TypeScript; the reference layout.
 │  – Python + Django/DRF
-│      Not available yet: full-stack projects pair a frontend with Express only
-│      in this build; choose --stack express, or a backend-only project.
+│      Not available yet: full-stack projects pair a frontend with Express,
+│      Convex or Supabase in this build; choose --stack express, --architecture
+│      serverless, or a backend-only project.
 │  – Go + Gin
-│      Not available yet: full-stack projects pair a frontend with Express only
-│      in this build; choose --stack express, or a backend-only project.
+│      Not available yet: full-stack projects pair a frontend with Express,
+│      Convex or Supabase in this build; choose --stack express, --architecture
+│      serverless, or a backend-only project.
 └
 
 [stack: answered]
