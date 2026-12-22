@@ -37,7 +37,6 @@ import {
   LoadedProject,
 } from "./project";
 import { createPathMatcher, Tree, TreeFile } from "./tree";
-import { runArchitectureCheck } from "./architecture";
 import { ARCHITECTURE_RECORD_FILE } from "../foundation/record";
 
 export type Severity = "error" | "warning" | "info";
@@ -195,6 +194,8 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorRepo
 
 /** The findings of doctor --architecture for the project at root, in doctor's shape. */
 export async function architectureFindings(root: string): Promise<DoctorFinding[]> {
+  // Loaded on demand: plain doctor (and every other command) never reads the code.
+  const { runArchitectureCheck } = await import("./architecture");
   const check = await runArchitectureCheck(root);
   if (check.status === "missing") {
     return [{
