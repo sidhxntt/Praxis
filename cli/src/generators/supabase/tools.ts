@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { findExecutable } from "../../generator/environment";
-import { freePorts, portSettings, rewriteConfigToml } from "../../verify/supabase";
+import { freePorts, portSettings, rewriteConfigToml, supabaseProjectId } from "../../verify/supabase";
 import { configTomlEnv, withoutUnreachableIssuers } from "../../verify/supabaseProbes";
 
 const run = promisify(execFile);
@@ -52,8 +52,7 @@ export const defaultSupabaseTools: SupabaseTools = {
     });
     const configFile = path.join(workdir, "supabase", "config.toml");
     const toml = readFileSync(configFile, "utf8");
-    const slug = projectName.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^[-_]+|[-_]+$/g, "") || "project";
-    const projectId = `praxis-gen-${slug}`.slice(0, 60);
+    const projectId = supabaseProjectId("praxis-gen", projectName);
     writeFileSync(configFile, rewriteConfigToml(withoutUnreachableIssuers(toml, process.env), projectId, await freePorts(portSettings(toml))).text);
     const options = { cwd: projectRoot, maxBuffer: 32 * 1024 * 1024, env: { ...configTomlEnv(toml), ...process.env, NO_COLOR: "1", DO_NOT_TRACK: "1" } };
     const supabase = (args: string[], timeout: number) => run(binary, [...args, "--workdir", workdir], { ...options, timeout });

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import os from "node:os";
@@ -92,10 +93,32 @@ export function denoCommand(context: VerifyContext, args: string[]): CommandSpec
   };
 }
 
+/**
+ * The Supabase CLI cuts project_id at 40 characters (maxProjectIdLength) when
+ * it names containers (supabase_db_<id>, supabase_inbucket_<id>, ...). An id
+ * built here is cut the same way, so every container name built from it is the
+ * one the CLI started.
+ */
+export const SUPABASE_MAX_PROJECT_ID_LENGTH = 40;
+
+/**
+ * "<prefix>-<name>", lowercased and at most 40 characters. A longer id keeps
+ * its first characters and ends in a short hash of the whole id, so two long
+ * names that share a start still get stacks of their own. It never ends in
+ * "-" or "_".
+ */
+export function supabaseProjectId(prefix: string, name: string): string {
+  const slug = name.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^[-_]+|[-_]+$/g, "") || "project";
+  const full = `${prefix}-${slug}`;
+  if (full.length <= SUPABASE_MAX_PROJECT_ID_LENGTH) return full;
+  const hash = createHash("sha256").update(full).digest("hex").slice(0, 6);
+  const head = full.slice(0, SUPABASE_MAX_PROJECT_ID_LENGTH - hash.length - 1).replace(/[-_]+$/, "");
+  return `${head}-${hash}`;
+}
+
 /** A Compose-style name of its own for the copy ("praxis-verify-<name>"). */
 export function verifyProjectId(name: string): string {
-  const slug = name.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^[-_]+|[-_]+$/g, "") || "project";
-  return `praxis-verify-${slug}`.slice(0, 60);
+  return supabaseProjectId("praxis-verify", name);
 }
 
 /** Free loopback ports, each different. */

@@ -15,8 +15,11 @@ import {
   pgTapFindings,
   portSettings,
   rewriteConfigToml,
+  SUPABASE_MAX_PROJECT_ID_LENGTH,
+  supabaseProjectId,
   verifyProjectId,
 } from "../../src/verify/supabase";
+import { capabilityFunctionEnv } from "../../src/verify/supabaseProbes";
 import type { BackgroundRunner, HttpRequest } from "../../src/verify/types";
 import { allTools, fakeHttp, fakeProject, fakeRunner, removeTemporaryRoots, temporaryRoots } from "./helpers";
 
@@ -127,6 +130,35 @@ describe("the copy of supabase/ verify runs", () => {
 
   it("names the project after the folder, with the runtime label when one is set", () => {
     expect(verifyProjectId("My Notes!")).toBe("praxis-verify-my-notes");
+  });
+
+  it("keeps the project id within the Supabase CLI's 40 characters, so container names match", () => {
+    expect(SUPABASE_MAX_PROJECT_ID_LENGTH).toBe(40);
+    // 27 characters: "praxis-verify-" plus this is longer than 40.
+    const long = verifyProjectId("acme-customer-support-portal");
+    expect(long.length).toBeLessThanOrEqual(40);
+    expect(long).toMatch(/^praxis-verify-acme-customer-sup[a-z0-9-]*-[0-9a-f]{6}$/);
+    expect(long).not.toMatch(/[-_]$/);
+    expect(verifyProjectId("acme-customer-support-portal")).toBe(long);
+    // The runtime harness's label, which made the id 41 characters before.
+    const labelled = verifyProjectId("rv-supabase-sb-capabilities");
+    expect(labelled.length).toBeLessThanOrEqual(40);
+    // Two long names with the same start get different stacks.
+    expect(verifyProjectId("rv-supabase-sb-capabilities-clerk")).not.toBe(labelled);
+    // A cut that lands on "-" never leaves it at the end.
+    for (let size = 20; size < 60; size += 1) {
+      const id = supabaseProjectId("praxis-gen", `${"a-".repeat(size)}b`);
+      expect(id.length).toBeLessThanOrEqual(40);
+      expect(id).not.toMatch(/[-_]$/);
+      expect(id).not.toMatch(/--/);
+    }
+    expect(supabaseProjectId("praxis-gen", "notes")).toBe("praxis-gen-notes");
+  });
+
+  it("points email-tasks at the Mailpit container of the cut project id", () => {
+    const projectId = verifyProjectId("acme-customer-support-portal");
+    expect(capabilityFunctionEnv(["email-tasks"], projectId).MAILPIT_URL).toBe(`http://supabase_inbucket_${projectId}:8025`);
+    expect(`supabase_inbucket_${projectId}`.length).toBeLessThanOrEqual(63);
   });
 
   it("serves functions with .env.example's names, throwaway secrets and never the person's own files", () => {
