@@ -3,11 +3,11 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Reporter } from "../../src/workflow/reporter";
+import { plainReporter, Reporter } from "../../src/workflow/reporter";
 import { quickConfig } from "../../src/config/schema";
 import { runCreate } from "../../src/workflow/runCreate";
-import { resolveUiStyle } from "../../src/ui/resolveUi";
 import { GenerateOptions, generateProject, PostGenerateError } from "../../src/generator/generate";
+import { scriptedIO } from "./builderHarness";
 
 vi.mock("@clack/prompts", () => ({
   intro: vi.fn(),
@@ -79,248 +79,6 @@ describe("runCreate", () => {
     ]);
   });
 
-  it("prompts for cache after authentication in the custom backend flow", async () => {
-    vi.mocked(p.text).mockResolvedValue("acme" as never);
-    vi.mocked(p.select)
-      .mockResolvedValueOnce("fullstack" as never)
-      .mockResolvedValueOnce("typescript" as never)
-      .mockResolvedValueOnce("next" as never)
-      .mockResolvedValueOnce("starter" as never)
-      .mockResolvedValueOnce("self-hosted" as never)
-      .mockResolvedValueOnce("redis" as never)
-      .mockResolvedValueOnce("npm" as never);
-    vi.mocked(p.multiselect).mockResolvedValue([] as never);
-
-    await runCreate({
-      kind: "create",
-      projectName: undefined,
-      mode: "custom",
-      configPath: undefined,
-      installDependencies: true,
-      initializeGit: true,
-    });
-
-    expect(vi.mocked(p.select).mock.calls.map(([options]) => options.message))
-      .toEqual([
-        "Project type",
-        "Language",
-        "Frontend framework",
-        "Use a landing page template?",
-        "Authentication",
-        "Cache",
-        "Package manager",
-      ]);
-  });
-
-  it("offers all frameworks and resolves a visual template immediately after framework", async () => {
-    vi.mocked(p.text).mockResolvedValue("acme" as never);
-    vi.mocked(p.select)
-      .mockResolvedValueOnce("frontend" as never)
-      .mockResolvedValueOnce("javascript" as never)
-      .mockResolvedValueOnce("vite" as never)
-      .mockResolvedValueOnce("template" as never)
-      .mockResolvedValueOnce("npm" as never);
-    vi.mocked(p.multiselect).mockResolvedValue([] as never);
-
-    await runCreate({
-      kind: "create",
-      projectName: undefined,
-      mode: "custom",
-      configPath: undefined,
-      installDependencies: true,
-      initializeGit: true,
-    });
-
-    const frameworkPrompt = vi.mocked(p.select).mock.calls[2][0];
-    expect(frameworkPrompt.options.map(({ value, label }) => ({ value, label }))).toEqual([
-      { value: "next", label: "Next.js" },
-      { value: "vite", label: "Vite (React)" },
-      { value: "vue", label: "Vue" },
-      { value: "astro", label: "Astro" },
-      { value: "angular", label: "Angular (TypeScript only)" },
-    ]);
-    expect(resolveUiStyle).toHaveBeenCalledOnce();
-    expect(vi.mocked(generateProject).mock.calls.at(-1)?.[0]).toMatchObject({
-      language: "javascript",
-      frontend: { framework: "vite", ui: { mode: "template", style: "ora" } },
-    });
-  });
-
-  it("skips the template prompt for frameworks that are not React", async () => {
-    vi.mocked(p.text).mockResolvedValue("acme" as never);
-    vi.mocked(p.select)
-      .mockResolvedValueOnce("frontend" as never)
-      .mockResolvedValueOnce("javascript" as never)
-      .mockResolvedValueOnce("vue" as never)
-      .mockResolvedValueOnce("npm" as never);
-    vi.mocked(p.multiselect).mockResolvedValue([] as never);
-
-    await runCreate({
-      kind: "create",
-      projectName: undefined,
-      mode: "custom",
-      configPath: undefined,
-      installDependencies: true,
-      initializeGit: true,
-    });
-
-    expect(vi.mocked(p.select).mock.calls.map(([options]) => options.message))
-      .not.toContain("Use a landing page template?");
-    expect(resolveUiStyle).not.toHaveBeenCalled();
-    expect(vi.mocked(generateProject).mock.calls.at(-1)?.[0]).toMatchObject({
-      frontend: { framework: "vue", ui: { mode: "starter" } },
-    });
-  });
-
-  it("explains Angular's constraint and can continue by switching to TypeScript", async () => {
-    vi.mocked(p.text).mockResolvedValue("angular-app" as never);
-    vi.mocked(p.select)
-      .mockResolvedValueOnce("frontend" as never)
-      .mockResolvedValueOnce("javascript" as never)
-      .mockResolvedValueOnce("angular" as never)
-      .mockResolvedValueOnce("typescript" as never)
-      .mockResolvedValueOnce("npm" as never);
-    vi.mocked(p.multiselect).mockResolvedValue([] as never);
-
-    await runCreate({
-      kind: "create",
-      projectName: undefined,
-      mode: "custom",
-      configPath: undefined,
-      installDependencies: true,
-      initializeGit: true,
-    });
-
-    expect(vi.mocked(p.select).mock.calls[3][0]).toMatchObject({
-      message: "Angular requires TypeScript",
-      options: [
-        { value: "typescript", label: "Continue with TypeScript" },
-        { value: "reselect", label: "Choose another framework" },
-      ],
-    });
-    expect(vi.mocked(generateProject).mock.calls.at(-1)?.[0]).toMatchObject({
-      language: "typescript",
-      frontend: { framework: "angular", ui: { mode: "starter" } },
-    });
-  });
-
-  it("skips framework and template prompts for backend-only projects", async () => {
-    vi.mocked(p.text).mockResolvedValue("api" as never);
-    vi.mocked(p.select)
-      .mockResolvedValueOnce("backend" as never)
-      .mockResolvedValueOnce("none" as never)
-      .mockResolvedValueOnce("none" as never)
-      .mockResolvedValueOnce("npm" as never);
-    vi.mocked(p.multiselect).mockResolvedValue([] as never);
-
-    await runCreate({
-      kind: "create",
-      projectName: undefined,
-      mode: "custom",
-      configPath: undefined,
-      installDependencies: true,
-      initializeGit: true,
-    });
-
-    expect(vi.mocked(p.select).mock.calls.map(([options]) => options.message))
-      .toEqual([
-        // No language (TypeScript, F1) and no database (PostgreSQL, F2) question for a backend.
-        "Project type",
-        "Authentication",
-        "Cache",
-        "Package manager",
-      ]);
-    expect(resolveUiStyle).not.toHaveBeenCalled();
-  });
-
-  it("runs the Pro stack and capability flow with conditional cloud selection", async () => {
-    vi.mocked(p.text).mockResolvedValue("acme-api" as never);
-    vi.mocked(p.select)
-      .mockResolvedValueOnce("pro-backend" as never)
-      .mockResolvedValueOnce("go-gin" as never)
-      .mockResolvedValueOnce("aws" as never);
-    vi.mocked(p.multiselect)
-      .mockResolvedValueOnce(["jwt-auth"] as never)
-      .mockResolvedValueOnce(["redis-cache"] as never)
-      .mockResolvedValueOnce(["sentry"] as never)
-      .mockResolvedValueOnce(["terraform"] as never)
-      .mockResolvedValueOnce(["disaster-recovery"] as never);
-
-    await runCreate({
-      kind: "create",
-      projectName: undefined,
-      mode: "custom",
-      configPath: undefined,
-      installDependencies: true,
-      initializeGit: true,
-    });
-
-    expect(vi.mocked(p.select).mock.calls.map(([options]) => options.message))
-      .toEqual(["Project type", "Backend stack", "Terraform cloud"]);
-    expect(vi.mocked(p.multiselect).mock.calls.map(([options]) => messageOf(options.message)))
-      .toEqual([
-        "Authentication and access",
-        "Application services",
-        "Observability and operations",
-        "Deployment and reliability",
-        "Cloud reliability",
-      ]);
-    const deployment = vi.mocked(p.multiselect).mock.calls[3][0];
-    expect(deployment.options.map((option) => option.value))
-      .toEqual(["nginx", "kubernetes", "terraform"]);
-    expect(vi.mocked(generateProject).mock.calls.at(-1)?.[0]).toMatchObject({
-      pro: { requestedCapabilities: ["jwt-auth", "redis-cache", "sentry", "terraform", "disaster-recovery"], cloud: "aws" },
-    });
-  });
-
-  it("offers Kubernetes reliability only after Kubernetes is chosen, pre-ticked", async () => {
-    vi.mocked(p.text).mockResolvedValue("acme-api" as never);
-    vi.mocked(p.select)
-      .mockResolvedValueOnce("pro-backend" as never)
-      .mockResolvedValueOnce("python-django" as never);
-    vi.mocked(p.multiselect)
-      .mockResolvedValueOnce([] as never)
-      .mockResolvedValueOnce([] as never)
-      .mockResolvedValueOnce([] as never)
-      .mockResolvedValueOnce(["kubernetes"] as never)
-      .mockResolvedValueOnce(["autoscaling", "high-availability", "cloud-secrets"] as never);
-
-    await runCreate({
-      kind: "create",
-      projectName: undefined,
-      mode: "custom",
-      configPath: undefined,
-      installDependencies: true,
-    });
-
-    const reliability = vi.mocked(p.multiselect).mock.calls[4][0];
-    expect(messageOf(reliability.message)).toBe("Kubernetes reliability");
-    expect(reliability.initialValues).toEqual(["autoscaling", "high-availability", "cloud-secrets"]);
-    expect(vi.mocked(p.select).mock.calls.map(([options]) => options.message))
-      .toEqual(["Project type", "Backend stack"]);
-  });
-
-  it("asks no reliability follow-up when neither Kubernetes nor Terraform is chosen", async () => {
-    vi.mocked(p.text).mockResolvedValue("acme-api" as never);
-    vi.mocked(p.select)
-      .mockResolvedValueOnce("pro-backend" as never)
-      .mockResolvedValueOnce("go-gin" as never);
-    vi.mocked(p.multiselect)
-      .mockResolvedValueOnce([] as never)
-      .mockResolvedValueOnce([] as never)
-      .mockResolvedValueOnce([] as never)
-      .mockResolvedValueOnce(["nginx"] as never);
-
-    await runCreate({
-      kind: "create",
-      projectName: undefined,
-      mode: "custom",
-      configPath: undefined,
-      installDependencies: true,
-    });
-
-    expect(vi.mocked(p.multiselect)).toHaveBeenCalledTimes(4);
-  });
 });
 
 describe("runCreate outside an interactive terminal", () => {
@@ -494,143 +252,106 @@ describe("runCreate outside an interactive terminal", () => {
   });
 });
 
-describe("project name prompt", () => {
-  it("validates the name and the destination where the name is typed", async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), "praxis-name-"));
-    await mkdir(path.join(root, "taken"));
+
+describe("the interactive builder in runCreate", () => {
+  const planner = vi.fn(async () => ["(plan)"]);
+  const custom = { kind: "create" as const, mode: "custom" as const, installDependencies: false, initializeGit: false };
+
+  async function inTemp<T>(run: (root: string) => Promise<T>): Promise<T> {
+    const root = await mkdtemp(path.join(os.tmpdir(), "praxis-builder-run-"));
     try {
-      vi.mocked(p.text).mockResolvedValue("acme" as never);
-      vi.mocked(p.select)
-        .mockResolvedValueOnce("frontend" as never)
-        .mockResolvedValueOnce("typescript" as never)
-        .mockResolvedValueOnce("vue" as never)
-        .mockResolvedValueOnce("npm" as never);
-      vi.mocked(p.multiselect).mockResolvedValue([] as never);
-
-      await runCreate(
-        { kind: "create", mode: "custom", installDependencies: true, initializeGit: true },
-        { interactive: true },
-        { cwd: root },
-      );
-
-      const validate = vi.mocked(p.text).mock.calls[0][0].validate!;
-      expect(validate("my app")).toContain("name must be a safe directory name");
-      expect(validate("taken")).toContain("A folder named taken already exists here");
-      expect(validate("")).toBe("Project name is required");
-      expect(validate(undefined as never)).toBe("Project name is required");
-      expect(validate("acme")).toBeUndefined();
+      return await run(root);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
-  });
-
-  it("asks again, with a suggestion, when the project type rules out the name", async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), "praxis-name-"));
-    try {
-      vi.mocked(p.text)
-        .mockResolvedValueOnce("My_App" as never)
-        .mockResolvedValueOnce("my-app" as never);
-      vi.mocked(p.select)
-        .mockResolvedValueOnce("frontend" as never)
-        .mockResolvedValueOnce("typescript" as never)
-        .mockResolvedValueOnce("vue" as never)
-        .mockResolvedValueOnce("npm" as never);
-      vi.mocked(p.multiselect).mockResolvedValue([] as never);
-
-      await runCreate(
-        { kind: "create", mode: "custom", installDependencies: true, initializeGit: true },
-        { interactive: true },
-        { cwd: root },
-      );
-
-      // Asked straight after the project type, not after every question.
-      expect(vi.mocked(p.select).mock.calls).toHaveLength(4);
-      expect(vi.mocked(p.text).mock.calls[1][0]).toMatchObject({ initialValue: "my-app" });
-      expect(vi.mocked(p.log.warn).mock.calls[0][0]).toContain("npm package name");
-      expect(vi.mocked(generateProject).mock.calls.at(-1)?.[0]).toMatchObject({ name: "my-app" });
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
-  });
-});
-
-describe("the plan and the summary in the interactive builder", () => {
-  function answerFrontend() {
-    vi.mocked(p.text).mockResolvedValue("acme" as never);
-    vi.mocked(p.select)
-      .mockResolvedValueOnce("frontend" as never)
-      .mockResolvedValueOnce("typescript" as never)
-      .mockResolvedValueOnce("vue" as never)
-      .mockResolvedValueOnce("pnpm" as never);
-    vi.mocked(p.multiselect).mockResolvedValue(["docker"] as never);
   }
 
-  it("shows the plan, asks before writing, and writes nothing when declined", async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), "praxis-plan-"));
-    try {
-      answerFrontend();
-      vi.mocked(p.confirm).mockImplementation((async () => false) as never);
-      await expect(runCreate(
-        { kind: "create", mode: "custom", installDependencies: true, initializeGit: false },
-        { interactive: true },
-        { cwd: root },
-      )).rejects.toThrow("Operation cancelled");
-      const [body, title] = vi.mocked(p.note).mock.calls[0];
-      expect(title).toBe("Ready to create");
-      expect(body).toContain("Frontend   Vue, Tailwind + shadcn/ui, starter page");
-      expect(body).toContain("Deploy     Docker");
-      expect(body).toContain("Packages   pnpm");
-      expect(body).toContain(`Folder     acme${path.sep}`);
-      expect(body).toContain("Then runs  nothing (no install, no git init)");
-      expect(vi.mocked(p.confirm).mock.calls.at(-1)?.[0]).toMatchObject({ message: "Create this project?", initialValue: true });
-      expect(p.cancel).toHaveBeenCalledWith("Nothing was written.");
+  it("generates what the builder's answers describe, with no second plan or confirmation", async () => {
+    await inTemp(async (root) => {
+      const io = scriptedIO([["name", "acme"], ["shape", "frontend"], ["framework", "vite"], ["design", "template"]]);
+      vi.mocked(generateProject).mockResolvedValueOnce(path.join(root, "acme"));
+      await runCreate(custom, { interactive: true }, {
+        cwd: root,
+        builderIO: io,
+        planner,
+        builderContext: { chooseUiStyle: async () => "ora", hasTool: () => true },
+      });
+      expect(vi.mocked(generateProject).mock.calls.at(-1)?.[0]).toMatchObject({
+        name: "acme",
+        projectType: "frontend",
+        frontend: { framework: "vite", ui: { mode: "template", style: "ora" } },
+        deployment: ["docker"],
+        packageManager: "npm",
+      });
+      expect(io.events.filter((event) => event === "show Plan")).toHaveLength(1);
+      expect(p.note).not.toHaveBeenCalled();
+      expect(p.confirm).not.toHaveBeenCalled();
+    });
+  });
+
+  it("declining at the plan writes nothing and stops like a cancelled question", async () => {
+    await inTemp(async (root) => {
+      const io = scriptedIO([["action", "cancel"]]);
+      await expect(runCreate({ ...custom, projectName: "acme" }, { interactive: true }, { cwd: root, builderIO: io, planner }))
+        .rejects.toThrow("Operation cancelled");
+      expect(io.events.at(-1)).toBe("cancel Nothing was written.");
       expect(generateProject).not.toHaveBeenCalled();
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
+    });
+  });
+
+  it("the plan the builder shows is the dry composition, and --dry-run does not print it twice", async () => {
+    await inTemp(async (root) => {
+      const io = scriptedIO([["shape", "frontend"], ["framework", "astro"]]);
+      const out: string[] = [];
+      await runCreate(
+        { ...custom, projectName: "site", dryRun: true },
+        { interactive: true },
+        { cwd: root, builderIO: io, reporter: plainReporter((line) => out.push(line)), builderContext: { hasTool: () => true } },
+      );
+      const action = io.screens.find((item) => item.step === "action")!.screen;
+      expect(action.kind === "select" && action.choices[0].label).toBe("Yes, show the dry run (nothing is written)");
+      expect(io.plans[0]).toContain("Modules");
+      expect(io.plans[0].join("\n")).toMatch(/frontend\.astro\s+Astro app/);
+      expect(out.join("\n")).not.toContain("Project tree");
+      expect(out.join("\n")).toContain("Dry run complete: nothing was written.");
+      expect(generateProject).not.toHaveBeenCalled();
+    });
   });
 
   it("ends with copyable next steps and the same project as flags", async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), "praxis-plan-"));
-    const out: string[] = [];
-    const write = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
-      out.push(String(chunk));
-      return true;
+    await inTemp(async (root) => {
+      const out: string[] = [];
+      const write = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+        out.push(String(chunk));
+        return true;
+      });
+      try {
+        vi.mocked(generateProject).mockResolvedValueOnce(path.join(root, "acme"));
+        const io = scriptedIO([["shape", "frontend"], ["framework", "vue"], ["frontendDeploy", ["docker"]], ["packageManager", "pnpm"]]);
+        await runCreate({ ...custom, projectName: "acme" }, { interactive: true }, { cwd: root, builderIO: io, planner });
+      } finally {
+        write.mockRestore();
+      }
+      // eslint-disable-next-line no-control-regex
+      const text = out.join("").replace(/\u001b\[[0-9;]*m/g, "");
+      expect(vi.mocked(p.outro).mock.calls[0][0]).toMatch(/^acme is ready \(\d+\.\ds\)\. Happy building/);
+      expect(text).toContain("Next steps\n  cd acme\n  pnpm install\n  pnpm run dev\n");
+      expect(text).toContain("Same project without questions\n  npx praxiflow acme --type frontend --language typescript");
+      expect(text).toContain("--deploy docker --pm pnpm --no-install --no-git");
+      // No frame characters on the command lines, so they copy cleanly.
+      expect(text).not.toMatch(/^[│|].*npx praxiflow/m);
     });
-    try {
-      answerFrontend();
-      vi.mocked(generateProject).mockResolvedValueOnce(path.join(root, "acme"));
-      await runCreate(
-        { kind: "create", mode: "custom", installDependencies: false, initializeGit: false },
-        { interactive: true },
-        { cwd: root },
-      );
-    } finally {
-      write.mockRestore();
-      await rm(root, { recursive: true, force: true });
-    }
-    // eslint-disable-next-line no-control-regex
-    const text = out.join("").replace(/\u001b\[[0-9;]*m/g, "");
-    expect(vi.mocked(p.outro).mock.calls[0][0]).toMatch(/^acme is ready \(\d+\.\ds\)\. Happy building/);
-    expect(text).toContain("Next steps\n  cd acme\n  pnpm install\n  pnpm run dev\n");
-    expect(text).toContain("Same project without questions\n  npx praxiflow acme --type frontend --language typescript");
-    expect(text).toContain("--deploy docker --pm pnpm --no-install --no-git");
-    // No frame characters on the command lines, so they copy cleanly.
-    expect(text).not.toMatch(/^[│|].*npx praxiflow/m);
   });
 
   it("warns when the project name looks like a mistyped command", async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), "praxis-plan-"));
-    try {
+    await inTemp(async (root) => {
       const reporter = { intro: vi.fn(), start: vi.fn(), stop: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), note: vi.fn(), outro: vi.fn() };
       await runCreate(
-        { kind: "create", mode: "custom", projectName: "doctr", installDependencies: false, initializeGit: false },
+        { ...custom, projectName: "doctr" },
         { interactive: true },
         { cwd: root, reporter, resolveConfig: vi.fn(async () => quickConfig("doctr")), generate: vi.fn(async () => path.join(root, "doctr")) },
       );
       expect(reporter.warn.mock.calls[0][0]).toContain('Did you mean "praxiflow doctor"?');
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
+    });
   });
 });

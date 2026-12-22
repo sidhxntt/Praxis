@@ -148,7 +148,7 @@ export function plainReporter(
     warn: (message) => err(`Warning: ${message}`),
     error: (message) => err(`Error: ${message}`),
     message: (lines) => out(lines.map((line) => `  ${line}`).join("\n")),
-    note: (body, title) => out(`\n${title}:\n${body.split("\n").map((line) => `  ${line}`).join("\n")}\n`),
+    note: (body, title) => out(`\n${title}:\n${body.split("\n").map((line) => (line ? `  ${line}` : "")).join("\n")}\n`),
     outro: (message) => out(message),
     print: (text) => out(text),
   };
