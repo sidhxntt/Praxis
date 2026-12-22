@@ -7,6 +7,7 @@ import { parseYaml } from "../../src/lifecycle/client/yaml";
 import { parseDocument } from "../../src/lifecycle/client/openapi";
 import { cleanupScratch, expressProject, NOW, read, snapshot, stubPrisma } from "./helpers";
 import { flowConfig, generate } from "../lifecycle/helpers";
+import { validateConfig } from "../../src/config/schema";
 
 afterAll(cleanupScratch);
 
@@ -333,6 +334,7 @@ describe("add job", () => {
     expect([error.code, error.exitCode]).toEqual(["capability_missing", 2]);
     expect(error.message).toContain("needs the background-jobs capability");
     expect(error.message).toContain("praxis.architecture.json lists: no capabilities");
+    expect(error.message).toContain("Generate the project with --capabilities background-jobs");
     const scheduled = await refusal(generateJob("orders", "close-stale", { cwd: project, schedule: "0 3 * * *" }));
     expect(scheduled.message).toContain("needs the scheduled-jobs capability");
     expect(await snapshot(project)).toEqual(before);
@@ -365,6 +367,38 @@ describe("add job", () => {
     const project = await withCapabilities(["background-jobs", "scheduled-jobs"]);
     await generateJob("orders", "close-stale", { cwd: project, schedule: "0 3 * * *" });
     expect(await read(project, "src/jobs/scheduler.ts")).toContain('  { name: "orders.closeStale", cron: "0 3 * * *", run: ordersJobs.closeStale },\n  // @praxis:schedules');
+  });
+
+  it("wires into the worker and the scheduler the Express jobs capabilities write", async () => {
+    const project = await generate(validateConfig({
+      schemaVersion: 4,
+      name: "app",
+      shape: "backend",
+      backend: { architecture: "server", stack: "express", auth: { provider: "none" }, capabilities: { requested: ["scheduled-jobs", "email-tasks"] } },
+      packageManager: "npm",
+    }));
+    const record = parseArchitectureRecord(JSON.parse(await read(project, ARCHITECTURE_RECORD_FILE)));
+    expect(record.generators).toContain("job");
+    expect(record.anchors["src/jobs/worker.ts"]).toEqual(["imports", "platform", "jobs"]);
+    expect(record.anchors["src/jobs/scheduler.ts"]).toEqual(["imports", "platform", "schedules"]);
+    expect(record.envAccess).toEqual(expect.arrayContaining(["src/jobs/worker.ts", "src/jobs/scheduler.ts"]));
+    expect(record.commands).toMatchObject({ worker: "npm run worker", scheduler: "npm run scheduler" });
+
+    await generateResource("orders", { cwd: project, fields: "title:string", now: NOW, prisma: stubPrisma() });
+    await generateJob("orders", "send-receipts", { cwd: project });
+    await generateJob("orders", "close-stale", { cwd: project, schedule: "0 3 * * *" });
+    const worker = await read(project, "src/jobs/worker.ts");
+    expect(worker).toContain('import { ordersJobs } from "../modules/orders/index.js";\n// @praxis:imports');
+    expect(worker).toContain('  "example.process": exampleJobs.process,\n  "notifications.sendEmail": notificationsJobs.sendEmail,\n  "orders.sendReceipts": ordersJobs.sendReceipts,\n  "orders.closeStale": ordersJobs.closeStale,\n  // @praxis:jobs');
+    const scheduler = await read(project, "src/jobs/scheduler.ts");
+    expect(scheduler).toContain('  { name: "example.tick", everyMs: 5 * 60_000, run: exampleJobs.tick },\n  { name: "orders.closeStale", cron: "0 3 * * *", run: ordersJobs.closeStale },\n  // @praxis:schedules');
+
+    // A module a capability wrote takes new jobs the same way, without a second export.
+    await generateJob("notifications", "send-digest", { cwd: project, schedule: "0 8 * * 1" });
+    const jobs = await read(project, "src/modules/notifications/jobs.ts");
+    expect(jobs).toContain("  async sendDigest(payload: unknown, context: JobContext): Promise<void> {");
+    expect((await read(project, "src/modules/notifications/index.ts")).match(/export \{ notificationsJobs/g)).toHaveLength(1);
+    expect((await read(project, "src/jobs/worker.ts")).match(/import \{ notificationsJobs \}/g)).toHaveLength(1);
   });
 });
 
