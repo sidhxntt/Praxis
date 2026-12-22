@@ -39,6 +39,8 @@ export function stripAnsi(text: string): string {
 export interface PtySession {
   /** Everything the program printed so far, without ANSI codes. */
   output(): string;
+  /** Everything the program printed, escape sequences included (for a terminal emulator). */
+  raw(): string;
   /** Waits until the output after the last mark matches. */
   waitFor(pattern: RegExp, timeoutMs?: number): Promise<void>;
   /** Forgets the output so far for waitFor. */
@@ -123,6 +125,7 @@ export function startPty(
   });
   return {
     output: () => stripAnsi(raw).replace(EXIT_MARKER, ""),
+    raw: () => raw.replace(/\r?\n?__PRAXIS_PTY_EXIT_\d+__\r?\n?/, ""),
     mark() {
       markAt = raw.length;
     },

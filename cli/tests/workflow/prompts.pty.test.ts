@@ -80,7 +80,7 @@ run("interactive prompts in a real terminal", { retry: 2 }, () => {
     const cwd = freshDirectory();
     const session = praxis([], cwd);
     await answer(session, ACTIVE("Project name"), `cancel-app${KEYS.enter}`);
-    await answer(session, ACTIVE("Project type"), KEYS.ctrlC);
+    await answer(session, ACTIVE("What are you building\\?"), KEYS.ctrlC);
     const code = await exitOf(session);
     const output = session.output();
     expect(code).toBe(130);
@@ -118,87 +118,111 @@ fsp.rename = async (from, to) => {
     expect(readdirSync(cwd)).toEqual([]);
   }, 60_000);
 
-  it("the Angular reselect loop ends, and an empty deployment multiselect is accepted", async () => {
+  it("Enter through every question creates the recommended project, which generates", async () => {
     const cwd = freshDirectory();
     const session = praxis(["--no-install", "--no-git"], cwd);
-    await answer(session, ACTIVE("Project name"), `ng-app${KEYS.enter}`);
-    await answer(session, ACTIVE("Project type"), `${KEYS.down}${KEYS.enter}`); // Frontend
-    await answer(session, ACTIVE("Language"), `${KEYS.down}${KEYS.enter}`); // JavaScript
-    await answer(session, ACTIVE("Frontend framework"), `${KEYS.down.repeat(4)}${KEYS.enter}`); // Angular
-    await answer(session, ACTIVE("Angular requires TypeScript"), `${KEYS.down}${KEYS.enter}`); // reselect
-    await answer(session, ACTIVE("Frontend framework"), `${KEYS.down.repeat(4)}${KEYS.enter}`); // Angular again
-    await answer(session, ACTIVE("Angular requires TypeScript"), KEYS.enter); // continue with TypeScript
-    await answer(session, ACTIVE("Deployment targets"), KEYS.enter); // nothing selected
-    await answer(session, ACTIVE("Package manager"), KEYS.enter);
+    await answer(session, ACTIVE("Project name"), `shop${KEYS.enter}`);
+    for (const question of [
+      "What are you building\\?",
+      "Architecture",
+      "Language and framework",
+      "Authentication",
+      "Authentication options",
+      "Capabilities",
+      "Infrastructure",
+      "Backend deploy targets",
+      "Frontend framework",
+      "Frontend language",
+      "Design",
+      "Frontend deploy targets",
+      "Package manager",
+    ]) {
+      await answer(session, ACTIVE(question), KEYS.enter);
+    }
+    // The plan is a dry composition: it takes a moment before the last question.
+    await session.waitFor(/◇\s+Plan[\s\S]*Project tree[\s\S]*Commands that will run/, 30_000);
     await answer(session, ACTIVE("Create this project\\?"), KEYS.enter);
-    expect(await exitOf(session)).toBe(0);
-    const config = JSON.parse(readFileSync(path.join(cwd, "ng-app", "praxis.config.json"), "utf8"));
-    // praxis.config.json is schema version 4.
+    expect(await exitOf(session, 60_000)).toBe(0);
+    const output = session.output();
+    expect(output).toMatch(/◇\s+Database\n│\s+PostgreSQL \(the only server database\)/);
+    expect(output).toMatch(/capability\.redis-cache\s+Redis caching/);
+    const config = JSON.parse(readFileSync(path.join(cwd, "shop", "praxis.config.json"), "utf8"));
+    // Spec 4.1: server, Express, PostgreSQL, JWT, the recommended capabilities Express has today, Compose, Docker, npm.
     expect(config).toMatchObject({
-      shape: "frontend",
-      frontend: { framework: "angular", language: "typescript", ui: { mode: "starter" }, deployment: [] },
+      schemaVersion: 4,
+      shape: "fullstack",
+      backend: {
+        architecture: "server",
+        stack: "express",
+        database: "postgres",
+        auth: { provider: "jwt", social: false, fineGrained: false },
+        capabilities: { requested: ["redis-cache"], resolved: ["jwt-auth", "redis-cache"] },
+        infrastructure: { kubernetes: false, terraform: null },
+        deployment: ["docker"],
+      },
+      frontend: { framework: "next", language: "typescript", ui: { mode: "starter" }, deployment: ["docker"] },
+      packageManager: "npm",
     });
-  }, 60_000);
+    for (const file of ["backend/src/server.ts", "backend/Dockerfile", "docker-compose.yml", "frontend/package.json", "praxis.architecture.json"]) {
+      expect(existsSync(path.join(cwd, "shop", file)), file).toBe(true);
+    }
+  }, 120_000);
 
-  it("choosing another framework after the Angular warning keeps JavaScript", async () => {
+  it("back navigation from the plan: a changed stack keeps valid answers and asks again what it invalidates", async () => {
     const cwd = freshDirectory();
-    const session = praxis(["vue-app", "--no-install", "--no-git"], cwd);
-    await answer(session, ACTIVE("Project type"), `${KEYS.down}${KEYS.enter}`);
-    await answer(session, ACTIVE("Language"), `${KEYS.down}${KEYS.enter}`);
-    await answer(session, ACTIVE("Frontend framework"), `${KEYS.down.repeat(4)}${KEYS.enter}`);
-    await answer(session, ACTIVE("Angular requires TypeScript"), `${KEYS.down}${KEYS.enter}`);
-    await answer(session, ACTIVE("Frontend framework"), `${KEYS.down.repeat(2)}${KEYS.enter}`); // Vue
-    await answer(session, ACTIVE("Deployment targets"), `${KEYS.space}${KEYS.enter}`); // Vercel
-    await answer(session, ACTIVE("Package manager"), KEYS.enter);
+    const session = praxis(["back-api", "--no-install", "--no-git"], cwd);
+    await answer(session, ACTIVE("What are you building\\?"), `${KEYS.down}${KEYS.enter}`); // Backend only
+    for (const question of [
+      "Architecture",
+      "Language and framework",
+      "Authentication",
+      "Authentication options",
+      "Capabilities",
+      "Infrastructure",
+      "Backend deploy targets",
+      "Package manager",
+    ]) {
+      await answer(session, ACTIVE(question), KEYS.enter);
+    }
+    // Create, then Change: project name, what you are building, architecture, language and framework.
+    await answer(session, ACTIVE("Create this project\\?"), `${KEYS.down.repeat(4)}${KEYS.enter}`);
+    await answer(session, ACTIVE("Language and framework"), `${KEYS.down.repeat(2)}${KEYS.enter}`); // Go + Gin
+    // Docker, Railway and Render are not available for Gin yet: asked again, with the reason.
+    await session.waitFor(/Backend deploy targets: asked again because Docker is no longer available\./);
+    await answer(session, ACTIVE("Backend deploy targets"), KEYS.enter);
     await answer(session, ACTIVE("Create this project\\?"), KEYS.enter);
-    expect(await exitOf(session)).toBe(0);
-    const config = JSON.parse(readFileSync(path.join(cwd, "vue-app", "praxis.config.json"), "utf8"));
-    expect(config).toMatchObject({ frontend: { framework: "vue", language: "javascript", deployment: ["vercel"] } });
-  }, 60_000);
-
-  it("a Pro project with every capability unticked is created with none", async () => {
-    const cwd = freshDirectory();
-    const session = praxis(["bare-api", "--no-install", "--no-git"], cwd);
-    await answer(session, ACTIVE("Project type"), `${KEYS.down.repeat(3)}${KEYS.enter}`);
-    await answer(session, ACTIVE("Backend stack"), KEYS.enter);
-    await answer(session, ACTIVE("Authentication and access"), KEYS.enter);
-    // Pre-ticked: redis-cache, background-jobs.
-    await answer(session, ACTIVE("Application services"), `${KEYS.space}${KEYS.down}${KEYS.space}${KEYS.enter}`);
-    // Pre-ticked: sentry, prometheus, opentelemetry.
-    await answer(
-      session,
-      ACTIVE("Observability and operations"),
-      `${KEYS.space}${KEYS.down}${KEYS.space}${KEYS.down}${KEYS.space}${KEYS.enter}`,
-    );
-    // Pre-ticked: nginx.
-    await answer(session, ACTIVE("Deployment and reliability"), `${KEYS.space}${KEYS.enter}`);
-    await answer(session, ACTIVE("Create this project\\?"), KEYS.enter);
-    const code = await exitOf(session);
-    expect(code).toBe(0);
-    const config = JSON.parse(readFileSync(path.join(cwd, "bare-api", "praxis.config.json"), "utf8"));
-    expect(config.backend).toMatchObject({
-      architecture: "server",
-      stack: "django",
-      auth: { provider: "none", social: false, fineGrained: false },
-      capabilities: { requested: [], resolved: [] },
-      infrastructure: { kubernetes: false, terraform: null },
+    expect(await exitOf(session, 60_000)).toBe(0);
+    const config = JSON.parse(readFileSync(path.join(cwd, "back-api", "praxis.config.json"), "utf8"));
+    expect(config).toMatchObject({
+      shape: "backend",
+      backend: {
+        architecture: "server",
+        stack: "gin",
+        auth: { provider: "jwt" },
+        // Kept from before the change: still valid on Gin.
+        capabilities: { requested: ["redis-cache"] },
+        deployment: [],
+      },
     });
-    expect(existsSync(path.join(cwd, "bare-api", "manage.py"))).toBe(true);
-  }, 60_000);
+    // A Gin backend on its own has no Node parts.
+    expect(config.packageManager).toBeUndefined();
+    expect(existsSync(path.join(cwd, "back-api", "cmd", "api", "main.go"))).toBe(true);
+  }, 120_000);
 
-  it("shows the plan before writing; declining writes nothing and exits 130", async () => {
+  it("shows the plan before writing; stopping there writes nothing and exits 130", async () => {
     const cwd = freshDirectory();
     const session = praxis(["plan-app", "--no-install", "--no-git"], cwd);
-    await answer(session, ACTIVE("Project type"), `${KEYS.down}${KEYS.enter}`); // Frontend
-    await answer(session, ACTIVE("Language"), KEYS.enter);
+    await answer(session, ACTIVE("What are you building\\?"), `${KEYS.down.repeat(2)}${KEYS.enter}`); // Frontend only
     await answer(session, ACTIVE("Frontend framework"), `${KEYS.down.repeat(2)}${KEYS.enter}`); // Vue
-    await answer(session, ACTIVE("Deployment targets"), KEYS.enter);
+    await answer(session, ACTIVE("Frontend language"), KEYS.enter);
+    await answer(session, ACTIVE("Frontend deploy targets"), KEYS.enter);
     await answer(session, ACTIVE("Package manager"), KEYS.enter);
-    await session.waitFor(/Ready to create/);
-    await answer(session, ACTIVE("Create this project\\?"), `${KEYS.down}${KEYS.enter}`); // No
+    await session.waitFor(/◇\s+Plan/, 30_000);
+    // Up from the first option wraps to the last one: "No, stop here".
+    await answer(session, ACTIVE("Create this project\\?"), `${KEYS.up}${KEYS.enter}`);
     expect(await exitOf(session)).toBe(130);
     const output = session.output();
-    expect(output).toMatch(/Frontend\s+Vue, Tailwind \+ shadcn\/ui, starter page/);
+    expect(output).toMatch(/frontend\.vue\s+Vue app/);
     expect(output).toContain("Nothing was written.");
     expect(readdirSync(cwd)).toEqual([]);
   }, 60_000);
