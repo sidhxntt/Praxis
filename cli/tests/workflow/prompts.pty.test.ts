@@ -209,6 +209,52 @@ fsp.rename = async (from, to) => {
     expect(existsSync(path.join(cwd, "back-api", "cmd", "api", "main.go"))).toBe(true);
   }, 120_000);
 
+  it("the serverless path, with back navigation from the plan to another platform", async () => {
+    const cwd = freshDirectory();
+    const session = praxis(["--no-install", "--no-git"], cwd);
+    await answer(session, ACTIVE("Project name"), `notes${KEYS.enter}`);
+    await answer(session, ACTIVE("What are you building\\?"), KEYS.enter); // Full-stack
+    await answer(session, ACTIVE("Architecture"), `${KEYS.down}${KEYS.enter}`); // Serverless
+    for (const question of [
+      "Serverless platform", // Convex, recommended
+      "Authentication", // platform auth, recommended
+      "Authentication options",
+      "Capabilities", // only the ones that apply to the platform; none pre-ticked
+      "Environments", // dev and prod, locked
+      "Frontend framework",
+      "Frontend language",
+      "Design",
+      "Frontend deploy targets",
+      "Package manager",
+    ]) {
+      await answer(session, ACTIVE(question), KEYS.enter);
+    }
+    await session.waitFor(/◇\s+Plan[\s\S]*serverless\.convex/, 30_000);
+    const convexScreen = session.output();
+    // The serverless questions were asked, the server ones were not.
+    expect(convexScreen).not.toMatch(/◇\s+Language and framework/);
+    expect(convexScreen).not.toMatch(/◇\s+Infrastructure/);
+    expect(convexScreen).toMatch(/◇\s+Environments/);
+    // Create, then Change: project name, what you are building, architecture, platform.
+    await answer(session, ACTIVE("Create this project\\?"), `${KEYS.down.repeat(4)}${KEYS.enter}`);
+    await answer(session, ACTIVE("Serverless platform"), `${KEYS.down}${KEYS.enter}`); // Supabase
+    await session.waitFor(/◇\s+Plan[\s\S]*serverless\.supabase/, 30_000);
+    await answer(session, ACTIVE("Create this project\\?"), KEYS.enter);
+    expect(await exitOf(session, 60_000)).toBe(0);
+    const config = JSON.parse(readFileSync(path.join(cwd, "notes", "praxis.config.json"), "utf8"));
+    expect(config).toMatchObject({
+      schemaVersion: 4,
+      shape: "fullstack",
+      // The answers made before the change are kept: platform auth, no capabilities, dev and prod.
+      backend: { architecture: "serverless", platform: "supabase", auth: { provider: "platform" }, capabilities: { requested: [] }, environments: ["dev", "prod"] },
+      frontend: { framework: "next", language: "typescript" },
+      packageManager: "npm",
+    });
+    expect(config.backend.stack).toBeUndefined();
+    expect(existsSync(path.join(cwd, "notes", "supabase", "config.toml"))).toBe(true);
+    expect(existsSync(path.join(cwd, "notes", "convex"))).toBe(false);
+  }, 150_000);
+
   it("shows the plan before writing; stopping there writes nothing and exits 130", async () => {
     const cwd = freshDirectory();
     const session = praxis(["plan-app", "--no-install", "--no-git"], cwd);
