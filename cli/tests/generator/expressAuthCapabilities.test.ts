@@ -44,6 +44,7 @@ const SOCIAL_FILES = [
   "src/modules/social/social.test.ts",
   "test/integration/social.test.ts",
   "test/unit/social-config.test.ts",
+  "test/unit/oauth.test.ts",
 ];
 const FINE_GRAINED_FILES = [
   "src/http/policy.ts",
@@ -71,7 +72,7 @@ describe("social sign-in and fine-grained permissions on Express", () => {
     for (const file of [...SOCIAL_FILES, ...FINE_GRAINED_FILES]) expect(existsSync(path.join(project, file)), file).toBe(true);
 
     const manifest = JSON.parse(await read(project, "package.json")) as { dependencies: Record<string, string> };
-    expect(manifest.dependencies).toMatchObject({ arctic: "3.7.0", "@casl/ability": "7.1.4" });
+    expect(manifest.dependencies).toMatchObject({ oauth4webapi: "3.8.9", "@casl/ability": "7.1.4" });
     for (const version of Object.values(manifest.dependencies)) expect(version).toMatch(/^\d+\.\d+\.\d+$/);
 
     const env = await read(project, ".env.example");

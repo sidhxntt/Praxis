@@ -10,7 +10,7 @@
     { "scope": "backend", "source": "files/express", "stack": "express", "capability": "social-auth" }
   ],
   "packages": [
-    { "scope": "backend", "stack": "express", "capability": "social-auth", "dependencies": { "arctic": "3.7.0" } }
+    { "scope": "backend", "stack": "express", "capability": "social-auth", "dependencies": { "oauth4webapi": "3.8.9" } }
   ],
   "patches": [
     {
@@ -161,7 +161,7 @@
       "scope": "backend",
       "file": "README.md",
       "find": "## Shutdown\n",
-      "replace": "## Social sign-in\n\n`src/modules/social` signs users in with GitHub and Google (OAuth 2.0 authorization code with PKCE, through [arctic](https://arcticjs.dev)); `src/platform/oauth.ts` talks to the providers. Production needs at least one provider configured (see Environment).\n\n| Method | Path | What it does |\n| --- | --- | --- |\n| GET | `/api/v1/auth/social/{provider}` | Redirects the browser to the provider (`github` or `google`) and sets the `praxis_oauth_state` cookie |\n| GET | `/api/v1/auth/social/{provider}/callback` | Where the provider sends the browser back: `{ provider, subject, email }` |\n\nNavigate the browser to the first route; do not call it with `fetch`. The server generates the `state` and the PKCE verifier and seals them, signed with `SESSION_SECRET`, into an HttpOnly, SameSite=Lax cookie (Secure in production) valid for 10 minutes; a `state` in the request is ignored. The callback is accepted only with that cookie, for the same provider and the same state, and the cookie is cleared either way. A refused or expired sign-in is a 401 `social_sign_in_failed`; an unreachable provider a 502 `provider_unavailable`. `subject` is the provider's stable user ID and `email` its verified primary address (or null): link accounts by provider and subject, never by email alone. Register each callback URL with the provider exactly as configured.\n\n## Shutdown\n",
+      "replace": "## Social sign-in\n\n`src/modules/social` signs users in with GitHub and Google (OAuth 2.0 authorization code with PKCE, through [oauth4webapi](https://github.com/panva/oauth4webapi)); `src/platform/oauth.ts` talks to the providers, over https only, with a 10-second timeout on the code exchange and on each profile read. Production needs at least one provider configured (see Environment).\n\n| Method | Path | What it does |\n| --- | --- | --- |\n| GET | `/api/v1/auth/social/{provider}` | Redirects the browser to the provider (`github` or `google`) and sets the `praxis_oauth_state` cookie |\n| GET | `/api/v1/auth/social/{provider}/callback` | Where the provider sends the browser back: `{ provider, subject, email }` |\n\nNavigate the browser to the first route; do not call it with `fetch`. The server generates the `state` and the PKCE verifier and seals them, signed with `SESSION_SECRET`, into an HttpOnly, SameSite=Lax cookie (Secure in production) valid for 10 minutes; a `state` in the request is ignored. The callback is accepted only with that cookie, for the same provider and the same state, and the cookie is cleared either way. A refused or expired sign-in is a 401 `social_sign_in_failed`; an unreachable provider a 502 `provider_unavailable`. `subject` is the provider's stable user ID and `email` its verified primary address (or null): link accounts by provider and subject, never by email alone. Register each callback URL with the provider exactly as configured.\n\n## Shutdown\n",
       "stack": "express",
       "capability": "social-auth"
     },
