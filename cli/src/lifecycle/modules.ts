@@ -91,6 +91,18 @@ function expressModuleId(requested: string): string | undefined {
   return undefined;
 }
 
+/**
+ * The 1.x stack templates 2.0 retired (phase 3), with what replaced them. Their
+ * IDs stay readable: a 1.x praxis.config.json lists them in modules, and
+ * doctor still applies their module-changelog entries (changelogModules), but
+ * no template folder serves them and praxiflow add refuses them by name.
+ */
+export const RETIRED_STACK_MODULES: Readonly<Record<string, string>> = {
+  "pro.core": "server.django and server.gin",
+  "pro.django": "server.django",
+  "pro.gin": "server.gin",
+};
+
 /** IDs 2.0 no longer composes, with the reason. */
 const REMOVED_MODULES: Readonly<Record<string, string>> = {
   "database.mongo": "MongoDB is no longer offered in Praxis 2.0 (PostgreSQL is the only server database; Convex is the document-style option)",
@@ -245,7 +257,13 @@ function normalizeModuleId(config: PraxisConfig, requested: string): string {
   }
   const bySuffix = known.filter((id) => id.slice(id.indexOf(".") + 1) === requested);
   if (bySuffix.length === 1) return bySuffix[0];
-  if (/^(frontend|backend|styling|base|pro\.core|pro\.django|pro\.gin|pro\.compose)\b/.test(requested)) {
+  if (RETIRED_STACK_MODULES[requested]) {
+    throw new AddUsageError(
+      `${requested} is a Praxis 1.x stack template, replaced by ${RETIRED_STACK_MODULES[requested]} in 2.0; it is part of the project type and cannot be added to an existing project. ` +
+        "Generate a new project with the stack you want instead.",
+    );
+  }
+  if (/^(frontend|backend|styling|base|pro\.compose)\b/.test(requested)) {
     throw new AddUsageError(
       `${requested} is part of the project type and cannot be added to an existing project. ` +
         "Generate a new project with the stack you want instead.",

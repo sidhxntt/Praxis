@@ -148,12 +148,10 @@ A pattern in an unanchored form (`.astro/`) matches at any depth below the scope
 
 ```mermaid
 flowchart LR
-    Core[pro.core] --> Stack[pro.django]
-    Stack --> Redis[pro.capability.redis-cache]
+    Stack[server.django] --> Redis[pro.capability.redis-cache]
     Redis --> Jobs[pro.capability.background-jobs]
     Jobs --> Compose[infra.compose]
-    Core -. base files .-> Output[(Generated backend)]
-    Stack -. framework files .-> Output
+    Stack -. base and framework files .-> Output[(Generated backend)]
     Redis -. cache code/env .-> Output
     Jobs -. worker code .-> Output
     Compose -. services and wiring patches .-> Output

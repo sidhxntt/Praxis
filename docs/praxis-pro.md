@@ -42,12 +42,12 @@ The exact implication graph and canonical order are in [`cli/src/config/pro.ts`]
 
 ## Composition order
 
-1. `pro.core` — shared repository/operations baseline.
-2. `server.django` (Django, on the 2.0 layout contract; see [Django architecture](django-architecture.md)) or `server.gin` (Gin, on the same contract; see [Gin architecture](gin-architecture.md)) — application framework and database lifecycle.
-3. `pro.capability.<name>` for each resolved capability.
-4. `infra.compose` — local production-shaped service topology for the effective set.
-5. `infra.kubernetes` when selected/implied.
-6. shared and cloud-specific Terraform when selected.
+1. `server.django` (Django, on the 2.0 layout contract; see [Django architecture](django-architecture.md)) or `server.gin` (Gin, on the same contract; see [Gin architecture](gin-architecture.md)) — the repository and operations baseline, the application framework and the database lifecycle. They replaced the 1.x `pro.core`, `pro.django` and `pro.gin` templates; `praxiflow doctor` still applies those modules' known fixes to projects Praxis 1.x wrote.
+2. `pro.capability.<name>` for each resolved capability.
+3. `infra.compose` — local production-shaped service topology for the effective set.
+4. `infra.kubernetes` when selected/implied.
+5. shared and cloud-specific Terraform when selected.
+6. `foundation.core` — the architecture record and the agent files written from it.
 
 Compose is always generated for local operation. Kubernetes and Terraform are opt-in; Terraform implies Kubernetes and requires AWS, Azure, or GCP.
 
@@ -107,5 +107,5 @@ Praxis Pro produces a strong starting repository and executable operational wiri
 - Pro model: [`cli/src/config/pro.ts`](../cli/src/config/pro.ts)
 - Pro validation: [`cli/src/config/schema.ts`](../cli/src/config/schema.ts)
 - Resolver: [`cli/src/config/resolver.ts`](../cli/src/config/resolver.ts)
-- Core/stack manifests: [`cli/templates/pro.core/`](../cli/templates/pro.core/), [`cli/templates/server.django/`](../cli/templates/server.django/) (Django, since 2.0), [`cli/templates/server.gin/`](../cli/templates/server.gin/) (Gin, since 2.0)
+- Stack manifests: [`cli/templates/server.django/`](../cli/templates/server.django/) (Django, since 2.0), [`cli/templates/server.gin/`](../cli/templates/server.gin/) (Gin, since 2.0)
 - Release matrix: [`cli/tests/generator/proMatrix.test.ts`](../cli/tests/generator/proMatrix.test.ts)

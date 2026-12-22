@@ -94,10 +94,11 @@ describe("published package contents", () => {
   // compiler's source maps and type declarations; the budget keeps it near
   // the 12.9 MB it is now. Raise it deliberately, in review, never to make a
   // change fit.
-  // Raised from 13,500,000 in phase 3 for Django and Gin on the layout contract (server.django,
-  // server.gin, their generators and the capabilities' Django and Gin overlays; pro.django and pro.gin
-  // are removed) and in phase 4 for the Supabase and Convex generators, verify steps and capability
-  // overlays. Lower it when pro.core retires.
+  // Raised from 13,500,000 when phases 3 and 4 met on feat/praxis-2: server.django and
+  // server.gin with their generators and the capabilities' Django and Gin overlays, and the
+  // Supabase and Convex generators, verify steps and capability overlays. Each slice raised it
+  // on its own branch (to 13.55, 13.6, 13.6 and 13.65 MB); with pro.core, pro.django and pro.gin
+  // removed the whole is 13.75 MB packed, and the budget keeps about 50 kB of headroom.
   const PACKED_BUDGET = 13_800_000;
   // Raised from 19,000,000 for the Praxis 2.0 templates shipped beside the 1.x
   // ones (server.express, serverless.supabase, serverless.convex), then from
@@ -107,16 +108,18 @@ describe("published package contents", () => {
   // no assets; then from 19,750,000 when the five Express capability groups
   // (auth, jobs, integrations, observability, operations) met there: their
   // Express overlays and tests in the pro.capability.* folders are 20.08 MB
-  // together; then from 20,250,000 in phase 3 for server.django, server.gin, their
-  // generators and capability overlays, and in phase 4 for the Supabase and Convex
-  // generators, verify steps and capability overlays. Lower it again when the 1.x templates are removed.
-  const UNPACKED_BUDGET = 21_000_000;
+  // together; then from 20,250,000 when phases 3 and 4 met there (server.django,
+  // server.gin, the Supabase and Convex generators and every stack's capability
+  // overlays, with the Express gaps and frontend baseline slices): 21.31 MB with the
+  // 1.x Pro templates removed, about 100 kB of headroom.
+  const UNPACKED_BUDGET = 21_400_000;
   // Raised from 1,050 for the Praxis 2.0 modules (server.express beside
   // backend.express until the resolver switches over, serverless.supabase,
   // serverless.convex), then from 1,250 for the Express overlays of the five
-  // capability groups (1,321 files together). Lower it again when the 1.x
-  // templates are removed.
-  const ENTRY_BUDGET = 1_400;
+  // capability groups (1,321 files together), then from 1,400 when phases 3
+  // and 4 met on feat/praxis-2 (1,557 files with pro.core, pro.django and
+  // pro.gin removed).
+  const ENTRY_BUDGET = 1_580;
 
   it("stays inside the package size budget", async () => {
     const report = await packReport();
