@@ -564,6 +564,11 @@ export const CLERK_SUPABASE_REFUSALS: Readonly<Partial<Record<Capability, string
 };
 
 function checkClerkOnSupabase(backend: ServerlessBackend, framework: string | undefined): void {
+  // backend.auth.social turns on Supabase Auth's own providers, a second way
+  // to sign in beside Clerk; the server stacks refuse it for the same reason.
+  if (backend.auth.social) {
+    throw new Error("Clerk includes social sign-in: backend.auth.social applies to the platform's own auth (--auth platform); set it to false and enable social connections in Clerk");
+  }
   if (framework !== undefined && !(CLERK_SUPABASE_FRAMEWORKS as readonly string[]).includes(framework)) {
     throw new Error(
       `Clerk on Supabase needs a frontend whose Clerk SDK hands the session token to the Supabase client (${CLERK_SUPABASE_FRAMEWORKS.join(" or ")}); ${framework} has none in this build: choose --auth platform (Supabase Auth), or --framework next or vite`,

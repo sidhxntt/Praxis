@@ -232,8 +232,15 @@
     {
       "scope": "root",
       "file": "supabase/config.toml",
+      "find": "enable_signup = true\n",
+      "replace": "# auth.clerk: Clerk is the only sign-in. Supabase Auth takes no signups, or anyone\n# holding the public key could get an authenticated token without Clerk.\nenable_signup = false\n",
+      "platform": "supabase"
+    },
+    {
+      "scope": "root",
+      "file": "supabase/config.toml",
       "find": "[auth.email]\n",
-      "replace": "[auth.third_party.clerk]\n# auth.clerk: Supabase accepts Clerk session tokens (third-party auth). Row level\n# security reads the Clerk user id as auth.jwt() ->> 'sub', and the token's\n# role claim (authenticated) is set by Clerk's Supabase integration. CLERK_DOMAIN\n# is the Clerk Frontend API domain (your-app.clerk.accounts.dev): put it in\n# supabase/.env locally; hosted, see docs/operations/manual-setup.md.\nenabled = true\ndomain = \"env(CLERK_DOMAIN)\"\n\n[auth.email]\n",
+      "replace": "[auth.third_party.clerk]\n# auth.clerk: Supabase accepts Clerk session tokens (third-party auth). Row level\n# security reads the Clerk user id as auth.jwt() ->> 'sub', and the token's\n# role claim (authenticated) is set by Clerk's Supabase integration. CLERK_DOMAIN\n# is the Clerk Frontend API domain (your-app.clerk.accounts.dev): put it in\n# supabase/.env locally; hosted, see docs/operations/manual-setup.md.\nenabled = true\ndomain = \"env(CLERK_DOMAIN)\"\n\n[auth.email]\n# auth.clerk: no email signups through Supabase Auth; Clerk signs people up.\nenable_signup = false\n",
       "platform": "supabase"
     },
     {
@@ -247,7 +254,7 @@
       "scope": "root",
       "file": "docs/operations/manual-setup.md",
       "find": "## 6. Before the first deploy\n",
-      "replace": "## Clerk (third-party auth)\n\n- [ ] In Clerk: **Integrations -> Supabase**, activate it for the instance; it adds the `role: authenticated` claim to session tokens.\n- [ ] In Supabase: **Authentication -> Sign In / Providers -> Third-party Auth**, add Clerk with the instance's Frontend API domain.\n- [ ] Locally, put `CLERK_DOMAIN=<your-app>.clerk.accounts.dev` in `supabase/.env` (gitignored) before `supabase start`.\n- [ ] Policies compare `(select auth.jwt() ->> 'sub')` (the Clerk user id, text) with the row's owner, not `auth.uid()`.\n\n## 6. Before the first deploy\n",
+      "replace": "## Clerk (third-party auth)\n\n- [ ] In Clerk: **Integrations -> Supabase**, activate it for the instance; it adds the `role: authenticated` claim to session tokens.\n- [ ] In Supabase: **Authentication -> Sign In / Providers -> Third-party Auth**, add Clerk with the instance's Frontend API domain.\n- [ ] In Supabase: **Authentication -> Sign In / Providers**, turn off **Allow new users to sign up**, and disable Email and every other Supabase Auth provider: Clerk is the only sign-in. Otherwise anyone holding the publishable key can sign up through `/auth/v1/signup` and get an `authenticated` token without Clerk.\n- [ ] Locally, put `CLERK_DOMAIN=<your-app>.clerk.accounts.dev` in `supabase/.env` (gitignored) before `supabase start`.\n- [ ] Policies compare `(select auth.jwt() ->> 'sub')` (the Clerk user id, text) with the row's owner, not `auth.uid()`.\n\n## 6. Before the first deploy\n",
       "platform": "supabase"
     },
     {

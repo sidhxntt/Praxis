@@ -74,6 +74,26 @@ describe("Clerk on Supabase", () => {
     }
   });
 
+  it("leaves Clerk as the only sign-in: Supabase Auth takes no signups and has no social providers", async () => {
+    const project = await generate(config({ shape: "fullstack", frontend: { framework: "next", language: "typescript" } }, { provider: "clerk" }, ["background-jobs", "compliance-audit"]));
+    const toml = read(project, "supabase/config.toml");
+    const section = (name: string) => {
+      const start = toml.indexOf(`\n[${name}]\n`);
+      expect(start, name).toBeGreaterThanOrEqual(0);
+      const rest = toml.slice(start + name.length + 4);
+      const end = rest.search(/^\[/m);
+      return end < 0 ? rest : rest.slice(0, end);
+    };
+    expect(section("auth")).toMatch(/^enable_signup = false$/m);
+    expect(section("auth")).not.toMatch(/^enable_signup = true$/m);
+    expect(section("auth.email")).toMatch(/^enable_signup = false$/m);
+    expect(toml).not.toMatch(/^enable_signup = true$/m);
+    expect(toml).not.toMatch(/^\[auth\.external\./m);
+    expect(read(project, "docs/operations/manual-setup.md")).toContain("disable Email and every other Supabase Auth provider: Clerk is the only sign-in");
+    // Supabase Auth's own projects keep their signups.
+    expect(read(await generate(config()), "supabase/config.toml")).toMatch(/^enable_signup = true$/m);
+  });
+
   it("refuses the frontends without the wiring, and the capabilities keyed to Supabase Auth users, with a reason", () => {
     for (const framework of ["vue", "astro", "angular"]) {
       expect(() => parseConfigV4(config({ shape: "fullstack", frontend: { framework, language: "typescript" } }, { provider: "clerk" })))
@@ -83,5 +103,10 @@ describe("Clerk on Supabase", () => {
       expect(() => parseConfigV4(config({}, { provider: "clerk" }, [capability]))).toThrow(new RegExp(`^${capability} `));
     }
     expect(() => parseConfigV4(config({}, { provider: "clerk" }, ["background-jobs", "compliance-audit"]))).not.toThrow();
+    // Social sign-in belongs to Clerk; backend.auth.social would turn on Supabase Auth's providers.
+    expect(() => parseConfigV4(config({}, { provider: "clerk", social: true }))).toThrow(/^Clerk includes social sign-in/);
+    expect(() => parseConfigV4(config({ shape: "fullstack", frontend: { framework: "next", language: "typescript" } }, { provider: "clerk", social: true })))
+      .toThrow(/^Clerk includes social sign-in/);
+    expect(() => parseConfigV4(config({}, { provider: "platform", social: true }))).not.toThrow();
   });
 });
