@@ -177,18 +177,19 @@ exports[`builder screens at a terminal > a Django backend with Terraform, a name
 [backendDeploy: as drawn]
 │
 ◆  Backend deploy targets (space to select, enter to confirm)
-│  – Docker ¹
+│  ◼ Docker (recommended)
+│      A production image and Compose file for any host.
 │  – Railway ¹
-│  – Render ¹
-│  ¹ Not available yet: Docker, Railway and Render targets for Django and Gin
-│    arrive with the restructured stacks; Django and Gin projects already ship
-│    Docker Compose and a Dockerfile.
+│  ◻ Render
+│  ¹ Railway's project file (.railway/railway.ts) runs on Node, which a Django
+│    or Gin backend on its own does not have; choose Render or Docker, or a
+│    full-stack project.
 └
 
 [backendDeploy: answered]
 │
 ◇  Backend deploy targets
-│  none
+│  Docker
 
 [Plan]
 │
@@ -208,7 +209,7 @@ exports[`builder screens at a terminal > a Django backend with Terraform, a name
 │  ○ Change: Capabilities  Redis caching, Background jobs, Sentry error monito…
 │  ○ Change: Infrastructure  + Terraform
 │  ○ Change: Terraform cloud  Azure
-│  ○ Change: Backend deploy targets  none
+│  ○ Change: Backend deploy targets  Docker
 │  ○ No, stop here  nothing is written
 └
 
@@ -604,29 +605,6 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 ◇  Language and framework
 │  Go + Gin
 
-[note]
-│
-▲  Backend deploy targets: asked again because Docker is no longer available.
-│  Not available yet: Docker, Railway and Render targets for Django and Gin
-│  arrive with the restructured stacks; Django and Gin projects already ship
-│  Docker Compose and a Dockerfile.
-
-[backendDeploy: as drawn]
-│
-◆  Backend deploy targets (space to select, enter to confirm)
-│  – Docker ¹
-│  – Railway ¹
-│  – Render ¹
-│  ¹ Not available yet: Docker, Railway and Render targets for Django and Gin
-│    arrive with the restructured stacks; Django and Gin projects already ship
-│    Docker Compose and a Dockerfile.
-└
-
-[backendDeploy: answered]
-│
-◇  Backend deploy targets
-│  none
-
 [Plan]
 │
 ◇  Plan
@@ -644,7 +622,7 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 │  ○ Change: Authentication options  none
 │  ○ Change: Capabilities  Redis caching, Background jobs, Sentry error monito…
 │  ○ Change: Infrastructure  Docker Compose
-│  ○ Change: Backend deploy targets  none
+│  ○ Change: Backend deploy targets  Docker
 │  ○ No, stop here  nothing is written
 └
 
@@ -693,14 +671,10 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 ◆  Language and framework
 │  ● TypeScript + Express (recommended)
 │      A Node.js API in TypeScript; the reference layout.
-│  – Python + Django/DRF
-│      Not available yet: full-stack projects pair a frontend with Express,
-│      Convex or Supabase in this build; choose --stack express, --architecture
-│      serverless, or a backend-only project.
-│  – Go + Gin
-│      Not available yet: full-stack projects pair a frontend with Express,
-│      Convex or Supabase in this build; choose --stack express, --architecture
-│      serverless, or a backend-only project.
+│  ○ Python + Django/DRF
+│      Django REST Framework; quick to build with and widely known.
+│  ○ Go + Gin
+│      A compiled Go API; small, fast images and low memory use.
 └
 
 [stack: answered]
@@ -979,14 +953,10 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 ◆  Language and framework
 │  ● TypeScript + Express (recommended)
 │      A Node.js API in TypeScript; the reference layout.
-│  – Python + Django/DRF
-│      Not available yet: full-stack projects pair a frontend with Express,
-│      Convex or Supabase in this build; choose --stack express, --architecture
-│      serverless, or a backend-only project.
-│  – Go + Gin
-│      Not available yet: full-stack projects pair a frontend with Express,
-│      Convex or Supabase in this build; choose --stack express, --architecture
-│      serverless, or a backend-only project.
+│  ○ Python + Django/DRF
+│      Django REST Framework; quick to build with and widely known.
+│  ○ Go + Gin
+│      A compiled Go API; small, fast images and low memory use.
 └
 
 [stack: answered]
