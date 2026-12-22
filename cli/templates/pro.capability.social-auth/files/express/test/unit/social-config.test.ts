@@ -5,7 +5,7 @@ import { REQUIRED_TEST_ENV } from "../support/env.js";
 // The shared test values configure GitHub; these tests start from no provider (blank is unset).
 const noProvider = { OAUTH_GITHUB_CLIENT_ID: "", OAUTH_GITHUB_CLIENT_SECRET: "", OAUTH_GITHUB_CALLBACK_URL: "" };
 const base = { ...REQUIRED_TEST_ENV, ...noProvider, DATABASE_URL: "postgresql://app:app@127.0.0.1:1/app" };
-const github = { OAUTH_GITHUB_CLIENT_ID: "Iv1.github-client", OAUTH_GITHUB_CLIENT_SECRET: "test-only-github-client-secret" };
+const github = { OAUTH_GITHUB_CLIENT_ID: "Iv1.github-client", OAUTH_GITHUB_CLIENT_SECRET: "test-only-oauth-app-client-secret-of-40-chars" };
 const production = {
   ...base,
   NODE_ENV: "production",

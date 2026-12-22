@@ -81,6 +81,9 @@ function scriptedDocker(config: unknown, fail: Record<string, Partial<CommandRes
 function fakeApi(overrides: Record<string, number> = {}, redis = { down: false }) {
   const requests: Array<{ url: string; options: HttpRequestOptions }> = [];
   const users = new Set<string>();
+  // Refresh tokens: each works once, and a revoked one is refused.
+  const used = new Set<string>();
+  let issued = 0;
   const envelope = (status: number, code: string) => ({
     status,
     body: JSON.stringify({ error: { status, code, message: code, requestId: "01JREQUEST" } }),
@@ -94,7 +97,7 @@ function fakeApi(overrides: Record<string, number> = {}, redis = { down: false }
     const kind = auth === "Bearer header.payload.signature" ? " token" : auth === "Bearer header.payload.forged-signature" ? " tampered" : " forged";
     const key = `${options.method} ${pathname}${auth ? kind : ""}`;
     if (overrides[key] !== undefined) return { status: overrides[key], body: "{}" };
-    const body = options.json as { email: string; password: string } | undefined;
+    const body = options.json as { email: string; password: string; refresh: string } | undefined;
     if (key === "GET /api/v1/health/ready") {
       return redis.down ? { status: 503, body: JSON.stringify({ status: "unavailable" }) } : { status: 200, body: JSON.stringify({ status: "ready" }) };
     }
@@ -106,7 +109,16 @@ function fakeApi(overrides: Record<string, number> = {}, redis = { down: false }
       return { status: 201, body: JSON.stringify({ user: { email }, token: "header.payload.signature" }) };
     }
     if (key === "POST /api/v1/auth/login") {
-      return body!.password === "wrong-password" ? envelope(401, "unauthorized") : { status: 200, body: JSON.stringify({ token: "header.payload.signature" }) };
+      if (body!.password === "wrong-password") return envelope(401, "unauthorized");
+      return { status: 200, body: JSON.stringify({ token: "header.payload.signature", refresh: `refresh.payload.${++issued}` }) };
+    }
+    if (key === "POST /api/v1/auth/token/refresh" || key === "POST /api/v1/auth/token/revoke") {
+      const known = /^refresh\.payload\.\d+$/.test(body!.refresh);
+      const first = known && !used.has(body!.refresh);
+      if (known) used.add(body!.refresh);
+      if (key.endsWith("revoke")) return known ? { status: 204, body: "" } : envelope(401, "invalid_refresh_token");
+      if (!first) return envelope(401, "invalid_refresh_token");
+      return { status: 200, body: JSON.stringify({ access: "header.payload.signature", refresh: `refresh.payload.${++issued}` }) };
     }
     if (key === "GET /api/v1/me token") return { status: 200, body: JSON.stringify({ user: { email: [...users][0] } }) };
     return envelope(401, "unauthorized");
@@ -275,19 +287,25 @@ describe("the runtime steps", () => {
     expect(up.override).not.toContain("CORS_ORIGIN");
     // The jwt-auth spec: register (twice: a conflict), log in (and a wrong password), then /me
     // without a token (and its error envelope), with a forged token, with the real token's
-    // signature replaced and with the token.
+    // signature replaced, with the refresh token and with the token; then the refresh token
+    // rotates once, the rotated access token works, and the rotated refresh token is revoked.
     expect(request.requests.map(({ url, options }) => `${options.method} ${new URL(url).pathname}`)).toEqual([
       "POST /api/v1/auth/register", "POST /api/v1/auth/register", "POST /api/v1/auth/login", "POST /api/v1/auth/login",
-      "GET /api/v1/me", "GET /api/v1/me", "GET /api/v1/me", "GET /api/v1/me", "GET /api/v1/me",
+      "GET /api/v1/me", "GET /api/v1/me", "GET /api/v1/me", "GET /api/v1/me", "GET /api/v1/me", "GET /api/v1/me",
+      "POST /api/v1/auth/token/refresh", "POST /api/v1/auth/token/refresh", "GET /api/v1/me",
+      "POST /api/v1/auth/token/revoke", "POST /api/v1/auth/token/refresh",
     ]);
     expect(request.requests.map(({ options }) => options.headers?.authorization).filter(Boolean)).toEqual([
-      "Bearer forged.token.value", "Bearer header.payload.forged-signature", "Bearer header.payload.signature",
+      "Bearer forged.token.value", "Bearer header.payload.forged-signature", "Bearer refresh.payload.1",
+      "Bearer header.payload.signature", "Bearer header.payload.signature",
     ]);
-    // Refresh rotation and revocation are pending on Express in this build: a note, not a failure.
-    expect(run.report.steps.find((step) => step.id === "runtime.probes")).toMatchObject({
-      ok: true,
-      findings: [expect.objectContaining({ rule: "verify/pending", message: expect.stringContaining("jwt-auth") })],
-    });
+    expect(request.requests.filter(({ url }) => url.includes("/token/")).map(({ options }) => (options.json as { refresh: string }).refresh)).toEqual([
+      "refresh.payload.1", "refresh.payload.1", "refresh.payload.2", "refresh.payload.2",
+    ]);
+    // Nothing of jwt-auth is pending on Express any more.
+    const probes = run.report.steps.find((step) => step.id === "runtime.probes")!;
+    expect(probes.ok).toBe(true);
+    expect(probes.findings.filter((finding) => finding.message.includes("jwt-auth"))).toEqual([]);
   });
 
   it("fail the probes when a capability misbehaves, naming the spec's probe", async () => {

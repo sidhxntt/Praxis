@@ -45,7 +45,7 @@
       "path": "/api/v1/auth/login",
       "json": { "email": "{v.email}", "password": "{v.password}" },
       "expect": { "status": 200, "json": { "token": "$string" } },
-      "save": { "access": "token", "accessSigningInput": "jwtSigningInput:token" }
+      "save": { "access": "token", "refresh": "refresh", "accessSigningInput": "jwtSigningInput:token" }
     },
     {
       "id": "login-wrong-password",
@@ -134,7 +134,7 @@
       "id": "me-refresh-token",
       "title": "a refresh token is not accepted as an access token",
       "kind": "http",
-      "stacks": ["gin"],
+      "stacks": ["express", "gin"],
       "path": "{v.mePath}",
       "headers": { "authorization": "Bearer {s.refresh}" },
       "expect": { "status": 401 }
@@ -188,7 +188,6 @@
       "id": "refresh-rotates",
       "title": "the refresh token rotates the pair",
       "kind": "http",
-      "pending": { "express": "single-use refresh tokens and revocation arrive with the Express jwt-auth work (spec 7.3: the same rotation and revocation semantics as Gin)" },
       "method": "POST",
       "path": "{v.refreshPath}",
       "json": { "refresh": "{s.refresh}" },
@@ -199,7 +198,6 @@
       "id": "refresh-reuse",
       "title": "a refresh token that was used is refused",
       "kind": "http",
-      "pending": { "express": "single-use refresh tokens arrive with the Express jwt-auth work (spec 7.3)" },
       "method": "POST",
       "path": "{v.refreshPath}",
       "json": { "refresh": "{s.refresh}" },
@@ -209,7 +207,7 @@
       "id": "rotated-access",
       "title": "the rotated access token works",
       "kind": "http",
-      "stacks": ["gin"],
+      "stacks": ["express", "gin"],
       "path": "{v.mePath}",
       "headers": { "authorization": "Bearer {s.rotatedAccess}" },
       "expect": { "status": 200 }
@@ -218,7 +216,6 @@
       "id": "revoke",
       "title": "the rotated refresh token is revoked",
       "kind": "http",
-      "pending": { "express": "revocation arrives with the Express jwt-auth work (spec 7.3)" },
       "method": "POST",
       "path": "{v.revokePath}",
       "json": { "refresh": "{s.rotatedRefresh}" },
@@ -228,7 +225,6 @@
       "id": "revoked-refused",
       "title": "a revoked refresh token is refused",
       "kind": "http",
-      "pending": { "express": "revocation arrives with the Express jwt-auth work (spec 7.3)" },
       "method": "POST",
       "path": "{v.refreshPath}",
       "json": { "refresh": "{s.rotatedRefresh}" },

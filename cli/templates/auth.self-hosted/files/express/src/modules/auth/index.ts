@@ -1,6 +1,6 @@
 import type { Router } from "express";
 import type { AppConfig } from "../../config/index.js";
-import { createUsersRepository, type UsersDatabase } from "./repository.js";
+import { createRevocationsRepository, createUsersRepository, type UsersDatabase } from "./repository.js";
 import { createAuthRoutes } from "./routes.js";
 import { createAuthService } from "./service.js";
 
@@ -15,9 +15,13 @@ export interface AuthModuleDependencies {
 }
 
 export function createAuthRouter(deps: AuthModuleDependencies): Router {
-  const service = createAuthService({ users: createUsersRepository(deps.db), config: deps.config.auth });
+  const service = createAuthService({
+    users: createUsersRepository(deps.db),
+    revocations: createRevocationsRepository(deps.db),
+    config: deps.config.auth,
+  });
   return createAuthRoutes(service, deps.config.auth);
 }
 
 export type { Principal } from "../../http/middleware/auth.js";
-export type { AuthSession, PublicUser } from "./schemas.js";
+export type { AuthSession, PublicUser, TokenPair } from "./schemas.js";

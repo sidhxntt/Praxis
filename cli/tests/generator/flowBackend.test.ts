@@ -126,14 +126,18 @@ describe("Express backend: JWT auth (F16)", () => {
       const output = await generate(fullstack("next", { auth: "self-hosted" }, language));
       expect(await read(output, "backend/src/http/router.ts")).toContain("router.use(createAuthRouter(deps));");
       const routes = await read(output, "backend/src/modules/auth/routes.ts");
-      for (const route of ['router.post("/auth/register"', 'router.post("/auth/login"', 'router.get("/me", requireAuth(config)']) {
+      for (const route of ['router.post("/auth/register"', 'router.post("/auth/login"', 'router.post("/auth/token/refresh"', 'router.post("/auth/token/revoke"', 'router.get("/me", requireAuth(config)']) {
         expect(routes).toContain(route);
       }
       // /api/v1/auth gets the stricter AUTH_RATE_LIMIT_* limit in src/app.ts.
       expect(await read(output, "backend/src/app.ts")).toContain("app.use(AUTH_PREFIX, rateLimiter(");
       const config = await read(output, "backend/src/config/index.ts");
       expect(config).toContain("JWT_SIGNING_KEY: z.preprocess(");
-      expect(config).toContain("auth: { signingKey: env.JWT_SIGNING_KEY, tokenTtlSeconds: env.JWT_TTL_SECONDS },");
+      expect(config).toContain("auth: { signingKey: env.JWT_SIGNING_KEY, tokenTtlSeconds: env.JWT_TTL_SECONDS, refreshTtlSeconds: env.JWT_REFRESH_TTL_SECONDS },");
+      // Access tokens last 15 minutes and refresh tokens 7 days, as on Gin.
+      expect(config).toContain("JWT_TTL_SECONDS: withDefault(integer(60, 24 * 3_600), 900),");
+      expect(config).toContain("JWT_REFRESH_TTL_SECONDS: withDefault(integer(300, 90 * 24 * 3_600), 604_800),");
+      expect(await read(output, "backend/src/server.ts")).toMatch(/authenticate: identify\(config\.auth\),\n {4}idempotency: idempotencyStore,/);
       for (const file of ["index.ts", "routes.ts", "service.ts", "repository.ts", "schemas.ts", "errors.ts", "auth.test.ts"]) {
         expect(await exists(output, `backend/src/modules/auth/${file}`), file).toBe(true);
       }

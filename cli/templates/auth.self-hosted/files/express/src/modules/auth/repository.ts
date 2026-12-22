@@ -1,12 +1,13 @@
 import type { Database } from "../../platform/database.js";
 
 /**
- * Data access for users: the only file of the auth module that touches the
- * database (the `users` table, model User in prisma/schema.prisma).
+ * Data access for the auth module: the only file of the module that touches
+ * the database (the `users` table, model User, and `revoked_tokens`, model
+ * RevokedToken, in prisma/schema.prisma).
  */
 
 /** The database the module needs; src/http/router.ts passes the Prisma client. */
-export type UsersDatabase = Pick<Database, "user">;
+export type UsersDatabase = Pick<Database, "user" | "revokedToken">;
 
 export interface UserRecord {
   id: string;
@@ -38,7 +39,32 @@ export function createUsersRepository(db: UsersDatabase) {
   };
 }
 
+/**
+ * The revocation list of refresh tokens, by token id (jti). A row is kept
+ * until the token would have expired anyway.
+ */
+export function createRevocationsRepository(db: UsersDatabase) {
+  return {
+    /**
+     * Puts the token on the list and reports whether this call did (true) or
+     * it was there already (false). One INSERT … ON CONFLICT DO NOTHING, so of
+     * two concurrent calls for one token exactly one gets true.
+     */
+    async revoke(id: string, expiresAt: Date): Promise<boolean> {
+      const { count } = await db.revokedToken.createMany({ data: [{ jti: id, expiresAt }], skipDuplicates: true });
+      return count === 1;
+    },
+
+    /** Deletes the rows of tokens that have expired: they are refused without the list. */
+    async purgeExpired(now: Date): Promise<number> {
+      const { count } = await db.revokedToken.deleteMany({ where: { expiresAt: { lt: now } } });
+      return count;
+    },
+  };
+}
+
 export type UsersRepository = ReturnType<typeof createUsersRepository>;
+export type RevocationsRepository = ReturnType<typeof createRevocationsRepository>;
 
 /** Prisma's P2002: a unique constraint (here, users.email) refused the row. */
 function isUniqueViolation(error: unknown): boolean {
