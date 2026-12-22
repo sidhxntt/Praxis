@@ -185,7 +185,7 @@
       "capability": "search",
       "keys": [
         "ELASTICSEARCH_URL=http://localhost:9200",
-        "ELASTICSEARCH_API_KEY=",
+        "ELASTICSEARCH_API_KEY=\"\" # optional: an API key for a secured cluster",
         "ELASTICSEARCH_REQUEST_TIMEOUT_MS=5000"
       ]
     }

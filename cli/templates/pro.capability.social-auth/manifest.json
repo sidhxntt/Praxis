@@ -209,12 +209,12 @@
       "scope": "backend",
       "keys": [
         "OAUTH_GITHUB_CALLBACK_URL=http://localhost:4000/api/v1/auth/social/github/callback",
-        "OAUTH_GITHUB_CLIENT_ID",
-        "OAUTH_GITHUB_CLIENT_SECRET",
+        "OAUTH_GITHUB_CLIENT_ID=\"\" # optional: the GitHub OAuth app's client ID; enables GitHub sign-in",
+        "OAUTH_GITHUB_CLIENT_SECRET=\"\" # with OAUTH_GITHUB_CLIENT_ID: the OAuth app's client secret",
         "OAUTH_GOOGLE_CALLBACK_URL=http://localhost:4000/api/v1/auth/social/google/callback",
-        "OAUTH_GOOGLE_CLIENT_ID",
-        "OAUTH_GOOGLE_CLIENT_SECRET",
-        "SESSION_SECRET"
+        "OAUTH_GOOGLE_CLIENT_ID=\"\" # optional: the Google OAuth client ID; enables Google sign-in",
+        "OAUTH_GOOGLE_CLIENT_SECRET=\"\" # with OAUTH_GOOGLE_CLIENT_ID: the OAuth client's secret",
+        "SESSION_SECRET=\"\" # 32+ random characters outside development"
       ],
       "stack": "express",
       "capability": "social-auth"

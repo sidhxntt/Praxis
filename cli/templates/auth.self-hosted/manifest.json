@@ -22,7 +22,7 @@
     {
       "scope": "backend",
       "keys": [
-        "JWT_SIGNING_KEY",
+        "JWT_SIGNING_KEY=\"\" # required: 32+ random characters; signs the API's tokens",
         "JWT_TTL_SECONDS=604800"
       ]
     }

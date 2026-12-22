@@ -41,7 +41,7 @@ type Fail = (key: string, detail: string) => never;
 
 export function readStorageConfig(env: StorageEnvironment, fail: Fail): StorageConfig {
   const accessKeyId = env.S3_ACCESS_KEY;
-  const secretAccessKey = env.S3_SECRET_KEY;
+  const secretAccessKey = env["S3_SECRET_KEY"];
   // One without the other would silently fall back to the default chain with a
   // different identity, or fail on the first request instead of at startup.
   if (accessKeyId && !secretAccessKey) fail("S3_SECRET_KEY", "is required when S3_ACCESS_KEY is set");

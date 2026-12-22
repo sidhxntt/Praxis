@@ -25,7 +25,7 @@ describe("search configuration", () => {
   });
 
   it("refuses credentials over plain HTTP in production", () => {
-    expect(() => testConfig({ NODE_ENV: "production", ELASTICSEARCH_URL: "http://search.internal:9200", ELASTICSEARCH_API_KEY: "a2V5LWZvci1wcm9kdWN0aW9u" }))
+    expect(() => testConfig({ NODE_ENV: "production", ELASTICSEARCH_URL: "http://search.internal:9200", ELASTICSEARCH_API_KEY: "test-only-elasticsearch-key" }))
       .toThrow(/ELASTICSEARCH_URL must use https in production when Elasticsearch credentials are set/);
     expect(testConfig({ NODE_ENV: "production", ELASTICSEARCH_URL: "http://elasticsearch:9200" }).search.url).toBe("http://elasticsearch:9200");
   });

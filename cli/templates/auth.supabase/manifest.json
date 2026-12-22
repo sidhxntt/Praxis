@@ -49,7 +49,7 @@
       "scope": "backend",
       "keys": [
         "SUPABASE_URL",
-        "SUPABASE_SERVICE_ROLE_KEY"
+        "SUPABASE_SERVICE_ROLE_KEY=\"\" # the service role key from the Supabase dashboard; server only"
       ]
     },
     {

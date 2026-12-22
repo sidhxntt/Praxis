@@ -63,11 +63,48 @@ describe("fingerprints written at generation", () => {
     const tree = await readTree(project);
     const expected = Object.fromEntries(
       [...tree].filter(([file]) => file !== "praxis.config.json" && file !== FINGERPRINTS_FILE)
-        .map(([file, value]) => [file, sha(value.contents)]),
+        .map(([file, value]) => [file, `sha256:${sha(value.contents)}`]),
     );
     expect(fingerprints.files).toEqual(expected);
     expect(Object.keys(fingerprints.files)).toEqual(Object.keys(fingerprints.files).sort());
     expect((await readFingerprints(project, record)).status).toBe("valid");
+  });
+
+  it("writes each digest as sha256:<hex>, so a default-rules secret scan does not read it as an API key", async () => {
+    const project = await generate(flowConfig({ backend: { framework: "express", database: "postgres", auth: "self-hosted", cache: "none" } }));
+    const text = await read(project, FINGERPRINTS_FILE);
+    const values = Object.values(JSON.parse(text).files) as string[];
+    expect(values.length).toBeGreaterThan(20);
+    for (const value of values) expect(value).toMatch(/^sha256:[0-9a-f]{64}$/);
+    // gitleaks's generic-api-key needs 10+ of [\w.=-] right after the separator; "sha256" then ":" is 6.
+    expect(text).not.toMatch(/": "[0-9a-f]{10,}/);
+  });
+
+  it("reads the bare-hex format of earlier versions; doctor reports it and --fix rewrites it", async () => {
+    const project = await generate(redis());
+    const recordPath = path.join(project, "praxis.config.json");
+    const legacy = (await read(project, FINGERPRINTS_FILE)).replace(/"sha256:([0-9a-f]{64})"/g, '"$1"');
+    await writeFile(path.join(project, FINGERPRINTS_FILE), legacy);
+    const record = await readJson(project, "praxis.config.json");
+    record.fingerprints = `sha256:${sha(legacy)}`;
+    await writeFile(recordPath, `${JSON.stringify(record, null, 2)}\n`);
+    const state = await readFingerprints(project, record);
+    expect(state.status).toBe("valid");
+    if (state.status === "valid") {
+      expect(state.fingerprints.legacyFormat).toBe(true);
+      expect(Object.values(state.fingerprints.files).every((value) => value === null || /^[0-9a-f]{64}$/.test(value))).toBe(true);
+    }
+    const report = await runDoctor({ cwd: project, praxisVersion: VERSION });
+    expect(report.ok).toBe(true);
+    expect(report.findings).toContainEqual(expect.objectContaining({ code: "fingerprints-format", severity: "info" }));
+    const fixed = await runDoctor({ cwd: project, praxisVersion: VERSION, fix: true });
+    expect(fixed.fixes).toContainEqual(expect.objectContaining({ id: "fingerprints-format", status: "applied" }));
+    const rewritten = await read(project, FINGERPRINTS_FILE);
+    expect(rewritten).toBe(legacy.replace(/": "([0-9a-f]{64})"/g, '": "sha256:$1"'));
+    expect((await readJson(project, "praxis.config.json")).fingerprints).toBe(`sha256:${sha(rewritten)}`);
+    const again = await runDoctor({ cwd: project, praxisVersion: VERSION, fix: true });
+    expect(codes(again)).not.toContain("fingerprints-format");
+    expect(again.fixes).toEqual([]);
   });
 
   it("is deterministic: the same config gives the same fingerprints and record", async () => {

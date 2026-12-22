@@ -159,7 +159,7 @@
       "capability": "jwt-auth",
       "keys": [
         "SEED_ADMIN_EMAIL=",
-        "SEED_ADMIN_PASSWORD="
+        "SEED_ADMIN_PASSWORD=\"\" # optional: with SEED_ADMIN_EMAIL, the first admin account's password"
       ]
     }
   ],

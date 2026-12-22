@@ -426,8 +426,8 @@ describe("Compose helpers", () => {
     expect(postgresUrl({ environment: { POSTGRES_USER: "app", POSTGRES_PASSWORD: "p@ss word", POSTGRES_DB: "app" } }, 5433))
       .toBe("postgresql://app:p%40ss%20word@127.0.0.1:5433/app");
     expect(postgresUrl({ environment: { POSTGRES_PASSWORD: "x" } }, 1)).toBe("postgresql://postgres:x@127.0.0.1:1/postgres");
-    const root = fakeProject({ files: { ".env.example": "# comment\nexport A=1\nB = \"two\"\n\nC=\n" } });
-    expect([...readDotenv(path.join(root, ".env.example"))]).toEqual([["A", "1"], ["B", "two"], ["C", ""]]);
+    const root = fakeProject({ files: { ".env.example": "# comment\nexport A=1\nB = \"two\"\n\nC=\nD=\"\" # required: 32+ characters\nE=x # note\nF= # note\n" } });
+    expect([...readDotenv(path.join(root, ".env.example"))]).toEqual([["A", "1"], ["B", "two"], ["C", ""], ["D", ""], ["E", "x"], ["F", ""]]);
     expect(overrideYaml({ services: { worker: {} } })).toBe("# Written by praxiflow verify for one run; removed when it ends.\nservices: {}\n");
   });
 

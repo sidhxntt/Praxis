@@ -113,9 +113,22 @@ export function readDotenv(file: string): Map<string, string> {
   }
   for (const line of text.split(/\r?\n/)) {
     const match = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line);
-    if (match) values.set(match[1], match[2].replace(/^(["'])(.*)\1$/, "$2"));
+    if (match) values.set(match[1], dotenvValue(match[2]));
   }
   return values;
+}
+
+/**
+ * A dotenv value as Node's process.loadEnvFile and Compose read it: quoted
+ * text without its quotes (a comment may follow the closing quote, as in
+ * .env.example's `JWT_SIGNING_KEY="" # required: …`), or unquoted text up to
+ * a ` #` comment.
+ */
+export function dotenvValue(raw: string): string {
+  const quoted = /^(["'])(.*?)\1(?:\s+#.*)?$/.exec(raw);
+  if (quoted) return quoted[2];
+  if (raw.startsWith("#")) return "";
+  return raw.replace(/\s+#.*$/, "");
 }
 
 /** The target (container) port of each published port of a service. */

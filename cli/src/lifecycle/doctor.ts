@@ -67,6 +67,7 @@ export interface DoctorFinding {
     | "template-changed"
     | "fingerprints-missing"
     | "fingerprints-invalid"
+    | "fingerprints-format"
     | "express-layout-1x"
     | "architecture"
     | "architecture-record-missing"
@@ -387,6 +388,15 @@ async function diagnose(options: DoctorOptions): Promise<Diagnosis> {
     await checkUndeclaredModules(project, plan, foundation.tree, templatesRoot, findings);
     if (fingerprints) {
       await sortByFingerprints(project, running, foundation.tree, fingerprints, rewrites, ignored, findings, agentFiles);
+      if (fingerprints.legacyFormat) {
+        findings.push({
+          severity: "info",
+          code: "fingerprints-format",
+          file: FINGERPRINTS_FILE,
+          message: `${FINGERPRINTS_FILE} stores bare SHA-256 digests (the format before 2.0). Secret scanners with their default rules, such as gitleaks's generic-api-key, report them as API keys next to paths such as src/http/middleware/auth.ts.`,
+          fix: `praxiflow doctor --fix rewrites each digest as sha256:<hex> and records the new file's digest in ${CONFIG_FILE}; nothing else changes.`,
+        });
+      }
     } else {
       if (project.writtenBy !== running) groupVersionDifferences(project, running, findings);
       findings.push(
@@ -757,6 +767,17 @@ async function planFixes(
   // files to a src/lib project would leave it half-restructured (spec 14).
   if (!expressLayout1x && await planNewTemplateFiles(project, running, foundation.tree, plan, files, rewrites, ignored, current, fixes, writes)) {
     fingerprintsChanged = true;
+  }
+
+  if (files && fingerprints?.legacyFormat) {
+    fingerprintsChanged = true;
+    fixes.push({
+      id: "fingerprints-format",
+      file: FINGERPRINTS_FILE,
+      action: "record",
+      status: "planned",
+      detail: `Rewrite the ${Object.keys(files).length} digests in ${FINGERPRINTS_FILE} as sha256:<hex>, so default secret-scanner rules do not flag them, and record its new digest in ${CONFIG_FILE}.`,
+    });
   }
 
   let next: Fingerprints | undefined;

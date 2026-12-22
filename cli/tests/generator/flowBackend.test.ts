@@ -161,7 +161,7 @@ describe("Express backend: JWT auth (F16)", () => {
   it("refuses a short signing key in production", async () => {
     const output = await generate(fullstack("next", { auth: "self-hosted" }));
     const env = await read(output, "backend/.env.example");
-    expect(env).toMatch(/^JWT_SIGNING_KEY=$/m);
+    expect(env).toMatch(/^JWT_SIGNING_KEY="" # required: 32\+ random characters/m);
     // Names ending in _SIGNING_KEY get the production length check from src/config.
     expect(await read(output, "backend/src/config/index.ts")).toContain("const SECRET_NAME = /(_SECRET|_SECRET_KEY|_SIGNING_KEY|_PRIVATE_KEY)$/;");
   });

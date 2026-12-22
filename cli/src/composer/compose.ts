@@ -1029,7 +1029,8 @@ async function mergeEnvironment(root: string, items: PlannedEnvironment[]): Prom
         const name = line.slice(0, line.indexOf("="));
         const current = entries.get(name);
         if (current !== undefined) {
-          if (current !== line) {
+          // A comment after the value (KEY="" # required: ...) is documentation, not a different value.
+          if (environmentValue(current) !== environmentValue(line)) {
             throw new Error(
               `environment conflict in "${relative}": "${current}" and "${line}" (module ${item.module})`,
             );
@@ -1049,6 +1050,14 @@ async function mergeEnvironment(root: string, items: PlannedEnvironment[]): Prom
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, `${merged.join("\n")}\n`);
   }
+}
+
+/** The value of a KEY=value line: unquoted, without a trailing ` # comment`. */
+function environmentValue(line: string): string {
+  const raw = line.slice(line.indexOf("=") + 1).trim();
+  const quoted = /^(["'])(.*?)\1(?:\s+#.*)?$/.exec(raw);
+  if (quoted) return quoted[2];
+  return raw.startsWith("#") ? "" : raw.replace(/\s+#.*$/, "");
 }
 
 /** Project-relative prefix ("", "frontend" or "backend") for a scope; undefined when the layout lacks it. */

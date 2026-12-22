@@ -199,10 +199,11 @@ praxiflow doctor --fix --force       # also change files you edited
 | Files changed since Praxis wrote them (`files-edited`, with fingerprints) | note |
 | Files today's templates write differently (`upgrade-available`, with fingerprints) | note |
 | No `praxis.fingerprints.json` (`fingerprints-missing`) | note; one that does not match the record is a warning |
+| Fingerprints stored as bare hex, the format before 2.0 (`fingerprints-format`) | note; `--fix` rewrites them as `sha256:<hex>` |
 
 #### Fingerprints: exact checks with any Praxis version
 
-Generation writes `praxis.fingerprints.json`: the SHA-256 of every file as Praxis wrote it (all files but `praxis.config.json` and itself, keys sorted, so the same configuration and version give the same bytes). `praxis.config.json` records the file's own digest in `fingerprints` (`"sha256:<hex>"`), so a fingerprint file edited by hand, or left from another version of the record after a merge, is not trusted. `add` keeps it up to date: a file that takes the new foundation gets its fingerprint; a file Praxis wrote that receives the module's wiring at its anchors gets the fingerprint of the result; a file you edited keeps differing from its own.
+Generation writes `praxis.fingerprints.json`: the SHA-256 of every file as Praxis wrote it, each as `"sha256:<hex>"` so that secret scanners with their default rules (the generic API-key rule of gitleaks) do not read a digest next to a path such as `src/http/middleware/auth.ts` as an API key (all files but `praxis.config.json` and itself, keys sorted, so the same configuration and version give the same bytes). `praxis.config.json` records the file's own digest in `fingerprints` (`"sha256:<hex>"`), so a fingerprint file edited by hand, or left from another version of the record after a merge, is not trusted. `add` keeps it up to date: a file that takes the new foundation gets its fingerprint; a file Praxis wrote that receives the module's wiring at its anchors gets the fingerprint of the result; a file you edited keeps differing from its own.
 
 With valid fingerprints, `doctor` compares three things per file: your copy, its fingerprint and today's foundation. That separates:
 

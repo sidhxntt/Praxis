@@ -165,7 +165,7 @@
         "KAFKA_GROUP_ID={{projectName}}",
         "KAFKA_CLIENT_ID={{projectName}}",
         "KAFKA_USERNAME=",
-        "KAFKA_PASSWORD=",
+        "KAFKA_PASSWORD=\"\" # optional: SASL password, with KAFKA_USERNAME",
         "KAFKA_TLS=false",
         "KAFKA_TIMEOUT_MS=10000"
       ]
