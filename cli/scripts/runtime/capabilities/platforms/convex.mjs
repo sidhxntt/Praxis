@@ -161,8 +161,8 @@ function executors(project, backend, receiver) {
   };
   const commands = {
     seed: () => capture("npm", ["run", "seed"], { cwd: project, env: backend.environment, timeout: 120_000 }),
-    // The same image and script as the project's load:test, in a container named after the run.
-    "load-test": () => capture("sh", ["-c", `docker run --rm -i --name ${process.env.PRAXIS_RUNTIME_LABEL ?? "praxis"}-convex-k6-${randomBytes(3).toString("hex")} --add-host=host.docker.internal:host-gateway -e BASE_URL -e REQUEST_RATE -e DURATION grafana/k6:1.3.0 run - < load-tests/smoke.js`], {
+    // The project's own `npm run load:test`, so the spec runs the shipped command.
+    "load-test": () => capture("npm", ["run", "load:test"], {
       cwd: project,
       env: { BASE_URL: `http://host.docker.internal:${backend.sitePort}`, REQUEST_RATE: "5", DURATION: "5s" },
       timeout: 300_000,

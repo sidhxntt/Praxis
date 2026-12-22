@@ -67,6 +67,20 @@ describe("the Convex capability specs", () => {
     }
   });
 
+  it("run the project's own npm run load:test, whose k6 container reaches the host's local backend", async () => {
+    const harness = await readFile(path.join(CONVEX_SPECS_DIRECTORY, "..", "convex.mjs"), "utf8");
+    const executor = harness.slice(harness.indexOf('"load-test":'), harness.indexOf('"synthetic-check":'));
+    expect(executor).toContain('capture("npm", ["run", "load:test"]');
+    expect(executor).not.toContain("grafana/k6");
+    expect(executor).toContain("http://host.docker.internal:${backend.sitePort}");
+    const manifest = JSON.parse(await readFile(path.join(project, "package.json"), "utf8")) as { scripts: Record<string, string> };
+    expect(manifest.scripts["load:test"]).toContain("--add-host=host.docker.internal:host-gateway");
+    expect(manifest.scripts["load:test"]).toContain("-e BASE_URL -e REQUEST_RATE -e DURATION");
+    const script = await readFile(path.join(project, "load-tests", "smoke.js"), "utf8");
+    expect(script).toContain('__ENV.BASE_URL || "http://host.docker.internal:3211"');
+    expect(script).not.toContain('__ENV.BASE_URL || "http://127.0.0.1');
+  });
+
   it("read a convex run result, and a refusal as its error envelope", () => {
     expect(convexRunJson('{\n  "status": "queued"\n}\n', 0)).toEqual({ status: "queued" });
     expect(convexRunJson("null\n", 0)).toBeNull();

@@ -14,12 +14,23 @@
       "contains": [
         "constant-arrival-rate",
         "p(95)<500",
-        "rate<0.01"
+        "rate<0.01",
+        "http://host.docker.internal:3211"
+      ]
+    },
+    {
+      "id": "npm-script",
+      "title": "npm run load:test maps host.docker.internal to the host",
+      "kind": "file",
+      "file": "package.json",
+      "contains": [
+        "--add-host=host.docker.internal:host-gateway",
+        "load-tests/smoke.js"
       ]
     },
     {
       "id": "run",
-      "title": "k6 runs it against /health and its thresholds pass",
+      "title": "npm run load:test runs k6 against /health and its thresholds pass",
       "kind": "command",
       "command": "load-test",
       "expect": {

@@ -238,6 +238,7 @@ Work in progress on the `feat/praxis-2` branch. Express generates with its 2.0 t
 - Full-stack Convex projects now use the client: Next.js's `app/layout.*` and Vite's `src/main.*` render the app inside `ConvexClientProvider`. The frontend CI build reads the repository variables `CONVEX_URL` and `CLERK_PUBLISHABLE_KEY`, with local placeholders until they are set.
 - The generated Convex AGENTS.md lists only generators the project can run: `add resource`, `add function`, `add internal`, `add migration`, and `add job` when background-jobs or scheduled-jobs is selected.
 - The capability spec engine gains the `convex-run` and `convex-subscribe` probe kinds. New runtime targets: `convex-backend` and `convex-capabilities` (core), `convex-fullstack-next-clerk` and `convex-fullstack-vite` (extended).
+- Convex load testing: `npm run load:test` works against the local backend. k6 runs in Docker, so `load-tests/smoke.js` now defaults `BASE_URL` to `http://host.docker.internal:3211`; before, the default `http://127.0.0.1:3211` pointed at the k6 container itself and every request failed. The `load-testing` spec now runs the project's own `npm run load:test` rather than a copy of its docker command.
 - Supabase is unchanged: Clerk, the auth options and its capabilities stay pending there.
 
 ## 1.4.6

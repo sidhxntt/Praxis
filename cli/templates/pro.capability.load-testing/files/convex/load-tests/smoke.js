@@ -1,8 +1,13 @@
 /* global __ENV */
 // Load test (load-testing) for the Convex HTTP routes, run with k6:
 //
-//   npm run load:test                         against the local backend (http://127.0.0.1:3211)
+//   npm run load:test                         against the local backend
 //   BASE_URL=https://<deployment>.convex.site npm run load:test
+//
+// k6 runs in a Docker container, where 127.0.0.1 is the container itself, so
+// the default reaches the local backend's HTTP actions (port 3211) on the
+// host through host.docker.internal (`npm run load:test` maps it with
+// --add-host=host.docker.internal:host-gateway).
 //
 // It holds REQUEST_RATE requests per second on /health for DURATION and fails
 // when the 95th percentile exceeds 500 ms or more than 1% of requests fail.
@@ -11,7 +16,7 @@
 import http from "k6/http";
 import { check } from "k6";
 
-const baseUrl = (__ENV.BASE_URL || "http://127.0.0.1:3211").replace(/\/+$/, "");
+const baseUrl = (__ENV.BASE_URL || "http://host.docker.internal:3211").replace(/\/+$/, "");
 
 export const options = {
   scenarios: {

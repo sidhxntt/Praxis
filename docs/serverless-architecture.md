@@ -117,7 +117,7 @@ against a local backend:
 | feature-flags | `FEATURE_FLAGS` in the format every stack shares; `convex/_shared/flags.ts`, `convex/flags/` |
 | seed-data | `npm run seed` (`seed/internal:run`), idempotent, refused unless `SEED_DATA_ENABLED=true` |
 | sentry | `convex/_shared/sentry.ts`: Sentry envelopes over fetch from actions and HTTP actions (`captureErrors`), `monitoring/internal:sentryCheck` |
-| load-testing | `load-tests/smoke.js` for k6 (`npm run load:test`, the image `grafana/k6:1.3.0`) |
+| load-testing | `load-tests/smoke.js` for k6 (`npm run load:test`, the image `grafana/k6:1.3.0` in Docker); `BASE_URL` defaults to `http://host.docker.internal:3211`, the local backend on the host; the spec runs this script |
 | synthetic-monitoring | `scripts/synthetic-check.mjs` and a scheduled workflow against `CONVEX_SITE_URL` |
 
 The rest are refused with a reason (`praxiflow options`,

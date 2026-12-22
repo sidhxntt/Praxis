@@ -112,7 +112,9 @@ string `json` is sent as the raw body), `file`, `service-log` with service
 `receiver` (an HTTP server the runner starts, `{service.receiver.url}`, which
 records every request and answers `{ "id": ... }`: the email provider and the
 Sentry DSN point at it) and `command` (`seed`, `load-test`, `synthetic-check`,
-`synthetic-check-down`).
+`synthetic-check-down`). Each command runs the project's own script: `load-test`
+is `npm run load:test` with only `BASE_URL` (the backend through
+`host.docker.internal`), `REQUEST_RATE` and `DURATION` set.
 
 ```bash
 node scripts/runtime/capabilities/platforms/convex.mjs <installed Convex project> [capability ...]
