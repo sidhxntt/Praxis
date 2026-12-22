@@ -14,14 +14,14 @@ There is no thin variant: every stack has the same layers, health probes, error 
 
 | | Express | Django | Gin |
 | --- | --- | --- | --- |
-| Shapes | backend, full-stack with any of the five frontends | backend | backend |
+| Shapes | backend, full-stack with any of the five frontends | the same, in `backend/` beside `frontend/` | the same, in `backend/` beside `frontend/` |
 | Authentication | none, JWT, Clerk, Supabase Auth; + social sign-in, + fine-grained permissions | none, JWT; + social, + fine-grained | none, JWT; + social, + fine-grained |
 | Capabilities | all 29 | all 29 | all 29 |
 | Infrastructure | Compose; + Kubernetes; + Terraform on AWS, Azure or GCP | the same | the same |
 | Deploy targets | Docker, Railway, Render | Docker, Render; Railway beside a frontend | Docker, Render; Railway beside a frontend |
 | Package manager | npm, pnpm, Yarn 1 or Bun | PDM (`pdm.lock`) | Go modules (`go.sum`) |
 
-Clerk and Supabase Auth on Django and Gin are not available yet in this build, and Railway for a Django or Gin backend on its own is refused (Railway's project file needs Node parts; choose Render or Docker, or a full-stack project). The CLI refuses each with exit code 2, the `--json` error code `not_available` and the reason; `praxiflow options` lists them under `constraints.notAvailableYet`.
+Clerk and Supabase Auth on Django and Gin are not available yet in this build: the CLI stops before writing anything, with exit code 2, the `--json` error code `not_available` and the reason, and `praxiflow options` lists them under `constraints.notAvailableYet`. Railway for a Django or Gin backend on its own is refused by a compatibility rule (exit code 2, `--json` code `usage`): Praxis writes the Railway project as code that the `railway` npm package runs, and such a project has no Node parts; choose Render or Docker, or a full-stack project.
 
 ## Resolution model
 

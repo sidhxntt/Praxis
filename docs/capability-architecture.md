@@ -41,7 +41,7 @@ The schema recomputes the closure and rejects stale or forged `resolved` lists. 
 | | `elk` | ✓ | ✓ | ✓ | — platform-managed | — platform-managed |
 | | `synthetic-monitoring` | ✓ blackbox exporter | ✓ | ✓ | ✓ a scheduled check | ✓ a scheduled check |
 | | `load-testing` | ✓ k6 | ✓ | ✓ | ✓ k6 | ✓ k6 |
-| | `compliance-audit` | ✓ `audit_events` | ✓ | ✓ | — refused for now | ✓ an append-only audit table |
+| | `compliance-audit` | ✓ `audit_events` | ✓ | ✓ | — platform-managed | ✓ an append-only audit table |
 | Deployment and reliability | `nginx` | ✓ | ✓ | ✓ | — platform-managed | — platform-managed |
 | | `kubernetes` (`--infrastructure kubernetes`) | ✓ | ✓ | ✓ | — | — |
 | | `terraform` (`--infrastructure terraform --cloud`) | ✓ AWS, Azure, GCP | ✓ | ✓ | — | — |

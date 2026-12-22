@@ -98,7 +98,7 @@ On top, `praxiflow doctor --architecture` (and so `verify` and CI) checks, witho
 | For | Tools |
 | --- | --- |
 | New projects | `list_options`, `validate_config`, `propose_config`, `dry_run`, `create_project` |
-| A generated project | `status`, `verify`, `doctor`, `doctor_fix`, `diff`, `sync`, `explain`, `add_module` |
+| A generated project | `status`, `verify`, `doctor`, `doctor_fix`, `diff`, `upgrade`, `sync`, `explain`, `add_module` |
 | Feature code | `add_resource`, `add_endpoint`, `add_function`, `add_internal`, `add_rpc`, `add_job`, `add_migration` |
 
 The Claude Code plugin in [`plugin/`](../plugin/README.md) wires the server and adds the `praxiflow` skill: propose a configuration, create the project, then for each feature use the generators, edit, run `verify`, and never hand-roll structure a generator covers.
@@ -107,7 +107,7 @@ The Claude Code plugin in [`plugin/`](../plugin/README.md) wires the server and 
 
 - **Presets:** a configuration file may `extend` a team file, so a team pins stack, capabilities and conventions once: `{ "extends": "../team.praxis.json", "name": "orders" }`.
 - **Decision records** carry why the architecture is what it is, from generation onward.
-- **Upgrades:** `praxiflow diff` shows how today's templates differ from what Praxis wrote, `doctor --fix` applies the fixes that are safe (fingerprint-exact files), and a 1.x project moves to 2.0 by regenerating into a new folder ([Migration from 1.x](migration-from-1x.md)).
+- **Upgrades:** `praxiflow upgrade` moves a project onto a newer Praxis's foundation: files still as Praxis wrote them take the new version, new template files are added, everything the project changed is listed for a person, and a decision record says what was applied ([CLI commands](cli-commands.md#praxiflow-upgrade)). `praxiflow diff` shows how today's templates differ from what Praxis wrote, and `doctor --fix` applies the known fixes to fingerprint-exact files. A 1.x server layout is not restructured in place: `upgrade` lists where each file goes and `upgrade --out <dir>` generates the 2.0 project beside it ([Migration from 1.x](migration-from-1x.md)).
 
 ## Authoritative sources
 

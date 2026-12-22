@@ -2,7 +2,7 @@
 
 `praxiflow` is the control surface for people and coding agents: it creates projects, and inside a generated project it checks, explains and maintains the architecture. This page lists every command (spec 11.1 of the 2.0 design), the exit codes scripts branch on, and the commands that keep a project's agent files current: `verify`, `sync`, `explain`, `status` and `completion`.
 
-Every command takes `--help`. Every command that changes a project takes `--dry-run`, and every command with a result takes `--json`, which prints exactly one JSON document, a failure included.
+Every command takes `--help`. Every command that changes a project takes `--dry-run` (for `doctor --fix`, plain `doctor` lists what it would change), and every command with a result takes `--json`, which prints exactly one JSON document, a failure included.
 
 ## Commands
 
@@ -50,7 +50,7 @@ Scripts and agents branch on these; they are part of the public contract (`cli/s
 
 Before 2.0, a `praxiflow add` conflict and a failed install after `add` exited 1, and a project command outside a project exited 1. They are now 4, 5 and 2.
 
-With `--json`, a failure is printed as `{ "ok": false, "error": { "code", "message" } }` on stdout, a usage mistake included. `sync`, `explain` and `status` use the codes `project_not_found`, `no_architecture_record`, `invalid_architecture_record` and `usage`; `add`, `doctor`, `diff` and `upgrade` use `project_not_found`, `usage`, `project_newer`, `add_conflict` (with `module` and `problems`), `install_failed` (with `result`) and `destination_exists`. The MCP tools return the same documents.
+With `--json`, a failure is printed as `{ "ok": false, "error": { "code", "message" } }` on stdout, a usage mistake included. Creating a project uses `usage`, `invalid_value` (with `flag`, `validValues` and a `suggestion`), `invalid_config`, `not_available` (a combination this build cannot compose yet, listed by `praxiflow options` under `constraints.notAvailableYet`), `destination_exists`, `missing_tools` and `setup_failed`; an error it cannot classify is `error`. `sync`, `explain` and `status` use the codes `project_not_found`, `no_architecture_record`, `invalid_architecture_record` and `usage`; `add`, `doctor`, `diff` and `upgrade` use `project_not_found`, `usage`, `project_newer`, `add_conflict` (with `module` and `problems`), `install_failed` (with `result`) and `destination_exists`. The MCP tools return the same documents.
 
 ## praxiflow verify
 
@@ -137,8 +137,8 @@ api  . · Praxis 2.0.0
 Architecture
   Backend       TypeScript + Express (server)
   Layers        root, config, platform, http, modules, jobs, db, tests
-  Features      orders
-  Capabilities  jwt-auth
+  Features      none yet
+  Capabilities  none
 
 Health
   ✓ doctor: no drift
@@ -146,8 +146,13 @@ Health
   ✓ version: up to date (2.0.0)
 
 Can be added
-  Modules       cache.redis, deployment.railway, deployment.render,
-                deployment.docker
+  Modules       auth.jwt, auth.clerk, auth.supabase, auth.social,
+                infra.kubernetes, infra.terraform.aws, infra.terraform.azure,
+                infra.terraform.gcp and 3 more
+  Capabilities  capability.redis-cache, capability.background-jobs,
+                capability.scheduled-jobs, capability.email-tasks,
+                capability.object-storage, capability.search,
+                capability.realtime, capability.kafka and 16 more
   Feature code  praxiflow add resource <name>
                 praxiflow add endpoint <module> <METHOD> <path>
                 praxiflow add migration <name>

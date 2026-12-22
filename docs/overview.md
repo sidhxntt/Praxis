@@ -24,10 +24,10 @@ praxiflow
 │    ├─ server
 │    │    ├─ Language + framework     TypeScript + Express │ Python + Django │ Go + Gin
 │    │    ├─ Database                 PostgreSQL (the only server database)
-│    │    ├─ Authentication           none │ JWT (built-in) │ Clerk │ Supabase Auth (+ social, + fine-grained)
+│    │    ├─ Authentication           none │ JWT (built-in) │ Clerk │ Supabase Auth (Express) (+ social, + fine-grained)
 │    │    ├─ Capabilities             grouped, the recommended set pre-ticked
 │    │    ├─ Infrastructure           Compose (always) │ + Kubernetes │ + Terraform → AWS │ Azure │ GCP
-│    │    └─ Deploy targets           Docker │ Railway │ Render
+│    │    └─ Deploy targets           Docker │ Railway │ Render (Railway beside a frontend for Django and Gin)
 │    └─ serverless
 │         ├─ Platform                 Convex │ Supabase
 │         ├─ Authentication           platform auth │ Clerk
@@ -35,7 +35,7 @@ praxiflow
 │         └─ Environments             dev + prod (+ preview)
 ├─ (frontend or full-stack) Frontend  Next.js │ Vite React │ Vue │ Astro │ Angular
 │    ├─ Design                        starter │ one of 18 heroes (Next.js and Vite)
-│    └─ Deploy targets                Vercel │ Netlify │ Docker
+│    └─ Deploy targets                Vercel │ Netlify │ Docker (not beside a serverless backend)
 ├─ Package manager (Node parts)       npm │ pnpm │ Yarn 1 │ Bun
 ├─ Plan: folder tree, modules, why each was added, commands that will run
 └─ Confirm → compose → install → git → next steps
@@ -48,7 +48,7 @@ Production readiness is not a question. Pressing Enter through every question gi
 | Shape | Backend | Layout |
 | --- | --- | --- |
 | `backend` | Express, Django, Gin, Convex or Supabase | the backend at the repository root |
-| `fullstack` | Express, Convex or Supabase in this build (Django and Gin full-stack: not available yet) | `frontend/` and `backend/` for Express; `frontend/` beside `convex/` or `supabase/` for serverless |
+| `fullstack` | Express, Django, Gin, Convex or Supabase, with any of the five frontends | `frontend/` and `backend/` for a server stack; `frontend/` beside `convex/` or `supabase/` for serverless |
 | `frontend` | none | the frontend at the repository root |
 
 Every generated project carries:

@@ -5,7 +5,7 @@ Praxis 2.0 is a major release. It merges the two 1.x products, **Praxis Flow** (
 The short version:
 
 - **Configurations and flags keep working.** Versions 1, 2 and 3 of `praxis.config.json` are read and normalised to version 4; the 1.x flags are accepted with a one-line deprecation notice.
-- **Generated projects are not restructured in place.** The layout of every server backend changed. `doctor`, `diff` and `add` still work on a 1.x project; to move to the 2.0 layout, generate a 2.0 project from the same configuration into a new folder and move your code across.
+- **Generated projects are not restructured in place.** The layout of every server backend changed. `doctor`, `diff` and `add` still work on a 1.x project. To move to the 2.0 layout, `praxiflow upgrade` lists each of your files with where it goes, `praxiflow upgrade --out <dir>` generates a 2.0 project from the same configuration into a new folder, and you move your code across.
 
 ## What normalises automatically
 
@@ -85,23 +85,24 @@ Each deprecated flag prints one line naming its replacement. New in 2.0: `--arch
 ## Moving a 1.x project
 
 1. **Keep using it as it is.** `praxiflow doctor` works through the 1.x module aliases and still applies the known fixes for the modules the project was written with (`doctor --fix`). On an Express project with the 1.x layout (`src/lib/`) it warns once (`express-layout-1x`), on a 1.x Gin project (`internal/httpserver`) `gin-layout-1x`; `doctor --fix` then applies known fixes only and adds no 2.0 files.
-2. **Generate the 2.0 version beside it.** From inside the 1.x project:
+2. **See what moves.** Inside the 1.x project, `praxiflow upgrade` (or `upgrade --json`) recognises the 1.x server layout (Express `src/lib/`, Gin `internal/httpserver/`, Django helpers at the top of `core/`), explains what changed and lists your files under `moves`, each with where it belongs in the 2.0 layout (`src/lib/env.ts` to `src/config/index.ts`, `src/routes/orders.ts` to `src/modules/orders/routes.ts`, `internal/httpserver/` to `internal/http/`, a Django app to `modules/<app>/`, ...). Files still exactly as Praxis 1.x wrote them (by their fingerprints) are left out, because the 2.0 project brings its own version; without valid fingerprints every file that differs from the 2.0 foundation is listed, with origin `unknown`. It changes nothing and exits 0.
+3. **Generate the 2.0 version beside it.**
 
    ```bash
+   praxiflow upgrade --dry-run --out ../my-app-2   # the plan; writes nothing
    praxiflow upgrade --out ../my-app-2
-   # or, equivalently, regenerate from the same configuration:
-   praxiflow --config praxis.config.json --out ../my-app-2
    ```
 
-   Praxis normalises the configuration (printing each notice above), writes a complete 2.0 project into the new folder and leaves the 1.x project untouched. `--dry-run` prints the plan first.
-3. **Move your code into the 2.0 layout.** For each feature, run `praxiflow add resource <name> --fields …` in the new project to get the module, model, migration, OpenAPI entries and tests in the right places, then move your business rules into the generated `service` and your queries into the `repository`. `praxiflow explain <path>` tells you where a file belongs; `praxiflow verify` tells you what still breaks a rule.
-4. **Carry over your data.** Rename the environment variables listed above, and write the migrations that bring your 1.x schema to the 2.0 one with `praxiflow add migration <name>`. A MongoDB project needs a data migration to PostgreSQL, or a move to Convex.
-5. **Commit the new record.** The 2.0 project's `praxis.config.json` (version 4), `praxis.architecture.json` and fingerprints replace the 1.x ones, and its CI runs `doctor` and `verify --fast` with the exact Praxis version that wrote it.
+   Praxis normalises the configuration as in the table above, writes a complete 2.0 project into the new folder, without installing dependencies or running `git init`, and leaves the 1.x project untouched. A folder that already exists stops it with exit code 4, and `upgrade --out` on a project that already has the 2.0 layout exits 2 (it upgrades in place instead). The report's next steps say what to run in the new folder. `praxiflow --config praxis.config.json --out ../my-app-2` regenerates from the same configuration too, and installs and runs `git init`, but does not list the moves.
+4. **Move your code into the 2.0 layout.** For each feature, run `praxiflow add resource <name> --fields …` in the new project to get the module, model, migration, OpenAPI entries and tests in the right places, then move your business rules into the generated `service` and your queries into the `repository`. `praxiflow explain <path>` tells you where a file belongs; `praxiflow verify` tells you what still breaks a rule.
+5. **Carry over your data.** Rename the environment variables listed above, and write the migrations that bring your 1.x schema to the 2.0 one with `praxiflow add migration <name>`. A MongoDB project needs a data migration to PostgreSQL, or a move to Convex.
+6. **Commit the new record.** The 2.0 project's `praxis.config.json` (version 4), `praxis.architecture.json` and fingerprints replace the 1.x ones, and its CI runs `doctor` and `verify --fast` with the exact Praxis version that wrote it.
 
 ## Authoritative sources
 
 - Normalisation: [`cli/src/config/normalize.ts`](../cli/src/config/normalize.ts) (the table above, with the notices)
 - Deprecated flags and values: [`cli/src/cli/catalog.ts`](../cli/src/cli/catalog.ts), [`cli/src/cli/command.ts`](../cli/src/cli/command.ts)
 - 1.x module aliases: [`cli/src/lifecycle/modules.ts`](../cli/src/lifecycle/modules.ts)
+- The 1.x layout check and where each file goes: [`cli/src/lifecycle/upgrade.ts`](../cli/src/lifecycle/upgrade.ts), [`cli/src/lifecycle/doctor.ts`](../cli/src/lifecycle/doctor.ts) (`legacyServerLayout`)
 - Known defects per version: [`cli/module-changelog.json`](../cli/module-changelog.json)
 - Every change, release by release: [`cli/CHANGELOG.md`](../cli/CHANGELOG.md)

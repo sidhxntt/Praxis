@@ -125,7 +125,7 @@ New features go in `src/modules/<feature>/` (routes → service → repository, 
 
 ## 1.x projects
 
-`doctor` reads 1.x Express records through the aliases and still checks the known defects of the modules the project was written with (F1 for `database.postgres`). When the backend has the 1.x layout (`src/lib/`), it says so once (`express-layout-1x`) and `doctor --fix` applies the known fixes only: it adds no `server.express` files to that layout. To move to 2.0, generate a new project from the same `praxis.config.json` into another folder and move the code across.
+`doctor` reads 1.x Express records through the aliases and still checks the known defects of the modules the project was written with (F1 for `database.postgres`). When the backend has the 1.x layout (`src/lib/`), it says so once (`express-layout-1x`) and `doctor --fix` applies the known fixes only: it adds no `server.express` files to that layout. To move to 2.0, run `praxiflow upgrade`, which lists each file of the project with where it goes in the 2.0 layout (`src/lib/env.ts` to `src/config/index.ts`, `src/routes/<name>.ts` to `src/modules/<name>/routes.ts`, ...), then `praxiflow upgrade --out <dir>` to generate the 2.0 project from the same configuration into a new folder, and move the code across ([Migration from 1.x](migration-from-1x.md)).
 
 ## Authoritative sources and tests
 
