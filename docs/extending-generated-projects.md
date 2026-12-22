@@ -19,16 +19,16 @@ The bullets in the stack sections below are copied verbatim into each generated 
 
 ## Adding a module and checking for drift
 
-Add a database, auth provider, cache, deployment target or Pro capability with `praxiflow add <module>` instead of wiring it by hand: it applies the module's manifest at the `@praxis:` anchors, with the same validation as create, and updates `praxis.config.json`. Keep the anchors; `add` needs each exactly once. `praxiflow doctor` reports missing module files, removed anchors and config-versus-code drift, and `praxiflow diff` shows what changed relative to the foundation. Both use `praxis.fingerprints.json`, the SHA-256 of every file as Praxis wrote it, to tell your edits from template changes in later Praxis versions; commit it and do not edit it. Details are under [After day one](#after-day-one-add-doctor-diff-and-client).
+Add an auth provider, a capability, infrastructure or a deployment target with `praxiflow add <module>` instead of wiring it by hand: it applies the module's manifest at the `@praxis:` anchors, with the same validation as create, and updates `praxis.config.json`. Keep the anchors; `add` needs each exactly once. `praxiflow doctor` reports missing module files, removed anchors and config-versus-code drift, and `praxiflow diff` shows what changed relative to the foundation. Both use `praxis.fingerprints.json`, the SHA-256 of every file as Praxis wrote it, to tell your edits from template changes in later Praxis versions; commit it and do not edit it. Details are under [After day one](#after-day-one-add-doctor-diff-and-client).
 
-## Standard frontend
+## Frontend
 
 - Follow the framework's own conventions for routes, pages and components.
 - Use the design tokens in the theme file and the rules in DESIGN.md instead of one-off colours, fonts or spacing.
 - Keep one UI component tree; in Next.js and Vite projects, add shadcn/ui components with the shadcn CLI so they land in it through the @/ alias.
 - Never put a secret in a frontend environment variable: every variable with a public prefix is sent to the browser.
 
-## Standard Express
+## Express
 
 - Keep routes thin; put reusable policy in services.
 - Isolate each external integration behind a small module.
@@ -78,7 +78,7 @@ A generated `AGENTS.md` includes each infrastructure bullet only when that layer
 | `ARCHITECTURE.md` | Directory map; request flow and startup/shutdown order quoted from the generated entry points; configuration and environment files with their keys; Compose, Kubernetes and Terraform presence; each composed module and the files, packages, environment keys and patches it contributed; links to the Praxis architecture pages for those modules |
 | `README.md` | A section linking the two files above and the `npx praxiflow@<version> --config praxis.config.json --out <dir>` command that regenerates the project |
 
-Every path these files name exists in the project and every command they print is defined in it; `cli/tests/agentDocs/agentDocs.test.ts` checks both for representative Flow and Pro configurations, and that every module listed under "Modules you can add" is one `add` accepts and every one it accepts is listed. After `praxiflow add`, `AGENTS.md` is regenerated with the rest of the foundation, so the stack and the list of addable modules follow the change.
+Every path these files name exists in the project and every command they print is defined in it; `cli/tests/agentDocs/agentDocs.test.ts` checks both for representative configurations of every shape and backend, and that every module listed under "Modules you can add" is one `add` accepts and every one it accepts is listed. After `praxiflow add`, `AGENTS.md` is regenerated with the rest of the foundation, so the stack and the list of addable modules follow the change.
 
 ### Files a framework rewrites
 
@@ -128,11 +128,11 @@ Because `add`, `doctor`, `diff`, `client`, `sync`, `explain`, `status` and `veri
 ### praxiflow add
 
 ```bash
-praxiflow add cache.redis            # a Flow module
+praxiflow add cache.redis            # redis-cache on Express (its 1.x ID)
 praxiflow add redis                  # the same, by its short name
-praxiflow add auth.self-hosted
+praxiflow add auth.jwt               # the built-in JWT accounts (1.x: auth.self-hosted)
 praxiflow add deployment.docker
-praxiflow add sentry                 # a capability (capability.sentry on Express, pro.capability.sentry on Pro)
+praxiflow add sentry                 # a capability, by its bare ID (capability.sentry; pro.capability.sentry also works)
 praxiflow add capability.background-jobs      # Express: the worker, Redis, Compose and Kubernetes services
 praxiflow add auth.social                     # Express: social sign-in beside the API's own accounts
 praxiflow add infra.kubernetes                # Express: Kubernetes manifests
@@ -140,29 +140,29 @@ praxiflow add disaster-recovery --cloud aws   # implies Terraform, which needs a
 praxiflow add cache.redis --dry-run --json
 ```
 
-`add` builds the configuration the project would have had with the module and validates it exactly as create does: known values, compatibility rules (self-hosted auth needs a database, Vercel and Netlify need a frontend, Terraform needs a cloud), Pro capability implications, and the per-target name rules. It only adds. A slot that already holds another module (`cache.memcached` when asking for `cache.redis`) or a different project type is refused, because that means removing code. A module that is already present, directly or implied by another capability, is reported and nothing changes.
+`add` builds the configuration the project would have had with the module and validates it exactly as create does: known values, compatibility rules (Vercel and Netlify need a frontend, Terraform needs a cloud, a platform refuses what it manages), capability implications, and the per-target name rules. It only adds. A slot that already holds another module (Clerk when asking for Supabase Auth) or a different shape or stack is refused, because that means removing code. A module that is already present, directly or implied by another capability, is reported and nothing changes.
 
 Both configurations are then composed into temporary folders, and every file that differs between the two foundations is brought forward:
 
-- A file the project still has exactly as the old foundation wrote it takes the new foundation's content. An untouched project therefore ends up byte for byte what create writes today, apart from its decision records (below); the contract test `cli/tests/lifecycle/addMatrix.test.ts` checks this for every Flow module on four bases and for a sample of Pro capabilities on both stacks (all 29 with `PRAXIS_FULL_ADD_MATRIX=1`).
+- A file the project still has exactly as the old foundation wrote it takes the new foundation's content. An untouched project therefore ends up byte for byte what create writes today, apart from its decision records (below); the contract test `cli/tests/lifecycle/addMatrix.test.ts` checks this for every frontend and Express module on four bases and for a sample of capabilities on Django and Gin (all 29 with `PRAXIS_FULL_ADD_MATRIX=1`).
 - A file edited since generation receives only the new module's contributions, with the composer's rules: overlay files never overwrite a different file, each patch needs its anchor exactly once (a removed or duplicated `@praxis:` anchor stops the run; an anchor line a formatter re-indented, as `go mod tidy` does in `go.mod`, still matches), a dependency or script with a different value is a conflict, and `.env.example` entries are merged. A patch to a rewritten README whose target text is gone is documentation, not wiring: it is skipped with a note.
 - A file edited since generation that the change would have to take something out of (for example `Dockerfile.backend` when a database replaces the database-less variant) is a conflict. Undo the edits to that file or wire the module by hand.
 
 Nothing is written until every file has been computed. The results are staged in `.<name>.praxis-add-*` beside the project and swapped in file by file; the originals are kept until every rename has succeeded, and any failure restores them. `praxis.config.json` is updated in the same swap: only the fields the module changes are rewritten, `praxisVersion` keeps the version that wrote the foundation, and fields this version does not know are kept. Afterwards `add` runs the project's install command (skip it with `--no-install`) and lists new environment variables to copy into `.env`.
 
-Modules: `database.*`, `auth.*`, `cache.*`, `deployment.*` and, for Next.js and Vite starters, `ui.<hero>` on Flow; on an Express backend also every capability (`capability.<name>`, `pro.capability.<name>` or the bare name), `auth.social`, `auth.fine-grained` (with JWT auth), `infra.kubernetes` and `infra.terraform.<cloud>`; every capability (`pro.capability.<name>` or the bare name), `pro.kubernetes` and `pro.terraform.<cloud>` on Pro. On Express the change goes into the version 4 record as at create time, so implied capabilities, the Compose and Kubernetes services, the architecture record and the agent files follow; `cli/tests/lifecycle/expressAdd.test.ts` covers it.
+Modules: `auth.*`, `deployment.*` and, for Next.js and Vite starters, `ui.<hero>`; on an Express backend also every capability (`capability.<name>`, `pro.capability.<name>` or the bare name), `auth.social`, `auth.fine-grained` (with JWT auth), `infra.kubernetes` and `infra.terraform.<cloud>`; on Django and Gin every capability, `infra.kubernetes` and `infra.terraform.<cloud>` (the 1.x `pro.kubernetes` and `pro.terraform.<cloud>` still work). On Express the change goes into the version 4 record as at create time, so implied capabilities, the Compose and Kubernetes services, the architecture record and the agent files follow; `cli/tests/lifecycle/expressAdd.test.ts` covers it.
 
 **Decision records (spec 10.6).** `docs/decisions/0001-architecture.md` records the architecture as it was generated and is never rewritten. When `add` changes `praxis.architecture.json` (a capability, an auth option, infrastructure; not a deployment target or a landing page template), it appends the next record, `docs/decisions/NNNN-add-<module>.md`: what was added, the capabilities gained and now present, the modules and the new environment variables, with the reasons left for you to write. It is fingerprinted like the other files Praxis writes; `doctor`, `diff` and `add` compose a project's decision records as the project has them.
 
 ### Feature generators: add resource, endpoint, job and migration
 
-On an Express project written with `praxis.architecture.json`, `praxiflow add` also writes feature code in the project's layout (spec 10.2). Every path comes from the record (`moduleRules.root`, `contracts`, `anchors`, the layer folders).
+On every backend Praxis 2.0 writes, `praxiflow add` also writes feature code in the project's layout. Every path comes from the record (`moduleRules.root`, `contracts`, `anchors`, the layer folders). This section details Express; Django and Gin take the same commands and flags in their own layout ([Django](django-architecture.md), [Gin](gin-architecture.md)), and Convex and Supabase have their own generators ([Serverless architecture](serverless-architecture.md#generators)). [Agent foundation](agent-foundation.md#feature-generators) compares them.
 
 | Command | Writes |
 | --- | --- |
 | `add resource <name> [--fields "title:string,price:int,ownerId:ref(users)"]` | `src/modules/<name>/` (`index.ts`, `routes.ts`, `service.ts`, `repository.ts`, `schemas.ts`, `errors.ts`, `<name>.test.ts`), `test/integration/<name>.test.ts`, the Prisma model (and the back-relation on a referenced model), `prisma/migrations/<timestamp>_create_<name>/migration.sql` from `prisma migrate diff`, the OpenAPI paths and schemas at the `openapi-paths` and `openapi-schemas` anchors, the router registration at `imports` and `routes` in `src/http/router.ts`, and the feature in the record, `AGENTS.md` and the other agent files. Routes: list with cursor pagination, create, get, PATCH and DELETE under `/api/v1/<name>`, with the error envelope. It runs `prisma generate` afterwards. |
 | `add endpoint <module> <METHOD> <path>` | A handler in the module's `routes.ts` (above the resource routes, so `/orders/stats` is not taken for an id), a service function, request and response schemas, the OpenAPI operation (under an existing path item when the path exists) and `<operation>.test.ts`. |
-| `add job <module> <name> [--schedule "0 3 * * *"]` | The task in the module's `jobs.ts`, its export from `index.ts`, the worker registration at `@praxis:jobs` in `src/jobs/worker.ts`, the scheduler entry at `@praxis:schedules` in `src/jobs/scheduler.ts` with `--schedule`, and a test. It needs the background-jobs capability (scheduled-jobs with `--schedule`) and refuses with the capability's name without it, which is every Express project until phase 2. |
+| `add job <module> <name> [--schedule "0 3 * * *"]` | The task in the module's `jobs.ts`, its export from `index.ts`, the worker registration at `@praxis:jobs` in `src/jobs/worker.ts`, the scheduler entry at `@praxis:schedules` in `src/jobs/scheduler.ts` with `--schedule`, and a test. It needs the background-jobs capability (scheduled-jobs with `--schedule`) and refuses with the capability's name without it (add the capability first with `praxiflow add background-jobs`). |
 | `add migration <name>` | An empty `prisma/migrations/<timestamp>_<name>/migration.sql` with a header. |
 
 Field types: `string` (1 to 255 characters, trimmed), `text`, `int` (32-bit), `float`, `boolean`, `datetime` (ISO 8601 with an offset, stored as `timestamptz`), `uuid` and `ref(<resource>)` (the field ends in `Id`; the relation is named after the rest). A `?` after the type makes the field optional and nullable. A reference to a missing row is a 422 `reference_not_found`; deleting a row other rows reference is a 409 `<name>_in_use`.
@@ -237,7 +237,7 @@ For a project without fingerprints, the new fingerprints are exact when the runn
 
 The module changelog, [`cli/module-changelog.json`](../cli/module-changelog.json), is keyed by module. An entry applies when the project uses the module, its `praxisVersion` is missing or at most `affectedThrough`, and every `detect` pattern matches the named file; a project in the version range whose file no longer matches (fixed by hand) is not flagged. It records F1 (the Prisma config that breaks `prisma generate`, `database.postgres` and `database.mongo`) and F2 (`CONN_MAX_AGE` with psycopg pooling, `pro.django`) for projects written by Praxis 1.4.4 and earlier, and `gitleaks-node20` (`pro.django`, `pro.gin`: the CI pins gitleaks-action v2.3.9, a Node 20 action GitHub removed from its runners on 16 September 2026; the repair replaces the pin with v3.0.0) for projects written by 1.4.6 and earlier. A project "uses" a module when today's composition has it, when its 2.0 module IDs name it, or when the version that wrote it did (the record's `modules`, or a 1.x record's `backend` choices), so a 1.x Express project's F1 is still found although 2.0 composes `server.express`. Each entry's `repair` lists the steps `doctor --fix` takes: `delete` a file, `patch` it (`find` exactly once, `replace`), or `json-set` a `key` to a `value`; `sha256` lists the file as the affected versions wrote it. When a template fix leaves already-generated projects broken, add an entry there with its repair, and take the hashes from the published releases' own output.
 
-Every generated `.github/workflows/ci.yml` (Flow and Pro) ends with a `Praxis doctor` step. It runs `npx --yes praxiflow@<the version that wrote the project> doctor`: Express's CI has the version written in (the composer fills `{{praxisVersion}}`), the others read `praxisVersion` from `praxis.config.json`, so CI checks with the exact version that wrote the project, including after `add`. Until that version is on the npm registry (`npm view praxiflow@<version> version` finds nothing, as for 1.4.5 before it is published), the step prints a GitHub `::notice` and passes instead of failing. The project's `AGENTS.md` says the same. Versions before 1.4.5 have no `doctor` command and never wrote this step.
+Every generated `.github/workflows/ci.yml` ends with a `Praxis doctor` step. It runs `npx --yes praxiflow@<the version that wrote the project> doctor`: Express's CI has the version written in (the composer fills `{{praxisVersion}}`), the others read `praxisVersion` from `praxis.config.json`, so CI checks with the exact version that wrote the project, including after `add`. Until that version is on the npm registry (`npm view praxiflow@<version> version` finds nothing, as for 1.4.5 before it is published), the step prints a GitHub `::notice` and passes instead of failing. The project's `AGENTS.md` says the same. Versions before 1.4.5 have no `doctor` command and never wrote this step.
 
 ### praxiflow diff
 
@@ -261,13 +261,13 @@ praxiflow client openapi/openapi.yaml --out ../web/src/api
 
 `client` writes `index.ts` with a type per `components.schemas` entry, an argument type per operation, and `createClient({ baseUrl, headers?, fetch? })` whose methods return typed promises and throw `ApiError` (with `status` and the parsed `body`) outside 2xx. It prints the `createClient` call with the description's first server URL. It reads only the local file: remote `$ref`s are refused, so it never touches the network. YAML anchors, aliases and tags are refused too; convert such a file to JSON. It will not overwrite an `index.ts` it did not generate unless `--force` is given.
 
-This is how a Flow frontend and a Praxis backend share a contract. The Flow Express backend and both Pro stacks ship `openapi/openapi.yaml` describing every route the API serves, and the generated READMEs and `AGENTS.md` give the command. For a separate backend project, run it from the folder that holds both projects:
+This is how a Praxis frontend and a Praxis server backend share a contract. Express, Django and Gin all ship `openapi/openapi.yaml` describing every route the API serves, and the generated READMEs and `AGENTS.md` give the command. For a separate backend project, run it from the folder that holds both projects:
 
 ```bash
 npx praxiflow client <backend>/openapi/openapi.yaml --out frontend/src/api
 ```
 
-In a Flow full-stack workspace, run it from the workspace root; the client goes beside the frontend's own API helper (`frontend/lib/api-client` for Next.js):
+In a full-stack workspace, run it from the workspace root (or `npm run api:client`); the client goes beside the frontend's own API helper (`frontend/lib/api-client` for Next.js):
 
 ```bash
 npx praxiflow client backend/openapi/openapi.yaml --out frontend/src/api

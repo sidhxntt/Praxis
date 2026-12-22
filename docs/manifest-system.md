@@ -23,27 +23,29 @@ A contribution may constrain any of:
 
 | Selector | Values |
 | --- | --- |
-| `language` | `typescript`, `javascript` |
+| `language` | `typescript`, `javascript` (the language of the side the entry writes to; Express is always TypeScript; never matches Django or Gin) |
 | `framework` | `next`, `vite`, `vue`, `astro`, `angular` |
-| `projectType` | `frontend`, `backend`, `fullstack`, `pro-backend` |
-| `cache` | `redis`, `memcached`, `none` |
-| `database` | `postgres`, `mongo`, `none` (Flow backends; never matches Pro) |
-| `packageManager` | `npm`, `pnpm`, `yarn`, `bun` (Flow; never matches Pro) |
-| `proStack` | `python-django`, `go-gin` |
-| `capability` | One canonical Pro capability |
+| `architecture` | `server`, `serverless` |
+| `stack` | `express`, `django`, `gin` |
+| `platform` | `convex`, `supabase` |
+| `capability` | One canonical capability the backend resolves |
 | `cloud` | `aws`, `azure`, `gcp` |
+| `packageManager` | `npm`, `pnpm`, `yarn`, `bun` (never matches a Django or Gin backend on its own) |
+| `projectType` | `frontend`, `backend`, `fullstack`, `pro-backend`: the 1.x project type, still read by templates that serve 1.x-shaped selections (`pro-backend` is Django or Gin on its own) |
+| `cache`, `database` | 1.x Express selectors: `cache` is `redis` when Express resolves redis-cache; `database` is always `postgres` in 2.0 |
+| `proStack` | `python-django`, `go-gin`: deprecated alias of `stack` |
 
-Selectors use AND semantics: every specified field must match. An omitted selector is unconstrained. A `capability` selector matches resolved Pro capabilities, not only the user's requested list. `cache` and `database` compare against the backend selection, so neither matches a frontend-only project, even with the value `none`; `deployment.docker` relies on this to write `Dockerfile.backend` only when the project has a backend.
+Selectors use AND semantics: every specified field must match. An omitted selector is unconstrained. A `capability` selector matches resolved capabilities, not only the user's requested list. `stack`, `platform`, `cache` and `database` compare against the backend selection, so none of them matches a frontend-only project.
 
 ## Output scopes
 
-| Scope | Frontend project | Backend project | Fullstack project | Pro backend |
+| Scope | Frontend project | Backend project | Server full-stack project | Serverless full-stack project |
 | --- | --- | --- | --- | --- |
 | `root` | output root | output root | output root | output root |
-| `frontend` | output root | unselected | `frontend/` | unselected |
-| `backend` | unselected | output root | `backend/` | output root |
+| `frontend` | output root | unselected | `frontend/` | `frontend/` |
+| `backend` | unselected | output root | `backend/` | output root (the platform folder sits at the root) |
 
-Scope keeps the same module portable between standalone and fullstack layouts. An unselected scope behaves like a selector that does not match: overlays, patches, package and environment contributions with that scope are skipped, so a backend-scoped Docker overlay never writes `Dockerfile.backend` into a frontend-only project. A scope other than `root`, `frontend` or `backend` fails when the manifest is loaded.
+Scope keeps the same module portable between standalone and fullstack layouts. An unselected scope behaves like a selector that does not match: overlays, patches, package and environment contributions with that scope are skipped, so a backend-scoped overlay never writes into a frontend-only project. A scope other than `root`, `frontend` or `backend` fails when the manifest is loaded.
 
 ## Overlays
 
@@ -59,7 +61,7 @@ The executable bit is preserved: a template file committed as executable (for ex
 
 `npm publish` never includes a file named `.gitignore`. Templates therefore store it as `gitignore` (and `.gitattributes` as `gitattributes`), and the composer restores the leading dot on copy. Never commit a `.gitignore` or `.npmrc` inside `cli/templates`; `package.test.ts` fails if one appears.
 
-Every standard frontend, the Express backend, the fullstack workspace root and both Pro stacks ship a `gitignore` covering `.env` (keeping `.env.example`), dependencies, build output and caches. The composer writes a root `.gitattributes` with `* text=auto eol=lf` when no module provides one.
+Every frontend, every backend, and the full-stack workspace root ship a `gitignore` covering `.env` (keeping `.env.example`), dependencies, build output and caches. The composer writes a root `.gitattributes` with `* text=auto eol=lf` when no module provides one.
 
 ## Package contributions
 
@@ -69,10 +71,10 @@ Contributions merge `dependencies`, `devDependencies`, and `scripts` into the `p
 - A different value is a conflict when the earlier one came from another module or from the template's own `package.json`.
 - A module may refine its own earlier contribution. This is how one manifest states a language-specific variant after its common defaults, for example the Vue TypeScript `build` script.
 - A `package.json` in the scope that does not parse, or is not a JSON object, fails composition instead of being replaced.
-- Every version a Flow template writes is exact (`5.3.0`, never `^5.3.0`); `tests/generator/packageManagers.test.ts` fails on a range. The same Praxis version and the same `praxis.config.json` therefore always write the same dependency list, and the lockfile from the project's first install pins the transitive tree. The generated README says to commit it.
+- Every version a template writes is exact (`5.3.0`, never `^5.3.0`); `tests/generator/packageManagers.test.ts` fails on a range. The same Praxis version and the same `praxis.config.json` therefore always write the same dependency list, and the lockfile from the project's first install pins the transitive tree. The generated README says to commit it.
 - In a fullstack workspace each member `package.json` starts with `name` and `version` (`0.1.0`); Yarn 1 skips a workspace without a version.
 - Yarn means Yarn 1 (classic). Yarn 2 and later install with Plug'n'Play, write another lockfile format and replace `--frozen-lockfile` with `--immutable`, so the workspace, Dockerfiles and CI would not work with them. Generation reads `yarn --version` before writing anything and stops on 2 or later with a way forward (install Yarn 1, pick npm, pnpm or Bun, or pass `--no-install`); `--dry-run` reports the same as a warning.
-- Generated CI, Docker images, `vercel.json` and `render.yaml` install with a frozen lockfile (`npm ci`, `pnpm install --frozen-lockfile`, `yarn install --frozen-lockfile`, `bun install --frozen-lockfile`); `netlify.toml` makes Netlify's own install frozen through `PNPM_FLAGS`, `YARN_FLAGS` and `BUN_FLAGS`, and for npm turns it into a no-op (`NPM_FLAGS = "--dry-run"`) and starts the build command with `npm ci` (see [Standard Praxis projects](standard-projects.md#deployment-modules)); Railway's Railpack does the same for pnpm, Yarn and Bun on its own, and `.railway/railway.ts` sets `RAILPACK_NODE_NPM_INSTALL: "npm ci"` for npm. Generation's own install writes the lockfile; a project made with `--no-install` gets one from its first install. CI checks that the lockfile is committed and fails with an annotation that names it and the command that writes it; the Docker builds stop with the same message. Yarn 1's `--frozen-lockfile` compares only the root `package.json` with `yarn.lock`, not a workspace's (a Yarn 1 defect), so every Flow CI file has a step that runs only for Yarn, `yarn check --integrity` after the install, which fails when the lockfile the install resolved differs from the committed one; a full-stack Yarn image, which installs one workspace and so cannot use that check, stops before its install when a dependency of its workspace has no `name@range` entry in `yarn.lock` (`yarnWorkspaceLockCheck`, emitted with the `workspaceManifests` lines). The composer's `lockfile`, `installFrozen` and `install{Backend,Frontend}[Production]` tokens hold the per-package-manager file and commands, `backendRun` the prefix that runs a backend script (from the workspace root in a full-stack project), and `workspaceManifests{Backend,Frontend}` the `COPY` lines of a full-stack image.
+- Generated CI, Docker images, `vercel.json` and `render.yaml` install with a frozen lockfile (`npm ci`, `pnpm install --frozen-lockfile`, `yarn install --frozen-lockfile`, `bun install --frozen-lockfile`); `netlify.toml` makes Netlify's own install frozen through `PNPM_FLAGS`, `YARN_FLAGS` and `BUN_FLAGS`, and for npm turns it into a no-op (`NPM_FLAGS = "--dry-run"`) and starts the build command with `npm ci` (see [Project shapes and deploy targets](project-shapes.md#deployment-modules)); Railway's Railpack does the same for pnpm, Yarn and Bun on its own, and `.railway/railway.ts` sets `RAILPACK_NODE_NPM_INSTALL: "npm ci"` for npm. Generation's own install writes the lockfile; a project made with `--no-install` gets one from its first install. CI checks that the lockfile is committed and fails with an annotation that names it and the command that writes it; the Docker builds stop with the same message. Yarn 1's `--frozen-lockfile` compares only the root `package.json` with `yarn.lock`, not a workspace's (a Yarn 1 defect), so every Node CI file has a step that runs only for Yarn, `yarn check --integrity` after the install, which fails when the lockfile the install resolved differs from the committed one; a full-stack Yarn image, which installs one workspace and so cannot use that check, stops before its install when a dependency of its workspace has no `name@range` entry in `yarn.lock` (`yarnWorkspaceLockCheck`, emitted with the `workspaceManifests` lines). The composer's `lockfile`, `installFrozen` and `install{Backend,Frontend}[Production]` tokens hold the per-package-manager file and commands, `backendRun` the prefix that runs a backend script (from the workspace root in a full-stack project), and `workspaceManifests{Backend,Frontend}` the `COPY` lines of a full-stack image.
 - The install root's `package.json` pins the package manager: `packageManager` is an exact release (`pnpm@12.29.0`) and `engines.<manager>` accepts only its major (`12.x`). The release is the one `praxis.config.json` records in `packageManagerVersion`, else the installed tool's (`<manager> --version`, read before composing; with `--no-install` too), else `DEFAULT_PACKAGE_MANAGER_VERSIONS` in `cli/src/composer/packageManagers.ts`, the one place the defaults live. A version that cannot be the pin (a prerelease, Yarn 2 or later) falls back to the default. The release is recorded, so regenerating from the record pins the same one, and an answer flag that changes the package manager drops it. The Dockerfiles (`packageManagerSetup`: `npm install --global npm@<release>`, `npm install --global bun@<release>`, or `corepack enable` for pnpm and Yarn) and CI (`PACKAGE_MANAGER_VERSION`) use the same release.
 - What enforces the pin at install time differs per manager. npm ignores `packageManager`; the generated `.npmrc` sets `engine-strict=true`, so npm refuses to install with another major (and refuses a dependency whose `engines` excludes the running Node.js). pnpm 10 and later switch to the pinned release themselves (checked with pnpm 10.34 and 12.29), and pnpm always enforces the root `engines.pnpm`. Yarn 1 always enforces the root `engines.yarn`; Corepack runs exactly the pinned release, while a global Yarn 1 of another 1.x release still installs, and a Yarn 2 or later run without Corepack reads neither field. Bun reads neither field, but it runs the root package's lifecycle scripts, so a Bun project's root `package.json` gets a `preinstall` script (`BUN_VERSION_GUARD`) that fails `bun install` with a message when the running Bun (from `npm_config_user_agent`) is another major than `engines.bun`; it reads both fields at run time, so it follows a raised pin, and lets every other package manager through. Bun runs that script after resolving and linking, so a plain `bun install` with another major may already have rewritten `bun.lock` (a frozen install cannot), and `bun install --filter` (the full-stack images and Render) does not run it; CI, the images and Render install the pinned Bun anyway. Writing it fails if the root `package.json` already has a `preinstall` script.
 

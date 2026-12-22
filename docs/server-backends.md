@@ -1,26 +1,50 @@
-# Praxis Pro architecture
+# Server backends
 
-Praxis Pro is the `pro-backend` project type in the normal `praxiflow` CLI (`--type pro`). It is not a separate branch, executable or paid tier: "Pro" means production, and it is free and MIT-licensed like the rest of Praxis. Its `praxis.config.json` (`schemaVersion` 3; version 2 files are still read) records a backend stack, requested capabilities, resolved capabilities, and an optional Terraform cloud.
+`--architecture server` gives a backend in one of three stacks, each on the [backend layout contract](layout-contract.md) with the full production baseline and PostgreSQL:
 
-Detailed runtime guides: [Django/DRF](django-architecture.md), [Go/Gin](gin-architecture.md), [capabilities](capability-architecture.md), [Compose](compose-architecture.md), [Kubernetes](kubernetes-architecture.md), and [Terraform](terraform-architecture.md).
+| Stack | `--stack` | Module | Runtime | Data | Jobs |
+| --- | --- | --- | --- | --- | --- |
+| TypeScript + Express | `express` | `server.express` | Node 24, pino, zod | Prisma 7 with the pg driver adapter | BullMQ on Redis |
+| Python + Django/DRF | `django` | `server.django` | Gunicorn with Uvicorn workers (ASGI) | Django ORM and migrations | Celery worker and beat |
+| Go + Gin | `gin` | `server.gin` | one static binary per process, slog | pgx, SQL migrations applied by `cmd/migrate` | Go worker and scheduler |
+
+There is no thin variant: every stack has the same layers, health probes, error envelope, limits, idempotency, locks, migrations discipline, container rules and CI. Detailed runtime guides: [Express](express-architecture.md), [Django/DRF](django-architecture.md), [Go/Gin](gin-architecture.md); the operational pieces: [capabilities](capability-architecture.md), [Compose](compose-architecture.md), [Kubernetes](kubernetes-architecture.md) and [Terraform](terraform-architecture.md).
+
+## What each stack offers in this build
+
+| | Express | Django | Gin |
+| --- | --- | --- | --- |
+| Shapes | backend, full-stack with any of the five frontends | backend | backend |
+| Authentication | none, JWT, Clerk, Supabase Auth; + social sign-in, + fine-grained permissions | none, JWT; + social, + fine-grained | none, JWT; + social, + fine-grained |
+| Capabilities | all 29 | all 29 | all 29 |
+| Infrastructure | Compose; + Kubernetes; + Terraform on AWS, Azure or GCP | the same | the same |
+| Deploy targets | Docker, Railway, Render | Compose and the Dockerfile only | Compose and the Dockerfile only |
+| Package manager | npm, pnpm, Yarn 1 or Bun | PDM (`pdm.lock`) | Go modules (`go.sum`) |
+
+Full-stack projects with Django or Gin, Clerk and Supabase Auth on Django and Gin, and Docker, Railway and Render targets for Django and Gin are not available yet in this build. The CLI refuses each with exit code 2, the `--json` error code `not_available` and the reason; `praxiflow options` lists them under `constraints.notAvailableYet`.
 
 ## Resolution model
 
 ```mermaid
 flowchart TD
-    Requested[Requested capabilities] --> Closure[resolveProCapabilities]
-    Closure --> Effective[Resolved capabilities in canonical order]
-    Effective --> Modules[Capability modules]
-    Stack[python-django or go-gin] --> Modules
-    Effective --> Compose[infra.compose always]
-    Effective --> K8s{contains kubernetes?}
+    Answers[stack, auth, capabilities, infrastructure] --> Closure[capability closure]
+    Closure --> Effective[resolved capabilities in canonical order]
+    Stack[express, django or gin] --> StackModule[server.express / server.django / server.gin]
+    StackModule --> DB[database.postgres]
+    DB --> Auth[auth.*]
+    Auth --> Caps[capability.* for each resolved capability]
+    Effective --> Caps
+    Caps --> Compose[infra.compose always]
+    Compose --> K8s{kubernetes resolved?}
     K8s -->|yes| KM[infra.kubernetes]
-    Effective --> TF{contains terraform?}
-    TF -->|yes| Shared[infra.terraform.shared]
-    Shared --> Cloud[infra.terraform.aws / azure / gcp]
+    Compose --> TF{terraform resolved?}
+    TF -->|yes| Shared[infra.terraform.shared + aws / azure / gcp]
+    KM --> Foundation[foundation.core]
+    Shared --> Foundation
+    Compose --> Foundation
 ```
 
-Capabilities express outcomes, not vendor questionnaires. Stack-specific selectors choose the implementation—for example Celery in Django versus a Go worker—without changing the capability name.
+Capabilities express outcomes, not vendor questionnaires. Each capability module holds one overlay per stack, selected by `stack`, so `background-jobs` is BullMQ on Express, Celery on Django and a Go worker on Gin without changing its name. The parameters that differ per stack in Compose, Kubernetes and Terraform (image, port, migrate command, health check, worker and scheduler commands, environment) are one table, [`cli/src/composer/infrastructure.ts`](../cli/src/composer/infrastructure.ts), so the infrastructure templates are shared by all three stacks.
 
 ## Capability implications
 
@@ -36,76 +60,70 @@ Capabilities express outcomes, not vendor questionnaires. Stack-specific selecto
 | `autoscaling`, `high-availability`, `cloud-secrets` | `kubernetes` (their output is Kubernetes manifests) |
 | `edge-protection`, `database-resilience`, `disaster-recovery` | `terraform` → Kubernetes and the rest of the Terraform set (their output is cloud infrastructure) |
 
-Every capability must change the generated project; `cli/tests/generator/proStacks.test.ts` composes each capability with and without itself and fails if the output is identical. The interactive builder offers the Kubernetes reliability options (pre-ticked) only after Kubernetes is chosen, and multi-region disaster recovery only after Terraform is chosen.
+Every capability must change the generated project; the generator tests compose each capability with and without itself and fail if the output is identical. The builder offers the Kubernetes reliability options (pre-ticked) only after Kubernetes is chosen, and multi-region disaster recovery only after Terraform is chosen. Authentication capabilities are answered by the authentication question (`--auth jwt`, `--auth-options social,fine-grained`) and Kubernetes and Terraform by the infrastructure question (`--infrastructure`, `--cloud`); listing them in `--capabilities` still works.
 
-The exact implication graph and canonical order are in [`cli/src/config/pro.ts`](../cli/src/config/pro.ts). `resolvedCapabilities` is verified rather than trusted.
+The implication graph and canonical order are in [`cli/src/config/capabilities.ts`](../cli/src/config/capabilities.ts). `resolved` is recomputed and verified on every load, never trusted.
 
 ## Composition order
 
-1. `server.django` (Django, on the 2.0 layout contract; see [Django architecture](django-architecture.md)) or `server.gin` (Gin, on the same contract; see [Gin architecture](gin-architecture.md)) — the repository and operations baseline, the application framework and the database lifecycle. They replaced the 1.x `pro.core`, `pro.django` and `pro.gin` templates; `praxiflow doctor` still applies those modules' known fixes to projects Praxis 1.x wrote.
-2. `pro.capability.<name>` for each resolved capability.
-3. `infra.compose` — local production-shaped service topology for the effective set.
-4. `infra.kubernetes` when selected/implied.
-5. shared and cloud-specific Terraform when selected.
-6. `foundation.core` — the architecture record and the agent files written from it.
-
-Compose is always generated for local operation. Kubernetes and Terraform are opt-in; Terraform implies Kubernetes and requires AWS, Azure, or GCP.
+1. `workspace.fullstack` in a full-stack project, then the frontend modules (they compose right after the workspace, because the stack patches files the frontend writes).
+2. The stack: `server.express`, `server.django` or `server.gin`.
+3. `database.postgres` and the auth modules.
+4. `capability.<id>` for each resolved capability, in canonical order.
+5. `infra.compose` always; `infra.kubernetes` and `infra.terraform.shared` + the cloud when resolved.
+6. `foundation.core`: the architecture record, the agent files and the enforcement config, written from the resolved set.
+7. `deployment.*`.
 
 ## Output layers
 
-| Layer | Django/DRF | Go/Gin |
-| --- | --- | --- |
-| HTTP API | Django + Django REST Framework, served by Gunicorn with Uvicorn workers | Gin router/handlers |
-| Persistence | PostgreSQL via Django ORM/migrations | PostgreSQL via migrations and typed query/service code |
-| Settings | environment-split Django settings | environment/config package |
-| Health | liveness, readiness and startup endpoints | liveness, readiness and startup handlers |
-| Worker | Celery when selected | generated Go worker when selected |
-| Scheduler | Celery beat when selected | generated Go scheduler when selected |
-| API contract | `openapi/openapi.yaml` generated by drf-spectacular | `openapi/openapi.yaml` written by hand, checked against the router by a test |
-| Local topology | Docker Compose | Docker Compose |
-| Orchestration | optional Kubernetes | optional Kubernetes |
-| Cloud baseline | optional Terraform | optional Terraform |
+| Layer | Express | Django/DRF | Go/Gin |
+| --- | --- | --- | --- |
+| HTTP API | Express 5 app from `createApp`, served by `src/server.ts` | DRF views on ASGI | Gin router built by `httpx.New` |
+| Persistence | PostgreSQL through Prisma; migrations by `prisma migrate deploy` | PostgreSQL through the ORM; `manage.py migrate` | PostgreSQL through pgx; `cmd/migrate` with `schema_versions` |
+| Configuration | `src/config` (zod) | `core/config.py` | `internal/config` |
+| Health | `/api/v1/health/{live,ready,startup}` | the same paths and bodies | the same paths and bodies |
+| Worker / scheduler | `src/jobs/worker.ts`, `src/jobs/scheduler.ts` | Celery worker and beat | `cmd/worker`, `cmd/scheduler` |
+| API contract | `openapi/openapi.yaml` by hand, checked against the router | generated by drf-spectacular and committed (`pdm run schema-check`) | by hand, checked by `TestOpenAPIDescribesEveryRoute` |
+| Architecture check | dependency-cruiser | import-linter | go-arch-lint |
+| Local topology | Docker Compose | Docker Compose | Docker Compose |
+| Orchestration and cloud | optional Kubernetes and Terraform | the same | the same |
 
-## Operational capabilities
+## Runtime behaviour worth knowing
 
-Capabilities can contribute application code, service configuration, infrastructure, or a combination:
-
-- authentication/authorization patch request middleware and domain code;
-- Redis, jobs, email, realtime, Kafka, search, and storage add clients plus local services;
-- Sentry, Prometheus, OpenTelemetry, ELK, and synthetic monitoring add instrumentation and operational services;
-- Nginx adds a Compose/Kubernetes proxy; autoscaling, high availability, and cloud secrets add a Kubernetes HorizontalPodAutoscaler, extra replicas with zone spread and a PodDisruptionBudget, and an ExternalSecret; edge protection (cloud WAF, `edge.tf`), database resilience (zone-redundant PostgreSQL with 35-day point-in-time recovery), and disaster recovery (`disaster-recovery.tf` plus `docs/disaster-recovery.md`) add Terraform resources;
-- compliance audit, seed data, load testing, and feature flags add explicit operational tools or APIs.
-
-### Runtime behaviour worth knowing
-
-- **Object storage** runs [Versity Gateway](https://github.com/versity/versitygw) (`versity/versitygw`, Apache-2.0), an S3-compatible server over a directory, in Compose (`object-storage`, `localhost:7070`) and as a Kubernetes StatefulSet. The bucket is a directory created before the gateway starts. Django signs presigned URLs with SigV4 and uses path-style addressing for a custom `S3_ENDPOINT`; Go uses path style too. Point `S3_ENDPOINT` at a managed bucket service for production data.
-- **Health**: readiness and startup return `503 {"status": "unavailable"}` when the database or cache check fails, on both stacks. Liveness stays `200`. The Go Compose health check runs `/api healthcheck`, which probes `/api/v1/health/live` on the port in `HTTP_ADDRESS` (default `:8080`), so it follows a changed port.
-- **API contract**: `openapi/openapi.yaml` describes every route on both stacks. Django generates it with drf-spectacular (`pdm run schema`; CI runs `pdm run schema-check`, which fails when the file is stale or drf-spectacular warns) and also serves it at `/api/schema/` with Swagger UI at `/api/docs/`. Go's file is written by hand; capability templates patch their routes in at the `@praxis:openapi-*` anchors, and the generated `TestOpenAPIDescribesEveryRoute` fails when the router and the file disagree. A frontend gets a typed client with `npx praxiflow client <backend>/openapi/openapi.yaml --out frontend/src/api`, run from the folder that holds both projects.
-- **Containers** run as numeric non-root users (Django uid 10001, Go distroless 65532), so Kubernetes can verify `runAsNonRoot`.
-- **Images install from the lockfile.** The Django image copies `pdm.lock` and runs `pdm install --check --frozen-lockfile --prod --no-editable`; the Go image builds with `GOFLAGS=-mod=readonly` from `go.mod` and `go.sum` and never runs `go mod tidy`. Both stop with the command to run when the lockfile is missing, and the Django image also when `pdm.lock` no longer matches `pyproject.toml`. Generation's install step writes the lockfile (`pdm install` or `go mod tidy`); a `--no-install` project prints that step first in its next steps. The lockfile is written after composition, so `praxis.fingerprints.json` does not list it, and `doctor` and `diff` treat it as install output. Projects generated before this change are flagged by `praxiflow doctor`, and `doctor --fix` patches their Dockerfile.
-- **Local Compose** publishes every port on `127.0.0.1` only, creates the Kafka topic before the API starts (`kafka-init`), and lets Prometheus reach Django as `api`. Nginx hides `/metrics` from public traffic.
-- **JWT**: Django issues tokens at `/api/v1/auth/token/`. Go has no user store, so it verifies, rotates (`/api/v1/auth/token/refresh`, single use even under concurrent requests) and revokes (`/api/v1/auth/token/revoke`) tokens that your login handler issues with `auth.IssuePair`. Outside development, the API refuses to start without a 32-character `JWT_SIGNING_KEY`.
-- **Social login** ends in a Django session (allauth, login started by `POST`) or, on Go, returns the provider identity. Go needs a 32-character `SESSION_SECRET` outside development and always generates its own OAuth `state`. Neither stack issues an API token after social login, because `social-auth` does not imply `jwt-auth`.
-- **Realtime** rooms are public broadcast channels. Django refuses a foreign `Origin` (`ALLOWED_HOSTS`), Go one outside `WEBSOCKET_ORIGINS`. Add an authorization check before accepting the socket for private rooms.
-- **Feature flags**: Django uses Waffle (database-managed). Go reads `FEATURE_FLAGS` (`name=true,other=false`) into an OpenFeature in-memory provider, which you can swap for a vendor provider.
-- **Observability**: Django serves `/metrics` and traces ASGI requests; Go records `http_requests_total` and `http_request_duration_seconds` by route template and reports handler panics to Sentry with sensitive headers removed.
+- **Migrations never run at web start.** Compose runs a one-shot `migrate` service from the API image that the API waits for (`service_completed_successfully`); Kubernetes runs the same command in an init container; Railway and Render run it as the pre-deploy command on Express.
+- **Health** is registered before every other middleware, so probes never depend on auth or services. `/ready` answers 503 while the database (or Redis, the queue, the search cluster, the bucket the capabilities add) is down, and during startup and shutdown.
+- **Containers** run as numeric non-root users and carry a `HEALTHCHECK` on the live probe (`node dist/server.js healthcheck`, `python -m config.healthcheck`, `/api healthcheck`), so the composition root stays the only reader of the environment.
+- **Images install from the lockfile.** Express uses the package manager's frozen install; Django `pdm install --check --frozen-lockfile --prod`; Go `GOFLAGS=-mod=readonly`. The install step after generation writes the lockfile.
+- **Local Compose** publishes every port on `127.0.0.1` only and creates the Kafka topic before the API starts (`kafka-init`). Nginx hides `/metrics` from public traffic.
+- **JWT** on all three stacks: register or token, login, `GET /api/v1/me`, `token/refresh` (single-use refresh tokens, rotation under concurrent requests decided by one statement) and `token/revoke`. Outside development, the API refuses to start without a 32-character `JWT_SIGNING_KEY`.
+- **Social sign-in** generates its own OAuth `state` and a PKCE challenge, sealed in an HttpOnly cookie with `SESSION_SECRET` (32 characters or more outside development).
+- **Realtime** rooms (`/ws/v1/rooms/{room}`) are public broadcast channels with an origin allow-list (`WEBSOCKET_ORIGINS`); add an authorization check before accepting the socket for private rooms.
+- **Feature flags** read `FEATURE_FLAGS` (`name=true,other=false`) into an OpenFeature in-memory provider on every stack.
 
 ## Generated CI and updates
 
-Every Pro project ships `.github/workflows/ci.yml` with actions pinned to commit SHAs. It runs Gitleaks; the stack's checks (Django: a committed `pdm.lock` and `pdm install --check --frozen-lockfile`, `ruff`, `mypy`, `bandit`, `pip-audit`, a missing-migration check, `pdm run schema-check`, migrations and `pytest` against PostgreSQL, `check --deploy`; Go on a pinned Go patch release: a committed and tidy `go.sum`, `go mod verify`, `gofmt`, `go vet`, `go test -race`, golangci-lint at the exact release the workflow names, `govulncheck` and `gosec`); a Docker build scanned by Trivy at HIGH and CRITICAL, failing on every finding that has a fixed version; Checkov over the repository with the project's `.checkov.yaml`; a Syft SBOM; and `praxiflow doctor` with the Praxis version in `praxis.config.json`, which passes with a notice until that version is on npm. `.github/dependabot.yml` asks for weekly updates of GitHub Actions, Docker, Docker Compose and pip or Go modules.
+Every server backend ships `.github/workflows/ci.yml` (in a full-stack Express project, a path-filtered `backend.yml` beside the frontend's workflow) with actions pinned to commit SHAs:
 
-`.checkov.yaml` lists the Checkov findings Praxis accepts in the files it generated, each under a comment with its reason, for the modules the project has: every Pro project (the Dockerfile health check, the OpenAPI file's global security, and `docker-compose.yml`, whose local credentials the secret scan would report), Kubernetes, and the chosen cloud's Terraform. Findings accepted for a single resource are suppressed on that resource instead: `checkov.io/skipN` annotations on the Kubernetes workloads (for example the high user IDs of third-party images, or no probes on workers) and `#checkov:skip` comments in Terraform. The list comes from [`cli/src/generator/checkov-accepted.json`](../cli/src/generator/checkov-accepted.json), the same file the runtime harness's `CHECKOV_ACCEPTED` reads, so the two cannot drift. When `.checkov.yaml` is unedited, `praxiflow add kubernetes` (or `terraform`) brings the new entries, as for any other foundation file. For a project generated before it existed, `praxiflow doctor --fix` creates it and adds `config_file` to the workflow.
+| Step | Express | Django | Gin |
+| --- | --- | --- | --- |
+| Secrets | Gitleaks | Gitleaks | Gitleaks |
+| Format, lint, types | Prettier, ESLint, `tsc` | ruff format and check, mypy | gofmt, go vet, golangci-lint (pinned) |
+| Architecture | dependency-cruiser | import-linter | go-arch-lint |
+| Tests | unit, contract, PostgreSQL integration, a migration drift check | pytest on PostgreSQL, `makemigrations --check`, `check --deploy` | `go test -race`, integration tests |
+| Dependencies and SAST | npm audit, Semgrep | pip-audit, bandit | govulncheck, gosec |
+| Image and infrastructure | Trivy, Checkov with `.checkov.yaml`, a Syft SBOM | the same | the same |
+| Praxis | `praxiflow doctor`, `praxiflow verify --fast` | the same | the same |
 
-Two choices keep that workflow from failing on a project nobody changed. golangci-lint is pinned in the workflow, and only there (`version:` under the golangci-lint-action step), because without a version the action installs the newest release, whose new checks would fail every generated project; raise it on purpose together with whatever the new release reports. Trivy runs with `ignore-unfixed: true`: the Debian packages of a slim base image always carry HIGH findings that Debian marks `affected` or `fix_deferred`, with no fixed version, which no project can fix. A finding that has a fixed version still fails the build. The Django runtime stage removes the base image's own pip (and setuptools and wheel, if present): the application runs from the locked virtual environment and never installs a package, and pip's vendored urllib3, msgpack and setuptools were HIGH findings with fixes. Each of these was found by pushing generated projects to GitHub; [edge-case status](edge-case-status.md#first-push-of-generated-pro-ci-to-github) has the runs. `praxiflow doctor --fix` applies the same changes to a project generated before them.
+`.github/dependabot.yml` asks for weekly updates of the package ecosystem, GitHub Actions and Docker. `.checkov.yaml` lists the Checkov findings Praxis accepts in the files it generated, each with its reason, from [`cli/src/generator/checkov-accepted.json`](../cli/src/generator/checkov-accepted.json), the same list the runtime harness reads. golangci-lint is pinned in the workflow so a new release cannot fail an untouched project; Trivy ignores findings with no fixed version, and fails on every finding that has one.
 
 ## Honest boundary
 
-Praxis Pro produces a strong starting repository and executable operational wiring. It cannot prove that a generated application is production-ready for a particular organization. Users still own secret provisioning, cloud account policy, data classification, capacity planning, restore drills, penetration testing, and framework dependency maintenance.
+A server backend from Praxis is a strong starting repository with executable operational wiring. It cannot prove that an application is production-ready for a particular organization. You still own secret provisioning, cloud account policy, data classification, capacity planning, restore drills, penetration testing and dependency maintenance.
 
 ## Authoritative sources
 
-- Pro model: [`cli/src/config/pro.ts`](../cli/src/config/pro.ts)
-- Pro validation: [`cli/src/config/schema.ts`](../cli/src/config/schema.ts)
-- Resolver: [`cli/src/config/resolver.ts`](../cli/src/config/resolver.ts)
-- Stack manifests: [`cli/templates/server.django/`](../cli/templates/server.django/) (Django, since 2.0), [`cli/templates/server.gin/`](../cli/templates/server.gin/) (Gin, since 2.0)
-- Release matrix: [`cli/tests/generator/proMatrix.test.ts`](../cli/tests/generator/proMatrix.test.ts)
+- Capabilities and implications: [`cli/src/config/capabilities.ts`](../cli/src/config/capabilities.ts)
+- Validation (schema version 4): [`cli/src/config/schema.ts`](../cli/src/config/schema.ts), [`cli/src/config/v4.ts`](../cli/src/config/v4.ts)
+- Resolver and what this build can compose: [`cli/src/config/resolver.ts`](../cli/src/config/resolver.ts), [`cli/src/config/transition.ts`](../cli/src/config/transition.ts)
+- Stack modules: [`cli/templates/server.express/`](../cli/templates/server.express/), [`cli/templates/server.django/`](../cli/templates/server.django/), [`cli/templates/server.gin/`](../cli/templates/server.gin/)
+- Cross-stack conformance: [`cli/tests/generator/crossStackConformance.test.ts`](../cli/tests/generator/crossStackConformance.test.ts)

@@ -1,8 +1,20 @@
 # How generated backend code ties together
 
-This page traces runtime relationships inside generated outputs. Praxis itself is not present at runtime.
+This page traces runtime relationships inside generated outputs, for the three server stacks and the two serverless platforms. All five follow the conventions of the [backend layout contract](layout-contract.md); Praxis itself is not present at runtime.
 
-For stack-specific directory maps, dependency wiring, lifecycle, capability integration, and extension points, use the canonical [Express](express-architecture.md), [Django/DRF](django-architecture.md), and [Go/Gin](gin-architecture.md) architecture pages.
+For stack-specific directory maps, dependency wiring, lifecycle, capability integration, and extension points, use the canonical [Express](express-architecture.md), [Django/DRF](django-architecture.md), [Go/Gin](gin-architecture.md) and [serverless](serverless-architecture.md) architecture pages.
+
+## At a glance
+
+| | Express | Django/DRF | Go/Gin | Convex | Supabase |
+| --- | --- | --- | --- | --- | --- |
+| Composition root | `src/server.ts`, `src/app.ts` | `config/` | `cmd/api/main.go`, `routes.go` | the platform | the platform |
+| Feature code | `src/modules/<f>/` | `modules/<f>/` | `internal/modules/<f>/` | `convex/<f>/` (`handler.ts` holds the logic) | `supabase/functions/<name>/` (`handler.ts`), SQL in `migrations/` |
+| Data access | `repository.ts` (Prisma) | `repositories.py` (ORM) | `repository.go` (pgx) | `handler.ts` (`ctx.db`) | SQL with RLS, RPCs |
+| Data contract | `prisma/schema.prisma` | Django models and migrations | `db/migrations/*.sql` | `convex/schema.ts` | `supabase/migrations/*.sql` |
+| API contract | `openapi/openapi.yaml` | `openapi/openapi.yaml` (generated) | `openapi/openapi.yaml` | the generated Convex API | generated database types |
+| Enforcement | dependency-cruiser | import-linter | go-arch-lint | ESLint rules | `doctor --architecture`, db lint, pgTAP |
+| Local run | `docker compose up --wait` | the same | the same | `npx convex dev` | `supabase start` |
 
 ## Express backend (server.express)
 
@@ -25,17 +37,18 @@ The composition root is the only file that reads the environment and wires adapt
 
 Important invariants: dependency readiness happens before the server listens; shutdown stops accepting traffic and drains before closing shared clients; only `repository.ts` touches the database, enforced by the generated `.dependency-cruiser.cjs`.
 
-## Django/DRF Pro backend
+## Django/DRF backend
 
 ```mermaid
 flowchart TD
     Manage[manage.py / ASGI] --> Settings[config.settings]
     Settings --> Env[environment variables]
-    Settings --> Apps[Django applications]
-    Apps --> API[DRF URLs/views]
-    API --> Domain[core services/models]
-    Domain --> PG[(PostgreSQL)]
-    API --> MW[auth/authorization/telemetry middleware]
+    Settings --> Apps[modules: feature Django apps]
+    Apps --> API[DRF views and urls]
+    API --> Services[services.py]
+    Services --> Repos[repositories.py and models]
+    Repos --> PG[(PostgreSQL)]
+    API --> MW[core/http middleware: request id, limits, idempotency, auth]
     Celery[optional Celery worker] --> Tasks[task modules]
     Tasks --> Domain
     Beat[optional Celery beat] --> Tasks
@@ -54,11 +67,11 @@ Example request path with JWT and fine-grained authorization:
 2. Django middleware establishes request context and telemetry.
 3. JWT authentication validates the token and creates an authenticated principal.
 4. authorization policy evaluates the principal/resource/action.
-5. the DRF view invokes domain/service code.
+5. the DRF view calls the feature's `services.py`, which calls `repositories.py`.
 6. ORM work is committed/rolled back by Django transaction semantics.
 7. audit/telemetry hooks record the outcome when selected.
 
-## Go/Gin Pro backend
+## Go/Gin backend
 
 ```mermaid
 flowchart TD

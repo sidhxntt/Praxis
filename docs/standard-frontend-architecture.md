@@ -1,6 +1,6 @@
-# Standard frontend architecture
+# Frontend architecture
 
-Standard frontend modules generate framework-native applications for Next.js, Vite/React, Vue, Astro, or Angular. Tailwind and shadcn/ui are always the styling system. The styling module ships a starter `DESIGN.md` and `theme.css` (design tokens as CSS variables and a Tailwind theme); a selected landing-page style adds native source and replaces both with the hero's own. See [UI templates](ui-templates.md#design-reference).
+Frontend modules generate framework-native applications for Next.js, Vite/React, Vue, Astro, or Angular. Tailwind and shadcn/ui are always the styling system. The styling module ships a starter `DESIGN.md` and `theme.css` (design tokens as CSS variables and a Tailwind theme); a selected landing-page style adds native source and replaces both with the hero's own. See [UI templates](ui-templates.md#design-reference).
 
 ## Ownership
 
@@ -36,7 +36,7 @@ Next.js and Vite projects have exactly one shadcn/ui tree, and `components.json`
 
 ## Checks in every project
 
-Every Flow frontend ships the same safety net as the backend and full-stack outputs:
+Every frontend ships the same safety net as the backend and full-stack outputs:
 
 | Piece | Next.js | Vite/React | Vue | Astro | Angular |
 | --- | --- | --- | --- | --- | --- |
@@ -47,7 +47,7 @@ React Compiler readiness rules from `eslint-plugin-react-hooks` report as warnin
 
 `.github/workflows/ci.yml` installs, lints, tests and builds with the chosen package manager on Node 24, at the release `package.json` pins in `packageManager` (`PACKAGE_MANAGER_VERSION`: npm is installed at it, Corepack runs pnpm and Yarn at it, and `setup-bun` installs that Bun). Every action is pinned to a commit SHA. `.github/dependabot.yml` opens weekly update pull requests for npm dependencies and for the pinned actions. In a full-stack workspace both files sit at the repository root and the root `lint`, `test` and `build` scripts run each package in turn. CI installs with a frozen lockfile (`npm ci`, or `install --frozen-lockfile` for pnpm, Yarn 1 and Bun) and fails with an annotation when the lockfile is not committed, so commit the one your first install writes. For Yarn it then runs `yarn check --integrity`: Yarn 1's frozen install compares only the root `package.json` with `yarn.lock`, and the check also catches a workspace's dependency that `yarn.lock` does not pin. Its last step runs `praxiflow doctor` with the Praxis version recorded in `praxis.config.json`; until that version is on npm, the step prints a notice and passes. Dependabot uses the `bun` ecosystem for Bun projects, which reads the text `bun.lock` but cannot update an older binary `bun.lockb`.
 
-Framework versions are pinned exactly. The [Flow Output workflow](../.github/workflows/flow-output.yml) generates every starter and runs `npm audit` on it, failing on any critical advisory, on every pull request and weekly.
+Framework versions are pinned exactly. The [output audit workflow](../.github/workflows/flow-output.yml) generates every starter and runs `npm audit` on it, failing on any critical advisory, on every pull request and weekly.
 
 ## Production baseline
 
