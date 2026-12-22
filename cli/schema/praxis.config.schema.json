@@ -2,6 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Praxis configuration (praxis.config.json)",
   "description": "The intent record Praxis writes to praxis.config.json, and the format praxiflow --config reads. A file with \"extends\" is a team preset layered over the files it names, and may leave out any field. Current schemaVersion: 4; records of versions 1 to 3 are still read and normalised. Print this schema with: praxiflow schema",
+  "$comment": "Every combination praxiflow refuses is refused here too, including what this build cannot compose yet, except: (resolved-closure) backend.capabilities.resolved, when present, must equal what the requested capabilities, the authentication answers and the infrastructure resolve to, with everything they imply, in catalog order. JSON Schema cannot compute that closure or compare the order; leave resolved out and Praxis computes it. (preset-merge) A team preset (a file with extends) is checked after it is merged with the files it extends. The schema checks each file on its own, so a rule whose facts sit in different files (a Django backend in one, packageManager in another) is checked only when Praxis reads the merged configuration.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
@@ -319,6 +320,84 @@
             {
               "if": {
                 "required": [
+                  "stack",
+                  "auth"
+                ],
+                "properties": {
+                  "stack": {
+                    "enum": [
+                      "django",
+                      "gin"
+                    ]
+                  },
+                  "auth": {
+                    "required": [
+                      "provider"
+                    ],
+                    "properties": {
+                      "provider": {
+                        "const": "clerk"
+                      }
+                    }
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "auth": {
+                    "properties": {
+                      "provider": {
+                        "not": {
+                          "const": "clerk"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "required": [
+                  "stack",
+                  "auth"
+                ],
+                "properties": {
+                  "stack": {
+                    "enum": [
+                      "django",
+                      "gin"
+                    ]
+                  },
+                  "auth": {
+                    "required": [
+                      "provider"
+                    ],
+                    "properties": {
+                      "provider": {
+                        "const": "supabase"
+                      }
+                    }
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "auth": {
+                    "properties": {
+                      "provider": {
+                        "not": {
+                          "const": "supabase"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "required": [
                   "capabilities"
                 ],
                 "properties": {
@@ -574,6 +653,85 @@
                               "database-resilience",
                               "disaster-recovery",
                               "cloud-secrets"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "required": [
+                  "auth"
+                ],
+                "properties": {
+                  "auth": {
+                    "required": [
+                      "social"
+                    ],
+                    "properties": {
+                      "social": {
+                        "const": true
+                      }
+                    }
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "auth": {
+                    "properties": {
+                      "provider": {
+                        "const": "platform"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "required": [
+                  "platform",
+                  "auth"
+                ],
+                "properties": {
+                  "platform": {
+                    "const": "supabase"
+                  },
+                  "auth": {
+                    "required": [
+                      "provider"
+                    ],
+                    "properties": {
+                      "provider": {
+                        "const": "clerk"
+                      }
+                    }
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "auth": {
+                    "properties": {
+                      "fineGrained": {
+                        "const": false
+                      }
+                    }
+                  },
+                  "capabilities": {
+                    "properties": {
+                      "requested": {
+                        "items": {
+                          "not": {
+                            "enum": [
+                              "object-storage",
+                              "search",
+                              "realtime"
                             ]
                           }
                         }
@@ -856,6 +1014,443 @@
     {
       "if": {
         "required": [
+          "shape",
+          "backend"
+        ],
+        "properties": {
+          "shape": {
+            "const": "backend"
+          },
+          "backend": {
+            "required": [
+              "stack"
+            ],
+            "properties": {
+              "stack": {
+                "enum": [
+                  "django",
+                  "gin"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "backend": {
+            "properties": {
+              "deployment": {
+                "not": {
+                  "contains": {
+                    "const": "railway"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "backend",
+          "frontend"
+        ],
+        "properties": {
+          "backend": {
+            "required": [
+              "platform",
+              "auth"
+            ],
+            "properties": {
+              "platform": {
+                "const": "convex"
+              },
+              "auth": {
+                "required": [
+                  "provider"
+                ],
+                "properties": {
+                  "provider": {
+                    "const": "clerk"
+                  }
+                }
+              }
+            }
+          },
+          "frontend": {
+            "required": [
+              "framework"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "frontend": {
+            "properties": {
+              "framework": {
+                "enum": [
+                  "next",
+                  "vite"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "backend",
+          "frontend"
+        ],
+        "properties": {
+          "backend": {
+            "required": [
+              "platform",
+              "auth"
+            ],
+            "properties": {
+              "platform": {
+                "const": "supabase"
+              },
+              "auth": {
+                "required": [
+                  "provider"
+                ],
+                "properties": {
+                  "provider": {
+                    "const": "clerk"
+                  }
+                }
+              }
+            }
+          },
+          "frontend": {
+            "required": [
+              "framework"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "frontend": {
+            "properties": {
+              "framework": {
+                "enum": [
+                  "next",
+                  "vite"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "required": [
+              "frontend"
+            ]
+          },
+          {
+            "required": [
+              "backend"
+            ],
+            "properties": {
+              "backend": {
+                "required": [
+                  "platform"
+                ],
+                "properties": {
+                  "platform": {
+                    "enum": [
+                      "convex",
+                      "supabase"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "frontend": {
+            "properties": {
+              "deployment": {
+                "not": {
+                  "contains": {
+                    "const": "docker"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "required": [
+              "frontend"
+            ]
+          },
+          {
+            "required": [
+              "backend"
+            ],
+            "properties": {
+              "backend": {
+                "required": [
+                  "architecture"
+                ],
+                "properties": {
+                  "architecture": {
+                    "enum": [
+                      "serverless"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "required": [
+              "backend"
+            ],
+            "properties": {
+              "backend": {
+                "required": [
+                  "stack"
+                ],
+                "properties": {
+                  "stack": {
+                    "enum": [
+                      "express"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "name": {
+            "pattern": "^[a-z0-9][a-z0-9._-]*$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "backend"
+        ],
+        "properties": {
+          "backend": {
+            "required": [
+              "stack"
+            ],
+            "properties": {
+              "stack": {
+                "enum": [
+                  "django",
+                  "gin"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "name": {
+            "pattern": "^[a-z0-9][a-z0-9_-]*$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "backend"
+        ],
+        "properties": {
+          "backend": {
+            "required": [
+              "stack"
+            ],
+            "properties": {
+              "stack": {
+                "enum": [
+                  "django"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "name": {
+            "pattern": "^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "required": [
+              "backend"
+            ],
+            "properties": {
+              "backend": {
+                "required": [
+                  "infrastructure"
+                ],
+                "properties": {
+                  "infrastructure": {
+                    "required": [
+                      "kubernetes"
+                    ],
+                    "properties": {
+                      "kubernetes": {
+                        "const": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "required": [
+              "backend"
+            ],
+            "properties": {
+              "backend": {
+                "required": [
+                  "infrastructure"
+                ],
+                "properties": {
+                  "infrastructure": {
+                    "required": [
+                      "terraform"
+                    ],
+                    "properties": {
+                      "terraform": {
+                        "enum": [
+                          "aws",
+                          "azure",
+                          "gcp"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "required": [
+              "backend"
+            ],
+            "properties": {
+              "backend": {
+                "required": [
+                  "capabilities"
+                ],
+                "properties": {
+                  "capabilities": {
+                    "required": [
+                      "requested"
+                    ],
+                    "properties": {
+                      "requested": {
+                        "contains": {
+                          "enum": [
+                            "autoscaling",
+                            "high-availability",
+                            "edge-protection",
+                            "database-resilience",
+                            "disaster-recovery",
+                            "cloud-secrets"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "name": {
+            "pattern": "^[a-z]([a-z0-9-]*[a-z0-9])?$",
+            "maxLength": 40
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "backend"
+        ],
+        "properties": {
+          "backend": {
+            "required": [
+              "infrastructure"
+            ],
+            "properties": {
+              "infrastructure": {
+                "required": [
+                  "terraform"
+                ],
+                "properties": {
+                  "terraform": {
+                    "enum": [
+                      "aws",
+                      "azure",
+                      "gcp"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "name": {
+            "pattern": "^[a-z]([a-z0-9-]*[a-z0-9])?$",
+            "maxLength": 40
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
           "packageManager"
         ],
         "properties": {
@@ -982,6 +1577,11 @@
               }
             }
           }
+        },
+        "dependencies": {
+          "packageManagerVersion": [
+            "packageManager"
+          ]
         },
         "allOf": [
           {

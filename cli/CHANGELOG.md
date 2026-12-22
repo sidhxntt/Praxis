@@ -431,6 +431,10 @@ Review of the harness above, before any scored run. Nothing here is part of the 
 - Runtime harness: the Convex capability specs run their probes again (they were all reported pending since probes without `stacks` run only on the server stacks).
 - The package budgets are 13.85 MB packed and 1,600 files with phases 5 and 6 together.
 
+### Schema, pins and naming (phase 6 cleanup)
+
+- Fixed: the JSON Schema of `praxis.config.json` (`praxiflow schema`, `cli/schema/praxis.config.schema.json`) accepted combinations the CLI refuses. It now also refuses Clerk with `backend.auth.social` on Convex and Supabase; Clerk on Supabase with search, realtime, object-storage or fine-grained permissions; Clerk beside Vue, Astro or Angular on a serverless backend; Clerk and Supabase Auth on Django and Gin; a frontend Docker image beside a serverless backend; Railway for a Django or Gin backend on its own; and a project name that the npm package, the Compose project, the Python package, Kubernetes or Terraform cannot use (each rule only where the configuration writes the name). The two refusals JSON Schema cannot express (the resolved capability list must equal the computed closure; a preset is checked after merging) are named in its `$comment`. A test compares the CLI's verdict with the schema's on 6,000 generated configurations.
+
 ## 1.4.6
 
 Fixes found by testing 1.4.5 against real services.
