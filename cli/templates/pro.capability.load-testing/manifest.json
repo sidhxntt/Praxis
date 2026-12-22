@@ -2,7 +2,19 @@
   "id": "pro.capability.load-testing",
   "overlays": [
     { "scope": "root", "source": "files/django", "proStack": "python-django", "capability": "load-testing" },
-    { "scope": "root", "source": "files/go", "proStack": "go-gin", "capability": "load-testing" }
+    { "scope": "root", "source": "files/go", "proStack": "go-gin", "capability": "load-testing" },
+    { "scope": "root", "source": "files/express", "stack": "express", "capability": "load-testing" },
+    { "scope": "backend", "source": "files/express-backend", "stack": "express", "capability": "load-testing" }
+  ],
+  "packages": [
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "load-testing",
+      "scripts": {
+        "load:smoke": "docker compose run --rm -e DURATION=15s -e REQUEST_RATE=5 load-test"
+      }
+    }
   ],
   "patches": [
     {
@@ -11,6 +23,14 @@
       "find": "  # @praxis:dev-dependencies",
       "replace": "  \"locust==2.43.3\",\n  # @praxis:dev-dependencies",
       "proStack": "python-django",
+      "capability": "load-testing"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "## Shutdown\n",
+      "replace": "## Load testing\n\n`ops/load/k6.js` is a k6 load test of the API. `npm run load:smoke` runs it for 15 seconds at 5 iterations a second against the Compose stack (start it first with `docker compose up --build --wait`); `docker compose run --rm load-test` runs the full minute at 10 a second, and `REQUEST_RATE`, `DURATION` and `TARGET_URL` change that (`docker compose run --rm -e REQUEST_RATE=50 load-test`). k6 exits non-zero when a threshold breaks: more than 1% failed requests, a 95th-percentile response over 500 ms, or a failed check. In Kubernetes, `k8s/tools/load-test-job.yaml` is a suspended Job that runs the same kind of test inside the cluster.\n\nAdd the routes your users call most to `SCENARIO` in the script. `test/unit/load-test.test.ts` fails when a step calls a route `openapi/openapi.yaml` does not describe. Global rate limits apply to every route except the health probes, so raise `RATE_LIMIT_MAX` for a test that runs from one address.\n\n## Shutdown\n",
+      "stack": "express",
       "capability": "load-testing"
     }
   ]

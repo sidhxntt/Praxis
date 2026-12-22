@@ -12,6 +12,44 @@
       "source": "files/go",
       "proStack": "go-gin",
       "capability": "nginx"
+    },
+    {
+      "scope": "root",
+      "source": "files/express",
+      "stack": "express",
+      "capability": "nginx"
+    },
+    {
+      "scope": "backend",
+      "source": "files/express-backend",
+      "stack": "express",
+      "capability": "nginx"
+    }
+  ],
+  "patches": [
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "// @praxis:imports",
+      "replace": "import { assertProxyTrusted } from \"./config/proxy.js\";\n// @praxis:imports",
+      "stack": "express",
+      "capability": "nginx"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "  // @praxis:config\n",
+      "replace": "  // nginx is in front (ops/nginx.conf): production refuses to start without TRUSTED_PROXIES.\n  assertProxyTrusted(config);\n  // @praxis:config\n",
+      "stack": "express",
+      "capability": "nginx"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "## Shutdown\n",
+      "replace": "## nginx\n\n`ops/nginx.conf` (beside `docker-compose.yml`) puts nginx in front of the API: `docker compose up --build --wait` serves it on `http://127.0.0.1:80`, and `k8s/base/nginx.yaml` runs it in the cluster. It answers its own health check on `/nginx-health`, refuses bodies over 1 MiB (keep `client_max_body_size` in step with `HTTP_BODY_LIMIT_BYTES`), never serves `/metrics`, hides its version, sets the security headers once on every response, including its own errors, and logs one JSON line per request with the same `X-Request-ID` the API logs: it keeps a caller's ID or starts one.\n\nThe API trusts what nginx forwards (the client address for rate limits, `X-Request-ID`) only from `TRUSTED_PROXIES`. Compose sets it to `uniquelocal` (the private Docker network) and Kubernetes to `10.0.0.0/8`; in production the API refuses to start without it. `test/unit/nginx.test.ts` keeps the file in step with the API's port and body limit.\n\n## Shutdown\n",
+      "stack": "express",
+      "capability": "nginx"
     }
   ]
 }
