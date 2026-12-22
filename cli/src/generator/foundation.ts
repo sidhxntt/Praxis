@@ -140,7 +140,7 @@ async function foundationRecord(
  * Features of a serverless project: Convex feature folders under convex/
  * (every folder but _generated and _shared), Supabase Edge Function folders
  * under supabase/functions (every folder but _shared). A folder whose name is
- * not a feature name (webhook-example) stays a function folder only and is
+ * not a feature name (a hyphenated folder) stays a function folder only and is
  * left out of the record's features.
  */
 async function serverlessFeatures(staging: string, platform: ServerlessBackend["platform"]): Promise<string[]> {

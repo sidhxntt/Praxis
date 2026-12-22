@@ -129,13 +129,89 @@ and the Deno checks; its `deno fmt` leaves the Markdown folder notes alone.
 These stop generation with exit code 2 and a reason (`praxiflow options` lists
 them under `constraints.notAvailableYet`):
 
-- Clerk (`--auth clerk`) beside Convex or Supabase: the Clerk session has to be
-  wired into each frontend's platform client. Both backends already trust an
-  OIDC issuer, so a later switch needs no migration.
-- Social sign-in and fine-grained permissions (`--auth-options`).
-- The capabilities that apply on a platform (spec 6.4): background and
-  scheduled jobs, email, object storage, search, realtime, feature flags, seed
-  data, Sentry, load testing and synthetic monitoring. The ones that do not
-  apply are refused with their own reason.
+- On Convex: Clerk (`--auth clerk`), social sign-in and fine-grained
+  permissions (`--auth-options`), and the capabilities that apply there (spec
+  6.4).
+- Clerk on Supabase with a Vue, Astro or Angular frontend, and with search,
+  realtime, object-storage or fine-grained-auth (they key rows to Supabase Auth
+  users).
 - A Docker image of the frontend (`--deploy docker`). Railway and Render host
   server backends and are refused next to a serverless one.
+
+## Supabase: generators, verify and capabilities
+
+### Generators
+
+| Command | Writes |
+|---|---|
+| `add resource <name> [--fields ...]` | `supabase/migrations/<timestamp>_create_<name>.sql` (owner, fields, checks, indexes, RLS, owner policies with `(select auth.uid())`, grants for `authenticated`, `updated_at` trigger; audited with compliance-audit), `supabase/tests/NN_<name>_test.sql` (owner CRUD, stranger and anon refused), `types/database.ts` regenerated |
+| `add function <name> --auth <mode>` | `supabase/functions/<name>/` (`index.ts`, `handler.ts`, `handler_test.ts`, `deno.json`), its `config.toml` block at `@praxis:functions`, its secret in `.env.example`, the feature in the record and agent files |
+| `add rpc <name> --role <role>` | a `security definer` function with `search_path = ''`, the revoke/grant pair, a pgTAP privilege test, the types |
+| `add migration <name>` | an empty migration with the What/Why/Reversible header |
+| `add job <name> --schedule <cron> [--function <fn>]` | a `pg_cron` schedule calling `public.job_<name>()` (or the function through `pg_net` and Vault), and its test (needs scheduled-jobs) |
+
+`--auth` decides `verify_jwt` and the verifier `index.ts` wires: `user`
+(`verify_jwt = true`, `callerFromJwt`), `webhook` (`verifyWebhookSecret`),
+`hook` (`verifyStandardWebhook` over the raw body), `public` (`@praxis:public`,
+a rate limit per hashed IP added to `operational_policy.json` and the
+database's copy) and `operator` (`verifyServiceRoleBearer`, a dry run by
+default). Generating the types starts a throwaway local database (Docker and the
+project's pinned Supabase CLI); without them the files are kept and the
+generator exits 5 with the command that finishes the job. Feature names are
+snake_case, so a function is `send_email`, not `send-email`.
+
+### Verify
+
+`praxiflow verify` copies `supabase/` to a temporary folder, gives it its own
+`project_id` (`praxis-verify-<name>`) and a free loopback port for every port
+in `config.toml`, and runs the Supabase CLI against the copy:
+
+| Phase | Steps |
+|---|---|
+| static | `deno fmt --check`, `deno lint`, `deno check` (Edge Functions), `doctor`, `doctor --architecture` |
+| tests | `deno test`; `supabase start` (no Studio, logging, pooler, image proxy or edge runtime; Mailpit only with email-tasks); `supabase test db`; `supabase db lint --schema public,private`; `types/database.ts` against `supabase gen types` |
+| runtime | `supabase functions serve` with throwaway secrets; every function answers below 500; `take_rate_limit` allows exactly its limit and refuses the anon key; an idempotent replay returns the first response; the capability specs' Supabase probes; `supabase stop --no-backup` |
+
+The stack starts once; with `--fast`, or when a step failed, it is stopped at
+the end of the tests phase.
+
+### Enforcement
+
+`doctor --architecture` fails a public table without row level security, a
+`verify_jwt = false` function whose `index.ts` calls no verifier from
+`_shared/auth.ts` (and has no `@praxis:public` reason), the service-role key
+in frontend code, and a `types/database.ts` missing a table the migrations
+create; it warns on a migration without its header. Each finding names the
+rule, file, line and fix.
+
+### Capabilities
+
+| Capability | On Supabase |
+|---|---|
+| background-jobs | Supabase Queues (`pgmq`): `enqueue_job`, `claim_jobs`, `finish_job` (service_role), the operator-only `jobs_worker` function (`jobs.ts` by name; retries, then archives) |
+| scheduled-jobs | `pg_cron`, with the hourly retention job; `add job` |
+| email-tasks | a `send_email` job and `_shared/email.ts`: Mailpit locally, Resend in production, live only with `EMAIL_ENABLED=true` |
+| object-storage | the private `uploads` bucket (10 MiB, a content-type allow-list) with owner-folder policies |
+| search | `public.documents` with a generated `tsvector`, a GIN index and `search_documents` (RLS applies) |
+| realtime | `public.messages` in the `supabase_realtime` publication, replica identity full |
+| feature-flags | `public.feature_flags` (read by signed-in users) and `_shared/flags.ts` (`FEATURE_FLAGS` overrides) |
+| seed-data | an idempotent `seed.sql` with a local demo user |
+| sentry | error log lines of every function sent to Sentry (`SENTRY_DSN`), without headers, cookies or bodies |
+| synthetic-monitoring | `scripts/synthetic-check.mjs` and a 15-minute workflow against the health function |
+| load-testing | `load/k6-health.js` (`npm run load:smoke`) |
+| compliance-audit | append-only `private.audit_events` filled by triggers (`private.enable_audit(table)`) |
+| social-auth | GitHub and Google in Supabase Auth (`config.toml`, credentials through `env(...)`) |
+| fine-grained-auth | `private.user_roles`, the access token hook (`app_roles`), `has_role`, the guarded `admin_status` |
+
+The others are platform-managed and refused with their reason. A new project's
+`types/database.ts` is assembled from typegen output for the tables and
+functions its capabilities create (`templates/serverless.supabase/types/fragments.json`).
+
+### Clerk
+
+With `--auth clerk`, `config.toml` enables `[auth.third_party.clerk]` (its
+domain from `CLERK_DOMAIN`), and the Next.js and Vite Supabase clients pass the
+Clerk session token as `accessToken`. Row level security reads the Clerk user
+id as `auth.jwt() ->> 'sub'` (text): generated resources and RPCs use it, a
+`--auth user` function is refused, and `docs/operations/manual-setup.md` lists
+the Clerk and Supabase dashboard steps.
