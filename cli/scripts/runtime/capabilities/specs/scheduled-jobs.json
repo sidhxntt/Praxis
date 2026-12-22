@@ -6,13 +6,16 @@
   "processes": ["worker", "scheduler"],
   "env": {},
   "order": 90,
+  "values": {
+    "scheduleEntry": { "default": "example-every-five-minutes", "express": "example.tick" }
+  },
   "probes": [
     {
       "id": "schedule-registered",
       "title": "the scheduler holds the example entry, every five minutes",
       "kind": "program",
       "program": "scheduled-jobs",
-      "expect": { "json": { "$oneOf": [{ "spec": "@every 5m", "type": "$string" }, { "entry": "example-every-five-minutes", "seconds": 300 }] } }
+      "expect": { "json": { "$oneOf": [{ "spec": "@every 5m", "type": "$string" }, { "entry": "{v.scheduleEntry}", "seconds": 300 }] } }
     }
   ]
 }

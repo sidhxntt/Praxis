@@ -29,7 +29,7 @@ describe("the builder state machine", () => {
       'ask auth -> "jwt"',
       "ask authOptions -> []",
       // The recommended capabilities Express supports in this build.
-      'ask capabilities -> ["redis-cache"]',
+      'ask capabilities -> ["redis-cache","background-jobs"]',
       'ask infrastructure -> "compose"',
       'ask backendDeploy -> ["docker"]',
       'ask framework -> "next"',
@@ -49,7 +49,7 @@ describe("the builder state machine", () => {
         stack: "express",
         database: "postgres",
         auth: { provider: "jwt", social: false, fineGrained: false },
-        capabilities: { requested: ["redis-cache"], resolved: ["jwt-auth", "redis-cache"] },
+        capabilities: { requested: ["redis-cache", "background-jobs"], resolved: ["jwt-auth", "redis-cache", "background-jobs"] },
         infrastructure: { kubernetes: false, terraform: null },
         deployment: ["docker"],
       },
@@ -105,9 +105,9 @@ describe("the builder state machine", () => {
       ["gin", true],
     ]);
     const capabilities = screen("capabilities");
-    // Express composes redis-cache and the capabilities realised in Kubernetes and Terraform.
+    // Express composes redis-cache, the jobs capabilities and the ones realised in Kubernetes and Terraform.
     expect(capabilities.kind === "checklist" && capabilities.choices.filter((choice) => !choice.disabled).map((choice) => choice.value))
-      .toEqual(["redis-cache", "autoscaling", "high-availability", "cloud-secrets", "edge-protection", "database-resilience", "disaster-recovery"]);
+      .toEqual(["redis-cache", "background-jobs", "scheduled-jobs", "email-tasks", "seed-data", "autoscaling", "high-availability", "cloud-secrets", "edge-protection", "database-resilience", "disaster-recovery"]);
   });
 
   it("changing the stack from the plan keeps valid answers and asks again, with a note, what it invalidates", async () => {
@@ -130,7 +130,7 @@ describe("the builder state machine", () => {
       stack: "gin",
       auth: { provider: "jwt" },
       // Still valid on Gin, so kept without asking.
-      capabilities: { requested: ["redis-cache"] },
+      capabilities: { requested: ["redis-cache", "background-jobs"] },
       deployment: [],
     });
     // A Gin backend on its own has no Node parts: the package manager answer is kept but not used.

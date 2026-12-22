@@ -84,17 +84,70 @@ export function projectConfig(target, pro) {
       },
     };
   }
+  if (target.config.capabilities) return expressRecord(target, base);
   return { ...base, packageManager: "npm", ...target.config };
+}
+
+const AUTH_PROVIDERS = { "self-hosted": "jwt", none: "none", clerk: "clerk", supabase: "supabase" };
+
+/**
+ * An Express target with operational capabilities, as the version 4 record it
+ * is generated from (1.x configurations have no capability list for Express).
+ * The target keeps the 1.x shape plus `capabilities`, which the harness reads.
+ */
+function expressRecord(target, base) {
+  const { projectType, backend, frontend, language, deployment = [], capabilities } = target.config;
+  const requested = [...(backend.cache && backend.cache !== "none" ? ["redis-cache"] : []), ...capabilities];
+  return {
+    schemaVersion: 4,
+    name: base.name,
+    installDependencies: false,
+    initializeGit: false,
+    shape: projectType,
+    backend: {
+      architecture: "server",
+      stack: "express",
+      database: "postgres",
+      auth: { provider: AUTH_PROVIDERS[backend.auth ?? "none"] },
+      capabilities: { requested },
+      deployment: deployment.filter((item) => item !== "vercel" && item !== "netlify"),
+    },
+    ...(frontend
+      ? { frontend: { framework: frontend.framework, language, styling: frontend.styling, ui: frontend.ui, deployment: deployment.filter((item) => item !== "railway" && item !== "render") } }
+      : {}),
+    packageManager: "npm",
+  };
+}
+
+/**
+ * What the harness reads of a target's configuration: the generated
+ * configuration, except that an Express target generated from a version 4
+ * record is read in its 1.x shape, with its resolved capabilities.
+ */
+export function harnessConfig(target, config, pro) {
+  if (config.schemaVersion !== 4) return config;
+  const { backend } = target.config;
+  const roots = [...(backend.auth === "self-hosted" ? ["jwt-auth"] : []), ...config.backend.capabilities.requested];
+  const resolved = pro.resolveProCapabilities(roots);
+  return {
+    ...target.config,
+    name: config.name,
+    packageManager: config.packageManager,
+    backend: { ...backend, cache: resolved.includes("redis-cache") ? "redis" : "none" },
+    resolvedCapabilities: resolved,
+  };
 }
 
 /**
  * The capabilities a target's project has. Pro: its resolved set. Express (a 1.x
  * Flow config): self-hosted auth is jwt-auth, a Redis or Memcached cache is
  * redis-cache (F3), and the engine view's `server.auth` adds social sign-in and
- * fine-grained permissions.
+ * fine-grained permissions; an Express target with capabilities (generated from
+ * a version 4 record): their resolved set.
  */
 export function capabilitiesOf(config) {
   if (config.projectType === "pro-backend") return [...config.pro.resolvedCapabilities];
+  if (config.resolvedCapabilities) return [...config.resolvedCapabilities];
   if (!config.backend) return [];
   const capabilities = [];
   if (config.backend.auth === "self-hosted") capabilities.push("jwt-auth");
@@ -259,6 +312,7 @@ async function verifyFlowHost(target, project, checks, context) {
       values.SUPABASE_SERVICE_ROLE_KEY = "runtime-verification-only-service-role-key";
     }
     if (config.projectType === "fullstack") values.CORS_ORIGIN = frontendOrigin;
+    // Every variable a capability needs comes from its spec, with the same name on every stack (spec 5.5).
     Object.assign(values, expressSpecEnvironment(config, addresses));
     await checks.step("write backend .env from .env.example", () => writeEnvFile(backendDir, values));
   }
@@ -281,6 +335,14 @@ async function verifyFlowHost(target, project, checks, context) {
     // The integration tests read the real services from the environment, as the generated CI sets them.
     const integration = { DATABASE_URL: addresses.postgres && `postgresql://app:app@${addresses.postgres.host}:${addresses.postgres.port}/app` };
     if (addresses.redis) integration.REDIS_URL = `redis://${addresses.redis.host}:${addresses.redis.port}/0`;
+    if (addresses.smtp) {
+      // Mailpit, as the generated CI starts it: SMTP for the mailer, its API for the assertions.
+      Object.assign(integration, {
+        SMTP_HOST: addresses.smtp.host,
+        SMTP_PORT: String(addresses.smtp.port),
+        MAILPIT_URL: `http://${addresses.smtp.http.host}:${addresses.smtp.http.port}`,
+      });
+    }
     await checks.step("integration tests against PostgreSQL (npm run test:integration)", () =>
       run("npm", ["run", "test:integration"], { cwd: backendDir, env: { ...process.env, ...integration } }));
   }
@@ -309,7 +371,11 @@ async function verifyFlowHost(target, project, checks, context) {
     try {
       await checkHealth(checks, backendUrl, server);
       await expressApiChecks(checks, backendUrl, backendConfig);
-      await runHostSpecs(checks, context, { stack: "express", project: backendDir, env: {}, baseUrl: backendUrl, logs: { api: logFile } });
+      // The worker and the scheduler the specs need, from the build, reading the same .env.
+      const processes = specProcesses(capabilitiesOf(config)).map((name) => [name, "node", [`dist/jobs/${name}.js`]]);
+      await withBackground(checks, processes, { cwd: backendDir, env: {}, logDir: context.logDir }, (background) => runHostSpecs(checks, context, {
+        stack: "express", project: backendDir, env: {}, baseUrl: backendUrl, background, logs: { api: logFile },
+      }));
       if (config.projectType === "fullstack") {
         // The health probes sit before the CORS middleware on purpose; a preflight for an API route does not.
         const preflight = (origin) => ({ method: "OPTIONS", status: 204, headers: { origin, "access-control-request-method": "POST" } });
@@ -581,6 +647,71 @@ async function verifyDjango(target, project, checks, context) {
   }
 }
 
+/** The harness service names the host specs use, as the generated Compose file names them. */
+const COMPOSE_SERVICE_NAMES = { postgres: "postgres", redis: "redis", smtp: "mailpit" };
+
+/**
+ * Runs an Express project's host specs against its own Compose stack: the
+ * worker, the scheduler, Mailpit and the seed service are the generated
+ * Compose file's, not the harness's. HTTP probes call the published ports;
+ * program probes run the project's code on the host against the published
+ * PostgreSQL and Redis, so a job they enqueue is taken by the Compose worker;
+ * `seed` is `docker compose run --rm seed`; SQL runs in the postgres container.
+ */
+async function runComposeHostSpecs(checks, context, { project, backendDir, compose, published, api, normalized }) {
+  const capabilities = capabilitiesOf(context.config);
+  const specs = specsFor(capabilities, "host");
+  if (!specs.length) return;
+  const engine = loadEngine();
+  const port = async (service, target) => Number(new URL(await published(service, target)).port);
+  const addresses = {};
+  if (normalized.services.postgres) addresses.postgres = { host: "127.0.0.1", port: await port("postgres", 5432) };
+  if (normalized.services.redis) addresses.redis = { host: "127.0.0.1", port: await port("redis", 6379) };
+  if (normalized.services.mailpit) {
+    addresses.smtp = { host: "127.0.0.1", port: await port("mailpit", 1025), http: { host: "127.0.0.1", port: await port("mailpit", 8025) } };
+  }
+  const postgres = (await run("docker", [...compose, "ps", "-q", "postgres"], { quiet: true })).trim();
+  const services = {
+    addresses,
+    containers: postgres ? { postgres } : {},
+    async control(name, action) {
+      await run("docker", [...compose, action, COMPOSE_SERVICE_NAMES[name] ?? name], { quiet: true, timeout: 300_000 });
+      if (action === "start") await run("docker", [...compose, "up", "--wait", "--no-recreate", COMPOSE_SERVICE_NAMES[name] ?? name], { quiet: true, timeout: 300_000 });
+    },
+  };
+  const env = {
+    ...(addresses.postgres ? { DATABASE_URL: `postgresql://app:app@127.0.0.1:${addresses.postgres.port}/app` } : {}),
+    ...(addresses.redis ? { REDIS_URL: `redis://127.0.0.1:${addresses.redis.port}/0` } : {}),
+  };
+  const scope = { nonce: newNonce(), project: { name: context.config.name, root: backendDir }, services: addresses };
+  const specEnv = engine.specEnvironment(specs, scope);
+  const adapter = stackAdapter("express", { project: backendDir, env });
+  const programs = [...new Set(specs.flatMap((spec) => engine.probesForStack(spec, "express").run)
+    .filter((probe) => probe.kind === "program").map((probe) => probe.program))];
+  if (programs.length) {
+    // The probes run the project's own code on the host, so it needs its dependencies there too.
+    await checks.step("npm ci (the capability programs run the project's code on the host)", () => retry(() => run("npm", ["ci", "--no-audit", "--no-fund"], { cwd: project })));
+    await checks.step(`build the capability programs (${programs.join(", ")})`, () => adapter.prepare(programs));
+  }
+  const executors = hostExecutors(engine, { baseUrl: api, adapter, services, logs: {}, root: backendDir, workDir: context.workDir });
+  executors.command = async (probe) => {
+    if (probe.command !== "seed") throw new Error(`the Compose context has no "${probe.command}" command`);
+    const seedEnv = Object.entries(specEnv).filter(([key]) => key.startsWith("SEED_")).flatMap(([key, value]) => ["-e", `${key}=${value}`]);
+    const result = await capture("docker", [...compose, "run", "--rm", ...seedEnv, "seed"], { timeout: 15 * 60_000 });
+    return { exitCode: result.code, text: result.output };
+  };
+  await runSpecs({ engine, specs, stack: "express", executors, scope, checks, results: checks.result.capabilities });
+  for (const name of ["worker", "scheduler"]) {
+    if (!normalized.services[name]) continue;
+    // SIGTERM: stop taking jobs, wait for the running ones, close the adapters and exit 0.
+    await checks.step(`SIGTERM stops the ${name} cleanly (docker compose stop ${name}, exit code 0)`, async () => {
+      await run("docker", [...compose, "stop", "--timeout", "60", name], { quiet: true });
+      const code = (await run("docker", [...compose, "ps", "--all", "--format", "{{.ExitCode}}", name], { quiet: true })).trim();
+      if (code !== "0") throw new Error(`the ${name} exited with ${code}`);
+    });
+  }
+}
+
 // ---------------------------------------------------------------------------
 // The Docker Compose path
 
@@ -704,6 +835,11 @@ async function verifyCompose(target, project, checks, context) {
         const scope = { nonce: newNonce(), project: { name: config.name, root: backendDir }, services: {} };
         await runSpecs({ engine, specs: hostSpecs, stack: "express", executors, scope, checks, results: checks.result.capabilities });
       }
+      // An Express target generated from a version 4 record runs its host specs against its own
+      // Compose stack (the worker, the scheduler, Mailpit and the seed service).
+      if (config.resolvedCapabilities) {
+        await runComposeHostSpecs(checks, context, { project, backendDir, compose, published, api, normalized });
+      }
       // Readiness follows the database: 503 while it is down, ready again once it is back.
       await checks.step("docker compose stop postgres", () => run("docker", [...compose, "stop", "postgres"], { quiet: true }));
       await checks.expect("/api/v1/health/ready with PostgreSQL stopped", `${api}/api/v1/health/ready`, {
@@ -752,11 +888,12 @@ async function verifyTarget(target, root, cli) {
   const logDir = path.join(workDir, "logs");
   await rm(workDir, { recursive: true, force: true });
   await mkdir(logDir, { recursive: true });
-  const config = projectConfig(target, cli.pro);
+  const generated = projectConfig(target, cli.pro);
+  const config = harnessConfig(target, generated, cli.pro);
   const started = Date.now();
   let services = { addresses: {}, stop: async () => {} };
   try {
-    const project = await checks.step("generate with the built CLI", () => cli.generateProject(config, { cwd: workDir, templatesRoot: path.join(cliRoot, "templates") }));
+    const project = await checks.step("generate with the built CLI", () => cli.generateProject(generated, { cwd: workDir, templatesRoot: path.join(cliRoot, "templates") }));
     const context = { config, logDir, workDir, services };
     if (target.mode === "compose") {
       await verifyCompose(target, project, checks, context);

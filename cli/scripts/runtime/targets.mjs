@@ -122,6 +122,34 @@ const expressAuth = (auth, { social = false, fineGrained = false }) => ({
   server: { requested: [], infrastructure: { kubernetes: false, terraform: null }, auth: { social, fineGrained } },
 });
 
+/**
+ * An Express backend with operational capabilities (spec 15, phase 2). The
+ * harness generates it from a version 4 record (verify.mjs expressRecord) and
+ * runs the capabilities' specs: on the host against harness services, or in
+ * Compose mode against the project's own Compose stack (its worker,
+ * scheduler, Mailpit and seed service). JWT auth, the Express default.
+ */
+function expressCapabilities(id, capabilities, { mode = "host", tier = "extended", group, shape = "backend" } = {}) {
+  return {
+    id,
+    group: group ?? id,
+    tier,
+    kind: "flow",
+    mode,
+    config: {
+      projectType: shape,
+      language: "typescript",
+      ...(shape === "fullstack" ? { frontend: { framework: "next", styling: "tailwind-shadcn", ui: { mode: "starter" } } } : {}),
+      backend: { framework: "express", database: "postgres", auth: "self-hosted", cache: "none" },
+      deployment: mode === "compose" ? ["docker"] : [],
+      capabilities,
+    },
+  };
+}
+
+/** The jobs capabilities on Express: one project each, and one with all of them. */
+const EXPRESS_JOBS = ["background-jobs", "scheduled-jobs", "email-tasks", "seed-data"];
+
 export const RUNTIME_TARGETS = [
   // Every Flow frontend starter, in both languages where offered.
   frontend("next", "typescript"),
@@ -152,6 +180,10 @@ export const RUNTIME_TARGETS = [
     expressAuth("none", { social: true }), { tier: "extended" }),
   backend("flow-express-fine-grained", "flow-express-auth-each", "typescript",
     expressAuth("self-hosted", { fineGrained: true }), { tier: "extended" }),
+  // Express capabilities: lint, type check, unit and integration tests, the architecture
+  // check, then the specs with the worker and scheduler running on the host.
+  ...EXPRESS_JOBS.map((capability) => expressCapabilities(`express-${capability}`, [capability], { group: "express-jobs" })),
+  expressCapabilities("express-jobs", EXPRESS_JOBS, { tier: "core" }),
 
   // Full-stack workspaces: the frontend and the API started side by side.
   fullstack("next", "typescript", { database: "postgres", auth: "self-hosted", cache: "redis" },
@@ -231,6 +263,11 @@ export const COMPOSE_TARGETS = [
   { ...pro("python-django", "recommended", "extended"), id: "compose-pro-django-recommended", group: "compose-pro-django-recommended", mode: "compose" },
   operations("go-gin", "extended"),
   operations("python-django", "extended"),
+  // The Express capabilities' specs against the project's own Compose stack.
+  ...EXPRESS_JOBS.map((capability) => expressCapabilities(`compose-express-${capability}`, [capability], { mode: "compose", group: "compose-express-jobs" })),
+  expressCapabilities("compose-express-jobs", EXPRESS_JOBS, { mode: "compose", tier: "core" }),
+  // The builder's recommended project: full-stack Next.js and Express, which pre-ticks background jobs.
+  expressCapabilities("compose-fullstack-express-jobs", EXPRESS_JOBS, { mode: "compose", group: "compose-express-jobs", shape: "fullstack" }),
 ];
 
 export const ALL_TARGETS = [...RUNTIME_TARGETS, ...COMPOSE_TARGETS];
@@ -271,6 +308,8 @@ export function flowModules(config) {
     if (config.backend.cache && config.backend.cache !== "none") modules.push("cache.redis");
     if (config.backend.server?.auth?.social) modules.push("pro.capability.social-auth");
     if (config.backend.server?.auth?.fineGrained) modules.push("pro.capability.fine-grained-auth");
+    // Express capabilities keep their pro.capability.* folders, with Express overlays.
+    for (const capability of config.capabilities ?? []) modules.push(`pro.capability.${capability}`);
   }
   for (const target of config.deployment ?? []) modules.push(`deployment.${target}`);
   return modules;

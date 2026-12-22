@@ -480,15 +480,15 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 │  Application services
 │  ◼ Redis caching (recommended)
 │      A Redis cache for hot reads and rate limits
-│  – Background jobs ¹
-│  – Scheduled jobs ¹
-│  – Asynchronous email ¹
+│  ◼ Background jobs (recommended)
+│  ◻ Scheduled jobs
+│  ◻ Asynchronous email
 │  – Object storage ¹
 │  – Elasticsearch search ¹
 │  – Realtime WebSockets ¹
 │  – Kafka event streaming ¹
 │  – Feature flags ¹
-│  – Development seed data ¹
+│  ◻ Development seed data
 │  Observability and operations
 │  – Sentry error monitoring ¹
 │  – Prometheus metrics ¹
@@ -513,7 +513,7 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 [capabilities: answered]
 │
 ◇  Capabilities
-│  Redis caching
+│  Redis caching, Background jobs
 
 [infrastructure: as drawn]
 │
@@ -579,7 +579,7 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 │  ○ Change: Language and framework  TypeScript + Express
 │  ○ Change: Authentication  JWT (built-in)
 │  ○ Change: Authentication options  none
-│  ○ Change: Capabilities  Redis caching
+│  ○ Change: Capabilities  Redis caching, Background jobs
 │  ○ Change: Infrastructure  Docker Compose
 │  ○ Change: Backend deploy targets  Docker
 │  ○ Change: Package manager  npm
@@ -645,7 +645,7 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 │  ○ Change: Language and framework  Go + Gin
 │  ○ Change: Authentication  JWT (built-in)
 │  ○ Change: Authentication options  none
-│  ○ Change: Capabilities  Redis caching
+│  ○ Change: Capabilities  Redis caching, Background jobs
 │  ○ Change: Infrastructure  Docker Compose
 │  ○ Change: Backend deploy targets  none
 │  ○ No, stop here  nothing is written
@@ -753,15 +753,15 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 │  Application services
 │  ◼ Redis caching (recommended)
 │      A Redis cache for hot reads and rate limits
-│  – Background jobs ¹
-│  – Scheduled jobs ¹
-│  – Asynchronous email ¹
+│  ◼ Background jobs (recommended)
+│  ◻ Scheduled jobs
+│  ◻ Asynchronous email
 │  – Object storage ¹
 │  – Elasticsearch search ¹
 │  – Realtime WebSockets ¹
 │  – Kafka event streaming ¹
 │  – Feature flags ¹
-│  – Development seed data ¹
+│  ◻ Development seed data
 │  Observability and operations
 │  – Sentry error monitoring ¹
 │  – Prometheus metrics ¹
@@ -786,7 +786,7 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 [capabilities: answered]
 │
 ◇  Capabilities
-│  Redis caching
+│  Redis caching, Background jobs
 
 [infrastructure: as drawn]
 │
@@ -918,7 +918,7 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 │  ○ Change: Language and framework  TypeScript + Express
 │  ○ Change: Authentication  JWT (built-in)
 │  ○ Change: Authentication options  none
-│  ○ Change: Capabilities  Redis caching
+│  ○ Change: Capabilities  Redis caching, Background jobs
 │  ○ Change: Infrastructure  Docker Compose
 │  ○ Change: Backend deploy targets  Railway
 │  ○ Change: Frontend framework  Next.js
@@ -1042,15 +1042,15 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 │  Application services
 │  ◼ Redis caching (recommended)
 │      A Redis cache for hot reads and rate limits
-│  – Background jobs ¹
-│  – Scheduled jobs ¹
-│  – Asynchronous email ¹
+│  ◼ Background jobs (recommended)
+│  ◻ Scheduled jobs
+│  ◻ Asynchronous email
 │  – Object storage ¹
 │  – Elasticsearch search ¹
 │  – Realtime WebSockets ¹
 │  – Kafka event streaming ¹
 │  – Feature flags ¹
-│  – Development seed data ¹
+│  ◻ Development seed data
 │  Observability and operations
 │  – Sentry error monitoring ¹
 │  – Prometheus metrics ¹
@@ -1075,7 +1075,7 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 [capabilities: answered]
 │
 ◇  Capabilities
-│  Redis caching
+│  Redis caching, Background jobs
 
 [infrastructure: as drawn]
 │
@@ -1228,7 +1228,7 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 │  ○ Change: Language and framework  TypeScript + Express
 │  ○ Change: Authentication  JWT (built-in)
 │  ○ Change: Authentication options  none
-│  ○ Change: Capabilities  Redis caching
+│  ○ Change: Capabilities  Redis caching, Background jobs
 │  ○ Change: Infrastructure  Docker Compose
 │  ○ Change: Backend deploy targets  Docker
 │  ○ Change: Frontend framework  Next.js

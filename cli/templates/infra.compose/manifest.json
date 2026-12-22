@@ -142,7 +142,7 @@
       "scope": "root",
       "file": "docker-compose.yml",
       "find": "  # @praxis:services",
-      "replace": "  worker:\n    build:\n{{composeBuild}}{{composeWorkerEntrypoint}}    environment:\n{{composeJobEnvironment}}      REDIS_URL: redis://redis:6379/0\n{{composeWorkerCommand}}    depends_on:\n{{composeJobDatabaseReady}}      redis:\n        condition: service_healthy\n    restart: unless-stopped\n  # @praxis:services",
+      "replace": "  worker:\n    build:\n{{composeBuild}}{{composeJobEnvFile}}{{composeWorkerEntrypoint}}    environment:\n{{composeJobEnvironment}}      REDIS_URL: redis://redis:6379/0\n{{composeWorkerCommand}}    depends_on:\n{{composeJobDatabaseReady}}      redis:\n        condition: service_healthy\n{{composeWorkerHealthcheck}}    restart: unless-stopped\n  # @praxis:services",
       "capability": "background-jobs"
     },
     {
@@ -156,7 +156,7 @@
       "scope": "root",
       "file": "docker-compose.yml",
       "find": "  # @praxis:services",
-      "replace": "  scheduler:\n    build:\n{{composeBuild}}{{composeSchedulerEntrypoint}}    environment:\n{{composeJobEnvironment}}      REDIS_URL: redis://redis:6379/0\n{{composeSchedulerCommand}}    depends_on:\n{{composeJobDatabaseReady}}      redis:\n        condition: service_healthy\n    restart: unless-stopped\n  # @praxis:services",
+      "replace": "  scheduler:\n    build:\n{{composeBuild}}{{composeJobEnvFile}}{{composeSchedulerEntrypoint}}    environment:\n{{composeJobEnvironment}}      REDIS_URL: redis://redis:6379/0\n{{composeSchedulerCommand}}    depends_on:\n{{composeJobDatabaseReady}}      redis:\n        condition: service_healthy\n{{composeSchedulerHealthcheck}}    restart: unless-stopped\n  # @praxis:services",
       "capability": "scheduled-jobs"
     },
     {
@@ -256,6 +256,22 @@
       "find": "volumes:\n  postgres-data:",
       "replace": "volumes:\n  postgres-data:\n  elasticsearch-data:",
       "capability": "search"
+    },
+    {
+      "scope": "root",
+      "file": "docker-compose.yml",
+      "find": "      EMAIL_FROM: noreply@example.com\n",
+      "replace": "      EMAIL_FROM: noreply@example.com\n      # Mailpit takes plain SMTP; a real relay keeps the default, TLS required.\n      SMTP_USE_TLS: \"false\"\n",
+      "capability": "email-tasks",
+      "stack": "express"
+    },
+    {
+      "scope": "root",
+      "file": "docker-compose.yml",
+      "find": "        condition: service_healthy\n    healthcheck:\n      test: [\"CMD\", \"/nodejs/bin/node\", \"dist/jobs/worker.js\", \"healthcheck\"]",
+      "replace": "        condition: service_healthy\n      mailpit:\n        condition: service_healthy\n    healthcheck:\n      test: [\"CMD\", \"/nodejs/bin/node\", \"dist/jobs/worker.js\", \"healthcheck\"]",
+      "capability": "email-tasks",
+      "stack": "express"
     }
   ]
 }

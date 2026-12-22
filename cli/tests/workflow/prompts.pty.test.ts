@@ -156,14 +156,14 @@ fsp.rename = async (from, to) => {
         stack: "express",
         database: "postgres",
         auth: { provider: "jwt", social: false, fineGrained: false },
-        capabilities: { requested: ["redis-cache"], resolved: ["jwt-auth", "redis-cache"] },
+        capabilities: { requested: ["redis-cache", "background-jobs"], resolved: ["jwt-auth", "redis-cache", "background-jobs"] },
         infrastructure: { kubernetes: false, terraform: null },
         deployment: ["docker"],
       },
       frontend: { framework: "next", language: "typescript", ui: { mode: "starter" }, deployment: ["docker"] },
       packageManager: "npm",
     });
-    for (const file of ["backend/src/server.ts", "backend/Dockerfile", "docker-compose.yml", "frontend/package.json", "praxis.architecture.json"]) {
+    for (const file of ["backend/src/server.ts", "backend/src/jobs/worker.ts", "backend/Dockerfile", "docker-compose.yml", "frontend/package.json", "praxis.architecture.json"]) {
       expect(existsSync(path.join(cwd, "shop", file)), file).toBe(true);
     }
   }, 120_000);
@@ -200,7 +200,7 @@ fsp.rename = async (from, to) => {
         stack: "gin",
         auth: { provider: "jwt" },
         // Kept from before the change: still valid on Gin.
-        capabilities: { requested: ["redis-cache"] },
+        capabilities: { requested: ["redis-cache", "background-jobs"] },
         deployment: [],
       },
     });

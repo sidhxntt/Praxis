@@ -43,7 +43,8 @@ export async function generateJob(module: string, name: string, options: JobOpti
     throw new GeneratorError(
       "capability_missing",
       `praxiflow add job${schedule ? " --schedule" : ""} needs the ${capability} capability, which writes the ${schedule ? "scheduler" : "worker"} the job is registered with, and this project does not have it ` +
-        `(praxis.architecture.json lists: ${capabilities.length ? capabilities.join(", ") : "no capabilities"}). Add it first with praxiflow add ${capability}; on Express it arrives in Praxis 2.0 phase 2. Nothing was written.`,
+        `(praxis.architecture.json lists: ${capabilities.length ? capabilities.join(", ") : "no capabilities"}). ` +
+        `Generate the project with --capabilities ${capability} (it brings the ${schedule ? "worker and the scheduler" : "worker"}); praxiflow add does not add a capability to an existing Express project yet. Nothing was written.`,
     );
   }
   if (!project.features.includes(feature)) {

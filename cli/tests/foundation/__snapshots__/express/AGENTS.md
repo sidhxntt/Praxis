@@ -28,6 +28,7 @@ Run these from the repository root.
 | `npm run typecheck` | Type check |
 | `npm run lint:architecture` | Check the layer rules (fails on a forbidden import) |
 | `npm run migrate` | Apply committed migrations |
+| `npm run worker` | Run the background-job worker (after a build) |
 | `npx praxiflow@2.0.0 verify` | Format, lint, type check, architecture, contracts, doctor, tests and runtime probes: run before you finish |
 
 ## Generators
@@ -61,7 +62,7 @@ A file belongs to the first layer whose paths match it. Details for each layer: 
 - Call order inside a feature: `routes.ts` → `service.ts` → `repository.ts`. A file imports only the next stage, never an earlier one and never one further down.
 - Data access (`src/platform/database.ts`, `src/generated/**` and `@prisma/client`) happens only in `repository.ts`.
 - Every feature has a test (`**/*.test.ts`).
-- Only `src/config/**` and `src/server.ts` read the environment; everything else receives config.
+- Only `src/config/**`, `src/server.ts` and `src/jobs/worker.ts` read the environment; everything else receives config.
 - `config`, `platform`, `http` and `db` never import from `modules`.
 - Every route appears in `openapi/openapi.yaml` and every path there exists in the router (the contract test enforces it).
 - Routes are transport only: parse, validate with the module's zod schemas, call the service, map the result.
@@ -88,6 +89,7 @@ Generators and `praxiflow add` insert code at these `@praxis:` comments. Keep th
 | `prisma/schema.prisma` | `@praxis:models` |
 | `openapi/openapi.yaml` | `@praxis:openapi-paths`, `@praxis:openapi-schemas`, `@praxis:openapi-components` |
 | `test/support/env.ts` | `@praxis:config` |
+| `src/jobs/worker.ts` | `@praxis:imports`, `@praxis:platform`, `@praxis:jobs` |
 
 ## Enforcement
 

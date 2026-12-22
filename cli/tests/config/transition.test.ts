@@ -195,6 +195,8 @@ describe("the transition from new module IDs to today's templates", () => {
         "jwt-auth", "social-auth", "fine-grained-auth", "kubernetes", "terraform", "redis-cache",
         // Realised in the infrastructure templates, which serve Express.
         "autoscaling", "high-availability", "cloud-secrets", "edge-protection", "database-resilience", "disaster-recovery",
+        // Brought to Express in phase 2: Express overlays in their pro.capability.* folders.
+        "background-jobs", "scheduled-jobs", "email-tasks", "seed-data",
       ].includes(id))
       .map((id) => `capability.${id}`);
     expect(express.map((entry) => entry.module).sort()).toEqual(capabilityModules.sort());
@@ -204,6 +206,10 @@ describe("the transition from new module IDs to today's templates", () => {
     ]));
     expect(PENDING.some((entry) => entry.module === "capability.*" && entry.on?.includes("express"))).toBe(false);
     expect(resolveTemplate("capability.redis-cache", "express", defaultTemplatesRoot())).toEqual({ kind: "folders", folders: ["cache.redis"], via: "transition" });
+    for (const capability of ["background-jobs", "scheduled-jobs", "email-tasks", "seed-data"]) {
+      expect(resolveTemplate(`capability.${capability}`, "express", defaultTemplatesRoot()), capability)
+        .toEqual({ kind: "folders", folders: [`pro.capability.${capability}`], via: "transition" });
+    }
   });
 
   it("serves social sign-in and fine-grained permissions on Express from the folders Django and Gin use", () => {

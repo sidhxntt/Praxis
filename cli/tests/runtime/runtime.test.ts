@@ -72,7 +72,8 @@ describe("runtime verification targets", () => {
     for (const target of ALL_TARGETS as Target[]) {
       const config = projectConfig(target, pro);
       expect(() => validateConfig(config), target.id).not.toThrow();
-      if (target.mode === "compose" && target.kind === "flow") expect(config.deployment).toContain("docker");
+      // Express targets with capabilities are generated from a version 4 record.
+      if (target.mode === "compose" && target.kind === "flow") expect(config.deployment ?? config.backend.deployment).toContain("docker");
     }
   });
 

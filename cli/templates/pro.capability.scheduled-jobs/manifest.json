@@ -1,7 +1,18 @@
 {
   "id": "pro.capability.scheduled-jobs",
   "overlays": [
-    { "scope": "root", "source": "files/go", "proStack": "go-gin", "capability": "scheduled-jobs" }
+    {
+      "scope": "root",
+      "source": "files/go",
+      "proStack": "go-gin",
+      "capability": "scheduled-jobs"
+    },
+    {
+      "scope": "backend",
+      "source": "files/express",
+      "stack": "express",
+      "capability": "scheduled-jobs"
+    }
   ],
   "patches": [
     {
@@ -27,6 +38,91 @@
       "replace": "COPY --from=builder /out/worker /worker\nCOPY --from=builder /out/scheduler /scheduler",
       "proStack": "go-gin",
       "capability": "scheduled-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config\n",
+      "replace": "  SCHEDULER_LOCK_TIMEOUT_MS: duration(300_000, 1_000, 24 * 3_600_000),\n  // @praxis:config\n",
+      "stack": "express",
+      "capability": "scheduled-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config-shape\n",
+      "replace": "  /** Scheduled jobs (src/platform/scheduler.ts, src/jobs/scheduler.ts). */\n  scheduler: { lockTimeoutMs: number };\n  // @praxis:config-shape\n",
+      "stack": "express",
+      "capability": "scheduled-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "    // @praxis:config-values\n",
+      "replace": "    scheduler: { lockTimeoutMs: env.SCHEDULER_LOCK_TIMEOUT_MS },\n    // @praxis:config-values\n",
+      "stack": "express",
+      "capability": "scheduled-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "src/modules/example/jobs.ts",
+      "find": "  // @praxis:jobs\n",
+      "replace": "  /** example.tick (every five minutes, src/jobs/scheduler.ts). Replace the body with the periodic task. */\n  async tick(_payload: unknown, context: JobContext): Promise<void> {\n    context.logger.info(\"example tick\");\n  },\n  // @praxis:jobs\n",
+      "stack": "express",
+      "capability": "scheduled-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "eslint.config.js",
+      "find": "    ignores: [\"src/server.ts\"",
+      "replace": "    ignores: [\"src/server.ts\", \"src/jobs/scheduler.ts\"",
+      "stack": "express",
+      "capability": "scheduled-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "| `npm start` | Runs the compiled API |\n",
+      "replace": "| `npm start` | Runs the compiled API |\n| `npm run dev:scheduler` | Starts the scheduler and restarts it on changes |\n| `npm run scheduler` | Runs the compiled scheduler (`dist/jobs/scheduler.js`) |\n",
+      "stack": "express",
+      "capability": "scheduled-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "| `SHUTDOWN_TASK_TIMEOUT_MS` | `5000` | Longest each adapter may take to stop |\n",
+      "replace": "| `SHUTDOWN_TASK_TIMEOUT_MS` | `5000` | Longest each adapter may take to stop |\n| `SCHEDULER_LOCK_TIMEOUT_MS` | `300000` | Longest a scheduled run may hold its advisory lock before it is rolled back and fails |\n",
+      "stack": "express",
+      "capability": "scheduled-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "## Shutdown\n",
+      "replace": "## Scheduled jobs\n\n`src/jobs/scheduler.ts` lists the schedules in `SCHEDULES`, each a module's job with a five-field cron expression in UTC (`cron: \"0 3 * * *\"`) or an interval (`everyMs`). `praxiflow add job <module> <name> --schedule \"0 3 * * *\"` adds one. The scheduler registers them as BullMQ repeatable jobs on the `<JOBS_QUEUE>-schedules` queue and removes the ones no longer listed; Redis creates one run per tick however many scheduler replicas run, and each run holds the PostgreSQL advisory lock `schedule:<name>`, so a run that outlasts its interval is not overlapped: that tick is skipped and logged. A failed run is not retried; the next tick runs on time.\n\nRun it beside the API with `npm run dev:scheduler` (or `npm run scheduler` after a build); in Compose it is the `scheduler` service. `node dist/jobs/scheduler.js healthcheck` is its container health check.\n\n## Shutdown\n",
+      "stack": "express",
+      "capability": "scheduled-jobs"
+    }
+  ],
+  "packages": [
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "scheduled-jobs",
+      "scripts": {
+        "scheduler": "node dist/jobs/scheduler.js",
+        "dev:scheduler": "tsx watch src/jobs/scheduler.ts"
+      }
+    }
+  ],
+  "env": [
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "scheduled-jobs",
+      "keys": [
+        "SCHEDULER_LOCK_TIMEOUT_MS=300000"
+      ]
     }
   ]
 }

@@ -1,8 +1,24 @@
 {
   "id": "pro.capability.background-jobs",
   "overlays": [
-    { "scope": "root", "source": "files/django", "proStack": "python-django", "capability": "background-jobs" },
-    { "scope": "root", "source": "files/go", "proStack": "go-gin", "capability": "background-jobs" }
+    {
+      "scope": "root",
+      "source": "files/django",
+      "proStack": "python-django",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "root",
+      "source": "files/go",
+      "proStack": "go-gin",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "source": "files/express",
+      "stack": "express",
+      "capability": "background-jobs"
+    }
   ],
   "patches": [
     {
@@ -52,6 +68,158 @@
       "replace": "COPY --from=builder /out/api /api\nCOPY --from=builder /out/worker /worker",
       "proStack": "go-gin",
       "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config\n",
+      "replace": "  JOBS_QUEUE: withDefault(z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/, \"must be lowercase letters, digits and hyphens, such as jobs\"), \"jobs\"),\n  JOBS_CONCURRENCY: withDefault(integer(1, 1_000), 5),\n  JOBS_ATTEMPTS: withDefault(integer(1, 100), 3),\n  JOBS_BACKOFF_MS: duration(1_000, 0),\n  JOBS_SHUTDOWN_TIMEOUT_MS: duration(30_000),\n  // @praxis:config\n",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config-shape\n",
+      "replace": "  /** Background jobs (src/platform/queue.ts, src/jobs/worker.ts). */\n  jobs: { queue: string; concurrency: number; attempts: number; backoffMs: number; shutdownTimeoutMs: number };\n  // @praxis:config-shape\n",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "    // @praxis:config-values\n",
+      "replace": "    jobs: {\n      queue: env.JOBS_QUEUE,\n      concurrency: env.JOBS_CONCURRENCY,\n      attempts: env.JOBS_ATTEMPTS,\n      backoffMs: env.JOBS_BACKOFF_MS,\n      shutdownTimeoutMs: env.JOBS_SHUTDOWN_TIMEOUT_MS,\n    },\n    // @praxis:config-values\n",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "// @praxis:imports",
+      "replace": "import { createJobQueue } from \"./platform/queue.js\";\n// @praxis:imports",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "  // @praxis:platform\n",
+      "replace": "  // The producer side of background jobs: modules enqueue with deps.queue; src/jobs/worker.ts runs them.\n  const queue = lifecycle.register(createJobQueue(config.jobs, config.redis, logger));\n  readinessChecks.push({ name: \"queue\", check: () => queue.check() });\n  // @praxis:platform\n",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "    api: { config, db: database.client, locks, logger",
+      "replace": "    api: { config, db: database.client, locks, logger, queue",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "src/http/router.ts",
+      "find": "// @praxis:imports",
+      "replace": "import type { JobQueue } from \"../platform/queue.js\";\n// @praxis:imports",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "src/http/router.ts",
+      "find": "  logger: Logger;\n",
+      "replace": "  logger: Logger;\n  /** Enqueues background jobs for src/jobs/worker.ts. */\n  queue: JobQueue;\n",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "test/support/app.ts",
+      "find": "import { createLogger, type Logger } from \"../../src/platform/logger.js\";\n",
+      "replace": "import { createLogger, type Logger } from \"../../src/platform/logger.js\";\nimport type { JobQueue } from \"../../src/platform/queue.js\";\n",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "test/support/app.ts",
+      "find": "    api: { config, logger, db: options.db ?? ({} as Database), locks: {} as Locks",
+      "replace": "    api: { config, logger, db: options.db ?? ({} as Database), locks: {} as Locks, queue: {} as JobQueue",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "eslint.config.js",
+      "find": "    ignores: [\"src/server.ts\"",
+      "replace": "    ignores: [\"src/server.ts\", \"src/jobs/worker.ts\"",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "| `npm start` | Runs the compiled API |\n",
+      "replace": "| `npm start` | Runs the compiled API |\n| `npm run dev:worker` | Starts the background-job worker and restarts it on changes |\n| `npm run worker` | Runs the compiled worker (`dist/jobs/worker.js`) |\n",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "| `SHUTDOWN_TASK_TIMEOUT_MS` | `5000` | Longest each adapter may take to stop |\n",
+      "replace": "| `SHUTDOWN_TASK_TIMEOUT_MS` | `5000` | Longest each adapter may take to stop |\n| `JOBS_QUEUE` | `jobs` | The BullMQ queue the API enqueues to and the worker takes jobs from (lowercase letters, digits, hyphens) |\n| `JOBS_CONCURRENCY` | `5` | Jobs one worker process runs at once |\n| `JOBS_ATTEMPTS` / `JOBS_BACKOFF_MS` | `3` / `1000` | Runs per job before it fails, and the first retry delay (doubling each time) |\n| `JOBS_SHUTDOWN_TIMEOUT_MS` | `30000` | Longest the worker waits for running jobs on shutdown; unfinished ones are retried |\n",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "## Shutdown\n",
+      "replace": "## Background jobs\n\nJobs run on Redis with BullMQ. `src/platform/queue.ts` is the adapter: the API registers the producer with the lifecycle (startup fails when Redis is unreachable, and `/api/v1/health/ready` answers 503 while it is down), and modules enqueue through `deps.queue`:\n\n```ts\nawait deps.queue.enqueue(\"example.process\", { resourceId: order.id }, { jobId: `order-${order.id}` });\n```\n\nA job's code belongs to its module (`src/modules/<feature>/jobs.ts`, exported from its `index.ts`); `src/jobs/worker.ts` is the worker's composition root and lists every job in `JOBS` as `\"<module>.<job>\"`. `praxiflow add job <module> <name>` writes a job, registers it and adds a test. Run the worker beside the API with `npm run dev:worker` (or `npm run worker` after a build); in Compose it is the `worker` service.\n\nA job is retried `JOBS_ATTEMPTS` times with exponential backoff, so it must be safe to run twice; throw `PermanentJobError` for a payload that can never succeed and it fails at once. A `jobId` makes enqueueing idempotent. Completed jobs are kept for a day and failed ones for a week (`queue.inspect(id)` reads a job's state). On SIGTERM the worker stops taking jobs, waits up to `JOBS_SHUTDOWN_TIMEOUT_MS` for the running ones, then closes its adapters; `node dist/jobs/worker.js healthcheck` is its container health check.\n\n## Shutdown\n",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "src/jobs/README.md",
+      "find": "- Workers stop during shutdown after the HTTP server has drained (the `shutdown` anchor in `src/server.ts`).\n",
+      "replace": "- The worker (and the scheduler) run as processes of their own (`npm run worker`, `npm run scheduler`), each its own composition root: on SIGTERM they stop taking work, wait for the running jobs (`JOBS_SHUTDOWN_TIMEOUT_MS`), then close their adapters. The API only enqueues (`deps.queue`).\n",
+      "stack": "express",
+      "capability": "background-jobs"
+    }
+  ],
+  "packages": [
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "background-jobs",
+      "dependencies": {
+        "bullmq": "6.9.0",
+        "ioredis": "6.2.0"
+      },
+      "scripts": {
+        "worker": "node dist/jobs/worker.js",
+        "dev:worker": "tsx watch src/jobs/worker.ts"
+      },
+      "allowBuilds": {
+        "msgpackr-extract": false
+      }
+    }
+  ],
+  "env": [
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "background-jobs",
+      "keys": [
+        "JOBS_ATTEMPTS=3",
+        "JOBS_BACKOFF_MS=1000",
+        "JOBS_CONCURRENCY=5",
+        "JOBS_QUEUE=jobs",
+        "JOBS_SHUTDOWN_TIMEOUT_MS=30000"
+      ]
     }
   ]
 }

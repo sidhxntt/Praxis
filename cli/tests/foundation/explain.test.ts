@@ -20,7 +20,7 @@ describe("explain", () => {
       "Only orders's index.ts may be imported by other features; this file is internal to orders.",
       "repository.ts is the last step of routes.ts -> service.ts -> repository.ts: it imports no other step.",
       "Data access (src/platform/database.ts, src/generated/**, @prisma/client) belongs here.",
-      "Do not read the environment here; only src/config/**, src/server.ts may. Receive config instead.",
+      "Do not read the environment here; only src/config/**, src/server.ts, src/jobs/worker.ts may. Receive config instead.",
     ]));
     expect(result.docs).toEqual(["src/modules/README.md", "ARCHITECTURE.md#layer-modules", "AGENTS.md"]);
   });
