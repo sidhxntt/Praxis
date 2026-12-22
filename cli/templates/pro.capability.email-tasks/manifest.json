@@ -239,7 +239,7 @@
       ]
     },
     {
-      "scope": "backend",
+      "scope": "root",
       "keys": ["SMTP_HOST=localhost","SMTP_PORT=1025","SMTP_USERNAME=","SMTP_PASSWORD=","SMTP_USE_TLS=false","EMAIL_FROM=noreply@example.com","SMTP_CONNECT_TIMEOUT_MS=10000"],
       "stack": "gin",
       "capability": "email-tasks"

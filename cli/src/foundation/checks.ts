@@ -4,7 +4,7 @@
  * names the file, the line, the rule and the fix.
  */
 import { matchesAnyGlob, normalizePath } from "./glob";
-import { backendRelative, featureForPath, layerForPath, projectPath } from "./model";
+import { backendRelative, featureForPath, importAccess, layerForPath, projectPath } from "./model";
 import { ARCHITECTURE_RECORD_FILE } from "./record";
 import { ArchitectureRecord, backendKind, Finding, ProjectFiles } from "./types";
 
@@ -19,6 +19,8 @@ export const CHECK_RULES = {
   supabaseVerifyJwt: "supabase-verify-jwt",
   supabaseServiceRole: "supabase-service-role-in-frontend",
   convexAuthMarker: "convex-auth-marker",
+  layerImport: "layer-import",
+  dataAccess: "data-access",
 } as const;
 
 type Files = ReadonlyMap<string, string>;
@@ -530,6 +532,89 @@ export function checkConvexAuthMarkers(record: ArchitectureRecord, files: Projec
 }
 
 // ---------------------------------------------------------------------------
+// Gin: package imports against the layers, and data access in modules
+// ---------------------------------------------------------------------------
+
+/** The imports of a Go file, with the 1-based line of each. Comments are skipped. */
+export function goImports(source: string): Array<{ path: string; line: number }> {
+  const imports: Array<{ path: string; line: number }> = [];
+  const lines = source.split("\n");
+  let block = false;
+  lines.forEach((raw, index) => {
+    const text = raw.replace(/\/\/.*$/, "").trim();
+    if (block) {
+      if (text.startsWith(")")) {
+        block = false;
+        return;
+      }
+      const match = /^(?:[A-Za-z_.][\w.]*\s+)?"([^"]+)"/.exec(text);
+      if (match) imports.push({ path: match[1], line: index + 1 });
+      return;
+    }
+    if (/^import\s*\($/.test(text)) {
+      block = true;
+      return;
+    }
+    const single = /^import\s+(?:[A-Za-z_.][\w.]*\s+)?"([^"]+)"/.exec(text);
+    if (single) imports.push({ path: single[1], line: index + 1 });
+  });
+  return imports;
+}
+
+/**
+ * The layer rules as Go sees them (spec 10.4, Gin): every import of one of the
+ * project's packages must be one the importing layer's mayImport allows, and in
+ * a feature module only the files moduleRules.dataAccess names (repository.go)
+ * may import the database. go-arch-lint checks the same layers; this check runs
+ * in doctor --architecture without the tool and names the line.
+ */
+export function checkGoImports(record: ArchitectureRecord, files: ProjectFiles): Finding[] {
+  if (backendKind(record) !== "gin") return [];
+  const map = toMap(files);
+  const goMod = map.get(projectPath(record, "go.mod"));
+  const module = goMod ? /^module\s+(\S+)/m.exec(goMod)?.[1] : undefined;
+  if (!module) return [];
+  const rules = record.moduleRules;
+  const dataTargets = (rules.dataAccess?.targets ?? []).map((target) => (target.startsWith("internal/") || target.startsWith("db/") ? `${module}/${target}` : target));
+  const findings: Finding[] = [];
+  for (const [path, relative, contents] of backendFiles(record, map)) {
+    if (!relative.endsWith(".go") || !isSource(record, relative) || isTest(record, relative)) continue;
+    const layer = layerForPath(record, relative);
+    if (!layer) continue;
+    const inModule = layer.id === rules.layer;
+    const base = relative.split("/").pop() as string;
+    for (const item of goImports(contents)) {
+      if (item.path.startsWith(`${module}/`)) {
+        const target = layerForPath(record, `${item.path.slice(module.length + 1)}/package.go`);
+        if (target && importAccess(layer, target.id) === "none") {
+          findings.push({
+            file: path,
+            line: item.line,
+            rule: CHECK_RULES.layerImport,
+            severity: "error",
+            message: `${path} is in the ${layer.id} layer and imports ${item.path} (the ${target.id} layer); ${layer.id} may import ${layer.mayImport.length ? layer.mayImport.join(", ") : "no other layer"}.`,
+            fix: `Move the code that needs ${target.id} into a layer that may use it, or have ${layer.id} define an interface that cmd/api fills with the ${target.id} implementation (${explainHint(record, path)}).`,
+          });
+          continue;
+        }
+      }
+      if (inModule && rules.dataAccess && !rules.dataAccess.allowedIn.includes(base)
+        && dataTargets.some((target) => item.path === target || item.path.startsWith(`${target}/`))) {
+        findings.push({
+          file: path,
+          line: item.line,
+          rule: CHECK_RULES.dataAccess,
+          severity: "error",
+          message: `${path} imports ${item.path}; in a feature module only ${rules.dataAccess.allowedIn.join(", ")} touches the database.`,
+          fix: "Add a repository method in repository.go and call it from the service (handler.go -> service.go -> repository.go).",
+        });
+      }
+    }
+  }
+  return findings;
+}
+
+// ---------------------------------------------------------------------------
 // All checks
 // ---------------------------------------------------------------------------
 
@@ -545,6 +630,7 @@ export function runArchitectureChecks(record: ArchitectureRecord, files: Project
     ...checkSupabaseVerifyJwt(record, map),
     ...checkSupabaseServiceRole(record, map),
     ...checkConvexAuthMarkers(record, map),
+    ...checkGoImports(record, map),
   ];
   return findings.sort(compareFindings);
 }

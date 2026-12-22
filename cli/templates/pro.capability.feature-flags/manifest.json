@@ -165,7 +165,7 @@
       ]
     },
     {
-      "scope": "backend",
+      "scope": "root",
       "keys": ["FEATURE_FLAGS="],
       "stack": "gin",
       "capability": "feature-flags"

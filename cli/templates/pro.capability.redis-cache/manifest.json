@@ -97,7 +97,7 @@
       "capability": "redis-cache"
     },
     {
-      "scope": "backend",
+      "scope": "root",
       "keys": ["REDIS_CONNECT_TIMEOUT_MS=5000"],
       "stack": "gin",
       "capability": "redis-cache"

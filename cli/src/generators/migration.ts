@@ -1,6 +1,7 @@
 import { ChangeSet } from "./changes";
 import { checkMigrationName } from "./names";
 import { generatorClock, migrationsNamed, nextMigrationTimestamp } from "./prisma";
+import { ginMigration } from "./gin";
 import { folders, loadGeneratorProject } from "./project";
 import { alreadyExists, finish, GeneratorOptions } from "./shared";
 import { GeneratorResult } from "./types";
@@ -14,6 +15,7 @@ import { GeneratorResult } from "./types";
 export async function generateMigration(name: string, options: GeneratorOptions = {}): Promise<GeneratorResult> {
   const project = await loadGeneratorProject(options.cwd ?? process.cwd(), "migration");
   const migration = checkMigrationName(name);
+  if (project.record.architecture === "server" && project.record.stack === "gin") return ginMigration(project, migration, options);
   const changes = new ChangeSet(project.root);
   const migrationsDir = project.path(project.migrations);
   const existing = await folders(changes.absolute(migrationsDir));

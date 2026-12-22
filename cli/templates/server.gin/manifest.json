@@ -5,7 +5,7 @@
   ],
   "env": [
     {
-      "scope": "backend",
+      "scope": "root",
       "keys": [
         "APP_ENV=development",
         "AUTH_RATE_LIMIT_MAX=20",

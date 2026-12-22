@@ -46,7 +46,7 @@ export async function loadGeneratorProject(start: string, generator: GeneratorKi
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     throw new GeneratorError(
       "not_available",
-      `${root} has no ${ARCHITECTURE_RECORD_FILE}, so the generators do not know its layout. Generators work on projects Praxis 2.0 wrote with the architecture record (Express in this build); a project from Praxis 1.x keeps its own layout.`,
+      `${root} has no ${ARCHITECTURE_RECORD_FILE}, so the generators do not know its layout. Generators work on projects Praxis 2.0 wrote with the architecture record (Express and Gin in this build); a project from Praxis 1.x keeps its own layout.`,
     );
   }
   let record: ArchitectureRecord;
@@ -56,11 +56,11 @@ export async function loadGeneratorProject(start: string, generator: GeneratorKi
     const detail = error instanceof ArchitectureInputError ? error.message : `${ARCHITECTURE_RECORD_FILE} is not valid JSON`;
     throw new GeneratorError("usage", `${detail}\nFix the record (praxiflow sync rewrites the agent files from it), then run the generator again.`);
   }
-  if (record.architecture !== "server" || record.stack !== "express") {
+  if (record.architecture !== "server" || (record.stack !== "express" && record.stack !== "gin")) {
     const kind = record.architecture === "server" ? record.stack : record.platform;
     throw new GeneratorError(
       "not_available",
-      `praxiflow add ${generator} writes Express code in this build; this project's backend is ${kind}. ${record.architecture === "server" ? "Django and Gin get generators in phase 3" : "Convex and Supabase get generators in phase 4"} of Praxis 2.0.`,
+      `praxiflow add ${generator} writes Express and Gin code in this build; this project's backend is ${kind}. ${record.architecture === "server" ? "Django gets generators in phase 3" : "Convex and Supabase get generators in phase 4"} of Praxis 2.0.`,
     );
   }
   if (!record.generators.includes(generator) && generator !== "job") {
@@ -83,8 +83,8 @@ export async function loadGeneratorProject(start: string, generator: GeneratorKi
     backendDir: path.join(root, ...backendRoot.split("/").filter(Boolean)),
     modulesRoot: record.moduleRules.root,
     openapi: record.contracts.openapi ?? "openapi/openapi.yaml",
-    schema: record.contracts.database ?? "prisma/schema.prisma",
-    migrations: record.contracts.migrations ?? "prisma/migrations",
+    schema: record.contracts.database ?? (record.stack === "gin" ? "db/migrations" : "prisma/schema.prisma"),
+    migrations: record.contracts.migrations ?? (record.stack === "gin" ? "db/migrations" : "prisma/migrations"),
     features: [],
   };
   project.features = await folders(path.join(project.backendDir, ...project.modulesRoot.split("/")));

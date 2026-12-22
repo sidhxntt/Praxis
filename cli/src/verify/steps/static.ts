@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { frozenInstall, resolveCommand } from "../commands";
 import { dependencyCruiserFindings, isDependencyCruiserOutput } from "../depcruise";
+import { goArchLintFindings, isGoArchLintOutput } from "../goarchlint";
 import { capFindings } from "../parse";
 import { ARCHITECTURE_FILE, describeStack, stackId } from "../project";
 import { tool } from "../tools";
@@ -151,13 +152,13 @@ export const architectureStep = commandStep({
   fixAt: (display, location) =>
     `Change the import at ${location} so it follows the layer rules in ARCHITECTURE.md (import other modules only through their public entry), then run: ${display}`,
   interpret(context, resolved, result) {
-    // dependency-cruiser names the rule and its fix for each forbidden import.
-    if (result.code === 0 || result.error || result.timedOut || !isDependencyCruiserOutput(result.output)) return undefined;
-    const findings = dependencyCruiserFindings(result.output, {
-      root: context.project.root,
-      cwd: resolved.spec.cwd,
-      display: resolved.spec.display,
-    });
+    if (result.code === 0 || result.error || result.timedOut) return undefined;
+    const options = { root: context.project.root, cwd: resolved.spec.cwd, display: resolved.spec.display };
+    // dependency-cruiser (Express) names the rule and its fix for each forbidden import;
+    // go-arch-lint (Gin) the component, the import and the file and line.
+    const findings = isDependencyCruiserOutput(result.output)
+      ? dependencyCruiserFindings(result.output, options)
+      : isGoArchLintOutput(result.output) ? goArchLintFindings(result.output, options) : [];
     return findings.length > 0 ? { ok: false, findings: capFindings(findings) } : undefined;
   },
   notConfigured: (context) =>

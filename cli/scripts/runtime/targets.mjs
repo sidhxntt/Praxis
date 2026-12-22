@@ -113,6 +113,12 @@ function operations(stack, tier) {
  */
 export const EXPRESS_COMPOSE_CAPABILITIES = ["nginx", "load-testing"];
 
+/** Every Gin capability with a host spec, for the batched Compose target (the compose specs run in compose-pro-go-operations). */
+export const GIN_COMPOSE_HOST_CAPABILITIES = [
+  "jwt-auth", "social-auth", "fine-grained-auth", "redis-cache", "background-jobs", "scheduled-jobs", "email-tasks",
+  "object-storage", "search", "realtime", "kafka", "feature-flags", "seed-data", "sentry", "prometheus", "compliance-audit",
+];
+
 /**
  * An Express project (JWT accounts) with every compose-spec capability Express
  * composes, chosen as a version 4 record would (`backend.server`). Only the API
@@ -332,6 +338,16 @@ export const COMPOSE_TARGETS = [
   // Every Gin capability against the project's own Compose stack: the host specs the stack can
   // serve (programs, HTTP, WebSockets, SQL, seed) and the compose specs.
   { ...pro("go-gin", "all", "extended", "aws"), id: "compose-pro-go-all", group: "compose-pro-go-all", mode: "compose" },
+  // The same in two batches, for a machine without the memory for every service at once
+  // (two Elasticsearch nodes, Logstash, Kibana and Redpanda): the host specs here, the
+  // compose specs in compose-pro-go-operations.
+  {
+    ...pro("go-gin", "integrations", "extended"),
+    id: "compose-pro-go-integrations",
+    group: "compose-pro-go-integrations",
+    mode: "compose",
+    config: { projectType: "pro-backend", stack: "go-gin", profile: "integrations", capabilities: [...GIN_COMPOSE_HOST_CAPABILITIES] },
+  },
   operations("python-django", "extended"),
   // The Express capabilities' specs against the project's own Compose stack.
   ...EXPRESS_JOBS.map((capability) => expressCapabilities(`compose-express-${capability}`, [capability], { mode: "compose", group: "compose-express-jobs" })),

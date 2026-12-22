@@ -230,7 +230,7 @@
       ]
     },
     {
-      "scope": "backend",
+      "scope": "root",
       "keys": ["ELASTICSEARCH_API_KEY=","ELASTICSEARCH_REQUEST_TIMEOUT_MS=5000"],
       "stack": "gin",
       "capability": "search"

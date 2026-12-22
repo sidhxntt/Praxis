@@ -65,7 +65,7 @@
       "capability": "opentelemetry"
     },
     {
-      "scope": "backend",
+      "scope": "root",
       "keys": ["OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318","OTEL_SERVICE_NAME={{projectName}}"],
       "stack": "gin",
       "capability": "opentelemetry"

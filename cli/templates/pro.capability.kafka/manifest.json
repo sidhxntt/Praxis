@@ -234,7 +234,7 @@
       ]
     },
     {
-      "scope": "backend",
+      "scope": "root",
       "keys": ["KAFKA_CLIENT_ID={{projectName}}","KAFKA_TIMEOUT_MS=10000"],
       "stack": "gin",
       "capability": "kafka"

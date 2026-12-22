@@ -549,7 +549,7 @@ const GIN: StackDescriptor = {
     // cmd/worker and cmd/scheduler are the composition roots of their processes; the
     // job generator wires jobs in at their anchors.
     "background-jobs": {
-      anchors: { "cmd/worker/main.go": ["imports", "jobs"] },
+      anchors: { "cmd/worker/main.go": ["imports", "platform", "jobs"] },
       commands: () => ({ worker: "go run ./cmd/worker" }),
     },
     "scheduled-jobs": {

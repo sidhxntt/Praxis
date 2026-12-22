@@ -312,13 +312,96 @@ export function describedOperations(file: string, source: string): Route[] {
   return operations;
 }
 
+// ---------------------------------------------------------------------------
+// The Gin router, read statically
+// ---------------------------------------------------------------------------
+
+const GIN_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
+
+/** Blanks Go comments (// and block comments), keeping string literals and line numbers. */
+function stripGoComments(source: string): string {
+  return stripComments(source.replace(/`[^`]*`/g, (raw) => raw.replace(/[^\n]/g, " ")));
+}
+
+/** String constants of a Go package (const Name = "value"), from every file in its folder. */
+function goConstants(files: ReadonlyMap<string, string>, folder: string): Map<string, string> {
+  const constants = new Map<string, string>();
+  for (const [file, source] of files) {
+    if (!file.endsWith(".go") || file.endsWith("_test.go") || path.posix.dirname(file) !== folder) continue;
+    for (const match of stripGoComments(source).matchAll(/\b([A-Z_a-z][\w]*)\s*=\s*"([^"\n]*)"/g)) constants.set(match[1], match[2]);
+  }
+  return constants;
+}
+
+/** `<group>.<METHOD>(<path>, ...)` registrations in one Go file, resolved against the package's constants. */
+function ginRouteCalls(file: string, source: string, constants: Map<string, string>): Route[] {
+  const code = stripGoComments(source);
+  const calls = new RegExp(String.raw`\.(${GIN_METHODS.join("|")})\(\s*(?:"([^"\n]*)"|([A-Za-z_][\w]*))\s*,`, "g");
+  const routes: Route[] = [];
+  for (const match of code.matchAll(calls)) {
+    const resolved = match[2] ?? constants.get(match[3]);
+    if (resolved === undefined || !resolved.startsWith("/")) continue;
+    routes.push({ method: match[1].toLowerCase(), path: resolved, file, line: lineAt(code, match.index ?? 0) });
+  }
+  return routes;
+}
+
+/** Gin path syntax to OpenAPI's: `:id` becomes `{id}`, `*path` becomes `{path}`. */
+function ginOpenApiPath(ginPath: string): string {
+  return ginPath.replace(/[:*](\w+)/g, "{$1}");
+}
+
+/**
+ * Every route the Gin API serves, from the sources: the probes and capability
+ * routes the http layer registers on the engine (at the root), and each module's
+ * routes, under /api/v1 when cmd/api/routes.go mounts it with Register(api, ...)
+ * and at the root with Register(engine, ...). A module with routes that is never
+ * mounted is reported apart.
+ */
+export function ginRoutes(record: ArchitectureRecord, files: ReadonlyMap<string, string>): { routes: Route[]; unmounted: Map<string, Route[]> } {
+  const routes: Route[] = [];
+  const unmounted = new Map<string, Route[]>();
+  const routesFile = projectPath(record, "cmd/api/routes.go");
+  const mounts = new Map<string, string>();
+  const registration = files.get(routesFile);
+  if (registration) {
+    for (const match of stripGoComments(registration).matchAll(/\b([a-z_][a-z0-9_]*)\.Register\(\s*(api|engine)\b/g)) {
+      mounts.set(match[1], match[2] === "api" ? "/api/v1" : "");
+    }
+  }
+  const httpFolder = projectPath(record, "internal/http");
+  for (const [file, source] of [...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    if (!file.endsWith(".go") || file.endsWith("_test.go")) continue;
+    const relative = backendRelative(record, file);
+    if (!relative || matchesAnyGlob(relative, record.sources.exclude)) continue;
+    const folder = path.posix.dirname(file);
+    const feature = featureForPath(record, relative);
+    if (feature) {
+      const found = ginRouteCalls(file, source, goConstants(files, folder));
+      if (found.length === 0) continue;
+      const mount = mounts.get(feature.name);
+      if (mount === undefined) {
+        unmounted.set(feature.name, [...(unmounted.get(feature.name) ?? []), ...found]);
+        continue;
+      }
+      for (const route of found) routes.push({ ...route, path: ginOpenApiPath(joinPaths(mount, route.path)) });
+      continue;
+    }
+    if (folder === httpFolder) {
+      for (const route of ginRouteCalls(file, source, goConstants(files, folder))) routes.push({ ...route, path: ginOpenApiPath(route.path) });
+    }
+  }
+  return { routes, unmounted };
+}
+
 /**
  * Every route in the router is in the OpenAPI document and every operation
- * in the document is served (spec 5.1 rule 5). Express only for now; Django
- * and Gin get their own route readers in phase 3.
+ * in the document is served (spec 5.1 rule 5): Express from its routers,
+ * Gin from its Register calls. Django gets its reader with its restructure.
  */
 export function checkOpenApiRoutes(record: ArchitectureRecord, files: ReadonlyMap<string, string>): Finding[] {
-  if (record.architecture !== "server" || record.stack !== "express") return [];
+  if (record.architecture !== "server" || (record.stack !== "express" && record.stack !== "gin")) return [];
+  const gin = record.stack === "gin";
   const contract = record.contracts.openapi;
   if (!contract) return [];
   const documentFile = projectPath(record, contract);
@@ -334,14 +417,25 @@ export function checkOpenApiRoutes(record: ArchitectureRecord, files: ReadonlyMa
     }];
   }
   const described = describedOperations(documentFile, document);
-  const { routes, unmounted } = expressRoutes(record, files);
+  const { routes, unmounted } = gin ? ginRoutes(record, files) : expressRoutes(record, files);
   const served = new Map<string, Route>();
   for (const route of routes) if (!served.has(key(route))) served.set(key(route), route);
   const documented = new Set(described.map(key));
   const findings: Finding[] = [];
-  const routerFile = projectPath(record, "src/http/router.ts");
+  const routerFile = projectPath(record, gin ? "cmd/api/routes.go" : "src/http/router.ts");
   for (const [name, found] of [...unmounted].sort(([a], [b]) => (a < b ? -1 : 1))) {
     const first = found[0];
+    if (gin) {
+      findings.push({
+        file: first.file,
+        line: first.line,
+        rule: ROUTE_RULES.moduleNotMounted,
+        severity: "error",
+        message: `The ${name} module defines routes (${found.map((route) => `${route.method.toUpperCase()} ${route.path}`).join(", ")}), but ${routerFile} does not mount it, so none of them is served.`,
+        fix: `Call ${name}.Register(api, ...) at the @praxis:routes anchor in ${routerFile}, with the module's service.`,
+      });
+      continue;
+    }
     const factory = `create${name.charAt(0).toUpperCase()}${name.slice(1).replace(/[-_](\w)/g, (_, letter: string) => letter.toUpperCase())}Router`;
     findings.push({
       file: first.file,
@@ -371,7 +465,9 @@ export function checkOpenApiRoutes(record: ArchitectureRecord, files: ReadonlyMa
       rule: ROUTE_RULES.unserved,
       severity: "error",
       message: `${documentFile} describes ${key(operation)}, but no route serves it.`,
-      fix: `Add the route to a module's routes.ts and mount the module in ${routerFile}, or remove the ${operation.method} operation from ${documentFile}.`,
+      fix: gin
+        ? `Add the route to a module's Register (module.go) and mount the module in ${routerFile}, or remove the ${operation.method} operation from ${documentFile}.`
+        : `Add the route to a module's routes.ts and mount the module in ${routerFile}, or remove the ${operation.method} operation from ${documentFile}.`,
     });
   }
   return findings;

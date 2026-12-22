@@ -2,6 +2,7 @@ import { ChangeSet, hasAnchor, insertAtAnchor } from "./changes";
 import { componentNames, insertOperation, operationIds, pathItems, pathShape, requireComponents } from "./express/openapi";
 import { camelCase, checkFeatureName, kebabCase, pascalCase } from "./names";
 import { loadGeneratorProject } from "./project";
+import { ginEndpoint } from "./gin";
 import { alreadyExists, finish, GeneratorOptions, importPath, layerFolder, wireAt } from "./shared";
 import { GeneratorError, GeneratorResult } from "./types";
 
@@ -82,6 +83,7 @@ export async function generateEndpoint(module: string, method: string, routePath
   const project = await loadGeneratorProject(options.cwd ?? process.cwd(), "endpoint");
   const feature = checkFeatureName(module, "module");
   const route = parseEndpoint(method, routePath);
+  if (project.record.architecture === "server" && project.record.stack === "gin") return ginEndpoint(project, feature, route, options);
   if (!project.features.includes(feature)) {
     throw new GeneratorError(
       "usage",
@@ -210,7 +212,7 @@ export async function generateEndpoint(module: string, method: string, routePath
   });
 }
 
-function renderOperation(route: EndpointRoute, op: string, Op: string, feature: string, params: string[], body: boolean, withPathParameters: boolean): string[] {
+export function renderOperation(route: EndpointRoute, op: string, Op: string, feature: string, params: string[], body: boolean, withPathParameters: boolean): string[] {
   const method = route.method.toLowerCase();
   const lines = [`${method}:`, `  operationId: ${op}`, `  summary: ${route.method} ${openapiPath(route)}`, `  tags: [${feature}]`];
   const parameters: string[] = [];
@@ -235,7 +237,7 @@ function renderOperation(route: EndpointRoute, op: string, Op: string, feature: 
   return lines;
 }
 
-function renderSchemaComponents(Op: string, body: boolean): string[] {
+export function renderSchemaComponents(Op: string, body: boolean): string[] {
   const lines: string[] = [];
   if (body) lines.push(`${Op}Request:`, "  type: object", "  additionalProperties: false", "  properties: {}");
   lines.push(`${Op}Response:`, "  type: object", "  additionalProperties: false", "  required: [ok]", "  properties:", "    ok:", "      type: boolean", "      const: true");

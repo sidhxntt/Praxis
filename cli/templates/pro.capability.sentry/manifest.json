@@ -44,7 +44,7 @@
       "capability": "sentry"
     },
     {
-      "scope": "backend",
+      "scope": "root",
       "keys": ["SENTRY_DSN=","SENTRY_TRACES_SAMPLE_RATE=0.0"],
       "stack": "gin",
       "capability": "sentry"

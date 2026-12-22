@@ -276,7 +276,7 @@
       "capability": "social-auth"
     },
     {
-      "scope": "backend",
+      "scope": "root",
       "keys": ["SESSION_SECRET="],
       "stack": "gin",
       "capability": "social-auth"

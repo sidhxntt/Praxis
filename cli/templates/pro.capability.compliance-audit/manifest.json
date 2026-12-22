@@ -50,7 +50,7 @@
       "capability": "compliance-audit"
     },
     {
-      "scope": "backend",
+      "scope": "root",
       "keys": ["AUDIT_RETENTION_DAYS=365"],
       "stack": "gin",
       "capability": "compliance-audit"

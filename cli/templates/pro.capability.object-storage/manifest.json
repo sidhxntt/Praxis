@@ -232,7 +232,7 @@
       ]
     },
     {
-      "scope": "backend",
+      "scope": "root",
       "keys": ["S3_PRESIGN_TTL_SECONDS=900","S3_REQUEST_TIMEOUT_MS=10000"],
       "stack": "gin",
       "capability": "object-storage"
