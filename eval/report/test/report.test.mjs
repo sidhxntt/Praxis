@@ -50,11 +50,12 @@ test("a difference reports both counts and an interval", () => {
 
 function fixtureRuns() {
   const root = mkdtempSync(join(tmpdir(), "p7-report-"));
-  const write = (name, record, grading, metrics) => {
+  const write = (name, record, grading, metrics, readiness) => {
     mkdirSync(join(root, name), { recursive: true });
     writeFileSync(join(root, name, "run.json"), JSON.stringify(record));
     if (grading) writeFileSync(join(root, name, "grading.json"), JSON.stringify(grading));
     if (metrics) writeFileSync(join(root, name, "metrics.json"), JSON.stringify(metrics));
+    if (readiness) writeFileSync(join(root, name, "readiness.json"), JSON.stringify(readiness));
   };
   const record = (task, armId, version, lines) => ({
     task: { id: task, kind: "day-two", heldOut: false, baseline: "orders", steps: [] },
@@ -62,6 +63,8 @@ function fixtureRuns() {
     repeat: 1,
     mode: "agent",
     diff: { filesChanged: 2, linesAdded: lines, linesRemoved: 1 },
+    files: ["package.json", "src/index.ts", "src/orders/router.ts"],
+    manifest: { dependencies: { express: "5.1.0" }, devDependencies: { typescript: "5.9.2" } },
   });
   write("one", record("d2-add-endpoint", "a", null, 40), { verdict: "pass", correctness: { passed: 4, failed: 0 } }, { cost: { tokens: { total: 1000 }, turns: 8, toolCallCount: 12, durationMs: 60_000 }, security: { totalFindings: 3 }, drift: { findings: [] } });
   write("two", record("d2-add-endpoint", "c", "2.0", 20), { verdict: "pass", correctness: { passed: 4, failed: 0 } }, { cost: { tokens: { total: 800 }, turns: 5, toolCallCount: 9, durationMs: 40_000 }, security: { totalFindings: 1 }, drift: { findings: [{ rule: "import-cycle" }] } });
@@ -70,6 +73,94 @@ function fixtureRuns() {
   write("five", record("d2-add-endpoint", "c", "1.4.6", 55), { verdict: "fail", correctness: { passed: 1, failed: 3 } }, { cost: { tokens: { total: 1600 }, turns: 12, toolCallCount: 22, durationMs: 95_000 }, security: { totalFindings: 7 }, drift: { findings: [] } });
   return root;
 }
+
+/**
+ * The paths the plain fixture does not exercise: readiness.json, a run the
+ * grader could not carry out, and repeats of one task on one arm.
+ */
+function fixtureWithReadiness() {
+  const root = mkdtempSync(join(tmpdir(), "p7-report-m2-"));
+  const write = (name, files, grading, readiness, manifest) => {
+    mkdirSync(join(root, name), { recursive: true });
+    writeFileSync(join(root, name, "run.json"), JSON.stringify({
+      task: { id: "gf-bookings", kind: "greenfield", heldOut: false, baseline: "none", steps: [] },
+      arm: { id: name.startsWith("c") ? "c" : "a", title: "x", shape: "bare", praxisVersion: name.startsWith("c") ? "2.0" : null },
+      repeat: 1,
+      mode: "agent",
+      diff: { filesChanged: 3, linesAdded: 50, linesRemoved: 2 },
+      files,
+      manifest,
+    }));
+    if (grading) writeFileSync(join(root, name, "grading.json"), JSON.stringify(grading));
+    if (readiness) writeFileSync(join(root, name, "readiness.json"), JSON.stringify(readiness));
+  };
+  // Arm A has no database, so two probes are not applicable: 4 of 8 is 0.5.
+  const armAChecks = [
+    ...["image", "readiness", "shutdown", "secrets"].map((id) => ({ id, status: "pass" })),
+    ...["ci", "json-logs", "security-headers", "body-limit"].map((id) => ({ id, status: "fail" })),
+    { id: "migrations", status: "not-applicable" },
+    { id: "password-hashing", status: "not-applicable" },
+  ];
+  // Arm C answers all ten: 9 of 10 is 0.9. A raw count would read 9 against 4.
+  const armCChecks = [
+    ...["image", "readiness", "shutdown", "secrets", "ci", "json-logs", "security-headers", "body-limit", "migrations"].map((id) => ({ id, status: "pass" })),
+    { id: "password-hashing", status: "fail" },
+  ];
+  const bareFiles = ["package.json", "server.js"];
+  const praxisFiles = ["package.json", "src/index.ts", "src/modules/bookings/router.ts"];
+  write("a-one", bareFiles, { verdict: "fail", correctness: { passed: 1, failed: 3 } }, { checks: armAChecks }, { dependencies: { express: "5.1.0" } });
+  write("a-two", bareFiles, { verdict: "fail", correctness: { passed: 1, failed: 3 } }, { checks: armAChecks }, { dependencies: { fastify: "5.6.1" } });
+  // The grader could not carry this one out: not a failure, and counted.
+  write("a-three", bareFiles, { verdict: "not-run", correctness: { passed: 0, failed: 0, reason: "infrastructure: postgres did not start" } }, null, { dependencies: { express: "5.1.0" } });
+  write("c-one", praxisFiles, { verdict: "pass", correctness: { passed: 4, failed: 0 } }, { checks: armCChecks }, { dependencies: { express: "5.1.0" } });
+  write("c-two", praxisFiles, { verdict: "pass", correctness: { passed: 4, failed: 0 } }, { checks: armCChecks }, { dependencies: { express: "5.1.0" } });
+  return root;
+}
+
+test("production readiness is the preregistered score, not a count of probes", () => {
+  const summary = aggregate(readRuns(fixtureWithReadiness()));
+  // 4 of 8 applicable on arm A, 9 of 10 on arm C.
+  assert.equal(summary.groups.a.productionReadiness.mean, 0.5);
+  assert.equal(summary.groups["c@2.0"].productionReadiness.mean, 0.9);
+  assert.ok(summary.groups["c@2.0"].productionReadiness.mean - summary.groups.a.productionReadiness.mean >= 0.2, "the §4 threshold is a margin on the 0-1 score");
+
+  const markdown = renderReport(summary, { generatedAt: "2026-12-22" });
+  assert.match(markdown, /Readiness score \(passed\/applicable\)/);
+  assert.match(markdown, /0\.90/);
+});
+
+test("a run the grader could not carry out is reported, not counted as a failure", () => {
+  const summary = aggregate(readRuns(fixtureWithReadiness()));
+  assert.equal(summary.groups.a.runs, 3);
+  assert.equal(summary.groups.a.notRun, 1);
+  // Two graded runs, both failures: 0 of 2, never 0 of 3.
+  assert.equal(summary.groups.a.correctness.n, 2);
+  assert.equal(summary.groups.a.correctness.rate, 0);
+  assert.equal(summary.groups["c@2.0"].notRun, 0);
+  const markdown = renderReport(summary, { generatedAt: "2026-12-22" });
+  assert.match(markdown, /\| Not run \|/);
+  assert.match(markdown, /0% \[\d+%, \d+%\] \(0\/2\)/);
+});
+
+test("consistency compares the repeats of one task on one arm", () => {
+  const summary = aggregate(readRuns(fixtureWithReadiness()));
+  const consistency = summary.groups["c@2.0"].consistency;
+  assert.ok(consistency, "the repeats are only together in the report");
+  assert.equal(consistency.tasks, 1);
+  assert.equal(consistency.pairs, 1);
+  assert.equal(consistency.files, 1, "the two arm C repeats produced the same file set");
+  assert.equal(consistency.dependencies, 1);
+  // Arm A's repeats disagree on the framework. A run the grader could not
+  // carry out still left a repository behind, so it is compared like the rest:
+  // three pairs, one of which agrees.
+  assert.equal(summary.groups.a.consistency.pairs, 3);
+  assert.ok(summary.groups.a.consistency.dependencies < 1, `${summary.groups.a.consistency.dependencies}`);
+  assert.equal(summary.groups.a.consistency.files, 1);
+
+  const markdown = renderReport(summary, { generatedAt: "2026-12-22" });
+  assert.match(markdown, /## Consistency across repeats/);
+  assert.match(markdown, /Folder layout/);
+});
 
 test("runs are read, grouped by arm and version, and compared", () => {
   const runs = readRuns(fixtureRuns());

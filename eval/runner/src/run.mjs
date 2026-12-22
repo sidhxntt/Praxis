@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { arm as resolveArm, shapeOf } from "../../arms/index.mjs";
 import { run as runCommand } from "../../arms/common.mjs";
 import { CLAUDE_CODE_VERSION, agentCommand, allowedToolsFor, credentials, mcpConfig } from "./agent.mjs";
-import { collectDiff, commitState, repositoryFiles, writeTranscript } from "./collect.mjs";
+import { collectDiff, commitState, repositoryFiles, repositoryManifest, writeTranscript } from "./collect.mjs";
 import { applyOverlay, baselineOverlay, seedOverlay, solutionOverlay } from "./overlay.mjs";
 import { GRADER_ROOT, REPOSITORY_ROOT, RUNS_ROOT } from "./paths.mjs";
 import { allTestFiles, loadTask, testFiles } from "./tasks.mjs";
@@ -192,6 +192,7 @@ export async function runOnce(options) {
   record.resultCommit = end.commit;
   record.diff = await collectDiff(repo, start.commit, runDir);
   record.files = await repositoryFiles(repo);
+  record.manifest = repositoryManifest(repo);
 
   // 5. The launch descriptor the grader starts the result with.
   const launch = { ...setup.launch, env: { ...setup.launch.env, ...task.env } };

@@ -185,7 +185,7 @@ which needs no credentials at all.
 | Correctness | `grader/src/task/correctness.mjs` — the hidden tests over HTTP |
 | Production readiness | `grader/src/run.mjs` — the ten probes, as in phase 1 |
 | Security | `grader/src/metrics/security.mjs` — Semgrep, Trivy, Gitleaks, `npm audit`, each pinned |
-| Consistency | `grader/src/metrics/consistency.mjs` — layout, files and dependencies across repeats |
+| Consistency | `grader/src/metrics/consistency.mjs`, called from `report/src/aggregate.mjs` — layout, files and dependencies across the repeats of one task on one arm, which are only together in the report |
 | Drift | `grader/src/metrics/drift.mjs` — four neutral layering rules, none of them Praxis's |
 | Cost | `grader/src/metrics/cost.mjs` — tokens, turns, tool calls, time, from the transcript |
 | Reviewability | `grader/src/metrics/reviewability.mjs` — diff size and the share that is tests |

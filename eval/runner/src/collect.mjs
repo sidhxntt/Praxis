@@ -2,7 +2,7 @@
 // state, the file list, and the agent transcript. Everything a later grading or
 // a reader needs, without copying node_modules.
 
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { run } from "../../arms/common.mjs";
 
@@ -45,6 +45,24 @@ export async function collectDiff(repo, from, runDir) {
 export async function repositoryFiles(repo) {
   const listed = await run("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { cwd: repo });
   return listed.stdout.split("\n").filter((line) => line.trim() !== "").sort();
+}
+
+/**
+ * The dependency sets the result declares. The consistency metric compares the
+ * dependency names two runs chose, so the manifest is recorded next to the file
+ * list rather than read back from a repository that is deleted later.
+ */
+export function repositoryManifest(repo) {
+  const path = join(repo, "package.json");
+  if (!existsSync(path)) return null;
+  try {
+    const parsed = JSON.parse(readFileSync(path, "utf8"));
+    return { dependencies: parsed.dependencies ?? {}, devDependencies: parsed.devDependencies ?? {} };
+  } catch {
+    // A manifest the agent left unparseable is a finding of its own, not a
+    // reason to lose the rest of the run.
+    return null;
+  }
 }
 
 /** Writes the transcript exactly as the agent streamed it. */

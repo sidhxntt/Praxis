@@ -38,15 +38,19 @@ export function renderReport(summary, meta = {}) {
 
   out.push("## Correctness (hidden black-box tests)");
   out.push("");
-  out.push(table(["Arm", "Runs", "Tasks passed", "Tests passed", "Tests failed"], keys.map((key) => {
+  out.push(table(["Arm", "Runs", "Not run", "Tasks passed", "Tests passed", "Tests failed"], keys.map((key) => {
     const group = summary.groups[key];
-    return [groupTitle(key), String(group.runs), formatRate(group.correctness), formatInterval(group.hiddenTestsPassed), formatInterval(group.hiddenTestsFailed)];
+    return [groupTitle(key), String(group.runs), String(group.notRun ?? 0), formatRate(group.correctness), formatInterval(group.hiddenTestsPassed), formatInterval(group.hiddenTestsFailed)];
   })));
+  out.push("");
+  out.push("\"Not run\" counts the runs the grader itself could not carry out — a container that would not start, a registry outage, a scanner that could not run. They are reported with their reason and are not counted as failures, and the pass rate's denominator leaves them out (PREREGISTRATION.md §5).");
   out.push("");
 
   out.push("## Production readiness, security and drift");
   out.push("");
-  out.push(table(["Arm", "Readiness checks passed", "Security findings", "Layering findings"], keys.map((key) => {
+  // M2 is a score, not a count: checks passed of checks applicable, because
+  // which probes apply differs by arm (PREREGISTRATION.md §3).
+  out.push(table(["Arm", "Readiness score (passed/applicable)", "Security findings", "Layering findings"], keys.map((key) => {
     const group = summary.groups[key];
     return [groupTitle(key), formatInterval(group.productionReadiness), formatInterval(group.securityFindings), formatInterval(group.driftFindings)];
   })));
@@ -72,9 +76,11 @@ export function renderReport(summary, meta = {}) {
   if (consistency.length > 0) {
     out.push("## Consistency across repeats");
     out.push("");
-    out.push(table(["Arm", "Folder layout", "File set", "Dependencies"], consistency.map((key) => {
+    out.push("Jaccard similarity between the repeats of one task on one arm, averaged over the tasks that have at least two repeats. 1 means every repeat produced the same set.");
+    out.push("");
+    out.push(table(["Arm", "Tasks", "Pairs", "Folder layout", "File set", "Dependencies"], consistency.map((key) => {
       const value = summary.groups[key].consistency;
-      return [groupTitle(key), String(value.layout ?? "—"), String(value.files ?? "—"), String(value.dependencies ?? "—")];
+      return [groupTitle(key), String(value.tasks), String(value.pairs), String(value.layout ?? "—"), String(value.files ?? "—"), String(value.dependencies ?? "—")];
     })));
     out.push("");
   }
