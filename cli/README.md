@@ -42,23 +42,35 @@ Options: `--quick`, `--config <file>` (or `--config=<file>`), `--out <dir>`, `--
 
 ### What a run looks like
 
-The interactive builder asks one question at a time, each option with a short hint (a package manager, `pdm` or `go` that is not installed says so). After the last question it shows the plan and asks before writing anything:
+The interactive builder asks one question at a time, architecture first: server (TypeScript + Express, Python + Django or Go + Gin; PostgreSQL is fixed; authentication and its options; capabilities in groups with the recommended set ticked; infrastructure; deploy targets) or serverless (platform, authentication, the capabilities that apply, environments); then the frontend and the package manager. Every option has a one-line hint and the recommended one is marked, so Enter alone gives a sound project: full-stack, Express, PostgreSQL, JWT, Redis caching, Docker Compose, Docker, npm. Options this build cannot create yet are shown crossed out with the reason. After the last question it shows the plan, with the folder tree, each module and why it is there, the commands it will run and the pinned package manager, and asks before writing anything:
 
 ```text
-◇  Ready to create ─────────────────────────────────────────────╮
-│                                                               │
-│  Project    Full-stack, TypeScript                            │
-│  Frontend   Vite (React), Tailwind + shadcn/ui, starter page  │
-│  Backend    Express, PostgreSQL, self-hosted auth, no cache   │
-│  Deploy     Vercel                                            │
-│  Packages   npm                                               │
-│  Folder     my-shop/                                          │
-│  Then runs  npm install, git init                             │
-│                                                               │
-├───────────────────────────────────────────────────────────────╯
+◇  Plan
+│  Folder           my-shop/
+│  Package manager  npm 11.17.0 (pinned in package.json)
+│
+│  Project tree
+│    my-shop/                  112 files
+│    ├── backend/              69 files
+│    │   ├── src/              35 files
+│    …
+│  Modules
+│    server.express           Express + TypeScript API, production baseline
+│    capability.redis-cache   Redis caching
+│    …
+│  Commands that will run
+│    npm install
+│    git init
 │
 ◆  Create this project?
+│  ● Yes, create it (recommended)
+│  ○ Change: Project name  my-shop
+│  ○ Change: Language and framework  TypeScript + Express
+│  …
+│  ○ No, stop here  nothing is written
 ```
+
+"Change: …" goes back to any question without starting again: later answers that are still valid are kept, and an answer the change rules out is asked again with a note saying why. `--dry-run` prints the same plan.
 
 Each step then reports its time, and the install shows the time spent and the latest line from the package manager while it runs:
 
@@ -88,7 +100,7 @@ Next steps
 
 The next steps sit below the frame, so they copy into a shell as they are: the `cp .env.example` and migration commands, a `docker run` line for each local service the backend needs (PostgreSQL, MongoDB, Redis, Memcached), and `npm run dev`. "Learn more" follows (the project's README and AGENTS.md, `praxiflow add`, `praxiflow doctor`, the docs). After the builder, the same project is also printed as one `npx praxiflow ... --type ... --pm ...` command for scripts and CI. If an install fails, the last lines of the tool's output and the command that finishes the setup are shown (`cd my-shop && npm install && git init`); Ctrl-C during an install keeps the project and prints the same command. A mistyped command (`praxiflow doctr`) or flag (`--framwork`) names the one you probably meant, and so does a shortened value (`--type front`).
 
-`--quick` shows the same plan without asking. `--config`, answer flags and runs without a terminal print the same steps, plan and next steps as plain lines without colour, spinner or frame; `NO_COLOR` turns colour off at a terminal too.
+`--quick` shows a short summary of the choices without asking. `--config`, answer flags and runs without a terminal print the same steps, plan and next steps as plain lines without colour, spinner or frame; `NO_COLOR` turns colour off at a terminal too.
 
 ### Without prompts (CI, scripts and AI agents)
 

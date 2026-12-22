@@ -84,6 +84,17 @@ Work in progress on the `feat/praxis-2` branch. Express generates with its 2.0 t
 - Dev: dependency-cruiser 18.9.1 (exact) added to the CLI's devDependencies for the enforcement integration test.
 - Fixed: the Supabase check for a service-role key in frontend code now finds bundler-prefixed names (VITE_, NEXT_PUBLIC_, PUBLIC_) and camelCase serviceRoleKey.
 
+### Builder, plan screen and CLI snapshots
+
+- Breaking: the interactive builder follows the 2.0 question flow. It asks what you are building, then the architecture: server (language and framework, PostgreSQL shown as fixed, authentication and its options, grouped capabilities with the recommended set ticked, infrastructure, the Terraform cloud, backend deploy targets) or serverless (platform, authentication, the capabilities that apply, environments). Then come the frontend (framework, language, design, deploy targets) and the package manager. The separate "Production Backend (Pro)" path, the cache question and the single deployment list are gone.
+- Added: options this build cannot create yet, and options other answers rule out (JavaScript with Angular, social sign-in with Clerk), are shown crossed out with the reason instead of being offered. Each option has a one-line hint and the recommended one is marked. Enter through every question gives full-stack Next.js and Express with PostgreSQL, JWT, Redis caching, Docker Compose, the Docker deploy targets and npm.
+- Added: the plan screen shows the folder tree, each module with one line on what it adds, what needs each module nobody asked for ("Redis caching — needed by Background jobs"), the commands that will run and the package manager with its pinned version. `--dry-run` prints the same plan in place of the full file list; `--dry-run --json` is unchanged.
+- Added: in a full-stack server project, Docker is one choice for both sides, made under Backend deploy targets. Under Frontend deploy targets it is shown ticked and fixed when the backend has it, and crossed out with the reason when it does not, so unticking it on one side no longer still writes a Dockerfile for both. Changing the backend answer from the plan moves the frontend with it.
+- Added: "Change: …" on the plan screen goes back to any question without starting again. Later answers that are still valid are kept; an answer the change rules out is asked again with a note saying why. "No, stop here" writes nothing and exits 130.
+- Changed: the run starts with "Praxis <version>" (was "Praxis Flow <version>"), and the summary before a `--quick` run says "JWT auth" and "Redis caching" (was "self-hosted auth" and "Redis cache").
+- Dev: `@clack/core` 0.5.0 (exact, the version `@clack/prompts` 0.11 already installs) is a direct dependency; the builder's prompts are drawn on it.
+- Tests: snapshots of every builder screen, the plan, and the create command's success and failure output at a terminal and without one (timings stripped); a pseudo-terminal test drives the builder with keys, including back navigation from the plan, and checks the resulting version 4 record; the recommended-defaults run generates.
+
 ### Commands and exit codes
 
 - Added `praxiflow verify [--fast] [--json] [--project <dir>]`. It checks a project in three phases: static (dependencies, architecture record, format, lint, type check, architecture check, OpenAPI contract, doctor), tests (unit, then integration) and runtime (docker compose up --wait, migrate and seed, health endpoints, teardown). Each finding gives the file, line, rule and fix. `--json` prints `{ ok, steps }`.

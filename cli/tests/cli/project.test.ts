@@ -58,7 +58,7 @@ describe("--json and --dry-run", () => {
     expect(record.$schema).toMatch(/^https:\/\/unpkg\.com\/praxiflow@.+\/schema\/praxis\.config\.schema\.json$/);
   }, 60_000);
 
-  it("a human-readable dry run lists modules and files and writes nothing", async () => {
+  it("a human-readable dry run prints the builder's plan and writes nothing", async () => {
     const root = await tempRoot();
     const lines: string[] = [];
     const original = process.stdout.write.bind(process.stdout);
@@ -72,9 +72,13 @@ describe("--json and --dry-run", () => {
       process.stdout.write = original;
     }
     const text = lines.join("");
-    expect(text).toContain("Dry run: nothing was written");
-    expect(text).toContain("Modules: foundation.core, frontend.astro, styling.tailwind-shadcn");
-    expect(text).toContain("astro.config.mjs");
+    // The same plan the interactive builder shows (spec 11.2): tree, modules, commands, package manager.
+    expect(text).toContain("Plan (dry run: nothing was written):");
+    expect(text).toMatch(/Package manager {2}npm \d+\.\d+\.\d+ \(pinned in package\.json\)/);
+    expect(text).toMatch(/Project tree\n {4}site\/ +\d+ files\n/);
+    expect(text).toMatch(/Modules\n {4}foundation\.core .*\n {4}frontend\.astro +Astro app\n {4}styling\.tailwind-shadcn /);
+    expect(text).toMatch(/Commands that will run\n {4}npm install\n {4}git init\n/);
+    expect(text).toContain("Dry run complete: nothing was written.");
     expect(await readdir(root)).toEqual([]);
   }, 60_000);
 

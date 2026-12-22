@@ -53,7 +53,7 @@ describe("the plan shown before writing", () => {
     expect(describeConfig(config)).toEqual([
       ["Project", "Full-stack, TypeScript"],
       ["Frontend", "Vite (React), Tailwind + shadcn/ui, Ora landing page"],
-      ["Backend", "Express, PostgreSQL, Supabase Auth, Redis cache"],
+      ["Backend", "Express, PostgreSQL, Supabase Auth, Redis caching"],
       ["Deploy", "Vercel, Docker"],
       ["Packages", "pnpm"],
     ]);

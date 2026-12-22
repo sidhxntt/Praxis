@@ -55,8 +55,9 @@ export function describeConfig(config: PraxisConfig): Array<[string, string]> {
     const parts = [
       "Express",
       database === "none" ? "no database" : label("database", database),
-      auth === "none" ? "no auth" : auth === "self-hosted" ? "self-hosted auth" : /auth$/i.test(label("auth", auth)) ? label("auth", auth) : `${label("auth", auth)} auth`,
-      cache === "none" ? "no cache" : `${label("cache", cache)} cache`,
+      auth === "none" ? "no auth" : auth === "self-hosted" ? "JWT auth" : /auth$/i.test(label("auth", auth)) ? label("auth", auth) : `${label("auth", auth)} auth`,
+      // In 2.0 Redis is the redis-cache capability.
+      cache === "none" ? "no capabilities" : "Redis caching",
     ];
     rows.push(["Backend", parts.join(", ")]);
   }
