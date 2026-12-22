@@ -4,7 +4,54 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 
 ## Unreleased — 2.0.0
 
-Work in progress on the `feat/praxis-2` branch. Express generates with its 2.0 template (`server.express`); Convex and Supabase projects generate end to end (`--architecture serverless --platform convex|supabase`) with platform auth.
+**Praxis 2.0: the architecture foundation for agentic development.** A major, breaking release. The two 1.x products, Praxis Flow (frontends, Express, full-stack) and Praxis Pro (the Django and Go production backends), are one product, Praxis; the npm package and the command stay `praxiflow`. Architecture is the first question (server or serverless), every backend is production-ready, and every generated backend carries a machine-readable architecture record with the agent files, generators, `verify` and enforcement built from it. Not yet published; the release notes for the owner are in [`docs/release-notes-2.0.0.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/release-notes-2.0.0.md).
+
+### Breaking changes
+
+- **One product.** There is no separate production-backend project type: `--type pro` and the builder's "Production Backend (Pro)" path are gone (`--type pro` is still accepted, with a deprecation notice, and means `--type backend --architecture server --stack django|gin`). The site and docs name one product, Praxis.
+- **`praxis.config.json` is schema version 4**: `shape`; a `backend` that is either server (`stack`, `database`, `auth`, `capabilities`, `infrastructure`, `deployment`) or serverless (`platform`, `auth`, `capabilities`, `environments`); a `frontend` with its own `deployment`. Versions 1, 2 and 3 are still read and normalised; writing always produces version 4.
+- **Server backends are TypeScript only** (a 1.x JavaScript Express backend is generated in TypeScript, with a notice; a JavaScript frontend stays JavaScript). **MongoDB and Memcached are no longer offered**: every server backend has PostgreSQL (Convex is the document-style option) and caching is the redis-cache capability, each with a notice.
+- **Every server backend has a new layout**, the backend layout contract: a composition root, `config`, `platform`, `http`, `modules/<feature>`, `jobs` and `db`, with routes under `/api/v1` and health at `/api/v1/health/{live,ready,startup}`. Express (`server.express`), Django (`server.django`) and Gin (`server.gin`) are generated from new templates; 1.x projects are not restructured in place.
+- **Express:** `src/lib/` became `src/config/` and `src/platform/`; `/health` became `/api/v1/health/*`; Clerk and Supabase Auth protect `GET /api/v1/me` (was `/api/protected`); `JWT_SECRET` is `JWT_SIGNING_KEY`, access tokens last 15 minutes with single-use refresh tokens and revocation, and register and login return `{ user, token, refresh }`; `CACHE_URL` is `REDIS_URL`; the backend image is `Dockerfile` (was `Dockerfile.backend`); migrations never run at API start; the architecture script is `lint:architecture` (was `arch`); with nginx, production requires `TRUSTED_PROXIES`.
+- **Django:** `DATABASE_URL` replaces the `DATABASE_*` parts, `CORS_ORIGIN` replaces `CORS_ALLOWED_ORIGINS`, `PORT` sets the listener; errors use the shared envelope `{"error": {"status", "code", "message", "details"?, "requestId"}}`; routes have no trailing slash; cursor pagination and the shared rate limits replace DRF's; `/admin/`, `/api/schema/` and `/api/docs/` are gone.
+- **Gin:** `internal/httpserver` became `internal/http` (package `httpx`), feature code lives in `internal/modules/<feature>`, migrations are embedded SQL applied by `cmd/migrate`, and authentication follows Express's contract.
+- **Frontends:** a full-stack build fails without the backend's public URL (or, on Supabase, the URL and publishable key) instead of falling back to `localhost`.
+- **Exit codes** follow one table: 0 success, 1 problems found, 2 usage error (including a project command outside a project, was 1), 3 a missing tool, 4 a composition error (including an `add` conflict, was 1), 5 a failed install or `git init` after generation (was 1), 130 interrupted.
+- **Removed template folders:** `backend.express`, `database.postgres`, `database.mongo`, `cache.memcached`, `pro.core`, `pro.django`, `pro.gin`, `pro.compose`, `pro.kubernetes` and `pro.terraform.*`. Their IDs stay readable as aliases, so `doctor`, `diff` and `add` keep working on 1.x projects.
+
+### Migrating from 1.x
+
+- 1.x configurations and flags keep working: `--type pro`, `--stack python-django|go-gin`, `--auth self-hosted`, `--backend express` and `--cache` print one line naming their replacement.
+- `praxiflow doctor` still finds and fixes the known defects of 1.x projects through the module aliases; on a 1.x Express or Gin layout it warns once (`express-layout-1x`, `gin-layout-1x`) and `doctor --fix` applies known fixes only.
+- To move a project to the 2.0 layout, generate it from the same configuration into a new folder (`praxiflow --config praxis.config.json --out ../my-app-2`), then move your code across, using `praxiflow add resource` for each feature. The [migration guide](https://github.com/sidhxntt/Praxis/blob/main/docs/migration-from-1x.md) lists every rename.
+
+### New features
+
+- **Architecture first:** `--architecture server|serverless`, `--stack express|django|gin`, `--platform convex|supabase`, `--auth none|jwt|clerk|supabase|platform`, `--auth-options social,fine-grained`, `--infrastructure compose|kubernetes|terraform`, `--environments dev,prod,preview`.
+- **Serverless backends:** Convex and Supabase, backend-only or full-stack with any of the five frontends, built from production patterns (database-enforced rate limits and idempotency, declared environments, secret preflight, ordered deploys, pgTAP or convex-test suites), with platform auth or Clerk.
+- **The production baseline on every backend**, and **all 29 capabilities on Express, Django and Gin** (the ones that apply on Convex and Supabase), each with a language-neutral behavioural spec. Compose, Kubernetes and Terraform come from one template per artefact for every server stack.
+- **The agent foundation:** `foundation.core` writes `praxis.architecture.json` and, from it, `AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, folder notes, `docs/decisions/0001-architecture.md` and the enforcement config (dependency-cruiser, import-linter, go-arch-lint, ESLint rules; SQL and RLS checks on Supabase).
+- **Feature generators** on all five backends: `praxiflow add resource|endpoint|job|migration`, plus `add function|internal` on Convex and `add function|rpc` on Supabase, deterministic and never overwriting.
+- **New commands:** `praxiflow verify [--fast] [--json]`, `praxiflow doctor --architecture`, `praxiflow sync`, `praxiflow explain <path>`, `praxiflow status` (also `praxiflow` alone inside a project), `praxiflow completion bash|zsh|fish`, `praxiflow schema --output <command>`, and `praxiflow add <capability>` on Express.
+- **MCP:** every command that reads or changes a project has a tool with the same inputs and output (`verify`, `sync`, `explain`, `status` and the generator tools join the 1.x set), checked by a parity test.
+- **The builder** is a state machine: one question at a time, a plan screen with the folder tree and why each module was added, and "Change: …" to revisit any answer without starting again.
+- **Frontend baseline:** public settings checked at build time, security headers, an error page and a not-found page in every starter; Convex and Supabase clients for Next.js, Vite React, Vue, Astro and Angular.
+- **The agent evaluation** (`eval/`, not part of the package): tasks with hidden tests, arms, a runner, a grader with no Praxis code, a preregistration and a calibration.
+
+### Not available yet in this build
+
+Each of these stops before writing anything, with exit code 2, the `--json` error code `not_available` and the reason; `praxiflow options` lists them: full-stack projects with Django or Gin; Clerk and Supabase Auth on Django and Gin; Docker, Railway and Render targets for Django and Gin; a Docker image of the frontend beside a serverless backend; Clerk beside Vue, Astro or Angular on a serverless backend; compliance-audit on Convex.
+
+### Development log
+
+The sections below record every change in the order the 2.0 slices landed. Where a later entry differs from an earlier one (for example a capability first listed as "not available yet"), the later entry and the summary above describe this release.
+
+### Docs, site and release preparation (phase 6)
+
+- The README, the npm README, `SUMMARY.md` and the Wiki describe one product, Praxis, "the architecture foundation for agentic development": architecture first (server or serverless), the backend layout contract, the five backends, capabilities per stack and platform, the agent foundation, the CLI reference with exit codes, and migration from 1.x. New Wiki pages: Layout contract, Agent foundation, Project shapes and deploy targets, Server backends, Migration from 1.x. The retired 1.x pages (`praxis-pro.md`, `standard-projects.md`) stay as short "moved" stubs so their links keep working.
+- The website is one product page with the tagline and one questionnaire; `/pro` permanently redirects to it. The footer, sitemap, web manifest, share images and gallery name Praxis.
+- `scripts/resolve-template-context.mjs` resolves schema version 4 configurations, and maps 1.x ones to the template folders 2.0 composes; the context map gains the `server-gin` bundle (`pro-django` and `pro-gin` stay as aliases). A docs test keeps retired product names out of current documentation.
+- `RELEASING.md` describes the 2.0 release, including re-enabling GitHub Actions first; `docs/release-notes-2.0.0.md` drafts the release notes.
 
 ### Configuration, resolver and flags
 
