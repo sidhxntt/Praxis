@@ -226,6 +226,9 @@ export async function runUpgrade(options: UpgradeOptions = {}): Promise<UpgradeR
         continue;
       }
       if (rewrites.owns(file) && !target) continue;
+      // The template is what Praxis wrote when the fingerprint was recorded:
+      // any difference is the project's own change, with nothing to upgrade.
+      const templateUnchanged = typeof fingerprint === "string" && target !== undefined && fingerprint === sha256(target.contents);
       if (target && ours) {
         if (typeof fingerprint === "string" && sha256(ours.contents) === fingerprint) {
           const result = rewrites.carry(file, ours, target) ?? target;
@@ -245,7 +248,7 @@ export async function runUpgrade(options: UpgradeOptions = {}): Promise<UpgradeR
             reason: "added-by-project",
             message: `The project has its own file where Praxis ${running} now writes one. Compare the two (praxiflow diff) and merge by hand.`,
           });
-        } else {
+        } else if (!templateUnchanged) {
           manual.push({
             path: file,
             reason: "edited",
@@ -260,7 +263,7 @@ export async function runUpgrade(options: UpgradeOptions = {}): Promise<UpgradeR
           files[file] = sha256(target.contents);
           fingerprintsChanged = true;
           applied.push({ path: file, action: "create", reason: `New in Praxis ${running}'s templates.` });
-        } else if (!rewrites.mayBeAbsent(file)) {
+        } else if (!templateUnchanged && !rewrites.mayBeAbsent(file)) {
           manual.push({
             path: file,
             reason: "deleted",

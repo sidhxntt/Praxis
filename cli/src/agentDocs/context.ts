@@ -68,7 +68,7 @@ export function stackLines(context: RenderContext): string[] {
     const { pro } = config;
     const implied = pro.resolvedCapabilities.filter((item) => !pro.requestedCapabilities.includes(item));
     return [
-      `Project: Praxis Pro production backend, ${pro.stack === "python-django" ? "Django and Django REST Framework on Python, served by Gunicorn with Uvicorn workers" : "Go with Gin"}, PostgreSQL`,
+      `Project: Praxis production backend, ${pro.stack === "python-django" ? "Django and Django REST Framework on Python, served by Gunicorn with Uvicorn workers" : "Go with Gin"}, PostgreSQL`,
       `Capabilities requested: ${pro.requestedCapabilities.join(", ") || "none"}`,
       `Capabilities implied by those: ${implied.join(", ") || "none"}`,
       ...(pro.cloud ? [`Terraform cloud: ${pro.cloud}`] : []),
@@ -80,9 +80,9 @@ export function stackLines(context: RenderContext): string[] {
   const language = config.language === "typescript" ? "TypeScript" : "JavaScript";
   const lines: string[] = [];
   const kind = {
-    frontend: "Praxis Flow frontend",
-    backend: "Praxis Flow backend",
-    fullstack: `Praxis Flow full-stack workspace: frontend in ${code("frontend/")}, Express API in ${code("backend/")}`,
+    frontend: "Praxis frontend",
+    backend: "Praxis backend",
+    fullstack: `Praxis full-stack workspace: frontend in ${code("frontend/")}, Express API in ${code("backend/")}`,
   }[config.projectType];
   lines.push(`Project: ${kind}`);
   if (config.frontend) {

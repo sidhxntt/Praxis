@@ -13,6 +13,9 @@ import { cleanupScratch, flowConfig, generate, legacyRecordProject, proConfig, s
 afterAll(cleanupScratch);
 
 const OLDER = "9.0.0";
+/** Files the project changed whose template did not change: nothing to upgrade. */
+const UNCHANGED_EDITED = "src/http/router.ts";
+const UNCHANGED_DELETED = "src/http/middleware/cors.ts";
 
 async function snapshot(root: string): Promise<Record<string, string>> {
   const files: Record<string, string> = {};
@@ -37,8 +40,9 @@ async function editFingerprints(project: string, change: (files: Record<string, 
 /**
  * An Express backend as an older Praxis (9.0.0) wrote it, against today's
  * templates (9.9.9): one file the old templates wrote differently and nobody
- * edited, one the project edited, one it deleted, one the old templates did
- * not write, and one the new templates no longer write.
+ * edited, one the project edited and one it deleted where the template changed,
+ * one the project edited and one it deleted where the template did not change,
+ * one the old templates did not write, and one the new templates no longer write.
  */
 async function olderProject(): Promise<string> {
   const project = await generateProject(
@@ -47,12 +51,18 @@ async function olderProject(): Promise<string> {
   );
   const old = "// as Praxis 9.0.0 wrote it\nexport {};\n";
   await writeFile(path.join(project, "src/http/errors.ts"), old);
+  // Edited or deleted, and the old templates wrote them differently.
   await writeFile(path.join(project, "src/http/pagination.ts"), `${await readFile(path.join(project, "src/http/pagination.ts"), "utf8")}\n// mine\n`);
   await rm(path.join(project, "src/http/health.ts"));
+  // Edited or deleted, and the template is the same in both versions.
+  await writeFile(path.join(project, UNCHANGED_EDITED), `${await readFile(path.join(project, UNCHANGED_EDITED), "utf8")}\n// mine too\n`);
+  await rm(path.join(project, UNCHANGED_DELETED));
   await rm(path.join(project, "src/http/validation.ts"));
   await writeFile(path.join(project, "src/retired.ts"), "export const retired = true;\n");
   await editFingerprints(project, (files) => {
     files["src/http/errors.ts"] = sha256(old);
+    files["src/http/pagination.ts"] = sha256("// pagination as Praxis 9.0.0 wrote it\nexport {};\n");
+    files["src/http/health.ts"] = sha256("// health as Praxis 9.0.0 wrote it\nexport {};\n");
     delete files["src/http/validation.ts"];
     files["src/retired.ts"] = sha256("export const retired = true;\n");
   });
@@ -103,6 +113,11 @@ describe("praxiflow upgrade on a project with today's layout", () => {
       "src/http/pagination.ts": "edited",
       "src/retired.ts": "removed-by-template",
     });
+    // The project's own edits to files whose template did not change are not upgrade's to list.
+    for (const file of [UNCHANGED_EDITED, UNCHANGED_DELETED]) {
+      expect(report.applied.map((change) => change.path), file).not.toContain(file);
+      expect(report.manual.map((item) => item.path), file).not.toContain(file);
+    }
 
     const fresh = await snapshot(await generate(flowConfig({ name: "shop" })));
     const after = await snapshot(project);
@@ -114,6 +129,11 @@ describe("praxiflow upgrade on a project with today's layout", () => {
     expect(after["src/retired.ts"]).toBe(before["src/retired.ts"]);
     expect(after[decision]).toContain(`# 0002. Upgrade to Praxis ${VERSION}`);
     expect(after[decision]).toContain("`src/http/pagination.ts` (edited)");
+    expect(after[decision]).toContain("`src/http/health.ts` (deleted)");
+    expect(after[decision]).not.toContain(UNCHANGED_EDITED);
+    expect(after[decision]).not.toContain(UNCHANGED_DELETED);
+    expect(after[UNCHANGED_EDITED]).toBe(before[UNCHANGED_EDITED]);
+    expect(existsSync(path.join(project, UNCHANGED_DELETED))).toBe(false);
 
     const record = JSON.parse(after["praxis.config.json"]);
     expect(record).toMatchObject({ schemaVersion: 4, praxisVersion: VERSION });
@@ -134,6 +154,27 @@ describe("praxiflow upgrade on a project with today's layout", () => {
     // doctor sees the upgraded project as written by this version.
     const doctor = await runDoctor({ cwd: project, praxisVersion: VERSION });
     expect(doctor.findings.filter((finding) => finding.code === "version-older")).toEqual([]);
+  });
+
+  it("lists nothing for a person when only the project changed files whose template is the same", async () => {
+    const project = await generate(flowConfig({ name: "shop" }));
+    const recordPath = path.join(project, "praxis.config.json");
+    const record = JSON.parse(await readFile(recordPath, "utf8"));
+    await writeFile(recordPath, `${JSON.stringify({ ...record, praxisVersion: OLDER }, null, 2)}\n`);
+    await writeFile(path.join(project, "src/http/errors.ts"), `${await readFile(path.join(project, "src/http/errors.ts"), "utf8")}\n// mine\n`);
+    await rm(path.join(project, "src/http/health.ts"));
+
+    const report = await runUpgrade({ cwd: project, praxisVersion: VERSION, dryRun: true });
+    expect(report).toMatchObject({ status: "dry-run", from: OLDER, layout: "current", manual: [] });
+    const touched = report.applied.map((change) => change.path);
+    expect(touched).not.toContain("src/http/errors.ts");
+    expect(touched).not.toContain("src/http/health.ts");
+
+    await runUpgrade({ cwd: project, praxisVersion: VERSION });
+    const decision = await readFile(path.join(project, upgradeDecisionFile(2, VERSION)), "utf8");
+    expect(decision).not.toContain("src/http/errors.ts");
+    expect(decision).not.toContain("src/http/health.ts");
+    expect(existsSync(path.join(project, "src/http/health.ts"))).toBe(false);
   });
 
   it("rewrites a schema version 3 record from Praxis 1.4.6 as version 4", async () => {

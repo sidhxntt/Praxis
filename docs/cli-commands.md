@@ -177,8 +177,9 @@ praxiflow upgrade --out ../shop-2    # a 1.x layout: a 2.0 project in a new fold
 | --- | --- | --- |
 | as Praxis wrote it (matches its fingerprint) | differs | **applies** today's version |
 | not there, never fingerprinted | new | **creates** it |
-| edited since Praxis wrote it | differs | lists it under `manual` (`edited`) |
-| deleted after Praxis wrote it | still written | lists it (`deleted`); it is not created again |
+| edited since Praxis wrote it | changed since Praxis wrote it | lists it under `manual` (`edited`) |
+| deleted after Praxis wrote it | changed since Praxis wrote it | lists it (`deleted`); it is not created again |
+| edited or deleted after Praxis wrote it | the same as Praxis wrote it | nothing: the change is the project's own (`praxiflow diff` shows it) |
 | of unknown origin (a `null` fingerprint) | differs | lists it (`unknown-origin`) |
 | the project's own, at a path the templates now write | differs | lists it (`added-by-project`) |
 | fingerprinted | no longer written | lists it (`removed-by-template`); upgrade never deletes a file |
