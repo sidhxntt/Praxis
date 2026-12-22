@@ -13,6 +13,7 @@ import {
   DecisionReason,
   enforcementFiles,
   FIRST_DECISION_FILE,
+  mergeTomlSection,
   renderFoundationDocs,
   serializeArchitectureRecord,
   stackDescriptor,
@@ -85,6 +86,8 @@ export async function writeFoundation(staging: string, config: PraxisConfig, opt
   };
   for (const file of enforcementFiles(record)) {
     if (file.kind === "file") files[file.path] = file.contents;
+    // Django's import-linter contracts are a section of pyproject.toml, which the stack template wrote.
+    else files[file.path] = mergeTomlSection(await readFile(path.join(staging, ...file.path.split("/")), "utf8"), file.section!, file.contents);
   }
   for (const [file, contents] of Object.entries(frameworkAgentFiles(config))) files[file] = contents;
   for (const [file, contents] of Object.entries(files)) {
@@ -110,12 +113,13 @@ async function foundationRecord(
 ): Promise<ArchitectureRecord> {
   const backend = v4.backend;
   const packageManager = v4.packageManager ?? "npm";
-  if (backend?.architecture === "server" && backend.stack === "express") {
+  if (backend?.architecture === "server" && (backend.stack === "express" || backend.stack === "django")) {
     const root = v4.shape === "fullstack" ? "backend" : "";
+    const modules = stackDescriptor(backend.stack).moduleRules.root;
     return buildArchitectureRecord({
-      stack: "express",
+      stack: backend.stack,
       capabilities: backend.capabilities.resolved,
-      features: [...new Set([...(await featureFolders(path.join(staging, root, "src/modules"))), ...recorded])],
+      features: [...new Set([...(await featureFolders(path.join(staging, root, modules))), ...recorded])].sort(),
       praxisVersion,
       packageManager,
       root,
@@ -133,7 +137,7 @@ async function foundationRecord(
       frontend: v4.frontend ? "frontend" : null,
     });
   }
-  throw new Error("foundation.core writes the architecture record for Express, Convex and Supabase projects only in this build");
+  throw new Error("foundation.core writes the architecture record for Express, Django, Convex and Supabase projects only in this build");
 }
 
 /**
@@ -158,9 +162,9 @@ async function serverlessFeatures(staging: string, platform: ServerlessBackend["
  */
 async function projectFeatures(projectRoot: string, v4: PraxisConfigV4): Promise<string[]> {
   const backend = v4.backend;
-  if (backend?.architecture === "server" && backend.stack === "express") {
+  if (backend?.architecture === "server" && (backend.stack === "express" || backend.stack === "django")) {
     const root = v4.shape === "fullstack" ? "backend" : "";
-    return (await discoverFeatures(path.join(projectRoot, root), stackDescriptor("express").moduleRules)).features;
+    return (await discoverFeatures(path.join(projectRoot, root), stackDescriptor(backend.stack).moduleRules)).features;
   }
   if (backend?.architecture === "serverless") {
     return (await discoverFeatures(projectRoot, stackDescriptor(backend.platform).moduleRules)).features;
@@ -172,7 +176,8 @@ async function projectFeatures(projectRoot: string, v4: PraxisConfigV4): Promise
 async function featureFolders(directory: string): Promise<string[]> {
   try {
     const entries = await readdir(directory, { withFileTypes: true });
-    return entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+    // Python caches (__pycache__) and other non-feature names are not features.
+    return entries.filter((entry) => entry.isDirectory() && FEATURE_FOLDER_NAME.test(entry.name)).map((entry) => entry.name).sort();
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw error;
@@ -263,9 +268,9 @@ const AUTH_CHOICES: Readonly<Record<ServerBackend["auth"]["provider"], string>> 
 export function decisionReasons(config: PraxisConfigV4, backend: ServerBackend): DecisionReason[] {
   const chosen = (field: string) => `Chosen at generation (${code(`${field}`)} in ${code("praxis.config.json")})`;
   const reasons: DecisionReason[] = [
-    { choice: "Server architecture, TypeScript + Express", reason: chosen("backend.stack") },
+    { choice: `Server architecture, ${stackDescriptor(backend.stack).name}`, reason: chosen("backend.stack") },
     {
-      choice: "PostgreSQL with Prisma migrations",
+      choice: backend.stack === "django" ? "PostgreSQL with Django migrations" : "PostgreSQL with Prisma migrations",
       reason: "The one server database: migrations, idempotency keys, advisory locks and the readiness check are built on it",
     },
     { choice: AUTH_CHOICES[backend.auth.provider], reason: chosen("backend.auth") },

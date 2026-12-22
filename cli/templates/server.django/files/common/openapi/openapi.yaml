@@ -1,0 +1,82 @@
+openapi: 3.0.3
+info:
+  title: {{projectName}} API
+  version: 1.0.0
+paths:
+  /api/v1/health/live:
+    get:
+      operationId: healthLive
+      tags:
+      - health
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+          description: ''
+  /api/v1/health/ready:
+    get:
+      operationId: healthReady
+      tags:
+      - health
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+          description: ''
+  /api/v1/health/startup:
+    get:
+      operationId: healthStartup
+      tags:
+      - health
+      security:
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+          description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+          description: ''
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      description: The result of a health probe.
+      properties:
+        status:
+          $ref: '#/components/schemas/StatusEnum'
+      required:
+      - status
+    StatusEnum:
+      enum:
+      - ok
+      - ready
+      - unavailable
+      type: string
+      description: |-
+        * `ok` - ok
+        * `ready` - ready
+        * `unavailable` - unavailable
+servers:
+- url: http://localhost:8000
+  description: Local development

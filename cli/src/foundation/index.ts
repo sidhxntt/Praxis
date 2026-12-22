@@ -48,6 +48,8 @@ export {
   enforcementFiles,
   goArchLintConfig,
   importLinterConfig,
+  mergeTomlSection,
+  readTomlSection,
   renderConvexEslintConfig,
   renderDependencyCruiserConfig,
   renderGoArchLintConfig,
