@@ -240,6 +240,8 @@ Work in progress on the `feat/praxis-2` branch. Express generates with its 2.0 t
 - Every capability keeps working on Django in the new layout: adapters in `core/platform` (cache with a readiness check, Kafka events, flags, Sentry, telemetry), transport in `core/http` (permissions, realtime, audit), and feature apps for JWT auth (`modules/auth`), background jobs (`modules/example`) and email (`modules/notifications`). Capabilities read their variables through `core.config` (`require` refuses a missing one in production) and register their adapters in `config/runtime.py`.
 - `praxiflow doctor` still finds and fixes the 1.x `pro.core` and `pro.django` known defects (F2, gitleaks-node20, ...) in Django projects written by Praxis 1.x.
 - Runtime harness: the Django targets start the API with `config/gunicorn.py` and `DATABASE_URL`, the Django programs import the new module paths, and the capability specs drop Django's trailing-slash paths. `infra.mjs --stack django` now also validates Terraform for Django.
+- Runtime harness: the new `compose-pro-django-all` target (extended tier) runs the host capability specs against the generated Django Compose stack (programs in a one-off API container, SQL in the postgres container, service stops and starts), then the compose specs, readiness without PostgreSQL and a clean SIGTERM. `--capabilities` batches it on a small machine.
+- Fixed: the Django worker and scheduler Compose services turn off the image's health check, which probes the API's port they do not serve. The jwt-auth spec's Django token probes run after the user they log in with is created, so `praxiflow verify` (which runs no programs) reports them as not run instead of failing.
 
 ## 1.4.6
 
