@@ -20,7 +20,7 @@ config/                        # composition root
 core/
   config.py                    # load_config(): typed, validated, production guards
   platform/                    # lifecycle, database, idempotency, locks, logging, cache, ...
-  http/                        # middleware, errors (envelope), health, pagination, urls
+  http/                        # middleware, errors (envelope), health, pagination, urls, server (header timeout)
   migrations/0001_idempotency_keys.py
   management/commands/openapi.py   # pdm run schema / schema-check
 modules/<feature>/             # one Django app per feature (praxiflow add resource)
@@ -92,7 +92,9 @@ Every route is under `/api/v1` with no trailing slash (`APPEND_SLASH = False`). 
 
 ## Startup, readiness, and shutdown
 
-`config/runtime.py` registers the adapters in start order (database, the idempotency purger, then capability adapters such as the cache and telemetry) and their readiness checks. Gunicorn runs Uvicorn workers; the ASGI lifespan in `config/asgi.py` starts the adapters before the worker takes traffic and marks the process started. On SIGTERM, Gunicorn stops accepting connections and lets in-flight requests finish within `SHUTDOWN_DRAIN_TIMEOUT_MS`; the lifespan shutdown then marks the process not ready, runs the shutdown anchor (workers) and stops the adapters in reverse order, each within `SHUTDOWN_TASK_TIMEOUT_MS`, once.
+`config/runtime.py` registers the adapters in start order (database, the idempotency purger, then capability adapters such as the cache and telemetry) and their readiness checks. Gunicorn runs Uvicorn workers; the ASGI lifespan in `config/asgi.py` starts the adapters before the worker takes traffic and marks the process started. On SIGTERM each worker marks itself not ready at once, as Express and Gin do (`core.platform.lifecycle.not_ready_on_shutdown_signals` wraps Uvicorn's signal handler), so a `/api/v1/health/ready` answered during the drain is 503; Gunicorn then stops accepting connections and lets in-flight requests finish within `SHUTDOWN_DRAIN_TIMEOUT_MS`, and the lifespan shutdown runs the shutdown anchor (workers) and stops the adapters in reverse order, each within `SHUTDOWN_TASK_TIMEOUT_MS`, once. On Kubernetes the API container's preStop hook (`sleep 5`) runs before the signal, while the endpoints drop the pod. The runtime harness holds a `/ready` request open across `docker compose stop api` and expects 503 and exit code 0.
+
+Each worker serves HTTP/1.1 through `core.http.server.HeadersTimeoutProtocol` (set in `config/gunicorn.py`'s `post_worker_init`): Uvicorn has no header-read timeout, so the protocol closes a connection whose request headers have not arrived within `HTTP_HEADERS_TIMEOUT_MS` (10 seconds, at most `HTTP_REQUEST_TIMEOUT_MS`). With jwt-auth, `JWT_TTL_SECONDS` (900) and `JWT_REFRESH_TTL_SECONDS` (604800) set simplejwt's lifetimes; with redis-cache, `REDIS_CONNECT_TIMEOUT_MS` (5000) is django-redis's connect timeout. These names, like every other, are the ones Express and Gin read (`cli/tests/generator/crossStackConformance.test.ts` allows no stack-only exception).
 
 Migrations are never applied by the web process. They run as their own command, `pdm run migrate` (`python manage.py migrate --noinput`): the one-shot `migrate` service in Compose, which the API waits for, an init container of the API Deployment in Kubernetes, and a step in CI.
 
