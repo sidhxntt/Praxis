@@ -90,7 +90,9 @@ function fakeApi(overrides: Record<string, number> = {}, redis = { down: false }
     requests.push({ url, options });
     const { pathname } = new URL(url);
     const auth = options.headers?.authorization;
-    const key = `${options.method} ${pathname}${auth ? (auth === "Bearer header.payload.signature" ? " token" : " forged") : ""}`;
+    // The real token, the real token with its signature replaced, or anything else.
+    const kind = auth === "Bearer header.payload.signature" ? " token" : auth === "Bearer header.payload.forged-signature" ? " tampered" : " forged";
+    const key = `${options.method} ${pathname}${auth ? kind : ""}`;
     if (overrides[key] !== undefined) return { status: overrides[key], body: "{}" };
     const body = options.json as { email: string; password: string } | undefined;
     if (key === "GET /api/v1/health/ready") {
@@ -272,10 +274,14 @@ describe("the runtime steps", () => {
     expect(up.override).toMatch(/"api":\n {4}ports: !override\n {6}- target: 4000\n {8}host_ip: "127\.0\.0\.1"\n {4}environment:\n {6}JWT_SIGNING_KEY: "[0-9a-f]{48}"\n {6}STRIPE_SECRET: "[0-9a-f]{48}"\n/);
     expect(up.override).not.toContain("CORS_ORIGIN");
     // The jwt-auth spec: register (twice: a conflict), log in (and a wrong password), then /me
-    // without a token (and its error envelope), with a forged token and with the token.
+    // without a token (and its error envelope), with a forged token, with the real token's
+    // signature replaced and with the token.
     expect(request.requests.map(({ url, options }) => `${options.method} ${new URL(url).pathname}`)).toEqual([
       "POST /api/v1/auth/register", "POST /api/v1/auth/register", "POST /api/v1/auth/login", "POST /api/v1/auth/login",
-      "GET /api/v1/me", "GET /api/v1/me", "GET /api/v1/me", "GET /api/v1/me",
+      "GET /api/v1/me", "GET /api/v1/me", "GET /api/v1/me", "GET /api/v1/me", "GET /api/v1/me",
+    ]);
+    expect(request.requests.map(({ options }) => options.headers?.authorization).filter(Boolean)).toEqual([
+      "Bearer forged.token.value", "Bearer header.payload.forged-signature", "Bearer header.payload.signature",
     ]);
     // Refresh rotation and revocation are pending on Express in this build: a note, not a failure.
     expect(run.report.steps.find((step) => step.id === "runtime.probes")).toMatchObject({
@@ -292,6 +298,22 @@ describe("the runtime steps", () => {
       durationMs: expect.any(Number),
       findings: [
         expect.objectContaining({ rule: "probe/jwt-auth", message: "jwt-auth: the protected route refuses a forged token: status 200, expected 401: {}." }),
+      ],
+    });
+    expect(run.report.steps.at(-1)).toMatchObject({ id: "runtime.down", ok: true });
+  });
+
+  it("fail the jwt-auth spec when the API accepts the real token with its signature replaced (it decodes without verifying)", async () => {
+    const run = await verify(expressProject(), { request: fakeApi({ "GET /api/v1/me tampered": 200 }) });
+    expect(run.report.steps.find((step) => step.id === "runtime.probes")).toEqual({
+      id: "runtime.probes",
+      ok: false,
+      durationMs: expect.any(Number),
+      findings: [
+        expect.objectContaining({
+          rule: "probe/jwt-auth",
+          message: "jwt-auth: the protected route refuses the real token with its signature replaced: status 200, expected 401: {}.",
+        }),
       ],
     });
     expect(run.report.steps.at(-1)).toMatchObject({ id: "runtime.down", ok: true });

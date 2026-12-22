@@ -110,7 +110,7 @@ What each spec proves, in short:
 
 | Capability | Probes |
 | --- | --- |
-| `jwt-auth` | a token is issued (Express: register and login; Django: the token endpoint; Gin: `internal/auth`, which has no login route); the protected route refuses no token, a forged one and a refresh token; refresh rotates once; revoke works (pending on Express) |
+| `jwt-auth` | a token is issued (Express: register and login; Django: the token endpoint; Gin: `internal/auth`, which has no login route); the protected route refuses no token, a malformed one, the real token with its signature replaced, and a refresh token; refresh rotates once; revoke works (pending on Express) |
 | `social-auth` | starting a GitHub sign-in redirects to GitHub with the client ID and a server-generated state, ignoring a caller-supplied one; a callback without the state cookie is refused |
 | `fine-grained-auth` | the guarded route refuses anonymous and unauthorised subjects and admits the allowed one (Gin: the Casbin `/api/v1/admin` route; Django: `HasScopedPermission` on a view that declares a model permission) |
 | `redis-cache` | ready with Redis, 503 while it is stopped (live stays 200), ready again once it is back |

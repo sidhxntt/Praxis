@@ -44,7 +44,7 @@ Every probe has `id` (kebab-case), `title` and `kind`. Optional on every kind:
 - `pending`: `{ "<stack>": "reason" }`. The behaviour is not built on that stack yet; the probe is reported as pending there, never as a failure. The slice that builds it deletes the entry.
 - `clouds`: only for projects whose Terraform targets one of these clouds.
 - `retry`: `{ "attempts": n, "delayMs": ms }`, for eventually consistent results.
-- `save`: `{ "<name>": "<source>" }`, read later as `{s.<name>}`. Sources: a dot path into the JSON (`access`, `match.1`), `header:<name>`, `status`, `output`.
+- `save`: `{ "<name>": "<source>" }`, read later as `{s.<name>}`. Sources: a dot path into the JSON (`access`, `match.1`), `header:<name>`, `status`, `output`, and `jwtSigningInput:<path>`: the first two segments (`<header>.<payload>`) of the JWT at `<path>`, so a later probe can send the real token with only its signature replaced (`{s.<name>}.forged-signature`). That catches a middleware that decodes tokens without verifying them, which a malformed token cannot; a value that is not a three-segment JWT saves nothing, and the probe that reads it fails.
 - `expect`: `status` (one or a list), `json` (a pattern), `headers` (`{ name: pattern }`, lower-case names), `contains` and `notContains` (text), `exitCode`, `equals` (a SQL result).
 
 | Kind | Fields | What runs |

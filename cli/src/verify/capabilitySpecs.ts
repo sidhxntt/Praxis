@@ -595,11 +595,26 @@ export function checkExpect(outcome: ProbeOutcome, expectation: ProbeExpect | un
 
 /** Reads a `save` source from an outcome. */
 export function savedValue(outcome: ProbeOutcome, source: string): unknown {
+  if (source.startsWith("jwtSigningInput:")) return jwtSigningInput(lookup(outcome.json, source.slice("jwtSigningInput:".length)));
   if (source === "status") return outcome.status;
   if (source === "output") return outcome.text;
   if (source.startsWith("header:")) return outcome.headers?.[source.slice("header:".length).toLowerCase()];
   if (source === "$") return outcome.json;
   return lookup(outcome.json, source);
+}
+
+/**
+ * The signing input of a compact JWT (`<header>.<payload>`, without the
+ * signature), so a probe can send the real token with only its signature
+ * replaced: a middleware that decodes without verifying accepts it, where a
+ * malformed string is refused by any decoder. Undefined for anything that is
+ * not three non-empty dot-separated segments, so the probe that reads it fails.
+ */
+function jwtSigningInput(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const segments = value.split(".");
+  if (segments.length !== 3 || segments.some((segment) => segment === "")) return undefined;
+  return `${segments[0]}.${segments[1]}`;
 }
 
 export interface RunSpecOptions {

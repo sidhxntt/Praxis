@@ -13,6 +13,7 @@ import {
   ProbeUnsupportedError,
   probesForStack,
   runSpec,
+  savedValue,
   SPEC_STACKS,
   specEnvironment,
   specsDirectory,
@@ -225,6 +226,13 @@ describe("running a spec", () => {
       expect.objectContaining({ id: "log", status: "unsupported", detail: "logs are the harness's" }),
       expect.objectContaining({ id: "x", status: "failed", detail: "connection refused" }),
     ]);
+  });
+
+  it("saves a JWT's signing input, so a probe can replace only the signature, and nothing for a value that is not a JWT", () => {
+    const outcome = { json: { token: "aGVhZGVy.cGF5bG9hZA.c2lnbmF0dXJl", pair: { access: "h.p.s" }, opaque: "not-a-jwt", short: "a.b", empty: "a..c", number: 7 } };
+    expect(savedValue(outcome, "jwtSigningInput:token")).toBe("aGVhZGVy.cGF5bG9hZA");
+    expect(savedValue(outcome, "jwtSigningInput:pair.access")).toBe("h.p");
+    for (const path of ["opaque", "short", "empty", "number", "missing"]) expect(savedValue(outcome, `jwtSigningInput:${path}`)).toBeUndefined();
   });
 
   it("chooses probes by stack and by cloud", () => {
