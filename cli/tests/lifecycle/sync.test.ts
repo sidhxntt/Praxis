@@ -194,6 +194,13 @@ describe("praxiflow sync", () => {
     expect(after.commands.seed).toBe("npm run seed");
     // The edited record is the source: AGENTS.md lists the new command.
     expect(await read(project, "AGENTS.md")).toContain("npm run seed");
+    // The record stays the person's edit: its fingerprint is not moved to the synced text.
+    const checked = await doctor(project);
+    const edits = checked.findings.find((finding) => finding.code === "files-edited");
+    expect(edits?.details?.map((detail) => detail.file)).toContain("praxis.architecture.json");
+    // Files written from the record are not template upgrades, even where the record was edited.
+    expect(checked.findings.find((finding) => finding.code === "upgrade-available")).toBeUndefined();
+    expect(checked.ok).toBe(true);
   });
 
   it("reports an invalid record in doctor, and sync refuses it", async () => {

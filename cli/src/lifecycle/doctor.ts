@@ -36,7 +36,7 @@ import {
   loadProject,
   LoadedProject,
 } from "./project";
-import { agentFileState } from "./sync";
+import { agentFileCheck } from "./sync";
 import { createPathMatcher, Tree, TreeFile } from "./tree";
 import { ARCHITECTURE_RECORD_FILE, ArchitectureInputError } from "../foundation";
 
@@ -383,12 +383,13 @@ async function checkExpressLayout(project: LoadedProject, findings: DoctorFindin
  * notes, the enforcement config and the record's features must match what
  * praxiflow sync writes from praxis.architecture.json and the code. A stale
  * one is an error, so CI fails until sync runs; one edited by hand is a note,
- * because sync leaves it alone. Returns the files reported here.
+ * because sync leaves it alone. Returns every file sync manages: written
+ * from the record, they are never reported as template upgrades.
  */
 async function checkAgentFiles(project: LoadedProject, findings: DoctorFinding[]): Promise<Set<string>> {
-  let state;
+  let check;
   try {
-    state = await agentFileState(project);
+    check = await agentFileCheck(project);
   } catch (error) {
     if (!(error instanceof ArchitectureInputError)) throw error;
     findings.push({
@@ -400,6 +401,7 @@ async function checkAgentFiles(project: LoadedProject, findings: DoctorFinding[]
     });
     return new Set();
   }
+  const { state, managed } = check;
   const plural = (count: number) => `${count} agent file${count === 1 ? "" : "s"}`;
   if (state.stale.length > 0) {
     findings.push({
@@ -424,7 +426,7 @@ async function checkAgentFiles(project: LoadedProject, findings: DoctorFinding[]
       fix: "Keep the edits, or run praxiflow sync --force to write them from the record (praxiflow diff shows your changes first).",
     });
   }
-  return new Set([...state.stale, ...state.edited]);
+  return new Set(managed);
 }
 
 function checkVersion(
@@ -515,7 +517,7 @@ async function sortByFingerprints(
   rewrites: FrameworkRewrites,
   ignored: (file: string) => boolean,
   findings: DoctorFinding[],
-  /** Agent files sync would write: their differences are reported as stale, not as template changes. */
+  /** Files sync writes from the record: their differences are reported as stale agent files, not as template changes. */
   agentFiles: ReadonlySet<string> = new Set(),
 ): Promise<void> {
   const states = new Map<string, FileState>();

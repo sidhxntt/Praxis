@@ -155,6 +155,11 @@ interface SyncPlan {
   /** Files to write, keyed by project path (contents and executable bit). */
   writes: Map<string, TreeFile>;
   prints: FingerprintState;
+  /**
+   * Written files that stay the person's: a record they edited keeps its old
+   * fingerprint when sync updates its features, so doctor still lists it as edited.
+   */
+  ownedByPerson: Set<string>;
 }
 
 /** The record with its features replaced by the ones the code has. */
@@ -169,7 +174,7 @@ function withFeatures(record: ArchitectureRecord, features: string[]): Architect
  */
 export async function planSync(project: LoadedProject, options: { force?: boolean; dryRun?: boolean } = {}): Promise<SyncPlan> {
   const force = options.force === true;
-  const { record } = await readArchitectureRecord(project.root);
+  const { record, text: recordText } = await readArchitectureRecord(project.root);
   const backend = path.join(project.root, ...record.root.split("/").filter(Boolean));
   const discovered = await discoverFeatures(backend, record.moduleRules);
   const next = withFeatures(record, discovered.features);
@@ -254,10 +259,18 @@ export async function planSync(project: LoadedProject, options: { force?: boolea
     },
     writes,
     prints,
+    ownedByPerson: recordEditedByPerson(recordText, prints) ? new Set([ARCHITECTURE_RECORD_FILE]) : new Set(),
   };
 }
 
 type EditState = "unedited" | "edited" | "deleted" | "new";
+
+/** The record differs from what Praxis wrote (by its fingerprint). Unknown without fingerprints: false. */
+function recordEditedByPerson(text: string, prints: FingerprintState): boolean {
+  if (prints.status !== "valid") return false;
+  const recorded = prints.fingerprints.files[ARCHITECTURE_RECORD_FILE];
+  return typeof recorded === "string" && sha256(text) !== recorded;
+}
 
 /**
  * Whether Praxis wrote the file as it is: its fingerprint matches, or (when
@@ -288,7 +301,9 @@ export async function runSync(options: SyncOptions = {}): Promise<SyncReport> {
   if (plan.prints.status === "valid") {
     // The written files are Praxis's again: record what it wrote.
     const files = { ...plan.prints.fingerprints.files };
-    for (const [file, contents] of plan.writes) files[file] = sha256(contents.contents);
+    for (const [file, contents] of plan.writes) {
+      if (!plan.ownedByPerson.has(file)) files[file] = sha256(contents.contents);
+    }
     const text = serializeFingerprints({ praxisVersion: plan.prints.fingerprints.praxisVersion, files });
     writes.set(FINGERPRINTS_FILE, { contents: Buffer.from(text), executable: false });
     const configText = await readFile(path.join(project.root, CONFIG_FILE), "utf8");
@@ -311,12 +326,24 @@ export interface AgentFileState {
 }
 
 export async function agentFileState(project: LoadedProject): Promise<AgentFileState> {
-  if (!(await hasArchitectureRecord(project.root))) return { available: false, stale: [], edited: [] };
+  return (await agentFileCheck(project)).state;
+}
+
+/**
+ * The agent-file state and every file sync manages. The managed files are
+ * written from the record, not from templates, so doctor reports their
+ * differences here and never as template upgrades.
+ */
+export async function agentFileCheck(project: LoadedProject): Promise<{ state: AgentFileState; managed: string[] }> {
+  if (!(await hasArchitectureRecord(project.root))) return { state: { available: false, stale: [], edited: [] }, managed: [] };
   const plan = await planSync(project, { dryRun: true });
   return {
-    available: true,
-    stale: plan.report.files.filter((file) => file.action === "create" || file.action === "update").map((file) => file.path),
-    edited: plan.report.files.filter((file) => file.action === "skip").map((file) => file.path),
+    state: {
+      available: true,
+      stale: plan.report.files.filter((file) => file.action === "create" || file.action === "update").map((file) => file.path),
+      edited: plan.report.files.filter((file) => file.action === "skip").map((file) => file.path),
+    },
+    managed: plan.report.files.map((file) => file.path),
   };
 }
 
