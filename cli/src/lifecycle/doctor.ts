@@ -381,7 +381,10 @@ async function diagnose(options: DoctorOptions): Promise<Diagnosis> {
     }
 
     await checkAnchors(project.root, foundation.tree, missing, ignored, findings);
-    await checkWiring(project.root, plan, foundation.tree, missing, (file) => ignored(file) || rewrites.owns(file), findings);
+    // Django's OpenAPI document is rewritten whole by drf-spectacular (pdm run schema) whenever a
+    // view changes, so the capabilities' patches to it do not stay verbatim; schema-check guards it.
+    const regenerated = (file: string) => file === "openapi/openapi.yaml" && (project.record.backend as { stack?: unknown } | undefined)?.stack === "django";
+    await checkWiring(project.root, plan, foundation.tree, missing, (file) => ignored(file) || rewrites.owns(file) || regenerated(file), findings);
     await checkPackages(project.root, plan, missing, ignored, findings);
     await checkEnvironment(project.root, plan, ignored, findings);
     await checkUndeclaredModules(project, plan, foundation.tree, templatesRoot, findings);

@@ -62,13 +62,5 @@
         "TRUSTED_PROXIES"
       ]
     }
-  ],
-  "rewrites": [
-    {
-      "scope": "root",
-      "path": "openapi/openapi.yaml",
-      "rule": "owned",
-      "writtenBy": "pdm run schema (drf-spectacular, from the views; pdm run schema-check keeps it current)"
-    }
   ]
 }
