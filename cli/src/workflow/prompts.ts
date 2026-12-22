@@ -106,6 +106,19 @@ function wrapped(text: string, width: number, indent: number): string[] {
   return wrapWords(text, Math.max(20, width - indent));
 }
 
+/**
+ * An inline hint cut to the room left on its row, so a long one (every
+ * capability a plan lists) never wraps: a wrapped row breaks the redraw, and
+ * the cursor then lands on the wrong option.
+ */
+function inlineHint(choice: Choice, width: number): string {
+  const hint = choice.hint ?? "";
+  // "│  " + symbol + " " + label (+ " (recommended)") + "  " before the hint.
+  const used = 3 + 2 + choice.label.length + (choice.recommended ? RECOMMENDED.length + 3 : 0) + 2;
+  const room = Math.max(10, width - used - 1);
+  return hint.length <= room ? hint : `${hint.slice(0, room - 1).trimEnd()}…`;
+}
+
 /* ---------------------------------------------------------------------------
  * Frame renderers: pure functions of the prompt state
  * ------------------------------------------------------------------------- */
@@ -139,7 +152,7 @@ export function renderSelect(frame: SelectFrame): string {
     const symbol = active ? pc.green(SYMBOLS.radioOn) : pc.dim(SYMBOLS.radioOff);
     const label = active ? labelText(choice) : pc.dim(labelText(choice));
     if (frame.inline) {
-      lines.push(`${symbol} ${label}${choice.hint ? pc.dim(`  ${choice.hint}`) : ""}`);
+      lines.push(`${symbol} ${label}${choice.hint ? pc.dim(`  ${inlineHint(choice, width)}`) : ""}`);
       return;
     }
     lines.push(`${symbol} ${label}`);

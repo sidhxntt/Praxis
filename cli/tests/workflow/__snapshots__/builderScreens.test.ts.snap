@@ -205,7 +205,7 @@ exports[`builder screens at a terminal > a Django backend with Terraform, a name
 │  ○ Change: Language and framework  Python + Django/DRF
 │  ○ Change: Authentication  JWT (built-in)
 │  ○ Change: Authentication options  Social sign-in, Fine-grained permissions
-│  ○ Change: Capabilities  Redis caching, Background jobs, Sentry error monitoring
+│  ○ Change: Capabilities  Redis caching, Background jobs, Sentry error monito…
 │  ○ Change: Infrastructure  + Terraform
 │  ○ Change: Terraform cloud  Azure
 │  ○ Change: Backend deploy targets  none
@@ -579,7 +579,7 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 │  ○ Change: Language and framework  TypeScript + Express
 │  ○ Change: Authentication  JWT (built-in)
 │  ○ Change: Authentication options  none
-│  ○ Change: Capabilities  Redis caching, Background jobs, Sentry error monitoring, Prometheus metrics, OpenTelemetry tracing
+│  ○ Change: Capabilities  Redis caching, Background jobs, Sentry error monito…
 │  ○ Change: Infrastructure  Docker Compose
 │  ○ Change: Backend deploy targets  Docker
 │  ○ Change: Package manager  npm
@@ -645,7 +645,7 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 │  ○ Change: Language and framework  Go + Gin
 │  ○ Change: Authentication  JWT (built-in)
 │  ○ Change: Authentication options  none
-│  ○ Change: Capabilities  Redis caching, Background jobs, Sentry error monitoring, Prometheus metrics, OpenTelemetry tracing
+│  ○ Change: Capabilities  Redis caching, Background jobs, Sentry error monito…
 │  ○ Change: Infrastructure  Docker Compose
 │  ○ Change: Backend deploy targets  none
 │  ○ No, stop here  nothing is written
@@ -918,7 +918,7 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 │  ○ Change: Language and framework  TypeScript + Express
 │  ○ Change: Authentication  JWT (built-in)
 │  ○ Change: Authentication options  none
-│  ○ Change: Capabilities  Redis caching, Background jobs, Sentry error monitoring, Prometheus metrics, OpenTelemetry tracing
+│  ○ Change: Capabilities  Redis caching, Background jobs, Sentry error monito…
 │  ○ Change: Infrastructure  Docker Compose
 │  ○ Change: Backend deploy targets  Railway
 │  ○ Change: Frontend framework  Next.js
@@ -1228,7 +1228,7 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 │  ○ Change: Language and framework  TypeScript + Express
 │  ○ Change: Authentication  JWT (built-in)
 │  ○ Change: Authentication options  none
-│  ○ Change: Capabilities  Redis caching, Background jobs, Sentry error monitoring, Prometheus metrics, OpenTelemetry tracing
+│  ○ Change: Capabilities  Redis caching, Background jobs, Sentry error monito…
 │  ○ Change: Infrastructure  Docker Compose
 │  ○ Change: Backend deploy targets  Docker
 │  ○ Change: Frontend framework  Next.js

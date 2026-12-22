@@ -175,6 +175,28 @@ describe("the prompts", () => {
     expect((await drive(select, [UP, UP, "\r"])).answer).toBe("express");
   });
 
+  it("an inline hint is cut to its row, so a long answer never wraps the menu", () => {
+    const plan: Screen = {
+      kind: "select",
+      message: "Create this project?",
+      inline: true,
+      initial: "create",
+      choices: [
+        { value: "create", label: "Yes, create it", recommended: true },
+        {
+          value: "change:capabilities",
+          label: "Change: Capabilities",
+          hint: "Redis caching, Background jobs, Sentry error monitoring, Prometheus metrics, OpenTelemetry tracing",
+        },
+        { value: "cancel", label: "No, stop here", hint: "nothing is written" },
+      ],
+    };
+    const rows = frame(initialFrame(plan, WIDTH)).split("\n");
+    for (const row of rows) expect(row.length, row).toBeLessThanOrEqual(WIDTH);
+    expect(rows.find((row) => row.includes("Change: Capabilities"))).toMatch(/Redis caching, Background jobs, .*…$/);
+    expect(rows.find((row) => row.includes("No, stop here"))).toMatch(/nothing is written$/);
+  });
+
   it("a checklist keeps locked entries, toggles with space and cannot tick a disabled option", async () => {
     const checklist: Screen = {
       kind: "checklist",
