@@ -1,0 +1,105 @@
+openapi: 3.1.0
+info:
+  title: {{projectName}} API
+  version: 1.0.0
+  description: >-
+    Every route cmd/api serves. Each Praxis capability or generator that adds a route adds it here
+    too, and TestOpenAPIDescribesEveryRoute fails when a route and this file disagree. Errors use
+    the shared envelope (ErrorEnvelope). Generate a typed TypeScript client with:
+    npx praxiflow client openapi/openapi.yaml --out <dir>
+servers:
+  - url: http://localhost:{{backendPort}}
+    description: Local development
+paths:
+  /api/v1/health/live:
+    get:
+      operationId: healthLive
+      summary: Liveness probe
+      tags: [health]
+      responses:
+        "200":
+          description: The process is alive.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /api/v1/health/ready:
+    get:
+      operationId: healthReady
+      summary: Readiness probe
+      description: Checks the database and every service the capabilities add.
+      tags: [health]
+      responses:
+        "200":
+          description: Every dependency answers.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+        "503":
+          description: A dependency does not answer, startup has not finished, or the API is shutting down.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /api/v1/health/startup:
+    get:
+      operationId: healthStartup
+      summary: Startup probe
+      tags: [health]
+      responses:
+        "200":
+          description: Startup has finished.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+        "503":
+          description: Startup has not finished.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  # @praxis:openapi-paths
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, ready, unavailable]
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [status, code, message, requestId]
+          properties:
+            status:
+              type: integer
+            code:
+              type: string
+              description: Stable, machine-readable snake_case code clients branch on.
+            message:
+              type: string
+            details:
+              type: object
+              additionalProperties:
+                type: array
+                items:
+                  type: string
+            requestId:
+              type: string
+    # @praxis:openapi-schemas
+  responses:
+    Error:
+      description: An error in the shared envelope.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    # @praxis:openapi-responses
+  # @praxis:openapi-components

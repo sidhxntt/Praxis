@@ -67,7 +67,6 @@ export const TRANSITION: Readonly<Record<string, Row>> = {
   // the platform folder sits at the root beside frontend/ (spec 8.1).
   "workspace.fullstack": { express: ["base.workspace"], convex: [], supabase: [] },
   "server.django": { django: ["pro.core", "pro.django"] },
-  "server.gin": { gin: ["pro.core", "pro.gin"] },
   // PostgreSQL (Prisma on Express) is part of the server stack templates themselves.
   "database.postgres": { express: [], django: [], gin: [] },
   "auth.jwt": { express: ["auth.self-hosted"], ...PRO_STACKS(["pro.capability.jwt-auth"]) },
@@ -126,9 +125,9 @@ export interface PendingEntry {
 export const PENDING: readonly PendingEntry[] = [
   {
     module: "foundation.core",
-    on: ["none", "django", "gin"],
+    on: ["none", "django"],
     skip: true,
-    reason: "the architecture record and the agent files written from it cover Express in this build; Django and Gin get them with the restructured stacks (phase 3), and frontend-only projects keep the agent files written as in 1.x",
+    reason: "the architecture record and the agent files written from it cover Express and Gin in this build; Django gets them with its restructured stack (phase 3), and frontend-only projects keep the agent files written as in 1.x",
   },
   {
     module: "workspace.fullstack",

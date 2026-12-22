@@ -33,8 +33,9 @@ import { FEATURE_NAME } from "../foundation/record";
  *   the enforcement config written from the record: <backend>/.dependency-cruiser.cjs
  *     (Express), eslint.architecture.mjs (Convex); Supabase has none of its own
  *
- * Express, Convex and Supabase in this build; Django, Gin and frontend-only
+ * Express, Gin, Convex and Supabase in this build; Django and frontend-only
  * projects keep the agent files written as in 1.x (config/transition.ts PENDING).
+ * Gin: internal/{modules,platform,http}/README.md and .go-arch-lint.yml.
  */
 
 export const FOUNDATION_MODULE = "foundation.core";
@@ -110,12 +111,13 @@ async function foundationRecord(
 ): Promise<ArchitectureRecord> {
   const backend = v4.backend;
   const packageManager = v4.packageManager ?? "npm";
-  if (backend?.architecture === "server" && backend.stack === "express") {
+  if (backend?.architecture === "server" && (backend.stack === "express" || backend.stack === "gin")) {
     const root = v4.shape === "fullstack" ? "backend" : "";
+    const modules = stackDescriptor(backend.stack).moduleRules.root;
     return buildArchitectureRecord({
-      stack: "express",
+      stack: backend.stack,
       capabilities: backend.capabilities.resolved,
-      features: [...new Set([...(await featureFolders(path.join(staging, root, "src/modules"))), ...recorded])],
+      features: [...new Set([...(await featureFolders(path.join(staging, root, modules))), ...recorded])],
       praxisVersion,
       packageManager,
       root,
@@ -133,7 +135,7 @@ async function foundationRecord(
       frontend: v4.frontend ? "frontend" : null,
     });
   }
-  throw new Error("foundation.core writes the architecture record for Express, Convex and Supabase projects only in this build");
+  throw new Error("foundation.core writes the architecture record for Express, Gin, Convex and Supabase projects only in this build");
 }
 
 /**
@@ -158,9 +160,9 @@ async function serverlessFeatures(staging: string, platform: ServerlessBackend["
  */
 async function projectFeatures(projectRoot: string, v4: PraxisConfigV4): Promise<string[]> {
   const backend = v4.backend;
-  if (backend?.architecture === "server" && backend.stack === "express") {
+  if (backend?.architecture === "server" && (backend.stack === "express" || backend.stack === "gin")) {
     const root = v4.shape === "fullstack" ? "backend" : "";
-    return (await discoverFeatures(path.join(projectRoot, root), stackDescriptor("express").moduleRules)).features;
+    return (await discoverFeatures(path.join(projectRoot, root), stackDescriptor(backend.stack).moduleRules)).features;
   }
   if (backend?.architecture === "serverless") {
     return (await discoverFeatures(projectRoot, stackDescriptor(backend.platform).moduleRules)).features;
@@ -252,6 +254,12 @@ export async function recordedFeatures(projectRoot: string): Promise<string[] | 
   return features.filter((feature): feature is string => typeof feature === "string" && FEATURE_NAME.test(feature));
 }
 
+const STACK_NAMES: Readonly<Record<ServerBackend["stack"], string>> = {
+  express: "TypeScript + Express",
+  django: "Python + Django",
+  gin: "Go + Gin",
+};
+
 const AUTH_CHOICES: Readonly<Record<ServerBackend["auth"]["provider"], string>> = {
   none: "No authentication",
   jwt: "Authentication: the API's own JWTs (auth.jwt)",
@@ -263,9 +271,9 @@ const AUTH_CHOICES: Readonly<Record<ServerBackend["auth"]["provider"], string>> 
 export function decisionReasons(config: PraxisConfigV4, backend: ServerBackend): DecisionReason[] {
   const chosen = (field: string) => `Chosen at generation (${code(`${field}`)} in ${code("praxis.config.json")})`;
   const reasons: DecisionReason[] = [
-    { choice: "Server architecture, TypeScript + Express", reason: chosen("backend.stack") },
+    { choice: `Server architecture, ${STACK_NAMES[backend.stack]}`, reason: chosen("backend.stack") },
     {
-      choice: "PostgreSQL with Prisma migrations",
+      choice: backend.stack === "gin" ? "PostgreSQL with SQL migrations (cmd/migrate)" : "PostgreSQL with Prisma migrations",
       reason: "The one server database: migrations, idempotency keys, advisory locks and the readiness check are built on it",
     },
     { choice: AUTH_CHOICES[backend.auth.provider], reason: chosen("backend.auth") },
