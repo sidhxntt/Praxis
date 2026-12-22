@@ -23,6 +23,8 @@ export const CHECK_RULES = {
   convexAuthMarker: "convex-auth-marker",
   layerImport: "layer-import",
   dataAccess: "data-access",
+  convexDbOutsideHandler: "convex-db-outside-handler",
+  convexValidators: "convex-validators",
 } as const;
 
 type Files = ReadonlyMap<string, string>;
@@ -553,8 +555,9 @@ function declarationBody(lines: string[], index: number): string {
 }
 
 const MODE_CHECKS: Readonly<Record<string, { test: RegExp; needs: string }>> = {
-  user: { test: /\brequire(?:User|Role)\s*\(/, needs: "requireUser(ctx) (or requireRole) as its first call" },
+  user: { test: /\brequire(?:User|Role|Permission)\s*\(/, needs: "requireUser(ctx) (or requireRole) as its first call" },
   webhook: { test: /\bverify(?:WebhookSecret|StandardWebhook)\s*\(/, needs: "verifyWebhookSecret or verifyStandardWebhook before anything else" },
+  operator: { test: /\brequireOperator\s*\(/, needs: "requireOperator(request, secret) before anything else (or make it an internal function run with npx convex run)" },
 };
 
 export function checkConvexAuthMarkers(record: ArchitectureRecord, files: ProjectFiles): Finding[] {
@@ -702,6 +705,104 @@ export function checkGoImports(record: ArchitectureRecord, files: ProjectFiles):
 }
 
 // ---------------------------------------------------------------------------
+// Convex: the database only in handler.ts; validators on public functions
+// ---------------------------------------------------------------------------
+
+/**
+ * Database access in source text, however the context is named: `x.db`,
+ * `x?.db`, `x["db"]`, and `db` in a destructuring. The project's ESLint rule
+ * praxis/no-db-outside-handler is the full check (it also follows types);
+ * this is the one doctor --architecture and verify run without the
+ * project's dependencies.
+ */
+const DATABASE_ACCESS = /\.\s*db\b|\[\s*["'`]db["'`]\s*\]|[{,]\s*db\s*[,}:=]/;
+/** The two foundation stores that own the private tables. */
+const CONVEX_STORES = ["_shared/rateLimit.ts", "_shared/idempotency.ts"];
+
+/** The code of a line with comments and string contents blanked, keeping its length. */
+function codeLines(source: string): string[] {
+  const blanked = source
+    .replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "))
+    .replace(/"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`/g, (text) => text.replace(/[^\n]/g, " "))
+    .replace(/\/\/.*$/gm, (comment) => " ".repeat(comment.length));
+  return blanked.split("\n");
+}
+
+function convexSourceFiles(record: ArchitectureRecord, map: Files): Array<{ path: string; relative: string; source: string }> {
+  const root = projectPath(record, record.moduleRules.root);
+  const skipped = record.moduleRules.exclude.filter((name) => name !== "_shared").map((name) => `${root}/${name}/`);
+  const result: Array<{ path: string; relative: string; source: string }> = [];
+  for (const path of sortedPaths(map)) {
+    if (!path.startsWith(`${root}/`) || !/\.[cm]?[jt]sx?$/.test(path) || path.endsWith(".d.ts")) continue;
+    if (skipped.some((prefix) => path.startsWith(prefix))) continue;
+    const relative = backendRelative(record, path) as string;
+    if (isTest(record, relative)) continue;
+    result.push({ path, relative: path.slice(root.length + 1), source: map.get(path) as string });
+  }
+  return result;
+}
+
+export function checkConvexDataAccess(record: ArchitectureRecord, files: ProjectFiles): Finding[] {
+  if (backendKind(record) !== "convex") return [];
+  const map = toMap(files);
+  const allowed = record.moduleRules.dataAccess?.allowedIn ?? ["handler.ts"];
+  const findings: Finding[] = [];
+  for (const file of convexSourceFiles(record, map)) {
+    const name = file.relative.split("/").pop() as string;
+    const inFeature = file.relative.includes("/") && !file.relative.startsWith("_shared/");
+    if (inFeature && allowed.includes(name)) continue;
+    if (CONVEX_STORES.includes(file.relative)) continue;
+    const feature = inFeature ? file.relative.split("/")[0] : undefined;
+    codeLines(file.source).forEach((text, index) => {
+      const match = DATABASE_ACCESS.exec(text);
+      if (!match) return;
+      const action = name === "actions.ts" || /\b(?:httpAction|internalAction|action)\s*\(/.test(file.source);
+      findings.push({
+        file: file.path,
+        line: index + 1,
+        rule: CHECK_RULES.convexDbOutsideHandler,
+        severity: "error",
+        message: action
+          ? `${file.path} reaches the database (${match[0].trim()}) in an action or HTTP action, which has no transaction and must not use ctx.db.`
+          : `${file.path} reaches the database (${match[0].trim()}) outside ${feature ? `${feature}/handler.ts` : "a feature's handler.ts"}.`,
+        fix: action
+          ? `Move the read or write into ${feature ?? "<feature>"}/handler.ts, expose it as an internal query or mutation in ${feature ?? "<feature>"}/internal.ts, and call that with ctx.runQuery / ctx.runMutation.`
+          : `Move the database code into ${feature ?? "<feature>"}/handler.ts and call that function from here; handler.ts is the only file that uses ctx.db.`,
+      });
+    });
+  }
+  return findings;
+}
+
+const REGISTRATION = /^\s*export\s+const\s+([A-Za-z_$][\w$]*)\s*=\s*(query|mutation|action|internalQuery|internalMutation|internalAction)\s*\(\s*\{/;
+
+export function checkConvexValidators(record: ArchitectureRecord, files: ProjectFiles): Finding[] {
+  if (backendKind(record) !== "convex") return [];
+  const map = toMap(files);
+  const findings: Finding[] = [];
+  for (const file of convexSourceFiles(record, map)) {
+    const lines = file.source.split("\n");
+    lines.forEach((text, index) => {
+      const match = REGISTRATION.exec(text);
+      if (!match) return;
+      const body = declarationBody(lines, index);
+      const missing = ["args", "returns"].filter((key) => !new RegExp(`^\\s{2}${key}\\s*:`, "m").test(body) && !new RegExp(`[{,]\\s*${key}\\s*:`).test(text));
+      if (missing.length === 0) return;
+      const publicFunction = !match[2].startsWith("internal");
+      findings.push({
+        file: file.path,
+        line: index + 1,
+        rule: CHECK_RULES.convexValidators,
+        severity: publicFunction ? "error" : "warning",
+        message: `${match[2]} ${match[1]} declares no ${missing.join(" or ")} validator${missing.length === 2 ? "s" : ""}${publicFunction ? ", so any client can send it anything and read back whatever it returns" : ""}.`,
+        fix: `Add ${missing.map((key) => (key === "args" ? "args: { ... } (v.* validators for every argument)" : "returns: <validator> (v.null() when it returns nothing)")).join(" and ")} to ${match[1]}.`,
+      });
+    });
+  }
+  return findings;
+}
+
+// ---------------------------------------------------------------------------
 // All checks
 // ---------------------------------------------------------------------------
 
@@ -720,6 +821,8 @@ export function runArchitectureChecks(record: ArchitectureRecord, files: Project
     ...checkSupabaseTypes(record, map),
     ...checkConvexAuthMarkers(record, map),
     ...checkGoImports(record, map),
+    ...checkConvexDataAccess(record, map),
+    ...checkConvexValidators(record, map),
   ];
   return findings.sort(compareFindings);
 }

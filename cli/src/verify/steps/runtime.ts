@@ -316,13 +316,17 @@ export const downStep: VerifyStep = {
   },
 };
 
-/** The Convex local backend; filled in by the Convex work (phase 4). Supabase's runtime steps are in steps/supabase.ts. */
+/**
+ * The serverless platforms' local stacks. Both platforms now have their own
+ * runtime steps (Supabase: steps/supabase.ts; Convex: runtime.convex in
+ * steps/convex.ts), so this placeholder applies to no project.
+ */
 export const platformRuntimeStep: VerifyStep = {
   id: "runtime.platform",
   phase: "runtime",
   title: "local platform stack",
-  applies: (context) => context.project.backend?.architecture === "serverless" && context.project.backend.platform === "convex",
-  requires: () => [tool("npx convex", "to run the Convex local backend", "--fast")],
+  applies: () => false,
+  requires: () => [],
   run: async (context) => notAvailable(context, "Runtime checks against the local platform stack"),
 };
 

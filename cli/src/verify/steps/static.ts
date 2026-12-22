@@ -347,16 +347,19 @@ export const doctorStep: VerifyStep = {
 
 /**
  * The serverless platforms' own static checks; filled in by the platform work
- * (phase 4). Supabase's are its own format, lint and type check steps
- * (steps/supabase.ts), with supabase db lint in the tests phase.
+ * (phase 4). Both platforms now have their own: Supabase's format, lint and
+ * type check steps (steps/supabase.ts, with supabase db lint in the tests
+ * phase), and Convex's static.convex-codegen (steps/convex.ts, with ESLint's
+ * architecture rules in the lint and architecture steps). This placeholder
+ * applies to no project.
  */
 export const platformStaticStep: VerifyStep = {
   id: "static.platform",
   phase: "static",
   title: "platform checks",
-  applies: (context) => context.project.backend?.architecture === "serverless" && context.project.backend.platform === "convex",
-  requires: () => [tool("npx convex", "to check the Convex functions")],
-  run: async (context) => notAvailable(context, "Convex function checks (argument validators, ctx.db only in model.ts)"),
+  applies: () => false,
+  requires: () => [],
+  run: async (context) => notAvailable(context, "Platform checks"),
 };
 
 export const STATIC_STEPS: readonly VerifyStep[] = [

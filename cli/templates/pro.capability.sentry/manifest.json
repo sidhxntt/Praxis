@@ -9,6 +9,12 @@
     },
     {
       "scope": "root",
+      "source": "files/convex",
+      "platform": "convex",
+      "capability": "sentry"
+    },
+    {
+      "scope": "root",
       "source": "files/supabase",
       "platform": "supabase",
       "capability": "sentry"
@@ -145,6 +151,46 @@
       "replace": "## Error reporting (Sentry)\n\n`src/platform/sentry.ts` reports every error that becomes a 5xx (`src/http/middleware/error-reporting.ts`, registered just before the error handler in `src/app.ts`) and uncaught exceptions to `SENTRY_DSN`, tagged with the request ID. Client errors (4xx) are not reported. Events carry the method, the path without its query string and only the `accept`, `content-type`, `content-length`, `user-agent` and `x-request-id` headers: never `Authorization`, cookies, API keys, request bodies or the client IP (`scrubEvent` removes them from anything an integration attaches). The SDK is started by the lifecycle and flushed on shutdown. It sends errors only: traces come from the opentelemetry capability.\n\n## Shutdown\n",
       "stack": "express",
       "capability": "sentry"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "sentry",
+      "file": "convex/convex.config.ts",
+      "find": "    // @praxis:env",
+      "replace": "    // Sentry (convex/_shared/sentry.ts): errors from actions and HTTP actions.\n    // Off unless set. SENTRY_ENVIRONMENT defaults to \"development\".\n    SENTRY_DSN: v.optional(v.string()),\n    SENTRY_ENVIRONMENT: v.optional(v.string()),\n    // @praxis:env"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "sentry",
+      "file": ".env.example",
+      "find": "# @praxis:env",
+      "replace": "# ── Sentry (sentry; optional) ───────────────────────────────────────────────\n# The project's DSN (Sentry → Project settings → Client keys). Different\n# environments may share a DSN; tell them apart with SENTRY_ENVIRONMENT.\nSENTRY_DSN=\nSENTRY_ENVIRONMENT=development\n\n# @praxis:env"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "sentry",
+      "file": "convex/_shared/http.ts",
+      "find": "      return await work(id);",
+      "replace": "      return await captureErrors(fn, () => work(id));"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "sentry",
+      "file": "convex/_shared/http.ts",
+      "find": "import { observe, requestIdOf } from \"./observability\";",
+      "replace": "import { observe, requestIdOf } from \"./observability\";\nimport { captureErrors } from \"./sentry\";"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "sentry",
+      "file": "docs/operations/manual-setup.md",
+      "find": "- [ ] If the `sentry` capability is selected, connect the Sentry integration\n      (Settings → Integrations → Exception reporting).",
+      "replace": "- [ ] Sentry (`sentry`): set `SENTRY_DSN` (and `SENTRY_ENVIRONMENT`) on each\n      deployment, then send a test error: `npx convex run monitoring/internal:sentryCheck`.\n      Errors in actions and HTTP actions reach Sentry through\n      `convex/_shared/sentry.ts`; Convex's own exception reporting\n      integration (Settings → Integrations) also covers queries and mutations."
     },
     {
       "scope": "root",

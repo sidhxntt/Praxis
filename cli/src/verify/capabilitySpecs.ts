@@ -46,6 +46,11 @@ export const PROBE_KINDS = [
   "infra",
   "compose-run",
   "service-log",
+  // Convex (cli/scripts/runtime/capabilities/platforms/convex/): a function run
+  // on the local backend (npx convex run), and a live query that must receive
+  // the change a second function makes (npx convex run --watch).
+  "convex-run",
+  "convex-subscribe",
 ] as const;
 export type ProbeKind = (typeof PROBE_KINDS)[number];
 
@@ -149,6 +154,16 @@ export interface Probe {
 
   // compose-run
   environment?: Record<string, string>;
+
+  // convex-run, convex-subscribe
+  /** The Convex function, as npx convex run names it: "notes/mutations:create". */
+  function?: string;
+  /** Its arguments (an object). */
+  args?: Record<string, unknown>;
+  /** The user identity it runs as (subject, issuer, roles ...); none: unauthenticated. */
+  identity?: Record<string, unknown>;
+  /** convex-subscribe: the function whose change the subscription must receive. */
+  trigger?: { function: string; args?: Record<string, unknown>; identity?: Record<string, unknown> };
 }
 
 export interface CapabilitySpec {
@@ -205,7 +220,7 @@ const SPEC_KEYS = new Set([
 const PROBE_KEYS = new Set([
   "id", "title", "kind", "stacks", "pending", "clouds", "retry", "save", "after", "expect", "target", "method", "path", "headers", "json",
   "followRedirects", "program", "command", "env", "origin", "mode", "send", "service", "action", "source", "match", "schema", "query",
-  "file", "exists", "contains", "matches", "byCloud", "check", "environment",
+  "file", "exists", "contains", "matches", "byCloud", "check", "environment", "function", "args", "identity", "trigger",
 ]);
 const EXPECT_KEYS = new Set(["status", "json", "headers", "contains", "notContains", "exitCode", "equals"]);
 
@@ -222,6 +237,8 @@ const REQUIRED: Record<ProbeKind, Array<keyof Probe>> = {
   infra: ["check"],
   "compose-run": ["service"],
   "service-log": ["service", "expect"],
+  "convex-run": ["function"],
+  "convex-subscribe": ["function", "trigger", "expect"],
 };
 
 /** Every problem with a spec, as sentences; empty when it is valid. */

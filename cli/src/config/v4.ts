@@ -49,6 +49,8 @@ export const SERVER_AUTH_PROVIDERS = ["none", "jwt", "clerk", "supabase"] as con
 export type ServerAuthProvider = (typeof SERVER_AUTH_PROVIDERS)[number];
 
 export const SERVERLESS_AUTH_PROVIDERS = ["platform", "clerk"] as const;
+/** The frontends Clerk on Convex supports: ConvexProviderWithClerk is a React provider. */
+export const CONVEX_CLERK_FRAMEWORKS = ["next", "vite"] as const;
 export type ServerlessAuthProvider = (typeof SERVERLESS_AUTH_PROVIDERS)[number];
 
 export const ENVIRONMENTS = ["dev", "prod", "preview"] as const;
@@ -369,6 +371,14 @@ function checkCompatibility(parsed: Parsed): PraxisConfigV4 {
   if (backend?.architecture === "serverless" && backend.platform === "supabase" && backend.auth.provider === "clerk") {
     checkClerkOnSupabase(backend, frontend?.framework);
   }
+  if (
+    backend?.architecture === "serverless" && backend.platform === "convex" && backend.auth.provider === "clerk"
+    && frontend && !(CONVEX_CLERK_FRAMEWORKS as readonly string[]).includes(frontend.framework)
+  ) {
+    throw new Error(
+      `Clerk on Convex is wired through ConvexProviderWithClerk, which Clerk and Convex ship for React (Next.js and Vite); ${frontend.framework} has no official Clerk binding for the Convex client yet. Choose --framework next or vite, or --auth platform (any OIDC provider, Clerk included, through convex/auth.config.ts)`,
+    );
+  }
 
   const nodeParts = Boolean(frontend) || backend?.architecture === "serverless"
     || (backend?.architecture === "server" && backend.stack === "express");
@@ -586,6 +596,9 @@ function checkServerless(backend: Extract<NonNullable<Parsed["backend"]>, { arch
   for (const capability of requested) {
     const reason = serverlessRefusal(capability, platform);
     if (reason) throw new Error(reason);
+  }
+  if (platform === "convex" && backend.auth.social && backend.auth.provider === "clerk") {
+    throw new Error("Clerk includes social sign-in (configure the connections in the Clerk dashboard): backend.auth.social applies to platform auth on Convex; set it to false");
   }
   const roots: Capability[] = [...requested];
   if (backend.auth.social) roots.push("social-auth");

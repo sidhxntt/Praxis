@@ -46,12 +46,13 @@ export function buildGeneratorSchema(kind: GeneratorKind): Schema {
       summary: {
         type: "object",
         additionalProperties: false,
-        required: ["routes", "model", "migration", "job"],
+        required: ["routes", "model", "migration", "job", "functions"],
         properties: {
-          routes: { type: "array", items: { type: "string", pattern: "^(GET|POST|PUT|PATCH|DELETE) /" }, description: "\"METHOD /api/v1/path\" (OpenAPI style, {param}) of each route the generator added; \"POST /functions/v1/<name>\" for a Supabase Edge Function." },
-          model: nullableString("The Prisma model the generator added; on Supabase the table or function (public.orders, public.close_stale())."),
-          migration: nullableString("The migration folder, relative to the project root."),
+          routes: { type: "array", items: { type: "string", pattern: "^(GET|POST|PUT|PATCH|DELETE) /" }, description: "\"METHOD /path\" of each route the generator added: /api/v1/... (OpenAPI style, {param}) on a server stack, a convex/http.ts route on Convex, \"POST /functions/v1/<name>\" for a Supabase Edge Function." },
+          model: nullableString("The Prisma model (Express), the convex/schema.ts table (Convex), or on Supabase the table or function (public.orders, public.close_stale())."),
+          migration: nullableString("The migration folder, relative to the project root, or the convex/CHANGES.md entry (Convex)."),
           job: nullableString("The job's \"<module>.<name>\" (on Supabase the pg_cron job name)."),
+          functions: { type: "array", items: { type: "string" }, description: "Convex: the functions the generator added, as \"<feature>/<file>:<name>\" (the name npx convex run takes) or \"http:METHOD /path\"; empty elsewhere." },
         },
       },
       changes: { type: "array", items: change, description: "Every file created or changed, sorted by path." },

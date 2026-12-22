@@ -6,7 +6,8 @@ import { FieldSpec, parseFields, relationFieldName } from "./fields";
 import { camelCase, checkFeatureName, kebabCase, pascalCase, resourceNames, ResourceNames } from "./names";
 import { addBackRelation, findReferencedModel, idColumn, isScalarType, migrationsNamed, nextMigrationTimestamp, parsePrismaModels, PrismaModel, generatorClock } from "./prisma";
 import { ginResource } from "./gin";
-import { folders, GeneratorProject, loadGeneratorProject } from "./project";
+import { folders, GeneratorProject, isConvexProject, loadGeneratorProject } from "./project";
+import { generateConvexResource } from "./convex/generate";
 import { recordFeature } from "./record";
 import { alreadyExists, anchorFile, finish, GeneratorOptions, importPath, layerFolder, wireAt } from "./shared";
 import { defaultPrismaTools, migrateDiffOrError } from "./tools";
@@ -32,6 +33,7 @@ export async function generateResource(name: string, options: ResourceOptions = 
   }
   const project = await loadGeneratorProject(options.cwd ?? process.cwd(), "resource");
   if (isDjango(project)) return generateDjangoResource(project, name, options);
+  if (isConvexProject(project)) return generateConvexResource(project, name, options);
   const feature = checkFeatureName(name);
   const names = resourceNames(feature);
   const specs = parseFields(options.fields);

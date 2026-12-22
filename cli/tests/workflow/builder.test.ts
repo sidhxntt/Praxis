@@ -317,10 +317,13 @@ describe("the builder state machine", () => {
         : [];
     };
     expect(disabled("platform")).toEqual([]);
-    expect(disabled("auth")).toEqual(["clerk"]);
-    expect(disabled("authOptions")).toEqual(["social", "fine-grained"]);
+    // Convex composes Clerk (with a React frontend), social sign-in, fine-grained
+    // permissions and every capability that applies there (spec 6.4).
+    expect(disabled("auth")).toEqual([]);
+    expect(disabled("authOptions")).toEqual([]);
     const capabilities = screen("capabilities");
-    expect(capabilities.kind === "checklist" && capabilities.choices.every((choice) => choice.disabled)).toBe(true);
+    const enabled = capabilities.kind === "checklist" ? capabilities.choices.filter((choice) => !choice.disabled).map((choice) => choice.value) : [];
+    expect(enabled).toEqual(["background-jobs", "scheduled-jobs", "email-tasks", "object-storage", "search", "realtime", "feature-flags", "seed-data", "sentry", "synthetic-monitoring", "load-testing"]);
     expect(disabled("frontendDeploy")).toEqual(["docker"]);
     expect(recordOf(answers).backend).toEqual({
       architecture: "serverless",

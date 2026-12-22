@@ -1,0 +1,51 @@
+{
+  "capability": "realtime",
+  "title": "A subscribed query receives a change as soon as a mutation commits it (Convex reactive queries)",
+  "context": "host",
+  "services": [],
+  "env": {},
+  "probes": [
+    {
+      "id": "guide",
+      "title": "the realtime guide states the rules",
+      "kind": "file",
+      "file": "docs/operations/realtime.md",
+      "contains": [
+        "freshness channel",
+        "useQuery"
+      ]
+    },
+    {
+      "id": "live-update",
+      "title": "a watched list receives the note another call creates",
+      "kind": "convex-subscribe",
+      "function": "notes/queries:list",
+      "args": {
+        "paginationOpts": {
+          "numItems": 10,
+          "cursor": null
+        }
+      },
+      "identity": {
+        "subject": "alice-{nonce}",
+        "issuer": "https://issuer.praxis.invalid"
+      },
+      "trigger": {
+        "function": "notes/mutations:create",
+        "args": {
+          "title": "live {nonce}",
+          "body": ""
+        },
+        "identity": {
+          "subject": "alice-{nonce}",
+          "issuer": "https://issuer.praxis.invalid"
+        }
+      },
+      "expect": {
+        "contains": [
+          "live {nonce}"
+        ]
+      }
+    }
+  ]
+}

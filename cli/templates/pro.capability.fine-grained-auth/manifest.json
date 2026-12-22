@@ -9,6 +9,12 @@
     },
     {
       "scope": "root",
+      "source": "files/convex",
+      "platform": "convex",
+      "capability": "fine-grained-auth"
+    },
+    {
+      "scope": "root",
       "source": "files/supabase",
       "platform": "supabase",
       "capability": "fine-grained-auth"
@@ -100,6 +106,14 @@
       "replace": "\n    RoleUserId:\n      name: userId\n      in: path\n      required: true\n      schema:\n        type: string\n        format: uuid\n    RoleName:\n      name: role\n      in: path\n      required: true\n      description: A role of src/http/policy.ts (ROLES).\n      schema:\n        type: string\n        enum: [admin]\n  headers:\n    RequestId:\n",
       "stack": "express",
       "capability": "fine-grained-auth"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "fine-grained-auth",
+      "file": "docs/operations/manual-setup.md",
+      "find": "## 3. Environment variables (secrets)\n",
+      "replace": "## 2b. Roles (fine-grained-auth)\n\n- [ ] Make the auth provider put the user's roles in the token Convex receives,\n      as a `roles` (list) or `role` (string) claim. Clerk: add `\"roles\": \"{{user.public_metadata.roles}}\"`\n      to the `convex` JWT template's claims and set `public_metadata.roles` per user.\n- [ ] What each role may do is in `convex/_shared/permissions.ts`\n      (`ROLE_PERMISSIONS`); feature code calls `requirePermission(ctx, \"<permission>\")`.\n\n## 3. Environment variables (secrets)\n"
     },
     {
       "scope": "root",

@@ -9,6 +9,12 @@
     },
     {
       "scope": "root",
+      "source": "files/convex",
+      "platform": "convex",
+      "capability": "search"
+    },
+    {
+      "scope": "root",
       "source": "files/supabase",
       "platform": "supabase",
       "capability": "search"
@@ -128,6 +134,30 @@
       "replace": "## Search (Elasticsearch)\n\n`src/platform/search.ts` is the Elasticsearch adapter (the official `@elastic/elasticsearch` client). Startup fails when the cluster cannot be reached, and `/api/v1/health/ready` answers 503 while it is down. A module that searches receives `search` from `src/server.ts` in its dependencies, owns its index names and mappings, and uses `index`, `search` and `remove` (or `search.client` for anything else); nothing else creates a client. Locally, `docker compose up -d --wait elasticsearch` starts a single node on `localhost:9200`.\n\n## Shutdown\n",
       "stack": "express",
       "capability": "search"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "search",
+      "file": "convex/schema.ts",
+      "find": "    .index(\"by_review_request\", [\"reviewRequestId\"]),",
+      "replace": "    .index(\"by_review_request\", [\"reviewRequestId\"])\n    // Full-text search over titles, filtered by owner (convex/search/).\n    .searchIndex(\"search_title\", { searchField: \"title\", filterFields: [\"ownerId\"] }),"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "search",
+      "file": "convex/_shared/limits.json",
+      "find": "  \"idempotency\": { \"retentionHours\": 24 },\n",
+      "replace": "  \"idempotency\": { \"retentionHours\": 24 },\n  \"search\": { \"textMaxLength\": 100, \"resultsMax\": 20 },\n"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "search",
+      "file": "convex/_shared/config.ts",
+      "find": "  cleanup: limitsFile.cleanup,\n",
+      "replace": "  cleanup: limitsFile.cleanup,\n  search: limitsFile.search,\n"
     },
     {
       "scope": "backend",

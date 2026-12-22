@@ -51,6 +51,11 @@ export class ChangeSet {
     this.files.set(file, { before, after: contents });
   }
 
+  /** Every file this run writes or changes, with its new contents (project paths). */
+  pending(): Record<string, string> {
+    return Object.fromEntries([...this.files.entries()].map(([file, { after }]) => [file, after]));
+  }
+
   changes(): GeneratorChange[] {
     return [...this.files.entries()]
       .filter(([, file]) => file.before !== file.after)

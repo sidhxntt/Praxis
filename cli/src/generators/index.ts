@@ -1,5 +1,6 @@
 /**
- * Feature generators (spec 10.2) for Express in this build:
+ * Feature generators (spec 10.2) for Express and Convex in this build
+ * (Convex adds `add function` and `add internal`, patterns 3.9):
  *
  *   praxiflow add resource <name> [--fields "title:string,price:int,ownerId:ref(users)"]
  *   praxiflow add endpoint <module> <METHOD> <path>
@@ -26,6 +27,8 @@ export {
   generateSupabaseRpc,
 } from "./supabase/generators";
 export type { SupabaseTools } from "./supabase/tools";
+export { generateFunction, generateInternal } from "./function";
+export type { FunctionOptions } from "./function";
 export { GeneratorPostError } from "./shared";
 export type { GeneratorOptions } from "./shared";
 export { defaultPrismaTools } from "./tools";

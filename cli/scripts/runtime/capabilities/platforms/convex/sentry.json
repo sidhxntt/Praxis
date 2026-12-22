@@ -1,0 +1,44 @@
+{
+  "capability": "sentry",
+  "title": "An error in an action reaches Sentry as an envelope with the function name, and nothing of the call",
+  "context": "host",
+  "services": [
+    "receiver"
+  ],
+  "env": {
+    "SENTRY_DSN": "http://praxisruntime@{service.receiver.host}:{service.receiver.port}/1",
+    "SENTRY_ENVIRONMENT": "runtime"
+  },
+  "probes": [
+    {
+      "id": "check",
+      "title": "the operator check sends a test error",
+      "kind": "convex-run",
+      "function": "monitoring/internal:sentryCheck",
+      "args": {},
+      "expect": {
+        "exitCode": 0,
+        "json": {
+          "sent": true
+        }
+      }
+    },
+    {
+      "id": "envelope",
+      "title": "the DSN's envelope endpoint received it with the key",
+      "kind": "service-log",
+      "service": "receiver",
+      "after": [
+        "check"
+      ],
+      "expect": {
+        "contains": [
+          "POST /api/1/envelope/",
+          "sentry_key=praxisruntime",
+          "Praxis Sentry check",
+          "\"environment\":\"runtime\""
+        ]
+      }
+    }
+  ]
+}

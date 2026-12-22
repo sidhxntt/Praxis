@@ -40,6 +40,7 @@ import {
 import { djangoComposeAdapter } from "./capabilities/stacks/django.mjs";
 import { runtimeLabel, startServices } from "./services.mjs";
 import { ALL_TARGETS, plan, targetsForTier } from "./targets.mjs";
+import { verifyConvex } from "./convex.mjs";
 
 const require = createRequire(import.meta.url);
 const cleanups = new Set();
@@ -67,6 +68,7 @@ async function exists(file) {
 /** The configuration the CLI receives for a target. */
 export function projectConfig(target, pro) {
   const base = { schemaVersion: 3, name: target.id, installDependencies: false, initializeGit: false };
+  if (target.kind === "convex") return { ...target.config, name: target.id, installDependencies: false, initializeGit: false };
   if (target.kind === "pro") {
     const { stack, profile, cloud, capabilities } = target.config;
     const requested = capabilities
@@ -129,6 +131,7 @@ function expressRecord(target, base) {
  */
 export function harnessConfig(target, config, pro) {
   if (config.schemaVersion !== 4) return config;
+  if (target.kind === "convex") return normalizeV4(config, pro);
   const { backend } = target.config;
   const roots = [...(backend.auth === "self-hosted" ? ["jwt-auth"] : []), ...config.backend.capabilities.requested];
   const resolved = pro.resolveProCapabilities(roots);
@@ -139,6 +142,15 @@ export function harnessConfig(target, config, pro) {
     backend: { ...backend, cache: resolved.includes("redis-cache") ? "redis" : "none" },
     resolvedCapabilities: resolved,
   };
+}
+
+/** A Convex target's record as the CLI normalises it (resolved capabilities included). */
+function normalizeV4(config) {
+  try {
+    return require(path.join(cliRoot, "dist/config/normalize.js")).normalizeConfig(config).config;
+  } catch {
+    return config;
+  }
 }
 
 /** The closure of a capability list under its implications, from the built CLI when there is one. */
@@ -1127,7 +1139,9 @@ async function verifyTarget(target, root, cli) {
   try {
     const project = await checks.step("generate with the built CLI", () => cli.generateProject(generated, { cwd: workDir, templatesRoot: path.join(cliRoot, "templates") }));
     const context = { config, logDir, workDir, services };
-    if (target.mode === "compose") {
+    if (target.kind === "convex") {
+      await verifyConvex(target, project, checks, context);
+    } else if (target.mode === "compose") {
       await verifyCompose(target, project, checks, context);
     } else {
       const needed = servicesFor(config);

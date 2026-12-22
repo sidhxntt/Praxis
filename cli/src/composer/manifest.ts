@@ -1,4 +1,4 @@
-import type { Capability, CloudProvider } from "../config/capabilities";
+import { serverlessRefusal, type Capability, type CloudProvider } from "../config/capabilities";
 import type { PraxisConfig } from "../config/legacy";
 import { normalizeConfig } from "../config/normalize";
 import type { Architecture, PraxisConfigV4, ServerlessPlatform, ServerStack } from "../config/v4";
@@ -207,12 +207,14 @@ function stackMatches(selector: ManifestSelector & { scope?: OutputScope }, cont
 }
 
 /**
- * Capability and cloud selectors apply on the server stacks and on Supabase,
- * whose capability entries sit in the same pro.capability.<id> folders,
- * selected by platform "supabase" (config/transition.ts says which apply).
+ * Capability and cloud selectors apply wherever there is a backend: the server
+ * stacks, Supabase and Convex, whose capability entries sit in the same
+ * pro.capability.<id> folders (selected by platform "supabase" or "convex";
+ * config/transition.ts says which apply). Cloud selectors never match on a
+ * serverless platform, which has no Terraform cloud.
  */
 function capabilitySelectorsApply(context: SelectionContext): boolean {
-  return context.architecture === "server" || context.platform === "supabase";
+  return context.architecture === "server" || context.platform === "supabase" || context.platform === "convex";
 }
 
 /** Does this manifest entry apply to this exact configuration? */
@@ -245,6 +247,8 @@ export function selectorFitsStack(
 ): boolean {
   if (!stackMatches(selector, context)) return false;
   if ((selector.capability || selector.cloud) && !capabilitySelectorsApply(context)) return false;
+  // On Convex only the capabilities that apply there (spec 6.4) can ever be chosen.
+  if (selector.capability && context.platform && serverlessRefusal(selector.capability, context.platform)) return false;
   if ((selector.cache || selector.database) && (context.stack === "django" || context.stack === "gin")) return false;
   return true;
 }

@@ -1,0 +1,40 @@
+{
+  "capability": "scheduled-jobs",
+  "title": "crons.ts runs the heartbeat on the local backend's scheduler, and its last run is recorded",
+  "context": "host",
+  "services": [],
+  "env": {},
+  "order": 90,
+  "probes": [
+    {
+      "id": "registered",
+      "title": "crons.ts registers the heartbeat",
+      "kind": "file",
+      "file": "convex/crons.ts",
+      "contains": [
+        "\"schedule.heartbeat\"",
+        "internal.schedule.internal.heartbeat"
+      ]
+    },
+    {
+      "id": "fired",
+      "title": "the scheduler ran it without being asked (it runs every minute)",
+      "kind": "convex-run",
+      "function": "schedule/internal:lastRun",
+      "args": {
+        "name": "schedule.heartbeat"
+      },
+      "retry": {
+        "attempts": 30,
+        "delayMs": 5000
+      },
+      "expect": {
+        "exitCode": 0,
+        "json": {
+          "name": "schedule.heartbeat",
+          "ranAt": "$number"
+        }
+      }
+    }
+  ]
+}

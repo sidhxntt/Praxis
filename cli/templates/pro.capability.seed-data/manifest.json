@@ -15,6 +15,12 @@
     },
     {
       "scope": "root",
+      "source": "files/convex",
+      "platform": "convex",
+      "capability": "seed-data"
+    },
+    {
+      "scope": "root",
       "source": "files/supabase",
       "platform": "supabase",
       "capability": "seed-data",
@@ -115,6 +121,22 @@
       "capability": "seed-data"
     },
     {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "seed-data",
+      "file": "convex/convex.config.ts",
+      "find": "    // @praxis:env",
+      "replace": "    // Development seed data (npm run seed): refused unless exactly \"true\".\n    // Set it on development deployments only.\n    SEED_DATA_ENABLED: v.optional(v.union(v.literal(\"true\"), v.literal(\"false\"))),\n    // @praxis:env"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "seed-data",
+      "file": ".env.example",
+      "find": "# @praxis:env",
+      "replace": "# ── Seed data (seed-data) ───────────────────────────────────────────────────\n# \"true\" on development deployments only: npm run seed refuses anywhere else.\nSEED_DATA_ENABLED=true\n\n# @praxis:env"
+    },
+    {
       "scope": "backend",
       "file": "cmd/seed/main.go",
       "find": "\t// @praxis:imports",
@@ -185,6 +207,14 @@
       "capability": "seed-data",
       "scripts": {
         "seed": "tsx prisma/seed.ts"
+      }
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "seed-data",
+      "scripts": {
+        "seed": "convex run seed/internal:run"
       }
     }
   ]

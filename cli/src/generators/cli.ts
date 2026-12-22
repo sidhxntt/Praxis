@@ -1,5 +1,6 @@
 import path from "node:path";
 import { generateEndpoint, ENDPOINT_METHODS } from "./endpoint";
+import { generateFunction, generateInternal } from "./function";
 import { FIELD_TYPE_HELP, FIELD_TYPES } from "./fields";
 import { generateJob } from "./job";
 import { generateMigration } from "./migration";
@@ -9,7 +10,7 @@ import { isSupabaseProject } from "./supabase/project";
 import { GeneratorError, generatorErrorDocument, GeneratorKind, GeneratorResult } from "./types";
 
 /**
- * `praxiflow add resource|endpoint|job|migration …`: argument checks, help,
+ * `praxiflow add resource|endpoint|function|internal|job|migration|rpc …`: argument checks, help,
  * and the text or --json output. The add command (lifecycle/cli.ts) hands
  * these sub-commands here.
  */
@@ -24,7 +25,7 @@ export interface GeneratorSpec {
   examples: string[];
 }
 
-/** The generators on Express (function and rpc are Supabase only). */
+/** The generators on Express, Django and Gin, and Convex's function and internal (rpc is Supabase only). */
 export const GENERATOR_SPECS: Readonly<Record<GeneratorKind, GeneratorSpec>> = {
   resource: {
     usage: 'praxiflow add resource <name> [--fields "<name:type,...>"] [--project <dir>] [--dry-run] [--json]',
@@ -46,6 +47,26 @@ export const GENERATOR_SPECS: Readonly<Record<GeneratorKind, GeneratorSpec>> = {
     flags: [],
     examples: ["praxiflow add endpoint orders POST /orders/{id}/cancel", "praxiflow add endpoint orders GET /orders/stats"],
   },
+  function: {
+    usage: "praxiflow add function <feature> <name> --auth <user|webhook|public|operator> [--kind <query|mutation|action|http>] [--project <dir>] [--dry-run] [--json]",
+    summary:
+      "Convex: add a function to a feature. --auth user writes a query, mutation (default) or action in the feature's queries.ts, mutations.ts or actions.ts, with its @praxis:auth marker, args and returns validators and requireUser(ctx) first; webhook, public and operator write an HTTP route in convex/http.ts that verifies its caller first (a webhook secret, a rate limit per hashed IP, or the operator secret). Each gets its handler function in handler.ts, a test in handler.test.ts and, for a secret, its name in convex/convex.config.ts and .env.example. convex/_generated is updated as npx convex codegen would.",
+    arguments: ["feature", "name"],
+    flags: ["--auth", "--kind"],
+    examples: [
+      "praxiflow add function notes archive --auth user",
+      "praxiflow add function notes search --auth user --kind query",
+      "praxiflow add function notes delivered --auth webhook",
+    ],
+  },
+  internal: {
+    usage: "praxiflow add internal <feature> <name> [--project <dir>] [--dry-run] [--json]",
+    summary:
+      "Convex: add an internal mutation to a feature's internal.ts (the privileged surface actions, crons, the scheduler and npx convex run use), its handler function and a test that it runs for the server and that no client can call it.",
+    arguments: ["feature", "name"],
+    flags: [],
+    examples: ["praxiflow add internal notes recount"],
+  },
   job: {
     usage: 'praxiflow add job <module> <name> [--schedule "<cron>"] [--project <dir>] [--dry-run] [--json]',
     summary:
@@ -60,13 +81,6 @@ export const GENERATOR_SPECS: Readonly<Record<GeneratorKind, GeneratorSpec>> = {
     arguments: ["name"],
     flags: [],
     examples: ["praxiflow add migration add_order_status"],
-  },
-  function: {
-    usage: "praxiflow add function <name> --auth user|webhook|hook|public|operator [--project <dir>] [--dry-run] [--json]",
-    summary: "Supabase only: an Edge Function. See the Supabase usage below.",
-    arguments: ["name"],
-    flags: ["--auth"],
-    examples: ["praxiflow add function orders_webhook --auth webhook"],
   },
   rpc: {
     usage: "praxiflow add rpc <name> --role authenticated|service_role [--project <dir>] [--dry-run] [--json]",
@@ -123,7 +137,8 @@ export const SUPABASE_GENERATOR_SPECS: Readonly<Partial<Record<GeneratorKind, Ge
 const FLAG_HELP: Readonly<Record<string, string>> = {
   "--fields": `Columns, comma-separated name:type (? after the type: optional). Types: ${FIELD_TYPES.join(", ")}`,
   "--schedule": 'Five-field cron expression, for example "0 3 * * *"',
-  "--auth": "Supabase add function: who calls it: user, webhook, hook, public or operator",
+  "--auth": "Who may call the function. Convex: user, webhook, public or operator (its @praxis:auth marker); Supabase: user, webhook, hook, public or operator",
+  "--kind": "Convex: query, mutation (default) or action for --auth user; http for webhook, public and operator",
   "--role": "Supabase add rpc: who may execute it: authenticated or service_role",
   "--function": "Supabase add job: call this Edge Function on the schedule instead of a new RPC",
   "--project": "The project folder (default: the current folder or the nearest one above it with praxis.config.json)",
@@ -132,7 +147,7 @@ const FLAG_HELP: Readonly<Record<string, string>> = {
 };
 
 export function formatGeneratorHelp(kind: GeneratorKind): string {
-  const express = kind === "function" || kind === "rpc" ? undefined : formatSpecHelp(kind, GENERATOR_SPECS[kind]);
+  const express = kind === "rpc" ? undefined : formatSpecHelp(kind, GENERATOR_SPECS[kind]);
   const supabase = SUPABASE_GENERATOR_SPECS[kind];
   const parts = express ? [express] : [];
   if (supabase) parts.push(`${express ? "On a Supabase project:\n\n" : ""}${formatSpecHelp(kind, supabase)}`);
@@ -237,13 +252,13 @@ async function runGenerator(
         : `praxiflow add ${kind} does not apply to a Supabase project.`,
     );
   }
-  if (!supabase && (kind === "function" || kind === "rpc")) {
+  if (!supabase && kind === "rpc") {
     throw new GeneratorError(
       "not_available",
-      `praxiflow add ${kind} writes Supabase code (${kind === "function" ? "an Edge Function" : "a security definer function"}); this project is not a Supabase project with praxis.architecture.json.${kind === "function" ? " On Express, add a route with praxiflow add endpoint <module> <METHOD> <path>." : ""}`,
+      "praxiflow add rpc writes Supabase code (a security definer function); this project is not a Supabase project with praxis.architecture.json.",
     );
   }
-  for (const flag of ["--cloud", "--no-install", "--fields", "--schedule", "--auth", "--role", "--function"]) {
+  for (const flag of ["--cloud", "--no-install", "--fields", "--schedule", "--auth", "--kind", "--role", "--function"]) {
     if (flags[flag] !== undefined && !spec!.flags.includes(flag)) {
       throw new GeneratorError("usage", `praxiflow add ${kind} does not take ${flag}.\nUsage: ${spec!.usage}`);
     }
@@ -283,6 +298,10 @@ async function runGenerator(
       return generateResource(positionals[0], { ...options, fields: flags["--fields"] as string | undefined });
     case "endpoint":
       return generateEndpoint(positionals[0], positionals[1], positionals[2], options);
+    case "function":
+      return generateFunction(positionals[0], positionals[1], { ...options, auth: flags["--auth"] as string | undefined, kind: flags["--kind"] as string | undefined });
+    case "internal":
+      return generateInternal(positionals[0], positionals[1], options);
     case "job":
       return generateJob(positionals[0], positionals[1], { ...options, schedule: flags["--schedule"] as string | undefined });
     default:
@@ -299,7 +318,10 @@ function projectStart(flags: Record<string, string | boolean | string[]>, io: Ge
 
 export function formatGeneratorResult(result: GeneratorResult): string {
   const dry = result.status === "dry-run";
-  const what = result.generator === "migration"
+  const convexFunctions = result.summary.functions?.length > 0;
+  const what = (result.generator === "function" || result.generator === "internal") && convexFunctions
+    ? `${result.generator === "internal" ? "internal function" : "function"} ${result.summary.functions.join(", ")}`
+    : result.generator === "migration"
     ? `migration ${result.summary.migration?.split("/").pop() ?? ""}`
     : result.generator === "endpoint"
       ? `endpoint ${result.summary.routes.join(", ")} to module ${result.module}`
@@ -313,7 +335,10 @@ export function formatGeneratorResult(result: GeneratorResult): string {
   const lines = [`${dry ? "Would add" : "Added"} ${what} in ${result.root}.`];
   const symbol = { create: "+", update: "~" } as const;
   for (const change of result.changes) lines.push(`  ${symbol[change.action]} ${change.path}`);
-  if (result.generator === "resource" && result.summary.routes.length > 0) {
+  if (result.generator === "resource" && convexFunctions) {
+    lines.push(`Functions: ${result.summary.functions.join(", ")}`);
+    lines.push(`Table ${result.summary.model} in convex/schema.ts`);
+  } else if (result.generator === "resource" && result.summary.routes.length > 0) {
     lines.push(`Routes: ${result.summary.routes.join(", ")}`);
     lines.push(`Model ${result.summary.model}; migration ${result.summary.migration}`);
   } else if (result.generator === "resource") {

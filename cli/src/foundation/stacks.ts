@@ -677,8 +677,8 @@ const CONVEX: StackDescriptor = {
     },
     {
       id: "tests",
-      description: "Foundation tests (the mirror of the pgTAP foundation suite).",
-      paths: ["tests/**"],
+      description: "Foundation tests (the mirror of the pgTAP foundation suite) and convex/test.setup.ts, the module list convex-test loads.",
+      paths: ["tests/**", "convex/test.setup.ts"],
       mayImport: ["*"],
       generators: [],
       belongs: ["foundation.test.ts."],
@@ -701,10 +701,12 @@ const CONVEX: StackDescriptor = {
     api: "convex/_generated/api.d.ts",
     changes: "convex/CHANGES.md",
   },
+  // The generators merge imports themselves, so only the insertion points are anchors.
   anchors: {
-    "convex/schema.ts": ["imports", "tables"],
-    "convex/http.ts": ["imports", "routes"],
-    "convex/crons.ts": ["imports", "crons"],
+    "convex/schema.ts": ["tables"],
+    "convex/http.ts": ["routes"],
+    "convex/crons.ts": ["crons"],
+    "convex/convex.config.ts": ["env"],
   },
   envAccess: ["convex/_shared/config.ts", "convex/auth.config.ts", "convex/convex.config.ts"],
   tests: ["**/*.test.ts", "tests/**"],

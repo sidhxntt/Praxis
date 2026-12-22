@@ -69,13 +69,21 @@ export const TRANSITION: Readonly<Record<string, Row>> = {
   // PostgreSQL (Prisma on Express) is part of the server stack templates themselves.
   "database.postgres": { express: [], django: [], gin: [] },
   "auth.jwt": { express: ["auth.self-hosted"], ...PRO_STACKS(["pro.capability.jwt-auth"]) },
-  "auth.clerk": { express: ["auth.clerk"], supabase: ["auth.clerk"] },
+  // On Supabase and Convex, auth.clerk's platform entries (selected by platform)
+  // wire Clerk into the platform: Supabase third-party auth, Convex's client and auth.config.ts.
+  "auth.clerk": { express: ["auth.clerk"], supabase: ["auth.clerk"], convex: ["auth.clerk"] },
   "auth.supabase": { express: ["auth.supabase"] },
-  "auth.social": { express: ["pro.capability.social-auth"], ...PRO_STACKS(["pro.capability.social-auth"]), supabase: ["pro.capability.social-auth"] },
+  "auth.social": {
+    express: ["pro.capability.social-auth"],
+    ...PRO_STACKS(["pro.capability.social-auth"]),
+    supabase: ["pro.capability.social-auth"],
+    convex: ["pro.capability.social-auth"],
+  },
   "auth.fine-grained": {
     express: ["pro.capability.fine-grained-auth"],
     ...PRO_STACKS(["pro.capability.fine-grained-auth"]),
     supabase: ["pro.capability.fine-grained-auth"],
+    convex: ["pro.capability.fine-grained-auth"],
   },
   "capability.redis-cache": { express: ["cache.redis"], ...PRO_STACKS(["pro.capability.redis-cache"]) },
   ...Object.fromEntries(
@@ -92,8 +100,11 @@ export const TRANSITION: Readonly<Record<string, Row>> = {
       {
         express: INFRASTRUCTURE_ONLY.includes(capability) ? [] : [`pro.capability.${capability}`],
         ...PRO_STACKS([`pro.capability.${capability}`]),
-        // Spec 6.4: on Supabase the capabilities that apply have their entries in the same folder.
+        // Spec 6.4: on Supabase and Convex the capabilities that apply have their
+        // entries in the same folder, selected by platform; the others are refused
+        // before resolution (serverlessRefusal).
         ...(serverlessRefusal(capability as never, "supabase") ? {} : { supabase: [`pro.capability.${capability}`] }),
+        ...(serverlessRefusal(capability as never, "convex") ? {} : { convex: [`pro.capability.${capability}`] }),
       },
     ]),
   ),
@@ -152,32 +163,14 @@ export const PENDING: readonly PendingEntry[] = [
   // Phase 2 brought every capability to Express: each is served by its
   // pro.capability.* folder (redis-cache by cache.redis, and those realised
   // only in the infrastructure templates by infra.*), so none is pending there.
-  {
-    module: "auth.clerk",
-    on: ["convex"],
-    reason: "Clerk beside Convex needs the Clerk session wired into each frontend's platform client, which arrives with the serverless auth slice; choose --auth platform for now (Convex accepts Clerk-issued tokens later without a migration)",
-  },
-  {
-    module: "auth.social",
-    on: ["convex"],
-    reason: "social sign-in on Convex is configured in the auth provider and arrives as a module with the serverless capabilities; leave the social auth option out for now",
-  },
-  {
-    module: "auth.fine-grained",
-    on: ["convex"],
-    reason: "role checks on Convex (requireRole in convex/_shared/auth.ts) arrive as a module with the serverless capabilities; leave the fine-grained auth option out for now",
-  },
+  // Supabase and Convex compose Clerk, social sign-in, fine-grained permissions
+  // and every capability that applies there (phase 4).
   {
     // Only the capabilities that do not apply reach this on Supabase: the ones
     // that apply have a supabase row in TRANSITION, which a family entry does not beat.
     module: "capability.*",
     on: ["supabase"],
     reason: "it is platform-managed on Supabase (spec 6.4); praxiflow options lists the capabilities that apply",
-  },
-  {
-    module: "capability.*",
-    on: ["convex"],
-    reason: "the capabilities that apply on a serverless platform (spec 6.4) get their Convex implementations in a later phase 4 slice; choose no capabilities with --platform convex for now",
   },
   {
     module: "deployment.docker",

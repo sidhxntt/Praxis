@@ -452,7 +452,7 @@ export const RULES: readonly string[] = [
   "Some capabilities add others: see each capability's description. The added ones are written to backend.capabilities.resolved.",
   "jwt-auth, social-auth and fine-grained-auth are chosen with --auth and --auth-options (or listed in --capabilities); fine-grained permissions need --auth jwt. kubernetes and terraform are chosen with --infrastructure (or listed in --capabilities).",
   "A serverless platform refuses the capabilities it manages itself, each with a reason (constraints.serverlessRefusals).",
-  "Not available yet in this build (constraints.notAvailableYet): full-stack projects with Django or Gin, capabilities other than redis-cache on Express, deploy targets for Django and Gin, and on Convex and Supabase: Clerk, social or fine-grained auth, capabilities and a Docker image of the frontend.",
+  "Not available yet in this build (constraints.notAvailableYet): full-stack projects with Django or Gin, capabilities other than redis-cache on Express, deploy targets for Django and Gin, on Supabase: Clerk, social or fine-grained auth and capabilities, and on Convex and Supabase: a Docker image of the frontend. Clerk on Convex needs a Next.js or Vite frontend (ConvexProviderWithClerk is a React provider).",
   "The project name must be lowercase letters, digits and hyphens for most targets (npm, Docker Compose, Kubernetes); errors suggest a valid slug.",
 ];
 

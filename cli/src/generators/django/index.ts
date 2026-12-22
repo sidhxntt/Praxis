@@ -102,7 +102,7 @@ async function finishDjango(
     status: options.dryRun ? "dry-run" : "written",
     root: project.root,
     module: details.module,
-    summary: { routes: [], model: null, migration: null, job: null, ...details.summary },
+    summary: { routes: [], model: null, migration: null, job: null, functions: [], ...details.summary },
     changes: list,
     notes: options.dryRun && details.schema
       ? [...details.notes, `--dry-run does not run pdm run schema, so ${openapi} is listed without its new operations.`]

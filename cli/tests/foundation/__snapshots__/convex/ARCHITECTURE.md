@@ -40,7 +40,7 @@ A file belongs to the first layer whose paths match it. A layer may always impor
 | `http` | `convex/http.ts` | generated, shared, modules through public entries (handler.ts) |
 | `crons` | `convex/crons.ts` | generated |
 | `modules` | `convex/*/**/*` | generated, shared, schema, other features through their public entry (handler.ts) |
-| `tests` | `tests/**` | anything |
+| `tests` | `tests/**`, `convex/test.setup.ts` | anything |
 
 ### Layer `generated`
 
@@ -163,9 +163,9 @@ Does not belong here:
 
 ### Layer `tests`
 
-Foundation tests (the mirror of the pgTAP foundation suite).
+Foundation tests (the mirror of the pgTAP foundation suite) and convex/test.setup.ts, the module list convex-test loads.
 
-- Paths: `tests/**`
+- Paths: `tests/**`, `convex/test.setup.ts`
 - May import: anything
 - Imported by: nothing
 
@@ -206,9 +206,10 @@ Does not belong here:
 
 | File | Anchors |
 | --- | --- |
-| `convex/schema.ts` | `@praxis:imports`, `@praxis:tables` |
-| `convex/http.ts` | `@praxis:imports`, `@praxis:routes` |
-| `convex/crons.ts` | `@praxis:imports`, `@praxis:crons` |
+| `convex/schema.ts` | `@praxis:tables` |
+| `convex/http.ts` | `@praxis:routes` |
+| `convex/crons.ts` | `@praxis:crons` |
+| `convex/convex.config.ts` | `@praxis:env` |
 
 ## Capabilities
 
@@ -217,7 +218,7 @@ Does not belong here:
 ## Enforcement
 
 - eslint (@convex-dev/eslint-plugin 6.0.1) checks the layer rules; config: `eslint.architecture.mjs`, written from `praxis.architecture.json`. Run `pnpm run lint`.
-- `npx praxiflow@2.0.0 doctor --architecture` adds the checks the tools cannot do: environment reads outside config, features without a public entry or a test, missing anchors, and public functions without an @praxis:auth marker, and files outside every layer (a warning).
+- `npx praxiflow@2.0.0 doctor --architecture` adds the checks the tools cannot do: environment reads outside config, features without a public entry or a test, missing anchors, public functions without an @praxis:auth marker, the helper it names or args and returns validators, and the database (ctx.db) outside handler.ts, and files outside every layer (a warning).
 - A violation fails CI with the rule, the file, the line and the fix.
 
 ## Decisions

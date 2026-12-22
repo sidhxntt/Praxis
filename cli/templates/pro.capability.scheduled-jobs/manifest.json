@@ -9,6 +9,12 @@
     },
     {
       "scope": "root",
+      "source": "files/convex",
+      "platform": "convex",
+      "capability": "scheduled-jobs"
+    },
+    {
+      "scope": "root",
       "source": "files/supabase",
       "platform": "supabase",
       "capability": "scheduled-jobs"
@@ -84,6 +90,38 @@
       "replace": "## Scheduled jobs\n\n`src/jobs/scheduler.ts` lists the schedules in `SCHEDULES`, each a module's job with a five-field cron expression in UTC (`cron: \"0 3 * * *\"`) or an interval (`everyMs`). `praxiflow add job <module> <name> --schedule \"0 3 * * *\"` adds one. The scheduler registers them as BullMQ repeatable jobs on the `<JOBS_QUEUE>-schedules` queue and removes the ones no longer listed; Redis creates one run per tick however many scheduler replicas run, and each run holds the PostgreSQL advisory lock `schedule:<name>`, so a run that outlasts its interval is not overlapped: that tick is skipped and logged. A failed run is not retried; the next tick runs on time.\n\nRun it beside the API with `npm run dev:scheduler` (or `npm run scheduler` after a build); in Compose it is the `scheduler` service. `node dist/jobs/scheduler.js healthcheck` is its container health check.\n\n## Shutdown\n",
       "stack": "express",
       "capability": "scheduled-jobs"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "scheduled-jobs",
+      "file": "convex/schema.ts",
+      "find": "  // @praxis:tables",
+      "replace": "  // cronRuns: when each scheduled job last ran (convex/schedule/), newest kept.\n  cronRuns: defineTable({\n    name: v.string(),\n    ranAt: v.number(),\n  }).index(\"by_name_ran_at\", [\"name\", \"ranAt\"]),\n  // @praxis:tables"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "scheduled-jobs",
+      "file": "convex/_shared/limits.json",
+      "find": "  \"idempotency\": { \"retentionHours\": 24 },\n",
+      "replace": "  \"idempotency\": { \"retentionHours\": 24 },\n  \"schedule\": { \"keepRuns\": 24 },\n"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "scheduled-jobs",
+      "file": "convex/_shared/config.ts",
+      "find": "  cleanup: limitsFile.cleanup,\n",
+      "replace": "  cleanup: limitsFile.cleanup,\n  schedule: limitsFile.schedule,\n"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "scheduled-jobs",
+      "file": "convex/crons.ts",
+      "find": "// @praxis:crons",
+      "replace": "// Proof the scheduler runs: alert when schedule/internal:lastRun for\n// \"schedule.heartbeat\" is more than a few minutes old.\ncrons.interval(\"schedule.heartbeat\", { minutes: 1 }, internal.schedule.internal.heartbeat, {});\n\n// @praxis:crons"
     },
     {
       "scope": "root",

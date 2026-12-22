@@ -74,12 +74,34 @@ export function isAppError(error: unknown): error is AppError {
   return error instanceof AppError;
 }
 
+function isEnvelope(data: unknown): data is ErrorEnvelope {
+  if (data === null || typeof data !== "object") return false;
+  const value = data as Record<string, unknown>;
+  return typeof value.code === "string" && value.code in ERROR_STATUS && typeof value.message === "string";
+}
+
+/**
+ * The AppError a thrown value carries. An AppError thrown inside a mutation or
+ * query that an action or HTTP action called (ctx.runMutation, ctx.runQuery)
+ * arrives as a plain ConvexError with the envelope as its data: it is the same
+ * error, rebuilt here so its code and status survive the function boundary.
+ */
+export function asAppError(error: unknown): AppError | undefined {
+  if (error instanceof AppError) return error;
+  if (error instanceof ConvexError && isEnvelope(error.data)) {
+    const data = error.data;
+    return new AppError(data.code, data.message, { details: data.details ?? undefined, requestId: data.requestId ?? null });
+  }
+  return undefined;
+}
+
 /**
  * The envelope for any thrown value. Unknown errors become internal_error with
  * a fixed message: stack traces and internal messages never reach a client.
  */
 export function toEnvelope(error: unknown, requestId: string | null): ErrorEnvelope {
-  if (isAppError(error)) return { ...error.data, requestId: error.data.requestId ?? requestId };
+  const appError = asAppError(error);
+  if (appError) return { ...appError.data, requestId: appError.data.requestId ?? requestId };
   return {
     status: 500,
     code: "internal_error",

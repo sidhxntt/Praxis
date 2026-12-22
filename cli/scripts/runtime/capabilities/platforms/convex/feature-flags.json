@@ -1,0 +1,44 @@
+{
+  "capability": "feature-flags",
+  "title": "FEATURE_FLAGS, in the format every stack shares, reaches signed-in clients",
+  "context": "host",
+  "services": [],
+  "env": {
+    "FEATURE_FLAGS": "new-editor=true,beta=false"
+  },
+  "probes": [
+    {
+      "id": "flags",
+      "title": "a signed-in user reads the deployment's flags",
+      "kind": "convex-run",
+      "function": "flags/queries:list",
+      "args": {},
+      "identity": {
+        "subject": "alice-{nonce}",
+        "issuer": "https://issuer.praxis.invalid"
+      },
+      "expect": {
+        "exitCode": 0,
+        "json": {
+          "new-editor": true,
+          "beta": false
+        }
+      }
+    },
+    {
+      "id": "unauthenticated",
+      "title": "an unauthenticated caller is refused",
+      "kind": "convex-run",
+      "function": "flags/queries:list",
+      "args": {},
+      "expect": {
+        "exitCode": 1,
+        "json": {
+          "error": {
+            "code": "unauthenticated"
+          }
+        }
+      }
+    }
+  ]
+}

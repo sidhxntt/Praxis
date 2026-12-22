@@ -104,7 +104,7 @@ describe.runIf(hasShell("bash"))("the bash script", () => {
     expect(bashComplete(["praxiflow", "--type", ""])).toEqual(QUESTIONS.find((question) => question.flag === "--type")!.values.map((value) => value.value));
     expect(bashComplete(["praxiflow", "my-app", "--package-man"])).toEqual(["--package-manager"]);
     expect(bashComplete(["praxiflow", "completion", ""])).toEqual(["bash", "zsh", "fish"]);
-    expect(bashComplete(["praxiflow", "schema", "--output", ""])).toEqual(["config", "verify", "add-resource", "add-endpoint", "add-job", "add-migration", "add-function", "add-rpc", "sync", "explain", "status"]);
+    expect(bashComplete(["praxiflow", "schema", "--output", ""])).toEqual(["config", "verify", "add-resource", "add-endpoint", "add-function", "add-internal", "add-job", "add-migration", "add-rpc", "sync", "explain", "status"]);
     expect(bashComplete(["praxiflow", "schema", "--output", "add-r"])).toEqual(["add-resource", "add-rpc"]);
     expect(bashComplete(["praxiflow", "sy"])).toEqual(["sync"]);
     expect(bashComplete(["praxiflow", "sync", "--"])).toEqual(["--project", "--dry-run", "--force", "--json", "--help"]);

@@ -9,6 +9,12 @@
     },
     {
       "scope": "root",
+      "source": "files/convex",
+      "platform": "convex",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "root",
       "source": "files/supabase",
       "platform": "supabase",
       "capability": "feature-flags"
@@ -90,6 +96,22 @@
       "replace": "## Feature flags (OpenFeature)\n\n`src/platform/flags.ts` evaluates flags through the OpenFeature server SDK with an in-memory provider built from `FEATURE_FLAGS`. A module receives `flags` from `src/server.ts` and calls `flags.enabled(\"new-checkout\", false, user.id)`; an unknown flag returns the fallback. To manage flags in a service (flagd, LaunchDarkly, Unleash, ...), install that vendor's OpenFeature provider in `createFlags`; callers do not change.\n\n## Shutdown\n",
       "stack": "express",
       "capability": "feature-flags"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "feature-flags",
+      "file": "convex/convex.config.ts",
+      "find": "    // @praxis:env",
+      "replace": "    // Feature flags (convex/_shared/flags.ts): \"name=true,other=false\", as on every Praxis stack.\n    FEATURE_FLAGS: v.optional(v.string()),\n    // @praxis:env"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "feature-flags",
+      "file": ".env.example",
+      "find": "# @praxis:env",
+      "replace": "# ── Feature flags (feature-flags; optional) ─────────────────────────────────\n# Comma-separated name=true|false, the same format on every Praxis stack.\n# Usually different per environment (on in development, off in production).\nFEATURE_FLAGS=\n\n# @praxis:env"
     },
     {
       "scope": "root",

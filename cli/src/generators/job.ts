@@ -1,7 +1,8 @@
 import { ChangeSet, hasAnchor } from "./changes";
 import { checkFeatureName, checkJobName, kebabCase } from "./names";
 import { ginJob } from "./gin";
-import { loadGeneratorProject } from "./project";
+import { isConvexProject, loadGeneratorProject } from "./project";
+import { generateConvexJob } from "./convex/generate";
 import { alreadyExists, finish, GeneratorOptions, importPath, layerFolder, wireAt } from "./shared";
 import { isSupabaseProject } from "./supabase/project";
 import { GeneratorError, GeneratorResult } from "./types";
@@ -43,9 +44,10 @@ export async function generateJob(module: string, name: string, options: JobOpti
     return (await import("./supabase/generators")).generateSupabaseJob(name || module, options);
   }
   const project = await loadGeneratorProject(options.cwd ?? process.cwd(), "job");
+  const schedule = options.schedule === undefined ? undefined : checkSchedule(options.schedule);
+  if (isConvexProject(project)) return generateConvexJob(project, module, name, options, schedule);
   const feature = checkFeatureName(module, "module");
   const job = checkJobName(name);
-  const schedule = options.schedule === undefined ? undefined : checkSchedule(options.schedule);
   const capability = schedule ? "scheduled-jobs" : "background-jobs";
   const capabilities = project.record.capabilities;
   if (!capabilities.includes(capability)) {

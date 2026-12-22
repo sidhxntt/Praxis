@@ -5,6 +5,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { buildGeneratorSchema, GENERATOR_KINDS } from "../../src/generators";
 import { runLifecycleCommand } from "../../src/lifecycle/cli";
 import { createMcpServer } from "../../src/mcp/server";
+import { validateConfig } from "../../src/config/schema";
+import { generate } from "../lifecycle/helpers";
 import { cleanupScratch, expressProject, snapshot } from "../generators/helpers";
 
 /**
@@ -95,6 +97,38 @@ describe("generator tools", () => {
     const endpoint = await call(client, "add_endpoint", { project: viaTool, module: "orders", method: "GET", path: "/orders/stats" });
     expect(endpoint).toMatchObject({ isError: true, value: { error: { code: "usage" } } });
     expect(await snapshot(viaTool)).toEqual(before);
+    await client.close();
+  });
+
+  it("give the Convex generators the CLI's inputs and output: add_function, add_internal, add_resource", async () => {
+    const convex = () => generate(validateConfig({
+      schemaVersion: 4,
+      name: "app",
+      shape: "backend",
+      packageManager: "npm",
+      backend: { architecture: "serverless", platform: "convex", auth: { provider: "platform" } },
+    }));
+    const client = await connect();
+    const { tools } = await client.listTools();
+    const byName = Object.fromEntries(tools.map((tool) => [tool.name, tool]));
+    expect(byName.add_function.inputSchema.required).toEqual(["feature", "name", "auth"]);
+    expect(Object.keys(byName.add_function.inputSchema.properties ?? {})).toEqual(["project", "feature", "name", "auth", "kind", "dryRun"]);
+    expect(byName.add_internal.inputSchema.required).toEqual(["feature", "name"]);
+    const viaTool = await convex();
+    const viaCli = await convex();
+    const resource = await call(client, "add_resource", { project: viaTool, name: "tasks", fields: "title:string" });
+    expect(resource.isError).toBe(false);
+    expect(validators.resource(resource.value)).toBe(true);
+    expect(withoutRoot(resource.value)).toEqual(withoutRoot(await cli(viaCli, ["resource", "tasks", "--fields", "title:string"])));
+    const fn = await call(client, "add_function", { project: viaTool, feature: "tasks", name: "archive", auth: "user" });
+    expect(validators.function(fn.value)).toBe(true);
+    expect(withoutRoot(fn.value)).toEqual(withoutRoot(await cli(viaCli, ["function", "tasks", "archive", "--auth", "user"])));
+    const internal = await call(client, "add_internal", { project: viaTool, feature: "tasks", name: "recount" });
+    expect(validators.internal(internal.value)).toBe(true);
+    expect(withoutRoot(internal.value)).toEqual(withoutRoot(await cli(viaCli, ["internal", "tasks", "recount"])));
+    expect(await snapshot(viaTool, ["node_modules"])).toEqual(await snapshot(viaCli, ["node_modules"]));
+    const refused = await call(client, "add_function", { project: viaTool, feature: "tasks", name: "archive", auth: "user" });
+    expect(refused).toMatchObject({ isError: true, value: { ok: false, error: { code: "conflict", exitCode: 4 } } });
     await client.close();
   });
 });

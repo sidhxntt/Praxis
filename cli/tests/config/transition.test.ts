@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { CAPABILITIES, CLOUD_PROVIDERS } from "../../src/config/capabilities";
+import { CAPABILITIES, Capability, CLOUD_PROVIDERS, serverlessCapabilities, serverlessRefusal } from "../../src/config/capabilities";
 import { resolveModules } from "../../src/config/resolver";
 import {
   BackendKind,
@@ -90,6 +90,10 @@ describe("the transition from new module IDs to today's templates", () => {
       if ((id === "auth.jwt" || id === "auth.supabase") && !server) return false;
       // Railway and Render host server backends; a platform deploys a serverless one.
       if ((id === "deployment.railway" || id === "deployment.render") && (backend === "convex" || backend === "supabase")) return false;
+      // A capability that does not apply on a platform is refused by the validator first.
+      if (id.startsWith("capability.") && (backend === "convex" || backend === "supabase")) {
+        return !serverlessRefusal(id.slice("capability.".length) as Capability, backend);
+      }
       if (/^(workspace|auth|capability)\./.test(id)) return backend !== "none";
       return true;
     };
@@ -186,11 +190,12 @@ describe("the transition from new module IDs to today's templates", () => {
 
   it("refuses, with a reason, what Convex and Supabase cannot compose yet", () => {
     const root = defaultTemplatesRoot();
+    const pending = {
+      convex: ["deployment.docker"],
+      supabase: ["capability.kafka", "capability.redis-cache", "deployment.docker"],
+    };
     for (const platform of ["convex", "supabase"] as const) {
-      const pending = platform === "convex"
-        ? ["auth.clerk", "auth.social", "auth.fine-grained", "capability.background-jobs", "capability.sentry", "deployment.docker"]
-        : ["capability.kafka", "capability.redis-cache", "deployment.docker"];
-      for (const id of pending) {
+      for (const id of pending[platform]) {
         expect(() => resolveTemplate(id, platform, root), `${id} on ${platform}`).toThrow(NotAvailableYetError);
         expect(() => resolveTemplate(id, platform, root)).toThrow(new RegExp(`^${id.replace(".", "\\.")} \\(on ${platform}\\) is not available yet in this build: .+\\.$`));
       }
@@ -203,6 +208,19 @@ describe("the transition from new module IDs to today's templates", () => {
     for (const [id, folder] of [["auth.social", "pro.capability.social-auth"], ["auth.fine-grained", "pro.capability.fine-grained-auth"], ["capability.compliance-audit", "pro.capability.compliance-audit"], ["capability.search", "pro.capability.search"]]) {
       expect(resolveTemplate(id, "supabase", root)).toEqual({ kind: "folders", folders: [folder], via: "transition" });
     }
+  });
+
+  it("composes Clerk, social sign-in, fine-grained permissions and every applicable capability on Convex from the shared folders", () => {
+    const root = defaultTemplatesRoot();
+    expect(resolveTemplate("auth.clerk", "convex", root)).toEqual({ kind: "folders", folders: ["auth.clerk"], via: "transition" });
+    expect(resolveTemplate("auth.social", "convex", root)).toEqual({ kind: "folders", folders: ["pro.capability.social-auth"], via: "transition" });
+    expect(resolveTemplate("auth.fine-grained", "convex", root)).toEqual({ kind: "folders", folders: ["pro.capability.fine-grained-auth"], via: "transition" });
+    for (const capability of serverlessCapabilities("convex").filter((id) => !["social-auth", "fine-grained-auth"].includes(id))) {
+      expect(resolveTemplate(`capability.${capability}`, "convex", root), capability)
+        .toEqual({ kind: "folders", folders: [`pro.capability.${capability}`], via: "transition" });
+    }
+    // What does not apply on Convex has no Convex row: the validator refuses it first.
+    expect(() => resolveTemplate("capability.prometheus", "convex", root)).toThrow(/no template/);
   });
 
   it("lets a PENDING entry that names a module beat that module's own folder on its backends", async () => {

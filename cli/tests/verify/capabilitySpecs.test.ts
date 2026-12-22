@@ -88,7 +88,7 @@ describe("the capability spec files", () => {
       'x.json: unknown key "colour"',
       "x.json: probes[0]: id must be kebab-case",
       "x.json: probes[0] (http): path is required",
-      "x.json: probes[1]: kind must be one of http, program, websocket, service, log, sql, command, file, infra, compose-run, service-log",
+      "x.json: probes[1]: kind must be one of http, program, websocket, service, log, sql, command, file, infra, compose-run, service-log, convex-run, convex-subscribe",
       'x.json: probes[2]: unknown stack "rust"',
       'x.json: probes[2]: unknown expect key "code"',
       "x.json: probes[2]: {v.missing} names no entry in values",

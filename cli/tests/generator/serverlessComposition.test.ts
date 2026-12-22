@@ -123,15 +123,17 @@ describe.each(PLATFORMS)("%s beside each frontend", (platform) => {
 });
 
 describe("what Convex and Supabase still refuse in this build", () => {
-  it.each([
-    ["Clerk", { backend: { architecture: "serverless", platform: "convex", auth: { provider: "clerk" } } }, "auth.clerk (on convex)"],
-    ["social sign-in", { backend: { architecture: "serverless", platform: "convex", auth: { provider: "platform", social: true } } }, "auth.social (on convex)"],
-    ["fine-grained permissions", { backend: { architecture: "serverless", platform: "convex", auth: { provider: "platform", fineGrained: true } } }, "auth.fine-grained (on convex)"],
-    ["a capability that applies", { backend: { architecture: "serverless", platform: "convex", auth: { provider: "platform" }, capabilities: { requested: ["sentry"] } } }, "capability.sentry (on convex)"],
-  ])("%s, with exit code 2 and a reason", (_label, change, module) => {
-    const input = { ...record("convex"), ...change };
-    expect(() => validateConfig(input)).toThrow(NotAvailableYetError);
-    expect(() => validateConfig(input)).toThrow(`${module} is not available yet in this build: `);
+  // Clerk, social sign-in, fine-grained permissions and the capabilities that apply compose on
+  // both platforms since phase 4 (the Supabase and Convex slices); what is still refused is below.
+  it.each(["convex", "supabase"] as const)("accepts social sign-in, fine-grained permissions and a capability that applies on %s", (platform) => {
+    for (const change of [
+      { auth: { provider: "platform", social: true } },
+      { auth: { provider: "platform", fineGrained: true } },
+      { auth: { provider: "platform" }, capabilities: { requested: ["sentry"] } },
+    ]) {
+      const input = { ...record(platform), backend: { architecture: "serverless", platform, ...change } };
+      expect(() => validateConfig(input), JSON.stringify(change)).not.toThrow();
+    }
   });
 
   it("refuses a Docker frontend image beside a serverless backend, and Railway or Render for the backend", () => {

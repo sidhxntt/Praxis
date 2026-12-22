@@ -16,8 +16,8 @@ import { cleanupScratch, generate } from "../lifecycle/helpers";
 
 /** CLI command -> the MCP tools that do the same. */
 const PARITY: Readonly<Record<string, readonly string[]>> = {
-  // add <module>, and the feature generators add resource|endpoint|job|migration.
-  add: ["add_module", "add_resource", "add_endpoint", "add_job", "add_migration"],
+  // add <module>, and the feature generators add resource|endpoint|function|internal|job|migration.
+  add: ["add_module", "add_resource", "add_endpoint", "add_function", "add_internal", "add_job", "add_migration"],
   doctor: ["doctor", "doctor_fix"],
   diff: ["diff"],
   sync: ["sync"],
@@ -37,7 +37,7 @@ const NOT_PROJECT_COMMANDS: Readonly<Record<string, string>> = {
  * spec 10.6). Remove a name here when its tool lands.
  */
 const PENDING_TOOLS: ReadonlySet<string> = new Set(["upgrade"]);
-const GENERATOR_TOOLS = ["add_resource", "add_endpoint", "add_job", "add_migration"];
+const GENERATOR_TOOLS = ["add_resource", "add_endpoint", "add_function", "add_internal", "add_job", "add_migration"];
 
 let client: Client;
 let tools: Array<{ name: string; inputSchema: { properties?: Record<string, unknown>; required?: string[] } }>;
@@ -73,9 +73,9 @@ describe("MCP parity", () => {
     }
   });
 
-  it("exposes the four generators together and verify; a pending tool only once it exists", () => {
+  it("exposes the six generators together and verify; a pending tool only once it exists", () => {
     const names = toolNames();
-    // spec 10.2: the four generators are exposed together.
+    // spec 10.2 and patterns 3.9: the generators (Convex's function and internal included) are exposed together.
     for (const generator of GENERATOR_TOOLS) expect(names.has(generator), generator).toBe(true);
     expect(names.has("verify")).toBe(true);
     for (const tool of PENDING_TOOLS) {

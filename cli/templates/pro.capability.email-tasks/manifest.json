@@ -9,6 +9,12 @@
     },
     {
       "scope": "root",
+      "source": "files/convex",
+      "platform": "convex",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "root",
       "source": "files/supabase",
       "platform": "supabase",
       "capability": "email-tasks"
@@ -142,6 +148,54 @@
       "stack": "express",
       "capability": "email-tasks",
       "projectType": "fullstack"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "email-tasks",
+      "file": "convex/schema.ts",
+      "find": "  // @praxis:tables",
+      "replace": "  // emailMessages: outgoing email (convex/email/). The row records the intent;\n  // an internal action delivers it and records the provider's message id.\n  emailMessages: defineTable({\n    ownerId: v.string(),\n    to: v.string(),\n    subject: v.string(),\n    text: v.string(),\n    status: v.union(v.literal(\"queued\"), v.literal(\"sent\"), v.literal(\"skipped\"), v.literal(\"failed\")),\n    attempts: v.number(),\n    providerMessageId: v.optional(v.string()),\n    updatedAt: v.number(),\n  })\n    .index(\"by_owner\", [\"ownerId\"])\n    .index(\"by_provider_message\", [\"providerMessageId\"]),\n  // @praxis:tables"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "email-tasks",
+      "file": "convex/_shared/limits.json",
+      "find": "  \"rateLimits\": {\n",
+      "replace": "  \"rateLimits\": {\n    \"email.send\": { \"windowSeconds\": 3600, \"limit\": 20 },\n"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "email-tasks",
+      "file": "convex/_shared/limits.json",
+      "find": "  \"idempotency\": { \"retentionHours\": 24 },\n",
+      "replace": "  \"idempotency\": { \"retentionHours\": 24 },\n  \"email\": { \"subjectMaxLength\": 200, \"textMaxLength\": 20000 },\n"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "email-tasks",
+      "file": "convex/_shared/config.ts",
+      "find": "  cleanup: limitsFile.cleanup,\n",
+      "replace": "  cleanup: limitsFile.cleanup,\n  email: limitsFile.email,\n"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "email-tasks",
+      "file": "convex/convex.config.ts",
+      "find": "    // @praxis:env",
+      "replace": "    // Email delivery (convex/email/). Live only when EMAIL_ENABLED is exactly\n    // \"true\" and the three EMAIL_* values are set; otherwise nothing is sent.\n    EMAIL_ENABLED: v.optional(v.union(v.literal(\"true\"), v.literal(\"false\"))),\n    EMAIL_PROVIDER_URL: v.optional(v.string()),\n    EMAIL_PROVIDER_KEY: v.optional(v.string()),\n    EMAIL_FROM: v.optional(v.string()),\n    // @praxis:env"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "email-tasks",
+      "file": ".env.example",
+      "find": "# @praxis:env",
+      "replace": "# ── Email (email-tasks; optional, off unless all four are set) ──────────────\n# An HTTP email API that takes { from, to, subject, text } with a bearer key\n# and answers { id }: Resend is https://api.resend.com/emails. Different keys\n# per environment; EMAIL_FROM must be a sender the provider has verified.\nEMAIL_ENABLED=false\nEMAIL_PROVIDER_URL=https://api.resend.com/emails\nEMAIL_PROVIDER_KEY=\nEMAIL_FROM=\n\n# @praxis:env"
     },
     {
       "scope": "root",

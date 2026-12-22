@@ -1,5 +1,6 @@
 // Unit tests for convex/_shared/: verifiers, the error envelope, CORS, body
 // checks and log redaction.
+import { ConvexError } from "convex/values";
 import { describe, expect, it, vi } from "vitest";
 import {
   requireOperator,
@@ -7,7 +8,7 @@ import {
   verifyStandardWebhook,
   verifyWebhookSecret,
 } from "../convex/_shared/auth";
-import { AppError, ERROR_STATUS, toEnvelope } from "../convex/_shared/errors";
+import { AppError, asAppError, ERROR_STATUS, toEnvelope } from "../convex/_shared/errors";
 import { corsHeaders, errorResponse, readJsonText } from "../convex/_shared/http";
 import { logEvent, REDACTED, redact } from "../convex/_shared/observability";
 
@@ -75,6 +76,14 @@ describe("error envelope", () => {
       details: { title: ["Enter a title."] },
       requestId: "req-1",
     });
+  });
+
+  it("keeps the code of an AppError that crossed ctx.runMutation as a plain ConvexError", () => {
+    // A real backend rethrows a called mutation's error as a ConvexError with the same data.
+    const crossed = new ConvexError({ ...new AppError("idempotency_conflict", "Key reused.").data });
+    expect(asAppError(crossed)?.status).toBe(409);
+    expect(toEnvelope(crossed, "req-4")).toMatchObject({ status: 409, code: "idempotency_conflict", requestId: "req-4" });
+    expect(asAppError(new ConvexError("just a message"))).toBeUndefined();
   });
 
   it("hides unknown errors behind internal_error", () => {

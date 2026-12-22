@@ -183,7 +183,7 @@ function enforcementLines(record: ArchitectureRecord): string[] {
   const { enforcement } = record;
   return [
     `${toolWithVersions(record)} checks the layer rules; config: ${code(projectPath(record, enforcement.config))}, written from ${code(ARCHITECTURE_RECORD_FILE)}. Run ${code(enforcement.command)}.`,
-    `${code(`${praxis(record)} doctor --architecture`)} adds the checks the tools cannot do: environment reads outside config, features without a public entry or a test, missing anchors${record.architecture === "serverless" ? (backendKind(record) === "supabase" ? ", tables without row level security, verify_jwt = false functions without a verifier, the service-role key in frontend code, generated types missing a table, migrations without a header (a warning)" : ", and public functions without an @praxis:auth marker") : ""}, and files outside every layer (a warning).`,
+    `${code(`${praxis(record)} doctor --architecture`)} adds the checks the tools cannot do: environment reads outside config, features without a public entry or a test, missing anchors${record.architecture === "serverless" ? (backendKind(record) === "supabase" ? ", tables without row level security, verify_jwt = false functions without a verifier, the service-role key in frontend code, generated types missing a table, migrations without a header (a warning)" : ", public functions without an @praxis:auth marker, the helper it names or args and returns validators, and the database (ctx.db) outside handler.ts") : ""}, and files outside every layer (a warning).`,
     "A violation fails CI with the rule, the file, the line and the fix.",
   ];
 }

@@ -66,7 +66,7 @@ export async function finish(
     status: options.dryRun ? "dry-run" : "written",
     root: project.root,
     module: details.module,
-    summary: { routes: [], model: null, migration: null, job: null, ...details.summary },
+    summary: { routes: [], model: null, migration: null, job: null, functions: [], ...details.summary },
     changes: list,
     notes: details.notes,
     nextSteps: details.nextSteps,

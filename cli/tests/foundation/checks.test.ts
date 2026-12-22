@@ -3,6 +3,8 @@ import {
   CHECK_RULES,
   checkAnchors,
   checkConvexAuthMarkers,
+  checkConvexDataAccess,
+  checkConvexValidators,
   checkEnvOutsideConfig,
   checkModules,
   checkOutsideLayers,
@@ -424,6 +426,59 @@ describe("Convex @praxis:auth markers", () => {
       ["convex/tasks/mutations.ts", 10, "mutation rename is marked @praxis:auth user but does not call requireUser(ctx) (or requireRole) as its first call."],
     ]);
     for (const finding of findings) expect(finding.rule).toBe(CHECK_RULES.convexAuthMarker);
+  });
+});
+
+describe("Convex data access and validators", () => {
+  const record = recordFor("convex");
+
+  it("allows the database in handler.ts and the two foundation stores only", () => {
+    expect(checkConvexDataAccess(record, {
+      "convex/tasks/handler.ts": "export const f = (ctx) => ctx.db.query(\"tasks\");\n",
+      "convex/_shared/rateLimit.ts": "export const f = (ctx) => ctx.db.insert(\"rateLimits\", {});\n",
+      "convex/_shared/idempotency.ts": "export const f = (ctx) => ctx.db.get(\"idempotencyKeys\", id);\n",
+      "convex/tasks/handler.test.ts": "await t.run(async (ctx) => ctx.db.query(\"tasks\").take(1));\n",
+      "convex/tasks/queries.ts": "// ctx.db is not used here\nconst label = \"ctx.db\";\n",
+    })).toEqual([]);
+  });
+
+  it("fails ctx.db in an action and in a transport file, with the rule and the fix", () => {
+    const findings = checkConvexDataAccess(record, {
+      "convex/tasks/actions.ts": "export const send = action({\n  handler: async (ctx) => {\n    await ctx.db.get(\"tasks\", id);\n  },\n});\n",
+      "convex/tasks/mutations.ts": "export const add = mutation({ handler: async ({ db }) => db });\n",
+      "convex/_shared/auth.ts": "export const f = (ctx) => ctx?.db;\n",
+    });
+    expect(findings.map((finding) => [finding.file, finding.line, finding.rule])).toEqual([
+      ["convex/_shared/auth.ts", 1, CHECK_RULES.convexDbOutsideHandler],
+      ["convex/tasks/actions.ts", 3, CHECK_RULES.convexDbOutsideHandler],
+      ["convex/tasks/mutations.ts", 1, CHECK_RULES.convexDbOutsideHandler],
+    ]);
+    expect(findings[1].message).toContain("in an action or HTTP action");
+    expect(findings[1].fix).toContain("tasks/internal.ts");
+    expect(findings[2].fix).toContain("tasks/handler.ts");
+  });
+
+  it("fails a public function without args or returns validators, and warns for an internal one", () => {
+    const findings = checkConvexValidators(record, {
+      "convex/tasks/queries.ts": [
+        "// @praxis:auth user",
+        "export const list = query({",
+        "  args: {},",
+        "  returns: v.null(),",
+        "  handler: async (ctx) => null,",
+        "});",
+        "",
+        "// @praxis:auth user",
+        "export const loose = query({",
+        "  handler: async (ctx) => null,",
+        "});",
+      ].join("\n"),
+      "convex/tasks/internal.ts": "export const sweep = internalMutation({\n  args: {},\n  handler: async () => null,\n});\n",
+    });
+    expect(findings.map((finding) => [finding.file, finding.line, finding.severity, finding.message])).toEqual([
+      ["convex/tasks/internal.ts", 1, "warning", "internalMutation sweep declares no returns validator."],
+      ["convex/tasks/queries.ts", 9, "error", "query loose declares no args or returns validators, so any client can send it anything and read back whatever it returns."],
+    ]);
   });
 });
 

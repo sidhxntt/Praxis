@@ -1,5 +1,5 @@
-// Wrap <App /> in this provider (in src/main.tsx) to use useQuery, useMutation
-// and useAction from "convex/react" with the typed `api` from
+// src/main.tsx wraps <App /> in this provider, so every component can use
+// useQuery, useMutation and useAction from "convex/react" with the typed `api` from
 // convex/_generated/api. Queries are live: components re-render when the data
 // changes.
 import { ConvexProvider, ConvexReactClient } from "convex/react";

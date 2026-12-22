@@ -1,0 +1,44 @@
+{
+  "capability": "load-testing",
+  "title": "The k6 load test holds its rate against the local backend within its thresholds",
+  "context": "host",
+  "services": [],
+  "env": {},
+  "order": 80,
+  "probes": [
+    {
+      "id": "script",
+      "title": "the k6 script sets thresholds",
+      "kind": "file",
+      "file": "load-tests/smoke.js",
+      "contains": [
+        "constant-arrival-rate",
+        "p(95)<500",
+        "rate<0.01",
+        "http://host.docker.internal:3211"
+      ]
+    },
+    {
+      "id": "npm-script",
+      "title": "npm run load:test maps host.docker.internal to the host",
+      "kind": "file",
+      "file": "package.json",
+      "contains": [
+        "--add-host=host.docker.internal:host-gateway",
+        "load-tests/smoke.js"
+      ]
+    },
+    {
+      "id": "run",
+      "title": "npm run load:test runs k6 against /health and its thresholds pass",
+      "kind": "command",
+      "command": "load-test",
+      "expect": {
+        "exitCode": 0,
+        "contains": [
+          "http_req_duration"
+        ]
+      }
+    }
+  ]
+}

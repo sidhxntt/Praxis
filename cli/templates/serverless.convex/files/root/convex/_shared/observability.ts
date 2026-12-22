@@ -5,7 +5,7 @@
 // provider payloads. Convex keeps these lines in its log stream
 // (dashboard Logs, `npx convex logs`, or a configured log stream).
 import type { ActionMeta, MutationMeta, QueryMeta } from "convex/server";
-import { AppError, isAppError } from "./errors";
+import { AppError, asAppError } from "./errors";
 
 export const LOG_SCHEMA = "praxis.log.v1";
 
@@ -77,9 +77,10 @@ export async function observe<T>(
     return result;
   } catch (error) {
     const elapsedMs = Date.now() - startedAt;
-    if (isAppError(error)) {
-      logEvent({ fn, event: error.status >= 500 ? "error" : "refused", requestId, elapsedMs, code: error.code });
-      throw error.withRequestId(requestId);
+    const appError = asAppError(error);
+    if (appError) {
+      logEvent({ fn, event: appError.status >= 500 ? "error" : "refused", requestId, elapsedMs, code: appError.code });
+      throw appError.withRequestId(requestId);
     }
     logEvent({
       fn,
