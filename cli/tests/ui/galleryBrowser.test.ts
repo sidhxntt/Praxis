@@ -20,7 +20,7 @@ describe("visual gallery browser flow", () => {
     try {
       await page.goto(session.url, { waitUntil: "networkidle" });
       expect(page.url()).toBe(session.url);
-      expect(await page.title()).toBe("Choose a Praxis Flow landing page");
+      expect(await page.title()).toBe("Choose a Praxis landing page");
       expect(await page.locator('script[src^="/_next/static/"]').count()).toBeGreaterThan(0);
       expect(await page.locator("h1").textContent()).toContain("Choose a direction, then make it yours.");
       expect(await page.locator(".compatibility").textContent())
