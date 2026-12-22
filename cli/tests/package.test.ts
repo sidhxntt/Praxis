@@ -98,8 +98,10 @@ describe("published package contents", () => {
   // server.gin with their generators and the capabilities' Django and Gin overlays, and the
   // Supabase and Convex generators, verify steps and capability overlays. Each slice raised it
   // on its own branch (to 13.55, 13.6, 13.6 and 13.65 MB); with pro.core, pro.django and pro.gin
-  // removed the whole is 13.75 MB packed, and the budget keeps about 50 kB of headroom.
-  const PACKED_BUDGET = 13_800_000;
+  // removed the whole is 13.75 MB packed, and the budget keeps about 50 kB of headroom. Raised
+  // from 13,800,000 when phases 5 and 6 met there (the Django and Gin workspace and deploy
+  // files, the command schemas and upgrade): 13.80 MB packed, about 50 kB of headroom.
+  const PACKED_BUDGET = 13_850_000;
   // Raised from 19,000,000 for the Praxis 2.0 templates shipped beside the 1.x
   // ones (server.express, serverless.supabase, serverless.convex), then from
   // 19,500,000 when wave 2 met on feat/praxis-2: each slice fitted alone, but
@@ -122,8 +124,9 @@ describe("published package contents", () => {
   // serverless.convex), then from 1,250 for the Express overlays of the five
   // capability groups (1,321 files together), then from 1,400 when phases 3
   // and 4 met on feat/praxis-2 (1,557 files with pro.core, pro.django and
-  // pro.gin removed).
-  const ENTRY_BUDGET = 1_580;
+  // pro.gin removed), then from 1,580 when phases 5 and 6 met there (1,583 files:
+  // the Django and Gin workspace, CI and deploy files, and seven more command schemas).
+  const ENTRY_BUDGET = 1_600;
 
   it("stays inside the package size budget", async () => {
     const report = await packReport();

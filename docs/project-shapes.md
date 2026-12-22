@@ -59,7 +59,7 @@ deployment.<target>...
 
 Serverless (Convex or Supabase): the platform folder (`convex/` or `supabase/`) sits at the repository root beside `frontend/`; there is no `backend/` folder and no Compose file. The frontend gets the platform's client, provider and environment wiring, and Vercel or Netlify deploy it while the platform deploys the backend.
 
-Full-stack projects with Django or Gin are not available yet in this build (exit code 2, `not_available`).
+Django and Gin pair with every frontend the same way as Express: `workspace.fullstack` writes the root, `server.django` or `server.gin` sits in `backend/`, and the root scripts call into each side. See [Full-stack workspace](fullstack-architecture.md).
 
 ## Backend composition
 

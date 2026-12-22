@@ -18,10 +18,10 @@ There is no thin variant: every stack has the same layers, health probes, error 
 | Authentication | none, JWT, Clerk, Supabase Auth; + social sign-in, + fine-grained permissions | none, JWT; + social, + fine-grained | none, JWT; + social, + fine-grained |
 | Capabilities | all 29 | all 29 | all 29 |
 | Infrastructure | Compose; + Kubernetes; + Terraform on AWS, Azure or GCP | the same | the same |
-| Deploy targets | Docker, Railway, Render | Compose and the Dockerfile only | Compose and the Dockerfile only |
+| Deploy targets | Docker, Railway, Render | Docker, Render; Railway beside a frontend | Docker, Render; Railway beside a frontend |
 | Package manager | npm, pnpm, Yarn 1 or Bun | PDM (`pdm.lock`) | Go modules (`go.sum`) |
 
-Full-stack projects with Django or Gin, Clerk and Supabase Auth on Django and Gin, and Docker, Railway and Render targets for Django and Gin are not available yet in this build. The CLI refuses each with exit code 2, the `--json` error code `not_available` and the reason; `praxiflow options` lists them under `constraints.notAvailableYet`.
+Clerk and Supabase Auth on Django and Gin are not available yet in this build, and Railway for a Django or Gin backend on its own is refused (Railway's project file needs Node parts; choose Render or Docker, or a full-stack project). The CLI refuses each with exit code 2, the `--json` error code `not_available` and the reason; `praxiflow options` lists them under `constraints.notAvailableYet`.
 
 ## Resolution model
 

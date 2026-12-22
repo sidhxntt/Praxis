@@ -54,9 +54,8 @@ The [migration guide](migration-from-1x.md) lists what normalises automatically,
 
 These are refused with exit code 2 and a reason, and listed by `praxiflow options`:
 
-- full-stack projects with Django or Gin (pair a frontend with Express, Convex or Supabase);
 - Clerk and Supabase Auth on Django and Gin;
-- Docker, Railway and Render targets for Django and Gin (they ship Compose and a Dockerfile);
+- Railway for a Django or Gin backend on its own (its project file needs Node parts; choose Render or Docker, or a full-stack project);
 - a Docker image of the frontend beside a serverless backend;
 - Clerk beside Vue, Astro or Angular on a serverless backend;
 - compliance-audit on Convex.
