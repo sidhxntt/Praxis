@@ -1,14 +1,15 @@
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import Ajv from "ajv";
 import { afterEach, describe, expect, it } from "vitest";
 import { validateConfig } from "../../src/config/schema";
+import { ArchitectureInputError } from "../../src/foundation";
 import { runDoctor } from "../../src/lifecycle/doctor";
 import { runLifecycleCommand } from "../../src/lifecycle/cli";
 import { readFingerprints, sha256 } from "../../src/lifecycle/fingerprints";
 import { buildSyncSchema } from "../../src/lifecycle/schemas";
-import { agentFileState, NoArchitectureRecordError, runSync } from "../../src/lifecycle/sync";
+import { agentFileState, insideProject, NoArchitectureRecordError, runSync } from "../../src/lifecycle/sync";
 import { loadProject } from "../../src/lifecycle/project";
 import { cleanupScratch, generate, proConfig, VERSION, withoutFingerprints } from "./helpers";
 
@@ -210,6 +211,36 @@ describe("praxiflow sync", () => {
     expect(checked.ok).toBe(false);
     expect(checked.findings.find((finding) => finding.code === "architecture-record-invalid")?.file).toBe("praxis.architecture.json");
     await expect(sync(project)).rejects.toThrow(/praxis\.architecture\.json is invalid/);
+  });
+
+  it("refuses a record whose root leaves the project and writes nothing outside it", async () => {
+    const project = await generate(express());
+    const parent = path.dirname(project);
+    const before = await readdir(parent);
+    const json = await record(project);
+    await writeFile(path.join(project, "praxis.architecture.json"), `${JSON.stringify({ ...json, root: "../escaped" }, null, 2)}\n`);
+
+    const checked = await doctor(project);
+    expect(checked.ok).toBe(false);
+    const invalid = checked.findings.find((finding) => finding.code === "architecture-record-invalid");
+    expect(invalid?.message).toMatch(/root: must be a relative POSIX path inside the project/);
+    await expect(sync(project)).rejects.toThrow(/root: must be a relative POSIX path inside the project/);
+    await expect(sync(project, { force: true })).rejects.toThrow(/root: must be a relative POSIX path inside the project/);
+
+    expect(existsSync(path.join(project, "../escaped"))).toBe(false);
+    expect(await readdir(parent)).toEqual(before);
+    // No staging folder is left in the project either.
+    expect((await readdir(project)).filter((name) => name.startsWith(".praxis"))).toEqual([]);
+  });
+
+  it("checks every path it reads or writes is inside the project", () => {
+    const root = path.resolve("/work/api");
+    expect(insideProject(root, "src/modules/README.md", "file")).toBe(path.join(root, "src/modules/README.md"));
+    expect(insideProject(root, "", "root")).toBe(root);
+    expect(() => insideProject(root, "../escaped/AGENTS.md", "file")).toThrow(ArchitectureInputError);
+    expect(() => insideProject(root, "src/../../escaped", "file")).toThrow(/points outside the project/);
+    expect(() => insideProject(root, "/etc/passwd", "file")).toThrow(/points outside the project/);
+    expect(insideProject(root, "..notes/README.md", "file")).toBe(path.join(root, "..notes/README.md"));
   });
 
   it("explains that a project without a record has nothing to sync", async () => {

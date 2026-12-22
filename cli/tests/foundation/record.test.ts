@@ -185,6 +185,17 @@ describe("validation and the JSON Schema", () => {
     expect(() => parseArchitectureRecord({ ...json, anchors: { "../outside.ts": ["imports"] } })).toThrow(/Anchor file "..\/outside.ts" must be a relative POSIX path/);
   });
 
+  it("refuses a root or frontend folder outside the project", () => {
+    const json = JSON.parse(serializeArchitectureRecord(recordFor("django")));
+    for (const outside of ["../escaped", "backend/../../escaped", "/tmp/escaped", "..\\escaped"]) {
+      expect(() => parseArchitectureRecord({ ...json, root: outside }), outside).toThrow(/root: must be a relative POSIX path inside the project/);
+      expect(() => parseArchitectureRecord({ ...json, frontend: outside }), outside).toThrow(/frontend: must be a relative POSIX path inside the project/);
+    }
+    expect(parseArchitectureRecord({ ...json, root: "", frontend: null }).root).toBe("");
+    expect(() => buildArchitectureRecord({ ...INPUTS.express, root: "../escaped" })).toThrow(ArchitectureInputError);
+    expect(() => buildArchitectureRecord({ ...INPUTS.express, frontend: "../web" })).toThrow(/frontend folder "..\/web"/);
+  });
+
   it("the JSON Schema is draft-07 and documented", () => {
     const schema = architectureRecordJsonSchema();
     expect(schema.$schema).toBe("http://json-schema.org/draft-07/schema#");

@@ -13,6 +13,7 @@ import {
   renderFolderNotes,
   serializeArchitectureRecord,
 } from "../foundation";
+import { projectPath } from "../foundation/model";
 import { discoverFeatures } from "../generator/foundation";
 import { readProjectFile, swapIntoProject } from "./add";
 import {
@@ -175,7 +176,8 @@ function withFeatures(record: ArchitectureRecord, features: string[]): Architect
 export async function planSync(project: LoadedProject, options: { force?: boolean; dryRun?: boolean } = {}): Promise<SyncPlan> {
   const force = options.force === true;
   const { record, text: recordText } = await readArchitectureRecord(project.root);
-  const backend = path.join(project.root, ...record.root.split("/").filter(Boolean));
+  const backend = insideProject(project.root, record.root, "The record's root");
+  insideProject(project.root, projectPath(record, record.moduleRules.root), "The record's moduleRules.root");
   const discovered = await discoverFeatures(backend, record.moduleRules);
   const next = withFeatures(record, discovered.features);
   const prints = await readFingerprints(project.root, project.record);
@@ -205,6 +207,7 @@ export async function planSync(project: LoadedProject, options: { force?: boolea
   // that is as Praxis wrote it, even without fingerprints.
   const previous = new Map(renderAgentFiles(record, project.config.name).map((file) => [file.path, file.contents]));
   for (const file of renderAgentFiles(next, project.config.name)) {
+    insideProject(project.root, file.path, `${file.path} (from ${ARCHITECTURE_RECORD_FILE})`);
     const ours = await readProjectFile(project.root, file.path);
     const wanted = Buffer.from(file.contents);
     const entry: SyncFile = { path: file.path, kind: file.kind, action: "unchanged", forced: false, reason: "" };
@@ -261,6 +264,20 @@ export async function planSync(project: LoadedProject, options: { force?: boolea
     prints,
     ownedByPerson: recordEditedByPerson(recordText, prints) ? new Set([ARCHITECTURE_RECORD_FILE]) : new Set(),
   };
+}
+
+/**
+ * The absolute path of a project path, refusing one that leaves the project.
+ * The record schema already rejects such paths; this is the second check
+ * before sync reads or writes anything a record names.
+ */
+export function insideProject(root: string, relative: string, what: string): string {
+  const target = path.resolve(root, ...relative.split("/").filter(Boolean));
+  const inside = path.relative(path.resolve(root), target);
+  if (path.isAbsolute(relative) || inside === ".." || inside.startsWith(`..${path.sep}`) || path.isAbsolute(inside)) {
+    throw new ArchitectureInputError(`${what} points outside the project (${relative}); sync writes only inside the project.`);
+  }
+  return target;
 }
 
 type EditState = "unedited" | "edited" | "deleted" | "new";
