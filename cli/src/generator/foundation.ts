@@ -16,6 +16,7 @@ import {
   renderFoundationDocs,
   serializeArchitectureRecord,
 } from "../foundation";
+import { FEATURE_NAME } from "../foundation/record";
 
 /**
  * foundation.core (spec 10.1, 10.5, 10.6): the architecture record and every
@@ -42,6 +43,14 @@ export interface FoundationOptions {
    * so the foundation they compose matches the file the project has.
    */
   decisionDate?: string;
+  /**
+   * Feature modules the project already has, as its record lists them. doctor,
+   * diff and add pass the project's own (recordedFeatures), so the record and
+   * agent files they compose list the resources the generators added and match
+   * the files the project has. Joined with the feature folders the templates
+   * write (auth); without it, only those.
+   */
+  features?: readonly string[];
 }
 
 /** Does this module list compose foundation.core? */
@@ -59,7 +68,7 @@ export async function writeFoundation(staging: string, config: PraxisConfig, opt
   const record = buildArchitectureRecord({
     stack: "express",
     capabilities: backend.capabilities.resolved,
-    features: await featureFolders(path.join(staging, root, "src/modules")),
+    features: [...new Set([...(await featureFolders(path.join(staging, root, "src/modules"))), ...(options.features ?? [])])],
     praxisVersion: options.praxisVersion,
     packageManager: v4.packageManager ?? "npm",
     root,
@@ -111,6 +120,24 @@ export async function recordedDecisionDate(projectRoot: string): Promise<string 
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The `features` in a project's praxis.architecture.json, when it has a record
+ * with a features list. Names that are not feature names are dropped (the
+ * record's own checks report them); undefined when there is no record or it is
+ * not JSON, so the foundation lists only the template's feature folders.
+ */
+export async function recordedFeatures(projectRoot: string): Promise<string[] | undefined> {
+  let record: unknown;
+  try {
+    record = JSON.parse(await readFile(path.join(projectRoot, ARCHITECTURE_RECORD_FILE), "utf8"));
+  } catch {
+    return undefined;
+  }
+  const features = (record as { features?: unknown } | null)?.features;
+  if (!Array.isArray(features)) return undefined;
+  return features.filter((feature): feature is string => typeof feature === "string" && FEATURE_NAME.test(feature));
 }
 
 const AUTH_CHOICES: Readonly<Record<ServerBackend["auth"]["provider"], string>> = {
