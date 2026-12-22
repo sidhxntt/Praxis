@@ -44,6 +44,17 @@ export const groupKey = (run) => `${run.record.arm.id}${run.record.arm.praxisVer
 const numbers = (runs, read) => runs.map(read).filter((value) => typeof value === "number" && Number.isFinite(value));
 
 /**
+ * M2 as the preregistration fixes it (§3): checks passed of checks applicable,
+ * never the raw count. Arms differ in which probes apply — arm A has no
+ * database, so migrations and password hashing do not — so a count would both
+ * break the 0.20 threshold of §4 and punish the arm with more applicable checks.
+ */
+const readinessScore = (run) => (run.metrics?.readiness?.applicable ? run.metrics.readiness.passed / run.metrics.readiness.applicable : null);
+
+/** A run the grader could carry out, whatever its verdict. */
+const isScored = (run) => Boolean(run.grading) && run.grading.verdict !== "not-run";
+
+/**
  * Consistency (M4): how alike the repeats of one task on one arm are. It is
  * only computable here, where the repeats sit together. Tasks are compared
  * with themselves and never with each other — two tasks have different files
@@ -73,7 +84,7 @@ function consistencyFor(runs) {
 export function summariseGroup(runs) {
   // A run the grader itself could not carry out is "not run", not a failure:
   // the preregistration (§5) fixes that, and fixes that the count is published.
-  const graded = runs.filter((run) => run.grading && run.grading.verdict !== "not-run");
+  const graded = runs.filter(isScored);
   const passed = graded.filter((run) => run.grading.verdict === "pass").length;
   return {
     runs: runs.length,
@@ -90,12 +101,7 @@ export function summariseGroup(runs) {
     wallClockSeconds: meanWithInterval(numbers(runs, (run) => (run.metrics?.cost?.durationMs ?? run.record.agent?.durationMs ?? null) / 1000)),
     securityFindings: meanWithInterval(numbers(runs, (run) => run.metrics?.security?.totalFindings)),
     driftFindings: meanWithInterval(numbers(runs, (run) => run.metrics?.drift?.findings?.length)),
-    // M2 is "checks passed of checks applicable" (PREREGISTRATION.md §3), and
-    // the threshold in §4 is 0.20 on that ratio. Arms differ in which probes
-    // apply — arm A has no database, so migrations and password hashing do not
-    // — so a raw count would both break the threshold and punish the arm with
-    // more applicable checks.
-    productionReadiness: meanWithInterval(numbers(runs, (run) => (run.metrics?.readiness?.applicable ? run.metrics.readiness.passed / run.metrics.readiness.applicable : null))),
+    productionReadiness: meanWithInterval(numbers(runs, readinessScore)),
     consistency: consistencyFor(runs),
   };
 }
@@ -120,20 +126,19 @@ export function aggregate(runs) {
   const versions = { "c@2.0": groups["c@2.0"] ?? [], "c@1.4.6": groups["c@1.4.6"] ?? [] };
   // C2 is decided on M1 or M2 (PREREGISTRATION.md §4), so both are compared,
   // M1 as the pass rate each graded run contributes.
-  const scored = (group) => group.filter((run) => run.grading && run.grading.verdict !== "not-run");
   const comparison = versions["c@2.0"].length > 0 && versions["c@1.4.6"].length > 0
     ? {
       correctness: difference(
-        numbers(scored(versions["c@2.0"]), (run) => (run.grading.verdict === "pass" ? 1 : 0)),
-        numbers(scored(versions["c@1.4.6"]), (run) => (run.grading.verdict === "pass" ? 1 : 0)),
+        numbers(versions["c@2.0"].filter(isScored), (run) => (run.grading.verdict === "pass" ? 1 : 0)),
+        numbers(versions["c@1.4.6"].filter(isScored), (run) => (run.grading.verdict === "pass" ? 1 : 0)),
       ),
       productionReadiness: difference(
-        numbers(versions["c@2.0"], (run) => (run.metrics?.readiness?.applicable ? run.metrics.readiness.passed / run.metrics.readiness.applicable : null)),
-        numbers(versions["c@1.4.6"], (run) => (run.metrics?.readiness?.applicable ? run.metrics.readiness.passed / run.metrics.readiness.applicable : null)),
+        numbers(versions["c@2.0"], readinessScore),
+        numbers(versions["c@1.4.6"], readinessScore),
       ),
       hiddenTestsPassed: difference(
-        numbers(scored(versions["c@2.0"]), (run) => run.grading.correctness?.passed),
-        numbers(scored(versions["c@1.4.6"]), (run) => run.grading.correctness?.passed),
+        numbers(versions["c@2.0"].filter(isScored), (run) => run.grading.correctness?.passed),
+        numbers(versions["c@1.4.6"].filter(isScored), (run) => run.grading.correctness?.passed),
       ),
       linesChanged: difference(
         numbers(versions["c@2.0"], (run) => (run.record.diff?.linesAdded ?? 0) + (run.record.diff?.linesRemoved ?? 0)),
