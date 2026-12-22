@@ -1,7 +1,11 @@
 {
   "id": "pro.capability.opentelemetry",
   "overlays": [
-    { "scope": "root", "source": "files/common", "capability": "opentelemetry" },
+    {
+      "scope": "root",
+      "source": "files/common",
+      "capability": "opentelemetry"
+    },
     {
       "scope": "root",
       "source": "files/django",
@@ -12,6 +16,61 @@
       "scope": "root",
       "source": "files/go",
       "proStack": "go-gin",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "backend",
+      "source": "files/express",
+      "stack": "express",
+      "capability": "opentelemetry"
+    }
+  ],
+  "packages": [
+    {
+      "scope": "backend",
+      "dependencies": {
+        "@opentelemetry/api": "1.10.0",
+        "@opentelemetry/auto-instrumentations-node": "0.85.0",
+        "@opentelemetry/core": "3.2.0",
+        "@opentelemetry/exporter-trace-otlp-http": "0.303.0",
+        "@opentelemetry/instrumentation": "0.303.0",
+        "@opentelemetry/instrumentation-express": "0.75.0",
+        "@opentelemetry/sdk-node": "0.303.0",
+        "import-in-the-middle": "3.7.2"
+      },
+      "allowBuilds": {
+        "protobufjs": false
+      },
+      "stack": "express",
+      "capability": "opentelemetry"
+    }
+  ],
+  "env": [
+    {
+      "scope": "root",
+      "keys": [
+        "OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318",
+        "OTEL_SERVICE_NAME={{projectName}}"
+      ],
+      "capability": "opentelemetry",
+      "proStack": "python-django"
+    },
+    {
+      "scope": "root",
+      "keys": [
+        "OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318",
+        "OTEL_SERVICE_NAME={{projectName}}"
+      ],
+      "capability": "opentelemetry",
+      "proStack": "go-gin"
+    },
+    {
+      "scope": "backend",
+      "keys": [
+        "OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318",
+        "OTEL_SERVICE_NAME={{projectName}}"
+      ],
+      "stack": "express",
       "capability": "opentelemetry"
     }
   ],
@@ -103,12 +162,109 @@
       "replace": "\trouter.Use(otelgin.Middleware(\"{{projectName}}\"))\n\t// @praxis:middleware",
       "proStack": "go-gin",
       "capability": "opentelemetry"
-    }
-  ],
-  "env": [
+    },
     {
-      "scope": "root",
-      "keys": ["OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318", "OTEL_SERVICE_NAME={{projectName}}"],
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config\n",
+      "replace": "  OTEL_EXPORTER_OTLP_ENDPOINT: optional(z.string().regex(/^https?:\\/\\/[^\\s/]+(\\/\\S*)?$/, \"must be an http(s) URL such as http://otel-collector:4318\")),\n  OTEL_SERVICE_NAME: optional(z.string().regex(/^[\\w.-]{1,128}$/, \"must be at most 128 letters, digits, dots, dashes or underscores\")),\n  // Read by the OpenTelemetry SDK itself; validated here so production can refuse debug output.\n  OTEL_LOG_LEVEL: optional(z.preprocess((value) => (typeof value === \"string\" ? value.trim().toUpperCase() : value), z.enum([\"NONE\", \"ERROR\", \"WARN\", \"INFO\", \"DEBUG\", \"VERBOSE\", \"ALL\"], { error: \"must be NONE, ERROR, WARN, INFO, DEBUG, VERBOSE or ALL\" }))),\n  // @praxis:config\n",
+      "stack": "express",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config-shape\n",
+      "replace": "  /** OpenTelemetry tracing (src/platform/telemetry.ts, started by src/instrumentation.ts). */\n  telemetry: { endpoint: string; serviceName: string; exportTimeoutMs: number };\n  // @praxis:config-shape\n",
+      "stack": "express",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "    // @praxis:config-values\n",
+      "replace": "    telemetry: {\n      endpoint: (env.OTEL_EXPORTER_OTLP_ENDPOINT ?? \"http://localhost:4318\").replace(/\\/+$/, \"\"),\n      serviceName: env.OTEL_SERVICE_NAME ?? \"{{projectName}}\",\n      // Spans still queued at shutdown are exported within the lifecycle's stop timeout.\n      exportTimeoutMs: Math.max(1_000, env.SHUTDOWN_TASK_TIMEOUT_MS - 1_000),\n    },\n    // @praxis:config-values\n",
+      "stack": "express",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  if (isProduction) assertProductionSafe(source);\n",
+      "replace": "  if (isProduction) assertProductionSafe(source);\n  if (isProduction && !env.OTEL_EXPORTER_OTLP_ENDPOINT) {\n    throw new ConfigError(\"OTEL_EXPORTER_OTLP_ENDPOINT\", \"is required in production: without it every span is sent to localhost and lost\");\n  }\n  if (isProduction && (env.OTEL_LOG_LEVEL === \"DEBUG\" || env.OTEL_LOG_LEVEL === \"VERBOSE\" || env.OTEL_LOG_LEVEL === \"ALL\")) {\n    throw new ConfigError(\"OTEL_LOG_LEVEL\", `\"${env.OTEL_LOG_LEVEL}\" is refused in production because OpenTelemetry's debug output can carry request data; use INFO or WARN`);\n  }\n",
+      "stack": "express",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "backend",
+      "file": "test/support/env.ts",
+      "find": "  // @praxis:config\n",
+      "replace": "  // Required in production (opentelemetry); spans sent here are refused at once.\n  OTEL_EXPORTER_OTLP_ENDPOINT: \"http://127.0.0.1:1\",\n  // @praxis:config\n",
+      "stack": "express",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "// @praxis:imports",
+      "replace": "import { createTelemetry } from \"./platform/telemetry.js\";\n// @praxis:imports",
+      "stack": "express",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "  const database = lifecycle.register(createDatabase(config.database, logger));\n",
+      "replace": "  // Started by src/instrumentation.ts; registered first so it stops last and flushes every span.\n  lifecycle.register(createTelemetry({ isProduction: config.isProduction, logger }));\n  const database = lifecycle.register(createDatabase(config.database, logger));\n",
+      "stack": "express",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "backend",
+      "file": "package.json",
+      "find": "\"dev\": \"tsx watch src/server.ts\",",
+      "replace": "\"dev\": \"tsx watch --import ./src/instrumentation.ts src/server.ts\",",
+      "stack": "express",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "backend",
+      "file": "package.json",
+      "find": "\"start\": \"node dist/server.js\",",
+      "replace": "\"start\": \"node --import ./dist/instrumentation.js dist/server.js\",",
+      "stack": "express",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "backend",
+      "file": "eslint.config.js",
+      "find": "    ignores: [\"src/server.ts\"],",
+      "replace": "    ignores: [\"src/server.ts\", \"src/instrumentation.ts\"],",
+      "stack": "express",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "backend",
+      "file": "Dockerfile",
+      "find": "CMD [\"dist/server.js\"]",
+      "replace": "# src/instrumentation.ts loads first so OpenTelemetry can patch Express, http and pg.\nCMD [\"--import\", \"./dist/instrumentation.js\", \"dist/server.js\"]",
+      "stack": "express",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "| `SHUTDOWN_TASK_TIMEOUT_MS` | `5000` | Longest each adapter may take to stop |\n",
+      "replace": "| `SHUTDOWN_TASK_TIMEOUT_MS` | `5000` | Longest each adapter may take to stop |\n| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://localhost:4318` | The OpenTelemetry collector's OTLP/HTTP endpoint spans are exported to (`/v1/traces` is added). Required in production |\n| `OTEL_SERVICE_NAME` | `{{projectName}}` | `service.name` on every span |\n| `OTEL_LOG_LEVEL` | empty | The SDK's own diagnostics (`NONE` … `ALL`). Production refuses `DEBUG`, `VERBOSE` and `ALL` |\n",
+      "stack": "express",
+      "capability": "opentelemetry"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "## Shutdown\n",
+      "replace": "## Tracing (OpenTelemetry)\n\nEvery incoming request, Prisma/PostgreSQL query and outgoing HTTP call becomes a span, exported over OTLP/HTTP to `OTEL_EXPORTER_OTLP_ENDPOINT`. Instrumentation must patch modules before the app imports them, so `src/instrumentation.ts` starts the SDK and Node loads it first: `npm start` runs `node --import ./dist/instrumentation.js dist/server.js`, `npm run dev` passes `--import ./src/instrumentation.ts` to tsx, and the image's `CMD` does the same. Run the server any other way and it starts without traces and logs a warning; in production it refuses to start. The lifecycle flushes queued spans on shutdown (within `SHUTDOWN_TASK_TIMEOUT_MS`). `docker compose up` starts the collector (`ops/otel-collector.yml`, the same configuration as the other Praxis stacks), published on `127.0.0.1:4317` and `4318`. Each request gets one server span and one span for its route handler, named after the route template; Express middleware, `GET /metrics`, file system, socket and DNS calls are left out (`src/platform/telemetry.ts`).\n\n## Shutdown\n",
+      "stack": "express",
       "capability": "opentelemetry"
     }
   ]

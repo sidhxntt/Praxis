@@ -106,10 +106,11 @@ export function buildArchitectureRecord(input: ArchitectureInput): ArchitectureR
   }
   commands.verify = verifyCommand(input.praxisVersion);
 
+  const capabilityFiles = (descriptor.capabilityFiles ?? []).filter((file) => capabilities.includes(file.capability));
   const layers: ArchitectureLayer[] = descriptor.layers.map((layer) => ({
     id: layer.id,
     description: layer.description,
-    paths: [...layer.paths],
+    paths: [...layer.paths, ...capabilityFiles.filter((file) => file.layer === layer.id).map((file) => file.path)],
     mayImport: [...layer.mayImport],
     generators: layer.generators.filter((id) => generators.includes(id)),
   }));
@@ -128,7 +129,7 @@ export function buildArchitectureRecord(input: ArchitectureInput): ArchitectureR
     moduleRules: clone(descriptor.moduleRules),
     contracts: { ...descriptor.contracts },
     anchors: cloneAnchors(descriptor.anchors),
-    envAccess: [...descriptor.envAccess],
+    envAccess: [...descriptor.envAccess, ...capabilityFiles.filter((file) => file.readsEnvironment).map((file) => file.path)],
     tests: [...descriptor.tests],
     sources: { include: [...descriptor.sources.include], exclude: [...descriptor.sources.exclude] },
     features,
