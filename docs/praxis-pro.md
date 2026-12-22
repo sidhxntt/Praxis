@@ -12,12 +12,12 @@ flowchart TD
     Closure --> Effective[Resolved capabilities in canonical order]
     Effective --> Modules[Capability modules]
     Stack[python-django or go-gin] --> Modules
-    Effective --> Compose[pro.compose always]
+    Effective --> Compose[infra.compose always]
     Effective --> K8s{contains kubernetes?}
-    K8s -->|yes| KM[pro.kubernetes]
+    K8s -->|yes| KM[infra.kubernetes]
     Effective --> TF{contains terraform?}
-    TF -->|yes| Shared[pro.terraform.shared]
-    Shared --> Cloud[pro.terraform.aws / azure / gcp]
+    TF -->|yes| Shared[infra.terraform.shared]
+    Shared --> Cloud[infra.terraform.aws / azure / gcp]
 ```
 
 Capabilities express outcomes, not vendor questionnaires. Stack-specific selectors choose the implementation—for example Celery in Django versus a Go worker—without changing the capability name.
@@ -45,8 +45,8 @@ The exact implication graph and canonical order are in [`cli/src/config/pro.ts`]
 1. `pro.core` — shared repository/operations baseline.
 2. `pro.django` or `pro.gin` — application framework and database lifecycle.
 3. `pro.capability.<name>` for each resolved capability.
-4. `pro.compose` — local production-shaped service topology for the effective set.
-5. `pro.kubernetes` when selected/implied.
+4. `infra.compose` — local production-shaped service topology for the effective set.
+5. `infra.kubernetes` when selected/implied.
 6. shared and cloud-specific Terraform when selected.
 
 Compose is always generated for local operation. Kubernetes and Terraform are opt-in; Terraform implies Kubernetes and requires AWS, Azure, or GCP.

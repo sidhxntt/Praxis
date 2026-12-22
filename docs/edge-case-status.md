@@ -348,5 +348,5 @@ These work as generated and are checked by tests or local runs, but were not con
 
 - **Netlify's package manager release.** Netlify's remote build logs were not readable through its API, so two points stay unconfirmed: that Netlify ran the pinned pnpm and Yarn releases through Corepack, as its documentation says, and whether a set `YARN_FLAGS` replaces Netlify's default Yarn flags (the Yarn build command works either way).
 - **Yarn on Vercel.** Vercel was deployed with npm and pnpm only. If a Vercel build does not use the pinned Yarn release, set `ENABLE_EXPERIMENTAL_COREPACK=1` (see [Standard projects](standard-projects.md#deployment-modules)).
-- **Kubernetes and Terraform.** Validated (`kubeconform -strict`, `terraform validate`, strict tflint, Checkov) for all three clouds, but not applied to a real cluster or cloud account.
+- **Kubernetes and Terraform.** Validated (`kubeconform -strict`, `terraform validate`, strict tflint, Checkov) for all three clouds and, in 2.0, for Express as well as Django and Gin, but not applied to a real cluster or cloud account. The Express `migrate` init container (`prisma migrate deploy` from the `praxis-migrate` image, read-only root filesystem, uid 65532) has not run in a cluster.
 - **The Claude Code plugin.** See [Owner actions](#owner-actions).

@@ -1,6 +1,6 @@
 # Terraform architecture for AWS, Azure, and GCP
 
-Terraform is an optional Praxis Pro capability. Selecting it requires an explicit cloud and implies Kubernetes, autoscaling, high availability, edge protection, database resilience, and cloud secrets. Edge protection, database resilience, and disaster recovery in turn imply Terraform, because their output is cloud infrastructure.
+Terraform is an optional infrastructure choice for every server backend (Express, Django, Gin). Its files are the same for every stack (`infra.terraform.shared` and one `infra.terraform.<cloud>`); in a full-stack Express workspace they sit in `backend/infra/terraform`. Selecting it requires an explicit cloud and implies Kubernetes, autoscaling, high availability, edge protection, database resilience, and cloud secrets. Edge protection, database resilience, and disaster recovery in turn imply Terraform, because their output is cloud infrastructure.
 
 ## Output model
 
@@ -19,7 +19,7 @@ infra/terraform/
   disaster-recovery.tf  # when multi-region disaster recovery is selected
 ```
 
-`pro.terraform.shared` contributes lifecycle guidance common to all clouds. Exactly one of `pro.terraform.aws`, `.azure`, or `.gcp` owns provider-specific resources.
+`infra.terraform.shared` contributes lifecycle guidance common to all clouds. Exactly one of `infra.terraform.aws`, `.azure`, or `.gcp` owns provider-specific resources.
 
 ## Cloud ownership
 
@@ -49,7 +49,7 @@ Conditional cache/storage/search files are selected from the resolved capability
 
 ## Authoritative sources and tests
 
-- Shared: [`cli/templates/pro.terraform.shared/`](../cli/templates/pro.terraform.shared/)
-- Clouds: [`pro.terraform.aws/`](../cli/templates/pro.terraform.aws/), [`pro.terraform.azure/`](../cli/templates/pro.terraform.azure/), [`pro.terraform.gcp/`](../cli/templates/pro.terraform.gcp/)
+- Shared: [`cli/templates/infra.terraform.shared/`](../cli/templates/infra.terraform.shared/)
+- Clouds: [`infra.terraform.aws/`](../cli/templates/infra.terraform.aws/), [`infra.terraform.azure/`](../cli/templates/infra.terraform.azure/), [`infra.terraform.gcp/`](../cli/templates/infra.terraform.gcp/)
 - Matrix: [`cli/tests/generator/proMatrix.test.ts`](../cli/tests/generator/proMatrix.test.ts)
 - Validation: [`cli/scripts/runtime/infra.mjs`](../cli/scripts/runtime/infra.mjs) runs `terraform fmt -check`, `init -backend=false`, `validate`, tflint with each cloud's ruleset (failing on warnings) and Checkov for every cloud, then scans the whole project with its generated `.checkov.yaml` as its CI does (see [Testing](testing.md#generated-infrastructure-and-determinism)). Nothing is applied to a real cloud.

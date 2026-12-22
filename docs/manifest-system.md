@@ -151,7 +151,7 @@ flowchart LR
     Core[pro.core] --> Stack[pro.django]
     Stack --> Redis[pro.capability.redis-cache]
     Redis --> Jobs[pro.capability.background-jobs]
-    Jobs --> Compose[pro.compose]
+    Jobs --> Compose[infra.compose]
     Core -. base files .-> Output[(Generated backend)]
     Stack -. framework files .-> Output
     Redis -. cache code/env .-> Output
@@ -159,7 +159,7 @@ flowchart LR
     Compose -. services and wiring patches .-> Output
 ```
 
-`background-jobs` implies `redis-cache`, so the Redis module appears before the jobs module. Stack-specific overlays provide Celery for Django and a Go worker implementation for Gin. `pro.compose` sees the effective capabilities and patches the appropriate services into the stack's base Compose file.
+`background-jobs` implies `redis-cache`, so the Redis module appears before the jobs module. Stack-specific overlays provide Celery for Django and a Go worker implementation for Gin. `infra.compose` sees the effective capabilities and patches the appropriate services into its one Compose template, filling each stack's worker and scheduler commands from the parameter table (`cli/src/composer/infrastructure.ts`).
 
 ## Adding a module safely
 

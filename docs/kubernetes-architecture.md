@@ -1,10 +1,10 @@
 # Kubernetes architecture
 
-Kubernetes output is selected through the Praxis Pro `kubernetes` capability or implied by Terraform. It expresses workload-level deployment concerns for the chosen stack and resolved capabilities.
+Kubernetes output (`infra.kubernetes`) is chosen for any server backend (Express, Django, Gin) or implied by Terraform, autoscaling, high availability and cloud secrets. It expresses workload-level deployment concerns for the chosen stack and resolved capabilities, from one set of manifests whose stack differences are parameters (`cli/src/composer/infrastructure.ts`, spec 7.4): the container port, the user the image runs as, the migrate init container, the API's `praxis-secrets` values, the probe headers, resources, and the worker, scheduler and seed commands. The probe paths, `/api/v1/health/{live,ready,startup}`, are the same on every stack. The Django and Gin parameters reproduce their 1.x manifests byte for byte. In a full-stack Express workspace the manifests are in `backend/k8s`, beside the code the backend CI scans.
 
 ## Base resources
 
-The base includes namespace, service account, API Service/Deployment, ConfigMap, network policy, PostgreSQL, and Kustomize assembly. Django and Go overlays provide stack-specific commands, probes, configuration, and migrations, which run in a `migrate` init container of the API Deployment. Pods run as numeric non-root users (Django uid 10001, Go 65532), mount no service account token unless they call the API, and set resources and security contexts, init containers and tool Jobs included. The API image is the placeholder `ghcr.io/your-org/<name>:latest`; replace it with a digest at release (`k8s/README.md`).
+The base includes namespace, service account, API Service/Deployment, ConfigMap, network policy, PostgreSQL, and Kustomize assembly. Migrations run in a `migrate` init container of the API Deployment: Django runs `manage.py migrate` from the API image, Go runs golang-migrate over the SQL files in a ConfigMap, and Express runs `prisma migrate deploy` from its `praxis-migrate` image (the Dockerfile's `migrate` target, `ghcr.io/your-org/<name>-migrate`). Pods run as numeric non-root users (Django uid 10001, Go and Express 65532), mount no service account token unless they call the API, and set resources and security contexts, init containers and tool Jobs included. The Express API reads `database-url` and its auth provider's keys (`jwt-signing-key`, the Clerk or the Supabase keys) from `praxis-secrets`. The API image is the placeholder `ghcr.io/your-org/<name>:latest`; replace it with a digest at release (`k8s/README.md`).
 
 ## Capability resources
 
@@ -41,7 +41,8 @@ Terraform may provision a cluster, registry, networking, managed database/cache/
 
 ## Authoritative sources and tests
 
-- Module: [`cli/templates/pro.kubernetes/`](../cli/templates/pro.kubernetes/)
+- Module: [`cli/templates/infra.kubernetes/`](../cli/templates/infra.kubernetes/), parameters in [`cli/src/composer/infrastructure.ts`](../cli/src/composer/infrastructure.ts)
+- Tests: [`cli/tests/generator/infraTemplates.test.ts`](../cli/tests/generator/infraTemplates.test.ts)
 - Capability closure: [`cli/src/config/pro.ts`](../cli/src/config/pro.ts)
 - Matrix: [`cli/tests/generator/proMatrix.test.ts`](../cli/tests/generator/proMatrix.test.ts)
 - Validation: [`cli/scripts/runtime/infra.mjs`](../cli/scripts/runtime/infra.mjs) renders `k8s/base` with Kustomize, checks it and `k8s/tools` with `kubeconform -strict`, and scans them with Checkov, then scans the whole project with its generated `.checkov.yaml` as its CI does (see [Testing](testing.md#generated-infrastructure-and-determinism)). Workloads that Praxis accepts a finding for carry a `checkov.io/skipN` annotation with the reason

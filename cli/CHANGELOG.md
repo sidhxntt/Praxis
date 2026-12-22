@@ -142,6 +142,16 @@ Work in progress on the `feat/praxis-2` branch. Express generates with its 2.0 t
 - Added the MCP tools `sync`, `explain` and `status`. They take the same inputs as the commands and return the same JSON. A test checks that every command that reads or changes a project has a tool.
 - The generated `AGENTS.md` says `sync --force` rewrites an agent file edited by hand, and points at `status` for drift, stale agent files and the next command.
 
+### Language-neutral Compose, Kubernetes and Terraform
+
+- Compose, Kubernetes and Terraform come from one template per artefact for every server stack: `infra.compose`, `infra.kubernetes`, `infra.terraform.shared` and `infra.terraform.aws|azure|gcp`. They replace `pro.compose`, `pro.kubernetes`, `pro.terraform.*` and the Compose files in `server.express`. The differences between stacks are a parameter table (`cli/src/composer/infrastructure.ts`): the image, port, migrate command, health check, environment, `praxis-secrets` values, resources, and the worker, scheduler and seed commands. A stack without a parameter a template needs stops generation and names the parameter.
+- Django and Gin projects are byte-identical to before, except that `AGENTS.md` and `ARCHITECTURE.md` name the modules `infra.*` instead of `pro.*`. `praxiflow add pro.kubernetes` and `add pro.terraform.<cloud>` still work.
+- Express projects can now choose Kubernetes and Terraform (`--infrastructure kubernetes|terraform`, `--cloud aws|azure|gcp`), and the capabilities built only into those files: autoscaling, high-availability, cloud-secrets, edge-protection, database-resilience and disaster-recovery. The manifests run the API on port 4000 with the `/api/v1/health/{live,ready,startup}` probes. A `migrate` init container runs `prisma migrate deploy` from the image's `migrate` target, published as `<registry>/<name>-migrate`. The API reads `database-url` and its auth provider's keys from `praxis-secrets`. In a full-stack workspace, `k8s/` and `infra/terraform/` are written under `backend/`.
+- Changes to the Express Compose file: it is the shared template. The API waits for `migrate`, which waits for PostgreSQL, and has its own Compose health check on the image's `healthcheck` command. Redis comes from the same patch Django and Gin use. The file still has no `name:`, so Express project names keep the npm rules.
+- Express `.checkov.yaml` is now written from the same list Django and Gin use (`checkov-accepted.json`), with the Kubernetes and cloud findings when those are selected. It now also skips `docker-compose.yml` in a backend-only project. Before, Checkov's secret scan reported the file's local `app:app` database URL and failed the generated CI.
+- Patch `find` text may use tokens, so a capability patch can find a line whose text is a stack parameter.
+- `cli/scripts/runtime/infra.mjs --stack express,gin,django` validates the Kubernetes and Terraform output for each stack, Express included.
+
 ## 1.4.6
 
 Fixes found by testing 1.4.5 against real services.
