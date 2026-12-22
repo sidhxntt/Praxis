@@ -19,6 +19,15 @@ import { ARCHITECTURE_FILE } from "../project";
 import { tool, toolOr } from "../tools";
 import type { StepOutcome, VerifyContext, VerifyStep } from "../types";
 import { commandStep, DEPENDENCIES_STEP, note, notAvailable, projectFinding } from "./common";
+import {
+  exceptSupabase,
+  supabaseDatabaseLintStep,
+  supabaseDatabaseTestsStep,
+  supabaseStartStep,
+  supabaseTestsStopStep,
+  supabaseTypesStep,
+  supabaseUnitTestsStep,
+} from "./supabase";
 
 const TEST_TIMEOUT_MS = 20 * 60 * 1000;
 
@@ -208,18 +217,15 @@ export const databaseDownStep: VerifyStep = {
   },
 };
 
-/** Supabase's own tests: pgTAP (supabase test db) and Deno tests for Edge Functions; filled in by phase 4. */
-export const platformTestsStep: VerifyStep = {
-  id: "tests.platform",
-  phase: "tests",
-  title: "platform tests",
-  applies: (context) => context.project.backend?.architecture === "serverless" && context.project.backend.platform === "supabase",
-  requires: () => [
-    tool("supabase", "to run the database tests (supabase test db)"),
-    tool("deno", "to test the Edge Functions"),
-  ],
-  run: async (context) =>
-    notAvailable(context, "Database tests (pgTAP) and Edge Function tests", "supabase test db && deno test supabase/functions"),
-};
-
-export const TEST_STEPS: readonly VerifyStep[] = [unitTestsStep, databaseStep, integrationTestsStep, databaseDownStep, platformTestsStep];
+export const TEST_STEPS: readonly VerifyStep[] = [
+  exceptSupabase(unitTestsStep),
+  supabaseUnitTestsStep,
+  databaseStep,
+  exceptSupabase(integrationTestsStep),
+  databaseDownStep,
+  supabaseStartStep,
+  supabaseDatabaseTestsStep,
+  supabaseDatabaseLintStep,
+  supabaseTypesStep,
+  supabaseTestsStopStep,
+];

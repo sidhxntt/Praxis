@@ -25,6 +25,13 @@ import { probeFindings, runCapabilityProbes } from "../probes";
 import { tool } from "../tools";
 import type { CommandSpec, Finding, StepOutcome, VerifyContext, VerifyStep } from "../types";
 import { note, notAvailable, projectFinding } from "./common";
+import {
+  supabaseFunctionsStep,
+  supabaseIdempotencyStep,
+  supabaseProbesStep,
+  supabaseRateLimitStep,
+  supabaseRuntimeStopStep,
+} from "./supabase";
 
 export { composeFile, composeProjectName, publishedPort } from "../compose";
 
@@ -309,23 +316,27 @@ export const downStep: VerifyStep = {
   },
 };
 
-/** The serverless platforms' local stacks (supabase start, the Convex local backend); filled in by phase 4. */
+/** The Convex local backend; filled in by the Convex work (phase 4). Supabase's runtime steps are in steps/supabase.ts. */
 export const platformRuntimeStep: VerifyStep = {
   id: "runtime.platform",
   phase: "runtime",
   title: "local platform stack",
-  applies: (context) => context.project.backend?.architecture === "serverless",
-  requires(context) {
-    const backend = context.project.backend;
-    if (backend?.architecture !== "serverless") return [];
-    return backend.platform === "convex"
-      ? [tool("npx convex", "to run the Convex local backend", "--fast")]
-      : [
-        tool("supabase", "to start the local Supabase stack", "--fast"),
-        tool("docker", "to run the local Supabase stack (supabase start)", "--fast"),
-      ];
-  },
+  applies: (context) => context.project.backend?.architecture === "serverless" && context.project.backend.platform === "convex",
+  requires: () => [tool("npx convex", "to run the Convex local backend", "--fast")],
   run: async (context) => notAvailable(context, "Runtime checks against the local platform stack"),
 };
 
-export const RUNTIME_STEPS: readonly VerifyStep[] = [upStep, migrateStep, seedStep, healthStep, probesStep, downStep, platformRuntimeStep];
+export const RUNTIME_STEPS: readonly VerifyStep[] = [
+  upStep,
+  migrateStep,
+  seedStep,
+  healthStep,
+  probesStep,
+  downStep,
+  platformRuntimeStep,
+  supabaseFunctionsStep,
+  supabaseRateLimitStep,
+  supabaseIdempotencyStep,
+  supabaseProbesStep,
+  supabaseRuntimeStopStep,
+];

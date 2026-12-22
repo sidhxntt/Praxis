@@ -53,19 +53,24 @@ function executors(context: VerifyContext, environment: ProbeEnvironment): Probe
       if (!result.ok) throw new Error(`docker compose ${probe.action} ${probe.service} failed: ${result.output.slice(-500)}`);
       return {};
     },
-    async file(probe) {
-      let text: string;
-      try {
-        text = await readFile(path.join(context.project.root, probe.file!), "utf8");
-      } catch {
-        if (probe.exists === false) return {};
-        throw new Error(`${probe.file} does not exist`);
-      }
-      if (probe.byCloud) throw new ProbeUnsupportedError("checks per cloud run in the runtime harness");
-      for (const needle of probe.contains ?? []) if (!text.includes(needle)) throw new Error(`${probe.file} does not contain ${JSON.stringify(needle)}`);
-      for (const expression of probe.matches ?? []) if (!new RegExp(expression).test(text)) throw new Error(`${probe.file} does not match /${expression}/`);
-      return { text };
-    },
+    file: fileExecutor(context),
+  };
+}
+
+/** The `file` probe: a file of the project contains or matches what the spec says. */
+export function fileExecutor(context: VerifyContext): NonNullable<ProbeExecutors["file"]> {
+  return async (probe) => {
+    let text: string;
+    try {
+      text = await readFile(path.join(context.project.root, probe.file!), "utf8");
+    } catch {
+      if (probe.exists === false) return {};
+      throw new Error(`${probe.file} does not exist`);
+    }
+    if (probe.byCloud) throw new ProbeUnsupportedError("checks per cloud run in the runtime harness");
+    for (const needle of probe.contains ?? []) if (!text.includes(needle)) throw new Error(`${probe.file} does not contain ${JSON.stringify(needle)}`);
+    for (const expression of probe.matches ?? []) if (!new RegExp(expression).test(text)) throw new Error(`${probe.file} does not match /${expression}/`);
+    return { text };
   };
 }
 
@@ -86,6 +91,21 @@ export async function runCapabilityProbes(
   environment: ProbeEnvironment,
   specs: readonly CapabilitySpec[] = capabilitySpecs(),
 ): Promise<ProbeRun> {
+  return runCapabilitySpecs(context, capabilities, executors(context, environment), {}, specs);
+}
+
+/**
+ * Runs the specs of a project's capabilities with the given executors and
+ * services ({service.<name>.<field>} references): the Compose stack's above,
+ * the local Supabase stack's in steps/supabase.ts.
+ */
+export async function runCapabilitySpecs(
+  context: VerifyContext,
+  capabilities: readonly string[],
+  probeExecutors: ProbeExecutors,
+  services: Record<string, unknown>,
+  specs: readonly CapabilitySpec[] = capabilitySpecs(),
+): Promise<ProbeRun> {
   const stack = stackId(context.project);
   const selected = specsFor(capabilities, specs);
   const missing = capabilities.filter((capability) => !selected.some((spec) => spec.capability === capability));
@@ -96,8 +116,8 @@ export async function runCapabilityProbes(
   for (const spec of selected) {
     results.push(await runSpec(spec, {
       stack,
-      executors: executors(context, environment),
-      scope: { nonce, project: { name, root: context.project.root }, services: {} },
+      executors: probeExecutors,
+      scope: { nonce, project: { name, root: context.project.root }, services },
       sleep: context.sleep,
     }));
   }

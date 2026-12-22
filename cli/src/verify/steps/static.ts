@@ -7,6 +7,7 @@ import { ARCHITECTURE_FILE, describeStack, stackId } from "../project";
 import { tool } from "../tools";
 import type { Finding, StepOutcome, VerifyContext, VerifyStep } from "../types";
 import { commandStep, DEPENDENCIES_STEP, note, notAvailable, projectFinding } from "./common";
+import { exceptSupabase, supabaseFormatStep, supabaseLintStep, supabaseTypecheckStep } from "./supabase";
 
 const LOCKFILES: Readonly<Record<string, readonly string[]>> = {
   npm: ["package-lock.json"],
@@ -333,34 +334,31 @@ export const doctorStep: VerifyStep = {
   },
 };
 
-/** The serverless platforms' own static checks; filled in by the platform work (phase 4). */
+/**
+ * The serverless platforms' own static checks; filled in by the platform work
+ * (phase 4). Supabase's are its own format, lint and type check steps
+ * (steps/supabase.ts), with supabase db lint in the tests phase.
+ */
 export const platformStaticStep: VerifyStep = {
   id: "static.platform",
   phase: "static",
   title: "platform checks",
-  applies: (context) => context.project.backend?.architecture === "serverless",
-  requires(context) {
-    const backend = context.project.backend;
-    if (backend?.architecture !== "serverless") return [];
-    return backend.platform === "convex"
-      ? [tool("npx convex", "to check the Convex functions")]
-      : [tool("supabase", "to lint the database (supabase db lint)")];
-  },
-  async run(context) {
-    const backend = context.project.backend;
-    return backend?.architecture === "serverless" && backend.platform === "convex"
-      ? notAvailable(context, "Convex function checks (argument validators, ctx.db only in model.ts)")
-      : notAvailable(context, "Database lint (supabase db lint) and the service-role key check", "supabase db lint");
-  },
+  applies: (context) => context.project.backend?.architecture === "serverless" && context.project.backend.platform === "convex",
+  requires: () => [tool("npx convex", "to check the Convex functions")],
+  run: async (context) => notAvailable(context, "Convex function checks (argument validators, ctx.db only in model.ts)"),
 };
 
 export const STATIC_STEPS: readonly VerifyStep[] = [
   dependenciesStep,
   recordStep,
-  formatStep,
-  lintStep,
-  typecheckStep,
-  architectureStep,
+  exceptSupabase(formatStep),
+  supabaseFormatStep,
+  exceptSupabase(lintStep),
+  supabaseLintStep,
+  exceptSupabase(typecheckStep),
+  supabaseTypecheckStep,
+  // doctor --architecture is Supabase's architecture check (RLS, verify_jwt, the service-role key).
+  exceptSupabase(architectureStep),
   openApiStep,
   contractStep,
   doctorStep,

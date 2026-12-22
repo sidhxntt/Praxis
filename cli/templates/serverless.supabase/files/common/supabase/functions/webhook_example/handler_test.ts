@@ -1,11 +1,12 @@
 import { assert, assertEquals } from "@std/assert";
+import { verifyWebhookSecret } from "../_shared/auth.ts";
 import type { ClaimOutcome, IdempotencyStore } from "../_shared/idempotency.ts";
 import { createLogger } from "../_shared/observability.ts";
 import { type DatabaseEvent, handleWebhook, type WebhookDeps } from "./handler.ts";
 import { createServer } from "./index.ts";
 
 const SECRET = "test-webhook-secret-0123456789abcdef";
-const URL_ = "http://localhost/functions/v1/webhook-example";
+const URL_ = "http://localhost/functions/v1/webhook_example";
 const EVENT = { type: "INSERT", table: "orders", schema: "public", record: { id: 1 }, old_record: null };
 
 /** The database store's semantics, in memory. */
@@ -40,14 +41,14 @@ function setup(overrides: Partial<WebhookDeps> = {}) {
   const processed: DatabaseEvent[] = [];
   const store = memoryStore();
   const deps: WebhookDeps = {
-    webhookSecret: SECRET,
+    verifyCaller: (request) => verifyWebhookSecret(request, SECRET),
     maxBodyBytes: 1024,
     idempotency: { store, ttlSeconds: 3600 },
     process: (event) => {
       processed.push(event);
       return Promise.resolve();
     },
-    logger: createLogger({ fn: "webhook-example", requestId: "req-test-0002", sink: (line) => lines.push(line) }),
+    logger: createLogger({ fn: "webhook_example", requestId: "req-test-0002", sink: (line) => lines.push(line) }),
     ...overrides,
   };
   return { deps, lines, processed, store };

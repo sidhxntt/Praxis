@@ -4,6 +4,7 @@ import { findExecutable as findOnPath } from "../generator/environment";
 import {
   httpGet as defaultHttpGet,
   httpRequest as defaultHttpRequest,
+  runBackground as defaultRunBackground,
   runCommand as defaultRunCommand,
   toolReady as defaultToolReady,
 } from "./exec";
@@ -11,6 +12,7 @@ import { defaultSteps } from "./steps";
 import { toolAvailable, uniqueTools, VerifyToolsMissingError } from "./tools";
 import type { VerifyProject } from "./project";
 import type {
+  BackgroundRunner,
   CommandRunner,
   Finding,
   HttpGet,
@@ -53,6 +55,7 @@ export interface VerifyOptions {
   praxisVersion: string;
   steps?: readonly VerifyStep[];
   run?: CommandRunner;
+  background?: BackgroundRunner;
   httpGet?: HttpGet;
   request?: HttpRequest;
   /** The environment the steps read (default process.env). */
@@ -117,6 +120,8 @@ export async function runVerify(options: VerifyOptions): Promise<VerifyRun> {
     results,
     state: new Map(),
     sleep: options.sleep ?? ((milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds))),
+    background: options.background ?? defaultRunBackground,
+    fast,
     onInterrupt(cleanup) {
       cleanups.add(cleanup);
       return () => cleanups.delete(cleanup);

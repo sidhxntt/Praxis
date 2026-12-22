@@ -19,8 +19,16 @@ import path from "node:path";
  * with an executor per probe kind. Nothing here starts a service.
  */
 
-export const SPEC_STACKS = ["express", "django", "gin"] as const;
+export const SPEC_STACKS = ["express", "django", "gin", "supabase"] as const;
 export type SpecStack = (typeof SPEC_STACKS)[number];
+
+/**
+ * The server stacks: a probe without `stacks` runs on each of them. A
+ * serverless platform reaches a capability through its own services (the
+ * Data API, Storage, Realtime, pg_cron), so it runs only the probes that
+ * name it in `stacks`.
+ */
+export const SERVER_SPEC_STACKS: readonly SpecStack[] = ["express", "django", "gin"];
 
 export const SPEC_CONTEXTS = ["host", "compose", "static"] as const;
 /** host: the API and its processes run on the host against harness services; compose: the project's own Compose stack; static: the generated files only. */
@@ -71,7 +79,7 @@ export interface Probe {
   /** What the probe proves, as one short sentence. */
   title: string;
   kind: ProbeKind;
-  /** Only these stacks run it; every stack when left out. */
+  /** Only these stacks run it; every server stack (SERVER_SPEC_STACKS) when left out. */
   stacks?: SpecStack[];
   /** Stacks where the behaviour is not built yet: the probe is reported as pending there, with the reason. */
   pending?: Partial<Record<SpecStack, string>>;
@@ -328,7 +336,7 @@ export function probesForStack(spec: CapabilitySpec, stack: SpecStack, cloud?: s
   const run: Probe[] = [];
   const pending: Array<{ probe: Probe; reason: string }> = [];
   for (const probe of spec.probes) {
-    if (probe.stacks && !probe.stacks.includes(stack)) continue;
+    if (probe.stacks ? !probe.stacks.includes(stack) : !SERVER_SPEC_STACKS.includes(stack)) continue;
     if (probe.clouds && (!cloud || !probe.clouds.includes(cloud))) continue;
     const reason = probe.pending?.[stack];
     if (reason) pending.push({ probe, reason });

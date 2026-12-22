@@ -186,23 +186,16 @@ describe("the default steps", () => {
     expect(await missing(fakeProject({ installed: true }))).toEqual(["npm"]);
   });
 
-  it("require the platform tools for Convex and Supabase, whose checks are notes until phase 4", async () => {
+  it("require the platform tools for Convex (notes until its slice) and Supabase", async () => {
     const missing = (root: string, fast = false) => verify(root, { tools: (name) => (["pnpm", "npx"].includes(name) ? `/bin/${name}` : undefined), fast }).then(
       () => [],
       (error: { missing?: Array<{ name: string }> }) => error.missing?.map((tool) => tool.name),
     );
     expect(await missing(fakeProject({ config: convexConfig, installed: true }))).toEqual(["npx convex"]);
-    expect(await missing(fakeProject({ config: supabaseConfig, installed: true }))).toEqual(["supabase", "deno", "docker"]);
-    expect(await missing(fakeProject({ config: supabaseConfig, installed: true }), true)).toEqual(["supabase", "deno"]);
+    // Supabase's tests phase starts the local stack, so Docker is needed with --fast too.
+    expect(await missing(fakeProject({ config: supabaseConfig, installed: true }))).toEqual(["deno", "supabase", "docker"]);
+    expect(await missing(fakeProject({ config: supabaseConfig, installed: true }), true)).toEqual(["deno", "supabase", "docker"]);
 
-    const run = await verify(fakeProject({ config: supabaseConfig, installed: true, packageJson: { scripts: {} } }));
-    const platform = run.report.steps.filter((step) => step.id.endsWith(".platform"));
-    expect(platform.map((step) => [step.id, step.ok, step.findings[0].rule])).toEqual([
-      ["static.platform", true, "verify/not-available"],
-      ["tests.platform", true, "verify/not-available"],
-      ["runtime.platform", true, "verify/not-available"],
-    ]);
-    expect(platform[0].findings[0].message).toBe("Database lint (supabase db lint) and the service-role key check is not available for Supabase projects yet.");
   });
 });
 

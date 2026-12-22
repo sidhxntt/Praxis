@@ -1,9 +1,8 @@
-// webhook-example: receives a database webhook (or any provider that can send
+// webhook_example: receives a database webhook (or any provider that can send
 // a header) and hands the event to `process`. The caller is authenticated
 // with a shared secret before the body is read; an optional Idempotency-Key
 // makes provider retries safe.
 
-import { verifyWebhookSecret } from "../_shared/auth.ts";
 import { assertMethod, errorResponse, HttpError, json, readJsonBody } from "../_shared/http.ts";
 import {
   idempotencyKeyFrom,
@@ -13,7 +12,7 @@ import {
 } from "../_shared/idempotency.ts";
 import type { Logger } from "../_shared/observability.ts";
 
-export const IDEMPOTENCY_SCOPE = "webhook-example";
+export const IDEMPOTENCY_SCOPE = "webhook_example";
 
 /** The shape Supabase database webhooks send. */
 export interface DatabaseEvent {
@@ -25,7 +24,11 @@ export interface DatabaseEvent {
 }
 
 export interface WebhookDeps {
-  webhookSecret: string;
+  /**
+   * Authenticates the caller; index.ts wires the verifier from _shared/auth.ts
+   * (verifyWebhookSecret), so the auth mode is visible where doctor --architecture looks.
+   */
+  verifyCaller: (request: Request) => Promise<void>;
   maxBodyBytes: number;
   idempotency: { store: IdempotencyStore; ttlSeconds: number };
   /** The work this webhook does. Change state through one narrow RPC, never a second write path. */
@@ -69,7 +72,7 @@ export async function handleWebhook(request: Request, deps: WebhookDeps): Promis
   const headers = new Headers({ "x-request-id": logger.requestId });
   try {
     assertMethod(request, ["POST"]);
-    await verifyWebhookSecret(request, deps.webhookSecret);
+    await deps.verifyCaller(request);
     const key = idempotencyKeyFrom(request);
     const event = parseDatabaseEvent(await readJsonBody(request, deps.maxBodyBytes));
 
@@ -88,7 +91,7 @@ export async function handleWebhook(request: Request, deps: WebhookDeps): Promis
       store: deps.idempotency.store,
       scope: IDEMPOTENCY_SCOPE,
       key,
-      fingerprint: await requestFingerprint({ method: "POST", path: "/webhook-example", body: event }),
+      fingerprint: await requestFingerprint({ method: "POST", path: "/webhook_example", body: event }),
       ttlSeconds: deps.idempotency.ttlSeconds,
     }, work);
     if (result.replayed) headers.set("idempotent-replayed", "true");

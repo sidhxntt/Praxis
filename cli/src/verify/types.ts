@@ -70,6 +70,18 @@ export interface CommandResult {
 
 export type CommandRunner = (spec: CommandSpec, options?: { timeoutMs?: number }) => Promise<CommandResult>;
 
+/** A long-running command a step starts and a later step stops (supabase functions serve). */
+export interface BackgroundProcess {
+  /** Stops it (SIGTERM); safe to call more than once. */
+  stop(): void;
+  /** Whether it has exited on its own. */
+  exited(): boolean;
+  /** Its output so far (stdout and stderr). */
+  output(): string;
+}
+
+export type BackgroundRunner = (spec: CommandSpec) => BackgroundProcess;
+
 /** An HTTP GET for the runtime health checks. */
 export type HttpGet = (url: string, timeoutMs: number) => Promise<{ status: number; body: string }>;
 
@@ -124,6 +136,10 @@ export interface VerifyContext {
   state: Map<string, unknown>;
   /** Waits between retries; tests pass one that returns at once. */
   sleep: (milliseconds: number) => Promise<void>;
+  /** Starts a long-running command; tests pass a fake. */
+  background: BackgroundRunner;
+  /** --fast: the runtime phase is left out. */
+  fast?: boolean;
   /**
    * Registers a synchronous cleanup to run if verify is interrupted (Ctrl-C),
    * such as stopping the Compose stack it started. Returns a function that
