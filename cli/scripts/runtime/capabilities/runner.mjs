@@ -361,6 +361,12 @@ export function composeExecutors(engine, { compose, published, apiService = "api
       await run("docker", [...compose, probe.action, probe.service], { quiet: true, timeout: 300_000 });
       return {};
     },
+    // The project's own PostgreSQL service, with the local credentials its Compose file sets.
+    async sql(probe) {
+      const result = await capture("docker", [...compose, "exec", "-T", "postgres", "psql", "-U", "app", "-d", "app", "-tAc", probe.query], { timeout: 60_000 });
+      if (result.code !== 0) throw new Error(`the query failed: ${result.output.trim()}`);
+      return { text: result.output.trim() };
+    },
     file: (probe) => fileOutcome(probe, { root, cloud }),
     async infra(probe) {
       await runInfraCheck(probe.check, { project: root, cloud, workDir });

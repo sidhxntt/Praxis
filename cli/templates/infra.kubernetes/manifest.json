@@ -277,6 +277,14 @@
       "find": "  LOG_LEVEL: {{kubernetesLogLevel}}",
       "replace": "  LOG_LEVEL: {{kubernetesLogLevel}}\n  ELASTICSEARCH_URL: http://elasticsearch:9200",
       "capability": "search"
+    },
+    {
+      "scope": "backend",
+      "file": "k8s/base/deployment.yaml",
+      "find": "            # @praxis:container-env",
+      "replace": "            - name: OAUTH_GITHUB_CLIENT_ID\n              valueFrom: { secretKeyRef: { name: praxis-secrets, key: oauth-github-client-id, optional: true } }\n            - name: OAUTH_GITHUB_CLIENT_SECRET\n              valueFrom: { secretKeyRef: { name: praxis-secrets, key: oauth-github-client-secret, optional: true } }\n            - name: OAUTH_GITHUB_CALLBACK_URL\n              valueFrom: { secretKeyRef: { name: praxis-secrets, key: oauth-github-callback-url, optional: true } }\n            - name: OAUTH_GOOGLE_CLIENT_ID\n              valueFrom: { secretKeyRef: { name: praxis-secrets, key: oauth-google-client-id, optional: true } }\n            - name: OAUTH_GOOGLE_CLIENT_SECRET\n              valueFrom: { secretKeyRef: { name: praxis-secrets, key: oauth-google-client-secret, optional: true } }\n            - name: OAUTH_GOOGLE_CALLBACK_URL\n              valueFrom: { secretKeyRef: { name: praxis-secrets, key: oauth-google-callback-url, optional: true } }\n            # @praxis:container-env",
+      "capability": "social-auth",
+      "stack": "express"
     }
   ]
 }

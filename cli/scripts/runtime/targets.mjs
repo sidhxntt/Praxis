@@ -110,6 +110,18 @@ function operations(stack, tier) {
 // Every Express backend has PostgreSQL in 2.0 (F2).
 const plain = { database: "postgres", auth: "none", cache: "none" };
 
+/**
+ * An Express backend with social sign-in and/or fine-grained permissions. The
+ * 1.x backend shape has no field for them: they ride in the engine view's
+ * `server` (config/view.ts), which generation reads back as version 4.
+ */
+const expressAuth = (auth, { social = false, fineGrained = false }) => ({
+  database: "postgres",
+  auth,
+  cache: "none",
+  server: { requested: [], infrastructure: { kubernetes: false, terraform: null }, auth: { social, fineGrained } },
+});
+
 export const RUNTIME_TARGETS = [
   // Every Flow frontend starter, in both languages where offered.
   frontend("next", "typescript"),
@@ -132,6 +144,14 @@ export const RUNTIME_TARGETS = [
     { database: "postgres", auth: "self-hosted", cache: "redis" }),
   backend("flow-express-clerk-redis", "flow-express-postgres", "typescript",
     { database: "postgres", auth: "clerk", cache: "redis" }),
+  // The authentication capabilities beyond JWT, together and each on its own
+  // (social sign-in also without JWT accounts).
+  backend("flow-express-auth-capabilities", "flow-express-auth", "typescript",
+    expressAuth("self-hosted", { social: true, fineGrained: true })),
+  backend("flow-express-social", "flow-express-auth-each", "typescript",
+    expressAuth("none", { social: true }), { tier: "extended" }),
+  backend("flow-express-fine-grained", "flow-express-auth-each", "typescript",
+    expressAuth("self-hosted", { fineGrained: true }), { tier: "extended" }),
 
   // Full-stack workspaces: the frontend and the API started side by side.
   fullstack("next", "typescript", { database: "postgres", auth: "self-hosted", cache: "redis" },
@@ -192,6 +212,13 @@ export const COMPOSE_TARGETS = [
     mode: "compose",
   },
   {
+    // The auth capability specs against the production-mode stack (NODE_ENV=production).
+    ...backend("compose-flow-express-auth", "compose-flow-express-auth", "typescript",
+      expressAuth("self-hosted", { social: true, fineGrained: true }), { tier: "extended", deployment: ["docker"] }),
+    mode: "compose",
+    hostSpecsInCompose: ["jwt-auth", "social-auth", "fine-grained-auth"],
+  },
+  {
     ...frontend("vue", "typescript"),
     id: "compose-flow-vue",
     group: "compose-flow-frontend",
@@ -242,6 +269,8 @@ export function flowModules(config) {
     modules.push("server.express", "infra.compose", "foundation.core");
     if (config.backend.auth && config.backend.auth !== "none") modules.push(`auth.${config.backend.auth}`);
     if (config.backend.cache && config.backend.cache !== "none") modules.push("cache.redis");
+    if (config.backend.server?.auth?.social) modules.push("pro.capability.social-auth");
+    if (config.backend.server?.auth?.fineGrained) modules.push("pro.capability.fine-grained-auth");
   }
   for (const target of config.deployment ?? []) modules.push(`deployment.${target}`);
   return modules;

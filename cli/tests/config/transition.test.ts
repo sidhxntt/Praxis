@@ -206,6 +206,15 @@ describe("the transition from new module IDs to today's templates", () => {
     expect(resolveTemplate("capability.redis-cache", "express", defaultTemplatesRoot())).toEqual({ kind: "folders", folders: ["cache.redis"], via: "transition" });
   });
 
+  it("serves social sign-in and fine-grained permissions on Express from the folders Django and Gin use", () => {
+    const root = defaultTemplatesRoot();
+    expect(PENDING.some((entry) => /^auth\.(social|fine-grained)$/.test(entry.module) && entry.on?.includes("express"))).toBe(false);
+    for (const backend of ["express", "django", "gin"] as const) {
+      expect(resolveTemplate("auth.social", backend, root)).toEqual({ kind: "folders", folders: ["pro.capability.social-auth"], via: "transition" });
+      expect(resolveTemplate("auth.fine-grained", backend, root)).toEqual({ kind: "folders", folders: ["pro.capability.fine-grained-auth"], via: "transition" });
+    }
+  });
+
   it("prefers a folder named exactly after a new module ID over the mapping", async () => {
     expect(resolveModules(express())).toEqual(["server.express", "auth.self-hosted", "infra.compose", "foundation.core"]);
     // server.express, infra.compose and foundation.core are their own folders; auth.jwt keeps auth.self-hosted.

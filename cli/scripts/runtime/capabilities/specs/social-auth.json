@@ -5,9 +5,9 @@
   "services": ["postgres"],
   "env": {
     "OAUTH_GITHUB_CLIENT_ID": "runtime-github",
-    "OAUTH_GITHUB_CLIENT_SECRET": "runtime-github-secret",
+    "OAUTH_GITHUB_CLIENT_SECRET": "runtime-github-client-secret-0123456789abcdef",
     "OAUTH_GOOGLE_CLIENT_ID": "runtime-google",
-    "OAUTH_GOOGLE_CLIENT_SECRET": "runtime-google-secret",
+    "OAUTH_GOOGLE_CLIENT_SECRET": "runtime-google-client-secret-0123456789abcdef",
     "SESSION_SECRET": "runtime-verification-only-session-secret-32-bytes"
   },
   "order": 22,
@@ -22,6 +22,22 @@
       "stacks": ["express", "gin"],
       "path": "/api/v1/auth/social/github?state=attacker-chosen",
       "expect": { "status": [302, 303, 307], "headers": { "location": { "$regex": "{v.providerRedirect}" } } }
+    },
+    {
+      "id": "state-cookie",
+      "title": "the start sets the sealed state in an HttpOnly, SameSite=Lax cookie scoped to the social routes",
+      "kind": "http",
+      "stacks": ["express"],
+      "path": "/api/v1/auth/social/github",
+      "expect": { "status": 302, "headers": { "set-cookie": { "$regex": "^praxis_oauth_state=[^;]+(?=.*; HttpOnly)(?=.*; SameSite=Lax)(?=.*; Path=/api/v1/auth/social/(;|$))(?=.*; Max-Age=600(;|$))" }, "cache-control": "no-store" } }
+    },
+    {
+      "id": "unknown-provider",
+      "title": "a provider the API does not know is a 404 in the error envelope",
+      "kind": "http",
+      "stacks": ["express"],
+      "path": "/api/v1/auth/social/facebook",
+      "expect": { "status": 404, "json": { "error": { "status": 404, "code": "unknown_provider", "requestId": "$string" } } }
     },
     {
       "id": "start-allauth",
@@ -39,6 +55,14 @@
       "stacks": ["express", "gin"],
       "path": "/api/v1/auth/social/github/callback?code=forged-code&state=forged-state",
       "expect": { "status": 401 }
+    },
+    {
+      "id": "callback-envelope",
+      "title": "the refusal is the shared error envelope",
+      "kind": "http",
+      "stacks": ["express"],
+      "path": "/api/v1/auth/social/github/callback?code=forged-code&state=forged-state",
+      "expect": { "status": 401, "json": { "error": { "status": 401, "code": "social_sign_in_failed", "requestId": "$string" } } }
     }
   ]
 }

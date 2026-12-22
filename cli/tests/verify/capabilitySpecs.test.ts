@@ -228,6 +228,31 @@ describe("running a spec", () => {
     ]);
   });
 
+  it("reports a probe that reads a value an unsupported probe would have saved as unsupported too, not failed", async () => {
+    const chained: CapabilitySpec = {
+      ...spec,
+      probes: [
+        { id: "grant", title: "grant in SQL", kind: "sql", query: "SELECT 'a@b.c'", expect: { equals: "a@b.c" }, save: { email: "output" } },
+        { id: "login", title: "log in as them", kind: "http", method: "POST", path: "/login", json: { email: "{s.email}" }, expect: { status: 200 }, save: { token: "token" } },
+        { id: "use", title: "use the token", kind: "http", path: "/admin", headers: { authorization: "Bearer {s.token}" }, expect: { status: 200 } },
+        { id: "other", title: "an independent probe", kind: "http", path: "/other", expect: { status: 200 } },
+        { id: "effect", title: "the grant's effect", kind: "http", path: "/effect", after: ["grant"], expect: { status: 200 } },
+      ],
+    };
+    const paths: string[] = [];
+    const result = await runSpec(chained, {
+      stack: "express",
+      executors: { http: async (probe) => { paths.push(probe.path!); return { status: 200 }; } },
+      scope: { nonce: "n", project: { name: "p", root: "/p" }, services: {} },
+    });
+    expect(paths).toEqual(["/other"]);
+    expect(result.status).toBe("partial");
+    expect(result.probes.map((probe) => `${probe.id}:${probe.status}`)).toEqual(["grant:unsupported", "login:unsupported", "use:unsupported", "other:passed", "effect:unsupported"]);
+    expect(result.probes[2]!.detail).toBe("needs {s.token}, saved by a probe that does not run here");
+    expect(result.probes[4]!.detail).toBe("runs after grant, which does not run here");
+    expect(validateSpec({ ...chained, probes: [{ ...chained.probes[4]!, after: ["later"] }] })).toEqual(["spec: probes[0]: after must list ids of earlier probes"]);
+  });
+
   it("saves a JWT's signing input, so a probe can replace only the signature, and nothing for a value that is not a JWT", () => {
     const outcome = { json: { token: "aGVhZGVy.cGF5bG9hZA.c2lnbmF0dXJl", pair: { access: "h.p.s" }, opaque: "not-a-jwt", short: "a.b", empty: "a..c", number: 7 } };
     expect(savedValue(outcome, "jwtSigningInput:token")).toBe("aGVhZGVy.cGF5bG9hZA");

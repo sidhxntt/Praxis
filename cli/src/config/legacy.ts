@@ -140,6 +140,8 @@ export interface LegacyPraxisConfig extends RunTimeOptions {
 export interface ExpressServerView {
   requested: Capability[];
   infrastructure: { kubernetes: boolean; terraform: CloudProvider | null };
+  /** Social sign-in and fine-grained permissions (backend.auth.social, fineGrained), when either is chosen. */
+  auth?: { social: boolean; fineGrained: boolean };
 }
 
 export interface ProPraxisConfig extends RunTimeOptions {
