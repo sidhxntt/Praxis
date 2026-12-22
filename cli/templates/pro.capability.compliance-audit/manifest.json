@@ -1,31 +1,167 @@
 {
   "id": "pro.capability.compliance-audit",
   "overlays": [
-    { "scope": "root", "source": "files/common", "capability": "compliance-audit" },
-    { "scope": "root", "source": "files/django", "proStack": "python-django", "capability": "compliance-audit" },
-    { "scope": "root", "source": "files/go", "proStack": "go-gin", "capability": "compliance-audit" }
-  ],
-  "patches": [
     {
-      "scope": "root", "file": "config/settings/base.py",
-      "find": "    # @praxis:middleware-after",
-      "replace": "    \"core.audit.AuditMiddleware\",\n    # @praxis:middleware-after",
-      "proStack": "python-django", "capability": "compliance-audit"
+      "scope": "root",
+      "source": "files/common",
+      "capability": "compliance-audit",
+      "proStack": "python-django"
     },
     {
-      "scope": "root", "file": "core/logging.py",
-      "find": "        if record.exc_info:",
-      "replace": "        if audit_event := getattr(record, \"audit_event\", None):\n            payload.update(audit_event)\n        if record.exc_info:",
-      "proStack": "python-django", "capability": "compliance-audit"
+      "scope": "root",
+      "source": "files/common",
+      "capability": "compliance-audit",
+      "proStack": "go-gin"
     },
     {
-      "scope": "root", "file": "internal/httpserver/router.go",
-      "find": "\trouter.Use(gin.Recovery(), requestContext(log))",
-      "replace": "\trouter.Use(gin.Recovery(), requestContext(log), auditTrail(log))",
-      "proStack": "go-gin", "capability": "compliance-audit"
+      "scope": "root",
+      "source": "files/django",
+      "proStack": "python-django",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "root",
+      "source": "files/go",
+      "proStack": "go-gin",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "backend",
+      "source": "files/express",
+      "stack": "express",
+      "capability": "compliance-audit"
     }
   ],
   "env": [
-    { "scope": "root", "keys": ["AUDIT_RETENTION_DAYS=365"], "capability": "compliance-audit" }
+    {
+      "scope": "root",
+      "keys": [
+        "AUDIT_RETENTION_DAYS=365"
+      ],
+      "capability": "compliance-audit",
+      "proStack": "python-django"
+    },
+    {
+      "scope": "root",
+      "keys": [
+        "AUDIT_RETENTION_DAYS=365"
+      ],
+      "capability": "compliance-audit",
+      "proStack": "go-gin"
+    },
+    {
+      "scope": "backend",
+      "keys": [
+        "AUDIT_RETENTION_DAYS=365"
+      ],
+      "stack": "express",
+      "capability": "compliance-audit"
+    }
+  ],
+  "patches": [
+    {
+      "scope": "root",
+      "file": "config/settings/base.py",
+      "find": "    # @praxis:middleware-after",
+      "replace": "    \"core.audit.AuditMiddleware\",\n    # @praxis:middleware-after",
+      "proStack": "python-django",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "root",
+      "file": "core/logging.py",
+      "find": "        if record.exc_info:",
+      "replace": "        if audit_event := getattr(record, \"audit_event\", None):\n            payload.update(audit_event)\n        if record.exc_info:",
+      "proStack": "python-django",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "root",
+      "file": "internal/httpserver/router.go",
+      "find": "\trouter.Use(gin.Recovery(), requestContext(log))",
+      "replace": "\trouter.Use(gin.Recovery(), requestContext(log), auditTrail(log))",
+      "proStack": "go-gin",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config\n",
+      "replace": "  AUDIT_RETENTION_DAYS: withDefault(integer(1, 36_500), 365),\n  // @praxis:config\n",
+      "stack": "express",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config-shape\n",
+      "replace": "  /** The audit trail (src/platform/audit.ts): how long audit_events rows are kept. */\n  audit: { retentionDays: number };\n  // @praxis:config-shape\n",
+      "stack": "express",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "    // @praxis:config-values\n",
+      "replace": "    audit: { retentionDays: env.AUDIT_RETENTION_DAYS },\n    // @praxis:config-values\n",
+      "stack": "express",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  if (isProduction) assertProductionSafe(source);\n",
+      "replace": "  if (isProduction) assertProductionSafe(source);\n  if (isProduction && config.audit.retentionDays < 90) {\n    throw new ConfigError(\"AUDIT_RETENTION_DAYS\", `must be at least 90 in production (it is ${config.audit.retentionDays}); audit regimes such as SOC 2 and PCI DSS expect a year`);\n  }\n",
+      "stack": "express",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "backend",
+      "file": "prisma/schema.prisma",
+      "find": "// @praxis:models",
+      "replace": "// @praxis:models\n/// One row per POST, PUT, PATCH or DELETE (src/http/middleware/audit.ts), whatever its\n/// outcome. A trigger refuses UPDATE; rows older than AUDIT_RETENTION_DAYS are deleted while the API runs.\nmodel AuditEvent {\n  id         String   @id @default(uuid()) @db.Uuid\n  occurredAt DateTime @default(now()) @map(\"occurred_at\") @db.Timestamptz(3)\n  eventType  String   @map(\"event_type\")\n  requestId  String   @map(\"request_id\")\n  actor      String\n  method     String\n  path       String\n  status     Int\n\n  @@index([occurredAt])\n  @@index([actor, occurredAt])\n  @@map(\"audit_events\")\n}",
+      "stack": "express",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "// @praxis:imports",
+      "replace": "import { auditTrail } from \"./http/middleware/audit.js\";\nimport { createAuditPurger, createAuditTrail } from \"./platform/audit.js\";\n// @praxis:imports",
+      "stack": "express",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "  // @praxis:platform\n",
+      "replace": "  const audit = createAuditTrail(database.client, logger, config.audit);\n  lifecycle.register(createAuditPurger(audit, logger));\n  // @praxis:platform\n",
+      "stack": "express",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "  // @praxis:middleware\n",
+      "replace": "  middleware.push(auditTrail(audit));\n  // @praxis:middleware\n",
+      "stack": "express",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "| `SHUTDOWN_TASK_TIMEOUT_MS` | `5000` | Longest each adapter may take to stop |\n",
+      "replace": "| `SHUTDOWN_TASK_TIMEOUT_MS` | `5000` | Longest each adapter may take to stop |\n| `AUDIT_RETENTION_DAYS` | `365` | How long audit events are kept. Production refuses less than 90 |\n",
+      "stack": "express",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "## Shutdown\n",
+      "replace": "## Audit trail\n\nEvery POST, PUT, PATCH and DELETE, whatever its outcome, writes one audit event when its response finishes (`src/http/middleware/audit.ts`): the method, the path without its query string, the status, the request ID and the actor (the signed-in principal's ID, or `anonymous`). It is stored in the `audit_events` table (model `AuditEvent`, `src/platform/audit.ts`) and logged as a JSON line with `\"msg\": \"audit event\"`, in the shape `ops/compliance/audit-event.schema.json` defines for every Praxis stack. Request bodies, headers and credentials are never recorded. A trigger in the table's migration refuses `UPDATE`, and rows older than `AUDIT_RETENTION_DAYS` are deleted at startup and every hour. `ops/compliance/controls.md` maps the trail to SOC 2, ISO 27001 and GDPR controls and lists what your platform must add.\n\n## Shutdown\n",
+      "stack": "express",
+      "capability": "compliance-audit"
+    }
   ]
 }
