@@ -1,0 +1,23 @@
+{
+  "capability": "object-storage",
+  "title": "An object is written to, read back from and deleted on the S3-compatible store",
+  "context": "host",
+  "services": ["s3"],
+  "env": {
+    "S3_ENDPOINT": "http://{service.s3.host}:{service.s3.port}",
+    "S3_ACCESS_KEY": "praxis-runtime",
+    "S3_SECRET_KEY": "praxis-runtime-secret",
+    "S3_BUCKET": "praxis",
+    "S3_REGION": "us-east-1"
+  },
+  "order": 40,
+  "probes": [
+    {
+      "id": "put-get-delete",
+      "title": "put an object, read the same bytes back (on Django also through a presigned URL), delete it",
+      "kind": "program",
+      "program": "object-storage",
+      "expect": { "json": { "bytes": { "$gte": 1 } } }
+    }
+  ]
+}

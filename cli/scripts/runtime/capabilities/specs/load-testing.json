@@ -1,0 +1,19 @@
+{
+  "capability": "load-testing",
+  "title": "A short smoke run of the project's load test passes its thresholds against the running API",
+  "context": "compose",
+  "services": [],
+  "composeServices": [],
+  "env": {},
+  "order": 60,
+  "probes": [
+    {
+      "id": "smoke",
+      "title": "the load-test tool service runs a short smoke and exits 0 (k6 fails on a broken threshold, Locust on a failed request)",
+      "kind": "compose-run",
+      "service": "load-test",
+      "environment": { "DURATION": "15s", "REQUEST_RATE": "5" },
+      "expect": { "exitCode": 0 }
+    }
+  ]
+}

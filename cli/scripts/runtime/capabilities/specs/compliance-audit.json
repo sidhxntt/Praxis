@@ -1,0 +1,32 @@
+{
+  "capability": "compliance-audit",
+  "title": "A mutating request writes one audit event that matches the project's audit event schema",
+  "context": "host",
+  "services": [],
+  "env": {
+    "AUDIT_RETENTION_DAYS": "365"
+  },
+  "order": 85,
+  "values": {
+    "mutationPath": { "default": "/api/v1/audit-probe-{nonce}", "django": "/api/v1/audit-probe-{nonce}/" }
+  },
+  "probes": [
+    {
+      "id": "mutation",
+      "title": "the API receives a POST",
+      "kind": "http",
+      "method": "POST",
+      "path": "{v.mutationPath}",
+      "json": { "probe": "{nonce}" }
+    },
+    {
+      "id": "audit-event",
+      "title": "the API wrote an audit event for it, with the method, path, status, actor and request ID",
+      "kind": "log",
+      "source": "api",
+      "match": { "event_type": "audit.http_mutation", "method": "POST", "path": "{v.mutationPath}", "actor": "anonymous", "status": "$number", "request_id": "$nonEmpty" },
+      "schema": "ops/compliance/audit-event.schema.json",
+      "retry": { "attempts": 10, "delayMs": 1000 }
+    }
+  ]
+}

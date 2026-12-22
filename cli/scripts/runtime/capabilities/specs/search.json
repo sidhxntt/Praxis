@@ -1,0 +1,19 @@
+{
+  "capability": "search",
+  "title": "A document indexed through the project's search client is found by a query",
+  "context": "host",
+  "services": ["elasticsearch"],
+  "env": {
+    "ELASTICSEARCH_URL": "http://{service.elasticsearch.host}:{service.elasticsearch.port}"
+  },
+  "order": 72,
+  "probes": [
+    {
+      "id": "index-and-find",
+      "title": "index a document and find it",
+      "kind": "program",
+      "program": "search",
+      "expect": { "json": { "index": "praxis-runtime-probe", "hits": { "$gte": 1 } } }
+    }
+  ]
+}

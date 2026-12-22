@@ -1,0 +1,30 @@
+{
+  "capability": "autoscaling",
+  "title": "A HorizontalPodAutoscaler scales the API on CPU and memory, and the manifests stay valid",
+  "context": "static",
+  "services": [],
+  "env": {},
+  "order": 30,
+  "probes": [
+    {
+      "id": "hpa",
+      "title": "the HPA targets the API deployment with a floor of three replicas and CPU and memory targets",
+      "kind": "file",
+      "file": "k8s/base/hpa.yaml",
+      "contains": ["kind: HorizontalPodAutoscaler", "name: api", "minReplicas: 3", "name: cpu", "name: memory"]
+    },
+    {
+      "id": "listed",
+      "title": "the Kustomize base includes it",
+      "kind": "file",
+      "file": "k8s/base/kustomization.yaml",
+      "contains": ["- hpa.yaml"]
+    },
+    {
+      "id": "kubeconform",
+      "title": "the rendered manifests pass kubeconform -strict",
+      "kind": "infra",
+      "check": "kubeconform"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "capability": "elk",
+  "title": "A log line the API writes reaches Elasticsearch through Filebeat and Logstash",
+  "context": "compose",
+  "services": [],
+  "composeServices": ["filebeat"],
+  "composeOverrides": {
+    "logstash": { "environment": { "LS_JAVA_OPTS": "-Xms256m -Xmx512m" } }
+  },
+  "env": {},
+  "order": 40,
+  "probes": [
+    {
+      "id": "log-a-request",
+      "title": "the API logs a request for a path no one else uses",
+      "kind": "http",
+      "path": "/api/v1/elk-probe-{nonce}",
+      "expect": { "status": 404 }
+    },
+    {
+      "id": "indexed",
+      "title": "the log line is searchable in Elasticsearch",
+      "kind": "http",
+      "target": "logs-elasticsearch:9200",
+      "method": "POST",
+      "path": "/praxis-*/_search",
+      "json": { "query": { "query_string": { "query": "\"elk-probe-{nonce}\"" } } },
+      "retry": { "attempts": 60, "delayMs": 5000 },
+      "expect": { "status": 200, "json": { "hits": { "total": { "value": { "$gte": 1 } } } } }
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "capability": "realtime",
+  "title": "WebSocket rooms refuse foreign origins and deliver one client's message to another",
+  "context": "host",
+  "services": ["redis"],
+  "env": {
+    "WEBSOCKET_ORIGINS": "localhost:3000"
+  },
+  "order": 50,
+  "values": {
+    "roomPath": { "default": "/ws/v1/rooms/probe-{nonce}", "django": "/ws/v1/rooms/probe-{nonce}/" },
+    "payload": { "default": "hello from {nonce}", "django": "{\"message\":\"hello from {nonce}\"}" }
+  },
+  "probes": [
+    {
+      "id": "foreign-origin",
+      "title": "a WebSocket from a foreign origin is refused",
+      "kind": "websocket",
+      "path": "{v.roomPath}",
+      "origin": "https://foreign.example",
+      "mode": "refused"
+    },
+    {
+      "id": "broadcast",
+      "title": "a client receives another client's message in the same room",
+      "kind": "websocket",
+      "path": "{v.roomPath}",
+      "origin": "http://localhost:3000",
+      "mode": "broadcast",
+      "send": "{v.payload}",
+      "expect": { "contains": ["hello from {nonce}"] }
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "capability": "redis-cache",
+  "title": "Readiness follows Redis: ready with it, 503 without it, ready again once it is back",
+  "context": "host",
+  "services": ["redis"],
+  "env": {
+    "REDIS_URL": "redis://{service.redis.host}:{service.redis.port}/0"
+  },
+  "order": 95,
+  "probes": [
+    {
+      "id": "ready",
+      "title": "the API is ready while Redis runs",
+      "kind": "http",
+      "path": "/api/v1/health/ready",
+      "expect": { "status": 200, "json": { "status": "ready" } }
+    },
+    {
+      "id": "stop-redis",
+      "title": "Redis stops",
+      "kind": "service",
+      "service": "redis",
+      "action": "stop"
+    },
+    {
+      "id": "unready",
+      "title": "readiness answers 503 while Redis is down",
+      "kind": "http",
+      "path": "/api/v1/health/ready",
+      "retry": { "attempts": 20, "delayMs": 1000 },
+      "expect": { "status": 503, "json": { "status": "unavailable" } }
+    },
+    {
+      "id": "live",
+      "title": "liveness does not depend on Redis",
+      "kind": "http",
+      "path": "/api/v1/health/live",
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "start-redis",
+      "title": "Redis starts again",
+      "kind": "service",
+      "service": "redis",
+      "action": "start"
+    },
+    {
+      "id": "ready-again",
+      "title": "the API is ready again once Redis is back",
+      "kind": "http",
+      "path": "/api/v1/health/ready",
+      "retry": { "attempts": 30, "delayMs": 1000 },
+      "expect": { "status": 200, "json": { "status": "ready" } }
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "capability": "terraform",
+  "title": "The Terraform is formatted, validates, passes tflint with the cloud's ruleset and has no unaccepted Checkov finding",
+  "context": "static",
+  "services": [],
+  "env": {},
+  "order": 20,
+  "probes": [
+    {
+      "id": "root-module",
+      "title": "the root module, its variables and an example backend exist",
+      "kind": "file",
+      "file": "infra/terraform/main.tf",
+      "exists": true
+    },
+    {
+      "id": "backend-example",
+      "title": "remote state is configured from an example backend file, not committed credentials",
+      "kind": "file",
+      "file": "infra/terraform/backend.example.hcl",
+      "exists": true
+    },
+    {
+      "id": "validate",
+      "title": "terraform fmt -check, init -backend=false and validate",
+      "kind": "infra",
+      "check": "terraform"
+    },
+    {
+      "id": "tflint",
+      "title": "tflint with the cloud's ruleset (warnings fail)",
+      "kind": "infra",
+      "check": "tflint"
+    },
+    {
+      "id": "checkov",
+      "title": "Checkov finds nothing the accepted list does not cover",
+      "kind": "infra",
+      "check": "checkov-terraform"
+    },
+    {
+      "id": "checkov-project",
+      "title": "Checkov over the whole project with its own .checkov.yaml, as its CI runs it, finds nothing",
+      "kind": "infra",
+      "check": "checkov-project"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "capability": "background-jobs",
+  "title": "The worker runs an enqueued job through the project's handler and rejects an invalid one",
+  "context": "host",
+  "services": ["redis"],
+  "processes": ["worker"],
+  "env": {},
+  "order": 60,
+  "probes": [
+    {
+      "id": "job-runs",
+      "title": "an enqueued example job is processed by the worker (on Gin an invalid one is archived without retries)",
+      "kind": "program",
+      "program": "background-jobs",
+      "expect": { "json": { "$oneOf": [{ "processed": "$string", "archived": "$string" }, { "result": { "resource_id": "runtime-probe", "status": "processed" } }] } }
+    }
+  ]
+}

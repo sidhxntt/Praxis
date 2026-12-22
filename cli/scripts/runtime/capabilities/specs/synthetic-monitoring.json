@@ -1,0 +1,37 @@
+{
+  "capability": "synthetic-monitoring",
+  "title": "The configured synthetic check passes against the running API and Prometheus scrapes it",
+  "context": "compose",
+  "services": [],
+  "composeServices": ["blackbox-exporter", "prometheus"],
+  "env": {},
+  "order": 50,
+  "probes": [
+    {
+      "id": "configured",
+      "title": "Prometheus has a blackbox job that checks the live endpoint",
+      "kind": "file",
+      "file": "ops/prometheus/prometheus.yml",
+      "matches": ["job_name: blackbox-http[\\s\\S]*?targets: \\[\"(http://api:[0-9]+/api/v1/health/live)\"\\]"],
+      "save": { "target": "match.1" }
+    },
+    {
+      "id": "check-passes",
+      "title": "the blackbox exporter's check of that target succeeds",
+      "kind": "http",
+      "target": "blackbox-exporter:9115",
+      "path": "/probe?module=http_2xx&target={s.target}",
+      "retry": { "attempts": 10, "delayMs": 2000 },
+      "expect": { "status": 200, "contains": ["probe_success 1"] }
+    },
+    {
+      "id": "scraped",
+      "title": "Prometheus scrapes the check and reports it up",
+      "kind": "http",
+      "target": "prometheus:9090",
+      "path": "/api/v1/targets?state=active",
+      "retry": { "attempts": 45, "delayMs": 2000 },
+      "expect": { "status": 200, "json": { "data": { "activeTargets": { "$some": { "labels": { "job": "blackbox-http" }, "health": "up" } } } } }
+    }
+  ]
+}

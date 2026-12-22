@@ -1,0 +1,50 @@
+{
+  "capability": "seed-data",
+  "title": "The seed command populates the database and running it again changes nothing",
+  "context": "host",
+  "services": ["postgres"],
+  "env": {
+    "SEED_ADMIN_EMAIL": "admin@example.com",
+    "SEED_ADMIN_PASSWORD": "runtime-verification-password",
+    "SEED_METADATA_VALUE": "runtime-verification"
+  },
+  "order": 10,
+  "values": {
+    "seededRows": {
+      "gin": "select count(*) from service_metadata where key = 'seed' and value = 'runtime-verification'",
+      "django": "select count(*) from auth_user where username = 'admin@example.com' and is_superuser"
+    }
+  },
+  "probes": [
+    {
+      "id": "seed",
+      "title": "the seed command succeeds",
+      "kind": "command",
+      "command": "seed",
+      "expect": { "exitCode": 0 }
+    },
+    {
+      "id": "populated",
+      "title": "the seed rows are in the database",
+      "kind": "sql",
+      "pending": { "express": "the Express seed (prisma/seed.ts) and the rows it writes arrive with the Express seed-data work (spec 7.3)" },
+      "query": "{v.seededRows}",
+      "expect": { "equals": "1" }
+    },
+    {
+      "id": "seed-again",
+      "title": "running the seed command a second time succeeds",
+      "kind": "command",
+      "command": "seed",
+      "expect": { "exitCode": 0 }
+    },
+    {
+      "id": "idempotent",
+      "title": "the second run duplicated nothing",
+      "kind": "sql",
+      "pending": { "express": "the Express seed (prisma/seed.ts) and the rows it writes arrive with the Express seed-data work (spec 7.3)" },
+      "query": "{v.seededRows}",
+      "expect": { "equals": "1" }
+    }
+  ]
+}

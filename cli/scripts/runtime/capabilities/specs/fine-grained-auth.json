@@ -1,0 +1,64 @@
+{
+  "capability": "fine-grained-auth",
+  "title": "A policy-guarded route refuses anonymous and unauthorised subjects and admits an authorised one",
+  "context": "host",
+  "services": ["postgres"],
+  "env": {},
+  "order": 24,
+  "probes": [
+    {
+      "id": "anonymous",
+      "title": "the guarded route refuses a request without a token",
+      "kind": "http",
+      "stacks": ["express", "gin"],
+      "path": "/api/v1/admin",
+      "expect": { "status": 401 }
+    },
+    {
+      "id": "issue-user",
+      "title": "a token for a subject the policy does not allow",
+      "kind": "program",
+      "stacks": ["gin"],
+      "program": "issue-token-pair",
+      "env": { "PRAXIS_PROBE_SUBJECT": "runtime-probe-user" },
+      "expect": { "json": { "access": "$string" } },
+      "save": { "userAccess": "access" }
+    },
+    {
+      "id": "forbidden",
+      "title": "the guarded route refuses an authenticated subject the policy does not allow",
+      "kind": "http",
+      "stacks": ["express", "gin"],
+      "path": "/api/v1/admin",
+      "headers": { "authorization": "Bearer {s.userAccess}" },
+      "expect": { "status": 403 }
+    },
+    {
+      "id": "issue-admin",
+      "title": "a token for the subject the example policy allows",
+      "kind": "program",
+      "stacks": ["gin"],
+      "program": "issue-token-pair",
+      "env": { "PRAXIS_PROBE_SUBJECT": "admin" },
+      "expect": { "json": { "access": "$string" } },
+      "save": { "adminAccess": "access" }
+    },
+    {
+      "id": "allowed",
+      "title": "the guarded route admits the allowed subject",
+      "kind": "http",
+      "stacks": ["express", "gin"],
+      "path": "/api/v1/admin",
+      "headers": { "authorization": "Bearer {s.adminAccess}" },
+      "expect": { "status": 200, "json": { "status": "authorized" } }
+    },
+    {
+      "id": "scoped-permission",
+      "title": "a view requiring a model permission refuses anonymous users and users without it, and admits a user with it",
+      "kind": "program",
+      "stacks": ["django"],
+      "program": "scoped-permission",
+      "expect": { "json": { "anonymous": { "$oneOf": [401, 403] }, "without": 403, "with": 200 } }
+    }
+  ]
+}

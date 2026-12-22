@@ -1,0 +1,34 @@
+{
+  "capability": "email-tasks",
+  "title": "A queued email is sent by the worker and arrives at the SMTP server",
+  "context": "host",
+  "services": ["redis", "smtp"],
+  "processes": ["worker"],
+  "env": {
+    "SMTP_HOST": "{service.smtp.host}",
+    "SMTP_PORT": "{service.smtp.port}"
+  },
+  "order": 62,
+  "values": {
+    "subject": { "default": "Praxis runtime probe {nonce}" },
+    "recipient": { "default": "probe-{nonce}@example.com" }
+  },
+  "probes": [
+    {
+      "id": "queue",
+      "title": "an email is queued for the worker, and the worker sends it",
+      "kind": "program",
+      "program": "email-tasks",
+      "env": { "PRAXIS_PROBE_SUBJECT": "{v.subject}", "PRAXIS_PROBE_RECIPIENT": "{v.recipient}" }
+    },
+    {
+      "id": "arrives",
+      "title": "the email arrives in Mailpit, addressed to the recipient",
+      "kind": "http",
+      "target": "service:smtp.http",
+      "path": "/api/v1/search?query=subject%3A%22Praxis%20runtime%20probe%20{nonce}%22",
+      "retry": { "attempts": 60, "delayMs": 1000 },
+      "expect": { "status": 200, "json": { "messages": { "$some": { "Subject": "{v.subject}", "To": { "$some": { "Address": "{v.recipient}" } } } } } }
+    }
+  ]
+}
