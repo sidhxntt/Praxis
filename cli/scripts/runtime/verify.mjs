@@ -37,6 +37,7 @@ import {
   composeExecutors, composeForSpecs, hostExecutors, loadEngine, newNonce, runSpecs, SPECS_DIRECTORY, specComposeServices, specProcesses,
   specServices, specsFor, specStack, stackAdapter,
 } from "./capabilities/runner.mjs";
+import { djangoComposeAdapter } from "./capabilities/stacks/django.mjs";
 import { runtimeLabel, startServices } from "./services.mjs";
 import { ALL_TARGETS, plan, targetsForTier } from "./targets.mjs";
 
@@ -831,6 +832,67 @@ async function runComposeHostSpecs(checks, context, { project, backendDir, compo
 }
 
 /**
+ * Gives the Django services of the harness's Compose file (API, worker,
+ * scheduler, seed) the capability specs' variables the generated file does not
+ * set or leaves empty (JWT_SIGNING_KEY, OAUTH_*, SEED_*), as a person puts them in
+ * the stack's environment. The generated values win, and values that name harness
+ * services are left out: the Compose file has its own services.
+ */
+function withDjangoSpecEnvironment(compose, config) {
+  const engine = loadEngine();
+  const specs = specsFor(capabilitiesOf(config)).map((spec) => ({
+    ...spec,
+    env: Object.fromEntries(Object.entries(spec.env ?? {}).filter(([, value]) => !String(value).includes("{service."))),
+  }));
+  const env = engine.specEnvironment(specs, { stack: "django", nonce: "", project: { name: config.name, root: "" }, services: {} });
+  for (const name of ["api", "worker", "scheduler", "seed"]) {
+    const service = compose.services?.[name];
+    // An empty generated value (SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}) asks for one: the spec's fills it.
+    const own = Object.fromEntries(Object.entries(service?.environment ?? {}).filter(([, value]) => value !== "" && value !== null));
+    if (service) service.environment = { ...env, ...own };
+  }
+  return compose;
+}
+
+/**
+ * Runs a Django project's host specs against its own Compose stack: HTTP and
+ * WebSocket probes call the published ports, programs run in a one-off API
+ * container (djangoComposeAdapter), SQL runs in the postgres container, a
+ * service probe stops and starts the Compose service. A spec runs here when
+ * every probe is one of those kinds and every service it names is in the
+ * Compose file; `only` lists the capabilities to run ("all" for every one).
+ */
+async function runDjangoComposeHostSpecs(checks, context, { project, compose, published, api, normalized, only }) {
+  const present = (service) => Boolean(normalized.services?.[COMPOSE_SERVICE_NAMES[service] ?? service]);
+  const wanted = (capability) => only === "all" || only.includes(capability);
+  const specs = specsFor(capabilitiesOf(context.config).filter(wanted), "host")
+    .filter((spec) => spec.probes.every((probe) => COMPOSE_HOST_PROBES.has(probe.kind)) && (spec.services ?? []).every(present));
+  if (!specs.length) return;
+  const engine = loadEngine();
+  const port = async (service, target) => Number(new URL(await published(service, target)).port);
+  const addresses = {};
+  if (normalized.services.postgres) addresses.postgres = { host: "127.0.0.1", port: await port("postgres", 5432) };
+  if (normalized.services.redis) addresses.redis = { host: "127.0.0.1", port: await port("redis", 6379) };
+  if (normalized.services.mailpit) {
+    addresses.smtp = { host: "127.0.0.1", port: await port("mailpit", 1025), http: { host: "127.0.0.1", port: await port("mailpit", 8025) } };
+  }
+  const postgres = (await run("docker", [...compose, "ps", "-q", "postgres"], { quiet: true })).trim();
+  const services = {
+    addresses,
+    containers: postgres ? { postgres } : {},
+    async control(name, action) {
+      await run("docker", [...compose, action, COMPOSE_SERVICE_NAMES[name] ?? name], { quiet: true, timeout: 300_000 });
+      if (action === "start") await run("docker", [...compose, "up", "--wait", "--no-recreate", COMPOSE_SERVICE_NAMES[name] ?? name], { quiet: true, timeout: 300_000 });
+    },
+  };
+  const scope = { nonce: newNonce(), project: { name: context.config.name, root: project }, services: addresses };
+  // The specs' variables are in the services' environment already (withDjangoSpecEnvironment).
+  const adapter = djangoComposeAdapter({ compose, workDir: context.workDir });
+  const executors = hostExecutors(engine, { baseUrl: api, adapter, services, logs: {}, root: project, workDir: context.workDir });
+  await runSpecs({ engine, specs, stack: "django", executors, scope, checks, results: checks.result.capabilities });
+}
+
+/**
  * The command that writes a Flow project's lockfile without installing, which
  * is what the generator's own install leaves behind: the generated images
  * install from it with a frozen lockfile.
@@ -886,7 +948,8 @@ async function verifyCompose(target, project, checks, context) {
   // profiles, so a spec can `docker compose run` them while a plain `up` still leaves them out.
   const normalized = await checks.step("docker compose config", async () => JSON.parse(await run("docker", ["compose", "--project-directory", project, "-f", path.join(project, "docker-compose.yml"), "--profile", "*", "config", "--format", "json"], { cwd: project, quiet: true })));
   const capabilities = capabilitiesOf(config);
-  const harnessCompose = withEphemeralPorts(composeForSpecs(normalized, capabilities));
+  const djangoHostSpecs = config.projectType === "pro-backend" && config.pro.stack === "python-django" && Boolean(target.hostSpecsInCompose);
+  const harnessCompose = withEphemeralPorts(composeForSpecs(djangoHostSpecs ? withDjangoSpecEnvironment(normalized, config) : normalized, capabilities));
   const kafkaPort = config.backend ? await advertiseKafkaOnLoopback(harnessCompose) : undefined;
   await writeFile(composeFile, JSON.stringify(harnessCompose, null, 2));
   // A target may bring up only the API and the services its compose specs need (not Kibana, say).
@@ -917,8 +980,37 @@ async function verifyCompose(target, project, checks, context) {
     };
     if (config.projectType === "pro-backend") {
       const apiPort = config.pro.stack === "go-gin" ? 8080 : 8000;
-      await checkHealth(checks, await published("api", apiPort), undefined);
+      const api = await published("api", apiPort);
+      await checkHealth(checks, api, undefined);
+      if (config.pro.stack === "python-django") {
+        // server.django: migrations ran once, in their own service, before the API started.
+        await checks.step("the migrate service applied the migrations and exited 0", async () => {
+          const code = (await run("docker", [...compose, "ps", "--all", "--format", "{{.ExitCode}}", "migrate"], { quiet: true })).trim();
+          if (code !== "0") throw new Error(`migrate exited with ${code || "nothing"}`);
+        });
+        // The host specs Compose can serve, against the project's own stack (target.hostSpecsInCompose).
+        if (target.hostSpecsInCompose) await runDjangoComposeHostSpecs(checks, context, { project, compose, published, api, normalized: harnessCompose, only: target.hostSpecsInCompose });
+      }
       await runComposeSpecs(specStack(config.pro.stack), apiPort, config.pro.cloud);
+      if (config.pro.stack === "python-django") {
+        // Readiness follows the database, and SIGTERM drains and stops the adapters, exit code 0.
+        await checks.step("docker compose stop postgres", () => run("docker", [...compose, "stop", "postgres"], { quiet: true }));
+        await checks.expect("/api/v1/health/ready with PostgreSQL stopped", `${api}/api/v1/health/ready`, {
+          status: 503,
+          json: (body) => { if (body?.status !== "unavailable") throw new Error(`unexpected body ${JSON.stringify(body)}`); },
+        });
+        await checks.expect("/api/v1/health/live with PostgreSQL stopped", `${api}/api/v1/health/live`);
+        await checks.step("docker compose start postgres", () => run("docker", [...compose, "start", "postgres"], { quiet: true }));
+        await checks.step("/api/v1/health/ready recovers", () => retry(async () => {
+          const response = await request(`${api}/api/v1/health/ready`);
+          if (response.status !== 200) throw new Error(`ready answered ${response.status}`);
+        }, { attempts: 30, delay: 1_000 }));
+        await checks.step("SIGTERM stops the API cleanly (docker compose stop api, exit code 0)", async () => {
+          await run("docker", [...compose, "stop", "--timeout", "30", "api"], { quiet: true });
+          const code = (await run("docker", [...compose, "ps", "--all", "--format", "{{.ExitCode}}", "api"], { quiet: true })).trim();
+          if (code !== "0") throw new Error(`the API exited with ${code}`);
+        });
+      }
       return;
     }
     if (config.backend) {
