@@ -12,6 +12,7 @@ Every command takes `--help`. Every command that changes a project takes `--dry-
 | `praxiflow` (inside a project) | The [status view](#praxiflow-status): architecture, drift, stale agent files, what can be added, an available upgrade, and the command to run next |
 | `praxiflow create <name> [flags]` | Create without questions (the bare `praxiflow <name> --…` form works too) |
 | `praxiflow add <module>` | Add infrastructure (a module or capability) to the project; alone, list what can be added. See [After day one](extending-generated-projects.md#after-day-one-add-doctor-diff-and-client) |
+| `praxiflow add resource\|endpoint\|job\|migration …` | Write feature code on Express: a feature module, one route, a background job, an empty migration. See [Feature generators](extending-generated-projects.md#feature-generators-add-resource-endpoint-job-and-migration) |
 | `praxiflow verify [--fast] [--json]` | [Check the project](#praxiflow-verify): static checks, tests and runtime |
 | `praxiflow doctor [--fix] [--json]` | Drift from `praxis.config.json`, known defects, and [stale agent files](#stale-agent-files) |
 | `praxiflow diff` | What changed relative to a freshly composed foundation |
@@ -22,7 +23,7 @@ Every command takes `--help`. Every command that changes a project takes `--dry-
 | `praxiflow options`, `propose`, `schema`, `mcp` | Explore the questions, propose a configuration, print a JSON Schema, run the MCP server |
 | `praxiflow completion <bash\|zsh\|fish>` | [Shell completion](#praxiflow-completion) |
 
-The feature generators (`praxiflow add resource|endpoint|job|migration`) and `praxiflow upgrade` come in later 2.0 slices; the architecture record already lists the generators a project will have.
+`praxiflow upgrade` comes in a later 2.0 slice. The feature generators write Express code in this build; on Convex and Supabase the architecture record already lists the generators those projects will have, and running one exits 2 (`not_available`) until they arrive.
 
 ## Exit codes
 
@@ -176,5 +177,10 @@ The scripts complete commands, options and their values (answer values, clouds, 
 | `sync` | `sync` | `project`, `dryRun`, `force` |
 | `explain <path>` | `explain` | `project`, `path` (relative to `project`) |
 | `status` | `status` | `project` |
+| `verify` | `verify` | `project`, `fast` |
+| `add resource <name>` | `add_resource` | `project`, `name`, `fields`, `dryRun` |
+| `add endpoint <module> <METHOD> <path>` | `add_endpoint` | `project`, `module`, `method`, `path`, `dryRun` |
+| `add job <module> <name>` | `add_job` | `project`, `module`, `name`, `schedule`, `dryRun` |
+| `add migration <name>` | `add_migration` | `project`, `name`, `dryRun` |
 
-`verify`, `upgrade` and the generators get their tools in the slices that add them; the parity test checks them as soon as they exist. `client` reads an OpenAPI file rather than a project and has no tool.
+`upgrade` gets its tool in the slice that adds it; the parity test checks it as soon as it exists. `client` reads an OpenAPI file rather than a project and has no tool.
