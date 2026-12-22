@@ -105,14 +105,16 @@ async function generateChild(id, parent) {
   const { generateProject } = require(path.join(cliRoot, "dist/generator/generate.js"));
   const destination = await generateProject(configFor(id), { cwd: parent, templatesRoot: path.join(cliRoot, "templates") });
   // spec 11.3: praxiflow sync is deterministic too. A project with an
-  // architecture record gets a feature folder and is synced, so its record,
-  // agent files and fingerprints are compared after sync.
+  // architecture record gets a feature folder where its record keeps features
+  // (src/modules on Express, convex/ on Convex, supabase/functions on
+  // Supabase) and is synced, so its record, agent files and fingerprints are
+  // compared after sync.
   const recordFile = path.join(destination, "praxis.architecture.json");
   if (existsSync(recordFile)) {
-    const { root } = JSON.parse(readFileSync(recordFile, "utf8"));
-    const feature = path.join(destination, root, "src", "modules", "orders");
+    const { root, moduleRules } = JSON.parse(readFileSync(recordFile, "utf8"));
+    const feature = path.join(destination, root, ...moduleRules.root.split("/"), "orders");
     mkdirSync(feature, { recursive: true });
-    writeFileSync(path.join(feature, "index.ts"), "export const orders = {};\n");
+    writeFileSync(path.join(feature, moduleRules.publicEntry || "index.ts"), "export const orders = {};\n");
     const { runSync } = require(path.join(cliRoot, "dist/lifecycle/sync.js"));
     const report = await runSync({ cwd: destination });
     if (!report.written) throw new Error(`${id}: sync wrote nothing after a feature folder was added`);
