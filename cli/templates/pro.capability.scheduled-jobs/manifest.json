@@ -121,7 +121,7 @@
       "capability": "scheduled-jobs",
       "file": "convex/crons.ts",
       "find": "// @praxis:crons",
-      "replace": "// Proof the scheduler runs: alert when schedule/internal:lastRun for\n// \"schedule.heartbeat\" is more than a few minutes old.\ncrons.interval(\"schedule.heartbeat\", { minutes: 1 }, internal.schedule.internal.heartbeat, {});\n\n// @praxis:crons"
+      "replace": "// Proof the scheduler runs: alert when schedule/internal:lastRun for\n// \"schedule.heartbeat\" is more than a few minutes old.\ncrons.interval(\n  \"schedule.heartbeat\",\n  { minutes: 1 },\n  internal.schedule.internal.heartbeat,\n  {},\n);\n\n// @praxis:crons"
     },
     {
       "scope": "backend",
