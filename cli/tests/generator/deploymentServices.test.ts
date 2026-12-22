@@ -106,3 +106,25 @@ describe("Railway and Render run the processes and services the capabilities nee
     expect(await read(email, "render.yaml")).toContain("# SMTP (SMTP_*): Render provisions none");
   });
 });
+
+describe("Next.js server-side calls in Docker Compose", () => {
+  it("reach the API by its service name; the browser keeps NEXT_PUBLIC_API_URL", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "praxis-next-internal-"));
+    roots.push(root);
+    const record = parseConfigV4({
+      schemaVersion: 4,
+      name: "shop",
+      shape: "fullstack",
+      packageManager: "npm",
+      backend: { architecture: "server", stack: "express", auth: { provider: "jwt" }, deployment: ["docker"] },
+      frontend: { framework: "next", deployment: ["docker"] },
+    });
+    const project = await generateProject({ ...record, installDependencies: false, initializeGit: false } as never, { cwd: root });
+    const compose = parseYaml(await read(project, "docker-compose.yml")) as { services: Record<string, { environment?: Record<string, string> }> };
+    expect(compose.services.frontend?.environment).toEqual({ API_INTERNAL_URL: "http://api:4000" });
+    const api = await read(project, "frontend/lib/api.ts");
+    expect(api).toContain('const SERVER_API_URL = (process.env.API_INTERNAL_URL || API_URL).replace(/\\/+$/, "");');
+    expect(api).toContain("const response = await fetch(`${baseUrl()}${path}`, { ...init, headers });");
+    expect(await read(project, "frontend/.env.example")).toMatch(/^API_INTERNAL_URL="" # server-side calls/m);
+  });
+});

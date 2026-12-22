@@ -90,7 +90,7 @@
     { "scope": "backend", "projectType": "fullstack", "framework": "vue", "keys": ["CORS_ORIGIN=http://localhost:5173"] },
     { "scope": "backend", "projectType": "fullstack", "framework": "astro", "keys": ["CORS_ORIGIN=http://localhost:4321"] },
     { "scope": "backend", "projectType": "fullstack", "framework": "angular", "keys": ["CORS_ORIGIN=http://localhost:4200"] },
-    { "scope": "frontend", "projectType": "fullstack", "framework": "next", "keys": ["NEXT_PUBLIC_API_URL=http://localhost:4000"] },
+    { "scope": "frontend", "projectType": "fullstack", "framework": "next", "keys": ["API_INTERNAL_URL=\"\" # server-side calls (the /status page) go here when set; docker-compose.yml sets http://api:4000", "NEXT_PUBLIC_API_URL=http://localhost:4000"] },
     { "scope": "frontend", "projectType": "fullstack", "framework": "vite", "keys": ["VITE_API_URL=http://localhost:4000"] },
     { "scope": "frontend", "projectType": "fullstack", "framework": "vue", "keys": ["VITE_API_URL=http://localhost:4000"] },
     { "scope": "frontend", "projectType": "fullstack", "framework": "astro", "keys": ["PUBLIC_API_URL=http://localhost:4000"] }

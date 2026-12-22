@@ -4,6 +4,15 @@
 //   npx praxiflow client backend/openapi/openapi.yaml --out frontend/lib/api-client
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(/\/+$/, "");
 
+/**
+ * Where code that runs on the server (server components such as /status, route
+ * handlers) calls the API. Inside Docker Compose, localhost is the frontend's
+ * own container, so docker-compose.yml sets API_INTERNAL_URL to http://api:4000;
+ * without it, server-side calls use API_URL too. The browser always uses API_URL.
+ */
+const SERVER_API_URL = (process.env.API_INTERNAL_URL || API_URL).replace(/\/+$/, "");
+const baseUrl = () => (typeof window === "undefined" ? SERVER_API_URL : API_URL);
+
 export interface HealthResponse {
   status: "ok";
 }
@@ -37,7 +46,7 @@ export class ApiError extends Error {
 export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
-  const response = await fetch(`${API_URL}${path}`, { ...init, headers });
+  const response = await fetch(`${baseUrl()}${path}`, { ...init, headers });
   if (!response.ok) {
     const body = (await response.json().catch(() => undefined)) as { error?: ApiErrorBody } | undefined;
     throw new ApiError(response.status, body?.error, `${init.method ?? "GET"} ${path} failed with ${response.status}`);
