@@ -180,7 +180,7 @@ Does not belong here:
 3. Call order inside a feature: `routes.ts` → `service.ts` → `repository.ts`. A file imports only the next stage, never an earlier one and never one further down.
 4. Data access (`src/platform/database.ts`, `src/generated/**` and `@prisma/client`) happens only in `repository.ts`.
 5. Every feature has a test (`**/*.test.ts`).
-6. Only `src/config/**` and `src/server.ts` read the environment; everything else receives config.
+6. Only `src/config/**`, `src/server.ts` and `src/jobs/worker.ts` read the environment; everything else receives config.
 7. `config`, `platform`, `http` and `db` never import from `modules`.
 8. Every route appears in `openapi/openapi.yaml` and every path there exists in the router (the contract test enforces it).
 
@@ -208,6 +208,7 @@ Does not belong here:
 | `prisma/schema.prisma` | `@praxis:models` |
 | `openapi/openapi.yaml` | `@praxis:openapi-paths`, `@praxis:openapi-schemas`, `@praxis:openapi-components` |
 | `test/support/env.ts` | `@praxis:config` |
+| `src/jobs/worker.ts` | `@praxis:imports`, `@praxis:platform`, `@praxis:jobs` |
 
 ## Capabilities
 

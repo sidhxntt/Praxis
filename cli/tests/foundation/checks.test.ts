@@ -27,6 +27,8 @@ const EXPRESS: Record<string, string> = {
     "// @praxis:startup",
   ].join("\n"),
   "src/app.ts": "export const createApp = () => ({});\n",
+  // background-jobs (in the fixture's capabilities): the worker is its process's composition root.
+  "src/jobs/worker.ts": "// @praxis:imports\nconst config = loadConfig(process.env);\n// @praxis:platform\nexport const JOBS = {\n  // @praxis:jobs\n};\n",
   "src/http/router.ts": "// @praxis:imports\n// @praxis:routes\n",
   "prisma/schema.prisma": "// @praxis:models\n",
   "openapi/openapi.yaml": "# @praxis:openapi-paths\n# @praxis:openapi-schemas\n# @praxis:openapi-components\n",

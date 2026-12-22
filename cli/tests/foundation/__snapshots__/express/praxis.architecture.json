@@ -182,11 +182,17 @@
     ],
     "test/support/env.ts": [
       "config"
+    ],
+    "src/jobs/worker.ts": [
+      "imports",
+      "platform",
+      "jobs"
     ]
   },
   "envAccess": [
     "src/config/**",
-    "src/server.ts"
+    "src/server.ts",
+    "src/jobs/worker.ts"
   ],
   "tests": [
     "**/*.test.ts",
@@ -219,6 +225,7 @@
     "typecheck": "npm run typecheck",
     "architecture": "npm run lint:architecture",
     "migrate": "npm run migrate",
+    "worker": "npm run worker",
     "verify": "npx praxiflow@2.0.0 verify"
   },
   "generators": [

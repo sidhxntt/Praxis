@@ -54,11 +54,24 @@ export interface StackDescriptor {
   enforcement: Omit<EnforcementInfo, "command"> & { command: (packageManager: NodePackageManager) => string };
   /** Standard commands, run from the backend folder (verify is added by the record builder). */
   commands: (packageManager: NodePackageManager) => Record<string, string>;
+  /**
+   * What a capability adds to the record when it is selected: the anchors of
+   * the files it writes, the entry points that may read the environment (a
+   * worker is its process's composition root) and its commands. Applied in
+   * the record's capability order.
+   */
+  capabilityAdditions?: Readonly<Record<string, CapabilityAdditions>>;
   generators: Partial<Record<GeneratorId, GeneratorDescriptor>>;
   /** The folder tree for ARCHITECTURE.md, relative to the backend folder. */
   tree: string[];
   /** Stack-specific rules for AGENTS.md and ARCHITECTURE.md. */
   rules: string[];
+}
+
+export interface CapabilityAdditions {
+  anchors?: Record<string, string[]>;
+  envAccess?: string[];
+  commands?: (packageManager: NodePackageManager) => Record<string, string>;
 }
 
 /** The file name of every folder note (spec 10.5). */
@@ -222,6 +235,25 @@ const EXPRESS: StackDescriptor = {
     architecture: run(pm, "lint:architecture"),
     migrate: run(pm, "migrate"),
   }),
+  capabilityAdditions: {
+    // src/jobs/worker.ts and scheduler.ts are the composition roots of their processes;
+    // the job generator wires jobs in at their anchors (spec 17, job contract).
+    "background-jobs": {
+      anchors: { "src/jobs/worker.ts": ["imports", "platform", "jobs"] },
+      envAccess: ["src/jobs/worker.ts"],
+      commands: (pm) => ({ worker: run(pm, "worker") }),
+    },
+    "scheduled-jobs": {
+      anchors: { "src/jobs/scheduler.ts": ["imports", "platform", "schedules"] },
+      envAccess: ["src/jobs/scheduler.ts"],
+      commands: (pm) => ({ scheduler: run(pm, "scheduler") }),
+    },
+    "seed-data": {
+      anchors: { "prisma/seed.ts": ["imports", "seed"] },
+      envAccess: ["prisma/seed.ts"],
+      commands: (pm) => ({ seed: run(pm, "seed") }),
+    },
+  },
   generators: SERVER_GENERATORS("express"),
   tree: [
     "src/",

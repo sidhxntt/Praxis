@@ -104,6 +104,15 @@ export function buildArchitectureRecord(input: ArchitectureInput): ArchitectureR
   for (const [name, command] of Object.entries(descriptor.commands(input.packageManager))) {
     commands[name] = inRoot(command);
   }
+  const anchors = cloneAnchors(descriptor.anchors);
+  const envAccess = [...descriptor.envAccess];
+  for (const capability of capabilities) {
+    const added = descriptor.capabilityAdditions?.[capability];
+    if (!added) continue;
+    for (const [file, names] of Object.entries(added.anchors ?? {})) anchors[file] = unique([...(anchors[file] ?? []), ...names]);
+    for (const pattern of added.envAccess ?? []) if (!envAccess.includes(pattern)) envAccess.push(pattern);
+    for (const [name, command] of Object.entries(added.commands?.(input.packageManager) ?? {})) commands[name] = inRoot(command);
+  }
   commands.verify = verifyCommand(input.praxisVersion);
 
   const layers: ArchitectureLayer[] = descriptor.layers.map((layer) => ({
@@ -127,8 +136,8 @@ export function buildArchitectureRecord(input: ArchitectureInput): ArchitectureR
     layers,
     moduleRules: clone(descriptor.moduleRules),
     contracts: { ...descriptor.contracts },
-    anchors: cloneAnchors(descriptor.anchors),
-    envAccess: [...descriptor.envAccess],
+    anchors,
+    envAccess,
     tests: [...descriptor.tests],
     sources: { include: [...descriptor.sources.include], exclude: [...descriptor.sources.exclude] },
     features,
