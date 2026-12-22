@@ -40,7 +40,7 @@ describe("Redis cache adapter", () => {
     const statuses: number[] = [];
     for (const { app } of [first, second, first]) {
       await withServer(app, async (base) => {
-        const response = await fetch(`${base}/api/v1/not-a-route`);
+        const response = await fetch(`${base}/api/v1/_test/not-a-route`);
         statuses.push(response.status);
         if (response.status === 429) expect((await readError(response)).code).toBe("rate_limited");
       });

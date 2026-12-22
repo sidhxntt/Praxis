@@ -48,7 +48,7 @@ export class ArchitectureInputError extends Error {
   }
 }
 
-const FEATURE_NAME = /^[a-z][a-z0-9_]*$/;
+export const FEATURE_NAME = /^[a-z][a-z0-9_]*$/;
 const CAPABILITY_ID = /^[a-z][a-z0-9-]*$/;
 const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 

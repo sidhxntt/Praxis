@@ -146,6 +146,30 @@ Nothing is written until every file has been computed. The results are staged in
 
 Modules: `database.*`, `auth.*`, `cache.*`, `deployment.*` and, for Next.js and Vite starters, `ui.<hero>` on Flow; every capability (`pro.capability.<name>` or the bare name), `pro.kubernetes` and `pro.terraform.<cloud>` on Pro.
 
+### Feature generators: add resource, endpoint, job and migration
+
+On an Express project written with `praxis.architecture.json`, `praxiflow add` also writes feature code in the project's layout (spec 10.2). Every path comes from the record (`moduleRules.root`, `contracts`, `anchors`, the layer folders).
+
+| Command | Writes |
+| --- | --- |
+| `add resource <name> [--fields "title:string,price:int,ownerId:ref(users)"]` | `src/modules/<name>/` (`index.ts`, `routes.ts`, `service.ts`, `repository.ts`, `schemas.ts`, `errors.ts`, `<name>.test.ts`), `test/integration/<name>.test.ts`, the Prisma model (and the back-relation on a referenced model), `prisma/migrations/<timestamp>_create_<name>/migration.sql` from `prisma migrate diff`, the OpenAPI paths and schemas at the `openapi-paths` and `openapi-schemas` anchors, the router registration at `imports` and `routes` in `src/http/router.ts`, and the feature in the record, `AGENTS.md` and the other agent files. Routes: list with cursor pagination, create, get, PATCH and DELETE under `/api/v1/<name>`, with the error envelope. It runs `prisma generate` afterwards. |
+| `add endpoint <module> <METHOD> <path>` | A handler in the module's `routes.ts` (above the resource routes, so `/orders/stats` is not taken for an id), a service function, request and response schemas, the OpenAPI operation (under an existing path item when the path exists) and `<operation>.test.ts`. |
+| `add job <module> <name> [--schedule "0 3 * * *"]` | The task in the module's `jobs.ts`, its export from `index.ts`, the worker registration at `@praxis:jobs` in `src/jobs/worker.ts`, the scheduler entry at `@praxis:schedules` in `src/jobs/scheduler.ts` with `--schedule`, and a test. It needs the background-jobs capability (scheduled-jobs with `--schedule`) and refuses with the capability's name without it, which is every Express project until phase 2. |
+| `add migration <name>` | An empty `prisma/migrations/<timestamp>_<name>/migration.sql` with a header. |
+
+Field types: `string` (1 to 255 characters, trimmed), `text`, `int` (32-bit), `float`, `boolean`, `datetime` (ISO 8601 with an offset, stored as `timestamptz`), `uuid` and `ref(<resource>)` (the field ends in `Id`; the relation is named after the rest). A `?` after the type makes the field optional and nullable. A reference to a missing row is a 422 `reference_not_found`; deleting a row other rows reference is a 409 `<name>_in_use`.
+
+Rules shared by the four:
+
+- **Nothing is overwritten.** A second run (the module, model, table, path, operation, job or migration name exists) refuses with exit code 4 and writes nothing. A missing or repeated anchor also exits 4. Files are computed in memory, then written beside their targets and renamed into place, restoring the originals if a rename fails.
+- **Deterministic.** The same inputs on the same project write the same bytes. Migration folders are numbered from midnight UTC of the day (or `SOURCE_DATE_EPOCH`), or one second after the newest migration when that is later, so they sort in the order they were generated.
+- **Agent files.** `AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md` and the folder notes are rendered again with the foundation's renderers only while they are exactly what the renderers made of the old record; an edited one is left alone with a note.
+- **`--dry-run` and `--json`.** `--dry-run` lists the changes and writes nothing (it does not run `prisma migrate diff`). `--json` prints one document per run; its schema is `praxiflow schema --output add-resource` (and `add-endpoint`, `add-job`, `add-migration`). Exit codes: 2 usage (also a project without a record, another backend, or a missing capability), 3 Prisma not installed (`npm install` first), 4 conflict, 5 written but `prisma generate` failed.
+- **The modules they extend.** `add endpoint` and `add job` wire into the anchors a generated module has (`@praxis:imports`, `@praxis:endpoints`, `@praxis:service`, `@praxis:schemas`, `@praxis:exports`); a module written by hand, such as `src/modules/auth`, is refused with the anchors it lacks.
+- **Test-only routes** in the template's own tests live under `/api/v1/_test/`. Generated paths never contain an underscore, so they cannot collide.
+
+`cli/tests/generators/` covers the generators with a stub Prisma CLI; `PRAXIS_GENERATORS_E2E=1 npx vitest run tests/generators/acceptance.test.ts` (from `cli/`, needs Docker and the network) installs a generated project and runs its own lint, type check, tests against PostgreSQL, dependency-cruiser and the OpenAPI contract test after `add resource users` and `add resource orders`, and again after ten more runs.
+
 ### praxiflow doctor
 
 ```bash
@@ -218,7 +242,7 @@ praxiflow diff --json --exit-code
 
 ### MCP tools
 
-`praxiflow mcp` exposes the same commands to agents as the tools `add_module` (`project`, `module`, optional `cloud`, `dryRun`, and `install`, which defaults to false), `doctor` (`project`, `strict`, `ignore`; read-only, and its `fixes` list what a fix would change), `doctor_fix` (`project`, `force`, `strict`, `ignore`: `doctor --fix`) and `diff` (`project`, `stat`). `project` is the generated project's folder, or any folder inside it, relative to the server's working directory. Each returns the same JSON as the command's `--json`; `diff` adds `changed`, and `add_module` adds `nextSteps`. A failing doctor check is a result with `ok: false`, not a tool error. Tool errors carry `error.code`: `project_not_found`, `usage` (unknown module, or one `add` refuses for this project), `add_conflict` (with `problems`; nothing was written) or `install_failed`. `cli/tests/mcp/server.test.ts` drives them through a scripted JSON-RPC client.
+`praxiflow mcp` exposes the same commands to agents as the tools `add_module` (`project`, `module`, optional `cloud`, `dryRun`, and `install`, which defaults to false), `doctor` (`project`, `strict`, `ignore`; read-only, and its `fixes` list what a fix would change), `doctor_fix` (`project`, `force`, `strict`, `ignore`: `doctor --fix`) and `diff` (`project`, `stat`). `project` is the generated project's folder, or any folder inside it, relative to the server's working directory. Each returns the same JSON as the command's `--json`; `diff` adds `changed`, and `add_module` adds `nextSteps`. A failing doctor check is a result with `ok: false`, not a tool error. Tool errors carry `error.code`: `project_not_found`, `usage` (unknown module, or one `add` refuses for this project), `add_conflict` (with `problems`; nothing was written) or `install_failed`. `cli/tests/mcp/server.test.ts` drives them through a scripted JSON-RPC client. The feature generators are the tools `add_resource` (`project`, `name`, `fields`, `dryRun`), `add_endpoint` (`project`, `module`, `method`, `path`, `dryRun`), `add_job` (`project`, `module`, `name`, `schedule`, `dryRun`) and `add_migration` (`project`, `name`, `dryRun`); each returns the command's `--json` document, and a refusal is a tool error with that document (`error.code` `usage`, `project_not_found`, `not_available`, `capability_missing`, `missing_tools`, `conflict`, `missing_anchor` or `setup_failed`). `cli/tests/mcp/generators.test.ts` checks that the tools and the CLI return the same.
 
 ### praxiflow client
 

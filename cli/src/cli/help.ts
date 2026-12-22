@@ -79,6 +79,7 @@ ${table([
     ["praxiflow propose \"<description>\"", "A configuration for a description"],
     ["praxiflow schema", "JSON Schema of praxis.config.json"],
     ["praxiflow schema --output verify", "JSON Schema of verify --json"],
+    ["praxiflow schema --output add-resource", "… of add resource --json (and the rest)"],
     ["praxiflow mcp", "MCP server on stdio, for AI agents"],
     ["praxiflow completion <bash|zsh|fish>", "Shell completion script"],
     ["praxiflow help", "This help"],
@@ -88,6 +89,9 @@ Inside a generated project (each has --help):
 ${table([
     ["praxiflow verify [--fast] [--json]", "Static checks, tests and runtime"],
     ["praxiflow add <module>", "Add a module; alone, list them"],
+    ["praxiflow add resource <name>", "Feature module, model, migration, API"],
+    ["praxiflow add endpoint <module> …", "One route in a feature module"],
+    ["praxiflow add job|migration …", "A background job; an empty migration"],
     ["praxiflow doctor", "Check against praxis.config.json"],
     ["praxiflow doctor --fix", "Apply known fixes and new files"],
     ["praxiflow diff", "Changes since generation"],

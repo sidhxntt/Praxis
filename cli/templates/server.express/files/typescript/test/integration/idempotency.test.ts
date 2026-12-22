@@ -78,14 +78,14 @@ describe("PostgreSQL idempotency store", () => {
 describe("Idempotency-Key over HTTP with the PostgreSQL store", () => {
   it("replays a retried POST and refuses a reused key for another body", async () => {
     let created = 0;
-    const create = route("POST", "/api/v1/payments", (request, response) => {
+    const create = route("POST", "/api/v1/_test/payments", (request, response) => {
       created += 1;
       response.status(201).json({ id: created, amount: request.body.amount });
     });
     const { app } = buildApp({ idempotency: store, middleware: [create] });
     await withServer(app, async (url) => {
       const key = randomUUID();
-      const send = (amount: number) => fetch(`${url}/api/v1/payments`, {
+      const send = (amount: number) => fetch(`${url}/api/v1/_test/payments`, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Idempotency-Key": key },
         body: JSON.stringify({ amount }),

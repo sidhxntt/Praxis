@@ -33,7 +33,7 @@ export interface CreateCommand {
 }
 
 /** The JSON Schemas praxiflow schema prints: --output <name>; config without it. */
-export const SCHEMA_OUTPUTS = ["config", "verify"] as const;
+export const SCHEMA_OUTPUTS = ["config", "verify", "add-resource", "add-endpoint", "add-job", "add-migration"] as const;
 export type SchemaOutput = (typeof SCHEMA_OUTPUTS)[number];
 
 /** Shells praxiflow completion writes a script for. */
@@ -245,7 +245,7 @@ export type CommandName = (typeof COMMAND_NAMES)[number];
 export const COMMAND_SUMMARIES: Readonly<Record<CommandName, string>> = {
   create: "Create a project (same as praxiflow <name>)",
   help: "Show help",
-  schema: "Print a JSON Schema (praxis.config.json, or --output verify)",
+  schema: "Print a JSON Schema (praxis.config.json, or --output verify|add-<generator>)",
   mcp: "Start the MCP server on stdio, for AI agents",
   options: "List every builder question, value and rule",
   propose: "Propose a configuration for a description",

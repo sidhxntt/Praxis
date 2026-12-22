@@ -12,7 +12,7 @@ produces the same project.
 
 ## Tools
 
-The plugin's MCP server (`praxiflow`) gives you ten tools:
+The plugin's MCP server (`praxiflow`) gives you fourteen tools:
 
 | Tool | Use it to |
 | --- | --- |
@@ -26,6 +26,10 @@ The plugin's MCP server (`praxiflow`) gives you ten tools:
 | `doctor_fix` | Apply the known fixes `doctor` lists to files still as Praxis wrote them, and record fingerprints for an older project; `force: true` also changes edited files |
 | `diff` | Show what changed in a generated project since generation, with template-only differences listed apart as `upgrades` |
 | `verify` | Check a generated project the way its CI does: lint, type check, architecture, the OpenAPI contract, `doctor`, unit and integration tests and, unless `fast`, the running stack. Every finding has `file`, `line`, `rule`, `message` and `fix` |
+| `add_resource` | On an Express project: write a feature module (routes, service, repository, schemas, errors, tests), its Prisma model and migration, OpenAPI paths and router registration; `fields` such as `title:string,price:int,ownerId:ref(users)` |
+| `add_endpoint` | Add one route (handler, service function, schemas, OpenAPI operation, test) to a module `add_resource` wrote |
+| `add_job` | Add a background job to a module; needs the background-jobs capability (scheduled-jobs with `schedule`) |
+| `add_migration` | Write an empty Prisma migration with a header, for SQL the user writes |
 
 Every tool that takes a configuration accepts `config` (the
 praxis.config.json shape), `answers` (one value per builder question, such
@@ -107,6 +111,14 @@ the user asks what changed since generation. Errors from these tools use
 the codes `project_not_found`, `usage`, `add_conflict` (with `problems`;
 nothing was written) and `install_failed`. A module that implies Terraform
 in a project with no cloud yet needs `cloud` (`aws`, `azure` or `gcp`).
+
+For feature code on an Express project, use the generators instead of
+writing the structure by hand: `add_resource` (create the referenced
+resource first), then `add_endpoint`, `add_job` and `add_migration`, each
+with `dryRun: true` first. They never overwrite a file: a second run is an
+error with code `conflict` and nothing written. `add_job` answers
+`capability_missing` when the project lacks the capability. After
+`add_resource`, show the user `nextSteps` (apply the migration).
 
 A Praxis Express backend and a Praxis Pro API (Django or Go) commit
 `openapi/openapi.yaml`. To call one from a TypeScript frontend, run `npx
