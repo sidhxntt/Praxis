@@ -178,10 +178,10 @@ describe("resolveModules (the template folders composed today)", () => {
       schemaVersion: 4,
       name: "notes",
       shape: "backend",
-      backend: { architecture: "serverless", platform: "supabase", auth: { provider: "platform" } },
+      backend: { architecture: "serverless", platform: "supabase", auth: { provider: "platform" }, capabilities: { requested: ["sentry"] } },
       packageManager: "npm",
     });
-    expect(() => resolveModules(supabase)).toThrow("serverless.supabase (on supabase) is not available yet in this build");
+    expect(() => resolveModules(supabase)).toThrow("capability.sentry (on supabase) is not available yet in this build");
     try {
       resolveModules(supabase);
     } catch (error) {
