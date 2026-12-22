@@ -1,7 +1,10 @@
 {
   "id": "server.django",
   "overlays": [
-    { "scope": "root", "source": "files/common" }
+    {
+      "scope": "root",
+      "source": "files/common"
+    }
   ],
   "patches": [
     {
@@ -58,6 +61,14 @@
         "SHUTDOWN_TASK_TIMEOUT_MS=5000",
         "TRUSTED_PROXIES"
       ]
+    }
+  ],
+  "rewrites": [
+    {
+      "scope": "root",
+      "path": "openapi/openapi.yaml",
+      "rule": "owned",
+      "writtenBy": "pdm run schema (drf-spectacular, from the views; pdm run schema-check keeps it current)"
     }
   ]
 }

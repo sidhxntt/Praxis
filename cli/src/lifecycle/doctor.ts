@@ -381,7 +381,7 @@ async function diagnose(options: DoctorOptions): Promise<Diagnosis> {
     }
 
     await checkAnchors(project.root, foundation.tree, missing, ignored, findings);
-    await checkWiring(project.root, plan, foundation.tree, missing, ignored, findings);
+    await checkWiring(project.root, plan, foundation.tree, missing, (file) => ignored(file) || rewrites.owns(file), findings);
     await checkPackages(project.root, plan, missing, ignored, findings);
     await checkEnvironment(project.root, plan, ignored, findings);
     await checkUndeclaredModules(project, plan, foundation.tree, templatesRoot, findings);

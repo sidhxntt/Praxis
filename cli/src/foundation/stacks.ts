@@ -411,7 +411,6 @@ const DJANGO: StackDescriptor = {
       commands: () => ({ worker: "pdm run celery -A config worker --loglevel INFO" }),
     },
     "scheduled-jobs": {
-      anchors: { "config/settings/base.py": ["schedules"] },
       commands: () => ({ scheduler: "pdm run celery -A config beat --loglevel INFO" }),
     },
     "seed-data": {

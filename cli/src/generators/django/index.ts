@@ -396,7 +396,7 @@ export async function generateDjangoJob(project: GeneratorProject, module: strin
   const task = [
     `@shared_task(name="${taskName}", acks_late=True, autoretry_for=(Exception,), retry_backoff=True, max_retries=5)  # type: ignore[misc]`,
     `def ${fn}() -> str:`,
-    `    """The ${taskName} job${schedule ? ` (scheduled "${schedule}", UTC)` : ""}: write it to be idempotent, since it can run more than once."""`,
+    `    """The ${taskName} job${schedule ? ` (${schedule}, UTC)` : ""}: make it idempotent; it can run twice."""`,
     '    return "done"',
     "",
     "",
@@ -418,7 +418,7 @@ export async function generateDjangoJob(project: GeneratorProject, module: strin
     throw new GeneratorError("missing_anchor", `${tasksFile} has no @praxis:jobs anchor; add the line "# @praxis:jobs" where generated tasks go. Nothing was written.`);
   }
   if (schedule) {
-    await wire(changes, project.path(SETTINGS), "schedules", [`"${taskName}": {"task": "${taskName}", "schedule": ${crontab(schedule)}},`], "the job generator adds its schedule to CELERY_BEAT_SCHEDULE there");
+    await wire(changes, project.path(SETTINGS), "settings", [`CELERY_BEAT_SCHEDULE["${taskName}"] = {"task": "${taskName}", "schedule": ${crontab(schedule)}}`], "the job generator adds its schedule to CELERY_BEAT_SCHEDULE there");
   }
   await changes.create(file(`tests/test_${fn}_job.py`), [
     `"""The ${taskName} job."""`,

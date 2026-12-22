@@ -152,7 +152,7 @@ describe("references, endpoints, jobs and migrations on Django", () => {
     const tasks = await read(project, "modules/customers/tasks.py");
     expect(tasks).toContain('@shared_task(name="customers.send_digest"');
     await generateJob("customers", "nightlyReport", { cwd: project, python, schedule: "0 3 * * *" });
-    expect(await read(project, "config/settings/base.py")).toContain('"customers.nightly_report": {"task": "customers.nightly_report", "schedule": __import__("celery.schedules", fromlist=["crontab"]).crontab(minute="0", hour="3"');
+    expect(await read(project, "config/settings/base.py")).toContain('CELERY_BEAT_SCHEDULE["customers.nightly_report"] = {"task": "customers.nightly_report", "schedule": __import__("celery.schedules", fromlist=["crontab"]).crontab(minute="0", hour="3"');
   });
 
   it("refuses a job without the background-jobs capability", async () => {

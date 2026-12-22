@@ -99,7 +99,7 @@
       "scope": "root",
       "file": "config/settings/base.py",
       "find": "# @praxis:settings\n",
-      "replace": "# Celery beat (scheduled-jobs): every entry runs a module's task on a schedule (UTC); the task\n# holds a PostgreSQL advisory lock, so one run happens at a time across the fleet.\nCELERY_TIMEZONE = \"UTC\"\nCELERY_BEAT_SCHEDULE = {\n    \"example-every-five-minutes\": {\"task\": \"example.tick\", \"schedule\": 300.0},\n    # @praxis:schedules\n}\n# @praxis:settings\n",
+      "replace": "# Celery beat (scheduled-jobs): every entry runs a module's task on a schedule (UTC; praxiflow add job --schedule\n# adds one below); the task\n# holds a PostgreSQL advisory lock, so one run happens at a time across the fleet.\nCELERY_TIMEZONE = \"UTC\"\nCELERY_BEAT_SCHEDULE = {\n    \"example-every-five-minutes\": {\"task\": \"example.tick\", \"schedule\": 300.0},\n}\n# @praxis:settings\n",
       "stack": "django",
       "capability": "scheduled-jobs"
     },

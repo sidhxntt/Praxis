@@ -170,6 +170,20 @@ function serializerField(field: DjangoField, mode: "output" | "create" | "update
   return fill(SERIALIZER_FIELD[field.type], options);
 }
 
+/**
+ * Attributes DRF's Field and Serializer classes declare: a serializer field with one of these
+ * names works at run time (the metaclass collects it), but the stubs type it as the attribute.
+ */
+const SERIALIZER_ATTRIBUTES = new Set([
+  "label", "help_text", "source", "required", "read_only", "write_only", "default", "initial", "style", "allow_null",
+  "validators", "error_messages", "parent", "field_name", "partial", "instance", "data", "errors", "validated_data", "context", "root",
+]);
+
+function serializerLine(field: DjangoField, mode: "output" | "create" | "update"): string {
+  const line = `    ${field.name} = ${serializerField(field, mode)}`;
+  return SERIALIZER_ATTRIBUTES.has(field.name) ? `${line}  # type: ignore[assignment]` : line;
+}
+
 function fill(template: string, options: string[]): string {
   return template.replace("{options}", options.map((option) => `, ${option}`).join("")).replace("{options0}", options.join(", "));
 }
@@ -183,7 +197,7 @@ export function renderSerializers(model: DjangoModel): string {
     `    """${doc}"""`,
     "",
     ...(mode === "output" ? ["    id = serializers.UUIDField(read_only=True)"] : []),
-    ...model.fields.map((field) => `    ${field.name} = ${serializerField(field, mode)}`),
+    ...model.fields.map((field) => serializerLine(field, mode)),
     ...(mode === "output"
       ? ['    createdAt = serializers.DateTimeField(source="created_at", read_only=True)', '    updatedAt = serializers.DateTimeField(source="updated_at", read_only=True)']
       : []),
@@ -318,7 +332,7 @@ export function renderServices(model: DjangoModel): string {
     "from core.http.pagination import INVALID_CURSOR, Page, PageRequest, to_page",
     "",
     "from . import repositories",
-    `from .errors import ${Model}InUseError, ${Model}NotFoundError, ReferenceNotFoundError`,
+    `from .errors import ${[`${Model}InUseError`, `${Model}NotFoundError`, "ReferenceNotFoundError"].sort().join(", ")}`,
     `from .models import ${Model}`,
     "",
     "",
