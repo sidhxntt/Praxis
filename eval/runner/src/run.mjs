@@ -7,12 +7,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { arm as resolveArm, shapeOf } from "../../arms/index.mjs";
 import { run as runCommand } from "../../arms/common.mjs";
-import { ALLOWED_TOOLS, CLAUDE_CODE_VERSION, agentCommand, credentials, mcpConfig } from "./agent.mjs";
+import { CLAUDE_CODE_VERSION, agentCommand, allowedToolsFor, credentials, mcpConfig } from "./agent.mjs";
 import { collectDiff, commitState, repositoryFiles, writeTranscript } from "./collect.mjs";
 import { applyOverlay, baselineOverlay, seedOverlay, solutionOverlay } from "./overlay.mjs";
 import { GRADER_ROOT, REPOSITORY_ROOT, RUNS_ROOT } from "./paths.mjs";
 import { allTestFiles, loadTask, testFiles } from "./tasks.mjs";
-import { runInSandbox, writeMcpConfig } from "./sandbox.mjs";
+import { buildImage, praxisMcpServer, runInSandbox, writeMcpConfig } from "./sandbox.mjs";
 import { restoreArm } from "./snapshot.mjs";
 
 const stamp = () => new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
@@ -126,11 +126,25 @@ export async function runOnce(options) {
   } else {
     const access = credentials();
     if (access.kind === "none") throw new Error("no model access: set ANTHROPIC_API_KEY, or CLAUDE_CODE_OAUTH_TOKEN for a Claude subscription");
-    // Only a Praxis arm has MCP tools, and they are the version's own.
-    const praxisCommand = praxisVersion === "2.0"
-      ? ["node", options.praxisCli ?? join(REPOSITORY_ROOT, "cli", "dist", "index.js")]
-      : ["npx", "--yes", `praxiflow@${praxisVersion}`];
-    const mcp = setup.agent?.mcp ? writeMcpConfig(runDir, mcpConfig(praxisCommand)) : null;
+    // The agent runs in the pinned image, so it has to exist before the first
+    // session. The build is cached by tag, so this costs nothing after the
+    // first run on a machine.
+    if (sandbox === "docker") await buildImage({ log });
+    // Only a Praxis arm has MCP tools, and they are the version's own. The
+    // server has to be reachable *inside* the container, so the 2.0 build is
+    // mounted there and the configuration is mounted as a file of its own.
+    const mounts = [];
+    let mcp = null;
+    if (setup.agent?.mcp) {
+      const server = praxisMcpServer({ praxisVersion, cliEntry: options.praxisCli });
+      const written = writeMcpConfig(runDir, mcpConfig(server.command));
+      mcp = written.containerPath;
+      mounts.push(written.mount, ...server.mounts);
+      record.arm.mcp = { command: server.command, config: mcp, mounts: server.mounts.map((entry) => entry.target) };
+    }
+    // Headless mode denies what is not allowed, so the MCP tools are only on
+    // the list for an arm that is configured with the server.
+    const allowedTools = allowedToolsFor({ mcp: Boolean(mcp) });
     // A sequence is one session per step, each on the repository the step
     // before it left behind; everything else is a single session.
     const sessions = task.kind === "sequence" ? task.steps.map((step) => ({ step, prompt: promptFor(task, { step }) })) : [{ step: null, prompt: promptFor(task) }];
@@ -139,17 +153,19 @@ export async function runOnce(options) {
       model: options.model,
       maxTurns: task.budget.maxTurns,
       wallClockSeconds: task.budget.wallClockSeconds,
+      allowedTools,
       sessions: [],
       durationMs: 0,
     };
     for (const session of sessions) {
       const label = session.step ? `${task.id}-${session.step.id}` : task.id;
-      const command = agentCommand({ prompt: session.prompt, model: options.model, maxTurns: task.budget.maxTurns, mcpConfig: mcp, allowedTools: ALLOWED_TOOLS });
+      const command = agentCommand({ prompt: session.prompt, model: options.model, maxTurns: task.budget.maxTurns, mcpConfig: mcp, allowedTools });
       log(`agent session ${label}`);
       const result = await runInSandbox({
         sandbox,
         command,
         repo,
+        mounts,
         env: { [access.variable]: process.env[access.variable], CI: "true" },
         timeoutSeconds: task.budget.wallClockSeconds,
         name: `praxis-eval-${label}-${armId}-r${repeat}`,

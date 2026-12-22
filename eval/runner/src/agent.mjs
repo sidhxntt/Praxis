@@ -55,3 +55,16 @@ export function mcpConfig(praxisCommand) {
  * reaches outside the repository; the same list for every arm.
  */
 export const ALLOWED_TOOLS = ["Read", "Write", "Edit", "Glob", "Grep", "Bash", "TodoWrite", "Task"];
+
+/** Every tool of the Praxis MCP server, which only an arm with `agent.mcp` gets. */
+export const PRAXIS_MCP_TOOLS = "mcp__praxis";
+
+/**
+ * The allowed-tool list for one arm. Headless mode denies anything not listed,
+ * so an arm configured with the Praxis MCP server also has to be allowed to
+ * call it — otherwise arms C and D differ only in their instruction files and
+ * the preregistered C-against-D comparison measures the wrong thing.
+ */
+export function allowedToolsFor({ mcp = false } = {}) {
+  return mcp ? [...ALLOWED_TOOLS, PRAXIS_MCP_TOOLS] : [...ALLOWED_TOOLS];
+}

@@ -128,6 +128,11 @@ jobs:
         run: |
           npm --prefix eval ci
           npm --prefix eval/grader ci
+      - name: Build the runner image
+        # Every session runs in this image, so it has to exist before the first
+        # run. The runner builds it too (cached by tag); doing it here keeps the
+        # build out of the first run's wall-clock budget.
+        run: node eval/runner/bin/build-image.mjs
       - name: Run the matrix
         run: |
           set -eu

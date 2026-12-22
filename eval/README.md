@@ -102,6 +102,22 @@ node eval/runner/bin/run.mjs \
   --model <the pinned model id> --repeat 1 --port 41790
 ```
 
+Every agent session runs in `praxis-eval-runner:claude-<version>`, built from
+[`runner/docker/Dockerfile`](runner/docker/Dockerfile). The runner builds it
+before the first session and the build is cached by tag;
+`node eval/runner/bin/build-image.mjs` warms it by hand.
+
+Arms C and D differ by whether the Praxis MCP server is configured, so the
+server has to be reachable **inside** that container. 1.4.6 comes from npm the
+way any user would get it (`npx praxiflow@1.4.6 mcp`); the 2.0 build is not
+published, so its package is mounted read-only at `/opt/praxis` — only the files
+`cli/package.json` ships, plus the two `node_modules` folders that resolve its
+five dependencies. The agent sees the same surface `npx praxiflow` would give
+it and none of the repository's source, tests or specs. The run's `mcp.json` is
+mounted as a file of its own, and `mcp__praxis` is added to the allowed-tool
+list only for an arm configured with the server — headless mode denies what is
+not listed, so without that arm C would be arm D with instruction files.
+
 One run per command, so a pilot is a loop over arm × task × repeat. Each run
 writes a folder under `eval/runs/`:
 

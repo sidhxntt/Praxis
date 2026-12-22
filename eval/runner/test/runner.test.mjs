@@ -7,10 +7,10 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ALLOWED_TOOLS, CLAUDE_CODE_VERSION, agentCommand, credentials, mcpConfig } from "../src/agent.mjs";
+import { ALLOWED_TOOLS, CLAUDE_CODE_VERSION, PRAXIS_MCP_TOOLS, agentCommand, allowedToolsFor, credentials, mcpConfig } from "../src/agent.mjs";
 import { applyOverlay, helpers } from "../src/overlay.mjs";
 import { promptFor } from "../src/run.mjs";
-import { SANDBOXES } from "../src/sandbox.mjs";
+import { IMAGE_TAG, MCP_CONFIG_PATH, PRAXIS_CLI_ROOT, SANDBOXES, dockerRunArgs, praxisMcpServer, writeMcpConfig } from "../src/sandbox.mjs";
 import { ARM_IDS, arm, shapeOf } from "../../arms/index.mjs";
 import { nodeLaunch, postgresLaunch } from "../../arms/common.mjs";
 import { loadTask } from "../src/tasks.mjs";
@@ -87,6 +87,72 @@ test("credentials come from the API key or the subscription token, never both si
 test("the MCP configuration runs the project's own Praxis tools", () => {
   const config = mcpConfig(["node", "/repo/cli/dist/index.js"]);
   assert.deepEqual(config.mcpServers.praxis, { command: "node", args: ["/repo/cli/dist/index.js", "mcp"] });
+});
+
+test("only an arm with the MCP server is allowed to call it", () => {
+  assert.deepEqual(allowedToolsFor(), ALLOWED_TOOLS);
+  assert.deepEqual(allowedToolsFor({ mcp: false }), ALLOWED_TOOLS);
+  assert.deepEqual(allowedToolsFor({ mcp: true }), [...ALLOWED_TOOLS, PRAXIS_MCP_TOOLS]);
+  // Headless mode denies what is not listed, so arm C would otherwise be arm D
+  // with instruction files.
+  assert.ok(allowedToolsFor({ mcp: true }).includes("mcp__praxis"));
+});
+
+test("the Praxis MCP server is reachable inside the container", () => {
+  const published = praxisMcpServer({ praxisVersion: "1.4.6" });
+  assert.deepEqual(published.command, ["npx", "--yes", "praxiflow@1.4.6"]);
+  assert.deepEqual(published.mounts, [], "the published package needs nothing from the host");
+
+  // The 2.0 build is not on npm, so its package is mounted at a fixed path.
+  const built = praxisMcpServer({ praxisVersion: "2.0" });
+  assert.deepEqual(built.command, ["node", `${PRAXIS_CLI_ROOT}/dist/index.js`]);
+  const targets = built.mounts.map((mount) => mount.target);
+  assert.ok(targets.includes(`${PRAXIS_CLI_ROOT}/dist`), targets.join(" "));
+  assert.ok(targets.includes(`${PRAXIS_CLI_ROOT}/package.json`));
+  assert.ok(targets.includes(`${PRAXIS_CLI_ROOT}/templates`));
+  assert.ok(targets.includes("/opt/node_modules"), "the five dependencies resolve from the workspace root");
+  assert.ok(built.mounts.every((mount) => mount.readOnly === true), "nothing the agent runs can write to the package");
+  assert.ok(!targets.some((target) => target.includes("/src") || target.includes("/tests")), "the repository's own source stays out of the container");
+
+  assert.throws(() => praxisMcpServer({ praxisVersion: "2.0", cliEntry: "/nowhere/dist/index.js" }), /does not exist/);
+});
+
+test("the docker arguments mount the repository, the MCP configuration and the package", () => {
+  const runDir = mkdtempSync(join(tmpdir(), "p7-mcp-"));
+  const written = writeMcpConfig(runDir, mcpConfig(["node", `${PRAXIS_CLI_ROOT}/dist/index.js`]));
+  assert.equal(written.containerPath, MCP_CONFIG_PATH);
+  assert.equal(JSON.parse(readFileSync(written.path, "utf8")).mcpServers.praxis.args.at(-1), "mcp");
+
+  const server = praxisMcpServer({ praxisVersion: "2.0" });
+  const command = agentCommand({
+    prompt: "do it",
+    model: "test-model-id",
+    maxTurns: 10,
+    mcpConfig: written.containerPath,
+    allowedTools: allowedToolsFor({ mcp: true }),
+  });
+  const args = dockerRunArgs({
+    command,
+    repo: join(runDir, "repo"),
+    env: { ANTHROPIC_API_KEY: "x", CI: "true" },
+    name: "Praxis-Eval-GF-Bookings-C-R1",
+    mounts: [written.mount, ...server.mounts],
+  });
+
+  const volumes = args.filter((_, index) => args[index - 1] === "--volume");
+  assert.ok(volumes.includes(`${join(runDir, "repo")}:/workspace`), volumes.join("\n"));
+  assert.ok(volumes.includes(`${written.path}:${MCP_CONFIG_PATH}:ro`), "the configuration the container reads is a path inside it");
+  assert.ok(volumes.some((volume) => volume.endsWith(`:${PRAXIS_CLI_ROOT}/dist:ro`)), volumes.join("\n"));
+  // The configuration names a command that the mounts make real.
+  const configured = JSON.parse(readFileSync(written.path, "utf8")).mcpServers.praxis;
+  assert.ok(volumes.some((volume) => volume.endsWith(`:${configured.args[0].replace(/\/index\.js$/, "")}:ro`)), `nothing mounts ${configured.args[0]}`);
+  assert.deepEqual(args.slice(args.indexOf("--name"), args.indexOf("--name") + 2), ["--name", "praxis-eval-gf-bookings-c-r1"]);
+  assert.ok(args.includes(IMAGE_TAG));
+  assert.ok(args.indexOf(IMAGE_TAG) < args.indexOf("claude"), "the image comes before the command");
+  for (const key of ["ANTHROPIC_API_KEY", "CI"]) assert.ok(args.includes(key), `${key} is passed by name, never by value`);
+  assert.ok(!args.includes("x"), "the credential's value never reaches the argument list");
+  assert.ok(args.includes("--allowed-tools"));
+  assert.match(args[args.indexOf("--allowed-tools") + 1], /mcp__praxis/);
 });
 
 test("every arm resolves, with a shape per Praxis version", () => {
