@@ -59,6 +59,21 @@ describe("Convex codegen, rendered offline", () => {
     expect(server).toContain("type Env = {\n  readonly CONVEX_CLOUD_URL: string;\n  readonly CONVEX_SITE_URL: string;\n  readonly ALPHA: string;\n");
   });
 
+  it("reads validators Prettier wrapped over several lines with trailing commas", () => {
+    const env = declaredEnv(`defineApp({ env: {
+      REVIEW_PROVIDER_ENABLED: v.optional(
+        v.union(v.literal("true"), v.literal("false")),
+      ),
+      LONG: v.literal(
+        "a-long-literal-value",
+      ),
+    } })`);
+    expect(env).toEqual([
+      { name: "LONG", type: '"a-long-literal-value"' },
+      { name: "REVIEW_PROVIDER_ENABLED", type: '"true" | "false" | undefined' },
+    ]);
+  });
+
   it("refuses a validator an environment variable cannot have", () => {
     expect(() => declaredEnv("defineApp({ env: { PORT: v.number() } })")).toThrow(ConvexCodegenError);
   });

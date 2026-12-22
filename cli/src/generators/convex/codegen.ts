@@ -143,15 +143,22 @@ function validatorType(expression: string, name: string): string {
   const call = /^v\.(\w+)\(([\s\S]*)\)$/.exec(text);
   if (!call) throw new ConvexCodegenError(`convex/convex.config.ts: ${name} is declared as ${text}, which Praxis cannot read; use v.string(), v.literal(), v.union() or v.optional().`);
   const [, kind, inner] = call;
+  // Prettier wraps a long validator over several lines with a trailing comma
+  // (`v.optional(\n  v.union(...),\n)`), so arguments are split at top-level commas.
+  const single = (): string => {
+    const parts = splitTopLevel(inner);
+    if (parts.length !== 1) throw new ConvexCodegenError(`convex/convex.config.ts: ${name} passes v.${kind}() ${parts.length} arguments, which Praxis cannot read; it takes one.`);
+    return parts[0];
+  };
   switch (kind) {
     case "string":
       return "string";
     case "literal":
-      return inner.trim();
+      return single();
     case "union":
       return splitTopLevel(inner).map((part) => validatorType(part, name)).join(" | ");
     case "optional":
-      return `${validatorType(inner, name)} | undefined`;
+      return `${validatorType(single(), name)} | undefined`;
     default:
       throw new ConvexCodegenError(`convex/convex.config.ts: ${name} uses v.${kind}(), which Praxis cannot read; environment variables are strings (v.string(), v.literal(), v.union(), v.optional()).`);
   }
