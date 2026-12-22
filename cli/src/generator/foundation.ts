@@ -142,7 +142,7 @@ export function decisionReasons(config: PraxisConfigV4, backend: ServerBackend):
     const by = backend.capabilities.resolved.filter((other) => CAPABILITY_IMPLICATIONS[other]?.includes(capability));
     reasons.push({ choice: `Capability ${capability}`, reason: by.length ? `Needed by ${by.join(", ")}` : "Implied by the selected capabilities" });
   }
-  reasons.push({ choice: "Docker Compose for the local stack", reason: "Part of every server backend's baseline (spec 5.4)" });
+  reasons.push({ choice: "Docker Compose for the local stack", reason: "Every server backend runs locally the way it deploys: the API image, PostgreSQL and a one-shot migrate job" });
   if (config.frontend) {
     reasons.push({ choice: `Frontend: ${config.frontend.framework} (${config.frontend.language})`, reason: chosen("frontend.framework") });
   }
