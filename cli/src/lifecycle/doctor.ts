@@ -1086,7 +1086,9 @@ async function checkWiring(
     // foundation itself still contains verbatim.
     if (!base || !normalize(base.contents.toString("utf8")).includes(snippet)) continue;
     const contents = await readText(root, item.path);
-    if (contents === undefined || normalize(contents).includes(snippet)) continue;
+    // The wiring may have gained lines since (the resource generator adds a
+    // back-relation to a model a module wrote): its lines in order still count.
+    if (contents === undefined || normalize(contents).includes(snippet) || linesInOrder(contents, inserted)) continue;
     const key = `${item.module}:${item.path}`;
     if (reported.has(key)) continue;
     reported.add(key);
@@ -1313,6 +1315,20 @@ async function detect(project: LoadedProject, entry: ChangelogEntry): Promise<"p
 
 function normalize(value: string): string {
   return value.replace(/\s+/g, " ").trim();
+}
+
+/** Every non-blank line of `snippet` appears in `contents`, in the same order (whitespace normalised). */
+function linesInOrder(contents: string, snippet: string): boolean {
+  const lines = (text: string) => text.split(/\r?\n/).map(normalize).filter(Boolean);
+  const wanted = lines(snippet);
+  const have = lines(contents);
+  let at = 0;
+  for (const line of wanted) {
+    while (at < have.length && have[at] !== line) at += 1;
+    if (at === have.length) return false;
+    at += 1;
+  }
+  return wanted.length > 0;
 }
 
 function occurrences(contents: string, needle: string): number {

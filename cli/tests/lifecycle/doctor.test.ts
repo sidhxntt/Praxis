@@ -211,6 +211,18 @@ describe("praxiflow doctor", () => {
     expect(await readFile(ci, "utf8")).not.toContain("ff98106e4c7b2bc287b24eaf42907196329070c7");
   });
 
+  it("accepts wiring that gained lines (a back-relation the resource generator adds to User), not wiring that lost one", async () => {
+    const project = await generate(flowConfig({ backend: { framework: "express", database: "postgres", auth: "self-hosted", cache: "none" } }));
+    const schemaPath = path.join(project, "prisma/schema.prisma");
+    const schema = await readFile(schemaPath, "utf8");
+    const createdAt = '  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)\n';
+    expect(schema).toContain(createdAt);
+    await writeFile(schemaPath, schema.replace(createdAt, `${createdAt}  orders       Order[]  @relation("OrderOwner")\n`));
+    expect((await doctor(project)).findings.filter((item) => item.code === "wiring-missing")).toEqual([]);
+    await writeFile(schemaPath, schema.replace('  passwordHash String   @map("password_hash")\n', ""));
+    expect((await doctor(project)).findings).toContainEqual(expect.objectContaining({ code: "wiring-missing", module: "auth.self-hosted", file: "prisma/schema.prisma" }));
+  });
+
   it("finds and fixes the missing mysql2 override (GHSA-f763-mv98-7rv9) in an Express project", async () => {
     const project = await generate(flowConfig({ backend: { framework: "express", database: "postgres", auth: "self-hosted", cache: "none" } }));
     const manifestPath = path.join(project, "package.json");
