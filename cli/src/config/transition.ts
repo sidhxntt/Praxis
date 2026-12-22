@@ -82,9 +82,15 @@ export const TRANSITION: Readonly<Record<string, Row>> = {
         !["jwt-auth", "social-auth", "fine-grained-auth", "redis-cache", "kubernetes", "terraform"].includes(capability),
     ).map((capability) => [
       `capability.${capability}`,
-      INFRASTRUCTURE_ONLY.includes(capability)
-        ? { express: [], ...PRO_STACKS([`pro.capability.${capability}`]) }
-        : PRO_STACKS([`pro.capability.${capability}`]),
+      // On Express a capability's entries sit in the same 1.x folder, selected
+      // by stack "express"; its PENDING line below keeps it refused there until
+      // the slice that brings it to Express deletes that line. Keeping the
+      // folder name leaves Django and Gin output unchanged: their AGENTS.md
+      // names every pro.capability.* folder that patches an anchor.
+      {
+        express: INFRASTRUCTURE_ONLY.includes(capability) ? [] : [`pro.capability.${capability}`],
+        ...PRO_STACKS([`pro.capability.${capability}`]),
+      },
     ]),
   ),
   // infra.compose, infra.kubernetes and infra.terraform.* have their own,

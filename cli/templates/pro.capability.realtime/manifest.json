@@ -57,6 +57,6 @@
     }
   ],
   "env": [
-    { "scope": "root", "keys": ["WEBSOCKET_ORIGINS=localhost:8080,localhost:3000"], "capability": "realtime" }
+    { "scope": "root", "projectType": "pro-backend", "keys": ["WEBSOCKET_ORIGINS=localhost:8080,localhost:3000"], "capability": "realtime" }
   ]
 }

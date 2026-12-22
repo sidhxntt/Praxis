@@ -21,6 +21,7 @@
   "env": [
     {
       "scope": "root",
+      "projectType": "pro-backend",
       "keys": ["KAFKA_BROKERS=localhost:19092", "KAFKA_TOPIC=application-events", "KAFKA_GROUP_ID={{projectName}}", "KAFKA_USERNAME=", "KAFKA_PASSWORD=", "KAFKA_TLS=false"],
       "capability": "kafka"
     }

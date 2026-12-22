@@ -61,6 +61,7 @@
   "env": [
     {
       "scope": "root",
+      "projectType": "pro-backend",
       "keys": [
         "S3_ENDPOINT=http://localhost:7070",
         "S3_REGION=us-east-1",

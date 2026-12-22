@@ -61,6 +61,7 @@
   "env": [
     {
       "scope": "root",
+      "projectType": "pro-backend",
       "keys": ["ELASTICSEARCH_URL=http://localhost:9200"],
       "capability": "search"
     }
