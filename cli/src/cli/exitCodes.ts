@@ -75,6 +75,10 @@ const BY_NAME: Readonly<Record<string, ExitCode>> = {
   ExplainPathError: EXIT_CODES.usage,
   // praxis.architecture.json is there but invalid: a problem in the project, like a doctor finding.
   ArchitectureInputError: EXIT_CODES.findings,
+  // upgrade with an older Praxis than the project's, or --out on a project that upgrades in place.
+  UpgradeUsageError: EXIT_CODES.usage,
+  // upgrade --out to a folder that exists: nothing was written.
+  UpgradeDestinationError: EXIT_CODES.composition,
 };
 
 /** The exit code for an error that ended a command. */

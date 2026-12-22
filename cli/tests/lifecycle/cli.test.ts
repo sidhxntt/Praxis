@@ -42,7 +42,9 @@ describe("lifecycle command line", () => {
   it("prints help for each command", async () => {
     const { output, io: context } = io(await scratch());
     expect(await runLifecycleCommand("add", ["--help"], context)).toBe(0);
-    expect(output[0]).toMatch(/^Usage:\n {2}praxiflow add <module>/);
+    // Examples first (spec 11.2), then the usage.
+    expect(output[0]).toMatch(/^Examples:\n {2}praxiflow add /);
+    expect(output[0]).toMatch(/\n\nUsage:\n {2}praxiflow add <module>/);
   });
 
   it("doctor exits 0 on fresh output and 1 after a module file is deleted, with JSON output", async () => {

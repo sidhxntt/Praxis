@@ -435,6 +435,29 @@ async function diagnose(options: DoctorOptions): Promise<Diagnosis> {
 }
 
 /**
+ * The Praxis 1.x server layout a project still has, which 2.0 never
+ * restructures in place (spec 14): "express" for src/lib/ (or the JavaScript
+ * src/server.js) without src/platform, "gin" for internal/httpserver without
+ * internal/platform. undefined for every other project. doctor and upgrade
+ * share it.
+ */
+export async function legacyServerLayout(project: Pick<LoadedProject, "root" | "config">): Promise<"express" | "gin" | undefined> {
+  const config = project.config;
+  if (config.projectType === "pro-backend") {
+    if (config.pro.stack !== "go-gin") return undefined;
+    if (await exists(project.root, "internal/platform/lifecycle/lifecycle.go")) return undefined;
+    return await exists(project.root, "internal/httpserver/router.go") ? "gin" : undefined;
+  }
+  if (!config.backend) return undefined;
+  const backend = config.projectType === "fullstack" ? "backend/" : "";
+  if (await exists(project.root, `${backend}src/platform/lifecycle.ts`)) return undefined;
+  // 1.x Express kept its helpers in src/lib (env.ts, shutdown.ts); its JavaScript variant had src/server.js.
+  const lib = await exists(project.root, `${backend}src/lib/env.ts`) || await exists(project.root, `${backend}src/lib/env.js`);
+  if (!lib && !(await exists(project.root, `${backend}src/server.js`))) return undefined;
+  return "express";
+}
+
+/**
  * Praxis 2.0 composes Express as server.express (src/config, src/platform,
  * src/http, src/modules). A project Praxis 1.x wrote has src/lib/ instead and
  * is never restructured in place (spec 14), so the module files doctor
@@ -442,12 +465,8 @@ async function diagnose(options: DoctorOptions): Promise<Diagnosis> {
  */
 async function checkExpressLayout(project: LoadedProject, findings: DoctorFinding[]): Promise<boolean> {
   const config = project.config;
-  if (config.projectType === "pro-backend" || !config.backend) return false;
+  if ((await legacyServerLayout(project)) !== "express") return false;
   const backend = config.projectType === "fullstack" ? "backend/" : "";
-  if (await exists(project.root, `${backend}src/platform/lifecycle.ts`)) return false;
-  // 1.x Express kept its helpers in src/lib (env.ts, shutdown.ts); its JavaScript variant had src/server.js.
-  const lib = await exists(project.root, `${backend}src/lib/env.ts`) || await exists(project.root, `${backend}src/lib/env.js`);
-  if (!lib && !(await exists(project.root, `${backend}src/server.js`))) return false;
   findings.push({
     severity: "warning",
     code: "express-layout-1x",
@@ -466,9 +485,7 @@ async function checkExpressLayout(project: LoadedProject, findings: DoctorFindin
  */
 async function checkGinLayout(project: LoadedProject, findings: DoctorFinding[]): Promise<boolean> {
   const config = project.config;
-  if (config.projectType !== "pro-backend" || config.pro.stack !== "go-gin") return false;
-  if (await exists(project.root, "internal/platform/lifecycle/lifecycle.go")) return false;
-  if (!(await exists(project.root, "internal/httpserver/router.go"))) return false;
+  if ((await legacyServerLayout(project)) !== "gin") return false;
   findings.push({
     severity: "warning",
     code: "gin-layout-1x",

@@ -250,7 +250,7 @@ export const SUBCOMMAND_FLAGS: Readonly<Record<(typeof SUBCOMMANDS)[number], rea
 
 /** Every command name, for "did you mean" when a project name looks like a mistyped one. */
 export const COMMAND_NAMES = [
-  "create", "help", ...SUBCOMMANDS, "add", "doctor", "diff", "client", "verify", "completion", "sync", "explain", "status",
+  "create", "help", ...SUBCOMMANDS, "add", "doctor", "diff", "upgrade", "client", "verify", "completion", "sync", "explain", "status",
 ] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
@@ -265,6 +265,7 @@ export const COMMAND_SUMMARIES: Readonly<Record<CommandName, string>> = {
   add: "Add a module to the project",
   doctor: "Check the project against praxis.config.json",
   diff: "Show changes since generation",
+  upgrade: "Move the project onto this Praxis version's foundation",
   client: "Generate a typed TypeScript API client",
   verify: "Check the project: static checks, tests and runtime",
   completion: "Print a shell completion script (bash, zsh or fish)",
