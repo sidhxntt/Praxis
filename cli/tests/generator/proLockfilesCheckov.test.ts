@@ -1,9 +1,12 @@
+import { existsSync } from "node:fs";
 import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CloudProvider, ProCapability, proCapabilities, ProStack, resolveProCapabilities } from "../../src/config/pro";
 import { PraxisConfig, ProPraxisConfig } from "../../src/config/schema";
+import { parseConfigV4 } from "../../src/config/v4";
+import { toEngineConfig } from "../../src/config/view";
 import { CHECKOV_ACCEPTED as SOURCE, checkovScopes, renderCheckovConfig } from "../../src/generator/checkov";
 import { generateProject } from "../../src/generator/generate";
 import { addModule } from "../../src/lifecycle/add";
@@ -167,12 +170,31 @@ describe("Pro images install from a lockfile", () => {
 });
 
 describe("Checkov configuration in generated Pro projects", () => {
-  it("writes .checkov.yaml from the Pro accepted findings only for Pro projects; Express ships its own", async () => {
+  it("writes .checkov.yaml from the same accepted findings for Express, without the Django and Gin image finding", async () => {
     const express: PraxisConfig = { ...flowConfig(), installDependencies: false, initializeGit: false };
-    expect(renderCheckovConfig(express)).toBeUndefined();
+    expect(checkovScopes(express)).toEqual(["project"]);
+    const text = renderCheckovConfig(express) ?? "";
+    expect(ids(text)).toEqual(["CKV_OPENAPI_4", "CKV_OPENAPI_5"]);
+    for (const { id, comment } of entries(text, "skip-check")) expect(comment, id).toBe(SOURCE.checks[id].reason);
+    // A full-stack workspace's CI scans backend/, where the root docker-compose.yml is not.
+    const fullstack = express.projectType === "fullstack";
+    expect(entries(text, "skip-path")).toEqual(fullstack ? [] : [{ id: "docker-compose.yml", comment: SOURCE.paths["docker-compose.yml"].reason }]);
     const project = await generateProject(express, { cwd: await tempRoot() });
-    // server.express's static .checkov.yaml, with its own accepted findings and reasons.
-    expect(await read(project, ".checkov.yaml")).toBe(await readFile(path.resolve(__dirname, "../../templates/server.express/files/common/.checkov.yaml"), "utf8"));
+    expect(await read(project, fullstack ? "backend/.checkov.yaml" : ".checkov.yaml")).toBe(text);
+    expect(existsSync(path.join(project, fullstack ? ".checkov.yaml" : "backend/.checkov.yaml"))).toBe(false);
+
+    const backendOnly = parseConfigV4({
+      schemaVersion: 4, name: "api", shape: "backend", packageManager: "npm",
+      backend: { architecture: "server", stack: "express", auth: { provider: "jwt" }, infrastructure: { kubernetes: true, terraform: "gcp" } },
+    });
+    const view = toEngineConfig(backendOnly);
+    expect(checkovScopes(view)).toEqual(["project", "kubernetes", "gcp"]);
+    const withInfrastructure = renderCheckovConfig(view) ?? "";
+    expect(ids(withInfrastructure)).toEqual(Object.entries(SOURCE.checks)
+      .filter(([, entry]) => ["project", "kubernetes", "gcp"].includes(entry.scope) && (!entry.stacks || entry.stacks.includes("express")))
+      .map(([id]) => id));
+    expect(ids(withInfrastructure)).not.toContain("CKV_DOCKER_2");
+    expect(entries(withInfrastructure, "skip-path")).toEqual([{ id: "docker-compose.yml", comment: SOURCE.paths["docker-compose.yml"].reason }]);
   });
 
   it.each([
@@ -259,7 +281,7 @@ describe("Checkov: the harness and generated projects accept the same findings",
       }
       return files;
     };
-    for (const module of (await readdir(templates)).filter((name) => name.startsWith("pro."))) {
+    for (const module of (await readdir(templates)).filter((name) => name.startsWith("pro.") || name.startsWith("infra."))) {
       for (const file of await walk(path.join(templates, module))) {
         const text = await readFile(file, "utf8");
         const where = path.relative(templates, file);

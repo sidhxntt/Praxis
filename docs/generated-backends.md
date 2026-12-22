@@ -46,7 +46,7 @@ flowchart TD
     Compose --> Redis
 ```
 
-`pro.django` establishes project settings, URL routing, database configuration, migrations, health behavior, container files, and tests. Capability overlays add focused modules under the generated `core`/configuration packages. `pro.compose` adds only services required by resolved capabilities and wires them with health-conditioned dependencies.
+`pro.django` establishes project settings, URL routing, database configuration, migrations, health behavior, container files, and tests. Capability overlays add focused modules under the generated `core`/configuration packages. `infra.compose` adds only services required by resolved capabilities and wires them with health-conditioned dependencies.
 
 Example request path with JWT and fine-grained authorization:
 

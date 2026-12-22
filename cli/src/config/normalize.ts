@@ -168,14 +168,20 @@ function flowToV4(config: LegacyPraxisConfig): NormalizedConfig {
     shape: config.projectType,
   };
   if (config.backend) {
-    const { auth, cache } = config.backend;
+    const { auth, cache, server } = config.backend;
     raw.backend = {
       architecture: "server",
       stack: "express",
       database: "postgres",
       auth: { provider: auth === "self-hosted" ? "jwt" : auth, social: false, fineGrained: false },
-      capabilities: { requested: cache === "none" ? [] : ["redis-cache"] },
-      infrastructure: { kubernetes: false, terraform: null },
+      // The engine view of an Express backend with infrastructure carries it as `server`.
+      capabilities: {
+        requested: [
+          ...(server?.requested ?? []).filter((capability) => capability !== "redis-cache"),
+          ...(cache === "none" ? [] : ["redis-cache"]),
+        ],
+      },
+      infrastructure: server ? { ...server.infrastructure } : { kubernetes: false, terraform: null },
       deployment: ["railway", "render", "docker"].filter(has),
     };
   }

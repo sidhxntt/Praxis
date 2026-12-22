@@ -1,0 +1,27 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: seed
+  namespace: {{projectName}}
+  annotations:
+    # Checkov findings accepted for this workload only, with the reason after "=".
+    checkov.io/skip1: "CKV_K8S_14=praxis-api is a placeholder image (newTag: latest) that the release pipeline replaces with `kustomize edit set image` and a digest."
+spec:
+  suspend: true
+  ttlSecondsAfterFinished: 3600
+  backoffLimit: 1
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{projectName}}
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: {{kubernetesUser}}, runAsGroup: {{kubernetesUser}}, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: seed
+          image: praxis-api
+          command: {{kubernetesSeedCommand}}
+{{kubernetesJobEnvFrom}}          env:
+{{kubernetesSeedSecrets}}          resources:
+            requests: {{kubernetesSeedRequests}}
+            limits: {{kubernetesSeedLimits}}
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: ["ALL"] } }

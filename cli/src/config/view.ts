@@ -1,5 +1,5 @@
 import { Capability, canonicalCapabilities } from "./capabilities";
-import { LEGACY_SCHEMA_VERSION, LegacyPraxisConfig, PraxisConfig, ProPraxisConfig } from "./legacy";
+import { ExpressServerView, LEGACY_SCHEMA_VERSION, LegacyPraxisConfig, PraxisConfig, ProPraxisConfig } from "./legacy";
 import { resolveModules } from "./resolver";
 import { DEPLOYMENT_TARGETS_V4, PraxisConfigV4, ServerBackend } from "./v4";
 
@@ -60,6 +60,7 @@ export function toEngineConfig(config: PraxisConfigV4): PraxisConfig {
             database: backend.database,
             auth: backend.auth.provider === "jwt" ? "self-hosted" as const : backend.auth.provider,
             cache: backend.capabilities.resolved.includes("redis-cache") ? "redis" as const : "none" as const,
+            ...expressServerView(backend),
           },
         }
       : {}),
@@ -68,6 +69,19 @@ export function toEngineConfig(config: PraxisConfigV4): PraxisConfig {
     ...(config.packageManagerVersion !== undefined ? { packageManagerVersion: config.packageManagerVersion } : {}),
   };
   return view;
+}
+
+/**
+ * What an Express backend chose beyond the 1.x shape (Kubernetes, Terraform,
+ * the capabilities realised in them), carried as `server` so the composer's
+ * selectors see it. Left out when `cache` says everything, so the view of
+ * every other Express backend is the 1.x shape it always was.
+ */
+function expressServerView(backend: ServerBackend): { server?: ExpressServerView } {
+  const { requested } = backend.capabilities;
+  const { kubernetes, terraform } = backend.infrastructure;
+  if (!kubernetes && terraform === null && requested.every((capability) => capability === "redis-cache")) return {};
+  return { server: { requested: [...requested], infrastructure: { kubernetes, terraform } } };
 }
 
 function proView(config: PraxisConfigV4, backend: ServerBackend): Omit<ProPraxisConfig, "installDependencies" | "initializeGit"> {

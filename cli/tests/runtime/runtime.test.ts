@@ -38,9 +38,11 @@ describe("runtime verification targets", () => {
 
   it("cover every Flow module at least once", async () => {
     // serverless.* are verified against the platform's local stack, not by this harness,
-    // until the resolver wires them in.
+    // until the resolver wires them in. The Kubernetes manifests and Terraform are
+    // validated by scripts/runtime/infra.mjs (kubeconform, Checkov, tflint, terraform validate).
     const flowModuleIds = (await readdir(templates)).filter((id) =>
       !id.startsWith("ui.") && !id.startsWith("pro.") && !id.startsWith("serverless.")
+      && id !== "infra.kubernetes" && !id.startsWith("infra.terraform.")
     );
     const covered = new Set((ALL_TARGETS as Target[]).filter((target) => target.kind === "flow").flatMap((target) => flowModules(target.config)));
     expect(flowModuleIds.filter((id) => !covered.has(id))).toEqual([]);

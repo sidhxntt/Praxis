@@ -1215,7 +1215,7 @@ function alternativeConfig(config: PraxisConfig, module: string): PraxisConfig {
     const [kind, value] = module.split(".");
     if ((kind === "database" || kind === "auth" || kind === "cache") && config.backend[kind] !== "none") {
       const swapped = structuredClone(config);
-      (swapped.backend as Record<string, string>)[kind] = value;
+      (swapped.backend as unknown as Record<string, string>)[kind] = value;
       return addModuleToConfig(swapped, module).config;
     }
   }

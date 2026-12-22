@@ -29,6 +29,7 @@ import {
   validateSelector,
 } from "./manifest";
 import { applyBuildArguments, applyDeploymentVariables } from "./deploymentVariables";
+import { infrastructureTokens } from "./infrastructure";
 import {
   backendScriptRunner,
   dependabotEcosystem,
@@ -138,7 +139,9 @@ async function applyPatch(
   // manifest anchors are written with "\n". Match on LF and restore CRLF after.
   const crlf = original.includes("\r\n");
   const contents = crlf ? toLf(original) : original;
-  const find = toLf(patch.find);
+  // Tokens resolve in the find text too: a language-neutral template's patch can
+  // find a line whose text is a stack parameter (LOG_LEVEL: INFO or info).
+  const find = toLf(replaceTokens(patch.find, config));
   // An empty find string fills a placeholder file (empty or whitespace only).
   // Against a file with content it would match everywhere, so it is ambiguous.
   let occurrences = find.length === 0
@@ -466,6 +469,13 @@ async function copyFile(
 }
 
 function replaceTokens(contents: string, config: PraxisConfig): string {
+  // The infrastructure parameters first: their values may hold {{projectName}}.
+  // Each is computed only when the text uses it (composer/infrastructure.ts).
+  if (contents.includes("{{")) {
+    for (const [name, value] of Object.entries(infrastructureTokens(config))) {
+      if (contents.includes(`{{${name}}}`)) contents = contents.split(`{{${name}}}`).join(value());
+    }
+  }
   const requestedCapabilities = config.projectType === "pro-backend"
     ? config.pro.requestedCapabilities
     : [];

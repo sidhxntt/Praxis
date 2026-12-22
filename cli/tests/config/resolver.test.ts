@@ -104,7 +104,7 @@ describe("resolveModuleIds", () => {
 });
 
 describe("resolveModules (the template folders composed today)", () => {
-  it("serves the Express quick defaults with server.express and foundation.core, the frontend first", () => {
+  it("serves the Express quick defaults with server.express, infra.compose and foundation.core, the frontend first", () => {
     // The stack and auth.clerk wire the frontend they serve, so the frontend is
     // composed right after the workspace; the record keeps the 2.0 order.
     expect(resolveModules(quickConfig("acme"))).toEqual([
@@ -113,6 +113,7 @@ describe("resolveModules (the template folders composed today)", () => {
       "styling.tailwind-shadcn",
       "server.express",
       "auth.self-hosted",
+      "infra.compose",
       "foundation.core",
     ]);
   });
@@ -163,10 +164,10 @@ describe("resolveModules (the template folders composed today)", () => {
       "pro.capability.edge-protection",
       "pro.capability.database-resilience",
       "pro.capability.cloud-secrets",
-      "pro.compose",
-      "pro.kubernetes",
-      "pro.terraform.shared",
-      "pro.terraform.gcp",
+      "infra.compose",
+      "infra.kubernetes",
+      "infra.terraform.shared",
+      "infra.terraform.gcp",
     ]);
   });
 

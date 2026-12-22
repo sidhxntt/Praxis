@@ -124,7 +124,7 @@ describe("server.express layout (spec 5.2)", () => {
       "src/http/middleware/cors.ts", "src/http/middleware/body-limit.ts", "src/http/middleware/rate-limit.ts",
       "src/http/middleware/idempotency.ts", "src/http/middleware/error-handler.ts",
       "src/jobs/README.md",
-      "prisma/schema.prisma", "openapi/openapi.yaml", ".checkov.yaml",
+      "prisma/schema.prisma", "openapi/openapi.yaml",
       "test/contract/openapi.test.ts", "test/health/health.test.ts", "test/support/env.ts",
     ];
     for (const file of expected) expect(() => backendFiles(file), file).not.toThrow();
@@ -132,9 +132,9 @@ describe("server.express layout (spec 5.2)", () => {
     for (const file of [".dependency-cruiser.cjs", "src/modules/README.md", "src/platform/README.md", "src/http/README.md"]) {
       expect(() => backendFiles(file), file).toThrow();
     }
-    for (const source of ["files/compose-standalone", "files/compose-workspace"]) {
-      expect(existsSync(path.join(moduleRoot, source, "docker-compose.yml")), source).toBe(true);
-    }
+    // infra.compose writes the Compose file (tests/generator/infraTemplates.test.ts) and the
+    // generator writes .checkov.yaml from src/generator/checkov-accepted.json.
+    for (const file of ["docker-compose.yml", ".checkov.yaml"]) expect(() => backendFiles(file), file).toThrow();
     const migrations = filesUnder(path.join(moduleRoot, "files/common/prisma/migrations"));
     expect(migrations.some((file) => file.endsWith("_idempotency_keys/migration.sql"))).toBe(true);
     expect(filesUnder(path.join(moduleRoot, "files/typescript/test/integration")).length).toBeGreaterThan(1);
@@ -174,27 +174,46 @@ describe("server.express layout (spec 5.2)", () => {
   });
 });
 
-describe("server.express Compose file (spec 5.4, local run)", () => {
-  for (const source of ["files/compose-standalone", "files/compose-workspace"]) {
-    it(`${source}: migrates in a one-shot service before the API and publishes on 127.0.0.1 only`, () => {
-      const text = readFileSync(path.join(moduleRoot, source, "docker-compose.yml"), "utf8");
-      const compose = parseYaml(text) as {
-        services: Record<string, { build?: { target?: string }; command?: unknown; restart?: string; ports?: string[]; depends_on?: Record<string, { condition: string }> }>;
-      };
-      expect(Object.keys(compose.services)).toEqual(["postgres", "migrate", "api"]);
-      expect(compose.services.migrate.build?.target).toBe("migrate");
-      expect(compose.services.migrate.restart).toBe("no");
-      // The API never migrates: it runs the image's default command and waits for the job.
-      expect(compose.services.api.command).toBeUndefined();
-      expect(compose.services.api.depends_on).toEqual({
-        postgres: { condition: "service_healthy" },
-        migrate: { condition: "service_completed_successfully" },
-      });
-      for (const service of Object.values(compose.services)) {
-        for (const port of service.ports ?? []) expect(port).toMatch(/^127\.0\.0\.1:/);
+describe("server.express Compose file (spec 5.4, local run), written by infra.compose", () => {
+  for (const shape of ["backend", "fullstack"] as const) {
+    it(`${shape}: migrates in a one-shot service before the API and publishes on 127.0.0.1 only`, async () => {
+      const root = await mkdtemp(path.join(os.tmpdir(), "praxis-server-express-compose-"));
+      try {
+        const config = validateConfig({
+          schemaVersion: 3,
+          name: "shop",
+          projectType: shape,
+          language: "typescript",
+          ...(shape === "fullstack" ? { frontend: { framework: "next", styling: "tailwind-shadcn", ui: { mode: "starter" } } } : {}),
+          backend: { framework: "express", database: "postgres", auth: "none", cache: "none" },
+          deployment: [],
+          packageManager: "npm",
+        });
+        const destination = path.join(root, "shop");
+        const modules = shape === "fullstack"
+          ? ["base.workspace", "frontend.next", "styling.tailwind-shadcn", "server.express", "infra.compose"]
+          : ["server.express", "infra.compose"];
+        await composeProject(config, modules, { templatesRoot, destination });
+        const text = await readFile(path.join(destination, "docker-compose.yml"), "utf8");
+        const compose = parseYaml(text) as {
+          services: Record<string, { build?: { target?: string }; command?: unknown; restart?: string; ports?: string[]; depends_on?: Record<string, { condition: string }> }>;
+        };
+        expect(Object.keys(compose.services)).toEqual(["migrate", "api", "postgres"]);
+        expect(compose.services.migrate.build?.target).toBe("migrate");
+        expect(compose.services.migrate.restart).toBe("no");
+        // The API never migrates: it runs the image's default command and waits for the job,
+        // which waits for PostgreSQL.
+        expect(compose.services.api.command).toBeUndefined();
+        expect(compose.services.api.depends_on).toEqual({ migrate: { condition: "service_completed_successfully" } });
+        expect(compose.services.migrate.depends_on).toEqual({ postgres: { condition: "service_healthy" } });
+        for (const service of Object.values(compose.services)) {
+          for (const port of service.ports ?? []) expect(port).toMatch(/^127\.0\.0\.1:/);
+        }
+        // The anchors capabilities and deployment.docker insert services, variables and dependencies at.
+        expect(anchorsIn(text)).toEqual(["api-environment", "api-dependencies", "services"]);
+      } finally {
+        await rm(root, { recursive: true, force: true });
       }
-      // The anchors capabilities and deployment.docker insert services, variables and dependencies at.
-      expect(anchorsIn(text)).toEqual(["services", "api-environment", "api-dependencies"]);
     });
   }
 });
@@ -229,7 +248,7 @@ describe("server.express composed by the composer", () => {
 
   it("composes a backend-only project with every placeholder filled", async () => {
     const project = await compose("backend", { packageManager: "pnpm" });
-    for (const file of ["src/server.ts", "Dockerfile", ".github/workflows/ci.yml", ".github/dependabot.yml", ".gitleaks.toml", ".checkov.yaml", ".gitignore", ".env.example"]) {
+    for (const file of ["src/server.ts", "Dockerfile", ".github/workflows/ci.yml", ".github/dependabot.yml", ".gitleaks.toml", ".gitignore", ".env.example"]) {
       expect(existsSync(path.join(project, file)), file).toBe(true);
     }
     for (const file of filesUnder(project)) {

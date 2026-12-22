@@ -23,12 +23,12 @@ test("context map covers every architecture family and infrastructure target", a
     "standard-fullstack",
     "pro-django",
     "pro-gin",
-    "pro-compose",
-    "pro-kubernetes",
-    "pro-terraform-shared",
-    "pro-terraform-aws",
-    "pro-terraform-azure",
-    "pro-terraform-gcp",
+    "infra-compose",
+    "infra-kubernetes",
+    "infra-terraform-shared",
+    "infra-terraform-aws",
+    "infra-terraform-azure",
+    "infra-terraform-gcp",
   ]) assert.ok(map.bundles[id], `missing ${id}`);
 });
 
@@ -83,13 +83,13 @@ test("Pro configuration resolves capability prerequisites and selected Terraform
   const jobs = result.bundleIds.indexOf("capability-background-jobs");
   const scheduled = result.bundleIds.indexOf("capability-scheduled-jobs");
   assert.ok(redis >= 0 && redis < jobs && jobs < scheduled);
-  assert.ok(result.bundleIds.includes("pro-terraform-shared"));
-  assert.ok(result.bundleIds.includes("pro-terraform-aws"));
+  assert.ok(result.bundleIds.includes("infra-terraform-shared"));
+  assert.ok(result.bundleIds.includes("infra-terraform-aws"));
 });
 
 test("text and JSON formats expose identical ordered bundle membership", async () => {
   const map = await loadContextMap(root);
-  const result = resolveContext(map, { bundles: ["pro-gin", "pro-kubernetes"] });
+  const result = resolveContext(map, { bundles: ["pro-gin", "infra-kubernetes"] });
   const json = JSON.parse(formatResolvedContext(result, "json"));
   const text = formatResolvedContext(result, "text");
   assert.deepEqual(json.bundleIds, result.bundleIds);

@@ -54,9 +54,12 @@ describe("manifest selectors", () => {
   it("keep the 1.x rules for the 1.x selectors", () => {
     expect(selectorMatches({ projectType: "pro-backend" }, selectionContext(django))).toBe(true);
     expect(selectorMatches({ projectType: "fullstack" }, selectionContext(express))).toBe(true);
-    // capability and cloud apply on Django and Gin only in this build.
+    // capability and cloud apply on every server stack (the language-neutral infrastructure
+    // selects by capability on Express too), never on a serverless or frontend-only project.
     expect(selectorMatches({ capability: "sentry" }, selectionContext(django))).toBe(true);
-    expect(selectorMatches({ capability: "jwt-auth" }, selectionContext(express))).toBe(false);
+    expect(selectorMatches({ capability: "jwt-auth" }, selectionContext(express))).toBe(true);
+    expect(selectorMatches({ capability: "redis-cache" }, selectionContext(express))).toBe(false);
+    expect(selectorMatches({ capability: "jwt-auth" }, selectionContext(convex))).toBe(false);
     // cache and database are Express's 1.x answers; mongo and memcached never match.
     expect(selectorMatches({ database: "postgres" }, selectionContext(express))).toBe(true);
     expect(selectorMatches({ database: "mongo" }, selectionContext(express))).toBe(false);
@@ -69,7 +72,8 @@ describe("manifest selectors", () => {
   it("say whether an entry fits the stack once other modules are chosen", () => {
     expect(selectorFitsStack({ cache: "redis" }, selectionContext(express))).toBe(true);
     expect(selectorFitsStack({ capability: "kafka", proStack: "python-django" }, selectionContext(django))).toBe(true);
-    expect(selectorFitsStack({ capability: "kafka" }, selectionContext(express))).toBe(false);
+    expect(selectorFitsStack({ capability: "kafka" }, selectionContext(express))).toBe(true);
+    expect(selectorFitsStack({ capability: "kafka" }, selectionContext(convex))).toBe(false);
     expect(selectorFitsStack({ stack: "gin" }, selectionContext(django))).toBe(false);
   });
 

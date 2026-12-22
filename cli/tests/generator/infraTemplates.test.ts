@@ -1,0 +1,310 @@
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { HEALTH_PATHS, infrastructureTokens, STACK_INFRASTRUCTURE } from "../../src/composer/infrastructure";
+import type { TemplateManifest } from "../../src/composer/manifest";
+import { CLOUD_PROVIDERS, CloudProvider } from "../../src/config/capabilities";
+import { resolveProCapabilities } from "../../src/config/pro";
+import { resolveModules } from "../../src/config/resolver";
+import { parseConfigV4, PraxisConfigV4, ServerStack } from "../../src/config/v4";
+import { toEngineConfig } from "../../src/config/view";
+import { generateProject } from "../../src/generator/generate";
+import { parseYaml } from "../../src/lifecycle/client/yaml";
+
+/*
+ * The language-neutral infrastructure templates (spec 7.4): infra.compose,
+ * infra.kubernetes and infra.terraform.* hold one template per artefact; the
+ * stack differences are the parameter table in src/composer/infrastructure.ts.
+ * scripts/runtime/infra.mjs validates the output with kubeconform, Checkov,
+ * tflint and terraform validate; these tests pin the structure.
+ */
+
+const templates = path.resolve(__dirname, "../../templates");
+const roots: string[] = [];
+afterEach(async () => {
+  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
+});
+
+interface Options {
+  shape?: "backend" | "fullstack";
+  auth?: "none" | "jwt" | "clerk" | "supabase";
+  requested?: string[];
+  kubernetes?: boolean;
+  terraform?: CloudProvider | null;
+}
+
+function record(stack: ServerStack, options: Options = {}): PraxisConfigV4 {
+  const shape = options.shape ?? "backend";
+  return parseConfigV4({
+    schemaVersion: 4,
+    name: "orders",
+    shape,
+    ...(stack === "express" || shape === "fullstack" ? { packageManager: "npm" } : {}),
+    backend: {
+      architecture: "server",
+      stack,
+      auth: { provider: options.auth ?? (stack === "express" ? "jwt" : "none") },
+      capabilities: { requested: options.requested ?? [] },
+      infrastructure: { kubernetes: options.kubernetes ?? false, terraform: options.terraform ?? null },
+    },
+    ...(shape === "fullstack" ? { frontend: { framework: "next" } } : {}),
+  });
+}
+
+async function generate(stack: ServerStack, options: Options = {}): Promise<string> {
+  const root = await mkdtemp(path.join(os.tmpdir(), "praxis-infra-"));
+  roots.push(root);
+  return generateProject({ ...record(stack, options), installDependencies: false, initializeGit: false } as never, { cwd: root });
+}
+
+function files(directory: string): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(directory)) {
+    const full = path.join(directory, entry);
+    if (statSync(full).isDirectory()) out.push(...files(full).map((file) => path.join(entry, file)));
+    else out.push(entry);
+  }
+  return out;
+}
+
+const read = (project: string, file: string) => readFile(path.join(project, file), "utf8");
+
+type ComposeService = {
+  build?: { context?: string; dockerfile?: string; target?: string };
+  image?: string;
+  command?: unknown;
+  entrypoint?: unknown;
+  ports?: string[];
+  depends_on?: Record<string, { condition: string }>;
+  healthcheck?: { test: string[] };
+  environment?: Record<string, string>;
+};
+
+describe("one template per artefact", () => {
+  it("ships the Compose, Kubernetes and Terraform templates under their 2.0 module IDs, live", () => {
+    for (const id of ["infra.compose", "infra.kubernetes", "infra.terraform.shared", ...CLOUD_PROVIDERS.map((cloud) => `infra.terraform.${cloud}`)]) {
+      const manifest = JSON.parse(readFileSync(path.join(templates, id, "manifest.json"), "utf8")) as TemplateManifest;
+      expect(manifest.id).toBe(id);
+      expect(manifest.status).toBeUndefined();
+    }
+    for (const retired of ["pro.compose", "pro.kubernetes", "pro.terraform.shared", "pro.terraform.aws"]) {
+      expect(existsSync(path.join(templates, retired)), retired).toBe(false);
+    }
+    // server.express no longer writes its own Compose file.
+    expect(files(path.join(templates, "server.express")).some((file) => file.endsWith("docker-compose.yml"))).toBe(false);
+  });
+
+  it("has one docker-compose.yml and one API Deployment for every stack", () => {
+    expect(files(path.join(templates, "infra.compose")).filter((file) => file.endsWith("docker-compose.yml")))
+      .toEqual(["files/compose/docker-compose.yml"]);
+    expect(files(path.join(templates, "infra.kubernetes")).filter((file) => file.endsWith("deployment.yaml")))
+      .toEqual(["files/common/k8s/base/deployment.yaml"]);
+    // No overlay of the Compose and Kubernetes templates is chosen by stack, except the
+    // Gin migration files (data golang-migrate reads) and the load-testing tool.
+    const byStack = (id: string) => ((JSON.parse(readFileSync(path.join(templates, id, "manifest.json"), "utf8")) as TemplateManifest).overlays ?? [])
+      .filter((overlay) => overlay.stack || overlay.proStack).map((overlay) => overlay.source);
+    expect(byStack("infra.compose")).toEqual([]);
+    expect(byStack("infra.kubernetes").sort()).toEqual([
+      "files/gin-migrations", "files/gin-migrations-jwt", "files/load-testing-k6", "files/load-testing-locust",
+    ]);
+  });
+
+  it("gives every stack a row, with the probe paths spec 5.5 fixes", () => {
+    expect(Object.keys(STACK_INFRASTRUCTURE).sort()).toEqual(["django", "express", "gin"]);
+    expect(HEALTH_PATHS).toEqual({ live: "/api/v1/health/live", ready: "/api/v1/health/ready", startup: "/api/v1/health/startup" });
+    expect(STACK_INFRASTRUCTURE.express.port).toBe(4000);
+    expect(STACK_INFRASTRUCTURE.django.port).toBe(8000);
+    expect(STACK_INFRASTRUCTURE.gin.port).toBe(8080);
+  });
+
+  it("names the missing parameter when a template needs one a stack lacks", () => {
+    const tokens = infrastructureTokens(toEngineConfig(record("express")));
+    expect(tokens.backendPort()).toBe("4000");
+    expect(() => tokens.composeWorkerCommand()).toThrow(/express row of the infrastructure parameters .* has no background processes/);
+    // Frontend-only projects have no infrastructure parameters.
+    expect(infrastructureTokens(toEngineConfig(parseConfigV4({
+      schemaVersion: 4, name: "site", shape: "frontend", packageManager: "npm", frontend: { framework: "vite" },
+    })))).toEqual({});
+  });
+});
+
+describe("infra.compose", () => {
+  it.each([
+    ["express", "backend"],
+    ["express", "fullstack"],
+    ["django", "backend"],
+    ["gin", "backend"],
+  ] as const)("writes %s (%s) a Compose file that migrates once, then starts the API on 127.0.0.1", async (stack, shape) => {
+    const project = await generate(stack, { shape });
+    const text = await read(project, "docker-compose.yml");
+    expect(text).not.toMatch(/\{\{\w+\}\}/);
+    const compose = parseYaml(text) as { name?: string; services: Record<string, ComposeService>; volumes: Record<string, unknown> };
+    const { api, postgres, migrate } = compose.services;
+    expect(postgres.image).toBe("postgres:17-alpine");
+    expect(Object.keys(compose.volumes)).toEqual(["postgres-data"]);
+    const port = STACK_INFRASTRUCTURE[stack].port;
+    expect(api.ports?.[0]).toMatch(new RegExp(`^127\\.0\\.0\\.1:(${port}|\\$\\{API_PORT:-${port}\\}):${port}$`));
+    for (const service of Object.values(compose.services)) {
+      for (const published of service.ports ?? []) expect(published).toMatch(/^127\.0\.0\.1:/);
+    }
+    expect(api.healthcheck?.test.join(" ")).toMatch(stack === "django" ? /\/api\/v1\/health\/live/ : /healthcheck/);
+    if (stack === "django") {
+      // Django migrates in its start command until its restructure (phase 3).
+      expect(migrate).toBeUndefined();
+      expect(api.depends_on).toEqual({ postgres: { condition: "service_healthy" } });
+    } else {
+      expect(api.depends_on).toEqual({ migrate: { condition: "service_completed_successfully" } });
+      expect(migrate.depends_on).toEqual({ postgres: { condition: "service_healthy" } });
+      expect(api.command).toBeUndefined();
+    }
+    if (stack === "express") {
+      // Express builds the migrate job from its image's migrate target and runs the production image.
+      expect(migrate.build?.target).toBe("migrate");
+      expect(migrate.build?.dockerfile).toBe(shape === "fullstack" ? "backend/Dockerfile" : undefined);
+      expect(api.build?.dockerfile).toBe(shape === "fullstack" ? "backend/Dockerfile" : undefined);
+      expect(api.environment?.NODE_ENV).toBe("production");
+      // The folder names the Compose project, so Express names keep the npm rules.
+      expect(compose.name).toBeUndefined();
+    } else {
+      expect(compose.name).toBe("orders");
+    }
+    const anchors = [...text.matchAll(/# @praxis:([a-z-]+)/g)].map((match) => match[1]);
+    expect(anchors).toEqual(["api-environment", "api-dependencies", "services"]);
+  });
+
+  it("adds Redis to Express through the same capability patches Django and Gin use", async () => {
+    const project = await generate("express", { requested: ["redis-cache"] });
+    const compose = parseYaml(await read(project, "docker-compose.yml")) as { services: Record<string, ComposeService>; volumes: Record<string, unknown> };
+    expect(compose.services.redis.image).toBe("redis:8.8-alpine");
+    expect(compose.services.api.environment?.REDIS_URL).toBe("redis://redis:6379/0");
+    expect(compose.services.api.depends_on?.redis).toEqual({ condition: "service_healthy" });
+    expect(Object.keys(compose.volumes)).toEqual(["postgres-data", "redis-data"]);
+  });
+
+  it.each(["django", "gin"] as const)("gives the %s worker, scheduler and seed job the stack's commands", async (stack) => {
+    const project = await generate(stack, { requested: ["scheduled-jobs", "seed-data", "email-tasks"] });
+    const { services } = parseYaml(await read(project, "docker-compose.yml")) as { services: Record<string, ComposeService> };
+    if (stack === "gin") {
+      expect(services.worker.entrypoint).toEqual(["/worker"]);
+      expect(services.scheduler.entrypoint).toEqual(["/scheduler"]);
+      expect(services.seed.entrypoint).toEqual(["/seed"]);
+    } else {
+      expect((services.worker.command as string[]).slice(0, 4)).toEqual(["celery", "-A", "config", "worker"]);
+      expect((services.scheduler.command as string[]).slice(0, 4)).toEqual(["celery", "-A", "config", "beat"]);
+      expect(services.seed.command).toEqual(["python", "manage.py", "seed"]);
+    }
+    expect(services.worker.environment?.SMTP_HOST).toBe("mailpit");
+    expect(services.scheduler.environment?.SMTP_HOST).toBeUndefined();
+  });
+});
+
+describe("infra.kubernetes on Express", () => {
+  it("runs the API image on its port with the shared probes, migrating in an init container from the migrate image", async () => {
+    const project = await generate("express", { kubernetes: true });
+    for (const file of files(path.join(project, "k8s"))) {
+      expect(readFileSync(path.join(project, "k8s", file), "utf8"), file).not.toMatch(/\{\{\w+\}\}/);
+    }
+    const deployment = parseYaml(await read(project, "k8s/base/deployment.yaml")) as {
+      spec: { template: { spec: {
+        securityContext: { runAsUser: number };
+        initContainers: Array<{ image: string; command: string[]; env: Array<{ name: string }> }>;
+        containers: Array<{ image: string; ports: Array<{ containerPort: number }>; env: Array<{ name: string; valueFrom: { secretKeyRef: { key: string } } }>;
+          startupProbe: { httpGet: { path: string } }; readinessProbe: { httpGet: { path: string } }; livenessProbe: { httpGet: { path: string } } }>;
+      } } };
+    };
+    const pod = deployment.spec.template.spec;
+    expect(pod.securityContext.runAsUser).toBe(65532);
+    expect(pod.initContainers[0]).toMatchObject({ image: "praxis-migrate", command: ["prisma", "migrate", "deploy"] });
+    expect(pod.initContainers[0].env.map((variable) => variable.name)).toEqual(["DATABASE_URL"]);
+    const [api] = pod.containers;
+    expect(api.image).toBe("praxis-api");
+    expect(api.ports[0].containerPort).toBe(4000);
+    expect([api.startupProbe, api.readinessProbe, api.livenessProbe].map((probe) => probe.httpGet.path))
+      .toEqual([HEALTH_PATHS.startup, HEALTH_PATHS.ready, HEALTH_PATHS.live]);
+    expect(api.env.map((variable) => [variable.name, variable.valueFrom.secretKeyRef.key]))
+      .toEqual([["DATABASE_URL", "database-url"], ["JWT_SIGNING_KEY", "jwt-signing-key"]]);
+    const kustomization = await read(project, "k8s/base/kustomization.yaml");
+    expect(kustomization).toContain("  - name: praxis-migrate\n    newName: ghcr.io/your-org/orders-migrate\n    newTag: latest\n");
+    expect(await read(project, "k8s/base/configmap.yaml")).toBe(
+      "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: app-config\ndata:\n  NODE_ENV: production\n  PORT: \"4000\"\n  LOG_LEVEL: info\n  TRUSTED_PROXIES: 10.0.0.0/8\n",
+    );
+    expect(await read(project, "k8s/base/service.yaml")).toContain("targetPort: 4000");
+    expect(await read(project, "k8s/README.md")).toContain("The Express API requires `database-url` and `jwt-signing-key`.");
+  });
+
+  it.each([
+    ["clerk", ["CLERK_PUBLISHABLE_KEY", "CLERK_SECRET_KEY"]],
+    ["supabase", ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]],
+    ["none", []],
+  ] as const)("passes the %s auth provider's keys from praxis-secrets", async (auth, names) => {
+    const project = await generate("express", { kubernetes: true, auth });
+    const deployment = await read(project, "k8s/base/deployment.yaml");
+    for (const name of ["DATABASE_URL", ...names]) expect(deployment).toContain(`- name: ${name}\n`);
+    expect(deployment).not.toContain(auth === "none" ? "JWT_SIGNING_KEY" : "- name: JWT_SIGNING_KEY");
+  });
+
+  it("realises the Kubernetes capabilities and Redis on Express", async () => {
+    const project = await generate("express", { kubernetes: true, requested: ["redis-cache", "autoscaling", "high-availability", "cloud-secrets"] });
+    const base = files(path.join(project, "k8s/base"));
+    for (const file of ["hpa.yaml", "pdb.yaml", "external-secret.yaml", "redis.yaml"]) expect(base, file).toContain(file);
+    expect(await read(project, "k8s/base/configmap.yaml")).toContain("  LOG_LEVEL: info\n  REDIS_URL: redis://redis:6379/0\n  TRUSTED_PROXIES");
+    expect(await read(project, "k8s/base/deployment.yaml")).toContain("  replicas: 3\n");
+  });
+
+  it("puts a full-stack workspace's manifests, Terraform and .checkov.yaml in backend/, beside the code its CI scans", async () => {
+    const project = await generate("express", { shape: "fullstack", terraform: "aws" });
+    expect(existsSync(path.join(project, "backend/k8s/base/deployment.yaml"))).toBe(true);
+    expect(existsSync(path.join(project, "backend/infra/terraform/main.tf"))).toBe(true);
+    expect(existsSync(path.join(project, "k8s"))).toBe(false);
+    expect(await read(project, "backend/.checkov.yaml")).toContain("CKV_K8S_21");
+    expect(await read(project, "backend/.checkov.yaml")).toContain("CKV2_AWS_11");
+    // Compose stays at the root: it runs the frontend too.
+    expect(existsSync(path.join(project, "docker-compose.yml"))).toBe(true);
+    expect(await read(project, ".github/workflows/backend.yml")).toContain("config_file: backend/.checkov.yaml");
+  });
+});
+
+describe("infra.terraform.* on Express", () => {
+  it.each(CLOUD_PROVIDERS)("writes the %s Terraform with the capabilities Terraform implies", async (cloud) => {
+    const project = await generate("express", { terraform: cloud, requested: ["redis-cache", "disaster-recovery"] });
+    const directory = path.join(project, "infra/terraform");
+    const written = files(directory);
+    for (const file of ["main.tf", "variables.tf", "outputs.tf", "versions.tf", "edge.tf", "cache.tf", "disaster-recovery.tf", "README.md"]) {
+      expect(written, `${cloud} ${file}`).toContain(file);
+    }
+    expect(existsSync(path.join(project, "docs/disaster-recovery.md"))).toBe(true);
+    for (const file of written) expect(readFileSync(path.join(directory, file), "utf8"), file).not.toMatch(/\{\{\w+\}\}/);
+    const config = JSON.parse(await read(project, "praxis.config.json"));
+    expect(config.modules).toEqual(expect.arrayContaining(["infra.compose", "infra.kubernetes", "infra.terraform.shared", `infra.terraform.${cloud}`]));
+    expect(config.backend.capabilities.resolved).toEqual(expect.arrayContaining(["kubernetes", "terraform", "autoscaling", "edge-protection", "database-resilience"]));
+  });
+
+  it("composes the same Terraform for every stack", async () => {
+    const express = await generate("express", { terraform: "gcp" });
+    const gin = await generate("gin", { terraform: "gcp" });
+    const tree = (project: string) => Object.fromEntries(files(path.join(project, "infra/terraform"))
+      .map((file) => [file, readFileSync(path.join(project, "infra/terraform", file), "utf8")]));
+    expect(tree(express)).toEqual(tree(gin));
+  });
+});
+
+describe("the Express engine view carries the infrastructure", () => {
+  it("resolves the infra modules for Express and keeps every other Express view in the 1.x shape", () => {
+    const view = toEngineConfig(record("express", { kubernetes: true, terraform: "azure" }));
+    expect(view.projectType === "backend" && view.backend?.server).toEqual({
+      requested: [], infrastructure: { kubernetes: true, terraform: "azure" },
+    });
+    expect(resolveModules(view)).toEqual([
+      "server.express", "auth.self-hosted", "infra.compose", "infra.kubernetes", "infra.terraform.shared", "infra.terraform.azure", "foundation.core",
+    ]);
+    const plain = toEngineConfig(record("express", { requested: ["redis-cache"] }));
+    expect(plain.projectType === "backend" && "server" in (plain.backend ?? {})).toBe(false);
+  });
+
+  it("keeps the 1.x Pro view for Django and Gin", () => {
+    const view = toEngineConfig(record("gin", { kubernetes: true }));
+    expect(view).toMatchObject({ projectType: "pro-backend", pro: { resolvedCapabilities: resolveProCapabilities(["kubernetes"]) } });
+  });
+});

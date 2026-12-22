@@ -239,7 +239,7 @@ export function flowModules(config) {
   if (config.projectType === "fullstack") modules.push("base.workspace");
   if (config.frontend) modules.push(`frontend.${config.frontend.framework}`, `styling.${config.frontend.styling}`);
   if (config.backend) {
-    modules.push("server.express", "foundation.core");
+    modules.push("server.express", "infra.compose", "foundation.core");
     if (config.backend.auth && config.backend.auth !== "none") modules.push(`auth.${config.backend.auth}`);
     if (config.backend.cache && config.backend.cache !== "none") modules.push("cache.redis");
   }

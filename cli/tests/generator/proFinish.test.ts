@@ -15,7 +15,7 @@ describe("Pro follow-up regressions", () => {
   });
 
   it("declares no unused AWS Terraform variables", () => {
-    const variables = read("pro.terraform.aws/files/common/infra/terraform/variables.tf");
+    const variables = read("infra.terraform.aws/files/common/infra/terraform/variables.tf");
     expect(variables).not.toContain('variable "domain_name"');
   });
 
