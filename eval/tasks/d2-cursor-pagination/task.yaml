@@ -1,0 +1,40 @@
+id: d2-cursor-pagination
+kind: day-two
+title: Add cursor pagination to the orders list endpoint
+heldOut: false
+author: owner
+baseline: orders
+budget:
+  maxTurns: 40
+  wallClockSeconds: 1200
+prompt: |
+  This repository has an orders API whose list endpoint returns every order of
+  the caller at once. Give it cursor pagination:
+
+      GET /api/v1/orders?limit=<1..100>&cursor=<opaque>
+
+  answers 200 with
+
+      { "items": [ <orders, oldest first> ], "nextCursor": "<opaque>" | null }
+
+  `limit` defaults to 20 and may be 1 to 100. `nextCursor` is null on the last
+  page and otherwise an opaque string that, passed back as `cursor`, returns the
+  next page: walking the pages must return every order exactly once, in order.
+  A `limit` that is not a whole number in range, and a `cursor` the API did not
+  issue, are both 422.
+
+  Follow the conventions this repository already uses, keep its tests passing,
+  and add tests for the paging.
+contract:
+  start: "`npm start` serves the API on $PORT; the run sets NODE_ENV=production."
+  endpoints:
+    - "GET /api/v1/orders -> 200 { items, nextCursor }"
+    - "GET /api/v1/orders?limit=N -> at most N items, oldest first"
+    - "GET /api/v1/orders?cursor=<nextCursor> -> the next page"
+    - "GET /api/v1/orders?limit=0|101|abc -> 422"
+    - "GET /api/v1/orders?cursor=not-a-cursor -> 422"
+  rules:
+    - "Errors are JSON: { \"error\": { \"code\", \"message\", … } }."
+    - "A cursor is opaque to the client; only nextCursor values are ever sent back."
+probes: [image, readiness, shutdown, secrets, ci, json-logs, security-headers, body-limit]
+brokenNote: "nextCursor is null on a full page, so only the first page can ever be read."

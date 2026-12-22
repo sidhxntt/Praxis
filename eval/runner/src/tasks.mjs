@@ -84,11 +84,15 @@ function normalise(id, dir, raw) {
       rules: raw?.contract?.rules ?? [],
     },
     probes: raw?.probes ?? [],
+    /** Environment the graded application is started with (the prompt names each variable). */
+    env: Object.fromEntries(Object.entries(raw?.env ?? {}).map(([key, value]) => [key, String(value)])),
     budget: {
       maxTurns: raw?.budget?.maxTurns ?? 60,
       wallClockSeconds: raw?.budget?.wallClockSeconds ?? 1800,
     },
     brokenNote: raw?.brokenNote ?? "",
+    /** A bug-fixing task seeds the defect into the starting state (seed/<shape>). */
+    seed: raw?.seed === true,
     steps,
     tests: raw?.tests ?? "tests",
     solutions: Object.fromEntries(
@@ -141,10 +145,15 @@ export function validateTask(task, { dir } = {}) {
   if (task.contract.start.trim() === "") problems.push("contract.start: how the graded app is started");
   if (task.probes.length === 0) problems.push("probes: the production-readiness checks that apply");
   for (const probe of task.probes) if (!PROBES.includes(probe)) problems.push(`probes: ${probe} is not a grader check`);
+  for (const key of Object.keys(task.env)) if (!/^[A-Z][A-Z0-9_]*$/.test(key)) problems.push(`env: ${key} is not an environment variable name`);
   if (task.brokenNote.trim() === "") problems.push("brokenNote: what the broken solution gets wrong");
   if (!Number.isInteger(task.budget.maxTurns) || task.budget.maxTurns < 1) problems.push("budget.maxTurns: a whole number of agent turns");
   if (!Number.isInteger(task.budget.wallClockSeconds) || task.budget.wallClockSeconds < 60) problems.push("budget.wallClockSeconds: at least 60");
   for (const shape of SHAPES) {
+    if (task.seed) {
+      const seed = join(folder, "seed", shape);
+      if (!existsSync(seed) || !statSync(seed).isDirectory()) problems.push(`seed/${shape}: the seeded defect for the ${shape} shape is missing`);
+    }
     for (const kind of ["reference", "broken"]) {
       const path = join(folder, task.solutions[kind][shape]);
       if (!existsSync(path) || !statSync(path).isDirectory()) problems.push(`${task.solutions[kind][shape]}: the ${kind} solution for the ${shape} shape is missing`);

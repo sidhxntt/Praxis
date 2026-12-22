@@ -9,7 +9,9 @@ export function collection() {
   let sequence = 0;
   return {
     insert(values) {
-      const row = { id: randomUUID(), createdAt: new Date(++sequence + 1_700_000_000_000).toISOString(), ...values };
+      // `seq` keeps the order stable when two rows share a millisecond; it is
+      // internal, and `createdAt` is the real time the row was created.
+      const row = { id: randomUUID(), createdAt: new Date().toISOString(), seq: ++sequence, ...values };
       rows.set(row.id, row);
       return row;
     },
@@ -22,7 +24,7 @@ export function collection() {
       return next;
     },
     remove: (id) => rows.delete(id),
-    all: (filter = () => true) => [...rows.values()].filter(filter).sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0)),
+    all: (filter = () => true) => [...rows.values()].filter(filter).sort((a, b) => a.seq - b.seq),
     /** Cursor pagination: oldest first, the cursor is the last id of the page. */
     page({ limit = 20, cursor = null, filter = () => true } = {}) {
       const ordered = this.all(filter);

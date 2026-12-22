@@ -8,11 +8,13 @@ import { randomUUID } from "node:crypto";
 export const BODY_LIMIT_BYTES = 1024 * 1024;
 
 export class HttpError extends Error {
-  constructor(status, code, message, details) {
+  constructor(status, code, message, details, headers = {}) {
     super(message ?? code);
     this.status = status;
     this.code = code;
     this.details = details;
+    /** Headers that belong with this error (Retry-After, WWW-Authenticate). */
+    this.headers = headers;
   }
 }
 
@@ -58,7 +60,7 @@ async function readJson(request) {
   }
 }
 
-function send(response, status, body, requestId) {
+function send(response, status, body, requestId, extraHeaders = {}) {
   const payload = body === undefined ? "" : `${JSON.stringify(body)}\n`;
   response.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
@@ -67,6 +69,7 @@ function send(response, status, body, requestId) {
     "x-content-type-options": "nosniff",
     "x-frame-options": "DENY",
     "referrer-policy": "no-referrer",
+    ...extraHeaders,
   });
   response.end(payload);
 }
@@ -111,7 +114,7 @@ export function createApp(routes, { state = {} } = {}) {
       const status = error instanceof HttpError ? error.status : 500;
       const code = error instanceof HttpError ? error.code : "internal_error";
       if (status >= 500) process.stderr.write(`${JSON.stringify({ time: new Date().toISOString(), level: "error", requestId, message: error?.message })}\n`);
-      return send(response, status, { error: { code, message: error?.message ?? "error", details: error?.details } }, requestId);
+      return send(response, status, { error: { status, code, message: error?.message ?? "error", details: error?.details, requestId } }, requestId, error?.headers ?? {});
     } finally {
       log({ requestId, method: request.method, path: url.pathname, status: response.statusCode, durationMs: Date.now() - started });
     }
@@ -126,6 +129,8 @@ export function listen({ server, ready }, port = Number(process.env.PORT ?? 4000
   const stop = (signal) => {
     ready.shuttingDown = true;
     log({ message: "shutting down", signal });
+    // A startup hook that owns timers or workers sets ready.onShutdown to stop them.
+    ready.onShutdown?.();
     server.close(() => process.exit(0));
     setTimeout(() => process.exit(0), 20_000).unref();
   };

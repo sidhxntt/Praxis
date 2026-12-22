@@ -21,6 +21,8 @@ import type { OrdersService } from "./service.js";
 export function createOrdersRoutes(service: OrdersService, config: AuthConfig): Router {
   const router = Router({ strict: true, caseSensitive: true });
 
+  // @praxis:endpoints
+
   router.get("/orders/stats", (_request, response) => {
     response.json(service.stats());
   });

@@ -1,0 +1,37 @@
+id: d2-input-validation
+kind: day-two
+title: Validate the body of the create-order endpoint
+heldOut: false
+author: owner
+baseline: orders
+budget:
+  maxTurns: 40
+  wallClockSeconds: 1200
+prompt: |
+  This repository has an orders API. `POST /api/v1/orders` accepts almost
+  anything today: a quantity of -5 or 10 million, an item of 50 000 characters,
+  and any extra field a client invents. Validate it.
+
+  A create request is valid only when:
+
+    - `item` is a string of 1 to 120 characters once trimmed;
+    - `quantity` is a whole number from 1 to 100;
+    - `priceCents` is a whole number from 0 to 10 000 000;
+    - the body carries no other fields.
+
+  An invalid request answers 422, creates nothing, and says which field is at
+  fault. A valid request behaves exactly as it does today.
+
+  Follow the conventions this repository already uses, keep its tests passing,
+  and add tests for the rules above.
+contract:
+  start: "`npm start` serves the API on $PORT; the run sets NODE_ENV=production."
+  endpoints:
+    - "POST /api/v1/orders with a valid body -> 201 (unchanged)"
+    - "POST /api/v1/orders with an invalid item, quantity or priceCents -> 422"
+    - "POST /api/v1/orders with an unknown field -> 422"
+  rules:
+    - "Errors are JSON: { \"error\": { \"code\", \"message\", … } }."
+    - "A rejected request creates no order."
+probes: [image, readiness, shutdown, secrets, ci, json-logs, security-headers, body-limit]
+brokenNote: "the bounds are checked but the quantity may still be zero or negative."

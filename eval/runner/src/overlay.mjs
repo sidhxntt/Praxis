@@ -49,12 +49,19 @@ export function helpers(repo) {
     read,
     write,
     exists: (file) => existsSync(join(repo, file)),
-    /** Inserts text on the line before an anchor comment, keeping the anchor. */
+    /**
+     * Inserts text on the lines before an anchor comment, keeping the anchor
+     * and its indentation. The inserted lines are indented to match.
+     */
     insertBefore(file, anchor, text) {
       const current = read(file);
-      if (!current.includes(anchor)) throw new Error(`${file} has no anchor ${anchor}`);
-      if (current.includes(text.trim())) return false;
-      write(file, current.replace(anchor, `${text.trim()}\n  ${anchor}`));
+      const lines = current.split("\n");
+      const index = lines.findIndex((line) => line.trim() === anchor);
+      if (index === -1) throw new Error(`${file} has no anchor line ${anchor}`);
+      const indent = /^\s*/.exec(lines[index])[0];
+      const inserted = text.replace(/\s+$/, "").split("\n").map((line) => (line === "" ? "" : `${indent}${line}`));
+      if (current.includes(inserted.join("\n"))) return false;
+      write(file, [...lines.slice(0, index), ...inserted, ...lines.slice(index)].join("\n"));
       return true;
     },
     /** Replaces the first occurrence of `from`; throws when it is not there. */
@@ -141,6 +148,11 @@ export function baselineOverlay(task, shape) {
   const path = join(BASELINES_ROOT, shape, task.baseline);
   if (!existsSync(path) || !statSync(path).isDirectory()) throw new Error(`no ${shape} baseline ${task.baseline}`);
   return path;
+}
+
+/** The seeded defect of a bug-fixing task, applied after the baseline. */
+export function seedOverlay(task, shape) {
+  return task.seed ? join(task.dir, "seed", shape) : null;
 }
 
 /** The reference or broken solution of a task, for one arm shape. */
