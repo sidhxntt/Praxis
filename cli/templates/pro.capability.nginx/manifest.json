@@ -2,7 +2,7 @@
   "id": "pro.capability.nginx",
   "overlays": [
     {
-      "scope": "root",
+      "scope": "backend",
       "source": "files/django",
       "proStack": "python-django",
       "capability": "nginx"

@@ -1,5 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
+import { isFullstackView } from "../config/legacy";
 import { normalizeConfig } from "../config/normalize";
 import { PraxisConfig } from "../config/schema";
 import type { ServerStack } from "../config/v4";
@@ -86,7 +87,7 @@ export function renderCheckovConfig(config: PraxisConfig): string | undefined {
   const scopes = checkovScopes(config);
   if (scopes.length === 0) return undefined;
   const stack = stackOf(config);
-  const workspace = config.projectType === "fullstack";
+  const workspace = isFullstackView(config);
   const applies = (entry: CheckovAcceptance, id?: string) =>
     (!entry.stacks || entry.stacks.includes(stack)) && !(workspace && id === "docker-compose.yml");
   const titles: Record<CheckovScope, string> = {
@@ -123,13 +124,13 @@ export function renderCheckovConfig(config: PraxisConfig): string | undefined {
 }
 
 /**
- * Writes .checkov.yaml where the backend's CI reads it: the root of a Django
- * or Gin project, the backend folder of an Express one (the project root, or
- * backend/ in a full-stack workspace). Does nothing for other projects.
+ * Writes .checkov.yaml where the backend's CI reads it: the backend folder,
+ * which is the project root, or backend/ beside a frontend (Express, Django
+ * and Gin alike). Does nothing for other projects.
  */
 export async function writeCheckovConfig(directory: string, config: PraxisConfig): Promise<void> {
   const text = renderCheckovConfig(config);
   if (text === undefined) return;
-  const backend = config.projectType === "fullstack" ? path.join(directory, "backend") : directory;
+  const backend = isFullstackView(config) ? path.join(directory, "backend") : directory;
   await writeFile(path.join(backend, CHECKOV_CONFIG_FILE), text);
 }

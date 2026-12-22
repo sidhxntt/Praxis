@@ -24,7 +24,7 @@ import { FieldSpec, parseFields } from "../fields";
 import { checkFeatureName, checkJobName, checkMigrationName, pascalCase, resourceNames, snakeCase } from "../names";
 import { GeneratorProject } from "../project";
 import { recordFeature } from "../record";
-import { alreadyExists, anchorIndent, GeneratorOptions, GeneratorPostError } from "../shared";
+import { alreadyExists, anchorIndent, GeneratorOptions, GeneratorPostError, refreshTypedClient } from "../shared";
 import { GeneratorChange, GeneratorError, GeneratorKind, GeneratorResult, GeneratorSummary } from "../types";
 import {
   attributeName,
@@ -121,6 +121,8 @@ async function finishDjango(
   } catch (error) {
     throw new DjangoPostError(result, project, error, details.schema);
   }
+  // The frontend's typed client follows the regenerated schema (full-stack projects).
+  await refreshTypedClient(project, result);
   return result;
 }
 

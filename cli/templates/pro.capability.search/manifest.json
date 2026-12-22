@@ -224,7 +224,7 @@
       "capability": "search"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "pyproject.toml",
       "find": "  # @praxis:dependencies\n",
       "replace": "  \"django-elasticsearch-dsl==9.0\",\n  # @praxis:dependencies\n",
@@ -232,7 +232,7 @@
       "capability": "search"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
       "find": "    # @praxis:installed-apps\n",
       "replace": "    \"django_elasticsearch_dsl\",\n    # @praxis:installed-apps\n",
@@ -240,7 +240,7 @@
       "capability": "search"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
       "find": "# @praxis:settings\n",
       "replace": "# Search (search): Elasticsearch through django-elasticsearch-dsl; documents are indexed explicitly.\nELASTICSEARCH_DSL = {\n    \"default\": {\"hosts\": app_config.require(os.environ, \"ELASTICSEARCH_URL\", APP_CONFIG, \"http://localhost:9200\")}\n}\nELASTICSEARCH_DSL_AUTOSYNC = False\n# @praxis:settings\n",
@@ -253,13 +253,31 @@
       "find": "          # @praxis:production-env\n",
       "replace": "          ELASTICSEARCH_URL: http://localhost:9200\n          # @praxis:production-env\n",
       "stack": "django",
-      "capability": "search"
+      "capability": "search",
+      "projectType": "pro-backend"
+    },
+    {
+      "scope": "root",
+      "file": ".github/workflows/backend.yml",
+      "find": "          # @praxis:production-env\n",
+      "replace": "          ELASTICSEARCH_URL: http://localhost:9200\n          # @praxis:production-env\n",
+      "stack": "django",
+      "capability": "search",
+      "projectType": "fullstack"
     }
   ],
   "env": [
     {
-      "scope": "root",
-      "projectType": "pro-backend",
+      "scope": "backend",
+      "stack": "django",
+      "keys": [
+        "ELASTICSEARCH_URL=http://localhost:9200"
+      ],
+      "capability": "search"
+    },
+    {
+      "scope": "backend",
+      "stack": "gin",
       "keys": [
         "ELASTICSEARCH_URL=http://localhost:9200"
       ],
@@ -276,7 +294,7 @@
       ]
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "keys": [
         "ELASTICSEARCH_API_KEY=",
         "ELASTICSEARCH_REQUEST_TIMEOUT_MS=5000"

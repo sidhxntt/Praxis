@@ -198,7 +198,11 @@ describe("server.express Compose file (spec 5.4, local run), written by infra.co
         const compose = parseYaml(text) as {
           services: Record<string, { build?: { target?: string }; command?: unknown; restart?: string; ports?: string[]; depends_on?: Record<string, { condition: string }> }>;
         };
-        expect(Object.keys(compose.services)).toEqual(["migrate", "api", "postgres"]);
+        // A full-stack stack runs the frontend beside the API (spec 8.1), after the API is healthy.
+        expect(Object.keys(compose.services)).toEqual(shape === "fullstack" ? ["migrate", "api", "frontend", "postgres"] : ["migrate", "api", "postgres"]);
+        if (shape === "fullstack") {
+          expect(compose.services.frontend.depends_on).toEqual({ api: { condition: "service_healthy" } });
+        }
         expect(compose.services.migrate.build?.target).toBe("migrate");
         expect(compose.services.migrate.restart).toBe("no");
         // The API never migrates: it runs the image's default command and waits for the job,

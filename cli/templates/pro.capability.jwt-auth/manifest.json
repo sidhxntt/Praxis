@@ -2,7 +2,7 @@
   "id": "pro.capability.jwt-auth",
   "overlays": [
     {
-      "scope": "root",
+      "scope": "backend",
       "source": "files/django",
       "stack": "django",
       "capability": "jwt-auth"
@@ -16,7 +16,7 @@
   ],
   "patches": [
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "pyproject.toml",
       "find": "  # @praxis:dependencies\n",
       "replace": "  \"djangorestframework-simplejwt==5.5.1\",\n  # @praxis:dependencies\n",
@@ -24,7 +24,7 @@
       "capability": "jwt-auth"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
       "find": "    \"DEFAULT_AUTHENTICATION_CLASSES\": [],",
       "replace": "    \"DEFAULT_AUTHENTICATION_CLASSES\": [\"rest_framework_simplejwt.authentication.JWTAuthentication\"],",
@@ -32,7 +32,7 @@
       "capability": "jwt-auth"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
       "find": "    # @praxis:installed-apps\n",
       "replace": "    \"rest_framework_simplejwt.token_blacklist\",\n    \"modules.auth\",\n    # @praxis:installed-apps\n",
@@ -40,7 +40,7 @@
       "capability": "jwt-auth"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
       "find": "# @praxis:settings\n",
       "replace": "# JWT authentication (jwt-auth): access tokens for 15 minutes, refresh tokens for 7 days, each\n# refresh token used once (rotated, then revoked). JWT_SIGNING_KEY is required in production\n# (at least 32 characters, core/config.py).\nJWT_SIGNING_KEY = app_config.require(\n    os.environ, \"JWT_SIGNING_KEY\", APP_CONFIG, f\"{ENVIRONMENT}-only-jwt-signing-key-0123456789abcdef\"\n)\nSIMPLE_JWT = {\n    \"SIGNING_KEY\": JWT_SIGNING_KEY,\n    \"ALGORITHM\": \"HS256\",\n    \"ISSUER\": \"{{projectName}}-api\",\n    \"ACCESS_TOKEN_LIFETIME\": __import__(\"datetime\").timedelta(minutes=15),\n    \"REFRESH_TOKEN_LIFETIME\": __import__(\"datetime\").timedelta(days=7),\n    \"ROTATE_REFRESH_TOKENS\": True,\n    \"BLACKLIST_AFTER_ROTATION\": True,\n    \"UPDATE_LAST_LOGIN\": False,\n}\n# @praxis:settings\n",
@@ -48,7 +48,7 @@
       "capability": "jwt-auth"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/urls.py",
       "find": "    # @praxis:routes\n",
       "replace": "    path(\"\", include(\"modules.auth.urls\")),\n    # @praxis:routes\n",
@@ -61,10 +61,20 @@
       "find": "          # @praxis:production-env\n",
       "replace": "          JWT_SIGNING_KEY: ci-only-jwt-signing-key-at-least-32-bytes-long\n          # @praxis:production-env\n",
       "stack": "django",
-      "capability": "jwt-auth"
+      "capability": "jwt-auth",
+      "projectType": "pro-backend"
     },
     {
       "scope": "root",
+      "file": ".github/workflows/backend.yml",
+      "find": "          # @praxis:production-env\n",
+      "replace": "          JWT_SIGNING_KEY: ci-only-jwt-signing-key-at-least-32-bytes-long\n          # @praxis:production-env\n",
+      "stack": "django",
+      "capability": "jwt-auth",
+      "projectType": "fullstack"
+    },
+    {
+      "scope": "backend",
       "file": "openapi/openapi.yaml",
       "find": "paths:\n  /api/v1/health/live:\n",
       "replace": "paths:\n  /api/v1/auth/token:\n    post:\n      operationId: authToken\n      description: Exchanges a username and password for an access token (15 minutes)\n        and a refresh token (7 days).\n      tags:\n      - auth\n      requestBody:\n        content:\n          application/json:\n            schema:\n              $ref: '#/components/schemas/TokenObtainPairRequest'\n        required: true\n      responses:\n        '200':\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/TokenObtainPair'\n          description: ''\n  /api/v1/auth/token/refresh:\n    post:\n      operationId: authTokenRefresh\n      description: Exchanges a refresh token for a new pair; the old refresh token\n        is revoked (single use).\n      tags:\n      - auth\n      requestBody:\n        content:\n          application/json:\n            schema:\n              $ref: '#/components/schemas/TokenRefreshRequest'\n        required: true\n      responses:\n        '200':\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/TokenRefresh'\n          description: ''\n  /api/v1/auth/token/revoke:\n    post:\n      operationId: authTokenRevoke\n      description: Revokes a refresh token (sign-out).\n      tags:\n      - auth\n      requestBody:\n        content:\n          application/json:\n            schema:\n              $ref: '#/components/schemas/TokenBlacklistRequest'\n        required: true\n      responses:\n        '200':\n          description: No response body\n  /api/v1/health/live:\n",
@@ -72,7 +82,7 @@
       "capability": "jwt-auth"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "openapi/openapi.yaml",
       "find": "\ncomponents:\n  schemas:\n",
       "replace": "\n  /api/v1/me:\n    get:\n      operationId: me\n      tags:\n      - auth\n      security:\n      - jwtAuth: []\n      responses:\n        '200':\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/Me'\n          description: ''\ncomponents:\n  schemas:\n",
@@ -80,7 +90,7 @@
       "capability": "jwt-auth"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "openapi/openapi.yaml",
       "find": "    StatusEnum:\n",
       "replace": "    Me:\n      type: object\n      description: The signed-in user.\n      properties:\n        user:\n          $ref: '#/components/schemas/User'\n      required:\n      - user\n    StatusEnum:\n",
@@ -88,7 +98,7 @@
       "capability": "jwt-auth"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "openapi/openapi.yaml",
       "find": "\nservers:\n",
       "replace": "\n    TokenBlacklistRequest:\n      type: object\n      properties:\n        refresh:\n          type: string\n          writeOnly: true\n          minLength: 1\n      required:\n      - refresh\n    TokenObtainPair:\n      type: object\n      properties:\n        access:\n          type: string\n          readOnly: true\n        refresh:\n          type: string\n          readOnly: true\n      required:\n      - access\n      - refresh\n    TokenObtainPairRequest:\n      type: object\n      properties:\n        username:\n          type: string\n          writeOnly: true\n          minLength: 1\n        password:\n          type: string\n          writeOnly: true\n          minLength: 1\n      required:\n      - password\n      - username\n    TokenRefresh:\n      type: object\n      properties:\n        access:\n          type: string\n          readOnly: true\n        refresh:\n          type: string\n      required:\n      - access\n      - refresh\n    TokenRefreshRequest:\n      type: object\n      properties:\n        refresh:\n          type: string\n          minLength: 1\n      required:\n      - refresh\n    User:\n      type: object\n      properties:\n        id:\n          type: string\n        username:\n          type: string\n        email:\n          type: string\n          format: email\n          nullable: true\n      required:\n      - email\n      - id\n      - username\n  securitySchemes:\n    jwtAuth:\n      type: http\n      scheme: bearer\n      bearerFormat: JWT\nservers:\n",
@@ -170,14 +180,14 @@
   ],
   "env": [
     {
-      "scope": "root",
+      "scope": "backend",
       "keys": [
         "JWT_SIGNING_KEY="
       ],
       "capability": "jwt-auth"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "keys": [
         "JWT_TTL_SECONDS=900",
         "JWT_REFRESH_TTL_SECONDS=604800"

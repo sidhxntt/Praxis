@@ -115,11 +115,15 @@ function proToV4(config: ProPraxisConfig): NormalizedConfig {
   const { pro } = config;
   const requested = new Set<Capability>(pro.requestedCapabilities);
   const resolved = new Set<Capability>(pro.resolvedCapabilities);
-  const raw = {
+  // The engine view of a Django or Gin backend may carry a frontend and the
+  // deployment targets of both sides; a 1.x Pro file has neither.
+  const targets = config.deployment ?? [];
+  const has = (target: string) => (targets as readonly string[]).includes(target);
+  const raw: Record<string, unknown> = {
     ...provenanceOf(config),
     schemaVersion: SCHEMA_VERSION_4,
     name: config.name,
-    shape: "backend",
+    shape: config.frontend ? "fullstack" : "backend",
     backend: {
       architecture: "server",
       stack: pro.stack === "python-django" ? "django" : "gin",
@@ -143,9 +147,20 @@ function proToV4(config: ProPraxisConfig): NormalizedConfig {
         kubernetes: requested.has("kubernetes"),
         terraform: resolved.has("terraform") ? pro.cloud ?? null : null,
       },
-      deployment: [],
+      deployment: ["railway", "render", "docker"].filter(has),
     },
   };
+  if (config.frontend) {
+    raw.frontend = {
+      framework: config.frontend.framework,
+      language: config.language ?? "typescript",
+      styling: config.frontend.styling,
+      ui: config.frontend.ui ?? { mode: "starter" },
+      deployment: ["vercel", "netlify", "docker"].filter(has),
+    };
+    raw.packageManager = config.packageManager ?? "npm";
+    if (config.packageManagerVersion !== undefined) raw.packageManagerVersion = config.packageManagerVersion;
+  }
   return { config: parseConfigV4(raw), notices: [] };
 }
 

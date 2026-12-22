@@ -32,7 +32,7 @@
       "capability": "load-testing"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "source": "files/django",
       "stack": "django",
       "capability": "load-testing"
@@ -74,7 +74,7 @@
       "capability": "load-testing"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "pyproject.toml",
       "find": "  # @praxis:dev-dependencies\n",
       "replace": "  \"locust==2.43.3\",\n  # @praxis:dev-dependencies\n",
@@ -82,7 +82,7 @@
       "capability": "load-testing"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "pyproject.toml",
       "find": "# @praxis:mypy-overrides\n",
       "replace": "\n[[tool.mypy.overrides]]\nmodule = [\"locust\", \"locust.*\"]\nignore_missing_imports = true\n\n[[tool.mypy.overrides]]\nmodule = [\"ops.load.locustfile\"]\ndisallow_untyped_calls = false\ndisallow_subclassing_any = false\ndisallow_untyped_decorators = false\n# @praxis:mypy-overrides\n",

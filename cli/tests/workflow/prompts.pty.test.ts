@@ -179,16 +179,17 @@ fsp.rename = async (from, to) => {
       "Authentication options",
       "Capabilities",
       "Infrastructure",
-      "Backend deploy targets",
-      "Package manager",
     ]) {
       await answer(session, ACTIVE(question), KEYS.enter);
     }
+    // Docker (pre-ticked) and Railway.
+    await answer(session, ACTIVE("Backend deploy targets"), `${KEYS.down}${KEYS.space}${KEYS.enter}`);
+    await answer(session, ACTIVE("Package manager"), KEYS.enter);
     // Create, then Change: project name, what you are building, architecture, language and framework.
     await answer(session, ACTIVE("Create this project\\?"), `${KEYS.down.repeat(4)}${KEYS.enter}`);
     await answer(session, ACTIVE("Language and framework"), `${KEYS.down.repeat(2)}${KEYS.enter}`); // Go + Gin
-    // Docker, Railway and Render are not available for Gin yet: asked again, with the reason.
-    await session.waitFor(/Backend deploy targets: asked again because Docker is no longer available\./);
+    // Railway's project file needs Node, which a Gin backend on its own does not have: asked again, with the reason.
+    await session.waitFor(/Backend deploy targets: asked again because Railway is no longer available\./);
     await answer(session, ACTIVE("Backend deploy targets"), KEYS.enter);
     await answer(session, ACTIVE("Create this project\\?"), KEYS.enter);
     expect(await exitOf(session, 60_000)).toBe(0);
@@ -201,7 +202,7 @@ fsp.rename = async (from, to) => {
         auth: { provider: "jwt" },
         // Kept from before the change: still valid on Gin.
         capabilities: { requested: ["redis-cache", "background-jobs", "sentry", "prometheus", "opentelemetry", "nginx"] },
-        deployment: [],
+        deployment: ["docker"],
       },
     });
     // A Gin backend on its own has no Node parts.

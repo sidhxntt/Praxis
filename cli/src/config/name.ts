@@ -135,6 +135,8 @@ export function nameTargetsFor(config: NameTargetSource): NameTarget[] {
     const capabilities = config.pro?.resolvedCapabilities ?? [];
     return [
       "directory",
+      // The engine view of a Django or Gin backend beside a frontend has Node parts.
+      ...(config.frontend !== undefined ? ["npm" as const] : []),
       "compose",
       ...(config.pro?.stack === "python-django" ? ["python" as const] : []),
       ...(capabilities.includes("kubernetes") ? ["kubernetes" as const] : []),

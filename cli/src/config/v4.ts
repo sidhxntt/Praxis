@@ -547,6 +547,14 @@ function checkServer(backend: Extract<NonNullable<Parsed["backend"]>, { architec
       ? `${target} hosts a frontend: list it in frontend.deployment`
       : `${target} requires a frontend project`,
   );
+  // Railway runs Python and Go services (Dockerfile builds), but Praxis describes
+  // the Railway project as code in .railway/railway.ts, which the railway npm
+  // package runs: a Django or Gin backend on its own has no Node toolchain for it.
+  if (deployment.includes("railway") && backend.stack !== "express" && !hasFrontend) {
+    throw new Error(
+      `railway needs Node beside a ${backend.stack === "django" ? "Django" : "Gin"} backend: Praxis writes the Railway project as code (.railway/railway.ts, run by the railway npm package), and a ${backend.stack === "django" ? "Django" : "Gin"} backend on its own has no package.json. Choose --deploy render or docker, or a full-stack project (--type fullstack), where the workspace root carries it`,
+    );
+  }
   return {
     architecture: "server",
     stack: backend.stack,

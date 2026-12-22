@@ -99,10 +99,10 @@ describe("the builder state machine", () => {
     expect(architecture.kind === "select" && architecture.choices[1]).toMatchObject({ value: "serverless", disabled: undefined });
     const stack = screen("stack");
     expect(stack.kind === "select" && stack.choices.map((choice) => [choice.value, choice.disabled !== undefined])).toEqual([
+      // A frontend pairs with every server stack (spec 8).
       ["express", false],
-      // Full-stack pairs a frontend with Express, Convex or Supabase in this build.
-      ["django", true],
-      ["gin", true],
+      ["django", false],
+      ["gin", false],
     ]);
     const capabilities = screen("capabilities");
     // Express composes every capability: redis-cache, the jobs, integration, observability and
@@ -123,10 +123,9 @@ describe("the builder state machine", () => {
     ]);
     const { answers } = await runBuilder({ name: "api" }, testContext(), io, planner);
     const afterChange = io.events.slice(io.events.indexOf('ask stack -> "gin"') + 1);
+    // Every answer is still valid on Gin, Docker included (deployment.* serves Django and Gin):
+    // nothing is asked again.
     expect(afterChange).toEqual([
-      // Docker, Railway and Render are not available for Gin yet: asked again with the reason.
-      expect.stringMatching(/^warn Backend deploy targets: asked again because Docker is no longer available\. Not available yet: Docker, Railway and Render targets for Django and Gin/),
-      "ask backendDeploy -> []",
       "show Plan",
       'ask action -> "create"',
     ]);
@@ -136,7 +135,7 @@ describe("the builder state machine", () => {
       auth: { provider: "jwt" },
       // Still valid on Gin, so kept without asking.
       capabilities: { requested: ["redis-cache", "background-jobs", "sentry", "prometheus", "opentelemetry", "nginx"] },
-      deployment: [],
+      deployment: ["docker"],
     });
     // A Gin backend on its own has no Node parts: the package manager answer is kept but not used.
     expect(answers.packageManager).toBe("npm");
@@ -264,7 +263,8 @@ describe("the builder state machine", () => {
       stack: "django",
       capabilities: { requested: ["redis-cache", "edge-protection"] },
       infrastructure: { kubernetes: false, terraform: "gcp" },
-      deployment: [],
+      // Docker is pre-ticked on every server stack.
+      deployment: ["docker"],
     });
     expect(io.events.some((event) => event.startsWith("ask packageManager"))).toBe(false);
   });

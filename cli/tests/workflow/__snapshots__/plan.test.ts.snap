@@ -61,11 +61,13 @@ Plan (dry run: nothing was written):
     │       ├── support/      <n> files
     │       └── unit/         <n> files
     ├── docs/decisions/       <n> files
+    ├── e2e/                  <n> files
     ├── frontend/             <n> files
     │   ├── app/              <n> files
     │   │   └── status/       <n> files
     │   ├── components/ui/    <n> files
     │   ├── lib/              <n> files
+    │   │   └── api-client/   <n> files
     │   └── test/             <n> files
     └── <n> files              .dockerignore, .gitattributes, .gitignore, …
 
@@ -116,11 +118,13 @@ exports[`the plan > full-stack Express: tree, modules, commands and the pinned p
 │    │       ├── support/      <n> files
 │    │       └── unit/         <n> files
 │    ├── docs/decisions/       <n> files
+│    ├── e2e/                  <n> files
 │    ├── frontend/             <n> files
 │    │   ├── app/              <n> files
 │    │   │   └── status/       <n> files
 │    │   ├── components/ui/    <n> files
 │    │   ├── lib/              <n> files
+│    │   │   └── api-client/   <n> files
 │    │   └── test/             <n> files
 │    └── <n> files              .dockerignore, .gitattributes, .gitignore, …
 │

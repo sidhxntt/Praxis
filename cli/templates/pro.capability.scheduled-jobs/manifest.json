@@ -124,7 +124,7 @@
       "replace": "// Proof the scheduler runs: alert when schedule/internal:lastRun for\n// \"schedule.heartbeat\" is more than a few minutes old.\ncrons.interval(\"schedule.heartbeat\", { minutes: 1 }, internal.schedule.internal.heartbeat, {});\n\n// @praxis:crons"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
       "find": "# @praxis:settings\n",
       "replace": "# Celery beat (scheduled-jobs): every entry runs a module's task on a schedule (UTC; praxiflow add job --schedule\n# adds one below); the task\n# holds a PostgreSQL advisory lock, so one run happens at a time across the fleet.\nCELERY_TIMEZONE = \"UTC\"\nCELERY_BEAT_SCHEDULE = {\n    \"example-every-five-minutes\": {\"task\": \"example.tick\", \"schedule\": 300.0},\n}\n# @praxis:settings\n",
@@ -132,7 +132,7 @@
       "capability": "scheduled-jobs"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "modules/example/tasks.py",
       "find": "from celery import shared_task\n",
       "replace": "from celery import shared_task\n\nfrom core.platform.locks import try_lock\n",
@@ -140,7 +140,7 @@
       "capability": "scheduled-jobs"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "modules/example/tasks.py",
       "find": "# @praxis:jobs",
       "replace": "@shared_task(name=\"example.tick\")  # type: ignore[misc]\ndef example_tick() -> bool:\n    \"\"\"Runs every five minutes (CELERY_BEAT_SCHEDULE); skipped when another run holds the lock.\"\"\"\n    with try_lock(\"schedule:example.tick\") as acquired:\n        if not acquired:\n            return False\n        log.info(\"example tick\")\n        return True\n\n\n# @praxis:jobs",

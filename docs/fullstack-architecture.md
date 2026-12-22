@@ -1,69 +1,131 @@
-# Standard fullstack architecture
+# Full-stack architecture
 
-A Standard fullstack output is a workspace containing independent frontend and Express backend packages.
+A full-stack project pairs any of the five frontends (Next.js, Vite React, Vue, Astro, Angular) with any backend: a server stack (Express, Django or Gin) in `backend/`, or a serverless platform (Convex, Supabase) whose folder sits at the root (spec section 8).
 
 ```text
-package.json
-praxis.config.json
-frontend/
-  package.json
-  ...framework-native source
-backend/
-  package.json
-  src/server.ts|js
-  ...selected integrations
-.github/             # CI workflow and Dependabot for both packages
-docker-compose.yml   # when Docker is selected
+my-app/
+├── frontend/                   any of the five frameworks (Node, a package-manager workspace)
+├── backend/                    express | django | gin   — or —   convex/ | supabase/ at the root
+├── e2e/api.e2e.mts             server stacks: calls the running stack through the typed client
+├── scripts/backend.mjs         Django and Gin: runs a backend command with backend/.env loaded
+├── docker-compose.yml          server stacks: frontend + API + PostgreSQL + the capabilities' services
+├── .github/workflows/ci.yml    the frontend, the typed-client check and the end-to-end job
+├── .github/workflows/backend.yml   server stacks: the backend's own checks, when backend/ changes
+├── package.json                root scripts (Node is always present in a full-stack project)
+├── AGENTS.md  ARCHITECTURE.md  CLAUDE.md
+└── praxis.config.json  praxis.architecture.json  praxis.fingerprints.json
 ```
 
-`base.workspace` establishes package boundaries and root scripts. Manifest scope mapping sends frontend contributions to `frontend/`, backend contributions to `backend/`, and shared deployment artifacts to the root.
+`workspace.fullstack` is served by `base.workspace` on Express, Django and Gin; on Convex and Supabase the platform module writes the root itself. Manifest scope mapping sends frontend contributions to `frontend/`, backend contributions to `backend/`, and Compose, CI and deploy files to the root. The architecture record (`praxis.architecture.json`) has `root: "backend"` and `frontend: "frontend"` on the server stacks, `root: ""` on the platforms.
 
 ```mermaid
 flowchart LR
     Browser --> Frontend
-    Frontend -->|HTTP API| Backend[Express backend]
-    Backend --> DB[(optional database)]
-    Backend --> Cache[(optional cache)]
-    Compose[optional Docker Compose] --> Frontend
-    Compose --> Backend
+    Frontend -->|typed client, /api/v1| API[Express, Django or Gin API]
+    API --> DB[(PostgreSQL)]
+    API --> Services[(capability services)]
+    Compose[Docker Compose] --> Frontend
+    Compose --> API
     Compose --> DB
-    Compose --> Cache
+    Compose --> Services
 ```
 
-The packages do not import each other's source. Environment configuration defines the API boundary. Local root scripts coordinate package-manager workspaces, while each package retains its own build/runtime scripts. The root `lint`, `test` and `build` scripts run the frontend's then the backend's, and the root `.github/workflows/ci.yml` runs exactly those after one workspace install.
+The two sides never import each other's source. The HTTP contract (`backend/openapi/openapi.yaml`) and environment configuration are the boundary.
+
+## Root commands
+
+The root `package.json` defines the same commands for every backend language. Express keeps its npm workspace (`workspaces: ["frontend", "backend"]`); Django and Gin are not npm workspaces (`workspaces: ["frontend"]`), so their scripts call `pdm` or `go` in `backend/`. The package-manager question applies to the Node parts only.
+
+| Script | Express | Django | Gin |
+| --- | --- | --- | --- |
+| `dev` | `dev:backend` and `dev:frontend` with `concurrently` | same | same |
+| `dev:backend` | `cd backend && <pm> run dev` | `node scripts/backend.mjs pdm run dev` | `node scripts/backend.mjs go run ./cmd/api` |
+| `lint`, `test` | the frontend's, then the backend's | `lint:frontend`/`test:frontend`, then `pdm run format-check, lint, typecheck, architecture` / `pdm run test` | then `go vet` and golangci-lint / `go test ./...` |
+| `build` | both workspaces | the frontend (the API is an image) | the frontend, then `go build ./...` |
+| `verify` | `npx praxiflow@<version> verify` | same | same |
+| `api:client` | `praxiflow client backend/openapi/openapi.yaml --out frontend/<dir>` | same (`api:schema` first rewrites the contract: `pdm run schema`) | same |
+| `e2e` | `node e2e/api.e2e.mts` against the running stack | same | same |
+
+`scripts/backend.mjs` exists because Django and Gin read only their process environment and load no `.env` file by themselves: it loads `backend/.env` the way Compose and the deploy targets give the API its settings, with shell variables winning.
 
 ## The API link
 
 | Piece | Where | Default |
 | --- | --- | --- |
-| Root `dev` script | `package.json`, runs `dev:backend` and `dev:frontend` with `concurrently` | both apps |
-| Backend port | `backend/.env.example` `PORT` | 4000 |
+| API port | `backend/.env.example` `PORT` | Express 4000, Django 8000, Gin 8080 |
 | Frontend port | framework default | Next.js 3000, Vite and Vue 5173, Astro 4321, Angular 4200 |
-| API address | `frontend/.env.example`: `NEXT_PUBLIC_API_URL`, `VITE_API_URL` (Vite, Vue) or `PUBLIC_API_URL` (Astro); Angular keeps `API_URL` in `src/app/api.ts` | `http://localhost:4000` |
-| CORS | `backend/.env.example` `CORS_ORIGIN`, read by the `cors` middleware | the frontend dev server origin |
-| Typed example call | `lib/api.*` (Next.js), `src/lib/api.*` (Vite, Vue, Astro), `src/app/api.ts` (Angular): `apiFetch` and `getHealth()` | Next.js also gets an `/status` page that renders the backend health |
+| API address | `frontend/.env.example`: `NEXT_PUBLIC_API_URL`, `VITE_API_URL` (Vite, Vue) or `PUBLIC_API_URL` (Astro); Angular keeps `API_URL` in `src/app/api.ts` | `http://localhost:<API port>` |
+| Server-side address (Next.js) | `API_INTERNAL_URL`, set by `docker-compose.yml` | `http://api:<API port>` inside Compose |
+| CORS | `backend/.env.example` `CORS_ORIGIN` (the dev server); `docker-compose.yml` sets it to the Compose frontend and the dev server | `http://localhost:3000` plus the dev origin |
+| Example call | `lib/api.*` (Next.js), `src/lib/api.*` (Vite, Vue, Astro), `src/app/api.ts` (Angular): `apiFetch` and `getHealth()` | Next.js also gets an `/status` page that renders the backend health |
+| Typed client | `frontend/lib/api-client/index.ts` (Next.js) or `frontend/src/api/index.ts` | written from the contract at generation |
 
-## Docker images
+The helpers are the same on every server stack, because the health paths and the error envelope are (spec 5.5); only the stack name and port differ. A backend-only project gets an empty `CORS_ORIGIN`.
 
-With Docker selected, both images build from the repository root (`context: .`, `dockerfile: backend/Dockerfile.backend` and `frontend/Dockerfile.frontend`), because the workspace's lockfile and install policy (`package.json` overrides, or `pnpm-workspace.yaml`) live there. Each Dockerfile copies the root manifest, the lockfile and every member's `package.json`, stops with a clear message when the lockfile was never committed, and installs with a frozen lockfile: `npm ci --workspace <package>`, `pnpm install --frozen-lockfile --filter ./<package>`, `bun install --frozen-lockfile --filter ./<package>`, or, for Yarn 1, which has no filtered install, `yarn install --frozen-lockfile` with only the target workspace's `package.json` copied, so Yarn installs that workspace and the root alone. Yarn 1's frozen install checks only the root `package.json` against `yarn.lock` (a Yarn 1 defect), so before installing, a Yarn image checks that `yarn.lock` has an entry for every dependency of its workspace, and CI runs `yarn check --integrity` after its install, which fails when `yarn.lock` does not match every workspace. Build either image alone with `docker build -f backend/Dockerfile.backend .` from the root.
+## The typed client and its staleness check
 
-## Deployment from the workspace root
+Generation writes the frontend's typed client with `praxiflow client backend/openapi/openapi.yaml --out frontend/<dir>`, exactly as the root `api:client` script does, and the project commits it. The frontend's ESLint configuration ignores the folder (the client carries its own `eslint-disable`). `praxiflow add resource|endpoint` rewrites it whenever it changes the contract. On Django the contract is drf-spectacular's schema, committed as `openapi/openapi.yaml`: `backend.yml` fails when it no longer matches the views (`pdm run schema-check`), and `ci.yml`'s `api-client` job fails when the client no longer matches the contract, so the chain views → contract → client is checked end to end.
 
-The root `package.json` pins the package manager (`packageManager`, `engines`; see [Manifest composition system](manifest-system.md#package-contributions)), and every deploy file installs from the root lockfile. Vercel hosts the frontend: `frontend/vercel.json` sets `installCommand` to the frozen install, which run from `frontend/` installs the workspace from the root lockfile. Netlify can host it too: the root `netlify.toml` sets `base = "frontend"`, so Netlify runs its install and the build command in `frontend/`, where each package manager installs the whole workspace from the root lockfile and the command builds the frontend alone; `publish` is relative to `frontend/`. A Next.js frontend also declares Netlify's OpenNext adapter (`@netlify/plugin-nextjs`) in `netlify.toml`; with it, a full-stack Next.js + pnpm project deployed from GitHub with this layout, and no package directory set on the site, served its pages through one function. Railway and Render host the backend and build from the repository root rather than from `backend/`, so the lockfile, `.npmrc` and install policy apply. Their build, start and pre-deploy commands select the backend workspace: `npm run --workspace backend`, `pnpm --filter ./backend run`, `yarn workspace <name>-backend run`, or `bun run --cwd backend` (`bun run --filter` does not pass `SIGTERM` on to the server). Railway's `watchPatterns` and Render's `buildFilter.paths` list `backend/**` and the root install files (`package.json`, the lockfile, `.npmrc`, and `pnpm-workspace.yaml` for pnpm), so a frontend-only change does not redeploy the API. A Bun project's `render.yaml` sets `BUN_VERSION` to the pinned release. These commands were run against real installs on all four package managers (Vercel's install from `frontend/`; Render's build and start from the root, with `/health` answering and the server stopping on `SIGTERM`); no project was deployed to Vercel, Railway or Render.
+## CI
 
-These files come from `server.express` overlays and env entries selected with `projectType: "fullstack"` and the frontend framework, so frontend-only and backend-only projects do not receive them. Every API path is under `/api/v1`, and the clients' `getHealth()` calls `/api/v1/health/live`. A backend-only project gets an empty `CORS_ORIGIN`. The root `package.json` also has `verify` (`npx praxiflow@<version> verify`) and `api:client` (`praxiflow client backend/openapi/openapi.yaml` into the frontend's client folder).
+One workflow, `ci.yml`, runs on every push:
+
+- `check` (Express) or `frontend` (Django, Gin): the frozen install, lint, test and build, with the public settings from `.env.example`, then `praxiflow doctor`;
+- `api-client`: regenerates the client and fails when `git status` shows a difference;
+- `e2e`: writes throwaway values for the secrets `backend/.env.example` leaves blank, starts the stack with `docker compose up --build --wait`, runs `e2e/api.e2e.mts`, prints the service logs on failure and takes the stack down.
+
+`backend.yml` runs the stack's own checks (spec 5.4: format, lint, types, architecture, tests against PostgreSQL, the migration and schema checks, the audit, Trivy, Checkov and the SBOM) with `working-directory: backend`, and only when `backend/` or the workflow changes. On Convex and Supabase, `ci.yml` builds the frontend and `convex.yml` or `supabase.yml` runs the platform's checks.
+
+## End-to-end check
+
+`e2e/api.e2e.mts` (Node 24 runs it as TypeScript) imports the frontend's typed client and checks, against the Compose stack: liveness and readiness through the client, the CORS preflight from the frontend's origin, that an unlisted origin is refused, the error envelope with its request ID, that the frontend serves HTML, and on Next.js that `/status` shows the API as `ok` (a server-side call through `API_INTERNAL_URL`). `E2E_API_URL`, `E2E_FRONTEND_URL` and `E2E_ORIGIN` point it at another stack.
+
+## Docker Compose
+
+A full-stack server project's `docker-compose.yml` always runs the frontend beside the API (`infra.compose`): the frontend image builds from the repository root (`context: .`, `dockerfile: frontend/Dockerfile.frontend`) with its public settings as build arguments, publishes `127.0.0.1:3000`, and waits for the API's health check. Express's API builds from the root too (`dockerfile: backend/Dockerfile`), because the workspace's lockfile and install policy live there. Django's and Gin's build from `./backend` alone; the root `.dockerignore` leaves `backend/` out of the frontend image's context, and the capabilities' `ops/` files (Prometheus, nginx, collectors, load tests) are mounted from `./backend/ops`.
+
+Each Dockerfile copies the root manifest, the lockfile and the workspace members' `package.json` (beside Django or Gin, the frontend's only), stops with a clear message when the lockfile was never committed, and installs with a frozen lockfile: `npm ci --workspace <package>`, `pnpm install --frozen-lockfile --filter ./<package>`, `bun install --frozen-lockfile --filter ./<package>`, or, for Yarn 1, which has no filtered install, `yarn install --frozen-lockfile` with only the target workspace's `package.json` copied. Yarn 1's frozen install checks only the root `package.json` against `yarn.lock`, so a Yarn image checks that `yarn.lock` has an entry for every dependency of its workspace, and CI runs `yarn check --integrity`.
+
+## Deployment
+
+Vercel and Netlify host the frontend; Docker, Railway and Render host the backend. Both platforms run Python and Go services, so the backend targets apply to every server stack:
+
+| Target | Express | Django | Gin |
+| --- | --- | --- | --- |
+| Docker | the API and frontend images, Compose | same | same |
+| Render (`render.yaml`) | Node runtime, from the repository root with the workspace filter | Docker runtime with the production image, `rootDir: backend`, `preDeployCommand: python manage.py migrate --noinput`, `DJANGO_SECRET_KEY` generated by Render | native Go runtime, `rootDir: backend`, `go build -o bin/ ./cmd/...`, `startCommand: ./bin/api`, `preDeployCommand: ./bin/migrate` |
+| Railway (`.railway/railway.ts`) | Railpack from the root, watch patterns on `backend/**` and the install files | Dockerfile builder, `rootDirectory: "backend"`, `preDeploy: ["python", "manage.py", "migrate", "--noinput"]` | Railpack Go with a build command, `start: "./bin/api"`, `preDeploy: "./bin/migrate"` |
+
+Gin uses native Go builds on Render and Railway because its image's `ENTRYPOINT` is `/api`: a start or pre-deploy command the platform appends would be read as an argument. Workers and schedulers (background-jobs, scheduled-jobs) get their own services with the stack's commands (Celery worker and beat, `./bin/worker`, `./bin/scheduler`), with managed Redis where the capabilities need it; Kafka, Elasticsearch, S3 and SMTP are left to a managed service, with a note. Every `.env.example` key becomes a `preserve()` variable on Railway and a `sync: false` prompt on Render.
+
+Refused, with the reason and what to choose:
+
+- Railway for a Django or Gin backend on its own: `.railway/railway.ts` is run by the `railway` npm package, and such a project has no `package.json`; choose Render or Docker, or a full-stack project.
+- Railway and Render beside Convex or Supabase: the platform hosts the backend.
+- A Docker image of the frontend beside Convex or Supabase: the frontend imports the platform's generated code from the repository root, outside the frontend image.
+
+The Express workspace's deploy files install from the root lockfile: `frontend/vercel.json` sets `installCommand` to the frozen install; the root `netlify.toml` sets `base = "frontend"`; Railway and Render build from the root and select the backend workspace (`npm run --workspace backend`, `pnpm --filter ./backend run`, `yarn workspace <name>-backend run`, `bun run --cwd backend`). A Bun project's `render.yaml` sets `BUN_VERSION`. None of these files was deployed to Vercel, Netlify, Railway or Render from this repository; they are checked by the generator tests.
+
+## Serverless full-stack
+
+Beside Convex or Supabase the frontend gets the platform's client and its env wiring (the Convex provider or client, the Supabase browser client with its publishable-key validator); there is no backend Compose. The root scripts run both sides (`dev`, `lint`, `test`, `verify`), `build` builds the frontend.
+
+## Runtime harness
+
+`cli/scripts/runtime/fullstack.mjs` runs the pairs: generate and install with the built CLI, build, `praxiflow verify` (full), then an end-to-end call through the frontend's client (Compose and `e2e/api.e2e.mts` on the server stacks; the Convex client against an anonymous local backend; the Supabase client against a local stack). `--tier core` is the representative set a pull request runs, each frontend once and each backend once (Next.js + Django, Vite + Gin, Vue + Express, Astro + Supabase, Angular + Convex); `--tier nightly` is all 25 pairs.
 
 ## Extension rules
 
 - Put browser code and public environment variables under `frontend/`.
 - Put secrets, persistence, auth middleware, and cache clients under `backend/`.
-- Keep cross-boundary contracts explicit through HTTP schemas rather than shared runtime imports.
-- If Docker is selected, update health/dependency behavior together with application lifecycle behavior.
+- Keep cross-boundary contracts explicit through the OpenAPI contract and the typed client rather than shared runtime imports; after changing a route, run `api:client` (Django: `api:schema` first) and commit both.
+- Keep `CORS_ORIGIN` in `backend/.env` and in `docker-compose.yml` in step with where the frontend runs.
 
 ## Authoritative sources and tests
 
-- Workspace module: [`cli/templates/base.workspace/`](../cli/templates/base.workspace/)
-- API link: [`cli/templates/server.express/`](../cli/templates/server.express/) (`files/frontend/*`) and [`cli/tests/generator/flowBackend.test.ts`](../cli/tests/generator/flowBackend.test.ts)
-- Resolver scope: [`cli/src/config/resolver.ts`](../cli/src/config/resolver.ts)
-- Composer scope mapping: [`cli/src/composer/compose.ts`](../cli/src/composer/compose.ts)
-- Matrix tests: [`cli/tests/generator/matrix.test.ts`](../cli/tests/generator/matrix.test.ts)
+- Workspace module: [`cli/templates/base.workspace/`](../cli/templates/base.workspace/) (`files/common` and `files/ci` for Express; `files/polyglot`, `files/django`, `files/gin` for Django and Gin; `files/e2e` for every server stack)
+- API link: [`cli/templates/server.express/files/frontend/`](../cli/templates/server.express/files/frontend/), used by every server stack
+- Compose frontend service: [`cli/templates/infra.compose/`](../cli/templates/infra.compose/)
+- Typed client at generation: [`cli/src/generator/apiClient.ts`](../cli/src/generator/apiClient.ts)
+- Tests: [`cli/tests/generator/fullstackLanguages.test.ts`](../cli/tests/generator/fullstackLanguages.test.ts), [`cli/tests/generator/matrix.test.ts`](../cli/tests/generator/matrix.test.ts)
+- Runtime pairs: [`cli/scripts/runtime/fullstack.mjs`](../cli/scripts/runtime/fullstack.mjs)

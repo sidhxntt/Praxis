@@ -145,10 +145,10 @@ ${paragraph("Choose a plain Tailwind + shadcn starter or, with Next.js or Vite, 
 
 Backends (--architecture server|serverless):
   Server: TypeScript + Express, Python + Django/DRF or Go + Gin, each with
-  PostgreSQL. Django and Gin take Docker Compose and the capabilities you pick;
-  Express takes redis-cache in this build. Serverless (Convex, Supabase) is
-  not available yet in this build. --type pro and --stack python-django|go-gin
-  still work, with a deprecation notice.
+  PostgreSQL, Docker Compose and the capabilities you pick. Serverless: Convex
+  or Supabase. With --type fullstack any frontend pairs with any of them.
+  --type pro and --stack python-django|go-gin still work, with a deprecation
+  notice.
 ${paragraph(`${capabilitiesAdding("kubernetes")} add Kubernetes.`)}
 ${paragraph(`${capabilitiesAdding("terraform")} add Terraform, which needs --cloud.`)}
   Free and MIT-licensed, like the rest of Praxis.

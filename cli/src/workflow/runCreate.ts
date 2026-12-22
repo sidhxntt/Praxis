@@ -11,7 +11,8 @@ import {
   GenerateOptions,
   GenerateProgress,
   generateProject,
-  installCommand,
+  displayStep,
+  installCommands,
   PostGenerateError,
   ProjectCommand,
 } from "../generator/generate";
@@ -203,7 +204,7 @@ const STEP_LABELS = {
 } as const;
 
 function commandText(step: ProjectCommand): string {
-  return [step.command, ...step.args].join(" ");
+  return displayStep(step);
 }
 
 
@@ -211,7 +212,7 @@ function commandText(step: ProjectCommand): string {
 export function planLines(config: PraxisConfig, command: Pick<CreateCommand, "outDir">, cwd: string): string[] {
   const destination = command.outDir !== undefined ? path.resolve(cwd, command.outDir) : path.join(cwd, config.name);
   const then: string[] = [];
-  if (config.installDependencies !== false) then.push(commandText(installCommand(config)));
+  if (config.installDependencies !== false) then.push(...installCommands(config).map(displayStep));
   if (config.initializeGit !== false) then.push("git init");
   return [
     ...columns([

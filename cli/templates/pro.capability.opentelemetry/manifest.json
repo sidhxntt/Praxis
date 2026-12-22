@@ -4,7 +4,20 @@
     {
       "scope": "root",
       "source": "files/common",
-      "capability": "opentelemetry"
+      "capability": "opentelemetry",
+      "stack": "express"
+    },
+    {
+      "scope": "backend",
+      "source": "files/common",
+      "capability": "opentelemetry",
+      "stack": "django"
+    },
+    {
+      "scope": "backend",
+      "source": "files/common",
+      "capability": "opentelemetry",
+      "stack": "gin"
     },
     {
       "scope": "backend",
@@ -19,7 +32,7 @@
       "capability": "opentelemetry"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "source": "files/django",
       "stack": "django",
       "capability": "opentelemetry"
@@ -56,7 +69,7 @@
       "capability": "opentelemetry"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "keys": [
         "OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318",
         "OTEL_SERVICE_NAME={{projectName}}"
@@ -65,7 +78,7 @@
       "capability": "opentelemetry"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "stack": "django",
       "capability": "opentelemetry",
       "keys": [
@@ -244,7 +257,7 @@
       "capability": "opentelemetry"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "pyproject.toml",
       "find": "  # @praxis:dependencies\n",
       "replace": "  \"opentelemetry-sdk==1.45.2\",\n  \"opentelemetry-exporter-otlp-proto-http==1.45.2\",\n  \"opentelemetry-instrumentation-django==0.66b2\",\n  \"opentelemetry-instrumentation-asgi==0.66b2\",\n  # @praxis:dependencies\n",
@@ -252,7 +265,7 @@
       "capability": "opentelemetry"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
       "find": "# @praxis:settings\n",
       "replace": "# Tracing (opentelemetry): spans go to the collector at OTEL_EXPORTER_OTLP_ENDPOINT.\nOTEL_EXPORTER_OTLP_ENDPOINT = os.environ.get(\"OTEL_EXPORTER_OTLP_ENDPOINT\") or \"\"\nOTEL_SERVICE_NAME = os.environ.get(\"OTEL_SERVICE_NAME\") or \"{{projectName}}\"\n# @praxis:settings\n",
@@ -260,7 +273,7 @@
       "capability": "opentelemetry"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/asgi.py",
       "find": "# @praxis:config\n",
       "replace": "from core.platform.telemetry import configure_telemetry  # noqa: E402\n\nconfigure_telemetry()\n# @praxis:config\n",
@@ -268,7 +281,7 @@
       "capability": "opentelemetry"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/wsgi.py",
       "find": "# @praxis:config\n",
       "replace": "from core.platform.telemetry import configure_telemetry  # noqa: E402\n\nconfigure_telemetry()\n# @praxis:config\n",
@@ -276,7 +289,7 @@
       "capability": "opentelemetry"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/runtime.py",
       "find": "    # @praxis:platform\n",
       "replace": "    from core.platform.telemetry import Telemetry\n\n    target.lifecycle.register(Telemetry())\n    # @praxis:platform\n",
@@ -284,7 +297,7 @@
       "capability": "opentelemetry"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "pyproject.toml",
       "find": "# @praxis:mypy-overrides\n",
       "replace": "\n[[tool.mypy.overrides]]\nmodule = [\"opentelemetry.instrumentation.django\"]\nignore_missing_imports = true\n# @praxis:mypy-overrides\n",

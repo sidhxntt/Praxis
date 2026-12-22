@@ -26,7 +26,7 @@
       "capability": "sentry"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "source": "files/django",
       "stack": "django",
       "capability": "sentry"
@@ -53,7 +53,7 @@
       "capability": "sentry"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "keys": [
         "SENTRY_DSN=",
         "SENTRY_TRACES_SAMPLE_RATE=0.0"
@@ -62,7 +62,7 @@
       "capability": "sentry"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "stack": "django",
       "capability": "sentry",
       "keys": [
@@ -265,7 +265,7 @@
       "capability": "sentry"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "pyproject.toml",
       "find": "  # @praxis:dependencies\n",
       "replace": "  \"sentry-sdk[django]==2.66.1\",\n  # @praxis:dependencies\n",
@@ -273,7 +273,7 @@
       "capability": "sentry"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
       "find": "# @praxis:settings\n",
       "replace": "# Error reporting (sentry): unhandled exceptions go to SENTRY_DSN, without credentials or cookies.\nfrom core.platform.sentry import configure_sentry  # noqa: E402\n\nconfigure_sentry(\n    os.environ.get(\"SENTRY_DSN\"),\n    ENVIRONMENT,\n    float(os.environ.get(\"SENTRY_TRACES_SAMPLE_RATE\") or \"0\"),\n)\n# @praxis:settings\n",

@@ -2,7 +2,7 @@
   "id": "pro.capability.redis-cache",
   "overlays": [
     {
-      "scope": "root",
+      "scope": "backend",
       "source": "files/django",
       "stack": "django",
       "capability": "redis-cache"
@@ -16,7 +16,7 @@
   ],
   "patches": [
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "pyproject.toml",
       "find": "  # @praxis:dependencies\n",
       "replace": "  \"django-redis==7.0.0\",\n  # @praxis:dependencies\n",
@@ -24,7 +24,7 @@
       "capability": "redis-cache"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
       "find": "# @praxis:settings\n",
       "replace": "# Redis (redis-cache): the default cache, the shared rate-limit counters and a readiness check.\nREDIS_URL = app_config.require(os.environ, \"REDIS_URL\", APP_CONFIG, \"redis://localhost:6379/0\")\nCACHES = {\n    \"default\": {\n        \"BACKEND\": \"django_redis.cache.RedisCache\",\n        \"LOCATION\": REDIS_URL,\n        \"OPTIONS\": {\n            \"CLIENT_CLASS\": \"django_redis.client.DefaultClient\",\n            \"SOCKET_CONNECT_TIMEOUT\": 2,\n            \"SOCKET_TIMEOUT\": 2,\n        },\n        \"TIMEOUT\": 300,\n    }\n}\n# @praxis:settings\n",
@@ -37,10 +37,20 @@
       "find": "          # @praxis:production-env\n",
       "replace": "          REDIS_URL: redis://localhost:6379/0\n          # @praxis:production-env\n",
       "stack": "django",
-      "capability": "redis-cache"
+      "capability": "redis-cache",
+      "projectType": "pro-backend"
     },
     {
       "scope": "root",
+      "file": ".github/workflows/backend.yml",
+      "find": "          # @praxis:production-env\n",
+      "replace": "          REDIS_URL: redis://localhost:6379/0\n          # @praxis:production-env\n",
+      "stack": "django",
+      "capability": "redis-cache",
+      "projectType": "fullstack"
+    },
+    {
+      "scope": "backend",
       "file": "config/runtime.py",
       "find": "    # @praxis:platform\n",
       "replace": "    from core.platform.cache import Cache, check_cache\n\n    target.lifecycle.register(Cache())\n    target.add_check(\"cache\", check_cache)\n    # @praxis:platform\n",
@@ -48,7 +58,7 @@
       "capability": "redis-cache"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "pyproject.toml",
       "find": "# @praxis:mypy-overrides\n",
       "replace": "\n[[tool.mypy.overrides]]\nmodule = [\"django_redis\", \"django_redis.*\"]\nignore_missing_imports = true\n# @praxis:mypy-overrides\n",
@@ -122,14 +132,14 @@
   ],
   "env": [
     {
-      "scope": "root",
+      "scope": "backend",
       "keys": [
         "REDIS_URL=redis://localhost:6379/0"
       ],
       "capability": "redis-cache"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "keys": [
         "REDIS_CONNECT_TIMEOUT_MS=5000"
       ],

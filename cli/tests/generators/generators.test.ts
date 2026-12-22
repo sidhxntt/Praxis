@@ -1,10 +1,11 @@
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { ARCHITECTURE_RECORD_FILE, buildArchitectureRecord, parseArchitectureRecord, renderAgentsMd } from "../../src/foundation";
 import { generateEndpoint, generateJob, generateMigration, generateResource, GeneratorError, GeneratorResult } from "../../src/generators";
 import { parseYaml } from "../../src/lifecycle/client/yaml";
-import { parseDocument } from "../../src/lifecycle/client/openapi";
+import { generateClient, parseDocument } from "../../src/lifecycle/client/openapi";
 import { cleanupScratch, expressProject, NOW, read, snapshot, stubPrisma } from "./helpers";
 import { flowConfig, generate } from "../lifecycle/helpers";
 import { validateConfig } from "../../src/config/schema";
@@ -184,6 +185,17 @@ describe("add resource", () => {
     ]));
     expect(prisma.generated).toEqual([path.join(project, "backend")]);
     expect(result.nextSteps[0]).toBe("Apply the migration to the database at DATABASE_URL: cd backend && npm run migrate");
+    // The contract changed, so the frontend's committed typed client follows it (spec 8.2).
+    expect(result.changes.map((change) => change.path)).toEqual(expect.arrayContaining(["backend/openapi/openapi.yaml", "frontend/lib/api-client/index.ts"]));
+    const client = await read(project, "frontend/lib/api-client/index.ts");
+    expect(client).toContain("/api/v1/orders");
+    const scratchDir = await mkdtemp(path.join(os.tmpdir(), "praxis-client-"));
+    try {
+      const { file } = await generateClient({ input: "backend/openapi/openapi.yaml", outDir: path.join(scratchDir, "client"), cwd: project });
+      expect(await readFile(file, "utf8")).toBe(client);
+    } finally {
+      await rm(scratchDir, { recursive: true, force: true });
+    }
   });
 
   it("leaves an agent file edited by hand alone, with a note", async () => {

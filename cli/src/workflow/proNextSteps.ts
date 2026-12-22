@@ -10,6 +10,21 @@ export function proNextSteps(config: ProPraxisConfig): string[] {
   const services = config.pro.resolvedCapabilities.includes("redis-cache")
     ? "postgres redis"
     : "postgres";
+  if (config.frontend) {
+    // A Django or Gin backend beside a frontend: the root's dev script starts both,
+    // with backend/.env loaded; docker compose up --build runs the whole stack instead.
+    const packageManager = config.packageManager ?? "npm";
+    const django = config.pro.stack === "python-django";
+    return [
+      ...(config.installDependencies ? [] : [`${packageManager} install`, django ? "(cd backend && pdm install)" : "(cd backend && go mod tidy)"]),
+      "cp backend/.env.example backend/.env",
+      // Angular keeps its settings in TypeScript; every other frontend has a .env.example.
+      ...(config.frontend.framework === "angular" ? [] : ["cp frontend/.env.example frontend/.env"]),
+      `docker compose up -d --wait ${services}`,
+      django ? "(cd backend && pdm run migrate)" : "docker compose run --rm migrate",
+      `${packageManager} run dev`,
+    ];
+  }
   if (config.pro.stack === "python-django") {
     return [
       ...(config.installDependencies ? [] : ["pdm install"]),

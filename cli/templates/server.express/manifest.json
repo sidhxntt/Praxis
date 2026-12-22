@@ -101,7 +101,57 @@
     {"scope": "root", "projectType": "fullstack", "framework": "vite", "file": "README.md", "find": "Next.js projects also include an `/status` page that calls it.\n", "replace": "Next.js projects also include an `/status` page that calls it.\n- Every API route is under `/api/v1`; the health probes are `/api/v1/health/live`, `/ready` and `/startup`. Errors arrive as `{ \"error\": { status, code, message, details?, requestId } }`, which the client's `ApiError` exposes.\n- `backend/openapi/openapi.yaml` describes every route the API serves, and the backend's tests fail when it and the routes disagree. A TypeScript frontend gets a typed, dependency-free client from it; run this from the workspace root and regenerate whenever the file changes:\n\n  ```sh\n  {{packageManager}} run api:client\n  ```\n"},
     {"scope": "root", "projectType": "fullstack", "framework": "vue", "file": "README.md", "find": "Next.js projects also include an `/status` page that calls it.\n", "replace": "Next.js projects also include an `/status` page that calls it.\n- Every API route is under `/api/v1`; the health probes are `/api/v1/health/live`, `/ready` and `/startup`. Errors arrive as `{ \"error\": { status, code, message, details?, requestId } }`, which the client's `ApiError` exposes.\n- `backend/openapi/openapi.yaml` describes every route the API serves, and the backend's tests fail when it and the routes disagree. A TypeScript frontend gets a typed, dependency-free client from it; run this from the workspace root and regenerate whenever the file changes:\n\n  ```sh\n  {{packageManager}} run api:client\n  ```\n"},
     {"scope": "root", "projectType": "fullstack", "framework": "astro", "file": "README.md", "find": "Next.js projects also include an `/status` page that calls it.\n", "replace": "Next.js projects also include an `/status` page that calls it.\n- Every API route is under `/api/v1`; the health probes are `/api/v1/health/live`, `/ready` and `/startup`. Errors arrive as `{ \"error\": { status, code, message, details?, requestId } }`, which the client's `ApiError` exposes.\n- `backend/openapi/openapi.yaml` describes every route the API serves, and the backend's tests fail when it and the routes disagree. A TypeScript frontend gets a typed, dependency-free client from it; run this from the workspace root and regenerate whenever the file changes:\n\n  ```sh\n  {{packageManager}} run api:client\n  ```\n"},
-    {"scope": "root", "projectType": "fullstack", "framework": "angular", "file": "README.md", "find": "Next.js projects also include an `/status` page that calls it.\n", "replace": "Next.js projects also include an `/status` page that calls it.\n- Every API route is under `/api/v1`; the health probes are `/api/v1/health/live`, `/ready` and `/startup`. Errors arrive as `{ \"error\": { status, code, message, details?, requestId } }`, which the client's `ApiError` exposes.\n- `backend/openapi/openapi.yaml` describes every route the API serves, and the backend's tests fail when it and the routes disagree. A TypeScript frontend gets a typed, dependency-free client from it; run this from the workspace root and regenerate whenever the file changes:\n\n  ```sh\n  {{packageManager}} run api:client\n  ```\n"}
+    {"scope": "root", "projectType": "fullstack", "framework": "angular", "file": "README.md", "find": "Next.js projects also include an `/status` page that calls it.\n", "replace": "Next.js projects also include an `/status` page that calls it.\n- Every API route is under `/api/v1`; the health probes are `/api/v1/health/live`, `/ready` and `/startup`. Errors arrive as `{ \"error\": { status, code, message, details?, requestId } }`, which the client's `ApiError` exposes.\n- `backend/openapi/openapi.yaml` describes every route the API serves, and the backend's tests fail when it and the routes disagree. A TypeScript frontend gets a typed, dependency-free client from it; run this from the workspace root and regenerate whenever the file changes:\n\n  ```sh\n  {{packageManager}} run api:client\n  ```\n"},
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "next",
+      "language": "typescript",
+      "file": "eslint.config.mjs",
+      "find": "\"coverage/**\", \"next-env.d.ts\"]),",
+      "replace": "\"coverage/**\", \"next-env.d.ts\", \"lib/api-client/**\"]),"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "next",
+      "language": "javascript",
+      "file": "eslint.config.mjs",
+      "find": "\"build/**\", \"coverage/**\"]),",
+      "replace": "\"build/**\", \"coverage/**\", \"lib/api-client/**\"]),"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "vite",
+      "file": "eslint.config.js",
+      "find": "\"coverage\"]),",
+      "replace": "\"coverage\", \"src/api\"]),"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "vue",
+      "file": "eslint.config.mjs",
+      "find": "\"coverage\"]),",
+      "replace": "\"coverage\", \"src/api\"]),"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "astro",
+      "file": "eslint.config.mjs",
+      "find": "\"coverage\"]),",
+      "replace": "\"coverage\", \"src/api\"]),"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "angular",
+      "file": "eslint.config.mjs",
+      "find": "\"coverage\"]),",
+      "replace": "\"coverage\", \"src/api\"]),"
+    }
   ],
   "rewrites": [
     { "scope": "backend", "path": "src/generated/", "rule": "owned", "writtenBy": "prisma generate (run on install and by the build script)" }

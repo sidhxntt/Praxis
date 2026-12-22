@@ -146,20 +146,30 @@ describe("generateProject", () => {
       },
     });
     // Quick mode writes no deployment files nobody asked for. The backend's own image and
-    // the local Compose stack are part of every server backend's baseline (spec 5.4).
+    // the local Compose stack are part of every server backend's baseline (spec 5.4), and
+    // a full-stack Compose stack runs the frontend beside the API (spec 8.1), which the
+    // end-to-end CI job starts; the typed client is written from the backend's contract.
     for (const file of [
       "frontend/vercel.json",
       ".railway/railway.ts",
       "render.yaml",
-      "frontend/Dockerfile.frontend",
     ]) {
       await expect(access(path.join(destination, file))).rejects.toThrow();
     }
-    for (const file of ["docker-compose.yml", "backend/Dockerfile", "praxis.architecture.json", "backend/.dependency-cruiser.cjs"]) {
+    for (const file of [
+      "docker-compose.yml",
+      "backend/Dockerfile",
+      "frontend/Dockerfile.frontend",
+      "frontend/lib/api-client/index.ts",
+      "e2e/api.e2e.mts",
+      "praxis.architecture.json",
+      "backend/.dependency-cruiser.cjs",
+    ]) {
       await expect(access(path.join(destination, file)), file).resolves.toBeUndefined();
     }
     const compose = await readFile(path.join(destination, "docker-compose.yml"), "utf8");
-    expect(compose).not.toContain("frontend:");
+    expect(compose).toContain("  frontend:\n");
+    expect(compose).toContain("API_INTERNAL_URL: http://api:4000");
   });
 
   it("keeps the composed project when install fails and says how to finish", async () => {

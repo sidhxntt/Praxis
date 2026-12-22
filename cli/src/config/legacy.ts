@@ -149,6 +149,55 @@ export interface ProPraxisConfig extends RunTimeOptions {
   name: string;
   projectType: "pro-backend";
   pro: ProConfig;
+  /**
+   * Engine view only (schemaVersion 3, never written to a file): a Django or
+   * Gin backend paired with a frontend (spec 8). The view keeps the 1.x
+   * "pro-backend" type, so every Django- and Gin-specific path still applies,
+   * and carries the frontend side as a 1.x Flow record does: the frontend,
+   * its language, the Node package manager and its release. Use
+   * isFullstackView to ask whether the project has a frontend.
+   */
+  frontend?: LegacyPraxisConfig["frontend"];
+  language?: Language;
+  packageManager?: PackageManager;
+  packageManagerVersion?: string;
+  /**
+   * Engine view only: the deployment targets of both sides (docker, railway,
+   * render for the backend; vercel, netlify, docker for the frontend), in
+   * composition order. Absent means none.
+   */
+  deployment?: DeploymentTarget[];
+}
+
+/**
+ * True for a full-stack project: a 1.x Flow full-stack record, or the engine
+ * view of a Django or Gin backend paired with a frontend.
+ */
+export function isFullstackView(config: PraxisConfig): boolean {
+  return config.projectType === "fullstack" || (config.projectType === "pro-backend" && config.frontend !== undefined);
+}
+
+/**
+ * The Node side of a project as a 1.x Flow record, for the code that writes
+ * package.json, the lockfile policy and the Node install commands: the
+ * configuration itself for a Flow record, the frontend side of a Django or
+ * Gin full-stack view (projectType fullstack, no backend: the Python or Go
+ * backend is no workspace), and undefined for a Django or Gin backend alone.
+ */
+export function nodeSide(config: PraxisConfig): LegacyPraxisConfig | undefined {
+  if (config.projectType !== "pro-backend") return config;
+  if (config.frontend === undefined) return undefined;
+  return {
+    schemaVersion: LEGACY_SCHEMA_VERSION,
+    name: config.name,
+    projectType: "fullstack",
+    language: config.language ?? "typescript",
+    frontend: config.frontend,
+    deployment: config.deployment ?? [],
+    packageManager: config.packageManager ?? "npm",
+    ...(config.packageManagerVersion !== undefined ? { packageManagerVersion: config.packageManagerVersion } : {}),
+    ...(config.praxisVersion !== undefined ? { praxisVersion: config.praxisVersion } : {}),
+  };
 }
 
 export type PraxisConfig = LegacyPraxisConfig | ProPraxisConfig;
@@ -280,6 +329,37 @@ function validatePackageManagerVersion(packageManager: PackageManager, version: 
   }
 }
 
+const PRO_VIEW_KEYS = ["frontend", "language", "packageManager", "packageManagerVersion", "deployment"] as const;
+
+/**
+ * The engine-view keys of a Django or Gin backend (ProPraxisConfig): a 1.x Pro
+ * file never has them, so they are known keys with schemaVersion 3 only, and
+ * are checked with the Flow rules. A frontend needs its language and the Node
+ * package manager; deployment alone (a backend-only project) needs neither.
+ */
+function validateProView(value: Record<string, unknown>): void {
+  if (value.frontend !== undefined) {
+    if (!(LANGUAGES as readonly unknown[]).includes(value.language)) {
+      throw unsupportedValue("language must be typescript or javascript", value.language, LANGUAGES);
+    }
+    validateFrontend(value.frontend, value.language as Language);
+    if (!(PACKAGE_MANAGERS as readonly unknown[]).includes(value.packageManager)) {
+      throw unsupportedValue("packageManager is unsupported", value.packageManager, PACKAGE_MANAGERS);
+    }
+    validatePackageManagerVersion(value.packageManager as PackageManager, value.packageManagerVersion);
+  } else if (value.language !== undefined || value.packageManager !== undefined || value.packageManagerVersion !== undefined) {
+    throw new Error("language and packageManager on a pro-backend record go with its frontend");
+  }
+  if (value.deployment !== undefined) {
+    if (!Array.isArray(value.deployment)) throw new Error("deployment must be a list of targets");
+    const unsupported = value.deployment.find((item) => !(DEPLOYMENT_TARGETS as readonly unknown[]).includes(item));
+    if (unsupported !== undefined) {
+      throw unsupportedValue("deployment contains an unsupported target", unsupported, DEPLOYMENT_TARGETS);
+    }
+    if (new Set(value.deployment).size !== value.deployment.length) throw new Error("deployment targets must be unique");
+  }
+}
+
 function validateProConfig(value: Record<string, unknown>): ProPraxisConfig {
   const keys = new Set([
     "$schema",
@@ -292,10 +372,14 @@ function validateProConfig(value: Record<string, unknown>): ProPraxisConfig {
     "praxisVersion",
     "modules",
     "fingerprints",
+    // The engine view (schemaVersion 3) of a Django or Gin backend with a frontend or
+    // deployment targets; a 1.x Pro file (schemaVersion 2) never has them.
+    ...(value.schemaVersion === LEGACY_SCHEMA_VERSION ? PRO_VIEW_KEYS : []),
   ]);
   for (const key of Object.keys(value)) {
     if (!keys.has(key)) throw unknownKey("", key, [...keys]);
   }
+  if (PRO_VIEW_KEYS.some((key) => value[key] !== undefined)) validateProView(value);
   if (!(PRO_SCHEMA_VERSIONS as readonly unknown[]).includes(value.schemaVersion)) {
     throw schemaVersionError(
       value.schemaVersion,
@@ -348,6 +432,7 @@ function validateProConfig(value: Record<string, unknown>): ProPraxisConfig {
     nameTargetsFor({
       projectType: "pro-backend",
       pro: { stack: pro.stack as string, resolvedCapabilities: resolved },
+      frontend: value.frontend,
     }),
   );
   return value as unknown as ProPraxisConfig;

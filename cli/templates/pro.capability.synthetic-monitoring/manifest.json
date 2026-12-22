@@ -5,7 +5,19 @@
       "scope": "root",
       "source": "files/common",
       "capability": "synthetic-monitoring",
-      "architecture": "server"
+      "stack": "express"
+    },
+    {
+      "scope": "backend",
+      "source": "files/common",
+      "capability": "synthetic-monitoring",
+      "stack": "django"
+    },
+    {
+      "scope": "backend",
+      "source": "files/common",
+      "capability": "synthetic-monitoring",
+      "stack": "gin"
     },
     {
       "scope": "backend",
@@ -28,7 +40,7 @@
   ],
   "patches": [
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "ops/prometheus/prometheus.yml",
       "find": "scrape_configs:",
       "replace": "scrape_configs:\n  - job_name: blackbox-http\n    metrics_path: /probe\n    params: { module: [http_2xx] }\n    static_configs:\n      - targets: [\"http://api:8000/api/v1/health/live\"]\n    relabel_configs:\n      - { source_labels: [__address__], target_label: __param_target }\n      - { source_labels: [__param_target], target_label: instance }\n      - { target_label: __address__, replacement: \"blackbox-exporter:9115\" }",

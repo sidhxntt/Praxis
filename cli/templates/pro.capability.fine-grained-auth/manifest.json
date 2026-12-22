@@ -26,7 +26,7 @@
       "capability": "fine-grained-auth"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "source": "files/django",
       "stack": "django",
       "capability": "fine-grained-auth"
@@ -180,7 +180,7 @@
       "capability": "fine-grained-auth"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
       "find": "    \"DEFAULT_PERMISSION_CLASSES\": [\"rest_framework.permissions.AllowAny\"],",
       "replace": "    # fine-grained-auth: signed in, plus every permission a view lists in required_permissions.\n    \"DEFAULT_PERMISSION_CLASSES\": [\"core.http.permissions.HasScopedPermission\"],",

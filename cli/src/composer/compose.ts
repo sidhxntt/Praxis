@@ -14,6 +14,7 @@ import {
 import path from "node:path";
 import { praxisVersion, toConfigRecord } from "../config/record";
 import { PackageManager, PraxisConfig } from "../config/schema";
+import { isFullstackView, nodeSide } from "../config/legacy";
 import {
   EnvironmentContribution,
   ManifestSelector,
@@ -217,19 +218,28 @@ async function ensureFrontendDesign(
   staging: string,
   config: PraxisConfig,
 ): Promise<void> {
-  if (config.projectType === "pro-backend" || !config.frontend) return;
+  const node = nodeSide(config);
+  if (!node?.frontend) return;
   const directory = outputDirectory(staging, "frontend", config);
   if (directory === undefined) return;
   const destination = path.join(directory, "DESIGN.md");
   if (await exists(destination)) return;
 
-  await writeFile(destination, `# ${config.name} — Frontend Design\n\n## Foundation\n\n- Framework: \`${config.frontend.framework}\`\n- Language: \`${config.language}\`\n- Styling: Tailwind CSS with shadcn/ui-compatible primitives\n- UI direction: clean starter foundation\n\n## Design principles\n\n1. Keep layout, typography, color, spacing, and interaction decisions explicit.\n2. Prefer accessible semantic components and visible keyboard focus states.\n3. Use reusable design tokens instead of isolated visual values.\n4. Preserve the selected framework's native project conventions.\n5. Update this document whenever the visual system or component rules change.\n\n## Starting system\n\nThe starter intentionally provides an adaptable foundation rather than a prescribed brand. Define the product palette, type scale, spacing rhythm, radii, elevation, responsive breakpoints, and component states here before expanding the interface.\n`);
+  await writeFile(destination, `# ${config.name} — Frontend Design\n\n## Foundation\n\n- Framework: \`${node.frontend.framework}\`\n- Language: \`${node.language}\`\n- Styling: Tailwind CSS with shadcn/ui-compatible primitives\n- UI direction: clean starter foundation\n\n## Design principles\n\n1. Keep layout, typography, color, spacing, and interaction decisions explicit.\n2. Prefer accessible semantic components and visible keyboard focus states.\n3. Use reusable design tokens instead of isolated visual values.\n4. Preserve the selected framework's native project conventions.\n5. Update this document whenever the visual system or component rules change.\n\n## Starting system\n\nThe starter intentionally provides an adaptable foundation rather than a prescribed brand. Define the product palette, type scale, spacing rhythm, radii, elevation, responsive breakpoints, and component states here before expanding the interface.\n`);
 }
 
 async function ensureProjectReadmes(
   staging: string,
   config: PraxisConfig,
 ): Promise<void> {
+  const node = nodeSide(config);
+  if (config.projectType === "pro-backend" && node) {
+    // A Django or Gin backend beside a frontend: base.workspace writes the root README.
+    await writeReadmeIfMissing(staging, workspaceReadme(config));
+    await writeReadmeIfMissing(path.join(staging, "frontend"), frontendReadme(node));
+    await writeReadmeIfMissing(path.join(staging, "backend"), backendReadme(config));
+    return;
+  }
   if (config.projectType === "pro-backend") {
     await writeReadmeIfMissing(staging, backendReadme(config));
     return;
@@ -394,7 +404,7 @@ function outputDirectory(
   config: PraxisConfig,
 ): string | undefined {
   if (scope === "root") return staging;
-  if (config.projectType === "fullstack") return path.join(staging, scope);
+  if (isFullstackView(config)) return path.join(staging, scope);
   const available: OutputScope = config.projectType === "frontend" ? "frontend" : "backend";
   return scope === available ? staging : undefined;
 }
@@ -476,6 +486,7 @@ function replaceTokens(contents: string, config: PraxisConfig): string {
       if (contents.includes(`{{${name}}}`)) contents = contents.split(`{{${name}}}`).join(value());
     }
   }
+  const node = nodeSide(config);
   const requestedCapabilities = config.projectType === "pro-backend"
     ? config.pro.requestedCapabilities
     : [];
@@ -489,13 +500,24 @@ function replaceTokens(contents: string, config: PraxisConfig): string {
     // project when the configuration records one, otherwise the running CLI.
     praxisVersion: config.praxisVersion ?? praxisVersion(),
     // Where `praxiflow client` writes a full-stack frontend's typed API client.
-    apiClientDirectory: config.projectType !== "pro-backend" && config.frontend?.framework === "next" ? "lib/api-client" : "src/api",
-    packageManager:
-      config.projectType === "pro-backend"
-        ? config.pro.stack === "python-django" ? "pdm" : "go"
-        : config.packageManager,
-    dependabotEcosystem:
-      config.projectType === "pro-backend" ? "" : dependabotEcosystem(config.packageManager),
+    apiClientDirectory: apiClientDirectory(config),
+    // The Node package manager wherever the project has Node parts (a Django or
+    // Gin backend beside a frontend too); pdm or go for a Django or Gin backend alone.
+    packageManager: node
+      ? node.packageManager
+      : config.projectType === "pro-backend" && config.pro.stack === "python-django" ? "pdm" : "go",
+    dependabotEcosystem: node ? dependabotEcosystem(node.packageManager) : "",
+    // The server stack's display name, in text the stacks share (the frontend's API helper).
+    serverStackName: serverStackName(config),
+    // The backend's folder from the repository root, for files at the root that name
+    // it (Dependabot, CI): "/" and "" in a backend-only project, "/backend" beside a frontend.
+    backendDirectory: isFullstackView(config) ? "/backend" : "/",
+    backendPath: isFullstackView(config) ? "/backend" : "",
+    // render.yaml's rootDir line for a Django or Gin backend beside a frontend.
+    renderRootDir: isFullstackView(config) ? "    rootDir: backend\n" : "",
+    // The health operations of the backend's OpenAPI contract, as the typed client names them.
+    healthLiveOperation: config.projectType === "pro-backend" ? "healthLive" : "getLiveness",
+    healthReadyOperation: config.projectType === "pro-backend" ? "healthReady" : "getReadiness",
     proStack: config.projectType === "pro-backend" ? config.pro.stack : "",
     cloud: config.projectType === "pro-backend" ? config.pro.cloud ?? "" : "",
     backendPort:
@@ -514,25 +536,37 @@ function replaceTokens(contents: string, config: PraxisConfig): string {
   );
 }
 
+/** Where `praxiflow client` writes a full-stack frontend's typed API client (relative to frontend/). */
+export function apiClientDirectory(config: PraxisConfig): string {
+  return nodeSide(config)?.frontend?.framework === "next" ? "lib/api-client" : "src/api";
+}
+
+function serverStackName(config: PraxisConfig): string {
+  if (config.projectType === "pro-backend") return config.pro.stack === "python-django" ? "Django" : "Gin";
+  return config.backend ? "Express" : "";
+}
+
 /**
  * The lockfile, the pinned release and the frozen install commands that CI,
  * the Docker images and the deploy files run. A full-stack image builds from
  * the workspace root and installs only the package it ships; a single-package
  * project installs at its root.
  */
-function packageManagerTokens(config: PraxisConfig): Record<string, string> {
-  if (config.projectType === "pro-backend") return {};
+function packageManagerTokens(view: PraxisConfig): Record<string, string> {
+  const config = nodeSide(view);
+  if (!config) return {};
   const packageManager = config.packageManager;
+  // A Django or Gin backend is no workspace: only the frontend is (and its install selects it).
   const workspace = (name: "backend" | "frontend") =>
-    config.projectType === "fullstack" ? name : undefined;
+    config.projectType === "fullstack" && (name === "frontend" || view.projectType !== "pro-backend") ? name : undefined;
   const rootFiles = workspaceInstallFiles(packageManager);
   return {
     packageManagerVersion: packageManagerVersion(config),
     packageManagerSpec: packageManagerSpec(config),
     packageManagerSetup: dockerPackageManagerSetup(config),
     backendRun: backendScriptRunner(config),
-    workspaceManifestsBackend: workspaceManifests(packageManager, "backend"),
-    workspaceManifestsFrontend: workspaceManifests(packageManager, "frontend"),
+    workspaceManifestsBackend: workspaceManifests(packageManager, "backend", view),
+    workspaceManifestsFrontend: workspaceManifests(packageManager, "frontend", view),
     // Railway watch patterns start at the repository root (/); Render build
     // filter paths are relative to it.
     railwayWatchPatterns: ["/backend/**", ...rootFiles.map((file) => `/${file}`)]
@@ -561,7 +595,15 @@ function packageManagerTokens(config: PraxisConfig): Record<string, string> {
  * so the Yarn lines also check that every dependency of the target has a
  * lockfile entry.
  */
-function workspaceManifests(packageManager: PackageManager, target: "backend" | "frontend"): string {
+function workspaceManifests(packageManager: PackageManager, target: "backend" | "frontend", config: PraxisConfig): string {
+  // Beside a Django or Gin backend the frontend is the workspace's only package.
+  if (config.projectType === "pro-backend") {
+    return [
+      "# The frontend is the workspace's only package: the backend is not a Node package.",
+      `COPY ${target}/package.json ./${target}/`,
+      ...(packageManager === "yarn" ? [yarnWorkspaceLockCheck(target)] : []),
+    ].join("\n");
+  }
   if (packageManager === "yarn") {
     return [
       "# Yarn 1 has no filtered install: it installs every workspace whose",
@@ -614,7 +656,7 @@ async function applyPackages(
     const relative = path.relative(staging, packagePath);
     const existing = await readPackageJson(packagePath, relative);
     if (existing === undefined) await mkdir(directory, { recursive: true });
-    const workspaceMember = config.projectType === "fullstack" && scope !== "root";
+    const workspaceMember = isFullstackView(config) && scope !== "root";
     // name (and, for a workspace member, version) lead the file. Yarn 1
     // ignores a workspace package without a version and installs nothing.
     const packageJson: Record<string, unknown> = {
@@ -672,19 +714,20 @@ async function applyInstallPolicy(
   config: PraxisConfig,
   owned: OwnedPackageContribution[],
 ): Promise<void> {
-  if (config.projectType === "pro-backend") return;
+  const node = nodeSide(config);
+  if (!node) return;
   const selected = owned.filter(({ contribution }) =>
     contributionMatches(contribution, config)
     && outputDirectory(staging, contribution.scope, config) !== undefined);
   const policy: InstallPolicy = mergeInstallPolicy(selected);
-  await writeInstallPolicy(staging, config, policy);
-  await writePackageManagerPin(staging, config);
+  await writeInstallPolicy(staging, node, policy);
+  await writePackageManagerPin(staging, node);
   const readme = path.join(staging, "README.md");
   if (await exists(readme)) {
     const contents = await readFile(readme, "utf8");
     await writeFile(
       readme,
-      `${contents.replace(/\n*$/, "")}\n\n${dependencyNotes(config, policy)}`,
+      `${contents.replace(/\n*$/, "")}\n\n${dependencyNotes(node, policy)}`,
     );
   }
 }
@@ -723,13 +766,19 @@ async function applyEnvironment(
   contributions: EnvironmentContribution[],
 ): Promise<void> {
   contributions = contributions.filter((item) => contributionMatches(item, config));
-  for (const scope of new Set(contributions.map((item) => item.scope))) {
-    const directory = outputDirectory(staging, scope, config);
+  // Grouped by the folder each scope writes to: in a project without a
+  // frontend the root and backend scopes are the same folder, one .env.example.
+  const directories = new Map<string, EnvironmentContribution[]>();
+  for (const item of contributions) {
+    const directory = outputDirectory(staging, item.scope, config);
     if (directory === undefined) continue;
+    directories.set(directory, [...(directories.get(directory) ?? []), item]);
+  }
+  for (const [directory, items] of directories) {
     // Keyed by variable name: repeats of the same line collapse, while two
     // different defaults for one variable are a conflict.
     const entries = new Map<string, string>();
-    for (const item of contributions.filter((contribution) => contribution.scope === scope)) {
+    for (const item of items) {
       for (const key of item.keys) {
         const line = replaceTokens(key.includes("=") ? key : `${key}=`, config);
         const name = line.slice(0, line.indexOf("="));

@@ -20,7 +20,7 @@
       "capability": "prometheus"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "source": "files/django",
       "stack": "django",
       "capability": "prometheus"
@@ -126,7 +126,7 @@
       "capability": "prometheus"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "pyproject.toml",
       "find": "  # @praxis:dependencies\n",
       "replace": "  \"django-prometheus==2.5.0\",\n  # @praxis:dependencies\n",
@@ -134,7 +134,7 @@
       "capability": "prometheus"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
       "find": "    # @praxis:installed-apps\n",
       "replace": "    \"django_prometheus\",\n    # @praxis:installed-apps\n",
@@ -142,7 +142,7 @@
       "capability": "prometheus"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
       "find": "    # @praxis:middleware-before\n",
       "replace": "    \"django_prometheus.middleware.PrometheusBeforeMiddleware\",\n    # @praxis:middleware-before\n",
@@ -150,7 +150,7 @@
       "capability": "prometheus"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
       "find": "    # @praxis:middleware\n",
       "replace": "    \"django_prometheus.middleware.PrometheusAfterMiddleware\",\n    # @praxis:middleware\n",
@@ -158,7 +158,7 @@
       "capability": "prometheus"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/urls.py",
       "find": "    # @praxis:routes\n",
       "replace": "    path(\"\", include(\"django_prometheus.urls\")),  # GET /metrics, outside /api/v1\n    # @praxis:routes\n",
@@ -166,7 +166,7 @@
       "capability": "prometheus"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "pyproject.toml",
       "find": "# @praxis:mypy-overrides\n",
       "replace": "\n[[tool.mypy.overrides]]\nmodule = [\"django_prometheus\", \"django_prometheus.*\"]\nignore_missing_imports = true\n# @praxis:mypy-overrides\n",
