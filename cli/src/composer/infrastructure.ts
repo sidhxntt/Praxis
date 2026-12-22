@@ -287,12 +287,16 @@ export const STACK_INFRASTRUCTURE: Readonly<Record<ServerStack, StackInfrastruct
     jobs: {
       useDatabase: true,
       appConfig: true,
+      // The image's HEALTHCHECK probes the API's port, which the worker and the scheduler do not
+      // serve, so Compose turns it off for them (a Celery ping does not fit the 3 s probe timeout).
       worker: {
         command: ["celery", "-A", "config", "worker", "--loglevel=INFO", "--concurrency=2"],
+        healthcheck: ["NONE"],
         resources: { requests: "{ cpu: 100m, memory: 256Mi }", limits: "{ cpu: \"1\", memory: 1Gi }" },
       },
       scheduler: {
         command: ["celery", "-A", "config", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"],
+        healthcheck: ["NONE"],
         resources: { requests: "{ cpu: 50m, memory: 128Mi }", limits: "{ cpu: 500m, memory: 512Mi }" },
       },
       seed: {
