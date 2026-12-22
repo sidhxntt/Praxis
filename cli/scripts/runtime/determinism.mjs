@@ -80,6 +80,15 @@ export const DETERMINISM_CONFIGS = {
     backend: { architecture: "serverless", platform: "convex", auth: { provider: "platform" }, environments: ["dev", "prod", "preview"] },
     frontend: { framework: "vite", deployment: ["netlify"] },
   },
+  // Express with the integration capabilities, whose entries patch the composition root,
+  // config, Compose, CI, OpenAPI and the contract test.
+  "express-integrations": {
+    shape: "backend", packageManager: "npm",
+    backend: {
+      architecture: "server", stack: "express", auth: { provider: "jwt" },
+      capabilities: { requested: ["object-storage", "search", "realtime", "kafka", "feature-flags"] },
+    },
+  },
 };
 
 function configFor(id) {

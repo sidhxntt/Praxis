@@ -26,7 +26,9 @@ import { GO_PROGRAMS } from "../../scripts/runtime/capabilities/stacks/gin.mjs";
 // @ts-expect-error -- plain ESM scripts without type declarations
 import { DJANGO_PROGRAMS } from "../../scripts/runtime/capabilities/stacks/django.mjs";
 // @ts-expect-error -- plain ESM scripts without type declarations
-import { COMPOSE_TARGETS } from "../../scripts/runtime/targets.mjs";
+import { EXPRESS_PROGRAMS } from "../../scripts/runtime/capabilities/stacks/express.mjs";
+// @ts-expect-error -- plain ESM scripts without type declarations
+import { COMPOSE_TARGETS, EXPRESS_INTEGRATION_CAPABILITIES } from "../../scripts/runtime/targets.mjs";
 // @ts-expect-error -- plain ESM scripts without type declarations
 import { projectConfig } from "../../scripts/runtime/verify.mjs";
 
@@ -38,7 +40,9 @@ import { projectConfig } from "../../scripts/runtime/verify.mjs";
 
 const specs = SPECS as CapabilitySpec[];
 const pro = { proCapabilities, recommendedProCapabilities: ["redis-cache"], resolveProCapabilities };
-const PROGRAMS: Record<string, Record<string, unknown>> = { gin: GO_PROGRAMS, django: DJANGO_PROGRAMS };
+const PROGRAMS: Record<string, Record<string, unknown>> = { gin: GO_PROGRAMS, django: DJANGO_PROGRAMS, express: EXPRESS_PROGRAMS };
+/** The integration capabilities Express composes (object storage, search, realtime, Kafka, feature flags). */
+const INTEGRATIONS = EXPRESS_INTEGRATION_CAPABILITIES as string[];
 
 const projects: Record<string, string> = {};
 let root: string;
@@ -49,6 +53,9 @@ beforeAll(async () => {
     const config = projectConfig({ id: `specs-${stack === "go-gin" ? "go" : "django"}-${cloud}`, kind: "pro", config: { stack, profile: "all", cloud } }, pro);
     projects[`${stack}:${cloud}`] = await generateProject(validateConfig(config), { cwd: path.join(root, `${stack}-${cloud}`) });
   }
+  // Express with the integration capabilities, as the runtime harness generates it.
+  const express = (COMPOSE_TARGETS as Array<{ id: string }>).find((target) => target.id === "compose-express-integrations")!;
+  projects.express = await generateProject(validateConfig(projectConfig(express, pro)), { cwd: path.join(root, "express") });
 }, 120_000);
 
 afterAll(async () => {
@@ -62,7 +69,9 @@ describe("the capability specs in the harness", () => {
 
   it("name only programs and commands the stack adapters implement on the stacks the probes run on", () => {
     for (const spec of specs) {
-      for (const stack of ["gin", "django"]) {
+      for (const stack of ["gin", "django", "express"]) {
+        // Express runs the specs of the capabilities this build composes there.
+        if (stack === "express" && availability(spec.capability, "express", transition).status !== "available") continue;
         for (const probe of probesForStack(spec, stack as "gin", "aws").run) {
           if (probe.kind === "program") expect(PROGRAMS[stack], `${spec.capability} ${probe.id} on ${stack}`).toHaveProperty([probe.program!]);
           if (probe.kind === "command") expect(probe.command, `${spec.capability} ${probe.id}`).toBe("seed");
@@ -71,16 +80,30 @@ describe("the capability specs in the harness", () => {
     }
   });
 
+  it("have an Express program for every program probe of the integration capabilities", () => {
+    for (const capability of INTEGRATIONS) {
+      const spec = specs.find((item) => item.capability === capability)!;
+      for (const probe of probesForStack(spec, "express").run.filter((item) => item.kind === "program")) {
+        expect(EXPRESS_PROGRAMS, `${capability} ${probe.id}`).toHaveProperty([probe.program!]);
+        // A program exercises the project's own code, configured as the API is.
+        expect(EXPRESS_PROGRAMS[probe.program!]).toContain('from "../src/config/index.js"');
+      }
+    }
+  });
+
   it("use only the environment variables the generated projects document in .env.example", async () => {
-    for (const project of Object.values(projects)) {
+    for (const [key, project] of Object.entries(projects)) {
       const example = await readFile(path.join(project, ".env.example"), "utf8");
       const listed = new Set([...example.matchAll(/^([A-Z0-9_]+)=/gm)].map((match) => match[1]));
-      for (const spec of specs) for (const key of Object.keys(spec.env)) expect(listed.has(key), `${spec.capability} ${key} in ${path.basename(project)}`).toBe(true);
+      // The Pro projects have every capability; the Express one has the integration capabilities.
+      const own = key === "express" ? specs.filter((spec) => INTEGRATIONS.includes(spec.capability)) : specs;
+      for (const spec of own) for (const name of Object.keys(spec.env)) expect(listed.has(name), `${spec.capability} ${name} in ${path.basename(project)}`).toBe(true);
     }
   });
 
   it("hold their file assertions on the all-capability projects, for every stack and cloud", async () => {
     for (const [key, project] of Object.entries(projects)) {
+      if (key === "express") continue; // No Kubernetes or Terraform there.
       const cloud = key.split(":")[1];
       for (const spec of specs) {
         for (const probe of spec.probes.filter((item) => item.kind === "file" && (!item.clouds || item.clouds.includes(cloud!)))) {
@@ -158,7 +181,7 @@ describe("the capability specs in the harness", () => {
       "kubernetes", "terraform", "autoscaling", "high-availability", "cloud-secrets",
       "edge-protection", "database-resilience", "disaster-recovery",
     ];
-    for (const capability of infrastructure) {
+    for (const capability of [...infrastructure, ...INTEGRATIONS]) {
       expect(availability(capability, "express", transition), capability).toEqual({ status: "available" });
     }
     for (const stack of ["django", "gin"]) {
@@ -167,7 +190,7 @@ describe("the capability specs in the harness", () => {
     // Brought to Express in phase 2.
     const jobs = ["background-jobs", "scheduled-jobs", "email-tasks", "seed-data"];
     for (const capability of jobs) expect(availability(capability, "express", transition), capability).toEqual({ status: "available" });
-    for (const capability of CAPABILITIES.filter((item) => !["jwt-auth", "social-auth", "fine-grained-auth", "redis-cache", ...infrastructure, ...jobs].includes(item))) {
+    for (const capability of CAPABILITIES.filter((item) => !["jwt-auth", "social-auth", "fine-grained-auth", "redis-cache", ...infrastructure, ...jobs, ...INTEGRATIONS].includes(item))) {
       expect(availability(capability, "express", transition).status, capability).toBe("pending");
     }
   });

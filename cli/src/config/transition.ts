@@ -82,12 +82,15 @@ export const TRANSITION: Readonly<Record<string, Row>> = {
         !["jwt-auth", "social-auth", "fine-grained-auth", "redis-cache", "kubernetes", "terraform"].includes(capability),
     ).map((capability) => [
       `capability.${capability}`,
-      // The Express implementation lives in the same folder, in overlays and
-      // patches selected by stack "express"; the capability's PENDING entry
-      // below keeps it unavailable on Express until its slice deletes the line.
-      INFRASTRUCTURE_ONLY.includes(capability)
-        ? { express: [], ...PRO_STACKS([`pro.capability.${capability}`]) }
-        : { express: [`pro.capability.${capability}`], ...PRO_STACKS([`pro.capability.${capability}`]) },
+      // On Express a capability's entries sit in the same 1.x folder, selected
+      // by stack "express"; its PENDING line below keeps it refused there until
+      // the slice that brings it to Express deletes that line. Keeping the
+      // folder name leaves Django and Gin output unchanged: their AGENTS.md
+      // names every pro.capability.* folder that patches an anchor.
+      {
+        express: INFRASTRUCTURE_ONLY.includes(capability) ? [] : [`pro.capability.${capability}`],
+        ...PRO_STACKS([`pro.capability.${capability}`]),
+      },
     ]),
   ),
   // infra.compose, infra.kubernetes and infra.terraform.* have their own,
@@ -151,11 +154,6 @@ export const PENDING: readonly PendingEntry[] = [
   // before its slice removes the line. redis-cache is served on Express today
   // (cache.redis), and the capabilities realised only in the infrastructure
   // templates (INFRASTRUCTURE_ONLY) compose there, so they have none.
-  { module: "capability.object-storage", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
-  { module: "capability.search", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
-  { module: "capability.realtime", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
-  { module: "capability.kafka", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
-  { module: "capability.feature-flags", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
   { module: "capability.sentry", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
   { module: "capability.prometheus", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
   { module: "capability.opentelemetry", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },

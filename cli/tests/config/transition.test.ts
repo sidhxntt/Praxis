@@ -135,6 +135,15 @@ describe("the transition from new module IDs to today's templates", () => {
     expect(folders("capability.disaster-recovery", "express")).toEqual([]);
     expect(folders("capability.autoscaling", "gin")).toEqual(["pro.capability.autoscaling"]);
     expect(() => resolveTemplate("capability.sentry", "express", root)).toThrow(NotAvailableYetError);
+    // The integration capabilities are served on Express by the same folder as on Django and Gin,
+    // whose Express entries select stack "express"; the folder keeps its name, so Django and Gin
+    // output (their AGENTS.md lists the folders) does not change.
+    for (const capability of ["object-storage", "search", "realtime", "kafka", "feature-flags"]) {
+      for (const backend of ["express", "django", "gin"] as const) {
+        expect(resolveTemplate(`capability.${capability}`, backend, root), `${capability} on ${backend}`)
+          .toEqual({ kind: "folders", folders: [`pro.capability.${capability}`], via: "transition" });
+      }
+    }
     // PostgreSQL is part of the server stack templates: Prisma in server.express.
     expect(folders("database.postgres", "django")).toEqual([]);
     expect(folders("database.postgres", "express")).toEqual([]);
@@ -197,6 +206,8 @@ describe("the transition from new module IDs to today's templates", () => {
         "autoscaling", "high-availability", "cloud-secrets", "edge-protection", "database-resilience", "disaster-recovery",
         // Brought to Express in phase 2: Express overlays in their pro.capability.* folders.
         "background-jobs", "scheduled-jobs", "email-tasks", "seed-data",
+        // Served on Express by their pro.capability.* folders (stack "express" entries).
+        "object-storage", "search", "realtime", "kafka", "feature-flags",
       ].includes(id))
       .map((id) => `capability.${id}`);
     expect(express.map((entry) => entry.module).sort()).toEqual(capabilityModules.sort());

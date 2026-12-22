@@ -150,6 +150,23 @@ function expressCapabilities(id, capabilities, { mode = "host", tier = "extended
 /** The jobs capabilities on Express: one project each, and one with all of them. */
 const EXPRESS_JOBS = ["background-jobs", "scheduled-jobs", "email-tasks", "seed-data"];
 
+/**
+ * An Express backend with capabilities, through the engine view's
+ * backend.server (what `--stack express --capabilities ...` composes).
+ */
+function expressWith(id, capabilities, { tier = "extended", group = id, mode = "host" } = {}) {
+  return {
+    ...backend(id, group, "typescript", {
+      ...plain,
+      server: { requested: [...capabilities], infrastructure: { kubernetes: false, terraform: null } },
+    }, { tier, deployment: mode === "compose" ? ["docker"] : [] }),
+    mode,
+  };
+}
+
+/** The integration capabilities on Express (object storage, search, realtime, Kafka, feature flags). */
+export const EXPRESS_INTEGRATION_CAPABILITIES = ["object-storage", "search", "realtime", "kafka", "feature-flags"];
+
 export const RUNTIME_TARGETS = [
   // Every Flow frontend starter, in both languages where offered.
   frontend("next", "typescript"),
@@ -184,6 +201,11 @@ export const RUNTIME_TARGETS = [
   // check, then the specs with the worker and scheduler running on the host.
   ...EXPRESS_JOBS.map((capability) => expressCapabilities(`express-${capability}`, [capability], { group: "express-jobs" })),
   expressCapabilities("express-jobs", EXPRESS_JOBS, { tier: "core" }),
+
+  // The Express integration capabilities: one project each (their specs against real
+  // services), and one with all five together.
+  ...EXPRESS_INTEGRATION_CAPABILITIES.map((capability) => expressWith(`express-${capability}`, [capability])),
+  expressWith("express-integrations", EXPRESS_INTEGRATION_CAPABILITIES),
 
   // Full-stack workspaces: the frontend and the API started side by side.
   fullstack("next", "typescript", { database: "postgres", auth: "self-hosted", cache: "redis" },
@@ -243,6 +265,10 @@ export const COMPOSE_TARGETS = [
       { database: "postgres", auth: "self-hosted", cache: "redis" }, { deployment: ["docker"] }),
     mode: "compose",
   },
+  // The five integration capabilities in the project's own Compose stack: Versity Gateway,
+  // Elasticsearch, Redpanda (with kafka-init) and Redis beside the API, and their specs run
+  // against the published ports.
+  expressWith("compose-express-integrations", EXPRESS_INTEGRATION_CAPABILITIES, { mode: "compose" }),
   {
     // The auth capability specs against the production-mode stack (NODE_ENV=production).
     ...backend("compose-flow-express-auth", "compose-flow-express-auth", "typescript",

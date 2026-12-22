@@ -82,9 +82,11 @@ and the spec's `expect.json` is matched against that JSON. It receives the API's
 
 - **Gin** (`stacks/gin.mjs`): a Go program written to `praxisprobe/<program>/main.go` inside the generated module, importing its `internal/` packages; all of a project's programs are built once with `go build ./praxisprobe/...`.
 - **Django** (`stacks/django.mjs`): a script run with `pdm run python manage.py shell -c`, so it imports the project's modules with its settings.
-- **Express** (`stacks/express.mjs`): a TypeScript file from `EXPRESS_PROGRAMS`, written to `praxisprobe/<program>.ts` inside the generated backend and run with the project's own `tsx`, so it imports the project's `src/` code and loads its `.env` (the harness's variables win). A name with no entry there falls back to the project's `praxis:probe` npm script. The jobs programs (`background-jobs`, `scheduled-jobs`, `email-tasks`) enqueue or read through the project's adapters and wait for the running worker or scheduler.
+- **Express** (`stacks/express.mjs`): a TypeScript file from `EXPRESS_PROGRAMS`, written to `praxisprobe/<program>.ts` inside the generated backend, importing its `src/` code, run with `node --import tsx/esm` (tsx's ES module hook only: `@platformatic/kafka` requires its own ES modules, which tsx's CommonJS hook would load twice). It reads the API's environment and loads its `.env` (the harness's variables win). A name with no entry there falls back to the project's `praxis:probe` npm script. Programs exist for object-storage, search, kafka and feature-flags, and for the jobs capabilities (`background-jobs`, `scheduled-jobs`, `email-tasks`), which enqueue or read through the project's adapters and wait for the running worker or scheduler; the other Express specs are HTTP or WebSocket probes.
 
-Express targets with capabilities (`express-<capability>`, `express-jobs`) are generated from a version 4 record; on the host the harness starts `node dist/jobs/worker.js` and `scheduler.js` beside the API. Their Compose twins (`compose-express-*`) run the same host specs against the project's own Compose stack: HTTP and program probes reach its published ports (the Compose worker and scheduler do the work), `seed` is `docker compose run --rm seed`, SQL runs in its postgres container, and the worker and scheduler must exit 0 on SIGTERM.
+Express targets with the jobs capabilities (`express-<capability>`, `express-jobs`) are generated from a version 4 record; on the host the harness starts `node dist/jobs/worker.js` and `scheduler.js` beside the API. Their Compose twins (`compose-express-*`) run the same host specs against the project's own Compose stack: HTTP and program probes reach its published ports (the Compose worker and scheduler do the work), `seed` is `docker compose run --rm seed`, SQL runs in its postgres container, and the worker and scheduler must exit 0 on SIGTERM.
+
+On Express, the Compose target `compose-express-integrations` also runs the host specs whose probes need no service control (programs, WebSockets, HTTP) against the project's own Compose services: the programs get the API's Compose environment with each `<service>:<port>` replaced by its published port, and Redpanda's external listener is advertised on a free loopback port for the run.
 
 A program is named after what it does (`issue-token-pair`, `sentry-error`), so specs can share one (`fine-grained-auth` issues tokens with `jwt-auth`'s).
 
@@ -95,6 +97,8 @@ node scripts/runtime/verify.mjs --target pro-go-capabilities        # host specs
 node scripts/runtime/verify.mjs --target pro-go-all --capabilities kafka,search
 node scripts/runtime/verify.mjs --target compose-pro-go-operations  # nginx, OpenTelemetry, ELK, synthetic monitoring, load testing
 node scripts/runtime/verify.mjs --target express-jobs,compose-express-jobs  # the Express jobs capabilities, on the host and in Compose
+node scripts/runtime/verify.mjs --target express-kafka               # one Express integration capability (express-<capability>)
+node scripts/runtime/verify.mjs --target express-integrations,compose-express-integrations  # all five, on the host and in Compose
 node scripts/runtime/infra.mjs --specs --stack gin --cloud aws     # static specs (kubeconform, Checkov, tflint, terraform)
 node scripts/runtime/capabilities/runner.mjs --status               # per capability and stack: generates, or pending with the reason
 ```

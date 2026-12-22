@@ -2,7 +2,13 @@
   "id": "pro.capability.feature-flags",
   "overlays": [
     { "scope": "root", "source": "files/django", "proStack": "python-django", "capability": "feature-flags" },
-    { "scope": "root", "source": "files/go", "proStack": "go-gin", "capability": "feature-flags" }
+    { "scope": "root", "source": "files/go", "proStack": "go-gin", "capability": "feature-flags" },
+    {
+      "scope": "backend",
+      "source": "files/express",
+      "stack": "express",
+      "capability": "feature-flags"
+    }
   ],
   "patches": [
     {
@@ -30,9 +36,92 @@
       "proStack": "go-gin", "capability": "feature-flags"
     },
     {"scope":"root","file":"cmd/api/main.go","find":"\t// @praxis:imports","replace":"\n\t\"example.com/{{projectName}}/internal/flags\"\n\t// @praxis:imports","proStack":"go-gin","capability":"feature-flags"},
-    {"scope":"root","file":"cmd/api/main.go","find":"\t// @praxis:startup","replace":"\tif err := flags.Configure(); err != nil {\n\t\tlog.Error(\"feature flag configuration failed\", \"error\", err)\n\t\tos.Exit(1)\n\t}\n\t// @praxis:startup","proStack":"go-gin","capability":"feature-flags"}
+    {"scope":"root","file":"cmd/api/main.go","find":"\t// @praxis:startup","replace":"\tif err := flags.Configure(); err != nil {\n\t\tlog.Error(\"feature flag configuration failed\", \"error\", err)\n\t\tos.Exit(1)\n\t}\n\t// @praxis:startup","proStack":"go-gin","capability":"feature-flags"},
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "import { z } from \"zod\";\n",
+      "replace": "import { z } from \"zod\";\nimport { parseFeatureFlags, type FlagsConfig } from \"./flags.js\";\n",
+      "stack": "express",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config\n",
+      "replace": "  // Feature flags (src/platform/flags.ts): \"name=true,other=false\", as on every Praxis stack.\n  FEATURE_FLAGS: optional(z.string()),\n  // @praxis:config\n",
+      "stack": "express",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config-shape\n",
+      "replace": "  /** Feature flags (src/platform/flags.ts). */\n  flags: FlagsConfig;\n  // @praxis:config-shape\n",
+      "stack": "express",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "    // @praxis:config-values\n",
+      "replace": "    flags: parseFeatureFlags(env.FEATURE_FLAGS, (key, detail) => { throw new ConfigError(key, detail); }),\n    // @praxis:config-values\n",
+      "stack": "express",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "// @praxis:imports",
+      "replace": "import { createFlags } from \"./platform/flags.js\";\n// @praxis:imports",
+      "stack": "express",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "  // @praxis:platform\n",
+      "replace": "  // Feature flags (OpenFeature): hand `flags` to the modules that evaluate them.\n  const flags = lifecycle.register(createFlags(config.flags, logger, SERVICE_NAME));\n  void flags;\n  // @praxis:platform\n",
+      "stack": "express",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "| `DATABASE_URL` | required | PostgreSQL connection string |\n",
+      "replace": "| `DATABASE_URL` | required | PostgreSQL connection string |\n| `FEATURE_FLAGS` | none | Flags and their values, `name=true,other=false` (the same format on every Praxis stack); a malformed entry stops startup |\n",
+      "stack": "express",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "## Shutdown\n",
+      "replace": "## Feature flags (OpenFeature)\n\n`src/platform/flags.ts` evaluates flags through the OpenFeature server SDK with an in-memory provider built from `FEATURE_FLAGS`. A module receives `flags` from `src/server.ts` and calls `flags.enabled(\"new-checkout\", false, user.id)`; an unknown flag returns the fallback. To manage flags in a service (flagd, LaunchDarkly, Unleash, ...), install that vendor's OpenFeature provider in `createFlags`; callers do not change.\n\n## Shutdown\n",
+      "stack": "express",
+      "capability": "feature-flags"
+    }
   ],
   "env": [
-    { "scope": "root", "keys": ["FEATURE_FLAGS="], "proStack": "go-gin", "capability": "feature-flags" }
+    { "scope": "root", "keys": ["FEATURE_FLAGS="], "proStack": "go-gin", "capability": "feature-flags" },
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "feature-flags",
+      "keys": [
+        "FEATURE_FLAGS="
+      ]
+    }
+  ],
+  "packages": [
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "feature-flags",
+      "dependencies": {
+        "@openfeature/core": "1.12.0",
+        "@openfeature/server-sdk": "1.23.0"
+      }
+    }
   ]
 }

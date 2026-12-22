@@ -268,9 +268,25 @@
     {
       "scope": "root",
       "file": "docker-compose.yml",
+      "find": "      S3_SECRET_KEY: local-development-only-secret\n",
+      "replace": "      S3_SECRET_KEY: local-development-only-object-storage-secret\n",
+      "capability": "object-storage",
+      "stack": "express"
+    },
+    {
+      "scope": "root",
+      "file": "docker-compose.yml",
       "find": "        condition: service_healthy\n    healthcheck:\n      test: [\"CMD\", \"/nodejs/bin/node\", \"dist/jobs/worker.js\", \"healthcheck\"]",
       "replace": "        condition: service_healthy\n      mailpit:\n        condition: service_healthy\n    healthcheck:\n      test: [\"CMD\", \"/nodejs/bin/node\", \"dist/jobs/worker.js\", \"healthcheck\"]",
       "capability": "email-tasks",
+      "stack": "express"
+    },
+    {
+      "scope": "root",
+      "file": "docker-compose.yml",
+      "find": "      ROOT_SECRET_KEY: local-development-only-secret\n",
+      "replace": "      ROOT_SECRET_KEY: local-development-only-object-storage-secret\n",
+      "capability": "object-storage",
       "stack": "express"
     }
   ]

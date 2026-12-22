@@ -483,11 +483,11 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 │  ◼ Background jobs (recommended)
 │  ◻ Scheduled jobs
 │  ◻ Asynchronous email
-│  – Object storage ¹
-│  – Elasticsearch search ¹
-│  – Realtime WebSockets ¹
-│  – Kafka event streaming ¹
-│  – Feature flags ¹
+│  ◻ Object storage
+│  ◻ Elasticsearch search
+│  ◻ Realtime WebSockets
+│  ◻ Kafka event streaming
+│  ◻ Feature flags
 │  ◻ Development seed data
 │  Observability and operations
 │  – Sentry error monitoring ¹
@@ -756,11 +756,11 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 │  ◼ Background jobs (recommended)
 │  ◻ Scheduled jobs
 │  ◻ Asynchronous email
-│  – Object storage ¹
-│  – Elasticsearch search ¹
-│  – Realtime WebSockets ¹
-│  – Kafka event streaming ¹
-│  – Feature flags ¹
+│  ◻ Object storage
+│  ◻ Elasticsearch search
+│  ◻ Realtime WebSockets
+│  ◻ Kafka event streaming
+│  ◻ Feature flags
 │  ◻ Development seed data
 │  Observability and operations
 │  – Sentry error monitoring ¹
@@ -1045,11 +1045,11 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 │  ◼ Background jobs (recommended)
 │  ◻ Scheduled jobs
 │  ◻ Asynchronous email
-│  – Object storage ¹
-│  – Elasticsearch search ¹
-│  – Realtime WebSockets ¹
-│  – Kafka event streaming ¹
-│  – Feature flags ¹
+│  ◻ Object storage
+│  ◻ Elasticsearch search
+│  ◻ Realtime WebSockets
+│  ◻ Kafka event streaming
+│  ◻ Feature flags
 │  ◻ Development seed data
 │  Observability and operations
 │  – Sentry error monitoring ¹

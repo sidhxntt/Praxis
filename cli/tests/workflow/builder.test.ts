@@ -105,9 +105,12 @@ describe("the builder state machine", () => {
       ["gin", true],
     ]);
     const capabilities = screen("capabilities");
-    // Express composes redis-cache, the jobs capabilities and the ones realised in Kubernetes and Terraform.
+    // Express composes redis-cache, the jobs and integration capabilities and those realised in Kubernetes and Terraform.
     expect(capabilities.kind === "checklist" && capabilities.choices.filter((choice) => !choice.disabled).map((choice) => choice.value))
-      .toEqual(["redis-cache", "background-jobs", "scheduled-jobs", "email-tasks", "seed-data", "autoscaling", "high-availability", "cloud-secrets", "edge-protection", "database-resilience", "disaster-recovery"]);
+      .toEqual([
+        "redis-cache", "background-jobs", "scheduled-jobs", "email-tasks", "object-storage", "search", "realtime", "kafka", "feature-flags", "seed-data",
+        "autoscaling", "high-availability", "cloud-secrets", "edge-protection", "database-resilience", "disaster-recovery",
+      ]);
   });
 
   it("changing the stack from the plan keeps valid answers and asks again, with a note, what it invalidates", async () => {
