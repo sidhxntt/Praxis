@@ -134,6 +134,8 @@ Pull requests run the host specs that need no Kafka or Elasticsearch in the `pro
 node cli/scripts/runtime/verify.mjs --target pro-go-all --capabilities kafka
 node cli/scripts/runtime/verify.mjs --target pro-django-capabilities
 node cli/scripts/runtime/verify.mjs --target compose-pro-go-operations --capabilities nginx
+node cli/scripts/runtime/verify.mjs --target express-observability --capabilities sentry        # Express: sentry, prometheus, compliance-audit
+node cli/scripts/runtime/verify.mjs --target compose-express-observability --capabilities elk   # Express: opentelemetry, elk
 node cli/scripts/runtime/infra.mjs --specs --stack gin --cloud aws      # the static specs
 ```
 
