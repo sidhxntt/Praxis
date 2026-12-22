@@ -1,17 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { IconArrowLeft, IconCheck, IconCopy, IconRefresh } from "@tabler/icons-react";
 import { products, type ProductKey } from "@/lib/products";
 import {
   capabilityLabel,
-  commandFor,
   impliedBy,
   infrastructureNotes,
+  isServerStackPath,
+  questionnaireCommand,
+  questionnaireSteps,
   requestedCapabilities,
   resolveCapabilities,
-  stepsFor,
   type Answers,
   type Choice,
   type Step,
@@ -24,14 +24,13 @@ function labelsFor(step: Step, value: string | string[] | undefined): string {
 }
 
 export function Questionnaire({ product }: { product: ProductKey }) {
-  const router = useRouter();
   const content = products[product];
   const [answers, setAnswers] = useState<Answers>({});
   const [stepIndex, setStepIndex] = useState(0);
   const [draft, setDraft] = useState<Record<string, string[]>>({});
   const [copied, setCopied] = useState(false);
 
-  const steps = stepsFor(product, answers);
+  const steps = questionnaireSteps(answers);
   const complete = stepIndex >= steps.length;
   const step = steps[Math.min(stepIndex, steps.length - 1)];
 
@@ -39,7 +38,7 @@ export function Questionnaire({ product }: { product: ProductKey }) {
   const answer = (id: string, value: string | string[]) => {
     setAnswers((current) => {
       if (JSON.stringify(current[id]) === JSON.stringify(value)) return current;
-      const order = stepsFor(product, current).map((item) => item.id);
+      const order = questionnaireSteps(current).map((item) => item.id);
       const index = order.indexOf(id);
       const next: Answers = {};
       for (const [key, existing] of Object.entries(current)) {
@@ -55,10 +54,6 @@ export function Questionnaire({ product }: { product: ProductKey }) {
 
   const choose = (choice: Choice) => {
     if (choice.disabled) return;
-    if (product === "flow" && step.id === "type" && choice.value === "pro") {
-      router.push("/pro#try");
-      return;
-    }
     answer(step.id, choice.value);
   };
 
@@ -89,7 +84,7 @@ export function Questionnaire({ product }: { product: ProductKey }) {
     setStepIndex(0);
   };
 
-  const command = commandFor(product, answers).join(" ");
+  const command = questionnaireCommand(answers).join(" ");
   const copy = () =>
     void navigator.clipboard?.writeText(command).then(
       () => {
@@ -99,9 +94,10 @@ export function Questionnaire({ product }: { product: ProductKey }) {
       () => {},
     );
 
-  // Pro: what the capabilities chosen so far (including this step's draft) add.
+  // Django and Gin: what the capabilities chosen so far (including this step's draft) add.
+  const serverStack = isServerStackPath(answers);
   const proRequested =
-    product === "pro"
+    serverStack
       ? [
           ...requestedCapabilities({ ...answers, ...(step?.multiple && !complete ? { [step.id]: selected(step) } : {}) }),
         ]
@@ -196,7 +192,7 @@ export function Questionnaire({ product }: { product: ProductKey }) {
                 })}
                 {step.multiple && (
                   <div className="sticky bottom-0 col-span-full mt-1 flex flex-col gap-2 rounded-[18px] bg-white/95 p-3 shadow-[inset_0_0_0_1px_rgba(11,22,48,0.07)] backdrop-blur">
-                    {product === "pro" && proAdded.length > 0 && (
+                    {serverStack && proAdded.length > 0 && (
                       <p className="pl-1 text-[12.5px] leading-[1.45] text-ink/60">
                         Also added:{" "}
                         {proAdded.map((item) => `${capabilityLabel(item.capability)} (by ${capabilityLabel(item.by)})`).join(", ")}
@@ -226,7 +222,7 @@ export function Questionnaire({ product }: { product: ProductKey }) {
                     </div>
                   ))}
                 </dl>
-                {product === "pro" && (
+                {serverStack && (
                   <div className="mt-3 rounded-[16px] bg-white p-4 text-[13.5px] leading-[1.5] text-ink/65 shadow-[inset_0_0_0_1px_rgba(11,22,48,0.07)]">
                     <p>
                       <span className="font-medium text-ink">Resolved capabilities: </span>

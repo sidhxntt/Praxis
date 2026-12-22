@@ -2,12 +2,11 @@
 
 import { useState } from "react";
 import { products, type ProductKey } from "@/lib/products";
-import { flowFAQs, proFAQs } from "@/lib/faqs";
+import { faqs } from "@/lib/faqs";
 
 export function FrequentlyAskedQuestions({ product }: { product: ProductKey }) {
   const [open, setOpen] = useState<number | null>(0);
   const content = products[product];
-  const faqs = product === "flow" ? flowFAQs : proFAQs;
   return (
     <section id="faqs" className="scroll-mt-24 border-t border-ink/[0.07] bg-white">
       <div className="mx-auto grid max-w-[1200px] gap-12 px-5 py-24 md:px-11 md:py-32 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
