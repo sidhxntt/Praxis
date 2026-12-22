@@ -1,4 +1,5 @@
 import { access, chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -10,7 +11,7 @@ import { ALL_TARGETS, COMPOSE_TARGETS, RUNTIME_TARGETS, flowModules, plan, targe
 // @ts-expect-error -- plain ESM scripts without type declarations
 import { advertiseKafkaOnLoopback, capabilitiesOf, fillEnv, projectConfig, servicesFor, withCapabilities, withEphemeralPorts } from "../../scripts/runtime/verify.mjs";
 // @ts-expect-error -- plain ESM scripts without type declarations
-import { compareFingerprints, fingerprint } from "../../scripts/runtime/lib.mjs";
+import { compareFingerprints, fingerprint, heldRequest, parseHttpResponse } from "../../scripts/runtime/lib.mjs";
 // @ts-expect-error -- plain ESM scripts without type declarations
 import { CHECKOV_ACCEPTED, CLOUDS, SKIPPED_KINDS, tflintConfig, unacceptedFindings } from "../../scripts/runtime/infra.mjs";
 // @ts-expect-error -- plain ESM scripts without type declarations
@@ -390,5 +391,39 @@ describe("deterministic output", () => {
     const left = await fingerprint(one);
     expect(left.length).toBeGreaterThan(10);
     expect(compareFingerprints(left, await fingerprint(two))).toEqual([]);
+  });
+});
+
+describe("the held request of the Django SIGTERM readiness check", () => {
+  it("is answered with the server's state when its body arrives, not when it connects", async () => {
+    // Like Django's ASGI handler: the whole body is read before the request is routed.
+    let state = "ready";
+    const server = createServer((request, response) => {
+      request.resume();
+      request.on("end", () => {
+        response.writeHead(state === "ready" ? 200 : 503, { "content-type": "application/json" });
+        response.end(JSON.stringify({ status: state }));
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    try {
+      const { port } = server.address() as { port: number };
+      const held = await heldRequest(`http://127.0.0.1:${port}/api/v1/health/ready`);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      state = "unavailable";
+      const answer = await held.finish();
+      expect(answer.status).toBe(503);
+      expect(answer.json).toEqual({ status: "unavailable" });
+    } finally {
+      server.close();
+    }
+  });
+
+  it("decodes chunked responses and reports a closed connection as status 0", () => {
+    const chunked = [
+      "HTTP/1.1 503 Service Unavailable", "transfer-encoding: chunked", "", "9", '{"status"', "f", ':"unavailable"}', "0", "", "",
+    ].join("\r\n");
+    expect(parseHttpResponse(chunked)).toEqual({ status: 503, text: '{"status":"unavailable"}', json: { status: "unavailable" } });
+    expect(parseHttpResponse("").status).toBe(0);
   });
 });

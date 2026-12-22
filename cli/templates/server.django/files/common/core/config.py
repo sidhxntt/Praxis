@@ -76,6 +76,7 @@ class AppConfig:
     log_level: str
     database: DatabaseConfig
     body_limit_bytes: int
+    headers_timeout_ms: int
     request_timeout_ms: int
     keep_alive_timeout_ms: int
     rate_limit: RateLimit
@@ -102,6 +103,7 @@ DECLARED_KEYS = (
     "DATABASE_STATEMENT_TIMEOUT_MS",
     "DATABASE_CONNECT_TIMEOUT_MS",
     "HTTP_BODY_LIMIT_BYTES",
+    "HTTP_HEADERS_TIMEOUT_MS",
     "HTTP_REQUEST_TIMEOUT_MS",
     "HTTP_KEEP_ALIVE_TIMEOUT_MS",
     "RATE_LIMIT_WINDOW_MS",
@@ -261,6 +263,12 @@ def load_config(source: Mapping[str, str], environment: str) -> AppConfig:
 
     listen_host, listen_port = resolve_listen_address(source)
     request_timeout_ms = read_integer(source, "HTTP_REQUEST_TIMEOUT_MS", 30_000, 1)
+    headers_timeout_ms = read_integer(source, "HTTP_HEADERS_TIMEOUT_MS", 10_000, 1)
+    if headers_timeout_ms > request_timeout_ms:
+        raise ConfigError(
+            "HTTP_HEADERS_TIMEOUT_MS",
+            f"({headers_timeout_ms}) must not exceed HTTP_REQUEST_TIMEOUT_MS ({request_timeout_ms})",
+        )
     config = AppConfig(
         environment=env,
         is_production=production,
@@ -285,6 +293,7 @@ def load_config(source: Mapping[str, str], environment: str) -> AppConfig:
             connect_timeout_ms=read_integer(source, "DATABASE_CONNECT_TIMEOUT_MS", 5_000, 1),
         ),
         body_limit_bytes=read_integer(source, "HTTP_BODY_LIMIT_BYTES", 1_048_576, 1, 100 * 1024 * 1024),
+        headers_timeout_ms=headers_timeout_ms,
         request_timeout_ms=request_timeout_ms,
         keep_alive_timeout_ms=read_integer(source, "HTTP_KEEP_ALIVE_TIMEOUT_MS", 5_000, 1),
         rate_limit=RateLimit(

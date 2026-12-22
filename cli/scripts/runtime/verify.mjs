@@ -32,7 +32,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { cliRoot, freePort, portIsFree, log, request, retry, run, capture, sleep, startProcess, tail, waitForHttp } from "./lib.mjs";
+import { cliRoot, freePort, heldRequest, portIsFree, log, request, retry, run, capture, sleep, startProcess, tail, waitForHttp } from "./lib.mjs";
 import {
   composeExecutors, composeForSpecs, hostExecutors, loadEngine, newNonce, runSpecs, SPECS_DIRECTORY, specComposeServices, specProcesses,
   specServices, specsFor, specStack, stackAdapter,
@@ -1050,11 +1050,8 @@ async function verifyCompose(target, project, checks, context) {
           const response = await request(`${api}/api/v1/health/ready`);
           if (response.status !== 200) throw new Error(`ready answered ${response.status}`);
         }, { attempts: 30, delay: 1_000 }));
-        await checks.step("SIGTERM stops the API cleanly (docker compose stop api, exit code 0)", async () => {
-          await run("docker", [...compose, "stop", "--timeout", "30", "api"], { quiet: true });
-          const code = (await run("docker", [...compose, "ps", "--all", "--format", "{{.ExitCode}}", "api"], { quiet: true })).trim();
-          if (code !== "0") throw new Error(`the API exited with ${code}`);
-        });
+        await checks.step("SIGTERM: /api/v1/health/ready answers 503 while the API drains, then it exits 0 (docker compose stop api)", () =>
+          djangoReadyOnSigterm(compose, api));
       }
       return;
     }
@@ -1121,6 +1118,52 @@ async function verifyCompose(target, project, checks, context) {
   } finally {
     await down();
   }
+}
+
+/** How many times `pattern` occurs in the API container's log so far. */
+async function apiLogCount(compose, pattern) {
+  const { output } = await capture("docker", [...compose, "logs", "--no-color", "api"], { timeout: 60_000 });
+  return output.match(new RegExp(pattern.source, "g"))?.length ?? 0;
+}
+
+/**
+ * Django on SIGTERM: readiness answers 503 from the signal on, before the drain ends,
+ * and the API exits 0. A /ready request is held in flight across the signal (its body
+ * goes out only once every worker has logged "shutdown started"), so the drain waits
+ * for it and Django answers it with the state after SIGTERM. The 503 must come from
+ * the shutdown flag, which answers before any dependency check runs: a readiness check
+ * that fails meanwhile (a pooled connection left over from the PostgreSQL restart
+ * above, say) would also give 503, so no readiness-check failure may be logged.
+ * Without the flag the request was answered by the checks, after the drain began.
+ */
+export async function djangoReadyOnSigterm(compose, api) {
+  const workers = await apiLogCount(compose, /Booting worker with pid/);
+  if (workers === 0) throw new Error("the API log names no gunicorn worker");
+  if (await apiLogCount(compose, /shutdown started/)) throw new Error('the API logged "shutdown started" before SIGTERM');
+  const checkFailures = /readiness check (?:failed|timed out)/;
+  const failuresBefore = await apiLogCount(compose, checkFailures);
+  const held = await heldRequest(`${api}/api/v1/health/ready`);
+  // The headers reach a worker, which starts the request and waits for the body.
+  await sleep(1_000);
+  const stopping = run("docker", [...compose, "stop", "--timeout", "30", "api"], { quiet: true });
+  stopping.catch(() => undefined);
+  // Well inside the 10 s drain (SHUTDOWN_DRAIN_TIMEOUT_MS), so the held request is still answered.
+  let marked = 0;
+  for (const deadline = Date.now() + 5_000; Date.now() < deadline && marked < workers;) {
+    await sleep(250);
+    marked = await apiLogCount(compose, /shutdown started/);
+  }
+  const response = await held.finish();
+  await stopping;
+  if (response.status !== 503 || response.json?.status !== "unavailable") {
+    throw new Error(`/api/v1/health/ready during the drain answered ${response.status} ${response.text.slice(0, 200)}; expected 503 {"status":"unavailable"}`);
+  }
+  if (marked < workers) throw new Error(`${marked} of ${workers} workers logged "shutdown started" within 5 s of SIGTERM`);
+  if ((await apiLogCount(compose, checkFailures)) !== failuresBefore) {
+    throw new Error("the 503 came from a failing readiness check, not from the shutdown flag (the probe ran its checks after SIGTERM)");
+  }
+  const code = (await run("docker", [...compose, "ps", "--all", "--format", "{{.ExitCode}}", "api"], { quiet: true })).trim();
+  if (code !== "0") throw new Error(`the API exited with ${code}`);
 }
 
 // ---------------------------------------------------------------------------

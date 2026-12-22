@@ -438,6 +438,14 @@ Review of the harness above, before any scored run. Nothing here is part of the 
 - Added: `praxiflow options --json` (and `list_options`) states `constraints.authProviders`, the `--auth` providers each architecture takes, and `constraints.clerkOnServerless`, per platform the frontends Clerk needs, that it brings its own social sign-in, and the capabilities it refuses beside Clerk with the reason.
 - Tests: every questionnaire path is checked against the CLI in process, and a representative set (serverless, full-stack Django and Gin, frontend only) runs through the built CLI's `--dry-run --json`.
 
+### Django parity with Express and Gin
+
+- Added: Django reads `HTTP_HEADERS_TIMEOUT_MS` (10000, at most `HTTP_REQUEST_TIMEOUT_MS`). Uvicorn has no header-read timeout, so each gunicorn worker serves HTTP/1.1 through `core/http/server.py`, which closes a connection whose request headers have not arrived in time (set in `config/gunicorn.py`'s `post_worker_init`).
+- Added: with jwt-auth, `JWT_TTL_SECONDS` (900, 60 to 86400) and `JWT_REFRESH_TTL_SECONDS` (604800, 300 to 90 days) set simplejwt's token lifetimes; with redis-cache, `REDIS_CONNECT_TIMEOUT_MS` (5000) is django-redis's connect timeout (was a fixed 2 seconds). `.env.example` lists all four, and the cross-stack conformance test no longer allows any stack-only environment name.
+- Fixed: on SIGTERM a Django worker reports `/api/v1/health/ready` as 503 at once, before it drains, as Express and Gin do (it was 503 only after the last request had finished). The Kubernetes API Deployment of a Django project runs a 5-second `preStop` sleep, so the endpoints drop the pod before the signal.
+- Tests: the Django advisory-lock integration tests no longer depend on timing under load: the holder keeps the lock until the test releases it, the timed-out wait is 500 ms and must last at least 450 ms, and a new test checks the lock is granted only after the holder lets go.
+- Runtime harness: the Django Compose targets hold a `/api/v1/health/ready` request open across `docker compose stop api` and expect 503 from the shutdown flag (no readiness-check failure logged), then exit code 0.
+
 ## 1.4.6
 
 Fixes found by testing 1.4.5 against real services.

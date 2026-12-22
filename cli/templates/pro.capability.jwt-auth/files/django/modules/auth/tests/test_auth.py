@@ -1,4 +1,5 @@
 import json
+import os
 from typing import Any
 
 import pytest
@@ -16,6 +17,18 @@ def test_me_without_a_token_is_the_401_envelope(client: Client) -> None:
     assert response.status_code == 401
     assert response["WWW-Authenticate"].startswith("Bearer")
     assert error_of(response)["code"] == "unauthorized"
+
+
+def test_token_lifetimes_default_to_15_minutes_and_7_days() -> None:
+    from datetime import timedelta
+
+    from django.conf import settings
+
+    # JWT_TTL_SECONDS and JWT_REFRESH_TTL_SECONDS, the names every Praxis stack reads.
+    assert settings.SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"] == timedelta(seconds=settings.JWT_TTL_SECONDS)
+    assert settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"] == timedelta(seconds=settings.JWT_REFRESH_TTL_SECONDS)
+    if "JWT_TTL_SECONDS" not in os.environ and "JWT_REFRESH_TTL_SECONDS" not in os.environ:
+        assert (settings.JWT_TTL_SECONDS, settings.JWT_REFRESH_TTL_SECONDS) == (900, 604_800)
 
 
 def test_a_forged_token_is_refused(client: Client) -> None:

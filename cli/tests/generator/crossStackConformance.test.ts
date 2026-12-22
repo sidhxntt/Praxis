@@ -177,30 +177,23 @@ const SHARED_ENV = [
   "DATABASE_URL",
   "HEALTH_CHECK_TIMEOUT_MS",
   "HTTP_BODY_LIMIT_BYTES",
+  "HTTP_HEADERS_TIMEOUT_MS",
   "HTTP_KEEP_ALIVE_TIMEOUT_MS",
   "HTTP_REQUEST_TIMEOUT_MS",
   "IDEMPOTENCY_TTL_SECONDS",
+  "JWT_REFRESH_TTL_SECONDS",
   "JWT_SIGNING_KEY",
+  "JWT_TTL_SECONDS",
   "LOG_LEVEL",
   "PORT",
   "RATE_LIMIT_MAX",
   "RATE_LIMIT_WINDOW_MS",
+  "REDIS_CONNECT_TIMEOUT_MS",
   "REDIS_URL",
   "SHUTDOWN_DRAIN_TIMEOUT_MS",
   "SHUTDOWN_TASK_TIMEOUT_MS",
   "TRUSTED_PROXIES",
 ];
-
-/**
- * Concepts only some stacks make configurable. Where a stack has one, it uses
- * the shared name; a stack without it has no setting of another name for it.
- */
-const PARTIAL_ENV: Readonly<Record<string, { stacks: readonly Stack[]; why: string }>> = {
-  HTTP_HEADERS_TIMEOUT_MS: { stacks: ["express", "gin"], why: "gunicorn has no separate header-read timeout" },
-  JWT_TTL_SECONDS: { stacks: ["express", "gin"], why: "Django's simplejwt lifetimes are settings (15 minutes, the same default)" },
-  JWT_REFRESH_TTL_SECONDS: { stacks: ["express", "gin"], why: "Django's simplejwt lifetimes are settings (7 days)" },
-  REDIS_CONNECT_TIMEOUT_MS: { stacks: ["express", "gin"], why: "django-redis uses the Redis client's own connect timeout" },
-};
 
 /**
  * Settings that belong to one runtime. The environment selector keeps each
@@ -280,10 +273,13 @@ describe("Express, Django and Gin share one HTTP contract (spec 5.5)", () => {
     }
   });
 
-  it("declare nothing beyond the shared names, the partial concepts and each runtime's own settings", () => {
-    for (const stack of STACKS) {
-      const partial = Object.entries(PARTIAL_ENV).filter(([, entry]) => entry.stacks.includes(stack)).map(([key]) => key);
-      expect(envKeys.get(stack), stack).toEqual(sorted([...SHARED_ENV, ...partial, ...STACK_ENV[stack]]));
-    }
+  it("declare nothing beyond the shared names and each runtime's own settings (no stack-only exceptions)", () => {
+    for (const stack of STACKS) expect(envKeys.get(stack), stack).toEqual(sorted([...SHARED_ENV, ...STACK_ENV[stack]]));
+  });
+
+  it("read every shared setting in Django's code, not only in .env.example", async () => {
+    const sources = await Promise.all(["core/config.py", "config/settings/base.py", "config/gunicorn.py"].map((file) => read("django", file)));
+    const source = sources.map((text) => code(text, "py")).join("\n");
+    expect(SHARED_ENV.filter((key) => !source.includes(`"${key}"`)), "names .env.example declares but Django never reads").toEqual([]);
   });
 });

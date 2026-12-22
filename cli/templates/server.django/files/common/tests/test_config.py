@@ -16,6 +16,7 @@ def test_development_has_local_defaults() -> None:
     assert config.cors_origins == []
     assert config.rate_limit.limit == 300
     assert config.auth_rate_limit.window_ms == 900_000
+    assert (config.headers_timeout_ms, config.request_timeout_ms) == (10_000, 30_000)
 
 
 def test_shared_variable_names() -> None:
@@ -50,6 +51,12 @@ def test_invalid_values_name_the_variable() -> None:
         load_config({"DATABASE_URL": "mysql://x"}, "development")
     with pytest.raises(ConfigError, match="CORS_ORIGIN"):
         load_config({"CORS_ORIGIN": "https://app.example.com/path"}, "development")
+
+
+def test_the_headers_timeout_fits_inside_the_request_timeout() -> None:
+    assert load_config({"HTTP_HEADERS_TIMEOUT_MS": "5000"}, "development").headers_timeout_ms == 5_000
+    with pytest.raises(ConfigError, match="HTTP_HEADERS_TIMEOUT_MS"):
+        load_config({"HTTP_HEADERS_TIMEOUT_MS": "40000"}, "development")
 
 
 def test_production_accepts_safe_values() -> None:

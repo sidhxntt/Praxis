@@ -226,6 +226,78 @@ export function tcpOpen(host, port, timeout = 2_000) {
   });
 }
 
+/**
+ * Starts an HTTP/1.1 request whose headers go out at once and whose body waits for
+ * `finish()`. The server holds the request in flight meanwhile, and a framework that
+ * reads the whole body before routing (Django's ASGI handler) only answers once it
+ * arrives: the answer reflects the server's state at `finish()`, not at connect.
+ * `finish()` resolves with `{ status, text, json }`; status 0 means the connection
+ * closed without a response.
+ */
+export function heldRequest(url, { method = "GET", body = "{}", timeout = 60_000 } = {}) {
+  const target = new URL(url);
+  const payload = Buffer.from(body);
+  return new Promise((resolve, reject) => {
+    const socket = net.connect({ host: target.hostname, port: Number(target.port) });
+    const chunks = [];
+    let ended;
+    const closed = new Promise((done) => { ended = done; });
+    socket.on("data", (chunk) => chunks.push(chunk));
+    socket.once("close", () => ended());
+    socket.setTimeout(timeout, () => socket.destroy());
+    socket.once("error", (error) => {
+      reject(error);
+      ended();
+    });
+    socket.once("connect", () => {
+      socket.write([
+        `${method} ${target.pathname}${target.search} HTTP/1.1`,
+        `Host: ${target.host}`,
+        "Content-Type: application/json",
+        `Content-Length: ${payload.length}`,
+        "Connection: close",
+        "",
+        "",
+      ].join("\r\n"));
+      resolve({
+        async finish() {
+          if (!socket.destroyed) socket.write(payload);
+          await closed;
+          return parseHttpResponse(Buffer.concat(chunks).toString("utf8"));
+        },
+        close: () => socket.destroy(),
+      });
+    });
+  });
+}
+
+/** A raw HTTP/1.1 response: its status, body text (chunked encoding decoded) and JSON body. */
+export function parseHttpResponse(raw) {
+  const split = raw.indexOf("\r\n\r\n");
+  const head = split === -1 ? raw : raw.slice(0, split);
+  let text = split === -1 ? "" : raw.slice(split + 4);
+  const status = Number(/^HTTP\/1\.[01] (\d{3})/.exec(head)?.[1] ?? 0);
+  if (/^transfer-encoding:\s*chunked\s*$/im.test(head)) {
+    let decoded = "";
+    let rest = text;
+    for (;;) {
+      const line = rest.indexOf("\r\n");
+      const size = line === -1 ? 0 : Number.parseInt(rest.slice(0, line), 16);
+      if (!size) break;
+      decoded += rest.slice(line + 2, line + 2 + size);
+      rest = rest.slice(line + 2 + size + 2);
+    }
+    text = decoded;
+  }
+  let json;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    json = undefined;
+  }
+  return { status, text, json };
+}
+
 /** Lists every file below a directory, relative and with forward slashes, sorted. */
 export async function listFiles(root, directory = root) {
   const entries = await readdir(directory, { withFileTypes: true });
