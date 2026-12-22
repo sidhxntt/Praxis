@@ -37,6 +37,16 @@
       "expect": { "status": 409, "json": { "error": { "status": 409 } } }
     },
     {
+      "id": "register-password-over-bcrypt-limit",
+      "title": "a password of 37 characters but 74 bytes is a validation error, not a 500",
+      "kind": "http",
+      "stacks": ["express", "gin"],
+      "method": "POST",
+      "path": "/api/v1/auth/register",
+      "json": { "email": "long.{nonce}@example.com", "password": "ééééééééééééééééééééééééééééééééééééé" },
+      "expect": { "status": 422, "json": { "error": { "status": 422, "code": "validation_failed", "details": { "password": "$nonEmpty" } } } }
+    },
+    {
       "id": "login",
       "title": "logging in with the right password returns a token",
       "kind": "http",

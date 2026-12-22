@@ -15,6 +15,11 @@ import (
 // BcryptCost is the work factor: about a quarter of a second per hash on current hardware.
 const BcryptCost = 12
 
+// MaxPasswordBytes is bcrypt's input limit. The binding tags count characters, so a
+// password of 72 characters or fewer can still be longer than this in UTF-8 (37 "é"
+// are 74 bytes); bcrypt refuses it, and Register answers 422 rather than a 500.
+const MaxPasswordBytes = 72
+
 // Store is the data access the service needs (repository.go implements it).
 type Store interface {
 	CreateUser(ctx context.Context, email, passwordHash string) (user, bool, error)
@@ -60,6 +65,9 @@ func normalise(email string) string { return strings.ToLower(strings.TrimSpace(e
 
 // Register creates an account and signs it in.
 func (s *Service) Register(ctx context.Context, email, password string) (Session, error) {
+	if len(password) > MaxPasswordBytes {
+		return Session{}, httpx.Validation(httpx.Details{"password": {"Use at most 72 bytes."}})
+	}
 	hash, err := hashPassword(password, s.cost)
 	if err != nil {
 		return Session{}, err

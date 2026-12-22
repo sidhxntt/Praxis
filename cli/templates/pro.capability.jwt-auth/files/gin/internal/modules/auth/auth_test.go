@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -103,6 +105,22 @@ func TestRegisterLoginAndMe(t *testing.T) {
 	me, err := service.Me(ctx, principal)
 	if err != nil || me.Email != "probe@example.com" {
 		t.Errorf("me = %+v (%v)", me, err)
+	}
+}
+
+func TestRegisterRefusesAPasswordOverBcryptsLimit(t *testing.T) {
+	service := newService()
+	ctx := context.Background()
+	// 37 characters pass the binding tags, but are 74 bytes: more than bcrypt reads.
+	for _, password := range []string{strings.Repeat("é", 37), strings.Repeat("a", MaxPasswordBytes+1)} {
+		_, err := service.Register(ctx, "long@example.com", password)
+		var refused *httpx.Error
+		if !errors.As(err, &refused) || refused.Status != http.StatusUnprocessableEntity || refused.Code != "validation_failed" || len(refused.Details["password"]) == 0 {
+			t.Errorf("a %d-byte password gave %v, want 422 validation_failed on password", len(password), err)
+		}
+	}
+	if _, err := service.Register(ctx, "edge@example.com", strings.Repeat("a", MaxPasswordBytes)); err != nil {
+		t.Errorf("a %d-byte password was refused: %v", MaxPasswordBytes, err)
 	}
 }
 
