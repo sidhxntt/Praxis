@@ -25,6 +25,7 @@ import { UI_STYLES, UiStyleId } from "../ui/catalog";
 import {
   answersToConfig,
   BuilderAnswers,
+  frontendDeployment,
   hasBackend,
   hasFrontend,
   hasNodeParts,
@@ -33,6 +34,7 @@ import {
   needsCloud,
   RunChoices,
   serverResolved,
+  sharesDocker,
 } from "./answers";
 import {
   ask,
@@ -531,17 +533,35 @@ export const STEPS: readonly Step[] = [
       kind: "checklist",
       message: "Frontend deploy targets",
       initial: [],
-      choices: (["vercel", "netlify", "docker"] as const).map((target) =>
-        option("deploy", target, {
+      choices: (["vercel", "netlify", "docker"] as const).map((target) => {
+        const pending = notAvailable(context.unavailable(`deployment.${target}`, backendKindOf(answers)));
+        if (target === "docker" && !pending && sharesDocker(answers)) {
+          // One Docker choice covers both sides of a full-stack server project.
+          return answers.backendDeploy?.includes("docker")
+            ? option("deploy", target, { locked: true, hint: "Written for both sides; chosen under Backend deploy targets." })
+            : option("deploy", target, {
+                disabled: "Docker images cover both sides of a full-stack project in this build: choose Docker under Backend deploy targets.",
+              });
+        }
+        return option("deploy", target, {
           recommended: target === "docker",
           hint: {
             vercel: "Vercel project configuration.",
             netlify: "Netlify build configuration.",
             docker: "A production image for the frontend.",
           }[target],
-          disabled: notAvailable(context.unavailable(`deployment.${target}`, backendKindOf(answers))),
-        })),
+          disabled: pending,
+        });
+      }),
     }),
+    // Docker on a full-stack server project is the backend answer's, not this one's.
+    fromChoice: async (choice, answers) =>
+      sharesDocker(answers) ? (choice as string[]).filter((target) => target !== "docker") : choice,
+    describe: (answers) => {
+      const targets = frontendDeployment(answers);
+      const labels = targets.map((target) => catalogValue("deploy", target)?.label ?? target);
+      return labels.length ? labels.join(", ") : "none";
+    },
   },
   {
     id: "packageManager",

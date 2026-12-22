@@ -79,6 +79,23 @@ export function needsCloud(answers: BuilderAnswers): boolean {
   return isServer(answers) && serverResolved(answers).includes("terraform");
 }
 
+/**
+ * A full-stack server project writes one Docker setup for both sides: the
+ * engine keeps a single deployment list, so Docker cannot be on one side
+ * only. The backend deploy targets answer decides it.
+ */
+export function sharesDocker(answers: BuilderAnswers): boolean {
+  return isServer(answers) && answers.shape === "fullstack";
+}
+
+/** The frontend's deploy targets, with Docker taken from the backend answer when the two share it. */
+export function frontendDeployment(answers: BuilderAnswers): DeploymentTargetV4[] {
+  const chosen = answers.frontendDeploy ?? [];
+  if (!sharesDocker(answers)) return chosen;
+  const others = chosen.filter((target) => target !== "docker");
+  return answers.backendDeploy?.includes("docker") ? [...others, "docker"] : others;
+}
+
 /** Per-run choices the builder does not ask when a flag already decided them. */
 export interface RunChoices {
   /** False with --no-install. */
@@ -128,7 +145,7 @@ export function answersToRecord(answers: BuilderAnswers, run: RunChoices = { ins
       language: answers.language ?? "typescript",
       styling: "tailwind-shadcn",
       ui: design === "starter" ? { mode: "starter" } : { mode: "template", style: design },
-      deployment: answers.frontendDeploy ?? [],
+      deployment: frontendDeployment(answers),
     };
   }
   if (hasNodeParts(answers)) record.packageManager = answers.packageManager ?? "npm";
