@@ -706,10 +706,12 @@ export function withEphemeralPorts(compose) {
 async function composeOnlyEnv(config, project) {
   const composeText = await readFile(path.join(project, "docker-compose.yml"), "utf8");
   const inCompose = (key) => new RegExp(`^\\s+${key}:`, "m").test(composeText);
-  // Only these are expanded: the others name harness services, which Compose replaces.
+  // Only these are expanded: the others name harness services, which Compose replaces. A value
+  // that names a harness service the Compose file does not have (the fake Sentry receiver's
+  // SENTRY_DSN) is left out: its spec runs only on the host.
   const specs = specsFor(capabilitiesOf(config)).map((spec) => ({
     ...spec,
-    env: Object.fromEntries(Object.entries(spec.env ?? {}).filter(([key]) => !inCompose(key))),
+    env: Object.fromEntries(Object.entries(spec.env ?? {}).filter(([key, value]) => !inCompose(key) && !String(value).includes("{service."))),
   }));
   return loadEngine().specEnvironment(specs, { stack: "express", nonce: "", project: { name: config.name, root: "" }, services: {} });
 }

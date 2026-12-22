@@ -185,6 +185,16 @@ function expressWith(id, capabilities, { tier = "extended", group = id, mode = "
   };
 }
 
+/**
+ * Every capability an Express project chooses in --capabilities (all but authentication,
+ * Kubernetes and Terraform, which have their own answers; Terraform implies the rest).
+ */
+export const EXPRESS_EVERY_CAPABILITY = [
+  "redis-cache", "background-jobs", "scheduled-jobs", "email-tasks", "object-storage", "search", "realtime", "kafka",
+  "feature-flags", "seed-data", "sentry", "prometheus", "opentelemetry", "elk", "synthetic-monitoring", "load-testing",
+  "compliance-audit", "nginx", "disaster-recovery",
+];
+
 /** The integration capabilities on Express (object storage, search, realtime, Kafka, feature flags). */
 export const EXPRESS_INTEGRATION_CAPABILITIES = ["object-storage", "search", "realtime", "kafka", "feature-flags"];
 
@@ -333,6 +343,22 @@ export const COMPOSE_TARGETS = [
     composeUp: "specs",
   },
   expressOperations("extended"),
+  // All 29 capabilities on Express in one project (JWT with social sign-in and fine-grained
+  // permissions, Kubernetes and Terraform on AWS): the host specs Compose can serve and the
+  // compose specs, against the project's whole Compose stack. --capabilities narrows it.
+  {
+    ...backend("compose-express-all", "compose-express-all", "typescript", {
+      database: "postgres",
+      auth: "self-hosted",
+      cache: "none",
+      server: {
+        requested: [...EXPRESS_EVERY_CAPABILITY],
+        infrastructure: { kubernetes: true, terraform: "aws" },
+        auth: { social: true, fineGrained: true },
+      },
+    }, { tier: "extended", deployment: ["docker"] }),
+    mode: "compose",
+  },
 ];
 
 export const ALL_TARGETS = [...RUNTIME_TARGETS, ...COMPOSE_TARGETS];
