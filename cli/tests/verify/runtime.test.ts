@@ -347,9 +347,9 @@ describe("the runtime steps", () => {
     const run = await verify(expressProject({ record: { capabilities: ["seed-data"] } }));
     expect(run.report.steps.find((step) => step.id === "runtime.probes")).toMatchObject({
       ok: true,
+      // The seed-data spec has nothing pending on Express any more: its command and SQL probes run in the harness.
       findings: [
         expect.objectContaining({ rule: "verify/not-available", message: expect.stringContaining("seed-data") }),
-        expect.objectContaining({ rule: "verify/pending", message: expect.stringContaining("seed-data") }),
       ],
     });
   });
