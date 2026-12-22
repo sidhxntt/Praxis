@@ -97,10 +97,20 @@ export ANTHROPIC_API_KEY=...
 
 npm run build:cli                      # in the repository root, for arm C at 2.0
 
+node eval/runner/bin/build-image.mjs         # the agent's container, cached by tag
+
 node eval/runner/bin/run.mjs \
   --task gf-bookings --arm c --praxis-version 2.0 \
-  --model <the pinned model id> --repeat 1 --port 41790
+  --model <the pinned model id> --repeat 1 --port 41790 \
+  --security --readiness
 ```
+
+`--security` and `--readiness` are **not optional for a scored run**: they
+collect M3 and M2, two of the three primary metrics
+([PREREGISTRATION.md](PREREGISTRATION.md) §3), and without them the report
+shows "—" for both and neither C1 nor C2 can be decided. They are off by
+default because each adds an image build and the scanners' own images, which a
+smoke run does not want.
 
 Every agent session runs in `praxis-eval-runner:claude-<version>`, built from
 [`runner/docker/Dockerfile`](runner/docker/Dockerfile). The runner builds it
@@ -130,6 +140,8 @@ writes a folder under `eval/runs/`:
 | `launch.json` | how the grader started the result |
 | `grading.json` | the hidden tests, test by test |
 | `metrics.json` | cost, reviewability, drift, and the scanners with `--security` |
+| `readiness.json` | the ten production-readiness probes, with `--readiness` |
+| `mcp.json` | the MCP server the arm was given, when it was given one |
 
 Then:
 

@@ -48,6 +48,13 @@ on:
         description: Repeats per arm and task (pilot)
         type: string
         default: "3"
+      scanners:
+        description: >-
+          Collect production readiness (M2) and security (M3) as well as
+          correctness. Both are primary metrics, so a scored pilot needs them;
+          turning this off is only for a cheap smoke run.
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -103,7 +110,11 @@ jobs:
     name: Pilot (scored runs; spends credits)
     if: inputs.mode == 'pilot'
     runs-on: ubuntu-latest
-    timeout-minutes: 720
+    # A hosted runner kills a job at six hours whatever this says, and a run
+    # with the scanners and the readiness probes costs tens of minutes. A matrix
+    # that does not fit is split over several dispatches (fewer tasks or fewer
+    # repeats per run) or driven from the owner's machine.
+    timeout-minutes: 360
     env:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -140,14 +151,22 @@ jobs:
           if [ -z "$tasks" ]; then
             tasks=$(node eval/runner/bin/tasks.mjs --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).map(t=>t.id).join(",")))')
           fi
+          # Production readiness (M2) and security (M3) are primary metrics
+          # (PREREGISTRATION.md §3); without these flags the report shows "—"
+          # for both and neither C1 nor C2 can be decided.
+          metrics=""
+          if [ "${{ inputs.scanners }}" = "true" ]; then
+            metrics="--security --readiness"
+          fi
           for arm in $(echo "${{ inputs.arms }}" | tr ',' ' '); do
             for task in $(echo "$tasks" | tr ',' ' '); do
               for repeat in $(seq 1 "${{ inputs.repeats }}"); do
+                # shellcheck disable=SC2086 # $metrics is two flags or nothing
                 node eval/runner/bin/run.mjs \
                   --task "$task" --arm "$arm" --repeat "$repeat" \
                   --praxis-version "${{ inputs['praxis-version'] }}" \
                   --model "${{ inputs.model }}" \
-                  --port 41790 || echo "::warning::run failed: $task/$arm/$repeat"
+                  --port 41790 $metrics || echo "::warning::run failed: $task/$arm/$repeat"
               done
             done
           done
@@ -163,7 +182,7 @@ jobs:
             name=$(basename "$dir")
             mkdir -p "eval/results/pilot/runs/$name"
             cp "$dir"run.json "$dir"transcript.jsonl "$dir"changes.patch "eval/results/pilot/runs/$name/" 2>/dev/null || true
-            cp "$dir"grading.json "$dir"metrics.json "eval/results/pilot/runs/$name/" 2>/dev/null || true
+            cp "$dir"grading.json "$dir"metrics.json "$dir"readiness.json "eval/results/pilot/runs/$name/" 2>/dev/null || true
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

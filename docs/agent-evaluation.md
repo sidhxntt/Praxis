@@ -95,9 +95,14 @@ Locally, with Docker and Node.js 22 or later:
 cd eval && npm ci && cd grader && npm ci && npm test   # the grader, including the isolation test
 node eval/runner/bin/tasks.mjs --check                 # the task set
 node eval/runner/bin/calibrate.mjs --arms a --port 41800
-node eval/runner/bin/run.mjs --task gf-bookings --arm c --model <id> --port 41790
+node eval/runner/bin/build-image.mjs                   # the agent's container
+node eval/runner/bin/run.mjs --task gf-bookings --arm c --model <id> --port 41790 --security --readiness
 node eval/report/bin/report.mjs --runs eval/runs --out eval/results/pilot
 ```
+
+`--security` and `--readiness` are what collect M3 and M2. They are off by
+default because each one adds an image build, and a scored run needs both: two
+of the three primary metrics come from them.
 
 [`eval/README.md`](https://github.com/sidhxntt/Praxis/blob/main/eval/README.md)
 has the full instructions, including what each run folder holds.
