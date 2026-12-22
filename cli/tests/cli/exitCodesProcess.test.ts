@@ -67,6 +67,19 @@ describe("exit codes from the built CLI", () => {
     expect(result.stderr).toContain("No praxis.config.json found");
   });
 
+  it.each([
+    ["Clerk with Vue on Convex", ["--architecture", "serverless", "--platform", "convex", "--auth", "clerk", "--framework", "vue"]],
+    ["search beside Clerk on Supabase", ["--architecture", "serverless", "--platform", "supabase", "--auth", "clerk", "--capabilities", "search"]],
+  ])("2 for a refused combination (%s), with and without --json", (_label, flags) => {
+    const cwd = folder("refused");
+    const plain = praxiflow(["notes", ...flags, "--no-install", "--no-git"], { cwd });
+    expect(plain.status).toBe(EXIT_CODES.usage);
+    const json = praxiflow(["notes", ...flags, "--no-install", "--no-git", "--json"], { cwd });
+    expect(json.status).toBe(EXIT_CODES.usage);
+    expect(JSON.parse(json.stdout)).toMatchObject({ ok: false, error: { code: "invalid_config" } });
+    expect(readdirSync(cwd)).toEqual([]);
+  });
+
   it("3 when the install tool is missing, with nothing written", () => {
     const cwd = folder("missing-npm");
     const result = praxiflow(["acme", "--quick", "--no-git"], { cwd });

@@ -16,6 +16,7 @@ import { assertValidProjectName, nameTargetsFor } from "./name";
 import { REMOVED_UI_STYLES, unsupportedValue } from "./suggest";
 import type { CloudProvider, Capability } from "./capabilities";
 import type { ServerlessBackend } from "./v4";
+import { ConfigError } from "./errors";
 
 /*
  * Praxis 1.x records (schema versions 1, 2 and 3) and the engine view.
@@ -230,7 +231,7 @@ export const LEGACY_RECORD_KEYS: readonly string[] = [...topLevelKeys, "pro"];
 /** Validates a 1.x record (or an engine view) with the 1.x rules and messages. */
 export function validateLegacyConfig(input: unknown): PraxisConfig {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
-    throw new Error("configuration must be an object");
+    throw new ConfigError("configuration must be an object");
   }
 
   const value = input as Record<string, unknown>;
@@ -254,32 +255,32 @@ export function validateLegacyConfig(input: unknown): PraxisConfig {
   const projectType = value.projectType as ProjectType;
 
   if (projectType !== "backend" && !value.frontend) {
-    throw new Error("frontend configuration is required");
+    throw new ConfigError("frontend configuration is required");
   }
   if (projectType === "backend" && value.frontend) {
-    throw new Error("frontend configuration is not allowed");
+    throw new ConfigError("frontend configuration is not allowed");
   }
   const serverless = value.serverless;
   if (serverless !== undefined) {
     // The engine view of a serverless backend; its contents are validated as
     // version 4 when the view is normalised (config/normalize.ts).
     if (value.schemaVersion !== LEGACY_SCHEMA_VERSION) {
-      throw new Error(`serverless is part of the engine view only (schemaVersion ${LEGACY_SCHEMA_VERSION}); write a schema version 4 record instead`);
+      throw new ConfigError(`serverless is part of the engine view only (schemaVersion ${LEGACY_SCHEMA_VERSION}); write a schema version 4 record instead`);
     }
     if (!serverless || typeof serverless !== "object" || Array.isArray(serverless)
       || (serverless as Record<string, unknown>).architecture !== "serverless") {
-      throw new Error("serverless must be a serverless backend ({ architecture: \"serverless\", platform, auth, capabilities, environments })");
+      throw new ConfigError("serverless must be a serverless backend ({ architecture: \"serverless\", platform, auth, capabilities, environments })");
     }
-    if (value.backend !== undefined) throw new Error("backend and serverless cannot both be set");
+    if (value.backend !== undefined) throw new ConfigError("backend and serverless cannot both be set");
   }
   if (projectType !== "frontend" && !value.backend && serverless === undefined) {
-    throw new Error("backend configuration is required");
+    throw new ConfigError("backend configuration is required");
   }
   if (projectType === "frontend" && serverless !== undefined) {
-    throw new Error("backend configuration is not allowed");
+    throw new ConfigError("backend configuration is not allowed");
   }
   if (projectType === "frontend" && value.backend) {
-    throw new Error("backend configuration is not allowed");
+    throw new ConfigError("backend configuration is not allowed");
   }
 
   if (!(LANGUAGES as readonly unknown[]).includes(value.language)) {
@@ -291,14 +292,14 @@ export function validateLegacyConfig(input: unknown): PraxisConfig {
 
   const deployments: readonly unknown[] = DEPLOYMENT_TARGETS;
   if (!Array.isArray(value.deployment)) {
-    throw new Error("deployment must be a list of targets");
+    throw new ConfigError("deployment must be a list of targets");
   }
   const unsupportedTarget = value.deployment.find((item) => !deployments.includes(item));
   if (unsupportedTarget !== undefined) {
     throw unsupportedValue("deployment contains an unsupported target", unsupportedTarget, DEPLOYMENT_TARGETS);
   }
   if (new Set(value.deployment).size !== value.deployment.length) {
-    throw new Error("deployment targets must be unique");
+    throw new ConfigError("deployment targets must be unique");
   }
 
   if (!(PACKAGE_MANAGERS as readonly unknown[]).includes(value.packageManager)) {
@@ -318,12 +319,12 @@ export function validateLegacyConfig(input: unknown): PraxisConfig {
 function validatePackageManagerVersion(packageManager: PackageManager, version: unknown): void {
   if (version === undefined) return;
   if (typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version)) {
-    throw new Error(
+    throw new ConfigError(
       `packageManagerVersion must be an exact release such as 1.22.22; got ${JSON.stringify(version)}`,
     );
   }
   if (packageManager === "yarn" && !version.startsWith("1.")) {
-    throw new Error(
+    throw new ConfigError(
       `packageManagerVersion ${version} is not Yarn 1: Praxis projects support Yarn 1 (classic) only`,
     );
   }
@@ -348,15 +349,15 @@ function validateProView(value: Record<string, unknown>): void {
     }
     validatePackageManagerVersion(value.packageManager as PackageManager, value.packageManagerVersion);
   } else if (value.language !== undefined || value.packageManager !== undefined || value.packageManagerVersion !== undefined) {
-    throw new Error("language and packageManager on a pro-backend record go with its frontend");
+    throw new ConfigError("language and packageManager on a pro-backend record go with its frontend");
   }
   if (value.deployment !== undefined) {
-    if (!Array.isArray(value.deployment)) throw new Error("deployment must be a list of targets");
+    if (!Array.isArray(value.deployment)) throw new ConfigError("deployment must be a list of targets");
     const unsupported = value.deployment.find((item) => !(DEPLOYMENT_TARGETS as readonly unknown[]).includes(item));
     if (unsupported !== undefined) {
       throw unsupportedValue("deployment contains an unsupported target", unsupported, DEPLOYMENT_TARGETS);
     }
-    if (new Set(value.deployment).size !== value.deployment.length) throw new Error("deployment targets must be unique");
+    if (new Set(value.deployment).size !== value.deployment.length) throw new ConfigError("deployment targets must be unique");
   }
 }
 
@@ -389,7 +390,7 @@ function validateProConfig(value: Record<string, unknown>): ProPraxisConfig {
   }
   assertValidProjectName(value.name, ["directory"]);
   if (!value.pro || typeof value.pro !== "object" || Array.isArray(value.pro)) {
-    throw new Error("pro configuration is required");
+    throw new ConfigError("pro configuration is required");
   }
   const pro = value.pro as Record<string, unknown>;
   assertKnownKeys(
@@ -410,7 +411,7 @@ function validateProConfig(value: Record<string, unknown>): ProPraxisConfig {
   );
   const expected = resolveProCapabilities(requested);
   if (JSON.stringify(resolved) !== JSON.stringify(expected)) {
-    throw new Error(
+    throw new ConfigError(
       "resolved Pro capabilities do not match requested capabilities; "
         + `expected resolvedCapabilities: ${JSON.stringify(expected)}`,
     );
@@ -424,7 +425,7 @@ function validateProConfig(value: Record<string, unknown>): ProPraxisConfig {
     );
   }
   if (!terraform && pro.cloud !== undefined) {
-    throw new Error("cloud is only allowed when Terraform is selected");
+    throw new ConfigError("cloud is only allowed when Terraform is selected");
   }
   validateCommonOptionalKeys(value);
   assertValidProjectName(
@@ -443,7 +444,7 @@ function validateCapabilityList(
   label: string,
 ): import("./pro").ProCapability[] {
   if (!Array.isArray(value)) {
-    throw new Error(`${label} must be a list`);
+    throw new ConfigError(`${label} must be a list`);
   }
   const unsupported = value.find((item) => !isProCapability(item));
   if (unsupported !== undefined) {
@@ -454,7 +455,7 @@ function validateCapabilityList(
     );
   }
   if (new Set(value).size !== value.length) {
-    throw new Error(`${label} must be unique`);
+    throw new ConfigError(`${label} must be unique`);
   }
   return value;
 }
@@ -465,23 +466,23 @@ function schemaVersionError(
   prefix = `schemaVersion must be ${supported.join(" or ")}`,
 ): Error {
   if (version === 4) {
-    return new Error(
+    return new ConfigError(
       `${prefix} for a configuration with "projectType"; schemaVersion 4 describes the project with "shape", "backend.architecture" and "backend.stack" instead (run praxiflow schema)`,
     );
   }
   if (typeof version === "number" && version > 4) {
-    return new Error(
+    return new ConfigError(
       `${prefix}; this configuration uses schemaVersion ${version}, written by a newer Praxis. Run it with the version in its praxisVersion field: npx praxiflow@<praxisVersion>`,
     );
   }
-  return new Error(`${prefix}; got ${JSON.stringify(version) ?? "nothing"}`);
+  return new ConfigError(`${prefix}; got ${JSON.stringify(version) ?? "nothing"}`);
 }
 
 /** Run-time flags, praxisVersion, modules and fingerprints are optional; when present they must be well formed. */
 function validateCommonOptionalKeys(value: Record<string, unknown>): void {
   for (const key of RUN_TIME_KEYS) {
     if (value[key] !== undefined && typeof value[key] !== "boolean") {
-      throw new Error(`${key} must be boolean`);
+      throw new ConfigError(`${key} must be boolean`);
     }
   }
   if (
@@ -489,27 +490,27 @@ function validateCommonOptionalKeys(value: Record<string, unknown>): void {
     (typeof value.praxisVersion !== "string" ||
       !/^\d+\.\d+\.\d+[0-9A-Za-z.+-]*$/.test(value.praxisVersion))
   ) {
-    throw new Error("praxisVersion must be a version string such as 1.5.0");
+    throw new ConfigError("praxisVersion must be a version string such as 1.5.0");
   }
   if (
     value.modules !== undefined &&
     (!Array.isArray(value.modules) ||
       value.modules.some((item) => typeof item !== "string" || !/^[a-z0-9][a-z0-9.-]*$/.test(item)))
   ) {
-    throw new Error("modules must be a list of Praxis module ids such as \"backend.express\"");
+    throw new ConfigError("modules must be a list of Praxis module ids such as \"backend.express\"");
   }
   if (
     value.fingerprints !== undefined &&
     (typeof value.fingerprints !== "string" || !/^sha256:[0-9a-f]{64}$/.test(value.fingerprints))
   ) {
-    throw new Error("fingerprints must be \"sha256:\" followed by 64 hexadecimal digits");
+    throw new ConfigError("fingerprints must be \"sha256:\" followed by 64 hexadecimal digits");
   }
 }
 
 function validateFrontend(value: unknown, language: Language): void {
   if (value === undefined) return;
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error("frontend must be an object");
+    throw new ConfigError("frontend must be an object");
   }
   const frontend = value as Record<string, unknown>;
   assertKnownKeys(frontend, ["framework", "styling", "ui"], "frontend");
@@ -524,21 +525,21 @@ function validateFrontend(value: unknown, language: Language): void {
     throw unsupportedValue("frontend styling must be tailwind-shadcn", frontend.styling, STYLINGS);
   }
   if (frontend.framework === "angular" && language !== "typescript") {
-    throw new Error("Angular templates require TypeScript");
+    throw new ConfigError("Angular templates require TypeScript");
   }
   validateFrontendUi(frontend.ui);
   if (
     (frontend.ui as { mode?: unknown } | undefined)?.mode === "template" &&
     !supportsUiTemplates(frontend.framework as string)
   ) {
-    throw new Error("UI templates are React components and require next or vite");
+    throw new ConfigError("UI templates are React components and require next or vite");
   }
 }
 
 function validateFrontendUi(value: unknown): void {
   if (value === undefined) return;
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error("frontend UI configuration must be an object");
+    throw new ConfigError("frontend UI configuration must be an object");
   }
   const ui = value as Record<string, unknown>;
   if (ui.mode === "starter") {
@@ -551,7 +552,7 @@ function validateFrontendUi(value: unknown): void {
       const replacement =
         typeof ui.style === "string" ? REMOVED_UI_STYLES[ui.style] : undefined;
       if (replacement) {
-        throw new Error(
+        throw new ConfigError(
           `frontend UI style is unsupported: "${ui.style}" was one of the 40 styles removed in schemaVersion 3. The nearest hero is "${replacement}". Valid values: ${UI_STYLE_IDS.join(", ")}`,
         );
       }
@@ -565,7 +566,7 @@ function validateFrontendUi(value: unknown): void {
 function validateBackend(value: unknown, schemaVersion: unknown): void {
   if (value === undefined) return;
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw new Error("backend must be an object");
+    throw new ConfigError("backend must be an object");
   }
   const { server: serverView, ...backend } = value as Record<string, unknown>;
   assertKnownKeys(
@@ -577,12 +578,12 @@ function validateBackend(value: unknown, schemaVersion: unknown): void {
     // The engine view of an Express backend with infrastructure; its contents are
     // validated as version 4 when the view is normalised (config/normalize.ts).
     if (schemaVersion !== LEGACY_SCHEMA_VERSION) {
-      throw new Error(`backend.server is part of the engine view only (schemaVersion ${LEGACY_SCHEMA_VERSION}); write a schema version 4 record instead`);
+      throw new ConfigError(`backend.server is part of the engine view only (schemaVersion ${LEGACY_SCHEMA_VERSION}); write a schema version 4 record instead`);
     }
     const server = serverView as Record<string, unknown> | null;
     if (!server || typeof server !== "object" || Array.isArray(server)
       || !Array.isArray(server.requested) || !server.infrastructure || typeof server.infrastructure !== "object") {
-      throw new Error("backend.server must be { requested, infrastructure: { kubernetes, terraform } }");
+      throw new ConfigError("backend.server must be { requested, infrastructure: { kubernetes, terraform } }");
     }
   }
   if (!(BACKEND_FRAMEWORKS as readonly unknown[]).includes(backend.framework)) {

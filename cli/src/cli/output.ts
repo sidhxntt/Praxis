@@ -63,6 +63,8 @@ export function describeError(error: unknown): ErrorReport {
   }
   if (error instanceof UsageError) return report("usage");
   if (error instanceof Error && error.name === "NotAvailableYetError") return report("not_available");
+  // Every configuration refusal (config/errors.ts): structure and compatibility rules.
+  if (error instanceof Error && error.name === "ConfigError") return report("invalid_config");
   if (/^Operation cancelled/.test(message)) return report("cancelled");
   if (/already exists|already a Praxis project/.test(message)) return report("destination_exists");
   if (/required tools are missing/.test(message)) return report("missing_tools");

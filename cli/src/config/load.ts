@@ -7,6 +7,7 @@ import { praxisVersion, stripRunTimeKeys } from "./record";
 import { resolveModuleIds, resolveModules } from "./resolver";
 import { isConfigV4Like, PraxisConfigV4, SCHEMA_VERSION_4 } from "./v4";
 import { toEngineConfig } from "./view";
+import { ConfigError } from "./errors";
 
 export interface LoadedConfig {
   /** The engine view of the configuration (config/view.ts). */
@@ -48,7 +49,7 @@ export async function readConfigFile(
     // Follows "extends", so a team preset and a per-service file load as one.
     const { config: parsed } = await resolvePresetFile(resolved);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      throw new Error("configuration must be an object");
+      throw new ConfigError("configuration must be an object");
     }
     const stripped = stripRunTimeKeys(parsed as Record<string, unknown>);
     const { ignored } = stripped;
@@ -85,7 +86,7 @@ export async function readConfigFile(
       error.message = `Unable to load configuration ${resolved}: ${error.message}`;
       throw error;
     }
-    throw new Error(`Unable to load configuration ${resolved}: ${String(error)}`);
+    throw new ConfigError(`Unable to load configuration ${resolved}: ${String(error)}`);
   }
 }
 

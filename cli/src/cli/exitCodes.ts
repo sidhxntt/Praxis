@@ -69,6 +69,10 @@ const BY_NAME: Readonly<Record<string, ExitCode>> = {
   EnvironmentError: EXIT_CODES.environment,
   // A project command run outside a project: the fix is where it is run, or --project.
   ProjectNotFoundError: EXIT_CODES.usage,
+  // A configuration the validator refuses (config/errors.ts): the user must change a choice.
+  ConfigError: EXIT_CODES.usage,
+  // A configuration that needs a module Praxis does not compose (config/transition.ts PENDING).
+  NotAvailableYetError: EXIT_CODES.usage,
   // sync, explain or status in a project without praxis.architecture.json: run it where there is one.
   NoArchitectureRecordError: EXIT_CODES.usage,
   // explain with a path outside the project.

@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { ConfigError } from "./errors";
 
 /**
  * Team presets. A configuration file may name one or more base files in an
@@ -42,7 +43,7 @@ function extendsList(value: unknown, where: string): string[] {
   if (value === undefined) return [];
   const list = typeof value === "string" ? [value] : value;
   if (!Array.isArray(list) || list.some((item) => typeof item !== "string" || item.trim() === "")) {
-    throw new Error(`"extends" in ${where} must be a file path or a list of file paths`);
+    throw new ConfigError(`"extends" in ${where} must be a file path or a list of file paths`);
   }
   return list as string[];
 }
@@ -80,7 +81,7 @@ export async function resolvePresetFile(
 ): Promise<ResolvedPreset> {
   const resolved = path.resolve(filePath);
   if (chain.includes(resolved)) {
-    throw new Error(
+    throw new ConfigError(
       `"extends" forms a cycle: ${[...chain, resolved].map((file) => path.basename(file)).join(" -> ")}`,
     );
   }
@@ -90,13 +91,13 @@ export async function resolvePresetFile(
   } catch (error) {
     const reason = (error as NodeJS.ErrnoException).code === "ENOENT" ? "file not found" : String(error);
     const from = chain.length > 0 ? ` (extended from ${chain[chain.length - 1]})` : "";
-    throw new Error(`cannot read ${resolved}${from}: ${reason}`);
+    throw new ConfigError(`cannot read ${resolved}${from}: ${reason}`);
   }
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch (error) {
-    throw new Error(`${resolved} is not valid JSON: ${(error as Error).message}`);
+    throw new ConfigError(`${resolved} is not valid JSON: ${(error as Error).message}`);
   }
   const result = await resolvePresetObject(parsed, path.dirname(resolved), resolved, [...chain, resolved]);
   return { config: result.config, files: [...result.files, resolved] };

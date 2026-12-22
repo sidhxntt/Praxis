@@ -14,6 +14,7 @@ import {
 import { assertValidProjectName, nameTargetsFor } from "./name";
 import { nearestValue, REMOVED_UI_STYLES, unsupportedValue, UnsupportedValueError } from "./suggest";
 import { supportsUiTemplates, UI_STYLE_IDS, UiStyleId } from "../ui/catalog";
+import { ConfigError } from "./errors";
 
 /*
  * Schema version 4: one record shape for every Praxis project (spec section
@@ -336,7 +337,7 @@ export function isConfigV4Like(value: unknown): boolean {
  */
 export function parseConfigV4(input: unknown): PraxisConfigV4 {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
-    throw new Error("configuration must be an object");
+    throw new ConfigError("configuration must be an object");
   }
   const result = configV4Shape.safeParse(input, { reportInput: true });
   if (!result.success) throw issueError(result.error.issues[0], input as Record<string, unknown>);
@@ -350,16 +351,16 @@ export function parseConfigV4(input: unknown): PraxisConfigV4 {
 function checkCompatibility(parsed: Parsed): PraxisConfigV4 {
   const shape = parsed.shape;
   if (shape !== "frontend" && !parsed.backend) {
-    throw new Error(`backend configuration is required for a ${shape} project`);
+    throw new ConfigError(`backend configuration is required for a ${shape} project`);
   }
   if (shape === "frontend" && parsed.backend) {
-    throw new Error("backend configuration is not allowed in a frontend project");
+    throw new ConfigError("backend configuration is not allowed in a frontend project");
   }
   if (shape !== "backend" && !parsed.frontend) {
-    throw new Error(`frontend configuration is required for a ${shape} project`);
+    throw new ConfigError(`frontend configuration is required for a ${shape} project`);
   }
   if (shape === "backend" && parsed.frontend) {
-    throw new Error("frontend configuration is not allowed in a backend project");
+    throw new ConfigError("frontend configuration is not allowed in a backend project");
   }
 
   const frontend = parsed.frontend ? checkFrontend(parsed.frontend, parsed.backend !== undefined) : undefined;
@@ -375,7 +376,7 @@ function checkCompatibility(parsed: Parsed): PraxisConfigV4 {
     backend?.architecture === "serverless" && backend.platform === "convex" && backend.auth.provider === "clerk"
     && frontend && !(CONVEX_CLERK_FRAMEWORKS as readonly string[]).includes(frontend.framework)
   ) {
-    throw new Error(
+    throw new ConfigError(
       `Clerk on Convex is wired through ConvexProviderWithClerk, which Clerk and Convex ship for React (Next.js and Vite); ${frontend.framework} has no official Clerk binding for the Convex client yet. Choose --framework next or vite, or --auth platform (any OIDC provider, Clerk included, through convex/auth.config.ts)`,
     );
   }
@@ -391,16 +392,16 @@ function checkCompatibility(parsed: Parsed): PraxisConfigV4 {
   }
   if (!nodeParts && parsed.packageManager !== undefined) {
     const stack = backend?.architecture === "server" ? backend.stack : "backend";
-    throw new Error(
+    throw new ConfigError(
       `packageManager applies to Node parts, and a ${stack} backend on its own has none: remove packageManager (${stack === "django" ? "Django uses PDM" : "Gin uses Go modules"})`,
     );
   }
   if (parsed.packageManagerVersion !== undefined) {
     if (parsed.packageManager === undefined) {
-      throw new Error("packageManagerVersion is only allowed with packageManager");
+      throw new ConfigError("packageManagerVersion is only allowed with packageManager");
     }
     if (parsed.packageManager === "yarn" && !parsed.packageManagerVersion.startsWith("1.")) {
-      throw new Error(
+      throw new ConfigError(
         `packageManagerVersion ${parsed.packageManagerVersion} is not Yarn 1: Praxis supports Yarn 1 (classic) only`,
       );
     }
@@ -427,10 +428,10 @@ function checkCompatibility(parsed: Parsed): PraxisConfigV4 {
 
 function checkFrontend(frontend: NonNullable<Parsed["frontend"]>, hasBackend: boolean): FrontendV4 {
   if (frontend.framework === "angular" && frontend.language !== "typescript") {
-    throw new Error("Angular templates require TypeScript: set frontend.language to typescript");
+    throw new ConfigError("Angular templates require TypeScript: set frontend.language to typescript");
   }
   if (frontend.ui.mode === "template" && !supportsUiTemplates(frontend.framework)) {
-    throw new Error("UI templates are React components and require next or vite");
+    throw new ConfigError("UI templates are React components and require next or vite");
   }
   const deployment = checkTargets(frontend.deployment, "frontend", FRONTEND_DEPLOYMENT_TARGETS, (target) =>
     hasBackend
@@ -454,11 +455,11 @@ function checkTargets(
 ): DeploymentTargetV4[] {
   for (const target of targets) {
     if ((allowed as readonly string[]).includes(target)) continue;
-    if ((DEPLOYMENT_TARGETS_V4 as readonly string[]).includes(target)) throw new Error(otherSide(target));
+    if ((DEPLOYMENT_TARGETS_V4 as readonly string[]).includes(target)) throw new ConfigError(otherSide(target));
     throw unsupportedValue(`${side}.deployment contains an unsupported target`, target, allowed);
   }
   if (new Set(targets).size !== targets.length) {
-    throw new Error(`${side}.deployment targets must be unique`);
+    throw new ConfigError(`${side}.deployment targets must be unique`);
   }
   return DEPLOYMENT_TARGETS_V4.filter((target) => targets.includes(target));
 }
@@ -472,20 +473,20 @@ const AUTH_FIELD: Record<(typeof AUTH_CAPABILITIES)[number], string> = {
 function checkRequested(requested: readonly Capability[], where: string): Capability[] {
   for (const capability of requested) {
     if ((AUTH_CAPABILITIES as readonly string[]).includes(capability)) {
-      throw new Error(
+      throw new ConfigError(
         `${capability} is chosen through the authentication question, not ${where}: ${AUTH_FIELD[capability as (typeof AUTH_CAPABILITIES)[number]]}`,
       );
     }
     if (capability === "kubernetes") {
-      throw new Error(`kubernetes is chosen through the infrastructure question, not ${where}: set backend.infrastructure.kubernetes to true`);
+      throw new ConfigError(`kubernetes is chosen through the infrastructure question, not ${where}: set backend.infrastructure.kubernetes to true`);
     }
     if (capability === "terraform") {
-      throw new Error(
+      throw new ConfigError(
         `terraform is chosen through the infrastructure question, not ${where}: set backend.infrastructure.terraform to ${CLOUD_PROVIDERS.join(", ")}`,
       );
     }
   }
-  if (new Set(requested).size !== requested.length) throw new Error(`${where} must be unique`);
+  if (new Set(requested).size !== requested.length) throw new ConfigError(`${where} must be unique`);
   return canonicalCapabilities(requested);
 }
 
@@ -497,7 +498,7 @@ function introducedBy(target: Capability, roots: readonly Capability[], keep?: (
 function checkResolved(given: Capability[] | undefined, expected: Capability[]): void {
   if (given === undefined) return;
   if (JSON.stringify(given) !== JSON.stringify(expected)) {
-    throw new Error(
+    throw new ConfigError(
       "backend.capabilities.resolved does not match what the requested capabilities, authentication and infrastructure resolve to; "
         + `expected resolved: ${JSON.stringify(expected)}. Leave it out and Praxis computes it.`,
     );
@@ -520,12 +521,12 @@ function checkServer(backend: Extract<NonNullable<Parsed["backend"]>, { architec
   const requested = checkRequested(backend.capabilities.requested, "backend.capabilities.requested");
   const { provider, social, fineGrained } = backend.auth;
   if (social && (provider === "clerk" || provider === "supabase")) {
-    throw new Error(
+    throw new ConfigError(
       `${provider === "clerk" ? "Clerk" : "Supabase Auth"} includes social sign-in: backend.auth.social applies to the built-in jwt provider (or none); set it to false`,
     );
   }
   if (fineGrained && provider !== "jwt") {
-    throw new Error('fine-grained permissions build on the built-in JWT accounts: set backend.auth.provider to "jwt"');
+    throw new ConfigError('fine-grained permissions build on the built-in JWT accounts: set backend.auth.provider to "jwt"');
   }
   const infrastructure = {
     kubernetes: backend.infrastructure.kubernetes,
@@ -551,7 +552,7 @@ function checkServer(backend: Extract<NonNullable<Parsed["backend"]>, { architec
   // the Railway project as code in .railway/railway.ts, which the railway npm
   // package runs: a Django or Gin backend on its own has no Node toolchain for it.
   if (deployment.includes("railway") && backend.stack !== "express" && !hasFrontend) {
-    throw new Error(
+    throw new ConfigError(
       `railway needs Node beside a ${backend.stack === "django" ? "Django" : "Gin"} backend: Praxis writes the Railway project as code (.railway/railway.ts, run by the railway npm package), and a ${backend.stack === "django" ? "Django" : "Gin"} backend on its own has no package.json. Choose --deploy render or docker, or a full-stack project (--type fullstack), where the workspace root carries it`,
     );
   }
@@ -585,16 +586,16 @@ function checkClerkOnSupabase(backend: ServerlessBackend, framework: string | un
   // backend.auth.social turns on Supabase Auth's own providers, a second way
   // to sign in beside Clerk; the server stacks refuse it for the same reason.
   if (backend.auth.social) {
-    throw new Error("Clerk includes social sign-in: backend.auth.social applies to the platform's own auth (--auth platform); set it to false and enable social connections in Clerk");
+    throw new ConfigError("Clerk includes social sign-in: backend.auth.social applies to the platform's own auth (--auth platform); set it to false and enable social connections in Clerk");
   }
   if (framework !== undefined && !(CLERK_SUPABASE_FRAMEWORKS as readonly string[]).includes(framework)) {
-    throw new Error(
+    throw new ConfigError(
       `Clerk on Supabase needs a frontend whose Clerk SDK hands the session token to the Supabase client (${CLERK_SUPABASE_FRAMEWORKS.join(" or ")}); ${framework} has none in this build: choose --auth platform (Supabase Auth), or --framework next or vite`,
     );
   }
   for (const capability of backend.capabilities.resolved) {
     const reason = CLERK_SUPABASE_REFUSALS[capability];
-    if (reason) throw new Error(reason);
+    if (reason) throw new ConfigError(reason);
   }
 }
 
@@ -603,10 +604,10 @@ function checkServerless(backend: Extract<NonNullable<Parsed["backend"]>, { arch
   const requested = checkRequested(backend.capabilities.requested, "backend.capabilities.requested");
   for (const capability of requested) {
     const reason = serverlessRefusal(capability, platform);
-    if (reason) throw new Error(reason);
+    if (reason) throw new ConfigError(reason);
   }
   if (platform === "convex" && backend.auth.social && backend.auth.provider === "clerk") {
-    throw new Error("Clerk includes social sign-in (configure the connections in the Clerk dashboard): backend.auth.social applies to platform auth on Convex; set it to false");
+    throw new ConfigError("Clerk includes social sign-in (configure the connections in the Clerk dashboard): backend.auth.social applies to platform auth on Convex; set it to false");
   }
   const roots: Capability[] = [...requested];
   if (backend.auth.social) roots.push("social-auth");
@@ -617,10 +618,10 @@ function checkServerless(backend: Extract<NonNullable<Parsed["backend"]>, { arch
   const resolved = resolveCapabilities(roots, keep);
   checkResolved(backend.capabilities.resolved, resolved);
   const environments = backend.environments;
-  if (new Set(environments).size !== environments.length) throw new Error("backend.environments must be unique");
+  if (new Set(environments).size !== environments.length) throw new ConfigError("backend.environments must be unique");
   for (const required of ["dev", "prod"] as const) {
     if (!environments.includes(required)) {
-      throw new Error(`backend.environments must include ${required} (dev and prod, optionally preview)`);
+      throw new ConfigError(`backend.environments must include ${required} (dev and prod, optionally preview)`);
     }
   }
   return {
@@ -740,15 +741,15 @@ function issueError(issue: Issue, input: Record<string, unknown>): Error {
         }
         return unsupportedValue(`${where} must be ${options.join(" or ")}`, value, options);
       }
-      return new Error(`${where} is invalid`);
+      return new ConfigError(`${where} is invalid`);
     }
     case "invalid_type":
-      if (received === undefined) return new Error(`${where} is required`);
-      return new Error(`${where} must be ${article(issue.expected)}; got ${JSON.stringify(received)}`);
+      if (received === undefined) return new ConfigError(`${where} is required`);
+      return new ConfigError(`${where} must be ${article(issue.expected)}; got ${JSON.stringify(received)}`);
     case "invalid_format":
-      return new Error(`${where} is malformed: ${formatHint(where)}; got ${JSON.stringify(received)}`);
+      return new ConfigError(`${where} is malformed: ${formatHint(where)}; got ${JSON.stringify(received)}`);
     default:
-      return new Error(`${where || "configuration"}: ${issue.message}`);
+      return new ConfigError(`${where || "configuration"}: ${issue.message}`);
   }
 }
 
@@ -768,11 +769,11 @@ function formatHint(where: string): string {
 
 function schemaVersionError(version: unknown): Error {
   if (typeof version === "number" && version > SCHEMA_VERSION_4) {
-    return new Error(
+    return new ConfigError(
       `schemaVersion must be 4; this configuration uses schemaVersion ${version}, written by a newer Praxis. Run it with the version in its praxisVersion field: npx praxiflow@<praxisVersion>`,
     );
   }
-  return new Error(
+  return new ConfigError(
     `schemaVersion must be 4 for a configuration with "shape" (versions 1 to 3 use "projectType"); got ${JSON.stringify(version) ?? "nothing"}`,
   );
 }

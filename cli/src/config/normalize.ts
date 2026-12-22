@@ -1,6 +1,7 @@
 import { AUTH_CAPABILITIES, Capability, canonicalCapabilities, INFRASTRUCTURE_CAPABILITIES, resolveCapabilities } from "./capabilities";
 import { LegacyPraxisConfig, PraxisConfig, ProPraxisConfig, validateLegacyConfig } from "./legacy";
 import { isConfigV4Like, parseConfigV4, PraxisConfigV4, SCHEMA_VERSION_4 } from "./v4";
+import { ConfigError } from "./errors";
 
 /*
  * Reads any configuration Praxis has written (schema versions 1 to 4) and
@@ -87,7 +88,7 @@ function fillSchemaV1(value: Record<string, unknown>): Record<string, unknown> {
 
 /** Any configuration version Praxis reads, as a validated version 4 record. */
 export function normalizeConfig(input: unknown): NormalizedConfig {
-  if (!isObject(input)) throw new Error("configuration must be an object");
+  if (!isObject(input)) throw new ConfigError("configuration must be an object");
   if (isConfigV4Like(input)) return { config: parseConfigV4(input), notices: [] };
   return legacyToV4(validateLegacyConfig(fillSchemaV1(input)));
 }
@@ -168,13 +169,13 @@ function flowToV4(config: LegacyPraxisConfig): NormalizedConfig {
   const notices = legacyNotices(config);
   const has = (target: string) => (config.deployment as readonly string[]).includes(target);
   for (const target of ["vercel", "netlify"]) {
-    if (has(target) && !config.frontend) throw new Error(`${target} requires a frontend project`);
+    if (has(target) && !config.frontend) throw new ConfigError(`${target} requires a frontend project`);
   }
   for (const target of ["railway", "render"]) {
     if (has(target) && config.serverless) {
-      throw new Error(`${target} hosts server backends: a ${config.serverless.platform} backend is deployed by its platform`);
+      throw new ConfigError(`${target} hosts server backends: a ${config.serverless.platform} backend is deployed by its platform`);
     }
-    if (has(target) && !config.backend) throw new Error(`${target} requires a backend project`);
+    if (has(target) && !config.backend) throw new ConfigError(`${target} requires a backend project`);
   }
   const raw: Record<string, unknown> = {
     ...provenanceOf(config),

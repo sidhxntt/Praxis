@@ -1,3 +1,5 @@
+import { ConfigError } from "./errors";
+
 /**
  * Project-name rules.
  *
@@ -213,5 +215,5 @@ export function assertValidProjectName(
   targets: readonly NameTarget[],
 ): void {
   const message = describeNameProblems(name, targets);
-  if (message) throw new Error(message);
+  if (message) throw new ConfigError(message);
 }
