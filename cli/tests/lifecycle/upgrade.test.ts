@@ -74,6 +74,8 @@ describe("praxiflow upgrade on a project with today's layout", () => {
 
     const planned = await runUpgrade({ cwd: project, praxisVersion: VERSION, dryRun: true });
     expect(planned.status).toBe("dry-run");
+    // Deterministic (spec 11.3): the same project gives the same report.
+    expect(await runUpgrade({ cwd: project, praxisVersion: VERSION, dryRun: true })).toEqual(planned);
     // --dry-run writes nothing.
     expect(await snapshot(project)).toEqual(before);
 
