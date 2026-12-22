@@ -7,10 +7,12 @@ import { DEPLOYMENT_TARGETS_V4, PraxisConfigV4, ServerBackend } from "./v4";
  * The engine view: a version 4 record in the 1.x shape (schema version 3)
  * that the composer, the agent files and the lifecycle commands read while
  * the 1.x templates serve 2.0. Express and frontend-only projects become 1.x
- * Flow records; a Django or Gin backend becomes a 1.x "pro-backend" record.
+ * Flow records; a Django or Gin backend becomes a 1.x "pro-backend" record; a
+ * Convex or Supabase backend becomes a Flow record whose `serverless` field
+ * holds the version 4 backend (it has no 1.x shape).
  *
- * Configurations this build cannot compose (serverless, full-stack with
- * Django or Gin, capabilities on Express, ...) have no view: toEngineConfig
+ * Configurations this build cannot compose (full-stack with Django or Gin,
+ * most capabilities on Express, ...) have no view: toEngineConfig
  * throws NotAvailableYetError naming the first module that is missing, the
  * same error resolveModules gives.
  */
@@ -22,11 +24,25 @@ export function toEngineConfig(config: PraxisConfigV4): PraxisConfig {
   if (backend?.architecture === "server" && backend.stack !== "express") {
     return { ...extras, ...proView(config, backend) } as ProPraxisConfig;
   }
-  if (backend && backend.architecture !== "server") {
-    // resolveModules has already refused it; kept for the type checker.
-    throw new Error(`a ${backend.platform} backend has no engine view`);
-  }
   const frontend = config.frontend;
+  if (backend && backend.architecture === "serverless") {
+    // A serverless backend has no 1.x shape: the view carries the version 4
+    // backend as `serverless` and the frontend side as in 1.x.
+    return {
+      ...extras,
+      schemaVersion: LEGACY_SCHEMA_VERSION,
+      name: config.name,
+      projectType: config.shape,
+      language: frontend?.language ?? "typescript",
+      ...(frontend
+        ? { frontend: { framework: frontend.framework, styling: frontend.styling, ui: frontend.ui } }
+        : {}),
+      serverless: backend,
+      deployment: DEPLOYMENT_TARGETS_V4.filter((target) => frontend?.deployment.includes(target)),
+      packageManager: config.packageManager ?? "npm",
+      ...(config.packageManagerVersion !== undefined ? { packageManagerVersion: config.packageManagerVersion } : {}),
+    };
+  }
   const targets = new Set<string>([...(frontend?.deployment ?? []), ...(backend?.deployment ?? [])]);
   const view: LegacyPraxisConfig = {
     ...extras,
