@@ -52,6 +52,7 @@ The sections below record every change in the order the 2.0 slices landed. Where
 - The website is one product page with the tagline and one questionnaire; `/pro` permanently redirects to it. The footer, sitemap, web manifest, share images and gallery name Praxis.
 - `scripts/resolve-template-context.mjs` resolves schema version 4 configurations, and maps 1.x ones to the template folders 2.0 composes; the context map gains the `server-gin` bundle (`pro-django` and `pro-gin` stay as aliases). A docs test keeps retired product names out of current documentation.
 - `RELEASING.md` describes the 2.0 release, including re-enabling GitHub Actions first; `docs/release-notes-2.0.0.md` drafts the release notes.
+- Changed: the 1.x-style agent files (frontend-only projects) link deployment modules to the Project shapes and deploy targets page (was the retired standard projects page) and `foundation.core` to Agent foundation.
 
 ### Configuration, resolver and flags
 
