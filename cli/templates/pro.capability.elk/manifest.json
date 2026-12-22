@@ -2,7 +2,7 @@
   "id": "pro.capability.elk",
   "overlays": [
     {
-      "scope": "root",
+      "scope": "backend",
       "source": "files/common",
       "capability": "elk",
       "proStack": "python-django"

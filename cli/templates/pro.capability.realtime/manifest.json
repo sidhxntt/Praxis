@@ -26,7 +26,7 @@
       "capability": "realtime"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "source": "files/django",
       "stack": "django",
       "capability": "realtime"
@@ -186,7 +186,7 @@
       "capability": "realtime"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "pyproject.toml",
       "find": "  # @praxis:dependencies\n",
       "replace": "  \"channels==4.3.2\",\n  \"channels-redis==4.3.0\",\n  \"websockets==17.4\",\n  # @praxis:dependencies\n",
@@ -194,7 +194,7 @@
       "capability": "realtime"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
       "find": "    # @praxis:installed-apps\n",
       "replace": "    \"channels\",\n    # @praxis:installed-apps\n",
@@ -202,7 +202,7 @@
       "capability": "realtime"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
       "find": "# @praxis:settings\n",
       "replace": "# WebSockets (realtime): rooms broadcast through the Redis channel layer.\nCHANNEL_LAYERS = {\n    \"default\": {\n        \"BACKEND\": \"channels_redis.core.RedisChannelLayer\",\n        \"CONFIG\": {\"hosts\": [REDIS_URL]},\n    }\n}\n# @praxis:settings\n",
@@ -210,7 +210,7 @@
       "capability": "realtime"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/asgi.py",
       "find": "from django.core.asgi import get_asgi_application\n",
       "replace": "from channels.auth import AuthMiddlewareStack\nfrom channels.routing import ProtocolTypeRouter, URLRouter\nfrom channels.security.websocket import AllowedHostsOriginValidator\nfrom django.core.asgi import get_asgi_application\n",
@@ -218,7 +218,7 @@
       "capability": "realtime"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/asgi.py",
       "find": "routes: ASGIApp = django_application\n",
       "replace": "from core.http.realtime import websocket_urlpatterns  # noqa: E402  (needs the app loaded above)\n\n# WebSocket connections go to the rooms (realtime); the Origin host must be in ALLOWED_HOSTS.\nroutes: ASGIApp = ProtocolTypeRouter(\n    {\n        \"http\": django_application,\n        \"websocket\": AllowedHostsOriginValidator(AuthMiddlewareStack(URLRouter(websocket_urlpatterns))),\n    }\n)\n",
@@ -226,7 +226,7 @@
       "capability": "realtime"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "pyproject.toml",
       "find": "# @praxis:mypy-overrides\n",
       "replace": "\n[[tool.mypy.overrides]]\nmodule = [\"channels\", \"channels.*\"]\nignore_missing_imports = true\n\n[[tool.mypy.overrides]]\nmodule = [\"core.http.realtime\"]\ndisallow_subclassing_any = false\n# @praxis:mypy-overrides\n",
@@ -236,8 +236,16 @@
   ],
   "env": [
     {
-      "scope": "root",
-      "projectType": "pro-backend",
+      "scope": "backend",
+      "stack": "django",
+      "keys": [
+        "WEBSOCKET_ORIGINS=localhost:8080,localhost:3000"
+      ],
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "stack": "gin",
       "keys": [
         "WEBSOCKET_ORIGINS=localhost:8080,localhost:3000"
       ],

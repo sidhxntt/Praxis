@@ -26,7 +26,7 @@
       "capability": "email-tasks"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "source": "files/django",
       "stack": "django",
       "capability": "email-tasks"
@@ -310,7 +310,7 @@
       "capability": "email-tasks"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
       "find": "    # @praxis:installed-apps\n",
       "replace": "    \"modules.notifications\",\n    # @praxis:installed-apps\n",
@@ -318,7 +318,7 @@
       "capability": "email-tasks"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
       "find": "# @praxis:settings\n",
       "replace": "# Email (email-tasks): the worker sends over SMTP; the API only queues.\nEMAIL_BACKEND = \"django.core.mail.backends.smtp.EmailBackend\"\nEMAIL_HOST = os.environ.get(\"SMTP_HOST\") or \"localhost\"\nEMAIL_PORT = app_config.read_integer(os.environ, \"SMTP_PORT\", 1025, 1, 65_535)\nEMAIL_HOST_USER = os.environ.get(\"SMTP_USERNAME\") or \"\"\nEMAIL_HOST_PASSWORD = os.environ.get(\"SMTP_PASSWORD\") or \"\"\nEMAIL_USE_TLS = app_config.read_boolean(os.environ, \"SMTP_USE_TLS\", False)\nEMAIL_TIMEOUT = 10\nDEFAULT_FROM_EMAIL = os.environ.get(\"EMAIL_FROM\") or \"noreply@example.com\"\nif APP_CONFIG.is_production and EMAIL_HOST_PASSWORD and not EMAIL_USE_TLS:\n    raise app_config.ConfigError(\"SMTP_USE_TLS\", \"must be true in production when SMTP_PASSWORD is set\")\n# @praxis:settings\n",
@@ -342,7 +342,7 @@
       ]
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "keys": [
         "SMTP_HOST=localhost",
         "SMTP_PORT=1025",
@@ -356,7 +356,7 @@
       "capability": "email-tasks"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "stack": "django",
       "capability": "email-tasks",
       "keys": [

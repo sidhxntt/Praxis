@@ -1,16 +1,90 @@
 {
   "id": "server.gin",
   "overlays": [
-    { "scope": "backend", "source": "files/common" }
+    {
+      "scope": "backend",
+      "source": "files/common"
+    },
+    {
+      "scope": "root",
+      "source": "files/ci",
+      "projectType": "pro-backend"
+    },
+    {
+      "scope": "root",
+      "source": "files/ci-fullstack",
+      "projectType": "fullstack"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "next",
+      "language": "typescript",
+      "source": "../server.express/files/frontend/next-typescript"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "next",
+      "language": "javascript",
+      "source": "../server.express/files/frontend/next-javascript"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "vite",
+      "language": "typescript",
+      "source": "../server.express/files/frontend/vite-typescript"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "vite",
+      "language": "javascript",
+      "source": "../server.express/files/frontend/vite-javascript"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "vue",
+      "language": "typescript",
+      "source": "../server.express/files/frontend/vite-typescript"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "vue",
+      "language": "javascript",
+      "source": "../server.express/files/frontend/vite-javascript"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "astro",
+      "language": "typescript",
+      "source": "../server.express/files/frontend/astro-typescript"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "astro",
+      "language": "javascript",
+      "source": "../server.express/files/frontend/astro-javascript"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "angular",
+      "source": "../server.express/files/frontend/angular"
+    }
   ],
   "env": [
     {
-      "scope": "root",
+      "scope": "backend",
       "keys": [
         "APP_ENV=development",
         "AUTH_RATE_LIMIT_MAX=20",
         "AUTH_RATE_LIMIT_WINDOW_MS=900000",
-        "CORS_ORIGIN=",
         "DATABASE_CONNECT_TIMEOUT_MS=5000",
         "DATABASE_POOL_MAX=10",
         "DATABASE_STATEMENT_TIMEOUT_MS=5000",
@@ -29,15 +103,135 @@
         "SHUTDOWN_TASK_TIMEOUT_MS=5000",
         "TRUSTED_PROXIES="
       ]
+    },
+    {
+      "scope": "backend",
+      "projectType": "pro-backend",
+      "keys": [
+        "CORS_ORIGIN="
+      ]
+    },
+    {
+      "scope": "backend",
+      "projectType": "fullstack",
+      "framework": "next",
+      "keys": [
+        "CORS_ORIGIN=http://localhost:3000"
+      ]
+    },
+    {
+      "scope": "backend",
+      "projectType": "fullstack",
+      "framework": "vite",
+      "keys": [
+        "CORS_ORIGIN=http://localhost:5173"
+      ]
+    },
+    {
+      "scope": "backend",
+      "projectType": "fullstack",
+      "framework": "vue",
+      "keys": [
+        "CORS_ORIGIN=http://localhost:5173"
+      ]
+    },
+    {
+      "scope": "backend",
+      "projectType": "fullstack",
+      "framework": "astro",
+      "keys": [
+        "CORS_ORIGIN=http://localhost:4321"
+      ]
+    },
+    {
+      "scope": "backend",
+      "projectType": "fullstack",
+      "framework": "angular",
+      "keys": [
+        "CORS_ORIGIN=http://localhost:4200"
+      ]
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "next",
+      "keys": [
+        "API_INTERNAL_URL=\"\" # server-side calls (the /status page) go here when set; docker-compose.yml sets http://api:8080",
+        "NEXT_PUBLIC_API_URL=http://localhost:8080"
+      ]
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "vite",
+      "keys": [
+        "VITE_API_URL=http://localhost:8080"
+      ]
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "vue",
+      "keys": [
+        "VITE_API_URL=http://localhost:8080"
+      ]
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "astro",
+      "keys": [
+        "PUBLIC_API_URL=http://localhost:8080"
+      ]
     }
   ],
   "patches": [
     {
-      "scope": "backend",
+      "scope": "root",
       "file": ".github/dependabot.yml",
       "find": "  # @praxis:dependabot",
-      "replace": "  - package-ecosystem: terraform\n    directory: /infra/terraform\n    schedule:\n      interval: weekly\n  # @praxis:dependabot",
+      "replace": "  - package-ecosystem: terraform\n    directory: {{backendPath}}/infra/terraform\n    schedule:\n      interval: weekly\n  # @praxis:dependabot",
       "capability": "terraform"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "next",
+      "file": "eslint.config.mjs",
+      "find": "\"coverage/**\", \"next-env.d.ts\"]),",
+      "replace": "\"coverage/**\", \"next-env.d.ts\", \"lib/api-client/**\"]),"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "vite",
+      "file": "eslint.config.js",
+      "find": "\"coverage\"]),",
+      "replace": "\"coverage\", \"src/api\"]),"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "vue",
+      "file": "eslint.config.mjs",
+      "find": "\"coverage\"]),",
+      "replace": "\"coverage\", \"src/api\"]),"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "astro",
+      "file": "eslint.config.mjs",
+      "find": "\"coverage\"]),",
+      "replace": "\"coverage\", \"src/api\"]),"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "angular",
+      "file": "eslint.config.mjs",
+      "find": "\"coverage\"]),",
+      "replace": "\"coverage\", \"src/api\"]),"
     }
   ]
 }

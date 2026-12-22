@@ -11,8 +11,8 @@ import { DEPLOYMENT_TARGETS_V4, PraxisConfigV4, ServerBackend } from "./v4";
  * Convex or Supabase backend becomes a Flow record whose `serverless` field
  * holds the version 4 backend (it has no 1.x shape).
  *
- * Configurations this build cannot compose (full-stack with Django or Gin,
- * most capabilities on Express, ...) have no view: toEngineConfig
+ * Configurations this build cannot compose (Clerk on Django or Gin, ...)
+ * have no view: toEngineConfig
  * throws NotAvailableYetError naming the first module that is missing, the
  * same error resolveModules gives.
  */
@@ -97,10 +97,24 @@ function proView(config: PraxisConfigV4, backend: ServerBackend): Omit<ProPraxis
   if (backend.auth.fineGrained) chosen.push("fine-grained-auth");
   if (backend.infrastructure.kubernetes) chosen.push("kubernetes");
   if (backend.infrastructure.terraform !== null) chosen.push("terraform");
+  const frontend = config.frontend;
+  const targets = new Set<string>([...(frontend?.deployment ?? []), ...backend.deployment]);
   return {
     schemaVersion: LEGACY_SCHEMA_VERSION,
     name: config.name,
     projectType: "pro-backend",
+    // A Django or Gin backend beside a frontend (spec 8): the frontend side as
+    // a 1.x Flow record carries it. Left out of a backend-only view, so its
+    // view is the 1.x Pro shape it always was.
+    ...(frontend
+      ? {
+          frontend: { framework: frontend.framework, styling: frontend.styling, ui: frontend.ui },
+          language: frontend.language,
+          packageManager: config.packageManager ?? "npm",
+          ...(config.packageManagerVersion !== undefined ? { packageManagerVersion: config.packageManagerVersion } : {}),
+        }
+      : {}),
+    ...(targets.size > 0 ? { deployment: DEPLOYMENT_TARGETS_V4.filter((target) => targets.has(target)) } : {}),
     pro: {
       stack: backend.stack === "django" ? "python-django" : "go-gin",
       requestedCapabilities: canonicalCapabilities(chosen),

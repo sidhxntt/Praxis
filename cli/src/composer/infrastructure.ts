@@ -1,5 +1,6 @@
 import type { Capability } from "../config/capabilities";
 import type { PraxisConfig } from "../config/schema";
+import { isFullstackView } from "../config/legacy";
 import type { ServerStack } from "../config/v4";
 import { selectionContext } from "./manifest";
 
@@ -491,7 +492,7 @@ export function infrastructureTokens(config: PraxisConfig): TokenSource {
   const stack = serverStackOf(config);
   if (!stack) return {};
   const row = STACK_INFRASTRUCTURE[stack];
-  const fullstack = config.projectType === "fullstack";
+  const fullstack = isFullstackView(config);
   const jobs = () => {
     if (!row.jobs) throw missing(stack, "background processes (worker, scheduler, seed)");
     return row.jobs;
@@ -511,7 +512,11 @@ export function infrastructureTokens(config: PraxisConfig): TokenSource {
   const secrets = () => (stack === "express" ? expressSecrets(config) : stack === "gin" ? ginSecrets(config) : row.kubernetes.databaseSecrets);
   // Every server stack now runs its migrations in a one-shot migrate service the API waits for.
   const databaseReady = () => "      migrate:\n        condition: service_completed_successfully\n";
-  const composeBuild = () => `      context: .\n${fullstack ? "      dockerfile: backend/Dockerfile\n" : ""}`;
+  // Express builds from the workspace root, where the lockfile and install policy
+  // live; a Django or Gin backend beside a frontend builds from backend/ alone.
+  const composeBuild = () => (fullstack && stack !== "express"
+    ? "      context: ./backend\n"
+    : `      context: .\n${fullstack ? "      dockerfile: backend/Dockerfile\n" : ""}`);
   const migrations = row.migrations;
 
   return {
@@ -521,7 +526,10 @@ export function infrastructureTokens(config: PraxisConfig): TokenSource {
     healthStartupPath: () => HEALTH_PATHS.startup,
 
     // Compose: docker-compose.yml
-    composeHeader: () => lines(0, row.compose.header(config.projectType)),
+    composeHeader: () => lines(0, row.compose.header(fullstack ? "fullstack" : config.projectType)),
+    // Where the capabilities' ops/ files (nginx, Prometheus, collectors, load tests) sit,
+    // from docker-compose.yml: beside it, or in backend/ beside a frontend on Django and Gin.
+    composeOpsDirectory: () => (fullstack && stack !== "express" ? "./backend/ops" : "./ops"),
     composeProjectName: () => (row.compose.projectName ? "name: {{projectName}}\n" : ""),
     composeBuild,
     composeMigrateService: () => {

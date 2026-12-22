@@ -14,7 +14,7 @@
       "capability": "kafka"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "source": "files/django",
       "stack": "django",
       "capability": "kafka"
@@ -210,7 +210,7 @@
       "capability": "kafka"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "pyproject.toml",
       "find": "  # @praxis:dependencies\n",
       "replace": "  \"confluent-kafka==2.12.2\",\n  # @praxis:dependencies\n",
@@ -218,7 +218,7 @@
       "capability": "kafka"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
       "find": "# @praxis:settings\n",
       "replace": "# Kafka (kafka): core.platform.events reads these. SASL credentials need TLS in production.\nKAFKA = {\n    \"brokers\": app_config.require(os.environ, \"KAFKA_BROKERS\", APP_CONFIG, \"localhost:19092\"),\n    \"topic\": os.environ.get(\"KAFKA_TOPIC\") or \"application-events\",\n    \"group_id\": os.environ.get(\"KAFKA_GROUP_ID\") or \"{{projectName}}\",\n    \"client_id\": \"{{projectName}}\",\n    \"username\": os.environ.get(\"KAFKA_USERNAME\") or \"\",\n    \"password\": os.environ.get(\"KAFKA_PASSWORD\") or \"\",\n    \"tls\": app_config.read_boolean(os.environ, \"KAFKA_TLS\", False),\n}\nif APP_CONFIG.is_production and KAFKA[\"username\"] and not KAFKA[\"tls\"]:\n    raise app_config.ConfigError(\"KAFKA_TLS\", \"must be true in production when KAFKA_USERNAME is set\")\n# @praxis:settings\n",
@@ -231,10 +231,20 @@
       "find": "          # @praxis:production-env\n",
       "replace": "          KAFKA_BROKERS: localhost:9092\n          # @praxis:production-env\n",
       "stack": "django",
-      "capability": "kafka"
+      "capability": "kafka",
+      "projectType": "pro-backend"
     },
     {
       "scope": "root",
+      "file": ".github/workflows/backend.yml",
+      "find": "          # @praxis:production-env\n",
+      "replace": "          KAFKA_BROKERS: localhost:9092\n          # @praxis:production-env\n",
+      "stack": "django",
+      "capability": "kafka",
+      "projectType": "fullstack"
+    },
+    {
+      "scope": "backend",
       "file": "pyproject.toml",
       "find": "# @praxis:mypy-overrides\n",
       "replace": "\n[[tool.mypy.overrides]]\nmodule = [\"confluent_kafka\"]\nignore_missing_imports = true\n# @praxis:mypy-overrides\n",
@@ -244,8 +254,21 @@
   ],
   "env": [
     {
-      "scope": "root",
-      "projectType": "pro-backend",
+      "scope": "backend",
+      "stack": "django",
+      "keys": [
+        "KAFKA_BROKERS=localhost:19092",
+        "KAFKA_TOPIC=application-events",
+        "KAFKA_GROUP_ID={{projectName}}",
+        "KAFKA_USERNAME=",
+        "KAFKA_PASSWORD=",
+        "KAFKA_TLS=false"
+      ],
+      "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "stack": "gin",
       "keys": [
         "KAFKA_BROKERS=localhost:19092",
         "KAFKA_TOPIC=application-events",
@@ -272,7 +295,7 @@
       ]
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "keys": [
         "KAFKA_CLIENT_ID={{projectName}}",
         "KAFKA_TIMEOUT_MS=10000"

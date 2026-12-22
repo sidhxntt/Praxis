@@ -26,13 +26,13 @@
       "capability": "compliance-audit"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "source": "files/common",
       "stack": "django",
       "capability": "compliance-audit"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "source": "files/django",
       "stack": "django",
       "capability": "compliance-audit"
@@ -48,7 +48,7 @@
       "capability": "compliance-audit"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "keys": [
         "AUDIT_RETENTION_DAYS=365"
       ],
@@ -56,7 +56,7 @@
       "capability": "compliance-audit"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "stack": "django",
       "capability": "compliance-audit",
       "keys": [
@@ -210,7 +210,7 @@
       "capability": "compliance-audit"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
       "find": "    \"core.http.middleware.RequestIdMiddleware\",\n",
       "replace": "    \"core.http.middleware.RequestIdMiddleware\",\n    \"core.http.audit.AuditMiddleware\",\n",
@@ -218,7 +218,7 @@
       "capability": "compliance-audit"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
       "find": "# @praxis:settings\n",
       "replace": "# The audit trail (compliance-audit): logs are kept at least 90 days in production.\nAUDIT_RETENTION_DAYS = app_config.read_integer(\n    os.environ, \"AUDIT_RETENTION_DAYS\", 365, 90 if APP_CONFIG.is_production else 1, 3_650\n)\n# @praxis:settings\n",

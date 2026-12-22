@@ -26,7 +26,7 @@
       "capability": "feature-flags"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "source": "files/django",
       "stack": "django",
       "capability": "feature-flags"
@@ -178,7 +178,7 @@
       "capability": "feature-flags"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "pyproject.toml",
       "find": "  # @praxis:dependencies\n",
       "replace": "  \"django-waffle==5.0.0\",\n  # @praxis:dependencies\n",
@@ -186,7 +186,7 @@
       "capability": "feature-flags"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
       "find": "    # @praxis:installed-apps\n",
       "replace": "    \"waffle\",\n    # @praxis:installed-apps\n",
@@ -194,7 +194,7 @@
       "capability": "feature-flags"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
       "find": "    # @praxis:middleware\n",
       "replace": "    \"waffle.middleware.WaffleMiddleware\",\n    # @praxis:middleware\n",
@@ -212,7 +212,7 @@
       ]
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "keys": [
         "FEATURE_FLAGS="
       ],

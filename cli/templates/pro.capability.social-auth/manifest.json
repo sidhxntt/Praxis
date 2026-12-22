@@ -240,7 +240,7 @@
       "capability": "social-auth"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "pyproject.toml",
       "find": "  # @praxis:dependencies\n",
       "replace": "  \"django-allauth[socialaccount]==65.23.2\",\n  # @praxis:dependencies\n",
@@ -248,7 +248,7 @@
       "capability": "social-auth"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
       "find": "    # @praxis:installed-apps\n",
       "replace": "    \"django.contrib.sites\",\n    \"allauth\",\n    \"allauth.account\",\n    \"allauth.socialaccount\",\n    \"allauth.socialaccount.providers.github\",\n    \"allauth.socialaccount.providers.google\",\n    # @praxis:installed-apps\n",
@@ -256,7 +256,7 @@
       "capability": "social-auth"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
       "find": "    \"django.contrib.auth.middleware.AuthenticationMiddleware\",\n",
       "replace": "    \"django.contrib.auth.middleware.AuthenticationMiddleware\",\n    \"allauth.account.middleware.AccountMiddleware\",\n",
@@ -264,7 +264,7 @@
       "capability": "social-auth"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
       "find": "# @praxis:settings\n",
       "replace": "# Social sign-in (social-auth): GitHub and Google through django-allauth. Production refuses to\n# start without both providers' client IDs and secrets.\nSITE_ID = 1\nAUTHENTICATION_BACKENDS = [\n    \"django.contrib.auth.backends.ModelBackend\",\n    \"allauth.account.auth_backends.AuthenticationBackend\",\n]\nSOCIALACCOUNT_PROVIDERS = {\n    \"github\": {\n        \"APP\": {\n            \"client_id\": app_config.require(os.environ, \"OAUTH_GITHUB_CLIENT_ID\", APP_CONFIG, \"\"),\n            \"secret\": app_config.require(os.environ, \"OAUTH_GITHUB_CLIENT_SECRET\", APP_CONFIG, \"\"),\n            \"key\": \"\",\n        },\n        \"SCOPE\": [\"user:email\"],\n    },\n    \"google\": {\n        \"APP\": {\n            \"client_id\": app_config.require(os.environ, \"OAUTH_GOOGLE_CLIENT_ID\", APP_CONFIG, \"\"),\n            \"secret\": app_config.require(os.environ, \"OAUTH_GOOGLE_CLIENT_SECRET\", APP_CONFIG, \"\"),\n            \"key\": \"\",\n        },\n        \"SCOPE\": [\"profile\", \"email\"],\n    },\n}\n# @praxis:settings\n",
@@ -277,10 +277,20 @@
       "find": "          # @praxis:production-env\n",
       "replace": "          OAUTH_GITHUB_CLIENT_ID: ci\n          OAUTH_GITHUB_CLIENT_SECRET: ci-only-github-client-secret-0123456789\n          OAUTH_GOOGLE_CLIENT_ID: ci\n          OAUTH_GOOGLE_CLIENT_SECRET: ci-only-google-client-secret-0123456789\n          # @praxis:production-env\n",
       "stack": "django",
-      "capability": "social-auth"
+      "capability": "social-auth",
+      "projectType": "pro-backend"
     },
     {
       "scope": "root",
+      "file": ".github/workflows/backend.yml",
+      "find": "          # @praxis:production-env\n",
+      "replace": "          OAUTH_GITHUB_CLIENT_ID: ci\n          OAUTH_GITHUB_CLIENT_SECRET: ci-only-github-client-secret-0123456789\n          OAUTH_GOOGLE_CLIENT_ID: ci\n          OAUTH_GOOGLE_CLIENT_SECRET: ci-only-google-client-secret-0123456789\n          # @praxis:production-env\n",
+      "stack": "django",
+      "capability": "social-auth",
+      "projectType": "fullstack"
+    },
+    {
+      "scope": "backend",
       "file": "config/urls.py",
       "find": "    # @praxis:routes\n",
       "replace": "    path(\"api/v1/auth/social/\", include(\"allauth.urls\")),\n    # @praxis:routes\n",
@@ -290,7 +300,7 @@
   ],
   "env": [
     {
-      "scope": "root",
+      "scope": "backend",
       "keys": [
         "OAUTH_GITHUB_CLIENT_ID=",
         "OAUTH_GITHUB_CLIENT_SECRET=",
@@ -300,7 +310,21 @@
         "OAUTH_GOOGLE_CALLBACK_URL=http://localhost:8080/api/v1/auth/social/google/callback",
         "SESSION_SECRET="
       ],
-      "projectType": "pro-backend",
+      "stack": "django",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "backend",
+      "keys": [
+        "OAUTH_GITHUB_CLIENT_ID=",
+        "OAUTH_GITHUB_CLIENT_SECRET=",
+        "OAUTH_GOOGLE_CLIENT_ID=",
+        "OAUTH_GOOGLE_CLIENT_SECRET=",
+        "OAUTH_GITHUB_CALLBACK_URL=http://localhost:8080/api/v1/auth/social/github/callback",
+        "OAUTH_GOOGLE_CALLBACK_URL=http://localhost:8080/api/v1/auth/social/google/callback",
+        "SESSION_SECRET="
+      ],
+      "stack": "gin",
       "capability": "social-auth"
     },
     {
@@ -318,7 +342,7 @@
       "capability": "social-auth"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "keys": [
         "SESSION_SECRET="
       ],

@@ -33,7 +33,7 @@
       "capability": "seed-data"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "source": "files/django",
       "stack": "django",
       "capability": "seed-data"
@@ -153,7 +153,7 @@
       "capability": "jwt-auth"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
       "find": "# @praxis:settings\n",
       "replace": "# Seed data (seed-data): `python manage.py seed` creates this administrator once.\nSEED_ADMIN_EMAIL = os.environ.get(\"SEED_ADMIN_EMAIL\") or \"\"\nSEED_ADMIN_PASSWORD = os.environ.get(\"SEED_ADMIN_PASSWORD\") or \"\"\n# @praxis:settings\n",
@@ -180,7 +180,7 @@
       ]
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "keys": [
         "SEED_ADMIN_EMAIL=",
         "SEED_ADMIN_PASSWORD=",
@@ -190,7 +190,7 @@
       "capability": "seed-data"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "stack": "django",
       "capability": "seed-data",
       "keys": [
