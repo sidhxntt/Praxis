@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { closeSync, constants, mkdtempSync, openSync, rmSync, writeSync } from "node:fs";
 import os from "node:os";
+import { StringDecoder } from "node:string_decoder";
 import path from "node:path";
 
 /**
@@ -107,8 +108,10 @@ export function startPty(
   let markAt = 0;
   let resolveExit: (code: number | null) => void = () => undefined;
   const exited = new Promise<number | null>((resolve) => { resolveExit = resolve; });
-  const onData = (chunk: Buffer) => {
-    raw += chunk.toString("utf8");
+  // One decoder per stream: a character split across two chunks must not become two replacement characters.
+  const decoders = { stdout: new StringDecoder("utf8"), stderr: new StringDecoder("utf8") };
+  const onData = (stream: keyof typeof decoders) => (chunk: Buffer) => {
+    raw += decoders[stream].write(chunk);
     const match = EXIT_MARKER.exec(stripAnsi(raw));
     if (match) {
       // Closing the keys pipe lets script see the end of its input and exit.
@@ -116,8 +119,8 @@ export function startPty(
       resolveExit(Number(match[1]));
     }
   };
-  child.stdout.on("data", onData);
-  child.stderr.on("data", onData);
+  child.stdout.on("data", onData("stdout"));
+  child.stderr.on("data", onData("stderr"));
   child.on("close", (code) => {
     closeWriter();
     rmSync(directory, { recursive: true, force: true });
