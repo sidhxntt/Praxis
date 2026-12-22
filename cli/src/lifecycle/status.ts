@@ -263,7 +263,7 @@ export function formatStatus(report: StatusReport, options: StatusFormatOptions)
       ? `  ${good("✓")} agent files: none stale ${dim(`(${plural(files.edited.length, "file")} edited by hand, which sync leaves alone)`)}`
       : `  ${good("✓")} agent files: up to date`);
   } else {
-    lines.push(`  ${bad("✗")} agent files: ${plural(files.stale.length, "stale file")}: ${list(files.stale, "", 4)}`);
+    lines.push(`  ${bad("✗")} agent files: ${files.stale.length} stale: ${list(files.stale, "", 4)}`);
   }
   lines.push(`  ${report.upgrade.available ? warn("!") : good("✓")} ${report.upgrade.available
     ? `upgrade: Praxis ${report.upgrade.to} is newer than ${report.upgrade.from ?? "the unrecorded version"} (praxiflow diff)`
@@ -271,15 +271,32 @@ export function formatStatus(report: StatusReport, options: StatusFormatOptions)
 
   lines.push("", "Can be added");
   const others = report.addable.modules.filter((id) => !report.addable.capabilities.includes(id));
-  lines.push(row("Modules", list(others, "none left", 6)));
-  if (report.addable.capabilities.length) lines.push(row("Capabilities", list(report.addable.capabilities, "none left", 6)));
-  if (report.addable.generators.length) lines.push(row("Feature code", report.addable.generators[0]));
-  for (const generator of report.addable.generators.slice(1)) lines.push(row("", generator));
+  lines.push(...wrappedRow("Modules", list(others, "none left", 8)));
+  if (report.addable.capabilities.length) lines.push(...wrappedRow("Capabilities", list(report.addable.capabilities, "none left", 8)));
+  // The usage without its optional flags; praxiflow add <generator> --help has the rest.
+  report.addable.generators.forEach((generator, index) => lines.push(row(index === 0 ? "Feature code" : "", generator.replace(/ \[.*\]$/, ""))));
 
   lines.push("", "Next");
   lines.push(`  ${report.next.command}`);
   lines.push(`  ${dim(report.next.reason)}`);
   return lines.join("\n");
+}
+
+/** A label and a comma-separated value, wrapped to 80 columns under the value. */
+function wrappedRow(label: string, value: string): string[] {
+  const width = 80 - 2 - LABEL;
+  const lines: string[] = [];
+  let line = "";
+  for (const word of value.split(" ")) {
+    if (line && line.length + word.length + 1 > width) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = line ? `${line} ${word}` : word;
+    }
+  }
+  if (line) lines.push(line);
+  return lines.map((text, index) => `  ${(index === 0 ? label : "").padEnd(LABEL)}${text}`);
 }
 
 function truncate(text: string, width: number): string {

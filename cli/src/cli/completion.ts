@@ -97,10 +97,10 @@ function lifecycleCommand(name: (typeof LIFECYCLE_COMMANDS)[number]): Completion
       }
       : {}),
   }));
-  // doctor and diff take the project folder; client an OpenAPI file; add a module id.
+  // doctor and diff take the project folder; client an OpenAPI file; explain a path; add a module id.
   const positional = spec.usage.includes("[dir]")
     ? { kind: "dir" as const }
-    : spec.usage.includes("<openapi") ? { kind: "file" as const } : undefined;
+    : spec.usage.includes("<openapi") || spec.usage.includes("<path>") ? { kind: "file" as const } : undefined;
   return {
     name,
     description: COMMAND_SUMMARIES[name],

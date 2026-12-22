@@ -54,11 +54,9 @@ async function dispatch(
       write((dependencies.version ?? praxisVersion)());
       return;
     case "schema":
-      write(
-        command.output === "verify"
-          ? (await import("../verify/schema")).formatVerifySchema().trimEnd()
-          : formatConfigSchema().trimEnd(),
-      );
+      if (command.output === "verify") write((await import("../verify/schema")).formatVerifySchema().trimEnd());
+      else if (command.output) write((await import("../lifecycle/schemas")).formatFoundationSchema(command.output).trimEnd());
+      else write(formatConfigSchema().trimEnd());
       return;
     case "verify": {
       const { runVerifyCommand } = await import("../verify/command");

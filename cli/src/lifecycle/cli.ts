@@ -1,3 +1,4 @@
+import { statSync } from "node:fs";
 import path from "node:path";
 import { addModule, AddResult, runCommand } from "./add";
 import { findExecutable } from "../generator/environment";
@@ -7,11 +8,17 @@ import { formatDoctorReport, runDoctor } from "./doctor";
 import { modulesAddableTo } from "./modules";
 import { loadProject, ProjectNotFoundError } from "./project";
 import { nearestValue } from "../config/suggest";
+import { exitCodeFor } from "../cli/exitCodes";
+import { ReportedError } from "../cli/output";
+import { foundationErrorDocument } from "./errors";
+import { formatExplainReport, runExplain } from "./explain";
+import { formatStatus, runStatus } from "./status";
+import { formatSyncReport, runSync } from "./sync";
 
 /** With --json, stdout carries only the JSON result; install output goes to stderr. */
 const runCommandToStderr = (command: string, args: string[], cwd: string) => runCommand(command, args, cwd, true);
 
-export const LIFECYCLE_COMMANDS = ["add", "doctor", "diff", "client"] as const;
+export const LIFECYCLE_COMMANDS = ["add", "doctor", "diff", "client", "sync", "explain", "status"] as const;
 export type LifecycleCommand = (typeof LIFECYCLE_COMMANDS)[number];
 
 export function isLifecycleCommand(value: string | undefined): value is LifecycleCommand {
@@ -21,6 +28,7 @@ export function isLifecycleCommand(value: string | undefined): value is Lifecycl
 /** A mistake in how the command was called; exits with code 2. */
 export class LifecycleUsageError extends Error {
   readonly exitCode = 2;
+  override name = "LifecycleUsageError";
 }
 
 export interface LifecycleIo {
@@ -31,6 +39,8 @@ export interface LifecycleIo {
   templatesRoot?: string;
   runCommand?: (command: string, args: string[], cwd: string) => Promise<void>;
   findExecutable?: (name: string) => string | undefined;
+  /** ANSI colour in the status view; defaults to a terminal on stdout without NO_COLOR. */
+  color?: boolean;
 }
 
 export interface Spec {
@@ -90,6 +100,38 @@ export const SPECS: Record<LifecycleCommand, Spec> = {
       "--force": { description: "Overwrite an index.ts that praxiflow did not generate" },
     },
     positionals: { min: 1, max: 1 },
+  },
+  sync: {
+    usage: "praxiflow sync [--project <dir>] [--dry-run] [--force] [--json]",
+    summary:
+      "Regenerate the agent files from praxis.architecture.json and the code: the record's features from the feature folders (src/modules/<feature>), then AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder notes and the enforcement config (.dependency-cruiser.cjs) from the record. Safe to run any time: a file you edited since Praxis wrote it is left alone unless --force (the recorded fingerprints tell the two apart), and the files it writes get new fingerprints, so doctor and diff stay exact. praxiflow doctor fails while an agent file is stale.",
+    flags: {
+      "--project": { value: "dir", description: "The project folder (default: the current folder or the nearest one above it with praxis.config.json)" },
+      "--dry-run": { description: "List what would change; write nothing" },
+      "--force": { description: "Also rewrite agent files edited since Praxis wrote them" },
+      "--json": { description: "Print the result as JSON (praxiflow schema --output sync)" },
+    },
+    positionals: { min: 0, max: 0 },
+  },
+  explain: {
+    usage: "praxiflow explain <path> [--project <dir>] [--json]",
+    summary:
+      "Say what a file or folder is in this project's architecture: its layer, the rules for it, what it may import, what may import it, the generator to use for new code there and the docs to read. Read from praxis.architecture.json; the path need not exist yet, so it also answers \"where would this go?\". A relative path is taken from the current folder.",
+    flags: {
+      "--project": { value: "dir", description: "The project folder (default: the one containing the path's folder)" },
+      "--json": { description: "Print the explanation as JSON (praxiflow schema --output explain)" },
+    },
+    positionals: { min: 1, max: 1 },
+  },
+  status: {
+    usage: "praxiflow status [--project <dir>] [--json]",
+    summary:
+      "The project at a glance, as praxiflow alone prints it inside a project: the architecture, drift (doctor), stale agent files, the modules, capabilities and generators that can be added, an available upgrade and the command to run next. Reads only; exits 0 whatever it finds (doctor is the check that fails).",
+    flags: {
+      "--project": { value: "dir", description: "The project folder (default: the current folder or the nearest one above it with praxis.config.json)" },
+      "--json": { description: "Print the status as JSON (praxiflow schema --output status)" },
+    },
+    positionals: { min: 0, max: 0 },
   },
 };
 
@@ -191,6 +233,9 @@ export async function runLifecycleCommand(
   const cwd = projectDir ? path.resolve(io.cwd ?? process.cwd(), projectDir) : io.cwd;
   const common = { praxisVersion: io.praxisVersion, templatesRoot: io.templatesRoot };
 
+  if (command === "sync" || command === "explain" || command === "status") {
+    return runAgentFoundationCommand(command, parsed, io, projectDir ? cwd : undefined);
+  }
   if (command === "add" && parsed.positionals.length === 0) {
     io.write(await formatAddableModules(cwd ?? process.cwd(), json));
     return 0;
@@ -238,6 +283,71 @@ export async function runLifecycleCommand(
       `Use it with: import { createClient } from "<that folder>"; const api = createClient({ baseUrl: ${JSON.stringify(result.baseUrl ?? "http://localhost:8080")} });`,
   );
   return 0;
+}
+
+/**
+ * sync, explain and status: with --json every outcome, a failure included, is
+ * one JSON document (the one the MCP tools return), and the exit code follows
+ * spec 11.5.
+ */
+async function runAgentFoundationCommand(
+  command: "sync" | "explain" | "status",
+  parsed: Parsed,
+  io: LifecycleIo,
+  projectDir: string | undefined,
+): Promise<number> {
+  const json = parsed.flags["--json"] === true;
+  const here = io.cwd ?? process.cwd();
+  try {
+    if (command === "sync") {
+      const report = await runSync({
+        cwd: projectDir ?? here,
+        dryRun: parsed.flags["--dry-run"] === true,
+        force: parsed.flags["--force"] === true,
+        praxisVersion: io.praxisVersion,
+      });
+      io.write(json ? JSON.stringify(report, null, 2) : formatSyncReport(report));
+      return 0;
+    }
+    if (command === "explain") {
+      const target = parsed.positionals[0];
+      // Without --project, the project is the one that contains the path.
+      const report = await runExplain(target, {
+        cwd: projectDir ?? nearestExistingFolder(path.resolve(here, target)),
+        base: here,
+      });
+      io.write(json ? JSON.stringify(report, null, 2) : formatExplainReport(report));
+      return 0;
+    }
+    const report = await runStatus({ cwd: projectDir ?? here, praxisVersion: io.praxisVersion, templatesRoot: io.templatesRoot });
+    if (json) {
+      io.write(JSON.stringify(report, null, 2));
+    } else {
+      const { useColor } = await import("../verify/format");
+      const location = path.relative(here, report.project.root) || ".";
+      io.write(formatStatus(report, { color: io.color ?? useColor(), location }));
+    }
+    return 0;
+  } catch (error) {
+    if (!json) throw error;
+    io.write(JSON.stringify(foundationErrorDocument(error), null, 2));
+    throw new ReportedError(exitCodeFor(error));
+  }
+}
+
+/** The path itself when it is a folder, else its nearest existing parent folder. */
+function nearestExistingFolder(target: string): string {
+  let current = target;
+  for (;;) {
+    try {
+      if (statSync(current).isDirectory()) return current;
+    } catch {
+      // Not there (yet): try its parent.
+    }
+    const parent = path.dirname(current);
+    if (parent === current) return current;
+    current = parent;
+  }
 }
 
 /**

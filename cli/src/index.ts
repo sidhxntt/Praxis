@@ -7,14 +7,20 @@ import { EXIT_CODES, exitCodeFor } from "./cli/exitCodes";
 import { formatErrorForPeople } from "./cli/errorHints";
 import { isInteractiveTerminal } from "./cli/terminal";
 import { isLifecycleCommand, runLifecycleCommand } from "./lifecycle/cli";
+import { findProjectRoot } from "./lifecycle/project";
 import { runCreate } from "./workflow/runCreate";
 
 const args = process.argv.slice(2);
 
-// add, doctor, diff and client work on an existing project and print plain
-// text (or JSON), so they run before the create builder's prompts and splash.
-const run: Promise<void> = isLifecycleCommand(args[0])
-  ? runLifecycleCommand(args[0], args.slice(1), {
+// Inside a project, praxiflow alone shows the status view (spec 11.1);
+// elsewhere it starts the builder. praxiflow create still creates anywhere.
+const command = args.length === 0 && findProjectRoot(process.cwd()) ? "status" : args[0];
+
+// add, doctor, diff, client, sync, explain and status work on an existing
+// project and print plain text (or JSON), so they run before the create
+// builder's prompts and splash.
+const run: Promise<void> = isLifecycleCommand(command)
+  ? runLifecycleCommand(command, args.slice(1), {
     write: (text) => process.stdout.write(`${text}\n`),
   }).then((code) => {
     process.exitCode = code;
@@ -47,6 +53,6 @@ run.catch((error: unknown) => {
     process.exit(EXIT_CODES.interrupted);
   }
   const text = formatErrorForPeople(error, args);
-  if (isInteractiveTerminal() && !isLifecycleCommand(args[0])) p.log.error(text);
+  if (isInteractiveTerminal() && !isLifecycleCommand(command)) p.log.error(text);
   else process.stderr.write(`Error: ${text}\n`);
 });
