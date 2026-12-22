@@ -34,7 +34,8 @@ extend it to the day-two set; it is not written yet.
 {
   shape: "praxis",
   repo: "<the repository the agent works in>",
-  launch: { /* how the grader starts the result; see ../grader/README.md */ },
+  launch: { /* how the grader starts the result; see ../grader/src/task/launch.mjs */ },
+  adapter: { /* what the ten production-readiness probes need; see ../grader/src/adapter.mjs */ },
   agent: { mcp: true, instructionFiles: ["AGENTS.md", "CLAUDE.md"] },
   provenance: { /* versions, commands, digests: what the run can be reproduced from */ }
 }

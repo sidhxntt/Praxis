@@ -141,6 +141,13 @@ node eval/runner/bin/calibrate.mjs --arms c --praxis-version 2.0 --port 41820 --
 It exits 1 when one expectation does not hold and names it. The committed
 results are in [`results/calibration/`](results/calibration/).
 
+Calibration prepares each arm once and clones it per run (every calibration run
+of one arm starts from the same state by construction), which turns arm C from
+minutes per run into seconds. `--no-cache` sets the arm up for every run, as a
+scored run always does. A run whose PostgreSQL could not start — a busy Docker
+daemon on a shared machine — is reported as `not-run` and retried once, never
+counted against a solution.
+
 ## In CI
 
 [`.github/workflows/eval.yml`](../.github/workflows/eval.yml) runs it on manual

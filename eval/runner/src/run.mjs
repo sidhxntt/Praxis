@@ -13,6 +13,7 @@ import { applyOverlay, baselineOverlay, seedOverlay, solutionOverlay } from "./o
 import { GRADER_ROOT, REPOSITORY_ROOT, RUNS_ROOT } from "./paths.mjs";
 import { allTestFiles, loadTask, testFiles } from "./tasks.mjs";
 import { runInSandbox, writeMcpConfig } from "./sandbox.mjs";
+import { restoreArm } from "./snapshot.mjs";
 
 const stamp = () => new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 
@@ -68,9 +69,18 @@ export async function runOnce(options) {
     startedAt: new Date().toISOString(),
   };
 
-  // 1. The arm's starting point.
-  log(`arm ${armId} (${shape}): setting up`);
-  const setup = await armModule.setup({ repo, workDir: runDir, log, options: { praxisVersion, praxisCli: options.praxisCli } });
+  // 1. The arm's starting point. A prepared arm (calibration) is cloned; a
+  // scored run always sets its own up.
+  let setup;
+  if (options.armSnapshot) {
+    log(`arm ${armId} (${shape}): cloning the prepared arm`);
+    const prepared = JSON.parse(readFileSync(join(options.armSnapshot, "arm.json"), "utf8"));
+    const restored = await restoreArm(options.armSnapshot, repo);
+    setup = { shape: prepared.shape, repo, launch: prepared.launch, agent: prepared.agent, provenance: { ...prepared.provenance, prepared: true, cloned: restored.cloned } };
+  } else {
+    log(`arm ${armId} (${shape}): setting up`);
+    setup = await armModule.setup({ repo, workDir: runDir, log, options: { praxisVersion, praxisCli: options.praxisCli } });
+  }
   record.arm.provenance = setup.provenance;
 
   // 2. The baseline the task starts from, and a seeded defect when it has one.

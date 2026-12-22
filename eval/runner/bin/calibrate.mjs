@@ -11,10 +11,12 @@
 // Exit code: 0 when every expectation held, 1 when one did not.
 
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import { runOnce } from "../src/run.mjs";
+import { prepareArm } from "../src/snapshot.mjs";
 import { loadTasks } from "../src/tasks.mjs";
+import { RUNS_ROOT } from "../src/paths.mjs";
 
 const { values } = parseArgs({
   options: {
@@ -25,6 +27,7 @@ const { values } = parseArgs({
     port: { type: "string", default: "41800" },
     out: { type: "string" },
     keep: { type: "boolean", default: false },
+    "no-cache": { type: "boolean", default: false },
     help: { type: "boolean", short: "h", default: false },
   },
 });
@@ -40,6 +43,17 @@ const arms = values.arms.split(",").map((id) => id.trim());
 const port = Number(values.port);
 const results = [];
 const log = (message) => process.stderr.write(`[calibrate] ${message}\n`);
+
+// Every calibration run of one arm starts from the same state, so the arm is
+// prepared once and cloned, unless --no-cache asks for a fresh setup each time.
+const prepared = {};
+if (!values["no-cache"]) {
+  for (const armId of arms) {
+    const dir = join(RUNS_ROOT, ".arms", `${armId}-${values["praxis-version"]}`);
+    await prepareArm({ armId, praxisVersion: values["praxis-version"], praxisCli: values["praxis-cli"], dir, log: (message) => log(`arm ${armId}: ${message}`) });
+    prepared[armId] = dir;
+  }
+}
 
 for (const task of tasks) {
   for (const armId of arms) {
@@ -63,6 +77,7 @@ for (const task of tasks) {
             praxisVersion: values["praxis-version"],
             praxisCli: values["praxis-cli"],
             port,
+            armSnapshot: prepared[armId] ?? null,
             log: (message) => process.stderr.write(`  ${task.id}/${armId}/${solution}: ${message}\n`),
           });
           if (runDir && !values.keep) rmSync(`${runDir}/repo`, { recursive: true, force: true });
