@@ -122,7 +122,17 @@ describe("one template per artefact", () => {
   it("names the missing parameter when a template needs one a stack lacks", () => {
     const tokens = infrastructureTokens(toEngineConfig(record("express")));
     expect(tokens.backendPort()).toBe("4000");
-    expect(() => tokens.composeWorkerCommand()).toThrow(/express row of the infrastructure parameters .* has no background processes/);
+    // Express runs its worker, scheduler and seed from the API image, whose entrypoint is node.
+    expect(tokens.composeWorkerEntrypoint()).toBe('    entrypoint: ["/nodejs/bin/node", "dist/jobs/worker.js"]\n');
+    expect(tokens.kubernetesSeedCommand()).toBe('["/nodejs/bin/node", "dist/seed/prisma/seed.js"]');
+    const row = STACK_INFRASTRUCTURE.express as { jobs?: unknown };
+    const jobs = row.jobs;
+    try {
+      delete row.jobs;
+      expect(() => tokens.composeWorkerCommand()).toThrow(/express row of the infrastructure parameters .* has no background processes/);
+    } finally {
+      row.jobs = jobs;
+    }
     // Frontend-only projects have no infrastructure parameters.
     expect(infrastructureTokens(toEngineConfig(parseConfigV4({
       schemaVersion: 4, name: "site", shape: "frontend", packageManager: "npm", frontend: { framework: "vite" },

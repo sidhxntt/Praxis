@@ -142,7 +142,7 @@
       "scope": "root",
       "file": "docker-compose.yml",
       "find": "  # @praxis:services",
-      "replace": "  worker:\n    build:\n{{composeBuild}}{{composeWorkerEntrypoint}}    environment:\n{{composeJobEnvironment}}      REDIS_URL: redis://redis:6379/0\n{{composeWorkerCommand}}    depends_on:\n{{composeJobDatabaseReady}}      redis:\n        condition: service_healthy\n    restart: unless-stopped\n  # @praxis:services",
+      "replace": "  worker:\n    build:\n{{composeBuild}}{{composeJobEnvFile}}{{composeWorkerEntrypoint}}    environment:\n{{composeJobEnvironment}}      REDIS_URL: redis://redis:6379/0\n{{composeWorkerCommand}}    depends_on:\n{{composeJobDatabaseReady}}      redis:\n        condition: service_healthy\n{{composeWorkerHealthcheck}}    restart: unless-stopped\n  # @praxis:services",
       "capability": "background-jobs"
     },
     {
@@ -156,7 +156,7 @@
       "scope": "root",
       "file": "docker-compose.yml",
       "find": "  # @praxis:services",
-      "replace": "  scheduler:\n    build:\n{{composeBuild}}{{composeSchedulerEntrypoint}}    environment:\n{{composeJobEnvironment}}      REDIS_URL: redis://redis:6379/0\n{{composeSchedulerCommand}}    depends_on:\n{{composeJobDatabaseReady}}      redis:\n        condition: service_healthy\n    restart: unless-stopped\n  # @praxis:services",
+      "replace": "  scheduler:\n    build:\n{{composeBuild}}{{composeJobEnvFile}}{{composeSchedulerEntrypoint}}    environment:\n{{composeJobEnvironment}}      REDIS_URL: redis://redis:6379/0\n{{composeSchedulerCommand}}    depends_on:\n{{composeJobDatabaseReady}}      redis:\n        condition: service_healthy\n{{composeSchedulerHealthcheck}}    restart: unless-stopped\n  # @praxis:services",
       "capability": "scheduled-jobs"
     },
     {
@@ -256,6 +256,22 @@
       "find": "volumes:\n  postgres-data:",
       "replace": "volumes:\n  postgres-data:\n  elasticsearch-data:",
       "capability": "search"
+    },
+    {
+      "scope": "root",
+      "file": "docker-compose.yml",
+      "find": "    entrypoint: [\"/nodejs/bin/node\", \"dist/jobs/worker.js\"]\n    environment:\n",
+      "replace": "    entrypoint: [\"/nodejs/bin/node\", \"dist/jobs/worker.js\"]\n    environment:\n      # Mailpit below; http://localhost:8025 shows what the worker sent.\n      SMTP_HOST: mailpit\n      SMTP_PORT: \"1025\"\n      SMTP_USE_TLS: \"false\"\n      EMAIL_FROM: ${EMAIL_FROM:-noreply@localhost}\n",
+      "capability": "email-tasks",
+      "stack": "express"
+    },
+    {
+      "scope": "root",
+      "file": "docker-compose.yml",
+      "find": "        condition: service_healthy\n    healthcheck:\n      test: [\"CMD\", \"/nodejs/bin/node\", \"dist/jobs/worker.js\", \"healthcheck\"]",
+      "replace": "        condition: service_healthy\n      mailpit:\n        condition: service_healthy\n    healthcheck:\n      test: [\"CMD\", \"/nodejs/bin/node\", \"dist/jobs/worker.js\", \"healthcheck\"]",
+      "capability": "email-tasks",
+      "stack": "express"
     }
   ]
 }

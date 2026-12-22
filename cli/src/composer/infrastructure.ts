@@ -36,6 +36,11 @@ export interface SecretValue {
 export interface ProcessStart {
   entrypoint?: readonly string[];
   command?: readonly string[];
+  /**
+   * The Compose health check of a long-running process (worker, scheduler).
+   * Without one the service keeps whatever the image declares.
+   */
+  healthcheck?: readonly string[];
 }
 
 export interface Resources {
@@ -100,6 +105,16 @@ export interface StackInfrastructure {
     useDatabase: boolean;
     /** Whether the job containers read app-config and need a writable /tmp. */
     appConfig: boolean;
+    /**
+     * Whether the worker and the scheduler read the .env file beside the Compose
+     * file, as the API does (they load the same configuration).
+     */
+    envFile?: true;
+    /**
+     * Whether the worker and the scheduler get every secret the API gets in
+     * Kubernetes (they validate the same configuration), not only the database's.
+     */
+    apiSecrets?: true;
     worker?: ProcessStart & { resources: Resources };
     scheduler?: ProcessStart & { resources: Resources };
     seed?: ProcessStart & { resources: Resources; secrets: readonly string[] };
@@ -183,6 +198,31 @@ export const STACK_INFRASTRUCTURE: Readonly<Record<ServerStack, StackInfrastruct
       },
       // Filled in per project from the API's secrets (expressSecrets), which depend on the auth provider.
       secretsNote: [],
+    },
+    // The worker, the scheduler and the seed run from the API image: distroless Node.js,
+    // whose entrypoint is node, so Compose and Kubernetes both give the whole command.
+    jobs: {
+      useDatabase: true,
+      appConfig: true,
+      envFile: true,
+      apiSecrets: true,
+      worker: {
+        entrypoint: ["/nodejs/bin/node", "dist/jobs/worker.js"],
+        healthcheck: ["CMD", "/nodejs/bin/node", "dist/jobs/worker.js", "healthcheck"],
+        resources: { requests: "{ cpu: 100m, memory: 256Mi }", limits: "{ cpu: \"1\", memory: 512Mi }" },
+      },
+      scheduler: {
+        entrypoint: ["/nodejs/bin/node", "dist/jobs/scheduler.js"],
+        healthcheck: ["CMD", "/nodejs/bin/node", "dist/jobs/scheduler.js", "healthcheck"],
+        resources: { requests: "{ cpu: 50m, memory: 128Mi }", limits: "{ cpu: 500m, memory: 256Mi }" },
+      },
+      seed: {
+        // prisma/seed.ts, compiled by the build into dist/seed (tsconfig.seed.json).
+        entrypoint: ["/nodejs/bin/node", "dist/seed/prisma/seed.js"],
+        // With JWT auth the seed also creates an admin account (expressSeedSecrets).
+        secrets: ["SEED_METADATA_VALUE"],
+        resources: { requests: "{ cpu: 50m, memory: 128Mi }", limits: "{ cpu: 500m, memory: 256Mi }" },
+      },
     },
   },
   django: {
@@ -334,6 +374,13 @@ function expressSecrets(config: PraxisConfig): SecretValue[] {
   return [...DATABASE_URL_SECRET, ...names.map((name) => ({ name, key: secretKey(name) }))];
 }
 
+/** The variables the seed reads besides the database: the admin account too when the API has JWT auth. */
+function seedSecrets(config: PraxisConfig, stack: ServerStack, listed: readonly string[]): readonly string[] {
+  if (stack !== "express") return listed;
+  const jwt = config.projectType !== "pro-backend" && config.backend?.auth === "self-hosted";
+  return jwt ? ["SEED_ADMIN_EMAIL", "SEED_ADMIN_PASSWORD", ...listed] : listed;
+}
+
 /** SEED_ADMIN_EMAIL -> seed-admin-email: the praxis-secrets key of a variable. */
 function secretKey(name: string): string {
   return name.toLowerCase().replace(/_/g, "-");
@@ -363,8 +410,8 @@ type TokenSource = Record<string, () => string>;
 
 /**
  * The infrastructure tokens of a server project. Each is computed when a
- * template uses it, so a stack without a parameter (Express has no worker
- * yet) fails only when a template needs it, naming what is missing.
+ * template uses it, so a stack without a parameter fails only when a
+ * template needs it, naming what is missing.
  */
 export function infrastructureTokens(config: PraxisConfig): TokenSource {
   const stack = serverStackOf(config);
@@ -384,6 +431,9 @@ export function infrastructureTokens(config: PraxisConfig): TokenSource {
     entrypoint: process.entrypoint ? `    entrypoint: ${list(process.entrypoint)}\n` : "",
     command: process.command ? `    command: ${list(process.command)}\n` : "",
   });
+  const healthcheck = (process: ProcessStart) => (process.healthcheck
+    ? `    healthcheck:\n      test: ${list(process.healthcheck)}\n      interval: 10s\n      timeout: 3s\n      retries: 5\n      start_period: 20s\n`
+    : "");
   const secrets = () => (stack === "express" ? expressSecrets(config) : row.kubernetes.databaseSecrets);
   const databaseReady = () => (row.migrations.kind === "api-command"
     ? "      postgres:\n        condition: service_healthy\n"
@@ -428,15 +478,18 @@ export function infrastructureTokens(config: PraxisConfig): TokenSource {
     // Compose: the worker, scheduler and seed services (background-jobs, scheduled-jobs, seed-data)
     composeJobEnvironment: () => (jobs().useDatabase ? lines(6, row.compose.databaseEnvironment) : ""),
     composeJobDatabaseReady: () => (jobs().useDatabase ? databaseReady() : ""),
+    composeJobEnvFile: () => (jobs().envFile ? `    env_file:\n      - path: ./${fullstack ? "backend/" : ""}.env\n        required: false\n` : ""),
     composeWorkerEntrypoint: () => start(job("worker")).entrypoint,
     composeWorkerCommand: () => start(job("worker")).command,
+    composeWorkerHealthcheck: () => healthcheck(job("worker")),
     composeSchedulerEntrypoint: () => start(job("scheduler")).entrypoint,
     composeSchedulerCommand: () => start(job("scheduler")).command,
+    composeSchedulerHealthcheck: () => healthcheck(job("scheduler")),
     composeSeedEntrypoint: () => start(job("seed")).entrypoint,
     composeSeedCommand: () => start(job("seed")).command,
     composeSeedEnvironment: () => lines(6, [
       ...row.compose.databaseEnvironment,
-      ...(job("seed") as { secrets: readonly string[] }).secrets.map((name) => `${name}: \${${name}:-}`),
+      ...seedSecrets(config, stack, (job("seed") as { secrets: readonly string[] }).secrets).map((name) => `${name}: \${${name}:-}`),
     ]),
 
     // Kubernetes: k8s/base and k8s/tools
@@ -480,7 +533,9 @@ export function infrastructureTokens(config: PraxisConfig): TokenSource {
       return `The ${stack === "express" ? "Express" : stack} API requires ${named}.`;
     },
     kubernetesJobEnvFrom: () => (jobs().appConfig ? "          envFrom: [{ configMapRef: { name: app-config } }]\n" : ""),
-    kubernetesJobSecrets: () => (jobs().useDatabase ? compactSecrets(row.kubernetes.databaseSecrets) : ""),
+    kubernetesJobSecrets: () => (jobs().apiSecrets
+      ? compactSecrets(secrets())
+      : jobs().useDatabase ? compactSecrets(row.kubernetes.databaseSecrets) : ""),
     kubernetesJobTmpVolume: () => (jobs().appConfig
       ? "\n          volumeMounts: [{ name: tmp, mountPath: /tmp }]\n      volumes: [{ name: tmp, emptyDir: {} }]"
       : ""),
@@ -493,7 +548,7 @@ export function infrastructureTokens(config: PraxisConfig): TokenSource {
     kubernetesSeedCommand: () => list(job("seed").entrypoint ?? job("seed").command ?? []),
     kubernetesSeedSecrets: () => compactSecrets([
       ...row.kubernetes.databaseSecrets,
-      ...(job("seed") as { secrets: readonly string[] }).secrets.map((name) => ({ name, key: secretKey(name) })),
+      ...seedSecrets(config, stack, (job("seed") as { secrets: readonly string[] }).secrets).map((name) => ({ name, key: secretKey(name) })),
     ]),
     kubernetesSeedRequests: () => job("seed").resources.requests,
     kubernetesSeedLimits: () => job("seed").resources.limits,
