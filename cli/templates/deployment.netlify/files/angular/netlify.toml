@@ -22,3 +22,15 @@
   from = "/*"
   to = "/index.html"
   status = 200
+
+# Security headers on every response, the same set the Docker image's nginx
+# and vercel.json send. Netlify adds Strict-Transport-Security on HTTPS.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "base-uri 'self'; frame-ancestors 'none'; object-src 'none'"
+    Cross-Origin-Opener-Policy = "same-origin-allow-popups"
+    Permissions-Policy = "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"

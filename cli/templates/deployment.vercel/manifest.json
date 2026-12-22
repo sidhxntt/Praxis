@@ -1,4 +1,10 @@
 {
   "id": "deployment.vercel",
-  "overlays": [{ "scope": "frontend", "source": "files/common" }]
+  "overlays": [
+    {"scope": "frontend", "source": "files/common", "framework": "next"},
+    {"scope": "frontend", "source": "files/spa", "framework": "vite"},
+    {"scope": "frontend", "source": "files/spa", "framework": "vue"},
+    {"scope": "frontend", "source": "files/spa", "framework": "angular"},
+    {"scope": "frontend", "source": "files/static", "framework": "astro"}
+  ]
 }
