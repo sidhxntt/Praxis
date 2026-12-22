@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 
-// Validates the Kubernetes manifests and Terraform that Praxis Pro generates.
+// Validates the Kubernetes manifests and Terraform that Praxis generates for the
+// server stacks (the language-neutral infra.kubernetes and infra.terraform.* templates).
 //
 //   node scripts/runtime/infra.mjs [--kubernetes] [--terraform] [--cloud aws,azure,gcp]
+//                                  [--stack express,gin,django]
 //                                  [--no-tflint] [--no-checkov] [--out DIR] [--keep]
 //
 // Kubernetes: `kubectl kustomize k8s/base` (or `kustomize build`) piped to
@@ -20,7 +22,8 @@
 // and that scan must have no failed check at all.
 //
 // Each check runs for the smallest profile that writes the files and for the
-// all-capability profile, which adds the optional manifests and .tf files.
+// all-capability profile, which adds the optional manifests and .tf files. On
+// Express, "all" is every capability Express composes today (EXPRESS_ALL).
 
 import { readFileSync } from "node:fs";
 import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -39,6 +42,17 @@ const CRD_CATALOG = "https://raw.githubusercontent.com/datreeio/CRDs-catalog/mai
 export const SKIPPED_KINDS = [];
 
 export const CLOUDS = ["aws", "azure", "gcp"];
+
+/** The server stacks, in the order the checks run. */
+export const STACKS = ["gin", "django", "express"];
+
+/**
+ * The capabilities Express composes in this build besides JWT, Kubernetes and Terraform:
+ * redis-cache and the capabilities realised in the infrastructure templates. Terraform
+ * implies autoscaling, high-availability, cloud-secrets, edge-protection and
+ * database-resilience.
+ */
+export const EXPRESS_ALL = ["redis-cache", "disaster-recovery"];
 
 /** The Checkov release CI installs (pip install checkov==CHECKOV_VERSION). */
 export const CHECKOV_VERSION = "3.4.15";
@@ -158,20 +172,47 @@ function loadCli() {
   }
 }
 
-async function generate(cli, root, name, stack, requested, cloud) {
-  return cli.generateProject({
+/**
+ * A backend-only project on `stack` with the profile's capabilities. Django and Gin
+ * are written as 1.x Pro records, as in 1.x; Express as a version 4 record with JWT
+ * auth, Kubernetes chosen, and Terraform on `cloud` when the profile has it.
+ */
+export function infraConfig(name, stack, profile, cloud, pro) {
+  const base = { name, installDependencies: false, initializeGit: false };
+  if (stack === "express") {
+    const all = profile === "all";
+    return {
+      ...base,
+      schemaVersion: 4,
+      shape: "backend",
+      packageManager: "npm",
+      backend: {
+        architecture: "server",
+        stack: "express",
+        auth: { provider: "jwt" },
+        capabilities: { requested: all ? [...EXPRESS_ALL] : [] },
+        infrastructure: { kubernetes: true, terraform: cloud ?? null },
+      },
+    };
+  }
+  const requested = profile === "all" ? [...pro.proCapabilities] : [profile];
+  return {
+    ...base,
     schemaVersion: 3,
-    name,
     projectType: "pro-backend",
     pro: {
-      stack,
+      stack: stack === "gin" ? "go-gin" : "python-django",
       requestedCapabilities: requested,
-      resolvedCapabilities: cli.pro.resolveProCapabilities(requested),
+      resolvedCapabilities: pro.resolveProCapabilities(requested),
       ...(cloud ? { cloud } : {}),
     },
-    installDependencies: false,
-    initializeGit: false,
-  }, { cwd: root, templatesRoot: path.join(cliRoot, "templates") });
+  };
+}
+
+async function generate(cli, root, name, stack, profile, cloud) {
+  return cli.generateProject(infraConfig(name, stack, profile, cloud, cli.pro), {
+    cwd: root, templatesRoot: path.join(cliRoot, "templates"),
+  });
 }
 
 async function render(directory) {
@@ -194,14 +235,14 @@ function kubeconformArgs(files) {
 }
 
 async function checkKubernetes(cli, root, options, results) {
-  for (const stack of ["go-gin", "python-django"]) {
+  for (const stack of options.stacks) {
     // The cloud changes the secret store and storage classes, so the full profile runs once per cloud.
-    const profiles = [["kubernetes", ["kubernetes"], undefined], ...CLOUDS.map((cloud) => [`all-${cloud}`, [...cli.pro.proCapabilities], cloud])];
-    for (const [profile, requested, cloud] of profiles) {
-      const label = `kubernetes ${stack} ${profile}`;
+    const profiles = [["kubernetes", "kubernetes", undefined], ...CLOUDS.map((cloud) => [`all-${cloud}`, "all", cloud])];
+    for (const [variant, profile, cloud] of profiles) {
+      const label = `kubernetes ${stack} ${variant}`;
       try {
-        const name = `k8s-${stack === "go-gin" ? "go" : "django"}-${profile}`;
-        const project = await generate(cli, root, name, stack, requested, cloud);
+        const name = `k8s-${stack}-${variant}`;
+        const project = await generate(cli, root, name, stack, profile, cloud);
         const rendered = path.join(root, `${name}.rendered.yaml`);
         await writeFile(rendered, await render(path.join(project, "k8s/base")));
         const files = [rendered];
@@ -237,11 +278,13 @@ async function checkTerraform(cli, root, clouds, options, results) {
   const pluginCache = path.join(os.tmpdir(), "praxis-terraform-plugin-cache");
   await mkdir(pluginCache, { recursive: true });
   const env = { TF_PLUGIN_CACHE_DIR: process.env.TF_PLUGIN_CACHE_DIR ?? pluginCache, TF_IN_AUTOMATION: "1", CHECKPOINT_DISABLE: "1" };
-  for (const cloud of clouds) {
-    for (const [profile, requested] of [["terraform", ["terraform"]], ["all", [...cli.pro.proCapabilities]]]) {
-      const label = `terraform ${cloud} ${profile}`;
+  // Terraform is the same for every stack; Gin covers it, and Express too when chosen.
+  const stacks = options.stacks.filter((stack) => stack !== "django");
+  for (const stack of stacks.length ? stacks : ["gin"]) for (const cloud of clouds) {
+    for (const profile of ["terraform", "all"]) {
+      const label = `terraform ${stack} ${cloud} ${profile}`;
       try {
-        const project = await generate(cli, root, `tf-${cloud}-${profile}`, "go-gin", requested, cloud);
+        const project = await generate(cli, root, `tf-${stack}-${cloud}-${profile}`, stack, profile, cloud);
         const directory = path.join(project, "infra/terraform");
         const step = (name, executable, args) => {
           log(`\n--- ${label}: ${name}`);
@@ -251,9 +294,9 @@ async function checkTerraform(cli, root, clouds, options, results) {
         if (options.checkov) {
           // Before init, so the downloaded providers and modules are not scanned.
           log(`\n--- ${label}: checkov`);
-          await checkov(directory, "terraform", path.join(root, `tf-${cloud}-${profile}.checkov-report`));
+          await checkov(directory, "terraform", path.join(root, `tf-${stack}-${cloud}-${profile}.checkov-report`));
           log(`\n--- ${label}: checkov over the project with its .checkov.yaml (as the generated CI runs it)`);
-          await checkovProject(project, path.join(root, `tf-${cloud}-${profile}.checkov-project-report`));
+          await checkovProject(project, path.join(root, `tf-${stack}-${cloud}-${profile}.checkov-project-report`));
         }
         await step("terraform init -backend=false", "terraform", ["init", "-backend=false", "-input=false", "-no-color"]);
         await step("terraform validate", "terraform", ["validate", "-no-color"]);
@@ -274,7 +317,7 @@ async function checkTerraform(cli, root, clouds, options, results) {
 }
 
 function parseArgs(args) {
-  const options = { kubernetes: false, terraform: false, tflint: true, checkov: true, clouds: CLOUDS, out: undefined, keep: false };
+  const options = { kubernetes: false, terraform: false, tflint: true, checkov: true, clouds: CLOUDS, stacks: STACKS, out: undefined, keep: false };
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
     if (argument === "--kubernetes" || argument === "--terraform" || argument === "--keep") options[argument.slice(2)] = true;
@@ -283,6 +326,9 @@ function parseArgs(args) {
     else if (argument === "--cloud") {
       options.clouds = (args[++index] ?? "").split(",").filter(Boolean);
       for (const cloud of options.clouds) if (!CLOUDS.includes(cloud)) usage(`unknown cloud "${cloud}"`);
+    } else if (argument === "--stack") {
+      options.stacks = (args[++index] ?? "").split(",").filter(Boolean);
+      for (const stack of options.stacks) if (!STACKS.includes(stack)) usage(`unknown stack "${stack}"`);
     } else if (argument === "--out") options.out = args[++index];
     else usage(`unknown argument "${argument}"`);
   }
@@ -294,7 +340,7 @@ function parseArgs(args) {
 }
 
 function usage(message) {
-  process.stderr.write(`${message}\nUsage: node scripts/runtime/infra.mjs [--kubernetes] [--terraform] [--cloud aws,azure,gcp] [--no-tflint] [--no-checkov] [--out DIR] [--keep]\n`);
+  process.stderr.write(`${message}\nUsage: node scripts/runtime/infra.mjs [--kubernetes] [--terraform] [--cloud aws,azure,gcp] [--stack express,gin,django] [--no-tflint] [--no-checkov] [--out DIR] [--keep]\n`);
   process.exit(2);
 }
 
