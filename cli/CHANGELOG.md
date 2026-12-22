@@ -50,6 +50,7 @@ Work in progress on the `feat/praxis-2` branch. Express generates with its 2.0 t
 - The generators read every path from the architecture record, never overwrite a file (a second run exits 4 and writes nothing), are deterministic (migration folders are numbered from the day, or after the newest migration), support `--dry-run` and `--json`, and run `prisma generate` after a resource so the type check passes right away. Exit codes: 2 usage, 3 Prisma not installed, 4 conflict or missing anchor, 5 written but `prisma generate` failed.
 - Added `praxiflow schema --output add-resource|add-endpoint|add-job|add-migration`: the JSON Schemas (format version 1) of each generator's `--json` output.
 - Added the MCP tools `add_resource`, `add_endpoint`, `add_job` and `add_migration`, with the CLI's inputs and its `--json` result; the plugin skill names them.
+- `praxiflow add <module>`, `doctor` and `diff` compose the foundation with the features the project's `praxis.architecture.json` lists, so after `add resource` the record and agent files still count as written by Praxis: a later `add` (for example `add cache.redis`) re-renders them with the new capability and keeps the features, and doctor and diff do not list them as edited.
 - Changed: the `server.express` and `cache.redis` template tests use test-only routes under `/api/v1/_test/` (was `/api/v1/orders`, `/missing` and others), so a generated resource such as `orders` cannot collide with them.
 
 ### Supabase template (staged)
