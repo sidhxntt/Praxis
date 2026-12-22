@@ -493,13 +493,13 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 │  – Feature flags ¹
 │  – Development seed data ¹
 │  Observability and operations
-│  – Sentry error monitoring ¹
-│  – Prometheus metrics ¹
-│  – OpenTelemetry tracing ¹
-│  – ELK log aggregation ¹
+│  ◼ Sentry error monitoring (recommended)
+│  ◼ Prometheus metrics (recommended)
+│  ◼ OpenTelemetry tracing (recommended)
+│  ◻ ELK log aggregation
 │  – Synthetic uptime checks ¹
 │  – Load testing ¹
-│  – Compliance audit controls ¹
+│  ◻ Compliance audit controls
 │  Deployment and reliability
 │  – Nginx reverse proxy ¹
 │  ◻ Autoscaling
@@ -516,7 +516,7 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 [capabilities: answered]
 │
 ◇  Capabilities
-│  Redis caching
+│  Redis caching, Sentry error monitoring, Prometheus metrics, OpenTelemetry tracing
 
 [infrastructure: as drawn]
 │
@@ -582,7 +582,7 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 │  ○ Change: Language and framework  TypeScript + Express
 │  ○ Change: Authentication  JWT (built-in)
 │  ○ Change: Authentication options  none
-│  ○ Change: Capabilities  Redis caching
+│  ○ Change: Capabilities  Redis caching, Sentry error monitoring, Prometheus metrics, OpenTelemetry tracing
 │  ○ Change: Infrastructure  Docker Compose
 │  ○ Change: Backend deploy targets  Docker
 │  ○ Change: Package manager  npm
@@ -648,7 +648,7 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 │  ○ Change: Language and framework  Go + Gin
 │  ○ Change: Authentication  JWT (built-in)
 │  ○ Change: Authentication options  none
-│  ○ Change: Capabilities  Redis caching
+│  ○ Change: Capabilities  Redis caching, Sentry error monitoring, Prometheus metrics, OpenTelemetry tracing
 │  ○ Change: Infrastructure  Docker Compose
 │  ○ Change: Backend deploy targets  none
 │  ○ No, stop here  nothing is written
@@ -769,13 +769,13 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 │  – Feature flags ¹
 │  – Development seed data ¹
 │  Observability and operations
-│  – Sentry error monitoring ¹
-│  – Prometheus metrics ¹
-│  – OpenTelemetry tracing ¹
-│  – ELK log aggregation ¹
+│  ◼ Sentry error monitoring (recommended)
+│  ◼ Prometheus metrics (recommended)
+│  ◼ OpenTelemetry tracing (recommended)
+│  ◻ ELK log aggregation
 │  – Synthetic uptime checks ¹
 │  – Load testing ¹
-│  – Compliance audit controls ¹
+│  ◻ Compliance audit controls
 │  Deployment and reliability
 │  – Nginx reverse proxy ¹
 │  ◻ Autoscaling
@@ -792,7 +792,7 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 [capabilities: answered]
 │
 ◇  Capabilities
-│  Redis caching
+│  Redis caching, Sentry error monitoring, Prometheus metrics, OpenTelemetry tracing
 
 [infrastructure: as drawn]
 │
@@ -924,7 +924,7 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 │  ○ Change: Language and framework  TypeScript + Express
 │  ○ Change: Authentication  JWT (built-in)
 │  ○ Change: Authentication options  none
-│  ○ Change: Capabilities  Redis caching
+│  ○ Change: Capabilities  Redis caching, Sentry error monitoring, Prometheus metrics, OpenTelemetry tracing
 │  ○ Change: Infrastructure  Docker Compose
 │  ○ Change: Backend deploy targets  Railway
 │  ○ Change: Frontend framework  Next.js
@@ -1061,13 +1061,13 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 │  – Feature flags ¹
 │  – Development seed data ¹
 │  Observability and operations
-│  – Sentry error monitoring ¹
-│  – Prometheus metrics ¹
-│  – OpenTelemetry tracing ¹
-│  – ELK log aggregation ¹
+│  ◼ Sentry error monitoring (recommended)
+│  ◼ Prometheus metrics (recommended)
+│  ◼ OpenTelemetry tracing (recommended)
+│  ◻ ELK log aggregation
 │  – Synthetic uptime checks ¹
 │  – Load testing ¹
-│  – Compliance audit controls ¹
+│  ◻ Compliance audit controls
 │  Deployment and reliability
 │  – Nginx reverse proxy ¹
 │  ◻ Autoscaling
@@ -1084,7 +1084,7 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 [capabilities: answered]
 │
 ◇  Capabilities
-│  Redis caching
+│  Redis caching, Sentry error monitoring, Prometheus metrics, OpenTelemetry tracing
 
 [infrastructure: as drawn]
 │
@@ -1237,7 +1237,7 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 │  ○ Change: Language and framework  TypeScript + Express
 │  ○ Change: Authentication  JWT (built-in)
 │  ○ Change: Authentication options  none
-│  ○ Change: Capabilities  Redis caching
+│  ○ Change: Capabilities  Redis caching, Sentry error monitoring, Prometheus metrics, OpenTelemetry tracing
 │  ○ Change: Infrastructure  Docker Compose
 │  ○ Change: Backend deploy targets  Docker
 │  ○ Change: Frontend framework  Next.js

@@ -8,6 +8,7 @@ import { runCli } from "../../src/cli/run";
 import { UsageError } from "../../src/cli/terminal";
 import { resolveModules } from "../../src/config/resolver";
 import { quickConfig, validateConfig } from "../../src/config/schema";
+import { PENDING } from "../../src/config/transition";
 
 describe("answer flags", () => {
   it("has one flag for every builder question, all listed in --help", () => {
@@ -272,8 +273,11 @@ describe("applyAnswers", () => {
       .toThrow("edge-protection needs Terraform, which needs a cloud: set backend.infrastructure.terraform. Valid values: aws, azure, gcp");
     expect(() => validateConfig(applyAnswers({ architecture: "serverless", capabilities: ["kafka"] }, { name: "x" })))
       .toThrow("kafka is platform-managed on a serverless backend");
-    expect(() => validateConfig(applyAnswers({ stack: "express", capabilities: ["sentry"] }, { name: "x" })))
-      .toThrow("capability.sentry (on express) is not available yet in this build");
+    const pending = PENDING.find((entry) => entry.module.startsWith("capability.") && entry.on?.includes("express"))!.module;
+    expect(() => validateConfig(applyAnswers({ stack: "express", capabilities: [pending.slice("capability.".length)] }, { name: "x" })))
+      .toThrow(`${pending} (on express) is not available yet in this build`);
+    expect(() => validateConfig(applyAnswers({ stack: "express", capabilities: ["sentry", "prometheus", "opentelemetry", "elk", "compliance-audit"] }, { name: "x" })))
+      .not.toThrow();
   });
 });
 

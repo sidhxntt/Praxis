@@ -82,9 +82,12 @@ export const TRANSITION: Readonly<Record<string, Row>> = {
         !["jwt-auth", "social-auth", "fine-grained-auth", "redis-cache", "kubernetes", "terraform"].includes(capability),
     ).map((capability) => [
       `capability.${capability}`,
+      // An Express overlay lives in the capability's own folder, beside Django's
+      // and Gin's, so the folder serves all three; PENDING still decides which
+      // capabilities Express may compose yet (an entry naming the module wins).
       INFRASTRUCTURE_ONLY.includes(capability)
         ? { express: [], ...PRO_STACKS([`pro.capability.${capability}`]) }
-        : PRO_STACKS([`pro.capability.${capability}`]),
+        : { express: [`pro.capability.${capability}`], ...PRO_STACKS([`pro.capability.${capability}`]) },
     ]),
   ),
   // infra.compose, infra.kubernetes and infra.terraform.* have their own,
@@ -167,13 +170,8 @@ export const PENDING: readonly PendingEntry[] = [
   { module: "capability.kafka", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
   { module: "capability.feature-flags", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
   { module: "capability.seed-data", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
-  { module: "capability.sentry", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
-  { module: "capability.prometheus", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
-  { module: "capability.opentelemetry", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
-  { module: "capability.elk", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
   { module: "capability.synthetic-monitoring", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
   { module: "capability.load-testing", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
-  { module: "capability.compliance-audit", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
   { module: "capability.nginx", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
   {
     module: "auth.clerk",

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { quickConfig } from "../../src/config/schema";
 import { resolveModuleIds, resolveModules } from "../../src/config/resolver";
-import { NotAvailableYetError } from "../../src/config/transition";
+import { NotAvailableYetError, PENDING } from "../../src/config/transition";
 import { parseConfigV4 } from "../../src/config/v4";
 
 function server(stack: "express" | "django" | "gin", backend: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) {
@@ -172,9 +172,15 @@ describe("resolveModules (the template folders composed today)", () => {
   });
 
   it("refuses what this build cannot compose, naming the module and the reason", () => {
-    const express = server("express", { capabilities: { requested: ["sentry"] } });
+    const pending = PENDING.find((entry) => entry.module.startsWith("capability.") && entry.on?.includes("express"))!.module;
+    const express = server("express", { capabilities: { requested: [pending.slice("capability.".length)] } });
     expect(() => resolveModules(express)).toThrow(NotAvailableYetError);
-    expect(() => resolveModules(express)).toThrow("capability.sentry (on express) is not available yet in this build");
+    expect(() => resolveModules(express)).toThrow(`${pending} (on express) is not available yet in this build`);
+    // The observability capabilities compose on Express from their own folders.
+    const observed = server("express", { capabilities: { requested: ["sentry", "prometheus", "opentelemetry", "elk", "compliance-audit"] } });
+    expect(resolveModules(observed)).toEqual(expect.arrayContaining([
+      "pro.capability.sentry", "pro.capability.prometheus", "pro.capability.opentelemetry", "pro.capability.elk", "pro.capability.compliance-audit",
+    ]));
     const supabase = parseConfigV4({
       schemaVersion: 4,
       name: "notes",
