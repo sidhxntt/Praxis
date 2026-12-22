@@ -154,7 +154,8 @@
                 "stack": {
                   "enum": [
                     "express",
-                    "gin"
+                    "gin",
+                    "django"
                   ]
                 },
                 "message": {

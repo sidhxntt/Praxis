@@ -383,7 +383,7 @@ function buildUpgradeSchema(): Schema {
             additionalProperties: false,
             required: ["stack", "message", "out", "command", "moves"],
             properties: {
-              stack: { enum: ["express", "gin"] },
+              stack: { enum: ["express", "gin", "django"] },
               message: { type: "string" },
               out: { type: ["string", "null"] },
               command: { type: "string" },

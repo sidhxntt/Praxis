@@ -8,7 +8,7 @@ import { readTree } from "../../src/lifecycle/tree";
 import { runUpgrade, UpgradeReport, upgradeDecisionFile } from "../../src/lifecycle/upgrade";
 import { runLifecycleCommand } from "../../src/lifecycle/cli";
 import { runDoctor } from "../../src/lifecycle/doctor";
-import { cleanupScratch, flowConfig, generate, legacyRecordProject, scratch, VERSION, withoutFingerprints } from "./helpers";
+import { cleanupScratch, flowConfig, generate, legacyRecordProject, proConfig, scratch, VERSION, withoutFingerprints } from "./helpers";
 
 afterAll(cleanupScratch);
 
@@ -189,6 +189,25 @@ describe("praxiflow upgrade on a Praxis 1.x layout", () => {
     expect(moves["src/lib/env.ts"]).toBe("src/config/index.ts");
     expect(moves["src/routes/orders.ts"]).toBe("src/modules/orders/routes.ts");
     expect(await snapshot(project)).toEqual(before);
+  });
+
+  it("recognises a 1.x Django layout and changes nothing in place", async () => {
+    const project = await generate(proConfig("python-django", []));
+    await rm(path.join(project, "core/platform"), { recursive: true });
+    await writeFile(path.join(project, "core/middleware.py"), "class RequestIdMiddleware:\n    pass\n");
+    await mkdir(path.join(project, "orders"), { recursive: true });
+    await writeFile(path.join(project, "orders/views.py"), "def list_orders(request):\n    return None\n");
+    await withoutFingerprints(project, { praxisVersion: "1.4.6" });
+    const before = await snapshot(project);
+    const report = await runUpgrade({ cwd: project, praxisVersion: VERSION, base: path.dirname(project) });
+    expect(report).toMatchObject({ status: "layout-changed", layout: "1.x", applied: [] });
+    expect(report.layoutChange?.stack).toBe("django");
+    const moves = Object.fromEntries(report.layoutChange!.moves.map((move) => [move.path, move.to]));
+    expect(moves["core/middleware.py"]).toBe("core/http/middleware.py");
+    expect(moves["orders/views.py"]).toBe("modules/orders/views.py");
+    expect(await snapshot(project)).toEqual(before);
+    // A fresh 2.0 Django project upgrades in place.
+    expect((await runUpgrade({ cwd: await generate(proConfig("python-django", [])), praxisVersion: VERSION })).layout).toBe("current");
   });
 
   it("with --out, generates a 2.0 project from the same configuration into a new folder", async () => {

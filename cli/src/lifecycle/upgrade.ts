@@ -82,7 +82,7 @@ export interface LayoutMove {
 }
 
 export interface LayoutChange {
-  stack: "express" | "gin";
+  stack: "express" | "gin" | "django";
   message: string;
   /** The folder the 2.0 project was (or would be) written to; null without --out. */
   out: string | null;
@@ -404,16 +404,18 @@ function renderUpgradeDecision(options: {
   ].join("\n");
 }
 
-const LAYOUT_MESSAGES: Readonly<Record<"express" | "gin", string>> = {
+const LAYOUT_MESSAGES: Readonly<Record<"express" | "gin" | "django", string>> = {
   express:
     "Praxis 2.0 changed the Express layout: the helpers in src/lib/ became src/config (the only code that reads the environment), src/platform (logger, database, lifecycle, idempotency, locks) and src/http (router, middleware, errors, health), and features live in src/modules/<feature>/ with a public index.ts. 1.x projects are not restructured in place.",
   gin:
     "Praxis 2.0 changed the Gin layout: internal/httpserver became internal/http, the adapters (database, idempotency, locks, logger, lifecycle) moved under internal/platform, and features live in internal/modules/<feature>/. 1.x projects are not restructured in place.",
+  django:
+    "Praxis 2.0 changed the Django layout: the helpers in core/ moved into core/platform (logging, database, idempotency, locks, lifecycle) and core/http (middleware, errors, health, urls), settings are read only in core/config.py, and features live in modules/<feature>/. 1.x projects are not restructured in place.",
 };
 
 async function legacyLayoutUpgrade(
   project: LoadedProject,
-  stack: "express" | "gin",
+  stack: "express" | "gin" | "django",
   base: Omit<UpgradeReport, "status" | "applied" | "manual" | "decisionRecord" | "layoutChange" | "notes" | "next">,
   recorded: Record<string, string | null> | undefined,
   options: UpgradeOptions,
@@ -497,7 +499,7 @@ async function legacyLayoutUpgrade(
 }
 
 /** Where a 1.x file goes in the 2.0 layout. */
-function destinationFor(stack: "express" | "gin", prefix: string, file: string, inFoundation: boolean): { to: string | null; note: string } {
+function destinationFor(stack: "express" | "gin" | "django", prefix: string, file: string, inFoundation: boolean): { to: string | null; note: string } {
   const keep = inFoundation
     ? { to: null, note: "The 2.0 project writes its own version of this file: carry your changes into it." }
     : { to: null, note: "Keeps its path if it still fits a layer; praxiflow explain <path> in the new project says where it belongs." };
@@ -525,6 +527,23 @@ function destinationFor(stack: "express" | "gin", prefix: string, file: string, 
     }
     return keep;
   }
+  if (stack === "django") {
+    const moved: Readonly<Record<string, [string, string]>> = {
+      "core/logging.py": ["core/platform/logging.py", "Logging is a platform adapter."],
+      "core/idempotency.py": ["core/platform/idempotency.py", "Idempotency is a platform adapter (finished in 2.0, on PostgreSQL)."],
+      "core/locks.py": ["core/platform/locks.py", "Locks are a platform adapter."],
+      "core/errors.py": ["core/http/errors.py", "The error envelope belongs to the HTTP layer."],
+      "core/middleware.py": ["core/http/middleware.py", "Middleware belongs to the HTTP layer."],
+      "core/views.py": ["core/http/health.py", "The health views are core/http/health.py."],
+      "core/urls.py": ["core/http/urls.py", "Core routes belong to the HTTP layer."],
+    };
+    if (moved[relative]) return at(moved[relative][0], moved[relative][1]);
+    const app = /^([a-z][a-z0-9_]*)\/(.+\.py)$/.exec(relative);
+    if (app && !["config", "core", "modules", "tests", "docs", "openapi", "scripts"].includes(app[1])) {
+      return at(`modules/${app[1]}/${app[2]}`, "A Django app: 2.0 keeps features in modules/<feature>/.");
+    }
+    return keep;
+  }
   let match = /^internal\/httpserver\/(.+)$/.exec(relative);
   if (match) return at(`internal/http/${match[1]}`, "The HTTP layer (router, middleware, errors, health) is internal/http.");
   match = /^internal\/(database|idempotency|locks|logger|lifecycle)\/(.+)$/.exec(relative);
@@ -546,7 +565,7 @@ export function formatUpgradeReport(report: UpgradeReport, options: { base?: str
     upgraded: `praxiflow upgrade: ${shown} from ${from} to Praxis ${report.to}.`,
     "dry-run": `praxiflow upgrade --dry-run: ${shown} from ${from} to Praxis ${report.to}. Nothing was written.`,
     "needs-fingerprints": `praxiflow upgrade: ${shown} cannot be upgraded safely yet.`,
-    "layout-changed": `praxiflow upgrade: ${shown} has the Praxis 1.x ${report.layoutChange?.stack === "gin" ? "Gin" : "Express"} layout.`,
+    "layout-changed": `praxiflow upgrade: ${shown} has the Praxis 1.x ${{ express: "Express", gin: "Gin", django: "Django" }[report.layoutChange?.stack ?? "express"]} layout.`,
     generated: `praxiflow upgrade: a Praxis ${report.to} project for ${shown}${report.dryRun ? " (dry run)" : ""}.`,
   };
   lines.push(heading[report.status]);

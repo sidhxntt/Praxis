@@ -438,12 +438,17 @@ async function diagnose(options: DoctorOptions): Promise<Diagnosis> {
  * The Praxis 1.x server layout a project still has, which 2.0 never
  * restructures in place (spec 14): "express" for src/lib/ (or the JavaScript
  * src/server.js) without src/platform, "gin" for internal/httpserver without
- * internal/platform. undefined for every other project. doctor and upgrade
+ * internal/platform, "django" for core/middleware.py (or core/idempotency.py) without core/platform. undefined for every other project. doctor and upgrade
  * share it.
  */
-export async function legacyServerLayout(project: Pick<LoadedProject, "root" | "config">): Promise<"express" | "gin" | undefined> {
+export async function legacyServerLayout(project: Pick<LoadedProject, "root" | "config">): Promise<"express" | "gin" | "django" | undefined> {
   const config = project.config;
   if (config.projectType === "pro-backend") {
+    if (config.pro.stack === "python-django") {
+      // 1.x Django kept core/{middleware,idempotency,locks,...}.py; 2.0 has core/platform and core/http.
+      if (await exists(project.root, "core/platform/lifecycle.py")) return undefined;
+      return await exists(project.root, "core/middleware.py") || await exists(project.root, "core/idempotency.py") ? "django" : undefined;
+    }
     if (config.pro.stack !== "go-gin") return undefined;
     if (await exists(project.root, "internal/platform/lifecycle/lifecycle.go")) return undefined;
     return await exists(project.root, "internal/httpserver/router.go") ? "gin" : undefined;
