@@ -222,8 +222,8 @@
     {
       "scope": "backend",
       "file": "package.json",
-      "find": "\"dev\": \"tsx watch src/server.ts\",",
-      "replace": "\"dev\": \"tsx watch --import ./src/instrumentation.ts src/server.ts\",",
+      "find": " src/server.ts\",",
+      "replace": " --import ./src/instrumentation.ts src/server.ts\",",
       "stack": "express",
       "capability": "opentelemetry"
     },
@@ -238,8 +238,8 @@
     {
       "scope": "backend",
       "file": "eslint.config.js",
-      "find": "    ignores: [\"src/server.ts\"],",
-      "replace": "    ignores: [\"src/server.ts\", \"src/instrumentation.ts\"],",
+      "find": "    ignores: [\"src/server.ts\"",
+      "replace": "    ignores: [\"src/server.ts\", \"src/instrumentation.ts\"",
       "stack": "express",
       "capability": "opentelemetry"
     },
