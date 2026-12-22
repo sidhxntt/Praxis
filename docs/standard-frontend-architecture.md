@@ -41,7 +41,7 @@ Every frontend ships the same safety net as the backend and full-stack outputs:
 | Piece | Next.js | Vite/React | Vue | Astro | Angular |
 | --- | --- | --- | --- | --- | --- |
 | Smoke test (`npm test`) | Vitest renders `app/page` to HTML | Vitest renders `src/App` to HTML | Vitest server-renders `App.vue` | Vitest with the Astro container renders `src/pages/index.astro` | `ng test` (Vitest + jsdom) renders `App` |
-| Lint (`npm run lint`) | `eslint-config-next` | `typescript-eslint`, React Hooks, React Refresh | `eslint-plugin-vue` | `eslint-plugin-astro` | `angular-eslint` |
+| Lint (`npm run lint`) | `@next/eslint-plugin-next` (Core Web Vitals), `typescript-eslint`, React Hooks, on ESLint 10 (not `eslint-config-next`: its React, import and jsx-a11y plugins stop at ESLint 9) | `typescript-eslint`, React Hooks, React Refresh | `eslint-plugin-vue` | `eslint-plugin-astro` | `angular-eslint` |
 
 React Compiler readiness rules from `eslint-plugin-react-hooks` report as warnings because the compiler is not enabled; `rules-of-hooks` and the render-loop checks stay errors. The Vite smoke test gives every key in `.env.example` a placeholder value, so it never needs real secrets.
 
