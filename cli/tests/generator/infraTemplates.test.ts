@@ -253,11 +253,13 @@ describe("infra.kubernetes on Express", () => {
     expect(await read(project, "k8s/base/deployment.yaml")).toContain("  replicas: 3\n");
   });
 
-  it("puts a full-stack workspace's manifests and Terraform in backend/, beside the code its CI scans", async () => {
+  it("puts a full-stack workspace's manifests, Terraform and .checkov.yaml in backend/, beside the code its CI scans", async () => {
     const project = await generate("express", { shape: "fullstack", terraform: "aws" });
     expect(existsSync(path.join(project, "backend/k8s/base/deployment.yaml"))).toBe(true);
     expect(existsSync(path.join(project, "backend/infra/terraform/main.tf"))).toBe(true);
     expect(existsSync(path.join(project, "k8s"))).toBe(false);
+    expect(await read(project, "backend/.checkov.yaml")).toContain("CKV_K8S_21");
+    expect(await read(project, "backend/.checkov.yaml")).toContain("CKV2_AWS_11");
     // Compose stays at the root: it runs the frontend too.
     expect(existsSync(path.join(project, "docker-compose.yml"))).toBe(true);
     expect(await read(project, ".github/workflows/backend.yml")).toContain("config_file: backend/.checkov.yaml");

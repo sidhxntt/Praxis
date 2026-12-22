@@ -124,7 +124,7 @@ describe("server.express layout (spec 5.2)", () => {
       "src/http/middleware/cors.ts", "src/http/middleware/body-limit.ts", "src/http/middleware/rate-limit.ts",
       "src/http/middleware/idempotency.ts", "src/http/middleware/error-handler.ts",
       "src/jobs/README.md",
-      "prisma/schema.prisma", "openapi/openapi.yaml", ".checkov.yaml",
+      "prisma/schema.prisma", "openapi/openapi.yaml",
       "test/contract/openapi.test.ts", "test/health/health.test.ts", "test/support/env.ts",
     ];
     for (const file of expected) expect(() => backendFiles(file), file).not.toThrow();
@@ -132,8 +132,9 @@ describe("server.express layout (spec 5.2)", () => {
     for (const file of [".dependency-cruiser.cjs", "src/modules/README.md", "src/platform/README.md", "src/http/README.md"]) {
       expect(() => backendFiles(file), file).toThrow();
     }
-    // infra.compose writes the Compose file (tests/generator/infraTemplates.test.ts).
-    expect(() => backendFiles("docker-compose.yml")).toThrow();
+    // infra.compose writes the Compose file (tests/generator/infraTemplates.test.ts) and the
+    // generator writes .checkov.yaml from src/generator/checkov-accepted.json.
+    for (const file of ["docker-compose.yml", ".checkov.yaml"]) expect(() => backendFiles(file), file).toThrow();
     const migrations = filesUnder(path.join(moduleRoot, "files/common/prisma/migrations"));
     expect(migrations.some((file) => file.endsWith("_idempotency_keys/migration.sql"))).toBe(true);
     expect(filesUnder(path.join(moduleRoot, "files/typescript/test/integration")).length).toBeGreaterThan(1);
@@ -247,7 +248,7 @@ describe("server.express composed by the composer", () => {
 
   it("composes a backend-only project with every placeholder filled", async () => {
     const project = await compose("backend", { packageManager: "pnpm" });
-    for (const file of ["src/server.ts", "Dockerfile", ".github/workflows/ci.yml", ".github/dependabot.yml", ".gitleaks.toml", ".checkov.yaml", ".gitignore", ".env.example"]) {
+    for (const file of ["src/server.ts", "Dockerfile", ".github/workflows/ci.yml", ".github/dependabot.yml", ".gitleaks.toml", ".gitignore", ".env.example"]) {
       expect(existsSync(path.join(project, file)), file).toBe(true);
     }
     for (const file of filesUnder(project)) {
