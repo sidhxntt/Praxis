@@ -88,7 +88,8 @@ function probed(stack, tier) {
   };
 }
 
-const none = { database: "none", auth: "none", cache: "none" };
+// Every Express backend has PostgreSQL in 2.0 (F2).
+const plain = { database: "postgres", auth: "none", cache: "none" };
 
 export const RUNTIME_TARGETS = [
   // Every Flow frontend starter, in both languages where offered.
@@ -102,28 +103,25 @@ export const RUNTIME_TARGETS = [
   frontend("astro", "javascript"),
   frontend("angular", "typescript"),
 
-  // Express in both languages, with every database, auth provider and cache.
-  backend("flow-express-ts", "flow-express", "typescript", none, { deployment: ["railway"] }),
-  backend("flow-express-js", "flow-express", "javascript", none, { deployment: ["render"] }),
-  backend("flow-express-js-supabase", "flow-express", "javascript",
+  // Express (server.express: TypeScript and PostgreSQL always, F1 and F2) with every
+  // auth provider, with and without the redis-cache capability, and every backend deploy target.
+  backend("flow-express-ts", "flow-express", "typescript", plain, { deployment: ["railway"] }),
+  backend("flow-express-render", "flow-express", "typescript", plain, { deployment: ["render"] }),
+  backend("flow-express-supabase", "flow-express", "typescript",
     { database: "postgres", auth: "supabase", cache: "none" }),
   backend("flow-express-ts-postgres", "flow-express-postgres", "typescript",
     { database: "postgres", auth: "self-hosted", cache: "redis" }),
-  backend("flow-express-js-postgres", "flow-express-postgres", "javascript",
-    { database: "postgres", auth: "self-hosted", cache: "memcached" }),
-  backend("flow-express-ts-mongo", "flow-express-mongo", "typescript",
-    { database: "mongo", auth: "clerk", cache: "memcached" }),
-  backend("flow-express-js-mongo", "flow-express-mongo", "javascript",
-    { database: "mongo", auth: "self-hosted", cache: "redis" }),
+  backend("flow-express-clerk-redis", "flow-express-postgres", "typescript",
+    { database: "postgres", auth: "clerk", cache: "redis" }),
 
   // Full-stack workspaces: the frontend and the API started side by side.
   fullstack("next", "typescript", { database: "postgres", auth: "self-hosted", cache: "redis" },
     { deployment: ["vercel", "render"] }),
-  fullstack("vite", "javascript", { database: "mongo", auth: "self-hosted", cache: "none" },
+  fullstack("vite", "javascript", { database: "postgres", auth: "self-hosted", cache: "none" },
     { tier: "extended", group: "flow-fullstack-more", deployment: ["netlify"] }),
-  fullstack("vue", "typescript", { database: "postgres", auth: "none", cache: "memcached" },
+  fullstack("vue", "typescript", { database: "postgres", auth: "none", cache: "redis" },
     { tier: "extended", group: "flow-fullstack-more" }),
-  fullstack("astro", "typescript", none, { tier: "extended", group: "flow-fullstack-more" }),
+  fullstack("astro", "typescript", plain, { tier: "extended", group: "flow-fullstack-more" }),
   fullstack("angular", "typescript", { database: "postgres", auth: "self-hosted", cache: "none" },
     { tier: "extended", group: "flow-fullstack-more", deployment: ["railway"] }),
 
@@ -142,7 +140,9 @@ export const RUNTIME_TARGETS = [
 
 /**
  * The Compose path: `docker compose up --build --wait`, then the same HTTP
- * checks. At least one Flow project per database and one Pro project per stack.
+ * checks. Express (backend-only and full-stack) and one Pro project per stack.
+ * Every Express project has its Compose file (server.express); docker adds the
+ * frontend image.
  */
 export const COMPOSE_TARGETS = [
   {
@@ -168,8 +168,8 @@ export const COMPOSE_TARGETS = [
     },
   },
   {
-    ...backend("compose-flow-express-mongo", "compose-flow-mongo", "typescript",
-      { database: "mongo", auth: "self-hosted", cache: "memcached" }, { deployment: ["docker"] }),
+    ...backend("compose-flow-express", "compose-flow-express", "typescript",
+      { database: "postgres", auth: "self-hosted", cache: "redis" }, { deployment: ["docker"] }),
     mode: "compose",
   },
   {
@@ -208,15 +208,19 @@ export function plan(tier, mode) {
   return [...groups.values()].map(({ group, targets }) => ({ group, targets: targets.join(",") }));
 }
 
-/** Flow template modules a configuration selects, for the coverage check. */
+/**
+ * Template folders a Flow configuration composes today, for the coverage check.
+ * Express is server.express plus foundation.core; PostgreSQL is part of it, a
+ * 1.x MongoDB or no database reads as PostgreSQL and Memcached as Redis.
+ */
 export function flowModules(config) {
-  const modules = ["base.workspace"];
+  const modules = [];
+  if (config.projectType === "fullstack") modules.push("base.workspace");
   if (config.frontend) modules.push(`frontend.${config.frontend.framework}`, `styling.${config.frontend.styling}`);
   if (config.backend) {
-    modules.push(`backend.${config.backend.framework}`);
-    for (const [kind, value] of [["database", config.backend.database], ["auth", config.backend.auth], ["cache", config.backend.cache]]) {
-      if (value && value !== "none") modules.push(`${kind}.${value}`);
-    }
+    modules.push("server.express", "foundation.core");
+    if (config.backend.auth && config.backend.auth !== "none") modules.push(`auth.${config.backend.auth}`);
+    if (config.backend.cache && config.backend.cache !== "none") modules.push("cache.redis");
   }
   for (const target of config.deployment ?? []) modules.push(`deployment.${target}`);
   return modules;

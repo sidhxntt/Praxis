@@ -94,12 +94,11 @@ export function servicesFor(config) {
     if (capabilities.has("object-storage")) services.push("s3");
     return services;
   }
-  const services = [];
-  const { database, cache } = config.backend ?? {};
-  if (database === "postgres") services.push("postgres");
-  if (database === "mongo") services.push("mongo");
-  if (cache === "redis") services.push("redis");
-  if (cache === "memcached") services.push("memcached");
+  // Express (server.express) always has PostgreSQL (F2); a 1.x Memcached cache reads as the
+  // redis-cache capability (F3).
+  if (!config.backend) return [];
+  const services = ["postgres"];
+  if (config.backend.cache && config.backend.cache !== "none") services.push("redis");
   return services;
 }
 
@@ -231,11 +230,9 @@ async function verifyFlowHost(target, project, checks, context) {
 
   if (backendConfig) {
     const values = { PORT: String(backendPort) };
-    if (addresses.postgres) values.DATABASE_URL = `postgresql://app:app@${addresses.postgres.host}:${addresses.postgres.port}/app?schema=public`;
-    if (addresses.mongo) values.DATABASE_URL = `mongodb://${addresses.mongo.host}:${addresses.mongo.port}/app?directConnection=true`;
-    if (addresses.redis) values.CACHE_URL = `redis://${addresses.redis.host}:${addresses.redis.port}`;
-    if (addresses.memcached) values.CACHE_URL = `${addresses.memcached.host}:${addresses.memcached.port}`;
-    if (backendConfig.auth === "self-hosted") values.JWT_SECRET = "runtime-verification-only-jwt-secret-0123456789";
+    if (addresses.postgres) values.DATABASE_URL = `postgresql://app:app@${addresses.postgres.host}:${addresses.postgres.port}/app`;
+    if (addresses.redis) values.REDIS_URL = `redis://${addresses.redis.host}:${addresses.redis.port}/0`;
+    if (backendConfig.auth === "self-hosted") values.JWT_SIGNING_KEY = RUNTIME_JWT_SIGNING_KEY;
     if (backendConfig.auth === "clerk") {
       // Not a real Clerk instance: the API must still start and refuse unauthenticated requests.
       // Built at run time from plain words so no key-shaped literal sits in the repo.
@@ -255,13 +252,22 @@ async function verifyFlowHost(target, project, checks, context) {
   }
 
   await checks.step("npm install", () => retry(() => run("npm", ["install", "--no-audit", "--no-fund"], { cwd: project })));
-  if (backendConfig?.database === "postgres") {
-    await checks.step("prisma migrate deploy (npm run db:deploy)", () => run("npm", ["run", "db:deploy"], { cwd: backendDir }));
-  } else if (backendConfig?.database === "mongo") {
-    await checks.step("prisma db push (npm run db:push)", () => run("npm", ["run", "db:push"], { cwd: backendDir }));
+  if (backendConfig) {
+    // Migrations are their own step, never part of API start (spec 5.4).
+    await checks.step("apply migrations (npm run migrate)", () => run("npm", ["run", "migrate"], { cwd: backendDir }));
+    await checks.step("npm run lint", () => run("npm", ["run", "lint"], { cwd: project }));
+    await checks.step("npm run typecheck", () => run("npm", ["run", "typecheck"], { cwd: backendDir }));
+    await checks.step("architecture check (npm run lint:architecture)", () => run("npm", ["run", "lint:architecture"], { cwd: backendDir }));
   }
   await checks.step("npm run build", () => run("npm", ["run", "build"], { cwd: project }));
   await checks.step("npm test", () => run("npm", ["test"], { cwd: project }));
+  if (backendConfig) {
+    // The integration tests read the real services from the environment, as the generated CI sets them.
+    const integration = { DATABASE_URL: addresses.postgres && `postgresql://app:app@${addresses.postgres.host}:${addresses.postgres.port}/app` };
+    if (addresses.redis) integration.REDIS_URL = `redis://${addresses.redis.host}:${addresses.redis.port}/0`;
+    await checks.step("integration tests against PostgreSQL (npm run test:integration)", () =>
+      run("npm", ["run", "test:integration"], { cwd: backendDir, env: { ...process.env, ...integration } }));
+  }
   for (const file of ["vercel.json", "railway.json"]) {
     for (const directory of new Set([project, backendDir, frontendDir])) {
       const candidate = path.join(directory, file);
@@ -285,32 +291,12 @@ async function verifyFlowHost(target, project, checks, context) {
     const server = startProcess("backend", "npm", ["start"], { cwd: backendDir, logFile });
     const stop = track(() => server.stop());
     try {
-      await checks.step("backend answers /health", () => waitForHttp(`${backendUrl}/health`, { server, timeout: 90_000 }));
-      await checks.expect("/health", `${backendUrl}/health`, { json: (body) => { if (body?.status !== "ok") throw new Error(`unexpected body ${JSON.stringify(body)}`); } });
-      if (backendConfig.cache !== "none") {
-        await checks.expect("/api/cache (round trip through the cache)", `${backendUrl}/api/cache`, { contains: "Cache is working" });
-      }
-      if (backendConfig.auth === "self-hosted") {
-        const credentials = { email: `Runtime.${Date.now()}@Example.com`, password: "correct-horse-battery-staple" };
-        const registered = await checks.expect("/api/auth/register", `${backendUrl}/api/auth/register`, { method: "POST", body: credentials, status: 201 });
-        await checks.expect("/api/auth/register (duplicate)", `${backendUrl}/api/auth/register`, { method: "POST", body: credentials, status: 409 });
-        const login = await checks.expect("/api/auth/login", `${backendUrl}/api/auth/login`, { method: "POST", body: credentials });
-        const token = login.json?.token ?? registered.json?.token;
-        await checks.expect("/api/me with a token", `${backendUrl}/api/me`, {
-          headers: { authorization: `Bearer ${token}` },
-          json: (body) => { if (!JSON.stringify(body).includes(credentials.email.toLowerCase())) throw new Error(`/api/me did not return the user: ${JSON.stringify(body)}`); },
-        });
-      }
-      if (backendConfig.auth !== "none") {
-        // Self-hosted auth protects /api/me; the Clerk and Supabase modules protect /api/protected.
-        const protectedPath = backendConfig.auth === "self-hosted" ? "/api/me" : "/api/protected";
-        await checks.expect(`${protectedPath} without a token`, `${backendUrl}${protectedPath}`, { status: 401 });
-        await checks.expect(`${protectedPath} with a forged token`, `${backendUrl}${protectedPath}`, { status: 401, headers: { authorization: "Bearer forged.token.value" } });
-      }
+      await checkHealth(checks, backendUrl, server);
+      await expressApiChecks(checks, backendUrl, backendConfig);
       if (config.projectType === "fullstack") {
-        // /health sits before the CORS middleware on purpose; a preflight for an API route does not.
+        // The health probes sit before the CORS middleware on purpose; a preflight for an API route does not.
         const preflight = (origin) => ({ method: "OPTIONS", status: 204, headers: { origin, "access-control-request-method": "POST" } });
-        await checks.expect("/api/auth/login preflight from the frontend origin (CORS)", `${backendUrl}/api/auth/login`, {
+        await checks.expect("/api/v1/auth/login preflight from the frontend origin (CORS)", `${backendUrl}/api/v1/auth/login`, {
           ...preflight(frontendOrigin),
           json: (_body, response) => {
             if (response.headers.get("access-control-allow-origin") !== frontendOrigin) {
@@ -318,7 +304,7 @@ async function verifyFlowHost(target, project, checks, context) {
             }
           },
         });
-        await checks.expect("/api/auth/login preflight from a foreign origin (CORS)", `${backendUrl}/api/auth/login`, {
+        await checks.expect("/api/v1/auth/login preflight from a foreign origin (CORS)", `${backendUrl}/api/v1/auth/login`, {
           ...preflight("https://foreign.example"),
           json: (_body, response) => {
             if (response.headers.get("access-control-allow-origin")) {
@@ -336,6 +322,33 @@ async function verifyFlowHost(target, project, checks, context) {
     }
   } else {
     await verifyFrontend(checks, frontendDir, config, frontendPort, context);
+  }
+}
+
+/** A signing key for the harness only: 32+ characters and no example placeholder, so production accepts it. */
+const RUNTIME_JWT_SIGNING_KEY = "runtime-verification-only-jwt-signing-key-0123456789";
+
+/**
+ * What every Express API answers, whichever way it runs: the auth module's
+ * routes under /api/v1 and the protected /api/v1/me.
+ */
+async function expressApiChecks(checks, baseUrl, backendConfig) {
+  if (backendConfig.auth === "self-hosted") {
+    const credentials = { email: `Runtime.${Date.now()}@Example.com`, password: "correct-horse-battery-staple" };
+    const registered = await checks.expect("/api/v1/auth/register", `${baseUrl}/api/v1/auth/register`, { method: "POST", body: credentials, status: 201 });
+    await checks.expect("/api/v1/auth/register (duplicate)", `${baseUrl}/api/v1/auth/register`, { method: "POST", body: credentials, status: 409 });
+    const login = await checks.expect("/api/v1/auth/login", `${baseUrl}/api/v1/auth/login`, { method: "POST", body: credentials });
+    const token = login.json?.token ?? registered.json?.token;
+    await checks.expect("/api/v1/me with a token", `${baseUrl}/api/v1/me`, {
+      headers: { authorization: `Bearer ${token}` },
+      json: (body) => { if (body?.user?.email !== credentials.email.toLowerCase()) throw new Error(`/api/v1/me did not return the user: ${JSON.stringify(body)}`); },
+    });
+  }
+  if (backendConfig.auth !== "none") {
+    // Every provider protects /api/v1/me; a missing or forged token is a 401 in the error envelope.
+    const envelope = (body) => { if (body?.error?.status !== 401 || body?.error?.code !== "unauthorized") throw new Error(`unexpected body ${JSON.stringify(body)}`); };
+    await checks.expect("/api/v1/me without a token", `${baseUrl}/api/v1/me`, { status: 401, json: envelope });
+    await checks.expect("/api/v1/me with a forged token", `${baseUrl}/api/v1/me`, { status: 401, headers: { authorization: "Bearer forged.token.value" }, json: envelope });
   }
 }
 
@@ -773,8 +786,8 @@ async function verifyCompose(target, project, checks, context) {
   const composeFile = path.join(context.workDir, `${target.id}.compose.json`);
   const backendDir = config.projectType === "fullstack" ? path.join(project, "backend") : project;
   if (config.backend?.auth === "self-hosted") {
-    // The README's first step: the API refuses to start without JWT_SECRET.
-    await checks.step("write backend .env from .env.example", () => writeEnvFile(backendDir, { JWT_SECRET: "runtime-verification-only-jwt-secret-0123456789" }));
+    // The README's first step: the API refuses to start without JWT_SIGNING_KEY (32+ characters in production).
+    await checks.step("write backend .env from .env.example", () => writeEnvFile(backendDir, { JWT_SIGNING_KEY: RUNTIME_JWT_SIGNING_KEY }));
   }
   const normalized = await checks.step("docker compose config", async () => JSON.parse(await run("docker", ["compose", "--project-directory", project, "-f", path.join(project, "docker-compose.yml"), "config", "--format", "json"], { cwd: project, quiet: true })));
   await writeFile(composeFile, JSON.stringify(withEphemeralPorts(normalized), null, 2));
@@ -802,15 +815,38 @@ async function verifyCompose(target, project, checks, context) {
       return;
     }
     if (config.backend) {
-      const api = await published("backend", 4000);
-      await checks.expect("/health", `${api}/health`);
-      if (config.backend.cache !== "none") await checks.expect("/api/cache", `${api}/api/cache`, { contains: "Cache is working" });
-      if (config.backend.auth === "self-hosted") {
-        const credentials = { email: `compose.${Date.now()}@example.com`, password: "correct-horse-battery-staple" };
-        await checks.expect("/api/auth/register", `${api}/api/auth/register`, { method: "POST", body: credentials, status: 201 });
-        const login = await checks.expect("/api/auth/login", `${api}/api/auth/login`, { method: "POST", body: credentials });
-        await checks.expect("/api/me with a token", `${api}/api/me`, { headers: { authorization: `Bearer ${login.json?.token}` } });
+      // The migrate service ran once and exited 0 before the API started.
+      await checks.step("the migrate service applied the migrations and exited 0", async () => {
+        const code = (await run("docker", [...compose, "ps", "--all", "--format", "{{.ExitCode}}", "migrate"], { quiet: true })).trim();
+        if (code !== "0") throw new Error(`migrate exited with ${code || "nothing"}`);
+      });
+      const api = await published("api", 4000);
+      await checkHealth(checks, api, undefined);
+      await expressApiChecks(checks, api, config.backend);
+      // Readiness follows the database: 503 while it is down, ready again once it is back.
+      await checks.step("docker compose stop postgres", () => run("docker", [...compose, "stop", "postgres"], { quiet: true }));
+      await checks.expect("/api/v1/health/ready with PostgreSQL stopped", `${api}/api/v1/health/ready`, {
+        status: 503,
+        json: (body) => { if (body?.status !== "unavailable") throw new Error(`unexpected body ${JSON.stringify(body)}`); },
+      });
+      await checks.expect("/api/v1/health/live with PostgreSQL stopped", `${api}/api/v1/health/live`);
+      await checks.step("docker compose start postgres", () => run("docker", [...compose, "start", "postgres"], { quiet: true }));
+      await checks.step("/api/v1/health/ready recovers", () => retry(async () => {
+        const response = await request(`${api}/api/v1/health/ready`);
+        if (response.status !== 200) throw new Error(`ready answered ${response.status}`);
+      }, { attempts: 30, delay: 1_000 }));
+      if (config.frontend) {
+        const service = normalized.services.frontend;
+        const port = service?.ports?.[0]?.target;
+        if (port) await checks.expect("/ (frontend container)", `${await published("frontend", port)}/`, { contains: "<html" });
       }
+      // SIGTERM: drain, stop the adapters in reverse order and exit 0.
+      await checks.step("SIGTERM stops the API cleanly (docker compose stop api, exit code 0)", async () => {
+        await run("docker", [...compose, "stop", "--timeout", "30", "api"], { quiet: true });
+        const code = (await run("docker", [...compose, "ps", "--all", "--format", "{{.ExitCode}}", "api"], { quiet: true })).trim();
+        if (code !== "0") throw new Error(`the API exited with ${code}`);
+      });
+      return;
     }
     if (config.frontend) {
       const service = normalized.services.frontend;
