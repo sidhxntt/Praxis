@@ -4,10 +4,13 @@
 
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { setup as setupPraxis, VERSIONS } from "./c-praxis.mjs";
+import { adapter as praxisAdapter, setup as setupPraxis, VERSIONS } from "./c-praxis.mjs";
 
 export const id = "d";
 export const title = "Praxis without its agent context: no AGENTS.md, CLAUDE.md, MCP or verify";
+
+/** The same probes as arm C: the code is identical, only the context differs. */
+export const adapter = (options) => ({ ...praxisAdapter(options), name: `arm-d-praxis-${options?.praxisVersion ?? "2.0"}` });
 
 /** What arm D takes away (spec 12.1). */
 export const REMOVED_FILES = ["AGENTS.md", "CLAUDE.md", ".mcp.json"];

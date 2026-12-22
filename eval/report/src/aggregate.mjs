@@ -17,6 +17,17 @@ export function readRuns(root) {
     const record = JSON.parse(readFileSync(file, "utf8"));
     const grading = existsSync(join(folder, "grading.json")) ? JSON.parse(readFileSync(join(folder, "grading.json"), "utf8")) : null;
     const metrics = existsSync(join(folder, "metrics.json")) ? JSON.parse(readFileSync(join(folder, "metrics.json"), "utf8")) : null;
+    if (existsSync(join(folder, "readiness.json"))) {
+      const readiness = JSON.parse(readFileSync(join(folder, "readiness.json"), "utf8"));
+      const applicable = readiness.checks.filter((check) => check.status !== "not-applicable");
+      (metrics ?? {}).readiness = {
+        passed: applicable.filter((check) => check.status === "pass").length,
+        applicable: applicable.length,
+        checks: Object.fromEntries(readiness.checks.map((check) => [check.id, check.status])),
+      };
+      runs.push({ folder: entry.name, record, grading, metrics: metrics ?? { readiness: null } });
+      continue;
+    }
     runs.push({ folder: entry.name, record, grading, metrics });
   }
   return runs;

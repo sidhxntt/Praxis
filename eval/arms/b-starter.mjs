@@ -33,6 +33,26 @@ async function tarball(workDir, log) {
   return path;
 }
 
+/** The adapter the phase 1 probes used for this starter, unchanged. */
+export const adapter = () => ({
+  name: "arm-b-starter",
+  description: `Arm B: ${STARTER.repository} at ${STARTER.commit}, with the agent's change.`,
+  image: { dockerfile: "Dockerfile", context: "." },
+  app: { port: 8080, env: { NODE_ENV: "production", PORT: "8080", HOST: "0.0.0.0" } },
+  database: null,
+  migrate: null,
+  http: { live: "/health-check", ready: null, post: "/users" },
+  passwords: null,
+  ci: {
+    emulate: {
+      "./.github/actions/setup-pnpm": {
+        note: "the repository's composite action: pnpm from packageManager (Corepack), then pnpm install --frozen-lockfile",
+        commands: ["echo COREPACK_ENABLE_DOWNLOAD_PROMPT=0 >> \"$GITHUB_ENV\"", "export COREPACK_ENABLE_DOWNLOAD_PROMPT=0", "corepack enable", "pnpm install --frozen-lockfile"],
+      },
+    },
+  },
+});
+
 export async function setup({ repo, workDir, log }) {
   const archive = await tarball(workDir, log);
   mkdirSync(repo, { recursive: true });

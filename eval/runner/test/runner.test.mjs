@@ -92,6 +92,17 @@ test("the launch descriptors install development dependencies and bind the port"
   assert.equal(postgres.steps.find((step) => step.name === "build").optional, false, "a build that fails is a failed run, not a warning");
 });
 
+test("every arm's adapter is one the grader accepts", async () => {
+  const { validateAdapter } = await import("../../grader/src/adapter.mjs");
+  for (const id of ARM_IDS) {
+    for (const praxisVersion of ["2.0", "1.4.6"]) {
+      const adapter = arm(id).adapter({ praxisVersion });
+      assert.deepEqual(validateAdapter(adapter), [], `${id}@${praxisVersion}: ${JSON.stringify(adapter)}`);
+      assert.match(adapter.name, /^arm-[a-d]-/);
+    }
+  }
+});
+
 test("overlay helpers insert, replace and refuse to guess", async () => {
   const repo = mkdtempSync(join(tmpdir(), "p7-overlay-"));
   mkdirSync(join(repo, "src", "http"), { recursive: true });

@@ -3,7 +3,7 @@
 // with --grade — hand the result to the grader, which is a separate process
 // and holds no Praxis code.
 
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { arm as resolveArm, shapeOf } from "../../arms/index.mjs";
 import { run as runCommand } from "../../arms/common.mjs";
@@ -101,11 +101,11 @@ export async function runOnce(options) {
   } else {
     const access = credentials();
     if (access.kind === "none") throw new Error("no model access: set ANTHROPIC_API_KEY, or CLAUDE_CODE_OAUTH_TOKEN for a Claude subscription");
-    const mcp = setup.agent?.mcp
-      ? writeMcpConfig(runDir, mcpConfig(armId === "c" || armId === "d"
-        ? (praxisVersion === "2.0" ? ["node", join(REPOSITORY_ROOT, "cli", "dist", "index.js")] : ["npx", "--yes", `praxiflow@${praxisVersion}`])
-        : ["node", "--version"]))
-      : null;
+    // Only a Praxis arm has MCP tools, and they are the version's own.
+    const praxisCommand = praxisVersion === "2.0"
+      ? ["node", options.praxisCli ?? join(REPOSITORY_ROOT, "cli", "dist", "index.js")]
+      : ["npx", "--yes", `praxiflow@${praxisVersion}`];
+    const mcp = setup.agent?.mcp ? writeMcpConfig(runDir, mcpConfig(praxisCommand)) : null;
     // A sequence is one session per step, each on the repository the step
     // before it left behind; everything else is a single session.
     const sessions = task.kind === "sequence" ? task.steps.map((step) => ({ step, prompt: promptFor(task, { step }) })) : [{ step: null, prompt: promptFor(task) }];
@@ -159,7 +159,23 @@ export async function runOnce(options) {
   record.finishedAt = new Date().toISOString();
   writeFileSync(join(runDir, "run.json"), `${JSON.stringify(record, null, 2)}\n`);
 
-  // 6. Grading, in a separate process: the grader imports nothing from here.
+  // 6. The ten production-readiness probes, with the arm's adapter, through the
+  // grader's own command line. Off by default: it builds an image per run.
+  if (options.readiness && typeof armModule.adapter === "function") {
+    const adapter = armModule.adapter({ praxisVersion });
+    writeFileSync(join(runDir, "adapter.json"), `${JSON.stringify(adapter, null, 2)}\n`);
+    log("production-readiness probes");
+    const probed = await runCommand(process.execPath, [
+      join(GRADER_ROOT, "bin", "grade.mjs"),
+      "--project", repo,
+      "--adapter", join(runDir, "adapter.json"),
+      "--port", String((options.port ?? 41790) + 5),
+      "--out", join(runDir, "readiness.json"),
+    ], { timeoutMs: 60 * 60_000 });
+    record.readiness = { exitCode: probed.code, log: probed.stderr.split("\n").slice(-12).join("\n") };
+  }
+
+  // 7. Grading, in a separate process: the grader imports nothing from here.
   if (options.grade !== false) {
     const port = options.port ?? 41790;
     const tests = task.kind === "sequence" ? allTestFiles(task) : testFiles(task);
@@ -182,7 +198,7 @@ export async function runOnce(options) {
     const graded = await runCommand(process.execPath, args, { timeoutMs: 45 * 60_000 });
     record.grading = { exitCode: graded.code, log: graded.stderr.split("\n").slice(-25).join("\n") };
     if (existsSync(join(runDir, "grading.json"))) {
-      record.verdict = JSON.parse(await import("node:fs").then((fs) => fs.readFileSync(join(runDir, "grading.json"), "utf8"))).verdict;
+      record.verdict = JSON.parse(readFileSync(join(runDir, "grading.json"), "utf8")).verdict;
     }
     writeFileSync(join(runDir, "run.json"), `${JSON.stringify(record, null, 2)}\n`);
   }

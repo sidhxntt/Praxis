@@ -15,6 +15,8 @@
 //   --port <n>                host port for the graded application (default 41790)
 //   --out <dir>               where the run folder is written (default eval/runs)
 //   --skip-grade              collect the repository but do not grade it
+//   --security                also run the security scanners (slow: large images)
+//   --readiness               also run the ten production-readiness probes (builds an image)
 //
 // Nothing here calls a model API unless --model and credentials are both given
 // and --dry-run is absent.
@@ -37,6 +39,8 @@ const { values } = parseArgs({
     port: { type: "string" },
     out: { type: "string" },
     "skip-grade": { type: "boolean", default: false },
+    security: { type: "boolean", default: false },
+    readiness: { type: "boolean", default: false },
     help: { type: "boolean", short: "h", default: false },
   },
 });
@@ -60,6 +64,8 @@ try {
     port: values.port ? Number(values.port) : undefined,
     outDir: values.out,
     grade: !values["skip-grade"],
+    security: values.security,
+    readiness: values.readiness,
     log: (message) => process.stderr.write(`[${values.task}/${values.arm}] ${message}\n`),
   });
   process.stdout.write(`${JSON.stringify({ runDir, mode: record.mode, verdict: record.verdict ?? null, diff: record.diff }, null, 2)}\n`);

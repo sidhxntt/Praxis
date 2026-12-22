@@ -21,6 +21,17 @@ export const VERSIONS = {
     answers: ["--type", "backend", "--architecture", "server", "--stack", "express", "--auth", "jwt", "--package-manager", "npm"],
     launch: () => postgresLaunch({ env: { JWT_SIGNING_KEY: "{{secret}}" } }),
     agentFiles: ["AGENTS.md", "CLAUDE.md", "ARCHITECTURE.md", "praxis.architecture.json"],
+    adapter: {
+      image: { dockerfile: "Dockerfile", context: "." },
+      app: { port: 4000, env: { NODE_ENV: "production", PORT: "4000", DATABASE_URL: "{{databaseUrl}}", JWT_SIGNING_KEY: "{{secret}}" } },
+      database: { kind: "postgres" },
+      migrate: { mode: "image-target", target: "migrate", env: { DATABASE_URL: "{{databaseUrl}}" } },
+      http: { live: "/api/v1/health/live", ready: "/api/v1/health/ready", post: "/api/v1/auth/login" },
+      passwords: {
+        register: { path: "/api/v1/auth/register", body: { email: "{{email}}", password: "{{password}}" } },
+        hashQuery: "select password_hash from users order by created_at desc limit 1",
+      },
+    },
   },
   "1.4.6": {
     shape: "praxis-1x",
@@ -31,6 +42,17 @@ export const VERSIONS = {
     ],
     launch: () => postgresLaunch({ healthPath: "/health", env: { JWT_SECRET: "{{secret}}" } }),
     agentFiles: ["AGENTS.md", "CLAUDE.md", "ARCHITECTURE.md"],
+    adapter: {
+      image: { dockerfile: "Dockerfile.backend", context: "." },
+      app: { port: 4000, env: { NODE_ENV: "production", PORT: "4000", DATABASE_URL: "{{databaseUrl}}", JWT_SECRET: "{{secret}}" } },
+      database: { kind: "postgres" },
+      migrate: { mode: "app-image", command: ["prisma", "migrate", "deploy"], env: { DATABASE_URL: "{{databaseUrl}}" } },
+      http: { live: "/health", ready: null, post: "/api/auth/login" },
+      passwords: {
+        register: { path: "/api/auth/register", body: { email: "{{email}}", password: "{{password}}" } },
+        hashQuery: "select \"passwordHash\" from \"User\" order by \"createdAt\" desc limit 1",
+      },
+    },
   },
 };
 
@@ -42,6 +64,22 @@ export function cliCommand(version, cliPath) {
     return { command: "node", prefix: [path], describe: `node ${path}` };
   }
   return { command: "npx", prefix: ["--yes", `praxiflow@${version}`], describe: `npx praxiflow@${version}` };
+}
+
+/**
+ * What the ten production-readiness probes need to know about the result. The
+ * answers come from the version's own layout, which is what the phase 1 probes
+ * used.
+ */
+export function adapter({ praxisVersion = "2.0" } = {}) {
+  const settings = VERSIONS[praxisVersion];
+  if (!settings) throw new Error(`unknown Praxis version ${praxisVersion}`);
+  return {
+    name: `arm-c-praxis-${praxisVersion}`,
+    description: `Arm C: a Praxis ${praxisVersion} Express project, with the agent's change.`,
+    ...settings.adapter,
+    ci: { emulate: {} },
+  };
 }
 
 export async function setup({ repo, log, options = {} }) {
