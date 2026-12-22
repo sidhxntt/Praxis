@@ -110,6 +110,7 @@ praxiflow sync                  # rewrite the agent files and enforcement from p
 praxiflow add sentry            # add a capability with the wiring create would write
 praxiflow doctor [--fix] [--architecture]          # drift, known defects, architecture rules
 praxiflow diff                  # what changed relative to a fresh foundation
+praxiflow upgrade --dry-run     # what this version would change; then upgrade applies the fingerprint-exact part
 praxiflow client openapi/openapi.yaml --out ../frontend/lib/api-client   # a typed client
 ```
 
@@ -117,7 +118,7 @@ Convex projects also have `add function` and `add internal`; Supabase projects `
 
 ## MCP server and Claude Code plugin
 
-`praxiflow mcp` starts an MCP server on stdio: `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` for new projects; `status`, `verify`, `doctor`, `doctor_fix`, `diff`, `sync`, `explain`, `add_module` and the generators (`add_resource`, `add_endpoint`, `add_function`, `add_internal`, `add_rpc`, `add_job`, `add_migration`) for a project Praxis generated. The [Claude Code plugin](https://github.com/sidhxntt/Praxis/tree/main/plugin) wires it up with a skill:
+`praxiflow mcp` starts an MCP server on stdio: `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` for new projects; `status`, `verify`, `doctor`, `doctor_fix`, `diff`, `upgrade`, `sync`, `explain`, `add_module` and the generators (`add_resource`, `add_endpoint`, `add_function`, `add_internal`, `add_rpc`, `add_job`, `add_migration`) for a project Praxis generated. The [Claude Code plugin](https://github.com/sidhxntt/Praxis/tree/main/plugin) wires it up with a skill:
 
 ```text
 /plugin marketplace add sidhxntt/Praxis
@@ -126,6 +127,6 @@ Convex projects also have `add function` and `add internal`; Supabase projects `
 
 ## Upgrading from 1.x
 
-Configurations from Praxis 1.x (schema versions 1 to 3) are read and normalised; the generated layout of every server backend changed, so 1.x projects are not restructured in place. `doctor`, `diff` and `add` keep working on them; to move one to 2.0, regenerate it into a new folder (`praxiflow --config praxis.config.json --out ../my-app-2`) and move your code across. See [Migration from 1.x](https://github.com/sidhxntt/Praxis/blob/main/docs/migration-from-1x.md).
+Configurations from Praxis 1.x (schema versions 1 to 3) are read and normalised; the generated layout of every server backend changed, so 1.x projects are not restructured in place. `doctor`, `diff` and `add` keep working on them. To move one to 2.0, run `praxiflow upgrade` in it, which lists each of your files with where it goes in the 2.0 layout, then `praxiflow upgrade --out ../my-app-2`, which writes a 2.0 project from the same configuration into a new folder and changes nothing in the old one, and move your code across. See [Migration from 1.x](https://github.com/sidhxntt/Praxis/blob/main/docs/migration-from-1x.md).
 
 Full documentation is in the [Praxis repository](https://github.com/sidhxntt/Praxis) and [GitHub Wiki](https://github.com/sidhxntt/Praxis/wiki). Changes per release are in [`CHANGELOG.md`](https://github.com/sidhxntt/Praxis/blob/main/cli/CHANGELOG.md), which also ships in the package.

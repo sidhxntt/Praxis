@@ -50,11 +50,11 @@ cd cli && npm link
 | Layout | the [backend layout contract](docs/layout-contract.md): composition root, config, platform, http, modules, jobs, db | the platform's folders, with the same conventions |
 | Capabilities | all 29 on every stack | the ones that apply to the platform; the rest are refused with a reason |
 | Infrastructure | Docker Compose always; Kubernetes and Terraform for AWS, Azure or GCP when chosen | the platform deploys |
-| Frontend | Next.js, Vite React, Vue, Astro or Angular, 18 landing-page heroes for Next.js and Vite, deployed to Vercel, Netlify or Docker | the same, with the platform's client wired in |
+| Frontend | Next.js, Vite React, Vue, Astro or Angular, 18 landing-page heroes for Next.js and Vite, deployed to Vercel, Netlify or Docker | the same, with the platform's client wired in, deployed to Vercel or Netlify |
 
 Every backend gets the production baseline without asking: typed configuration with production guards, JSON logs with request IDs, one error envelope, `/api/v1/health/{live,ready,startup}`, security headers, a CORS allow-list, body and rate limits, a PostgreSQL-backed `Idempotency-Key`, advisory locks, graceful shutdown, migrations as their own step, a non-root image that installs only from the lockfile, and a CI with SHA-pinned actions, Gitleaks, the stack's lint, type check and tests, a dependency audit, SAST, Trivy, Checkov, an SBOM, the architecture check, `praxiflow doctor` and `praxiflow verify --fast`. See [Server backends](docs/server-backends.md), [Serverless architecture](docs/serverless-architecture.md) and the [capability matrix](docs/capability-architecture.md).
 
-In this build, full-stack projects pair a frontend with Express, Convex or Supabase; Django and Gin are backend-only, with JWT or no auth, and ship Compose and a Dockerfile rather than platform deploy targets. `praxiflow options` lists everything this build cannot create yet, with the reason.
+Every frontend pairs with every backend in a full-stack project: a server stack sits in `backend/` beside `frontend/`, with the frontend's typed client committed, Compose running both and an end-to-end script; a serverless platform's folder sits beside `frontend/`. Not available yet in this build: Clerk and Supabase Auth on Django and Gin (they have JWT or no auth), and a Docker image of the frontend beside a serverless backend. `praxiflow options` lists these, and the combinations a compatibility rule refuses, each with the reason.
 
 ## The agent foundation
 
@@ -76,6 +76,7 @@ praxiflow sync                                   # rewrite the agent files and e
 praxiflow add sentry                             # add a capability with the wiring create would write
 praxiflow doctor                                 # drift from praxis.config.json and known defects; non-zero for CI
 praxiflow diff                                   # what changed since generation
+praxiflow upgrade --dry-run                      # what a newer Praxis would change; a 1.x layout lists what moves where
 praxiflow client openapi/openapi.yaml --out ../frontend/lib/api-client   # a typed TypeScript client
 ```
 
@@ -92,7 +93,7 @@ praxiflow notes --type fullstack --architecture serverless --platform convex --f
 praxiflow propose "a booking site for my yoga studio where clients log in"
 ```
 
-`--json` prints one machine-readable result or error, and `--dry-run` prints the plan without writing anything. `praxiflow mcp` runs the MCP server: `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` for new projects, and `status`, `verify`, `doctor`, `doctor_fix`, `diff`, `sync`, `explain`, `add_module` and the generator tools for a project Praxis generated.
+`--json` prints one machine-readable result or error, and `--dry-run` prints the plan without writing anything. `praxiflow mcp` runs the MCP server: `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` for new projects, and `status`, `verify`, `doctor`, `doctor_fix`, `diff`, `upgrade`, `sync`, `explain`, `add_module` and the generator tools for a project Praxis generated.
 
 ## Configuration files
 

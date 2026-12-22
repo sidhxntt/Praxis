@@ -100,7 +100,7 @@ When asked “where did this generated code come from?”:
 
 ### “Every template generates a backend”
 
-False. `frontend` has no backend. `backend` and `fullstack` use Express. `pro-backend` uses Django or Gin. UI templates only replace frontend landing-page files.
+False. `frontend` has no backend. `backend` and `fullstack` have a server stack (Express, Django or Gin) or a serverless platform (Convex or Supabase); a 1.x `pro-backend` record reads as a Django or Gin backend. UI templates only replace frontend landing-page files.
 
 ### “A module directory means it is active”
 

@@ -196,19 +196,27 @@ and, on Convex, `eslint.architecture.mjs`, which `eslint.config.mjs` imports.
 Supabase is enforced by `doctor --architecture`, `supabase db lint`, pgTAP
 and the Deno checks; its `deno fmt` leaves the Markdown folder notes alone.
 
-### Not available yet
+### Not available yet, and refused combinations
 
-These stop generation with exit code 2 and a reason (`praxiflow options` lists
-them under `constraints.notAvailableYet`):
+Not available yet in this build: a Docker image of the frontend
+(`--deploy docker`) beside either platform, because the frontend imports the
+platform's generated code from the repository root, outside the frontend
+image. It stops generation with exit code 2, the `--json` error code
+`not_available` and the reason (`praxiflow options` lists it under
+`constraints.notAvailableYet`); deploy the frontend with Vercel or Netlify.
 
-- Clerk on Supabase with a Vue, Astro or Angular frontend, and with search,
-  realtime, object-storage or fine-grained-auth (they key rows to Supabase Auth
-  users). `backend.auth.social` with Clerk is refused as on the server stacks:
-  Clerk includes social sign-in, and the flag would turn on Supabase Auth's own
-  providers. Convex has Clerk, social sign-in, fine-grained permissions and
-  every capability that applies there (above).
-- A Docker image of the frontend (`--deploy docker`). Railway and Render host
-  server backends and are refused next to a serverless one.
+Refused by a compatibility rule, each with the reason and what to choose:
+
+- Clerk with a Vue, Astro or Angular frontend, on both platforms (Next.js and
+  Vite have it), and Clerk on Supabase with search, realtime, object-storage
+  or fine-grained-auth (they key rows to Supabase Auth users).
+- `backend.auth.social` with Clerk, as on the server stacks: Clerk includes
+  social sign-in, and the flag would turn on the platform's own providers.
+- Railway and Render, which host server backends.
+- The capabilities the platform manages itself (`constraints.serverlessRefusals`).
+
+Convex has Clerk, social sign-in, fine-grained permissions and every
+capability that applies there (above).
 
 ## Supabase: generators, verify and capabilities
 
