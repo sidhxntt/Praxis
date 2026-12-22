@@ -8,12 +8,6 @@
       "capability": "seed-data"
     },
     {
-      "scope": "root",
-      "source": "files/go",
-      "proStack": "go-gin",
-      "capability": "seed-data"
-    },
-    {
       "scope": "backend",
       "source": "files/express",
       "stack": "express",
@@ -24,25 +18,15 @@
       "source": "files/express-jwt",
       "stack": "express",
       "capability": "jwt-auth"
+    },
+    {
+      "scope": "backend",
+      "source": "files/gin",
+      "stack": "gin",
+      "capability": "seed-data"
     }
   ],
   "patches": [
-    {
-      "scope": "root",
-      "file": "Dockerfile",
-      "find": "CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags=\"-s -w\" -o /out/api ./cmd/api",
-      "replace": "CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags=\"-s -w\" -o /out/api ./cmd/api && \\\n    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags=\"-s -w\" -o /out/seed ./cmd/seed",
-      "proStack": "go-gin",
-      "capability": "seed-data"
-    },
-    {
-      "scope": "root",
-      "file": "Dockerfile",
-      "find": "COPY --from=builder /out/api /api",
-      "replace": "COPY --from=builder /out/api /api\nCOPY --from=builder /out/seed /seed",
-      "proStack": "go-gin",
-      "capability": "seed-data"
-    },
     {
       "scope": "backend",
       "file": "src/config/index.ts",
@@ -122,6 +106,22 @@
       "replace": "## Seed data\n\n`prisma/seed.ts` writes the data a fresh database needs; run it after the migrations with `npm run seed`. Every write inserts what is missing and changes only what differs, so running it again changes nothing. Add your rows to `seed()` the same way (`createMany` with `skipDuplicates`, `updateMany` for values that may change). It reads `DATABASE_URL` and the `SEED_*` variables only (`loadSeedConfig` in `src/config/index.ts`). The image ships it compiled (`node dist/seed/prisma/seed.js`): `docker compose run --rm seed` in Compose, the suspended `seed` Job in Kubernetes.\n\n## Shutdown\n",
       "stack": "express",
       "capability": "seed-data"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/seed/main.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/modules/auth\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "jwt-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/seed/main.go",
+      "find": "\t\t// @praxis:seed\n",
+      "replace": "\t\tif seed.AdminEmail != \"\" {\n\t\t\tif err := auth.SeedAccount(ctx, tx, seed.AdminEmail, seed.AdminPassword); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n\t\t}\n\t\t// @praxis:seed\n",
+      "stack": "gin",
+      "capability": "jwt-auth"
     }
   ],
   "env": [
@@ -133,16 +133,6 @@
         "SEED_METADATA_VALUE="
       ],
       "proStack": "python-django",
-      "capability": "seed-data"
-    },
-    {
-      "scope": "root",
-      "keys": [
-        "SEED_ADMIN_EMAIL=",
-        "SEED_ADMIN_PASSWORD=",
-        "SEED_METADATA_VALUE="
-      ],
-      "proStack": "go-gin",
       "capability": "seed-data"
     },
     {
@@ -161,6 +151,12 @@
         "SEED_ADMIN_EMAIL=",
         "SEED_ADMIN_PASSWORD="
       ]
+    },
+    {
+      "scope": "backend",
+      "keys": ["SEED_ADMIN_EMAIL=","SEED_ADMIN_PASSWORD=","SEED_METADATA_VALUE="],
+      "stack": "gin",
+      "capability": "seed-data"
     }
   ],
   "packages": [

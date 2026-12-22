@@ -8,12 +8,6 @@
       "proStack": "python-django"
     },
     {
-      "scope": "root",
-      "source": "files/common",
-      "capability": "elk",
-      "proStack": "go-gin"
-    },
-    {
       "scope": "backend",
       "source": "files/express",
       "stack": "express",
@@ -23,6 +17,12 @@
       "scope": "root",
       "source": "files/express-ops",
       "stack": "express",
+      "capability": "elk"
+    },
+    {
+      "scope": "backend",
+      "source": "files/common",
+      "stack": "gin",
       "capability": "elk"
     }
   ],

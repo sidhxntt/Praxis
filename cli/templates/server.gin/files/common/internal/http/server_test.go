@@ -155,7 +155,10 @@ func TestSecurityHeaders(t *testing.T) {
 	require.Equal(t, "no-referrer", recorder.Header().Get("Referrer-Policy"))
 	require.Empty(t, recorder.Header().Get("Strict-Transport-Security"))
 
-	cfg := testConfig(t, map[string]string{"APP_ENV": "production", "DATABASE_URL": "postgres://app:secret-password@db:5432/app"})
+	// Production's headers: the development config with the production switch on, so the
+	// test needs none of the variables production requires.
+	cfg := testConfig(t, nil)
+	cfg.IsProduction = true
 	log := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	engine, err := New(Options{Config: cfg, Log: log, Health: NewHealth(log, time.Second)})
 	require.NoError(t, err)

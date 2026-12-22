@@ -8,12 +8,6 @@
       "capability": "prometheus"
     },
     {
-      "scope": "root",
-      "source": "files/go",
-      "proStack": "go-gin",
-      "capability": "prometheus"
-    },
-    {
       "scope": "backend",
       "source": "files/express",
       "stack": "express",
@@ -23,6 +17,12 @@
       "scope": "root",
       "source": "files/express-ops",
       "stack": "express",
+      "capability": "prometheus"
+    },
+    {
+      "scope": "backend",
+      "source": "files/gin",
+      "stack": "gin",
       "capability": "prometheus"
     }
   ],
@@ -75,46 +75,6 @@
       "find": "    # @praxis:urls",
       "replace": "    path(\"\", include(\"django_prometheus.urls\")),  # serves /metrics\n    # @praxis:urls",
       "proStack": "python-django",
-      "capability": "prometheus"
-    },
-    {
-      "scope": "root",
-      "file": "go.mod",
-      "find": "\t// @praxis:dependencies",
-      "replace": "\tgithub.com/prometheus/client_golang v1.24.1\n\t// @praxis:dependencies",
-      "proStack": "go-gin",
-      "capability": "prometheus"
-    },
-    {
-      "scope": "root",
-      "file": "internal/httpserver/router.go",
-      "find": "\t// @praxis:imports",
-      "replace": "\n\t\"github.com/prometheus/client_golang/prometheus/promhttp\"\n\t// @praxis:imports",
-      "proStack": "go-gin",
-      "capability": "prometheus"
-    },
-    {
-      "scope": "root",
-      "file": "internal/httpserver/router.go",
-      "find": "\t// @praxis:routes",
-      "replace": "\trouter.GET(\"/metrics\", gin.WrapH(promhttp.Handler()))\n\t// @praxis:routes",
-      "proStack": "go-gin",
-      "capability": "prometheus"
-    },
-    {
-      "scope": "root",
-      "file": "internal/httpserver/router.go",
-      "find": "\t// @praxis:middleware",
-      "replace": "\trouter.Use(requestMetrics())\n\t// @praxis:middleware",
-      "proStack": "go-gin",
-      "capability": "prometheus"
-    },
-    {
-      "scope": "root",
-      "file": "openapi/openapi.yaml",
-      "find": "  # @praxis:openapi-paths",
-      "replace": "  /metrics:\n    get:\n      operationId: metrics\n      summary: Prometheus metrics\n      tags: [observability]\n      responses:\n        \"200\":\n          description: Metrics in the Prometheus text exposition format.\n          content:\n            text/plain:\n              schema:\n                type: string\n  # @praxis:openapi-paths",
-      "proStack": "go-gin",
       "capability": "prometheus"
     },
     {
@@ -171,6 +131,38 @@
       "find": "## Shutdown\n",
       "replace": "## Metrics (Prometheus)\n\n`GET /metrics` serves `http_requests_total` (by method, route template and status) and `http_request_duration_seconds` (by method and route template), the same names and labels as the Go and Django services, plus Node.js's process metrics. Routes are labelled with their template (`/api/v1/orders/:id`), unmatched requests with `unmatched`, so paths never create new series. `src/http/middleware/metrics.ts` counts every request, the health probes included (`src/app.ts` registers it first); `src/platform/metrics.ts` holds the registry. `docker compose up` starts Prometheus on `127.0.0.1:9090`, scraping the API with `ops/prometheus/prometheus.yml` and alerting with `ops/prometheus/alerts.yml`. The endpoint is unauthenticated: expose it to your Prometheus only, never on the public edge.\n\n## Shutdown\n",
       "stack": "express",
+      "capability": "prometheus"
+    },
+    {
+      "scope": "backend",
+      "file": "go.mod",
+      "find": "\t// @praxis:dependencies",
+      "replace": "\tgithub.com/prometheus/client_golang v1.25.0\n\t// @praxis:dependencies",
+      "stack": "gin",
+      "capability": "prometheus"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/http/server.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"github.com/prometheus/client_golang/prometheus/promhttp\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "prometheus"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/http/server.go",
+      "find": "\t// @praxis:middleware-first\n",
+      "replace": "\tengine.Use(requestMetrics())\n\tengine.GET(\"/metrics\", gin.WrapH(promhttp.Handler()))\n\t// @praxis:middleware-first\n",
+      "stack": "gin",
+      "capability": "prometheus"
+    },
+    {
+      "scope": "backend",
+      "file": "openapi/openapi.yaml",
+      "find": "  # @praxis:openapi-paths",
+      "replace": "  /metrics:\n    get:\n      operationId: metrics\n      summary: Prometheus metrics\n      description: Served on the internal network only; nginx does not proxy it.\n      tags: [observability]\n      responses:\n        \"200\":\n          description: Metrics in the Prometheus text format.\n          content:\n            text/plain:\n              schema:\n                type: string\n  # @praxis:openapi-paths",
+      "stack": "gin",
       "capability": "prometheus"
     }
   ]

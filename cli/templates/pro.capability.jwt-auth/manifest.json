@@ -2,9 +2,9 @@
   "id": "pro.capability.jwt-auth",
   "overlays": [
     {
-      "scope": "root",
-      "source": "files/go",
-      "proStack": "go-gin",
+      "scope": "backend",
+      "source": "files/gin",
+      "stack": "gin",
       "capability": "jwt-auth"
     }
   ],
@@ -59,46 +59,6 @@
     },
     {
       "scope": "root",
-      "file": "go.mod",
-      "find": "\t// @praxis:dependencies",
-      "replace": "\tgithub.com/golang-jwt/jwt/v5 v5.3.1\n\t// @praxis:dependencies",
-      "proStack": "go-gin",
-      "capability": "jwt-auth"
-    },
-    {
-      "scope": "root",
-      "file": "internal/httpserver/router.go",
-      "find": "\t\"github.com/gin-gonic/gin\"\n",
-      "replace": "\t\"example.com/{{projectName}}/internal/auth\"\n\t\"github.com/gin-gonic/gin\"\n",
-      "proStack": "go-gin",
-      "capability": "jwt-auth"
-    },
-    {
-      "scope": "root",
-      "file": "internal/httpserver/router.go",
-      "find": "\t// @praxis:routes",
-      "replace": "\trouter.GET(\"/api/v1/auth/me\", auth.RequireBearer(), func(c *gin.Context) {\n\t\tc.JSON(http.StatusOK, gin.H{\"subject\": c.GetString(auth.SubjectKey)})\n\t})\n\trouter.POST(\"/api/v1/auth/token/refresh\", func(c *gin.Context) {\n\t\tvar request struct {\n\t\t\tRefresh string `json:\"refresh\" binding:\"required\"`\n\t\t}\n\t\tif err := c.ShouldBindJSON(&request); err != nil {\n\t\t\tc.JSON(http.StatusBadRequest, gin.H{\"error\": \"refresh token is required\"})\n\t\t\treturn\n\t\t}\n\t\tpair, err := auth.RotateRefresh(c.Request.Context(), request.Refresh)\n\t\tif err != nil {\n\t\t\tc.JSON(http.StatusUnauthorized, gin.H{\"error\": \"invalid refresh token\"})\n\t\t\treturn\n\t\t}\n\t\tc.JSON(http.StatusOK, pair)\n\t})\n\trouter.POST(\"/api/v1/auth/token/revoke\", func(c *gin.Context) {\n\t\tvar request struct {\n\t\t\tRefresh string `json:\"refresh\" binding:\"required\"`\n\t\t}\n\t\tif err := c.ShouldBindJSON(&request); err != nil {\n\t\t\tc.JSON(http.StatusBadRequest, gin.H{\"error\": \"refresh token is required\"})\n\t\t\treturn\n\t\t}\n\t\tif err := auth.RevokeRefresh(c.Request.Context(), request.Refresh); err != nil {\n\t\t\tc.JSON(http.StatusUnauthorized, gin.H{\"error\": \"invalid refresh token\"})\n\t\t\treturn\n\t\t}\n\t\tc.Status(http.StatusNoContent)\n\t})\n\t// @praxis:routes",
-      "proStack": "go-gin",
-      "capability": "jwt-auth"
-    },
-    {
-      "scope": "root",
-      "file": "cmd/api/main.go",
-      "find": "\t// @praxis:imports",
-      "replace": "\n\t\"example.com/{{projectName}}/internal/auth\"\n\t// @praxis:imports",
-      "proStack": "go-gin",
-      "capability": "jwt-auth"
-    },
-    {
-      "scope": "root",
-      "file": "cmd/api/main.go",
-      "find": "\t// @praxis:startup",
-      "replace": "\tif err := auth.CheckConfiguration(); err != nil {\n\t\tlog.Error(\"JWT configuration failed\", \"error\", err)\n\t\tos.Exit(1)\n\t}\n\tauth.ConfigureRevocations(auth.NewPostgresRevocationStore(pool))\n\t// @praxis:startup",
-      "proStack": "go-gin",
-      "capability": "jwt-auth"
-    },
-    {
-      "scope": "root",
       "file": "config/settings/development.py",
       "find": "# @praxis:settings",
       "replace": "SIMPLE_JWT[\"SIGNING_KEY\"] = (  # noqa: F405\n    SIMPLE_JWT[\"SIGNING_KEY\"] or \"local-development-only-jwt-signing-key-0123456789\"  # noqa: F405\n)\n# @praxis:settings",
@@ -124,30 +84,6 @@
     {
       "scope": "root",
       "file": "openapi/openapi.yaml",
-      "find": "  # @praxis:openapi-paths",
-      "replace": "  /api/v1/auth/me:\n    get:\n      operationId: authMe\n      summary: The subject of the bearer token\n      tags: [auth]\n      security:\n        - bearerAuth: []\n      responses:\n        \"200\":\n          description: The access token is valid.\n          content:\n            application/json:\n              schema:\n                type: object\n                required: [subject]\n                properties:\n                  subject:\n                    type: string\n        \"401\":\n          $ref: \"#/components/responses/Unauthorized\"\n  /api/v1/auth/token/refresh:\n    post:\n      operationId: authTokenRefresh\n      summary: Exchange a refresh token for a new token pair\n      description: A refresh token works once; the response carries its replacement.\n      tags: [auth]\n      requestBody:\n        required: true\n        content:\n          application/json:\n            schema:\n              $ref: \"#/components/schemas/RefreshRequest\"\n      responses:\n        \"200\":\n          description: A new access and refresh token.\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/TokenPair\"\n        \"400\":\n          $ref: \"#/components/responses/BadRequest\"\n        \"401\":\n          description: The refresh token is invalid, expired or already used.\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/ErrorMessage\"\n  /api/v1/auth/token/revoke:\n    post:\n      operationId: authTokenRevoke\n      summary: Revoke a refresh token (sign out)\n      description: Revoking a token that is already revoked succeeds.\n      tags: [auth]\n      requestBody:\n        required: true\n        content:\n          application/json:\n            schema:\n              $ref: \"#/components/schemas/RefreshRequest\"\n      responses:\n        \"204\":\n          description: The refresh token is revoked.\n        \"400\":\n          $ref: \"#/components/responses/BadRequest\"\n        \"401\":\n          description: The refresh token is invalid or expired.\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/ErrorMessage\"\n  # @praxis:openapi-paths",
-      "proStack": "go-gin",
-      "capability": "jwt-auth"
-    },
-    {
-      "scope": "root",
-      "file": "openapi/openapi.yaml",
-      "find": "    # @praxis:openapi-schemas",
-      "replace": "    ErrorMessage:\n      type: object\n      required: [error]\n      properties:\n        error:\n          type: string\n    RefreshRequest:\n      type: object\n      required: [refresh]\n      properties:\n        refresh:\n          type: string\n    TokenPair:\n      type: object\n      required: [access, refresh]\n      properties:\n        access:\n          type: string\n        refresh:\n          type: string\n    # @praxis:openapi-schemas",
-      "proStack": "go-gin",
-      "capability": "jwt-auth"
-    },
-    {
-      "scope": "root",
-      "file": "openapi/openapi.yaml",
-      "find": "  # @praxis:openapi-components",
-      "replace": "  responses:\n    BadRequest:\n      description: The request body is missing a required field.\n      content:\n        application/json:\n          schema:\n            $ref: \"#/components/schemas/ErrorMessage\"\n    Unauthorized:\n      description: The bearer token is missing, invalid, expired or revoked.\n      content:\n        application/json:\n          schema:\n            $ref: \"#/components/schemas/ErrorMessage\"\n  securitySchemes:\n    bearerAuth:\n      type: http\n      scheme: bearer\n      bearerFormat: JWT\n  # @praxis:openapi-components",
-      "proStack": "go-gin",
-      "capability": "jwt-auth"
-    },
-    {
-      "scope": "root",
-      "file": "openapi/openapi.yaml",
       "find": "\npaths:\n",
       "replace": "\npaths:\n  /api/v1/auth/token/:\n    post:\n      operationId: v1_auth_token_create\n      description: |-\n        Takes a set of user credentials and returns an access and refresh JSON web\n        token pair to prove the authentication of those credentials.\n      tags:\n      - v1\n      requestBody:\n        content:\n          application/json:\n            schema:\n              $ref: '#/components/schemas/TokenObtainPair'\n          application/x-www-form-urlencoded:\n            schema:\n              $ref: '#/components/schemas/TokenObtainPair'\n          multipart/form-data:\n            schema:\n              $ref: '#/components/schemas/TokenObtainPair'\n        required: true\n      responses:\n        '200':\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/TokenObtainPair'\n          description: ''\n  /api/v1/auth/token/refresh/:\n    post:\n      operationId: v1_auth_token_refresh_create\n      description: |-\n        Takes a refresh type JSON web token and returns an access type JSON web\n        token if the refresh token is valid.\n      tags:\n      - v1\n      requestBody:\n        content:\n          application/json:\n            schema:\n              $ref: '#/components/schemas/TokenRefresh'\n          application/x-www-form-urlencoded:\n            schema:\n              $ref: '#/components/schemas/TokenRefresh'\n          multipart/form-data:\n            schema:\n              $ref: '#/components/schemas/TokenRefresh'\n        required: true\n      responses:\n        '200':\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/TokenRefresh'\n          description: ''\n  /api/v1/auth/token/revoke/:\n    post:\n      operationId: v1_auth_token_revoke_create\n      description: |-\n        Takes a token and blacklists it. Must be used with the\n        `rest_framework_simplejwt.token_blacklist` app installed.\n      tags:\n      - v1\n      requestBody:\n        content:\n          application/json:\n            schema:\n              $ref: '#/components/schemas/TokenBlacklist'\n          application/x-www-form-urlencoded:\n            schema:\n              $ref: '#/components/schemas/TokenBlacklist'\n          multipart/form-data:\n            schema:\n              $ref: '#/components/schemas/TokenBlacklist'\n        required: true\n      responses:\n        '200':\n          content:\n            application/json:\n              schema:\n                $ref: '#/components/schemas/TokenBlacklist'\n          description: ''\n",
       "proStack": "python-django",
@@ -160,6 +96,78 @@
       "replace": "        * `unavailable` - unavailable\n    TokenBlacklist:\n      type: object\n      properties:\n        refresh:\n          type: string\n          writeOnly: true\n      required:\n      - refresh\n    TokenObtainPair:\n      type: object\n      properties:\n        username:\n          type: string\n          writeOnly: true\n        password:\n          type: string\n          writeOnly: true\n        access:\n          type: string\n          readOnly: true\n        refresh:\n          type: string\n          readOnly: true\n      required:\n      - access\n      - password\n      - refresh\n      - username\n    TokenRefresh:\n      type: object\n      properties:\n        access:\n          type: string\n          readOnly: true\n        refresh:\n          type: string\n      required:\n      - access\n      - refresh\n",
       "proStack": "python-django",
       "capability": "jwt-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "go.mod",
+      "find": "\t// @praxis:dependencies",
+      "replace": "\tgithub.com/golang-jwt/jwt/v5 v5.4.0\n\t// @praxis:dependencies",
+      "stack": "gin",
+      "capability": "jwt-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config-shape\n",
+      "replace": "\n\tAuth Auth\n\t// @praxis:config-shape\n",
+      "stack": "gin",
+      "capability": "jwt-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config\n",
+      "replace": "\tcfg.Auth = r.auth(production)\n\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "jwt-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config_test.go",
+      "find": "\t\t// @praxis:config\n",
+      "replace": "\n\t\t\"JWT_SIGNING_KEY\": \"a-production-jwt-signing-key-of-32-characters-or-more\",\n\t\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "jwt-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/modules/auth\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "jwt-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:routes\n",
+      "replace": "\tauthentication := auth.NewService(auth.NewRepository(deps.DB), deps.Config.Auth)\n\tauth.Register(api, authentication)\n\t// @praxis:routes\n",
+      "stack": "gin",
+      "capability": "jwt-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "openapi/openapi.yaml",
+      "find": "  # @praxis:openapi-paths",
+      "replace": "  /api/v1/auth/register:\n    post:\n      operationId: authRegister\n      summary: Create an account and sign in\n      tags: [auth]\n      requestBody:\n        required: true\n        content:\n          application/json:\n            schema:\n              $ref: \"#/components/schemas/Credentials\"\n      responses:\n        \"201\":\n          description: The account and its tokens.\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/Session\"\n        \"409\":\n          $ref: \"#/components/responses/Error\"\n        \"422\":\n          $ref: \"#/components/responses/Error\"\n        \"429\":\n          $ref: \"#/components/responses/Error\"\n  /api/v1/auth/login:\n    post:\n      operationId: authLogin\n      summary: Sign in\n      tags: [auth]\n      requestBody:\n        required: true\n        content:\n          application/json:\n            schema:\n              $ref: \"#/components/schemas/Credentials\"\n      responses:\n        \"200\":\n          description: The account and its tokens.\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/Session\"\n        \"401\":\n          $ref: \"#/components/responses/Error\"\n        \"422\":\n          $ref: \"#/components/responses/Error\"\n        \"429\":\n          $ref: \"#/components/responses/Error\"\n  /api/v1/auth/token/refresh:\n    post:\n      operationId: authTokenRefresh\n      summary: Exchange a refresh token for a new token pair\n      description: A refresh token works once; the response carries its replacement.\n      tags: [auth]\n      requestBody:\n        required: true\n        content:\n          application/json:\n            schema:\n              $ref: \"#/components/schemas/RefreshRequest\"\n      responses:\n        \"200\":\n          description: A new access and refresh token.\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/TokenPair\"\n        \"401\":\n          $ref: \"#/components/responses/Error\"\n        \"422\":\n          $ref: \"#/components/responses/Error\"\n  /api/v1/auth/token/revoke:\n    post:\n      operationId: authTokenRevoke\n      summary: Revoke a refresh token (sign out)\n      description: Revoking a token that is already revoked succeeds.\n      tags: [auth]\n      requestBody:\n        required: true\n        content:\n          application/json:\n            schema:\n              $ref: \"#/components/schemas/RefreshRequest\"\n      responses:\n        \"204\":\n          description: The refresh token is revoked.\n        \"401\":\n          $ref: \"#/components/responses/Error\"\n        \"422\":\n          $ref: \"#/components/responses/Error\"\n  /api/v1/me:\n    get:\n      operationId: authMe\n      summary: The signed-in user\n      tags: [auth]\n      security:\n        - bearerAuth: []\n      responses:\n        \"200\":\n          description: The access token is valid.\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/Me\"\n        \"401\":\n          $ref: \"#/components/responses/Error\"\n  # @praxis:openapi-paths",
+      "stack": "gin",
+      "capability": "jwt-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "openapi/openapi.yaml",
+      "find": "    # @praxis:openapi-schemas",
+      "replace": "    Credentials:\n      type: object\n      required: [email, password]\n      additionalProperties: false\n      properties:\n        email:\n          type: string\n          format: email\n          maxLength: 254\n        password:\n          type: string\n          minLength: 8\n          maxLength: 128\n    User:\n      type: object\n      required: [id, email]\n      properties:\n        id:\n          type: string\n          format: uuid\n        email:\n          type: string\n    Session:\n      type: object\n      required: [user, token, refresh]\n      properties:\n        user:\n          $ref: \"#/components/schemas/User\"\n        token:\n          type: string\n          description: \"The access token: send it as Authorization: Bearer <token>.\"\n        refresh:\n          type: string\n          description: The single-use refresh token.\n    Me:\n      type: object\n      required: [user]\n      properties:\n        user:\n          $ref: \"#/components/schemas/User\"\n    RefreshRequest:\n      type: object\n      required: [refresh]\n      additionalProperties: false\n      properties:\n        refresh:\n          type: string\n    TokenPair:\n      type: object\n      required: [access, refresh]\n      properties:\n        access:\n          type: string\n        refresh:\n          type: string\n    # @praxis:openapi-schemas",
+      "stack": "gin",
+      "capability": "jwt-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "openapi/openapi.yaml",
+      "find": "  # @praxis:openapi-components",
+      "replace": "  securitySchemes:\n    bearerAuth:\n      type: http\n      scheme: bearer\n      bearerFormat: JWT\n  # @praxis:openapi-components",
+      "stack": "gin",
+      "capability": "jwt-auth"
     }
   ],
   "env": [
@@ -168,6 +176,12 @@
       "keys": [
         "JWT_SIGNING_KEY="
       ],
+      "capability": "jwt-auth"
+    },
+    {
+      "scope": "backend",
+      "keys": ["JWT_TTL_SECONDS=900","JWT_REFRESH_TTL_SECONDS=604800"],
+      "stack": "gin",
       "capability": "jwt-auth"
     }
   ]

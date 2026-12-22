@@ -2,9 +2,14 @@
   "id": "pro.capability.load-testing",
   "overlays": [
     { "scope": "root", "source": "files/django", "proStack": "python-django", "capability": "load-testing" },
-    { "scope": "root", "source": "files/go", "proStack": "go-gin", "capability": "load-testing" },
     { "scope": "root", "source": "files/express", "stack": "express", "capability": "load-testing" },
-    { "scope": "backend", "source": "files/express-backend", "stack": "express", "capability": "load-testing" }
+    { "scope": "backend", "source": "files/express-backend", "stack": "express", "capability": "load-testing" },
+    {
+      "scope": "backend",
+      "source": "files/gin",
+      "stack": "gin",
+      "capability": "load-testing"
+    }
   ],
   "packages": [
     {

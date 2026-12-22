@@ -9,12 +9,6 @@
     },
     {
       "scope": "root",
-      "source": "files/go",
-      "proStack": "go-gin",
-      "capability": "nginx"
-    },
-    {
-      "scope": "root",
       "source": "files/express",
       "stack": "express",
       "capability": "nginx"
@@ -23,6 +17,12 @@
       "scope": "backend",
       "source": "files/express-backend",
       "stack": "express",
+      "capability": "nginx"
+    },
+    {
+      "scope": "backend",
+      "source": "files/gin",
+      "stack": "gin",
       "capability": "nginx"
     }
   ],

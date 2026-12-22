@@ -1,13 +1,13 @@
 {
   "id": "pro.capability.social-auth",
   "overlays": [
+    { "scope": "backend", "source": "files/express", "stack": "express", "capability": "social-auth" },
     {
-      "scope": "root",
-      "source": "files/go",
-      "proStack": "go-gin",
+      "scope": "backend",
+      "source": "files/gin",
+      "stack": "gin",
       "capability": "social-auth"
-    },
-    { "scope": "backend", "source": "files/express", "stack": "express", "capability": "social-auth" }
+    }
   ],
   "packages": [
     { "scope": "backend", "stack": "express", "capability": "social-auth", "dependencies": { "oauth4webapi": "3.8.9" } }
@@ -55,42 +55,10 @@
     },
     {
       "scope": "root",
-      "file": "go.mod",
-      "find": "\t// @praxis:dependencies",
-      "replace": "\tgithub.com/markbates/goth v1.82.0\n\tgithub.com/gorilla/sessions v1.4.0\n\t// @praxis:dependencies",
-      "proStack": "go-gin",
-      "capability": "social-auth"
-    },
-    {
-      "scope": "root",
-      "file": "internal/httpserver/router.go",
-      "find": "\t// @praxis:routes",
-      "replace": "\tif err := registerSocialRoutes(router); err != nil {\n\t\treturn nil, err\n\t}\n\t// @praxis:routes",
-      "proStack": "go-gin",
-      "capability": "social-auth"
-    },
-    {
-      "scope": "root",
       "file": "config/settings/production.py",
       "find": "# @praxis:settings",
       "replace": "_OAUTH_SETTINGS = (\n    \"OAUTH_GITHUB_CLIENT_ID\",\n    \"OAUTH_GITHUB_CLIENT_SECRET\",\n    \"OAUTH_GOOGLE_CLIENT_ID\",\n    \"OAUTH_GOOGLE_CLIENT_SECRET\",\n)\nif not all(__import__(\"os\").getenv(name) for name in _OAUTH_SETTINGS):\n    raise ImproperlyConfigured(\"OAuth client IDs and secrets must be configured\")\n# @praxis:settings",
       "proStack": "python-django",
-      "capability": "social-auth"
-    },
-    {
-      "scope": "root",
-      "file": "openapi/openapi.yaml",
-      "find": "  # @praxis:openapi-paths",
-      "replace": "  /api/v1/auth/social/{provider}:\n    get:\n      operationId: socialSignIn\n      summary: Start a social sign-in\n      description: >-\n        Redirects the browser to the provider's consent page; navigate the browser to it rather\n        than calling it with fetch.\n      tags: [auth]\n      parameters:\n        - $ref: \"#/components/parameters/SocialProvider\"\n      responses:\n        \"307\":\n          description: Redirect to the provider.\n        \"400\":\n          description: The provider is unknown or not configured.\n          content:\n            text/plain:\n              schema:\n                type: string\n  /api/v1/auth/social/{provider}/callback:\n    get:\n      operationId: socialSignInCallback\n      summary: Finish a social sign-in\n      description: The provider redirects here with the parameters it defines, such as code and state.\n      tags: [auth]\n      parameters:\n        - $ref: \"#/components/parameters/SocialProvider\"\n      responses:\n        \"200\":\n          description: The provider confirmed the user.\n          content:\n            application/json:\n              schema:\n                type: object\n                required: [provider, subject, email]\n                properties:\n                  provider:\n                    type: string\n                  subject:\n                    type: string\n                  email:\n                    type: string\n        \"401\":\n          description: The provider did not confirm the user.\n          content:\n            application/json:\n              schema:\n                type: object\n                required: [error]\n                properties:\n                  error:\n                    type: string\n  # @praxis:openapi-paths",
-      "proStack": "go-gin",
-      "capability": "social-auth"
-    },
-    {
-      "scope": "root",
-      "file": "openapi/openapi.yaml",
-      "find": "  # @praxis:openapi-components",
-      "replace": "  parameters:\n    SocialProvider:\n      name: provider\n      in: path\n      required: true\n      schema:\n        type: string\n        enum: [github, google]\n  # @praxis:openapi-components",
-      "proStack": "go-gin",
       "capability": "social-auth"
     },
     {
@@ -188,6 +156,94 @@
       "replace": "\n    SocialProvider:\n      name: provider\n      in: path\n      required: true\n      schema:\n        type: string\n        enum: [github, google]\n  headers:\n    RequestId:\n",
       "stack": "express",
       "capability": "social-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "go.mod",
+      "find": "\t// @praxis:dependencies",
+      "replace": "\tgolang.org/x/oauth2 v0.38.0\n\t// @praxis:dependencies",
+      "stack": "gin",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config-shape\n",
+      "replace": "\n\tSocial Social\n\t// @praxis:config-shape\n",
+      "stack": "gin",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config\n",
+      "replace": "\tcfg.Social = r.social(environment)\n\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config_test.go",
+      "find": "\t\t// @praxis:config\n",
+      "replace": "\n\t\t\"SESSION_SECRET\": \"a-production-session-secret-of-32-characters-or-more\",\n\t\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config_test.go",
+      "find": "\t\t// @praxis:config\n",
+      "replace": "\n\t\t\"OAUTH_GITHUB_CLIENT_ID\": \"github-client-id\",\n\t\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config_test.go",
+      "find": "\t\t// @praxis:config\n",
+      "replace": "\n\t\t\"OAUTH_GITHUB_CLIENT_SECRET\": \"a-production-github-client-secret-0123456789\",\n\t\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config_test.go",
+      "find": "\t\t// @praxis:config\n",
+      "replace": "\n\t\t\"OAUTH_GITHUB_CALLBACK_URL\": \"https://api.example.com/api/v1/auth/social/github/callback\",\n\t\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/openapi_test.go",
+      "find": "\t// @praxis:config\n",
+      "replace": "\n\t\"SESSION_SECRET\": \"test-only-session-secret-0123456789abcdef\",\n\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/modules/social\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:routes\n",
+      "replace": "\tsocial.Register(api, social.NewService(deps.Config.Social))\n\t// @praxis:routes\n",
+      "stack": "gin",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "openapi/openapi.yaml",
+      "find": "  # @praxis:openapi-paths",
+      "replace": "  /api/v1/auth/social/{provider}:\n    get:\n      operationId: socialSignIn\n      summary: Start a social sign-in\n      description: >-\n        Redirects the browser to the provider's consent page; navigate the browser to it rather\n        than calling it with fetch.\n      tags: [auth]\n      parameters:\n        - name: provider\n          in: path\n          required: true\n          schema:\n            type: string\n            enum: [github, google]\n      responses:\n        \"302\":\n          description: Redirect to the provider, with the sealed state cookie.\n        \"404\":\n          $ref: \"#/components/responses/Error\"\n  /api/v1/auth/social/{provider}/callback:\n    get:\n      operationId: socialSignInCallback\n      summary: Finish a social sign-in\n      description: The provider redirects here with code and state.\n      tags: [auth]\n      parameters:\n        - name: provider\n          in: path\n          required: true\n          schema:\n            type: string\n            enum: [github, google]\n      responses:\n        \"200\":\n          description: The provider confirmed the user.\n          content:\n            application/json:\n              schema:\n                type: object\n                required: [provider, subject, email]\n                properties:\n                  provider:\n                    type: string\n                  subject:\n                    type: string\n                  email:\n                    type: [string, \"null\"]\n        \"401\":\n          $ref: \"#/components/responses/Error\"\n        \"404\":\n          $ref: \"#/components/responses/Error\"\n        \"502\":\n          $ref: \"#/components/responses/Error\"\n  # @praxis:openapi-paths",
+      "stack": "gin",
+      "capability": "social-auth"
     }
   ],
   "env": [
@@ -217,6 +273,12 @@
         "SESSION_SECRET"
       ],
       "stack": "express",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "backend",
+      "keys": ["SESSION_SECRET="],
+      "stack": "gin",
       "capability": "social-auth"
     }
   ]

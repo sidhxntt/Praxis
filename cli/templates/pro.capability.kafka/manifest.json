@@ -2,11 +2,16 @@
   "id": "pro.capability.kafka",
   "overlays": [
     { "scope": "root", "source": "files/django", "proStack": "python-django", "capability": "kafka" },
-    { "scope": "root", "source": "files/go", "proStack": "go-gin", "capability": "kafka" },
     {
       "scope": "backend",
       "source": "files/express",
       "stack": "express",
+      "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "source": "files/gin",
+      "stack": "gin",
       "capability": "kafka"
     }
   ],
@@ -16,12 +21,6 @@
       "find": "  # @praxis:dependencies",
       "replace": "  \"confluent-kafka==2.12.2\",\n  # @praxis:dependencies",
       "proStack": "python-django", "capability": "kafka"
-    },
-    {
-      "scope": "root", "file": "go.mod",
-      "find": "\t// @praxis:dependencies",
-      "replace": "\tgithub.com/twmb/franz-go v1.21.6\n\t// @praxis:dependencies",
-      "proStack": "go-gin", "capability": "kafka"
     },
     {
       "scope": "backend",
@@ -146,6 +145,70 @@
       "replace": "## Events (Kafka)\n\n`src/platform/events.ts` publishes and consumes JSON events with `@platformatic/kafka`, a maintained pure-TypeScript Kafka client. Startup fails when no broker answers or `KAFKA_TOPIC` is missing on a cluster that does not create topics on first use, and `/api/v1/health/ready` answers 503 while the cluster is unreachable. A module that publishes receives `events` from `src/server.ts` and calls `events.publish(key, payload)`; events with the same key stay in order. A module that consumes runs `events.consume(handler, { signal })` from its `jobs.ts`; each record is committed only after its handler resolves, so a crash re-delivers it. Locally, `docker compose up -d --wait redpanda kafka-init` starts a broker on `localhost:19092` and creates the topic.\n\n## Shutdown\n",
       "stack": "express",
       "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config_test.go",
+      "find": "\t\t// @praxis:config\n",
+      "replace": "\n\t\t\"KAFKA_BROKERS\": \"kafka.internal:9092\",\n\t\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "file": "go.mod",
+      "find": "\t// @praxis:dependencies",
+      "replace": "\tgithub.com/twmb/franz-go v1.22.4\n\t// @praxis:dependencies",
+      "stack": "gin",
+      "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config-shape\n",
+      "replace": "\n\tKafka Kafka\n\t// @praxis:config-shape\n",
+      "stack": "gin",
+      "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config\n",
+      "replace": "\tcfg.Kafka = r.kafka(production)\n\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/events\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:platform\n",
+      "replace": "\teventBus, err := events.New(cfg.Kafka)\n\tif err != nil {\n\t\tlog.Error(\"startup failed\", \"error\", err)\n\t\treturn 1\n\t}\n\tlifecycle.Register(lc, eventBus)\n\thealth.Add(httpx.Check{Name: \"events\", Run: eventBus.Check})\n\tdeps.Events = eventBus\n\t// @praxis:platform\n",
+      "stack": "gin",
+      "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/events\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:module-dependencies\n",
+      "replace": "\n\tEvents *events.Events\n\t// @praxis:module-dependencies\n",
+      "stack": "gin",
+      "capability": "kafka"
     }
   ],
   "env": [
@@ -169,6 +232,12 @@
         "KAFKA_TLS=false",
         "KAFKA_TIMEOUT_MS=10000"
       ]
+    },
+    {
+      "scope": "backend",
+      "keys": ["KAFKA_CLIENT_ID={{projectName}}","KAFKA_TIMEOUT_MS=10000"],
+      "stack": "gin",
+      "capability": "kafka"
     }
   ],
   "packages": [

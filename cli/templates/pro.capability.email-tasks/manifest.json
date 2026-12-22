@@ -8,15 +8,15 @@
       "capability": "email-tasks"
     },
     {
-      "scope": "root",
-      "source": "files/go",
-      "proStack": "go-gin",
+      "scope": "backend",
+      "source": "files/express",
+      "stack": "express",
       "capability": "email-tasks"
     },
     {
       "scope": "backend",
-      "source": "files/express",
-      "stack": "express",
+      "source": "files/gin",
+      "stack": "gin",
       "capability": "email-tasks"
     }
   ],
@@ -35,22 +35,6 @@
       "find": "from celery import shared_task\n",
       "replace": "from celery import shared_task\n\nfrom .email_tasks import send_email_task\n\n__all__ = (\"example_task\", \"send_email_task\")\n",
       "proStack": "python-django",
-      "capability": "email-tasks"
-    },
-    {
-      "scope": "root",
-      "file": "go.mod",
-      "find": "\t// @praxis:dependencies",
-      "replace": "\tgithub.com/wneessen/go-mail v0.8.1\n\t// @praxis:dependencies",
-      "proStack": "go-gin",
-      "capability": "email-tasks"
-    },
-    {
-      "scope": "root",
-      "file": "cmd/worker/main.go",
-      "find": "\tmux.HandleFunc(jobs.TypeExample, jobs.HandleExample)",
-      "replace": "\tmux.HandleFunc(jobs.TypeExample, jobs.HandleExample)\n\tmux.HandleFunc(jobs.TypeEmail, jobs.HandleEmail)",
-      "proStack": "go-gin",
       "capability": "email-tasks"
     },
     {
@@ -168,6 +152,62 @@
       "stack": "express",
       "capability": "email-tasks",
       "projectType": "fullstack"
+    },
+    {
+      "scope": "backend",
+      "file": "go.mod",
+      "find": "\t// @praxis:dependencies",
+      "replace": "\tgithub.com/wneessen/go-mail v0.8.2\n\t// @praxis:dependencies",
+      "stack": "gin",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config-shape\n",
+      "replace": "\n\tEmail Email\n\t// @praxis:config-shape\n",
+      "stack": "gin",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config\n",
+      "replace": "\tcfg.Email = r.email(production)\n\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/worker/main.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/mailer\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/worker/main.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/modules/notifications\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/worker/main.go",
+      "find": "\t// @praxis:platform\n",
+      "replace": "\tmail := mailer.New(cfg.Email)\n\tif err := mail.Start(ctx); err != nil {\n\t\tlog.Error(\"startup failed\", \"error\", err)\n\t\treturn 1\n\t}\n\t// @praxis:platform\n",
+      "stack": "gin",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/worker/main.go",
+      "find": "\t// @praxis:jobs\n",
+      "replace": "\tmux.HandleFunc(notifications.TypeSendEmail, notifications.SendEmailHandler(mail))\n\t// @praxis:jobs\n",
+      "stack": "gin",
+      "capability": "email-tasks"
     }
   ],
   "env": [
@@ -185,19 +225,6 @@
       "capability": "email-tasks"
     },
     {
-      "scope": "root",
-      "keys": [
-        "SMTP_HOST=localhost",
-        "SMTP_PORT=1025",
-        "SMTP_USERNAME=",
-        "SMTP_PASSWORD=",
-        "SMTP_USE_TLS=false",
-        "EMAIL_FROM=noreply@example.com"
-      ],
-      "proStack": "go-gin",
-      "capability": "email-tasks"
-    },
-    {
       "scope": "backend",
       "stack": "express",
       "capability": "email-tasks",
@@ -210,6 +237,12 @@
         "SMTP_USERNAME=",
         "SMTP_USE_TLS=false"
       ]
+    },
+    {
+      "scope": "backend",
+      "keys": ["SMTP_HOST=localhost","SMTP_PORT=1025","SMTP_USERNAME=","SMTP_PASSWORD=","SMTP_USE_TLS=false","EMAIL_FROM=noreply@example.com","SMTP_CONNECT_TIMEOUT_MS=10000"],
+      "stack": "gin",
+      "capability": "email-tasks"
     }
   ],
   "packages": [

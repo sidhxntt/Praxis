@@ -345,7 +345,7 @@ export function renderImportLinterConfig(record: ArchitectureRecord): string {
 export interface GoArchLintConfig {
   version: 3;
   workdir: string;
-  allow: { depOnAnyVendor: boolean; ignoreNotFoundComponents: boolean };
+  allow: { depOnAnyVendor: boolean; deepScan: boolean; ignoreNotFoundComponents: boolean };
   excludeFiles: string[];
   components: Record<string, { in: string[] }>;
   deps: Record<string, { anyProjectDeps?: boolean; mayDependOn?: string[] }>;
@@ -372,7 +372,10 @@ export function goArchLintConfig(record: ArchitectureRecord): GoArchLintConfig {
   return {
     version: 3,
     workdir: ".",
-    allow: { depOnAnyVendor: true, ignoreNotFoundComponents: true },
+    // deepScan off: it reports a module's value passed into an http function (an
+    // httpx.Verifier the auth module implements) as http depending on modules. That
+    // inversion is how the layers stay apart in Go; the rules govern imports.
+    allow: { depOnAnyVendor: true, deepScan: false, ignoreNotFoundComponents: true },
     excludeFiles: ["^.*_test\\.go$"],
     components,
     deps,
@@ -387,7 +390,11 @@ export function renderGoArchLintConfig(record: ArchitectureRecord): string {
   const config = goArchLintConfig(record);
   const lines = [...header(record, "#"), `# Run: ${record.enforcement.command}`];
   lines.push(`version: ${config.version}`, `workdir: ${yamlString(config.workdir)}`, "allow:");
-  lines.push(`  depOnAnyVendor: ${config.allow.depOnAnyVendor}`, `  ignoreNotFoundComponents: ${config.allow.ignoreNotFoundComponents}`);
+  lines.push(
+    `  depOnAnyVendor: ${config.allow.depOnAnyVendor}`,
+    `  deepScan: ${config.allow.deepScan}`,
+    `  ignoreNotFoundComponents: ${config.allow.ignoreNotFoundComponents}`,
+  );
   lines.push("excludeFiles:", ...config.excludeFiles.map((pattern) => `  - ${yamlString(pattern)}`));
   lines.push("components:");
   for (const id of Object.keys(config.components)) {

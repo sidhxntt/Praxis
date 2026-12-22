@@ -516,6 +516,7 @@ const GIN: StackDescriptor = {
     "cmd/api/routes.go": ["imports", "module-dependencies", "routes"],
     "cmd/api/openapi_test.go": ["config"],
     "internal/config/config.go": ["config-shape", "config"],
+    "internal/config/config_test.go": ["config"],
     "internal/http/server.go": ["imports", "middleware-first", "middleware"],
     "go.mod": ["dependencies"],
     "openapi/openapi.yaml": ["openapi-paths", "openapi-schemas", "openapi-responses", "openapi-components"],

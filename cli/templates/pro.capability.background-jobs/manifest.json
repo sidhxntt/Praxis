@@ -8,15 +8,15 @@
       "capability": "background-jobs"
     },
     {
-      "scope": "root",
-      "source": "files/go",
-      "proStack": "go-gin",
+      "scope": "backend",
+      "source": "files/express",
+      "stack": "express",
       "capability": "background-jobs"
     },
     {
       "scope": "backend",
-      "source": "files/express",
-      "stack": "express",
+      "source": "files/gin",
+      "stack": "gin",
       "capability": "background-jobs"
     }
   ],
@@ -43,30 +43,6 @@
       "find": "",
       "replace": "from .celery import app as celery_app\n\n__all__ = (\"celery_app\",)\n",
       "proStack": "python-django",
-      "capability": "background-jobs"
-    },
-    {
-      "scope": "root",
-      "file": "go.mod",
-      "find": "\t// @praxis:dependencies",
-      "replace": "\tgithub.com/hibiken/asynq v0.26.0\n\t// @praxis:dependencies",
-      "proStack": "go-gin",
-      "capability": "background-jobs"
-    },
-    {
-      "scope": "root",
-      "file": "Dockerfile",
-      "find": "RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags=\"-s -w\" -o /out/api ./cmd/api",
-      "replace": "RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags=\"-s -w\" -o /out/api ./cmd/api && \\\n    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags=\"-s -w\" -o /out/worker ./cmd/worker",
-      "proStack": "go-gin",
-      "capability": "background-jobs"
-    },
-    {
-      "scope": "root",
-      "file": "Dockerfile",
-      "find": "COPY --from=builder /out/api /api",
-      "replace": "COPY --from=builder /out/api /api\nCOPY --from=builder /out/worker /worker",
-      "proStack": "go-gin",
       "capability": "background-jobs"
     },
     {
@@ -187,6 +163,46 @@
       "find": "- Workers stop during shutdown after the HTTP server has drained (the `shutdown` anchor in `src/server.ts`).\n",
       "replace": "- The worker (and the scheduler) run as processes of their own (`npm run worker`, `npm run scheduler`), each its own composition root: on SIGTERM they stop taking work, wait for the running jobs (`JOBS_SHUTDOWN_TIMEOUT_MS`), then close their adapters. The API only enqueues (`deps.queue`).\n",
       "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "go.mod",
+      "find": "\t// @praxis:dependencies",
+      "replace": "\tgithub.com/hibiken/asynq v0.26.0\n\t// @praxis:dependencies",
+      "stack": "gin",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/queue\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:platform\n",
+      "replace": "\tjobQueue, err := queue.New(cfg.Redis)\n\tif err != nil {\n\t\tlog.Error(\"startup failed\", \"error\", err)\n\t\treturn 1\n\t}\n\tlifecycle.Register(lc, jobQueue)\n\thealth.Add(httpx.Check{Name: \"queue\", Run: jobQueue.Check})\n\tdeps.Queue = jobQueue\n\t// @praxis:platform\n",
+      "stack": "gin",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/queue\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:module-dependencies\n",
+      "replace": "\n\tQueue *queue.Queue\n\t// @praxis:module-dependencies\n",
+      "stack": "gin",
       "capability": "background-jobs"
     }
   ],

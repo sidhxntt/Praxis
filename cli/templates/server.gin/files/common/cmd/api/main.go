@@ -60,6 +60,7 @@ func run() int {
 	slog.SetDefault(log)
 	lc := lifecycle.New(log, cfg.Shutdown.TaskTimeout)
 	health := httpx.NewHealth(log, cfg.Health.CheckTimeout)
+	ctx := context.Background()
 
 	db, err := database.New(cfg.Database)
 	if err != nil {
@@ -74,9 +75,10 @@ func run() int {
 	var middleware []gin.HandlerFunc
 	// Rate-limit counters stay in this process's memory unless a capability sets a shared store here.
 	var rateLimitStore httpx.RateLimitStore
+	// What feature modules receive (routes.go); capabilities add their adapters to it.
+	deps := dependencies{Config: cfg, DB: db.Pool(), Locks: locks.New(db.Pool()), Log: log}
 	// @praxis:platform
 
-	deps := dependencies{Config: cfg, DB: db.Pool(), Locks: locks.New(db.Pool()), Log: log}
 	router, err := buildRouter(httpx.Options{
 		Config:         cfg,
 		Log:            log,
@@ -95,7 +97,6 @@ func run() int {
 	// shutdown (which logs it) instead of killing the process mid-drain.
 	signals := make(chan os.Signal, 4)
 	signal.Notify(signals, syscall.SIGINT, syscall.SIGTERM)
-	ctx := context.Background()
 
 	var once sync.Once
 	exitCode := 0

@@ -2,11 +2,16 @@
   "id": "pro.capability.feature-flags",
   "overlays": [
     { "scope": "root", "source": "files/django", "proStack": "python-django", "capability": "feature-flags" },
-    { "scope": "root", "source": "files/go", "proStack": "go-gin", "capability": "feature-flags" },
     {
       "scope": "backend",
       "source": "files/express",
       "stack": "express",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "source": "files/gin",
+      "stack": "gin",
       "capability": "feature-flags"
     }
   ],
@@ -29,14 +34,6 @@
       "replace": "    \"waffle.middleware.WaffleMiddleware\",\n    # @praxis:middleware-after",
       "proStack": "python-django", "capability": "feature-flags"
     },
-    {
-      "scope": "root", "file": "go.mod",
-      "find": "\t// @praxis:dependencies",
-      "replace": "\tgithub.com/open-feature/go-sdk v1.18.0\n\t// @praxis:dependencies",
-      "proStack": "go-gin", "capability": "feature-flags"
-    },
-    {"scope":"root","file":"cmd/api/main.go","find":"\t// @praxis:imports","replace":"\n\t\"example.com/{{projectName}}/internal/flags\"\n\t// @praxis:imports","proStack":"go-gin","capability":"feature-flags"},
-    {"scope":"root","file":"cmd/api/main.go","find":"\t// @praxis:startup","replace":"\tif err := flags.Configure(); err != nil {\n\t\tlog.Error(\"feature flag configuration failed\", \"error\", err)\n\t\tos.Exit(1)\n\t}\n\t// @praxis:startup","proStack":"go-gin","capability":"feature-flags"},
     {
       "scope": "backend",
       "file": "src/config/index.ts",
@@ -100,10 +97,65 @@
       "replace": "## Feature flags (OpenFeature)\n\n`src/platform/flags.ts` evaluates flags through the OpenFeature server SDK with an in-memory provider built from `FEATURE_FLAGS`. A module receives `flags` from `src/server.ts` and calls `flags.enabled(\"new-checkout\", false, user.id)`; an unknown flag returns the fallback. To manage flags in a service (flagd, LaunchDarkly, Unleash, ...), install that vendor's OpenFeature provider in `createFlags`; callers do not change.\n\n## Shutdown\n",
       "stack": "express",
       "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "go.mod",
+      "find": "\t// @praxis:dependencies",
+      "replace": "\tgithub.com/open-feature/go-sdk v1.20.1\n\t// @praxis:dependencies",
+      "stack": "gin",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config-shape\n",
+      "replace": "\n\tFeatureFlags map[string]bool\n\t// @praxis:config-shape\n",
+      "stack": "gin",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config\n",
+      "replace": "\tcfg.FeatureFlags = r.featureFlags()\n\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/flags\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:platform\n",
+      "replace": "\tdeps.Flags = lifecycle.Register(lc, flags.New(cfg.FeatureFlags))\n\t// @praxis:platform\n",
+      "stack": "gin",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/flags\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:module-dependencies\n",
+      "replace": "\n\tFlags *flags.Flags\n\t// @praxis:module-dependencies\n",
+      "stack": "gin",
+      "capability": "feature-flags"
     }
   ],
   "env": [
-    { "scope": "root", "keys": ["FEATURE_FLAGS="], "proStack": "go-gin", "capability": "feature-flags" },
     {
       "scope": "backend",
       "stack": "express",
@@ -111,6 +163,12 @@
       "keys": [
         "FEATURE_FLAGS="
       ]
+    },
+    {
+      "scope": "backend",
+      "keys": ["FEATURE_FLAGS="],
+      "stack": "gin",
+      "capability": "feature-flags"
     }
   ],
   "packages": [

@@ -221,6 +221,14 @@
       "scope": "root",
       "file": "docker-compose.yml",
       "find": "      # @praxis:api-environment",
+      "replace": "      # nginx forwards the client address and X-Request-ID from the private Docker network.\n      TRUSTED_PROXIES: uniquelocal\n      # @praxis:api-environment",
+      "capability": "nginx",
+      "stack": "gin"
+    },
+    {
+      "scope": "root",
+      "file": "docker-compose.yml",
+      "find": "      # @praxis:api-environment",
       "replace": "      S3_ENDPOINT: http://object-storage:7070\n      S3_REGION: us-east-1\n      S3_BUCKET: praxis\n      S3_ACCESS_KEY: praxis\n      S3_SECRET_KEY: local-development-only-secret\n      # @praxis:api-environment",
       "capability": "object-storage"
     },
