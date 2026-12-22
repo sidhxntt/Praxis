@@ -14,7 +14,11 @@ import { AbilityBuilder, createMongoAbility, subject, type ForcedSubject, type M
  * Rules are allow-lists: anything no rule grants is refused.
  */
 
-/** Roles a user can hold (the user_roles table). `admin` may do everything. */
+/**
+ * Roles a user can hold (the user_roles table). `admin` may do everything.
+ * A new role also goes in openapi/openapi.yaml: the RoleName and UserRoles
+ * enums, and UserRoles.roles maxItems (one per role).
+ */
 export const ROLES = ["admin"] as const;
 export type Role = (typeof ROLES)[number];
 

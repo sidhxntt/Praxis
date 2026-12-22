@@ -53,13 +53,17 @@ export const CLOUDS = ["aws", "azure", "gcp"];
 export const STACKS = ["gin", "django", "express"];
 
 /**
- * The capabilities Express composes in this build besides JWT, Kubernetes and Terraform:
- * redis-cache, the jobs capabilities (their worker, scheduler and seed Job), nginx and
- * load-testing (k8s/base/nginx.yaml, k8s/tools/load-test-job.yaml) and the capabilities
- * realised in the infrastructure templates. Terraform implies autoscaling,
- * high-availability, cloud-secrets, edge-protection and database-resilience.
+ * The capabilities Express composes besides authentication, Kubernetes and Terraform: all
+ * of them since phase 2 (each in its pro.capability.* folder, or the infrastructure
+ * templates). The all-capability profile adds social sign-in and fine-grained permissions
+ * to JWT auth. Terraform implies autoscaling, high-availability, cloud-secrets,
+ * edge-protection and database-resilience, which need a cloud.
  */
-export const EXPRESS_ALL = ["redis-cache", "background-jobs", "scheduled-jobs", "email-tasks", "seed-data", "nginx", "load-testing", "disaster-recovery"];
+export const EXPRESS_ALL = [
+  "redis-cache", "background-jobs", "scheduled-jobs", "email-tasks", "object-storage", "search", "realtime", "kafka",
+  "feature-flags", "seed-data", "sentry", "prometheus", "opentelemetry", "elk", "synthetic-monitoring", "load-testing",
+  "compliance-audit", "nginx", "disaster-recovery",
+];
 
 /** The Checkov release CI installs (pip install checkov==CHECKOV_VERSION). */
 export const CHECKOV_VERSION = "3.4.15";
@@ -196,7 +200,7 @@ export function infraConfig(name, stack, profile, cloud, pro) {
       backend: {
         architecture: "server",
         stack: "express",
-        auth: { provider: "jwt" },
+        auth: { provider: "jwt", ...(all ? { social: true, fineGrained: true } : {}) },
         capabilities: { requested: all ? [...EXPRESS_ALL] : [] },
         infrastructure: { kubernetes: true, terraform: cloud ?? null },
       },

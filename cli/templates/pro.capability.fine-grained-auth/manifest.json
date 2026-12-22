@@ -93,7 +93,7 @@
       "scope": "backend",
       "file": "openapi/openapi.yaml",
       "find": "    # @praxis:openapi-schemas",
-      "replace": "    AdminStatus:\n      type: object\n      additionalProperties: false\n      required: [status]\n      properties:\n        status:\n          type: string\n          enum: [authorized]\n    UserRoles:\n      type: object\n      additionalProperties: false\n      required: [userId, roles]\n      properties:\n        userId:\n          type: string\n          format: uuid\n        roles:\n          type: array\n          items:\n            type: string\n            enum: [admin]\n    # @praxis:openapi-schemas",
+      "replace": "    AdminStatus:\n      type: object\n      additionalProperties: false\n      required: [status]\n      properties:\n        status:\n          type: string\n          enum: [authorized]\n    UserRoles:\n      type: object\n      additionalProperties: false\n      required: [userId, roles]\n      properties:\n        userId:\n          type: string\n          format: uuid\n        roles:\n          type: array\n          # Each role at most once: as many as src/http/policy.ts lists in ROLES.\n          maxItems: 1\n          uniqueItems: true\n          items:\n            type: string\n            enum: [admin]\n    # @praxis:openapi-schemas",
       "stack": "express",
       "capability": "fine-grained-auth"
     },
