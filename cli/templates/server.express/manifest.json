@@ -6,8 +6,6 @@
     { "scope": "backend", "source": "files/docker-standalone", "projectType": "backend" },
     { "scope": "backend", "source": "files/docker-workspace", "projectType": "fullstack" },
     { "scope": "root", "source": "files/docker-workspace-root", "projectType": "fullstack" },
-    { "scope": "backend", "source": "files/compose-standalone", "projectType": "backend" },
-    { "scope": "root", "source": "files/compose-workspace", "projectType": "fullstack" },
     { "scope": "root", "source": "files/ci", "projectType": "backend" },
     { "scope": "root", "source": "files/ci-workspace", "projectType": "fullstack" },
     { "scope": "frontend", "projectType": "fullstack", "framework": "next", "language": "typescript", "source": "files/frontend/next-typescript" },

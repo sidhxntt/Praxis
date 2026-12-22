@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { CAPABILITIES, CLOUD_PROVIDERS } from "./capabilities";
+import { CAPABILITIES } from "./capabilities";
 import { PraxisConfigV4 } from "./v4";
 
 /*
@@ -45,6 +45,21 @@ type Row = Partial<Record<BackendKind | "*", readonly string[]>>;
 
 const PRO_STACKS = (folders: readonly string[]): Row => ({ django: folders, gin: folders });
 
+/**
+ * Capabilities realised entirely in the language-neutral infrastructure
+ * templates (Kubernetes objects, Terraform resources), selected there by
+ * capability. On Express they compose nothing of their own; Django and Gin
+ * keep their (empty) 1.x folders, which their agent files list.
+ */
+const INFRASTRUCTURE_ONLY: readonly string[] = [
+  "autoscaling",
+  "high-availability",
+  "cloud-secrets",
+  "edge-protection",
+  "database-resilience",
+  "disaster-recovery",
+];
+
 /** New module ID -> the 1.x template folders that serve it, per backend ("*" for every backend). */
 export const TRANSITION: Readonly<Record<string, Row>> = {
   // A serverless full-stack project's root (workspace package.json, README,
@@ -65,16 +80,15 @@ export const TRANSITION: Readonly<Record<string, Row>> = {
     CAPABILITIES.filter(
       (capability) =>
         !["jwt-auth", "social-auth", "fine-grained-auth", "redis-cache", "kubernetes", "terraform"].includes(capability),
-    ).map((capability) => [`capability.${capability}`, PRO_STACKS([`pro.capability.${capability}`])]),
+    ).map((capability) => [
+      `capability.${capability}`,
+      INFRASTRUCTURE_ONLY.includes(capability)
+        ? { express: [], ...PRO_STACKS([`pro.capability.${capability}`]) }
+        : PRO_STACKS([`pro.capability.${capability}`]),
+    ]),
   ),
-  // server.express writes its own Compose file (the API, PostgreSQL, the migrate job and
-  // the services capabilities add) until the language-neutral infra templates (spec 7.4).
-  "infra.compose": { express: [], ...PRO_STACKS(["pro.compose"]) },
-  "infra.kubernetes": PRO_STACKS(["pro.kubernetes"]),
-  "infra.terraform.shared": PRO_STACKS(["pro.terraform.shared"]),
-  ...Object.fromEntries(
-    CLOUD_PROVIDERS.map((cloud) => [`infra.terraform.${cloud}`, PRO_STACKS([`pro.terraform.${cloud}`])]),
-  ),
+  // infra.compose, infra.kubernetes and infra.terraform.* have their own,
+  // language-neutral folders (spec 7.4) and need no row.
 };
 
 /**
@@ -138,12 +152,7 @@ export const PENDING: readonly PendingEntry[] = [
   {
     module: "capability.*",
     on: ["express"],
-    reason: "Express gains the operational capabilities in phase 2 (redis-cache is available now); choose --stack django or --stack gin for them now",
-  },
-  {
-    module: "infra.*",
-    on: ["express"],
-    reason: "Kubernetes and Terraform for Express arrive with the language-neutral infrastructure templates; choose --stack django or --stack gin for them now",
+    reason: "Express gains the operational capabilities in phase 2 (redis-cache and the capabilities realised in Kubernetes and Terraform are available now); choose --stack django or --stack gin for them now",
   },
   {
     module: "auth.clerk",

@@ -502,18 +502,15 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 │  – Compliance audit controls ¹
 │  Deployment and reliability
 │  – Nginx reverse proxy ¹
-│  – Autoscaling ²
-│  – High availability ²
-│  – Cloud secrets ²
-│  – Edge protection ²
-│  – Database resilience ²
-│  – Multi-region disaster recovery ²
+│  ◻ Autoscaling
+│  ◻ High availability
+│  ◻ Cloud secrets
+│  ◻ Edge protection
+│  ◻ Database resilience
+│  ◻ Multi-region disaster recovery
 │  ¹ Not available yet: Express gains the operational capabilities in phase 2
-│    (redis-cache is available now); choose --stack django or --stack gin for
-│    them now.
-│  ² Not available yet: Kubernetes and Terraform for Express arrive with the
-│    language-neutral infrastructure templates; choose --stack django or
-│    --stack gin for them now.
+│    (redis-cache and the capabilities realised in Kubernetes and Terraform are
+│    available now); choose --stack django or --stack gin for them now.
 └
 
 [capabilities: answered]
@@ -526,14 +523,11 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 ◆  Infrastructure
 │  ● Docker Compose (recommended)
 │      Compose only; every server project has it.
-│  – + Kubernetes
-│      Not available yet: Kubernetes and Terraform for Express arrive with the
-│      language-neutral infrastructure templates; choose --stack django or
-│      --stack gin for them now.
-│  – + Terraform
-│      Not available yet: Kubernetes and Terraform for Express arrive with the
-│      language-neutral infrastructure templates; choose --stack django or
-│      --stack gin for them now.
+│  ○ + Kubernetes
+│      Kubernetes manifests too (capability kubernetes).
+│  ○ + Terraform
+│      A managed cluster and database through Terraform, with its Kubernetes
+│      manifests; asks for a cloud next.
 └
 
 [infrastructure: answered]
@@ -784,18 +778,15 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 │  – Compliance audit controls ¹
 │  Deployment and reliability
 │  – Nginx reverse proxy ¹
-│  – Autoscaling ²
-│  – High availability ²
-│  – Cloud secrets ²
-│  – Edge protection ²
-│  – Database resilience ²
-│  – Multi-region disaster recovery ²
+│  ◻ Autoscaling
+│  ◻ High availability
+│  ◻ Cloud secrets
+│  ◻ Edge protection
+│  ◻ Database resilience
+│  ◻ Multi-region disaster recovery
 │  ¹ Not available yet: Express gains the operational capabilities in phase 2
-│    (redis-cache is available now); choose --stack django or --stack gin for
-│    them now.
-│  ² Not available yet: Kubernetes and Terraform for Express arrive with the
-│    language-neutral infrastructure templates; choose --stack django or
-│    --stack gin for them now.
+│    (redis-cache and the capabilities realised in Kubernetes and Terraform are
+│    available now); choose --stack django or --stack gin for them now.
 └
 
 [capabilities: answered]
@@ -808,14 +799,11 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 ◆  Infrastructure
 │  ● Docker Compose (recommended)
 │      Compose only; every server project has it.
-│  – + Kubernetes
-│      Not available yet: Kubernetes and Terraform for Express arrive with the
-│      language-neutral infrastructure templates; choose --stack django or
-│      --stack gin for them now.
-│  – + Terraform
-│      Not available yet: Kubernetes and Terraform for Express arrive with the
-│      language-neutral infrastructure templates; choose --stack django or
-│      --stack gin for them now.
+│  ○ + Kubernetes
+│      Kubernetes manifests too (capability kubernetes).
+│  ○ + Terraform
+│      A managed cluster and database through Terraform, with its Kubernetes
+│      manifests; asks for a cloud next.
 └
 
 [infrastructure: answered]
@@ -1082,18 +1070,15 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 │  – Compliance audit controls ¹
 │  Deployment and reliability
 │  – Nginx reverse proxy ¹
-│  – Autoscaling ²
-│  – High availability ²
-│  – Cloud secrets ²
-│  – Edge protection ²
-│  – Database resilience ²
-│  – Multi-region disaster recovery ²
+│  ◻ Autoscaling
+│  ◻ High availability
+│  ◻ Cloud secrets
+│  ◻ Edge protection
+│  ◻ Database resilience
+│  ◻ Multi-region disaster recovery
 │  ¹ Not available yet: Express gains the operational capabilities in phase 2
-│    (redis-cache is available now); choose --stack django or --stack gin for
-│    them now.
-│  ² Not available yet: Kubernetes and Terraform for Express arrive with the
-│    language-neutral infrastructure templates; choose --stack django or
-│    --stack gin for them now.
+│    (redis-cache and the capabilities realised in Kubernetes and Terraform are
+│    available now); choose --stack django or --stack gin for them now.
 └
 
 [capabilities: answered]
@@ -1106,14 +1091,11 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 ◆  Infrastructure
 │  ● Docker Compose (recommended)
 │      Compose only; every server project has it.
-│  – + Kubernetes
-│      Not available yet: Kubernetes and Terraform for Express arrive with the
-│      language-neutral infrastructure templates; choose --stack django or
-│      --stack gin for them now.
-│  – + Terraform
-│      Not available yet: Kubernetes and Terraform for Express arrive with the
-│      language-neutral infrastructure templates; choose --stack django or
-│      --stack gin for them now.
+│  ○ + Kubernetes
+│      Kubernetes manifests too (capability kubernetes).
+│  ○ + Terraform
+│      A managed cluster and database through Terraform, with its Kubernetes
+│      manifests; asks for a cloud next.
 └
 
 [infrastructure: answered]

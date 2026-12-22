@@ -69,12 +69,12 @@ describe("praxis.config.json provenance", () => {
       modules: ["base.workspace", "frontend.next", "styling.tailwind-shadcn", "backend.express", "database.postgres", "auth.self-hosted"],
     };
     await writeFile(file, JSON.stringify(legacy));
-    // 2.0 serves Express with server.express and foundation.core instead.
+    // 2.0 serves Express with server.express, infra.compose and foundation.core instead.
     const [note, ...rest] = (await readConfigFile(file, "1.4.6")).notes;
     expect(rest).toEqual([]);
-    expect(note).toContain("adds server.express, foundation.core");
+    expect(note).toContain("adds server.express, infra.compose, foundation.core");
     expect(note).toContain("drops backend.express, database.postgres");
-    await writeFile(file, JSON.stringify({ ...legacy, modules: ["base.workspace", "frontend.next", "styling.tailwind-shadcn", "server.express", "auth.self-hosted", "foundation.core"] }));
+    await writeFile(file, JSON.stringify({ ...legacy, modules: ["base.workspace", "frontend.next", "styling.tailwind-shadcn", "server.express", "auth.self-hosted", "infra.compose", "foundation.core"] }));
     expect((await readConfigFile(file, "1.4.6")).notes).toEqual([]);
     await writeFile(file, JSON.stringify({ ...legacy, modules: [...legacy.modules, "cache.memcached"] }));
     expect((await readConfigFile(file, "1.4.6")).notes[0]).toContain("cache.memcached");

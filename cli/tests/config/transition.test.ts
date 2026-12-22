@@ -123,12 +123,21 @@ describe("the transition from new module IDs to today's templates", () => {
     expect(folders("auth.jwt", "gin")).toEqual(["pro.capability.jwt-auth"]);
     expect(folders("capability.redis-cache", "express")).toEqual(["cache.redis"]);
     expect(folders("capability.background-jobs", "django")).toEqual(["pro.capability.background-jobs"]);
-    expect(folders("infra.compose", "django")).toEqual(["pro.compose"]);
-    expect(folders("infra.terraform.aws", "gin")).toEqual(["pro.terraform.aws"]);
+    // The language-neutral infrastructure templates (spec 7.4) serve every server stack.
+    for (const backend of ["express", "django", "gin"] as const) {
+      expect(folders("infra.compose", backend)).toEqual(["infra.compose"]);
+      expect(folders("infra.kubernetes", backend)).toEqual(["infra.kubernetes"]);
+      expect(folders("infra.terraform.shared", backend)).toEqual(["infra.terraform.shared"]);
+      expect(folders("infra.terraform.aws", backend)).toEqual(["infra.terraform.aws"]);
+    }
+    // Capabilities realised only in those templates compose nothing of their own on Express.
+    expect(folders("capability.autoscaling", "express")).toEqual([]);
+    expect(folders("capability.disaster-recovery", "express")).toEqual([]);
+    expect(folders("capability.autoscaling", "gin")).toEqual(["pro.capability.autoscaling"]);
+    expect(() => resolveTemplate("capability.sentry", "express", root)).toThrow(NotAvailableYetError);
     // PostgreSQL is part of the server stack templates: Prisma in server.express.
     expect(folders("database.postgres", "django")).toEqual([]);
     expect(folders("database.postgres", "express")).toEqual([]);
-    expect(folders("infra.compose", "express")).toEqual([]);
     expect(folders("foundation.core", "express")).toEqual(["foundation.core"]);
     expect(Object.keys(TRANSITION)).toContain("capability.kafka");
   });
@@ -176,10 +185,10 @@ describe("the transition from new module IDs to today's templates", () => {
   });
 
   it("prefers a folder named exactly after a new module ID over the mapping", async () => {
-    expect(resolveModules(express())).toEqual(["server.express", "auth.self-hosted", "foundation.core"]);
-    // server.express and foundation.core are their own folders; auth.jwt keeps auth.self-hosted.
-    const templatesRoot = await templatesWith("server.express", "auth.jwt", "foundation.core");
-    expect(resolveModules(express(), { templatesRoot })).toEqual(["server.express", "auth.jwt", "foundation.core"]);
+    expect(resolveModules(express())).toEqual(["server.express", "auth.self-hosted", "infra.compose", "foundation.core"]);
+    // server.express, infra.compose and foundation.core are their own folders; auth.jwt keeps auth.self-hosted.
+    const templatesRoot = await templatesWith("server.express", "auth.jwt", "infra.compose", "foundation.core");
+    expect(resolveModules(express(), { templatesRoot })).toEqual(["server.express", "auth.jwt", "infra.compose", "foundation.core"]);
   });
 
   it("does not let a staged template take over", async () => {
@@ -198,7 +207,7 @@ describe("the transition from new module IDs to today's templates", () => {
       packageManager: "npm",
     });
     expect(resolveModules(fullstack)).toEqual([
-      "base.workspace", "frontend.next", "styling.tailwind-shadcn", "server.express", "foundation.core", "deployment.vercel",
+      "base.workspace", "frontend.next", "styling.tailwind-shadcn", "server.express", "infra.compose", "foundation.core", "deployment.vercel",
     ]);
   });
 
@@ -225,13 +234,13 @@ describe("the transition from new module IDs to today's templates", () => {
   });
 
   it("does not let a 1.x folder that keeps its name take over on another backend", async () => {
-    const templatesRoot = await templatesWith("database.postgres", "auth.clerk");
+    const templatesRoot = await templatesWith("database.postgres", "auth.clerk", "infra.compose");
     const django = parseConfigV4({
       schemaVersion: 4,
       name: "payments",
       shape: "backend",
       backend: { architecture: "server", stack: "django", auth: { provider: "jwt" }, capabilities: { requested: [] } },
     });
-    expect(resolveModules(django, { templatesRoot })).toEqual(["pro.core", "pro.django", "pro.capability.jwt-auth", "pro.compose"]);
+    expect(resolveModules(django, { templatesRoot })).toEqual(["pro.core", "pro.django", "pro.capability.jwt-auth", "infra.compose"]);
   });
 });

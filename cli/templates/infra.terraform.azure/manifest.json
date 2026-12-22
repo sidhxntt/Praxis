@@ -1,0 +1,74 @@
+{
+  "id": "infra.terraform.azure",
+  "overlays": [
+    {
+      "scope": "backend",
+      "source": "files/common",
+      "cloud": "azure"
+    },
+    {
+      "scope": "backend",
+      "source": "files/cache",
+      "cloud": "azure",
+      "capability": "redis-cache"
+    },
+    {
+      "scope": "backend",
+      "source": "files/storage",
+      "cloud": "azure",
+      "capability": "object-storage"
+    },
+    {
+      "scope": "backend",
+      "source": "files/search",
+      "cloud": "azure",
+      "capability": "search"
+    },
+    {
+      "scope": "backend",
+      "source": "files/edge",
+      "cloud": "azure",
+      "capability": "edge-protection"
+    },
+    {
+      "scope": "backend",
+      "source": "files/disaster-recovery",
+      "cloud": "azure",
+      "capability": "disaster-recovery"
+    }
+  ],
+  "patches": [
+    {
+      "scope": "backend",
+      "file": "infra/terraform/main.tf",
+      "find": "  backup_retention_days        = 7\n",
+      "replace": "  backup_retention_days        = 35\n",
+      "cloud": "azure",
+      "capability": "database-resilience"
+    },
+    {
+      "scope": "backend",
+      "file": "infra/terraform/main.tf",
+      "find": "  # @praxis:database-high-availability\n",
+      "replace": "  high_availability {\n    mode                      = \"ZoneRedundant\"\n    standby_availability_zone = \"2\"\n  }\n  # @praxis:database-high-availability\n",
+      "cloud": "azure",
+      "capability": "database-resilience"
+    },
+    {
+      "scope": "backend",
+      "file": "infra/terraform/main.tf",
+      "find": "  geo_redundant_backup_enabled = false\n",
+      "replace": "  geo_redundant_backup_enabled = true\n",
+      "cloud": "azure",
+      "capability": "disaster-recovery"
+    },
+    {
+      "scope": "backend",
+      "file": "infra/terraform/main.tf",
+      "find": "  zone_redundancy_enabled       = true\n  tags                          = local.tags\n",
+      "replace": "  zone_redundancy_enabled       = true\n  tags                          = local.tags\n  georeplications {\n    location                = var.dr_location\n    zone_redundancy_enabled = true\n    tags                    = local.tags\n  }\n",
+      "cloud": "azure",
+      "capability": "disaster-recovery"
+    }
+  ]
+}

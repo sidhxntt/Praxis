@@ -43,19 +43,19 @@ function requestedBundles(map, input) {
   if (config.projectType === "pro-backend") {
     const ids = [
       config.pro?.stack === "python-django" ? "pro-django" : config.pro?.stack === "go-gin" ? "pro-gin" : undefined,
-      "pro-compose",
+      "infra-compose",
       ...(config.pro?.resolvedCapabilities ?? []).map((capability) => map.capabilityBundles[capability]),
     ];
     if (config.pro?.resolvedCapabilities?.includes("terraform")) {
       if (!config.pro.cloud) throw new Error("Terraform context requires config.pro.cloud");
-      ids.push(`pro-terraform-${config.pro.cloud}`);
+      ids.push(`infra-terraform-${config.pro.cloud}`);
     }
     return ids.filter(Boolean);
   }
   const ids = [];
   if (config.frontend) ids.push("standard-frontend");
   if (config.backend) {
-    ids.push("standard-express");
+    ids.push("standard-express", "infra-compose");
     if (config.backend.database !== "none") ids.push("standard-database");
     if (config.backend.auth !== "none") ids.push("standard-auth");
     if (config.backend.cache !== "none") ids.push("standard-cache");
@@ -77,11 +77,11 @@ function selectedTemplateSources(input) {
       ...((input.pro?.resolvedCapabilities ?? [])
         .filter((capability) => capability !== "kubernetes" && capability !== "terraform")
         .map((capability) => `cli/templates/pro.capability.${capability}`)),
-      "cli/templates/pro.compose",
+      "cli/templates/infra.compose",
     ];
-    if (input.pro?.resolvedCapabilities?.includes("kubernetes")) sources.push("cli/templates/pro.kubernetes");
+    if (input.pro?.resolvedCapabilities?.includes("kubernetes")) sources.push("cli/templates/infra.kubernetes");
     if (input.pro?.resolvedCapabilities?.includes("terraform")) {
-      sources.push("cli/templates/pro.terraform.shared", `cli/templates/pro.terraform.${input.pro.cloud}`);
+      sources.push("cli/templates/infra.terraform.shared", `cli/templates/infra.terraform.${input.pro.cloud}`);
     }
     return sources;
   }
@@ -92,7 +92,7 @@ function selectedTemplateSources(input) {
     if (input.frontend.ui?.mode === "template") sources.push(`cli/templates/ui.${input.frontend.ui.style}`);
   }
   if (input.backend) {
-    sources.push("cli/templates/backend.express");
+    sources.push("cli/templates/backend.express", "cli/templates/infra.compose");
     if (input.backend.database !== "none") sources.push(`cli/templates/database.${input.backend.database}`);
     if (input.backend.auth !== "none") sources.push(`cli/templates/auth.${input.backend.auth}`);
     if (input.backend.cache !== "none") sources.push(`cli/templates/cache.${input.backend.cache}`);

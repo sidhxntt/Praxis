@@ -1,0 +1,50 @@
+{
+  "id": "infra.terraform.aws",
+  "overlays": [
+    {
+      "scope": "backend",
+      "source": "files/common",
+      "cloud": "aws"
+    },
+    {
+      "scope": "backend",
+      "source": "files/cache",
+      "cloud": "aws",
+      "capability": "redis-cache"
+    },
+    {
+      "scope": "backend",
+      "source": "files/storage",
+      "cloud": "aws",
+      "capability": "object-storage"
+    },
+    {
+      "scope": "backend",
+      "source": "files/search",
+      "cloud": "aws",
+      "capability": "search"
+    },
+    {
+      "scope": "backend",
+      "source": "files/edge",
+      "cloud": "aws",
+      "capability": "edge-protection"
+    },
+    {
+      "scope": "backend",
+      "source": "files/disaster-recovery",
+      "cloud": "aws",
+      "capability": "disaster-recovery"
+    }
+  ],
+  "patches": [
+    {
+      "scope": "backend",
+      "file": "infra/terraform/main.tf",
+      "find": "  multi_az                     = false\n  backup_retention_period      = 7\n",
+      "replace": "  multi_az                     = true\n  backup_retention_period      = 35\n",
+      "cloud": "aws",
+      "capability": "database-resilience"
+    }
+  ]
+}

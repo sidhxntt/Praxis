@@ -143,7 +143,8 @@ describe("Docker deployment output", () => {
     const api = compose.slice(compose.indexOf("\n  api:\n"));
     expect(api.match(/^ {4}depends_on:$/gm)).toHaveLength(1);
     expect(api).toContain(
-      "    depends_on:\n      postgres:\n        condition: service_healthy\n      migrate:\n        condition: service_completed_successfully\n      redis:\n        condition: service_healthy\n",
+      // PostgreSQL is reached through the migrate job, which waits for it to be healthy.
+      "    depends_on:\n      migrate:\n        condition: service_completed_successfully\n      redis:\n        condition: service_healthy\n",
     );
     expect(compose).toContain("      REDIS_URL: redis://redis:6379/0\n");
     expect(compose).toContain("volumes:\n  postgres-data:\n  redis-data:\n");
@@ -385,7 +386,7 @@ describe("full-stack images build from the workspace root (F19)", () => {
     expect(backend).toMatch(/RUN (--mount=type=cache,target=\S+ )+pnpm install --frozen-lockfile\n/);
     expect(backend).toContain("ENV PATH=/app/node_modules/.bin:$PATH");
     expect(await readFile(path.join(backendOnly, "docker-compose.yml"), "utf8"))
-      .toContain("  api:\n    build:\n      context: .\n    ports:\n");
+      .toContain("  api:\n    build:\n      context: .\n    env_file:\n");
 
     const frontendOnly = await generate({
       name: "single-frontend",

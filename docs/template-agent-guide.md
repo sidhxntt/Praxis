@@ -35,10 +35,10 @@ The JSON/text modes return identical ordered bundle membership plus local pages,
 node scripts/resolve-template-context.mjs \
   --bundle pro-django \
   --bundle capability-background-jobs \
-  --bundle pro-compose
+  --bundle infra-compose
 ```
 
-Dependency expansion adds Redis context before background jobs. Use `node scripts/resolve-template-context.mjs --bundle pro-terraform-aws` for the shared Kubernetes/Terraform prerequisites plus AWS.
+Dependency expansion adds Redis context before background jobs. Use `node scripts/resolve-template-context.mjs --bundle infra-terraform-aws` for the shared Kubernetes/Terraform prerequisites plus AWS.
 
 ## Understand before editing
 
@@ -57,7 +57,7 @@ Do not call all stacks object-oriented. Express uses functional module compositi
 
 Before a template change, record a short declaration such as:
 
-> Loaded `template-foundations`, `pro-django`, `capability-redis-cache`, `capability-background-jobs`, and `pro-compose`; inspected their manifests/overlays and the Pro capability/runtime tests. Scope: Django worker startup and Compose dependency wiring.
+> Loaded `template-foundations`, `pro-django`, `capability-redis-cache`, `capability-background-jobs`, and `infra-compose`; inspected their manifests/overlays and the Pro capability/runtime tests. Scope: Django worker startup and Compose dependency wiring.
 
 This makes missing prerequisites visible during review.
 

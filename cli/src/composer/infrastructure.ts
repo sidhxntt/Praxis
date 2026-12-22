@@ -1,0 +1,507 @@
+import type { PraxisConfig } from "../config/schema";
+import type { ServerStack } from "../config/v4";
+
+/*
+ * The language-neutral infrastructure templates (spec 7.4): infra.compose,
+ * infra.kubernetes and infra.terraform.* hold one template per artefact, and
+ * everything that differs between the server stacks is in the table below.
+ * The composer turns it into {{compose...}} and {{kubernetes...}} tokens
+ * (infrastructureTokens), which the templates and their capability patches
+ * use. A new stack is a new row; a capability that needs a stack's command
+ * (a worker, a seed job) reads it from the row, and a row without it stops
+ * generation with a message naming the missing parameter.
+ *
+ * The Django and Gin rows reproduce, byte for byte, what their 1.x templates
+ * (pro.compose, pro.kubernetes) wrote, so their projects did not change when
+ * the templates were merged.
+ */
+
+/** The health probes every server stack serves (spec 5.5); Compose and Kubernetes use them as is. */
+export const HEALTH_PATHS = {
+  live: "/api/v1/health/live",
+  ready: "/api/v1/health/ready",
+  startup: "/api/v1/health/startup",
+} as const;
+
+/** The image name the manifests use for the API; Kustomize maps it to the registry. */
+export const API_IMAGE = "praxis-api";
+
+/** A value of the praxis-secrets Secret, as an environment variable. */
+export interface SecretValue {
+  name: string;
+  key: string;
+}
+
+/** How a process starts in the API image: Compose `entrypoint` or `command`. */
+export interface ProcessStart {
+  entrypoint?: readonly string[];
+  command?: readonly string[];
+}
+
+export interface Resources {
+  requests: string;
+  limits: string;
+}
+
+/** How the database migrations run before the API starts. */
+export type MigrationRunner =
+  /** In the API's own start command (Compose) and an init container from the API image (Kubernetes). */
+  | { kind: "api-command"; kubernetesCommand: readonly string[] }
+  /** The golang-migrate image reading the SQL files (Compose bind mount, Kubernetes ConfigMap). */
+  | { kind: "migrate-tool"; image: string; composeCommand: readonly string[]; kubernetesArgs: readonly string[] }
+  /** A separate image built from the Dockerfile's migrate target. */
+  | { kind: "migrate-image"; image: string; command: readonly string[]; composeEnvironment: readonly string[] };
+
+export interface StackInfrastructure {
+  /** The port the API listens on inside its container. */
+  port: number;
+  /** The numeric user the API image runs as, and the comment that says why. */
+  user: { id: number; note: string };
+  migrations: MigrationRunner;
+  compose: {
+    /** The comment lines at the top of docker-compose.yml. */
+    header: (projectType: PraxisConfig["projectType"]) => readonly string[];
+    /**
+     * Whether the file names the Compose project (`name: <project>`), which then
+     * must be a valid Compose project name. Express leaves it to the folder name,
+     * so its project names keep the npm rules (dots allowed).
+     */
+    projectName: boolean;
+    /** The API's environment, as `KEY: value` lines. */
+    apiEnvironment: readonly string[];
+    /** Set when the published port can be overridden (`${API_PORT:-4000}`). */
+    portVariable?: string;
+    /** Set when the API reads a .env file beside the Compose file. */
+    envFile?: true;
+    /** Set when the API's start command must be given (Django migrates, then starts). */
+    apiCommand?: readonly string[];
+    healthcheck: readonly string[];
+    healthcheckStartPeriod: string;
+    /** What a container that uses the database needs in its environment. */
+    databaseEnvironment: readonly string[];
+  };
+  kubernetes: {
+    /** The API's configuration (app-config), as `KEY: value` lines; LOG_LEVEL is placed after them. */
+    config: readonly string[];
+    logLevel: string;
+    /** Configuration lines after LOG_LEVEL. */
+    configAfterLogLevel: readonly string[];
+    /** The praxis-secrets values a container that uses the database needs. */
+    databaseSecrets: readonly SecretValue[];
+    /** A comment above the probes, and the headers they send. */
+    probes: { note?: string; headers?: string };
+    resources: { api: Resources; migrate: Resources };
+    /** What k8s/README.md says about the praxis-secrets keys. */
+    secretsNote: readonly string[];
+  };
+  /** Background processes, when the stack implements the capability that runs them. */
+  jobs?: {
+    /** Whether the worker and the scheduler get the database environment. */
+    useDatabase: boolean;
+    /** Whether the job containers read app-config and need a writable /tmp. */
+    appConfig: boolean;
+    worker?: ProcessStart & { resources: Resources };
+    scheduler?: ProcessStart & { resources: Resources };
+    seed?: ProcessStart & { resources: Resources; secrets: readonly string[] };
+  };
+}
+
+const DJANGO_SECRETS: readonly SecretValue[] = [
+  { name: "DJANGO_SECRET_KEY", key: "django-secret-key" },
+  { name: "DATABASE_PASSWORD", key: "database-password" },
+];
+const DATABASE_URL_SECRET: readonly SecretValue[] = [{ name: "DATABASE_URL", key: "database-url" }];
+
+const LOCAL_ONLY_HEADER = [
+  "# Local development only: the credentials below (app/app) are fixed and ports are published",
+  "# on 127.0.0.1 only. Never deploy this file; production secrets come from your secret manager.",
+];
+
+/** What 1.x k8s/README.md said for Django and Gin; kept until their restructure (phase 3). */
+const PRO_SECRETS_NOTE = [
+  "The Django stack requires `django-secret-key` and `database-password`; the Go stack requires",
+  "`database-url`.",
+];
+
+export const STACK_INFRASTRUCTURE: Readonly<Record<ServerStack, StackInfrastructure>> = {
+  express: {
+    port: 4000,
+    user: {
+      id: 65532,
+      note: "The image's non-root user (distroless \"nonroot\"); the migrate image would otherwise run as uid 1000.",
+    },
+    migrations: {
+      kind: "migrate-image",
+      image: "praxis-migrate",
+      command: ["prisma", "migrate", "deploy"],
+      composeEnvironment: ["DATABASE_URL: postgresql://app:app@postgres:5432/app"],
+    },
+    compose: {
+      header: (projectType) => [
+        "# The local stack for {{projectName}}: PostgreSQL, a one-shot migrate job, the API and",
+        "# every service the selected capabilities need.",
+        "#",
+        "#   docker compose up --build --wait     build, migrate once, start; returns when healthy",
+        "#   docker compose run --rm migrate      apply new migrations later",
+        "#   docker compose down                  stop (add --volumes to drop the database)",
+        "#",
+        ...(projectType === "fullstack"
+          ? [
+              "# The images build from the repository root, where the workspace's lockfile and",
+              "# install policy live. The API runs the production image (NODE_ENV=production), so it",
+              "# applies the same guards as a deployment: put a real value for every required secret",
+              "# in backend/.env first. Migrations run in their own container before the API starts,",
+              "# never at API start. Published ports bind to 127.0.0.1, so only this machine can",
+              "# reach them. The PostgreSQL credentials are local-development defaults: never reuse",
+              "# them elsewhere.",
+            ]
+          : [
+              "# The API runs the production image (NODE_ENV=production), so it applies the same",
+              "# guards as a deployment: put a real value for every required secret in .env first.",
+              "# Migrations run in their own container before the API starts, never at API start.",
+              "# Published ports bind to 127.0.0.1, so only this machine can reach them. The",
+              "# PostgreSQL credentials are local-development defaults: never reuse them elsewhere.",
+            ]),
+      ],
+      projectName: false,
+      apiEnvironment: ["NODE_ENV: production", "PORT: \"4000\"", "DATABASE_URL: postgresql://app:app@postgres:5432/app"],
+      portVariable: "API_PORT",
+      envFile: true,
+      healthcheck: ["CMD", "/nodejs/bin/node", "dist/server.js", "healthcheck"],
+      healthcheckStartPeriod: "20s",
+      databaseEnvironment: ["DATABASE_URL: postgresql://app:app@postgres:5432/app"],
+    },
+    kubernetes: {
+      config: ["NODE_ENV: production", "PORT: \"4000\""],
+      logLevel: "info",
+      configAfterLogLevel: ["TRUSTED_PROXIES: 10.0.0.0/8"],
+      databaseSecrets: DATABASE_URL_SECRET,
+      probes: {},
+      resources: {
+        api: { requests: "{ cpu: 100m, memory: 256Mi }", limits: "{ cpu: \"1\", memory: 512Mi }" },
+        migrate: { requests: "{ cpu: 100m, memory: 256Mi }", limits: "{ cpu: 500m, memory: 512Mi }" },
+      },
+      // Filled in per project from the API's secrets (expressSecrets), which depend on the auth provider.
+      secretsNote: [],
+    },
+  },
+  django: {
+    port: 8000,
+    user: { id: 10001, note: "The image's numeric \"app\" user (see Dockerfile), so the kubelet can verify it is not root." },
+    migrations: { kind: "api-command", kubernetesCommand: ["sh", "-c", "python manage.py migrate --noinput"] },
+    compose: {
+      header: () => LOCAL_ONLY_HEADER,
+      projectName: true,
+      apiEnvironment: [
+        "DJANGO_SETTINGS_MODULE: config.settings.development",
+        "DJANGO_SECRET_KEY: local-development-only-secret-key",
+        "# \"api\" is the in-network host name Prometheus and the blackbox probe use.",
+        "ALLOWED_HOSTS: localhost,127.0.0.1,api",
+        "DATABASE_HOST: postgres",
+        "DATABASE_NAME: app",
+        "DATABASE_USER: app",
+        "DATABASE_PASSWORD: app",
+        "DATABASE_PORT: \"5432\"",
+      ],
+      apiCommand: [
+        "sh",
+        "-c",
+        "python manage.py migrate --noinput && gunicorn config.asgi:application --worker-class uvicorn_worker.UvicornWorker --bind 0.0.0.0:8000",
+      ],
+      healthcheck: ["CMD", "python", "-c", `import urllib.request; urllib.request.urlopen('http://localhost:8000${HEALTH_PATHS.live}')`],
+      healthcheckStartPeriod: "20s",
+      databaseEnvironment: [
+        "DJANGO_SETTINGS_MODULE: config.settings.development",
+        "DJANGO_SECRET_KEY: local-development-only-secret-key",
+        "DATABASE_HOST: postgres",
+        "DATABASE_NAME: app",
+        "DATABASE_USER: app",
+        "DATABASE_PASSWORD: app",
+      ],
+    },
+    kubernetes: {
+      config: [
+        "DJANGO_SETTINGS_MODULE: config.settings.production",
+        "ALLOWED_HOSTS: api,{{projectName}}",
+        "DATABASE_HOST: postgres",
+        "DATABASE_NAME: app",
+        "DATABASE_USER: app",
+        "DATABASE_PORT: \"5432\"",
+      ],
+      logLevel: "INFO",
+      configAfterLogLevel: [],
+      databaseSecrets: DJANGO_SECRETS,
+      probes: {
+        note: "Django rejects Host headers outside ALLOWED_HOSTS; the kubelet would send the pod IP.",
+        headers: "httpHeaders: [{ name: Host, value: api }]",
+      },
+      resources: {
+        api: { requests: "{ cpu: 100m, memory: 256Mi }", limits: "{ cpu: \"1\", memory: 1Gi }" },
+        migrate: { requests: "{ cpu: 100m, memory: 256Mi }", limits: "{ cpu: \"1\", memory: 512Mi }" },
+      },
+      secretsNote: PRO_SECRETS_NOTE,
+    },
+    jobs: {
+      useDatabase: true,
+      appConfig: true,
+      worker: {
+        command: ["celery", "-A", "config", "worker", "--loglevel=INFO", "--concurrency=2"],
+        resources: { requests: "{ cpu: 100m, memory: 256Mi }", limits: "{ cpu: \"1\", memory: 1Gi }" },
+      },
+      scheduler: {
+        command: ["celery", "-A", "config", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"],
+        resources: { requests: "{ cpu: 50m, memory: 128Mi }", limits: "{ cpu: 500m, memory: 512Mi }" },
+      },
+      seed: {
+        command: ["python", "manage.py", "seed"],
+        secrets: ["SEED_ADMIN_EMAIL", "SEED_ADMIN_PASSWORD"],
+        resources: { requests: "{ cpu: 100m, memory: 256Mi }", limits: "{ cpu: \"1\", memory: 512Mi }" },
+      },
+    },
+  },
+  gin: {
+    port: 8080,
+    user: {
+      id: 65532,
+      note: "The image's non-root user (distroless \"nonroot\"); the migrate image would otherwise run as root.",
+    },
+    migrations: {
+      kind: "migrate-tool",
+      image: "migrate/migrate:v4.18.3",
+      composeCommand: ["-path", "/migrations", "-database", "postgres://app:app@postgres:5432/app?sslmode=disable", "up"],
+      kubernetesArgs: ["-path", "/migrations", "-database", "$(DATABASE_URL)", "up"],
+    },
+    compose: {
+      header: () => LOCAL_ONLY_HEADER,
+      projectName: true,
+      apiEnvironment: [
+        "APP_ENV: development",
+        "DATABASE_URL: postgres://app:app@postgres:5432/app?sslmode=disable",
+        "HTTP_ADDRESS: :8080",
+      ],
+      healthcheck: ["CMD", "/api", "healthcheck"],
+      healthcheckStartPeriod: "10s",
+      databaseEnvironment: ["DATABASE_URL: postgres://app:app@postgres:5432/app?sslmode=disable"],
+    },
+    kubernetes: {
+      config: ["APP_ENV: production", "HTTP_ADDRESS: :8080"],
+      logLevel: "INFO",
+      configAfterLogLevel: ["TRUSTED_PROXIES: 10.0.0.0/8"],
+      databaseSecrets: DATABASE_URL_SECRET,
+      probes: {},
+      resources: {
+        api: { requests: "{ cpu: 100m, memory: 128Mi }", limits: "{ cpu: \"1\", memory: 512Mi }" },
+        migrate: { requests: "{ cpu: 50m, memory: 64Mi }", limits: "{ cpu: 500m, memory: 256Mi }" },
+      },
+      secretsNote: PRO_SECRETS_NOTE,
+    },
+    jobs: {
+      useDatabase: false,
+      appConfig: false,
+      worker: {
+        entrypoint: ["/worker"],
+        resources: { requests: "{ cpu: 100m, memory: 128Mi }", limits: "{ cpu: \"1\", memory: 512Mi }" },
+      },
+      scheduler: {
+        entrypoint: ["/scheduler"],
+        resources: { requests: "{ cpu: 50m, memory: 64Mi }", limits: "{ cpu: 500m, memory: 256Mi }" },
+      },
+      seed: {
+        entrypoint: ["/seed"],
+        secrets: ["SEED_METADATA_VALUE"],
+        resources: { requests: "{ cpu: 50m, memory: 64Mi }", limits: "{ cpu: 500m, memory: 256Mi }" },
+      },
+    },
+  },
+};
+
+/** The server stack of an engine view, or undefined for frontend-only and serverless projects. */
+export function serverStackOf(config: PraxisConfig): ServerStack | undefined {
+  if (config.projectType === "pro-backend") return config.pro.stack === "python-django" ? "django" : "gin";
+  return config.backend ? "express" : undefined;
+}
+
+/** The Express API's praxis-secrets values: the database, then its auth provider's keys. */
+function expressSecrets(config: PraxisConfig): SecretValue[] {
+  const auth = config.projectType === "pro-backend" ? "none" : config.backend?.auth;
+  const names = auth === "self-hosted"
+    ? ["JWT_SIGNING_KEY"]
+    : auth === "clerk"
+      ? ["CLERK_PUBLISHABLE_KEY", "CLERK_SECRET_KEY"]
+      : auth === "supabase"
+        ? ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]
+        : [];
+  return [...DATABASE_URL_SECRET, ...names.map((name) => ({ name, key: secretKey(name) }))];
+}
+
+/** SEED_ADMIN_EMAIL -> seed-admin-email: the praxis-secrets key of a variable. */
+function secretKey(name: string): string {
+  return name.toLowerCase().replace(/_/g, "-");
+}
+
+const list = (values: readonly string[]) => `[${values.map((value) => JSON.stringify(value)).join(", ")}]`;
+const lines = (indent: number, values: readonly string[]) => values.map((value) => `${" ".repeat(indent)}${value}\n`).join("");
+
+/** `- name: X` with valueFrom.secretKeyRef, in the long form the API Deployment uses. */
+function longSecrets(secrets: readonly SecretValue[]): string {
+  return secrets.map(({ name, key }) => [
+    `            - name: ${name}`,
+    "              valueFrom:",
+    "                secretKeyRef:",
+    "                  name: praxis-secrets",
+    `                  key: ${key}`,
+  ].map((line) => `${line}\n`).join("")).join("");
+}
+
+/** The same in the one-line form the worker, scheduler and seed manifests use. */
+function compactSecrets(secrets: readonly SecretValue[]): string {
+  return secrets.map(({ name, key }) =>
+    `            - name: ${name}\n              valueFrom: { secretKeyRef: { name: praxis-secrets, key: ${key} } }\n`).join("");
+}
+
+type TokenSource = Record<string, () => string>;
+
+/**
+ * The infrastructure tokens of a server project. Each is computed when a
+ * template uses it, so a stack without a parameter (Express has no worker
+ * yet) fails only when a template needs it, naming what is missing.
+ */
+export function infrastructureTokens(config: PraxisConfig): TokenSource {
+  const stack = serverStackOf(config);
+  if (!stack) return {};
+  const row = STACK_INFRASTRUCTURE[stack];
+  const fullstack = config.projectType === "fullstack";
+  const jobs = () => {
+    if (!row.jobs) throw missing(stack, "background processes (worker, scheduler, seed)");
+    return row.jobs;
+  };
+  const job = (name: "worker" | "scheduler" | "seed") => {
+    const value = jobs()[name];
+    if (!value) throw missing(stack, `the ${name} command`);
+    return value;
+  };
+  const start = (process: ProcessStart) => ({
+    entrypoint: process.entrypoint ? `    entrypoint: ${list(process.entrypoint)}\n` : "",
+    command: process.command ? `    command: ${list(process.command)}\n` : "",
+  });
+  const secrets = () => (stack === "express" ? expressSecrets(config) : row.kubernetes.databaseSecrets);
+  const databaseReady = () => (row.migrations.kind === "api-command"
+    ? "      postgres:\n        condition: service_healthy\n"
+    : "      migrate:\n        condition: service_completed_successfully\n");
+  const composeBuild = () => `      context: .\n${fullstack ? "      dockerfile: backend/Dockerfile\n" : ""}`;
+  const migrations = row.migrations;
+
+  return {
+    backendPort: () => String(row.port),
+    healthLivePath: () => HEALTH_PATHS.live,
+    healthReadyPath: () => HEALTH_PATHS.ready,
+    healthStartupPath: () => HEALTH_PATHS.startup,
+
+    // Compose: docker-compose.yml
+    composeHeader: () => lines(0, row.compose.header(config.projectType)),
+    composeProjectName: () => (row.compose.projectName ? "name: {{projectName}}\n" : ""),
+    composeBuild,
+    composeMigrateService: () => {
+      if (migrations.kind === "api-command") return "";
+      const head = migrations.kind === "migrate-tool"
+        ? [
+            "  migrate:\n",
+            `    image: ${migrations.image}\n`,
+            "    volumes:\n",
+            "      - ./db/migrations:/migrations:ro\n",
+            `    command: ${list(migrations.composeCommand)}\n`,
+          ].join("")
+        : `  migrate:\n    build:\n${composeBuild()}      target: migrate\n    environment:\n${lines(6, migrations.composeEnvironment)}`;
+      return `${head}    depends_on:\n      postgres:\n        condition: service_healthy\n    restart: "no"\n`;
+    },
+    composeApiEnvFile: () => (row.compose.envFile
+      ? `    env_file:\n      - path: ./${fullstack ? "backend/" : ""}.env\n        required: false\n`
+      : ""),
+    composeApiEnvironment: () => lines(6, row.compose.apiEnvironment),
+    composeApiPorts: () => (row.compose.portVariable
+      ? `      # Set ${row.compose.portVariable} if ${row.port} is taken.\n      - "127.0.0.1:\${${row.compose.portVariable}:-${row.port}}:${row.port}"\n`
+      : `      - "127.0.0.1:${row.port}:${row.port}"\n`),
+    composeDatabaseReady: databaseReady,
+    composeApiCommand: () => (row.compose.apiCommand ? `    command: ${list(row.compose.apiCommand)}\n` : ""),
+    composeHealthcheck: () => list(row.compose.healthcheck),
+    composeHealthcheckStartPeriod: () => row.compose.healthcheckStartPeriod,
+    // Compose: the worker, scheduler and seed services (background-jobs, scheduled-jobs, seed-data)
+    composeJobEnvironment: () => (jobs().useDatabase ? lines(6, row.compose.databaseEnvironment) : ""),
+    composeJobDatabaseReady: () => (jobs().useDatabase ? databaseReady() : ""),
+    composeWorkerEntrypoint: () => start(job("worker")).entrypoint,
+    composeWorkerCommand: () => start(job("worker")).command,
+    composeSchedulerEntrypoint: () => start(job("scheduler")).entrypoint,
+    composeSchedulerCommand: () => start(job("scheduler")).command,
+    composeSeedEntrypoint: () => start(job("seed")).entrypoint,
+    composeSeedCommand: () => start(job("seed")).command,
+    composeSeedEnvironment: () => lines(6, [
+      ...row.compose.databaseEnvironment,
+      ...(job("seed") as { secrets: readonly string[] }).secrets.map((name) => `${name}: \${${name}:-}`),
+    ]),
+
+    // Kubernetes: k8s/base and k8s/tools
+    kubernetesUser: () => String(row.user.id),
+    kubernetesUserNote: () => `        # ${row.user.note}\n`,
+    kubernetesMigrateContainer: () => {
+      const secretsBlock = `          env:\n${longSecrets(migrations.kind === "api-command" ? secrets() : DATABASE_URL_SECRET)}`;
+      if (migrations.kind === "api-command") {
+        return `          image: ${API_IMAGE}\n          command: ${list(migrations.kubernetesCommand)}\n`
+          + "          envFrom:\n            - configMapRef:\n                name: app-config\n"
+          + secretsBlock;
+      }
+      if (migrations.kind === "migrate-tool") {
+        return `          image: ${migrations.image}\n          args: ${list(migrations.kubernetesArgs)}\n${secretsBlock}`;
+      }
+      return `          image: ${migrations.image}\n          command: ${list(migrations.command)}\n${secretsBlock}`;
+    },
+    kubernetesMigrateVolumeMounts: () => (migrations.kind === "migrate-tool"
+      ? "          volumeMounts:\n            - name: migrations\n              mountPath: /migrations\n              readOnly: true\n"
+      : ""),
+    kubernetesMigrateVolumes: () => (migrations.kind === "migrate-tool"
+      ? "        - name: migrations\n          configMap:\n            name: database-migrations\n"
+      : ""),
+    kubernetesMigrateRequests: () => row.kubernetes.resources.migrate.requests,
+    kubernetesMigrateLimits: () => row.kubernetes.resources.migrate.limits,
+    kubernetesApiSecrets: () => longSecrets(secrets()),
+    kubernetesApiRequests: () => row.kubernetes.resources.api.requests,
+    kubernetesApiLimits: () => row.kubernetes.resources.api.limits,
+    kubernetesProbeNote: () => (row.kubernetes.probes.note ? `          # ${row.kubernetes.probes.note}\n` : ""),
+    kubernetesProbeHeaders: () => (row.kubernetes.probes.headers ? `, ${row.kubernetes.probes.headers}` : ""),
+    kubernetesConfig: () => lines(2, row.kubernetes.config),
+    kubernetesLogLevel: () => row.kubernetes.logLevel,
+    kubernetesConfigAfterLogLevel: () => row.kubernetes.configAfterLogLevel.map((line) => `\n  ${line}`).join(""),
+    kubernetesImages: () => (migrations.kind === "migrate-image"
+      ? `  - name: ${migrations.image}\n    newName: ghcr.io/your-org/{{projectName}}-migrate\n    newTag: latest\n`
+      : ""),
+    kubernetesSecretsNote: () => {
+      if (row.kubernetes.secretsNote.length > 0) return row.kubernetes.secretsNote.join("\n");
+      const keys = secrets().map(({ key }) => `\`${key}\``);
+      const named = keys.length === 1 ? keys[0] : `${keys.slice(0, -1).join(", ")} and ${keys[keys.length - 1]}`;
+      return `The ${stack === "express" ? "Express" : stack} API requires ${named}.`;
+    },
+    kubernetesJobEnvFrom: () => (jobs().appConfig ? "          envFrom: [{ configMapRef: { name: app-config } }]\n" : ""),
+    kubernetesJobSecrets: () => (jobs().useDatabase ? compactSecrets(row.kubernetes.databaseSecrets) : ""),
+    kubernetesJobTmpVolume: () => (jobs().appConfig
+      ? "\n          volumeMounts: [{ name: tmp, mountPath: /tmp }]\n      volumes: [{ name: tmp, emptyDir: {} }]"
+      : ""),
+    kubernetesWorkerCommand: () => list(job("worker").entrypoint ?? job("worker").command ?? []),
+    kubernetesWorkerRequests: () => job("worker").resources.requests,
+    kubernetesWorkerLimits: () => job("worker").resources.limits,
+    kubernetesSchedulerCommand: () => list(job("scheduler").entrypoint ?? job("scheduler").command ?? []),
+    kubernetesSchedulerRequests: () => job("scheduler").resources.requests,
+    kubernetesSchedulerLimits: () => job("scheduler").resources.limits,
+    kubernetesSeedCommand: () => list(job("seed").entrypoint ?? job("seed").command ?? []),
+    kubernetesSeedSecrets: () => compactSecrets([
+      ...row.kubernetes.databaseSecrets,
+      ...(job("seed") as { secrets: readonly string[] }).secrets.map((name) => ({ name, key: secretKey(name) })),
+    ]),
+    kubernetesSeedRequests: () => job("seed").resources.requests,
+    kubernetesSeedLimits: () => job("seed").resources.limits,
+  };
+}
+
+function missing(stack: ServerStack, what: string): Error {
+  return new Error(
+    `The ${stack} row of the infrastructure parameters (cli/src/composer/infrastructure.ts) has no ${what}, which a selected template needs; this is a bug in Praxis.`,
+  );
+}
