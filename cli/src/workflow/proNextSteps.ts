@@ -18,6 +18,8 @@ export function proNextSteps(config: ProPraxisConfig): string[] {
     return [
       ...(config.installDependencies ? [] : [`${packageManager} install`, django ? "(cd backend && pdm install)" : "(cd backend && go mod tidy)"]),
       "cp backend/.env.example backend/.env",
+      // Angular keeps its settings in TypeScript; every other frontend has a .env.example.
+      ...(config.frontend.framework === "angular" ? [] : ["cp frontend/.env.example frontend/.env"]),
       `docker compose up -d --wait ${services}`,
       django ? "(cd backend && pdm run migrate)" : "docker compose run --rm migrate",
       `${packageManager} run dev`,

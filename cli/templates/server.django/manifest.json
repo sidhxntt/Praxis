@@ -108,9 +108,19 @@
       "scope": "frontend",
       "projectType": "fullstack",
       "framework": "next",
+      "language": "typescript",
       "file": "eslint.config.mjs",
       "find": "\"coverage/**\", \"next-env.d.ts\"]),",
       "replace": "\"coverage/**\", \"next-env.d.ts\", \"lib/api-client/**\"]),"
+    },
+    {
+      "scope": "frontend",
+      "projectType": "fullstack",
+      "framework": "next",
+      "language": "javascript",
+      "file": "eslint.config.mjs",
+      "find": "\"build/**\", \"coverage/**\"]),",
+      "replace": "\"build/**\", \"coverage/**\", \"lib/api-client/**\"]),"
     },
     {
       "scope": "frontend",

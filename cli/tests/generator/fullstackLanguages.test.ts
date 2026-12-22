@@ -86,6 +86,13 @@ beforeAll(async () => {
   for (const stack of STACKS) {
     for (const framework of FRAMEWORKS) await generate(`${stack}-${framework}`, record(stack, framework));
   }
+  for (const stack of STACKS) {
+    for (const framework of ["next", "vite", "vue", "astro"] as const) {
+      const config = record(stack, framework) as Record<string, any>;
+      config.frontend.language = "javascript";
+      await generate(`${stack}-${framework}-js`, config);
+    }
+  }
   await generate("django-deploy", record("django", "next", {
     deployment: ["railway", "render", "docker"],
     frontendDeployment: ["vercel"],
@@ -142,6 +149,9 @@ describe("full-stack across languages (spec 8)", () => {
           expect(existsSync(path.join(project, "backend", GH))).toBe(false);
           expect(existsSync(path.join(project, ".env.example"))).toBe(false);
         }
+        // backend.yml's Checkov step scans backend/ with backend/.checkov.yaml.
+        expect(existsSync(path.join(project, "backend", ".checkov.yaml"))).toBe(true);
+        expect(existsSync(path.join(project, ".checkov.yaml"))).toBe(false);
         const architecture = await json(key, "praxis.architecture.json");
         expect(architecture).toMatchObject({ root: "backend", frontend: "frontend" });
       });
@@ -203,6 +213,17 @@ describe("full-stack across languages (spec 8)", () => {
       });
     }
   }
+
+  it("a JavaScript frontend gets the typed client too, and its linter skips it", async () => {
+    for (const stack of STACKS) {
+      for (const framework of ["next", "vite", "vue", "astro"] as const) {
+        const key = `${stack}-${framework}-js`;
+        expect(existsSync(path.join(projects.get(key)!, "frontend", clientDir(framework), "index.ts")), key).toBe(true);
+        const eslint = await read(key, `frontend/${framework === "vite" ? "eslint.config.js" : "eslint.config.mjs"}`);
+        expect(eslint, key).toContain(framework === "next" ? '"lib/api-client/**"' : '"src/api"');
+      }
+    }
+  });
 
   it("Django and Gin deploy targets build the backend from backend/; the frontend hosts build the frontend", async () => {
     const django = await read("django-deploy", "render.yaml");
