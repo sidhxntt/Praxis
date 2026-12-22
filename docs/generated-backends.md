@@ -76,7 +76,7 @@ flowchart TD
     Jobs --> Redis[(Redis)]
 ```
 
-`pro.gin` provides explicit constructor wiring in the API entry point. Capability patches add imports, clients, middleware, routes, and shutdown closers at named anchors. This is compile-time wiring: generated Go code directly owns the selected integrations; there is no plugin loader at runtime.
+`server.gin` provides explicit constructor wiring in the composition root (`cmd/api/main.go` and `cmd/api/routes.go`; [gin-architecture.md](gin-architecture.md)). Capability patches add imports, configuration, platform adapters registered with the lifecycle, middleware and module routes at named anchors. This is compile-time wiring: generated Go code directly owns the selected integrations; there is no plugin loader at runtime.
 
 Example request path:
 
