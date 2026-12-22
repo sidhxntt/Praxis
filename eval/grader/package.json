@@ -1,0 +1,21 @@
+{
+  "name": "praxis-eval-grader",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Black-box production-readiness grader for the Praxis evaluation. It contains no Praxis code and never runs Praxis's own checks.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "praxis-grade": "bin/grade.mjs"
+  },
+  "scripts": {
+    "grade": "node bin/grade.mjs",
+    "test": "node --test \"test/**/*.test.mjs\""
+  },
+  "dependencies": {
+    "yaml": "2.9.1"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
