@@ -29,10 +29,13 @@ export {
 } from "./record";
 export type { ArchitectureInput } from "./record";
 export {
+  changeDecisionFile,
+  DECISION_FILE,
   DECISION_TEMPLATE_FILE,
   DECISIONS_DIRECTORY,
   FIRST_DECISION_FILE,
   renderAgentsMd,
+  renderChangeDecisionRecord,
   renderArchitectureMd,
   renderClaudeMd,
   renderDecisionRecord,
@@ -41,7 +44,7 @@ export {
   renderFolderNotes,
   renderFoundationDocs,
 } from "./render";
-export type { DecisionReason, DecisionRecordOptions, FoundationDocsOptions, RenderOptions } from "./render";
+export type { ChangeDecisionOptions, DecisionReason, DecisionRecordOptions, FoundationDocsOptions, RenderOptions } from "./render";
 export {
   convexEslintConfig,
   dependencyCruiserConfig,

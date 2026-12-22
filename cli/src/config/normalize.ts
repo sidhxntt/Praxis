@@ -1,4 +1,4 @@
-import { AUTH_CAPABILITIES, Capability, canonicalCapabilities, INFRASTRUCTURE_CAPABILITIES } from "./capabilities";
+import { AUTH_CAPABILITIES, Capability, canonicalCapabilities, INFRASTRUCTURE_CAPABILITIES, resolveCapabilities } from "./capabilities";
 import { LegacyPraxisConfig, PraxisConfig, ProPraxisConfig, validateLegacyConfig } from "./legacy";
 import { isConfigV4Like, parseConfigV4, PraxisConfigV4, SCHEMA_VERSION_4 } from "./v4";
 
@@ -178,12 +178,17 @@ function flowToV4(config: LegacyPraxisConfig): NormalizedConfig {
         social: server?.auth?.social ?? false,
         fineGrained: server?.auth?.fineGrained ?? false,
       },
-      // The engine view of an Express backend with infrastructure carries it as `server`.
+      // The engine view of an Express backend with infrastructure carries it as `server`,
+      // whose list is the requested one as the record has it; `cache` is then only
+      // the resolved answer (redis when a requested capability implies it), so it adds
+      // redis-cache only when nothing requested already brings it.
       capabilities: {
-        requested: [
-          ...(server?.requested ?? []).filter((capability) => capability !== "redis-cache"),
-          ...(cache === "none" ? [] : ["redis-cache"]),
-        ],
+        requested: server
+          ? [
+            ...server.requested,
+            ...(cache !== "none" && !resolveCapabilities(server.requested).includes("redis-cache") ? ["redis-cache"] : []),
+          ]
+          : cache === "none" ? [] : ["redis-cache"],
       },
       infrastructure: server ? { ...server.infrastructure } : { kubernetes: false, terraform: null },
       deployment: ["railway", "render", "docker"].filter(has),

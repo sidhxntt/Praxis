@@ -16,7 +16,12 @@ Health
 
 Can be added
   Modules       auth.self-hosted, auth.clerk, auth.supabase, cache.redis,
-                deployment.railway, deployment.render, deployment.docker
+                auth.social, infra.kubernetes, infra.terraform.aws,
+                infra.terraform.azure and 4 more
+  Capabilities  capability.background-jobs, capability.scheduled-jobs,
+                capability.email-tasks, capability.object-storage,
+                capability.search, capability.realtime, capability.kafka,
+                capability.feature-flags and 15 more
   Feature code  praxiflow add resource <name>
                 praxiflow add endpoint <module> <METHOD> <path>
                 praxiflow add migration <name>
@@ -42,7 +47,12 @@ Health
 
 Can be added
   Modules       auth.self-hosted, auth.clerk, auth.supabase, cache.redis,
-                deployment.railway, deployment.render, deployment.docker
+                auth.social, infra.kubernetes, infra.terraform.aws,
+                infra.terraform.azure and 4 more
+  Capabilities  capability.background-jobs, capability.scheduled-jobs,
+                capability.email-tasks, capability.object-storage,
+                capability.search, capability.realtime, capability.kafka,
+                capability.feature-flags and 15 more
   Feature code  praxiflow add resource <name>
                 praxiflow add endpoint <module> <METHOD> <path>
                 praxiflow add migration <name>

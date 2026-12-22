@@ -5,6 +5,7 @@ import { PraxisConfig, validateConfig } from "../../src/config/schema";
 import { resolveProCapabilities, ProCapability } from "../../src/config/pro";
 import { resolveModules } from "../../src/config/resolver";
 import { generateProject } from "../../src/generator/generate";
+import { readTree } from "../../src/lifecycle/tree";
 
 export const VERSION = "9.9.9";
 
@@ -59,6 +60,43 @@ export async function generate(config: PraxisConfig, root?: string): Promise<str
     { ...config, installDependencies: false, initializeGit: false },
     { cwd, praxisVersion: VERSION },
   );
+}
+
+const DECISION_RECORD = /^docs\/decisions\/\d{4}-[a-z0-9-]+\.md$/;
+
+/**
+ * A project's files as text ("x" or "-" for the mode, then the contents), with
+ * its decision history set aside: add keeps 0001 as generated and appends a
+ * record for each architecture change (spec 10.6), so after add the records,
+ * their fingerprints and the record's digest of the fingerprint file are the
+ * only files that may differ from what create writes for the same choices.
+ */
+export async function withoutDecisionHistory(root: string): Promise<Record<string, string>> {
+  const files: Record<string, string> = {};
+  for (const [file, value] of await readTree(root)) {
+    if (DECISION_RECORD.test(file)) continue;
+    let text = value.contents.toString("utf8");
+    if (file === "praxis.fingerprints.json") {
+      const parsed = JSON.parse(text) as { files: Record<string, unknown> };
+      for (const key of Object.keys(parsed.files)) if (DECISION_RECORD.test(key)) delete parsed.files[key];
+      text = JSON.stringify(parsed, null, 2);
+    } else if (file === "praxis.config.json") {
+      const parsed = JSON.parse(text) as Record<string, unknown>;
+      delete parsed.fingerprints;
+      text = JSON.stringify(parsed, null, 2);
+    }
+    files[file] = `${value.executable ? "x" : "-"}${text}`;
+  }
+  return files;
+}
+
+/** The decision records of a project (docs/decisions/NNNN-*.md), by file name. */
+export async function decisionRecords(root: string): Promise<Record<string, string>> {
+  const records: Record<string, string> = {};
+  for (const [file, value] of await readTree(root)) {
+    if (DECISION_RECORD.test(file)) records[path.posix.basename(file)] = value.contents.toString("utf8");
+  }
+  return records;
 }
 
 /** Removes the fingerprints, as in a project generated before Praxis recorded them. */

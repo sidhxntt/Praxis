@@ -194,12 +194,26 @@ describe("doctor and diff with fingerprints, run by another Praxis version", () 
 });
 
 describe("add keeps the fingerprints current", () => {
-  it("leaves an untouched project with the fingerprints create writes today", async () => {
+  it("leaves an untouched project with the fingerprints create writes today, and its decision records fingerprinted", async () => {
     const project = await generate(flowConfig());
     await addModule("cache.redis", { cwd: project, praxisVersion: VERSION, install: false });
     const fresh = await generate(redis());
-    expect(await read(project, FINGERPRINTS_FILE)).toBe(await read(fresh, FINGERPRINTS_FILE));
-    expect(await read(project, "praxis.config.json")).toBe(await read(fresh, "praxis.config.json"));
+    const ours = JSON.parse(await read(project, FINGERPRINTS_FILE)).files as Record<string, string>;
+    const theirs = JSON.parse(await read(fresh, FINGERPRINTS_FILE)).files as Record<string, string>;
+    // 0001 keeps the fingerprint of the file as generated; the change record is new.
+    const record = "docs/decisions/0002-add-cache-redis.md";
+    expect(ours[record]).toBe(`sha256:${sha(await readFile(path.join(project, record)))}`);
+    expect(ours["docs/decisions/0001-architecture.md"]).toBe(`sha256:${sha(await readFile(path.join(project, "docs/decisions/0001-architecture.md")))}`);
+    for (const file of [record, "docs/decisions/0001-architecture.md"]) {
+      delete ours[file];
+      delete theirs[file];
+    }
+    expect(ours).toEqual(theirs);
+    const [left, right] = [await readJson(project, "praxis.config.json"), await readJson(fresh, "praxis.config.json")];
+    delete left.fingerprints;
+    delete right.fingerprints;
+    expect(left).toEqual(right);
+    expect((await runDoctor({ cwd: project, praxisVersion: VERSION, strict: true })).ok).toBe(true);
   });
 
   it("keeps an edited file edited, and a Praxis file wired at its anchors unedited", async () => {
