@@ -2,7 +2,7 @@
 
 Praxis 2.0 generates Express as `server.express`: the reference implementation of the backend layout contract (spec section 5). It is TypeScript only, always has PostgreSQL through Prisma, and ships the full production baseline from the first commit: typed configuration, structured logs, request IDs, an error envelope, health probes, rate limits, idempotent retries, advisory locks, graceful shutdown, a hardened image, Compose and CI with security scanners. `foundation.core` adds the architecture record and the agent files written from it.
 
-Django and Gin stay on their 1.x templates until phase 3. Express projects that Praxis 1.x wrote (with `src/lib/`) are not restructured in place; see [1.x projects](#1x-projects).
+Django and Gin follow the same contract ([Backend layout contract](layout-contract.md)). Express projects that Praxis 1.x wrote (with `src/lib/`) are not restructured in place; see [1.x projects](#1x-projects).
 
 ## Generated directory map
 
