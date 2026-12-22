@@ -87,7 +87,7 @@ export async function runCreate(
     builderContext: dependencies.builderContext,
   };
 
-  if (framed) await dependencies.showSplash("Welcome to Praxis ⚡️🚀");
+  if (framed) await dependencies.showSplash("Praxis: the architecture foundation for agentic development");
   reporter.intro(`Praxis ${praxisVersion()}`);
   if (command.mode === "custom" && !command.json) {
     const typo = commandSuggestion(command.projectName);

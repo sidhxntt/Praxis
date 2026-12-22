@@ -3,6 +3,7 @@ import { AnswerKey, QUESTIONS } from "./catalog";
 import { editDistance, nearestValue } from "../config/suggest";
 import { UsageError } from "./terminal";
 import { parseVerifyArgs, VerifyCommand } from "../verify/cliSpec";
+import type { HelpTopic } from "./help";
 
 /**
  * quick: recommended defaults. custom: the interactive builder. config: a
@@ -61,7 +62,7 @@ export const COMPLETION_SHELLS = ["bash", "zsh", "fish"] as const;
 export type CompletionShell = (typeof COMPLETION_SHELLS)[number];
 
 export type ParsedCommand =
-  | { kind: "help" }
+  | { kind: "help"; topic?: HelpTopic }
   | { kind: "version" }
   | { kind: "schema"; output?: Exclude<SchemaOutput, "config"> }
   | { kind: "mcp" }
@@ -336,7 +337,7 @@ export function parseCommand(args: string[]): ParsedCommand {
         `Unexpected argument "${createArguments[1]}". Run "praxiflow help" for usage.`,
       );
     }
-    return { kind: "help" };
+    return args[0] === "create" ? { kind: "help", topic: "create" } : { kind: "help" };
   }
 
   if (["legacy", "destroy"].includes(args[0])) {
@@ -404,7 +405,7 @@ export function parseCommand(args: string[]): ParsedCommand {
 
   // --help and --version win wherever they appear, so `praxiflow my-app --help`
   // prints help instead of failing on the name.
-  if (state.help) return { kind: "help" };
+  if (state.help) return subcommand ? { kind: "help", topic: subcommand } : args[0] === "create" ? { kind: "help", topic: "create" } : { kind: "help" };
   if (state.version) return { kind: "version" };
   if (errors.length > 0) throw errors[0];
 
@@ -488,10 +489,11 @@ function parseCompletionArgs(args: readonly string[]): ParsedCommand {
 }
 
 function parseSchemaArgs(args: readonly string[]): ParsedCommand {
+  if (args.some(isHelpFlag)) return { kind: "help", topic: "schema" };
   let output: SchemaOutput | undefined;
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
-    if (isHelpFlag(argument)) return { kind: "help" };
+    if (isHelpFlag(argument)) return { kind: "help", topic: "schema" };
     // The schema is JSON already, so --json is accepted and changes nothing.
     if (argument === "--json") continue;
     let value: string | undefined;

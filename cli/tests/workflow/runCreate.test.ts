@@ -74,7 +74,7 @@ describe("runCreate", () => {
     );
 
     expect(events).toEqual([
-      "splash:Welcome to Praxis ⚡️🚀",
+      "splash:Praxis: the architecture foundation for agentic development",
       "resolve",
     ]);
   });

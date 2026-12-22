@@ -36,7 +36,7 @@ export function describeConfig(config: PraxisConfig): Array<[string, string]> {
       ? "none (the core API only)"
       : pro.requestedCapabilities.join(", ") + (added.length ? ` (adds ${added.join(", ")})` : "");
     return [
-      ["Project", `Production backend (Pro): ${label("stack", pro.stack)}`],
+      ["Project", `Server backend: ${label("stack", pro.stack)}`],
       ["Capabilities", capabilities],
       ...(pro.cloud ? [["Cloud", label("cloud", pro.cloud)] as [string, string]] : []),
     ];

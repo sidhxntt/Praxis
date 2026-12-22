@@ -275,7 +275,7 @@ function validatePackageManagerVersion(packageManager: PackageManager, version: 
   }
   if (packageManager === "yarn" && !version.startsWith("1.")) {
     throw new Error(
-      `packageManagerVersion ${version} is not Yarn 1: Praxis Flow projects support Yarn 1 (classic) only`,
+      `packageManagerVersion ${version} is not Yarn 1: Praxis projects support Yarn 1 (classic) only`,
     );
   }
 }

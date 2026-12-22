@@ -1,5 +1,5 @@
 import { commandSuggestion, CreateCommand, parseCommand, wantsJson } from "./command";
-import { formatHelp, formatNonInteractiveUsage } from "./help";
+import { formatCommandHelp, formatHelp, formatNonInteractiveUsage } from "./help";
 import { isInteractiveTerminal, UsageError } from "./terminal";
 import { praxisVersion } from "../config/record";
 import { errorDocument, ReportedError, writeJson } from "./output";
@@ -49,7 +49,7 @@ async function dispatch(
   const command = parseCommand(args);
   switch (command.kind) {
     case "help":
-      write(formatHelp());
+      write(command.topic ? formatCommandHelp(command.topic) : formatHelp());
       return;
     case "version":
       write((dependencies.version ?? praxisVersion)());

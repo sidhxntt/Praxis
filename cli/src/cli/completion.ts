@@ -354,16 +354,16 @@ export function completionScript(shell: CompletionShell): string {
 
 export function formatCompletionHelp(): string {
   return [
-    "Usage:",
-    "  praxiflow completion <bash|zsh|fish>",
-    "",
-    "Print a shell completion script for praxiflow's commands, options and values.",
-    "",
     "Examples:",
     "  source <(praxiflow completion bash)            # bash, this shell",
     "  source <(praxiflow completion zsh)             # zsh, this shell (after compinit)",
     "  praxiflow completion fish | source             # fish, this shell",
     "  praxiflow completion zsh > \"${fpath[1]}/_praxiflow\"   # zsh, every shell",
+    "",
+    "Usage:",
+    "  praxiflow completion <bash|zsh|fish>",
+    "",
+    "Print a shell completion script for every praxiflow command, option and value.",
     "",
     "Options:",
     `  ${"-h, --help".padEnd(24)}Show this help`,
