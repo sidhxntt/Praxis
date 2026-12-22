@@ -202,11 +202,12 @@ describe("the capability specs in the harness", () => {
       for (const capability of CAPABILITIES) expect(availability(capability, stack, transition), `${capability} on ${stack}`).toEqual({ status: "available" });
     }
     expect(transition.PENDING.some((entry: { module: string; on?: string[] }) => entry.module.startsWith("capability.") && entry.on?.includes("express"))).toBe(false);
-    // Convex serves every capability that applies there; a platform that does not serve them yet reports why.
+    // Convex and Supabase serve every capability that applies there; one that is platform-managed reports why.
     expect(availability("sentry", "convex", transition)).toEqual({ status: "available" });
-    expect(availability("sentry", "supabase", transition)).toEqual({
+    expect(availability("sentry", "supabase", transition)).toEqual({ status: "available" });
+    expect(availability("kafka", "supabase", transition)).toEqual({
       status: "pending",
-      reason: expect.stringContaining("is not available yet in this build"),
+      reason: expect.stringContaining("platform-managed on Supabase"),
     });
   });
 

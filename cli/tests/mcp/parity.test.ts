@@ -17,7 +17,7 @@ import { cleanupScratch, generate } from "../lifecycle/helpers";
 /** CLI command -> the MCP tools that do the same. */
 const PARITY: Readonly<Record<string, readonly string[]>> = {
   // add <module>, and the feature generators add resource|endpoint|function|internal|job|migration.
-  add: ["add_module", "add_resource", "add_endpoint", "add_function", "add_internal", "add_job", "add_migration"],
+  add: ["add_module", "add_resource", "add_endpoint", "add_function", "add_internal", "add_job", "add_migration", "add_rpc"],
   doctor: ["doctor", "doctor_fix"],
   diff: ["diff"],
   sync: ["sync"],
@@ -37,7 +37,7 @@ const NOT_PROJECT_COMMANDS: Readonly<Record<string, string>> = {
  * spec 10.6). Remove a name here when its tool lands.
  */
 const PENDING_TOOLS: ReadonlySet<string> = new Set(["upgrade"]);
-const GENERATOR_TOOLS = ["add_resource", "add_endpoint", "add_function", "add_internal", "add_job", "add_migration"];
+const GENERATOR_TOOLS = ["add_resource", "add_endpoint", "add_function", "add_internal", "add_job", "add_migration", "add_rpc"];
 
 let client: Client;
 let tools: Array<{ name: string; inputSchema: { properties?: Record<string, unknown>; required?: string[] } }>;

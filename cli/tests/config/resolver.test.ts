@@ -189,7 +189,8 @@ describe("resolveModules (the template folders composed today)", () => {
       backend: { architecture: "serverless", platform: "convex", auth: { provider: "platform" }, capabilities: { requested: ["sentry"] } },
       packageManager: "npm",
     });
-    expect(() => resolveModules(convex)).toThrow("capability.sentry (on convex) is not available yet in this build");
+    // On Convex too (phase 4).
+    expect(resolveModules(convex)).toEqual(expect.arrayContaining(["serverless.convex", "pro.capability.sentry"]));
     // On Supabase the capabilities that apply compose from their pro.capability folders.
     const supabase = parseConfigV4({
       schemaVersion: 4,
@@ -200,7 +201,7 @@ describe("resolveModules (the template folders composed today)", () => {
     });
     expect(resolveModules(supabase)).toEqual(expect.arrayContaining(["serverless.supabase", "pro.capability.sentry"]));
     try {
-      resolveModules(convex);
+      resolveModules(django);
     } catch (error) {
       expect((error as NotAvailableYetError).exitCode).toBe(2);
     }

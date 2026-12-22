@@ -42,7 +42,6 @@ export const SCHEMA_OUTPUTS = [
   "add-internal",
   "add-job",
   "add-migration",
-  "add-function",
   "add-rpc",
   "sync",
   "explain",

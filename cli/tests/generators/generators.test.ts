@@ -427,14 +427,14 @@ describe("projects the generators do not cover", () => {
     expect(elsewhere.code).toBe("project_not_found");
   });
 
-  it("refuses a backend without generators, naming the phase that brings it", async () => {
+  it("refuses a generator that does not apply to the backend, naming the one to use", async () => {
     const project = await expressProject();
     await generateMigration("first", { cwd: project, now: NOW });
     const recordPath = path.join(project, ARCHITECTURE_RECORD_FILE);
     const serverless = buildArchitectureRecord({ platform: "convex", capabilities: [], features: [], praxisVersion: parseArchitectureRecord(JSON.parse(await readFile(recordPath, "utf8"))).praxisVersion, packageManager: "npm" });
     await writeFile(recordPath, `${JSON.stringify(serverless, null, 2)}\n`);
-    const error = await refusal(generateResource("orders", { cwd: project, now: NOW, prisma: stubPrisma() }));
+    const error = await refusal(generateEndpoint("orders", "GET", "/orders/stats", { cwd: project, now: NOW }));
     expect([error.code, error.exitCode]).toEqual(["not_available", 2]);
-    expect(error.message).toContain("this project's backend is convex. Convex gets generators in phase 4");
+    expect(error.message).toContain("praxiflow add endpoint does not apply to a Convex project. On Convex, add a function to a feature with");
   });
 });

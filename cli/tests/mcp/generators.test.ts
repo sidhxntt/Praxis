@@ -111,7 +111,8 @@ describe("generator tools", () => {
     const client = await connect();
     const { tools } = await client.listTools();
     const byName = Object.fromEntries(tools.map((tool) => [tool.name, tool]));
-    expect(byName.add_function.inputSchema.required).toEqual(["feature", "name", "auth"]);
+    // feature is optional: an Edge Function on Supabase has none.
+    expect(byName.add_function.inputSchema.required).toEqual(["name", "auth"]);
     expect(Object.keys(byName.add_function.inputSchema.properties ?? {})).toEqual(["project", "feature", "name", "auth", "kind", "dryRun"]);
     expect(byName.add_internal.inputSchema.required).toEqual(["feature", "name"]);
     const viaTool = await convex();

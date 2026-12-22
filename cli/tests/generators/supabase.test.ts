@@ -264,8 +264,11 @@ describe("praxiflow add on a Supabase project", () => {
       { schemaVersion: 4, name: "api", shape: "backend", packageManager: "npm", installDependencies: false, initializeGit: false, backend: { architecture: "server", stack: "express", auth: { provider: "none" } } } as never,
       { cwd: await scratch(), praxisVersion: VERSION },
     );
-    expect(await runGeneratorCommand("function", ["x"], { "--auth": "user" }, { write: (text) => out.push(text), writeError: (text) => errors.push(text), cwd: express })).toBe(2);
+    expect(await runGeneratorCommand("rpc", ["x"], { "--role": "authenticated" }, { write: (text) => out.push(text), writeError: (text) => errors.push(text), cwd: express })).toBe(2);
     expect(errors.pop()).toContain("writes Supabase code");
+    // add function is Convex's and Supabase's; on Express it names add endpoint instead.
+    expect(await runGeneratorCommand("function", ["notes", "x"], { "--auth": "user" }, { write: (text) => out.push(text), writeError: (text) => errors.push(text), cwd: express })).toBe(2);
+    expect(errors.pop()).toContain("does not apply to an Express project");
   });
 });
 
