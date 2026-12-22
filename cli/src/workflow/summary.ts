@@ -52,7 +52,7 @@ export function describeConfig(config: PraxisConfig): Array<[string, string]> {
       ];
     }
     return [
-      ["Project", `Production backend (Pro): ${label("stack", pro.stack)}`],
+      ["Project", `Server backend: ${label("stack", pro.stack)}`],
       ["Capabilities", capabilities],
       ...(pro.cloud ? [["Cloud", label("cloud", pro.cloud)] as [string, string]] : []),
       ...(config.deployment?.length

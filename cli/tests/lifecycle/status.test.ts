@@ -71,7 +71,7 @@ describe("the status view", () => {
   it("offers an upgrade when the running Praxis is newer, and the writer's version when it is older", async () => {
     const project = await generate(express());
     const newer = await status(project, "10.0.0");
-    expect(newer.upgrade).toMatchObject({ available: true, from: VERSION, to: "10.0.0", command: "praxiflow diff" });
+    expect(newer.upgrade).toMatchObject({ available: true, from: VERSION, to: "10.0.0", command: "praxiflow upgrade --dry-run" });
     const older = await status(project, "9.0.0");
     expect(older.upgrade).toMatchObject({ available: false, command: `npx praxiflow@${VERSION}` });
     expect(older.next.command).toBe(`npx praxiflow@${VERSION}`);
@@ -85,7 +85,7 @@ describe("the status view", () => {
     expect(report.architecture.capabilities).toContain("redis-cache");
     expect(report.agentFiles.available).toBe(false);
     expect(report.addable.capabilities.length).toBeGreaterThan(0);
-    expect(report.addable.capabilities.every((id) => id.startsWith("pro.capability."))).toBe(true);
+    expect(report.addable.capabilities.every((id) => id.startsWith("capability."))).toBe(true);
     expect(formatStatus(report, { color: false, location: "." })).toContain("agent files: not managed by sync in this project");
 
     const { project: legacy } = await legacyRecordProject(proConfig("python-django", []), "1.4.6");

@@ -74,7 +74,7 @@ describe("the plan shown before writing", () => {
 
   it("describes a Pro project with the capabilities it adds", () => {
     expect(describeConfig(pro(["realtime", "terraform"], "gcp"))).toEqual([
-      ["Project", "Production backend (Pro): Go + Gin"],
+      ["Project", "Server backend: Go + Gin"],
       ["Capabilities", expect.stringMatching(/^realtime, terraform \(adds .*redis-cache.*kubernetes.*\)$/)],
       ["Cloud", "GCP"],
     ]);

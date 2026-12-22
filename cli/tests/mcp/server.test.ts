@@ -88,7 +88,7 @@ describe("praxiflow mcp", () => {
     if (workspace) rmSync(workspace, { recursive: true, force: true });
   });
 
-  it("initializes and lists the nineteen tools", async () => {
+  it("initializes and lists the twenty-one tools", async () => {
     const init = await client.request("initialize", {
       protocolVersion: "2025-06-18",
       capabilities: {},
@@ -103,7 +103,7 @@ describe("praxiflow mcp", () => {
     const list = await client.request("tools/list");
     const tools = list.result!.tools as Array<{ name: string; inputSchema: Record<string, any>; annotations?: Record<string, unknown> }>;
     expect(tools.map((tool) => tool.name).sort()).toEqual([
-      "add_endpoint", "add_function", "add_internal", "add_job", "add_migration", "add_module", "add_resource", "add_rpc", "create_project", "diff", "doctor", "doctor_fix", "dry_run", "explain", "list_options", "propose_config", "status", "sync", "validate_config", "verify",
+      "add_endpoint", "add_function", "add_internal", "add_job", "add_migration", "add_module", "add_resource", "add_rpc", "create_project", "diff", "doctor", "doctor_fix", "dry_run", "explain", "list_options", "propose_config", "status", "sync", "upgrade", "validate_config", "verify",
     ]);
     expect(tools.find((tool) => tool.name === "verify")!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
     expect(Object.keys(tools.find((tool) => tool.name === "verify")!.inputSchema.properties).sort()).toEqual(["fast", "project"]);
@@ -144,7 +144,7 @@ describe("praxiflow mcp", () => {
 
   it("propose_config explains each choice", async () => {
     const { data } = await client.call("propose_config", { description: "a landing page for my AI voice receptionist startup" });
-    expect(data.config).toMatchObject({ projectType: "frontend", frontend: { ui: { mode: "template", style: "ora" } } });
+    expect(data.config).toMatchObject({ schemaVersion: 4, shape: "frontend", frontend: { ui: { mode: "template", style: "ora" } } });
     expect(data.explanations.length).toBeGreaterThan(4);
     expect(data.nextStep).toContain("dry_run");
   });
@@ -154,10 +154,10 @@ describe("praxiflow mcp", () => {
     expect(isError).toBe(false);
     expect(data).toMatchObject({
       ok: true,
-      config: { name: "my-app", projectType: "frontend", frontend: { framework: "next" }, deployment: ["netlify"], packageManager: "pnpm" },
+      config: { schemaVersion: 4, name: "my-app", shape: "frontend", frontend: { framework: "next", deployment: ["netlify"] }, packageManager: "pnpm" },
     });
     expect(data.config.backend).toBeUndefined();
-    const why = data.explanations.find((item: { field: string }) => item.field === "projectType").why;
+    const why = data.explanations.find((item: { field: string }) => item.field === "shape").why;
     expect(why).not.toContain("Nothing");
   });
 

@@ -10,12 +10,11 @@ import { errorDocument } from "../cli/output";
 import { createProject, planProject, prepareConfig } from "../cli/project";
 import { proposeConfig, summarize } from "../cli/propose";
 import { findExecutable } from "../generator/environment";
-import { AddConflictError, AddInstallError, addModule, runCommand } from "../lifecycle/add";
+import { addModule, runCommand } from "../lifecycle/add";
+import { addResultDocument, diffDocument } from "../lifecycle/cli";
 import { runDiff } from "../lifecycle/diff";
 import { runDoctor } from "../lifecycle/doctor";
-import { AddUsageError } from "../lifecycle/modules";
-import { ProjectNotFoundError } from "../lifecycle/project";
-import { foundationErrorDocument } from "../lifecycle/errors";
+import { foundationErrorDocument, lifecycleErrorDocument } from "../lifecycle/errors";
 import { runExplain } from "../lifecycle/explain";
 import { runStatus } from "../lifecycle/status";
 import { runSync } from "../lifecycle/sync";
@@ -26,12 +25,12 @@ import { runSync } from "../lifecycle/sync";
  * create_project goes to stderr.
  */
 
-export const SERVER_INSTRUCTIONS = `Praxis creates new projects from a validated configuration: Flow (a Next.js, Vite, Vue, Astro or Angular frontend and/or an Express API) or Pro (a production Django or Go API).
-Typical flow: propose_config with the user's own words, show the user the summary and each explanation, adjust with answers if they disagree, then dry_run, then create_project.
+export const SERVER_INSTRUCTIONS = `Praxis is the architecture foundation for agentic development. It creates production-ready projects from a validated configuration (schema version 4): a backend on a server (TypeScript + Express, Python + Django, Go + Gin, each with PostgreSQL) or serverless (Convex, Supabase), a web frontend (Next.js, Vite, Vue, Astro, Angular), or both; and it keeps their architecture enforced.
+Typical flow: propose_config with the user's own words, show the user the summary and each explanation, adjust with answers if they disagree, then dry_run, then create_project. Then, for each feature, use the generators (add_resource, add_endpoint, add_job, add_migration; on Convex add_function and add_internal; on Supabase add_function and add_rpc) instead of hand-writing the structure they cover, edit the generated code, and run verify.
 list_options lists every question and value; validate_config checks a configuration and lists valid values for anything wrong.
 Every configuration can be given as "config" (praxis.config.json shape, may "extends" a team preset), as "answers" (one value per builder question), or both (answers win).
-Nothing is written except by create_project (which never overwrites an existing folder), add_module, the feature generators (add_resource, add_endpoint, add_function, add_internal, add_job, add_migration, and on Supabase add_rpc), doctor_fix and sync.
-After day one, on a project Praxis generated (pass its folder as "project"): status gives the project at a glance and the next command, doctor checks it against praxis.config.json, diff shows what changed since generation, add_module adds a module (dryRun first; the project's AGENTS.md lists the modules it accepts), and doctor_fix applies the known fixes doctor lists under "fixes" (show them to the user first).
+Nothing is written except by create_project (which never overwrites an existing folder), add_module, the feature generators (add_resource, add_endpoint, add_function, add_internal, add_job, add_migration, and on Supabase add_rpc), doctor_fix, sync and upgrade.
+After day one, on a project Praxis generated (pass its folder as "project"): status gives the project at a glance and the next command, doctor checks it against praxis.config.json, diff shows what changed since generation, upgrade moves the project onto this Praxis version's foundation (dryRun first), add_module adds a module (dryRun first; the project's AGENTS.md lists the modules it accepts), and doctor_fix applies the known fixes doctor lists under "fixes" (show them to the user first).
 On a project with praxis.architecture.json: explain says what a path is (layer, rules, what it may import, the generator to use) before you add or move code, and sync regenerates AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder notes and the enforcement config after you add or remove a feature folder (it never overwrites a file the user edited unless force).
 After every change to a generated project, run verify (fast first, then the full run before you finish) and fix each finding it returns: each names the file, line, rule and fix.`;
 
@@ -113,23 +112,9 @@ function failure(error: unknown) {
   return result(errorDocument(error), true);
 }
 
-/**
- * Errors from add_module, doctor and diff, with codes an agent can branch on:
- * project_not_found, usage (unknown module, or one add cannot apply to this
- * project), add_conflict (with the problems; nothing was written) and
- * install_failed (the module was added; the install command failed).
- */
+/** Errors from add_module, doctor, doctor_fix, diff and upgrade: the document their CLI --json prints. */
 function lifecycleFailure(error: unknown) {
-  const message = error instanceof Error ? error.message : String(error);
-  if (error instanceof ProjectNotFoundError) return result({ ok: false, error: { code: "project_not_found", message } }, true);
-  if (error instanceof AddUsageError) return result({ ok: false, error: { code: "usage", message } }, true);
-  if (error instanceof AddConflictError) {
-    return result({ ok: false, error: { code: "add_conflict", message, module: error.module, problems: error.problems } }, true);
-  }
-  if (error instanceof AddInstallError) {
-    return result({ ok: false, error: { code: "install_failed", message }, result: error.result }, true);
-  }
-  return failure(error);
+  return result(lifecycleErrorDocument(error), true);
 }
 
 export function createMcpServer(): McpServer {
@@ -256,10 +241,10 @@ export function createMcpServer(): McpServer {
     {
       title: "Add a module to an existing project",
       description:
-        "praxiflow add: applies one module (for example cache.redis, auth.self-hosted, deployment.docker, ui.ora, or a Pro capability such as sentry or pro.terraform.aws) to a generated project as if it had been chosen at create time, and updates praxis.config.json and AGENTS.md. Files the project has not edited take the new foundation; edited files get the module's wiring at the @praxis: anchors. A conflict stops it before anything is written. Run with dryRun first and show the user the changes. The project's AGENTS.md lists the modules this project accepts.",
+        "praxiflow add: applies one module (for example capability.redis-cache, auth.jwt, deployment.docker, ui.ora, or a capability such as sentry or infra.terraform.aws) to a generated project as if it had been chosen at create time, and updates praxis.config.json and AGENTS.md. Files the project has not edited take the new foundation; edited files get the module's wiring at the @praxis: anchors. A conflict stops it before anything is written. Run with dryRun first and show the user the changes. The project's AGENTS.md lists the modules this project accepts.",
       inputSchema: {
         ...projectInput,
-        module: z.string().min(1).describe("Module id, for example cache.redis or sentry."),
+        module: z.string().min(1).describe("Module id, for example capability.redis-cache or sentry."),
         cloud: z.enum(["aws", "azure", "gcp"]).optional().describe("Cloud for Terraform, when the module implies it and the project has none yet."),
         dryRun: z.boolean().optional().describe("Report every file that would change; write nothing. Default false."),
         install: z.boolean().optional().describe("Run the project's install command afterwards. Default false, because installs can take minutes; the result names the command."),
@@ -277,12 +262,7 @@ export function createMcpServer(): McpServer {
           runCommand: (command, commandArgs, cwd) => runCommand(command, commandArgs, cwd, true),
           findExecutable: (name) => findExecutable(name),
         });
-        const nextSteps = [
-          ...(added.status === "added" && !(args.install ?? false) && added.install ? [`Install the new dependencies: ${added.install}`] : []),
-          ...added.environment.map(({ file, keys }) => `Set ${keys.join(", ")} in ${file.replace(/\.example$/, "")} (see ${file}).`),
-          ...(added.status === "added" ? ["Check the project with the doctor tool."] : []),
-        ];
-        return result({ ok: true, ...added, nextSteps });
+        return result(addResultDocument(added, args.install ?? false));
       } catch (error) {
         return lifecycleFailure(error);
       }
@@ -330,10 +310,11 @@ export function createMcpServer(): McpServer {
         force: z.boolean().optional().describe("Also change files edited since Praxis wrote them (a patch still needs its text exactly once). Default false; ask the user first."),
         strict: z.boolean().optional().describe("Fail on warnings as well as errors."),
         ignore: z.array(z.string()).optional().describe("gitignore-style patterns for files removed on purpose."),
+        architecture: z.boolean().optional().describe("Also check the code against praxis.architecture.json's rules after the fix, as doctor --fix --architecture does. Default false."),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
-    async (args: { project?: string; force?: boolean; strict?: boolean; ignore?: string[] }) => {
+    async (args: { project?: string; force?: boolean; strict?: boolean; ignore?: string[]; architecture?: boolean }) => {
       try {
         const report = await runDoctor({
           cwd: projectDirectory(args.project),
@@ -341,6 +322,7 @@ export function createMcpServer(): McpServer {
           force: args.force ?? false,
           strict: args.strict ?? false,
           ignore: args.ignore ?? [],
+          architecture: args.architecture ?? false,
         });
         return result({ ...report });
       } catch (error) {
@@ -398,7 +380,35 @@ export function createMcpServer(): McpServer {
     async (args: { project?: string; stat?: boolean }) => {
       try {
         const report = await runDiff({ cwd: projectDirectory(args.project), stat: args.stat ?? false });
-        return result({ ok: true, changed: report.entries.length > 0, ...report });
+        return result(diffDocument(report));
+      } catch (error) {
+        return lifecycleFailure(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "upgrade",
+    {
+      title: "Upgrade a project to this Praxis version's foundation",
+      description:
+        "praxiflow upgrade: compares the project with what this Praxis version's templates write for its praxis.config.json and applies only fingerprint-exact changes (a file still as Praxis wrote it takes the new version; a file the templates now write that the project never had is added). Files the project edited, deleted or added at a template path, files of unknown origin and files the templates no longer write are listed under manual, never changed or deleted. praxis.config.json and the fingerprints record the new version and a decision record is appended. A project with the Praxis 1.x server layout (Express src/lib, Gin internal/httpserver) is never restructured in place: the result explains the layout change and lists the project's files under layoutChange.moves with where each goes; with out, a 2.0 project is generated from the same configuration into that new folder (no install, no git). Run with dryRun first and show the user applied and manual. Same JSON as praxiflow upgrade --json (praxiflow schema --output upgrade).",
+      inputSchema: {
+        ...projectInput,
+        dryRun: z.boolean().optional().describe("List what would change; write nothing. Default false."),
+        out: z.string().optional().describe("1.x server layout only: the new folder to generate the 2.0 project into. Relative paths resolve against the server's working directory."),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args: { project?: string; dryRun?: boolean; out?: string }) => {
+      try {
+        const { runUpgrade } = await import("../lifecycle/upgrade");
+        return result(await runUpgrade({
+          cwd: projectDirectory(args.project),
+          base: process.cwd(),
+          dryRun: args.dryRun ?? false,
+          out: args.out,
+        }) as unknown as Record<string, unknown>);
       } catch (error) {
         return lifecycleFailure(error);
       }

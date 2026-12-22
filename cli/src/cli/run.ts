@@ -1,10 +1,11 @@
 import { commandSuggestion, CreateCommand, parseCommand, wantsJson } from "./command";
-import { formatHelp, formatNonInteractiveUsage } from "./help";
+import { formatCommandHelp, formatHelp, formatNonInteractiveUsage } from "./help";
 import { isInteractiveTerminal, UsageError } from "./terminal";
 import { praxisVersion } from "../config/record";
 import { errorDocument, ReportedError, writeJson } from "./output";
 import { exitCodeFor } from "./exitCodes";
 import { formatConfigSchema } from "./jsonSchema";
+import { COMMAND_SCHEMA_OUTPUTS, CommandSchemaOutput, formatCommandSchema } from "./outputSchemas";
 import { optionsCatalog, QUESTIONS, RULES } from "./catalog";
 import { proposeConfig } from "./propose";
 import { validateConfig } from "../config/schema";
@@ -48,13 +49,16 @@ async function dispatch(
   const command = parseCommand(args);
   switch (command.kind) {
     case "help":
-      write(formatHelp());
+      write(command.topic ? formatCommandHelp(command.topic) : formatHelp());
       return;
     case "version":
       write((dependencies.version ?? praxisVersion)());
       return;
     case "schema":
       if (command.output === "verify") write((await import("../verify/schema")).formatVerifySchema().trimEnd());
+      else if ((COMMAND_SCHEMA_OUTPUTS as readonly string[]).includes(command.output ?? "")) {
+        write(formatCommandSchema(command.output as CommandSchemaOutput).trimEnd());
+      }
       else if (command.output?.startsWith("add-")) {
         const { formatGeneratorSchema } = await import("../generators/schema");
         write(formatGeneratorSchema(command.output as Parameters<typeof formatGeneratorSchema>[0]).trimEnd());

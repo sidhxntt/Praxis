@@ -113,8 +113,10 @@ describe("published package contents", () => {
   // overlays, with the Express gaps and frontend baseline slices): 21.31 MB with the
   // 1.x Pro templates removed, about 100 kB of headroom; then from 21,400,000 for
   // full-stack across languages (phase 5: the Django and Gin workspace, CI, deploy
-  // files and the end-to-end script, 21.44 MB), keeping about 100 kB of headroom.
-  const UNPACKED_BUDGET = 21_550_000;
+  // files and the end-to-end script, 21.44 MB alone) and phase 6 (a committed --json
+  // schema for every command and praxiflow upgrade, 21.43 MB alone), 21.55 MB together,
+  // keeping about 100 kB of headroom.
+  const UNPACKED_BUDGET = 21_650_000;
   // Raised from 1,050 for the Praxis 2.0 modules (server.express beside
   // backend.express until the resolver switches over, serverless.supabase,
   // serverless.convex), then from 1,250 for the Express overlays of the five

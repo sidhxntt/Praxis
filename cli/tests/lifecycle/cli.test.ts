@@ -42,7 +42,9 @@ describe("lifecycle command line", () => {
   it("prints help for each command", async () => {
     const { output, io: context } = io(await scratch());
     expect(await runLifecycleCommand("add", ["--help"], context)).toBe(0);
-    expect(output[0]).toMatch(/^Usage:\n {2}praxiflow add <module>/);
+    // Examples first (spec 11.2), then the usage.
+    expect(output[0]).toMatch(/^Examples:\n {2}praxiflow add /);
+    expect(output[0]).toMatch(/\n\nUsage:\n {2}praxiflow add <module>/);
   });
 
   it("doctor exits 0 on fresh output and 1 after a module file is deleted, with JSON output", async () => {
@@ -90,7 +92,7 @@ describe("lifecycle command line", () => {
     const listed = io(project);
     expect(await runLifecycleCommand("add", [], listed.io)).toBe(0);
     expect(listed.output[0]).toMatch(/^Modules you can add to /);
-    expect(listed.output[0]).toContain("  cache.redis");
+    expect(listed.output[0]).toContain("  capability.redis-cache");
     expect(listed.output[0]).toContain("  deployment.docker");
     expect(listed.output[0]).not.toContain("frontend.");
     expect(listed.output[0]).toContain("Add one with: praxiflow add ");
@@ -98,10 +100,10 @@ describe("lifecycle command line", () => {
     const asJson = io(project);
     expect(await runLifecycleCommand("add", ["--json"], asJson.io)).toBe(0);
     const document = JSON.parse(asJson.output[0]);
-    expect(document.addable.map((item: { id: string }) => item.id)).toContain("cache.redis");
+    expect(document.addable.map((item: { id: string }) => item.id)).toContain("capability.redis-cache");
 
     const outside = io(await scratch());
-    await expect(runLifecycleCommand("add", [], outside.io)).rejects.toThrow(/needs a module and a project[\s\S]*praxiflow add cache.redis/);
+    await expect(runLifecycleCommand("add", [], outside.io)).rejects.toThrow(/needs a module and a project[\s\S]*praxiflow add capability.redis-cache/);
   });
 
   it("client explains a missing input file without a system error code", async () => {
@@ -122,7 +124,7 @@ describe("lifecycle command line", () => {
     const project = await generate(flowConfig());
     const added = io(project);
     expect(await runLifecycleCommand("add", ["cache.redis", "--no-install"], added.io)).toBe(0);
-    expect(added.output[0]).toContain("Added cache.redis to");
+    expect(added.output[0]).toContain("Added capability.redis-cache to");
     expect(added.output[0]).toContain("+ src/platform/cache.ts");
     expect(added.output[0]).toMatch(/Set [^\n]*REDIS_URL[^\n]* in \.env \(see \.env\.example\)\./);
     expect(added.output[0]).toContain("Install the new dependencies: npm install");

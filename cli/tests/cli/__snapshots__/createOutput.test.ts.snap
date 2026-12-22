@@ -2,7 +2,7 @@
 
 exports[`create output at a terminal > --dry-run prints the plan 1`] = `
 "
-Welcome to Praxis ⚡️🚀
+Praxis: the architecture foundation for agentic development
 
 ┌  Praxis <version>
 │
@@ -83,7 +83,7 @@ exports[`create output at a terminal > a mistyped flag: exit 2 and the nearest v
 
 exports[`create output at a terminal > a successful run: each step with its time, then the next steps outside the frame 1`] = `
 "
-Welcome to Praxis ⚡️🚀
+Praxis: the architecture foundation for agentic development
 
 ┌  Praxis <version>
 │
@@ -126,7 +126,7 @@ Learn more
 
 exports[`create output at a terminal > an --out folder that exists: exit 4 and the fix 1`] = `
 "
-Welcome to Praxis ⚡️🚀
+Praxis: the architecture foundation for agentic development
 
 ┌  Praxis <version>
 │

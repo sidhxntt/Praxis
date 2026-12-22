@@ -4,7 +4,7 @@ import { praxisVersion } from "../config/record";
 import { asConfigV4 } from "../config/resolver";
 import { STACK_DESCRIPTORS } from "../foundation";
 import { DoctorFinding, runDoctor } from "./doctor";
-import { modulesAddableTo } from "./modules";
+import { displayModuleId, modulesAddableTo } from "./modules";
 import { compareVersions, findProjectRoot, loadProject, ProjectNotFoundError } from "./project";
 import { agentFileState, AgentFileState, hasArchitectureRecord, readArchitectureRecord } from "./sync";
 
@@ -130,7 +130,7 @@ export async function runStatus(options: StatusOptions = {}): Promise<StatusRepo
   const fixes = doctor.fixes.filter((fix) => fix.status === "planned").length;
   const agentFiles = await agentFileState(project);
 
-  const modules = modulesAddableTo(project.config).map((module) => module.id);
+  const modules = modulesAddableTo(project.config).map((module) => displayModuleId(module.id));
   const generators = record
     ? record.generators.map((id) => `praxiflow add ${STACK_DESCRIPTORS[record.architecture === "server" ? record.stack : record.platform].generators[id]?.usage ?? id}`)
     : [];
@@ -142,8 +142,8 @@ export async function runStatus(options: StatusOptions = {}): Promise<StatusRepo
       available: true,
       from: writtenBy,
       to: running,
-      command: "praxiflow diff",
-      message: `Praxis ${running} is newer than ${writtenBy ?? "the unrecorded version"} that wrote the project; praxiflow diff lists what its templates write differently.`,
+      command: "praxiflow upgrade --dry-run",
+      message: `Praxis ${running} is newer than ${writtenBy ?? "the unrecorded version"} that wrote the project; praxiflow upgrade --dry-run lists what it would apply.`,
     }
     : order > 0
       ? {
@@ -195,7 +195,7 @@ function nextCommand(report: StatusReport): StatusReport["next"] {
     return { command: "praxiflow sync", reason: `${plural(report.agentFiles.stale.length, "agent file")} no longer match${report.agentFiles.stale.length === 1 ? "es" : ""} praxis.architecture.json and the code.` };
   }
   if (report.upgrade.available) {
-    return { command: "praxiflow diff", reason: `Praxis ${report.upgrade.to} writes some files differently; diff lists them.` };
+    return { command: "praxiflow upgrade --dry-run", reason: `Praxis ${report.upgrade.to} writes some files differently; upgrade applies the ones still as Praxis wrote them and lists the rest.` };
   }
   return { command: "praxiflow verify", reason: "Everything is in place; verify runs the checks CI runs." };
 }
@@ -266,7 +266,7 @@ export function formatStatus(report: StatusReport, options: StatusFormatOptions)
     lines.push(`  ${bad("✗")} agent files: ${files.stale.length} stale: ${list(files.stale, "", 4)}`);
   }
   lines.push(`  ${report.upgrade.available ? warn("!") : good("✓")} ${report.upgrade.available
-    ? `upgrade: Praxis ${report.upgrade.to} is newer than ${report.upgrade.from ?? "the unrecorded version"} (praxiflow diff)`
+    ? `upgrade: Praxis ${report.upgrade.to} is newer than ${report.upgrade.from ?? "the unrecorded version"} (praxiflow upgrade)`
     : report.upgrade.command ? `version: ${report.upgrade.message}` : `version: up to date (${report.upgrade.to})`}`);
 
   lines.push("", "Can be added");

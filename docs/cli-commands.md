@@ -16,6 +16,7 @@ Every command takes `--help`. Every command that changes a project takes `--dry-
 | `praxiflow verify [--fast] [--json]` | [Check the project](#praxiflow-verify): static checks, tests and runtime |
 | `praxiflow doctor [--fix] [--json]` | Drift from `praxis.config.json`, known defects, and [stale agent files](#stale-agent-files) |
 | `praxiflow diff` | What changed relative to a freshly composed foundation |
+| `praxiflow upgrade [--dry-run] [--out <dir>] [--json]` | [Move the project onto this version's foundation](#praxiflow-upgrade): applies fingerprint-exact changes, lists the rest |
 | `praxiflow sync [--dry-run] [--force] [--json]` | [Regenerate the agent files](#praxiflow-sync) from `praxis.architecture.json` and the code |
 | `praxiflow explain <path> [--json]` | [Explain a path](#praxiflow-explain): layer, rules, imports, generator and docs |
 | `praxiflow status [--json]` | The status view, also as JSON |
@@ -23,7 +24,9 @@ Every command takes `--help`. Every command that changes a project takes `--dry-
 | `praxiflow options`, `propose`, `schema`, `mcp` | Explore the questions, propose a configuration, print a JSON Schema, run the MCP server |
 | `praxiflow completion <bash\|zsh\|fish>` | [Shell completion](#praxiflow-completion) |
 
-`praxiflow upgrade` comes in a later 2.0 slice. The feature generators write Express code in this build; on Convex and Supabase the architecture record already lists the generators those projects will have, and running one exits 2 (`not_available`) until they arrive.
+Every command's `--help` starts with examples, then the usage, what it does and its options. `praxiflow schema --output <command>` prints the JSON Schema of each command's `--json` output (`config`, `create`, `options`, `propose`, `add`, `add-<generator>`, `doctor`, `diff`, `upgrade`, `verify`, `sync`, `explain`, `status`); the schemas are committed in `cli/schema/` and carry their format version in their title. `cli/tests/cli/outputSchemas.test.ts` validates real outputs, failures included, against them.
+
+The 1.x flags still work with a one-line deprecation notice on stderr: `--type pro` (use `--type backend --architecture server --stack django|gin`), `--stack python-django|go-gin` (`--stack django|gin`), `--auth self-hosted` (`--auth jwt`), `--backend express` (`--stack express`) and `--cache redis` (`--capabilities redis-cache`).
 
 ## Exit codes
 
@@ -41,7 +44,7 @@ Scripts and agents branch on these; they are part of the public contract (`cli/s
 
 Before 2.0, a `praxiflow add` conflict and a failed install after `add` exited 1, and a project command outside a project exited 1. They are now 4, 5 and 2.
 
-With `--json`, a failure is printed as `{ "ok": false, "error": { "code", "message" } }` on stdout. `sync`, `explain` and `status` use the codes `project_not_found`, `no_architecture_record`, `invalid_architecture_record` and `usage`; the MCP tools return the same documents.
+With `--json`, a failure is printed as `{ "ok": false, "error": { "code", "message" } }` on stdout, a usage mistake included. `sync`, `explain` and `status` use the codes `project_not_found`, `no_architecture_record`, `invalid_architecture_record` and `usage`; `add`, `doctor`, `diff` and `upgrade` use `project_not_found`, `usage`, `project_newer`, `add_conflict` (with `module` and `problems`), `install_failed` (with `result`) and `destination_exists`. The MCP tools return the same documents.
 
 ## praxiflow verify
 
@@ -149,10 +152,36 @@ Next
 ```
 
 - **Architecture** comes from `praxis.architecture.json` when the project has one, else from `praxis.config.json`.
-- **Health:** doctor's errors and warnings (the first three, then a count), the stale agent files, and the version: an upgrade is available when the running Praxis is newer than the one that wrote the project (`praxiflow diff` lists what its templates write differently); a project written by a newer Praxis names `npx praxiflow@<that version>`.
-- **Next** is the most urgent of: the writer's version, `doctor --fix` or `doctor`, `sync`, `diff`, and otherwise `verify`.
+- **Health:** doctor's errors and warnings (the first three, then a count), the stale agent files, and the version: an upgrade is available when the running Praxis is newer than the one that wrote the project (`praxiflow upgrade --dry-run` lists what it would apply); a project written by a newer Praxis names `npx praxiflow@<that version>`.
+- **Next** is the most urgent of: the writer's version, `doctor --fix` or `doctor`, `sync`, `upgrade --dry-run`, and otherwise `verify`.
+- **Can be added** names modules by their 2.0 IDs (`auth.jwt`, `capability.<id>`, `infra.kubernetes`, `infra.terraform.<cloud>`, `deployment.<target>`), which `praxiflow add` takes.
 
 The output is calm: colour only for meaning (green, yellow, red), no colour with `NO_COLOR`, `TERM=dumb` or when stdout is not a terminal, and no animation. Its rendered output is snapshot-tested in both modes (`cli/tests/lifecycle/status.test.ts`). `status` reads only and exits 0 whatever it finds; `doctor` is the check that fails. Outside a project, bare `praxiflow` starts the builder as before, and `praxiflow status` exits 2. `--json` prints the same facts (`praxiflow schema --output status`), with `ok` true when doctor found no error and no agent file is stale.
+
+## praxiflow upgrade
+
+```bash
+praxiflow upgrade --dry-run          # what this version would change; writes nothing
+praxiflow upgrade                    # apply the safe changes, list the rest
+praxiflow upgrade --json             # the report as JSON (praxiflow schema --output upgrade)
+praxiflow upgrade --out ../shop-2    # a 1.x layout: a 2.0 project in a new folder
+```
+
+`upgrade` composes the project's `praxis.config.json` with the running version's templates and compares file by file, using `praxis.fingerprints.json`:
+
+| The project's file | Today's template | What upgrade does |
+| --- | --- | --- |
+| as Praxis wrote it (matches its fingerprint) | differs | **applies** today's version |
+| not there, never fingerprinted | new | **creates** it |
+| edited since Praxis wrote it | differs | lists it under `manual` (`edited`) |
+| deleted after Praxis wrote it | still written | lists it (`deleted`); it is not created again |
+| of unknown origin (a `null` fingerprint) | differs | lists it (`unknown-origin`) |
+| the project's own, at a path the templates now write | differs | lists it (`added-by-project`) |
+| fingerprinted | no longer written | lists it (`removed-by-template`); upgrade never deletes a file |
+
+Files that hold secrets (`.env`), lockfiles and later decision records are never touched. `praxis.config.json` is rewritten for the new version (schema version 4, today's modules, fields Praxis does not write kept), the fingerprints follow the files it wrote, and a decision record (`docs/decisions/NNNN-upgrade-to-praxis-<version>.md`) lists what was applied and what was left. Running it again changes nothing. A project without valid fingerprints is not changed: `praxiflow doctor --fix` records them first. A project written by a newer Praxis is refused (exit 2, `project_newer`).
+
+A project with the Praxis 1.x server layout (Express `src/lib/`, Gin `internal/httpserver/`, Django helpers at the top of `core/`) is never restructured in place (spec 14). `upgrade` explains the layout change and lists the project's own files under `layoutChange.moves`, each with where it belongs in the 2.0 layout (`src/lib/env.ts` to `src/config/index.ts`, `src/routes/orders.ts` to `src/modules/orders/routes.ts`, `internal/httpserver/` to `internal/http/`, `core/middleware.py` to `core/http/middleware.py`, a Django app to `modules/<app>/`, …). With `--out <dir>` it generates a 2.0 project from the same, normalised configuration into that new folder (no install, no `git init`; a folder that exists exits 4) and changes nothing in the old one. `upgrade` exits 0 whenever it ran, whatever is left for a person.
 
 ## praxiflow completion
 
@@ -172,8 +201,9 @@ The scripts complete commands, options and their values (answer values, clouds, 
 | Command | MCP tool | Inputs |
 | --- | --- | --- |
 | `add <module>` | `add_module` | `project`, `module`, `cloud`, `dryRun`, `install` |
-| `doctor`, `doctor --fix` | `doctor`, `doctor_fix` | `project`, `strict`, `ignore`, `force` |
+| `doctor`, `doctor --fix` | `doctor`, `doctor_fix` | `project`, `strict`, `ignore`, `architecture`, `force` |
 | `diff` | `diff` | `project`, `stat` |
+| `upgrade` | `upgrade` | `project`, `dryRun`, `out` |
 | `sync` | `sync` | `project`, `dryRun`, `force` |
 | `explain <path>` | `explain` | `project`, `path` (relative to `project`) |
 | `status` | `status` | `project` |
@@ -183,4 +213,4 @@ The scripts complete commands, options and their values (answer values, clouds, 
 | `add job <module> <name>` | `add_job` | `project`, `module`, `name`, `schedule`, `dryRun` |
 | `add migration <name>` | `add_migration` | `project`, `name`, `dryRun` |
 
-`upgrade` gets its tool in the slice that adds it; the parity test checks it as soon as it exists. `client` reads an OpenAPI file rather than a project and has no tool.
+The parity test checks each command's flags against its tool's inputs (`--json` is how the CLI asks for the document every tool returns, `--exit-code` is the tool's `changed`, and `install` stands for `--no-install`, off by default for agents because installs take minutes), and compares the CLI's `--json` output with the tool's for `doctor`, `diff`, `add_module`, `upgrade`, `sync`, `explain` and `status`. `client` reads an OpenAPI file rather than a project and has no tool. The Claude Code plugin's skill (`plugin/skills/praxiflow/SKILL.md`) teaches the flow: propose, create, the generators for every feature, edit, verify.

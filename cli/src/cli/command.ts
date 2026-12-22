@@ -3,6 +3,7 @@ import { AnswerKey, QUESTIONS } from "./catalog";
 import { editDistance, nearestValue } from "../config/suggest";
 import { UsageError } from "./terminal";
 import { parseVerifyArgs, VerifyCommand } from "../verify/cliSpec";
+import type { HelpTopic } from "./help";
 
 /**
  * quick: recommended defaults. custom: the interactive builder. config: a
@@ -35,6 +36,13 @@ export interface CreateCommand {
 /** The JSON Schemas praxiflow schema prints: --output <name>; config without it. */
 export const SCHEMA_OUTPUTS = [
   "config",
+  "create",
+  "options",
+  "propose",
+  "add",
+  "doctor",
+  "diff",
+  "upgrade",
   "verify",
   "add-resource",
   "add-endpoint",
@@ -54,7 +62,7 @@ export const COMPLETION_SHELLS = ["bash", "zsh", "fish"] as const;
 export type CompletionShell = (typeof COMPLETION_SHELLS)[number];
 
 export type ParsedCommand =
-  | { kind: "help" }
+  | { kind: "help"; topic?: HelpTopic }
   | { kind: "version" }
   | { kind: "schema"; output?: Exclude<SchemaOutput, "config"> }
   | { kind: "mcp" }
@@ -250,7 +258,7 @@ export const SUBCOMMAND_FLAGS: Readonly<Record<(typeof SUBCOMMANDS)[number], rea
 
 /** Every command name, for "did you mean" when a project name looks like a mistyped one. */
 export const COMMAND_NAMES = [
-  "create", "help", ...SUBCOMMANDS, "add", "doctor", "diff", "client", "verify", "completion", "sync", "explain", "status",
+  "create", "help", ...SUBCOMMANDS, "add", "doctor", "diff", "upgrade", "client", "verify", "completion", "sync", "explain", "status",
 ] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
@@ -265,6 +273,7 @@ export const COMMAND_SUMMARIES: Readonly<Record<CommandName, string>> = {
   add: "Add a module to the project",
   doctor: "Check the project against praxis.config.json",
   diff: "Show changes since generation",
+  upgrade: "Move the project onto this Praxis version's foundation",
   client: "Generate a typed TypeScript API client",
   verify: "Check the project: static checks, tests and runtime",
   completion: "Print a shell completion script (bash, zsh or fish)",
@@ -328,7 +337,7 @@ export function parseCommand(args: string[]): ParsedCommand {
         `Unexpected argument "${createArguments[1]}". Run "praxiflow help" for usage.`,
       );
     }
-    return { kind: "help" };
+    return args[0] === "create" ? { kind: "help", topic: "create" } : { kind: "help" };
   }
 
   if (["legacy", "destroy"].includes(args[0])) {
@@ -396,7 +405,7 @@ export function parseCommand(args: string[]): ParsedCommand {
 
   // --help and --version win wherever they appear, so `praxiflow my-app --help`
   // prints help instead of failing on the name.
-  if (state.help) return { kind: "help" };
+  if (state.help) return subcommand ? { kind: "help", topic: subcommand } : args[0] === "create" ? { kind: "help", topic: "create" } : { kind: "help" };
   if (state.version) return { kind: "version" };
   if (errors.length > 0) throw errors[0];
 
@@ -480,10 +489,11 @@ function parseCompletionArgs(args: readonly string[]): ParsedCommand {
 }
 
 function parseSchemaArgs(args: readonly string[]): ParsedCommand {
+  if (args.some(isHelpFlag)) return { kind: "help", topic: "schema" };
   let output: SchemaOutput | undefined;
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
-    if (isHelpFlag(argument)) return { kind: "help" };
+    if (isHelpFlag(argument)) return { kind: "help", topic: "schema" };
     // The schema is JSON already, so --json is accepted and changes nothing.
     if (argument === "--json") continue;
     let value: string | undefined;

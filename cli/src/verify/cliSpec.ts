@@ -38,15 +38,15 @@ export function formatVerifyHelp(): string {
   const flags = Object.entries(VERIFY_FLAGS).map(([name, flag]) =>
     `  ${`${name}${flag.value ? ` <${flag.value}>` : ""}`.padEnd(24)}${wrap(flag.description, 54).split("\n").join(`\n${" ".repeat(26)}`)}`);
   return [
-    "Usage:",
-    `  ${VERIFY_USAGE}`,
-    "",
-    wrap(VERIFY_SUMMARY, 78),
-    "",
     "Examples:",
     "  praxiflow verify                # everything, as CI runs it",
     "  praxiflow verify --fast         # static checks and tests only",
     "  praxiflow verify --fast --json  # one JSON document for an agent",
+    "",
+    "Usage:",
+    `  ${VERIFY_USAGE}`,
+    "",
+    wrap(VERIFY_SUMMARY, 78),
     "",
     "Options:",
     ...flags,

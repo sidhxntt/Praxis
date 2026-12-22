@@ -1,7 +1,7 @@
 {
   "name": "praxiflow",
-  "version": "1.4.6",
-  "description": "Composable frontend, backend, full-stack, and production-backend project generator.",
+  "version": "2.0.0",
+  "description": "Praxis: the architecture foundation for agentic development. Production-ready projects whose architecture stays enforced.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/sidhxntt/Praxis.git",

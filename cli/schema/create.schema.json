@@ -1,0 +1,183 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$comment": "praxiflow create output format version 1",
+  "title": "praxiflow create --json output (format version 1)",
+  "description": "The one JSON document praxiflow <name> [answer flags | --quick | --config <file>] --json prints (and the MCP tools dry_run and create_project return), with or without --dry-run. Print this schema with: praxiflow schema --output create",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "ok",
+        "dryRun",
+        "destination",
+        "projectName",
+        "config",
+        "modules",
+        "files",
+        "commands",
+        "nextSteps",
+        "warnings"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ok": {
+          "const": true
+        },
+        "dryRun": {
+          "type": "boolean",
+          "description": "true with --dry-run: nothing was written."
+        },
+        "destination": {
+          "type": "string",
+          "description": "Absolute path of the project folder."
+        },
+        "projectName": {
+          "type": "string"
+        },
+        "config": {
+          "type": "object",
+          "description": "praxis.config.json as written (schema version 4; praxiflow schema prints its JSON Schema)."
+        },
+        "modules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The resolved module IDs, in composition order."
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Every file the project contains (or would), relative and sorted."
+        },
+        "commands": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "command",
+              "args",
+              "purpose"
+            ],
+            "properties": {
+              "command": {
+                "type": "string"
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "purpose": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "Commands run after writing the files (install, git init)."
+        },
+        "commandsRun": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "command",
+              "args",
+              "purpose"
+            ],
+            "properties": {
+              "command": {
+                "type": "string"
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "purpose": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "Without --dry-run: the commands that ran."
+        },
+        "nextSteps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What to run next, relative to the current folder."
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "ok",
+        "error"
+      ],
+      "properties": {
+        "ok": {
+          "const": false
+        },
+        "error": {
+          "type": "object",
+          "required": [
+            "code",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "description": "usage, invalid_value, invalid_config, not_available, destination_exists, missing_tools, setup_failed, cancelled or error."
+            },
+            "message": {
+              "type": "string"
+            },
+            "flag": {
+              "type": "string"
+            },
+            "value": {},
+            "suggestion": {
+              "type": "string"
+            },
+            "validValues": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "destination": {
+              "type": "string"
+            },
+            "module": {
+              "type": "string"
+            },
+            "problems": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "result": {
+          "type": "object",
+          "description": "install_failed: the add result; the module was added."
+        }
+      },
+      "description": "Printed instead when the command cannot run. The exit code follows spec 11.5: 2 usage (usage, invalid_value, invalid_config, not_available, project_not_found, project_newer), 3 missing_tools, 4 a conflict (destination_exists, add_conflict), 5 a post-generation step (setup_failed, install_failed)."
+    }
+  ]
+}
