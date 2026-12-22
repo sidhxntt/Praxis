@@ -49,22 +49,32 @@ for (const task of tasks) {
       let verdict = "error";
       let detail = "";
       let runDir = null;
-      try {
-        const run = await runOnce({
-          taskId: task.id,
-          armId,
-          dryRun: true,
-          solution,
-          praxisVersion: values["praxis-version"],
-          praxisCli: values["praxis-cli"],
-          port,
-          log: (message) => process.stderr.write(`  ${task.id}/${armId}/${solution}: ${message}\n`),
-        });
-        runDir = run.runDir;
-        verdict = run.record.verdict ?? "error";
-        detail = run.record.grading?.log?.split("\n").filter((line) => line.includes("grade-task")).slice(-1)[0] ?? "";
-      } catch (error) {
-        detail = error?.message ?? String(error);
+      let attempts = 0;
+      // A run that could not start because the Docker daemon was busy is
+      // retried once; a shared machine is not evidence about a solution.
+      while (attempts < 2) {
+        attempts += 1;
+        try {
+          const run = await runOnce({
+            taskId: task.id,
+            armId,
+            dryRun: true,
+            solution,
+            praxisVersion: values["praxis-version"],
+            praxisCli: values["praxis-cli"],
+            port,
+            log: (message) => process.stderr.write(`  ${task.id}/${armId}/${solution}: ${message}\n`),
+          });
+          if (runDir && !values.keep) rmSync(`${runDir}/repo`, { recursive: true, force: true });
+          runDir = run.runDir;
+          verdict = run.record.verdict ?? "error";
+          detail = run.record.grading?.log?.split("\n").filter((line) => line.includes("grade-task")).slice(-1)[0] ?? "";
+        } catch (error) {
+          verdict = "error";
+          detail = error?.message ?? String(error);
+        }
+        if (verdict !== "not-run") break;
+        log(`${task.id} ${armId} ${solution}: could not start, retrying once`);
       }
       const ok = verdict === expected;
       results.push({
@@ -77,6 +87,7 @@ for (const task of tasks) {
         ok,
         detail: detail.slice(0, 400),
         durationMs: Date.now() - started,
+        attempts,
         runDir,
       });
       log(`${ok ? "ok  " : "FAIL"} ${task.id} ${armId} ${solution}: ${verdict} (expected ${expected}) in ${Math.round((Date.now() - started) / 1000)} s`);
@@ -86,6 +97,7 @@ for (const task of tasks) {
 }
 
 const failures = results.filter((entry) => !entry.ok);
+const notRun = results.filter((entry) => entry.verdict === "not-run");
 const summary = {
   calibratedAt: new Date().toISOString(),
   arms,
@@ -93,12 +105,13 @@ const summary = {
   tasks: tasks.map((task) => task.id),
   total: results.length,
   failures: failures.length,
+  notRun: notRun.length,
   results,
 };
 if (values.out) {
   mkdirSync(dirname(values.out), { recursive: true });
   writeFileSync(values.out, `${JSON.stringify(summary, null, 2)}\n`);
 }
-process.stdout.write(`${results.length - failures.length} of ${results.length} expectations held\n`);
+process.stdout.write(`${results.length - failures.length} of ${results.length} expectations held${notRun.length > 0 ? `; ${notRun.length} could not run` : ""}\n`);
 for (const failure of failures) process.stdout.write(`- ${failure.task} ${failure.arm} ${failure.solution}: ${failure.verdict} (expected ${failure.expected}) ${failure.detail}\n`);
 process.exit(failures.length === 0 ? 0 : 1);

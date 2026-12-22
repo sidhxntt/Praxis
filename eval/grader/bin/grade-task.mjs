@@ -85,7 +85,10 @@ const result = {
   port,
   launch: { steps: started.steps, ok: started.ok, reason: started.reason ?? null, logTail: started.logFile ? readFileSync(started.logFile, "utf8").split("\n").slice(-40).join("\n") : "" },
   correctness,
-  verdict: correctness.ok ? "pass" : "fail",
+  // An application that never ran because the grader's own services did not
+  // start is "not run": the preregistration says such runs are reported with
+  // their reason, not counted as failures.
+  verdict: correctness.ok ? "pass" : started.reason?.startsWith("infrastructure:") ? "not-run" : "fail",
 };
 
 const metrics = {

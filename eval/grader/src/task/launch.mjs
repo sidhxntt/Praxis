@@ -80,7 +80,7 @@ export async function startApplication(options) {
         hostPort: databasePort,
       });
       cleanup.push(() => removeContainers([name]));
-      if (!started.ok) return { ok: false, reason: `PostgreSQL did not start: ${started.error}`, steps, baseUrl: "", stop: stopAll, logFile: "" };
+      if (!started.ok) return { ok: false, reason: `infrastructure: PostgreSQL did not start (${started.error || "the Docker daemon did not answer"})`, steps, baseUrl: "", stop: stopAll, logFile: "" };
       values.databaseUrl = `postgresql://app:app@127.0.0.1:${databasePort}/app`;
       steps.push({ name: "postgres", ok: true, image: IMAGES.postgres });
     }
