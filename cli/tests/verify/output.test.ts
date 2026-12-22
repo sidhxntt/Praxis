@@ -67,6 +67,9 @@ const failingRunner = () => fakeRunner({
   "npm run test": { code: 1, output: " FAIL  test/health.test.ts > GET /health > responds 200\nAssertionError: expected 500 to be 200\n" },
 });
 
+// The integration tests' database is given, so no Compose PostgreSQL is started.
+const testEnv = { PRAXIS_VERIFY_DATABASE_URL: "postgresql://app:app@127.0.0.1:5432/app" };
+
 async function verify(options: { fast?: boolean; runner?: ReturnType<typeof fakeRunner> } = {}) {
   const runner = options.runner ?? fakeRunner();
   return runVerify({
@@ -79,6 +82,7 @@ async function verify(options: { fast?: boolean; runner?: ReturnType<typeof fake
       return { ...result, output: result.output.replace(/PROJECT/g, project) };
     },
     httpGet: fakeHttp(),
+    env: testEnv,
     findExecutable: allTools,
     now: () => 0,
     signals: { on: vi.fn(), off: vi.fn(), exit: vi.fn() },
@@ -145,6 +149,7 @@ describe("verify --json", () => {
       cwd: path.join(project, "src"),
       praxisVersion: praxisVersion(),
       run: failingRunner(),
+      env: testEnv,
       findExecutable: allTools,
       signals: { on: vi.fn(), off: vi.fn(), exit: vi.fn() },
     });

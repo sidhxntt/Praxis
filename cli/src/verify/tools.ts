@@ -24,11 +24,25 @@ const INSTALL: Readonly<Record<string, string>> = {
   npx: "it ships with Node.js: https://nodejs.org",
 };
 
+/** Docker is usable only when its daemon answers, not merely when the CLI is on PATH. */
+const READY: Readonly<Record<string, ToolRequirement["ready"]>> = {
+  docker: {
+    args: ["info", "--format", "{{.ServerVersion}}"],
+    notReady: "is installed but its daemon is not running (start Docker Desktop, or the Docker service)",
+  },
+};
+
 export function tool(name: string, purpose: string, skipWith?: "--fast"): ToolRequirement {
   const install = name === "npx convex"
     ? "install the project's dependencies (npm install), which include the convex package"
     : INSTALL[name] ?? "install it and add it to PATH";
-  return { name, purpose, install, ...(skipWith ? { skipWith } : {}) };
+  const ready = READY[name];
+  return { name, purpose, install, ...(skipWith ? { skipWith } : {}), ...(ready ? { ready } : {}) };
+}
+
+/** A tool requirement with something else that satisfies it, such as a database URL instead of Docker. */
+export function toolOr(requirement: ToolRequirement, alternative: string): ToolRequirement {
+  return { ...requirement, alternative };
 }
 
 export function packageManagerTool(packageManager: PackageManager): ToolRequirement {
@@ -50,18 +64,50 @@ export function toolAvailable(
 
 /** Thrown before any step runs when a required tool is missing (exit code 3). */
 export class VerifyToolsMissingError extends EnvironmentError {
-  constructor(readonly missing: readonly ToolRequirement[]) {
-    const lines = missing.map((item) =>
-      `  - ${item.name}, needed ${item.purpose}: ${item.install}${item.skipWith ? `; or pass ${item.skipWith} to skip those checks` : ""}`);
+  /**
+   * `missing`: tools not on PATH. `notReady`: tools on PATH that do not work
+   * (Docker without its daemon), each with what the tool said.
+   */
+  constructor(
+    readonly missing: readonly ToolRequirement[],
+    readonly notReady: ReadonlyArray<{ requirement: ToolRequirement; detail: string }> = [],
+  ) {
+    const options = (item: ToolRequirement) =>
+      `${item.alternative ? `; or ${item.alternative}` : ""}${item.skipWith ? `; or pass ${item.skipWith} to skip those checks` : ""}`;
+    const lines = [
+      ...missing.map((item) => `  - ${item.name}, needed ${item.purpose}: ${item.install}${options(item)}`),
+      ...notReady.map(({ requirement, detail }) =>
+        `  - ${requirement.name}, needed ${requirement.purpose}, ${requirement.ready?.notReady ?? "does not work"}: ${detail}${options(requirement)}`),
+    ];
     // "required tools are missing" lets --json report the code missing_tools.
-    super(`praxiflow verify did not run: required tools are missing from PATH:\n${lines.join("\n")}`);
+    const where = notReady.length === 0 ? "missing from PATH" : missing.length === 0 ? "missing or not running" : "missing from PATH or not running";
+    super(`praxiflow verify did not run: required tools are ${where}:\n${lines.join("\n")}`);
     this.name = "VerifyToolsMissingError";
   }
 }
 
-/** Unique requirements, in first-seen order. */
+/**
+ * Unique requirements, in first-seen order. Steps that need the same tool
+ * are merged: every purpose is named, and a way to do without the tool is
+ * offered only when it covers every one of them (set a database URL and
+ * pass --fast, for example).
+ */
 export function uniqueTools(requirements: readonly ToolRequirement[]): ToolRequirement[] {
-  const seen = new Map<string, ToolRequirement>();
-  for (const requirement of requirements) if (!seen.has(requirement.name)) seen.set(requirement.name, requirement);
-  return [...seen.values()];
+  const groups = new Map<string, ToolRequirement[]>();
+  for (const requirement of requirements) groups.set(requirement.name, [...(groups.get(requirement.name) ?? []), requirement]);
+  return [...groups.values()].map((group) => {
+    if (group.length === 1) return group[0];
+    const purposes = [...new Set(group.map((item) => item.purpose))];
+    const merged: ToolRequirement = { ...group[0], purpose: purposes.join(" and ") };
+    delete merged.skipWith;
+    delete merged.alternative;
+    const skips = new Set(group.map((item) => item.skipWith));
+    if (skips.size === 1 && group[0].skipWith && group.every((item) => !item.alternative)) {
+      merged.skipWith = group[0].skipWith;
+      return merged;
+    }
+    const ways = group.map((item) => item.alternative ?? (item.skipWith ? `pass ${item.skipWith}` : undefined));
+    if (ways.every((way) => way !== undefined)) merged.alternative = [...new Set(ways)].join(" and ");
+    return merged;
+  });
 }

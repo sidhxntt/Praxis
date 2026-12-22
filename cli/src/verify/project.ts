@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { EXIT_CODES } from "../cli/exitCodes";
+import { UsageError } from "../cli/terminal";
 
 /**
  * What verify needs to know about a project, read leniently from
@@ -49,14 +50,19 @@ export interface VerifyProject {
   packageManager: PackageManager;
   /** The root package.json's scripts, when there is one. */
   scripts?: Record<string, string>;
+  /** backend/package.json's scripts in a full-stack Node backend (its integration tests, migrate, seed). */
+  backendScripts?: Record<string, string>;
   hasPackageJson: boolean;
   record?: ArchitectureRecord;
   /** Set when praxis.architecture.json exists but cannot be read. */
   recordError?: string;
 }
 
-/** No praxis.config.json in the folder or above it. */
-export class VerifyProjectNotFoundError extends Error {
+/**
+ * No praxis.config.json in the folder or above it: a usage error, so
+ * --json and the MCP verify tool report the code usage (exit code 2).
+ */
+export class VerifyProjectNotFoundError extends UsageError {
   constructor(start: string) {
     super(
       `No ${CONFIG_FILE} found in ${start} or the folders above it. ` +
@@ -164,19 +170,21 @@ export function loadVerifyProject(start: string): VerifyProject {
       ? path.join(root, "backend")
       : root;
 
-  let scripts: Record<string, string> | undefined;
-  const packageFile = path.join(root, "package.json");
-  const hasPackageJson = existsSync(packageFile);
-  if (hasPackageJson) {
+  const readScripts = (file: string): Record<string, string> => {
     try {
-      const raw = asObject(asObject(readJson(packageFile))?.scripts);
-      scripts = raw
+      const raw = asObject(asObject(readJson(file))?.scripts);
+      return raw
         ? Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, string] => typeof entry[1] === "string"))
         : {};
     } catch {
-      scripts = {};
+      return {};
     }
-  }
+  };
+  const packageFile = path.join(root, "package.json");
+  const hasPackageJson = existsSync(packageFile);
+  const scripts = hasPackageJson ? readScripts(packageFile) : undefined;
+  const backendPackage = path.join(backendDir, "package.json");
+  const backendScripts = backendDir !== root && existsSync(backendPackage) ? readScripts(backendPackage) : undefined;
 
   let record: ArchitectureRecord | undefined;
   let recordError: string | undefined;
@@ -200,6 +208,7 @@ export function loadVerifyProject(start: string): VerifyProject {
     backendDir,
     packageManager,
     scripts,
+    ...(backendScripts ? { backendScripts } : {}),
     hasPackageJson,
     record,
     recordError,

@@ -8,16 +8,19 @@ Static
   ✗ type check                    <t>  1 problem
   ✓ architecture check            <t>
   ✓ OpenAPI contract              <t>
+  ✓ OpenAPI contract test         <t>
   ✓ doctor                        <t>
+  ✓ doctor --architecture         <t>
 
 Tests
   ✗ unit tests                    <t>  1 problem
+  ✓ test database (PostgreSQL)    <t>
   ✓ integration tests             <t>
 
 Runtime
   skipped: --fast
 
-✗ 3 of 10 steps found problems: lint, type check, unit tests.
+✗ 3 of 13 steps found problems: lint, type check, unit tests.
 
 Notes
   · No format check is configured: there is no "format:check" script and no commands.format in praxis.architecture.json.

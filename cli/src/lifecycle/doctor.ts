@@ -37,6 +37,7 @@ import {
   LoadedProject,
 } from "./project";
 import { createPathMatcher, Tree, TreeFile } from "./tree";
+import { ARCHITECTURE_RECORD_FILE } from "../foundation/record";
 
 export type Severity = "error" | "warning" | "info";
 
@@ -65,10 +66,17 @@ export interface DoctorFinding {
     | "template-changed"
     | "fingerprints-missing"
     | "fingerprints-invalid"
-    | "express-layout-1x";
+    | "express-layout-1x"
+    | "architecture"
+    | "architecture-record-missing"
+    | "architecture-record-invalid";
   message: string;
   module?: string;
   file?: string;
+  /** Architecture findings: the 1-based line, or null when the finding is about the whole file. */
+  line?: number | null;
+  /** Architecture findings: the rule (env-outside-config, openapi-route-unserved, ...). */
+  rule?: string;
   fix?: string;
   /** For foundation-changed, files-edited and upgrade-available: the individual items it stands for. */
   details?: DoctorFinding[];
@@ -144,6 +152,11 @@ export interface DoctorOptions {
   fix?: boolean;
   /** With fix: also change files edited since Praxis wrote them. */
   force?: boolean;
+  /**
+   * --architecture: also check the code against praxis.architecture.json's
+   * rules (spec 10.4); each finding has its file, line, rule and fix.
+   */
+  architecture?: boolean;
 }
 
 const ANCHOR = /(?:\/\/|#|<!--|\/\*|\{\/\*)\s*@praxis:([A-Za-z0-9_.-]+)/;
@@ -177,14 +190,61 @@ const MARKERS: ReadonlySet<string> = new Set(["auth", "public"]);
  */
 export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorReport> {
   const first = await diagnose(options);
-  if (!options.fix || first.writes.size === 0) return first.report;
+  if (!options.fix || first.writes.size === 0) return withArchitecture(first.report, options);
   await swapIntoProject(first.report.root, first.writes, "doctor");
   const after = await diagnose({ ...options, fix: false });
-  return {
+  return withArchitecture({
     ...after.report,
     fixed: true,
     fixes: first.report.fixes.map((item) => item.status === "planned" ? { ...item, status: "applied" } : item),
+  }, options);
+}
+
+/** The findings of doctor --architecture for the project at root, in doctor's shape. */
+export async function architectureFindings(root: string): Promise<DoctorFinding[]> {
+  // Loaded on demand: plain doctor (and every other command) never reads the code.
+  const { runArchitectureCheck } = await import("./architecture");
+  const check = await runArchitectureCheck(root);
+  if (check.status === "missing") {
+    return [{
+      severity: "info",
+      code: "architecture-record-missing",
+      file: ARCHITECTURE_RECORD_FILE,
+      message: `The project has no ${ARCHITECTURE_RECORD_FILE} (Praxis writes it from 2.0 on), so there are no architecture rules to check.`,
+      fix: "No action needed for a project Praxis 1.x generated.",
+    }];
+  }
+  if (check.status === "invalid") {
+    return [{
+      severity: "error",
+      code: "architecture-record-invalid",
+      file: ARCHITECTURE_RECORD_FILE,
+      line: null,
+      rule: "architecture-record-invalid",
+      message: check.reason ?? `${ARCHITECTURE_RECORD_FILE} cannot be read.`,
+      fix: `Restore it from version control (git checkout -- ${ARCHITECTURE_RECORD_FILE}), or correct what the message names.`,
+    }];
+  }
+  return check.findings.map((finding) => ({
+    severity: finding.severity,
+    code: "architecture" as const,
+    file: finding.file,
+    line: finding.line,
+    rule: finding.rule,
+    message: finding.message,
+    fix: finding.fix,
+  }));
+}
+
+async function withArchitecture(report: DoctorReport, options: DoctorOptions): Promise<DoctorReport> {
+  if (!options.architecture || report.findings.some((finding) => finding.code === "config-missing")) return report;
+  const findings = [...report.findings, ...(await architectureFindings(report.root))];
+  const summary = {
+    errors: findings.filter((item) => item.severity === "error").length,
+    warnings: findings.filter((item) => item.severity === "warning").length,
+    infos: findings.filter((item) => item.severity === "info").length,
   };
+  return { ...report, findings, summary, ok: summary.errors === 0 && (!options.strict || summary.warnings === 0) };
 }
 
 interface Diagnosis {
@@ -1234,7 +1294,11 @@ export function formatDoctorReport(report: DoctorReport): string {
   const label: Record<Severity, string> = { error: "ERROR", warning: "WARN ", info: "INFO " };
   for (const severity of ["error", "warning", "info"] as const) {
     for (const finding of report.findings.filter((item) => item.severity === severity)) {
-      lines.push(`${label[severity]} [${finding.code}] ${finding.message}`);
+      // Architecture findings lead with their rule and location, like a linter's.
+      const where = finding.code === "architecture" && finding.file
+        ? `${finding.file}${finding.line ? `:${finding.line}` : ""} `
+        : "";
+      lines.push(`${label[severity]} [${finding.rule ?? finding.code}] ${where}${finding.message}`);
       if (finding.fix) lines.push(`       fix: ${finding.fix}`);
     }
   }

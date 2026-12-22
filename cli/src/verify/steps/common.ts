@@ -86,6 +86,10 @@ export interface CommandStepOptions {
   /** Judges a finished command; return undefined for the default (exit code 0 passes). */
   interpret?: (context: VerifyContext, resolved: ResolvedCommand, result: CommandResult) => StepOutcome | undefined;
   timeoutMs?: number;
+  /** Steps besides the dependencies that must have passed (the database for integration tests). */
+  needs?: readonly string[];
+  /** Variables the command runs with (DATABASE_URL of the database verify started). */
+  env?: (context: VerifyContext) => Record<string, string> | undefined;
 }
 
 /** A step that runs the project's own command for a check (lint, tests, ...). */
@@ -96,10 +100,12 @@ export function commandStep(options: CommandStepOptions): VerifyStep {
     phase: options.phase,
     title: options.title,
     requires: (context) => resolve(context)?.requires ?? [],
-    needs: [DEPENDENCIES_STEP],
+    needs: [DEPENDENCIES_STEP, ...(options.needs ?? [])],
     async run(context) {
-      const resolved = resolve(context);
-      if (!resolved) return options.notConfigured(context);
+      const found = resolve(context);
+      if (!found) return options.notConfigured(context);
+      const env = options.env?.(context);
+      const resolved = env ? { ...found, spec: { ...found.spec, env: { ...found.spec.env, ...env } } } : found;
       const result = await context.run(resolved.spec, { timeoutMs: options.timeoutMs });
       const judged = options.interpret?.(context, resolved, result);
       if (judged) return judged;

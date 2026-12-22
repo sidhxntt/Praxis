@@ -80,7 +80,21 @@ Vercel and Netlify deploy the frontend only and are unchanged.
 
 ## Checks
 
-The project's own CI runs Gitleaks (gitleaks-action v3), lint (including the rule that only `src/server.ts` reads `process.env`), the type check, the architecture check (`lint:architecture`, dependency-cruiser from the record), unit, health and contract tests, migrations and the drift check, integration tests against PostgreSQL (and Redis with `redis-cache`), the build, the production dependency audit, Semgrep, Trivy, Checkov, a Syft SBOM and `npx praxiflow@<version> doctor`, with actions pinned to commit SHAs.
+The project's own CI runs Gitleaks (gitleaks-action v3), lint (including the rule that only `src/server.ts` reads `process.env`), the type check, the architecture check (`lint:architecture`, dependency-cruiser from the record), unit, health and contract tests, migrations and the drift check, integration tests against PostgreSQL (and Redis with `redis-cache`), the build, the production dependency audit, Semgrep, Trivy, Checkov, a Syft SBOM, `npx praxiflow@<version> doctor` and `npx praxiflow@<version> verify --fast`, with actions pinned to commit SHAs. Full-stack projects run the same verify step in `.github/workflows/backend.yml`, from the repository root.
+
+### praxiflow verify on Express
+
+`praxiflow verify` (and the MCP tool `verify`, which returns the same `{ ok, steps }` document) runs, in order:
+
+| Phase | Steps |
+|---|---|
+| static | dependencies installed, `praxis.architecture.json` readable, format (a note: the template ships no formatter), `lint`, `typecheck`, `lint:architecture` (dependency-cruiser; each forbidden import becomes a finding with the import's line and the rule's own fix), the OpenAPI document, the contract test (`vitest run test/contract`), `doctor`, `doctor --architecture` |
+| tests | unit tests; then PostgreSQL for the integration tests: the Compose file's `postgres` service in a Compose project of its own (`praxis-verify-<name>-tests`) on a free loopback port, `migrate` against it, `test:integration` with that `DATABASE_URL`, and the database removed |
+| runtime (not with `--fast`) | `docker compose up --build --wait` as `praxis-verify-<name>`, then `docker compose run --rm migrate`, the `seed` script when the project has one, the three health endpoints, the capability probes (jwt-auth registers a user, uses its token on `/api/v1/me`, and checks that no token, a forged token and a wrong password are refused; capabilities without a probe are notes until their spec lands), and `down --volumes --remove-orphans --rmi local` |
+
+Verify never edits the project's Compose file: it reads `docker compose config --format json` and adds an override file of its own, outside the project, that moves every published port to a free loopback port (`ports: !override`) and gives each secret-named variable (`*_SECRET`, `*_SECRET_KEY`, `*_SIGNING_KEY`, `*_PRIVATE_KEY`) that `.env.example` leaves empty and the person's `.env` does not set a random throwaway value. The integration tests use the person's own database only through `PRAXIS_VERIFY_DATABASE_URL`, or in CI (`CI=true`) the job's `DATABASE_URL`; a local `DATABASE_URL` is never used, because the tests write to it. Docker is required unless both of those apply (a database URL and `--fast`); a missing `docker`, or one whose daemon does not answer, stops verify before any step with exit code 3.
+
+`praxiflow doctor --architecture` checks the code against the record: environment reads outside `src/config/**` and `src/server.ts`, modules without `index.ts` or a test, modules not listed in the record (warning), missing anchors, source files outside every layer (warning), and the routes against `openapi/openapi.yaml` in both directions. The route reader is static: it reads `router.<method>("<path>", ...)` calls (a string, a constant, or `OBJECT.key` of an object literal in the same file) in `src/http/` and in each module that `src/http/router.ts` imports from its `index.ts` and mounts with `router.use(["/prefix",] createXRouter(...))`, under the API prefix `src/app.ts` mounts. A module with routes that the router does not mount is reported as `module-not-mounted`. Routes registered any other way are covered by the project's own contract test, which verify also runs.
 
 ## Extension points
 
@@ -99,3 +113,4 @@ New features go in `src/modules/<feature>/` (routes → service → repository, 
 - Lifecycle: [`cli/tests/generator/lifecycle.test.ts`](../cli/tests/generator/lifecycle.test.ts)
 - Composition matrix and deployment: [`cli/tests/generator/matrix.test.ts`](../cli/tests/generator/matrix.test.ts), [`cli/tests/generator/deployment.test.ts`](../cli/tests/generator/deployment.test.ts)
 - Agent files: [`cli/tests/agentDocs/agentDocs.test.ts`](../cli/tests/agentDocs/agentDocs.test.ts)
+- Verify and doctor --architecture: [`cli/src/verify/`](../cli/src/verify/), [`cli/src/lifecycle/architecture.ts`](../cli/src/lifecycle/architecture.ts), [`cli/tests/verify/`](../cli/tests/verify/) (`e2e.test.ts` runs the whole pipeline against Docker with `PRAXIS_VERIFY_E2E=1`), [`cli/tests/lifecycle/architecture.test.ts`](../cli/tests/lifecycle/architecture.test.ts)

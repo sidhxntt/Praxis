@@ -54,6 +54,8 @@ export interface CommandSpec {
   shell?: boolean;
   /** How a person types it, for messages and fixes. */
   display: string;
+  /** Variables added to verify's own environment (DATABASE_URL for the integration tests). */
+  env?: Record<string, string>;
 }
 
 export interface CommandResult {
@@ -71,6 +73,17 @@ export type CommandRunner = (spec: CommandSpec, options?: { timeoutMs?: number }
 /** An HTTP GET for the runtime health checks. */
 export type HttpGet = (url: string, timeoutMs: number) => Promise<{ status: number; body: string }>;
 
+export interface HttpRequestOptions {
+  method: string;
+  headers?: Record<string, string>;
+  /** Sent as JSON. */
+  json?: unknown;
+  timeoutMs: number;
+}
+
+/** Any HTTP request, for the capability probes. Never throws: a failed request has status 0 and the error as body. */
+export type HttpRequest = (url: string, options: HttpRequestOptions) => Promise<{ status: number; body: string }>;
+
 /** A tool on PATH (or in the project) that a step needs. */
 export interface ToolRequirement {
   /** The tool as a person names it: "docker", "pdm", "npx convex". */
@@ -81,12 +94,23 @@ export interface ToolRequirement {
   install: string;
   /** A flag that leaves out the steps needing it, when there is one. */
   skipWith?: "--fast";
+  /** Something else that makes the tool unnecessary, completing "or ..." (set PRAXIS_VERIFY_DATABASE_URL ...). */
+  alternative?: string;
+  /**
+   * Arguments that must succeed for the tool to be usable, beyond being on
+   * PATH (`docker info`: the Docker daemon is running), and what to say when
+   * they do not.
+   */
+  ready?: { args: string[]; notReady: string };
 }
 
 export interface VerifyContext {
   project: VerifyProject;
   run: CommandRunner;
   httpGet: HttpGet;
+  request: HttpRequest;
+  /** The environment verify runs in (CI, PRAXIS_VERIFY_DATABASE_URL, ...); tests pass their own. */
+  env: Readonly<Record<string, string | undefined>>;
   /** The praxiflow version running verify. */
   praxisVersion: string;
   /** Results of the steps that already ran, by id. */

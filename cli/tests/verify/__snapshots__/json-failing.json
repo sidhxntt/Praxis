@@ -68,7 +68,19 @@
       "findings": []
     },
     {
+      "id": "static.contract",
+      "ok": true,
+      "durationMs": 0,
+      "findings": []
+    },
+    {
       "id": "static.doctor",
+      "ok": true,
+      "durationMs": 0,
+      "findings": []
+    },
+    {
+      "id": "static.doctor-architecture",
       "ok": true,
       "durationMs": 0,
       "findings": []
@@ -86,6 +98,12 @@
           "fix": "Fix the failing test at test/health.test.ts, or the code it tests, then run: npm run test"
         }
       ]
+    },
+    {
+      "id": "tests.database",
+      "ok": true,
+      "durationMs": 0,
+      "findings": []
     },
     {
       "id": "tests.integration",

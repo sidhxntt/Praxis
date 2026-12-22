@@ -3,7 +3,7 @@ import { formatVerifyHelp, VerifyCommand } from "./cliSpec";
 import { createHumanRenderer, formatJson, useColor } from "./format";
 import { loadVerifyProject } from "./project";
 import { runVerify, SignalTarget, verifyExitCode } from "./runner";
-import type { CommandRunner, HttpGet, VerifyStep } from "./types";
+import type { CommandRunner, HttpGet, HttpRequest, VerifyStep } from "./types";
 
 export interface VerifyIo {
   write: (text: string) => void;
@@ -15,7 +15,10 @@ export interface VerifyIo {
   steps?: readonly VerifyStep[];
   run?: CommandRunner;
   httpGet?: HttpGet;
+  request?: HttpRequest;
+  env?: Readonly<Record<string, string | undefined>>;
   findExecutable?: (name: string) => string | undefined;
+  toolReady?: (name: string, args: readonly string[]) => { ok: boolean; detail: string };
   now?: () => number;
   signals?: SignalTarget;
 }
@@ -39,7 +42,10 @@ export async function runVerifyCommand(command: VerifyCommand, io: VerifyIo): Pr
     steps: io.steps,
     run: io.run,
     httpGet: io.httpGet,
+    request: io.request,
+    env: io.env,
     findExecutable: io.findExecutable,
+    toolReady: io.toolReady,
     now: io.now,
     signals: io.signals,
   };

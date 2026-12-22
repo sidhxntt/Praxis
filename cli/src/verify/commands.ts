@@ -16,7 +16,7 @@ import type { PackageManager, VerifyProject } from "./project";
  * note rather than a failure.
  */
 
-export type Purpose = "format" | "lint" | "typecheck" | "architecture" | "test" | "test:integration" | "migrate" | "seed";
+export type Purpose = "format" | "lint" | "typecheck" | "architecture" | "test" | "test:integration" | "contract" | "migrate" | "seed";
 
 export interface ResolvedCommand {
   spec: CommandSpec;
@@ -35,9 +35,12 @@ const SCRIPT_NAMES: Readonly<Record<Purpose, readonly string[]>> = {
   architecture: ["lint:architecture", "architecture", "arch:check", "check:architecture"],
   test: ["test:unit", "test"],
   "test:integration": ["test:integration", "test:int"],
-  // Runtime commands run against the Compose stack, so only the record names them.
-  migrate: [],
-  seed: [],
+  // The OpenAPI contract test on its own (Express defaults to vitest run test/contract).
+  contract: ["test:contract"],
+  // Run against a database verify started, with DATABASE_URL pointing at it.
+  // Never db:migrate: on Prisma that is `migrate dev`, which writes new migrations.
+  migrate: ["migrate"],
+  seed: ["seed", "db:seed"],
 };
 
 /** Tools a command line may start with, so a record's command is checked like the defaults. */
@@ -71,6 +74,22 @@ function fromScripts(project: VerifyProject, purpose: Purpose): ResolvedCommand 
   };
 }
 
+/**
+ * A full-stack Node backend's own script (backend/package.json), for checks
+ * the root scripts do not cover: integration tests, migrate, seed.
+ */
+function fromBackendScripts(project: VerifyProject, purpose: Purpose): ResolvedCommand | undefined {
+  const script = SCRIPT_NAMES[purpose].find((name) => project.backendScripts?.[name] !== undefined);
+  if (!script) return undefined;
+  const folder = path.relative(project.root, project.backendDir).split(path.sep).join("/");
+  return {
+    spec: { ...runScript(project.packageManager, script, project.backendDir), display: `cd ${folder} && ${project.packageManager} run ${script}` },
+    requires: [packageManagerTool(project.packageManager)],
+    source: "script",
+    needsDependencies: true,
+  };
+}
+
 /** The nearest node_modules/.bin/<name> from `start` up to the project root. */
 function localBinary(project: VerifyProject, start: string, name: string): string | undefined {
   let directory = start;
@@ -84,7 +103,28 @@ function localBinary(project: VerifyProject, start: string, name: string): strin
   }
 }
 
+/** Express's OpenAPI contract test (test/contract), run on its own with the project's Vitest. */
+function expressContract(project: VerifyProject): ResolvedCommand | undefined {
+  const directory = project.backendDir;
+  if (!existsSync(path.join(directory, "test", "contract"))) return undefined;
+  const vitest = localBinary(project, directory, "vitest");
+  const prefix = directory === project.root ? "" : `cd ${path.relative(project.root, directory)} && `;
+  return {
+    spec: {
+      command: vitest ?? "npx",
+      args: vitest ? ["run", "test/contract"] : ["--no-install", "vitest", "run", "test/contract"],
+      cwd: directory,
+      display: `${prefix}npx vitest run test/contract`,
+    },
+    requires: vitest ? [] : [tool("npx", "to run the contract test")],
+    source: "default",
+    needsDependencies: true,
+  };
+}
+
 function nodeDefault(project: VerifyProject, purpose: Purpose): ResolvedCommand | undefined {
+  const backend = project.backend;
+  if (purpose === "contract" && backend?.architecture === "server" && backend.stack === "express") return expressContract(project);
   // TypeScript projects without a typecheck script (Praxis 1.x Express type-checks in "build").
   if (purpose !== "typecheck") return undefined;
   for (const directory of [project.root, project.backendDir]) {
@@ -168,7 +208,7 @@ function ginDefault(project: VerifyProject, purpose: Purpose): ResolvedCommand |
 export function resolveCommand(project: VerifyProject, purpose: Purpose): ResolvedCommand | undefined {
   const recorded = fromRecord(project, purpose);
   if (recorded) return recorded;
-  const script = fromScripts(project, purpose);
+  const script = fromScripts(project, purpose) ?? fromBackendScripts(project, purpose);
   if (script) return script;
   const backend = project.backend;
   if (backend?.architecture === "server" && backend.stack === "django") return djangoDefault(project, purpose);

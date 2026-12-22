@@ -97,6 +97,18 @@ Work in progress on the `feat/praxis-2` branch. Express generates with its 2.0 t
 - Fixed: `doctor` read Convex's `// @praxis:auth <mode>` markers as anchors and reported each repeated one as duplicated. Markers (`@praxis:auth`, `@praxis:public`) are not anchors.
 - Fixed: `praxiflow add` no longer lists Railway and Render for a serverless project.
 
+### Verify and doctor --architecture on Express
+
+- Added `praxiflow doctor --architecture` (and `architecture: true` on the MCP `doctor` tool): checks the code against `praxis.architecture.json`. Environment reads outside config, modules without a public entry or a test, missing anchors, routes that `openapi/openapi.yaml` does not describe and operations no route serves, and modules with routes the router does not mount are errors; source files outside every layer and modules not listed in the record are warnings. Each finding has its file, line (null for a whole file), rule, message and fix; the text output leads with the rule and `file:line`.
+- `praxiflow verify` runs the Express steps: dependency-cruiser violations become findings with the importing line and the rule's own fix, the OpenAPI contract test runs on its own (`static.contract`), and `doctor --architecture` runs as `static.doctor-architecture`.
+- `praxiflow verify` starts PostgreSQL for the integration tests (the Compose file's `postgres` service, in its own Compose project on a free port), applies the migrations to it and runs `test:integration` with its `DATABASE_URL`, then removes it. `PRAXIS_VERIFY_DATABASE_URL`, or `DATABASE_URL` when `CI=true`, uses an existing database instead; a local `DATABASE_URL` is never used. Full-stack projects run the backend's own `test:integration`, `migrate` and `seed` scripts.
+- The runtime phase reads `docker compose config` and adds an override of its own outside the project: every published port moves to a free loopback port, and secrets `.env.example` leaves empty (`*_SECRET`, `*_SIGNING_KEY`, ...) get throwaway values, so a fresh project starts without a `.env`. Migrations run through the Compose `migrate` service when there is one, the `seed` script runs when the project has one, and teardown also removes the images verify built (`--rmi local`). A failed start shows the last log lines.
+- Added capability probes to the runtime phase: jwt-auth on Express registers a user, uses its token on `/api/v1/me`, and checks that no token, a forged token and a wrong password are refused. Capabilities without a probe for the stack are listed in a note.
+- `praxiflow verify` exits 3 when Docker is installed but its daemon does not answer, as it does when a tool is missing; the message offers `PRAXIS_VERIFY_DATABASE_URL` and `--fast` when they avoid Docker.
+- `praxiflow verify --json` outside a project reports the error code `usage` (exit code 2), as the schema says; it was `error`.
+- Added the MCP tool `verify` (`project`, `fast`): it returns the same `{ ok, steps }` document and the same error documents as `praxiflow verify --json`.
+- Express CI (`ci.yml`, and `backend.yml` in full-stack projects) runs `npx praxiflow@<version> verify --fast` after doctor; until that version with verify is on npm, the step prints a notice and passes.
+
 ## 1.4.6
 
 Fixes found by testing 1.4.5 against real services.

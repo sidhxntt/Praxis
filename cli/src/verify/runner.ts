@@ -1,7 +1,12 @@
 import { performance } from "node:perf_hooks";
 import { EXIT_CODES } from "../cli/exitCodes";
 import { findExecutable as findOnPath } from "../generator/environment";
-import { httpGet as defaultHttpGet, runCommand as defaultRunCommand } from "./exec";
+import {
+  httpGet as defaultHttpGet,
+  httpRequest as defaultHttpRequest,
+  runCommand as defaultRunCommand,
+  toolReady as defaultToolReady,
+} from "./exec";
 import { defaultSteps } from "./steps";
 import { toolAvailable, uniqueTools, VerifyToolsMissingError } from "./tools";
 import type { VerifyProject } from "./project";
@@ -9,6 +14,7 @@ import type {
   CommandRunner,
   Finding,
   HttpGet,
+  HttpRequest,
   Phase,
   StepResult,
   VerifyContext,
@@ -48,7 +54,16 @@ export interface VerifyOptions {
   steps?: readonly VerifyStep[];
   run?: CommandRunner;
   httpGet?: HttpGet;
+  request?: HttpRequest;
+  /** The environment the steps read (default process.env). */
+  env?: Readonly<Record<string, string | undefined>>;
   findExecutable?: (name: string) => string | undefined;
+  /**
+   * Whether a tool on PATH works (`docker info`). Defaults to running it
+   * when findExecutable is the real lookup; with a findExecutable of their
+   * own, tests pass this too or every tool found counts as working.
+   */
+  toolReady?: (name: string, args: readonly string[]) => { ok: boolean; detail: string };
   now?: () => number;
   sleep?: (milliseconds: number) => Promise<void>;
   signals?: SignalTarget;
@@ -96,6 +111,8 @@ export async function runVerify(options: VerifyOptions): Promise<VerifyRun> {
     project: options.project,
     run: options.run ?? defaultRunCommand,
     httpGet: options.httpGet ?? defaultHttpGet,
+    request: options.request ?? defaultHttpRequest,
+    env: options.env ?? process.env,
     praxisVersion: options.praxisVersion,
     results,
     state: new Map(),
@@ -111,9 +128,15 @@ export async function runVerify(options: VerifyOptions): Promise<VerifyRun> {
   const selected = all.filter((step) => !(fast && step.phase === "runtime") && (step.applies?.(context) ?? true));
 
   const lookup = options.findExecutable ?? ((name: string) => findOnPath(name));
-  const missing = uniqueTools(selected.flatMap((step) => step.requires?.(context) ?? []))
-    .filter((requirement) => !toolAvailable(requirement, options.project, lookup));
-  if (missing.length > 0) throw new VerifyToolsMissingError(missing);
+  const ready = options.toolReady ?? (options.findExecutable ? undefined : defaultToolReady);
+  const required = uniqueTools(selected.flatMap((step) => step.requires?.(context) ?? []));
+  const missing = required.filter((requirement) => !toolAvailable(requirement, options.project, lookup));
+  const notReady = required
+    .filter((requirement) => requirement.ready && ready && !missing.includes(requirement))
+    .map((requirement) => ({ requirement, ...ready!(requirement.name, requirement.ready!.args) }))
+    .filter((item) => !item.ok)
+    .map(({ requirement, detail }) => ({ requirement, detail }));
+  if (missing.length > 0 || notReady.length > 0) throw new VerifyToolsMissingError(missing, notReady);
 
   const signals = options.signals ?? process;
   const onSignal = () => {

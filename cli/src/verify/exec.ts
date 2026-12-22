@@ -1,5 +1,5 @@
-import { spawn } from "node:child_process";
-import type { CommandResult, CommandRunner, CommandSpec, HttpGet } from "./types";
+import { spawn, spawnSync } from "node:child_process";
+import type { CommandResult, CommandRunner, CommandSpec, HttpGet, HttpRequest } from "./types";
 
 /** Output kept per command; findings come from the end of it, where tools print summaries. */
 const MAX_OUTPUT = 2 * 1024 * 1024;
@@ -37,7 +37,7 @@ export const runCommand: CommandRunner = (spec: CommandSpec, options = {}) =>
       shell: spec.shell === true,
       stdio: ["ignore", "pipe", "pipe"],
       // Tools print plain text into the pipe; CI=true also stops watch modes and prompts.
-      env: { ...process.env, CI: process.env.CI ?? "true", FORCE_COLOR: "0", NO_COLOR: "1" },
+      env: { ...process.env, CI: process.env.CI ?? "true", FORCE_COLOR: "0", NO_COLOR: "1", ...spec.env },
     });
     const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     const timer = setTimeout(() => {
@@ -60,3 +60,32 @@ export const httpGet: HttpGet = async (url, timeoutMs) => {
     return { status: 0, body: (error as Error).message };
   }
 };
+
+/** Any HTTP request with a timeout, for the capability probes. Never throws: a failed request has status 0. */
+export const httpRequest: HttpRequest = async (url, options) => {
+  try {
+    const headers: Record<string, string> = { ...options.headers };
+    if (options.json !== undefined) headers["content-type"] = "application/json";
+    const response = await fetch(url, {
+      method: options.method,
+      headers,
+      body: options.json === undefined ? undefined : JSON.stringify(options.json),
+      signal: AbortSignal.timeout(options.timeoutMs),
+    });
+    return { status: response.status, body: await response.text() };
+  } catch (error) {
+    return { status: 0, body: (error as Error).message };
+  }
+};
+
+/**
+ * Whether `<tool> <args>` succeeds (`docker info`: the daemon answers), with
+ * the first line of its output to explain a failure.
+ */
+export function toolReady(tool: string, args: readonly string[]): { ok: boolean; detail: string } {
+  const result = spawnSync(tool, args, { encoding: "utf8", timeout: 30_000, stdio: ["ignore", "pipe", "pipe"] });
+  if (result.error) return { ok: false, detail: result.error.message };
+  const output = `${result.stderr ?? ""}\n${result.stdout ?? ""}`.trim();
+  const first = output.split(/\r?\n/).find((line) => line.trim() !== "")?.trim();
+  return { ok: result.status === 0, detail: first ?? `exit code ${result.status}` };
+}

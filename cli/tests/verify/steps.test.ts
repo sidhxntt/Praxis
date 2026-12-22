@@ -4,7 +4,7 @@ import { resolveCommand } from "../../src/verify/commands";
 import { loadVerifyProject } from "../../src/verify/project";
 import { runVerify } from "../../src/verify/runner";
 import { defaultSteps } from "../../src/verify/steps";
-import { publishedPort } from "../../src/verify/steps/runtime";
+import type { CommandRunner, HttpRequest } from "../../src/verify/types";
 import { allTools, expressConfig, fakeHttp, fakeProject, fakeRunner, removeTemporaryRoots } from "./helpers";
 
 afterEach(removeTemporaryRoots);
@@ -15,16 +15,32 @@ const ginConfig = { ...djangoConfig, pro: { ...djangoConfig.pro, stack: "go-gin"
 const convexConfig = { schemaVersion: 4, name: "app", shape: "backend", backend: { architecture: "serverless", platform: "convex" }, packageManager: "pnpm" };
 const supabaseConfig = { ...convexConfig, backend: { architecture: "serverless", platform: "supabase" } };
 
-/** Runs every default step except doctor, which needs real Praxis files (tested in the output tests). */
-async function verify(root: string, options: { fast?: boolean; runner?: ReturnType<typeof fakeRunner>; http?: ReturnType<typeof fakeHttp>; tools?: (name: string) => string | undefined } = {}) {
+interface VerifyTestOptions {
+  fast?: boolean;
+  runner?: CommandRunner;
+  http?: ReturnType<typeof fakeHttp>;
+  request?: HttpRequest;
+  tools?: (name: string) => string | undefined;
+  ready?: (name: string, args: readonly string[]) => { ok: boolean; detail: string };
+  env?: Record<string, string>;
+}
+
+/**
+ * Runs every default step except doctor and doctor --architecture, which
+ * need real Praxis files (tested in the output and lifecycle tests).
+ */
+async function verify(root: string, options: VerifyTestOptions = {}) {
   return runVerify({
     project: loadVerifyProject(root),
     praxisVersion: "2.0.0",
     fast: options.fast,
-    steps: defaultSteps().filter((step) => step.id !== "static.doctor"),
+    steps: defaultSteps().filter((step) => step.id !== "static.doctor" && step.id !== "static.doctor-architecture"),
     run: options.runner ?? fakeRunner(),
     httpGet: options.http ?? fakeHttp(),
+    request: options.request ?? (async () => ({ status: 0, body: "no request expected" })),
+    env: options.env ?? {},
     findExecutable: options.tools ?? allTools,
+    toolReady: options.ready,
     sleep: async () => undefined,
     signals: signals(),
   });
@@ -45,7 +61,7 @@ describe("which command each check runs", () => {
     expect(resolveCommand(project, "test")?.spec.display).toBe("npm run test:unit");
     expect(resolveCommand(project, "typecheck")?.spec.display).toBe("npm run typecheck");
     expect(resolveCommand(project, "format")).toBeUndefined();
-    // Migrations and seed data run against the Compose stack, so only the record names them.
+    // Migrations come from the record or a "migrate" script; this project has neither.
     expect(resolveCommand(project, "migrate")).toBeUndefined();
   });
 
@@ -190,71 +206,3 @@ describe("the default steps", () => {
   });
 });
 
-describe("the runtime steps", () => {
-  const composeProject = (record?: Record<string, unknown>) => fakeProject({
-    config: ginConfig,
-    packageJson: false,
-    files: { "docker-compose.yml": "services:\n  api: {}\n" },
-    ...(record ? { record } : {}),
-  });
-
-  it("start the stack, migrate and seed from the record, call the health endpoints and tear down", async () => {
-    const root = composeProject({ stack: "gin", commands: { migrate: "make migrate", seed: "make seed" } });
-    const runner = fakeRunner({ "docker compose -f docker-compose.yml -p praxis-verify-api port api 8080": { code: 0, output: "127.0.0.1:18080\n" } });
-    const http = fakeHttp();
-    const run = await verify(root, { runner, http });
-    expect(run.report.ok).toBe(true);
-    const runtime = runner.calls.filter((call) => call.command === "docker" || call.shell).map((call) => call.display);
-    expect(runtime).toEqual([
-      "docker compose -f docker-compose.yml -p praxis-verify-api up --wait --build",
-      "make migrate",
-      "make seed",
-      "docker compose -f docker-compose.yml -p praxis-verify-api port api 8080",
-      "docker compose -f docker-compose.yml -p praxis-verify-api down --volumes --remove-orphans",
-    ]);
-    expect(http.urls).toEqual([
-      "http://127.0.0.1:18080/api/v1/health/live",
-      "http://127.0.0.1:18080/api/v1/health/ready",
-      "http://127.0.0.1:18080/api/v1/health/startup",
-    ]);
-    expect(run.report.steps.filter((step) => step.id.startsWith("runtime.")).map((step) => step.id)).toEqual([
-      "runtime.up", "runtime.migrate", "runtime.seed", "runtime.health", "runtime.probes", "runtime.down",
-    ]);
-  });
-
-  it("report a failing health endpoint and still tear down", async () => {
-    const root = composeProject({ stack: "gin", runtime: { service: "web", port: 3000, healthPaths: ["/healthz"] } });
-    const runner = fakeRunner({ "docker compose -f docker-compose.yml -p praxis-verify-api port web 3000": { code: 0, output: "0.0.0.0:3001" } });
-    const run = await verify(root, { runner, http: fakeHttp({ "/healthz": 503 }) });
-    expect(run.report.steps.find((step) => step.id === "runtime.health")).toMatchObject({
-      ok: false,
-      findings: [{ rule: "runtime/health", message: "GET /healthz returned 503, expected 200." }],
-    });
-    expect(run.skipped.map((item) => item.id)).toEqual(["runtime.probes"]);
-    expect(runner.calls.at(-1)?.display).toContain("down --volumes --remove-orphans");
-  });
-
-  it("tear down after a failed start, and say how to read the logs", async () => {
-    const root = composeProject();
-    const runner = fakeRunner({ "docker compose -f docker-compose.yml -p praxis-verify-api up": { code: 1, output: "Error: port is already allocated" } });
-    const run = await verify(root, { runner });
-    expect(run.report.steps.find((step) => step.id === "runtime.up")?.findings[0]).toMatchObject({
-      rule: "runtime/compose-up",
-      fix: expect.stringContaining("docker compose -f docker-compose.yml -p praxis-verify-api logs api"),
-    });
-    expect(run.report.steps.at(-1)).toMatchObject({ id: "runtime.down", ok: true });
-  });
-
-  it("read the published port Docker prints", () => {
-    expect(publishedPort("127.0.0.1:8080\n")).toBe(8080);
-    expect(publishedPort("[::]:49153")).toBe(49153);
-    expect(publishedPort("")).toBeUndefined();
-  });
-
-  it("use a Compose project of their own, named after the project", async () => {
-    const root = fakeProject({ config: { ...expressConfig, name: "My Shop!" }, packageJson: false, files: { "compose.yaml": "services: {}\n" } });
-    const runner = fakeRunner();
-    await verify(root, { runner });
-    expect(runner.calls[0].args.slice(0, 5)).toEqual(["compose", "-f", path.join(root, "compose.yaml"), "-p", "praxis-verify-my-shop"]);
-  });
-});

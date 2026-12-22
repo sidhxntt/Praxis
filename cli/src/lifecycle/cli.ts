@@ -56,11 +56,12 @@ export const SPECS: Record<LifecycleCommand, Spec> = {
     positionals: { min: 1, max: 1 },
   },
   doctor: {
-    usage: "praxiflow doctor [dir] [--json] [--strict] [--ignore <pattern>]... [--fix [--force]]",
+    usage: "praxiflow doctor [dir] [--architecture] [--json] [--strict] [--ignore <pattern>]... [--fix [--force]]",
     summary:
-      "Check the project against praxis.config.json: module files present, @praxis: anchors intact, config and code agreeing, praxisVersion against this version, and known defects from the module changelog. The fingerprints Praxis records for every file keep the check exact with any Praxis version: your edits, template changes since (upgrades) and real problems are reported apart. Without --fix it writes nothing and lists what --fix would change. --fix applies the module changelog's known fixes to files still as Praxis wrote them (projects from 1.4.4 and earlier included), creates the files today's templates write that the project never had (with the dependencies they need; an existing file is never overwritten, and --ignore keeps out files removed on purpose), and records fingerprints for a project that has none; edited files are left alone unless --force is given. Exits 1 when it finds a problem, so it can run in CI.",
+      "Check the project against praxis.config.json: module files present, @praxis: anchors intact, config and code agreeing, praxisVersion against this version, and known defects from the module changelog. The fingerprints Praxis records for every file keep the check exact with any Praxis version: your edits, template changes since (upgrades) and real problems are reported apart. Without --fix it writes nothing and lists what --fix would change. --fix applies the module changelog's known fixes to files still as Praxis wrote them (projects from 1.4.4 and earlier included), creates the files today's templates write that the project never had (with the dependencies they need; an existing file is never overwritten, and --ignore keeps out files removed on purpose), and records fingerprints for a project that has none; edited files are left alone unless --force is given. --architecture also checks the code against the rules in praxis.architecture.json: nothing reads the environment outside config, every module has its public entry and a test, the @praxis: anchors exist, every route is in the OpenAPI contract and every operation there is served, and (as warnings) no source file sits outside the layers; each finding names the file, line, rule and fix. Exits 1 when it finds a problem, so it can run in CI.",
     flags: {
       "--project": { value: "dir", description: "The project folder (same as the dir argument)" },
+      "--architecture": { description: "Also check the code against praxis.architecture.json's rules" },
       "--json": { description: "Print the report as JSON" },
       "--strict": { description: "Fail on warnings as well as errors" },
       "--ignore": { value: "pattern", repeat: true, description: "Skip files removed on purpose (gitignore syntax; repeatable)" },
@@ -219,6 +220,7 @@ export async function runLifecycleCommand(
       ignore: (flag("--ignore") as string[] | undefined) ?? [],
       fix: flag("--fix") === true,
       force: flag("--force") === true,
+      architecture: flag("--architecture") === true,
     });
     io.write(json ? JSON.stringify(report, null, 2) : formatDoctorReport(report));
     return report.ok ? 0 : 1;
