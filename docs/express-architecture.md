@@ -11,12 +11,13 @@ src/
 ├── server.ts          composition root: the only file that reads the environment; anchors below
 ├── app.ts             createApp(deps): middleware order and the /api/v1 router, built without side effects
 ├── config/index.ts    loadConfig(): zod-validated, typed; production guards
-├── platform/          lifecycle, logger (pino), database (Prisma + pg), locks, idempotency, cache (redis-cache)
+├── platform/          lifecycle, logger (pino), database (Prisma + pg), locks, idempotency, cache (redis-cache),
+│                      queue (background-jobs), scheduler (scheduled-jobs), mailer (email-tasks)
 ├── http/              middleware (request-id, access-log, security headers, CORS, body limit, rate limit,
 │                      idempotency, auth when selected, error handler), errors, health, router
-├── modules/<feature>/ index.ts, routes.ts, service.ts, repository.ts, schemas.ts, errors.ts, tests
-└── jobs/              worker and scheduler entry points (the jobs capabilities)
-prisma/                schema.prisma, migrations/
+├── modules/<feature>/ index.ts, routes.ts, service.ts, repository.ts, schemas.ts, errors.ts, jobs.ts, tests
+└── jobs/              worker.ts and scheduler.ts: the worker's and the scheduler's composition roots
+prisma/                schema.prisma, migrations/, seed.ts (seed-data)
 openapi/openapi.yaml   the API contract
 test/                  unit, health, contract and integration tests; test/support/env.ts
 Dockerfile             multi-stage; distroless runtime; a `migrate` target
@@ -31,13 +32,15 @@ In a full-stack project the backend is `backend/`, Compose and the CI files sit 
 
 `src/server.ts` is the composition root: it reads `.env` when present, calls `loadConfig(process.env)`, builds the logger, registers each platform adapter with `platform/lifecycle.ts`, builds the app with `createApp` and listens. `node dist/server.js healthcheck` is the container's `HEALTHCHECK` (it probes the live endpoint and exits 0 or 1). `START_SERVER=false` lets tests import the files without starting anything; `src/app.ts` builds the same app with test doubles.
 
+With the jobs capabilities, `src/jobs/worker.ts` (`npm run worker`, `node dist/jobs/worker.js` in the image) and `src/jobs/scheduler.ts` (`npm run scheduler`) are the composition roots of their own processes, built the same way: `.env`, `loadConfig`, the logger, the adapters in a lifecycle, then the BullMQ worker or the schedules; on SIGTERM they stop taking work, wait for the running jobs (`JOBS_SHUTDOWN_TIMEOUT_MS`), close the adapters and exit 0. `node dist/jobs/worker.js healthcheck` (and `scheduler.js healthcheck`) exits 0 while the process's heartbeat file is fresh: the Compose health check. They are the only files besides `src/server.ts` and `src/config/**` that read the environment, and `prisma/seed.ts` with seed-data; the record's `envAccess` lists each, and ESLint allows them.
+
 ## Startup, readiness, and shutdown
 
 Adapters start in registration order before the port opens (a failure stops what started and exits 1) and stop in reverse after the last request drained. `/api/v1/health/ready` answers 503 before startup finishes, while shutting down and whenever a registered check (the database; Redis with `redis-cache`) fails; `/startup` answers 200 once the port is open. SIGTERM and SIGINT run one memoised shutdown: mark not-ready, close the server and drain (`SHUTDOWN_DRAIN_TIMEOUT_MS`), stop workers, stop adapters (each within `SHUTDOWN_TASK_TIMEOUT_MS`), exit 0 (1 when a step failed). A second signal does not run it again.
 
 ## Dependency wiring
 
-There is no runtime plugin loader: the generated source imports the selected integrations directly. Modules plug in at the standard anchors: `// @praxis:imports`, `config`, `platform`, `middleware`, `shutdown`, `startup` in `src/server.ts`; `imports` and `routes` in `src/http/router.ts`; `config` (variables), `config-shape` (the `AppConfig` field) and `config-values` (its value) in `src/config/index.ts`; `config` in `test/support/env.ts` (the test value of a required variable); `models` in `prisma/schema.prisma`; the three `openapi-*` anchors; and `services`, `api-environment` and `api-dependencies` in `docker-compose.yml`, the same names as the Pro Compose files.
+There is no runtime plugin loader: the generated source imports the selected integrations directly. Modules plug in at the standard anchors: `// @praxis:imports`, `config`, `platform`, `middleware`, `shutdown`, `startup` in `src/server.ts`; `imports` and `routes` in `src/http/router.ts`; `imports`, `platform` and `jobs` in `src/jobs/worker.ts` and `imports`, `platform` and `schedules` in `src/jobs/scheduler.ts` (the job generator's anchors); `imports` and `seed` in `prisma/seed.ts`; `config` (variables), `config-shape` (the `AppConfig` field) and `config-values` (its value) in `src/config/index.ts`; `config` in `test/support/env.ts` (the test value of a required variable); `models` in `prisma/schema.prisma`; the three `openapi-*` anchors; and `services`, `api-environment` and `api-dependencies` in `docker-compose.yml`, the same names as the Pro Compose files.
 
 ## Request lifecycle
 
@@ -56,6 +59,10 @@ There is no runtime plugin loader: the generated source imports the selected int
 | `auth.clerk` | `src/http/middleware/auth.ts` (Clerk's middleware with the keys from config; a malformed token is a 401), `src/modules/auth` with `GET /api/v1/me`; the frontend provider and pages as before |
 | `auth.supabase` | `src/http/middleware/auth.ts` (access tokens checked with Supabase), `src/modules/auth` with `GET /api/v1/me`; the frontend client as before |
 | `capability.redis-cache` (`cache.redis`) | `src/platform/cache.ts` (one client in the lifecycle, a readiness check, `get`/`set`/`delete`), the Redis store behind both rate limits, the Compose and CI services, `REDIS_URL` |
+| `capability.background-jobs` (`pro.capability.background-jobs`) | BullMQ on Redis: `src/platform/queue.ts` (the producer in the API's lifecycle with a `queue` readiness check, `deps.queue.enqueue(name, payload, { jobId })`, `PermanentJobError`, `inspect`), `src/jobs/worker.ts` with `JOBS` (`"<module>.<job>"`), the example module `src/modules/example` (`jobs.ts`, `schemas.ts`), the Compose `worker` service and the Kubernetes `worker` Deployment, `JOBS_*` |
+| `capability.scheduled-jobs` (`pro.capability.scheduled-jobs`) | `src/platform/scheduler.ts`: BullMQ job schedulers on the `<JOBS_QUEUE>-schedules` queue (stale ones removed), each tick run under the advisory lock `schedule:<name>`; `src/jobs/scheduler.ts` with `SCHEDULES` (a cron expression in UTC or `everyMs`), `example.tick` every five minutes, the Compose `scheduler` service and the Kubernetes Deployment, `SCHEDULER_LOCK_TIMEOUT_MS` |
+| `capability.email-tasks` (`pro.capability.email-tasks`) | `src/platform/mailer.ts` (Nodemailer; the worker refuses to start without `SMTP_HOST` and `EMAIL_FROM`, verifies the server, and refuses credentials without TLS in production), `src/modules/notifications` (`queueEmail(deps.queue, message, { jobId })` and the `notifications.sendEmail` job), Mailpit in Compose and CI, `SMTP_*`, `EMAIL_FROM` |
+| `capability.seed-data` (`pro.capability.seed-data`) | `prisma/seed.ts` (idempotent: inserts what is missing, updates only what differs; with JWT auth an admin account from `SEED_ADMIN_*`, never reset), `loadSeedConfig`, the `service_metadata` table, `npm run seed`, `tsconfig.seed.json` (the image ships `dist/seed/prisma/seed.js`), the Compose `seed` tool service and the suspended Kubernetes `seed` Job |
 | `foundation.core` | `praxis.architecture.json`, `AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, the folder notes in `src/modules`, `src/platform`, `src/http`, `docs/decisions/0001-architecture.md` and `template.md`, `.dependency-cruiser.cjs`, the `lint:architecture` script |
 
 Auth routes register under `/api/v1/auth` (the stricter `AUTH_RATE_LIMIT_*` limit) except `/api/v1/me`, which a frontend calls often. Every provider answers a missing or forged token with 401 `unauthorized` in the envelope. Capability settings are typed: a capability adds its variables to the schema, its field to `AppConfig` and the value to `loadConfig`, and its test value to `test/support/env.ts`.
@@ -68,7 +75,7 @@ PostgreSQL is part of `server.express` (`database.postgres` composes nothing ext
 
 ## Infrastructure relationship
 
-`docker compose up --build --wait` starts PostgreSQL, runs the `migrate` service once, then starts the API from the production image and returns when its health check passes. Every port is published on `127.0.0.1`. With `redis-cache`, Redis joins and the API waits for it. With the Docker deploy target in a full-stack project, the frontend image joins too and receives its public build-time variables (`NEXT_PUBLIC_*`, `VITE_*`, `PUBLIC_*` from its `.env.example`) as build args.
+`docker compose up --build --wait` starts PostgreSQL, runs the `migrate` service once, then starts the API from the production image and returns when its health check passes. Every port is published on `127.0.0.1`. With `redis-cache`, Redis joins and the API waits for it. With `background-jobs` and `scheduled-jobs`, the `worker` and `scheduler` services run the same image (`entrypoint` `node dist/jobs/worker.js` or `scheduler.js`), read the same `.env`, run with `NODE_ENV=production` like the API, and have a heartbeat health check; with `email-tasks`, Mailpit joins (SMTP on 1025, its UI on 8025) and the worker sends to it. `docker compose run --rm seed` runs the compiled seed. With the Docker deploy target in a full-stack project, the frontend image joins too and receives its public build-time variables (`NEXT_PUBLIC_*`, `VITE_*`, `PUBLIC_*` from its `.env.example`) as build args.
 
 | Target | Backend |
 | --- | --- |
@@ -80,7 +87,7 @@ Vercel and Netlify deploy the frontend only and are unchanged.
 
 ## Checks
 
-The project's own CI runs Gitleaks (gitleaks-action v3), lint (including the rule that only `src/server.ts` reads `process.env`), the type check, the architecture check (`lint:architecture`, dependency-cruiser from the record), unit, health and contract tests, migrations and the drift check, integration tests against PostgreSQL (and Redis with `redis-cache`), the build, the production dependency audit, Semgrep, Trivy, Checkov, a Syft SBOM, `npx praxiflow@<version> doctor` and `npx praxiflow@<version> verify --fast`, with actions pinned to commit SHAs. Full-stack projects run the same verify step in `.github/workflows/backend.yml`, from the repository root.
+The project's own CI runs Gitleaks (gitleaks-action v3), lint (including the rule that only `src/server.ts` reads `process.env`), the type check, the architecture check (`lint:architecture`, dependency-cruiser from the record), unit, health and contract tests, migrations and the drift check, integration tests against PostgreSQL (and Redis with `redis-cache` and the jobs capabilities, Mailpit with `email-tasks`), the build, the production dependency audit, Semgrep, Trivy, Checkov, a Syft SBOM, `npx praxiflow@<version> doctor` and `npx praxiflow@<version> verify --fast`, with actions pinned to commit SHAs. Full-stack projects run the same verify step in `.github/workflows/backend.yml`, from the repository root.
 
 ### praxiflow verify on Express
 
@@ -94,7 +101,7 @@ The project's own CI runs Gitleaks (gitleaks-action v3), lint (including the rul
 
 Verify never edits the project's Compose file: it reads `docker compose config --format json` and adds an override file of its own, outside the project, that moves every published port to a free loopback port (`ports: !override`) and gives each secret-named variable (`*_SECRET`, `*_SECRET_KEY`, `*_SIGNING_KEY`, `*_PRIVATE_KEY`) that `.env.example` leaves empty and the person's `.env` does not set a random throwaway value. The integration tests use the person's own database only through `PRAXIS_VERIFY_DATABASE_URL`, or in CI (`CI=true`) the job's `DATABASE_URL`; a local `DATABASE_URL` is never used, because the tests write to it. Docker is required unless both of those apply (a database URL and `--fast`); a missing `docker`, or one whose daemon does not answer, stops verify before any step with exit code 3.
 
-`praxiflow doctor --architecture` checks the code against the record: environment reads outside `src/config/**` and `src/server.ts`, modules without `index.ts` or a test, modules not listed in the record (warning), missing anchors, source files outside every layer (warning), and the routes against `openapi/openapi.yaml` in both directions. The route reader is static: it reads `router.<method>("<path>", ...)` calls (a string, a constant, or `OBJECT.key` of an object literal in the same file) in `src/http/` and in each module that `src/http/router.ts` imports from its `index.ts` and mounts with `router.use(["/prefix",] createXRouter(...))`, under the API prefix `src/app.ts` mounts. A module with routes that the router does not mount is reported as `module-not-mounted`. Routes registered any other way are covered by the project's own contract test, which verify also runs.
+`praxiflow doctor --architecture` checks the code against the record: environment reads outside `src/config/**`, `src/server.ts` and the entry points the record's `envAccess` adds (`src/jobs/worker.ts`, `src/jobs/scheduler.ts`, `prisma/seed.ts`), modules without `index.ts` or a test, modules not listed in the record (warning), missing anchors, source files outside every layer (warning), and the routes against `openapi/openapi.yaml` in both directions. The route reader is static: it reads `router.<method>("<path>", ...)` calls (a string, a constant, or `OBJECT.key` of an object literal in the same file) in `src/http/` and in each module that `src/http/router.ts` imports from its `index.ts` and mounts with `router.use(["/prefix",] createXRouter(...))`, under the API prefix `src/app.ts` mounts. A module with routes that the router does not mount is reported as `module-not-mounted`. Routes registered any other way are covered by the project's own contract test, which verify also runs.
 
 ## Extension points
 
@@ -107,7 +114,7 @@ New features go in `src/modules/<feature>/` (routes → service → repository, 
 ## Authoritative sources and tests
 
 - Base: [`cli/templates/server.express/`](../cli/templates/server.express/)
-- Modules: [`auth.self-hosted/`](../cli/templates/auth.self-hosted/), [`auth.clerk/`](../cli/templates/auth.clerk/), [`auth.supabase/`](../cli/templates/auth.supabase/), [`cache.redis/`](../cli/templates/cache.redis/), [`foundation.core/`](../cli/templates/foundation.core/), [`cli/src/generator/foundation.ts`](../cli/src/generator/foundation.ts)
+- Modules: [`auth.self-hosted/`](../cli/templates/auth.self-hosted/), [`auth.clerk/`](../cli/templates/auth.clerk/), [`auth.supabase/`](../cli/templates/auth.supabase/), [`cache.redis/`](../cli/templates/cache.redis/), the Express overlays in [`pro.capability.background-jobs/`](../cli/templates/pro.capability.background-jobs/), [`pro.capability.scheduled-jobs/`](../cli/templates/pro.capability.scheduled-jobs/), [`pro.capability.email-tasks/`](../cli/templates/pro.capability.email-tasks/) and [`pro.capability.seed-data/`](../cli/templates/pro.capability.seed-data/), [`foundation.core/`](../cli/templates/foundation.core/), [`cli/src/generator/foundation.ts`](../cli/src/generator/foundation.ts)
 - Layout and Compose: [`cli/tests/generator/serverExpressTemplate.test.ts`](../cli/tests/generator/serverExpressTemplate.test.ts)
 - API contract: [`cli/tests/generator/expressOpenapi.test.ts`](../cli/tests/generator/expressOpenapi.test.ts)
 - Lifecycle: [`cli/tests/generator/lifecycle.test.ts`](../cli/tests/generator/lifecycle.test.ts)

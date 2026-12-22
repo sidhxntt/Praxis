@@ -81,7 +81,9 @@ and the spec's `expect.json` is matched against that JSON. It receives the API's
 
 - **Gin** (`stacks/gin.mjs`): a Go program written to `praxisprobe/<program>/main.go` inside the generated module, importing its `internal/` packages; all of a project's programs are built once with `go build ./praxisprobe/...`.
 - **Django** (`stacks/django.mjs`): a script run with `pdm run python manage.py shell -c`, so it imports the project's modules with its settings.
-- **Express** (`stacks/express.mjs`): `npm run --silent praxis:probe -- <program>`, for the Express capability slices that need one. Express follows the shared conventions, so its specs are HTTP probes so far.
+- **Express** (`stacks/express.mjs`): a TypeScript file from `EXPRESS_PROGRAMS`, written to `praxisprobe/<program>.ts` inside the generated backend and run with the project's own `tsx`, so it imports the project's `src/` code and loads its `.env` (the harness's variables win). A name with no entry there falls back to the project's `praxis:probe` npm script. The jobs programs (`background-jobs`, `scheduled-jobs`, `email-tasks`) enqueue or read through the project's adapters and wait for the running worker or scheduler.
+
+Express targets with capabilities (`express-<capability>`, `express-jobs`) are generated from a version 4 record; on the host the harness starts `node dist/jobs/worker.js` and `scheduler.js` beside the API. Their Compose twins (`compose-express-*`) run the same host specs against the project's own Compose stack: HTTP and program probes reach its published ports (the Compose worker and scheduler do the work), `seed` is `docker compose run --rm seed`, SQL runs in its postgres container, and the worker and scheduler must exit 0 on SIGTERM.
 
 A program is named after what it does (`issue-token-pair`, `sentry-error`), so specs can share one (`fine-grained-auth` issues tokens with `jwt-auth`'s).
 
@@ -91,6 +93,7 @@ A program is named after what it does (`issue-token-pair`, `sentry-error`), so s
 node scripts/runtime/verify.mjs --target pro-go-capabilities        # host specs needing no Kafka or Elasticsearch
 node scripts/runtime/verify.mjs --target pro-go-all --capabilities kafka,search
 node scripts/runtime/verify.mjs --target compose-pro-go-operations  # nginx, OpenTelemetry, ELK, synthetic monitoring, load testing
+node scripts/runtime/verify.mjs --target express-jobs,compose-express-jobs  # the Express jobs capabilities, on the host and in Compose
 node scripts/runtime/infra.mjs --specs --stack gin --cloud aws     # static specs (kubeconform, Checkov, tflint, terraform)
 node scripts/runtime/capabilities/runner.mjs --status               # per capability and stack: generates, or pending with the reason
 ```
