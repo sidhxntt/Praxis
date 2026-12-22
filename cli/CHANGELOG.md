@@ -142,6 +142,11 @@ Work in progress on the `feat/praxis-2` branch. Express generates with its 2.0 t
 - Added the MCP tools `sync`, `explain` and `status`. They take the same inputs as the commands and return the same JSON. A test checks that every command that reads or changes a project has a tool.
 - The generated `AGENTS.md` says `sync --force` rewrites an agent file edited by hand, and points at `status` for drift, stale agent files and the next command.
 
+### Production-readiness probes (evaluation grader)
+
+- Added `eval/grader`, a standalone black-box grader for spec 12.3's production-readiness metric. It is not part of the published package and contains no Praxis code: a test resolves every import and fails on anything from `cli/` or any Praxis package. It never runs `praxiflow`, `doctor` or `verify`. Given a project and a small JSON adapter, it runs ten probes with pinned containers: image build and start, migrations on a clean PostgreSQL, readiness 503 with the database stopped, SIGTERM during an in-flight request, gitleaks, password KDF (the stored hash after a real sign-up), the CI workflow's steps run locally, JSON logs, security headers and the body limit. See `eval/README.md`.
+- Phase 1 results (no agent, one run per arm) are in `docs/superpowers/results/phase-1-probes.md`. A fresh 2.0 Express project passes 8 of 10 probes, a 1.4.6 Express project 5 of 10, and the `edwinhern/express-typescript` starter 5 of the 7 that apply to it. Open on 2.0: the generated CI's production `npm audit` fails on GHSA-f763-mv98-7rv9 (mysql2 through prisma 7.10.1, published 21 December 2026), and gitleaks flags `JWT_SIGNING_KEY=` in `.env.example`.
+
 ## 1.4.6
 
 Fixes found by testing 1.4.5 against real services.
