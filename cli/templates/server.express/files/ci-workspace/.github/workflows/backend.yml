@@ -122,6 +122,20 @@ jobs:
             yarn) yarn audit --groups dependencies --level high || [ $(( $? & 24 )) -eq 0 ] ;;
             bun) bun audit --prod --audit-level=high ;;
           esac
+      - name: Praxis verify
+        # The one check an agent runs after every change, as CI runs it: lint, type check,
+        # architecture (dependency-cruiser and doctor --architecture), the OpenAPI contract,
+        # unit tests, then integration tests against the PostgreSQL service above (CI=true,
+        # so verify uses DATABASE_URL). --fast leaves out the Compose runtime checks.
+        # Until praxiflow@{{praxisVersion}} with verify is on npm, the step prints a notice and passes.
+        working-directory: .
+        run: |
+          if [ -z "$(npm view "praxiflow@{{praxisVersion}}" version 2>/dev/null)" ] \
+            || ! npx --yes "praxiflow@{{praxisVersion}}" verify --help > /dev/null 2>&1; then
+            echo "::notice file=praxis.config.json::praxiflow@{{praxisVersion}} with the verify command is not on the npm registry yet, so praxiflow verify was skipped."
+            exit 0
+          fi
+          npx --yes "praxiflow@{{praxisVersion}}" verify --fast
 
   sast:
     name: Static analysis (Semgrep)
