@@ -90,7 +90,8 @@ export function projectConfig(target, pro) {
 /**
  * The capabilities a target's project has. Pro: its resolved set. Express (a 1.x
  * Flow config): self-hosted auth is jwt-auth, a Redis or Memcached cache is
- * redis-cache (F3).
+ * redis-cache (F3), and the engine view's backend.server.requested adds the
+ * Express capabilities, with what they imply (realtime brings redis-cache).
  */
 export function capabilitiesOf(config) {
   if (config.projectType === "pro-backend") return [...config.pro.resolvedCapabilities];
@@ -98,7 +99,18 @@ export function capabilitiesOf(config) {
   const capabilities = [];
   if (config.backend.auth === "self-hosted") capabilities.push("jwt-auth");
   if (config.backend.cache && config.backend.cache !== "none") capabilities.push("redis-cache");
-  return capabilities;
+  const requested = config.backend.server?.requested ?? [];
+  if (requested.length === 0) return capabilities;
+  // The implication graph is the CLI's (config/capabilities.ts), from the build.
+  const { resolveCapabilities } = require(path.join(cliRoot, "dist/config/capabilities.js"));
+  return resolveCapabilities([...capabilities, ...requested]);
+}
+
+/** The variables the capability specs require, filled with the harness's service addresses (spec 5.5 names). */
+function specEnvironmentFor(config, addresses, stack) {
+  const engine = loadEngine();
+  const specs = engine.specsFor(capabilitiesOf(config), engine.loadSpecs(SPECS_DIRECTORY));
+  return engine.specEnvironment(specs, { stack, nonce: "", project: { name: config.name, root: "" }, services: addresses });
 }
 
 /** Backing services a generated project needs to start: PostgreSQL for every server backend (F2), and what its specs name. */
@@ -232,9 +244,11 @@ async function verifyFlowHost(target, project, checks, context) {
   const frontendOrigin = `http://127.0.0.1:${frontendPort}`;
   const backendUrl = `http://127.0.0.1:${backendPort}`;
   const { addresses } = context.services;
+  // What the capability specs require (S3_*, ELASTICSEARCH_URL, KAFKA_*, ...), pointed at the harness services.
+  const capabilityEnv = backendConfig ? specEnvironmentFor(config, addresses, "express") : {};
 
   if (backendConfig) {
-    const values = { PORT: String(backendPort) };
+    const values = { ...capabilityEnv, PORT: String(backendPort) };
     if (addresses.postgres) values.DATABASE_URL = `postgresql://app:app@${addresses.postgres.host}:${addresses.postgres.port}/app`;
     if (addresses.redis) values.REDIS_URL = `redis://${addresses.redis.host}:${addresses.redis.port}/0`;
     if (backendConfig.auth === "self-hosted") values.JWT_SIGNING_KEY = RUNTIME_JWT_SIGNING_KEY;
@@ -268,7 +282,7 @@ async function verifyFlowHost(target, project, checks, context) {
   await checks.step("npm test", () => run("npm", ["test"], { cwd: project }));
   if (backendConfig) {
     // The integration tests read the real services from the environment, as the generated CI sets them.
-    const integration = { DATABASE_URL: addresses.postgres && `postgresql://app:app@${addresses.postgres.host}:${addresses.postgres.port}/app` };
+    const integration = { ...capabilityEnv, DATABASE_URL: addresses.postgres && `postgresql://app:app@${addresses.postgres.host}:${addresses.postgres.port}/app` };
     if (addresses.redis) integration.REDIS_URL = `redis://${addresses.redis.host}:${addresses.redis.port}/0`;
     await checks.step("integration tests against PostgreSQL (npm run test:integration)", () =>
       run("npm", ["run", "test:integration"], { cwd: backendDir, env: { ...process.env, ...integration } }));
@@ -592,6 +606,88 @@ export function withEphemeralPorts(compose) {
 }
 
 /**
+ * The capability specs' variables an Express project's docker-compose.yml does
+ * not set for the API (WEBSOCKET_ORIGINS, say), for its .env. Those it does set
+ * (S3_*, ELASTICSEARCH_URL, KAFKA_*) keep the Compose values.
+ */
+async function composeOnlyEnv(config, project) {
+  const composeText = await readFile(path.join(project, "docker-compose.yml"), "utf8");
+  const inCompose = (key) => new RegExp(`^\\s+${key}:`, "m").test(composeText);
+  // Only these are expanded: the others name harness services, which Compose replaces.
+  const specs = specsFor(capabilitiesOf(config)).map((spec) => ({
+    ...spec,
+    env: Object.fromEntries(Object.entries(spec.env ?? {}).filter(([key]) => !inCompose(key))),
+  }));
+  return loadEngine().specEnvironment(specs, { stack: "express", nonce: "", project: { name: config.name, root: "" }, services: {} });
+}
+
+/**
+ * Redpanda advertises its external listener as localhost:19092, which a
+ * published ephemeral port would not match. The harness publishes it on a free
+ * loopback port and advertises that port instead, so programs on this machine
+ * can reach the broker. Returns the port, or undefined without Redpanda.
+ */
+export async function advertiseKafkaOnLoopback(compose) {
+  const redpanda = compose.services?.redpanda;
+  if (!redpanda || !Array.isArray(redpanda.command)) return undefined;
+  const port = await freePort();
+  redpanda.command = redpanda.command.map((part) => String(part).replace("external://localhost:19092", `external://127.0.0.1:${port}`));
+  redpanda.ports = (redpanda.ports ?? []).filter((item) => Number(item.target) !== 19092)
+    .concat({ target: 19092, published: String(port), host_ip: "127.0.0.1" });
+  return port;
+}
+
+/**
+ * An environment for programs on this machine from the API's Compose
+ * environment: every "<service>:<port>" the API uses becomes the port Compose
+ * published for it, and Kafka's internal listener becomes the loopback one.
+ */
+async function hostEnvironmentFromCompose(compose, published, kafkaPort) {
+  const environment = { ...(compose.services?.api?.environment ?? {}) };
+  const replacements = [];
+  for (const [service, definition] of Object.entries(compose.services ?? {})) {
+    for (const port of definition.ports ?? []) {
+      const target = Number(typeof port === "object" ? port.target : String(port).split(":").at(-1));
+      if (service === "api" || !target) continue;
+      const url = await published(service, target).catch(() => undefined);
+      if (url) replacements.push([`${service}:${target}`, url.replace(/^http:\/\//, "")]);
+    }
+  }
+  if (kafkaPort) replacements.push(["redpanda:9092", `127.0.0.1:${kafkaPort}`]);
+  for (const [key, value] of Object.entries(environment)) {
+    let text = String(value ?? "");
+    for (const [from, to] of replacements) text = text.split(from).join(to);
+    environment[key] = text;
+  }
+  return environment;
+}
+
+/**
+ * Express in Compose: the host specs whose probes need no harness service
+ * control (programs, WebSockets, HTTP) run against the project's own Compose
+ * services. Programs run on this machine with the API's Compose environment,
+ * its in-network addresses replaced by the published ports.
+ */
+async function runComposeHostSpecs(checks, context, { published, normalized, project, api, kafkaPort }) {
+  const reachable = new Set(["http", "program", "websocket"]);
+  const specs = specsFor(capabilitiesOf(context.config), "host").filter((spec) => spec.probes.every((probe) => reachable.has(probe.kind)));
+  if (!specs.length) return;
+  const engine = loadEngine();
+  const env = await hostEnvironmentFromCompose(normalized, published, kafkaPort);
+  const adapter = stackAdapter("express", { project, env });
+  const programs = [...new Set(specs.flatMap((spec) => engine.probesForStack(spec, "express").run)
+    .filter((probe) => probe.kind === "program").map((probe) => probe.program))];
+  if (programs.length) {
+    // The programs import the project's code and packages; the images installed theirs inside Docker.
+    await checks.step("npm ci (the programs run on this machine)", () => retry(() => run("npm", ["ci", "--no-audit", "--no-fund"], { cwd: project })));
+    await checks.step(`write the capability programs (${programs.join(", ")})`, () => adapter.prepare(programs));
+  }
+  const executors = hostExecutors(engine, { baseUrl: api, adapter, services: { addresses: {} }, root: project, workDir: context.workDir });
+  const scope = { nonce: newNonce(), project: { name: context.config.name, root: project }, services: {} };
+  await runSpecs({ engine, specs, stack: "express", executors, scope, checks, results: checks.result.capabilities });
+}
+
+/**
  * The command that writes a Flow project's lockfile without installing, which
  * is what the generator's own install leaves behind: the generated images
  * install from it with a frozen lockfile.
@@ -631,15 +727,21 @@ async function verifyCompose(target, project, checks, context) {
   const name = runtimeLabel(`praxis-${target.id}`).toLowerCase();
   const composeFile = path.join(context.workDir, `${target.id}.compose.json`);
   const backendDir = config.projectType === "fullstack" ? path.join(project, "backend") : project;
-  if (config.backend?.auth === "self-hosted") {
-    // The README's first step: the API refuses to start without JWT_SIGNING_KEY (32+ characters in production).
-    await checks.step("write backend .env from .env.example", () => writeEnvFile(backendDir, { JWT_SIGNING_KEY: RUNTIME_JWT_SIGNING_KEY }));
+  // The README's first step: the API refuses to start without JWT_SIGNING_KEY (32+ characters in
+  // production). A capability spec's variables the Compose file does not set (WEBSOCKET_ORIGINS)
+  // go in the same .env, which the API reads.
+  const dotEnv = config.backend ? await composeOnlyEnv(config, project) : {};
+  if (config.backend?.auth === "self-hosted") dotEnv.JWT_SIGNING_KEY = RUNTIME_JWT_SIGNING_KEY;
+  if (Object.keys(dotEnv).length > 0) {
+    await checks.step("write backend .env from .env.example", () => writeEnvFile(backendDir, dotEnv));
   }
   // --profile "*" keeps the tool services (load-test, seed) in the normalised file, with their
   // profiles, so a spec can `docker compose run` them while a plain `up` still leaves them out.
   const normalized = await checks.step("docker compose config", async () => JSON.parse(await run("docker", ["compose", "--project-directory", project, "-f", path.join(project, "docker-compose.yml"), "--profile", "*", "config", "--format", "json"], { cwd: project, quiet: true })));
   const capabilities = capabilitiesOf(config);
-  await writeFile(composeFile, JSON.stringify(withEphemeralPorts(composeForSpecs(normalized, capabilities)), null, 2));
+  const harnessCompose = withEphemeralPorts(composeForSpecs(normalized, capabilities));
+  const kafkaPort = config.backend ? await advertiseKafkaOnLoopback(harnessCompose) : undefined;
+  await writeFile(composeFile, JSON.stringify(harnessCompose, null, 2));
   // A target may bring up only the API and the services its compose specs need (not Kibana, say).
   const upServices = target.composeUp === "specs" ? ["api", ...specComposeServices(capabilities)] : [];
   const compose = ["compose", "-p", name, "--project-directory", project, "-f", composeFile];
@@ -678,6 +780,7 @@ async function verifyCompose(target, project, checks, context) {
       const api = await published("api", 4000);
       await checkHealth(checks, api, undefined);
       await expressApiChecks(checks, api, config.backend);
+      await runComposeHostSpecs(checks, context, { published, normalized: harnessCompose, project: backendDir, api, kafkaPort });
       // Readiness follows the database: 503 while it is down, ready again once it is back.
       await checks.step("docker compose stop postgres", () => run("docker", [...compose, "stop", "postgres"], { quiet: true }));
       await checks.expect("/api/v1/health/ready with PostgreSQL stopped", `${api}/api/v1/health/ready`, {

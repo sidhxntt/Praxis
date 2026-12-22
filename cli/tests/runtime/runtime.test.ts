@@ -8,7 +8,7 @@ import { generateProject } from "../../src/generator/generate";
 // @ts-expect-error -- plain ESM scripts without type declarations
 import { ALL_TARGETS, COMPOSE_TARGETS, RUNTIME_TARGETS, flowModules, plan, targetsForTier } from "../../scripts/runtime/targets.mjs";
 // @ts-expect-error -- plain ESM scripts without type declarations
-import { fillEnv, projectConfig, servicesFor, withCapabilities, withEphemeralPorts } from "../../scripts/runtime/verify.mjs";
+import { advertiseKafkaOnLoopback, fillEnv, projectConfig, servicesFor, withCapabilities, withEphemeralPorts } from "../../scripts/runtime/verify.mjs";
 // @ts-expect-error -- plain ESM scripts without type declarations
 import { compareFingerprints, fingerprint } from "../../scripts/runtime/lib.mjs";
 // @ts-expect-error -- plain ESM scripts without type declarations
@@ -187,6 +187,40 @@ describe("capability probes", () => {
     expect(() => validateConfig(config)).not.toThrow();
     expect(servicesFor(config)).toEqual(["postgres", "kafka"]);
     expect(flow).toBe((ALL_TARGETS as Target[]).find((target) => target.id === "flow-express-ts"));
+  });
+
+  it("give each Express integration capability a host target, and all five a host and a Compose target", () => {
+    const targets = ALL_TARGETS as Target[];
+    const capabilities = ["object-storage", "search", "realtime", "kafka", "feature-flags"];
+    for (const capability of capabilities) {
+      const target = targets.find((item) => item.id === `express-${capability}`)!;
+      expect(target.mode, capability).toBe("host");
+      expect((target.config.backend as { server: { requested: string[] } }).server.requested).toEqual([capability]);
+    }
+    for (const id of ["express-integrations", "compose-express-integrations"]) {
+      const target = targets.find((item) => item.id === id)!;
+      expect((target.config.backend as { server: { requested: string[] } }).server.requested, id).toEqual(capabilities);
+    }
+    // Realtime brings redis-cache; the harness starts every service the specs name (needs the built CLI).
+    const config = projectConfig(targets.find((item) => item.id === "express-integrations"), pro);
+    expect(servicesFor(config)).toEqual(["postgres", "redis", "elasticsearch", "kafka", "s3"]);
+    expect(servicesFor(projectConfig(targets.find((item) => item.id === "express-feature-flags"), pro))).toEqual(["postgres"]);
+  });
+
+  it("advertise Redpanda on the loopback port it publishes, so programs on the host reach the broker", async () => {
+    const compose = {
+      services: {
+        redpanda: {
+          command: ["redpanda", "start", "--advertise-kafka-addr", "internal://redpanda:9092,external://localhost:19092"],
+          ports: [{ target: 19092, host_ip: "127.0.0.1" }, { target: 9644, host_ip: "127.0.0.1" }],
+        },
+      },
+    };
+    const port = await advertiseKafkaOnLoopback(compose);
+    expect(port).toBeGreaterThan(0);
+    expect(compose.services.redpanda.command.at(-1)).toBe(`internal://redpanda:9092,external://127.0.0.1:${port}`);
+    expect(compose.services.redpanda.ports).toEqual([{ target: 9644, host_ip: "127.0.0.1" }, { target: 19092, published: String(port), host_ip: "127.0.0.1" }]);
+    expect(await advertiseKafkaOnLoopback({ services: {} })).toBeUndefined();
   });
 
   it("read the result line a probe prints", () => {

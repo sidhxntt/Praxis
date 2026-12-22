@@ -81,7 +81,9 @@ and the spec's `expect.json` is matched against that JSON. It receives the API's
 
 - **Gin** (`stacks/gin.mjs`): a Go program written to `praxisprobe/<program>/main.go` inside the generated module, importing its `internal/` packages; all of a project's programs are built once with `go build ./praxisprobe/...`.
 - **Django** (`stacks/django.mjs`): a script run with `pdm run python manage.py shell -c`, so it imports the project's modules with its settings.
-- **Express** (`stacks/express.mjs`): `npm run --silent praxis:probe -- <program>`, for the Express capability slices that need one. Express follows the shared conventions, so its specs are HTTP probes so far.
+- **Express** (`stacks/express.mjs`): a TypeScript file written to `praxisprobe/<program>.ts` inside the generated project, importing its `src/config` and `src/platform` modules, run with `node --import tsx/esm` (tsx's ES module hook only: `@platformatic/kafka` requires its own ES modules, which tsx's CommonJS hook would load twice). It reads the API's environment and `.env`. Programs exist for object-storage, search, kafka and feature-flags; the other Express specs are HTTP or WebSocket probes.
+
+On Express, the Compose target `compose-express-integrations` also runs the host specs whose probes need no service control (programs, WebSockets, HTTP) against the project's own Compose services: the programs get the API's Compose environment with each `<service>:<port>` replaced by its published port, and Redpanda's external listener is advertised on a free loopback port for the run.
 
 A program is named after what it does (`issue-token-pair`, `sentry-error`), so specs can share one (`fine-grained-auth` issues tokens with `jwt-auth`'s).
 
@@ -91,6 +93,8 @@ A program is named after what it does (`issue-token-pair`, `sentry-error`), so s
 node scripts/runtime/verify.mjs --target pro-go-capabilities        # host specs needing no Kafka or Elasticsearch
 node scripts/runtime/verify.mjs --target pro-go-all --capabilities kafka,search
 node scripts/runtime/verify.mjs --target compose-pro-go-operations  # nginx, OpenTelemetry, ELK, synthetic monitoring, load testing
+node scripts/runtime/verify.mjs --target express-kafka               # one Express integration capability (express-<capability>)
+node scripts/runtime/verify.mjs --target express-integrations,compose-express-integrations  # all five, on the host and in Compose
 node scripts/runtime/infra.mjs --specs --stack gin --cloud aws     # static specs (kubeconform, Checkov, tflint, terraform)
 node scripts/runtime/capabilities/runner.mjs --status               # per capability and stack: generates, or pending with the reason
 ```
