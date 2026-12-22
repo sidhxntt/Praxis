@@ -129,8 +129,8 @@ export function planModel(result: PlanResult, cwd: string): PlanModel {
     files: result.files,
     modules: result.modules.map((id) => {
       const reason = reasonFor(id, record);
-      // In this build foundation.core writes the architecture record for Express only;
-      // other projects get the agent files as in 1.x (config/transition.ts).
+      // foundation.core writes the architecture record for every backend; a
+      // frontend-only project gets the agent files as in 1.x (config/transition.ts).
       const summary = pendingEntry(id, backendKind(record))?.skip ? "AGENTS.md, ARCHITECTURE.md and CLAUDE.md" : moduleSummary(id);
       return { id, summary, ...(reason ? { reason } : {}) };
     }),

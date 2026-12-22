@@ -36,7 +36,7 @@ import { FEATURE_NAME } from "../foundation/record";
  *   the enforcement config written from the record: <backend>/.dependency-cruiser.cjs
  *     (Express), eslint.architecture.mjs (Convex); Supabase has none of its own
  *
- * Express, Gin, Convex and Supabase in this build; Django and frontend-only
+ * Every backend (Express, Django, Gin, Convex, Supabase); frontend-only
  * projects keep the agent files written as in 1.x (config/transition.ts PENDING).
  * Gin: internal/{modules,platform,http}/README.md and .go-arch-lint.yml.
  */

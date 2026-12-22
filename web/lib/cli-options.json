@@ -480,7 +480,7 @@
         "backend"
       ],
       "multiple": true,
-      "default": "recommended on Django and Gin; none on Express, whose capabilities other than redis-cache arrive in phase 2",
+      "default": "recommended on Django and Gin; none on Express, Convex and Supabase (pass --capabilities recommended for the set the builder pre-ticks)",
       "values": [
         {
           "value": "jwt-auth",
@@ -999,7 +999,7 @@
           "django",
           "gin"
         ],
-        "reason": "Clerk on Django and Gin arrives with the restructured stacks; choose --auth jwt or --auth none"
+        "reason": "Praxis 2.0 composes Clerk on Express, Convex and Supabase; on Django and Gin choose --auth jwt or --auth none"
       },
       {
         "module": "auth.supabase",
@@ -1007,7 +1007,7 @@
           "django",
           "gin"
         ],
-        "reason": "Supabase Auth on Django and Gin arrives with the restructured stacks; choose --auth jwt or --auth none"
+        "reason": "Praxis 2.0 composes Supabase Auth on Express; on Django and Gin choose --auth jwt or --auth none"
       },
       {
         "module": "capability.*",

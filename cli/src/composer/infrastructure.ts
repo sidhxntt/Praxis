@@ -153,12 +153,6 @@ const LOCAL_ONLY_HEADER = [
   "# on 127.0.0.1 only. Never deploy this file; production secrets come from your secret manager.",
 ];
 
-/** What 1.x k8s/README.md said for Django and Gin; kept until their restructure (phase 3). */
-const PRO_SECRETS_NOTE = [
-  "The Django stack requires `django-secret-key` and `database-password`; the Go stack requires",
-  "`database-url`.",
-];
-
 export const STACK_INFRASTRUCTURE: Readonly<Record<ServerStack, StackInfrastructure>> = {
   express: {
     port: 4000,

@@ -151,12 +151,12 @@ export const PENDING: readonly PendingEntry[] = [
   {
     module: "auth.clerk",
     on: ["django", "gin"],
-    reason: "Clerk on Django and Gin arrives with the restructured stacks; choose --auth jwt or --auth none",
+    reason: "Praxis 2.0 composes Clerk on Express, Convex and Supabase; on Django and Gin choose --auth jwt or --auth none",
   },
   {
     module: "auth.supabase",
     on: ["django", "gin"],
-    reason: "Supabase Auth on Django and Gin arrives with the restructured stacks; choose --auth jwt or --auth none",
+    reason: "Praxis 2.0 composes Supabase Auth on Express; on Django and Gin choose --auth jwt or --auth none",
   },
   // Phase 2 brought every capability to Express: each is served by its
   // pro.capability.* folder (redis-cache by cache.redis, and those realised

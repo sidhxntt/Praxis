@@ -351,8 +351,9 @@ function buildBackend(answers: AnswerFlags, base: Base, legacyProFlag: boolean):
   let requested: string[] = listed
     ? listed.filter((item) => !CHOSEN_ELSEWHERE.includes(item))
     : asList(asObject(from.capabilities)?.requested)
-      // Django and Gin start from the recommended set; Express's capabilities
-      // other than redis-cache are not available yet in this build.
+      // Django and Gin start from the recommended set, as 1.x Pro did; Express
+      // and the serverless platforms start from none, as 1.x Express did
+      // (--capabilities recommended selects the builder's set).
       ?? (family === "pro" ? recommendedCapabilities() : []);
   if (answers.cache !== undefined) {
     requested = requested.filter((capability) => capability !== "redis-cache");

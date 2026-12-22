@@ -365,11 +365,11 @@ exports[`builder screens at a terminal > a Django backend with Terraform, a name
 │  ● JWT (built-in) (recommended)
 │      Email and password accounts in your database, with JWT tokens.
 │  – Clerk
-│      Not available yet: Clerk on Django and Gin arrives with the restructured
-│      stacks; choose --auth jwt or --auth none.
+│      Not available yet: Praxis 2.0 composes Clerk on Express, Convex and
+│      Supabase; on Django and Gin choose --auth jwt or --auth none.
 │  – Supabase Auth
-│      Not available yet: Supabase Auth on Django and Gin arrives with the
-│      restructured stacks; choose --auth jwt or --auth none.
+│      Not available yet: Praxis 2.0 composes Supabase Auth on Express; on
+│      Django and Gin choose --auth jwt or --auth none.
 └
 
 [auth: answered]

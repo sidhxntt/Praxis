@@ -576,14 +576,6 @@ export function proposeConfig(description: string, options: { name?: string } = 
     }
   }
 
-  // A full-stack Django or Gin project is not composed in this build.
-  if (frontend && stack && stack !== "express") {
-    note(`Full-stack projects pair a frontend with Express, Convex or Supabase in this build, so this proposal is the ${STACK_LABELS[stack]} backend on its own; create the frontend as a separate project, or choose Express.`);
-    shape = "backend";
-    frontend = undefined;
-    explain("shape", shape, `${STACK_LABELS[stack]} was named, and a full-stack project with it is not available yet in this build.`);
-  }
-
   // Deployment --------------------------------------------------------------
   const targets: Array<[DeploymentTargetV4, string[]]> = [
     ["vercel", ["vercel"]],
@@ -604,20 +596,21 @@ export function proposeConfig(description: string, options: { name?: string } = 
       continue;
     }
     if (target === "railway" || target === "render") {
-      if (stack === "express") backendDeploy.push(target);
-      else if (stack) note(`${label} for Django and Gin arrives with the restructured stacks; the project already ships Docker Compose and a Dockerfile.`);
+      if (target === "railway" && stack && stack !== "express" && !frontend) {
+        note(`Railway's project file (.railway/railway.ts) runs on Node, which a ${STACK_LABELS[stack]} backend on its own does not have, so Railway was left out; Render or Docker deploy it.`);
+      } else if (stack) backendDeploy.push(target);
       else if (platform) note(`A ${PLATFORM_LABELS[platform]} backend deploys with its platform, so ${label} was left out.`);
       else note(`${label} hosts backends, and this project has none, so ${label} was left out.`);
       continue;
     }
-    // Docker: one image per side.
-    if (stack === "express") backendDeploy.push("docker");
+    // Docker: one image per side; a full-stack server project makes the one choice on the backend side.
+    if (stack === "express" || (stack && frontend)) backendDeploy.push("docker");
     else if (frontend && !platform) frontendDeploy.push("docker");
-    else if (frontend && platform) note(`A Docker image of the frontend beside ${PLATFORM_LABELS[platform]} arrives later; deploy the frontend with Vercel or Netlify, and the backend with its platform.`);
-    else if (stack) note("Django and Gin projects already ship Docker Compose and a Dockerfile, so the Docker target adds nothing.");
+    else if (frontend && platform) note(`Praxis does not build a Docker image of the frontend beside ${PLATFORM_LABELS[platform]}; deploy the frontend with Vercel or Netlify, and the backend with its platform.`);
+    else if (stack) note("Django and Gin projects already ship Docker Compose and a production Dockerfile, so the Docker target adds nothing.");
   }
   // In a full-stack server project, one Docker choice covers both sides (frontend.deployment carries it too).
-  if (frontend && stack === "express" && backendDeploy.includes("docker")) frontendDeploy.push("docker");
+  if (frontend && stack && backendDeploy.includes("docker")) frontendDeploy.push("docker");
   if (backend && backend.architecture === "server") {
     backend.deployment = backendDeploy;
     explain("backend.deployment", backendDeploy, backendDeploy.length ? `Deployment files for ${backendDeploy.join(", ")}, as named.` : "No deployment files until you choose a host; add them later with --deploy.");

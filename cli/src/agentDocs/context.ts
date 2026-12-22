@@ -61,6 +61,15 @@ const DEPLOYMENT_NAMES: Record<string, string> = {
   render: "Render",
 };
 
+/** Where a full-stack workspace's backend is, named after what it is. */
+function fullstackBackend(config: Exclude<PraxisConfig, { projectType: "pro-backend" }>): string {
+  if (config.serverless) {
+    const platform = config.serverless.platform;
+    return `${platform === "convex" ? "Convex" : "Supabase"} backend in ${code(`${platform}/`)}`;
+  }
+  return config.backend ? `Express API in ${code("backend/")}` : `API in ${code("backend/")}`;
+}
+
 /** One line per stack fact, for the top of AGENTS.md and ARCHITECTURE.md. */
 export function stackLines(context: RenderContext): string[] {
   const { config } = context;
@@ -82,7 +91,7 @@ export function stackLines(context: RenderContext): string[] {
   const kind = {
     frontend: "Praxis frontend",
     backend: "Praxis backend",
-    fullstack: `Praxis full-stack workspace: frontend in ${code("frontend/")}, Express API in ${code("backend/")}`,
+    fullstack: `Praxis full-stack workspace: frontend in ${code("frontend/")}, ${fullstackBackend(config)}`,
   }[config.projectType];
   lines.push(`Project: ${kind}`);
   if (config.frontend) {

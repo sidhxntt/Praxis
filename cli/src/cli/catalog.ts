@@ -363,7 +363,7 @@ export const QUESTIONS: readonly Question[] = [
       { value: "recommended", label: "Recommended", description: "The set the builder pre-ticks: redis-cache, background-jobs, sentry, prometheus, opentelemetry, nginx (plus autoscaling, high-availability and cloud-secrets with kubernetes or terraform)." },
       { value: "none", label: "None", description: "No capabilities; the core API only." },
     ],
-    defaultDescription: "recommended on Django and Gin; none on Express, whose capabilities other than redis-cache arrive in phase 2",
+    defaultDescription: "recommended on Django and Gin; none on Express, Convex and Supabase (pass --capabilities recommended for the set the builder pre-ticks)",
   },
   {
     key: "infrastructure",

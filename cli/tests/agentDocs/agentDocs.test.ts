@@ -9,6 +9,7 @@ import { generateProject } from "../../src/generator/generate";
 import { readCiSteps } from "../../src/agentDocs/project";
 import { addableModules, addModuleToConfig } from "../../src/lifecycle/modules";
 import { NEXT_AGENTS_MD } from "../../src/agentDocs/frameworks";
+import { RenderContext, stackLines } from "../../src/agentDocs/context";
 import {
   ARCHITECTURE_RECORD_FILE,
   ArchitectureRecord,
@@ -629,3 +630,27 @@ async function loadManifests(): Promise<Map<string, { patches?: Array<{ file: st
   }
   return manifests;
 }
+
+describe("the full-stack project line names the backend it has", () => {
+  const firstLine = (config: PraxisConfig) => stackLines({ config } as RenderContext)[0];
+
+  it("Express in backend/", () => {
+    expect(firstLine(flow("shop", {}))).toBe("Project: Praxis full-stack workspace: frontend in `frontend/`, Express API in `backend/`");
+  });
+
+  it.each(["convex", "supabase"] as const)("%s at the repository root, not an Express API", (platform) => {
+    const config = flow("notes", {
+      backend: undefined,
+      serverless: {
+        architecture: "serverless",
+        platform,
+        auth: { provider: "platform", social: false, fineGrained: false },
+        capabilities: { requested: [], resolved: [] },
+        environments: ["dev", "prod"],
+      },
+    } as never);
+    const line = firstLine(config);
+    expect(line).toContain(`${platform === "convex" ? "Convex" : "Supabase"} backend in \`${platform}/\``);
+    expect(line).not.toContain("Express");
+  });
+});

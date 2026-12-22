@@ -144,9 +144,29 @@ describe("proposeConfig", () => {
   it("says what Praxis does not generate instead of guessing", () => {
     expect(proposeConfig("an online store where customers pay").notes.join(" ")).toContain("does not generate payments");
     expect(proposeConfig("a sveltekit site").notes.join(" ")).toContain("framework is not offered");
+  });
+
+  it("pairs a frontend with a Django or Gin backend in one full-stack project", () => {
     const go = proposeConfig("a Go API with a react dashboard");
-    expect(go.config).toMatchObject({ shape: "backend", backend: { stack: "gin" } });
-    expect(go.notes.join(" ")).toContain("Full-stack projects pair a frontend with Express, Convex or Supabase");
+    expect(go.config).toMatchObject({ shape: "fullstack", backend: { stack: "gin" }, frontend: { framework: expect.any(String) } });
+    expect(go.notes.join(" ")).not.toContain("Full-stack projects pair");
+    expect(() => validateConfig(go.config)).not.toThrow();
+    const django = proposeConfig("a booking website with a react frontend and a django api");
+    expect(django.config).toMatchObject({ shape: "fullstack", backend: { stack: "django" } });
+    expect(django.config.packageManager).toBeDefined();
+    expect(() => validateConfig(django.config)).not.toThrow();
+  });
+
+  it("deploys Django and Gin on Render and Railway, and says why Railway needs Node parts", () => {
+    const render = proposeConfig("a django api deployed on render");
+    expect(render.config.backend).toMatchObject({ stack: "django", deployment: ["render"] });
+    expect(() => validateConfig(render.config)).not.toThrow();
+    const alone = proposeConfig("a go api deployed on railway");
+    expect(alone.config.backend).toMatchObject({ stack: "gin", deployment: [] });
+    expect(alone.notes.join(" ")).toContain("Railway's project file (.railway/railway.ts) runs on Node");
+    const fullstack = proposeConfig("a go api with a react dashboard deployed on railway and docker");
+    expect(fullstack.config).toMatchObject({ shape: "fullstack", backend: { stack: "gin", deployment: ["railway", "docker"] }, frontend: { deployment: ["docker"] } });
+    expect(() => validateConfig(fullstack.config)).not.toThrow();
   });
 
   it("drops hosts that cannot serve the project and says why", () => {

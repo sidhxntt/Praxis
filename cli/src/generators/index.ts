@@ -1,6 +1,7 @@
 /**
- * Feature generators (spec 10.2) for Express and Convex in this build
- * (Convex adds `add function` and `add internal`, patterns 3.9):
+ * Feature generators (spec 10.2) for every backend: Express, Django, Gin,
+ * Convex and Supabase (Convex adds `add function` and `add internal`,
+ * patterns 3.9; Supabase adds `add function` and `add rpc`):
  *
  *   praxiflow add resource <name> [--fields "title:string,price:int,ownerId:ref(users)"]
  *   praxiflow add endpoint <module> <METHOD> <path>
