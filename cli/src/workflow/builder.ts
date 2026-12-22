@@ -472,7 +472,9 @@ export const STEPS: readonly Step[] = [
             railway: "Railway config: migrations before each deploy, readiness check.",
             render: "A Render blueprint: migrations before each deploy, readiness check.",
           }[target],
-          disabled: notAvailable(context.unavailable(`deployment.${target}`, backendKindOf(answers))),
+          disabled: target === "railway" && !hasFrontend(answers) && (answers.stack === "django" || answers.stack === "gin")
+            ? "Railway's project file (.railway/railway.ts) runs on Node, which a Django or Gin backend on its own does not have; choose Render or Docker, or a full-stack project."
+            : notAvailable(context.unavailable(`deployment.${target}`, backendKindOf(answers))),
         })),
     }),
   },

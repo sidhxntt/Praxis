@@ -472,6 +472,12 @@ function placeDeployment(targets: string[] | undefined, backend: Raw | undefined
   if (backend && !server && hostsBackend) {
     throw new UsageError(`--deploy ${hostsBackend} hosts a server backend; a serverless backend deploys with its platform. Remove ${hostsBackend}.`);
   }
+  if (server && !frontend && targets.includes("railway") && (server.stack === "django" || server.stack === "gin")) {
+    const name = server.stack === "django" ? "Django" : "Gin";
+    throw new UsageError(
+      `--deploy railway needs Node beside a ${name} backend: Praxis writes the Railway project as code (.railway/railway.ts, run by the railway npm package), and a ${name} backend on its own has no package.json. Choose --deploy render or docker, or --type fullstack.`,
+    );
+  }
   const front: string[] = [];
   const back: string[] = [];
   for (const target of targets) {
