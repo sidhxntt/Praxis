@@ -111,8 +111,10 @@ describe("published package contents", () => {
   // together; then from 20,250,000 when phases 3 and 4 met there (server.django,
   // server.gin, the Supabase and Convex generators and every stack's capability
   // overlays, with the Express gaps and frontend baseline slices): 21.31 MB with the
-  // 1.x Pro templates removed, about 100 kB of headroom.
-  const UNPACKED_BUDGET = 21_400_000;
+  // 1.x Pro templates removed, about 100 kB of headroom; then from 21,400,000 for
+  // phase 6: a committed --json schema for every command (seven more files in
+  // schema/, about 70 kB) and praxiflow upgrade, 21.43 MB, about 70 kB of headroom.
+  const UNPACKED_BUDGET = 21_500_000;
   // Raised from 1,050 for the Praxis 2.0 modules (server.express beside
   // backend.express until the resolver switches over, serverless.supabase,
   // serverless.convex), then from 1,250 for the Express overlays of the five
