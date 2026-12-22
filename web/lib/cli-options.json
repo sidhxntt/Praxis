@@ -1,4 +1,5 @@
 {
+  "schemaVersion": 4,
   "questions": [
     {
       "key": "type",
@@ -8,8 +9,7 @@
       "appliesTo": [
         "fullstack",
         "frontend",
-        "backend",
-        "pro"
+        "backend"
       ],
       "multiple": false,
       "default": "fullstack",
@@ -31,8 +31,104 @@
         },
         {
           "value": "pro",
-          "label": "Django or Go backend",
-          "description": "A Django or Gin API: Docker Compose, CI, and optional Kubernetes and Terraform."
+          "label": "Production backend (1.x)",
+          "description": "The 1.x Django or Go API. Every backend is production-ready in 2.0.",
+          "deprecated": "use --type backend --architecture server --stack django|gin"
+        }
+      ]
+    },
+    {
+      "key": "architecture",
+      "flag": "--architecture",
+      "configPath": "backend.architecture",
+      "question": "Architecture",
+      "appliesTo": [
+        "fullstack",
+        "backend"
+      ],
+      "multiple": false,
+      "default": "server",
+      "values": [
+        {
+          "value": "server",
+          "label": "Server",
+          "description": "An API you run: Express, Django or Gin, with PostgreSQL and Docker Compose."
+        },
+        {
+          "value": "serverless",
+          "label": "Serverless",
+          "description": "A managed backend platform: Convex or Supabase."
+        }
+      ]
+    },
+    {
+      "key": "stack",
+      "flag": "--stack",
+      "configPath": "backend.stack",
+      "question": "Language and framework",
+      "appliesTo": [
+        "fullstack",
+        "backend"
+      ],
+      "architectures": [
+        "server"
+      ],
+      "multiple": false,
+      "default": "express (django with the deprecated --type pro)",
+      "values": [
+        {
+          "value": "express",
+          "label": "TypeScript + Express",
+          "description": "A Node.js API in TypeScript; the reference layout."
+        },
+        {
+          "value": "django",
+          "label": "Python + Django/DRF",
+          "description": "Django REST Framework; quick to build with and widely known."
+        },
+        {
+          "value": "gin",
+          "label": "Go + Gin",
+          "description": "A compiled Go API; small, fast images and low memory use."
+        },
+        {
+          "value": "python-django",
+          "label": "Python + Django/DRF",
+          "description": "The 1.x name of django.",
+          "deprecated": "use --stack django"
+        },
+        {
+          "value": "go-gin",
+          "label": "Go + Gin",
+          "description": "The 1.x name of gin.",
+          "deprecated": "use --stack gin"
+        }
+      ]
+    },
+    {
+      "key": "platform",
+      "flag": "--platform",
+      "configPath": "backend.platform",
+      "question": "Serverless platform",
+      "appliesTo": [
+        "fullstack",
+        "backend"
+      ],
+      "architectures": [
+        "serverless"
+      ],
+      "multiple": false,
+      "default": "convex",
+      "values": [
+        {
+          "value": "convex",
+          "label": "Convex",
+          "description": "A reactive TypeScript backend with its own document database, functions and scheduler."
+        },
+        {
+          "value": "supabase",
+          "label": "Supabase",
+          "description": "PostgreSQL with row-level security, Edge Functions, Auth, Storage and Realtime."
         }
       ]
     },
@@ -236,8 +332,12 @@
         "fullstack",
         "backend"
       ],
+      "architectures": [
+        "server"
+      ],
       "multiple": false,
       "default": "express",
+      "deprecated": "use --stack express",
       "values": [
         {
           "value": "express",
@@ -254,6 +354,9 @@
       "appliesTo": [
         "fullstack",
         "backend"
+      ],
+      "architectures": [
+        "server"
       ],
       "multiple": false,
       "default": "postgres",
@@ -275,7 +378,7 @@
         "backend"
       ],
       "multiple": false,
-      "default": "jwt",
+      "default": "jwt on a server backend, platform on a serverless one; with --capabilities and no --auth, jwt when the list has jwt-auth and none otherwise",
       "values": [
         {
           "value": "none",
@@ -296,25 +399,69 @@
           "value": "supabase",
           "label": "Supabase Auth",
           "description": "Hosted sign-in from Supabase; needs a Supabase project. Server backends."
+        },
+        {
+          "value": "platform",
+          "label": "Platform auth",
+          "description": "The serverless platform's own auth (Convex Auth, Supabase Auth). Serverless backends."
+        },
+        {
+          "value": "self-hosted",
+          "label": "Self-hosted",
+          "description": "The 1.x name of jwt.",
+          "deprecated": "use --auth jwt"
+        }
+      ]
+    },
+    {
+      "key": "authOptions",
+      "flag": "--auth-options",
+      "configPath": "backend.auth.social, backend.auth.fineGrained",
+      "question": "Authentication options",
+      "appliesTo": [
+        "fullstack",
+        "backend"
+      ],
+      "multiple": true,
+      "default": "none (or what --capabilities lists)",
+      "values": [
+        {
+          "value": "social",
+          "label": "Social sign-in",
+          "description": "Google, GitHub and other OAuth providers (capability social-auth). With --auth jwt or none on a server backend."
+        },
+        {
+          "value": "fine-grained",
+          "label": "Fine-grained permissions",
+          "description": "Roles and per-object permissions (capability fine-grained-auth). Needs --auth jwt on a server backend."
+        },
+        {
+          "value": "none",
+          "label": "None",
+          "description": "Neither."
         }
       ]
     },
     {
       "key": "cache",
-      "flag": "--capabilities",
+      "flag": "--cache",
       "configPath": "backend.capabilities.requested",
       "question": "Cache",
       "appliesTo": [
         "fullstack",
         "backend"
       ],
+      "architectures": [
+        "server"
+      ],
       "multiple": false,
       "default": "none",
+      "deprecated": "use --capabilities redis-cache",
       "values": [
         {
-          "value": "redis-cache",
+          "value": "redis",
           "label": "Redis",
-          "description": "An in-memory cache for hot reads (capability redis-cache)."
+          "description": "Capability redis-cache."
         },
         {
           "value": "none",
@@ -324,115 +471,13 @@
       ]
     },
     {
-      "key": "deploy",
-      "flag": "--deploy",
-      "configPath": "frontend.deployment, backend.deployment",
-      "question": "Deployment targets",
-      "appliesTo": [
-        "fullstack",
-        "frontend",
-        "backend"
-      ],
-      "multiple": true,
-      "default": "none",
-      "values": [
-        {
-          "value": "vercel",
-          "label": "Vercel",
-          "description": "Hosts the frontend. Needs a frontend."
-        },
-        {
-          "value": "netlify",
-          "label": "Netlify",
-          "description": "Hosts the frontend. Needs a frontend."
-        },
-        {
-          "value": "railway",
-          "label": "Railway",
-          "description": "Hosts a server backend. Needs a backend."
-        },
-        {
-          "value": "render",
-          "label": "Render",
-          "description": "Hosts a server backend. Needs a backend."
-        },
-        {
-          "value": "docker",
-          "label": "Docker",
-          "description": "Dockerfiles and a Compose file for any host, for every side of the project."
-        },
-        {
-          "value": "none",
-          "label": "None",
-          "description": "No deployment files."
-        }
-      ]
-    },
-    {
-      "key": "packageManager",
-      "flag": "--package-manager",
-      "configPath": "packageManager",
-      "question": "Package manager",
-      "appliesTo": [
-        "fullstack",
-        "frontend",
-        "backend"
-      ],
-      "multiple": false,
-      "default": "npm, for the Node parts (a Django or Gin backend on its own has none)",
-      "values": [
-        {
-          "value": "npm",
-          "label": "npm",
-          "description": "Ships with Node.js."
-        },
-        {
-          "value": "pnpm",
-          "label": "pnpm",
-          "description": "Fast and disk-efficient."
-        },
-        {
-          "value": "yarn",
-          "label": "Yarn",
-          "description": "Yarn 1 (classic). Yarn 2 and later are not supported."
-        },
-        {
-          "value": "bun",
-          "label": "Bun",
-          "description": "The Bun runtime's package manager."
-        }
-      ]
-    },
-    {
-      "key": "stack",
-      "flag": "--stack",
-      "configPath": "backend.stack",
-      "question": "Language and framework",
-      "appliesTo": [
-        "pro"
-      ],
-      "multiple": false,
-      "default": "django",
-      "values": [
-        {
-          "value": "django",
-          "label": "Python + Django/DRF",
-          "description": "Django REST Framework; quick to build with and widely known."
-        },
-        {
-          "value": "gin",
-          "label": "Go + Gin",
-          "description": "A compiled Go API; small, fast images and low memory use."
-        }
-      ]
-    },
-    {
       "key": "capabilities",
       "flag": "--capabilities",
       "configPath": "backend.capabilities.requested",
       "question": "Capabilities",
       "appliesTo": [
-        "pro"
+        "fullstack",
+        "backend"
       ],
       "multiple": true,
       "default": "recommended on Django and Gin; none on Express, whose capabilities other than redis-cache arrive in phase 2",
@@ -595,12 +640,48 @@
       ]
     },
     {
+      "key": "infrastructure",
+      "flag": "--infrastructure",
+      "configPath": "backend.infrastructure",
+      "question": "Infrastructure",
+      "appliesTo": [
+        "fullstack",
+        "backend"
+      ],
+      "architectures": [
+        "server"
+      ],
+      "multiple": false,
+      "default": "compose (or what --capabilities lists)",
+      "values": [
+        {
+          "value": "compose",
+          "label": "Docker Compose",
+          "description": "Compose only; every server project has it."
+        },
+        {
+          "value": "kubernetes",
+          "label": "+ Kubernetes",
+          "description": "Kubernetes manifests too (capability kubernetes)."
+        },
+        {
+          "value": "terraform",
+          "label": "+ Terraform",
+          "description": "A managed cluster and database through Terraform, with its Kubernetes manifests (capability terraform). Needs --cloud."
+        }
+      ]
+    },
+    {
       "key": "cloud",
       "flag": "--cloud",
       "configPath": "backend.infrastructure.terraform",
       "question": "Terraform cloud",
       "appliesTo": [
-        "pro"
+        "fullstack",
+        "backend"
+      ],
+      "architectures": [
+        "server"
       ],
       "multiple": false,
       "default": "none; required when Terraform is part of the project",
@@ -619,6 +700,118 @@
           "value": "gcp",
           "label": "GCP",
           "description": "Google Cloud."
+        }
+      ]
+    },
+    {
+      "key": "environments",
+      "flag": "--environments",
+      "configPath": "backend.environments",
+      "question": "Environments",
+      "appliesTo": [
+        "fullstack",
+        "backend"
+      ],
+      "architectures": [
+        "serverless"
+      ],
+      "multiple": true,
+      "default": "dev,prod",
+      "values": [
+        {
+          "value": "dev",
+          "label": "Development",
+          "description": "Always included."
+        },
+        {
+          "value": "prod",
+          "label": "Production",
+          "description": "Always included."
+        },
+        {
+          "value": "preview",
+          "label": "Preview",
+          "description": "Per-branch preview deployments."
+        }
+      ]
+    },
+    {
+      "key": "deploy",
+      "flag": "--deploy",
+      "configPath": "frontend.deployment, backend.deployment",
+      "question": "Deployment targets",
+      "appliesTo": [
+        "fullstack",
+        "frontend",
+        "backend"
+      ],
+      "multiple": true,
+      "default": "none",
+      "values": [
+        {
+          "value": "vercel",
+          "label": "Vercel",
+          "description": "Hosts the frontend. Needs a frontend."
+        },
+        {
+          "value": "netlify",
+          "label": "Netlify",
+          "description": "Hosts the frontend. Needs a frontend."
+        },
+        {
+          "value": "railway",
+          "label": "Railway",
+          "description": "Hosts a server backend. Needs a backend."
+        },
+        {
+          "value": "render",
+          "label": "Render",
+          "description": "Hosts a server backend. Needs a backend."
+        },
+        {
+          "value": "docker",
+          "label": "Docker",
+          "description": "Dockerfiles and a Compose file for any host, for every side of the project."
+        },
+        {
+          "value": "none",
+          "label": "None",
+          "description": "No deployment files."
+        }
+      ]
+    },
+    {
+      "key": "packageManager",
+      "flag": "--package-manager",
+      "configPath": "packageManager",
+      "question": "Package manager",
+      "appliesTo": [
+        "fullstack",
+        "frontend",
+        "backend"
+      ],
+      "multiple": false,
+      "default": "npm, for the Node parts (a Django or Gin backend on its own has none)",
+      "values": [
+        {
+          "value": "npm",
+          "label": "npm",
+          "description": "Ships with Node.js."
+        },
+        {
+          "value": "pnpm",
+          "label": "pnpm",
+          "description": "Fast and disk-efficient."
+        },
+        {
+          "value": "yarn",
+          "label": "Yarn",
+          "description": "Yarn 1 (classic). Yarn 2 and later are not supported."
+        },
+        {
+          "value": "bun",
+          "label": "Bun",
+          "description": "The Bun runtime's package manager."
         }
       ]
     }
@@ -644,13 +837,17 @@
       "next",
       "vite"
     ],
-    "authRequiresDatabase": [],
     "deployRequires": {
       "vercel": "frontend",
       "netlify": "frontend",
       "railway": "backend",
       "render": "backend"
     },
+    "serverDeployTargets": [
+      "railway",
+      "render",
+      "docker"
+    ],
     "cloudRequiredBy": "terraform",
     "capabilityImplications": {
       "autoscaling": [
@@ -698,6 +895,50 @@
         "cloud-secrets"
       ]
     },
+    "authCapabilities": {
+      "jwt-auth": "--auth jwt",
+      "social-auth": "--auth-options social",
+      "fine-grained-auth": "--auth-options fine-grained (with --auth jwt)"
+    },
+    "infrastructureCapabilities": [
+      "kubernetes",
+      "terraform"
+    ],
+    "authProviders": {
+      "server": [
+        "none",
+        "jwt",
+        "clerk",
+        "supabase"
+      ],
+      "serverless": [
+        "platform",
+        "clerk"
+      ]
+    },
+    "clerkOnServerless": {
+      "convex": {
+        "frameworks": [
+          "next",
+          "vite"
+        ],
+        "includesSocial": true,
+        "refusals": {}
+      },
+      "supabase": {
+        "frameworks": [
+          "next",
+          "vite"
+        ],
+        "includesSocial": true,
+        "refusals": {
+          "search": "search keys its documents to Supabase Auth users (auth.uid()); with --auth clerk on Supabase it is not offered yet",
+          "realtime": "realtime keys its messages to Supabase Auth users (auth.uid()); with --auth clerk on Supabase it is not offered yet",
+          "object-storage": "object-storage keys its folder policies to Supabase Auth users (auth.uid()); with --auth clerk on Supabase it is not offered yet",
+          "fine-grained-auth": "fine-grained-auth puts roles into Supabase Auth tokens (an access token hook); with Clerk, put roles in the Clerk session token instead (backend.auth.fineGrained false)"
+        }
+      }
+    },
     "recommendedCapabilities": [
       "redis-cache",
       "background-jobs",
@@ -713,6 +954,76 @@
       "autoscaling",
       "high-availability",
       "cloud-secrets"
+    ],
+    "serverlessRefusals": {
+      "convex": {
+        "jwt-auth": "jwt-auth is the server stacks' built-in JWT provider; on Convex use platform auth or Clerk (backend.auth.provider)",
+        "redis-cache": "redis-cache is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "kafka": "kafka is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "prometheus": "prometheus is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "opentelemetry": "opentelemetry is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "elk": "elk is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "compliance-audit": "compliance-audit is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "nginx": "nginx is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "kubernetes": "kubernetes is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "terraform": "terraform is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "autoscaling": "autoscaling is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "high-availability": "high-availability is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "edge-protection": "edge-protection is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "database-resilience": "database-resilience is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "disaster-recovery": "disaster-recovery is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "cloud-secrets": "cloud-secrets is platform-managed on a serverless backend, so Praxis does not offer it there"
+      },
+      "supabase": {
+        "jwt-auth": "jwt-auth is the server stacks' built-in JWT provider; on Supabase use Supabase Auth or Clerk (backend.auth.provider)",
+        "redis-cache": "redis-cache is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "kafka": "kafka is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "prometheus": "prometheus is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "opentelemetry": "opentelemetry is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "elk": "elk is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "nginx": "nginx is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "kubernetes": "kubernetes is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "terraform": "terraform is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "autoscaling": "autoscaling is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "high-availability": "high-availability is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "edge-protection": "edge-protection is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "database-resilience": "database-resilience is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "disaster-recovery": "disaster-recovery is platform-managed on a serverless backend, so Praxis does not offer it there",
+        "cloud-secrets": "cloud-secrets is platform-managed on a serverless backend, so Praxis does not offer it there"
+      }
+    },
+    "notAvailableYet": [
+      {
+        "module": "auth.clerk",
+        "on": [
+          "django",
+          "gin"
+        ],
+        "reason": "Clerk on Django and Gin arrives with the restructured stacks; choose --auth jwt or --auth none"
+      },
+      {
+        "module": "auth.supabase",
+        "on": [
+          "django",
+          "gin"
+        ],
+        "reason": "Supabase Auth on Django and Gin arrives with the restructured stacks; choose --auth jwt or --auth none"
+      },
+      {
+        "module": "capability.*",
+        "on": [
+          "supabase"
+        ],
+        "reason": "it is platform-managed on Supabase (spec 6.4); praxiflow options lists the capabilities that apply"
+      },
+      {
+        "module": "deployment.docker",
+        "on": [
+          "convex",
+          "supabase"
+        ],
+        "reason": "a Docker image of the frontend beside a serverless backend is not built in this release: the frontend imports the platform's generated code from the repository root, outside the frontend image, and the platform hosts the backend; deploy the frontend with --deploy vercel or --deploy netlify, and the backend with its platform"
+      }
     ]
   },
   "capabilityGroups": [
