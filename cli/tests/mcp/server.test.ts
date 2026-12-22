@@ -1,4 +1,4 @@
-import { ChildProcessWithoutNullStreams, spawn } from "node:child_process";
+import { ChildProcessWithoutNullStreams, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -88,7 +88,7 @@ describe("praxiflow mcp", () => {
     if (workspace) rmSync(workspace, { recursive: true, force: true });
   });
 
-  it("initializes and lists the nine tools", async () => {
+  it("initializes and lists the ten tools", async () => {
     const init = await client.request("initialize", {
       protocolVersion: "2025-06-18",
       capabilities: {},
@@ -103,8 +103,11 @@ describe("praxiflow mcp", () => {
     const list = await client.request("tools/list");
     const tools = list.result!.tools as Array<{ name: string; inputSchema: Record<string, any>; annotations?: Record<string, unknown> }>;
     expect(tools.map((tool) => tool.name).sort()).toEqual([
-      "add_module", "create_project", "diff", "doctor", "doctor_fix", "dry_run", "list_options", "propose_config", "validate_config",
+      "add_module", "create_project", "diff", "doctor", "doctor_fix", "dry_run", "list_options", "propose_config", "validate_config", "verify",
     ]);
+    expect(tools.find((tool) => tool.name === "verify")!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
+    expect(Object.keys(tools.find((tool) => tool.name === "verify")!.inputSchema.properties).sort()).toEqual(["fast", "project"]);
+    expect(init.result!.instructions).toContain("verify");
     expect(tools.find((tool) => tool.name === "doctor")!.annotations).toMatchObject({ readOnlyHint: true });
     expect(tools.find((tool) => tool.name === "diff")!.annotations).toMatchObject({ readOnlyHint: true });
     expect(tools.find((tool) => tool.name === "doctor_fix")!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
@@ -191,6 +194,33 @@ describe("praxiflow mcp", () => {
     expect(doctor.data).toMatchObject({ ok: true, root: path.join(workspace, "orders-api"), findings: [] });
     const diff = await client.call("diff", { project: "orders-api" });
     expect(diff.data).toMatchObject({ ok: true, changed: false, entries: [] });
+    // doctor --architecture: the fresh Express code follows its architecture record.
+    const architecture = await client.call("doctor", { project: "orders-api", architecture: true });
+    expect(architecture.data).toMatchObject({ ok: true, findings: [] });
+  });
+
+  it("verify returns the same document as praxiflow verify --json, and the same errors", async () => {
+    const created = await client.call("create_project", { answers: { type: "frontend" }, name: "site", git: false });
+    expect(created.isError).toBe(false);
+    // Not installed: the dependencies step fails, the scripts are skipped, doctor still runs.
+    const verified = await client.call("verify", { project: "site", fast: true });
+    expect(verified.isError).toBe(false);
+    expect(verified.data.ok).toBe(false);
+    expect(Object.keys(verified.data).sort()).toEqual(["ok", "steps"]);
+    expect(verified.data.steps[0]).toMatchObject({ id: "static.dependencies", ok: false, findings: [expect.objectContaining({ rule: "verify/dependencies-missing" })] });
+
+    const printed = spawnSync(process.execPath, [cli.entry, "verify", "--fast", "--json", "--project", "site"], { cwd: workspace, encoding: "utf8" });
+    expect(printed.status).toBe(1);
+    const withoutTimes = (report: { steps: Array<Record<string, unknown>> }) =>
+      ({ ...report, steps: report.steps.map(({ durationMs: _durationMs, ...step }) => step) });
+    expect(withoutTimes(verified.data)).toEqual(withoutTimes(JSON.parse(printed.stdout)));
+
+    const missing = await client.call("verify", { project: "no-such-project" });
+    expect(missing.isError).toBe(true);
+    expect(missing.data).toMatchObject({ ok: false, error: { code: "usage" } });
+    const cliMissing = spawnSync(process.execPath, [cli.entry, "verify", "--json", "--project", "no-such-project"], { cwd: workspace, encoding: "utf8" });
+    expect(cliMissing.status).toBe(2);
+    expect(JSON.parse(cliMissing.stdout)).toEqual(missing.data);
   });
 
   it("doctor lists the fixes and doctor_fix records fingerprints for a project without them", async () => {

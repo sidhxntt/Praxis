@@ -12,7 +12,7 @@ produces the same project.
 
 ## Tools
 
-The plugin's MCP server (`praxiflow`) gives you nine tools:
+The plugin's MCP server (`praxiflow`) gives you ten tools:
 
 | Tool | Use it to |
 | --- | --- |
@@ -25,6 +25,7 @@ The plugin's MCP server (`praxiflow`) gives you nine tools:
 | `doctor` | Check a generated project against its praxis.config.json: module files, `@praxis:` anchors, wiring, dependencies; tells the project's edits from template changes; lists the fixes `doctor_fix` would make |
 | `doctor_fix` | Apply the known fixes `doctor` lists to files still as Praxis wrote them, and record fingerprints for an older project; `force: true` also changes edited files |
 | `diff` | Show what changed in a generated project since generation, with template-only differences listed apart as `upgrades` |
+| `verify` | Check a generated project the way its CI does: lint, type check, architecture, the OpenAPI contract, `doctor`, unit and integration tests and, unless `fast`, the running stack. Every finding has `file`, `line`, `rule`, `message` and `fix` |
 
 Every tool that takes a configuration accepts `config` (the
 praxis.config.json shape), `answers` (one value per builder question, such
@@ -88,6 +89,10 @@ project accepts and the `npx praxiflow@<version>` commands to use.
    returned `nextSteps` (the install command, new environment keys).
 3. Call `doctor` to confirm the project is consistent. `ok: false` with
    findings is an answer, not a failure: explain each finding and its `fix`.
+4. After any change to the code, call `verify` (`fast: true` while you
+   work, the full run before you finish) and fix each finding at its
+   `file` and `line` as its `fix` says, until `ok` is true. A missing tool
+   such as Docker comes back as the error code `missing_tools`.
 
 When `doctor` reports a `known-defect` (projects from Praxis 1.4.4 and
 earlier) or `fingerprints: "missing"`, show the user its `fixes`, then call

@@ -27,7 +27,8 @@ Typical flow: propose_config with the user's own words, show the user the summar
 list_options lists every question and value; validate_config checks a configuration and lists valid values for anything wrong.
 Every configuration can be given as "config" (praxis.config.json shape, may "extends" a team preset), as "answers" (one value per builder question), or both (answers win).
 Nothing is written except by create_project, which never overwrites an existing folder, and add_module.
-After day one, on a project Praxis generated (pass its folder as "project"): doctor checks it against praxis.config.json, diff shows what changed since generation, add_module adds a module (dryRun first; the project's AGENTS.md lists the modules it accepts), and doctor_fix applies the known fixes doctor lists under "fixes" (show them to the user first).`;
+After day one, on a project Praxis generated (pass its folder as "project"): doctor checks it against praxis.config.json, diff shows what changed since generation, add_module adds a module (dryRun first; the project's AGENTS.md lists the modules it accepts), and doctor_fix applies the known fixes doctor lists under "fixes" (show them to the user first).
+After every change to a generated project, run verify (fast first, then the full run before you finish) and fix each finding it returns: each names the file, line, rule and fix.`;
 
 function answersShape(): Record<string, z.ZodTypeAny> {
   const shape: Record<string, z.ZodTypeAny> = {};
@@ -293,15 +294,17 @@ export function createMcpServer(): McpServer {
         ...projectInput,
         strict: z.boolean().optional().describe("Fail on warnings as well as errors."),
         ignore: z.array(z.string()).optional().describe("gitignore-style patterns for files removed on purpose."),
+        architecture: z.boolean().optional().describe("Also check the code against praxis.architecture.json's rules, as doctor --architecture does: environment reads outside config, modules without a public entry or a test, missing anchors, routes and OpenAPI operations that disagree, files outside the layers (warnings). Each finding has file, line, rule and fix. Default false."),
       },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async (args: { project?: string; strict?: boolean; ignore?: string[] }) => {
+    async (args: { project?: string; strict?: boolean; ignore?: string[]; architecture?: boolean }) => {
       try {
         const report = await runDoctor({
           cwd: projectDirectory(args.project),
           strict: args.strict ?? false,
           ignore: args.ignore ?? [],
+          architecture: args.architecture ?? false,
         });
         // A failing check is an answer, not a tool failure: ok carries it.
         return result({ ...report });
@@ -337,6 +340,40 @@ export function createMcpServer(): McpServer {
         return result({ ...report });
       } catch (error) {
         return lifecycleFailure(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "verify",
+    {
+      title: "Verify a project the way its CI does",
+      description:
+        "praxiflow verify --json: checks a generated project in one run and returns { ok, steps }, the same document the CLI prints (JSON Schema: praxiflow schema --output verify). Static: dependencies, the architecture record, format, lint, type check, the architecture check (dependency-cruiser on Express), the OpenAPI contract and its test, doctor and doctor --architecture. Tests: unit, then integration against a PostgreSQL verify starts for the run (or PRAXIS_VERIFY_DATABASE_URL). Runtime, unless fast: docker compose up --wait on free ports, migrations, seed data, the health endpoints and the capability probes, then everything is torn down. Every finding has file, line, rule, message and fix. ok false means a step found problems (CLI exit code 1); a missing tool such as docker returns the error document with code missing_tools (exit code 3). Run it after every change; the full run takes minutes, fast about a minute.",
+      inputSchema: {
+        ...projectInput,
+        fast: z.boolean().optional().describe("Leave out the runtime phase (Docker Compose, health endpoints, capability probes), as --fast does. Default false."),
+      },
+      // It writes no project file, but runs the project's scripts and starts (then removes) Docker containers.
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args: { project?: string; fast?: boolean }) => {
+      try {
+        const [{ loadVerifyProject }, { runVerify }, { formatJson }] = await Promise.all([
+          import("../verify/project"),
+          import("../verify/runner"),
+          import("../verify/format"),
+        ]);
+        const run = await runVerify({
+          project: loadVerifyProject(projectDirectory(args.project)),
+          fast: args.fast ?? false,
+          praxisVersion: praxisVersion(),
+        });
+        // The CLI's --json document, field for field. A failing step is an answer, not a tool failure.
+        return result(JSON.parse(formatJson(run.report)));
+      } catch (error) {
+        // The CLI's error document too: usage (no project) or missing_tools (exit code 3).
+        return failure(error);
       }
     },
   );
