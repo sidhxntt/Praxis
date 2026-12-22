@@ -32,7 +32,7 @@ function isTokenError(error: unknown): boolean {
 /**
  * Lets the request through only with a valid Clerk session, and records its
  * principal; otherwise 401 `unauthorized` in the error envelope. The keys come
- * from the typed config, never from process.env.
+ * from the typed config (src/config), never from the environment directly.
  */
 export function requireAuth(config: AuthConfig): RequestHandler {
   const clerk = clerkMiddleware({ secretKey: config.secretKey, publishableKey: config.publishableKey });

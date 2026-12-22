@@ -20,6 +20,9 @@ const RAILWAY_MARKER = /^( *)\/\/ @praxis:railway-variables\n/m;
 const RENDER_FILE = "render.yaml";
 const RENDER_MARKER = /^( *)# @praxis:render-variables\n/m;
 const PLATFORM_KEYS = new Set(["PORT"]);
+// render.yaml sets NODE_ENV=production in the start command only, so the build still
+// installs development dependencies; a dashboard value would reach the build too.
+const RENDER_START_KEYS = new Set(["NODE_ENV"]);
 
 export async function applyDeploymentVariables(
   staging: string,
@@ -50,7 +53,7 @@ function render(contents: string, keys: string[]): string {
   const indent = match[1];
   const declared = new Set([...contents.matchAll(/- key: ([A-Za-z_][A-Za-z0-9_]*)/g)].map((item) => item[1]));
   const lines = keys
-    .filter((key) => !declared.has(key) && !PLATFORM_KEYS.has(key))
+    .filter((key) => !declared.has(key) && !PLATFORM_KEYS.has(key) && !RENDER_START_KEYS.has(key))
     .map((key) => `${indent}- key: ${key}\n${indent}  sync: false\n`);
   if (lines.length === 0 && declared.size === 0) {
     // No variables at all: drop the empty envVars list with its marker.
