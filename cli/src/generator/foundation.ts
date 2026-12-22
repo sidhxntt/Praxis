@@ -15,6 +15,7 @@ import {
   FIRST_DECISION_FILE,
   renderFoundationDocs,
   serializeArchitectureRecord,
+  stackDescriptor,
 } from "../foundation";
 
 /**
@@ -42,6 +43,12 @@ export interface FoundationOptions {
    * so the foundation they compose matches the file the project has.
    */
   decisionDate?: string;
+  /**
+   * The project this foundation is composed for (doctor, diff, add). Its
+   * feature folders become the record's features, so the agent files match
+   * what praxiflow sync writes for it. A fresh project has none.
+   */
+  projectRoot?: string;
 }
 
 /** Does this module list compose foundation.core? */
@@ -59,7 +66,7 @@ export async function writeFoundation(staging: string, config: PraxisConfig, opt
   const record = buildArchitectureRecord({
     stack: "express",
     capabilities: backend.capabilities.resolved,
-    features: await featureFolders(path.join(staging, root, "src/modules")),
+    features: await recordFeatures(staging, root, options.projectRoot),
     praxisVersion: options.praxisVersion,
     packageManager: v4.packageManager ?? "npm",
     root,
@@ -85,15 +92,55 @@ export async function writeFoundation(staging: string, config: PraxisConfig, opt
   return record;
 }
 
-/** Feature module folders under src/modules, sorted. */
-async function featureFolders(directory: string): Promise<string[]> {
+/**
+ * The record's features: the feature folders the composed modules write
+ * (auth.self-hosted writes src/modules/auth), plus, for an existing project,
+ * the ones it has, so the agent files match what praxiflow sync writes.
+ */
+async function recordFeatures(staging: string, root: string, projectRoot: string | undefined): Promise<string[]> {
+  const rules = stackDescriptor("express").moduleRules;
+  const composed = (await discoverFeatures(path.join(staging, root), rules)).features;
+  if (!projectRoot) return composed;
+  const own = (await discoverFeatures(path.join(projectRoot, root), rules)).features;
+  return [...new Set([...composed, ...own])].sort();
+}
+
+/** A folder name that can be a feature: it becomes a folder and, on Django and Gin, a package name. */
+export const FEATURE_FOLDER_NAME = /^[a-z][a-z0-9_]*$/;
+
+export interface DiscoveredFeatures {
+  /** Feature names, sorted. */
+  features: string[];
+  /** Folders under the modules root that cannot be features (the name is not a valid feature name). */
+  ignored: string[];
+}
+
+/**
+ * The feature folders of a backend: the folders directly under
+ * `rules.root` (relative to `backendDirectory`), minus `rules.exclude`,
+ * sorted. Folders whose names cannot be feature names (dot folders,
+ * capitals, hyphens) are listed apart.
+ */
+export async function discoverFeatures(
+  backendDirectory: string,
+  rules: { root: string; exclude: readonly string[] },
+): Promise<DiscoveredFeatures> {
+  let entries;
   try {
-    const entries = await readdir(directory, { withFileTypes: true });
-    return entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+    entries = await readdir(path.join(backendDirectory, ...rules.root.split("/").filter(Boolean)), { withFileTypes: true });
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") return { features: [], ignored: [] };
     throw error;
   }
+  const features: string[] = [];
+  const ignored: string[] = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory() || rules.exclude.includes(entry.name)) continue;
+    if (FEATURE_FOLDER_NAME.test(entry.name)) features.push(entry.name);
+    else if (!entry.name.startsWith(".") && !entry.name.startsWith("_")) ignored.push(entry.name);
+  }
+  return { features: features.sort(), ignored: ignored.sort() };
 }
 
 /** Today's date in UTC, or the date of SOURCE_DATE_EPOCH (reproducible builds). */

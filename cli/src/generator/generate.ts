@@ -231,7 +231,7 @@ export function cachedToolVersion(name: string, cwd: string): string | undefined
 export async function finishStaging(
   staging: string,
   config: PraxisConfig,
-  options: { templatesRoot: string; praxisVersion: string; modules: string[]; decisionDate?: string },
+  options: { templatesRoot: string; praxisVersion: string; modules: string[]; decisionDate?: string; projectRoot?: string },
 ): Promise<void> {
   await writeCheckovConfig(staging, config);
   // foundation.core: the architecture record and the agent files, folder notes,

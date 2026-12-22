@@ -90,7 +90,7 @@ export async function composeFoundation(
   options: {
     templatesRoot?: string;
     recordVersion?: string;
-    /** The project whose foundation this is: its decision record's date is kept. */
+    /** The project whose foundation this is: its decision record's date and its feature folders are kept. */
     projectRoot?: string;
   } = {},
 ): Promise<Foundation> {
@@ -107,7 +107,13 @@ export async function composeFoundation(
       record: toConfigRecord(config, version),
       // Same .checkov.yaml, agent files and fingerprints as a fresh project, so add carries
       // their updates and doctor and diff do not report them as drift.
-      beforePublish: (staging) => finishStaging(staging, config, { templatesRoot, praxisVersion: version, modules, decisionDate }),
+      beforePublish: (staging) => finishStaging(staging, config, {
+        templatesRoot,
+        praxisVersion: version,
+        modules,
+        decisionDate,
+        projectRoot: options.projectRoot,
+      }),
     });
     return {
       directory,
