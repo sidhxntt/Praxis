@@ -69,6 +69,12 @@ const BY_NAME: Readonly<Record<string, ExitCode>> = {
   EnvironmentError: EXIT_CODES.environment,
   // A project command run outside a project: the fix is where it is run, or --project.
   ProjectNotFoundError: EXIT_CODES.usage,
+  // sync, explain or status in a project without praxis.architecture.json: run it where there is one.
+  NoArchitectureRecordError: EXIT_CODES.usage,
+  // explain with a path outside the project.
+  ExplainPathError: EXIT_CODES.usage,
+  // praxis.architecture.json is there but invalid: a problem in the project, like a doctor finding.
+  ArchitectureInputError: EXIT_CODES.findings,
 };
 
 /** The exit code for an error that ended a command. */

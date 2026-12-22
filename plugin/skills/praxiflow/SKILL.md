@@ -12,7 +12,7 @@ produces the same project.
 
 ## Tools
 
-The plugin's MCP server (`praxiflow`) gives you fourteen tools:
+The plugin's MCP server (`praxiflow`) gives you seventeen tools:
 
 | Tool | Use it to |
 | --- | --- |
@@ -30,6 +30,9 @@ The plugin's MCP server (`praxiflow`) gives you fourteen tools:
 | `add_endpoint` | Add one route (handler, service function, schemas, OpenAPI operation, test) to a module `add_resource` wrote |
 | `add_job` | Add a background job to a module; needs the background-jobs capability (scheduled-jobs with `schedule`) |
 | `add_migration` | Write an empty Prisma migration with a header, for SQL the user writes |
+| `status` | The project at a glance: architecture, drift, stale agent files, what can be added, an available upgrade, and `next`, the command to run next |
+| `explain` | Ask what a path is before adding or moving code there: its layer, rules, `mayImport`, `importedBy`, the generator to use and the docs to read (projects with `praxis.architecture.json`) |
+| `sync` | Regenerate AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder notes and the enforcement config from `praxis.architecture.json` after adding or removing a feature folder; files the user edited are left alone unless `force: true` |
 
 Every tool that takes a configuration accepts `config` (the
 praxis.config.json shape), `answers` (one value per builder question, such
@@ -104,6 +107,12 @@ earlier) or `fingerprints: "missing"`, show the user its `fixes`, then call
 each fix whole or not at all, and records fingerprints so later checks are
 exact. Pass `force: true` only after the user agrees that edited files may
 change.
+
+In a project with `praxis.architecture.json`, call `explain` with the path
+before you add or move code, and `sync` after you add or remove a folder
+under `src/modules/`: `doctor` fails while an agent file is stale. `sync`
+returns each file with `action` `skip` when the user edited it; pass
+`force: true` only after the user agrees.
 
 `add_module` only adds. Replacing a module (one cache with another) or
 changing the project type means generating a new project. Use `diff` when

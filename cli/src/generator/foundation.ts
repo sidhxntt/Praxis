@@ -15,6 +15,7 @@ import {
   FIRST_DECISION_FILE,
   renderFoundationDocs,
   serializeArchitectureRecord,
+  stackDescriptor,
 } from "../foundation";
 import { FEATURE_NAME } from "../foundation/record";
 
@@ -54,6 +55,12 @@ export interface FoundationOptions {
    * write (auth); without it, only those.
    */
   features?: readonly string[];
+  /**
+   * The project this foundation is composed for (doctor, diff, add). Its
+   * feature folders become the record's features, so the agent files match
+   * what praxiflow sync writes for it. A fresh project has none.
+   */
+  projectRoot?: string;
 }
 
 /** Does this module list compose foundation.core? */
@@ -63,7 +70,8 @@ export function composesFoundation(modules: readonly string[]): boolean {
 
 export async function writeFoundation(staging: string, config: PraxisConfig, options: FoundationOptions): Promise<ArchitectureRecord> {
   const v4 = asConfigV4(config);
-  const record = await foundationRecord(staging, v4, options.praxisVersion, options.features ?? []);
+  const features = [...(options.features ?? []), ...(options.projectRoot ? await projectFeatures(options.projectRoot, v4) : [])];
+  const record = await foundationRecord(staging, v4, options.praxisVersion, features);
   const backend = v4.backend!;
   const files: Record<string, string> = {
     [ARCHITECTURE_RECORD_FILE]: serializeArchitectureRecord(record),
@@ -141,6 +149,25 @@ async function serverlessFeatures(staging: string, platform: ServerlessBackend["
   return (await featureFolders(folder)).filter((name) => !exclude.includes(name) && /^[a-z][a-z0-9_]*$/.test(name));
 }
 
+/**
+ * The feature folders an existing project has (doctor, diff, add pass its
+ * root), so the record and agent files they compose list the features
+ * praxiflow sync writes for it. Read with the stack's module rules from the
+ * project's backend folder (backend/ for a full-stack Express project, the
+ * root otherwise); none for a stack without a foundation record.
+ */
+async function projectFeatures(projectRoot: string, v4: PraxisConfigV4): Promise<string[]> {
+  const backend = v4.backend;
+  if (backend?.architecture === "server" && backend.stack === "express") {
+    const root = v4.shape === "fullstack" ? "backend" : "";
+    return (await discoverFeatures(path.join(projectRoot, root), stackDescriptor("express").moduleRules)).features;
+  }
+  if (backend?.architecture === "serverless") {
+    return (await discoverFeatures(projectRoot, stackDescriptor(backend.platform).moduleRules)).features;
+  }
+  return [];
+}
+
 /** Feature module folders under src/modules, sorted. */
 async function featureFolders(directory: string): Promise<string[]> {
   try {
@@ -150,6 +177,44 @@ async function featureFolders(directory: string): Promise<string[]> {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw error;
   }
+}
+
+/** A folder name that can be a feature: it becomes a folder and, on Django and Gin, a package name. */
+export const FEATURE_FOLDER_NAME = /^[a-z][a-z0-9_]*$/;
+
+export interface DiscoveredFeatures {
+  /** Feature names, sorted. */
+  features: string[];
+  /** Folders under the modules root that cannot be features (the name is not a valid feature name). */
+  ignored: string[];
+}
+
+/**
+ * The feature folders of a backend: the folders directly under
+ * `rules.root` (relative to `backendDirectory`), minus `rules.exclude`,
+ * sorted. Folders whose names cannot be feature names (dot folders,
+ * capitals, hyphens) are listed apart.
+ */
+export async function discoverFeatures(
+  backendDirectory: string,
+  rules: { root: string; exclude: readonly string[] },
+): Promise<DiscoveredFeatures> {
+  let entries;
+  try {
+    entries = await readdir(path.join(backendDirectory, ...rules.root.split("/").filter(Boolean)), { withFileTypes: true });
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") return { features: [], ignored: [] };
+    throw error;
+  }
+  const features: string[] = [];
+  const ignored: string[] = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory() || rules.exclude.includes(entry.name)) continue;
+    if (FEATURE_FOLDER_NAME.test(entry.name)) features.push(entry.name);
+    else if (!entry.name.startsWith(".") && !entry.name.startsWith("_")) ignored.push(entry.name);
+  }
+  return { features: features.sort(), ignored: ignored.sort() };
 }
 
 /** Today's date in UTC, or the date of SOURCE_DATE_EPOCH (reproducible builds). */

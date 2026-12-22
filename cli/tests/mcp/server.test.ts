@@ -88,7 +88,7 @@ describe("praxiflow mcp", () => {
     if (workspace) rmSync(workspace, { recursive: true, force: true });
   });
 
-  it("initializes and lists the ten tools", async () => {
+  it("initializes and lists the seventeen tools", async () => {
     const init = await client.request("initialize", {
       protocolVersion: "2025-06-18",
       capabilities: {},
@@ -103,11 +103,16 @@ describe("praxiflow mcp", () => {
     const list = await client.request("tools/list");
     const tools = list.result!.tools as Array<{ name: string; inputSchema: Record<string, any>; annotations?: Record<string, unknown> }>;
     expect(tools.map((tool) => tool.name).sort()).toEqual([
-      "add_endpoint", "add_job", "add_migration", "add_module", "add_resource", "create_project", "diff", "doctor", "doctor_fix", "dry_run", "list_options", "propose_config", "validate_config", "verify",
+      "add_endpoint", "add_job", "add_migration", "add_module", "add_resource", "create_project", "diff", "doctor", "doctor_fix", "dry_run", "explain", "list_options", "propose_config", "status", "sync", "validate_config", "verify",
     ]);
     expect(tools.find((tool) => tool.name === "verify")!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
     expect(Object.keys(tools.find((tool) => tool.name === "verify")!.inputSchema.properties).sort()).toEqual(["fast", "project"]);
     expect(init.result!.instructions).toContain("verify");
+    expect(tools.find((tool) => tool.name === "status")!.annotations).toMatchObject({ readOnlyHint: true });
+    expect(tools.find((tool) => tool.name === "explain")!.annotations).toMatchObject({ readOnlyHint: true });
+    expect(tools.find((tool) => tool.name === "explain")!.inputSchema.required).toEqual(["path"]);
+    expect(tools.find((tool) => tool.name === "sync")!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
+    expect(init.result!.instructions).toContain("sync regenerates");
     expect(tools.find((tool) => tool.name === "doctor")!.annotations).toMatchObject({ readOnlyHint: true });
     expect(tools.find((tool) => tool.name === "diff")!.annotations).toMatchObject({ readOnlyHint: true });
     expect(tools.find((tool) => tool.name === "doctor_fix")!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });

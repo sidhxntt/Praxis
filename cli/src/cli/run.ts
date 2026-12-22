@@ -54,13 +54,14 @@ async function dispatch(
       write((dependencies.version ?? praxisVersion)());
       return;
     case "schema":
-      write(
-        command.output === "verify"
-          ? (await import("../verify/schema")).formatVerifySchema().trimEnd()
-          : command.output
-            ? (await import("../generators/schema")).formatGeneratorSchema(command.output).trimEnd()
-            : formatConfigSchema().trimEnd(),
-      );
+      if (command.output === "verify") write((await import("../verify/schema")).formatVerifySchema().trimEnd());
+      else if (command.output?.startsWith("add-")) {
+        const { formatGeneratorSchema } = await import("../generators/schema");
+        write(formatGeneratorSchema(command.output as Parameters<typeof formatGeneratorSchema>[0]).trimEnd());
+      } else if (command.output) {
+        const { formatFoundationSchema } = await import("../lifecycle/schemas");
+        write(formatFoundationSchema(command.output as Parameters<typeof formatFoundationSchema>[0]).trimEnd());
+      } else write(formatConfigSchema().trimEnd());
       return;
     case "verify": {
       const { runVerifyCommand } = await import("../verify/command");

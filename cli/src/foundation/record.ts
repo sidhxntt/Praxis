@@ -88,6 +88,11 @@ export function buildArchitectureRecord(input: ArchitectureInput): ArchitectureR
   }
   const root = normalizePath(input.root ?? "");
   const frontend = input.frontend === undefined || input.frontend === null ? null : normalizePath(input.frontend);
+  for (const [name, value] of [["root", root], ["frontend", frontend]] as const) {
+    if (value !== null && !isRelativePath(value)) {
+      throw new ArchitectureInputError(`The ${name} folder "${value}" must be a relative POSIX path inside the project.`);
+    }
+  }
   const descriptor = stackDescriptor(kind);
   const generators = GENERATOR_IDS.filter((id) => {
     const generator = descriptor.generators[id];
@@ -202,8 +207,8 @@ const recordFields = {
   praxisVersion: z.string().regex(VERSION),
   language: z.enum(["typescript", "python", "go"]),
   packageManager: z.enum(NODE_PACKAGE_MANAGERS),
-  root: z.string(),
-  frontend: z.string().nullable(),
+  root: relativePath,
+  frontend: relativePath.nullable(),
   layers: z.array(layerSchema).min(1),
   moduleRules: z
     .object({

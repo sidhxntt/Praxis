@@ -1,0 +1,172 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$comment": "praxiflow sync output format version 1",
+  "title": "praxiflow sync --json output (format version 1)",
+  "description": "The one JSON document praxiflow sync --json prints (and the MCP tool sync returns). Exit code 0 when it ran; sync does not fail on edited files, it lists them as skip. Print this schema with: praxiflow schema --output sync",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ok",
+        "schemaVersion",
+        "project",
+        "dryRun",
+        "force",
+        "written",
+        "features",
+        "files",
+        "notes"
+      ],
+      "properties": {
+        "ok": {
+          "const": true
+        },
+        "schemaVersion": {
+          "const": 1
+        },
+        "project": {
+          "type": "string",
+          "description": "The project root."
+        },
+        "dryRun": {
+          "type": "boolean"
+        },
+        "force": {
+          "type": "boolean"
+        },
+        "written": {
+          "type": "boolean",
+          "description": "True when sync wrote to the project."
+        },
+        "features": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "before",
+            "after",
+            "added",
+            "removed",
+            "ignored"
+          ],
+          "properties": {
+            "before": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The record's features before sync."
+            },
+            "after": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "The feature folders in the code: the record's features after sync."
+            },
+            "added": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "removed": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "ignored": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Folders whose names cannot be features."
+            }
+          }
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "kind",
+              "action",
+              "forced",
+              "reason"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "Project-relative path, with forward slashes."
+              },
+              "kind": {
+                "enum": [
+                  "record",
+                  "agents",
+                  "architecture",
+                  "claude",
+                  "folder-note",
+                  "enforcement"
+                ]
+              },
+              "action": {
+                "enum": [
+                  "unchanged",
+                  "create",
+                  "update",
+                  "skip"
+                ],
+                "description": "unchanged: already what sync writes. create, update: written (with dryRun, would be). skip: edited or deleted since Praxis wrote it, so left alone; force writes it."
+              },
+              "forced": {
+                "type": "boolean",
+                "description": "True when force wrote a file edited since Praxis wrote it."
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "ok",
+        "error"
+      ],
+      "properties": {
+        "ok": {
+          "const": false
+        },
+        "error": {
+          "type": "object",
+          "required": [
+            "code",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "description": "project_not_found, no_architecture_record, invalid_architecture_record, usage, or another code from praxiflow's error documents."
+            },
+            "message": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "description": "Printed instead when the command cannot run: outside a project (project_not_found, exit code 2), a project without praxis.architecture.json (no_architecture_record, exit code 2), an invalid record (invalid_architecture_record, exit code 1), or a usage error (usage, exit code 2)."
+    }
+  ]
+}

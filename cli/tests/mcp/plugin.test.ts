@@ -40,7 +40,7 @@ describe("Claude Code plugin", () => {
     expect(frontmatter).toMatch(/^name: praxiflow$/m);
     expect(frontmatter).toMatch(/^description: .{40,}$/m);
     const names = await toolNames();
-    expect(names).toEqual(["add_endpoint", "add_job", "add_migration", "add_module", "add_resource", "create_project", "diff", "doctor", "doctor_fix", "dry_run", "list_options", "propose_config", "validate_config", "verify"]);
+    expect(names).toEqual(["add_endpoint", "add_job", "add_migration", "add_module", "add_resource", "create_project", "diff", "doctor", "doctor_fix", "dry_run", "explain", "list_options", "propose_config", "status", "sync", "validate_config", "verify"]);
     for (const name of names) expect(skill).toContain(`\`${name}\``);
   });
 });

@@ -38,6 +38,7 @@ const pages = [
   ["terraform-architecture.md", "Terraform-Architecture.md"],
   ["serverless-architecture.md", "Serverless-Architecture.md"],
   ["extending-generated-projects.md", "Extending-Generated-Projects.md"],
+  ["cli-commands.md", "CLI-Commands.md"],
   ["generated-backends.md", "Generated-Backends.md"],
   ["ui-templates.md", "UI-Templates.md"],
   ["testing.md", "Testing.md"],

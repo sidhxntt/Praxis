@@ -91,8 +91,9 @@ export async function composeFoundation(
     templatesRoot?: string;
     recordVersion?: string;
     /**
-     * The project whose foundation this is: its decision record's date and the
-     * features its record lists (the generators' resources) are kept.
+     * The project whose foundation this is: its decision record's date, the
+     * features its record lists (the generators' resources) and its feature
+     * folders (what praxiflow sync records) are kept.
      */
     projectRoot?: string;
   } = {},
@@ -111,7 +112,14 @@ export async function composeFoundation(
       record: toConfigRecord(config, version),
       // Same .checkov.yaml, agent files and fingerprints as a fresh project, so add carries
       // their updates and doctor and diff do not report them as drift.
-      beforePublish: (staging) => finishStaging(staging, config, { templatesRoot, praxisVersion: version, modules, decisionDate, features }),
+      beforePublish: (staging) => finishStaging(staging, config, {
+        templatesRoot,
+        praxisVersion: version,
+        modules,
+        decisionDate,
+        features,
+        projectRoot: options.projectRoot,
+      }),
     });
     return {
       directory,

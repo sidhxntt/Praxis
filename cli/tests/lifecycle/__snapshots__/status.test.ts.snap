@@ -1,0 +1,53 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the status view > renders calmly: colour only at a terminal, plain text otherwise (snapshots) > TTY 1`] = `
+"[1mapi[22m  [2m. · Praxis 9.9.9[22m
+
+Architecture
+  Backend       TypeScript + Express (server)
+  Layers        root, config, platform, http, modules, jobs, db, tests
+  Features      none yet
+  Capabilities  none
+
+Health
+  [32m✓[39m doctor: no drift
+  [31m✗[39m agent files: 2 stale: praxis.architecture.json, AGENTS.md
+  [32m✓[39m version: up to date (9.9.9)
+
+Can be added
+  Modules       auth.self-hosted, auth.clerk, auth.supabase, cache.redis,
+                deployment.railway, deployment.render, deployment.docker
+  Feature code  praxiflow add resource <name>
+                praxiflow add endpoint <module> <METHOD> <path>
+                praxiflow add migration <name>
+
+Next
+  praxiflow sync
+  [2m2 agent files no longer match praxis.architecture.json and the code.[22m"
+`;
+
+exports[`the status view > renders calmly: colour only at a terminal, plain text otherwise (snapshots) > non-TTY 1`] = `
+"api  . · Praxis 9.9.9
+
+Architecture
+  Backend       TypeScript + Express (server)
+  Layers        root, config, platform, http, modules, jobs, db, tests
+  Features      none yet
+  Capabilities  none
+
+Health
+  ✓ doctor: no drift
+  ✗ agent files: 2 stale: praxis.architecture.json, AGENTS.md
+  ✓ version: up to date (9.9.9)
+
+Can be added
+  Modules       auth.self-hosted, auth.clerk, auth.supabase, cache.redis,
+                deployment.railway, deployment.render, deployment.docker
+  Feature code  praxiflow add resource <name>
+                praxiflow add endpoint <module> <METHOD> <path>
+                praxiflow add migration <name>
+
+Next
+  praxiflow sync
+  2 agent files no longer match praxis.architecture.json and the code."
+`;

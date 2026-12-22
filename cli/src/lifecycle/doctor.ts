@@ -36,8 +36,9 @@ import {
   loadProject,
   LoadedProject,
 } from "./project";
+import { agentFileCheck } from "./sync";
 import { createPathMatcher, Tree, TreeFile } from "./tree";
-import { ARCHITECTURE_RECORD_FILE } from "../foundation/record";
+import { ARCHITECTURE_RECORD_FILE, ArchitectureInputError } from "../foundation";
 
 export type Severity = "error" | "warning" | "info";
 
@@ -69,7 +70,10 @@ export interface DoctorFinding {
     | "express-layout-1x"
     | "architecture"
     | "architecture-record-missing"
-    | "architecture-record-invalid";
+    | "architecture-record-invalid"
+    | "agent-files-stale"
+    | "agent-file-stale"
+    | "agent-files-edited";
   message: string;
   module?: string;
   file?: string;
@@ -311,6 +315,8 @@ async function diagnose(options: DoctorOptions): Promise<Diagnosis> {
   const fingerprints = prints.status === "valid" ? prints.fingerprints : undefined;
   checkVersion(project, running, fingerprints, findings);
   const expressLayout1x = await checkExpressLayout(project, findings);
+  // A 1.x Express layout is not restructured in place, so sync does not manage its agent files.
+  const agentFiles = expressLayout1x ? new Set<string>() : await checkAgentFiles(project, findings);
 
   const templatesRoot = options.templatesRoot ?? defaultTemplatesRoot();
   const foundation = await composeFoundation(project.config, {
@@ -380,7 +386,7 @@ async function diagnose(options: DoctorOptions): Promise<Diagnosis> {
     await checkEnvironment(project.root, plan, ignored, findings);
     await checkUndeclaredModules(project, plan, foundation.tree, templatesRoot, findings);
     if (fingerprints) {
-      await sortByFingerprints(project, running, foundation.tree, fingerprints, rewrites, ignored, findings);
+      await sortByFingerprints(project, running, foundation.tree, fingerprints, rewrites, ignored, findings, agentFiles);
     } else {
       if (project.writtenBy !== running) groupVersionDifferences(project, running, findings);
       findings.push(
@@ -436,6 +442,57 @@ async function checkExpressLayout(project: LoadedProject, findings: DoctorFindin
     fix: `Keep using the Praxis version that wrote it (npx praxiflow@${project.writtenBy ?? "<that version>"} doctor), or generate a 2.0 project from the same configuration into a new folder (praxiflow --config ${CONFIG_FILE} --out ../${config.name}-2) and move your code across. doctor --fix applies the known fixes only; it adds no 2.0 files to this layout.`,
   });
   return true;
+}
+
+/**
+ * Agent files (spec 10.5): AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder
+ * notes, the enforcement config and the record's features must match what
+ * praxiflow sync writes from praxis.architecture.json and the code. A stale
+ * one is an error, so CI fails until sync runs; one edited by hand is a note,
+ * because sync leaves it alone. Returns every file sync manages: written
+ * from the record, they are never reported as template upgrades.
+ */
+async function checkAgentFiles(project: LoadedProject, findings: DoctorFinding[]): Promise<Set<string>> {
+  let check;
+  try {
+    check = await agentFileCheck(project);
+  } catch (error) {
+    if (!(error instanceof ArchitectureInputError)) throw error;
+    findings.push({
+      severity: "error",
+      code: "architecture-record-invalid",
+      file: ARCHITECTURE_RECORD_FILE,
+      message: error.message,
+      fix: `Correct ${ARCHITECTURE_RECORD_FILE} (praxiflow diff shows how it differs from what Praxis wrote), then run praxiflow sync.`,
+    });
+    return new Set();
+  }
+  const { state, managed } = check;
+  const plural = (count: number) => `${count} agent file${count === 1 ? "" : "s"}`;
+  if (state.stale.length > 0) {
+    findings.push({
+      severity: "error",
+      code: "agent-files-stale",
+      message: `${plural(state.stale.length)} no longer match${state.stale.length === 1 ? "es" : ""} ${ARCHITECTURE_RECORD_FILE} and the code: ${state.stale.join(", ")}.`,
+      fix: "Run praxiflow sync (praxiflow sync --dry-run lists what it writes; it never overwrites a file you edited).",
+      details: state.stale.map((file) => ({
+        severity: "error" as const,
+        code: "agent-file-stale" as const,
+        file,
+        message: `${file} is not what praxiflow sync writes from ${ARCHITECTURE_RECORD_FILE} and the code.`,
+        fix: "praxiflow sync",
+      })),
+    });
+  }
+  if (state.edited.length > 0) {
+    findings.push({
+      severity: "info",
+      code: "agent-files-edited",
+      message: `${plural(state.edited.length)} edited by hand differ${state.edited.length === 1 ? "s" : ""} from what praxiflow sync writes, so sync leaves ${state.edited.length === 1 ? "it" : "them"}: ${state.edited.join(", ")}.`,
+      fix: "Keep the edits, or run praxiflow sync --force to write them from the record (praxiflow diff shows your changes first).",
+    });
+  }
+  return new Set(managed);
 }
 
 function checkVersion(
@@ -526,6 +583,8 @@ async function sortByFingerprints(
   rewrites: FrameworkRewrites,
   ignored: (file: string) => boolean,
   findings: DoctorFinding[],
+  /** Files sync writes from the record: their differences are reported as stale agent files, not as template changes. */
+  agentFiles: ReadonlySet<string> = new Set(),
 ): Promise<void> {
   const states = new Map<string, FileState>();
   const paths = [...new Set([...Object.keys(fingerprints.files), ...foundation.keys()])].sort();
@@ -578,7 +637,7 @@ async function sortByFingerprints(
     });
   }
 
-  const drifted = [...states].filter(([, state]) => state.drift).map(([file]) => file);
+  const drifted = [...states].filter(([file, state]) => state.drift && !agentFiles.has(file)).map(([file]) => file);
   if (drifted.length > 0) {
     const untouched = drifted.filter((file) => !states.get(file)!.edited).length;
     findings.push({

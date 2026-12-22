@@ -1,0 +1,179 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$comment": "praxiflow explain output format version 1",
+  "title": "praxiflow explain --json output (format version 1)",
+  "description": "The one JSON document praxiflow explain <path> --json prints (and the MCP tool explain returns). Print this schema with: praxiflow schema --output explain",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ok",
+        "schemaVersion",
+        "project",
+        "exists",
+        "path",
+        "layer",
+        "feature",
+        "rules",
+        "mayImport",
+        "importedBy",
+        "generator",
+        "generators",
+        "docs"
+      ],
+      "properties": {
+        "ok": {
+          "const": true
+        },
+        "schemaVersion": {
+          "const": 1
+        },
+        "project": {
+          "type": "string",
+          "description": "The project root."
+        },
+        "exists": {
+          "enum": [
+            "file",
+            "folder",
+            "missing"
+          ],
+          "description": "What is at the path today; explain answers for paths that do not exist yet."
+        },
+        "path": {
+          "type": "string",
+          "description": "The path asked about, project-relative."
+        },
+        "layer": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "description"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                }
+              }
+            }
+          ],
+          "description": "The layer the path belongs to, or null when it is outside every layer."
+        },
+        "feature": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "folder",
+                "publicEntry",
+                "isPublic"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "folder": {
+                  "type": "string"
+                },
+                "publicEntry": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "isPublic": {
+                  "type": "boolean"
+                }
+              }
+            }
+          ]
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The rules for the path, one sentence each."
+        },
+        "mayImport": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Layers (and access) the path may import."
+        },
+        "importedBy": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Layers that may import the path."
+        },
+        "generator": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The generator command for new code here, or null."
+        },
+        "generators": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "docs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Files to read, most specific first."
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "ok",
+        "error"
+      ],
+      "properties": {
+        "ok": {
+          "const": false
+        },
+        "error": {
+          "type": "object",
+          "required": [
+            "code",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "description": "project_not_found, no_architecture_record, invalid_architecture_record, usage, or another code from praxiflow's error documents."
+            },
+            "message": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "description": "Printed instead when the command cannot run: outside a project (project_not_found, exit code 2), a project without praxis.architecture.json (no_architecture_record, exit code 2), an invalid record (invalid_architecture_record, exit code 1), or a usage error (usage, exit code 2)."
+    }
+  ]
+}

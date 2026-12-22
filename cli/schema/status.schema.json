@@ -1,0 +1,325 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$comment": "praxiflow status output format version 1",
+  "title": "praxiflow status --json output (format version 1)",
+  "description": "The one JSON document praxiflow status --json prints (and the MCP tool status returns). status always exits 0 when it ran. Print this schema with: praxiflow schema --output status",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ok",
+        "schemaVersion",
+        "project",
+        "architecture",
+        "doctor",
+        "agentFiles",
+        "addable",
+        "upgrade",
+        "next"
+      ],
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "description": "True when doctor found no error and no agent file is stale. status itself always exits 0."
+        },
+        "schemaVersion": {
+          "const": 1
+        },
+        "project": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "root",
+            "name",
+            "writtenBy",
+            "runningVersion"
+          ],
+          "properties": {
+            "root": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "writtenBy": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "runningVersion": {
+              "type": "string"
+            }
+          }
+        },
+        "architecture": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "backend",
+            "name",
+            "root",
+            "frontend",
+            "record",
+            "layers",
+            "features",
+            "capabilities"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "server",
+                "serverless",
+                null
+              ]
+            },
+            "backend": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "root": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "frontend": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "record": {
+              "type": "boolean",
+              "description": "True when the project has praxis.architecture.json; layers and features come from it."
+            },
+            "layers": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "features": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "capabilities": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "doctor": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ok",
+            "errors",
+            "warnings",
+            "problems",
+            "fixes"
+          ],
+          "properties": {
+            "ok": {
+              "type": "boolean"
+            },
+            "errors": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "warnings": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "problems": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "severity",
+                  "code",
+                  "message"
+                ],
+                "properties": {
+                  "severity": {
+                    "enum": [
+                      "error",
+                      "warning"
+                    ]
+                  },
+                  "code": {
+                    "type": "string",
+                    "description": "A doctor finding code."
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "file": {
+                    "type": "string"
+                  },
+                  "fix": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "fixes": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Changes praxiflow doctor --fix would make."
+            }
+          }
+        },
+        "agentFiles": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "available",
+            "stale",
+            "edited"
+          ],
+          "properties": {
+            "available": {
+              "type": "boolean",
+              "description": "False when the project has no praxis.architecture.json."
+            },
+            "stale": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Agent files praxiflow sync would write."
+            },
+            "edited": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Agent files edited by hand that differ from what sync writes; sync leaves them."
+            }
+          }
+        },
+        "addable": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "modules",
+            "capabilities",
+            "generators"
+          ],
+          "properties": {
+            "modules": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "capabilities": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "generators": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "upgrade": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "available",
+            "from",
+            "to",
+            "command",
+            "message"
+          ],
+          "properties": {
+            "available": {
+              "type": "boolean"
+            },
+            "from": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "to": {
+              "type": "string"
+            },
+            "command": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "message": {
+              "type": "string"
+            }
+          }
+        },
+        "next": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "command",
+            "reason"
+          ],
+          "properties": {
+            "command": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "ok",
+        "error"
+      ],
+      "properties": {
+        "ok": {
+          "const": false
+        },
+        "error": {
+          "type": "object",
+          "required": [
+            "code",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "description": "project_not_found, no_architecture_record, invalid_architecture_record, usage, or another code from praxiflow's error documents."
+            },
+            "message": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "description": "Printed instead when the command cannot run: outside a project (project_not_found, exit code 2), a project without praxis.architecture.json (no_architecture_record, exit code 2), an invalid record (invalid_architecture_record, exit code 1), or a usage error (usage, exit code 2)."
+    }
+  ]
+}

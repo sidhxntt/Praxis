@@ -33,7 +33,17 @@ export interface CreateCommand {
 }
 
 /** The JSON Schemas praxiflow schema prints: --output <name>; config without it. */
-export const SCHEMA_OUTPUTS = ["config", "verify", "add-resource", "add-endpoint", "add-job", "add-migration"] as const;
+export const SCHEMA_OUTPUTS = [
+  "config",
+  "verify",
+  "add-resource",
+  "add-endpoint",
+  "add-job",
+  "add-migration",
+  "sync",
+  "explain",
+  "status",
+] as const;
 export type SchemaOutput = (typeof SCHEMA_OUTPUTS)[number];
 
 /** Shells praxiflow completion writes a script for. */
@@ -237,7 +247,7 @@ export const SUBCOMMAND_FLAGS: Readonly<Record<(typeof SUBCOMMANDS)[number], rea
 
 /** Every command name, for "did you mean" when a project name looks like a mistyped one. */
 export const COMMAND_NAMES = [
-  "create", "help", ...SUBCOMMANDS, "add", "doctor", "diff", "client", "verify", "completion",
+  "create", "help", ...SUBCOMMANDS, "add", "doctor", "diff", "client", "verify", "completion", "sync", "explain", "status",
 ] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
@@ -255,6 +265,9 @@ export const COMMAND_SUMMARIES: Readonly<Record<CommandName, string>> = {
   client: "Generate a typed TypeScript API client",
   verify: "Check the project: static checks, tests and runtime",
   completion: "Print a shell completion script (bash, zsh or fish)",
+  sync: "Regenerate the agent files from praxis.architecture.json and the code",
+  explain: "Explain a path: its layer, rules, imports and generator",
+  status: "The project at a glance and the command to run next",
 };
 
 /**

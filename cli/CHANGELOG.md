@@ -119,6 +119,17 @@ Work in progress on the `feat/praxis-2` branch. Express generates with its 2.0 t
 - Added the MCP tool `verify` (`project`, `fast`): it returns the same `{ ok, steps }` document and the same error documents as `praxiflow verify --json`.
 - Express CI (`ci.yml`, and `backend.yml` in full-stack projects) runs `npx praxiflow@<version> verify --fast` after doctor; until that version with verify is on npm, the step prints a notice and passes.
 
+### Sync, explain and status
+
+- Added `praxiflow sync [--dry-run] [--force] [--json]`. It sets the features in `praxis.architecture.json` to the feature folders under `src/modules/`, then writes `AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, the folder notes and `.dependency-cruiser.cjs` from the record. A file edited since Praxis wrote it is left alone unless `--force`; written files get new fingerprints. The rest of the record, hand edits included, is kept.
+- Added `praxiflow explain <path> [--json]`: the layer, rules, what the path may import and what may import it, the generator to use and the docs to read. The path need not exist yet.
+- Added `praxiflow status [--json]`. `praxiflow` alone inside a project now prints it instead of starting the builder: the architecture, doctor's drift, stale agent files, the modules, capabilities and generators that can be added, an available upgrade (the running version against the one that wrote the project) and the command to run next. Colour is used only for meaning, and not at all with `NO_COLOR` or without a terminal. It always exits 0. Outside a project, `praxiflow` starts the builder as before.
+- `praxiflow doctor` reports stale agent files as an error (`agent-files-stale`), so the generated CI fails until `praxiflow sync` runs. Agent files edited by hand are a note (`agent-files-edited`), and an invalid record is an error (`architecture-record-invalid`). doctor, diff and add now compose the record with the project's own feature folders.
+- `sync`, `explain` and `status` exit 2 outside a project, or (sync, explain) in a project without `praxis.architecture.json`; an invalid record exits 1. With `--json`, a failure is one error document with the code `project_not_found`, `no_architecture_record`, `invalid_architecture_record` or `usage`.
+- `praxis.architecture.json` must give `root` and `frontend` as relative paths inside the project. A record whose `root` leaves the project (`../elsewhere`, an absolute path) is invalid: doctor reports `architecture-record-invalid`, and sync refuses it, with or without `--force`, before it reads or writes anything. sync also checks each path it would write is inside the project.
+- Added `praxiflow schema --output sync|explain|status`, the versioned JSON Schemas of their `--json` output (format version 1), also shipped in `schema/`.
+- Added the MCP tools `sync`, `explain` and `status`. They take the same inputs as the commands and return the same JSON. A test checks that every command that reads or changes a project has a tool.
+
 ## 1.4.6
 
 Fixes found by testing 1.4.5 against real services.
