@@ -74,6 +74,7 @@ A file belongs to the first layer whose paths match it. Details for each layer: 
 - The foundation packages live inside core/ (core.platform, core.http) so they never shadow Python's own http and platform modules.
 - Settings are the typed config: adapters read django.conf.settings (APP_CONFIG and the values settings derive), never os.environ.
 - Every schema change is a migration in the owning module, committed with the model change; the web process never migrates (pdm run migrate does).
+- pdm.lock is committed: dependencies install exactly as pdm.lock pins them (pdm install --check, in the image and in CI); after changing pyproject.toml, run `pdm lock` and commit both files.
 - Views are transport only (parse with serializers, call the service, map the result); permission and domain policy live in services, data access in repositories.
 
 ## Contracts
