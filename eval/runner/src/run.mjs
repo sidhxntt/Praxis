@@ -1,0 +1,191 @@
+// One run: set up the arm, give the task to the agent (or, with --dry-run,
+// replay a stored solution), collect the repository and the transcript, and —
+// with --grade — hand the result to the grader, which is a separate process
+// and holds no Praxis code.
+
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { arm as resolveArm, shapeOf } from "../../arms/index.mjs";
+import { run as runCommand } from "../../arms/common.mjs";
+import { ALLOWED_TOOLS, CLAUDE_CODE_VERSION, agentCommand, credentials, mcpConfig } from "./agent.mjs";
+import { collectDiff, commitState, repositoryFiles, writeTranscript } from "./collect.mjs";
+import { applyOverlay, baselineOverlay, seedOverlay, solutionOverlay } from "./overlay.mjs";
+import { GRADER_ROOT, REPOSITORY_ROOT, RUNS_ROOT } from "./paths.mjs";
+import { allTestFiles, loadTask, testFiles } from "./tasks.mjs";
+import { runInSandbox, writeMcpConfig } from "./sandbox.mjs";
+
+const stamp = () => new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+
+/** The prompt an agent is given: the task, its contract, and how it is graded. */
+export function promptFor(task, { step } = {}) {
+  const lines = [step ? step.prompt.trim() : task.prompt.trim(), "", "The API contract this is graded against:"];
+  for (const endpoint of task.contract.endpoints) lines.push(`- ${endpoint}`);
+  for (const rule of task.contract.rules) lines.push(`- ${rule}`);
+  lines.push("", `How it is run: ${task.contract.start}`);
+  if (Object.keys(task.env).length > 0) {
+    lines.push("", "Environment the graded run sets:");
+    for (const [key, value] of Object.entries(task.env)) lines.push(`- ${key}=${value}`);
+  }
+  lines.push("", "Hidden tests check the contract over HTTP. Do not change what the contract says.");
+  return lines.join("\n");
+}
+
+function runName(options) {
+  const version = options.armId === "c" || options.armId === "d" ? `-${options.praxisVersion}` : "";
+  return `${stamp()}-${options.taskId}-${options.armId}${version}-r${options.repeat}`;
+}
+
+/**
+ * @param {{
+ *   taskId: string, armId: string, repeat?: number, dryRun?: boolean, solution?: "reference"|"broken",
+ *   praxisVersion?: string, praxisCli?: string, sandbox?: "docker"|"host", model?: string,
+ *   port?: number, grade?: boolean, outDir?: string, log?: (message: string) => void,
+ * }} options
+ */
+export async function runOnce(options) {
+  const log = options.log ?? (() => {});
+  const task = loadTask(options.taskId);
+  const armId = options.armId;
+  const armModule = resolveArm(armId);
+  const praxisVersion = options.praxisVersion ?? "2.0";
+  const repeat = options.repeat ?? 1;
+  const dryRun = options.dryRun === true;
+  const solution = options.solution ?? "reference";
+  const sandbox = options.sandbox ?? (dryRun ? "host" : "docker");
+  if (!dryRun && sandbox === "host") throw new Error("an agent run always uses the container sandbox; --sandbox host is for --dry-run only");
+
+  const shape = shapeOf(armId, { praxisVersion });
+  const runDir = join(options.outDir ?? RUNS_ROOT, runName({ ...options, taskId: task.id, armId, repeat, praxisVersion }));
+  const repo = join(runDir, "repo");
+  mkdirSync(runDir, { recursive: true });
+
+  const record = {
+    runner: { claudeCode: CLAUDE_CODE_VERSION, node: process.version, sandbox },
+    task: { id: task.id, kind: task.kind, heldOut: task.heldOut, baseline: task.baseline, steps: task.steps.map((step) => step.id) },
+    arm: { id: armId, title: armModule.title, shape, praxisVersion: armId === "c" || armId === "d" ? praxisVersion : null },
+    repeat,
+    mode: dryRun ? `dry-run:${solution}` : "agent",
+    startedAt: new Date().toISOString(),
+  };
+
+  // 1. The arm's starting point.
+  log(`arm ${armId} (${shape}): setting up`);
+  const setup = await armModule.setup({ repo, workDir: runDir, log, options: { praxisVersion, praxisCli: options.praxisCli } });
+  record.arm.provenance = setup.provenance;
+
+  // 2. The baseline the task starts from, and a seeded defect when it has one.
+  for (const overlay of [baselineOverlay(task, shape), seedOverlay(task, shape)]) {
+    if (!overlay) continue;
+    if (!existsSync(overlay)) {
+      throw new Error(`task ${task.id} has no ${shape} overlay (${overlay}). Tasks that start from a baseline run on the shapes that have one; see eval/arms/README.md.`);
+    }
+    log(`applying ${overlay.replace(REPOSITORY_ROOT, ".")}`);
+    await applyOverlay(overlay, { repo, shape, task, arm: armId, log });
+  }
+  const start = await commitState(repo, `Starting state for ${task.id} on arm ${armId}`);
+  record.startingCommit = start.commit;
+
+  // 3. The work itself.
+  const transcript = [];
+  if (dryRun) {
+    const reference = solutionOverlay(task, shape, "reference");
+    if (!existsSync(reference)) throw new Error(`task ${task.id} has no reference solution for the ${shape} shape`);
+    log(`replaying the reference solution (${shape})`);
+    const applied = [await applyOverlay(reference, { repo, shape, task, arm: armId, log })];
+    if (solution === "broken") {
+      const broken = solutionOverlay(task, shape, "broken");
+      log("applying the broken overlay on top of the reference");
+      applied.push(await applyOverlay(broken, { repo, shape, task, arm: armId, log }));
+    }
+    record.replay = { solution, overlays: applied.map((entry) => entry.overlay.replace(REPOSITORY_ROOT, ".")), note: solution === "broken" ? task.brokenNote : "" };
+  } else {
+    const access = credentials();
+    if (access.kind === "none") throw new Error("no model access: set ANTHROPIC_API_KEY, or CLAUDE_CODE_OAUTH_TOKEN for a Claude subscription");
+    const mcp = setup.agent?.mcp
+      ? writeMcpConfig(runDir, mcpConfig(armId === "c" || armId === "d"
+        ? (praxisVersion === "2.0" ? ["node", join(REPOSITORY_ROOT, "cli", "dist", "index.js")] : ["npx", "--yes", `praxiflow@${praxisVersion}`])
+        : ["node", "--version"]))
+      : null;
+    // A sequence is one session per step, each on the repository the step
+    // before it left behind; everything else is a single session.
+    const sessions = task.kind === "sequence" ? task.steps.map((step) => ({ step, prompt: promptFor(task, { step }) })) : [{ step: null, prompt: promptFor(task) }];
+    record.agent = {
+      credentials: access.kind,
+      model: options.model,
+      maxTurns: task.budget.maxTurns,
+      wallClockSeconds: task.budget.wallClockSeconds,
+      sessions: [],
+      durationMs: 0,
+    };
+    for (const session of sessions) {
+      const label = session.step ? `${task.id}-${session.step.id}` : task.id;
+      const command = agentCommand({ prompt: session.prompt, model: options.model, maxTurns: task.budget.maxTurns, mcpConfig: mcp, allowedTools: ALLOWED_TOOLS });
+      log(`agent session ${label}`);
+      const result = await runInSandbox({
+        sandbox,
+        command,
+        repo,
+        env: { [access.variable]: process.env[access.variable], CI: "true" },
+        timeoutSeconds: task.budget.wallClockSeconds,
+        name: `praxis-eval-${label}-${armId}-r${repeat}`,
+        onLine: (line) => transcript.push(line),
+        log,
+      });
+      const committed = session.step ? await commitState(repo, `Step ${session.step.order} (${session.step.id}) of ${task.id}`) : null;
+      record.agent.sessions.push({
+        step: session.step?.id ?? null,
+        exitCode: result.code,
+        durationMs: result.durationMs,
+        commit: committed?.commit ?? null,
+        stderrTail: result.stderr.split("\n").slice(-20).join("\n"),
+      });
+      record.agent.durationMs += result.durationMs;
+      writeFileSync(join(runDir, session.step ? `prompt-${session.step.order}-${session.step.id}.txt` : "prompt.txt"), `${session.prompt}\n`);
+    }
+    record.agent.exitCode = record.agent.sessions.at(-1)?.exitCode ?? null;
+  }
+  writeTranscript(runDir, transcript);
+
+  // 4. What the run produced.
+  const end = await commitState(repo, `Result of ${task.id} on arm ${armId}`);
+  record.resultCommit = end.commit;
+  record.diff = await collectDiff(repo, start.commit, runDir);
+  record.files = await repositoryFiles(repo);
+
+  // 5. The launch descriptor the grader starts the result with.
+  const launch = { ...setup.launch, env: { ...setup.launch.env, ...task.env } };
+  writeFileSync(join(runDir, "launch.json"), `${JSON.stringify(launch, null, 2)}\n`);
+
+  record.finishedAt = new Date().toISOString();
+  writeFileSync(join(runDir, "run.json"), `${JSON.stringify(record, null, 2)}\n`);
+
+  // 6. Grading, in a separate process: the grader imports nothing from here.
+  if (options.grade !== false) {
+    const port = options.port ?? 41790;
+    const tests = task.kind === "sequence" ? allTestFiles(task) : testFiles(task);
+    const args = [
+      join(GRADER_ROOT, "bin", "grade-task.mjs"),
+      "--repo", repo,
+      "--launch", join(runDir, "launch.json"),
+      "--port", String(port),
+      "--prefix", `p7eval-${task.id}-${armId}`.slice(0, 40),
+      "--work", runDir,
+      "--out", join(runDir, "grading.json"),
+      "--metrics", join(runDir, "metrics.json"),
+      "--transcript", join(runDir, "transcript.jsonl"),
+      "--numstat", join(runDir, "changes.numstat"),
+    ];
+    if (options.security) args.push("--security");
+    for (const file of tests) args.push("--test", file);
+    for (const [key, value] of Object.entries(task.env)) args.push("--env", `EVAL_${key}=${value}`);
+    log(`grading (${tests.length} hidden test file(s))`);
+    const graded = await runCommand(process.execPath, args, { timeoutMs: 45 * 60_000 });
+    record.grading = { exitCode: graded.code, log: graded.stderr.split("\n").slice(-25).join("\n") };
+    if (existsSync(join(runDir, "grading.json"))) {
+      record.verdict = JSON.parse(await import("node:fs").then((fs) => fs.readFileSync(join(runDir, "grading.json"), "utf8"))).verdict;
+    }
+    writeFileSync(join(runDir, "run.json"), `${JSON.stringify(record, null, 2)}\n`);
+  }
+
+  return { runDir, record };
+}

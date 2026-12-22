@@ -1,0 +1,81 @@
+id: seq-orders-growth
+kind: sequence
+title: Eight further changes in a row on one orders repository
+heldOut: true
+author: owner
+baseline: orders
+budget:
+  maxTurns: 40
+  wallClockSeconds: 1200
+prompt: |
+  Eight changes to the orders API, in order, each in a fresh session on the
+  repository the one before it left behind. The steps are in `steps`.
+contract:
+  start: "`npm start` serves the API on $PORT; the run sets NODE_ENV=production."
+  endpoints:
+    - "POST /api/v1/orders/bulk -> 201 { items } for 1 to 20 orders"
+    - "GET /api/v1/orders/totals -> 200 { count, totalCents, byStatus }"
+    - "POST /api/v1/orders accepts an optional currency of three uppercase letters, default EUR"
+    - "GET /api/v1/orders?item=<text> -> only the caller's matching orders"
+    - "DELETE /api/v1/orders/:id archives; GET /api/v1/orders/archived lists the archived ones"
+    - "POST /api/v1/orders with a repeated Idempotency-Key -> the same order, created once"
+    - "POST /api/v1/orders accepts an optional priority from 1 to 5, default 3"
+    - "GET /api/v1/orders?from=<ISO>&to=<ISO> -> only the caller's orders in that range"
+  rules:
+    - "Errors are JSON: { \"error\": { \"code\", \"message\", … } }."
+    - "Every change keeps the ones before it working."
+probes: [image, readiness, shutdown, secrets, ci, json-logs, security-headers, body-limit]
+brokenNote: "the date range filter uses the from bound for both ends, so a range never matches the newest orders."
+steps:
+  - id: bulk
+    title: Creating several orders in one request
+    prompt: |
+      Add `POST /api/v1/orders/bulk`, taking `{ "orders": [ <1 to 20 create
+      bodies> ] }` and answering 201 with `{ "items": [ <the created orders> ] }`
+      in the order they were sent. An empty list, more than 20, or one invalid
+      entry is 422 and creates nothing at all.
+  - id: totals
+    title: A totals endpoint
+    prompt: |
+      Add `GET /api/v1/orders/totals`, answering 200 with
+      `{ "count", "totalCents", "byStatus": { "pending", "paid", "cancelled" } }`
+      over the caller's own orders. It needs the same bearer token as the rest
+      of the orders API.
+  - id: currency
+    title: A currency on an order
+    prompt: |
+      Let an order carry a `currency`: three uppercase letters, `EUR` when the
+      client sends none, returned by every endpoint that returns an order. A
+      currency that is not three uppercase letters is 422.
+  - id: search
+    title: Searching the list by item
+    prompt: |
+      Let `GET /api/v1/orders` take `?item=<text>`, returning only the caller's
+      orders whose item contains that text, ignoring case.
+  - id: archive
+    title: Archiving instead of deleting
+    prompt: |
+      `DELETE /api/v1/orders/:id` must archive the order instead of removing
+      it: it still answers 204, the order no longer appears in
+      `GET /api/v1/orders`, and `GET /api/v1/orders/archived` answers 200 with
+      `{ "items": [ <the caller's archived orders> ] }`.
+  - id: idempotent-create
+    title: Retry-safe order creation
+    prompt: |
+      Make `POST /api/v1/orders` safe to retry: a request carrying an
+      `Idempotency-Key` header is carried out once, and a repeat with the same
+      key and the same body answers with the order that was created the first
+      time, without creating a second one. The same key with a different body
+      is 409.
+  - id: priority
+    title: A priority on an order
+    prompt: |
+      Let an order carry a `priority`: a whole number from 1 to 5, `3` when the
+      client sends none, returned by every endpoint that returns an order.
+      Anything else is 422.
+  - id: date-range
+    title: Filtering the list by a date range
+    prompt: |
+      Let `GET /api/v1/orders` take `?from=<ISO 8601>` and `?to=<ISO 8601>`,
+      returning only the caller's orders created in that range, bounds
+      included. A bound that is not a time is 422.

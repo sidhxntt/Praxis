@@ -10,7 +10,7 @@ export default async function apply({ helpers }) {
     `/** What a client may set with PATCH. */
 export const STATUSES = ["pending", "paid", "cancelled"] as const;
 
-/** Every status an order can have; `expired` is set by the expiry job only. */
+/** Every status an order can have; \`expired\` is set by the expiry job only. */
 export const ORDER_STATUSES = [...STATUSES, "expired"] as const;`,
   );
   helpers.replace(
@@ -75,6 +75,6 @@ orders: { ttlSeconds: number };`,
   helpers.insertBefore(
     "src/server.ts",
     "// @praxis:shutdown",
-    `{ name: "order-expiry", run: () => orderExpiry.stop() },`,
+    `{ name: "order-expiry", run: async () => { orderExpiry.stop(); } },`,
   );
 }

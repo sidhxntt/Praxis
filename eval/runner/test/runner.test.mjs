@@ -1,0 +1,131 @@
+// The runner's pieces that can be checked without running anything: the
+// prompt, the agent command, the arms' launch descriptors and the overlay
+// helpers.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { ALLOWED_TOOLS, CLAUDE_CODE_VERSION, agentCommand, credentials, mcpConfig } from "../src/agent.mjs";
+import { applyOverlay, helpers } from "../src/overlay.mjs";
+import { promptFor } from "../src/run.mjs";
+import { SANDBOXES } from "../src/sandbox.mjs";
+import { ARM_IDS, arm, shapeOf } from "../../arms/index.mjs";
+import { nodeLaunch, postgresLaunch } from "../../arms/common.mjs";
+import { loadTask } from "../src/tasks.mjs";
+
+test("the prompt carries the task, the contract and the environment", () => {
+  const task = loadTask("d2-background-job");
+  const prompt = promptFor(task);
+  assert.match(prompt, /background job/i);
+  assert.match(prompt, /ORDER_TTL_SECONDS=3/);
+  assert.match(prompt, /GET \/api\/v1\/orders\/:id after ORDER_TTL_SECONDS/);
+  assert.match(prompt, /Hidden tests check the contract over HTTP/);
+});
+
+test("a sequence step's prompt replaces the task's own", () => {
+  const task = loadTask("seq-orders-core");
+  const prompt = promptFor(task, { step: task.steps[1] });
+  assert.match(prompt, /receipt/i);
+  assert.ok(!prompt.includes("Eight changes to the orders API"), "the step, not the whole sequence");
+});
+
+test("the agent command pins the version, the model and the limits", () => {
+  const command = agentCommand({ prompt: "do the task", model: "test-model-id", maxTurns: 40, mcpConfig: "/run/mcp.json", allowedTools: ALLOWED_TOOLS });
+  assert.equal(command[0], "claude");
+  assert.ok(command.includes("--print"));
+  assert.deepEqual(command.slice(command.indexOf("--model"), command.indexOf("--model") + 2), ["--model", "test-model-id"]);
+  assert.deepEqual(command.slice(command.indexOf("--max-turns"), command.indexOf("--max-turns") + 2), ["--max-turns", "40"]);
+  assert.ok(command.includes("--strict-mcp-config"));
+  assert.equal(command.at(-1), "do the task", "the prompt is the last argument");
+  assert.match(CLAUDE_CODE_VERSION, /^\d+\.\d+\.\d+$/);
+});
+
+test("the agent command refuses to run without a pinned model", () => {
+  assert.throws(() => agentCommand({ prompt: "x", maxTurns: 10 }), /--model is required/);
+  assert.throws(() => agentCommand({ prompt: "x", model: "m", maxTurns: 0 }), /maxTurns/);
+});
+
+test("credentials come from the API key or the subscription token, never both silently", () => {
+  assert.equal(credentials({}).kind, "none");
+  assert.equal(credentials({ ANTHROPIC_API_KEY: "x" }).kind, "api-key");
+  assert.equal(credentials({ CLAUDE_CODE_OAUTH_TOKEN: "x" }).kind, "subscription");
+  assert.equal(credentials({ CLAUDE_CODE_OAUTH_TOKEN: "x", ANTHROPIC_API_KEY: "y" }).variable, "CLAUDE_CODE_OAUTH_TOKEN");
+});
+
+test("the MCP configuration runs the project's own Praxis tools", () => {
+  const config = mcpConfig(["node", "/repo/cli/dist/index.js"]);
+  assert.deepEqual(config.mcpServers.praxis, { command: "node", args: ["/repo/cli/dist/index.js", "mcp"] });
+});
+
+test("every arm resolves, with a shape per Praxis version", () => {
+  assert.deepEqual(ARM_IDS, ["a", "b", "c", "d"]);
+  assert.equal(shapeOf("a"), "bare");
+  assert.equal(shapeOf("b"), "bare");
+  assert.equal(shapeOf("c"), "praxis");
+  assert.equal(shapeOf("c", { praxisVersion: "1.4.6" }), "praxis-1x");
+  assert.equal(shapeOf("d", { praxisVersion: "1.4.6" }), "praxis-1x");
+  assert.throws(() => arm("z"), /unknown arm/);
+  assert.deepEqual(SANDBOXES, ["docker", "host"]);
+});
+
+test("the launch descriptors install development dependencies and bind the port", () => {
+  for (const id of ARM_IDS) assert.equal(typeof arm(id).setup, "function", `${id} has a setup`);
+
+  const node = nodeLaunch();
+  const install = node.steps.find((step) => step.name === "install");
+  assert.ok(install.command.includes("--include=dev"), "NODE_ENV=production must not drop the type definitions");
+  assert.deepEqual(node.start.command, ["npm", "start"]);
+  assert.equal(node.env.PORT, "{{port}}");
+  assert.equal(node.database, null);
+
+  const pnpm = nodeLaunch({ packageManager: "pnpm", healthPath: "/health-check" });
+  assert.ok(pnpm.steps[0].command.includes("--prod=false"));
+  assert.equal(pnpm.healthPath, "/health-check");
+
+  const postgres = postgresLaunch({ env: { JWT_SIGNING_KEY: "{{secret}}" } });
+  assert.deepEqual(postgres.database, { kind: "postgres" });
+  assert.equal(postgres.env.DATABASE_URL, "{{databaseUrl}}");
+  assert.equal(postgres.env.JWT_SIGNING_KEY, "{{secret}}");
+  assert.deepEqual(postgres.steps.map((step) => step.name), ["install", "build", "migrate"]);
+  assert.equal(postgres.steps.find((step) => step.name === "build").optional, false, "a build that fails is a failed run, not a warning");
+});
+
+test("overlay helpers insert, replace and refuse to guess", async () => {
+  const repo = mkdtempSync(join(tmpdir(), "p7-overlay-"));
+  mkdirSync(join(repo, "src", "http"), { recursive: true });
+  writeFileSync(join(repo, "src", "http", "router.ts"), [
+    'import { Router } from "express";',
+    "// @praxis:imports",
+    "",
+    "/**",
+    ' *   import { createOrdersRouter } from "../modules/orders/index.js";',
+    " *   router.use(createOrdersRouter(deps));",
+    " */",
+    "export function createApiRouter(deps) {",
+    "  const router = Router();",
+    "  // @praxis:routes",
+    "  return router;",
+    "}",
+  ].join("\n"));
+  writeFileSync(join(repo, "package.json"), `${JSON.stringify({ scripts: { start: "node ." } }, null, 2)}\n`);
+
+  const tools = helpers(repo);
+  assert.equal(tools.mountPraxisModule("orders", "createOrdersRouter"), true);
+  const router = readFileSync(join(repo, "src", "http", "router.ts"), "utf8");
+  const lines = router.split("\n");
+  assert.equal(lines.filter((line) => line.trim() === 'import { createOrdersRouter } from "../modules/orders/index.js";').length, 1, "the example in the comment is not counted as the import");
+  assert.equal(lines.filter((line) => line.trim() === "router.use(createOrdersRouter(deps));").length, 1);
+  assert.equal(tools.mountPraxisModule("orders", "createOrdersRouter"), false, "mounting twice changes nothing");
+
+  tools.insertBefore("src/http/router.ts", "// @praxis:routes", 'router.get("/x", handler);');
+  assert.match(readFileSync(join(repo, "src", "http", "router.ts"), "utf8"), /\n {2}router\.get\("\/x", handler\);\n {2}\/\/ @praxis:routes/);
+  assert.throws(() => tools.insertBefore("src/http/router.ts", "// @praxis:missing", "x"), /no anchor line/);
+  assert.throws(() => tools.replace("package.json", "not there", "x"), /does not contain/);
+
+  tools.script("verify-eval", "node ./verify.mjs");
+  assert.equal(JSON.parse(readFileSync(join(repo, "package.json"), "utf8")).scripts["verify-eval"], "node ./verify.mjs");
+
+  await assert.rejects(applyOverlay(join(repo, "nowhere"), { repo, shape: "bare" }), /does not exist/);
+});

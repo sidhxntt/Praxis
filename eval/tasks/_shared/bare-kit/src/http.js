@@ -107,7 +107,8 @@ export function createApp(routes, { state = {} } = {}) {
           headers: request.headers,
           requestId,
         });
-        return send(response, result?.status ?? route.status ?? 200, result?.body, requestId);
+        // A handler may add headers of its own (Location, Retry-After).
+        return send(response, result?.status ?? route.status ?? 200, result?.body, requestId, result?.headers ?? {});
       }
       throw allowed ? new HttpError(405, "method_not_allowed", "method not allowed") : notFound();
     } catch (error) {

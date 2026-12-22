@@ -20,7 +20,9 @@ test("a fresh order is pending and only becomes expired after the window", async
   const { token } = await signUp("expiry");
   const order = await place(token);
   assert.equal(order.status, "pending");
-  assert.equal(await statusOf(token, order.id), "pending", "it is not expired straight away");
+  // Long enough for a job that ignores the window to have run at least once.
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  assert.equal(await statusOf(token, order.id), "pending", "it is not expired before the window has passed");
 
   await until(async () => (await statusOf(token, order.id)) === "expired", {
     timeoutMs: (TTL_SECONDS + 7) * 1000,
