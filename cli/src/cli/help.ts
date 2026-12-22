@@ -96,6 +96,7 @@ ${table([
     ["praxiflow add resource <name>", "Feature module, model, migration, API"],
     ["praxiflow add endpoint <module> …", "One route in a feature module"],
     ["praxiflow add job|migration …", "A background job; an empty migration"],
+    ["praxiflow add function|rpc …", "Supabase: an Edge Function; a security definer RPC"],
     ["praxiflow doctor", "Check against praxis.config.json"],
     ["praxiflow doctor --fix", "Apply known fixes and new files"],
     ["praxiflow diff", "Changes since generation"],

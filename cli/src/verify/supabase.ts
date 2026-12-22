@@ -26,8 +26,13 @@ import type { VerifyProject } from "./project";
 
 export const SUPABASE_FOLDER = "supabase";
 
-/** The services `supabase start` leaves out for verify: dashboards, logging, the pooler and image resizing. */
-export const EXCLUDED_SERVICES = ["studio", "imgproxy", "logflare", "vector", "supavisor"] as const;
+/**
+ * The services `supabase start` leaves out for verify: dashboards, logging,
+ * the pooler and image resizing, and the edge runtime, which the runtime
+ * phase starts itself with `supabase functions serve` and verify's env file
+ * (a runtime started by `supabase start` would answer without it).
+ */
+export const EXCLUDED_SERVICES = ["studio", "imgproxy", "logflare", "vector", "supavisor", "edge-runtime"] as const;
 
 /** A started (or starting) local stack. */
 export interface SupabaseStack {

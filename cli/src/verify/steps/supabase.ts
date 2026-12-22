@@ -20,7 +20,7 @@ import {
   SupabaseStack,
 } from "../supabase";
 import { tool } from "../tools";
-import type { CommandResult, CommandSpec, Finding, StepOutcome, VerifyContext, VerifyStep } from "../types";
+import type { BackgroundProcess, CommandResult, CommandSpec, Finding, StepOutcome, VerifyContext, VerifyStep } from "../types";
 import { failedCommand, projectFinding } from "./common";
 
 /**
@@ -460,13 +460,21 @@ export const supabaseProbesStep: VerifyStep = {
 };
 
 async function stopStack(context: VerifyContext): Promise<StepOutcome> {
-  const serve = context.state.get(SERVE_STATE) as { stop(): void } | undefined;
-  serve?.stop();
-  context.state.delete(SERVE_STATE);
+  const serve = context.state.get(SERVE_STATE) as BackgroundProcess | undefined;
+  if (serve) {
+    serve.stop();
+    // functions serve stops its edge runtime container on the way out; supabase stop races it otherwise.
+    for (let waited = 0; waited < 30 && !serve.exited(); waited += 1) await context.sleep(500);
+    context.state.delete(SERVE_STATE);
+  }
   const stack = stackOf(context);
   if (!stack) return ok();
   const stop = stopCommand(context, stack);
-  const result = await context.run(stop, { timeoutMs: 5 * 60 * 1000 });
+  let result = await context.run(stop, { timeoutMs: 5 * 60 * 1000 });
+  if (!succeeded(result)) {
+    await context.sleep(2000);
+    result = await context.run(stop, { timeoutMs: 5 * 60 * 1000 });
+  }
   removeWorkdir(stack);
   stack.release?.();
   context.state.delete(STACK_STATE);

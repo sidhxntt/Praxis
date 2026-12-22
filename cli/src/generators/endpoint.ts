@@ -3,6 +3,7 @@ import { componentNames, insertOperation, operationIds, pathItems, pathShape, re
 import { camelCase, checkFeatureName, kebabCase, pascalCase } from "./names";
 import { loadGeneratorProject } from "./project";
 import { alreadyExists, finish, GeneratorOptions, importPath, layerFolder, wireAt } from "./shared";
+import { isSupabaseProject } from "./supabase/project";
 import { GeneratorError, GeneratorResult } from "./types";
 
 export const ENDPOINT_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
@@ -79,6 +80,12 @@ const IDEMPOTENT = new Set<EndpointMethod>(["POST", "PATCH"]);
  * generator wrote (it has the anchors the endpoint is wired in at).
  */
 export async function generateEndpoint(module: string, method: string, routePath: string, options: GeneratorOptions = {}): Promise<GeneratorResult> {
+  if (await isSupabaseProject(options.cwd ?? process.cwd())) {
+    throw new GeneratorError(
+      "not_available",
+      "On Supabase an endpoint is an Edge Function: praxiflow add function <name> --auth user|webhook|hook|public|operator (patterns 1.9). Nothing was written.",
+    );
+  }
   const project = await loadGeneratorProject(options.cwd ?? process.cwd(), "endpoint");
   const feature = checkFeatureName(module, "module");
   const route = parseEndpoint(method, routePath);

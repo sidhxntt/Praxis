@@ -29,7 +29,9 @@ The plugin's MCP server (`praxiflow`) gives you seventeen tools:
 | `add_resource` | On an Express project: write a feature module (routes, service, repository, schemas, errors, tests), its Prisma model and migration, OpenAPI paths and router registration; `fields` such as `title:string,price:int,ownerId:ref(users)` |
 | `add_endpoint` | Add one route (handler, service function, schemas, OpenAPI operation, test) to a module `add_resource` wrote |
 | `add_job` | Add a background job to a module; needs the background-jobs capability (scheduled-jobs with `schedule`) |
-| `add_migration` | Write an empty Prisma migration with a header, for SQL the user writes |
+| `add_migration` | Write an empty migration with a header (Prisma on Express, supabase/migrations on Supabase), for SQL the user writes |
+| `add_function` | On a Supabase project: write an Edge Function (index, handler, test, deno.json), its config.toml block with the matching `verify_jwt`, and its env names; `auth` is `user`, `webhook`, `hook`, `public` or `operator` |
+| `add_rpc` | On a Supabase project: write a security definer function with a fixed search_path, the revoke/grant pair for `role` (`authenticated` or `service_role`) and its pgTAP privilege test |
 | `status` | The project at a glance: architecture, drift, stale agent files, what can be added, an available upgrade, and `next`, the command to run next |
 | `explain` | Ask what a path is before adding or moving code there: its layer, rules, `mayImport`, `importedBy`, the generator to use and the docs to read (projects with `praxis.architecture.json`) |
 | `sync` | Regenerate AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder notes and the enforcement config from `praxis.architecture.json` after adding or removing a feature folder; files the user edited are left alone unless `force: true` |
@@ -126,7 +128,11 @@ writing the structure by hand: `add_resource` (create the referenced
 resource first), then `add_endpoint`, `add_job` and `add_migration`, each
 with `dryRun: true` first. They never overwrite a file: a second run is an
 error with code `conflict` and nothing written. `add_job` answers
-`capability_missing` when the project lacks the capability. After
+`capability_missing` when the project lacks the capability. On a
+Supabase project the same tools write migrations with row level security
+and pgTAP suites (`add_resource`), and `add_function` and `add_rpc` write
+Edge Functions and security definer functions; `add_endpoint` points to
+`add_function`. After
 `add_resource`, show the user `nextSteps` (apply the migration).
 
 A Praxis Express backend and a Praxis Pro API (Django or Go) commit

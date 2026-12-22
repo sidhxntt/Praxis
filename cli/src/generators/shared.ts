@@ -85,11 +85,13 @@ export async function finish(
 export class GeneratorPostError extends Error {
   readonly exitCode = 5;
   readonly code = "setup_failed";
-  constructor(readonly result: GeneratorResult, project: GeneratorProject, cause: unknown) {
-    const command = project.record.root ? `cd ${project.record.root} && npx prisma generate` : "npx prisma generate";
+  /** `message` replaces the Prisma wording (Supabase: the database types could not be regenerated). */
+  constructor(readonly result: GeneratorResult, project: GeneratorProject | null, cause: unknown, message?: string) {
+    const command = project?.record.root ? `cd ${project.record.root} && npx prisma generate` : "npx prisma generate";
     super(
-      `The ${result.generator} was written, but regenerating the Prisma client failed: ${cause instanceof Error ? cause.message : String(cause)}\n` +
-        `The changes were kept. Finish with: ${command}`,
+      message ??
+        `The ${result.generator} was written, but regenerating the Prisma client failed: ${cause instanceof Error ? cause.message : String(cause)}\n` +
+          `The changes were kept. Finish with: ${command}`,
     );
     this.name = "GeneratorPostError";
   }

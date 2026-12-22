@@ -79,10 +79,12 @@ export function assertMethod(request: Request, allowed: readonly string[]): void
 }
 
 /**
- * Reads a JSON body after checking its content type and size, before any
- * database or provider call. `maxBytes` comes from operational_policy.json.
+ * Reads a JSON body as text after checking its content type and size, before
+ * any database or provider call: for a signature that covers the raw body
+ * (Standard Webhooks), verify the text, then parse it with parseJsonText.
+ * `maxBytes` comes from operational_policy.json.
  */
-export async function readJsonBody(request: Request, maxBytes: number): Promise<unknown> {
+export async function readTextBody(request: Request, maxBytes: number): Promise<string> {
   const type = request.headers.get("content-type") ?? "";
   if (!/^application\/json\s*(;|$)/i.test(type)) {
     throw new HttpError(415, "unsupported_media_type", "Send the body as application/json.");
@@ -95,11 +97,24 @@ export async function readJsonBody(request: Request, maxBytes: number): Promise<
   if (bytes.byteLength > maxBytes) {
     throw new HttpError(413, "payload_too_large", `The body must be at most ${maxBytes} bytes.`);
   }
+  return new TextDecoder().decode(bytes);
+}
+
+/** Parses a body read with readTextBody; invalid JSON answers 400. */
+export function parseJsonText(text: string): unknown {
   try {
-    return JSON.parse(new TextDecoder().decode(bytes));
+    return JSON.parse(text);
   } catch {
     throw new HttpError(400, "invalid_json", "The body is not valid JSON.");
   }
+}
+
+/**
+ * Reads a JSON body after checking its content type and size, before any
+ * database or provider call. `maxBytes` comes from operational_policy.json.
+ */
+export async function readJsonBody(request: Request, maxBytes: number): Promise<unknown> {
+  return parseJsonText(await readTextBody(request, maxBytes));
 }
 
 /**

@@ -332,6 +332,11 @@ function migrationTables(record: ArchitectureRecord, map: Files): Map<string, Ta
   return tables;
 }
 
+/** The tables the migrations leave behind, qualified ("public.orders"), sorted. */
+export function supabaseMigrationTables(record: ArchitectureRecord, files: ProjectFiles): string[] {
+  return [...migrationTables(record, toMap(files)).keys()].sort();
+}
+
 export function checkSupabaseRls(record: ArchitectureRecord, files: ProjectFiles): Finding[] {
   if (backendKind(record) !== "supabase") return [];
   const tables = migrationTables(record, toMap(files));
@@ -403,7 +408,8 @@ export function checkSupabaseTypes(record: ArchitectureRecord, files: ProjectFil
     if (!name.startsWith("public.")) continue;
     const table = name.slice("public.".length);
     const quoted = table.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    if (new RegExp(`^\\s+"?${quoted}"?: \\{`, "m").test(types)) continue;
+    // supabase gen types writes unformatted TypeScript: a table's key may follow "}," on the same line.
+    if (new RegExp(`(?:^|[\\s,{])"?${quoted}"?: \\{`).test(types)) continue;
     const state = tables.get(name) as TableState;
     findings.push({
       file: typesPath,

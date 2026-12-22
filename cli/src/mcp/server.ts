@@ -30,7 +30,7 @@ export const SERVER_INSTRUCTIONS = `Praxis creates new projects from a validated
 Typical flow: propose_config with the user's own words, show the user the summary and each explanation, adjust with answers if they disagree, then dry_run, then create_project.
 list_options lists every question and value; validate_config checks a configuration and lists valid values for anything wrong.
 Every configuration can be given as "config" (praxis.config.json shape, may "extends" a team preset), as "answers" (one value per builder question), or both (answers win).
-Nothing is written except by create_project (which never overwrites an existing folder), add_module, the feature generators (add_resource, add_endpoint, add_job, add_migration), doctor_fix and sync.
+Nothing is written except by create_project (which never overwrites an existing folder), add_module, the feature generators (add_resource, add_endpoint, add_job, add_migration, and on Supabase add_function and add_rpc), doctor_fix and sync.
 After day one, on a project Praxis generated (pass its folder as "project"): status gives the project at a glance and the next command, doctor checks it against praxis.config.json, diff shows what changed since generation, add_module adds a module (dryRun first; the project's AGENTS.md lists the modules it accepts), and doctor_fix applies the known fixes doctor lists under "fixes" (show them to the user first).
 On a project with praxis.architecture.json: explain says what a path is (layer, rules, what it may import, the generator to use) before you add or move code, and sync regenerates AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder notes and the enforcement config after you add or remove a feature folder (it never overwrites a file the user edited unless force).
 After every change to a generated project, run verify (fast first, then the full run before you finish) and fix each finding it returns: each names the file, line, rule and fix.`;
@@ -503,7 +503,7 @@ function registerGeneratorTools(
     {
       title: "Generate a resource (feature module)",
       description:
-        "praxiflow add resource: on an Express project, writes src/modules/<name>/ (index, routes, service, repository, schemas, errors, a unit test), an integration test against PostgreSQL, the Prisma model and its migration, the OpenAPI paths and schemas, the router registration, and the feature in praxis.architecture.json and the agent files. Routes: list (cursor pagination), create, get, PATCH and DELETE under /api/v1/<name>. Refuses (conflict, nothing written) when the module, model, table or path exists. The project's dependencies must be installed (it runs the project's Prisma CLI). Run with dryRun first.",
+        "praxiflow add resource: on a Supabase project, writes a migration (public.<name> with an owner, the fields, row level security, owner policies with (select auth.uid()), grants and the updated_at trigger), a pgTAP suite (owner, stranger, anon) and regenerates types/database.ts on a throwaway local database (needs Docker). On an Express project, writes src/modules/<name>/ (index, routes, service, repository, schemas, errors, a unit test), an integration test against PostgreSQL, the Prisma model and its migration, the OpenAPI paths and schemas, the router registration, and the feature in praxis.architecture.json and the agent files. Routes: list (cursor pagination), create, get, PATCH and DELETE under /api/v1/<name>. Refuses (conflict, nothing written) when the module, model, table or path exists. The project's dependencies must be installed (it runs the project's Prisma CLI). Run with dryRun first.",
       inputSchema: {
         ...projectInput,
         name: z.string().min(1).describe("Resource (feature) name: lowercase letters, digits and underscores, usually plural (orders, order_items)."),
@@ -543,18 +543,25 @@ function registerGeneratorTools(
     {
       title: "Add a background job to a feature module",
       description:
-        "praxiflow add job: adds a task to the module's jobs.ts, exports it, registers it with the worker (and, with schedule, the scheduler) and writes a test. Needs the background-jobs capability (scheduled-jobs with schedule); without it the result is error code capability_missing, naming the capability.",
+        "praxiflow add job: on Express, adds a task to the module's jobs.ts, exports it, registers it with the worker (and, with schedule, the scheduler) and writes a test; needs the background-jobs capability (scheduled-jobs with schedule). On Supabase (no module; schedule required; needs scheduled-jobs), writes a migration with a pg_cron schedule calling public.job_<name>() or, with function, that Edge Function, and a pgTAP test. Without the capability the result is error code capability_missing, naming it.",
       inputSchema: {
         ...projectInput,
-        module: z.string().min(1).describe("The feature module, for example orders."),
-        name: z.string().min(1).describe("Job name, as send-receipts or sendReceipts."),
-        schedule: z.string().optional().describe("Five-field cron expression, for example \"0 3 * * *\"."),
+        module: z.string().optional().describe("Express: the feature module, for example orders. Leave it out on Supabase."),
+        name: z.string().min(1).describe("Job name, as send-receipts or sendReceipts (snake_case on Supabase: purge_stale)."),
+        schedule: z.string().optional().describe("Five-field cron expression, for example \"0 3 * * *\" (required on Supabase)."),
+        function: z.string().optional().describe("Supabase: call this Edge Function on the schedule instead of a new RPC."),
         dryRun,
       },
       annotations,
     },
-    async (args: { project?: string; module: string; name: string; schedule?: string; dryRun?: boolean }) =>
-      run((generators) => generators.generateJob(args.module, args.name, { cwd: projectDirectory(args.project), schedule: args.schedule, dryRun: args.dryRun ?? false })),
+    async (args: { project?: string; module?: string; name: string; schedule?: string; function?: string; dryRun?: boolean }) =>
+      run((generators) =>
+        generators.generateJob(args.module ?? "", args.name, {
+          cwd: projectDirectory(args.project),
+          schedule: args.schedule,
+          dryRun: args.dryRun ?? false,
+          ...(args.function ? { function: args.function } : {}),
+        })),
   );
 
   server.registerTool(
@@ -562,7 +569,7 @@ function registerGeneratorTools(
     {
       title: "Add an empty database migration",
       description:
-        "praxiflow add migration: writes prisma/migrations/<timestamp>_<name>/migration.sql with a header, for SQL you write. Refuses (conflict) when a migration with that name exists.",
+        "praxiflow add migration: writes prisma/migrations/<timestamp>_<name>/migration.sql (Express) or supabase/migrations/<timestamp>_<name>.sql (Supabase) with a header, for SQL you write. Refuses (conflict) when a migration with that name exists.",
       inputSchema: {
         ...projectInput,
         name: z.string().min(1).describe("Migration name, such as add_order_status."),
@@ -572,6 +579,42 @@ function registerGeneratorTools(
     },
     async (args: { project?: string; name: string; dryRun?: boolean }) =>
       run((generators) => generators.generateMigration(args.name, { cwd: projectDirectory(args.project), dryRun: args.dryRun ?? false })),
+  );
+
+  server.registerTool(
+    "add_function",
+    {
+      title: "Generate a Supabase Edge Function",
+      description:
+        "praxiflow add function (Supabase): writes supabase/functions/<name>/ (index.ts with the verifier for its auth mode, handler.ts, handler_test.ts, deno.json), its config.toml block with the matching verify_jwt and the reason, its secret's name in supabase/.env.example, and the feature in praxis.architecture.json and the agent files. auth: user (verify_jwt true), webhook (shared secret), hook (Standard Webhooks), public (rate-limited per hashed IP) or operator (service-role bearer, dry run by default). Refuses (conflict) when the function exists.",
+      inputSchema: {
+        ...projectInput,
+        name: z.string().min(1).describe("Function name: lowercase letters, digits and underscores (orders_webhook)."),
+        auth: z.enum(["user", "webhook", "hook", "public", "operator"]).describe("Who calls the function; decides verify_jwt and the verifier."),
+        dryRun,
+      },
+      annotations,
+    },
+    async (args: { project?: string; name: string; auth: string; dryRun?: boolean }) =>
+      run((generators) => generators.generateSupabaseFunction(args.name, { cwd: projectDirectory(args.project), auth: args.auth, dryRun: args.dryRun ?? false })),
+  );
+
+  server.registerTool(
+    "add_rpc",
+    {
+      title: "Generate a Supabase security definer function",
+      description:
+        "praxiflow add rpc (Supabase): writes a migration with public.<name>(), security definer with an empty search_path, revoked from public, anon and authenticated and granted to role (authenticated checks the caller first; service_role is for Edge Functions and pg_cron), a pgTAP privilege test, and regenerates types/database.ts (needs Docker). Refuses (conflict) when the function exists.",
+      inputSchema: {
+        ...projectInput,
+        name: z.string().min(1).describe("Function name: lowercase letters, digits and underscores (close_order)."),
+        role: z.enum(["authenticated", "service_role"]).describe("The one role granted execute."),
+        dryRun,
+      },
+      annotations,
+    },
+    async (args: { project?: string; name: string; role: string; dryRun?: boolean }) =>
+      run((generators) => generators.generateSupabaseRpc(args.name, { cwd: projectDirectory(args.project), role: args.role, dryRun: args.dryRun ?? false })),
   );
 }
 

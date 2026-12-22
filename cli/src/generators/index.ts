@@ -18,6 +18,14 @@ export { generateEndpoint, ENDPOINT_METHODS, operationName, parseEndpoint } from
 export { generateJob, checkSchedule } from "./job";
 export type { JobOptions } from "./job";
 export { generateMigration } from "./migration";
+export {
+  generateSupabaseFunction,
+  generateSupabaseJob,
+  generateSupabaseMigration,
+  generateSupabaseResource,
+  generateSupabaseRpc,
+} from "./supabase/generators";
+export type { SupabaseTools } from "./supabase/tools";
 export { GeneratorPostError } from "./shared";
 export type { GeneratorOptions } from "./shared";
 export { defaultPrismaTools } from "./tools";
