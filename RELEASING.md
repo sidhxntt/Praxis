@@ -20,19 +20,33 @@ Both `package.json` files carry the same version, so one release uses both tags 
 
 `NPM_TOKEN` must be an npm automation (or granular publish) token for an account that owns `praxiflow`. The workflow also has a manual **Run workflow** button (`workflow_dispatch`). A manual run publishes whatever version `cli/package.json` holds on the chosen branch, **without** the tag check and without a GitHub Release, so use tags for releases.
 
-## Before the 2.0 release: re-enable CI
+## Before the 2.0 release: the owner's checklist
 
-During the 2.0 work (from 21 December 2026) every GitHub Actions workflow in the repository was disabled and `main`'s required status checks were removed, so slices could merge quickly; each slice was verified locally instead. `publish-cli.yml` and `release.yml` are among the disabled workflows, so a tag push publishes nothing until they are enabled again. Before releasing 2.0.0:
+During the 2.0 work (from 21 December 2026) every GitHub Actions workflow in the repository was disabled and `main`'s required status checks were removed, so slices could merge quickly (spec section 17, the CI-disabled decision); each slice was verified locally with the commands in `CLAUDE.md` instead, and nothing was pushed. `publish-cli.yml` and `release.yml` are among the disabled workflows, so a tag push publishes nothing until they are enabled again. These steps are the owner's; no agent does them. Work through them in order before releasing 2.0.0:
 
-1. Enable every workflow again (`gh workflow enable <file>` for `ci.yml`, `flow-output.yml`, `generated-runtime.yml`, `heroes-browser.yml`, `publish-cli.yml`, `release.yml`, `secret-scan.yml`, `ui-matrix.yml` and `wiki.yml`; check `eval.yml`, which was added during 2.0 and runs only on manual dispatch, with `gh workflow list`).
-2. Restore `main`'s required status checks from the backup the owner kept (strict, the nine checks, `enforce_admins`), with `gh api -X PATCH repos/sidhxntt/Praxis/branches/main/protection/required_status_checks`.
-3. Push the merged `feat/praxis-2` to a pull request against `main` and let every check pass there, including `generated-runtime.yml`'s extended tier (run it by hand: `gh workflow run generated-runtime.yml`), before merging.
-4. Release from `main` with the checklist below. If `publish-cli.yml` is still disabled when you tag, publish by hand from the tagged commit (`npm publish --access public --ignore-scripts` in `cli/`) as for 1.4.6, and create the GitHub Releases with `gh release create`.
+1. **Re-enable GitHub Actions.** `gh workflow enable <file>` for each of the nine disabled workflows: `ci.yml`, `flow-output.yml`, `generated-runtime.yml`, `heroes-browser.yml`, `publish-cli.yml`, `release.yml`, `secret-scan.yml`, `ui-matrix.yml` and `wiki.yml`. `eval.yml` was added during 2.0 and runs only on manual dispatch; check its state with `gh workflow list`.
+2. **Restore `main`'s required status checks** from the backup the owner kept on 21 December 2026 (strict, the nine checks, `enforce_admins`), with `gh api -X PATCH repos/sidhxntt/Praxis/branches/main/protection/required_status_checks`. Confirm with `gh api repos/sidhxntt/Praxis/branches/main/protection`.
+3. **Push the branch and let CI pass.** Push `feat/praxis-2`, open a pull request against `main` and let every check pass on that first push. Run the heavy suites by hand on the branch as well: `gh workflow run generated-runtime.yml --ref feat/praxis-2` (the runtime harness; manual runs default to the extended tier) and `gh workflow run ui-matrix.yml --ref feat/praxis-2`. No workflow runs the full-stack pairs, so run them on a machine with Docker: `node cli/scripts/runtime/fullstack.mjs --tier nightly` (all 25 frontend and backend pairs; `--tier core` is the five-pair set). Merge only when everything is green.
+4. **Let a generated project's CI pass on its first push, for each stack.** The acceptance criteria of phases 1, 3 and 4 need a fresh project's own CI to pass on a first push to GitHub, which was never run during 2.0. From the merged branch (`npm run build:cli`), generate one project per backend, push each to a new private repository, and wait for its workflows:
+
+   ```sh
+   node cli/dist/index.js ci-express  --type backend --stack express --out ../ci-express
+   node cli/dist/index.js ci-django   --type backend --stack django  --out ../ci-django
+   node cli/dist/index.js ci-gin      --type backend --stack gin     --out ../ci-gin
+   node cli/dist/index.js ci-convex   --type backend --architecture serverless --platform convex   --out ../ci-convex
+   node cli/dist/index.js ci-supabase --type backend --architecture serverless --platform supabase --out ../ci-supabase
+   node cli/dist/index.js ci-shop     --type fullstack --stack express --framework next --out ../ci-shop
+   ```
+
+   Expect two things that are not failures of the template: until 2.0.0 is on npm, the CI steps that run `npx praxiflow@2.0.0 doctor` and `verify --fast` skip themselves (re-run each workflow once after publishing to see them pass); and on `main`, the Supabase deploy job stops with "Missing repository secrets" until the project's deploy secrets are set (Convex skips its deploy with a notice instead). Push to a branch other than `main` to leave the deploy jobs out. Record anything else as a defect before publishing.
+5. **Review the website copy and films.** The site (`web/`) describes one product, Praxis; read its pages before deploying them. The story film the product page plays, `web/public/films/praxis-flow-story.mp4` (poster `flow-poster.webp`), was made for 1.x and may show the retired "Praxis Flow" name; `praxis-pro-story.mp4` likewise for "Pro". Re-render or replace them, or accept them as they are.
+6. **Optional: the agent evaluation pilot.** `eval/` has the harness, the preregistration and the calibration, but no scored run: the pilot needs model access, which only the owner has (`eval/README.md`, "The pilot"). Run it before publishing only if the release should make a measured claim; otherwise 2.0.0 ships without one, as the release notes say.
+7. **Publish.** Release from `main` with the [release checklist](#release-checklist) below. If `publish-cli.yml` is still disabled when you tag, publish by hand from the tagged commit (`npm publish --access public --ignore-scripts` in `cli/`) as for 1.4.6, and create the GitHub Releases with `gh release create`.
 
 The 2.0.0 release also needs:
 
 - the `Unreleased — 2.0.0` heading in [`cli/CHANGELOG.md`](cli/CHANGELOG.md) renamed to `2.0.0` with the date (its development log can stay below the curated summary);
-- the release notes, drafted in [`docs/release-notes-2.0.0.md`](docs/release-notes-2.0.0.md), reviewed and used as the body of both GitHub Releases;
+- the release notes, drafted in [`docs/release-notes-2.0.0.md`](docs/release-notes-2.0.0.md), reviewed (their own checklist included) and used as the body of both GitHub Releases;
 - the website (`web/`) deployed from the release commit, since its copy and questionnaire describe 2.0;
 - the look-alike names checked: `scripts/register-lookalike-names.sh` pins `praxiflow` at `^1.4.4`, which never resolves 2.x, so `praxisflow` and `praxissflow` keep installing 1.x until the script's range is raised and the redirect packages are republished (see below).
 
@@ -108,4 +122,4 @@ If step 5 published but step 6 failed, create the release by hand with `gh relea
 | 1.4.4 | npm (6 October 2026) | tag `cli-v1.4.4`, commit `2378596`, not an ancestor of `main`; ships the 40 removed brand-named styles |
 | 1.4.5 | npm `latest` (21 December 2026) | tag `cli-v1.4.5`, commit `297d65f` on `main`; the tag's workflow passed the check but npm refused `NPM_TOKEN` (`E404` on `PUT`), so it was published by hand from that commit with `npm publish --access public --ignore-scripts`. The `NPM_TOKEN` secret was updated afterwards (21 December 2026); the next tag push confirms whether npm accepts it |
 | 1.4.6 | npm `latest` (21 December 2026) | tag `cli-v1.4.6` on `main`; published by hand with `npm publish --access public --ignore-scripts` while the repository's GitHub Actions were disabled for faster development (re-enable `publish-cli.yml` to publish from a tag again). Fixes the Clerk backend's missing `CLERK_PUBLISHABLE_KEY` and `propose`'s project type and name |
-| 2.0.0 | not published | prepared on `feat/praxis-2`; release notes drafted in `docs/release-notes-2.0.0.md`; publish after CI is re-enabled ([Before the 2.0 release](#before-the-20-release-re-enable-ci)) |
+| 2.0.0 | not published | prepared on `feat/praxis-2`, not pushed; release notes drafted in `docs/release-notes-2.0.0.md`; publish after the [owner's checklist](#before-the-20-release-the-owners-checklist) (CI re-enabled and green, a first push of a generated project per stack) |
