@@ -8,6 +8,7 @@
 // `PRAXIS_PROBE <json>`. A name with no program here falls back to the
 // project's own `praxis:probe` npm script.
 
+import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { capture, run } from "../../lib.mjs";
@@ -89,6 +90,15 @@ try {
 `,
 };
 
+/** The project's tsx: in the backend's node_modules, or the workspace root's in a full-stack project. */
+function tsxOf(project) {
+  for (const directory of [project, path.dirname(project)]) {
+    const candidate = path.join(directory, "node_modules", ".bin", "tsx");
+    if (existsSync(candidate)) return candidate;
+  }
+  return path.join(project, "node_modules", ".bin", "tsx");
+}
+
 export function expressAdapter({ project, env }) {
   return {
     stack: "express",
@@ -102,7 +112,7 @@ export function expressAdapter({ project, env }) {
     },
     async program(name, extra) {
       const output = name in EXPRESS_PROGRAMS
-        ? await run(path.join(project, "node_modules", ".bin", "tsx"), [path.join("praxisprobe", `${name}.ts`)], { cwd: project, env: { ...env, ...extra }, quiet: true, timeout: 180_000 })
+        ? await run(tsxOf(project), [path.join("praxisprobe", `${name}.ts`)], { cwd: project, env: { ...env, ...extra }, quiet: true, timeout: 180_000 })
         : await run("npm", ["run", "--silent", "praxis:probe", "--", name], { cwd: project, env: { ...env, ...extra }, quiet: true, timeout: 180_000 });
       return { json: probeOutput(output), text: output };
     },

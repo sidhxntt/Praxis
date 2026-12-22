@@ -117,7 +117,7 @@ const plain = { database: "postgres", auth: "none", cache: "none" };
  * Compose mode against the project's own Compose stack (its worker,
  * scheduler, Mailpit and seed service). JWT auth, the Express default.
  */
-function expressCapabilities(id, capabilities, { mode = "host", tier = "extended", group } = {}) {
+function expressCapabilities(id, capabilities, { mode = "host", tier = "extended", group, shape = "backend" } = {}) {
   return {
     id,
     group: group ?? id,
@@ -125,8 +125,9 @@ function expressCapabilities(id, capabilities, { mode = "host", tier = "extended
     kind: "flow",
     mode,
     config: {
-      projectType: "backend",
+      projectType: shape,
       language: "typescript",
+      ...(shape === "fullstack" ? { frontend: { framework: "next", styling: "tailwind-shadcn", ui: { mode: "starter" } } } : {}),
       backend: { framework: "express", database: "postgres", auth: "self-hosted", cache: "none" },
       deployment: mode === "compose" ? ["docker"] : [],
       capabilities,
@@ -238,6 +239,8 @@ export const COMPOSE_TARGETS = [
   // The Express capabilities' specs against the project's own Compose stack.
   ...EXPRESS_JOBS.map((capability) => expressCapabilities(`compose-express-${capability}`, [capability], { mode: "compose", group: "compose-express-jobs" })),
   expressCapabilities("compose-express-jobs", EXPRESS_JOBS, { mode: "compose", tier: "core" }),
+  // The builder's recommended project: full-stack Next.js and Express, which pre-ticks background jobs.
+  expressCapabilities("compose-fullstack-express-jobs", EXPRESS_JOBS, { mode: "compose", group: "compose-express-jobs", shape: "fullstack" }),
 ];
 
 export const ALL_TARGETS = [...RUNTIME_TARGETS, ...COMPOSE_TARGETS];
