@@ -120,7 +120,7 @@
       "scope": "backend",
       "file": "openapi/openapi.yaml",
       "find": "    # @praxis:openapi-schemas",
-      "replace": "    Roles:\n      type: object\n      required: [roles]\n      properties:\n        roles:\n          type: array\n          items:\n            type: string\n    # @praxis:openapi-schemas",
+      "replace": "    Roles:\n      type: object\n      additionalProperties: false\n      required: [roles]\n      properties:\n        roles:\n          type: array\n          # Each role at most once: as many as internal/modules/roles/service.go lists in Known.\n          maxItems: 1\n          uniqueItems: true\n          items:\n            type: string\n            enum: [admin]\n    # @praxis:openapi-schemas",
       "stack": "gin",
       "capability": "fine-grained-auth"
     },
