@@ -1,6 +1,8 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { generateProject } from "../../src/generator/generate";
 import { loadVerifyProject } from "../../src/verify/project";
 import { runVerify } from "../../src/verify/runner";
 import { defaultSteps } from "../../src/verify/steps";
@@ -16,7 +18,7 @@ import {
   verifyProjectId,
 } from "../../src/verify/supabase";
 import type { BackgroundRunner, HttpRequest } from "../../src/verify/types";
-import { allTools, fakeHttp, fakeProject, fakeRunner, removeTemporaryRoots } from "./helpers";
+import { allTools, fakeHttp, fakeProject, fakeRunner, removeTemporaryRoots, temporaryRoots } from "./helpers";
 
 afterEach(removeTemporaryRoots);
 
@@ -220,7 +222,7 @@ describe("praxiflow verify on Supabase", () => {
       "deno lint --config supabase/functions/deno.json",
       "deno check --config supabase/functions/deno.json supabase/functions",
       "deno test -A --config supabase/functions/deno.json",
-      "supabase start -x studio,imgproxy,logflare,vector,supavisor,mailpit",
+      "supabase start -x studio,imgproxy,logflare,vector,supavisor,edge-runtime,mailpit",
       "supabase status -o json",
       "supabase test db",
       "supabase db lint --schema public,private --level warning --fail-on warning --output-format json",
@@ -271,5 +273,47 @@ describe("praxiflow verify on Supabase", () => {
     expect(limiter.ok).toBe(false);
     expect(limiter.findings[0].message).toContain("anon key could call take_rate_limit");
     expect(run.report.steps.at(-1)).toMatchObject({ id: "runtime.supabase-stop", ok: true });
+  });
+});
+
+describe("verify fails a deliberately unsafe Supabase change with the rule, file, line and fix", () => {
+  it("a table without RLS, a verify_jwt = false function without a verifier, the service-role key in frontend code", async () => {
+    const parent = mkdtempSync(path.join(os.tmpdir(), "praxis-verify-unsafe-"));
+    temporaryRoots.push(parent);
+    const root = await generateProject(
+      {
+        schemaVersion: 4, name: "unsafe", shape: "fullstack", packageManager: "npm", installDependencies: false, initializeGit: false,
+        backend: { architecture: "serverless", platform: "supabase", auth: { provider: "platform" } },
+        frontend: { framework: "vite", language: "typescript" },
+      } as never,
+      { cwd: parent, praxisVersion: "2.0.0" },
+    );
+    writeFileSync(path.join(root, "supabase/migrations/20261222000000_leaky.sql"), "-- What: x\n-- Why: x\n-- Reversible: x\ncreate table public.leaky (id uuid primary key);\n");
+    mkdirSync(path.join(root, "supabase/functions/open_door"), { recursive: true });
+    writeFileSync(path.join(root, "supabase/functions/open_door/index.ts"), "Deno.serve(() => new Response(\"ok\"));\n");
+    writeFileSync(path.join(root, "supabase/functions/open_door/handler_test.ts"), "Deno.test(\"x\", () => {});\n");
+    const config = path.join(root, "supabase/config.toml");
+    writeFileSync(config, `${readFileSync(config, "utf8")}\n[functions.open_door]\nverify_jwt = false\n`);
+    writeFileSync(path.join(root, "frontend/src/admin.ts"), "export const key = import.meta.env.VITE_SUPABASE_SERVICE_ROLE_KEY;\n");
+    const run = await runVerify({
+      project: loadVerifyProject(root),
+      praxisVersion: "2.0.0",
+      steps: defaultSteps().filter((step) => step.id === "static.doctor-architecture"),
+      run: fakeRunner(),
+      httpGet: fakeHttp(),
+      request: healthyApi(),
+      background: fakeBackground(),
+      env: {},
+      findExecutable: allTools,
+      sleep: async () => undefined,
+      signals: { on: vi.fn(), off: vi.fn(), exit: vi.fn() },
+    });
+    const step = run.report.steps[0];
+    expect(step).toMatchObject({ id: "static.doctor-architecture", ok: false });
+    const byRule = (rule: string) => step.findings.find((finding) => finding.rule === rule);
+    expect(byRule("architecture/supabase-rls")).toMatchObject({ file: "supabase/migrations/20261222000000_leaky.sql", line: 4, fix: expect.stringContaining("enable row level security") });
+    expect(byRule("architecture/supabase-verify-jwt")).toMatchObject({ file: "supabase/config.toml", line: expect.any(Number), fix: expect.stringContaining("verifyWebhookSecret") });
+    expect(byRule("architecture/supabase-service-role-in-frontend")).toMatchObject({ file: "frontend/src/admin.ts", line: 1, fix: expect.stringContaining("Edge Function") });
+    expect(byRule("architecture/supabase-types-stale")).toMatchObject({ file: "types/database.ts", fix: expect.stringContaining("npm run types") });
   });
 });
