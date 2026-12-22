@@ -2,7 +2,13 @@
   "id": "pro.capability.kafka",
   "overlays": [
     { "scope": "root", "source": "files/django", "proStack": "python-django", "capability": "kafka" },
-    { "scope": "root", "source": "files/go", "proStack": "go-gin", "capability": "kafka" }
+    { "scope": "root", "source": "files/go", "proStack": "go-gin", "capability": "kafka" },
+    {
+      "scope": "backend",
+      "source": "files/express",
+      "stack": "express",
+      "capability": "kafka"
+    }
   ],
   "patches": [
     {
@@ -16,6 +22,130 @@
       "find": "\t// @praxis:dependencies",
       "replace": "\tgithub.com/twmb/franz-go v1.21.6\n\t// @praxis:dependencies",
       "proStack": "go-gin", "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "file": "package.json",
+      "find": "\"dev\": \"tsx watch src/server.ts\",",
+      "replace": "\"dev\": \"node --watch --import tsx/esm src/server.ts\",",
+      "stack": "express",
+      "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "file": "test/integration/shutdown.test.ts",
+      "find": "  delete env.HTTP_ADDRESS;\n  child = spawn(process.execPath, [\"--import\", \"tsx\", \"src/server.ts\"]",
+      "replace": "  delete env.HTTP_ADDRESS;\n  child = spawn(process.execPath, [\"--import\", \"tsx/esm\", \"src/server.ts\"]",
+      "stack": "express",
+      "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "import { z } from \"zod\";\n",
+      "replace": "import { z } from \"zod\";\nimport { readKafkaConfig, type KafkaConfig } from \"./kafka.js\";\n",
+      "stack": "express",
+      "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config\n",
+      "replace": "  // Kafka (src/platform/events.ts); the same names as on every Praxis stack.\n  KAFKA_BROKERS: z.preprocess(blankToUndefined, z.string({ error: (issue) => (issue.input === undefined ? \"is required\" : \"must be text\") })),\n  KAFKA_TOPIC: withDefault(z.string().regex(/^[A-Za-z0-9._-]{1,249}$/, \"must be a topic name: letters, digits, dots, underscores and hyphens\"), \"application-events\"),\n  KAFKA_GROUP_ID: withDefault(z.string().min(1).max(255), \"{{projectName}}\"),\n  KAFKA_CLIENT_ID: withDefault(z.string().regex(/^[A-Za-z0-9._-]{1,255}$/, \"must be letters, digits, dots, underscores and hyphens\"), \"{{projectName}}\"),\n  KAFKA_USERNAME: optional(z.string()),\n  KAFKA_PASSWORD: optional(z.string()),\n  KAFKA_TLS: withDefault(z.enum([\"true\", \"false\"], { error: \"must be true or false\" }), \"false\"),\n  KAFKA_TIMEOUT_MS: duration(10_000),\n  // @praxis:config\n",
+      "stack": "express",
+      "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config-shape\n",
+      "replace": "  /** Kafka (src/platform/events.ts). */\n  kafka: KafkaConfig;\n  // @praxis:config-shape\n",
+      "stack": "express",
+      "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "    // @praxis:config-values\n",
+      "replace": "    kafka: readKafkaConfig(env, { isProduction, fail: (key, detail) => { throw new ConfigError(key, detail); } }),\n    // @praxis:config-values\n",
+      "stack": "express",
+      "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "file": "test/support/env.ts",
+      "find": "  // @praxis:config\n",
+      "replace": "  KAFKA_BROKERS: \"127.0.0.1:1\",\n  // @praxis:config\n",
+      "stack": "express",
+      "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "// @praxis:imports",
+      "replace": "import { createEvents } from \"./platform/events.js\";\n// @praxis:imports",
+      "stack": "express",
+      "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "  // @praxis:platform\n",
+      "replace": "  const events = lifecycle.register(createEvents(config.kafka, logger));\n  readinessChecks.push({ name: \"events\", check: () => events.check() });\n  // @praxis:platform\n",
+      "stack": "express",
+      "capability": "kafka"
+    },
+    {
+      "scope": "root",
+      "file": ".github/workflows/ci.yml",
+      "find": "      DATABASE_URL: postgresql://app:app@localhost:5432/app\n",
+      "replace": "      DATABASE_URL: postgresql://app:app@localhost:5432/app\n      # The Redpanda broker started below; the Kafka integration tests and the shutdown test use it.\n      KAFKA_BROKERS: localhost:19092\n",
+      "stack": "express",
+      "capability": "kafka",
+      "projectType": "backend"
+    },
+    {
+      "scope": "root",
+      "file": ".github/workflows/ci.yml",
+      "find": "      - name: Integration tests (PostgreSQL)\n",
+      "replace": "      - name: Start the Kafka broker (Redpanda)\n        # A service container cannot take Redpanda's start command; the topic is created explicitly.\n        run: |\n          docker run -d --name redpanda -p 127.0.0.1:19092:19092 docker.redpanda.com/redpandadata/redpanda:v25.3.6 \\\n            redpanda start --mode dev-container --smp 1 --memory 1G --reserve-memory 0M --node-id 0 \\\n            --kafka-addr external://0.0.0.0:19092 --advertise-kafka-addr external://localhost:19092\n          for attempt in $(seq 1 60); do\n            if docker exec redpanda rpk cluster health | grep -q 'Healthy:.*true'; then\n              docker exec redpanda rpk topic create application-events --partitions 3 -X brokers=localhost:19092\n              exit 0\n            fi\n            sleep 1\n          done\n          docker logs redpanda\n          exit 1\n      - name: Integration tests (PostgreSQL)\n",
+      "stack": "express",
+      "capability": "kafka",
+      "projectType": "backend"
+    },
+    {
+      "scope": "root",
+      "file": ".github/workflows/backend.yml",
+      "find": "      DATABASE_URL: postgresql://app:app@localhost:5432/app\n",
+      "replace": "      DATABASE_URL: postgresql://app:app@localhost:5432/app\n      # The Redpanda broker started below; the Kafka integration tests and the shutdown test use it.\n      KAFKA_BROKERS: localhost:19092\n",
+      "stack": "express",
+      "capability": "kafka",
+      "projectType": "fullstack"
+    },
+    {
+      "scope": "root",
+      "file": ".github/workflows/backend.yml",
+      "find": "      - name: Integration tests (PostgreSQL)\n",
+      "replace": "      - name: Start the Kafka broker (Redpanda)\n        # A service container cannot take Redpanda's start command; the topic is created explicitly.\n        run: |\n          docker run -d --name redpanda -p 127.0.0.1:19092:19092 docker.redpanda.com/redpandadata/redpanda:v25.3.6 \\\n            redpanda start --mode dev-container --smp 1 --memory 1G --reserve-memory 0M --node-id 0 \\\n            --kafka-addr external://0.0.0.0:19092 --advertise-kafka-addr external://localhost:19092\n          for attempt in $(seq 1 60); do\n            if docker exec redpanda rpk cluster health | grep -q 'Healthy:.*true'; then\n              docker exec redpanda rpk topic create application-events --partitions 3 -X brokers=localhost:19092\n              exit 0\n            fi\n            sleep 1\n          done\n          docker logs redpanda\n          exit 1\n      - name: Integration tests (PostgreSQL)\n",
+      "stack": "express",
+      "capability": "kafka",
+      "projectType": "fullstack"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "| `DATABASE_URL` | required | PostgreSQL connection string |\n",
+      "replace": "| `DATABASE_URL` | required | PostgreSQL connection string |\n| `KAFKA_BROKERS` | required | Brokers as `host:port`, comma-separated (`localhost:19092` is Compose's Redpanda) |\n| `KAFKA_TOPIC` | `application-events` | The topic events go to; it must exist unless the cluster creates topics on first use |\n| `KAFKA_GROUP_ID` | the project name | The consumer group consumers join unless they name another |\n| `KAFKA_CLIENT_ID` | the project name | How the brokers name this client in their logs and quotas |\n| `KAFKA_USERNAME`, `KAFKA_PASSWORD` | none | SASL/PLAIN credentials, set together; production requires `KAFKA_TLS=true` with them |\n| `KAFKA_TLS` | `false` | Connect over TLS with the system's trusted roots |\n| `KAFKA_TIMEOUT_MS` | `10000` | Longest to wait for a broker connection or request |\n",
+      "stack": "express",
+      "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "## Shutdown\n",
+      "replace": "## Events (Kafka)\n\n`src/platform/events.ts` publishes and consumes JSON events with `@platformatic/kafka`, a maintained pure-TypeScript Kafka client. Startup fails when no broker answers or `KAFKA_TOPIC` is missing on a cluster that does not create topics on first use, and `/api/v1/health/ready` answers 503 while the cluster is unreachable. A module that publishes receives `events` from `src/server.ts` and calls `events.publish(key, payload)`; events with the same key stay in order. A module that consumes runs `events.consume(handler, { signal })` from its `jobs.ts`; each record is committed only after its handler resolves, so a crash re-delivers it. Locally, `docker compose up -d --wait redpanda kafka-init` starts a broker on `localhost:19092` and creates the topic.\n\n## Shutdown\n",
+      "stack": "express",
+      "capability": "kafka"
     }
   ],
   "env": [
@@ -24,6 +154,31 @@
       "projectType": "pro-backend",
       "keys": ["KAFKA_BROKERS=localhost:19092", "KAFKA_TOPIC=application-events", "KAFKA_GROUP_ID={{projectName}}", "KAFKA_USERNAME=", "KAFKA_PASSWORD=", "KAFKA_TLS=false"],
       "capability": "kafka"
+    },
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "kafka",
+      "keys": [
+        "KAFKA_BROKERS=localhost:19092",
+        "KAFKA_TOPIC=application-events",
+        "KAFKA_GROUP_ID={{projectName}}",
+        "KAFKA_CLIENT_ID={{projectName}}",
+        "KAFKA_USERNAME=",
+        "KAFKA_PASSWORD=",
+        "KAFKA_TLS=false",
+        "KAFKA_TIMEOUT_MS=10000"
+      ]
+    }
+  ],
+  "packages": [
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "kafka",
+      "dependencies": {
+        "@platformatic/kafka": "2.23.0"
+      }
     }
   ]
 }

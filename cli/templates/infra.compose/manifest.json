@@ -256,6 +256,22 @@
       "find": "volumes:\n  postgres-data:",
       "replace": "volumes:\n  postgres-data:\n  elasticsearch-data:",
       "capability": "search"
+    },
+    {
+      "scope": "root",
+      "file": "docker-compose.yml",
+      "find": "      S3_SECRET_KEY: local-development-only-secret\n",
+      "replace": "      S3_SECRET_KEY: local-development-only-object-storage-secret\n",
+      "capability": "object-storage",
+      "stack": "express"
+    },
+    {
+      "scope": "root",
+      "file": "docker-compose.yml",
+      "find": "      ROOT_SECRET_KEY: local-development-only-secret\n",
+      "replace": "      ROOT_SECRET_KEY: local-development-only-object-storage-secret\n",
+      "capability": "object-storage",
+      "stack": "express"
     }
   ]
 }

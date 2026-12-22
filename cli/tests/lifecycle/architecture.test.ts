@@ -214,6 +214,19 @@ describe("the Express route reader", () => {
     for (const operation of operations) expect(lines[operation.line! - 1].trim()).toBe(`${operation.method}:`);
   });
 
+  it("serves an http-layer router's root path as written: the realtime rooms beside /api/v1", async () => {
+    const project = await generate(flowConfig({
+      backend: {
+        framework: "express", database: "postgres", auth: "none", cache: "redis",
+        server: { requested: ["realtime"], infrastructure: { kubernetes: false, terraform: null } },
+      },
+    } as never));
+    const files = await readProjectFiles(project);
+    const { routes } = expressRoutes(await record(project), files);
+    expect(routes.map((route) => `${route.method.toUpperCase()} ${route.path} ${route.file}`)).toContain("GET /ws/v1/rooms/{room} src/http/realtime.ts");
+    expect(checkOpenApiRoutes(await record(project), files)).toEqual([]);
+  });
+
   it("ignores routes in comments and tests, and applies only to Express", async () => {
     const project = await generate(expressWithAuth());
     const current = await record(project);
