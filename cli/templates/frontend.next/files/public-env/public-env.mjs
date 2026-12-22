@@ -21,8 +21,12 @@ import { fileURLToPath } from "node:url";
 
 const EXAMPLE = fileURLToPath(new URL("./.env.example", import.meta.url));
 
-/** Keys .env.example lists that a build does not require (checked as URLs when set). */
-export const OPTIONAL_KEYS = ["NEXT_PUBLIC_APP_URL", "VITE_APP_URL", "PUBLIC_APP_URL"];
+/**
+ * Keys .env.example lists that a build does not require (checked as URLs when set).
+ * API_INTERNAL_URL is Next.js's server-side address of the API (docker-compose.yml sets it);
+ * requests fall back to NEXT_PUBLIC_API_URL without it.
+ */
+export const OPTIONAL_KEYS = ["NEXT_PUBLIC_APP_URL", "VITE_APP_URL", "PUBLIC_APP_URL", "API_INTERNAL_URL"];
 
 export class PublicEnvError extends Error {
   /** @param {{ key: string, problem: string }[]} problems */
@@ -56,9 +60,20 @@ export function readExample(file = EXAMPLE) {
   const entries = new Map();
   for (const line of contents.split(/\r?\n/)) {
     const match = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=(.*)$/.exec(line);
-    if (match) entries.set(match[1], match[2].trim().replace(/^(["'])(.*)\1$/, "$2"));
+    if (match) entries.set(match[1], exampleValue(match[2]));
   }
   return entries;
+}
+
+/**
+ * A .env value without its quotes or a trailing comment: `"" # note` is empty.
+ * @param {string} raw
+ */
+function exampleValue(raw) {
+  const value = raw.trim();
+  const quoted = /^(["'])(.*?)\1(?:\s+#.*)?$/.exec(value);
+  if (quoted) return quoted[2];
+  return value.replace(/\s+#.*$/, "");
 }
 
 /** @param {string} value */

@@ -345,6 +345,7 @@ Review of the harness above, before any scored run. Nothing here is part of the 
 
 - Removed: `cli/templates/pro.core`, the last 1.x Pro template. Django and Gin projects are written by `server.django` and `server.gin` alone, which already carried the repository and operations baseline. The 1.x IDs `pro.core`, `pro.django` and `pro.gin` stay readable: a 1.x `praxis.config.json` may list them, `praxiflow doctor` still applies their known fixes to projects Praxis 1.x wrote, and `praxiflow add pro.django` (or `pro.gin`, `pro.core`) says which 2.0 module replaced it.
 - `praxiflow add function` serves Convex (`add function <feature> <name> --auth user|webhook|public|operator [--kind ...]`) and Supabase (`add function <name> --auth user|webhook|hook|public|operator`); the MCP `add_function` tool takes `feature` for Convex and leaves it out on Supabase. `add internal` is Convex's and `add rpc` Supabase's; on a server stack `add function` names `add endpoint` instead.
+- Fixed: a Next.js frontend beside Express listed `API_INTERNAL_URL` (its server-side address of the API, which `docker-compose.yml` sets) as a required public setting, so a build without it stopped. It is optional, and `public-env.mjs` reads a `.env.example` value without its trailing comment.
 
 ## 1.4.6
 
