@@ -4,7 +4,9 @@ import { AUDIT_EVENT_TYPE, AUDITED_METHODS, type AuditTrail } from "../../platfo
 /**
  * Writes an audit event (src/platform/audit.ts) for every POST, PUT, PATCH and
  * DELETE once its response has finished, whatever the outcome: refused and
- * failed attempts are recorded too. The actor is the principal an auth
+ * failed attempts are recorded too. src/app.ts runs it right after the request
+ * ID, before the rate limits, the body limit and Idempotency-Key, so a request
+ * they refuse (429, 413, 409) is audited as well. The actor is the principal an auth
  * middleware put in `response.locals.principal`, or "anonymous". A failure to
  * store the event is logged as an error with the request ID; the response has
  * already been sent.

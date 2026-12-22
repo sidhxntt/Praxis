@@ -142,8 +142,48 @@
     {
       "scope": "backend",
       "file": "src/server.ts",
-      "find": "  // @praxis:middleware\n",
-      "replace": "  middleware.push(auditTrail(audit));\n  // @praxis:middleware\n",
+      "find": "    middleware,\n    api:",
+      "replace": "    audit: auditTrail(audit),\n    middleware,\n    api:",
+      "stack": "express",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "backend",
+      "file": "src/app.ts",
+      "find": " *   2. request ID → access log → security headers → CORS\n",
+      "replace": " *   2. request ID → audit trail → access log → security headers → CORS\n",
+      "stack": "express",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "backend",
+      "file": "src/app.ts",
+      "find": "  /** Middleware from capabilities (the middleware anchor in src/server.ts), run before the API routes. */\n",
+      "replace": "  /**\n   * The audit trail (compliance-audit capability). It runs right after the request ID, before\n   * the rate limits, the body limit and Idempotency-Key, so mutations they refuse are audited too.\n   */\n  audit?: RequestHandler;\n  /** Middleware from capabilities (the middleware anchor in src/server.ts), run before the API routes. */\n",
+      "stack": "express",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "backend",
+      "file": "src/app.ts",
+      "find": "  app.use(requestId(logger));\n",
+      "replace": "  app.use(requestId(logger));\n  if (deps.audit) app.use(deps.audit);\n",
+      "stack": "express",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "backend",
+      "file": "test/support/app.ts",
+      "find": "  middleware?: RequestHandler[];\n  logger?: Logger;\n",
+      "replace": "  middleware?: RequestHandler[];\n  /** The audit trail's middleware, run right after the request ID (compliance-audit capability). */\n  audit?: RequestHandler;\n  logger?: Logger;\n",
+      "stack": "express",
+      "capability": "compliance-audit"
+    },
+    {
+      "scope": "backend",
+      "file": "test/support/app.ts",
+      "find": "    middleware: options.middleware,\n",
+      "replace": "    audit: options.audit,\n    middleware: options.middleware,\n",
       "stack": "express",
       "capability": "compliance-audit"
     },

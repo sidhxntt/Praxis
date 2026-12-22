@@ -46,7 +46,7 @@ describe("the audit middleware", () => {
       next();
     };
     const created = route("POST", "/api/v1/_test/orders", (_request, response) => { response.status(201).json({ ok: true }); });
-    await withServer(buildApp({ middleware: [auditTrail(trail), signedIn, created] }).app, async (url) => {
+    await withServer(buildApp({ audit: auditTrail(trail), middleware: [signedIn, created] }).app, async (url) => {
       const write = await fetch(`${url}/api/v1/_test/orders?token=abc`, { method: "POST", headers: { "Content-Type": "application/json", "X-Test-User": "user-1" }, body: "{}" });
       expect(write.status).toBe(201);
       expect((await fetch(`${url}/api/v1/_test/missing`, { method: "DELETE" })).status).toBe(404);
@@ -59,9 +59,42 @@ describe("the audit middleware", () => {
     });
   });
 
+  it("records mutations the rate limits refuse, brute-force logins included", async () => {
+    const trail = memoryTrail();
+    await withServer(buildApp({ audit: auditTrail(trail), env: { RATE_LIMIT_MAX: "1", AUTH_RATE_LIMIT_MAX: "1" } }).app, async (url) => {
+      expect((await fetch(`${url}/api/v1/_test/orders`, { method: "POST" })).status).toBe(404);
+      expect((await fetch(`${url}/api/v1/_test/orders`, { method: "POST" })).status).toBe(429);
+    });
+    await withServer(buildApp({ audit: auditTrail(trail), env: { AUTH_RATE_LIMIT_MAX: "1" } }).app, async (url) => {
+      await fetch(`${url}/api/v1/auth/login`, { method: "POST" });
+      expect((await fetch(`${url}/api/v1/auth/login`, { method: "POST" })).status).toBe(429);
+    });
+    await settle();
+    expect(trail.events.map(({ path, status }) => ({ path, status }))).toEqual([
+      { path: "/api/v1/_test/orders", status: 404 },
+      { path: "/api/v1/_test/orders", status: 429 },
+      { path: "/api/v1/auth/login", status: expect.any(Number) },
+      { path: "/api/v1/auth/login", status: 429 },
+    ]);
+  });
+
+  it("records a mutation the body limit refuses", async () => {
+    const trail = memoryTrail();
+    await withServer(buildApp({ audit: auditTrail(trail), env: { HTTP_BODY_LIMIT_BYTES: "16" } }).app, async (url) => {
+      const response = await fetch(`${url}/api/v1/_test/orders`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ note: "x".repeat(64) }),
+      });
+      expect(response.status).toBe(413);
+      await settle();
+      expect(trail.events).toEqual([expect.objectContaining({ method: "POST", path: "/api/v1/_test/orders", status: 413, request_id: response.headers.get("x-request-id") })]);
+    });
+  });
+
   it("writes events that satisfy the shared audit event schema", async () => {
     const trail = memoryTrail();
-    await withServer(buildApp({ middleware: [auditTrail(trail)] }).app, async (url) => {
+    await withServer(buildApp({ audit: auditTrail(trail) }).app, async (url) => {
       await fetch(`${url}/api/v1/_test/anything`, { method: "PATCH" });
       await settle();
     });
@@ -77,7 +110,7 @@ describe("the audit middleware", () => {
 
   it("logs an error with the request ID when an event cannot be stored", async () => {
     const { logger, lines } = captureLogger();
-    await withServer(buildApp({ logger, middleware: [auditTrail(memoryTrail(true))] }).app, async (url) => {
+    await withServer(buildApp({ logger, audit: auditTrail(memoryTrail(true)) }).app, async (url) => {
       const response = await fetch(`${url}/api/v1/_test/anything`, { method: "POST" });
       expect(response.status).toBe(404);
       await settle();

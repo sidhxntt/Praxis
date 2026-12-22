@@ -24,7 +24,7 @@ describe("the audit_events table", () => {
   it("receives one row per mutating request through the middleware", async () => {
     const path = `/api/v1/_test/audit-${randomUUID()}`;
     let requestId: string | null = null;
-    await withServer(buildApp({ middleware: [auditTrail(trail)] }).app, async (url) => {
+    await withServer(buildApp({ audit: auditTrail(trail) }).app, async (url) => {
       const response = await fetch(`${url}${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
       requestId = response.headers.get("x-request-id");
       expect(response.status).toBe(404);
