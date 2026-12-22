@@ -1,17 +1,23 @@
 # Praxis plugin for Claude Code
 
-This plugin lets Claude create projects with Praxis from a plain
-description, and change them afterwards. It adds:
+This plugin lets Claude build with Praxis, the architecture foundation for
+agentic development: propose and create a production-ready project from a
+plain description, add every feature through the generators, and check the
+work with `verify`. It adds:
 
 - the `praxiflow` MCP server (`npx -y praxiflow@latest mcp`), with the
   tools `list_options`, `validate_config`, `propose_config`, `dry_run` and
-  `create_project` for new projects, and `status`, `add_module`,
-  `doctor`, `doctor_fix`, `diff`, `explain` and `sync` for a project
-  Praxis already generated;
-- the `praxiflow` skill, which teaches Claude the flow: ask what the user
-  is building, propose a configuration and explain each choice, preview
-  it, create it, and hand over the next steps; and later add a module with
-  a preview first, check the project and show what changed.
+  `create_project` for new projects; the generators `add_resource`,
+  `add_endpoint`, `add_job`, `add_migration`, `add_function`,
+  `add_internal` and `add_rpc`; and `verify`, `explain`, `status`, `sync`,
+  `add_module`, `doctor`, `doctor_fix`, `diff` and `upgrade` for a project
+  Praxis generated. Each tool takes the same inputs and returns the same
+  JSON as the CLI command it names;
+- the `praxiflow` skill, which teaches Claude the flow: propose a
+  configuration and explain each choice, create the project, use the
+  generators for every feature, edit the generated code, and run `verify`
+  until it passes; and later add modules, check, diff and upgrade the
+  project with a preview first.
 
 ## Install
 
@@ -28,9 +34,9 @@ Or load it from a checkout while developing:
 claude --plugin-dir ./plugin
 ```
 
-The MCP server needs Node.js 20 or newer and praxiflow 1.4.5 or later, the first
-release with the `mcp` command; `npx -y praxiflow@latest mcp` runs 1.4.5 or newer
-from npm. Check the plugin with `claude plugin validate ./plugin`.
+The MCP server needs Node.js 20 or newer. The tools above are those of
+praxiflow 2.0.0; `npx -y praxiflow@latest mcp` runs the latest release from
+npm. Check the plugin with `claude plugin validate ./plugin`.
 
 ## Without the plugin
 

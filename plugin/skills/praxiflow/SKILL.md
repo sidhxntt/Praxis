@@ -1,149 +1,183 @@
 ---
 name: praxiflow
-description: Creates a new project with Praxis (praxiflow) - a Next.js, Vite, Vue, Astro or Angular frontend, an Express API, or a production Django or Go backend - from a plain description, and adds modules to, checks and diffs a project Praxis generated. Use when the user wants to start, scaffold or generate a new app, site, API or backend, including when they describe what they want without naming technologies, or wants to add a cache, auth, database, deployment target or Pro capability to a project that has a praxis.config.json.
+description: Builds with Praxis, the architecture foundation for agentic development - proposes and creates a production-ready project (a server backend in TypeScript + Express, Python + Django or Go + Gin with PostgreSQL, a serverless Convex or Supabase backend, a Next.js, Vite, Vue, Astro or Angular frontend, or a full-stack pair) from a plain description, then adds every feature through its generators and checks the work with verify. Use when the user wants to start an app, site, API or backend, even without naming technologies, and whenever you add features to, change, check or upgrade a project that has a praxis.config.json.
 ---
 
-# Create a project with Praxis
+# Build with Praxis
 
-Praxis writes a new project from a validated configuration. You do not
-choose files or write boilerplate; you choose a configuration, confirm it
-with the user, and let Praxis generate it. The same configuration always
-produces the same project.
+Praxis gives a project one deliberate, documented, production-ready
+architecture and keeps it enforced. You do not invent a structure: you
+choose a configuration with the user, let Praxis write the project, add each
+feature through a generator, edit the code it writes, and let `verify` tell
+you whether the result still holds. The same configuration always gives the
+same project, and the project depends on nothing from Praxis at run time.
+
+The flow is always the same:
+
+1. **propose** a configuration from the user's own words, and confirm it;
+2. **create** the project;
+3. for each feature, run the **generators** (never hand-roll the structure they cover);
+4. **edit** the generated code to do what the user asked;
+5. **verify**, and fix every finding until `ok` is true.
 
 ## Tools
 
-The plugin's MCP server (`praxiflow`) gives you seventeen tools:
+The plugin's MCP server (`praxiflow`) gives you twenty-one tools. Each one
+takes the same inputs and returns the same JSON document as the CLI command
+it names, with `--json` (`praxiflow schema --output <command>` prints the
+JSON Schema of each).
 
-| Tool | Use it to |
-| --- | --- |
-| `propose_config` | Turn the user's own words into a configuration with a one-line reason for every choice |
-| `list_options` | See every question, its values and what each means, the defaults and the rules |
-| `validate_config` | Check a configuration; an invalid one comes back with the valid values |
-| `dry_run` | See the destination, modules and every file that would be written; writes nothing |
-| `create_project` | Write the project. Never writes into an existing folder |
-| `add_module` | Add a module to a project Praxis generated (`project` is its folder); `dryRun: true` lists every change first |
-| `doctor` | Check a generated project against its praxis.config.json: module files, `@praxis:` anchors, wiring, dependencies; tells the project's edits from template changes; lists the fixes `doctor_fix` would make |
-| `doctor_fix` | Apply the known fixes `doctor` lists to files still as Praxis wrote them, and record fingerprints for an older project; `force: true` also changes edited files |
-| `diff` | Show what changed in a generated project since generation, with template-only differences listed apart as `upgrades` |
-| `verify` | Check a generated project the way its CI does: lint, type check, architecture, the OpenAPI contract, `doctor`, unit and integration tests and, unless `fast`, the running stack. Every finding has `file`, `line`, `rule`, `message` and `fix` |
-| `add_resource` | On Express, Django or Gin: write a feature module (routes, service, repository, schemas, errors, tests), its model and migration, OpenAPI paths and router registration. On Convex: the table and indexes in `schema.ts`, `<name>/{queries,mutations,internal,handler}.ts` and `handler.test.ts`. On Supabase: a table migration with row level security, a pgTAP suite and the regenerated types. `fields` such as `title:string,price:int,ownerId:ref(users)` |
-| `add_endpoint` | Express, Django and Gin: add one route (handler, service function, schemas, OpenAPI operation, test) to a module `add_resource` wrote |
-| `add_function` | Convex: add a function to a feature with `auth` user (a query, mutation or action calling `requireUser` first), webhook, public or operator (an HTTP route that verifies its caller first), its handler function and a test. Supabase (no `feature`): write an Edge Function (index, handler, test, deno.json), its config.toml block with the matching `verify_jwt`, and its env names; `auth` is `user`, `webhook`, `hook`, `public` or `operator` |
-| `add_internal` | Convex: add an internal mutation (the privileged surface for actions, crons and `npx convex run`) and a test that no client can call it |
-| `add_job` | Add a background job to a module; needs the background-jobs capability (scheduled-jobs with `schedule`; on Convex a `crons.ts` entry; on Supabase a `pg_cron` schedule, no module) |
-| `add_migration` | An empty migration with a header for SQL the user writes (Prisma on Express, supabase/migrations on Supabase). Convex: a `convex/CHANGES.md` entry and a dry-run-by-default migration function |
-| `add_rpc` | On a Supabase project: write a security definer function with a fixed search_path, the revoke/grant pair for `role` (`authenticated` or `service_role`) and its pgTAP privilege test |
-| `status` | The project at a glance: architecture, drift, stale agent files, what can be added, an available upgrade, and `next`, the command to run next |
-| `explain` | Ask what a path is before adding or moving code there: its layer, rules, `mayImport`, `importedBy`, the generator to use and the docs to read (projects with `praxis.architecture.json`) |
-| `sync` | Regenerate AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder notes and the enforcement config from `praxis.architecture.json` after adding or removing a feature folder; files the user edited are left alone unless `force: true` |
+| Tool | CLI | Use it to |
+| --- | --- | --- |
+| `propose_config` | `praxiflow propose` | Turn the user's words into a schema version 4 configuration with a one-line reason for every choice: server or serverless, the stack or platform, auth, capabilities, the frontend |
+| `list_options` | `praxiflow options` | See every question, its values and what each means, the defaults, the rules and which capabilities each serverless platform refuses, with the reason |
+| `validate_config` | | Check a configuration; an invalid one comes back with the valid values |
+| `dry_run` | `praxiflow --dry-run` | See the destination, modules and every file that would be written; writes nothing |
+| `create_project` | `praxiflow create` | Write the project. Never writes into an existing folder |
+| `add_resource` | `praxiflow add resource` | Write a feature: on Express, Django or Gin the module folder (routes, service, repository, schemas, errors, tests), its model and migration, the OpenAPI paths and the router registration; on Convex the table and indexes in `schema.ts`, `<name>/{queries,mutations,internal,handler}.ts` and `handler.test.ts`; on Supabase a table migration with row level security, a pgTAP suite and the regenerated types. `fields` such as `title:string,price:int,ownerId:ref(users)` |
+| `add_endpoint` | `praxiflow add endpoint` | Express, Django and Gin: add one route (handler, service function, schemas, OpenAPI operation, test) to a module `add_resource` wrote |
+| `add_job` | `praxiflow add job` | Add a background job to a module; needs the background-jobs capability (scheduled-jobs with `schedule`; on Convex a `crons.ts` entry; on Supabase a `pg_cron` schedule, no module) |
+| `add_migration` | `praxiflow add migration` | An empty migration for SQL the user writes (Prisma, Django or Gin migrations; supabase/migrations). Convex: a `convex/CHANGES.md` entry and a dry-run-by-default migration function |
+| `add_function` | `praxiflow add function` | Convex: a query, mutation or action with `auth` user (calls `requireUser` first), or an HTTP route for webhook, public or operator that verifies its caller first. Supabase (no `feature`): an Edge Function with the verifier for `auth` user, webhook, hook, public or operator |
+| `add_internal` | `praxiflow add internal` | Convex: an internal mutation (the privileged surface for actions, crons and `npx convex run`) and a test that no client can call it |
+| `add_rpc` | `praxiflow add rpc` | Supabase: a security definer function with a fixed search_path, the revoke and grant for `role` and its pgTAP privilege test |
+| `explain` | `praxiflow explain` | Before you add or move code: what a path is, its layer, rules, `mayImport`, `importedBy`, the generator to use and the docs to read |
+| `verify` | `praxiflow verify` | Check the project the way its CI does: format, lint, type check, the architecture check, the OpenAPI contract, `doctor`, unit and integration tests and, unless `fast`, the running stack and its capability probes. Every finding has `file`, `line`, `rule`, `message` and `fix` |
+| `status` | `praxiflow status` | The project at a glance: architecture, drift, stale agent files, what can be added, an available upgrade, and `next`, the command to run next |
+| `sync` | `praxiflow sync` | Regenerate AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder notes and the enforcement config from `praxis.architecture.json` after adding or removing a feature folder |
+| `add_module` | `praxiflow add <module>` | Add a capability, an auth option, infrastructure or a deploy target the project did not choose at creation (`dryRun: true` first) |
+| `doctor` | `praxiflow doctor` | Check the project against its praxis.config.json; `architecture: true` also checks the layer and contract rules |
+| `doctor_fix` | `praxiflow doctor --fix` | Apply the known fixes `doctor` lists to files still as Praxis wrote them, and record fingerprints for an older project |
+| `diff` | `praxiflow diff` | What changed in the project since generation, with template-only differences listed apart as `upgrades` |
+| `upgrade` | `praxiflow upgrade` | Move the project onto this Praxis version's foundation: applies only fingerprint-exact changes, lists the rest under `manual`, appends a decision record; on a 1.x layout it lists what to move and, with `out`, generates a 2.0 project next to it |
 
 Every tool that takes a configuration accepts `config` (the
-praxis.config.json shape), `answers` (one value per builder question, such
-as `{"type": "frontend", "framework": "vue"}`), or both; answers win. Any
-question left out takes its default. Pass `name` for the project name and
-`directory` for the folder it is created in (defaults to the current
-working directory).
+praxis.config.json shape, schema version 4), `answers` (one value per
+builder question, such as `{"architecture": "serverless", "platform":
+"supabase"}`), or both; answers win. Any question left out takes its
+default. Pass `name` for the project name and `directory` for the folder it
+is created in (defaults to the current working directory). Project tools
+take `project`, the project's folder.
 
-If the MCP server is not available, run the CLI with the same options and
-read its JSON output instead:
+If the MCP server is not available, run the CLI with the same inputs and
+read its JSON output instead. Every command runs without a terminal:
 
 ```bash
-npx praxiflow propose "a booking site for my yoga studio" --json
-npx praxiflow options --json
-npx praxiflow yoga-studio --type fullstack --auth self-hosted --dry-run --json
-npx praxiflow yoga-studio --type fullstack --auth self-hosted --no-install --json
+npx praxiflow propose "a booking site for my yoga studio where clients log in" --json
+npx praxiflow yoga-studio --type fullstack --stack express --auth jwt --dry-run --json
+npx praxiflow yoga-studio --type fullstack --stack express --auth jwt --no-install --json
+cd yoga-studio && npx praxiflow add resource bookings --fields "startsAt:datetime,clientId:ref(users)" --json
+npx praxiflow verify --fast --json
 ```
 
-Never start the interactive builder (`npx praxiflow` with no flags): it
-needs a person at a terminal.
+Never start the interactive builder (`npx praxiflow` with no flags outside a
+project): it needs a person at a terminal.
 
-## Steps
+## 1. Propose
 
-1. **Ask what they are building, in their words.** Who uses it, whether
-   people sign in, whether it stores data, where it should run. Do not ask
-   them to pick technologies unless they want to.
-2. **Propose.** Call `propose_config` with their description. Show the
-   `summary`, then each explanation in plain language, and any `notes`
-   (things Praxis does not generate, such as payments). Ask whether to go
-   ahead or change something. The project type follows the words: a
-   frontend, a static site or a framework on Vercel or Netlify is a
-   frontend; an API, backend or server is a backend; both, or screens that
-   keep data, sign in or cache, are full-stack. If the reason says nothing
-   narrowed it down, ask. The name is `my-app` unless the description gives
-   one ("called X", "named X", a quoted name, "X app", "for my X"); ask for
-   a name and pass it as `name`.
-3. **Adjust.** Turn each requested change into an answer (call
-   `list_options` if you need the exact value) and call `validate_config`
-   with the proposed `config` plus your `answers`. If it is invalid, the
-   result names the field and lists the valid values; fix it and retry
-   rather than guessing.
-4. **Preview.** Call `dry_run` and tell the user where the project will be
-   written and what it contains (modules and a short description of the
-   files, not the whole list unless asked).
-5. **Create.** Call `create_project` with the same arguments. Installing
-   dependencies is off by default because it can take minutes; pass
-   `install: true` only if the user wants it now.
-6. **Hand over.** Show the returned `nextSteps` and explain each in one
-   sentence (for example, "copy .env.example to .env, then set
-   JWT_SECRET"). Point to the generated README.md.
+Ask what they are building, in their words: who uses it, whether people
+sign in, what it stores, what runs in the background, where it should run.
+Do not ask them to pick technologies unless they want to.
 
-## Changing a project Praxis generated
+Call `propose_config` with the description. Show the `summary`, then each
+explanation in plain language, and every `notes` entry (things Praxis does
+not generate, such as payments, or assumptions to confirm). The proposal
+follows the words: "Supabase", "Convex", "serverless", "realtime database"
+or "no servers to run" give a serverless backend; "Django", "Python", "Go"
+or "Gin" give that server stack; anything else that needs an API gets
+TypeScript + Express with PostgreSQL. Capabilities follow what the
+description needs (sign-in, background jobs, email, uploads, search,
+metrics, Kubernetes, Terraform), and on a serverless platform only the ones
+that apply there are proposed. The name is `my-app` unless the description
+gives one; ask for a name and pass it as `name`.
 
-A project with a `praxis.config.json` was generated by Praxis. Its
-AGENTS.md has a "Changing the foundation" section listing the modules that
-project accepts and the `npx praxiflow@<version>` commands to use.
+To change a choice, turn it into an answer (call `list_options` for the
+exact value) and call `validate_config` with the proposed `config` plus your
+`answers`. An invalid configuration names the field and lists the valid
+values; fix it rather than guessing. A capability a platform manages itself
+is refused with the reason: say so to the user.
 
-1. Call `add_module` with `project`, `module` and `dryRun: true`. Show the
-   user the files it would create or update and any `notes`.
-2. Call it again without `dryRun`. Installing is off by default; show the
-   returned `nextSteps` (the install command, new environment keys).
-3. Call `doctor` to confirm the project is consistent. `ok: false` with
-   findings is an answer, not a failure: explain each finding and its `fix`.
-4. After any change to the code, call `verify` (`fast: true` while you
-   work, the full run before you finish) and fix each finding at its
-   `file` and `line` as its `fix` says, until `ok` is true. A missing tool
-   such as Docker comes back as the error code `missing_tools`.
+## 2. Create
 
-When `doctor` reports a `known-defect` (projects from Praxis 1.4.4 and
-earlier) or `fingerprints: "missing"`, show the user its `fixes`, then call
-`doctor_fix`. It changes only files still as Praxis wrote them, applies
-each fix whole or not at all, and records fingerprints so later checks are
-exact. Pass `force: true` only after the user agrees that edited files may
-change.
+Call `dry_run` and tell the user where the project goes and what it
+contains (the modules and a short description, not the whole file list
+unless asked). Then call `create_project` with the same arguments.
+Installing dependencies is off by default because it can take minutes; pass
+`install: true` only if the user wants it now. Show the returned
+`nextSteps` and explain each in one sentence.
 
-In a project with `praxis.architecture.json`, call `explain` with the path
-before you add or move code, and `sync` after you add or remove a folder
-under `src/modules/`: `doctor` fails while an agent file is stale. `sync`
-returns each file with `action` `skip` when the user edited it; pass
-`force: true` only after the user agrees.
+Read the new project's `AGENTS.md` and `praxis.architecture.json` before
+writing code: they name the layers, what each may import, the commands and
+the generators.
 
-`add_module` only adds. Replacing a module (one cache with another) or
-changing the project type means generating a new project. Use `diff` when
-the user asks what changed since generation. Errors from these tools use
-the codes `project_not_found`, `usage`, `add_conflict` (with `problems`;
-nothing was written) and `install_failed`. A module that implies Terraform
-in a project with no cloud yet needs `cloud` (`aws`, `azure` or `gcp`).
+## 3. Generators for every feature
 
-For feature code on an Express project, use the generators instead of
-writing the structure by hand: `add_resource` (create the referenced
-resource first), then `add_endpoint`, `add_job` and `add_migration`, each
-with `dryRun: true` first. They never overwrite a file: a second run is an
-error with code `conflict` and nothing written. `add_job` answers
-`capability_missing` when the project lacks the capability. On a
-Supabase project the same tools write migrations with row level security
-and pgTAP suites (`add_resource`), and `add_function` and `add_rpc` write
-Edge Functions and security definer functions; `add_endpoint` points to
-`add_function`. After
-`add_resource`, show the user `nextSteps` (apply the migration).
+For each feature the user asks for, use the generators instead of writing
+the structure by hand, each with `dryRun: true` first:
 
-A Praxis Express backend and a Praxis Pro API (Django or Go) commit
-`openapi/openapi.yaml`. To call one from a TypeScript frontend, run `npx
-praxiflow client <api>/openapi/openapi.yaml --out frontend/src/api` (in a
-full-stack workspace, `backend/openapi/openapi.yaml`; there is no MCP tool
-for this); the README and `AGENTS.md` give the exact command.
+- a new kind of thing the app stores: `add_resource` (create a resource
+  another one refers to first);
+- one more route on an existing feature: `add_endpoint` (Express, Django,
+  Gin) or `add_function` (Convex, Supabase);
+- work in the background or on a schedule: `add_job`;
+- a schema change the resource generator does not cover: `add_migration`;
+- privileged server-side work: `add_internal` (Convex) or `add_rpc` (Supabase).
+
+They never overwrite a file: a second run is an error with code `conflict`
+and nothing written. `add_job` answers `capability_missing` when the
+project lacks the capability; add it with `add_module` (after asking the
+user) and run the generator again. After `add_resource`, show the user its
+`nextSteps` (applying the migration).
+
+Before you put code anywhere a generator does not, call `explain` with the
+path. If it is outside every layer, choose a path that is in one.
+
+## 4. Edit
+
+Edit the generated code to do what the user asked: the service functions,
+the schemas, the queries, the tests. Keep to the layer rules `explain` and
+`AGENTS.md` give; read the environment only in the config layer. Keep
+`openapi/openapi.yaml` in step with every route you add or change. After you
+add or remove a feature folder by hand, call `sync`.
+
+## 5. Verify
+
+After every change call `verify` (`fast: true` while you work, the full run
+before you finish). Fix each finding at its `file` and `line` as its `fix`
+says, and call `verify` again until `ok` is true. A missing tool such as
+Docker comes back as the error code `missing_tools`: tell the user what to
+install rather than skipping the check.
+
+## Later: keeping the foundation current
+
+- `status` says what to do next in a project; start there when you are
+  dropped into one.
+- `add_module` adds a capability, auth option, infrastructure or deploy
+  target, `dryRun: true` first. It only adds; replacing a choice means a
+  new project. It appends a decision record under `docs/decisions/` when it
+  changes the architecture: write the reasons in it with the user.
+- `doctor` checks the project against its record. `ok: false` with
+  findings is an answer, not a failure. When it reports a `known-defect` or
+  `fingerprints: "missing"`, show the user its `fixes`, then call
+  `doctor_fix`. Pass `force: true` only after the user agrees.
+- `upgrade` moves the project to the running Praxis version. Call it with
+  `dryRun: true`, show the user `applied` and `manual`, then call it again.
+  It never changes a file the project edited; explain each `manual` item
+  (`diff` shows the template's version). On a project with the 1.x layout
+  (`layout: "1.x"`) it changes nothing in place: show the user
+  `layoutChange.message` and `moves`, and, if they agree, call it with
+  `out` set to a new folder, then move each listed file there and run
+  `verify` in the new project.
+- `diff` answers "what changed since generation".
+- A Praxis server backend commits `openapi/openapi.yaml`. To call it from a
+  TypeScript frontend, run `npx praxiflow client <api>/openapi/openapi.yaml
+  --out frontend/src/api` (no MCP tool reads an OpenAPI file); `AGENTS.md`
+  gives the exact command.
 
 ## Rules
 
+- Never hand-roll structure a generator covers: modules, routes, models,
+  migrations, jobs, functions.
 - Never write or edit praxis.config.json by hand to create a project; build
   the configuration through `propose_config`, `answers` and
   `validate_config`.
@@ -157,5 +191,7 @@ for this); the README and `AGENTS.md` give the exact command.
   config with `"extends": "<path to preset>"` and its own `"name"`. Pass it
   as `config` (relative paths resolve against `directory`).
 - Errors from every tool have a stable `error.code`: `invalid_value`,
-  `invalid_config`, `usage`, `destination_exists`, `missing_tools`,
-  `setup_failed` or `error`. Read `error.validValues` when present.
+  `invalid_config`, `not_available`, `usage`, `project_not_found`,
+  `project_newer`, `destination_exists`, `add_conflict`, `conflict`,
+  `capability_missing`, `missing_tools`, `install_failed`, `setup_failed`
+  or `error`. Read `error.validValues` when present.
