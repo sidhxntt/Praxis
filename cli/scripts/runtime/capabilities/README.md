@@ -91,8 +91,9 @@ A program is named after what it does (`issue-token-pair`, `sentry-error`), so s
 node scripts/runtime/verify.mjs --target pro-go-capabilities        # host specs needing no Kafka or Elasticsearch
 node scripts/runtime/verify.mjs --target pro-go-all --capabilities kafka,search
 node scripts/runtime/verify.mjs --target compose-pro-go-operations  # nginx, OpenTelemetry, ELK, synthetic monitoring, load testing
+node scripts/runtime/verify.mjs --target compose-express-operations --capabilities nginx   # the compose specs Express composes
 node scripts/runtime/infra.mjs --specs --stack gin --cloud aws     # static specs (kubeconform, Checkov, tflint, terraform)
-node scripts/runtime/capabilities/runner.mjs --status               # per capability and stack: generates, or pending with the reason
+node scripts/runtime/capabilities/runner.mjs --status               # per capability and stack: generates, or pending with the reason (its own or an implied capability's)
 ```
 
 The harness prints a table of every spec it ran (capability, stack, target, result, passed, failed and pending probes) and writes it under `capabilities` in `--json`. Set `PRAXIS_RUNTIME_LABEL=<name>` to prefix the containers and Compose projects it creates.

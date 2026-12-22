@@ -107,6 +107,27 @@ function operations(stack, tier) {
   };
 }
 
+/**
+ * The compose-spec capabilities Express composes in this build. Kept as data, as
+ * this file imports no CLI code; a slice that brings another one to Express adds it.
+ */
+export const EXPRESS_COMPOSE_CAPABILITIES = ["nginx", "load-testing"];
+
+/**
+ * An Express project (JWT accounts) with every compose-spec capability Express
+ * composes, chosen as a version 4 record would (`backend.server`). Only the API
+ * and the services those specs name are started; --capabilities narrows it.
+ */
+function expressOperations(tier) {
+  const target = backend("compose-express-operations", "compose-express-operations", "typescript", {
+    database: "postgres",
+    auth: "self-hosted",
+    cache: "none",
+    server: { requested: [...EXPRESS_COMPOSE_CAPABILITIES], infrastructure: { kubernetes: false, terraform: null } },
+  }, { tier, deployment: ["docker"] });
+  return { ...target, mode: "compose", profile: "operations", composeUp: "specs" };
+}
+
 // Every Express backend has PostgreSQL in 2.0 (F2).
 const plain = { database: "postgres", auth: "none", cache: "none" };
 
@@ -204,6 +225,7 @@ export const COMPOSE_TARGETS = [
   { ...pro("python-django", "recommended", "extended"), id: "compose-pro-django-recommended", group: "compose-pro-django-recommended", mode: "compose" },
   operations("go-gin", "extended"),
   operations("python-django", "extended"),
+  expressOperations("extended"),
 ];
 
 export const ALL_TARGETS = [...RUNTIME_TARGETS, ...COMPOSE_TARGETS];

@@ -33,6 +33,15 @@
       }
     },
     {
+      "id": "request-id",
+      "title": "a caller's X-Request-ID passes through nginx to the API, which answers with it",
+      "kind": "http",
+      "target": "nginx:80",
+      "path": "/api/v1/praxis-nginx-{nonce}",
+      "headers": { "x-request-id": "praxis-{nonce}" },
+      "expect": { "status": 404, "headers": { "x-request-id": "praxis-{nonce}" } }
+    },
+    {
       "id": "metrics-private",
       "title": "the metrics path is not served through nginx",
       "kind": "http",

@@ -28,7 +28,7 @@ import { DJANGO_PROGRAMS } from "../../scripts/runtime/capabilities/stacks/djang
 // @ts-expect-error -- plain ESM scripts without type declarations
 import { COMPOSE_TARGETS } from "../../scripts/runtime/targets.mjs";
 // @ts-expect-error -- plain ESM scripts without type declarations
-import { projectConfig } from "../../scripts/runtime/verify.mjs";
+import { capabilitiesOf, projectConfig } from "../../scripts/runtime/verify.mjs";
 
 /**
  * The harness side of the capability specs (spec 7.2): every probe a spec
@@ -100,10 +100,11 @@ describe("the capability specs in the harness", () => {
 
   it("name Compose services and targets the generated Compose files define", async () => {
     const targets = COMPOSE_TARGETS.filter((target: { profile?: string }) => target.profile === "operations");
-    expect(targets.map((target: { id: string }) => target.id)).toEqual(["compose-pro-go-operations", "compose-pro-django-operations"]);
+    expect(targets.map((target: { id: string }) => target.id)).toEqual(["compose-pro-go-operations", "compose-pro-django-operations", "compose-express-operations"]);
     for (const target of targets) {
       const config = projectConfig(target, pro);
-      const capabilities = config.pro.resolvedCapabilities;
+      const capabilities = capabilitiesOf(config);
+      expect(specsFor(capabilities, "compose").length, target.id).toBeGreaterThan(0);
       const project = await generateProject(validateConfig(config), { cwd: path.join(root, target.id) });
       const compose = await readFile(path.join(project, "docker-compose.yml"), "utf8");
       const declared = (name: string) => new RegExp(`^  ${name}:\\s*$`, "m").test(compose);
@@ -157,13 +158,20 @@ describe("the capability specs in the harness", () => {
       "kubernetes", "terraform", "autoscaling", "high-availability", "cloud-secrets",
       "edge-protection", "database-resilience", "disaster-recovery",
     ];
-    for (const capability of infrastructure) {
+    // nginx and load-testing have Express overlays in their pro.capability folders.
+    const operations = ["nginx", "load-testing"];
+    for (const capability of [...infrastructure, ...operations]) {
       expect(availability(capability, "express", transition), capability).toEqual({ status: "available" });
     }
+    // synthetic-monitoring has its Express overlay too, but needs prometheus, which is still pending there.
+    expect(availability("synthetic-monitoring", "express", transition)).toEqual({
+      status: "pending",
+      reason: expect.stringContaining("capability.prometheus (on express) is not available yet in this build"),
+    });
     for (const stack of ["django", "gin"]) {
       for (const capability of CAPABILITIES) expect(availability(capability, stack, transition), `${capability} on ${stack}`).toEqual({ status: "available" });
     }
-    for (const capability of CAPABILITIES.filter((item) => !["jwt-auth", "redis-cache", ...infrastructure].includes(item))) {
+    for (const capability of CAPABILITIES.filter((item) => !["jwt-auth", "redis-cache", ...infrastructure, ...operations].includes(item))) {
       expect(availability(capability, "express", transition).status, capability).toBe("pending");
     }
   });
