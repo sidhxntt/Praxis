@@ -343,6 +343,9 @@ export const STACK_INFRASTRUCTURE: Readonly<Record<ServerStack, StackInfrastruct
         "DATABASE_URL: postgres://app:app@postgres:5432/app?sslmode=disable",
         "PORT: \"8080\"",
       ],
+      // A .env beside the Compose file fills what the environment above leaves out (secrets,
+      // provider credentials); the lines above win.
+      envFile: true,
       healthcheck: ["CMD", "/api", "healthcheck"],
       healthcheckStartPeriod: "10s",
       databaseEnvironment: ["DATABASE_URL: postgres://app:app@postgres:5432/app?sslmode=disable"],
@@ -366,6 +369,7 @@ export const STACK_INFRASTRUCTURE: Readonly<Record<ServerStack, StackInfrastruct
       useDatabase: true,
       appConfig: true,
       apiSecrets: true,
+      envFile: true,
       environment: ["APP_ENV: development", "DATABASE_URL: postgres://app:app@postgres:5432/app?sslmode=disable"],
       worker: {
         entrypoint: ["/worker"],

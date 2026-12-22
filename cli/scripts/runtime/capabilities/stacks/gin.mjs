@@ -1,5 +1,6 @@
 // Gin's side of the capability specs: the program probes and project commands
-// the specs name, for a generated Go module.
+// the specs name, for a generated Go module (the server.gin layout: internal/config,
+// internal/platform/<adapter>, internal/modules/<feature>, cmd/<process>).
 //
 // A program probe is a small Go program written to praxisprobe/<name>/main.go
 // inside the generated module. It calls the project's own internal packages and
@@ -63,24 +64,46 @@ func redisOption() (asynq.RedisConnOpt, error) {
 }
 `;
 
+// Every program loads the project's typed configuration from the API's environment
+// (config.Load(os.Getenv)), as the composition root does, and calls its adapters
+// and modules in internal/platform and internal/modules.
+const loadConfig = `
+func loadConfig() (config.Config, error) {
+	cfg, err := config.Load(os.Getenv)
+	if err != nil {
+		return config.Config{}, fmt.Errorf("load the configuration: %w", err)
+	}
+	return cfg, nil
+}
+`;
+
 /** Program name -> Go source for a module path. */
 export const GO_PROGRAMS = {
   "background-jobs": (module) => `${goPrelude([
-    '"encoding/json"', '"errors"', '"fmt"', '"os"', '"strings"', '"time"', "",
-    `"${module}/internal/jobs"`, '"github.com/hibiken/asynq"',
-  ])}${goAsynqWait}
+    '"context"', '"encoding/json"', '"errors"', '"fmt"', '"os"', '"strings"', '"time"', "",
+    `"${module}/internal/config"`, `"${module}/internal/modules/example"`, `"${module}/internal/platform/queue"`,
+    '"github.com/hibiken/asynq"',
+  ])}${goAsynqWait}${loadConfig}
 func probe() error {
-	option, err := redisOption()
+	cfg, err := loadConfig()
 	if err != nil {
 		return err
 	}
-	client := asynq.NewClient(option)
-	defer client.Close()
+	option, err := queue.RedisOption(cfg.Redis)
+	if err != nil {
+		return err
+	}
+	jobs, err := queue.New(cfg.Redis)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = jobs.Stop(context.Background()) }()
 	inspector := asynq.NewInspector(option)
 	defer inspector.Close()
 
+	ctx := context.Background()
 	resource := fmt.Sprintf("runtime-probe-%d", time.Now().UnixNano())
-	info, err := jobs.EnqueueExample(client, jobs.ExamplePayload{ResourceID: resource})
+	info, err := example.EnqueueProcess(ctx, jobs, example.ProcessPayload{ResourceID: resource})
 	if err != nil {
 		return fmt.Errorf("enqueue the example job: %w", err)
 	}
@@ -90,11 +113,11 @@ func probe() error {
 
 	// A payload the handler rejects must be archived without retries, proving the
 	// worker ran the project's handler rather than merely draining the queue.
-	invalid, err := jobs.NewExampleTask(jobs.ExamplePayload{})
+	invalid, err := example.NewProcessTask(example.ProcessPayload{})
 	if err != nil {
 		return err
 	}
-	rejected, err := client.Enqueue(invalid, asynq.MaxRetry(3))
+	rejected, err := jobs.Enqueue(ctx, invalid, asynq.MaxRetry(3))
 	if err != nil {
 		return fmt.Errorf("enqueue the invalid job: %w", err)
 	}
@@ -123,14 +146,15 @@ func probe() error {
 
   "scheduled-jobs": (module) => `${goPrelude([
     '"encoding/json"', '"fmt"', '"os"', '"time"', "",
-    `"${module}/internal/jobs"`, '"github.com/hibiken/asynq"',
-  ])}
+    `"${module}/internal/config"`, `"${module}/internal/modules/example"`, `"${module}/internal/platform/queue"`,
+    '"github.com/hibiken/asynq"',
+  ])}${loadConfig}
 func probe() error {
-	value := os.Getenv("REDIS_URL")
-	if value == "" {
-		value = "redis://localhost:6379/0"
+	cfg, err := loadConfig()
+	if err != nil {
+		return err
 	}
-	option, err := asynq.ParseRedisURI(value)
+	option, err := queue.RedisOption(cfg.Redis)
 	if err != nil {
 		return err
 	}
@@ -140,57 +164,45 @@ func probe() error {
 	for {
 		entries, err := inspector.SchedulerEntries()
 		for _, entry := range entries {
-			if entry.Task.Type() == jobs.TypeExample && entry.Spec == "@every 5m" {
+			if entry.Task.Type() == example.TypeProcess && entry.Spec == "@every 5m" {
 				report(map[string]string{"spec": entry.Spec, "type": entry.Task.Type(), "next": entry.Next.Format(time.RFC3339)})
 				return nil
 			}
 		}
 		if time.Now().After(deadline) {
-			return fmt.Errorf("the scheduler registered no %q entry within 60s (%d entries, last error %v)", jobs.TypeExample, len(entries), err)
+			return fmt.Errorf("the scheduler registered no %q entry within 60s (%d entries, last error %v)", example.TypeProcess, len(entries), err)
 		}
 		time.Sleep(time.Second)
 	}
 }
 `,
 
-  // Gin ships no login endpoint (that is the application's job), so the probe
-  // issues a pair with the project's own code and the spec uses it over HTTP.
-  "issue-token-pair": (module) => `${goPrelude([
-    '"encoding/json"', '"fmt"', '"os"', "",
-    `"${module}/internal/auth"`,
-  ])}
-func probe() error {
-	if err := auth.CheckConfiguration(); err != nil {
-		return err
-	}
-	pair, err := auth.IssuePair(os.Getenv("PRAXIS_PROBE_SUBJECT"))
-	if err != nil {
-		return err
-	}
-	report(pair)
-	return nil
-}
-`,
-
   "kafka": (module) => `${goPrelude([
     '"context"', '"encoding/json"', '"errors"', '"fmt"', '"os"', '"time"', "",
-    `"${module}/internal/events"`,
-  ])}
+    `"${module}/internal/config"`, `"${module}/internal/platform/events"`,
+  ])}${loadConfig}
 func probe() error {
+	cfg, err := loadConfig()
+	if err != nil {
+		return err
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
-	client, err := events.NewClient()
+	bus, err := events.New(cfg.Kafka)
 	if err != nil {
-		return fmt.Errorf("create the Kafka client: %w", err)
+		return err
 	}
-	defer client.Close()
+	defer func() { _ = bus.Stop(ctx) }()
+	if err := bus.Start(ctx); err != nil {
+		return err
+	}
 	nonce := os.Getenv("PRAXIS_PROBE_NONCE")
-	if err := events.Publish(ctx, client, nonce, map[string]string{"probe": nonce}); err != nil {
+	if err := bus.Publish(ctx, nonce, map[string]string{"probe": nonce}); err != nil {
 		return fmt.Errorf("publish: %w", err)
 	}
 	found := errors.New("found")
 	seen := 0
-	err = events.Consume(ctx, client, func(_ context.Context, value []byte) error {
+	err = bus.Consume(ctx, func(_ context.Context, value []byte) error {
 		seen++
 		var payload map[string]string
 		if json.Unmarshal(value, &payload) == nil && payload["probe"] == nonce {
@@ -208,15 +220,23 @@ func probe() error {
 
   "search": (module) => `${goPrelude([
     '"context"', '"encoding/json"', '"fmt"', '"os"', '"strings"', '"time"', "",
-    `"${module}/internal/search"`,
-  ])}
+    `"${module}/internal/config"`, `"${module}/internal/platform/search"`,
+  ])}${loadConfig}
 func probe() error {
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
-	client, err := search.Open(ctx, os.Getenv("ELASTICSEARCH_URL"))
+	cfg, err := loadConfig()
 	if err != nil {
 		return err
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	adapter, err := search.New(cfg.Search)
+	if err != nil {
+		return err
+	}
+	if err := adapter.Start(ctx); err != nil {
+		return err
+	}
+	client := adapter.Client()
 	const index = "praxis-runtime-probe"
 	nonce := os.Getenv("PRAXIS_PROBE_NONCE")
 	document, _ := json.Marshal(map[string]string{"title": nonce})
@@ -258,19 +278,27 @@ func probe() error {
 
   // The email is sent by the worker, exactly as an application would queue it.
   "email-tasks": (module) => `${goPrelude([
-    '"encoding/json"', '"errors"', '"fmt"', '"os"', '"time"', "",
-    `"${module}/internal/jobs"`, '"github.com/hibiken/asynq"',
-  ])}${goAsynqWait}
+    '"context"', '"encoding/json"', '"errors"', '"fmt"', '"os"', '"time"', "",
+    `"${module}/internal/config"`, `"${module}/internal/modules/notifications"`, `"${module}/internal/platform/queue"`,
+    '"github.com/hibiken/asynq"',
+  ])}${goAsynqWait}${loadConfig}
 func probe() error {
-	option, err := redisOption()
+	cfg, err := loadConfig()
 	if err != nil {
 		return err
 	}
-	client := asynq.NewClient(option)
-	defer client.Close()
+	option, err := queue.RedisOption(cfg.Redis)
+	if err != nil {
+		return err
+	}
+	jobs, err := queue.New(cfg.Redis)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = jobs.Stop(context.Background()) }()
 	inspector := asynq.NewInspector(option)
 	defer inspector.Close()
-	info, err := jobs.EnqueueEmail(client, jobs.EmailPayload{
+	info, err := notifications.EnqueueEmail(context.Background(), jobs, notifications.EmailPayload{
 		To: os.Getenv("PRAXIS_PROBE_RECIPIENT"), Subject: os.Getenv("PRAXIS_PROBE_SUBJECT"), Body: "Sent by Praxis runtime verification.",
 	})
 	if err != nil {
@@ -286,20 +314,24 @@ func probe() error {
 
   "object-storage": (module) => `${goPrelude([
     '"context"', '"encoding/json"', '"fmt"', '"io"', '"os"', '"strings"', '"time"', "",
-    `"${module}/internal/storage"`,
+    `"${module}/internal/config"`, `"${module}/internal/platform/storage"`,
     '"github.com/aws/aws-sdk-go-v2/aws"', '"github.com/aws/aws-sdk-go-v2/service/s3"',
-  ])}
+  ])}${loadConfig}
 func probe() error {
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
-	client, err := storage.Open(ctx, os.Getenv("S3_ENDPOINT"), os.Getenv("S3_REGION"), os.Getenv("S3_ACCESS_KEY"), os.Getenv("S3_SECRET_KEY"))
+	cfg, err := loadConfig()
 	if err != nil {
 		return err
 	}
-	bucket := os.Getenv("S3_BUCKET")
-	if err := storage.Check(ctx, client, bucket); err != nil {
-		return fmt.Errorf("bucket %q: %w", bucket, err)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	adapter, err := storage.New(ctx, cfg.Storage)
+	if err != nil {
+		return err
 	}
+	if err := adapter.Start(ctx); err != nil {
+		return err
+	}
+	client, bucket := adapter.Client(), adapter.Bucket()
 	nonce := os.Getenv("PRAXIS_PROBE_NONCE")
 	key := "runtime-probe/" + nonce + ".txt"
 	body := "praxis runtime probe " + nonce
@@ -330,20 +362,22 @@ func probe() error {
 
   "feature-flags": (module) => `${goPrelude([
     '"context"', '"encoding/json"', '"fmt"', '"os"', "",
-    `"${module}/internal/flags"`,
+    `"${module}/internal/config"`, `"${module}/internal/platform/flags"`,
   ])}
 func probe() error {
-	if _, err := flags.Parse("not-a-flag"); err == nil {
+	if _, err := config.ParseFeatureFlags("not-a-flag"); err == nil {
 		return fmt.Errorf("FEATURE_FLAGS=not-a-flag was accepted")
 	}
-	if err := os.Setenv("FEATURE_FLAGS", "runtime-probe-on=true, runtime-probe-off=false"); err != nil {
+	values, err := config.ParseFeatureFlags("runtime-probe-on=true, runtime-probe-off=false")
+	if err != nil {
 		return err
 	}
-	if err := flags.Configure(); err != nil {
-		return err
-	}
-	client := flags.New()
 	ctx := context.Background()
+	client := flags.New(values)
+	if err := client.Start(ctx); err != nil {
+		return err
+	}
+	defer func() { _ = client.Stop(ctx) }()
 	on, err := client.Enabled(ctx, "runtime-probe-on", false, "probe-user")
 	if err != nil || !on {
 		return fmt.Errorf("runtime-probe-on evaluated to %v (%v), expected true", on, err)
@@ -357,34 +391,41 @@ func probe() error {
 	if !unknown {
 		return fmt.Errorf("an unknown flag ignored its fallback")
 	}
+	_ = os.Getenv
 	report(map[string]bool{"on": on, "off": off, "unknownFallback": unknown})
 	return nil
 }
 `,
 
-  // The project's router (with its Sentry middleware) serves a handler that panics.
-  // Sentry is initialised with the options cmd/api/main.go passes; the API process
-  // itself also started with SENTRY_DSN pointing at the receiver.
+  // The project's own engine (with its error-reporting middleware) serves a handler that
+  // panics; the SDK is initialised by the project's errortracking adapter, with the API's
+  // configuration, and the API process itself also started with SENTRY_DSN pointing at the receiver.
   "sentry-error": (module) => `${goPrelude([
-    '"encoding/json"', '"fmt"', '"io"', '"log/slog"', '"net/http"', '"net/http/httptest"', '"os"', '"time"', "",
-    `"${module}/internal/httpserver"`, '"github.com/getsentry/sentry-go"', '"github.com/gin-gonic/gin"',
-  ])}
+    '"context"', '"encoding/json"', '"fmt"', '"io"', '"log/slog"', '"net/http"', '"net/http/httptest"', '"os"', '"time"', "",
+    `"${module}/internal/config"`, `httpx "${module}/internal/http"`, `"${module}/internal/platform/errortracking"`,
+    '"github.com/getsentry/sentry-go"', '"github.com/gin-gonic/gin"',
+  ])}${loadConfig}
 func probe() error {
-	if err := sentry.Init(sentry.ClientOptions{Dsn: os.Getenv("SENTRY_DSN"), Environment: "development", SendDefaultPII: false}); err != nil {
-		return fmt.Errorf("sentry.Init: %w", err)
+	cfg, err := loadConfig()
+	if err != nil {
+		return err
 	}
-	router, err := httpserver.New(slog.New(slog.NewJSONHandler(io.Discard, nil)), nil)
+	if err := errortracking.New(cfg.Sentry).Start(context.Background()); err != nil {
+		return fmt.Errorf("start Sentry: %w", err)
+	}
+	log := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	engine, err := httpx.New(httpx.Options{Config: cfg, Log: log, Health: httpx.NewHealth(log, time.Second)})
 	if err != nil {
 		return err
 	}
 	message := os.Getenv("PRAXIS_PROBE_MESSAGE")
-	router.GET("/praxis-probe/panic", func(*gin.Context) { panic(message) })
+	engine.GET("/praxis-probe/panic", func(*gin.Context) { panic(message) })
 	secret := os.Getenv("PRAXIS_PROBE_SECRET")
 	request := httptest.NewRequest(http.MethodGet, "/praxis-probe/panic", nil)
 	request.Header.Set("Authorization", "Bearer "+secret)
 	request.Header.Set("Cookie", "session="+secret)
 	recorder := httptest.NewRecorder()
-	router.ServeHTTP(recorder, request)
+	engine.ServeHTTP(recorder, request)
 	sentry.Flush(5 * time.Second)
 	report(map[string]int{"status": recorder.Code})
 	return nil

@@ -8,8 +8,8 @@
   },
   "order": 20,
   "values": {
-    "mePath": { "default": "/api/v1/me", "gin": "/api/v1/auth/me" },
-    "tamperedPath": { "default": "/api/v1/me", "gin": "/api/v1/auth/me", "django": "/api/schema/" },
+    "mePath": { "default": "/api/v1/me" },
+    "tamperedPath": { "default": "/api/v1/me", "django": "/api/schema/" },
     "refreshPath": { "default": "/api/v1/auth/token/refresh", "django": "/api/v1/auth/token/refresh/" },
     "revokePath": { "default": "/api/v1/auth/token/revoke", "django": "/api/v1/auth/token/revoke/" },
     "email": { "default": "Probe.{nonce}@Example.com" },
@@ -20,7 +20,7 @@
       "id": "register",
       "title": "registering a user returns a token",
       "kind": "http",
-      "stacks": ["express"],
+      "stacks": ["express", "gin"],
       "method": "POST",
       "path": "/api/v1/auth/register",
       "json": { "email": "{v.email}", "password": "{v.password}" },
@@ -30,7 +30,7 @@
       "id": "register-duplicate",
       "title": "registering the same email again is a conflict",
       "kind": "http",
-      "stacks": ["express"],
+      "stacks": ["express", "gin"],
       "method": "POST",
       "path": "/api/v1/auth/register",
       "json": { "email": "{v.email}", "password": "{v.password}" },
@@ -40,18 +40,18 @@
       "id": "login",
       "title": "logging in with the right password returns a token",
       "kind": "http",
-      "stacks": ["express"],
+      "stacks": ["express", "gin"],
       "method": "POST",
       "path": "/api/v1/auth/login",
       "json": { "email": "{v.email}", "password": "{v.password}" },
       "expect": { "status": 200, "json": { "token": "$string" } },
-      "save": { "access": "token", "accessSigningInput": "jwtSigningInput:token" }
+      "save": { "access": "token", "refresh": "refresh", "accessSigningInput": "jwtSigningInput:token" }
     },
     {
       "id": "login-wrong-password",
       "title": "a wrong password gets no token",
       "kind": "http",
-      "stacks": ["express"],
+      "stacks": ["express", "gin"],
       "method": "POST",
       "path": "/api/v1/auth/login",
       "json": { "email": "{v.email}", "password": "wrong-password" },
@@ -88,16 +88,6 @@
       "save": { "access": "access", "refresh": "refresh", "accessSigningInput": "jwtSigningInput:access" }
     },
     {
-      "id": "issue-pair",
-      "title": "the project's auth package issues an access and a refresh token (Gin ships no login route)",
-      "kind": "program",
-      "stacks": ["gin"],
-      "program": "issue-token-pair",
-      "env": { "PRAXIS_PROBE_SUBJECT": "runtime-probe-user" },
-      "expect": { "json": { "access": "$string", "refresh": "$string" } },
-      "save": { "access": "access", "refresh": "refresh", "accessSigningInput": "jwtSigningInput:access" }
-    },
-    {
       "id": "me-without-token",
       "title": "the protected route refuses a request without a token",
       "kind": "http",
@@ -109,7 +99,7 @@
       "id": "me-without-token-envelope",
       "title": "the refusal is the shared error envelope",
       "kind": "http",
-      "stacks": ["express"],
+      "stacks": ["express", "gin"],
       "path": "{v.mePath}",
       "expect": { "status": 401, "headers": { "www-authenticate": "Bearer" }, "json": { "error": { "status": 401, "code": "unauthorized", "requestId": "$string" } } }
     },
@@ -143,19 +133,10 @@
       "id": "me-access",
       "title": "the protected route accepts the access token and names the user",
       "kind": "http",
-      "stacks": ["express"],
+      "stacks": ["express", "gin"],
       "path": "{v.mePath}",
       "headers": { "authorization": "Bearer {s.access}" },
       "expect": { "status": 200, "json": { "user": { "email": "probe.{nonce}@example.com" } } }
-    },
-    {
-      "id": "me-access-subject",
-      "title": "the protected route accepts the access token and names the subject",
-      "kind": "http",
-      "stacks": ["gin"],
-      "path": "{v.mePath}",
-      "headers": { "authorization": "Bearer {s.access}" },
-      "expect": { "status": 200, "json": { "subject": "runtime-probe-user" } }
     },
     {
       "id": "api-forged",

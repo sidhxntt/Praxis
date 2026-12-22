@@ -502,6 +502,7 @@ function proEnvironment(config, addresses, port) {
     Object.assign(env, {
       APP_ENV: "development",
       DATABASE_URL: `postgres://app:app@${pg.host}:${pg.port}/app?sslmode=disable`,
+      // HTTP_ADDRESS, the alias of PORT, also names the interface: loopback only here.
       HTTP_ADDRESS: `127.0.0.1:${port}`,
     });
   } else {
@@ -596,20 +597,18 @@ async function runHostSpecs(checks, context, { stack, project, env, baseUrl, bac
 }
 
 async function verifyGo(target, project, checks, context) {
-  // `api healthcheck` (the Compose and Kubernetes probe) always calls 127.0.0.1:8080, so the
-  // API listens there when the port is free; otherwise that one step is skipped.
-  const port = (await portIsFree(8080)) ? 8080 : await freePort();
+  const port = await freePort();
   const env = proEnvironment(context.config, context.services.addresses, port);
   const options = { cwd: project, env };
   await checks.step("go mod tidy", () => retry(() => run("go", ["mod", "tidy"], options)));
   // The image builds the same way: GOFLAGS=-mod=readonly, from the go.sum tidy wrote.
   await checks.step("go build -mod=readonly ./...", () => run("go", ["build", "-mod=readonly", "./..."], options));
   await checks.step("go vet ./...", () => run("go", ["vet", "./..."], options));
-  await checks.step("apply migrations (golang-migrate, as docker compose run migrate does)", () => run("go", [
-    "run", "-tags", "postgres", "github.com/golang-migrate/migrate/v4/cmd/migrate@v4.18.3",
-    "-path", "db/migrations", "-database", env.DATABASE_URL, "up",
-  ], options));
+  // cmd/migrate is what Compose's migrate service and the Kubernetes init container run.
+  await checks.step("apply migrations (go run ./cmd/migrate)", () => run("go", ["run", "./cmd/migrate"], options));
   await checks.step("go test ./...", () => run("go", ["test", "./..."], options));
+  await checks.step("integration tests against PostgreSQL (go test -tags integration ./...)", () =>
+    run("go", ["test", "-tags", "integration", "./..."], options));
   const bin = path.join(project, ".runtime-bin");
   await checks.step("build commands", () => run("go", ["build", "-o", bin + path.sep, "./cmd/..."], options));
   const logFile = path.join(context.logDir, "api.log");
@@ -617,11 +616,8 @@ async function verifyGo(target, project, checks, context) {
   const stop = track(() => server.stop());
   try {
     await checkHealth(checks, `http://127.0.0.1:${port}`, server);
-    if (port === 8080) {
-      await checks.step("api healthcheck subcommand (the Compose health check)", () => run(path.join(bin, "api"), ["healthcheck"], options));
-    } else {
-      log("port 8080 is taken here: skipping the api healthcheck subcommand, which always calls 127.0.0.1:8080");
-    }
+    // The subcommand reads the same PORT or HTTP_ADDRESS as the API, so it follows the port.
+    await checks.step("api healthcheck subcommand (the Compose health check)", () => run(path.join(bin, "api"), ["healthcheck"], options));
     const processes = [];
     for (const name of specProcesses(capabilitiesOf(context.config))) {
       if (!(await exists(path.join(bin, name)))) throw new Error(`the capability specs need a ${name}, but the project builds no cmd/${name}`);
@@ -776,7 +772,7 @@ const COMPOSE_HOST_PROBES = new Set(["http", "program", "websocket", "sql", "com
  * every probe is one of those kinds and every service it names is in the
  * Compose file (the fake Sentry receiver and API log probes are host-only).
  */
-async function runComposeHostSpecs(checks, context, { project, backendDir, compose, published, api, normalized, kafkaPort }) {
+async function runComposeHostSpecs(checks, context, { project, backendDir, compose, published, api, normalized, kafkaPort, stack = "express" }) {
   const present = (service) => Boolean(normalized.services?.[COMPOSE_SERVICE_NAMES[service] ?? service]);
   const specs = specsFor(capabilitiesOf(context.config), "host")
     .filter((spec) => spec.probes.every((probe) => COMPOSE_HOST_PROBES.has(probe.kind)) && (spec.services ?? []).every(present));
@@ -800,18 +796,20 @@ async function runComposeHostSpecs(checks, context, { project, backendDir, compo
   };
   const env = {
     ...(await hostEnvironmentFromCompose(normalized, published, kafkaPort)),
-    ...(addresses.postgres ? { DATABASE_URL: `postgresql://app:app@127.0.0.1:${addresses.postgres.port}/app` } : {}),
+    ...(addresses.postgres ? { DATABASE_URL: `postgresql://app:app@127.0.0.1:${addresses.postgres.port}/app${stack === "gin" ? "?sslmode=disable" : ""}` } : {}),
     ...(addresses.redis ? { REDIS_URL: `redis://127.0.0.1:${addresses.redis.port}/0` } : {}),
   };
   const scope = { nonce: newNonce(), project: { name: context.config.name, root: backendDir }, services: addresses };
   const specEnv = engine.specEnvironment(specs.filter((spec) => spec.capability === "seed-data"), scope);
-  const adapter = stackAdapter("express", { project: backendDir, env });
-  const programs = [...new Set(specs.flatMap((spec) => engine.probesForStack(spec, "express").run)
+  const adapter = stackAdapter(stack, { project: backendDir, env });
+  const programs = [...new Set(specs.flatMap((spec) => engine.probesForStack(spec, stack).run)
     .filter((probe) => probe.kind === "program").map((probe) => probe.program))];
   if (programs.length) {
     // The programs import the project's code and packages; the images installed theirs inside Docker.
-    await checks.step("npm ci (the capability programs run the project's code on this machine)", () => retry(() => run("npm", ["ci", "--no-audit", "--no-fund"], { cwd: project })));
-    await checks.step(`write the capability programs (${programs.join(", ")})`, () => adapter.prepare(programs));
+    if (stack === "express") {
+      await checks.step("npm ci (the capability programs run the project's code on this machine)", () => retry(() => run("npm", ["ci", "--no-audit", "--no-fund"], { cwd: project })));
+    }
+    await checks.step(`${stack === "gin" ? "build" : "write"} the capability programs (${programs.join(", ")})`, () => adapter.prepare(programs));
   }
   const executors = hostExecutors(engine, { baseUrl: api, adapter, services, logs: {}, root: backendDir, workDir: context.workDir });
   executors.command = async (probe) => {
@@ -820,7 +818,7 @@ async function runComposeHostSpecs(checks, context, { project, backendDir, compo
     const result = await capture("docker", [...compose, "run", "--rm", ...seedEnv, "seed"], { timeout: 15 * 60_000 });
     return { exitCode: result.code, text: result.output };
   };
-  await runSpecs({ engine, specs, stack: "express", executors, scope, checks, results: checks.result.capabilities });
+  await runSpecs({ engine, specs, stack, executors, scope, checks, results: checks.result.capabilities });
   for (const name of ["worker", "scheduler"]) {
     if (!normalized.services[name]) continue;
     // SIGTERM: stop taking jobs, wait for the running ones, close the adapters and exit 0.
@@ -872,7 +870,8 @@ async function verifyCompose(target, project, checks, context) {
   const name = runtimeLabel(`praxis-${target.id}`).toLowerCase();
   const composeFile = path.join(context.workDir, `${target.id}.compose.json`);
   const backendDir = config.projectType === "fullstack" ? path.join(project, "backend") : project;
-  if (config.backend) {
+  const ginProject = config.projectType === "pro-backend" && config.pro.stack === "go-gin";
+  if (config.backend || ginProject) {
     // The README's first step: the API refuses to start without JWT_SIGNING_KEY (32+ characters in
     // production), or without what the capabilities whose specs run here require (SESSION_SECRET, ...).
     // A capability spec's variables the Compose file does not set (WEBSOCKET_ORIGINS) go in the
@@ -880,7 +879,7 @@ async function verifyCompose(target, project, checks, context) {
     const values = {
       ...expressSpecEnvironment(config, {}, capabilitiesOf(config).filter((capability) => (target.hostSpecsInCompose ?? []).includes(capability))),
       ...(await composeOnlyEnv(config, project)),
-      ...(config.backend.auth === "self-hosted" ? { JWT_SIGNING_KEY: RUNTIME_JWT_SIGNING_KEY } : {}),
+      ...(config.backend?.auth === "self-hosted" ? { JWT_SIGNING_KEY: RUNTIME_JWT_SIGNING_KEY } : {}),
     };
     if (Object.keys(values).length > 0) await checks.step("write backend .env from .env.example", () => writeEnvFile(backendDir, values));
   }
@@ -917,8 +916,40 @@ async function verifyCompose(target, project, checks, context) {
       const scope = { nonce: newNonce(), project: { name: config.name, root: project }, services: {}, cloud };
       await runSpecs({ engine, specs, stack, executors, scope, checks, results: checks.result.capabilities });
     };
+    if (ginProject) {
+      // As Express below: the one-shot migrate service, the probes, every host spec the
+      // Compose stack can serve (its worker, scheduler, Mailpit, seed service and integration
+      // services), the compose specs, readiness following PostgreSQL, and a clean SIGTERM.
+      await checks.step("the migrate service applied the migrations and exited 0", async () => {
+        const code = (await run("docker", [...compose, "ps", "--all", "--format", "{{.ExitCode}}", "migrate"], { quiet: true })).trim();
+        if (code !== "0") throw new Error(`migrate exited with ${code || "nothing"}`);
+      });
+      const api = await published("api", 8080);
+      await checkHealth(checks, api, undefined);
+      if (target.composeUp !== "specs") {
+        await runComposeHostSpecs(checks, context, { project, backendDir: project, compose, published, api, normalized: harnessCompose, kafkaPort, stack: "gin" });
+      }
+      await runComposeSpecs("gin", 8080, config.pro.cloud);
+      await checks.step("docker compose stop postgres", () => run("docker", [...compose, "stop", "postgres"], { quiet: true }));
+      await checks.expect("/api/v1/health/ready with PostgreSQL stopped", `${api}/api/v1/health/ready`, {
+        status: 503,
+        json: (body) => { if (body?.status !== "unavailable") throw new Error(`unexpected body ${JSON.stringify(body)}`); },
+      });
+      await checks.expect("/api/v1/health/live with PostgreSQL stopped", `${api}/api/v1/health/live`);
+      await checks.step("docker compose start postgres", () => run("docker", [...compose, "start", "postgres"], { quiet: true }));
+      await checks.step("/api/v1/health/ready recovers", () => retry(async () => {
+        const response = await request(`${api}/api/v1/health/ready`);
+        if (response.status !== 200) throw new Error(`ready answered ${response.status}`);
+      }, { attempts: 30, delay: 1_000 }));
+      await checks.step("SIGTERM stops the API cleanly (docker compose stop api, exit code 0)", async () => {
+        await run("docker", [...compose, "stop", "--timeout", "30", "api"], { quiet: true });
+        const code = (await run("docker", [...compose, "ps", "--all", "--format", "{{.ExitCode}}", "api"], { quiet: true })).trim();
+        if (code !== "0") throw new Error(`the API exited with ${code}`);
+      });
+      return;
+    }
     if (config.projectType === "pro-backend") {
-      const apiPort = config.pro.stack === "go-gin" ? 8080 : 8000;
+      const apiPort = 8000;
       await checkHealth(checks, await published("api", apiPort), undefined);
       await runComposeSpecs(specStack(config.pro.stack), apiPort, config.pro.cloud);
       return;

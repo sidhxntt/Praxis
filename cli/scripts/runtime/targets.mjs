@@ -329,6 +329,9 @@ export const COMPOSE_TARGETS = [
   { ...pro("go-gin", "recommended", "extended"), id: "compose-pro-go-recommended", group: "compose-pro-go-recommended", mode: "compose" },
   { ...pro("python-django", "recommended", "extended"), id: "compose-pro-django-recommended", group: "compose-pro-django-recommended", mode: "compose" },
   operations("go-gin", "extended"),
+  // Every Gin capability against the project's own Compose stack: the host specs the stack can
+  // serve (programs, HTTP, WebSockets, SQL, seed) and the compose specs.
+  { ...pro("go-gin", "all", "extended", "aws"), id: "compose-pro-go-all", group: "compose-pro-go-all", mode: "compose" },
   operations("python-django", "extended"),
   // The Express capabilities' specs against the project's own Compose stack.
   ...EXPRESS_JOBS.map((capability) => expressCapabilities(`compose-express-${capability}`, [capability], { mode: "compose", group: "compose-express-jobs" })),
