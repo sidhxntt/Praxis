@@ -268,6 +268,14 @@ describe("full-stack across languages (spec 8)", () => {
     expect(dependabot).toContain("package-ecosystem: npm\n    directory: /\n");
   });
 
+  it("the Gin full-stack Dependabot config updates the Go modules in backend/", async () => {
+    const dependabot = await read("gin-deploy", `${GH}/dependabot.yml`);
+    expect(dependabot).toContain("package-ecosystem: gomod\n    directory: /backend\n");
+    expect(dependabot).toContain("package-ecosystem: npm\n    directory: /\n");
+    expect(dependabot).not.toContain("package-ecosystem: pip");
+    expect(dependabot.match(/package-ecosystem: gomod/g)).toHaveLength(1);
+  });
+
   it("installs the Node workspace, then the Django or Gin backend in backend/", () => {
     const django = toEngineConfig(parseConfigV4({ ...record("django", "next"), installDependencies: true }));
     expect(installCommands(django).map(({ command, args, cwd }) => [command, ...args, cwd ?? "."].join(" "))).toEqual([
