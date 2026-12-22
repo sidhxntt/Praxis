@@ -1,6 +1,7 @@
 """The platform adapters against a real PostgreSQL (DATABASE_URL): database, idempotency, locks."""
 
 import threading
+import time
 
 import pytest
 from django.db import connection, connections
@@ -55,22 +56,60 @@ def test_try_lock_is_exclusive_across_connections() -> None:
             with try_lock("tests:exclusive") as acquired:
                 seen.append(acquired)
                 held.set()
-                release.wait(10)
+                # Held until the test says so: a slow machine never lets it go early.
+                release.wait(120)
         finally:
             connections.close_all()
 
     thread = threading.Thread(target=holder)
     thread.start()
-    assert held.wait(10)
-    with try_lock("tests:exclusive") as acquired:
-        assert acquired is False
-    with pytest.raises(LockTimeoutError), lock("tests:exclusive", wait_ms=200):
-        pass
-    release.set()
-    thread.join(10)
+    try:
+        assert held.wait(60)
+        with try_lock("tests:exclusive") as acquired:
+            assert acquired is False
+        # lock() waits for the holder, then gives up: not at once, and with LockTimeoutError.
+        started = time.monotonic()
+        with pytest.raises(LockTimeoutError), lock("tests:exclusive", wait_ms=500):
+            pass
+        assert time.monotonic() - started >= 0.45
+    finally:
+        release.set()
+        thread.join(60)
     assert seen == [True]
     with try_lock("tests:exclusive") as acquired:
         assert acquired is True
+
+
+def test_lock_waits_for_the_holder_to_finish() -> None:
+    held = threading.Event()
+    waiting = threading.Event()
+    releasing: list[float] = []
+
+    def holder() -> None:
+        try:
+            with try_lock("tests:handover") as acquired:
+                assert acquired
+                held.set()
+                waiting.wait(60)
+                time.sleep(0.3)  # lets the waiter reach pg_advisory_xact_lock
+                releasing.append(time.monotonic())
+        finally:
+            connections.close_all()
+
+    thread = threading.Thread(target=holder)
+    thread.start()
+    try:
+        assert held.wait(60)
+        waiting.set()
+        # The wait is far longer than the hold (and within the 5 s statement timeout), so a loaded
+        # machine still gets the lock in time.
+        with lock("tests:handover", wait_ms=4_000):
+            acquired_at = time.monotonic()
+    finally:
+        waiting.set()
+        thread.join(60)
+    # The lock is only ever granted after the holder let it go.
+    assert releasing and acquired_at > releasing[0]
 
 
 def test_idempotency_middleware_with_the_real_store() -> None:
