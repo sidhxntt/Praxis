@@ -363,7 +363,112 @@ export function createMcpServer(): McpServer {
     },
   );
 
+  registerGeneratorTools(server, projectInput, projectDirectory);
+
   return server;
+}
+
+/**
+ * The feature generators as tools (spec 10.2, 10.5 MCP parity): the same
+ * inputs as `praxiflow add resource|endpoint|job|migration` and the same
+ * result as their --json output (praxiflow schema --output add-<generator>).
+ * A refusal is { ok: false, error: { code, message, exitCode } } with isError.
+ */
+function registerGeneratorTools(
+  server: McpServer,
+  projectInput: { project: z.ZodOptional<z.ZodString> },
+  projectDirectory: (project: string | undefined) => string,
+): void {
+  const dryRun = z.boolean().optional().describe("List every file that would change; write nothing. Default false.");
+  const run = async (generate: (generators: typeof import("../generators")) => Promise<unknown>) => {
+    const generators = await import("../generators");
+    try {
+      return result(await generate(generators));
+    } catch (error) {
+      if (error instanceof generators.GeneratorError) return result(generators.generatorErrorDocument(error), true);
+      if (error instanceof generators.GeneratorPostError) {
+        return result({ ok: false, error: { code: error.code, message: error.message, exitCode: error.exitCode }, result: error.result }, true);
+      }
+      return lifecycleFailure(error);
+    }
+  };
+  const annotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
+
+  server.registerTool(
+    "add_resource",
+    {
+      title: "Generate a resource (feature module)",
+      description:
+        "praxiflow add resource: on an Express project, writes src/modules/<name>/ (index, routes, service, repository, schemas, errors, a unit test), an integration test against PostgreSQL, the Prisma model and its migration, the OpenAPI paths and schemas, the router registration, and the feature in praxis.architecture.json and the agent files. Routes: list (cursor pagination), create, get, PATCH and DELETE under /api/v1/<name>. Refuses (conflict, nothing written) when the module, model, table or path exists. The project's dependencies must be installed (it runs the project's Prisma CLI). Run with dryRun first.",
+      inputSchema: {
+        ...projectInput,
+        name: z.string().min(1).describe("Resource (feature) name: lowercase letters, digits and underscores, usually plural (orders, order_items)."),
+        fields: z
+          .string()
+          .optional()
+          .describe("Columns as name:type,… with ? after the type for optional; types string, text, int, float, boolean, datetime, uuid, ref(<resource>). Example: title:string,price:int,ownerId:ref(users)"),
+        dryRun,
+      },
+      annotations,
+    },
+    async (args: { project?: string; name: string; fields?: string; dryRun?: boolean }) =>
+      run((generators) => generators.generateResource(args.name, { cwd: projectDirectory(args.project), fields: args.fields, dryRun: args.dryRun ?? false })),
+  );
+
+  server.registerTool(
+    "add_endpoint",
+    {
+      title: "Add an endpoint to a feature module",
+      description:
+        "praxiflow add endpoint: adds one route to a module add_resource wrote: the handler in routes.ts, a service function, request and response schemas, the OpenAPI operation and a test. Refuses (conflict) when the route exists.",
+      inputSchema: {
+        ...projectInput,
+        module: z.string().min(1).describe("The feature module, for example orders."),
+        method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]).describe("HTTP method."),
+        path: z.string().min(1).describe("Path under /api/v1, with parameters as {id} or :id, for example /orders/{id}/cancel."),
+        dryRun,
+      },
+      annotations,
+    },
+    async (args: { project?: string; module: string; method: string; path: string; dryRun?: boolean }) =>
+      run((generators) => generators.generateEndpoint(args.module, args.method, args.path, { cwd: projectDirectory(args.project), dryRun: args.dryRun ?? false })),
+  );
+
+  server.registerTool(
+    "add_job",
+    {
+      title: "Add a background job to a feature module",
+      description:
+        "praxiflow add job: adds a task to the module's jobs.ts, exports it, registers it with the worker (and, with schedule, the scheduler) and writes a test. Needs the background-jobs capability (scheduled-jobs with schedule); without it the result is error code capability_missing, naming the capability.",
+      inputSchema: {
+        ...projectInput,
+        module: z.string().min(1).describe("The feature module, for example orders."),
+        name: z.string().min(1).describe("Job name, as send-receipts or sendReceipts."),
+        schedule: z.string().optional().describe("Five-field cron expression, for example \"0 3 * * *\"."),
+        dryRun,
+      },
+      annotations,
+    },
+    async (args: { project?: string; module: string; name: string; schedule?: string; dryRun?: boolean }) =>
+      run((generators) => generators.generateJob(args.module, args.name, { cwd: projectDirectory(args.project), schedule: args.schedule, dryRun: args.dryRun ?? false })),
+  );
+
+  server.registerTool(
+    "add_migration",
+    {
+      title: "Add an empty database migration",
+      description:
+        "praxiflow add migration: writes prisma/migrations/<timestamp>_<name>/migration.sql with a header, for SQL you write. Refuses (conflict) when a migration with that name exists.",
+      inputSchema: {
+        ...projectInput,
+        name: z.string().min(1).describe("Migration name, such as add_order_status."),
+        dryRun,
+      },
+      annotations,
+    },
+    async (args: { project?: string; name: string; dryRun?: boolean }) =>
+      run((generators) => generators.generateMigration(args.name, { cwd: projectDirectory(args.project), dryRun: args.dryRun ?? false })),
+  );
 }
 
 export async function startMcpServer(): Promise<void> {
