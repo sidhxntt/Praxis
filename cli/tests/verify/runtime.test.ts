@@ -541,4 +541,27 @@ describe("Compose helpers", () => {
     // docker compose config has already merged the person's .env into the environment.
     expect(missingSecrets(context, { services: { api: { environment: { SESSION_SECRET: "from-their-env-file-0123456789abcdef" } } } }, "api")).toEqual(["JWT_SIGNING_KEY"]);
   });
+
+  it("give the worker and the scheduler, built from the project like the API, the API's throwaway secrets", async () => {
+    const compose = {
+      services: {
+        ...expressCompose.services,
+        api: { ...expressCompose.services.api, build: { context: "." } },
+        worker: { build: { context: "." }, environment: { NODE_ENV: "production" } },
+        scheduler: { build: { context: "." }, environment: { NODE_ENV: "production", JWT_SIGNING_KEY: "set-by-the-compose-file-0123456789abcdef" } },
+        redis: { image: "redis:8.8-alpine" },
+      },
+    };
+    const runner = scriptedDocker(compose);
+    await verify(expressProject({ record: { capabilities: ["jwt-auth"] } }), { runner, request: fakeApi() });
+    const up = runner.calls.find((call) => call.args.includes("up") && call.args.includes("--build"))!;
+    const api = /"api":[\s\S]*?JWT_SIGNING_KEY: "([0-9a-f]{48})"/.exec(up.override ?? "")?.[1];
+    const worker = /"worker":\n {4}environment:\n {6}JWT_SIGNING_KEY: "([0-9a-f]{48})"/.exec(up.override ?? "")?.[1];
+    expect(api).toBeDefined();
+    expect(worker).toBe(api);
+    // A value the Compose file sets stays; a service Compose pulls gets none.
+    const scheduler = /"scheduler":\n {4}environment:\n((?: {6}.*\n)+)/.exec(up.override ?? "")?.[1] ?? "";
+    expect(scheduler).toMatch(/^ {6}STRIPE_SECRET: "[0-9a-f]{48}"\n$/);
+    expect(up.override).not.toContain('"redis"');
+  });
 });

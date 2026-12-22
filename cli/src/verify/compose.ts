@@ -27,6 +27,8 @@ export const SECRET_NAME = /(?:_SECRET|_SECRET_KEY|_SIGNING_KEY|_PRIVATE_KEY)$/;
 
 export interface ComposeService {
   image?: string;
+  /** Set when Compose builds the service's image from the project (the API, its worker and scheduler). */
+  build?: unknown;
   command?: string[] | string | null;
   environment?: Record<string, string | null>;
   ports?: Array<{ target?: number | string; published?: string | number; host_ip?: string } | string | number>;
