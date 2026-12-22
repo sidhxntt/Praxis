@@ -1,12 +1,13 @@
 # AGENTS.md — shop
 
-Instructions for coding agents (and people) working in this repository. Praxis 2.0.0 wrote this file from `praxis.architecture.json`, the machine-readable architecture record. `npx praxiflow@2.0.0 sync` rewrites it when the record changes and leaves it alone once you edit it by hand. `ARCHITECTURE.md` explains the layout.
+Instructions for coding agents (and people) working in this repository. Praxis 2.0.0 wrote this file from `praxis.architecture.json`, the machine-readable architecture record. `npx praxiflow@2.0.0 sync` rewrites it when the record changes and leaves it alone once you edit it by hand (`npx praxiflow@2.0.0 sync --force` rewrites it anyway). `ARCHITECTURE.md` explains the layout.
 
 ## Before you finish
 
 - Run `npx praxiflow@2.0.0 verify` and fix every finding; each one names the rule, the file, the line and the fix.
 - Add structure with a generator (below), then edit the code it writes. Never hand-roll what a generator covers.
 - Unsure where a file goes or what it may import? Run `npx praxiflow@2.0.0 explain <path>` (add `--json` for a machine-readable answer).
+- `npx praxiflow@2.0.0 status` shows drift, stale agent files and the command to run next.
 
 ## Stack
 

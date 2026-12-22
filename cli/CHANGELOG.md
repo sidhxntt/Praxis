@@ -140,6 +140,7 @@ Work in progress on the `feat/praxis-2` branch. Express generates with its 2.0 t
 - `praxis.architecture.json` must give `root` and `frontend` as relative paths inside the project. A record whose `root` leaves the project (`../elsewhere`, an absolute path) is invalid: doctor reports `architecture-record-invalid`, and sync refuses it, with or without `--force`, before it reads or writes anything. sync also checks each path it would write is inside the project.
 - Added `praxiflow schema --output sync|explain|status`, the versioned JSON Schemas of their `--json` output (format version 1), also shipped in `schema/`.
 - Added the MCP tools `sync`, `explain` and `status`. They take the same inputs as the commands and return the same JSON. A test checks that every command that reads or changes a project has a tool.
+- The generated `AGENTS.md` says `sync --force` rewrites an agent file edited by hand, and points at `status` for drift, stale agent files and the next command.
 
 ## 1.4.6
 

@@ -10,7 +10,7 @@ import { GeneratorProject } from "./project";
  * the folder notes) are rendered again with the foundation's own renderers.
  * A file is rewritten only while it is exactly what the renderers made of the
  * old record; a file someone edited is left alone, with a note (praxiflow sync
- * is the command that refreshes edited agent files on purpose).
+ * --force is the command that rewrites edited agent files on purpose).
  */
 export async function recordFeature(changes: ChangeSet, project: GeneratorProject, feature: string, notes: string[]): Promise<void> {
   const before = project.record;

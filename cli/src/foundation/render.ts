@@ -192,12 +192,13 @@ export function renderAgentsMd(record: ArchitectureRecord, options: RenderOption
   const notes = record.folderNotes.map((note) => `${code(projectPath(record, note.path))}: ${note.layer} layer`);
   return document([
     title("AGENTS.md", options),
-    `Instructions for coding agents (and people) working in this repository. Praxis ${record.praxisVersion} wrote this file from ${code(ARCHITECTURE_RECORD_FILE)}, the machine-readable architecture record. ${code(`${praxis(record)} sync`)} rewrites it when the record changes and leaves it alone once you edit it by hand. ${code("ARCHITECTURE.md")} explains the layout.`,
+    `Instructions for coding agents (and people) working in this repository. Praxis ${record.praxisVersion} wrote this file from ${code(ARCHITECTURE_RECORD_FILE)}, the machine-readable architecture record. ${code(`${praxis(record)} sync`)} rewrites it when the record changes and leaves it alone once you edit it by hand (${code(`${praxis(record)} sync --force`)} rewrites it anyway). ${code("ARCHITECTURE.md")} explains the layout.`,
     "## Before you finish",
     bullets([
       `Run ${code(record.commands.verify)} and fix every finding; each one names the rule, the file, the line and the fix.`,
       "Add structure with a generator (below), then edit the code it writes. Never hand-roll what a generator covers.",
       `Unsure where a file goes or what it may import? Run ${code(`${praxis(record)} explain <path>`)} (add ${code("--json")} for a machine-readable answer).`,
+      `${code(`${praxis(record)} status`)} shows drift, stale agent files and the command to run next.`,
     ]),
     "## Stack",
     bullets(stackLines(record)),
