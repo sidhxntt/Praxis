@@ -73,21 +73,33 @@ const PUBLIC_BUILD_KEY = /^(NEXT_PUBLIC_|VITE_|PUBLIC_)[A-Z0-9_]+$/;
  * its Compose service leave a marker line where the composer lists those keys
  * from the frontend's `.env.example`: an ARG each in the Dockerfile, and an
  * entry each under the service's build args, which Compose takes from the
- * environment or a .env beside docker-compose.yml. Without keys the markers go.
+ * environment or a .env beside docker-compose.yml. A key with a value in
+ * .env.example (the local API or platform URL) defaults to that value, so the
+ * local stack builds as generated; a blank one stays required, and the
+ * frontend's build check (public-env.mjs) names it when it is unset. Without
+ * keys the markers go.
  */
 export async function applyBuildArguments(staging: string, frontendDirectory: string | undefined): Promise<void> {
   if (frontendDirectory === undefined) return;
-  const keys = (await environmentKeys(frontendDirectory)).filter((key) => PUBLIC_BUILD_KEY.test(key));
+  const entries = (await environmentEntries(frontendDirectory)).filter(([key]) => PUBLIC_BUILD_KEY.test(key));
+  const keys = entries.map(([key]) => key);
   await rewrite(path.join(frontendDirectory, "Dockerfile.frontend"), (contents) =>
     contents.replace(BUILD_ARGUMENT_MARKER, (_line, indent: string) => keys.length
       ? `${indent}# Public settings the build inlines (from .env.example); docker-compose.yml passes them.\n${keys.map((key) => `${indent}ARG ${key}\n`).join("")}`
       : ""));
   await rewrite(path.join(staging, "docker-compose.yml"), (contents) =>
     contents.replace(BUILD_ARGUMENT_MARKER, (_line, indent: string) =>
-      keys.length ? `${indent}args:\n${keys.map((key) => `${indent}  - ${key}\n`).join("")}` : ""));
+      entries.length
+        ? `${indent}args:\n${entries.map(([key, value]) => `${indent}  - ${value ? `${key}=\${${key}:-${value}}` : key}\n`).join("")}`
+        : ""));
 }
 
 async function environmentKeys(directory: string): Promise<string[]> {
+  return (await environmentEntries(directory)).map(([key]) => key);
+}
+
+/** The `.env.example` keys with their example values, in file order. */
+async function environmentEntries(directory: string): Promise<Array<[string, string]>> {
   let contents: string;
   try {
     contents = await readFile(path.join(directory, ".env.example"), "utf8");
@@ -99,7 +111,7 @@ async function environmentKeys(directory: string): Promise<string[]> {
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => line.length > 0 && !line.startsWith("#") && line.includes("="))
-    .map((line) => line.slice(0, line.indexOf("=")));
+    .map((line): [string, string] => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1).trim()]);
 }
 
 async function rewrite(file: string, transform: (contents: string) => string): Promise<void> {

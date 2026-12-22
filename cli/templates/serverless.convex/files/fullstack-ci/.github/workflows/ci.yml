@@ -80,5 +80,17 @@ jobs:
         run: {{packageManager}} run lint:frontend
       - name: Test
         run: {{packageManager}} run test:frontend
+      - name: Public settings for the check build
+        # The build stops when a public setting from .env.example is missing
+        # (public-env.mjs, beside the frontend's package.json). This build
+        # deploys nothing, so it takes the .env.example values, with a
+        # placeholder where one is blank. The host that deploys builds with
+        # the real values.
+        run: |
+          for dir in . frontend; do
+            if [ -f "$dir/public-env.mjs" ]; then
+              node "$dir/public-env.mjs" example > "$dir/.env.production.local"
+            fi
+          done
       - name: Build
         run: {{packageManager}} run build

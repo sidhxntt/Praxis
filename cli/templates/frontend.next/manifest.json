@@ -2,6 +2,7 @@
   "id": "frontend.next",
   "overlays": [
     { "scope": "frontend", "source": "files/common" },
+    { "scope": "frontend", "source": "files/public-env" },
     { "scope": "frontend", "source": "files/typescript", "language": "typescript" },
     { "scope": "frontend", "source": "files/javascript", "language": "javascript" },
     { "scope": "root", "source": "files/ci" }

@@ -79,10 +79,10 @@
     }
   ],
   "env": [
-    { "scope": "frontend", "platform": "supabase", "framework": "next", "keys": ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"] },
-    { "scope": "frontend", "platform": "supabase", "framework": "vite", "keys": ["VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY"] },
-    { "scope": "frontend", "platform": "supabase", "framework": "vue", "keys": ["VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY"] },
-    { "scope": "frontend", "platform": "supabase", "framework": "astro", "keys": ["PUBLIC_SUPABASE_URL", "PUBLIC_SUPABASE_PUBLISHABLE_KEY"] }
+    { "scope": "frontend", "platform": "supabase", "framework": "next", "keys": ["NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"] },
+    { "scope": "frontend", "platform": "supabase", "framework": "vite", "keys": ["VITE_SUPABASE_URL=http://127.0.0.1:54321", "VITE_SUPABASE_PUBLISHABLE_KEY"] },
+    { "scope": "frontend", "platform": "supabase", "framework": "vue", "keys": ["VITE_SUPABASE_URL=http://127.0.0.1:54321", "VITE_SUPABASE_PUBLISHABLE_KEY"] },
+    { "scope": "frontend", "platform": "supabase", "framework": "astro", "keys": ["PUBLIC_SUPABASE_URL=http://127.0.0.1:54321", "PUBLIC_SUPABASE_PUBLISHABLE_KEY"] }
   ],
   "rewrites": [
     { "scope": "root", "platform": "supabase", "path": "supabase/.temp/", "rule": "owned", "writtenBy": "the Supabase CLI (linked project ref and service versions)" },
