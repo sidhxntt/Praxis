@@ -13,12 +13,21 @@ import path from "node:path";
  *
  * Keys the template already declares (such as DATABASE_URL wired to a managed
  * database) and PORT, which both platforms set themselves, are skipped.
+ *
+ * A worker or scheduler service (background-jobs, scheduled-jobs) has a
+ * second marker: it gets every variable the backend has, as a reference to
+ * the backend's value (Railway: backend.env.<KEY>; Render: fromService with
+ * envVarKey), so each value is entered once.
  */
 
 const RAILWAY_FILE = path.join(".railway", "railway.ts");
 const RAILWAY_MARKER = /^( *)\/\/ @praxis:railway-variables\n/m;
+const RAILWAY_SHARED_MARKER = /^( *)\/\/ @praxis:railway-shared-variables\n/gm;
 const RENDER_FILE = "render.yaml";
 const RENDER_MARKER = /^( *)# @praxis:render-variables\n/m;
+const RENDER_SHARED_MARKER = /^( *)# @praxis:render-shared-variables\n/gm;
+/** Anchors for more services; they stay out of the files Praxis writes. */
+const SERVICE_ANCHORS = /^ *(?:\/\/|#) @praxis:(?:railway-resources|railway-services|railway-resource-list|render-services)\n?/gm;
 const PLATFORM_KEYS = new Set(["PORT"]);
 // render.yaml sets NODE_ENV=production in the start command only, so the build still
 // installs development dependencies; a dashboard value would reach the build too.
@@ -33,6 +42,12 @@ export async function applyDeploymentVariables(
   await rewrite(path.join(staging, RENDER_FILE), (contents) => render(contents, keys));
 }
 
+/** Keys a block (from its opening line to `end`) declares itself. */
+function declaredBefore(contents: string, end: number, opening: RegExp): Set<string> {
+  const start = [...contents.slice(0, end).matchAll(opening)].at(-1)?.index ?? 0;
+  return new Set([...contents.slice(start, end).matchAll(/^\s+(?:- key: )?([A-Z][A-Z0-9_]*):?/gm)].map((item) => item[1]));
+}
+
 function railway(contents: string, keys: string[]): string {
   const match = RAILWAY_MARKER.exec(contents);
   if (!match) return contents;
@@ -40,7 +55,14 @@ function railway(contents: string, keys: string[]): string {
   const lines = keys
     .filter((key) => !declared.has(key) && !PLATFORM_KEYS.has(key))
     .map((key) => `${match[1]}${key}: preserve(),\n`);
-  let result = contents.replace(RAILWAY_MARKER, () => lines.join(""));
+  // The backend's own keys, set by the template (RAILPACK_NODE_NPM_INSTALL), are shared too.
+  const backendKeys = [...new Set([...declared, ...keys])].filter((key) => !PLATFORM_KEYS.has(key));
+  let result = contents.replace(RAILWAY_SHARED_MARKER, (_line, indent: string, offset: number) => {
+    const own = declaredBefore(contents, offset, /^ *env: \{$/gm);
+    return backendKeys.filter((key) => !own.has(key)).map((key) => `${indent}${key}: backend.env.${key},\n`).join("");
+  });
+  result = result.replace(RAILWAY_MARKER, () => lines.join(""));
+  result = result.replace(SERVICE_ANCHORS, "");
   if (!/\bpreserve\(\)/.test(result)) {
     result = result.replace(/\bpreserve, /, "");
   }
@@ -51,15 +73,28 @@ function render(contents: string, keys: string[]): string {
   const match = RENDER_MARKER.exec(contents);
   if (!match) return contents;
   const indent = match[1];
-  const declared = new Set([...contents.matchAll(/- key: ([A-Za-z_][A-Za-z0-9_]*)/g)].map((item) => item[1]));
+  const webStart = contents.indexOf("  - type: web");
+  const webEnd = contents.indexOf("\n  - type: ", webStart + 1);
+  const web = contents.slice(webStart, webEnd < 0 ? undefined : webEnd);
+  const declared = new Set([...web.matchAll(/- key: ([A-Za-z_][A-Za-z0-9_]*)/g)].map((item) => item[1]));
   const lines = keys
     .filter((key) => !declared.has(key) && !PLATFORM_KEYS.has(key) && !RENDER_START_KEYS.has(key))
     .map((key) => `${indent}- key: ${key}\n${indent}  sync: false\n`);
+  const backend = /^ {4}name: (\S+)$/m.exec(web)?.[1];
+  const backendKeys = [...new Set([...declared, ...keys])].filter((key) => !PLATFORM_KEYS.has(key) && !RENDER_START_KEYS.has(key));
+  let result = contents.replace(RENDER_SHARED_MARKER, (_line, shared: string, offset: number) => {
+    const own = declaredBefore(contents, offset, /^ {4}envVars:$/gm);
+    return backendKeys
+      .filter((key) => !own.has(key))
+      .map((key) => `${shared}- key: ${key}\n${shared}  fromService:\n${shared}    type: web\n${shared}    name: ${backend}\n${shared}    envVarKey: ${key}\n`)
+      .join("");
+  });
+  result = result.replace(SERVICE_ANCHORS, "");
   if (lines.length === 0 && declared.size === 0) {
     // No variables at all: drop the empty envVars list with its marker.
-    return contents.replace(new RegExp(`^ *envVars:\\n${RENDER_MARKER.source.slice(1)}`, "m"), "");
+    return result.replace(new RegExp(`^ *envVars:\\n${RENDER_MARKER.source.slice(1)}`, "m"), "");
   }
-  return contents.replace(RENDER_MARKER, () => lines.join(""));
+  return result.replace(RENDER_MARKER, () => lines.join(""));
 }
 
 const BUILD_ARGUMENT_MARKER = /^( *)# @praxis:build-args\n/m;

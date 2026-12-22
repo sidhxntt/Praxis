@@ -28,3 +28,4 @@ services:
           name: {{projectName}}-db
           property: connectionString
       # @praxis:render-variables
+  # @praxis:render-services
