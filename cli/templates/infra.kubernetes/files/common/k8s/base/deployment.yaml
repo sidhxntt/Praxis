@@ -64,7 +64,7 @@ spec:
           livenessProbe:
             httpGet: { path: {{healthLivePath}}, port: http{{kubernetesProbeHeaders}} }
             periodSeconds: 10
-          resources:
+{{kubernetesApiLifecycle}}          resources:
             requests: {{kubernetesApiRequests}}
             limits: {{kubernetesApiLimits}}
           securityContext:

@@ -4,8 +4,9 @@ The order is the contract:
 
     settings (typed config) -> platform adapters (config/runtime.py) -> the ASGI app
     -> lifespan startup: start adapters in order, then mark started
-    -> on SIGTERM/SIGINT: stop accepting, drain in-flight requests (graceful timeout),
-       mark not ready, stop workers, stop adapters in reverse, exit 0
+    -> on SIGTERM/SIGINT: mark not ready (readiness answers 503 from the signal on), stop
+       accepting, drain in-flight requests (graceful timeout), stop workers, stop adapters in
+       reverse, exit 0
 
 Capabilities insert code at the @praxis: anchors. Migrations are never applied here: they run
 as their own one-shot command (python manage.py migrate).
@@ -27,6 +28,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.production")
 django_application = get_asgi_application()
 
 from config.runtime import configure  # noqa: E402  (needs the settings loaded above)
+from core.platform.lifecycle import not_ready_on_shutdown_signals  # noqa: E402
 
 log = logging.getLogger("praxis.lifecycle")
 platform = configure()
@@ -40,6 +42,8 @@ routes: ASGIApp = django_application
 
 
 async def startup() -> None:
+    # The server's signal handlers are in place by now; readiness turns 503 as soon as one fires.
+    not_ready_on_shutdown_signals(platform.state, asyncio.get_running_loop())
     await asyncio.to_thread(platform.lifecycle.start)
     # @praxis:startup
     platform.state.started = True

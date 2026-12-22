@@ -1,6 +1,9 @@
+import signal
+from types import FrameType
+
 from django.test import Client
 
-from core.platform.lifecycle import runtime
+from core.platform.lifecycle import not_ready_on_shutdown_signals, runtime
 
 
 def failing() -> None:
@@ -34,6 +37,29 @@ def test_not_ready_before_startup_or_while_shutting_down(client: Client) -> None
     assert client.get("/api/v1/health/startup").status_code == 503
     runtime.state.started, runtime.state.shutting_down = True, True
     assert client.get("/api/v1/health/ready").status_code == 503
+
+
+def test_ready_turns_unavailable_when_sigterm_arrives_before_the_server_drains(client: Client) -> None:
+    received: list[int] = []
+
+    def server_handler(number: int, frame: FrameType | None) -> None:
+        # The web server's own handler (uvicorn's starts the drain); readiness has already turned.
+        received.append(number)
+        assert client.get("/api/v1/health/ready").status_code == 503
+
+    original = signal.signal(signal.SIGTERM, server_handler)
+    try:
+        assert not_ready_on_shutdown_signals(runtime.state, signals=(signal.SIGTERM,))
+        # Installing twice does not wrap twice.
+        assert not_ready_on_shutdown_signals(runtime.state, signals=(signal.SIGTERM,))
+        assert client.get("/api/v1/health/ready").status_code == 200
+        signal.raise_signal(signal.SIGTERM)
+        assert received == [signal.SIGTERM]
+        response = client.get("/api/v1/health/ready")
+        assert (response.status_code, response.content) == (503, b'{"status":"unavailable"}')
+        assert client.get("/api/v1/health/live").status_code == 200
+    finally:
+        signal.signal(signal.SIGTERM, original)
 
 
 def test_paths_are_strict(client: Client) -> None:
