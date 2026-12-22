@@ -80,6 +80,26 @@ export const DETERMINISM_CONFIGS = {
     backend: { architecture: "serverless", platform: "convex", auth: { provider: "platform" }, environments: ["dev", "prod", "preview"] },
     frontend: { framework: "vite", deployment: ["netlify"] },
   },
+  // Django and Gin beside a frontend (phase 5): the polyglot workspace root, the typed
+  // client written from the contract, Compose with the frontend, the deploy files.
+  "fullstack-django-next": {
+    shape: "fullstack", packageManager: "npm",
+    backend: {
+      architecture: "server", stack: "django", auth: { provider: "jwt" },
+      capabilities: { requested: ["redis-cache", "background-jobs", "scheduled-jobs", "prometheus"] },
+      deployment: ["docker", "railway", "render"],
+    },
+    frontend: { framework: "next", ui: { mode: "starter" }, deployment: ["vercel"] },
+  },
+  "fullstack-gin-vite": {
+    shape: "fullstack", packageManager: "pnpm",
+    backend: {
+      architecture: "server", stack: "gin", auth: { provider: "jwt" },
+      capabilities: { requested: ["redis-cache", "background-jobs", "nginx"] },
+      deployment: ["docker", "render"],
+    },
+    frontend: { framework: "vite", ui: { mode: "starter" }, deployment: ["netlify"] },
+  },
   // Express with the integration capabilities, whose entries patch the composition root,
   // config, Compose, CI, OpenAPI and the contract test.
   "express-integrations": {
