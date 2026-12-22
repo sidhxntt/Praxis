@@ -6,7 +6,7 @@
 // times, where the starting state is identical by construction. Preparing the
 // arm once and cloning it keeps calibration minutes instead of hours.
 
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { arm as resolveArm } from "../../arms/index.mjs";
 import { run } from "../../arms/common.mjs";
@@ -30,18 +30,24 @@ export async function prepareArm({ armId, praxisVersion = "2.0", praxisCli, dir,
 }
 
 /**
- * Copies a prepared arm into a run's repository. On a file system with
- * copy-on-write (APFS, Btrfs, XFS) `cp -Rc` clones, which is nearly free and
- * matters because node_modules is hundreds of megabytes.
+ * Copies a prepared arm into a run's repository.
+ *
+ * Everything but `node_modules` is copied (cloned where the file system has
+ * copy-on-write), and `node_modules` is a symbolic link to the prepared arm's.
+ * Copying 30 000 installed files per run is the slow part, and in a dry run
+ * every replay installs the same dependency tree, so sharing it changes
+ * nothing it measures. A scored run never shares: it sets its own arm up.
  */
 export async function restoreArm(dir, repo) {
   const from = join(dir, "repo");
   if (!existsSync(from)) throw new Error(`${from} does not exist: prepare the arm first`);
   mkdirSync(repo, { recursive: true });
-  const cloned = await run("cp", ["-Rc", `${from}/.`, repo], { timeoutMs: 10 * 60_000 });
+  const entries = readdirSync(from).filter((entry) => entry !== "node_modules");
+  const cloned = await run("cp", ["-Rc", ...entries.map((entry) => join(from, entry)), repo], { timeoutMs: 10 * 60_000 });
   if (cloned.code !== 0) {
-    // No copy-on-write here: a plain copy is slower but correct.
-    cpSync(from, repo, { recursive: true, dereference: false, preserveTimestamps: true });
+    for (const entry of entries) cpSync(join(from, entry), join(repo, entry), { recursive: true, dereference: false });
   }
-  return { cloned: cloned.code === 0 };
+  const modules = join(from, "node_modules");
+  if (existsSync(modules) && !existsSync(join(repo, "node_modules"))) symlinkSync(modules, join(repo, "node_modules"), "dir");
+  return { cloned: cloned.code === 0, sharedModules: existsSync(modules) };
 }
