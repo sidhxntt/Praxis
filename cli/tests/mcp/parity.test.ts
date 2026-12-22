@@ -16,7 +16,8 @@ import { cleanupScratch, generate } from "../lifecycle/helpers";
 
 /** CLI command -> the MCP tools that do the same. */
 const PARITY: Readonly<Record<string, readonly string[]>> = {
-  add: ["add_module"],
+  // add <module>, and the feature generators add resource|endpoint|job|migration.
+  add: ["add_module", "add_resource", "add_endpoint", "add_job", "add_migration"],
   doctor: ["doctor", "doctor_fix"],
   diff: ["diff"],
   sync: ["sync"],
@@ -32,10 +33,10 @@ const NOT_PROJECT_COMMANDS: Readonly<Record<string, string>> = {
 };
 
 /**
- * Tools another slice adds: asserted only once they exist (the generators of
- * spec 10.2 and verify's tool). Remove a name here when its tool lands.
+ * Tools another slice adds: asserted only once they exist (upgrade's tool,
+ * spec 10.6). Remove a name here when its tool lands.
  */
-const PENDING_TOOLS: ReadonlySet<string> = new Set(["add_resource", "add_endpoint", "add_job", "add_migration", "verify", "upgrade"]);
+const PENDING_TOOLS: ReadonlySet<string> = new Set(["upgrade"]);
 const GENERATOR_TOOLS = ["add_resource", "add_endpoint", "add_job", "add_migration"];
 
 let client: Client;
@@ -72,15 +73,14 @@ describe("MCP parity", () => {
     }
   });
 
-  it("asserts a pending tool once it exists, and the generators come as a set", () => {
+  it("exposes the four generators together and verify; a pending tool only once it exists", () => {
     const names = toolNames();
+    // spec 10.2: the four generators are exposed together.
+    for (const generator of GENERATOR_TOOLS) expect(names.has(generator), generator).toBe(true);
+    expect(names.has("verify")).toBe(true);
     for (const tool of PENDING_TOOLS) {
       if (!names.has(tool)) continue;
-      expect(tool === "verify" || tool === "upgrade" || GENERATOR_TOOLS.includes(tool)).toBe(true);
-      if (GENERATOR_TOOLS.includes(tool)) {
-        // spec 10.2: the four generators are exposed together.
-        for (const generator of GENERATOR_TOOLS) expect(names.has(generator), generator).toBe(true);
-      }
+      expect(tool).toBe("upgrade");
     }
   });
 
