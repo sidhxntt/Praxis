@@ -1,7 +1,57 @@
 {
   "id": "pro.capability.sentry",
   "overlays": [
-    { "scope": "root", "source": "files/go", "proStack": "go-gin", "capability": "sentry" }
+    {
+      "scope": "root",
+      "source": "files/go",
+      "proStack": "go-gin",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "source": "files/express",
+      "stack": "express",
+      "capability": "sentry"
+    }
+  ],
+  "packages": [
+    {
+      "scope": "backend",
+      "dependencies": {
+        "@sentry/node": "11.29.0"
+      },
+      "stack": "express",
+      "capability": "sentry"
+    }
+  ],
+  "env": [
+    {
+      "scope": "root",
+      "keys": [
+        "SENTRY_DSN=",
+        "SENTRY_TRACES_SAMPLE_RATE=0.0"
+      ],
+      "capability": "sentry",
+      "proStack": "python-django"
+    },
+    {
+      "scope": "root",
+      "keys": [
+        "SENTRY_DSN=",
+        "SENTRY_TRACES_SAMPLE_RATE=0.0"
+      ],
+      "capability": "sentry",
+      "proStack": "go-gin"
+    },
+    {
+      "scope": "backend",
+      "keys": [
+        "SENTRY_DSN=",
+        "SENTRY_ENVIRONMENT="
+      ],
+      "stack": "express",
+      "capability": "sentry"
+    }
   ],
   "patches": [
     {
@@ -59,9 +109,86 @@
       "replace": "\trouter.Use(sentryRecovery())\n\t// @praxis:middleware",
       "proStack": "go-gin",
       "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config\n",
+      "replace": "  // The grammar @sentry/node accepts: the public key is letters, digits and underscores.\n  SENTRY_DSN: optional(z.string().regex(/^https?:\\/\\/\\w+(?::\\w*)?@(?:\\[[:.%\\w]+\\]|[\\w.-]+)(?::\\d+)?\\/\\S+$/, \"must be a Sentry DSN such as https://<public key>@o0.ingest.sentry.io/<project id>\")),\n  SENTRY_ENVIRONMENT: optional(z.string().regex(/^[\\w.-]{1,64}$/, \"must be at most 64 letters, digits, dots, dashes or underscores\")),\n  // @praxis:config\n",
+      "stack": "express",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config-shape\n",
+      "replace": "  /** Sentry error reporting (src/platform/sentry.ts); without a DSN nothing is sent. */\n  sentry: { dsn: string | undefined; environment: string };\n  // @praxis:config-shape\n",
+      "stack": "express",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "    // @praxis:config-values\n",
+      "replace": "    sentry: { dsn: env.SENTRY_DSN, environment: env.SENTRY_ENVIRONMENT ?? env.NODE_ENV },\n    // @praxis:config-values\n",
+      "stack": "express",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  if (isProduction) assertProductionSafe(source);\n",
+      "replace": "  if (isProduction) assertProductionSafe(source);\n  if (isProduction && config.sentry.dsn?.startsWith(\"http://\")) {\n    throw new ConfigError(\"SENTRY_DSN\", \"must use https in production: error events carry request details\");\n  }\n",
+      "stack": "express",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "// @praxis:imports",
+      "replace": "import { createSentry } from \"./platform/sentry.js\";\n// @praxis:imports",
+      "stack": "express",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "  // @praxis:platform\n",
+      "replace": "  lifecycle.register(createSentry(config.sentry, logger));\n  // @praxis:platform\n",
+      "stack": "express",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "src/app.ts",
+      "find": "import { errorHandler, notFound } from \"./http/middleware/error-handler.js\";\n",
+      "replace": "import { errorHandler, notFound } from \"./http/middleware/error-handler.js\";\nimport { reportServerErrors } from \"./http/middleware/error-reporting.js\";\n",
+      "stack": "express",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "src/app.ts",
+      "find": "  app.use(errorHandler({ logger, isProduction: config.isProduction }));\n",
+      "replace": "  // Errors that become a 5xx go to Sentry before the envelope is sent (sentry capability).\n  app.use(reportServerErrors());\n  app.use(errorHandler({ logger, isProduction: config.isProduction }));\n",
+      "stack": "express",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "| `SHUTDOWN_TASK_TIMEOUT_MS` | `5000` | Longest each adapter may take to stop |\n",
+      "replace": "| `SHUTDOWN_TASK_TIMEOUT_MS` | `5000` | Longest each adapter may take to stop |\n| `SENTRY_DSN` | empty | Sentry DSN that unexpected errors (5xx) and crashes are reported to. Empty sends nothing. Production refuses a plain-`http://` DSN |\n| `SENTRY_ENVIRONMENT` | `NODE_ENV` | The environment name events are tagged with (`staging`, `production`) |\n",
+      "stack": "express",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "## Shutdown\n",
+      "replace": "## Error reporting (Sentry)\n\n`src/platform/sentry.ts` reports every error that becomes a 5xx (`src/http/middleware/error-reporting.ts`, registered just before the error handler in `src/app.ts`) and uncaught exceptions to `SENTRY_DSN`, tagged with the request ID. Client errors (4xx) are not reported. Events carry the method, the path without its query string and only the `accept`, `content-type`, `content-length`, `user-agent` and `x-request-id` headers: never `Authorization`, cookies, API keys, request bodies or the client IP (`scrubEvent` removes them from anything an integration attaches). The SDK is started by the lifecycle and flushed on shutdown. It sends errors only: traces come from the opentelemetry capability.\n\n## Shutdown\n",
+      "stack": "express",
+      "capability": "sentry"
     }
-  ],
-  "env": [
-    { "scope": "root", "keys": ["SENTRY_DSN=", "SENTRY_TRACES_SAMPLE_RATE=0.0"], "capability": "sentry" }
   ]
 }
