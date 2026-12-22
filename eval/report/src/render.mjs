@@ -10,6 +10,15 @@ const ARM_TITLES = {
   d: "D — Praxis without agent context",
 };
 
+/** What each compared metric is called in the 1.4.6-against-2.0 table. */
+const COMPARISON_TITLES = {
+  correctness: "M1 correctness (a passed run is 1)",
+  productionReadiness: "M2 readiness score",
+  hiddenTestsPassed: "Hidden tests passed",
+  linesChanged: "M7 lines changed",
+  securityFindings: "M3 security findings",
+};
+
 export const groupTitle = (key) => {
   const [arm, version] = key.split("@");
   return version ? `${ARM_TITLES[arm] ?? arm} ${version}` : ARM_TITLES[arm] ?? arm;
@@ -91,7 +100,7 @@ export function renderReport(summary, meta = {}) {
     out.push("A positive difference means 2.0 is larger.");
     out.push("");
     out.push(table(["Metric", "Difference (2.0 − 1.4.6)", "Runs"], Object.entries(summary.versionComparison).map(([metric, value]) => [
-      metric,
+      COMPARISON_TITLES[metric] ?? metric,
       value.difference === null ? "—" : value.low === null ? String(value.difference) : `${value.difference} [${value.low}, ${value.high}]`,
       value.n.join(" vs "),
     ])));
