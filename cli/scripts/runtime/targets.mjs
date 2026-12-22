@@ -110,6 +110,12 @@ function operations(stack, tier) {
 // Every Express backend has PostgreSQL in 2.0 (F2).
 const plain = { database: "postgres", auth: "none", cache: "none" };
 
+/** The engine view's `server` entry: the capabilities an Express backend has beyond auth and cache. */
+const server = (requested) => ({ requested, infrastructure: { kubernetes: false, terraform: null } });
+
+/** The observability and audit capabilities on Express (spec 7.3); --capabilities narrows them to one. */
+export const EXPRESS_OBSERVABILITY = ["sentry", "prometheus", "opentelemetry", "elk", "compliance-audit"];
+
 export const RUNTIME_TARGETS = [
   // Every Flow frontend starter, in both languages where offered.
   frontend("next", "typescript"),
@@ -132,6 +138,10 @@ export const RUNTIME_TARGETS = [
     { database: "postgres", auth: "self-hosted", cache: "redis" }),
   backend("flow-express-clerk-redis", "flow-express-postgres", "typescript",
     { database: "postgres", auth: "clerk", cache: "redis" }),
+  // The Express capabilities: the host specs (sentry, prometheus, compliance-audit) here,
+  // the Compose ones (opentelemetry, elk) in compose-express-observability.
+  backend("express-observability", "express-observability", "typescript",
+    { ...plain, auth: "self-hosted", server: server(EXPRESS_OBSERVABILITY) }, { tier: "extended" }),
 
   // Full-stack workspaces: the frontend and the API started side by side.
   fullstack("next", "typescript", { database: "postgres", auth: "self-hosted", cache: "redis" },
@@ -204,6 +214,13 @@ export const COMPOSE_TARGETS = [
   { ...pro("python-django", "recommended", "extended"), id: "compose-pro-django-recommended", group: "compose-pro-django-recommended", mode: "compose" },
   operations("go-gin", "extended"),
   operations("python-django", "extended"),
+  {
+    // Only the API and the services the compose specs name start (not Kibana).
+    ...backend("compose-express-observability", "compose-express-observability", "typescript",
+      { ...plain, server: server(EXPRESS_OBSERVABILITY) }, { tier: "extended", deployment: ["docker"] }),
+    mode: "compose",
+    composeUp: "specs",
+  },
 ];
 
 export const ALL_TARGETS = [...RUNTIME_TARGETS, ...COMPOSE_TARGETS];

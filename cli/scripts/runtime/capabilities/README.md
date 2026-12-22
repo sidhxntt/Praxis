@@ -81,7 +81,7 @@ and the spec's `expect.json` is matched against that JSON. It receives the API's
 
 - **Gin** (`stacks/gin.mjs`): a Go program written to `praxisprobe/<program>/main.go` inside the generated module, importing its `internal/` packages; all of a project's programs are built once with `go build ./praxisprobe/...`.
 - **Django** (`stacks/django.mjs`): a script run with `pdm run python manage.py shell -c`, so it imports the project's modules with its settings.
-- **Express** (`stacks/express.mjs`): `npm run --silent praxis:probe -- <program>`, for the Express capability slices that need one. Express follows the shared conventions, so its specs are HTTP probes so far.
+- **Express** (`stacks/express.mjs`): a TypeScript program written to `praxisprobe/<program>.ts` inside the generated backend, importing its `src/` modules and run with the project's tsx (`node --import tsx praxisprobe/<program>.ts`). It reads the backend's `.env`, as the API does. Most Express specs are HTTP probes; `sentry-error` is a program.
 
 A program is named after what it does (`issue-token-pair`, `sentry-error`), so specs can share one (`fine-grained-auth` issues tokens with `jwt-auth`'s).
 
@@ -91,6 +91,7 @@ A program is named after what it does (`issue-token-pair`, `sentry-error`), so s
 node scripts/runtime/verify.mjs --target pro-go-capabilities        # host specs needing no Kafka or Elasticsearch
 node scripts/runtime/verify.mjs --target pro-go-all --capabilities kafka,search
 node scripts/runtime/verify.mjs --target compose-pro-go-operations  # nginx, OpenTelemetry, ELK, synthetic monitoring, load testing
+node scripts/runtime/verify.mjs --target express-observability --capabilities sentry   # one Express capability; compose-express-observability for OpenTelemetry and ELK
 node scripts/runtime/infra.mjs --specs --stack gin --cloud aws     # static specs (kubeconform, Checkov, tflint, terraform)
 node scripts/runtime/capabilities/runner.mjs --status               # per capability and stack: generates, or pending with the reason
 ```

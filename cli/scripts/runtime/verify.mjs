@@ -87,10 +87,19 @@ export function projectConfig(target, pro) {
   return { ...base, packageManager: "npm", ...target.config };
 }
 
+/** The closure of a capability list under its implications, from the built CLI when there is one. */
+function resolveCapabilities(capabilities) {
+  try {
+    return require(path.join(cliRoot, "dist/config/capabilities.js")).resolveCapabilities(capabilities);
+  } catch {
+    return [...new Set(capabilities)];
+  }
+}
+
 /**
  * The capabilities a target's project has. Pro: its resolved set. Express (a 1.x
  * Flow config): self-hosted auth is jwt-auth, a Redis or Memcached cache is
- * redis-cache (F3).
+ * redis-cache (F3), and the engine view's `server.requested` lists the rest.
  */
 export function capabilitiesOf(config) {
   if (config.projectType === "pro-backend") return [...config.pro.resolvedCapabilities];
@@ -98,7 +107,8 @@ export function capabilitiesOf(config) {
   const capabilities = [];
   if (config.backend.auth === "self-hosted") capabilities.push("jwt-auth");
   if (config.backend.cache && config.backend.cache !== "none") capabilities.push("redis-cache");
-  return capabilities;
+  const requested = config.backend.server?.requested ?? [];
+  return requested.length ? resolveCapabilities([...capabilities, ...requested]) : capabilities;
 }
 
 /** Backing services a generated project needs to start: PostgreSQL for every server backend (F2), and what its specs name. */
@@ -249,6 +259,8 @@ async function verifyFlowHost(target, project, checks, context) {
       values.SUPABASE_SERVICE_ROLE_KEY = "runtime-verification-only-service-role-key";
     }
     if (config.projectType === "fullstack") values.CORS_ORIGIN = frontendOrigin;
+    // Every variable a capability needs comes from its spec, with the same name on every stack (spec 5.5).
+    Object.assign(values, specEnvironmentFor(config, addresses));
     await checks.step("write backend .env from .env.example", () => writeEnvFile(backendDir, values));
   }
   if (config.frontend && config.projectType === "fullstack") {
@@ -408,10 +420,18 @@ function proEnvironment(config, addresses, port) {
     });
   }
   // Every variable a capability needs comes from its spec, with the same name on every stack (spec 5.5).
-  const engine = loadEngine();
-  const specs = engine.specsFor(capabilitiesOf(config), engine.loadSpecs(SPECS_DIRECTORY));
-  Object.assign(env, engine.specEnvironment(specs, { stack: specStack(config.pro.stack), nonce: "", project: { name: config.name, root: "" }, services: addresses }));
+  Object.assign(env, specEnvironmentFor(config, addresses));
   return env;
+}
+
+/** The variables the capability specs of a project need, filled from the harness services. */
+function specEnvironmentFor(config, addresses) {
+  const capabilities = capabilitiesOf(config);
+  if (!capabilities.length) return {};
+  const engine = loadEngine();
+  const specs = engine.specsFor(capabilities, engine.loadSpecs(SPECS_DIRECTORY));
+  const stack = config.projectType === "pro-backend" ? specStack(config.pro.stack) : "express";
+  return engine.specEnvironment(specs, { stack, nonce: "", project: { name: config.name, root: "" }, services: addresses });
 }
 
 async function checkHealth(checks, baseUrl, server) {
@@ -656,17 +676,19 @@ async function verifyCompose(target, project, checks, context) {
       if (!match) throw new Error(`${service}:${port} is not published (${output})`);
       return `http://127.0.0.1:${match[1]}`;
     };
+    // The compose capability specs (OpenTelemetry, ELK, nginx, ...) against the project's own stack.
+    const runComposeSpecs = async (stack, apiPort, cloud) => {
+      const specs = specsFor(capabilities, "compose");
+      if (!specs.length) return;
+      const engine = loadEngine();
+      const executors = composeExecutors(engine, { compose, published, apiPort, root: backendDir, cloud, workDir: context.workDir });
+      const scope = { nonce: newNonce(), project: { name: config.name, root: backendDir }, services: {}, cloud };
+      await runSpecs({ engine, specs, stack, executors, scope, checks, results: checks.result.capabilities });
+    };
     if (config.projectType === "pro-backend") {
       const apiPort = config.pro.stack === "go-gin" ? 8080 : 8000;
       await checkHealth(checks, await published("api", apiPort), undefined);
-      const specs = specsFor(capabilities, "compose");
-      if (specs.length) {
-        const engine = loadEngine();
-        const stack = specStack(config.pro.stack);
-        const executors = composeExecutors(engine, { compose, published, apiPort, root: project, cloud: config.pro.cloud, workDir: context.workDir });
-        const scope = { nonce: newNonce(), project: { name: config.name, root: project }, services: {}, cloud: config.pro.cloud };
-        await runSpecs({ engine, specs, stack, executors, scope, checks, results: checks.result.capabilities });
-      }
+      await runComposeSpecs(specStack(config.pro.stack), apiPort, config.pro.cloud);
       return;
     }
     if (config.backend) {
@@ -678,6 +700,8 @@ async function verifyCompose(target, project, checks, context) {
       const api = await published("api", 4000);
       await checkHealth(checks, api, undefined);
       await expressApiChecks(checks, api, config.backend);
+      // Before the checks below stop PostgreSQL and the API.
+      await runComposeSpecs("express", 4000, config.backend.server?.infrastructure?.terraform ?? undefined);
       // Readiness follows the database: 503 while it is down, ready again once it is back.
       await checks.step("docker compose stop postgres", () => run("docker", [...compose, "stop", "postgres"], { quiet: true }));
       await checks.expect("/api/v1/health/ready with PostgreSQL stopped", `${api}/api/v1/health/ready`, {
@@ -791,9 +815,18 @@ function selectTargets(options) {
   return options.capabilities ? withCapabilities(targets, options.capabilities.split(",")) : targets;
 }
 
-/** Replaces the capability set of the Pro targets (--capabilities); Flow targets are unchanged. */
+/**
+ * Replaces the capability set of the Pro targets and of the Express capability
+ * targets (those whose backend has a `server` entry) for --capabilities; other
+ * Flow targets are unchanged.
+ */
 export function withCapabilities(targets, capabilities) {
-  return targets.map((target) => (target.kind === "pro" ? { ...target, config: { ...target.config, capabilities } } : target));
+  return targets.map((target) => {
+    if (target.kind === "pro") return { ...target, config: { ...target.config, capabilities } };
+    const server = target.config.backend?.server;
+    if (!server) return target;
+    return { ...target, config: { ...target.config, backend: { ...target.config.backend, server: { ...server, requested: [...capabilities] } } } };
+  });
 }
 
 async function main() {
