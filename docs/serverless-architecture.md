@@ -136,7 +136,7 @@ variables `CONVEX_URL` and `CLERK_PUBLISHABLE_KEY` (local placeholders until
 they are set).
 
 With `--auth clerk`, `ConvexClientProvider` is `ClerkProvider` plus
-`ConvexProviderWithClerk` (`@clerk/nextjs` or `@clerk/clerk-react`), so every
+`ConvexProviderWithClerk` (`@clerk/nextjs` or `@clerk/react`), so every
 Convex call carries Clerk's `convex` JWT template; the backend trusts Clerk's
 issuer through `AUTH_ISSUER_URL`. Clerk on Convex is offered for Next.js and
 Vite; Vue, Astro and Angular are refused with the reason (no React provider)

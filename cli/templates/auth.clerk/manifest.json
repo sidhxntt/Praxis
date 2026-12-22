@@ -144,7 +144,7 @@
       "platform": "convex",
       "framework": "vite",
       "dependencies": {
-        "@clerk/clerk-react": "5.61.12"
+        "@clerk/react": "6.22.4"
       },
       "allowBuilds": {
         "@clerk/shared": false
