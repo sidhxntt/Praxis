@@ -1,0 +1,17 @@
+{
+  "capability": "feature-flags",
+  "title": "An enabled, a disabled and an unknown flag evaluate as configured",
+  "context": "host",
+  "services": [],
+  "env": {},
+  "order": 30,
+  "probes": [
+    {
+      "id": "evaluate",
+      "title": "flags evaluate as configured; an unknown flag falls back",
+      "kind": "program",
+      "program": "feature-flags",
+      "expect": { "json": { "on": true, "off": false } }
+    }
+  ]
+}

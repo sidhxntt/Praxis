@@ -1,0 +1,36 @@
+{
+  "capability": "kubernetes",
+  "title": "The Kustomize base renders, passes kubeconform against the pinned Kubernetes schemas and has no unaccepted Checkov finding",
+  "context": "static",
+  "services": [],
+  "env": {},
+  "order": 10,
+  "probes": [
+    {
+      "id": "base",
+      "title": "the Kustomize base lists the namespace, the API workload and its service",
+      "kind": "file",
+      "file": "k8s/base/kustomization.yaml",
+      "contains": ["- namespace.yaml", "- deployment.yaml", "- service.yaml", "- network-policy.yaml"]
+    },
+    {
+      "id": "probes-on-shared-paths",
+      "title": "the API's probes use the shared health paths",
+      "kind": "file",
+      "file": "k8s/base/deployment.yaml",
+      "contains": ["/api/v1/health/live", "/api/v1/health/ready"]
+    },
+    {
+      "id": "kubeconform",
+      "title": "kubectl kustomize k8s/base | kubeconform -strict",
+      "kind": "infra",
+      "check": "kubeconform"
+    },
+    {
+      "id": "checkov",
+      "title": "Checkov finds nothing the accepted list does not cover in the rendered manifests",
+      "kind": "infra",
+      "check": "checkov-kubernetes"
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "capability": "social-auth",
+  "title": "A social sign-in redirects to the provider with a state the server generated, and a callback without that state is refused",
+  "context": "host",
+  "services": ["postgres"],
+  "env": {
+    "OAUTH_GITHUB_CLIENT_ID": "runtime-github",
+    "OAUTH_GITHUB_CLIENT_SECRET": "runtime-github-secret",
+    "OAUTH_GOOGLE_CLIENT_ID": "runtime-google",
+    "OAUTH_GOOGLE_CLIENT_SECRET": "runtime-google-secret",
+    "SESSION_SECRET": "runtime-verification-only-session-secret-32-bytes"
+  },
+  "order": 22,
+  "values": {
+    "providerRedirect": { "default": "^https://github\\.com/login/oauth/authorize\\?(?=.*client_id=runtime-github)(?=.*state=[^&]+)(?!.*state=attacker-chosen)" }
+  },
+  "probes": [
+    {
+      "id": "start",
+      "title": "starting a GitHub sign-in redirects to GitHub with the client ID and a server-generated state, ignoring a caller-supplied one",
+      "kind": "http",
+      "stacks": ["express", "gin"],
+      "path": "/api/v1/auth/social/github?state=attacker-chosen",
+      "expect": { "status": [302, 303, 307], "headers": { "location": { "$regex": "{v.providerRedirect}" } } }
+    },
+    {
+      "id": "start-allauth",
+      "title": "starting a GitHub sign-in redirects to GitHub with the client ID and a server-generated state, ignoring a caller-supplied one",
+      "kind": "program",
+      "stacks": ["django"],
+      "program": "social-start",
+      "env": { "PRAXIS_PROBE_PATH": "/api/v1/auth/social/github/login/?state=attacker-chosen" },
+      "expect": { "json": { "status": 302, "location": { "$regex": "{v.providerRedirect}" } } }
+    },
+    {
+      "id": "callback-without-state",
+      "title": "a callback that does not carry the state cookie is refused",
+      "kind": "http",
+      "stacks": ["express", "gin"],
+      "path": "/api/v1/auth/social/github/callback?code=forged-code&state=forged-state",
+      "expect": { "status": 401 }
+    }
+  ]
+}

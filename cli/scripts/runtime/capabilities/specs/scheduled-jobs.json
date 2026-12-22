@@ -1,0 +1,18 @@
+{
+  "capability": "scheduled-jobs",
+  "title": "The scheduler registers the example schedule (every five minutes)",
+  "context": "host",
+  "services": ["redis"],
+  "processes": ["worker", "scheduler"],
+  "env": {},
+  "order": 90,
+  "probes": [
+    {
+      "id": "schedule-registered",
+      "title": "the scheduler holds the example entry, every five minutes",
+      "kind": "program",
+      "program": "scheduled-jobs",
+      "expect": { "json": { "$oneOf": [{ "spec": "@every 5m", "type": "$string" }, { "entry": "example-every-five-minutes", "seconds": 300 }] } }
+    }
+  ]
+}

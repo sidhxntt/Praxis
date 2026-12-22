@@ -16,11 +16,13 @@
 // server) are started with Docker on free loopback ports unless
 // PRAXIS_RUNTIME_<SERVICE>=host:port points at one that is already running.
 //
-// Pro targets also run a functional probe per capability (scripts/runtime/probes.mjs):
+// Every target then runs the capability specs (scripts/runtime/capabilities/specs,
+// spec section 7.2) for the capabilities it has, through capabilities/runner.mjs:
 // a job is enqueued and finished by the worker, a token pair is used, rotated and
-// revoked, a WebSocket broadcast is received, and so on. --capabilities replaces
-// a Pro target's capability set, for reproducing one probe on a small machine
-// (for example --target pro-go-all --capabilities kafka).
+// revoked, a WebSocket broadcast is received, a span reaches the collector, and
+// so on. Host targets run the static and host specs, Compose targets the compose
+// specs. --capabilities replaces a Pro target's capability set, for reproducing
+// one spec on a small machine (for example --target pro-go-all --capabilities kafka).
 
 import { mkdir, mkdtemp, readFile, rm, writeFile, access, readdir } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -29,8 +31,11 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { cliRoot, freePort, portIsFree, log, request, retry, run, capture, sleep, startProcess, tail, waitForHttp } from "./lib.mjs";
-import { DJANGO_PROBES, FRONTEND_ORIGIN, buildGoProbes, metricsPath, openSocket, probeOutput, probesFor, roomPath, waitForMail } from "./probes.mjs";
-import { S3_CREDENTIALS, startServices } from "./services.mjs";
+import {
+  composeExecutors, composeForSpecs, hostExecutors, loadEngine, newNonce, runSpecs, SPECS_DIRECTORY, specComposeServices, specProcesses,
+  specServices, specsFor, specStack, stackAdapter,
+} from "./capabilities/runner.mjs";
+import { runtimeLabel, startServices } from "./services.mjs";
 import { ALL_TARGETS, plan, targetsForTier } from "./targets.mjs";
 
 const require = createRequire(import.meta.url);
@@ -82,24 +87,24 @@ export function projectConfig(target, pro) {
   return { ...base, packageManager: "npm", ...target.config };
 }
 
-/** Backing services a generated project needs to start. */
-export function servicesFor(config) {
-  if (config.projectType === "pro-backend") {
-    const capabilities = new Set(config.pro.resolvedCapabilities);
-    const services = ["postgres"];
-    if (capabilities.has("redis-cache")) services.push("redis");
-    if (capabilities.has("search")) services.push("elasticsearch");
-    if (capabilities.has("kafka")) services.push("kafka");
-    if (capabilities.has("email-tasks")) services.push("smtp");
-    if (capabilities.has("object-storage")) services.push("s3");
-    return services;
-  }
-  // Express (server.express) always has PostgreSQL (F2); a 1.x Memcached cache reads as the
-  // redis-cache capability (F3).
+/**
+ * The capabilities a target's project has. Pro: its resolved set. Express (a 1.x
+ * Flow config): self-hosted auth is jwt-auth, a Redis or Memcached cache is
+ * redis-cache (F3).
+ */
+export function capabilitiesOf(config) {
+  if (config.projectType === "pro-backend") return [...config.pro.resolvedCapabilities];
   if (!config.backend) return [];
-  const services = ["postgres"];
-  if (config.backend.cache && config.backend.cache !== "none") services.push("redis");
-  return services;
+  const capabilities = [];
+  if (config.backend.auth === "self-hosted") capabilities.push("jwt-auth");
+  if (config.backend.cache && config.backend.cache !== "none") capabilities.push("redis-cache");
+  return capabilities;
+}
+
+/** Backing services a generated project needs to start: PostgreSQL for every server backend (F2), and what its specs name. */
+export function servicesFor(config) {
+  if (config.projectType !== "pro-backend" && !config.backend) return [];
+  return specServices(capabilitiesOf(config));
 }
 
 /** Fills KEY= lines of an .env.example with the given values; other lines are kept. */
@@ -293,6 +298,7 @@ async function verifyFlowHost(target, project, checks, context) {
     try {
       await checkHealth(checks, backendUrl, server);
       await expressApiChecks(checks, backendUrl, backendConfig);
+      await runHostSpecs(checks, context, { stack: "express", project: backendDir, env: {}, baseUrl: backendUrl, logs: { api: logFile } });
       if (config.projectType === "fullstack") {
         // The health probes sit before the CORS middleware on purpose; a preflight for an API route does not.
         const preflight = (origin) => ({ method: "OPTIONS", status: 204, headers: { origin, "access-control-request-method": "POST" } });
@@ -375,7 +381,6 @@ async function verifyFrontend(checks, directory, config, port, context, backendU
 // Praxis Pro on the host
 
 function proEnvironment(config, addresses, port) {
-  const capabilities = new Set(config.pro.resolvedCapabilities);
   const env = {
     LOG_LEVEL: "INFO",
     // No collector runs here; exporters must not stop the service from starting.
@@ -402,29 +407,10 @@ function proEnvironment(config, addresses, port) {
       DATABASE_PASSWORD: "app",
     });
   }
-  if (addresses.redis) env.REDIS_URL = `redis://${addresses.redis.host}:${addresses.redis.port}/0`;
-  if (addresses.elasticsearch) env.ELASTICSEARCH_URL = `http://${addresses.elasticsearch.host}:${addresses.elasticsearch.port}`;
-  if (addresses.kafka) Object.assign(env, { KAFKA_BROKERS: `${addresses.kafka.host}:${addresses.kafka.port}`, KAFKA_GROUP_ID: `${config.name}-runtime` });
-  // The Go realtime route checks the Origin against WEBSOCKET_ORIGINS; Django checks ALLOWED_HOSTS.
-  if (capabilities.has("realtime")) env.WEBSOCKET_ORIGINS = new URL(FRONTEND_ORIGIN).host;
-  if (addresses.smtp) Object.assign(env, { SMTP_HOST: addresses.smtp.host, SMTP_PORT: String(addresses.smtp.port) });
-  if (addresses.s3) {
-    Object.assign(env, {
-      S3_ENDPOINT: `http://${addresses.s3.host}:${addresses.s3.port}`,
-      S3_ACCESS_KEY: S3_CREDENTIALS.accessKey,
-      S3_SECRET_KEY: S3_CREDENTIALS.secretKey,
-      S3_BUCKET: S3_CREDENTIALS.bucket,
-      S3_REGION: "us-east-1",
-    });
-  }
-  if (capabilities.has("jwt-auth")) env.JWT_SIGNING_KEY = "runtime-verification-only-jwt-signing-key-32-bytes";
-  if (capabilities.has("social-auth")) {
-    Object.assign(env, {
-      OAUTH_GITHUB_CLIENT_ID: "runtime", OAUTH_GITHUB_CLIENT_SECRET: "runtime",
-      OAUTH_GOOGLE_CLIENT_ID: "runtime", OAUTH_GOOGLE_CLIENT_SECRET: "runtime",
-      SESSION_SECRET: "runtime-verification-only-session-secret-32-bytes",
-    });
-  }
+  // Every variable a capability needs comes from its spec, with the same name on every stack (spec 5.5).
+  const engine = loadEngine();
+  const specs = engine.specsFor(capabilitiesOf(config), engine.loadSpecs(SPECS_DIRECTORY));
+  Object.assign(env, engine.specEnvironment(specs, { stack: specStack(config.pro.stack), nonce: "", project: { name: config.name, root: "" }, services: addresses }));
   return env;
 }
 
@@ -482,159 +468,24 @@ async function withBackground(checks, processes, options, action) {
 }
 
 /**
- * Runs the functional probe of every capability the project has (probes.mjs):
- * HTTP checks from here, and the stack's probe programs for what has no route.
+ * Runs the host capability specs (capabilities/specs) for the capabilities the
+ * project has, against the API running on the host: HTTP probes from here, the
+ * stack's programs and commands for what has no route. The static specs
+ * (Kubernetes and Terraform) run in infra.mjs --specs, beside the tools they need.
  */
-async function runCapabilityProbes(checks, probe) {
-  const { config, baseUrl, addresses, background } = probe;
-  const stack = config.pro.stack;
-  const nonce = `praxis${Date.now().toString(36)}`;
-  const ids = probesFor(config);
-  let binaries = {};
-  if (stack === "go-gin" && ids.length) {
-    binaries = await checks.step("build the capability probes (praxisprobe/*)", () => buildGoProbes(probe.project, ids, { cwd: probe.project, env: probe.env }));
-  }
-  const program = async (id, extra = {}) => {
-    const env = { ...probe.env, PRAXIS_PROBE_NONCE: nonce, ...extra };
-    const output = stack === "go-gin"
-      ? await run(binaries[id], [], { cwd: probe.project, env, quiet: true, timeout: 180_000 })
-      : await run("pdm", ["run", "python", "manage.py", "shell", "-c", DJANGO_PROBES[id]], { cwd: probe.project, env, quiet: true, timeout: 180_000 });
-    const result = probeOutput(output);
-    // Tokens are shortened in the log.
-    log(`${id}: ${JSON.stringify(result, (_key, value) => (typeof value === "string" && value.length > 80 ? `${value.slice(0, 16)}...` : value))}`);
-    return result;
-  };
-  const bearer = (token) => ({ authorization: `Bearer ${token}` });
-  const pairOf = (body) => {
-    if (typeof body?.access !== "string" || typeof body?.refresh !== "string") throw new Error(`expected an access and a refresh token, got ${JSON.stringify(body)}`);
-  };
-
-  const probes = {
-    async prometheus() {
-      // Gin counts every request by route template; django-prometheus counts by method.
-      const counted = stack === "go-gin"
-        ? 'http_requests_total{method="GET",route="/api/v1/health/live"'
-        : 'django_http_requests_total_by_method_total{method="GET"}';
-      await checks.expect(`prometheus: ${metricsPath()} counts the requests served`, `${baseUrl}${metricsPath()}`, { contains: counted });
-    },
-
-    async "jwt-auth"() {
-      if (stack === "go-gin") {
-        const pair = await checks.step("jwt-auth: issue a token pair with internal/auth", () => program("jwt-auth", { PRAXIS_PROBE_SUBJECT: "runtime-probe-user" }));
-        const me = `${baseUrl}/api/v1/auth/me`;
-        await checks.expect("jwt-auth: /api/v1/auth/me without a token", me, { status: 401 });
-        await checks.expect("jwt-auth: /api/v1/auth/me with a forged token", me, { status: 401, headers: bearer("forged.token.value") });
-        await checks.expect("jwt-auth: /api/v1/auth/me with the refresh token", me, { status: 401, headers: bearer(pair.refresh) });
-        await checks.expect("jwt-auth: /api/v1/auth/me with the access token", me, {
-          headers: bearer(pair.access),
-          json: (body) => { if (body?.subject !== "runtime-probe-user") throw new Error(`unexpected body ${JSON.stringify(body)}`); },
-        });
-        const refresh = `${baseUrl}/api/v1/auth/token/refresh`;
-        const rotated = await checks.expect("jwt-auth: refresh rotates the pair", refresh, { method: "POST", body: { refresh: pair.refresh }, json: pairOf });
-        await checks.expect("jwt-auth: a used refresh token is refused", refresh, { method: "POST", body: { refresh: pair.refresh }, status: 401 });
-        await checks.expect("jwt-auth: the rotated access token works", me, { headers: bearer(rotated.json.access) });
-        await checks.expect("jwt-auth: revoke the rotated refresh token", `${baseUrl}/api/v1/auth/token/revoke`, { method: "POST", body: { refresh: rotated.json.refresh }, status: 204 });
-        await checks.expect("jwt-auth: a revoked refresh token is refused", refresh, { method: "POST", body: { refresh: rotated.json.refresh }, status: 401 });
-        return;
-      }
-      const credentials = { username: `probe-${nonce}@example.com`, password: "runtime-probe-password-0123" };
-      await checks.step("jwt-auth: create a user", () => program("jwt-auth:user", { PRAXIS_PROBE_USERNAME: credentials.username, PRAXIS_PROBE_PASSWORD: credentials.password }));
-      const token = `${baseUrl}/api/v1/auth/token/`;
-      await checks.expect("jwt-auth: a wrong password gets no token", token, { method: "POST", body: { ...credentials, password: "wrong-password" }, status: 401 });
-      const pair = await checks.expect("jwt-auth: obtain a token pair", token, { method: "POST", body: credentials, json: pairOf });
-      await checks.expect("jwt-auth: the API refuses a forged bearer token", `${baseUrl}/api/schema/`, { status: 401, headers: bearer("forged.token.value") });
-      await checks.expect("jwt-auth: the API accepts the access token", `${baseUrl}/api/schema/`, { headers: bearer(pair.json.access) });
-      await checks.step("jwt-auth: a view requiring login accepts only the access token", () => program("jwt-auth:protected", {
-        PRAXIS_PROBE_USERNAME: credentials.username, PRAXIS_PROBE_ACCESS: pair.json.access, PRAXIS_PROBE_REFRESH: pair.json.refresh,
-      }));
-      const refresh = `${baseUrl}/api/v1/auth/token/refresh/`;
-      const rotated = await checks.expect("jwt-auth: refresh rotates the pair", refresh, { method: "POST", body: { refresh: pair.json.refresh }, json: pairOf });
-      await checks.expect("jwt-auth: a used refresh token is refused", refresh, { method: "POST", body: { refresh: pair.json.refresh }, status: 401 });
-      await checks.expect("jwt-auth: revoke the rotated refresh token", `${baseUrl}/api/v1/auth/token/revoke/`, { method: "POST", body: { refresh: rotated.json.refresh } });
-      await checks.expect("jwt-auth: a revoked refresh token is refused", refresh, { method: "POST", body: { refresh: rotated.json.refresh }, status: 401 });
-    },
-
-    async "feature-flags"() {
-      await checks.step("feature-flags: enabled, disabled and unknown flags evaluate as configured", () => program("feature-flags"));
-    },
-
-    async "object-storage"() {
-      await checks.step(`object-storage: put and get an object on the S3 gateway${stack === "go-gin" ? "" : " (and through a presigned URL)"}`, () => program("object-storage"));
-    },
-
-    async realtime() {
-      const url = `${baseUrl.replace(/^http/, "ws")}${roomPath(stack, `probe-${nonce}`)}`;
-      await checks.step("realtime: a WebSocket from a foreign Origin is refused", async () => {
-        let socket;
-        try {
-          socket = await openSocket(url, "https://foreign.example");
-        } catch {
-          return;
-        }
-        socket.close();
-        throw new Error(`${url} accepted a WebSocket from https://foreign.example`);
-      });
-      await checks.step("realtime: a client receives another client's broadcast", async () => {
-        const sender = await openSocket(url, FRONTEND_ORIGIN);
-        const receiver = await openSocket(url, FRONTEND_ORIGIN);
-        const text = `hello from ${nonce}`;
-        const payload = stack === "go-gin" ? text : JSON.stringify({ message: text });
-        const matches = (message) => {
-          if (stack === "go-gin") return message === text;
-          try {
-            return JSON.parse(message).message === text;
-          } catch {
-            return false;
-          }
-        };
-        // The Go handler subscribes to Redis just after the handshake; resend until it has.
-        const resend = setInterval(() => sender.send(payload), 1_000);
-        try {
-          sender.send(payload);
-          await receiver.next(matches, 20_000);
-        } finally {
-          clearInterval(resend);
-          sender.close();
-          receiver.close();
-        }
-      });
-    },
-
-    async "background-jobs"() {
-      await checks.step(stack === "go-gin"
-        ? "background-jobs: the worker finishes an enqueued job and archives an invalid one"
-        : "background-jobs: the Celery worker runs example_task and returns its result", () => program("background-jobs"));
-    },
-
-    async "email-tasks"() {
-      const subject = `Praxis runtime probe ${nonce}`;
-      const recipient = `probe-${nonce}@example.com`;
-      await checks.step("email-tasks: queue an email for the worker", () => program("email-tasks", { PRAXIS_PROBE_SUBJECT: subject, PRAXIS_PROBE_RECIPIENT: recipient }));
-      const api = addresses.smtp?.http;
-      if (!api) throw new Error("no Mailpit API address: set PRAXIS_RUNTIME_SMTP_HTTP along with PRAXIS_RUNTIME_SMTP");
-      await checks.step("email-tasks: the email arrives in Mailpit", () => waitForMail(`http://${api.host}:${api.port}`, subject, recipient));
-    },
-
-    async kafka() {
-      await checks.step("kafka: publish an event and consume it back", () => program("kafka", { KAFKA_GROUP_ID: `${config.name}-probe-${nonce}` }));
-    },
-
-    async search() {
-      await checks.step("search: index a document and find it in Elasticsearch", () => program("search"));
-    },
-
-    async "scheduled-jobs"() {
-      if (stack === "go-gin") {
-        await checks.step("scheduled-jobs: the scheduler registers the example schedule", () => program("scheduled-jobs"));
-        return;
-      }
-      // Beat writes its schedule store on start and closes it on exit.
-      await background.scheduler?.stop();
-      await checks.step("scheduled-jobs: celery beat persisted the example schedule", () => program("scheduled-jobs", { PRAXIS_PROBE_SCHEDULE: probe.schedule }));
-    },
-  };
-
-  for (const id of ids) await probes[id]();
+async function runHostSpecs(checks, context, { stack, project, env, baseUrl, background, schedule, logs }) {
+  const capabilities = capabilitiesOf(context.config);
+  const specs = specsFor(capabilities, "host");
+  if (!specs.length) return;
+  const engine = loadEngine();
+  const cloud = context.config.pro?.cloud;
+  const adapter = stackAdapter(stack, { project, env, background, schedule });
+  const programs = [...new Set(specs.flatMap((spec) => engine.probesForStack(spec, stack, cloud).run)
+    .filter((probe) => probe.kind === "program").map((probe) => probe.program))];
+  if (programs.length) await checks.step(`build the capability programs (${programs.join(", ")})`, () => adapter.prepare(programs));
+  const executors = hostExecutors(engine, { baseUrl, adapter, services: context.services, logs, root: project, cloud, workDir: context.workDir });
+  const scope = { nonce: newNonce(), project: { name: context.config.name, root: project }, services: context.services.addresses, cloud };
+  await runSpecs({ engine, specs, stack, executors, scope, checks, results: checks.result.capabilities });
 }
 
 async function verifyGo(target, project, checks, context) {
@@ -654,9 +505,6 @@ async function verifyGo(target, project, checks, context) {
   await checks.step("go test ./...", () => run("go", ["test", "./..."], options));
   const bin = path.join(project, ".runtime-bin");
   await checks.step("build commands", () => run("go", ["build", "-o", bin + path.sep, "./cmd/..."], options));
-  if (await exists(path.join(bin, "seed"))) {
-    await checks.step("run the seed command", () => run(path.join(bin, "seed"), [], { ...options, env: { ...env, SEED_ADMIN_EMAIL: "admin@example.com", SEED_ADMIN_PASSWORD: "runtime-verification-password", SEED_METADATA_VALUE: "runtime-verification" } }));
-  }
   const logFile = path.join(context.logDir, "api.log");
   const server = startProcess("api", path.join(bin, "api"), [], { ...options, logFile });
   const stop = track(() => server.stop());
@@ -668,11 +516,12 @@ async function verifyGo(target, project, checks, context) {
       log("port 8080 is taken here: skipping the api healthcheck subcommand, which always calls 127.0.0.1:8080");
     }
     const processes = [];
-    for (const name of ["worker", "scheduler"]) {
-      if (await exists(path.join(bin, name))) processes.push([name, path.join(bin, name), []]);
+    for (const name of specProcesses(capabilitiesOf(context.config))) {
+      if (!(await exists(path.join(bin, name)))) throw new Error(`the capability specs need a ${name}, but the project builds no cmd/${name}`);
+      processes.push([name, path.join(bin, name), []]);
     }
-    await withBackground(checks, processes, { ...options, logDir: context.logDir }, (background) => runCapabilityProbes(checks, {
-      config: context.config, project, env, baseUrl: `http://127.0.0.1:${port}`, addresses: context.services.addresses, background,
+    await withBackground(checks, processes, { ...options, logDir: context.logDir }, (background) => runHostSpecs(checks, context, {
+      stack: "gin", project, env, baseUrl: `http://127.0.0.1:${port}`, background, logs: { api: logFile },
     }));
   } catch (error) {
     log(`api log (last lines):\n${await tail(logFile)}`);
@@ -693,9 +542,6 @@ async function verifyDjango(target, project, checks, context) {
   await checks.step("manage.py makemigrations --check", () => run("pdm", ["run", "python", "manage.py", "makemigrations", "--check", "--dry-run"], options));
   await checks.step("manage.py migrate", () => run("pdm", ["run", "python", "manage.py", "migrate", "--noinput"], options));
   await checks.step("pytest (against PostgreSQL, as the generated CI runs it)", () => run("pdm", ["run", "pytest"], { ...options, env: { ...env, DJANGO_SETTINGS_MODULE: "config.settings.test" } }));
-  if (context.config.pro.resolvedCapabilities.includes("seed-data")) {
-    await checks.step("manage.py seed", () => run("pdm", ["run", "python", "manage.py", "seed"], { ...options, env: { ...env, SEED_ADMIN_EMAIL: "admin@example.com", SEED_ADMIN_PASSWORD: "runtime-verification-password", SEED_METADATA_VALUE: "runtime-verification" } }));
-  }
   const logFile = path.join(context.logDir, "api.log");
   const server = startProcess("api", "pdm", [
     "run", "gunicorn", "config.asgi:application", "--worker-class", "uvicorn_worker.UvicornWorker",
@@ -704,17 +550,17 @@ async function verifyDjango(target, project, checks, context) {
   const stop = track(() => server.stop());
   try {
     await checkHealth(checks, `http://127.0.0.1:${port}`, server);
-    const capabilities = new Set(context.config.pro.resolvedCapabilities);
+    const needed = specProcesses(capabilitiesOf(context.config));
     const schedule = path.join(context.logDir, "celerybeat-schedule");
     const processes = [];
-    if (capabilities.has("background-jobs")) {
+    if (needed.includes("worker")) {
       processes.push(["worker", "pdm", ["run", "celery", "-A", "config", "worker", "--loglevel", "INFO", "--concurrency", "1"]]);
     }
-    if (capabilities.has("scheduled-jobs")) {
+    if (needed.includes("scheduler")) {
       processes.push(["scheduler", "pdm", ["run", "celery", "-A", "config", "beat", "--loglevel", "INFO", "--schedule", schedule]]);
     }
-    await withBackground(checks, processes, { ...options, logDir: context.logDir }, (background) => runCapabilityProbes(checks, {
-      config: context.config, project, env, baseUrl: `http://127.0.0.1:${port}`, addresses: context.services.addresses, background, schedule,
+    await withBackground(checks, processes, { ...options, logDir: context.logDir }, (background) => runHostSpecs(checks, context, {
+      stack: "django", project, env, baseUrl: `http://127.0.0.1:${port}`, background, schedule, logs: { api: logFile },
     }));
   } catch (error) {
     log(`api log (last lines):\n${await tail(logFile)}`);
@@ -782,15 +628,20 @@ async function verifyCompose(target, project, checks, context) {
     await checks.step("pdm lock (writes the pdm.lock the image installs from)", () =>
       retry(() => run("pdm", ["lock"], { cwd: project })));
   }
-  const name = `praxis-${target.id}`.toLowerCase();
+  const name = runtimeLabel(`praxis-${target.id}`).toLowerCase();
   const composeFile = path.join(context.workDir, `${target.id}.compose.json`);
   const backendDir = config.projectType === "fullstack" ? path.join(project, "backend") : project;
   if (config.backend?.auth === "self-hosted") {
     // The README's first step: the API refuses to start without JWT_SIGNING_KEY (32+ characters in production).
     await checks.step("write backend .env from .env.example", () => writeEnvFile(backendDir, { JWT_SIGNING_KEY: RUNTIME_JWT_SIGNING_KEY }));
   }
-  const normalized = await checks.step("docker compose config", async () => JSON.parse(await run("docker", ["compose", "--project-directory", project, "-f", path.join(project, "docker-compose.yml"), "config", "--format", "json"], { cwd: project, quiet: true })));
-  await writeFile(composeFile, JSON.stringify(withEphemeralPorts(normalized), null, 2));
+  // --profile "*" keeps the tool services (load-test, seed) in the normalised file, with their
+  // profiles, so a spec can `docker compose run` them while a plain `up` still leaves them out.
+  const normalized = await checks.step("docker compose config", async () => JSON.parse(await run("docker", ["compose", "--project-directory", project, "-f", path.join(project, "docker-compose.yml"), "--profile", "*", "config", "--format", "json"], { cwd: project, quiet: true })));
+  const capabilities = capabilitiesOf(config);
+  await writeFile(composeFile, JSON.stringify(withEphemeralPorts(composeForSpecs(normalized, capabilities)), null, 2));
+  // A target may bring up only the API and the services its compose specs need (not Kibana, say).
+  const upServices = target.composeUp === "specs" ? ["api", ...specComposeServices(capabilities)] : [];
   const compose = ["compose", "-p", name, "--project-directory", project, "-f", composeFile];
   const down = track(async () => {
     const logs = await capture("docker", [...compose, "logs", "--no-color", "--tail", "80"], { timeout: 60_000 });
@@ -798,7 +649,7 @@ async function verifyCompose(target, project, checks, context) {
     await capture("docker", [...compose, "down", "--volumes", "--remove-orphans", "--rmi", "local"], { timeout: 300_000 });
   });
   try {
-    await checks.step("docker compose up --build --wait", () => run("docker", [...compose, "up", "--build", "--detach", "--wait", "--wait-timeout", "900"], { cwd: project, timeout: 30 * 60_000 }));
+    await checks.step(`docker compose up --build --wait${upServices.length ? ` ${upServices.join(" ")}` : ""}`, () => run("docker", [...compose, "up", "--build", "--detach", "--wait", "--wait-timeout", "900", ...upServices], { cwd: project, timeout: 30 * 60_000 }));
     const published = async (service, port) => {
       const output = (await run("docker", [...compose, "port", service, String(port)], { quiet: true })).trim();
       const match = output.match(/:(\d+)\s*$/);
@@ -808,9 +659,13 @@ async function verifyCompose(target, project, checks, context) {
     if (config.projectType === "pro-backend") {
       const apiPort = config.pro.stack === "go-gin" ? 8080 : 8000;
       await checkHealth(checks, await published("api", apiPort), undefined);
-      if (normalized.services.nginx) {
-        const nginxPort = normalized.services.nginx.ports?.[0]?.target ?? 80;
-        await checks.expect("/api/v1/health/ready through nginx", `${await published("nginx", nginxPort)}/api/v1/health/ready`);
+      const specs = specsFor(capabilities, "compose");
+      if (specs.length) {
+        const engine = loadEngine();
+        const stack = specStack(config.pro.stack);
+        const executors = composeExecutors(engine, { compose, published, apiPort, root: project, cloud: config.pro.cloud, workDir: context.workDir });
+        const scope = { nonce: newNonce(), project: { name: config.name, root: project }, services: {}, cloud: config.pro.cloud };
+        await runSpecs({ engine, specs, stack, executors, scope, checks, results: checks.result.capabilities });
       }
       return;
     }
@@ -865,7 +720,7 @@ async function verifyCompose(target, project, checks, context) {
 // ---------------------------------------------------------------------------
 
 async function verifyTarget(target, root, cli) {
-  const result = { target: target.id, mode: target.mode, status: "passed", steps: [] };
+  const result = { target: target.id, mode: target.mode, status: "passed", steps: [], capabilities: [] };
   const checks = new Checks(result);
   const workDir = path.join(root, target.id);
   const logDir = path.join(workDir, "logs");
@@ -969,6 +824,11 @@ async function main() {
     results.push(await verifyTarget(target, root, cli));
   }
 
+  const capabilityRows = results.flatMap((result) => result.capabilities.map((spec) => {
+    const count = (status) => spec.probes.filter((probe) => probe.status === status).length;
+    return `| ${spec.capability} | ${spec.stack} | ${result.target} | ${spec.status} | ${count("passed")} passed, ${count("failed")} failed, ${count("pending")} pending${count("unsupported") ? `, ${count("unsupported")} not run here` : ""} |`;
+  }));
+  if (capabilityRows.length) log(`\n| Capability | Stack | Target | Spec | Probes |\n| --- | --- | --- | --- | --- |\n${capabilityRows.join("\n")}`);
   log("\n| Target | Mode | Result | Seconds | Failed step |\n| --- | --- | --- | --- | --- |");
   for (const result of results) {
     const failed = result.steps.find((step) => step.status === "failed");

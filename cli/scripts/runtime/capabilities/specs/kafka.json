@@ -1,0 +1,21 @@
+{
+  "capability": "kafka",
+  "title": "An event published through the project's client is consumed back",
+  "context": "host",
+  "services": ["kafka"],
+  "env": {
+    "KAFKA_BROKERS": "{service.kafka.host}:{service.kafka.port}",
+    "KAFKA_GROUP_ID": "{project.name}-runtime"
+  },
+  "order": 70,
+  "probes": [
+    {
+      "id": "publish-consume",
+      "title": "publish an event and consume it back",
+      "kind": "program",
+      "program": "kafka",
+      "env": { "KAFKA_GROUP_ID": "{project.name}-probe-{nonce}" },
+      "expect": { "json": { "key": "{nonce}" } }
+    }
+  ]
+}

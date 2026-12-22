@@ -1,0 +1,44 @@
+{
+  "capability": "nginx",
+  "title": "A request through nginx reaches the API and comes back with the security headers; metrics stay private",
+  "context": "compose",
+  "services": [],
+  "composeServices": ["nginx"],
+  "env": {},
+  "order": 20,
+  "probes": [
+    {
+      "id": "nginx-health",
+      "title": "nginx answers its own health check",
+      "kind": "http",
+      "target": "nginx:80",
+      "path": "/nginx-health",
+      "expect": { "status": 200, "contains": ["ok"] }
+    },
+    {
+      "id": "proxied",
+      "title": "the API's readiness answers through nginx, with the security headers and no nginx version (a header the API also sends may arrive twice with the same value; the last Referrer-Policy wins)",
+      "kind": "http",
+      "target": "nginx:80",
+      "path": "/api/v1/health/ready",
+      "expect": {
+        "status": 200,
+        "json": { "status": "ready" },
+        "headers": {
+          "x-content-type-options": { "$regex": "^nosniff(, nosniff)*$" },
+          "x-frame-options": { "$regex": "^DENY(, DENY)*$" },
+          "referrer-policy": { "$regex": "(^|, )no-referrer$" },
+          "server": { "$not": { "$regex": "[0-9]" } }
+        }
+      }
+    },
+    {
+      "id": "metrics-private",
+      "title": "the metrics path is not served through nginx",
+      "kind": "http",
+      "target": "nginx:80",
+      "path": "/metrics",
+      "expect": { "status": 404 }
+    }
+  ]
+}

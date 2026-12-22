@@ -21,6 +21,12 @@
 //
 // Each check runs for the smallest profile that writes the files and for the
 // all-capability profile, which adds the optional manifests and .tf files.
+//
+// --specs runs the static capability specs instead (capabilities/specs: the
+// infrastructure capabilities' content assertions and these same checks, each
+// once per project) on the all-capability project of each stack and cloud:
+//
+//   node scripts/runtime/infra.mjs --specs [--stack go-gin,python-django] [--cloud aws,azure,gcp]
 
 import { readFileSync } from "node:fs";
 import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -193,6 +199,92 @@ function kubeconformArgs(files) {
   ];
 }
 
+const TERRAFORM_ENV = () => ({
+  TF_PLUGIN_CACHE_DIR: process.env.TF_PLUGIN_CACHE_DIR ?? path.join(os.tmpdir(), "praxis-terraform-plugin-cache"),
+  TF_IN_AUTOMATION: "1",
+  CHECKPOINT_DISABLE: "1",
+});
+
+const INFRA_TOOLS = {
+  kubeconform: "kubeconform (go install github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0)",
+  "checkov-kubernetes": `checkov (pip install checkov==${CHECKOV_VERSION})`,
+  terraform: "terraform",
+  tflint: "tflint (go install github.com/terraform-linters/tflint@v0.66.0, or a release from GitHub)",
+  "checkov-terraform": `checkov (pip install checkov==${CHECKOV_VERSION})`,
+  "checkov-project": `checkov (pip install checkov==${CHECKOV_VERSION})`,
+};
+
+const infraRuns = new Map();
+
+/**
+ * One infrastructure check from a capability spec (`kind: "infra"`), against a
+ * generated project: kubeconform, terraform (fmt -check, init -backend=false,
+ * validate), tflint, or Checkov over the rendered manifests, the Terraform or the
+ * whole project with its .checkov.yaml. Each check runs once per project, however
+ * many specs name it. Throws with what failed.
+ */
+export function runInfraCheck(check, { project, cloud, workDir }) {
+  const key = `${project}\0${check}`;
+  if (!infraRuns.has(key)) infraRuns.set(key, infraCheck(check, { project, cloud, workDir }));
+  return infraRuns.get(key);
+}
+
+async function infraCheck(check, { project, cloud, workDir }) {
+  const scratch = path.join(workDir, `infra-${check}`);
+  await mkdir(scratch, { recursive: true });
+  const tool = check.startsWith("checkov") ? "checkov" : check;
+  // capture() reports a command that could not start as exit code -1.
+  if ((await capture(tool, [tool === "kubeconform" ? "-v" : "--version"], { timeout: 120_000 })).code === -1) {
+    throw new Error(`${tool} is not installed; install ${INFRA_TOOLS[check]}`);
+  }
+  if (check === "kubeconform" || check === "checkov-kubernetes") {
+    const rendered = path.join(scratch, "rendered.yaml");
+    await writeFile(rendered, await render(path.join(project, "k8s/base")));
+    const files = [rendered];
+    try {
+      for (const file of await readdir(path.join(project, "k8s/tools"))) if (/\.ya?ml$/.test(file)) files.push(path.join(project, "k8s/tools", file));
+    } catch {
+      // No tools directory for this profile.
+    }
+    if (check === "kubeconform") {
+      await run("kubeconform", kubeconformArgs(files), { cwd: project });
+      return;
+    }
+    const scan = path.join(scratch, "scan");
+    await mkdir(scan, { recursive: true });
+    for (const file of files) await copyFile(file, path.join(scan, path.basename(file)));
+    await checkov(scan, "kubernetes", path.join(scratch, "report"));
+    return;
+  }
+  if (check === "checkov-project") {
+    await checkovProject(project, path.join(scratch, "report"));
+    return;
+  }
+  const directory = path.join(project, "infra/terraform");
+  if (check === "checkov-terraform") {
+    await checkov(directory, "terraform", path.join(scratch, "report"));
+    return;
+  }
+  const env = TERRAFORM_ENV();
+  await mkdir(env.TF_PLUGIN_CACHE_DIR, { recursive: true });
+  const step = (executable, args) => run(executable, args, { cwd: directory, env, timeout: 15 * 60_000 });
+  if (check === "terraform") {
+    await step("terraform", ["fmt", "-check", "-diff", "-recursive"]);
+    await step("terraform", ["init", "-backend=false", "-input=false", "-no-color"]);
+    await step("terraform", ["validate", "-no-color"]);
+    return;
+  }
+  if (check === "tflint") {
+    if (!cloud) throw new Error("tflint needs the project's cloud (the Terraform module's provider)");
+    const config = path.join(scratch, `tflint-${cloud}.hcl`);
+    await writeFile(config, tflintConfig(cloud));
+    await step("tflint", ["--init", "--config", config]);
+    await step("tflint", ["--config", config, "--format", "compact", "--minimum-failure-severity", "warning"]);
+    return;
+  }
+  throw new Error(`unknown infrastructure check "${check}"`);
+}
+
 async function checkKubernetes(cli, root, options, results) {
   for (const stack of ["go-gin", "python-django"]) {
     // The cloud changes the secret store and storage classes, so the full profile runs once per cloud.
@@ -234,9 +326,8 @@ async function checkKubernetes(cli, root, options, results) {
 }
 
 async function checkTerraform(cli, root, clouds, options, results) {
-  const pluginCache = path.join(os.tmpdir(), "praxis-terraform-plugin-cache");
-  await mkdir(pluginCache, { recursive: true });
-  const env = { TF_PLUGIN_CACHE_DIR: process.env.TF_PLUGIN_CACHE_DIR ?? pluginCache, TF_IN_AUTOMATION: "1", CHECKPOINT_DISABLE: "1" };
+  const env = TERRAFORM_ENV();
+  await mkdir(env.TF_PLUGIN_CACHE_DIR, { recursive: true });
   for (const cloud of clouds) {
     for (const [profile, requested] of [["terraform", ["terraform"]], ["all", [...cli.pro.proCapabilities]]]) {
       const label = `terraform ${cloud} ${profile}`;
@@ -273,11 +364,50 @@ async function checkTerraform(cli, root, clouds, options, results) {
   }
 }
 
+/**
+ * The static capability specs (kubernetes, terraform, autoscaling,
+ * high-availability, cloud-secrets, edge-protection, database-resilience,
+ * disaster-recovery) on the all-capability project of each stack and cloud.
+ */
+async function checkSpecs(cli, root, options, results) {
+  const { loadEngine, newNonce, runSpecs, specsFor, specStack, staticExecutors } = await import("./capabilities/runner.mjs");
+  const engine = loadEngine();
+  const all = cli.pro.resolveProCapabilities([...cli.pro.proCapabilities]);
+  const specs = specsFor(all, "static");
+  const table = [];
+  for (const stack of options.stacks) {
+    for (const cloud of options.clouds) {
+      const label = `specs ${stack} ${cloud}`;
+      const name = `specs-${stack === "go-gin" ? "go" : "django"}-${cloud}`;
+      const capabilities = [];
+      try {
+        const project = await generate(cli, root, name, stack, [...cli.pro.proCapabilities], cloud);
+        const executors = staticExecutors({ root: project, cloud, workDir: path.join(root, `${name}.work`) });
+        const scope = { nonce: newNonce(), project: { name, root: project }, services: {}, cloud };
+        await runSpecs({ engine, specs, stack: specStack(stack), executors, scope, results: capabilities });
+        results.push({ check: label, status: "passed" });
+      } catch (error) {
+        results.push({ check: label, status: "failed", error: String(error?.message ?? error) });
+        process.stderr.write(`${label} FAILED: ${error?.message ?? error}\n`);
+      }
+      for (const spec of capabilities) {
+        const count = (status) => spec.probes.filter((probe) => probe.status === status).length;
+        table.push(`| ${spec.capability} | ${spec.stack} | ${cloud} | ${spec.status} | ${count("passed")} passed, ${count("failed")} failed, ${count("pending")} pending |`);
+      }
+    }
+  }
+  if (table.length) log(`\n| Capability | Stack | Cloud | Spec | Probes |\n| --- | --- | --- | --- | --- |\n${table.join("\n")}`);
+}
+
 function parseArgs(args) {
-  const options = { kubernetes: false, terraform: false, tflint: true, checkov: true, clouds: CLOUDS, out: undefined, keep: false };
+  const options = { kubernetes: false, terraform: false, specs: false, stacks: ["go-gin", "python-django"], tflint: true, checkov: true, clouds: CLOUDS, out: undefined, keep: false };
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
-    if (argument === "--kubernetes" || argument === "--terraform" || argument === "--keep") options[argument.slice(2)] = true;
+    if (argument === "--kubernetes" || argument === "--terraform" || argument === "--keep" || argument === "--specs") options[argument.slice(2)] = true;
+    else if (argument === "--stack") {
+      options.stacks = (args[++index] ?? "").split(",").filter(Boolean);
+      for (const stack of options.stacks) if (!["go-gin", "python-django"].includes(stack)) usage(`unknown stack "${stack}"`);
+    }
     else if (argument === "--no-tflint") options.tflint = false;
     else if (argument === "--no-checkov") options.checkov = false;
     else if (argument === "--cloud") {
@@ -286,7 +416,7 @@ function parseArgs(args) {
     } else if (argument === "--out") options.out = args[++index];
     else usage(`unknown argument "${argument}"`);
   }
-  if (!options.kubernetes && !options.terraform) {
+  if (!options.kubernetes && !options.terraform && !options.specs) {
     options.kubernetes = true;
     options.terraform = true;
   }
@@ -294,7 +424,7 @@ function parseArgs(args) {
 }
 
 function usage(message) {
-  process.stderr.write(`${message}\nUsage: node scripts/runtime/infra.mjs [--kubernetes] [--terraform] [--cloud aws,azure,gcp] [--no-tflint] [--no-checkov] [--out DIR] [--keep]\n`);
+  process.stderr.write(`${message}\nUsage: node scripts/runtime/infra.mjs [--kubernetes] [--terraform] [--specs [--stack go-gin,python-django]] [--cloud aws,azure,gcp] [--no-tflint] [--no-checkov] [--out DIR] [--keep]\n`);
   process.exit(2);
 }
 
@@ -306,6 +436,7 @@ async function main() {
   const results = [];
   if (options.kubernetes) await checkKubernetes(cli, root, options, results);
   if (options.terraform) await checkTerraform(cli, root, options.clouds, options, results);
+  if (options.specs) await checkSpecs(cli, root, options, results);
   log("\n| Check | Result |\n| --- | --- |");
   for (const result of results) log(`| ${result.check} | ${result.status} |`);
   const failed = results.some((result) => result.status !== "passed");

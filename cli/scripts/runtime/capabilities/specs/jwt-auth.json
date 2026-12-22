@@ -1,0 +1,238 @@
+{
+  "capability": "jwt-auth",
+  "title": "Tokens are issued, accepted on a protected route, refused when missing, forged or of the wrong kind, rotated once and revoked",
+  "context": "host",
+  "services": ["postgres"],
+  "env": {
+    "JWT_SIGNING_KEY": "runtime-verification-only-jwt-signing-key-0123456789"
+  },
+  "order": 20,
+  "values": {
+    "mePath": { "default": "/api/v1/me", "gin": "/api/v1/auth/me" },
+    "tamperedPath": { "default": "/api/v1/me", "gin": "/api/v1/auth/me", "django": "/api/schema/" },
+    "refreshPath": { "default": "/api/v1/auth/token/refresh", "django": "/api/v1/auth/token/refresh/" },
+    "revokePath": { "default": "/api/v1/auth/token/revoke", "django": "/api/v1/auth/token/revoke/" },
+    "email": { "default": "Probe.{nonce}@Example.com" },
+    "password": { "default": "runtime-probe-password-0123" }
+  },
+  "probes": [
+    {
+      "id": "register",
+      "title": "registering a user returns a token",
+      "kind": "http",
+      "stacks": ["express"],
+      "method": "POST",
+      "path": "/api/v1/auth/register",
+      "json": { "email": "{v.email}", "password": "{v.password}" },
+      "expect": { "status": 201, "json": { "token": "$string" } }
+    },
+    {
+      "id": "register-duplicate",
+      "title": "registering the same email again is a conflict",
+      "kind": "http",
+      "stacks": ["express"],
+      "method": "POST",
+      "path": "/api/v1/auth/register",
+      "json": { "email": "{v.email}", "password": "{v.password}" },
+      "expect": { "status": 409, "json": { "error": { "status": 409 } } }
+    },
+    {
+      "id": "login",
+      "title": "logging in with the right password returns a token",
+      "kind": "http",
+      "stacks": ["express"],
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "json": { "email": "{v.email}", "password": "{v.password}" },
+      "expect": { "status": 200, "json": { "token": "$string" } },
+      "save": { "access": "token", "accessSigningInput": "jwtSigningInput:token" }
+    },
+    {
+      "id": "login-wrong-password",
+      "title": "a wrong password gets no token",
+      "kind": "http",
+      "stacks": ["express"],
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "json": { "email": "{v.email}", "password": "wrong-password" },
+      "expect": { "status": 401, "json": { "error": { "status": 401 } } }
+    },
+    {
+      "id": "create-user",
+      "title": "a user to log in with exists",
+      "kind": "program",
+      "stacks": ["django"],
+      "program": "create-user",
+      "env": { "PRAXIS_PROBE_USERNAME": "probe-{nonce}@example.com", "PRAXIS_PROBE_PASSWORD": "{v.password}" },
+      "expect": { "json": { "username": "probe-{nonce}@example.com" } }
+    },
+    {
+      "id": "token-wrong-password",
+      "title": "a wrong password gets no token",
+      "kind": "http",
+      "stacks": ["django"],
+      "method": "POST",
+      "path": "/api/v1/auth/token/",
+      "json": { "username": "probe-{nonce}@example.com", "password": "wrong-password" },
+      "expect": { "status": 401 }
+    },
+    {
+      "id": "token-obtain",
+      "title": "the right password gets an access and a refresh token",
+      "kind": "http",
+      "stacks": ["django"],
+      "method": "POST",
+      "path": "/api/v1/auth/token/",
+      "json": { "username": "probe-{nonce}@example.com", "password": "{v.password}" },
+      "expect": { "status": 200, "json": { "access": "$string", "refresh": "$string" } },
+      "save": { "access": "access", "refresh": "refresh", "accessSigningInput": "jwtSigningInput:access" }
+    },
+    {
+      "id": "issue-pair",
+      "title": "the project's auth package issues an access and a refresh token (Gin ships no login route)",
+      "kind": "program",
+      "stacks": ["gin"],
+      "program": "issue-token-pair",
+      "env": { "PRAXIS_PROBE_SUBJECT": "runtime-probe-user" },
+      "expect": { "json": { "access": "$string", "refresh": "$string" } },
+      "save": { "access": "access", "refresh": "refresh", "accessSigningInput": "jwtSigningInput:access" }
+    },
+    {
+      "id": "me-without-token",
+      "title": "the protected route refuses a request without a token",
+      "kind": "http",
+      "stacks": ["express", "gin"],
+      "path": "{v.mePath}",
+      "expect": { "status": 401 }
+    },
+    {
+      "id": "me-without-token-envelope",
+      "title": "the refusal is the shared error envelope",
+      "kind": "http",
+      "stacks": ["express"],
+      "path": "{v.mePath}",
+      "expect": { "status": 401, "headers": { "www-authenticate": "Bearer" }, "json": { "error": { "status": 401, "code": "unauthorized", "requestId": "$string" } } }
+    },
+    {
+      "id": "me-forged",
+      "title": "the protected route refuses a forged token",
+      "kind": "http",
+      "stacks": ["express", "gin"],
+      "path": "{v.mePath}",
+      "headers": { "authorization": "Bearer forged.token.value" },
+      "expect": { "status": 401 }
+    },
+    {
+      "id": "me-tampered-signature",
+      "title": "the protected route refuses the real token with its signature replaced",
+      "kind": "http",
+      "path": "{v.tamperedPath}",
+      "headers": { "authorization": "Bearer {s.accessSigningInput}.forged-signature" },
+      "expect": { "status": 401 }
+    },
+    {
+      "id": "me-refresh-token",
+      "title": "a refresh token is not accepted as an access token",
+      "kind": "http",
+      "stacks": ["gin"],
+      "path": "{v.mePath}",
+      "headers": { "authorization": "Bearer {s.refresh}" },
+      "expect": { "status": 401 }
+    },
+    {
+      "id": "me-access",
+      "title": "the protected route accepts the access token and names the user",
+      "kind": "http",
+      "stacks": ["express"],
+      "path": "{v.mePath}",
+      "headers": { "authorization": "Bearer {s.access}" },
+      "expect": { "status": 200, "json": { "user": { "email": "probe.{nonce}@example.com" } } }
+    },
+    {
+      "id": "me-access-subject",
+      "title": "the protected route accepts the access token and names the subject",
+      "kind": "http",
+      "stacks": ["gin"],
+      "path": "{v.mePath}",
+      "headers": { "authorization": "Bearer {s.access}" },
+      "expect": { "status": 200, "json": { "subject": "runtime-probe-user" } }
+    },
+    {
+      "id": "api-forged",
+      "title": "the API refuses a forged bearer token",
+      "kind": "http",
+      "stacks": ["django"],
+      "path": "/api/schema/",
+      "headers": { "authorization": "Bearer forged.token.value" },
+      "expect": { "status": 401 }
+    },
+    {
+      "id": "api-access",
+      "title": "the API accepts the access token",
+      "kind": "http",
+      "stacks": ["django"],
+      "path": "/api/schema/",
+      "headers": { "authorization": "Bearer {s.access}" },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "protected-view",
+      "title": "a view that requires a login accepts only the access token (Django ships no such route, so the probe builds the one an application writes)",
+      "kind": "program",
+      "stacks": ["django"],
+      "program": "protected-view",
+      "env": { "PRAXIS_PROBE_USERNAME": "probe-{nonce}@example.com", "PRAXIS_PROBE_ACCESS": "{s.access}", "PRAXIS_PROBE_REFRESH": "{s.refresh}" },
+      "expect": { "json": { "access": 200, "refresh": 401, "forged": 401, "none": 401 } }
+    },
+    {
+      "id": "refresh-rotates",
+      "title": "the refresh token rotates the pair",
+      "kind": "http",
+      "pending": { "express": "single-use refresh tokens and revocation arrive with the Express jwt-auth work (spec 7.3: the same rotation and revocation semantics as Gin)" },
+      "method": "POST",
+      "path": "{v.refreshPath}",
+      "json": { "refresh": "{s.refresh}" },
+      "expect": { "status": 200, "json": { "access": "$string", "refresh": "$string" } },
+      "save": { "rotatedAccess": "access", "rotatedRefresh": "refresh" }
+    },
+    {
+      "id": "refresh-reuse",
+      "title": "a refresh token that was used is refused",
+      "kind": "http",
+      "pending": { "express": "single-use refresh tokens arrive with the Express jwt-auth work (spec 7.3)" },
+      "method": "POST",
+      "path": "{v.refreshPath}",
+      "json": { "refresh": "{s.refresh}" },
+      "expect": { "status": 401 }
+    },
+    {
+      "id": "rotated-access",
+      "title": "the rotated access token works",
+      "kind": "http",
+      "stacks": ["gin"],
+      "path": "{v.mePath}",
+      "headers": { "authorization": "Bearer {s.rotatedAccess}" },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "revoke",
+      "title": "the rotated refresh token is revoked",
+      "kind": "http",
+      "pending": { "express": "revocation arrives with the Express jwt-auth work (spec 7.3)" },
+      "method": "POST",
+      "path": "{v.revokePath}",
+      "json": { "refresh": "{s.rotatedRefresh}" },
+      "expect": { "status": [200, 204] }
+    },
+    {
+      "id": "revoked-refused",
+      "title": "a revoked refresh token is refused",
+      "kind": "http",
+      "pending": { "express": "revocation arrives with the Express jwt-auth work (spec 7.3)" },
+      "method": "POST",
+      "path": "{v.refreshPath}",
+      "json": { "refresh": "{s.rotatedRefresh}" },
+      "expect": { "status": 401 }
+    }
+  ]
+}

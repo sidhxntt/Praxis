@@ -16,7 +16,9 @@ import { CHECKOV_ACCEPTED, CLOUDS, SKIPPED_KINDS, tflintConfig, unacceptedFindin
 // @ts-expect-error -- plain ESM scripts without type declarations
 import { DETERMINISM_CONFIGS } from "../../scripts/runtime/determinism.mjs";
 // @ts-expect-error -- plain ESM scripts without type declarations
-import { CORE_PROBE_CAPABILITIES, DJANGO_PROBES, GO_PROBES, PROBED_CAPABILITIES, metricsPath, probeOutput, probesFor, roomPath } from "../../scripts/runtime/probes.mjs";
+import { CORE_PROBE_CAPABILITIES, DJANGO_PROGRAMS, GO_PROGRAMS, PROBED_CAPABILITIES, probeOutput, probesFor } from "../../scripts/runtime/probes.mjs";
+// @ts-expect-error -- plain ESM scripts without type declarations
+import { SPEC_BY_CAPABILITY } from "../../scripts/runtime/capabilities/runner.mjs";
 
 type Target = { id: string; group: string; tier: string; kind: string; mode: string; config: Record<string, unknown> };
 
@@ -86,8 +88,9 @@ describe("runtime verification targets", () => {
 
   it("start the services each project connects to", () => {
     const all = resolveProCapabilities([...proCapabilities]);
+    // From the capability specs: Sentry's events go to a fake DSN receiver.
     expect(servicesFor({ projectType: "pro-backend", pro: { stack: "go-gin", resolvedCapabilities: all } }))
-      .toEqual(["postgres", "redis", "elasticsearch", "kafka", "smtp", "s3"]);
+      .toEqual(["postgres", "redis", "elasticsearch", "kafka", "smtp", "s3", "sentry"]);
     expect(servicesFor({ projectType: "pro-backend", pro: { stack: "go-gin", resolvedCapabilities: [] } })).toEqual(["postgres"]);
     // Express always has PostgreSQL; a 1.x MongoDB and Memcached read as PostgreSQL and Redis (F2, F3).
     expect(servicesFor({ projectType: "backend", backend: { database: "mongo", cache: "memcached" } })).toEqual(["postgres", "redis"]);
@@ -139,14 +142,18 @@ describe("capability probes", () => {
   it("probe every capability the gap list names, in both stacks", () => {
     expect(PROBED_CAPABILITIES).toEqual(expect.arrayContaining([
       "background-jobs", "scheduled-jobs", "jwt-auth", "realtime", "kafka", "search", "email-tasks", "object-storage", "feature-flags", "prometheus",
+      "redis-cache", "social-auth", "fine-grained-auth", "seed-data", "sentry", "compliance-audit",
     ]));
     for (const stack of ["go-gin", "python-django"]) {
       expect(probesFor(proConfig(stack, all))).toEqual(PROBED_CAPABILITIES);
       expect(probesFor(proConfig(stack, []))).toEqual([]);
     }
     expect(probesFor({ projectType: "backend", backend: { database: "postgres" } })).toEqual([]);
-    // The Django scheduled-jobs probe stops celery beat, so it runs last.
-    expect(PROBED_CAPABILITIES.at(-1)).toBe("scheduled-jobs");
+    // The Django scheduled-jobs program stops celery beat, so it runs after every job spec;
+    // redis-cache stops Redis, so it runs last.
+    const at = (id: string) => PROBED_CAPABILITIES.indexOf(id);
+    for (const id of ["background-jobs", "email-tasks", "realtime"]) expect(at("scheduled-jobs")).toBeGreaterThan(at(id));
+    expect(PROBED_CAPABILITIES.at(-1)).toBe("redis-cache");
   });
 
   it("run on every pull request except Kafka and search, which the all-capability targets cover", () => {
@@ -163,7 +170,7 @@ describe("capability probes", () => {
     // The core probe targets need no Elasticsearch or Kafka.
     for (const id of ["pro-go-capabilities", "pro-django-capabilities"]) {
       const config = projectConfig(targets.find((target) => target.id === id), pro);
-      expect(servicesFor(config)).toEqual(["postgres", "redis", "smtp", "s3"]);
+      expect(servicesFor(config)).toEqual(["postgres", "redis", "smtp", "s3", "sentry"]);
     }
   });
 
@@ -189,7 +196,7 @@ describe("capability probes", () => {
     const project = await generatePro("go-gin");
     const module = (await readFile(path.join(project, "go.mod"), "utf8")).match(/^module\s+(\S+)/m)?.[1];
     expect(module).toBe("example.com/probe-go");
-    for (const [id, source] of Object.entries(GO_PROBES as Record<string, (module: string) => string>)) {
+    for (const [id, source] of Object.entries(GO_PROGRAMS as Record<string, (module: string) => string>)) {
       const text = source(module as string);
       const packages = [...text.matchAll(new RegExp(`"${module}/internal/([a-z]+)"`, "g"))].map((match) => match[1]);
       expect(packages.length, id).toBeGreaterThan(0);
@@ -205,7 +212,7 @@ describe("capability probes", () => {
 
   it("import only Django modules and names the generated project defines", async () => {
     const project = await generatePro("python-django");
-    for (const [id, script] of Object.entries(DJANGO_PROBES as Record<string, string>)) {
+    for (const [id, script] of Object.entries(DJANGO_PROGRAMS as Record<string, string>)) {
       for (const [, module, names] of script.matchAll(/^from ((?:core|config)\.[a-z_.]+) import (.+)$/gm)) {
         const file = path.join(project, `${module.replaceAll(".", "/")}.py`);
         expect(await exists(file), `${id}: ${module}`).toBe(true);
@@ -220,15 +227,18 @@ describe("capability probes", () => {
   it("use the metrics path and WebSocket routes the templates serve", async () => {
     const goProject = await generatePro("go-gin");
     const djangoProject = await generatePro("python-django");
-    expect(await readFile(path.join(goProject, "internal/httpserver/router.go"), "utf8")).toContain(`router.GET("${metricsPath()}"`);
+    const values = (capability: string, name: string) => SPEC_BY_CAPABILITY[capability].values[name] as Record<string, string>;
+    const metrics = values("prometheus", "metricsPath").default;
+    expect(metrics).toBe("/metrics");
+    expect(await readFile(path.join(goProject, "internal/httpserver/router.go"), "utf8")).toContain(`router.GET("${metrics}"`);
     // django_prometheus.urls serves "metrics", included at the root.
     expect(await readFile(path.join(djangoProject, "config/urls.py"), "utf8")).toContain('path("", include("django_prometheus.urls"))');
-    expect(metricsPath()).toBe("/metrics");
+    const room = values("realtime", "roomPath");
     expect(await readFile(path.join(goProject, "internal/httpserver/realtime.go"), "utf8")).toContain('"/ws/v1/rooms/:room"');
-    expect(roomPath("go-gin", "lobby")).toBe("/ws/v1/rooms/lobby");
+    expect(room.default.replace("{nonce}", "lobby")).toBe("/ws/v1/rooms/probe-lobby");
     const routing = await readFile(path.join(djangoProject, "core/routing.py"), "utf8");
     const pattern = new RegExp((routing.match(/re_path\(r"([^"]+)"/)?.[1] as string).replace("(?P<", "(?<"));
-    expect(roomPath("python-django", "lobby").slice(1)).toMatch(pattern);
+    expect(room.django.replace("{nonce}", "lobby").slice(1)).toMatch(pattern);
   });
 });
 

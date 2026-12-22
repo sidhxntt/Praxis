@@ -41,6 +41,8 @@ describe("published package contents", () => {
     expect(files).toContain("templates/ui.catalog/catalog.json");
     // praxiflow doctor reads the module changelog at run time.
     expect(files).toContain("module-changelog.json");
+    // praxiflow verify runs the capability specs; the build bundles them out of scripts/ into one file.
+    expect(files).toContain("dist/capability-specs.json");
     expect(files).toContain("README.md");
     expect(files).toContain("LICENSE.txt");
     expect(files).toContain("templates/ui.catalog/gallery/index.html");

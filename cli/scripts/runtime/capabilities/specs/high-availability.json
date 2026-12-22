@@ -1,0 +1,37 @@
+{
+  "capability": "high-availability",
+  "title": "The API runs three replicas spread across zones and hosts, protected by a disruption budget",
+  "context": "static",
+  "services": [],
+  "env": {},
+  "order": 32,
+  "probes": [
+    {
+      "id": "pdb",
+      "title": "a PodDisruptionBudget keeps two API pods available",
+      "kind": "file",
+      "file": "k8s/base/pdb.yaml",
+      "contains": ["kind: PodDisruptionBudget", "minAvailable: 2"]
+    },
+    {
+      "id": "spread",
+      "title": "three replicas, spread across zones and preferably across hosts",
+      "kind": "file",
+      "file": "k8s/base/deployment.yaml",
+      "contains": ["replicas: 3", "topologySpreadConstraints:", "topologyKey: topology.kubernetes.io/zone", "podAntiAffinity:"]
+    },
+    {
+      "id": "listed",
+      "title": "the Kustomize base includes the budget",
+      "kind": "file",
+      "file": "k8s/base/kustomization.yaml",
+      "contains": ["- pdb.yaml"]
+    },
+    {
+      "id": "kubeconform",
+      "title": "the rendered manifests pass kubeconform -strict",
+      "kind": "infra",
+      "check": "kubeconform"
+    }
+  ]
+}

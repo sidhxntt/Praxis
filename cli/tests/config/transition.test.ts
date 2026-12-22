@@ -170,9 +170,27 @@ describe("the transition from new module IDs to today's templates", () => {
     const templatesRoot = await templatesWith("foundation.core", "pro.core", "pro.django");
     expect(resolveTemplate("foundation.core", "express", templatesRoot)).toEqual({ kind: "folders", folders: ["foundation.core"], via: "own" });
     expect(resolveTemplate("foundation.core", "django", templatesRoot)).toMatchObject({ kind: "skip" });
-    // A family entry (capability.* on Express) does not: an own folder still takes over.
-    const withRedis = await templatesWith("capability.redis-cache");
-    expect(resolveTemplate("capability.redis-cache", "express", withRedis)).toMatchObject({ via: "own" });
+    // Each Express capability has its own entry, so a capability folder does not take over
+    // until its slice deletes that line; redis-cache has none, so its own folder would.
+    const withFolders = await templatesWith("capability.redis-cache", "capability.sentry");
+    expect(resolveTemplate("capability.redis-cache", "express", withFolders)).toMatchObject({ via: "own" });
+    expect(() => resolveTemplate("capability.sentry", "express", withFolders)).toThrow(NotAvailableYetError);
+    // A family entry (capability.* on Convex) does not beat an own folder.
+    expect(resolveTemplate("capability.sentry", "convex", withFolders)).toMatchObject({ via: "own" });
+  });
+
+  it("lists each capability not yet on Express as its own PENDING entry, with the phase 2 reason", () => {
+    const express = PENDING.filter((entry) => entry.on?.includes("express") && entry.module.startsWith("capability."));
+    const capabilityModules = CAPABILITIES
+      .filter((id) => !["jwt-auth", "social-auth", "fine-grained-auth", "kubernetes", "terraform", "redis-cache"].includes(id))
+      .map((id) => `capability.${id}`);
+    expect(express.map((entry) => entry.module).sort()).toEqual(capabilityModules.sort());
+    expect(express.every((entry) => entry.on!.length === 1)).toBe(true);
+    expect(new Set(express.map((entry) => entry.reason))).toEqual(new Set([
+      "Express gains the operational capabilities in phase 2 (redis-cache is available now); choose --stack django or --stack gin for them now",
+    ]));
+    expect(PENDING.some((entry) => entry.module === "capability.*" && entry.on?.includes("express"))).toBe(false);
+    expect(resolveTemplate("capability.redis-cache", "express", defaultTemplatesRoot())).toEqual({ kind: "folders", folders: ["cache.redis"], via: "transition" });
   });
 
   it("prefers a folder named exactly after a new module ID over the mapping", async () => {

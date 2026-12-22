@@ -147,6 +147,13 @@ Work in progress on the `feat/praxis-2` branch. Express generates with its 2.0 t
 - Added `eval/grader`, a standalone black-box grader for spec 12.3's production-readiness metric. It is not part of the published package and contains no Praxis code: a test resolves every import and fails on anything from `cli/` or any Praxis package. It never runs `praxiflow`, `doctor` or `verify`. Given a project and a small JSON adapter, it runs ten probes with pinned containers: image build and start, migrations on a clean PostgreSQL, readiness 503 with the database stopped, SIGTERM during an in-flight request, gitleaks, password KDF (the stored hash after a real sign-up), the CI workflow's steps run locally, JSON logs, security headers and the body limit. See `eval/README.md`.
 - Phase 1 results (no agent, one run per arm) are in `docs/superpowers/results/phase-1-probes.md`. A fresh 2.0 Express project passes 8 of 10 probes, a 1.4.6 Express project 5 of 10, and the `edwinhern/express-typescript` starter 5 of the 7 that apply to it. Open on 2.0: the generated CI's production `npm audit` fails on GHSA-f763-mv98-7rv9 (mysql2 through prisma 7.10.1, published 21 December 2026), and gitleaks flags `JWT_SIGNING_KEY=` in `.env.example`.
 
+### Capability specs
+
+- Added a language-neutral behavioural spec for each of the 29 capabilities (spec 7.2): the services it needs, the environment it requires, and ordered probes over HTTP or, where HTTP cannot reach, a stack-specific program that prints `PRAXIS_PROBE <json>`. Behaviour a stack does not have yet is reported as pending there with the reason, not as a failure. The format is in `cli/scripts/runtime/capabilities/README.md`.
+- Changed: `praxiflow verify`'s capability probes run these specs. On Express, jwt-auth registers (and is refused a duplicate), logs in (and is refused a wrong password), and checks `/api/v1/me` without a token (the error envelope and `WWW-Authenticate: Bearer`), with a malformed token, with the real token's signature replaced (so a middleware that decodes without verifying fails) and with the token; refresh rotation and revocation are pending on Express. redis-cache stops Redis with `docker compose stop`, expects `/api/v1/health/ready` to answer 503 while `live` stays 200, and readiness to recover once Redis is back. Parts of a spec only the runtime harness runs are listed in a note.
+- Changed: the probes' HTTP requests no longer follow redirects, so a redirect can be checked as one.
+- Express capabilities other than redis-cache are each refused with their own "not available yet" entry (the reason is unchanged).
+
 ## 1.4.6
 
 Fixes found by testing 1.4.5 against real services.

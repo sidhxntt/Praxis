@@ -1,0 +1,27 @@
+{
+  "capability": "edge-protection",
+  "title": "A web application firewall sits in front of the API, and the Terraform stays valid",
+  "context": "static",
+  "services": [],
+  "env": {},
+  "order": 40,
+  "probes": [
+    {
+      "id": "waf",
+      "title": "edge.tf declares the cloud's web application firewall",
+      "kind": "file",
+      "file": "infra/terraform/edge.tf",
+      "byCloud": {
+        "aws": { "contains": ["resource \"aws_wafv2_web_acl\""] },
+        "gcp": { "contains": ["resource \"google_compute_security_policy\""] },
+        "azure": { "contains": ["resource \"azurerm_web_application_firewall_policy\""] }
+      }
+    },
+    {
+      "id": "validate",
+      "title": "terraform fmt -check, init -backend=false and validate",
+      "kind": "infra",
+      "check": "terraform"
+    }
+  ]
+}

@@ -102,6 +102,9 @@ export interface PendingEntry {
   skip?: true;
 }
 
+const EXPRESS_CAPABILITY_REASON =
+  "Express gains the operational capabilities in phase 2 (redis-cache is available now); choose --stack django or --stack gin for them now";
+
 /** The one list of modules this build cannot compose yet. */
 export const PENDING: readonly PendingEntry[] = [
   {
@@ -135,11 +138,34 @@ export const PENDING: readonly PendingEntry[] = [
     on: ["express"],
     reason: "fine-grained permissions on Express arrive with the Express capabilities; choose --stack django or --stack gin for them now",
   },
-  {
-    module: "capability.*",
-    on: ["express"],
-    reason: "Express gains the operational capabilities in phase 2 (redis-cache is available now); choose --stack django or --stack gin for them now",
-  },
+  // One entry per capability, so the slice that brings a capability to Express
+  // deletes only its own line (spec 15, phase 2). An entry naming the module
+  // beats the module's own folder, so a capability folder cannot take over
+  // before its slice removes the line. redis-cache is served on Express today
+  // (cache.redis), so it has none.
+  { module: "capability.background-jobs", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
+  { module: "capability.scheduled-jobs", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
+  { module: "capability.email-tasks", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
+  { module: "capability.object-storage", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
+  { module: "capability.search", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
+  { module: "capability.realtime", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
+  { module: "capability.kafka", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
+  { module: "capability.feature-flags", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
+  { module: "capability.seed-data", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
+  { module: "capability.sentry", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
+  { module: "capability.prometheus", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
+  { module: "capability.opentelemetry", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
+  { module: "capability.elk", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
+  { module: "capability.synthetic-monitoring", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
+  { module: "capability.load-testing", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
+  { module: "capability.compliance-audit", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
+  { module: "capability.nginx", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
+  { module: "capability.autoscaling", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
+  { module: "capability.high-availability", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
+  { module: "capability.edge-protection", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
+  { module: "capability.database-resilience", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
+  { module: "capability.disaster-recovery", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
+  { module: "capability.cloud-secrets", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
   {
     module: "infra.*",
     on: ["express"],

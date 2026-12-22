@@ -70,9 +70,14 @@ export const httpRequest: HttpRequest = async (url, options) => {
       method: options.method,
       headers,
       body: options.json === undefined ? undefined : JSON.stringify(options.json),
+      redirect: options.followRedirects ? "follow" : "manual",
       signal: AbortSignal.timeout(options.timeoutMs),
     });
-    return { status: response.status, body: await response.text() };
+    const responseHeaders: Record<string, string> = {};
+    response.headers.forEach((value, name) => {
+      responseHeaders[name.toLowerCase()] = value;
+    });
+    return { status: response.status, body: await response.text(), headers: responseHeaders };
   } catch (error) {
     return { status: 0, body: (error as Error).message };
   }

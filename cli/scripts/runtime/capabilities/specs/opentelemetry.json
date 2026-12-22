@@ -1,0 +1,31 @@
+{
+  "capability": "opentelemetry",
+  "title": "A request to the API produces a span that reaches the project's OpenTelemetry collector",
+  "context": "compose",
+  "services": [],
+  "composeServices": ["otel-collector"],
+  "composeOverrides": {
+    "otel-collector": {
+      "command": ["--config=/etc/otelcol-contrib/config.yaml", "--set=exporters::debug::verbosity=detailed"]
+    }
+  },
+  "env": {},
+  "order": 30,
+  "probes": [
+    {
+      "id": "request",
+      "title": "the API serves a request",
+      "kind": "http",
+      "path": "/api/v1/health/live",
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "span-recorded",
+      "title": "the collector recorded a span for the request, from the project's service",
+      "kind": "service-log",
+      "service": "otel-collector",
+      "retry": { "attempts": 30, "delayMs": 2000 },
+      "expect": { "contains": ["/api/v1/health/live", "service.name: Str({project.name})"] }
+    }
+  ]
+}

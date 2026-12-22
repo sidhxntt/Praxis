@@ -8,7 +8,7 @@
 // This file is plain data (no CLI import), so CI can plan its matrix from a
 // checkout without building anything.
 
-import { CORE_PROBE_CAPABILITIES } from "./probes.mjs";
+import { COMPOSE_PROBE_CAPABILITIES, CORE_PROBE_CAPABILITIES } from "./probes.mjs";
 
 const short = (language) => (language === "typescript" ? "ts" : "js");
 
@@ -85,6 +85,25 @@ function probed(stack, tier) {
     mode: "host",
     profile: "capabilities",
     config: { projectType: "pro-backend", stack, profile: "capabilities", capabilities: [...CORE_PROBE_CAPABILITIES] },
+  };
+}
+
+/**
+ * A Pro project with every capability whose spec runs against the project's own
+ * Compose stack (nginx, OpenTelemetry, ELK, synthetic monitoring, load testing).
+ * Only the API and the services those specs name are started.
+ */
+function operations(stack, tier) {
+  const short = stack === "go-gin" ? "go" : "django";
+  return {
+    id: `compose-pro-${short}-operations`,
+    group: `compose-pro-${short}-operations`,
+    tier,
+    kind: "pro",
+    mode: "compose",
+    profile: "operations",
+    composeUp: "specs",
+    config: { projectType: "pro-backend", stack, profile: "operations", capabilities: [...COMPOSE_PROBE_CAPABILITIES] },
   };
 }
 
@@ -183,6 +202,8 @@ export const COMPOSE_TARGETS = [
   { ...pro("python-django", "minimal", "core"), id: "compose-pro-django-minimal", group: "compose-pro-django-minimal", mode: "compose" },
   { ...pro("go-gin", "recommended", "extended"), id: "compose-pro-go-recommended", group: "compose-pro-go-recommended", mode: "compose" },
   { ...pro("python-django", "recommended", "extended"), id: "compose-pro-django-recommended", group: "compose-pro-django-recommended", mode: "compose" },
+  operations("go-gin", "extended"),
+  operations("python-django", "extended"),
 ];
 
 export const ALL_TARGETS = [...RUNTIME_TARGETS, ...COMPOSE_TARGETS];

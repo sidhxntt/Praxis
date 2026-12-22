@@ -1,0 +1,33 @@
+{
+  "capability": "sentry",
+  "title": "An unhandled error reaches the Sentry DSN, without the request's credentials",
+  "context": "host",
+  "services": ["sentry"],
+  "env": {
+    "SENTRY_DSN": "http://praxis-runtime@{service.sentry.host}:{service.sentry.port}/1"
+  },
+  "order": 80,
+  "values": {
+    "message": { "default": "praxis sentry probe {nonce}" },
+    "secret": { "default": "praxis-secret-{nonce}" }
+  },
+  "probes": [
+    {
+      "id": "unhandled-error",
+      "title": "a handler that fails, called with a bearer token and a cookie, answers 500 through the project's error reporting",
+      "kind": "program",
+      "program": "sentry-error",
+      "env": { "PRAXIS_PROBE_MESSAGE": "{v.message}", "PRAXIS_PROBE_SECRET": "{v.secret}" },
+      "expect": { "json": { "status": 500 } }
+    },
+    {
+      "id": "event-received",
+      "title": "the DSN receiver recorded the error event, and it carries neither the token nor the cookie",
+      "kind": "http",
+      "target": "service:sentry",
+      "path": "/envelopes",
+      "retry": { "attempts": 20, "delayMs": 1000 },
+      "expect": { "status": 200, "contains": ["{v.message}"], "notContains": ["{v.secret}"] }
+    }
+  ]
+}

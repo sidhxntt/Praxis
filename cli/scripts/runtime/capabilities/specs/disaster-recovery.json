@@ -1,0 +1,42 @@
+{
+  "capability": "disaster-recovery",
+  "title": "Backups are replicated to a recovery region with a documented restore, and the Terraform stays valid",
+  "context": "static",
+  "services": [],
+  "env": {},
+  "order": 44,
+  "probes": [
+    {
+      "id": "replication",
+      "title": "the database's backups or a replica reach the recovery region",
+      "kind": "file",
+      "file": "infra/terraform/disaster-recovery.tf",
+      "byCloud": {
+        "aws": { "contains": ["resource \"aws_db_instance_automated_backups_replication\""] },
+        "gcp": { "contains": ["resource \"google_sql_database_instance\""] },
+        "azure": { "contains": [] }
+      }
+    },
+    {
+      "id": "geo-redundant",
+      "title": "Azure keeps geo-redundant database backups and a geo-replicated registry",
+      "kind": "file",
+      "clouds": ["azure"],
+      "file": "infra/terraform/main.tf",
+      "matches": ["geo_redundant_backup_enabled\\s+=\\s+true", "georeplications\\s+\\{"]
+    },
+    {
+      "id": "runbook",
+      "title": "the restore runbook ships with the project",
+      "kind": "file",
+      "file": "docs/disaster-recovery.md",
+      "exists": true
+    },
+    {
+      "id": "validate",
+      "title": "terraform fmt -check, init -backend=false and validate",
+      "kind": "infra",
+      "check": "terraform"
+    }
+  ]
+}
