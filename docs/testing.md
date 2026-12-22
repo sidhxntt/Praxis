@@ -137,7 +137,9 @@ node cli/scripts/runtime/verify.mjs --target compose-pro-go-operations --capabil
 node cli/scripts/runtime/infra.mjs --specs --stack gin --cloud aws      # the static specs
 ```
 
-`praxiflow verify` reads the same specs (bundled into the package as `dist/capability-specs.json`): its runtime phase runs each recorded capability's HTTP probes against the Compose stack, stops and starts Compose services where a spec does, and reports the rest (programs, logs, SQL, WebSockets, tools) as run only by the harness.
+Express capabilities have Express targets: `flow-express-auth-capabilities` (JWT, social sign-in and fine-grained permissions, on every pull request), `flow-express-social` (social sign-in without JWT) and `flow-express-fine-grained`, and `compose-flow-express-auth`, which runs the same host specs against the project's own Compose stack in production mode (a target's `hostSpecsInCompose`), with SQL probes against its PostgreSQL service.
+
+`praxiflow verify` reads the same specs (bundled into the package as `dist/capability-specs.json`): its runtime phase runs each recorded capability's HTTP probes against the Compose stack, stops and starts Compose services where a spec does, and reports the rest (programs, logs, SQL, WebSockets, tools) as run only by the harness, with the probes that depend on them: those that read a value they would have saved, or name them in `after`.
 
 Services start with Docker on free loopback ports: PostgreSQL 16, MongoDB 8 as a single-node replica set, Redis, Memcached, and what the capability specs name: Elasticsearch and Redpanda for the all-capability profile, Mailpit, an S3 server and the fake Sentry DSN receiver also for the capability targets. Set `PRAXIS_RUNTIME_LABEL=<name>` to prefix the containers and Compose projects the harness creates. If `PRAXIS_RUNTIME_<SERVICE>=host:port` is set, the script uses that service instead (`PRAXIS_RUNTIME_SMTP_HTTP` gives Mailpit's API address); CI does this for its PostgreSQL, Redis, Memcached, Mailpit and S3 gateway service containers.
 

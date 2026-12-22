@@ -90,15 +90,25 @@ export function projectConfig(target, pro) {
 /**
  * The capabilities a target's project has. Pro: its resolved set. Express (a 1.x
  * Flow config): self-hosted auth is jwt-auth, a Redis or Memcached cache is
- * redis-cache (F3).
+ * redis-cache (F3), and the engine view's `server.auth` adds social sign-in and
+ * fine-grained permissions.
  */
 export function capabilitiesOf(config) {
   if (config.projectType === "pro-backend") return [...config.pro.resolvedCapabilities];
   if (!config.backend) return [];
   const capabilities = [];
   if (config.backend.auth === "self-hosted") capabilities.push("jwt-auth");
+  if (config.backend.server?.auth?.social) capabilities.push("social-auth");
+  if (config.backend.server?.auth?.fineGrained) capabilities.push("fine-grained-auth");
   if (config.backend.cache && config.backend.cache !== "none") capabilities.push("redis-cache");
   return capabilities;
+}
+
+/** The variables an Express project's capability specs need, with the same names on every stack (spec 5.5). */
+function expressSpecEnvironment(config, addresses, capabilities = capabilitiesOf(config)) {
+  const engine = loadEngine();
+  const specs = engine.specsFor(capabilities, engine.loadSpecs(SPECS_DIRECTORY));
+  return engine.specEnvironment(specs, { stack: "express", nonce: "", project: { name: config.name, root: "" }, services: addresses });
 }
 
 /** Backing services a generated project needs to start: PostgreSQL for every server backend (F2), and what its specs name. */
@@ -249,6 +259,7 @@ async function verifyFlowHost(target, project, checks, context) {
       values.SUPABASE_SERVICE_ROLE_KEY = "runtime-verification-only-service-role-key";
     }
     if (config.projectType === "fullstack") values.CORS_ORIGIN = frontendOrigin;
+    Object.assign(values, expressSpecEnvironment(config, addresses));
     await checks.step("write backend .env from .env.example", () => writeEnvFile(backendDir, values));
   }
   if (config.frontend && config.projectType === "fullstack") {
@@ -631,9 +642,15 @@ async function verifyCompose(target, project, checks, context) {
   const name = runtimeLabel(`praxis-${target.id}`).toLowerCase();
   const composeFile = path.join(context.workDir, `${target.id}.compose.json`);
   const backendDir = config.projectType === "fullstack" ? path.join(project, "backend") : project;
-  if (config.backend?.auth === "self-hosted") {
-    // The README's first step: the API refuses to start without JWT_SIGNING_KEY (32+ characters in production).
-    await checks.step("write backend .env from .env.example", () => writeEnvFile(backendDir, { JWT_SIGNING_KEY: RUNTIME_JWT_SIGNING_KEY }));
+  if (config.backend) {
+    // The README's first step: the API refuses to start without JWT_SIGNING_KEY (32+ characters in
+    // production), or without what the capabilities whose specs run here require (SESSION_SECRET, ...).
+    // The Compose file sets the service addresses itself.
+    const values = {
+      ...expressSpecEnvironment(config, {}, capabilitiesOf(config).filter((capability) => (target.hostSpecsInCompose ?? []).includes(capability))),
+      ...(config.backend.auth === "self-hosted" ? { JWT_SIGNING_KEY: RUNTIME_JWT_SIGNING_KEY } : {}),
+    };
+    if (Object.keys(values).length > 0) await checks.step("write backend .env from .env.example", () => writeEnvFile(backendDir, values));
   }
   // --profile "*" keeps the tool services (load-test, seed) in the normalised file, with their
   // profiles, so a spec can `docker compose run` them while a plain `up` still leaves them out.
@@ -678,6 +695,15 @@ async function verifyCompose(target, project, checks, context) {
       const api = await published("api", 4000);
       await checkHealth(checks, api, undefined);
       await expressApiChecks(checks, api, config.backend);
+      // A target may run the host specs of chosen capabilities against the Compose stack, which
+      // serves them in production mode (NODE_ENV=production) with its own PostgreSQL.
+      const hostSpecs = specsFor((target.hostSpecsInCompose ?? []).filter((capability) => capabilities.includes(capability)), "host");
+      if (hostSpecs.length) {
+        const engine = loadEngine();
+        const executors = composeExecutors(engine, { compose, published, apiPort: 4000, root: backendDir, workDir: context.workDir });
+        const scope = { nonce: newNonce(), project: { name: config.name, root: backendDir }, services: {} };
+        await runSpecs({ engine, specs: hostSpecs, stack: "express", executors, scope, checks, results: checks.result.capabilities });
+      }
       // Readiness follows the database: 503 while it is down, ready again once it is back.
       await checks.step("docker compose stop postgres", () => run("docker", [...compose, "stop", "postgres"], { quiet: true }));
       await checks.expect("/api/v1/health/ready with PostgreSQL stopped", `${api}/api/v1/health/ready`, {
