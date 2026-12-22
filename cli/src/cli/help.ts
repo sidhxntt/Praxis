@@ -95,6 +95,7 @@ ${table([
     ["praxiflow add <module>", "Add a module; alone, list them"],
     ["praxiflow add resource <name>", "Feature module, model, migration, API"],
     ["praxiflow add endpoint <module> …", "One route in a feature module"],
+    ["praxiflow add function|internal …", "Convex: a function; an internal one"],
     ["praxiflow add job|migration …", "A background job; an empty migration"],
     ["praxiflow doctor", "Check against praxis.config.json"],
     ["praxiflow doctor --fix", "Apply known fixes and new files"],

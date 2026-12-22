@@ -26,10 +26,12 @@ The plugin's MCP server (`praxiflow`) gives you seventeen tools:
 | `doctor_fix` | Apply the known fixes `doctor` lists to files still as Praxis wrote them, and record fingerprints for an older project; `force: true` also changes edited files |
 | `diff` | Show what changed in a generated project since generation, with template-only differences listed apart as `upgrades` |
 | `verify` | Check a generated project the way its CI does: lint, type check, architecture, the OpenAPI contract, `doctor`, unit and integration tests and, unless `fast`, the running stack. Every finding has `file`, `line`, `rule`, `message` and `fix` |
-| `add_resource` | On an Express project: write a feature module (routes, service, repository, schemas, errors, tests), its Prisma model and migration, OpenAPI paths and router registration; `fields` such as `title:string,price:int,ownerId:ref(users)` |
-| `add_endpoint` | Add one route (handler, service function, schemas, OpenAPI operation, test) to a module `add_resource` wrote |
-| `add_job` | Add a background job to a module; needs the background-jobs capability (scheduled-jobs with `schedule`) |
-| `add_migration` | Write an empty Prisma migration with a header, for SQL the user writes |
+| `add_resource` | On an Express project: write a feature module (routes, service, repository, schemas, errors, tests), its Prisma model and migration, OpenAPI paths and router registration. On Convex: the table and indexes in `schema.ts`, `<name>/{queries,mutations,internal,handler}.ts` and `handler.test.ts`. `fields` such as `title:string,price:int,ownerId:ref(users)` |
+| `add_endpoint` | Express: add one route (handler, service function, schemas, OpenAPI operation, test) to a module `add_resource` wrote |
+| `add_function` | Convex: add a function to a feature with `auth` user (a query, mutation or action calling `requireUser` first), webhook, public or operator (an HTTP route that verifies its caller first), its handler function and a test |
+| `add_internal` | Convex: add an internal mutation (the privileged surface for actions, crons and `npx convex run`) and a test that no client can call it |
+| `add_job` | Add a background job to a module; needs the background-jobs capability (scheduled-jobs with `schedule`; on Convex a `crons.ts` entry) |
+| `add_migration` | Express: an empty Prisma migration with a header. Convex: a `convex/CHANGES.md` entry and a dry-run-by-default migration function |
 | `status` | The project at a glance: architecture, drift, stale agent files, what can be added, an available upgrade, and `next`, the command to run next |
 | `explain` | Ask what a path is before adding or moving code there: its layer, rules, `mayImport`, `importedBy`, the generator to use and the docs to read (projects with `praxis.architecture.json`) |
 | `sync` | Regenerate AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder notes and the enforcement config from `praxis.architecture.json` after adding or removing a feature folder; files the user edited are left alone unless `force: true` |

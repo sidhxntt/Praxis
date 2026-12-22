@@ -38,6 +38,8 @@ export const SCHEMA_OUTPUTS = [
   "verify",
   "add-resource",
   "add-endpoint",
+  "add-function",
+  "add-internal",
   "add-job",
   "add-migration",
   "sync",

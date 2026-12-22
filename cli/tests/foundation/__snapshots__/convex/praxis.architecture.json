@@ -159,16 +159,16 @@
   },
   "anchors": {
     "convex/schema.ts": [
-      "imports",
       "tables"
     ],
     "convex/http.ts": [
-      "imports",
       "routes"
     ],
     "convex/crons.ts": [
-      "imports",
       "crons"
+    ],
+    "convex/convex.config.ts": [
+      "env"
     ]
   },
   "envAccess": [

@@ -1,5 +1,6 @@
 /**
- * Feature generators (spec 10.2) for Express in this build:
+ * Feature generators (spec 10.2) for Express and Convex in this build
+ * (Convex adds `add function` and `add internal`, patterns 3.9):
  *
  *   praxiflow add resource <name> [--fields "title:string,price:int,ownerId:ref(users)"]
  *   praxiflow add endpoint <module> <METHOD> <path>
@@ -18,6 +19,8 @@ export { generateEndpoint, ENDPOINT_METHODS, operationName, parseEndpoint } from
 export { generateJob, checkSchedule } from "./job";
 export type { JobOptions } from "./job";
 export { generateMigration } from "./migration";
+export { generateFunction, generateInternal } from "./function";
+export type { FunctionOptions } from "./function";
 export { GeneratorPostError } from "./shared";
 export type { GeneratorOptions } from "./shared";
 export { defaultPrismaTools } from "./tools";

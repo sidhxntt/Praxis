@@ -85,14 +85,15 @@ Generators and `praxiflow add` insert code at these `@praxis:` comments. Keep th
 
 | File | Anchors |
 | --- | --- |
-| `convex/schema.ts` | `@praxis:imports`, `@praxis:tables` |
-| `convex/http.ts` | `@praxis:imports`, `@praxis:routes` |
-| `convex/crons.ts` | `@praxis:imports`, `@praxis:crons` |
+| `convex/schema.ts` | `@praxis:tables` |
+| `convex/http.ts` | `@praxis:routes` |
+| `convex/crons.ts` | `@praxis:crons` |
+| `convex/convex.config.ts` | `@praxis:env` |
 
 ## Enforcement
 
 - eslint (@convex-dev/eslint-plugin 6.0.1) checks the layer rules; config: `eslint.architecture.mjs`, written from `praxis.architecture.json`. Run `pnpm run lint`.
-- `npx praxiflow@2.0.0 doctor --architecture` adds the checks the tools cannot do: environment reads outside config, features without a public entry or a test, missing anchors, and public functions without an @praxis:auth marker, and files outside every layer (a warning).
+- `npx praxiflow@2.0.0 doctor --architecture` adds the checks the tools cannot do: environment reads outside config, features without a public entry or a test, missing anchors, public functions without an @praxis:auth marker, the helper it names or args and returns validators, and the database (ctx.db) outside handler.ts, and files outside every layer (a warning).
 - A violation fails CI with the rule, the file, the line and the fix.
 
 ## Folder notes

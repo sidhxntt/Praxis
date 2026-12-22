@@ -1,7 +1,8 @@
 import { ChangeSet } from "./changes";
 import { checkMigrationName } from "./names";
 import { generatorClock, migrationsNamed, nextMigrationTimestamp } from "./prisma";
-import { folders, loadGeneratorProject } from "./project";
+import { folders, isConvexProject, loadGeneratorProject } from "./project";
+import { generateConvexMigration } from "./convex/generate";
 import { alreadyExists, finish, GeneratorOptions } from "./shared";
 import { GeneratorResult } from "./types";
 
@@ -13,6 +14,7 @@ import { GeneratorResult } from "./types";
  */
 export async function generateMigration(name: string, options: GeneratorOptions = {}): Promise<GeneratorResult> {
   const project = await loadGeneratorProject(options.cwd ?? process.cwd(), "migration");
+  if (isConvexProject(project)) return generateConvexMigration(project, name, options);
   const migration = checkMigrationName(name);
   const changes = new ChangeSet(project.root);
   const migrationsDir = project.path(project.migrations);

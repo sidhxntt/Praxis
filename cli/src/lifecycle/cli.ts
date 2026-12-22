@@ -61,7 +61,7 @@ export const SPECS: Record<LifecycleCommand, Spec> = {
   add: {
     usage: "praxiflow add <module> [--project <dir>] [--cloud <aws|azure|gcp>] [--dry-run] [--no-install] [--json]",
     summary:
-      "Apply one module (for example cache.redis, auth.self-hosted, deployment.docker or a Pro capability such as sentry) to the project, as if it had been chosen at create time. Files you have not edited take the new foundation; edited files get the module's wiring at the @praxis: anchors. Conflicts, missing or duplicated anchors and incompatible modules stop it before anything is written, and praxis.config.json is updated in the same step. On an Express project the feature generators write feature code instead: add resource <name> [--fields ...], add endpoint <module> <METHOD> <path>, add job <module> <name> [--schedule ...] and add migration <name> (each has --help); they never overwrite a file (exit code 4).",
+      "Apply one module (for example cache.redis, auth.self-hosted, deployment.docker or a Pro capability such as sentry) to the project, as if it had been chosen at create time. Files you have not edited take the new foundation; edited files get the module's wiring at the @praxis: anchors. Conflicts, missing or duplicated anchors and incompatible modules stop it before anything is written, and praxis.config.json is updated in the same step. On an Express or Convex project the feature generators write feature code instead: add resource <name> [--fields ...], add endpoint <module> <METHOD> <path> (Express), add function <feature> <name> --auth <mode> [--kind <kind>] and add internal <feature> <name> (Convex), add job <module> <name> [--schedule ...] and add migration <name> (each has --help); they never overwrite a file (exit code 4).",
     flags: {
       "--project": { value: "dir", description: "The project folder (default: the current folder or the nearest one above it with praxis.config.json)" },
       "--cloud": { value: "cloud", description: "Cloud for Terraform when the module implies it" },
@@ -70,6 +70,8 @@ export const SPECS: Record<LifecycleCommand, Spec> = {
       "--json": { description: "Print the result as JSON" },
       "--fields": { value: "fields", description: "add resource: the columns, as name:type,... (title:string,price:int,ownerId:ref(users))" },
       "--schedule": { value: "cron", description: "add job: run the job on this cron schedule (\"0 3 * * *\")" },
+      "--auth": { value: "mode", description: "add function (Convex): who may call it: user, webhook, public or operator" },
+      "--kind": { value: "kind", description: "add function (Convex): query, mutation or action (user), http (webhook, public, operator)" },
     },
     positionals: { min: 1, max: 1 },
   },
@@ -262,9 +264,9 @@ export async function runLifecycleCommand(
     return 0;
   }
   if (command === "add") {
-    for (const name of ["--fields", "--schedule"]) {
+    for (const name of ["--fields", "--schedule", "--auth", "--kind"]) {
       if (flag(name) !== undefined) {
-        throw new LifecycleUsageError(`${name} belongs to the feature generators (${name === "--fields" ? "praxiflow add resource" : "praxiflow add job"}), not to adding a module.`);
+        throw new LifecycleUsageError(`${name} belongs to the feature generators (${name === "--fields" ? "praxiflow add resource" : name === "--schedule" ? "praxiflow add job" : "praxiflow add function"}), not to adding a module.`);
       }
     }
     const result = await addModule(parsed.positionals[0], {

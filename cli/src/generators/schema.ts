@@ -46,12 +46,13 @@ export function buildGeneratorSchema(kind: GeneratorKind): Schema {
       summary: {
         type: "object",
         additionalProperties: false,
-        required: ["routes", "model", "migration", "job"],
+        required: ["routes", "model", "migration", "job", "functions"],
         properties: {
-          routes: { type: "array", items: { type: "string", pattern: "^(GET|POST|PUT|PATCH|DELETE) /api/v1/" }, description: "\"METHOD /api/v1/path\" (OpenAPI style, {param}) of each route the generator added." },
-          model: nullableString("The Prisma model the generator added."),
-          migration: nullableString("The migration folder, relative to the project root."),
+          routes: { type: "array", items: { type: "string", pattern: "^(GET|POST|PUT|PATCH|DELETE) /" }, description: "\"METHOD /path\" of each route the generator added: /api/v1/... (OpenAPI style, {param}) on Express, a convex/http.ts route on Convex." },
+          model: nullableString("The Prisma model (Express) or the convex/schema.ts table (Convex) the generator added."),
+          migration: nullableString("The migration folder, relative to the project root (Express), or the convex/CHANGES.md entry (Convex)."),
           job: nullableString("The job's \"<module>.<name>\"."),
+          functions: { type: "array", items: { type: "string" }, description: "Convex: the functions the generator added, as \"<feature>/<file>:<name>\" (the name npx convex run takes) or \"http:METHOD /path\"; empty on Express." },
         },
       },
       changes: { type: "array", items: change, description: "Every file created or changed, sorted by path." },

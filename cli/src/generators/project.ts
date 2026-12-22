@@ -56,12 +56,20 @@ export async function loadGeneratorProject(start: string, generator: GeneratorKi
     const detail = error instanceof ArchitectureInputError ? error.message : `${ARCHITECTURE_RECORD_FILE} is not valid JSON`;
     throw new GeneratorError("usage", `${detail}\nFix the record (praxiflow sync rewrites the agent files from it), then run the generator again.`);
   }
-  if (record.architecture !== "server" || record.stack !== "express") {
+  const convex = record.architecture === "serverless" && record.platform === "convex";
+  if (!convex && (record.architecture !== "server" || record.stack !== "express")) {
     const kind = record.architecture === "server" ? record.stack : record.platform;
     throw new GeneratorError(
       "not_available",
-      `praxiflow add ${generator} writes Express code in this build; this project's backend is ${kind}. ${record.architecture === "server" ? "Django and Gin get generators in phase 3" : "Convex and Supabase get generators in phase 4"} of Praxis 2.0.`,
+      `praxiflow add ${generator} writes Express and Convex code in this build; this project's backend is ${kind}. ${record.architecture === "server" ? "Django and Gin get generators in phase 3" : "Supabase gets generators in phase 4"} of Praxis 2.0.`,
     );
+  }
+  const own: readonly GeneratorKind[] = convex ? ["resource", "function", "internal", "job", "migration"] : ["resource", "endpoint", "job", "migration"];
+  if (!own.includes(generator)) {
+    const instead = convex
+      ? "On Convex, add a function to a feature with: praxiflow add function <feature> <name> --auth user|webhook|public|operator [--kind query|mutation|action|http]"
+      : "praxiflow add function and add internal write Convex functions; on Express, add a route with: praxiflow add endpoint <module> <METHOD> <path>";
+    throw new GeneratorError("not_available", `praxiflow add ${generator} does not apply to ${convex ? "a Convex" : "an Express"} project. ${instead}`);
   }
   if (!record.generators.includes(generator) && generator !== "job") {
     throw new GeneratorError("not_available", `${ARCHITECTURE_RECORD_FILE} does not list the ${generator} generator for this project.`);
@@ -87,8 +95,14 @@ export async function loadGeneratorProject(start: string, generator: GeneratorKi
     migrations: record.contracts.migrations ?? "prisma/migrations",
     features: [],
   };
-  project.features = await folders(path.join(project.backendDir, ...project.modulesRoot.split("/")));
+  const exclude = new Set(record.moduleRules.exclude);
+  project.features = (await folders(path.join(project.backendDir, ...project.modulesRoot.split("/")))).filter((name) => !exclude.has(name));
   return project;
+}
+
+/** Is this a Convex project (the generators write convex/ code)? */
+export function isConvexProject(project: GeneratorProject): boolean {
+  return project.record.architecture === "serverless" && project.record.platform === "convex";
 }
 
 /** Sub-folder names, sorted; [] when the folder does not exist. */

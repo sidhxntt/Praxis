@@ -1,10 +1,11 @@
 /**
- * Feature generators (spec 10.2): `praxiflow add resource|endpoint|job|migration`.
+ * Feature generators (spec 10.2): `praxiflow add resource|endpoint|function|internal|job|migration`
+ * (function and internal are Convex's, patterns 3.9).
  * Shared types and the errors they stop with. Every refusal is raised before
  * a single file is written.
  */
 
-export const GENERATOR_KINDS = ["resource", "endpoint", "job", "migration"] as const;
+export const GENERATOR_KINDS = ["resource", "endpoint", "function", "internal", "job", "migration"] as const;
 export type GeneratorKind = (typeof GENERATOR_KINDS)[number];
 
 export function isGeneratorKind(value: string | undefined): value is GeneratorKind {
@@ -47,6 +48,8 @@ export interface GeneratorSummary {
   migration: string | null;
   /** "module.name" of the job, or null. */
   job: string | null;
+  /** Convex: the functions the generator added, as "<feature>/<file>:<name>" (npx convex run names), or "http:METHOD /path". */
+  functions: string[];
 }
 
 /**

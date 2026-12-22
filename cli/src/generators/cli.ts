@@ -1,5 +1,6 @@
 import path from "node:path";
 import { generateEndpoint, ENDPOINT_METHODS } from "./endpoint";
+import { generateFunction, generateInternal } from "./function";
 import { FIELD_TYPE_HELP, FIELD_TYPES } from "./fields";
 import { generateJob } from "./job";
 import { generateMigration } from "./migration";
@@ -44,6 +45,26 @@ export const GENERATOR_SPECS: Readonly<Record<GeneratorKind, GeneratorSpec>> = {
     flags: [],
     examples: ["praxiflow add endpoint orders POST /orders/{id}/cancel", "praxiflow add endpoint orders GET /orders/stats"],
   },
+  function: {
+    usage: "praxiflow add function <feature> <name> --auth <user|webhook|public|operator> [--kind <query|mutation|action|http>] [--project <dir>] [--dry-run] [--json]",
+    summary:
+      "Convex: add a function to a feature. --auth user writes a query, mutation (default) or action in the feature's queries.ts, mutations.ts or actions.ts, with its @praxis:auth marker, args and returns validators and requireUser(ctx) first; webhook, public and operator write an HTTP route in convex/http.ts that verifies its caller first (a webhook secret, a rate limit per hashed IP, or the operator secret). Each gets its handler function in handler.ts, a test in handler.test.ts and, for a secret, its name in convex/convex.config.ts and .env.example. convex/_generated is updated as npx convex codegen would.",
+    arguments: ["feature", "name"],
+    flags: ["--auth", "--kind"],
+    examples: [
+      "praxiflow add function notes archive --auth user",
+      "praxiflow add function notes search --auth user --kind query",
+      "praxiflow add function notes delivered --auth webhook",
+    ],
+  },
+  internal: {
+    usage: "praxiflow add internal <feature> <name> [--project <dir>] [--dry-run] [--json]",
+    summary:
+      "Convex: add an internal mutation to a feature's internal.ts (the privileged surface actions, crons, the scheduler and npx convex run use), its handler function and a test that it runs for the server and that no client can call it.",
+    arguments: ["feature", "name"],
+    flags: [],
+    examples: ["praxiflow add internal notes recount"],
+  },
   job: {
     usage: 'praxiflow add job <module> <name> [--schedule "<cron>"] [--project <dir>] [--dry-run] [--json]',
     summary:
@@ -64,6 +85,8 @@ export const GENERATOR_SPECS: Readonly<Record<GeneratorKind, GeneratorSpec>> = {
 const FLAG_HELP: Readonly<Record<string, string>> = {
   "--fields": `Columns, comma-separated name:type (? after the type: optional). Types: ${FIELD_TYPES.join(", ")}`,
   "--schedule": 'Five-field cron expression, for example "0 3 * * *"',
+  "--auth": "Convex: who may call the function: user, webhook, public or operator (its @praxis:auth marker)",
+  "--kind": "Convex: query, mutation (default) or action for --auth user; http for webhook, public and operator",
   "--project": "The project folder (default: the current folder or the nearest one above it with praxis.config.json)",
   "--dry-run": "List what would change; write nothing",
   "--json": "Print the result as JSON (praxiflow schema --output add-<generator>)",
@@ -158,7 +181,7 @@ async function runGenerator(
   io: GeneratorCommandIo,
 ): Promise<GeneratorResult> {
   const spec = GENERATOR_SPECS[kind];
-  for (const flag of ["--cloud", "--no-install", "--fields", "--schedule"]) {
+  for (const flag of ["--cloud", "--no-install", "--fields", "--schedule", "--auth", "--kind"]) {
     if (flags[flag] !== undefined && !spec.flags.includes(flag)) {
       throw new GeneratorError("usage", `praxiflow add ${kind} does not take ${flag}.\nUsage: ${spec.usage}`);
     }
@@ -183,6 +206,10 @@ async function runGenerator(
       return generateResource(positionals[0], { ...options, fields: flags["--fields"] as string | undefined });
     case "endpoint":
       return generateEndpoint(positionals[0], positionals[1], positionals[2], options);
+    case "function":
+      return generateFunction(positionals[0], positionals[1], { ...options, auth: flags["--auth"] as string | undefined, kind: flags["--kind"] as string | undefined });
+    case "internal":
+      return generateInternal(positionals[0], positionals[1], options);
     case "job":
       return generateJob(positionals[0], positionals[1], { ...options, schedule: flags["--schedule"] as string | undefined });
     case "migration":
@@ -192,7 +219,9 @@ async function runGenerator(
 
 export function formatGeneratorResult(result: GeneratorResult): string {
   const dry = result.status === "dry-run";
-  const what = result.generator === "migration"
+  const what = result.generator === "function" || result.generator === "internal"
+    ? `${result.generator === "internal" ? "internal function" : "function"} ${result.summary.functions.join(", ")}`
+    : result.generator === "migration"
     ? `migration ${result.summary.migration?.split("/").pop() ?? ""}`
     : result.generator === "endpoint"
       ? `endpoint ${result.summary.routes.join(", ")} to module ${result.module}`
@@ -202,7 +231,10 @@ export function formatGeneratorResult(result: GeneratorResult): string {
   const lines = [`${dry ? "Would add" : "Added"} ${what} in ${result.root}.`];
   const symbol = { create: "+", update: "~" } as const;
   for (const change of result.changes) lines.push(`  ${symbol[change.action]} ${change.path}`);
-  if (result.generator === "resource") {
+  if (result.generator === "resource" && result.summary.functions.length) {
+    lines.push(`Functions: ${result.summary.functions.join(", ")}`);
+    lines.push(`Table ${result.summary.model} in convex/schema.ts`);
+  } else if (result.generator === "resource") {
     lines.push(`Routes: ${result.summary.routes.join(", ")}`);
     lines.push(`Model ${result.summary.model}; migration ${result.summary.migration}`);
   }

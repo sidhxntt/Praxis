@@ -30,7 +30,7 @@ export const SERVER_INSTRUCTIONS = `Praxis creates new projects from a validated
 Typical flow: propose_config with the user's own words, show the user the summary and each explanation, adjust with answers if they disagree, then dry_run, then create_project.
 list_options lists every question and value; validate_config checks a configuration and lists valid values for anything wrong.
 Every configuration can be given as "config" (praxis.config.json shape, may "extends" a team preset), as "answers" (one value per builder question), or both (answers win).
-Nothing is written except by create_project (which never overwrites an existing folder), add_module, the feature generators (add_resource, add_endpoint, add_job, add_migration), doctor_fix and sync.
+Nothing is written except by create_project (which never overwrites an existing folder), add_module, the feature generators (add_resource, add_endpoint, add_function, add_internal, add_job, add_migration), doctor_fix and sync.
 After day one, on a project Praxis generated (pass its folder as "project"): status gives the project at a glance and the next command, doctor checks it against praxis.config.json, diff shows what changed since generation, add_module adds a module (dryRun first; the project's AGENTS.md lists the modules it accepts), and doctor_fix applies the known fixes doctor lists under "fixes" (show them to the user first).
 On a project with praxis.architecture.json: explain says what a path is (layer, rules, what it may import, the generator to use) before you add or move code, and sync regenerates AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder notes and the enforcement config after you add or remove a feature folder (it never overwrites a file the user edited unless force).
 After every change to a generated project, run verify (fast first, then the full run before you finish) and fix each finding it returns: each names the file, line, rule and fix.`;
@@ -536,6 +536,44 @@ function registerGeneratorTools(
     },
     async (args: { project?: string; module: string; method: string; path: string; dryRun?: boolean }) =>
       run((generators) => generators.generateEndpoint(args.module, args.method, args.path, { cwd: projectDirectory(args.project), dryRun: args.dryRun ?? false })),
+  );
+
+  server.registerTool(
+    "add_function",
+    {
+      title: "Add a Convex function to a feature",
+      description:
+        "praxiflow add function (Convex): --auth user writes a query, mutation (default) or action in the feature's queries.ts, mutations.ts or actions.ts with its @praxis:auth marker, args and returns validators and requireUser(ctx) first; webhook, public and operator write an HTTP route in convex/http.ts that verifies its caller first. Each gets its handler function in handler.ts and a test; convex/_generated is updated as npx convex codegen would. Refuses (conflict) when the function or route exists.",
+      inputSchema: {
+        ...projectInput,
+        feature: z.string().min(1).describe("The feature folder under convex/, for example notes."),
+        name: z.string().min(1).describe("Function name, as archive or mark-done (written camelCase)."),
+        auth: z.enum(["user", "webhook", "public", "operator"]).describe("Who may call it; becomes its @praxis:auth marker."),
+        kind: z.enum(["query", "mutation", "action", "http"]).optional().describe("query, mutation (default) or action for auth user; http (the default) for webhook, public and operator."),
+        dryRun,
+      },
+      annotations,
+    },
+    async (args: { project?: string; feature: string; name: string; auth: string; kind?: string; dryRun?: boolean }) =>
+      run((generators) => generators.generateFunction(args.feature, args.name, { cwd: projectDirectory(args.project), auth: args.auth, kind: args.kind, dryRun: args.dryRun ?? false })),
+  );
+
+  server.registerTool(
+    "add_internal",
+    {
+      title: "Add a Convex internal function to a feature",
+      description:
+        "praxiflow add internal (Convex): an internal mutation in the feature's internal.ts (the privileged surface actions, crons, the scheduler and npx convex run use), its handler function, and a test that it runs for the server and no client can call it. Refuses (conflict) when it exists.",
+      inputSchema: {
+        ...projectInput,
+        feature: z.string().min(1).describe("The feature folder under convex/, for example notes."),
+        name: z.string().min(1).describe("Function name, as recount (written camelCase)."),
+        dryRun,
+      },
+      annotations,
+    },
+    async (args: { project?: string; feature: string; name: string; dryRun?: boolean }) =>
+      run((generators) => generators.generateInternal(args.feature, args.name, { cwd: projectDirectory(args.project), dryRun: args.dryRun ?? false })),
   );
 
   server.registerTool(

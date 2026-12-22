@@ -70,6 +70,8 @@ export {
   CHECK_RULES,
   checkAnchors,
   checkConvexAuthMarkers,
+  checkConvexDataAccess,
+  checkConvexValidators,
   checkEnvOutsideConfig,
   checkModules,
   checkOutsideLayers,
