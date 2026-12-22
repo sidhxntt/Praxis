@@ -22,7 +22,7 @@ Praxis tests the generator at several boundaries because a passing TypeScript bu
 | Determinism | `cli/scripts/runtime/determinism.mjs`, `cli/tests/runtime/` | the same config twice gives byte-identical output |
 | Heroes in a browser | `heroesBrowser.test.ts`, `heroes-browser.yml` | every hero built for `next-ts` and `vite-ts`, served and opened at desktop and phone size: no console errors, no serious or critical axe violations, LCP and CLS budgets, headline in the Next.js server HTML |
 | Packaging | `package.test.ts` | npm tarball contains runtime templates, every project's `gitignore` and executable modes, and excludes authoring sources; packed-size budget; each font file once |
-| Website | `npm run build:web`, `npm run web:options:check`, `cli/tests/cli/webQuestionnaire.test.ts` | production Next.js build; `web/lib/cli-options.json` equals `praxiflow options --json`; every questionnaire path gives a command the CLI accepts, and every choice it disables is one the CLI rejects |
+| Website | `npm run build:web`, `npm run web:options:check`, `cli/tests/cli/webQuestionnaire.test.ts` | production Next.js build; `web/lib/cli-options.json` equals `praxiflow options --json`; every questionnaire path gives a 2.0 command the CLI accepts with the same choices and no deprecation notice, a representative set (serverless, full-stack Django and Gin) also through the built CLI's `--dry-run --json`, and every choice it disables is one the CLI rejects |
 | Documentation | `npm run docs:check` | resolvable links and renderable Wiki pages |
 
 ## Local release gate

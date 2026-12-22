@@ -12,14 +12,19 @@ import { PENDING } from "../config/transition";
 import {
   ARCHITECTURES,
   Architecture,
+  CLERK_SUPABASE_FRAMEWORKS,
+  CLERK_SUPABASE_REFUSALS,
+  CONVEX_CLERK_FRAMEWORKS,
   DEPLOYMENT_TARGETS_V4,
   ENVIRONMENTS,
   FRONTEND_FRAMEWORKS_V4,
   FRONTEND_LANGUAGES,
   PACKAGE_MANAGERS_V4,
   SCHEMA_VERSION_4,
+  SERVER_AUTH_PROVIDERS,
   SERVER_DATABASES,
   SERVER_STACKS,
+  SERVERLESS_AUTH_PROVIDERS,
   SERVERLESS_PLATFORMS,
   SHAPES,
   STYLINGS_V4,
@@ -560,6 +565,17 @@ export const CONSTRAINTS = {
   } satisfies Record<(typeof AUTH_CAPABILITIES)[number], string>,
   /** Capabilities chosen through the infrastructure answer. */
   infrastructureCapabilities: INFRASTRUCTURE_CAPABILITIES,
+  /** The --auth providers each architecture takes. */
+  authProviders: { server: SERVER_AUTH_PROVIDERS, serverless: SERVERLESS_AUTH_PROVIDERS },
+  /**
+   * Clerk on a serverless platform: the frontends it needs, that it brings
+   * its own social sign-in (so --auth-options social is refused beside it),
+   * and the capabilities it refuses there, each with the reason.
+   */
+  clerkOnServerless: {
+    convex: { frameworks: CONVEX_CLERK_FRAMEWORKS, includesSocial: true, refusals: {} },
+    supabase: { frameworks: CLERK_SUPABASE_FRAMEWORKS, includesSocial: true, refusals: CLERK_SUPABASE_REFUSALS },
+  },
   /** What the builder pre-ticks; CLUSTER_ONLY_RECOMMENDED only with Kubernetes or Terraform. */
   recommendedCapabilities: RECOMMENDED_CAPABILITIES,
   clusterOnlyRecommended: CLUSTER_ONLY_RECOMMENDED,

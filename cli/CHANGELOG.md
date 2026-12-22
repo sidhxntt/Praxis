@@ -431,6 +431,13 @@ Review of the harness above, before any scored run. Nothing here is part of the 
 - Runtime harness: the Convex capability specs run their probes again (they were all reported pending since probes without `stacks` run only on the server stacks).
 - The package budgets are 13.85 MB packed and 1,600 files with phases 5 and 6 together.
 
+### Website questionnaire on schema version 4
+
+- Changed: the website's questionnaire asks the builder's 2.0 questions for one product (what you are building, server or serverless, Express, Django or Gin or Convex or Supabase, authentication and its options, the capability groups, infrastructure and cloud or environments, the frontend, the deploy targets the project can use, the package manager for Node parts) and produces a command with the 2.0 flags only: it no longer emits `--type pro` or `--stack python-django|go-gin`. Choices the CLI refuses are shown disabled with the reason.
+- Changed: `web/lib/cli-options.json` is exactly `praxiflow options --json`; the 1.x-shaped projection in `scripts/export-cli-options.mjs` is gone.
+- Added: `praxiflow options --json` (and `list_options`) states `constraints.authProviders`, the `--auth` providers each architecture takes, and `constraints.clerkOnServerless`, per platform the frontends Clerk needs, that it brings its own social sign-in, and the capabilities it refuses beside Clerk with the reason.
+- Tests: every questionnaire path is checked against the CLI in process, and a representative set (serverless, full-stack Django and Gin, frontend only) runs through the built CLI's `--dry-run --json`.
+
 ## 1.4.6
 
 Fixes found by testing 1.4.5 against real services.
