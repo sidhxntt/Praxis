@@ -74,7 +74,7 @@ export const TRANSITION: Readonly<Record<string, Row>> = {
   "auth.clerk": { express: ["auth.clerk"] },
   "auth.supabase": { express: ["auth.supabase"] },
   "auth.social": PRO_STACKS(["pro.capability.social-auth"]),
-  "auth.fine-grained": PRO_STACKS(["pro.capability.fine-grained-auth"]),
+  "auth.fine-grained": { express: ["pro.capability.fine-grained-auth"], ...PRO_STACKS(["pro.capability.fine-grained-auth"]) },
   "capability.redis-cache": { express: ["cache.redis"], ...PRO_STACKS(["pro.capability.redis-cache"]) },
   ...Object.fromEntries(
     CAPABILITIES.filter(
@@ -146,11 +146,6 @@ export const PENDING: readonly PendingEntry[] = [
     module: "auth.social",
     on: ["express"],
     reason: "social sign-in on Express arrives with the Express capabilities; choose --stack django or --stack gin for it now",
-  },
-  {
-    module: "auth.fine-grained",
-    on: ["express"],
-    reason: "fine-grained permissions on Express arrive with the Express capabilities; choose --stack django or --stack gin for them now",
   },
   // One entry per capability, so the slice that brings a capability to Express
   // deletes only its own line (spec 15, phase 2). An entry naming the module

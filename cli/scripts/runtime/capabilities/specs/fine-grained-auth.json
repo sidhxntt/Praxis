@@ -5,6 +5,11 @@
   "services": ["postgres"],
   "env": {},
   "order": 24,
+  "values": {
+    "userEmail": { "default": "policy-user-{nonce}@example.com" },
+    "adminEmail": { "default": "policy-admin-{nonce}@example.com" },
+    "password": { "default": "runtime-probe-password-0123" }
+  },
   "probes": [
     {
       "id": "anonymous",
@@ -25,6 +30,17 @@
       "save": { "userAccess": "access" }
     },
     {
+      "id": "register-user",
+      "title": "a signed-in user without a role, whom the policy does not allow",
+      "kind": "http",
+      "stacks": ["express"],
+      "method": "POST",
+      "path": "/api/v1/auth/register",
+      "json": { "email": "{v.userEmail}", "password": "{v.password}" },
+      "expect": { "status": 201, "json": { "token": "$string" } },
+      "save": { "userAccess": "token", "userId": "user.id" }
+    },
+    {
       "id": "forbidden",
       "title": "the guarded route refuses an authenticated subject the policy does not allow",
       "kind": "http",
@@ -32,6 +48,15 @@
       "path": "/api/v1/admin",
       "headers": { "authorization": "Bearer {s.userAccess}" },
       "expect": { "status": 403 }
+    },
+    {
+      "id": "forbidden-envelope",
+      "title": "the refusal is the shared error envelope",
+      "kind": "http",
+      "stacks": ["express"],
+      "path": "/api/v1/admin",
+      "headers": { "authorization": "Bearer {s.userAccess}" },
+      "expect": { "status": 403, "json": { "error": { "status": 403, "code": "forbidden", "requestId": "$string" } } }
     },
     {
       "id": "issue-admin",
@@ -44,6 +69,36 @@
       "save": { "adminAccess": "access" }
     },
     {
+      "id": "register-admin",
+      "title": "a second user, who becomes the first admin",
+      "kind": "http",
+      "stacks": ["express"],
+      "method": "POST",
+      "path": "/api/v1/auth/register",
+      "json": { "email": "{v.adminEmail}", "password": "{v.password}" },
+      "expect": { "status": 201, "json": { "token": "$string" } }
+    },
+    {
+      "id": "grant-admin",
+      "title": "the first admin is granted in the database, as the README says",
+      "kind": "sql",
+      "stacks": ["express"],
+      "query": "WITH granted AS (INSERT INTO user_roles (user_id, role) SELECT id, 'admin' FROM users WHERE email = '{v.adminEmail}' RETURNING user_id) SELECT users.email FROM granted JOIN users ON users.id = granted.user_id",
+      "expect": { "equals": "{v.adminEmail}" },
+      "save": { "grantedAdmin": "output" }
+    },
+    {
+      "id": "login-admin",
+      "title": "the admin signs in",
+      "kind": "http",
+      "stacks": ["express"],
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "json": { "email": "{s.grantedAdmin}", "password": "{v.password}" },
+      "expect": { "status": 200, "json": { "token": "$string" } },
+      "save": { "adminAccess": "token" }
+    },
+    {
       "id": "allowed",
       "title": "the guarded route admits the allowed subject",
       "kind": "http",
@@ -51,6 +106,46 @@
       "path": "/api/v1/admin",
       "headers": { "authorization": "Bearer {s.adminAccess}" },
       "expect": { "status": 200, "json": { "status": "authorized" } }
+    },
+    {
+      "id": "grant-role",
+      "title": "an admin grants the role to the user through the API",
+      "kind": "http",
+      "stacks": ["express"],
+      "method": "PUT",
+      "path": "/api/v1/users/{s.userId}/roles/admin",
+      "headers": { "authorization": "Bearer {s.adminAccess}" },
+      "expect": { "status": 200, "json": { "roles": ["admin"] } }
+    },
+    {
+      "id": "granted-applies",
+      "title": "the granted role applies on the user's next request, with the token they already had",
+      "kind": "http",
+      "stacks": ["express"],
+      "after": ["grant-role"],
+      "path": "/api/v1/admin",
+      "headers": { "authorization": "Bearer {s.userAccess}" },
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "revoke-role",
+      "title": "the admin revokes it",
+      "kind": "http",
+      "stacks": ["express"],
+      "method": "DELETE",
+      "path": "/api/v1/users/{s.userId}/roles/admin",
+      "headers": { "authorization": "Bearer {s.adminAccess}" },
+      "expect": { "status": 200, "json": { "roles": [] } }
+    },
+    {
+      "id": "revoked-applies",
+      "title": "the revoked role no longer admits the user",
+      "kind": "http",
+      "stacks": ["express"],
+      "after": ["revoke-role"],
+      "path": "/api/v1/admin",
+      "headers": { "authorization": "Bearer {s.userAccess}" },
+      "expect": { "status": 403 }
     },
     {
       "id": "scoped-permission",
