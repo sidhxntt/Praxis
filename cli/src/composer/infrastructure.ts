@@ -115,6 +115,11 @@ export interface StackInfrastructure {
      * Kubernetes (they validate the same configuration), not only the database's.
      */
     apiSecrets?: true;
+    /**
+     * The worker's and the scheduler's Compose environment, before REDIS_URL;
+     * the database environment when omitted (and useDatabase is set).
+     */
+    environment?: readonly string[];
     worker?: ProcessStart & { resources: Resources };
     scheduler?: ProcessStart & { resources: Resources };
     seed?: ProcessStart & { resources: Resources; secrets: readonly string[] };
@@ -206,6 +211,8 @@ export const STACK_INFRASTRUCTURE: Readonly<Record<ServerStack, StackInfrastruct
       appConfig: true,
       envFile: true,
       apiSecrets: true,
+      // As the API: the production image's guards, whatever NODE_ENV the .env file holds.
+      environment: ["NODE_ENV: production", "DATABASE_URL: postgresql://app:app@postgres:5432/app"],
       worker: {
         entrypoint: ["/nodejs/bin/node", "dist/jobs/worker.js"],
         healthcheck: ["CMD", "/nodejs/bin/node", "dist/jobs/worker.js", "healthcheck"],
@@ -476,7 +483,7 @@ export function infrastructureTokens(config: PraxisConfig): TokenSource {
     composeHealthcheck: () => list(row.compose.healthcheck),
     composeHealthcheckStartPeriod: () => row.compose.healthcheckStartPeriod,
     // Compose: the worker, scheduler and seed services (background-jobs, scheduled-jobs, seed-data)
-    composeJobEnvironment: () => (jobs().useDatabase ? lines(6, row.compose.databaseEnvironment) : ""),
+    composeJobEnvironment: () => lines(6, jobs().environment ?? (jobs().useDatabase ? row.compose.databaseEnvironment : [])),
     composeJobDatabaseReady: () => (jobs().useDatabase ? databaseReady() : ""),
     composeJobEnvFile: () => (jobs().envFile ? `    env_file:\n      - path: ./${fullstack ? "backend/" : ""}.env\n        required: false\n` : ""),
     composeWorkerEntrypoint: () => start(job("worker")).entrypoint,

@@ -155,12 +155,14 @@ export function createJobQueue(config: JobsConfig, redis: RedisConfig, logger: L
       return String(job.id);
     },
     async inspect(jobId) {
+      // The state first: a job read before it is, may have finished in between.
+      const state = (await started().getJobState(jobId)) as JobState;
       const job = await started().getJob(jobId);
       if (!job) return undefined;
       return {
         id: String(job.id),
         name: job.name,
-        state: (await job.getState()) as JobState,
+        state,
         attemptsMade: job.attemptsMade,
         ...(job.failedReason ? { failedReason: job.failedReason } : {}),
       };
