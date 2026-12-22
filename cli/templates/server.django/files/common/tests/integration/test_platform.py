@@ -1,0 +1,96 @@
+"""The platform adapters against a real PostgreSQL (DATABASE_URL): database, idempotency, locks."""
+
+import threading
+
+import pytest
+from django.db import connection, connections
+
+from core.platform.database import check_database
+from core.platform.idempotency import IdempotencyStore, StoredResponse
+from core.platform.locks import LockTimeoutError, lock, try_lock
+
+pytestmark = [pytest.mark.integration, pytest.mark.django_db(transaction=True)]
+
+
+def test_database_answers_and_has_a_statement_timeout() -> None:
+    check_database()
+    with connection.cursor() as cursor:
+        cursor.execute("SHOW statement_timeout")
+        row = cursor.fetchone()
+    assert row is not None and row[0] != "0"
+
+
+def test_idempotency_claim_replay_mismatch_and_release() -> None:
+    store = IdempotencyStore()
+    assert store.begin("anonymous", "k1", "f1", 60, 30).kind == "started"
+    assert store.begin("anonymous", "k1", "f1", 60, 30).kind == "in_progress"
+    assert store.begin("anonymous", "k1", "f2", 60, 30).kind == "mismatch"
+    store.complete("anonymous", "k1", "f1", StoredResponse(201, b'{"id":1}', "application/json"))
+    replay = store.begin("anonymous", "k1", "f1", 60, 30)
+    assert replay.kind == "replay"
+    assert replay.response == StoredResponse(201, b'{"id":1}', "application/json")
+    assert store.begin("someone-else", "k1", "f2", 60, 30).kind == "started"
+    store.release("someone-else", "k1", "f2")
+    assert store.begin("someone-else", "k1", "f2", 60, 30).kind == "started"
+
+
+def test_expired_keys_are_taken_over_and_purged() -> None:
+    store = IdempotencyStore()
+    assert store.begin("anonymous", "old", "f1", 60, 30).kind == "started"
+    with connection.cursor() as cursor:
+        cursor.execute("UPDATE idempotency_keys SET expires_at = now() - interval '1 second' WHERE key = 'old'")
+    assert store.begin("anonymous", "old", "f2", 60, 30).kind == "started"
+    with connection.cursor() as cursor:
+        cursor.execute("UPDATE idempotency_keys SET expires_at = now() - interval '1 second' WHERE key = 'old'")
+    assert store.purge_expired() == 1
+
+
+def test_try_lock_is_exclusive_across_connections() -> None:
+    held = threading.Event()
+    release = threading.Event()
+    seen: list[bool] = []
+
+    def holder() -> None:
+        try:
+            with try_lock("tests:exclusive") as acquired:
+                seen.append(acquired)
+                held.set()
+                release.wait(10)
+        finally:
+            connections.close_all()
+
+    thread = threading.Thread(target=holder)
+    thread.start()
+    assert held.wait(10)
+    with try_lock("tests:exclusive") as acquired:
+        assert acquired is False
+    with pytest.raises(LockTimeoutError), lock("tests:exclusive", wait_ms=200):
+        pass
+    release.set()
+    thread.join(10)
+    assert seen == [True]
+    with try_lock("tests:exclusive") as acquired:
+        assert acquired is True
+
+
+def test_idempotency_middleware_with_the_real_store() -> None:
+    from django.test import Client, override_settings
+
+    from tests.test_http import EchoView
+
+    EchoView.calls = 0
+    client = Client()
+    body = {"email": "someone@example.com"}
+    with override_settings(ROOT_URLCONF="praxis_test_urls"):
+        first = client.post("/api/v1/_test/echo", body, content_type="application/json", HTTP_IDEMPOTENCY_KEY="e2e")
+        again = client.post("/api/v1/_test/echo", body, content_type="application/json", HTTP_IDEMPOTENCY_KEY="e2e")
+        other = client.post(
+            "/api/v1/_test/echo",
+            {"email": "x@example.com"},
+            content_type="application/json",
+            HTTP_IDEMPOTENCY_KEY="e2e",
+        )
+    assert (first.status_code, again.status_code, other.status_code) == (201, 201, 409)
+    assert again["Idempotent-Replayed"] == "true"
+    assert again.content == first.content
+    assert EchoView.calls == 1

@@ -81,7 +81,7 @@ describe("full-stack paths", () => {
     const agents = renderAgentsMd(record);
     expect(agents).toContain("Paths below are relative to `backend/`");
     expect(agents).toContain("`backend/modules/README.md`");
-    expect(agents).toContain("cd backend && pdm run pytest");
+    expect(agents).toContain("cd backend && pdm run test");
     expect(Object.keys(renderFolderNotes(record))).toContain("backend/core/platform/README.md");
   });
 });

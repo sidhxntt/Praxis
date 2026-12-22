@@ -103,7 +103,7 @@ describe("Praxis Pro Kubernetes output", () => {
       expect(deployment).toContain("resources:");
       expect(deployment).toContain("maxUnavailable: 0");
       expect(deployment).toContain(stack === "python-django" ? "containerPort: 8000" : "containerPort: 8080");
-      expect(deployment).toContain(stack === "python-django" ? "python manage.py migrate" : "migrate/migrate:v4.18.3");
+      expect(deployment).toContain(stack === "python-django" ? 'command: ["python", "manage.py", "migrate", "--noinput"]' : "migrate/migrate:v4.18.3");
       expect(service).toContain(stack === "python-django" ? "targetPort: 8000" : "targetPort: 8080");
       expect(network).toContain("policyTypes:");
       expect(kustomization).toContain("namespace.yaml");

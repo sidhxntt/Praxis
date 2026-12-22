@@ -8,7 +8,7 @@
   },
   "order": 50,
   "values": {
-    "roomPath": { "default": "/ws/v1/rooms/probe-{nonce}", "django": "/ws/v1/rooms/probe-{nonce}/" },
+    "roomPath": { "default": "/ws/v1/rooms/probe-{nonce}" },
     "payload": { "default": "hello from {nonce}", "django": "{\"message\":\"hello from {nonce}\"}" }
   },
   "probes": [

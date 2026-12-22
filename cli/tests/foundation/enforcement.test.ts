@@ -102,7 +102,7 @@ describe("import-linter config", () => {
   it("maps layers to packages and skips test folders and top-level scripts", () => {
     expect(config.root_packages).toEqual(["config", "core", "modules"]);
     const platform = config.contracts.find((contract) => contract.id === "praxis-layer-platform");
-    expect(platform).toMatchObject({ source_modules: ["core.platform"], forbidden_modules: ["config", "core.http", "core.apps", "core.management", "modules"] });
+    expect(platform).toMatchObject({ source_modules: ["core.platform"], forbidden_modules: ["config", "core.http", "core.apps", "core.migrations", "core.management", "modules"] });
   });
 
   it("protects each recorded feature's internals and lets the composition root wire them", () => {
@@ -110,7 +110,7 @@ describe("import-linter config", () => {
     expect(contract).toMatchObject({
       type: "protected",
       protected_modules: ["modules.orders.*"],
-      allowed_importers: ["modules.orders", "config", "core.apps", "core.management"],
+      allowed_importers: ["modules.orders", "config", "core.apps", "core.migrations", "core.management"],
       ignored_imports: ["** -> modules.orders.api", "modules.*.tests.** -> modules.orders.**"],
     });
   });

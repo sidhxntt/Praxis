@@ -3,12 +3,6 @@
   "overlays": [
     {
       "scope": "root",
-      "source": "files/django",
-      "proStack": "python-django",
-      "capability": "seed-data"
-    },
-    {
-      "scope": "root",
       "source": "files/go",
       "proStack": "go-gin",
       "capability": "seed-data"
@@ -24,6 +18,12 @@
       "source": "files/express-jwt",
       "stack": "express",
       "capability": "jwt-auth"
+    },
+    {
+      "scope": "root",
+      "source": "files/django",
+      "stack": "django",
+      "capability": "seed-data"
     }
   ],
   "patches": [
@@ -122,19 +122,17 @@
       "replace": "## Seed data\n\n`prisma/seed.ts` writes the data a fresh database needs; run it after the migrations with `npm run seed`. Every write inserts what is missing and changes only what differs, so running it again changes nothing. Add your rows to `seed()` the same way (`createMany` with `skipDuplicates`, `updateMany` for values that may change). It reads `DATABASE_URL` and the `SEED_*` variables only (`loadSeedConfig` in `src/config/index.ts`). The image ships it compiled (`node dist/seed/prisma/seed.js`): `docker compose run --rm seed` in Compose, the suspended `seed` Job in Kubernetes.\n\n## Shutdown\n",
       "stack": "express",
       "capability": "seed-data"
+    },
+    {
+      "scope": "root",
+      "file": "config/settings/base.py",
+      "find": "# @praxis:settings\n",
+      "replace": "# Seed data (seed-data): `python manage.py seed` creates this administrator once.\nSEED_ADMIN_EMAIL = os.environ.get(\"SEED_ADMIN_EMAIL\") or \"\"\nSEED_ADMIN_PASSWORD = os.environ.get(\"SEED_ADMIN_PASSWORD\") or \"\"\n# @praxis:settings\n",
+      "stack": "django",
+      "capability": "seed-data"
     }
   ],
   "env": [
-    {
-      "scope": "root",
-      "keys": [
-        "SEED_ADMIN_EMAIL=",
-        "SEED_ADMIN_PASSWORD=",
-        "SEED_METADATA_VALUE="
-      ],
-      "proStack": "python-django",
-      "capability": "seed-data"
-    },
     {
       "scope": "root",
       "keys": [
@@ -160,6 +158,16 @@
       "keys": [
         "SEED_ADMIN_EMAIL=",
         "SEED_ADMIN_PASSWORD="
+      ]
+    },
+    {
+      "scope": "root",
+      "stack": "django",
+      "capability": "seed-data",
+      "keys": [
+        "SEED_ADMIN_EMAIL=",
+        "SEED_ADMIN_PASSWORD=",
+        "SEED_METADATA_VALUE="
       ]
     }
   ],

@@ -77,7 +77,7 @@ describe("published package contents", () => {
       "frontend.angular/files/common",
       "server.express/files/typescript",
       "base.workspace/files/common",
-      "pro.django/files/common",
+      "server.django/files/common",
       "pro.gin/files/common",
     ]) {
       expect(files.has(`templates/${template}/gitignore`), template).toBe(true);
@@ -86,7 +86,7 @@ describe("published package contents", () => {
       .filter((file) => [".gitignore", ".npmrc"].includes(path.basename(file)));
     expect(sourceDotfiles, "dotfiles npm drops from the package").toEqual([]);
 
-    expect(files.get("templates/pro.django/files/common/manage.py")?.mode).toBe(0o755);
+    expect(files.get("templates/server.django/files/common/manage.py")?.mode).toBe(0o755);
   }, 30_000);
 
   // Every `npx praxiflow` downloads the whole tarball. It was 14.8 MB packed
@@ -94,7 +94,10 @@ describe("published package contents", () => {
   // compiler's source maps and type declarations; the budget keeps it near
   // the 12.9 MB it is now. Raise it deliberately, in review, never to make a
   // change fit.
-  const PACKED_BUDGET = 13_500_000;
+  // Raised from 13,500,000 in phase 3 for Django on the layout contract: server.django, the Django
+  // generators and the Django capability overlays (pro.django is removed). Lower it when pro.core
+  // and pro.gin retire.
+  const PACKED_BUDGET = 13_550_000;
   // Raised from 19,000,000 for the Praxis 2.0 templates shipped beside the 1.x
   // ones (server.express, serverless.supabase, serverless.convex), then from
   // 19,500,000 when wave 2 met on feat/praxis-2: each slice fitted alone, but
@@ -103,8 +106,9 @@ describe("published package contents", () => {
   // no assets; then from 19,750,000 when the five Express capability groups
   // (auth, jobs, integrations, observability, operations) met there: their
   // Express overlays and tests in the pro.capability.* folders are 20.08 MB
-  // together. Lower it again when the 1.x templates are removed.
-  const UNPACKED_BUDGET = 20_250_000;
+  // together; then from 20,250,000 in phase 3 for server.django and the Django
+  // generators (20.28 MB). Lower it again when the 1.x templates are removed.
+  const UNPACKED_BUDGET = 20_350_000;
   // Raised from 1,050 for the Praxis 2.0 modules (server.express beside
   // backend.express until the resolver switches over, serverless.supabase,
   // serverless.convex), then from 1,250 for the Express overlays of the five

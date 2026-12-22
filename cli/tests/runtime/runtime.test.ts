@@ -43,6 +43,8 @@ describe("runtime verification targets", () => {
     const flowModuleIds = (await readdir(templates)).filter((id) =>
       !id.startsWith("ui.") && !id.startsWith("pro.") && !id.startsWith("serverless.")
       && id !== "infra.kubernetes" && !id.startsWith("infra.terraform.")
+      // server.django is a server stack the pro-django-* targets cover, like pro.* (spec 5.3).
+      && id !== "server.django"
     );
     const covered = new Set((ALL_TARGETS as Target[]).filter((target) => target.kind === "flow").flatMap((target) => flowModules(target.config)));
     expect(flowModuleIds.filter((id) => !covered.has(id))).toEqual([]);
@@ -285,9 +287,11 @@ describe("capability probes", () => {
     const room = values("realtime", "roomPath");
     expect(await readFile(path.join(goProject, "internal/httpserver/realtime.go"), "utf8")).toContain('"/ws/v1/rooms/:room"');
     expect(room.default.replace("{nonce}", "lobby")).toBe("/ws/v1/rooms/probe-lobby");
-    const routing = await readFile(path.join(djangoProject, "core/routing.py"), "utf8");
+    // Django serves the same room path as the other stacks, with no trailing slash.
+    const routing = await readFile(path.join(djangoProject, "core/http/realtime.py"), "utf8");
     const pattern = new RegExp((routing.match(/re_path\(r"([^"]+)"/)?.[1] as string).replace("(?P<", "(?<"));
-    expect(room.django.replace("{nonce}", "lobby").slice(1)).toMatch(pattern);
+    expect(room.django).toBeUndefined();
+    expect(room.default.replace("{nonce}", "lobby").slice(1)).toMatch(pattern);
   });
 });
 

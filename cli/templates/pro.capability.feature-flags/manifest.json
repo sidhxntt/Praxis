@@ -1,42 +1,50 @@
 {
   "id": "pro.capability.feature-flags",
   "overlays": [
-    { "scope": "root", "source": "files/django", "proStack": "python-django", "capability": "feature-flags" },
-    { "scope": "root", "source": "files/go", "proStack": "go-gin", "capability": "feature-flags" },
+    {
+      "scope": "root",
+      "source": "files/go",
+      "proStack": "go-gin",
+      "capability": "feature-flags"
+    },
     {
       "scope": "backend",
       "source": "files/express",
       "stack": "express",
       "capability": "feature-flags"
+    },
+    {
+      "scope": "root",
+      "source": "files/django",
+      "stack": "django",
+      "capability": "feature-flags"
     }
   ],
   "patches": [
     {
-      "scope": "root", "file": "pyproject.toml",
-      "find": "  # @praxis:dependencies",
-      "replace": "  \"django-waffle==5.0.0\",\n  # @praxis:dependencies",
-      "proStack": "python-django", "capability": "feature-flags"
-    },
-    {
-      "scope": "root", "file": "config/settings/base.py",
-      "find": "    # @praxis:installed-apps",
-      "replace": "    \"waffle\",\n    # @praxis:installed-apps",
-      "proStack": "python-django", "capability": "feature-flags"
-    },
-    {
-      "scope": "root", "file": "config/settings/base.py",
-      "find": "    # @praxis:middleware-after",
-      "replace": "    \"waffle.middleware.WaffleMiddleware\",\n    # @praxis:middleware-after",
-      "proStack": "python-django", "capability": "feature-flags"
-    },
-    {
-      "scope": "root", "file": "go.mod",
+      "scope": "root",
+      "file": "go.mod",
       "find": "\t// @praxis:dependencies",
       "replace": "\tgithub.com/open-feature/go-sdk v1.18.0\n\t// @praxis:dependencies",
-      "proStack": "go-gin", "capability": "feature-flags"
+      "proStack": "go-gin",
+      "capability": "feature-flags"
     },
-    {"scope":"root","file":"cmd/api/main.go","find":"\t// @praxis:imports","replace":"\n\t\"example.com/{{projectName}}/internal/flags\"\n\t// @praxis:imports","proStack":"go-gin","capability":"feature-flags"},
-    {"scope":"root","file":"cmd/api/main.go","find":"\t// @praxis:startup","replace":"\tif err := flags.Configure(); err != nil {\n\t\tlog.Error(\"feature flag configuration failed\", \"error\", err)\n\t\tos.Exit(1)\n\t}\n\t// @praxis:startup","proStack":"go-gin","capability":"feature-flags"},
+    {
+      "scope": "root",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/flags\"\n\t// @praxis:imports",
+      "proStack": "go-gin",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "root",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:startup",
+      "replace": "\tif err := flags.Configure(); err != nil {\n\t\tlog.Error(\"feature flag configuration failed\", \"error\", err)\n\t\tos.Exit(1)\n\t}\n\t// @praxis:startup",
+      "proStack": "go-gin",
+      "capability": "feature-flags"
+    },
     {
       "scope": "backend",
       "file": "src/config/index.ts",
@@ -100,10 +108,41 @@
       "replace": "## Feature flags (OpenFeature)\n\n`src/platform/flags.ts` evaluates flags through the OpenFeature server SDK with an in-memory provider built from `FEATURE_FLAGS`. A module receives `flags` from `src/server.ts` and calls `flags.enabled(\"new-checkout\", false, user.id)`; an unknown flag returns the fallback. To manage flags in a service (flagd, LaunchDarkly, Unleash, ...), install that vendor's OpenFeature provider in `createFlags`; callers do not change.\n\n## Shutdown\n",
       "stack": "express",
       "capability": "feature-flags"
+    },
+    {
+      "scope": "root",
+      "file": "pyproject.toml",
+      "find": "  # @praxis:dependencies\n",
+      "replace": "  \"django-waffle==5.0.0\",\n  # @praxis:dependencies\n",
+      "stack": "django",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "root",
+      "file": "config/settings/base.py",
+      "find": "    # @praxis:installed-apps\n",
+      "replace": "    \"waffle\",\n    # @praxis:installed-apps\n",
+      "stack": "django",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "root",
+      "file": "config/settings/base.py",
+      "find": "    # @praxis:middleware\n",
+      "replace": "    \"waffle.middleware.WaffleMiddleware\",\n    # @praxis:middleware\n",
+      "stack": "django",
+      "capability": "feature-flags"
     }
   ],
   "env": [
-    { "scope": "root", "keys": ["FEATURE_FLAGS="], "proStack": "go-gin", "capability": "feature-flags" },
+    {
+      "scope": "root",
+      "keys": [
+        "FEATURE_FLAGS="
+      ],
+      "proStack": "go-gin",
+      "capability": "feature-flags"
+    },
     {
       "scope": "backend",
       "stack": "express",

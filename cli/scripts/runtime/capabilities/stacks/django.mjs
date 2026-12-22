@@ -17,7 +17,7 @@ def report(value):
 /** Program name -> script. */
 export const DJANGO_PROGRAMS = {
   "background-jobs": `${pyReport}
-from core.tasks import example_task
+from modules.example.tasks import example_task
 
 result = example_task.delay("runtime-probe").get(timeout=60)
 if result != {"resource_id": "runtime-probe", "status": "processed"}:
@@ -36,7 +36,7 @@ with shelve.open(os.environ["PRAXIS_PROBE_SCHEDULE"], flag="r") as store:
 entry = entries.get("example-every-five-minutes")
 if entry is None:
     raise SystemExit(f"celery beat registered no example entry: {sorted(entries)}")
-if entry.task != "core.tasks.example_task" or entry.schedule.run_every.total_seconds() != 300:
+if entry.task != "example.tick" or entry.schedule.run_every.total_seconds() != 300:
     raise SystemExit(f"unexpected schedule entry {entry!r}")
 report({"entry": entry.name, "task": entry.task, "seconds": entry.schedule.run_every.total_seconds()})
 `,
@@ -91,7 +91,7 @@ for name, header in {
 report(statuses)
 `,
 
-  // The project's default permission class (core.permissions.HasScopedPermission)
+  // The project's default permission class (core.http.permissions.HasScopedPermission)
   // on a view that declares the permission it needs, as an application writes one.
   "scoped-permission": `${pyReport}
 import os
@@ -184,7 +184,7 @@ report({"status": response.status_code})
 import os
 import signal
 
-from core.events import consume_events, publish_event
+from core.platform.events import consume_events, publish_event
 
 nonce = os.environ["PRAXIS_PROBE_NONCE"]
 publish_event(nonce, {"probe": nonce})
@@ -219,7 +219,7 @@ report({"index": index, "hits": len(hits)})
   "email-tasks": `${pyReport}
 import os
 
-from core.email_tasks import send_email_task
+from modules.notifications.tasks import send_email_task
 
 sent = send_email_task.delay(
     os.environ["PRAXIS_PROBE_SUBJECT"], "Sent by Praxis runtime verification.", os.environ["PRAXIS_PROBE_RECIPIENT"]
@@ -259,7 +259,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.test import RequestFactory
 from waffle import get_waffle_flag_model
 
-from core.flags import is_enabled
+from core.platform.flags import is_enabled
 
 flags = get_waffle_flag_model()
 flags.objects.update_or_create(name="runtime-probe-on", defaults={"everyone": True})
@@ -277,6 +277,52 @@ if result != {"on": True, "off": False, "unknown": False}:
 report(result)
 `,
 };
+
+/**
+ * The Django adapter for a project's own Compose stack: each program runs in a
+ * one-off container of the API image (`docker compose run --rm --no-deps api
+ * python manage.py shell -c`), with the API's Compose environment, so it
+ * reaches PostgreSQL, Redis, the worker's broker and the other services by
+ * their in-network names. Beat's schedule store is read from a copy of the
+ * stopped scheduler's /tmp. `seed` is `docker compose run --rm seed`.
+ */
+export function djangoComposeAdapter({ compose, workDir, env = {} }) {
+  // `env`: the specs' variables the Compose file does not set (OAUTH_*, SEED_*), for every program.
+  const flags = (values) => Object.entries(values).flatMap(([key, value]) => ["-e", `${key}=${value}`]);
+  const inApi = async (script, extra, volumes = []) => {
+    const environment = flags({ ...env, ...extra });
+    const mounts = volumes.flatMap((volume) => ["-v", volume]);
+    const result = await capture("docker", [...compose, "run", "--rm", "--no-deps", "-T", ...environment, ...mounts, "api", "python", "manage.py", "shell", "-c", script], { timeout: 300_000 });
+    if (result.code !== 0) throw new Error(`the program exited with ${result.code}:\n${result.output.split("\n").slice(-30).join("\n")}`);
+    return result.output;
+  };
+  return {
+    stack: "django",
+    programs: Object.keys(DJANGO_PROGRAMS),
+    commands: ["seed"],
+    async prepare() {},
+    async program(name, extra) {
+      const script = DJANGO_PROGRAMS[name];
+      if (!script) throw new Error(`Django has no program "${name}"`);
+      if (name === "scheduled-jobs") {
+        // Beat writes its schedule store on start and closes it on exit; read a copy of it.
+        const copy = `${workDir}/beat-${Date.now()}`;
+        await run("docker", [...compose, "stop", "scheduler"], { quiet: true, timeout: 120_000 });
+        await run("docker", [...compose, "cp", "scheduler:/tmp/.", copy], { quiet: true, timeout: 120_000 });
+        await run("chmod", ["-R", "a+rX", copy], { quiet: true });
+        const output = await inApi(script, { ...extra, PRAXIS_PROBE_SCHEDULE: "/probe/celerybeat-schedule" }, [`${copy}:/probe:ro`]);
+        return { json: probeOutput(output), text: output };
+      }
+      const output = await inApi(script, extra);
+      return { json: probeOutput(output), text: output };
+    },
+    async command(name, extra) {
+      if (name !== "seed") throw new Error(`Django has no "${name}" command`);
+      const result = await capture("docker", [...compose, "run", "--rm", ...flags({ ...env, ...extra }), "seed"], { timeout: 600_000 });
+      return { exitCode: result.code, text: result.output };
+    },
+  };
+}
 
 /**
  * The Django adapter for one running project. `background` holds the worker and

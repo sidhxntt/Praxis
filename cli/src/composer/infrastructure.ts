@@ -52,7 +52,10 @@ export interface Resources {
 
 /** How the database migrations run before the API starts. */
 export type MigrationRunner =
-  /** In the API's own start command (Compose) and an init container from the API image (Kubernetes). */
+  /**
+   * A one-shot run of the API image: the Compose migrate service (built like the API, which
+   * waits for it) and an init container of the API Deployment (Kubernetes).
+   */
   | { kind: "api-command"; kubernetesCommand: readonly string[] }
   /** The golang-migrate image reading the SQL files (Compose bind mount, Kubernetes ConfigMap). */
   | { kind: "migrate-tool"; image: string; composeCommand: readonly string[]; kubernetesArgs: readonly string[] }
@@ -130,7 +133,7 @@ export interface StackInfrastructure {
 
 const DJANGO_SECRETS: readonly SecretValue[] = [
   { name: "DJANGO_SECRET_KEY", key: "django-secret-key" },
-  { name: "DATABASE_PASSWORD", key: "database-password" },
+  { name: "DATABASE_URL", key: "database-url" },
 ];
 const DATABASE_URL_SECRET: readonly SecretValue[] = [{ name: "DATABASE_URL", key: "database-url" }];
 
@@ -237,73 +240,68 @@ export const STACK_INFRASTRUCTURE: Readonly<Record<ServerStack, StackInfrastruct
   django: {
     port: 8000,
     user: { id: 10001, note: "The image's numeric \"app\" user (see Dockerfile), so the kubelet can verify it is not root." },
-    migrations: { kind: "api-command", kubernetesCommand: ["sh", "-c", "python manage.py migrate --noinput"] },
+    // The API image runs the migrations: a one-shot Compose service and a Kubernetes init container.
+    migrations: { kind: "api-command", kubernetesCommand: ["python", "manage.py", "migrate", "--noinput"] },
     compose: {
-      header: () => LOCAL_ONLY_HEADER,
+      header: () => [
+        ...LOCAL_ONLY_HEADER,
+        "#",
+        "#   docker compose up --build --wait     build, migrate once, start; returns when healthy",
+        "#   docker compose run --rm migrate      apply new migrations later",
+        "#   docker compose down                  stop (add --volumes to drop the database)",
+      ],
       projectName: true,
       apiEnvironment: [
         "DJANGO_SETTINGS_MODULE: config.settings.development",
         "DJANGO_SECRET_KEY: local-development-only-secret-key",
         "# \"api\" is the in-network host name Prometheus and the blackbox probe use.",
         "ALLOWED_HOSTS: localhost,127.0.0.1,api",
-        "DATABASE_HOST: postgres",
-        "DATABASE_NAME: app",
-        "DATABASE_USER: app",
-        "DATABASE_PASSWORD: app",
-        "DATABASE_PORT: \"5432\"",
+        "DATABASE_URL: postgresql://app:app@postgres:5432/app",
+        "PORT: \"8000\"",
       ],
-      apiCommand: [
-        "sh",
-        "-c",
-        "python manage.py migrate --noinput && gunicorn config.asgi:application --worker-class uvicorn_worker.UvicornWorker --bind 0.0.0.0:8000",
-      ],
-      healthcheck: ["CMD", "python", "-c", `import urllib.request; urllib.request.urlopen('http://localhost:8000${HEALTH_PATHS.live}')`],
+      healthcheck: ["CMD", "python", "-m", "config.healthcheck"],
       healthcheckStartPeriod: "20s",
       databaseEnvironment: [
         "DJANGO_SETTINGS_MODULE: config.settings.development",
         "DJANGO_SECRET_KEY: local-development-only-secret-key",
-        "DATABASE_HOST: postgres",
-        "DATABASE_NAME: app",
-        "DATABASE_USER: app",
-        "DATABASE_PASSWORD: app",
+        "DATABASE_URL: postgresql://app:app@postgres:5432/app",
       ],
     },
     kubernetes: {
       config: [
         "DJANGO_SETTINGS_MODULE: config.settings.production",
         "ALLOWED_HOSTS: api,{{projectName}}",
-        "DATABASE_HOST: postgres",
-        "DATABASE_NAME: app",
-        "DATABASE_USER: app",
-        "DATABASE_PORT: \"5432\"",
+        "PORT: \"8000\"",
       ],
       logLevel: "INFO",
-      configAfterLogLevel: [],
+      configAfterLogLevel: ["TRUSTED_PROXIES: 10.0.0.0/8"],
       databaseSecrets: DJANGO_SECRETS,
-      probes: {
-        note: "Django rejects Host headers outside ALLOWED_HOSTS; the kubelet would send the pod IP.",
-        headers: "httpHeaders: [{ name: Host, value: api }]",
-      },
+      // The probes are answered before ALLOWED_HOSTS is checked (core/http/health.py), so they need no Host header.
+      probes: {},
       resources: {
         api: { requests: "{ cpu: 100m, memory: 256Mi }", limits: "{ cpu: \"1\", memory: 1Gi }" },
         migrate: { requests: "{ cpu: 100m, memory: 256Mi }", limits: "{ cpu: \"1\", memory: 512Mi }" },
       },
-      secretsNote: PRO_SECRETS_NOTE,
+      secretsNote: ["The Django API requires `django-secret-key` and `database-url` (a PostgreSQL URL such as", "`postgresql://app:<password>@<host>:5432/app`)."],
     },
     jobs: {
       useDatabase: true,
       appConfig: true,
+      // The image's HEALTHCHECK probes the API's port, which the worker and the scheduler do not
+      // serve, so Compose turns it off for them (a Celery ping does not fit the 3 s probe timeout).
       worker: {
         command: ["celery", "-A", "config", "worker", "--loglevel=INFO", "--concurrency=2"],
+        healthcheck: ["NONE"],
         resources: { requests: "{ cpu: 100m, memory: 256Mi }", limits: "{ cpu: \"1\", memory: 1Gi }" },
       },
       scheduler: {
         command: ["celery", "-A", "config", "beat", "--loglevel=INFO", "--schedule=/tmp/celerybeat-schedule"],
+        healthcheck: ["NONE"],
         resources: { requests: "{ cpu: 50m, memory: 128Mi }", limits: "{ cpu: 500m, memory: 512Mi }" },
       },
       seed: {
         command: ["python", "manage.py", "seed"],
-        secrets: ["SEED_ADMIN_EMAIL", "SEED_ADMIN_PASSWORD"],
+        secrets: ["SEED_ADMIN_EMAIL", "SEED_ADMIN_PASSWORD", "SEED_METADATA_VALUE"],
         resources: { requests: "{ cpu: 100m, memory: 256Mi }", limits: "{ cpu: \"1\", memory: 512Mi }" },
       },
     },
@@ -472,9 +470,7 @@ export function infrastructureTokens(config: PraxisConfig): TokenSource {
     ? `    healthcheck:\n      test: ${list(process.healthcheck)}\n      interval: 10s\n      timeout: 3s\n      retries: 5\n      start_period: 20s\n`
     : "");
   const secrets = () => (stack === "express" ? expressSecrets(config) : row.kubernetes.databaseSecrets);
-  const databaseReady = () => (row.migrations.kind === "api-command"
-    ? "      postgres:\n        condition: service_healthy\n"
-    : "      migrate:\n        condition: service_completed_successfully\n");
+  const databaseReady = () => "      migrate:\n        condition: service_completed_successfully\n";
   const composeBuild = () => `      context: .\n${fullstack ? "      dockerfile: backend/Dockerfile\n" : ""}`;
   const migrations = row.migrations;
 
@@ -489,7 +485,16 @@ export function infrastructureTokens(config: PraxisConfig): TokenSource {
     composeProjectName: () => (row.compose.projectName ? "name: {{projectName}}\n" : ""),
     composeBuild,
     composeMigrateService: () => {
-      if (migrations.kind === "api-command") return "";
+      if (migrations.kind === "api-command") {
+        return [
+          "  migrate:\n",
+          `    build:\n${composeBuild()}`,
+          `    command: ${list(migrations.kubernetesCommand)}\n`,
+          `    environment:\n${lines(6, row.compose.databaseEnvironment)}`,
+          "    depends_on:\n      postgres:\n        condition: service_healthy\n",
+          "    restart: \"no\"\n",
+        ].join("");
+      }
       const head = migrations.kind === "migrate-tool"
         ? [
             "  migrate:\n",

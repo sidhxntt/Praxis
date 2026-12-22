@@ -33,7 +33,7 @@ describe("Praxis Pro core runtime contract", () => {
       installDependencies: false, initializeGit: false,
     }, { cwd: root });
     const asgi = await readFile(path.join(destination, "config/asgi.py"), "utf8");
-    expect(asgi).toContain("configure_telemetry()\ndjango_application = get_asgi_application()");
+    expect(asgi).toContain("configure_telemetry()\n# @praxis:config\ndjango_application = get_asgi_application()");
     expect(asgi).toContain('"http": django_application');
     expect(asgi).not.toContain("django_configure_telemetry");
     const ci = await readFile(path.join(destination, ".github/workflows/ci.yml"), "utf8");
@@ -48,12 +48,13 @@ describe("Praxis Pro core runtime contract", () => {
       expect(operations.toLowerCase()).toContain(topic);
     }
     if (stack === "python-django") {
-      expect(await readFile(path.join(destination, "core/idempotency.py"), "utf8")).toContain("IdempotencyKey");
-      expect(await readFile(path.join(destination, "core/locks.py"), "utf8")).toContain("DistributedLock");
-      expect(await readFile(path.join(destination, "config/settings/base.py"), "utf8")).toContain("DjangoFilterBackend");
-      const middleware = await readFile(path.join(destination, "core/middleware.py"), "utf8");
+      // Finished in PostgreSQL (spec 5.4): the store claims a key in one statement.
+      expect(await readFile(path.join(destination, "core/platform/idempotency.py"), "utf8")).toContain("class IdempotencyStore");
+      expect(await readFile(path.join(destination, "core/platform/locks.py"), "utf8")).toContain("pg_try_advisory_xact_lock");
+      const middleware = await readFile(path.join(destination, "core/http/middleware.py"), "utf8");
       expect(middleware).toContain("security.auth_failure");
-      expect(middleware).not.toContain("request.body");
+      // The access log never reads the body; only Idempotency-Key fingerprints it.
+      expect(middleware.slice(middleware.indexOf("class AccessLogMiddleware"), middleware.indexOf("class SecurityHeadersMiddleware"))).not.toContain("request.body");
     } else {
       expect(await readFile(path.join(destination, "internal/idempotency/idempotency.go"), "utf8")).toContain("type Store interface");
       expect(await readFile(path.join(destination, "internal/locks/locks.go"), "utf8")).toContain("type DistributedLock interface");

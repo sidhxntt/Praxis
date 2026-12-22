@@ -56,7 +56,7 @@
 | `auth.` | `auth.clerk` | Authentication integration |
 | `cache.` | `cache.redis` | Cache client and lifecycle integration |
 | `deployment.` | `deployment.docker` | Deployment artifacts |
-| `pro.` | `pro.core`, `pro.django`, `pro.gin` | Pro base and stack |
+| `pro.` | `pro.core`, `pro.gin` | Pro base and the Gin stack (Django is `server.django` since 2.0) |
 | `pro.capability.` | `pro.capability.kafka` | Optional Pro implementation capability |
 | `infra.` | `infra.compose`, `infra.kubernetes`, `infra.terraform.aws` | Language-neutral Compose, Kubernetes and Terraform for every server stack |
 

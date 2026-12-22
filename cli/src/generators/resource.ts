@@ -9,6 +9,7 @@ import { folders, GeneratorProject, loadGeneratorProject } from "./project";
 import { recordFeature } from "./record";
 import { alreadyExists, anchorFile, finish, GeneratorOptions, importPath, layerFolder, wireAt } from "./shared";
 import { defaultPrismaTools, migrateDiffOrError } from "./tools";
+import { generateDjangoResource, isDjango } from "./django";
 import { GeneratorError, GeneratorResult } from "./types";
 
 export interface ResourceOptions extends GeneratorOptions {
@@ -25,6 +26,7 @@ export interface ResourceOptions extends GeneratorOptions {
  */
 export async function generateResource(name: string, options: ResourceOptions = {}): Promise<GeneratorResult> {
   const project = await loadGeneratorProject(options.cwd ?? process.cwd(), "resource");
+  if (isDjango(project)) return generateDjangoResource(project, name, options);
   const feature = checkFeatureName(name);
   const names = resourceNames(feature);
   const specs = parseFields(options.fields);

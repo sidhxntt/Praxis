@@ -12,6 +12,12 @@
       "source": "files/express",
       "stack": "express",
       "capability": "sentry"
+    },
+    {
+      "scope": "root",
+      "source": "files/django",
+      "stack": "django",
+      "capability": "sentry"
     }
   ],
   "packages": [
@@ -32,15 +38,6 @@
         "SENTRY_TRACES_SAMPLE_RATE=0.0"
       ],
       "capability": "sentry",
-      "proStack": "python-django"
-    },
-    {
-      "scope": "root",
-      "keys": [
-        "SENTRY_DSN=",
-        "SENTRY_TRACES_SAMPLE_RATE=0.0"
-      ],
-      "capability": "sentry",
       "proStack": "go-gin"
     },
     {
@@ -51,33 +48,18 @@
       ],
       "stack": "express",
       "capability": "sentry"
+    },
+    {
+      "scope": "root",
+      "stack": "django",
+      "capability": "sentry",
+      "keys": [
+        "SENTRY_DSN=",
+        "SENTRY_TRACES_SAMPLE_RATE=0.0"
+      ]
     }
   ],
   "patches": [
-    {
-      "scope": "root",
-      "file": "pyproject.toml",
-      "find": "  # @praxis:dependencies",
-      "replace": "  \"sentry-sdk[django]==2.66.1\",\n  # @praxis:dependencies",
-      "proStack": "python-django",
-      "capability": "sentry"
-    },
-    {
-      "scope": "root",
-      "file": "config/settings/base.py",
-      "find": "from pathlib import Path\n",
-      "replace": "from pathlib import Path\n\nimport sentry_sdk\n",
-      "proStack": "python-django",
-      "capability": "sentry"
-    },
-    {
-      "scope": "root",
-      "file": "config/settings/base.py",
-      "find": "# @praxis:settings",
-      "replace": "if sentry_dsn := os.getenv(\"SENTRY_DSN\"):\n    sentry_sdk.init(\n        dsn=sentry_dsn,\n        environment=os.getenv(\"APP_ENV\", \"development\"),\n        send_default_pii=False,\n        traces_sample_rate=float(os.getenv(\"SENTRY_TRACES_SAMPLE_RATE\", \"0.0\")),\n    )\n# @praxis:settings",
-      "proStack": "python-django",
-      "capability": "sentry"
-    },
     {
       "scope": "root",
       "file": "go.mod",
@@ -188,6 +170,22 @@
       "find": "## Shutdown\n",
       "replace": "## Error reporting (Sentry)\n\n`src/platform/sentry.ts` reports every error that becomes a 5xx (`src/http/middleware/error-reporting.ts`, registered just before the error handler in `src/app.ts`) and uncaught exceptions to `SENTRY_DSN`, tagged with the request ID. Client errors (4xx) are not reported. Events carry the method, the path without its query string and only the `accept`, `content-type`, `content-length`, `user-agent` and `x-request-id` headers: never `Authorization`, cookies, API keys, request bodies or the client IP (`scrubEvent` removes them from anything an integration attaches). The SDK is started by the lifecycle and flushed on shutdown. It sends errors only: traces come from the opentelemetry capability.\n\n## Shutdown\n",
       "stack": "express",
+      "capability": "sentry"
+    },
+    {
+      "scope": "root",
+      "file": "pyproject.toml",
+      "find": "  # @praxis:dependencies\n",
+      "replace": "  \"sentry-sdk[django]==2.66.1\",\n  # @praxis:dependencies\n",
+      "stack": "django",
+      "capability": "sentry"
+    },
+    {
+      "scope": "root",
+      "file": "config/settings/base.py",
+      "find": "# @praxis:settings\n",
+      "replace": "# Error reporting (sentry): unhandled exceptions go to SENTRY_DSN, without credentials or cookies.\nfrom core.platform.sentry import configure_sentry  # noqa: E402\n\nconfigure_sentry(\n    os.environ.get(\"SENTRY_DSN\"),\n    ENVIRONMENT,\n    float(os.environ.get(\"SENTRY_TRACES_SAMPLE_RATE\") or \"0\"),\n)\n# @praxis:settings\n",
+      "stack": "django",
       "capability": "sentry"
     }
   ]

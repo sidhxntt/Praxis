@@ -330,6 +330,10 @@ export const COMPOSE_TARGETS = [
   { ...pro("python-django", "recommended", "extended"), id: "compose-pro-django-recommended", group: "compose-pro-django-recommended", mode: "compose" },
   operations("go-gin", "extended"),
   operations("python-django", "extended"),
+  // Django with every capability in its own Compose stack: the host specs Compose can serve
+  // (programs in a one-off API container, SQL, service stops) and the compose specs, then
+  // readiness without PostgreSQL and a clean SIGTERM. --capabilities batches it on a small machine.
+  { ...pro("python-django", "all", "extended", "gcp"), id: "compose-pro-django-all", group: "compose-pro-django-all", mode: "compose", hostSpecsInCompose: "all" },
   // The Express capabilities' specs against the project's own Compose stack.
   ...EXPRESS_JOBS.map((capability) => expressCapabilities(`compose-express-${capability}`, [capability], { mode: "compose", group: "compose-express-jobs" })),
   expressCapabilities("compose-express-jobs", EXPRESS_JOBS, { mode: "compose", tier: "core" }),

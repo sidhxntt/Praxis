@@ -374,8 +374,9 @@ async function checkKubernetes(cli, root, options, results) {
 async function checkTerraform(cli, root, clouds, options, results) {
   const env = TERRAFORM_ENV();
   await mkdir(env.TF_PLUGIN_CACHE_DIR, { recursive: true });
-  // Terraform is the same for every stack; Gin covers it, and Express too when chosen.
-  const stacks = options.stacks.filter((stack) => stack !== "django");
+  // Terraform is the same for every stack; Gin covers it, and Express too when chosen. Django runs
+  // when it is asked for without Gin (--stack django).
+  const stacks = options.stacks.includes("gin") ? options.stacks.filter((stack) => stack !== "django") : options.stacks;
   for (const stack of stacks.length ? stacks : ["gin"]) for (const cloud of clouds) {
     for (const profile of ["terraform", "all"]) {
       const label = `terraform ${stack} ${cloud} ${profile}`;

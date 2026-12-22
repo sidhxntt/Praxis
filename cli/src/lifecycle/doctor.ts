@@ -381,7 +381,10 @@ async function diagnose(options: DoctorOptions): Promise<Diagnosis> {
     }
 
     await checkAnchors(project.root, foundation.tree, missing, ignored, findings);
-    await checkWiring(project.root, plan, foundation.tree, missing, ignored, findings);
+    // Django's OpenAPI document is rewritten whole by drf-spectacular (pdm run schema) whenever a
+    // view changes, so the capabilities' patches to it do not stay verbatim; schema-check guards it.
+    const regenerated = (file: string) => file === "openapi/openapi.yaml" && (project.record.backend as { stack?: unknown } | undefined)?.stack === "django";
+    await checkWiring(project.root, plan, foundation.tree, missing, (file) => ignored(file) || rewrites.owns(file) || regenerated(file), findings);
     await checkPackages(project.root, plan, missing, ignored, findings);
     await checkEnvironment(project.root, plan, ignored, findings);
     await checkUndeclaredModules(project, plan, foundation.tree, templatesRoot, findings);
@@ -1242,6 +1245,14 @@ export function changelogModules(project: LoadedProject, composed: readonly stri
     for (const kind of ["database", "auth", "cache"]) {
       if (typeof fields[kind] === "string" && fields[kind] !== "none") modules.add(`${kind}.${fields[kind]}`);
     }
+  }
+  // Django was written by pro.core and pro.django before server.django (phase 3): a project from
+  // those releases keeps their defects (the entries' affectedThrough limits them to 1.x versions).
+  const pro = project.record.pro as { stack?: unknown } | undefined;
+  const server = project.record.backend as { stack?: unknown } | undefined;
+  if (pro?.stack === "python-django" || server?.stack === "django") {
+    modules.add("pro.core");
+    modules.add("pro.django");
   }
   return [...modules];
 }

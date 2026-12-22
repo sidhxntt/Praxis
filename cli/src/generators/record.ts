@@ -1,3 +1,4 @@
+import { enforcementFiles, mergeTomlSection, readTomlSection } from "../foundation/enforcement";
 import { ARCHITECTURE_RECORD_FILE, serializeArchitectureRecord } from "../foundation/record";
 import { renderAgentsMd, renderArchitectureMd, renderClaudeMd, renderFolderNotes } from "../foundation/render";
 import { ArchitectureRecord } from "../foundation/types";
@@ -36,6 +37,17 @@ export async function recordFeature(changes: ChangeSet, project: GeneratorProjec
     if (current === undefined) continue;
     if (current === old[file]) await changes.update(file, next[file]);
     else skipped.push(file);
+  }
+  // Django's import-linter contracts (a section of pyproject.toml) gain the feature's public-entry
+  // contract, under the same rule: only while the section is what the old record gave.
+  const oldSections = new Map(enforcementFiles(before).filter((item) => item.kind === "toml-section").map((item) => [item.path, item]));
+  for (const item of enforcementFiles(after)) {
+    const previous = oldSections.get(item.path);
+    if (item.kind !== "toml-section" || !previous || previous.contents === item.contents) continue;
+    const current = await changes.read(item.path);
+    if (current === undefined) continue;
+    if (readTomlSection(current, item.section!) === previous.contents) await changes.update(item.path, mergeTomlSection(current, item.section!, item.contents));
+    else skipped.push(`${item.path} [${item.section}]`);
   }
   if (skipped.length) {
     notes.push(

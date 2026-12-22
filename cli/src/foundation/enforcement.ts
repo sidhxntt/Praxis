@@ -313,6 +313,22 @@ export function importLinterConfig(record: ArchitectureRecord): ImportLinterConf
       broken_contract_guidance: `Inside a module the call order is ${rules.flow.map((stage) => stage.map(stripExtension).join("/")).join(" -> ")}. Go through the next step in that order.`,
     });
   }
+
+  // Views never query (spec 5.3): the transport files may not import the data-access modules.
+  const dataAccess = rules.dataAccess;
+  const transport = (rules.flow[0] ?? []).filter((file) => !dataAccess?.allowedIn.includes(file));
+  const models = (dataAccess?.targets ?? []).filter((target) => target.endsWith(".py"));
+  if (transport.length && models.length) {
+    contracts.push({
+      id: "praxis-data-access",
+      name: `praxis: ${transport.map(stripExtension).join(", ")} may not import ${models.map(stripExtension).join(" or ")}`,
+      type: "forbidden",
+      source_modules: transport.map((file) => `${modulesPackage}.*.${stripExtension(file)}`),
+      forbidden_modules: models.map((file) => `${modulesPackage}.*.${stripExtension(file)}`),
+      allow_indirect_imports: true,
+      broken_contract_guidance: `Only ${dataAccess!.allowedIn.join(" and ")} touch the database. Add a repository function, call it from the service, and have the view call the service.`,
+    });
+  }
   return { root_packages: rootPackages, contracts };
 }
 
@@ -588,6 +604,46 @@ export interface EnforcementFile {
   /** For a toml-section, the table that holds it. */
   section?: string;
   contents: string;
+}
+
+/**
+ * Where a TOML table and its sub-tables (`[tool.importlinter]`, `[[tool.importlinter.contracts]]`)
+ * sit in a file, with the comment lines directly above the first one: [start, end) line indexes,
+ * or undefined when the file has no such table.
+ */
+export function tomlSectionRange(text: string, section: string): [number, number] | undefined {
+  const lines = text.split("\n");
+  const name = escapeRegExp(section);
+  const ours = new RegExp(`^\\s*\\[\\[?\\s*${name}(?:\\.[^\\]]*)?\\s*\\]\\]?\\s*(?:#.*)?$`);
+  const table = /^\s*\[/;
+  let start = lines.findIndex((line) => ours.test(line));
+  if (start === -1) return undefined;
+  let end = start + 1;
+  for (; end < lines.length; end += 1) {
+    if (table.test(lines[end]) && !ours.test(lines[end])) break;
+  }
+  // The header comments Praxis writes above the table belong to the section.
+  while (start > 0 && /^\s*#/.test(lines[start - 1])) start -= 1;
+  // Blank lines before the next table stay with it.
+  while (end > start && lines[end - 1].trim() === "") end -= 1;
+  return [start, end];
+}
+
+/** The section's current text (comment header included), or undefined. */
+export function readTomlSection(text: string, section: string): string | undefined {
+  const range = tomlSectionRange(text, section);
+  if (!range) return undefined;
+  return `${text.split("\n").slice(range[0], range[1]).join("\n")}\n`;
+}
+
+/** Replaces the section with `contents`, or appends it after a blank line when the file has none. */
+export function mergeTomlSection(text: string, section: string, contents: string): string {
+  const block = contents.replace(/\n+$/, "").split("\n");
+  const range = tomlSectionRange(text, section);
+  if (!range) return `${text.replace(/\n*$/, "")}\n\n${block.join("\n")}\n`;
+  const lines = text.split("\n");
+  lines.splice(range[0], range[1] - range[0], ...block);
+  return lines.join("\n");
 }
 
 export function enforcementFiles(record: ArchitectureRecord): EnforcementFile[] {

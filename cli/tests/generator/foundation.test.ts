@@ -20,7 +20,7 @@ async function generate(input: Record<string, unknown>): Promise<string> {
 }
 
 describe("foundation.core wiring", () => {
-  it("is composed for Express only: Django, Gin and frontend-only projects keep the 1.x agent files", async () => {
+  it("is composed for Express and Django: Gin and frontend-only projects keep the 1.x agent files", async () => {
     const express = await generate({
       schemaVersion: 4, name: "api", shape: "backend", packageManager: "npm",
       backend: { architecture: "server", stack: "express", auth: { provider: "none" } },
@@ -32,11 +32,26 @@ describe("foundation.core wiring", () => {
       schemaVersion: 4, name: "svc", shape: "backend",
       backend: { architecture: "server", stack: "django", auth: { provider: "none" }, capabilities: { requested: [] } },
     });
+    expect(JSON.parse(await readFile(path.join(django, "praxis.architecture.json"), "utf8"))).toMatchObject({ stack: "django", root: "", features: [] });
+    expect(existsSync(path.join(django, "docs/decisions/0001-architecture.md"))).toBe(true);
+    for (const note of ["modules/README.md", "core/platform/README.md", "core/http/README.md"]) {
+      expect(existsSync(path.join(django, note)), note).toBe(true);
+    }
+    // The import-linter contracts are a section of pyproject.toml, written from the record.
+    const pyproject = await readFile(path.join(django, "pyproject.toml"), "utf8");
+    expect(pyproject).toContain("[tool.importlinter]");
+    expect(pyproject.match(/\[tool\.importlinter\]/g)).toHaveLength(1);
+    expect(pyproject).toContain('id = "praxis-flow-views"');
+
+    const gin = await generate({
+      schemaVersion: 4, name: "svc2", shape: "backend",
+      backend: { architecture: "server", stack: "gin", auth: { provider: "none" }, capabilities: { requested: [] } },
+    });
     const site = await generate({
       schemaVersion: 4, name: "site", shape: "frontend", packageManager: "npm",
       frontend: { framework: "vite", deployment: [] },
     });
-    for (const project of [django, site]) {
+    for (const project of [gin, site]) {
       expect(existsSync(path.join(project, "praxis.architecture.json")), project).toBe(false);
       expect(existsSync(path.join(project, "docs/decisions/0001-architecture.md")), project).toBe(false);
       expect(await readFile(path.join(project, "AGENTS.md"), "utf8")).not.toContain("praxis.architecture.json");

@@ -24,12 +24,16 @@ Run these from the repository root.
 
 | Command | What it does |
 | --- | --- |
-| `cd backend && pdm run python manage.py runserver` | Start the development server (or the local platform stack) with reload |
-| `cd backend && pdm run pytest` | Run the tests |
-| `cd backend && pdm run ruff check .` | Lint |
-| `cd backend && pdm run mypy .` | Type check |
-| `cd backend && pdm run lint-imports` | Check the layer rules (fails on a forbidden import) |
-| `cd backend && pdm run python manage.py migrate` | Apply committed migrations |
+| `cd backend && pdm run dev` | Start the development server (or the local platform stack) with reload |
+| `cd backend && pdm run test` | Run the tests |
+| `cd backend && pdm run test-integration` | See README.md |
+| `cd backend && pdm run format-check` | See README.md |
+| `cd backend && pdm run lint` | Lint |
+| `cd backend && pdm run typecheck` | Type check |
+| `cd backend && pdm run architecture` | Check the layer rules (fails on a forbidden import) |
+| `cd backend && pdm run schema-check` | See README.md |
+| `cd backend && pdm run migrate` | Apply committed migrations |
+| `cd backend && pdm run celery -A config worker --loglevel INFO` | Run the background-job worker (after a build) |
 | `npx praxiflow@2.0.0 verify` | Format, lint, type check, architecture, contracts, doctor, tests and runtime probes: run before you finish |
 
 ## Generators
@@ -51,7 +55,7 @@ Paths below are relative to `backend/`, the backend folder.
 | `config` | `core/config.py` | nothing outside itself |
 | `platform` | `core/platform/**` | config |
 | `http` | `core/http/**` | config, platform |
-| `tooling` | `core/__init__.py`, `core/apps.py`, `core/management/**` | anything |
+| `tooling` | `core/__init__.py`, `core/apps.py`, `core/migrations/**`, `core/management/**`, `modules/__init__.py` | anything |
 | `modules` | `modules/*/**` | config, platform, http, other features through their public entry (__init__.py, api.py) |
 | `tests` | `tests/**` | anything |
 
@@ -62,13 +66,16 @@ A file belongs to the first layer whose paths match it. Details for each layer: 
 - Each feature lives in `modules/<feature>/` and has its own `__init__.py`.
 - Another feature is imported only through `__init__.py` and `api.py`; never its `repositories.py`, `serializers.py`, `models.py` or `errors.py`.
 - Call order inside a feature: `views.py` → `services.py` → `repositories.py`. A file imports only the next stage, never an earlier one and never one further down.
+- Data access (`models.py`) happens only in `repositories.py` and `models.py`.
 - Every feature has a test (`tests/**/test_*.py`, `test_*.py` and `tests.py`).
 - Only `config/**`, `core/config.py` and `manage.py` read the environment; everything else receives config.
 - `config`, `platform` and `http` never import from `modules`.
 - Every route appears in `openapi/openapi.yaml` and every path there exists in the router (the contract test enforces it).
 - The foundation packages live inside core/ (core.platform, core.http) so they never shadow Python's own http and platform modules.
-- Every schema change is a migration in the owning module, committed with the model change.
-- Views are transport only; permission and domain policy live in services, data access in repositories.
+- Settings are the typed config: adapters read django.conf.settings (APP_CONFIG and the values settings derive), never os.environ.
+- Every schema change is a migration in the owning module, committed with the model change; the web process never migrates (pdm run migrate does).
+- pdm.lock is committed: dependencies install exactly as pdm.lock pins them (pdm install --check, in the image and in CI); after changing pyproject.toml, run `pdm lock` and commit both files.
+- Views are transport only (parse with serializers, call the service, map the result); permission and domain policy live in services, data access in repositories.
 
 ## Contracts
 
@@ -84,13 +91,16 @@ Generators and `praxiflow add` insert code at these `@praxis:` comments. Keep th
 | File | Anchors |
 | --- | --- |
 | `config/settings/base.py` | `@praxis:imports`, `@praxis:installed-apps`, `@praxis:middleware-before`, `@praxis:middleware`, `@praxis:settings` |
-| `config/asgi.py` | `@praxis:imports`, `@praxis:platform`, `@praxis:startup`, `@praxis:shutdown` |
+| `config/runtime.py` | `@praxis:imports`, `@praxis:platform` |
+| `config/asgi.py` | `@praxis:imports`, `@praxis:config`, `@praxis:startup`, `@praxis:shutdown` |
+| `config/wsgi.py` | `@praxis:imports`, `@praxis:config` |
 | `config/urls.py` | `@praxis:imports`, `@praxis:routes` |
-| `pyproject.toml` | `@praxis:dependencies`, `@praxis:dev-dependencies` |
+| `pyproject.toml` | `@praxis:dependencies`, `@praxis:dev-dependencies`, `@praxis:mypy-overrides` |
+| `config/celery.py` | `@praxis:imports`, `@praxis:platform` |
 
 ## Enforcement
 
-- import-linter 2.18 checks the layer rules; config: `backend/pyproject.toml`, written from `praxis.architecture.json`. Run `cd backend && pdm run lint-imports`.
+- import-linter 2.18 checks the layer rules; config: `backend/pyproject.toml`, written from `praxis.architecture.json`. Run `cd backend && pdm run architecture`.
 - `npx praxiflow@2.0.0 doctor --architecture` adds the checks the tools cannot do: environment reads outside config, features without a public entry or a test, missing anchors, and files outside every layer (a warning).
 - A violation fails CI with the rule, the file, the line and the fix.
 
