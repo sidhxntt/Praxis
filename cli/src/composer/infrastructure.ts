@@ -331,7 +331,10 @@ function expressSecrets(config: PraxisConfig): SecretValue[] {
       : auth === "supabase"
         ? ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"]
         : [];
-  return [...DATABASE_URL_SECRET, ...names.map((name) => ({ name, key: secretKey(name) }))];
+  // Social sign-in signs its state cookie with SESSION_SECRET; the provider
+  // credentials are optional keys (infra.kubernetes), one pair per provider used.
+  const social = config.projectType !== "pro-backend" && config.backend?.server?.auth?.social ? ["SESSION_SECRET"] : [];
+  return [...DATABASE_URL_SECRET, ...[...names, ...social].map((name) => ({ name, key: secretKey(name) }))];
 }
 
 /** SEED_ADMIN_EMAIL -> seed-admin-email: the praxis-secrets key of a variable. */

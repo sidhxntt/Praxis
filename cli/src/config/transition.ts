@@ -73,7 +73,7 @@ export const TRANSITION: Readonly<Record<string, Row>> = {
   "auth.jwt": { express: ["auth.self-hosted"], ...PRO_STACKS(["pro.capability.jwt-auth"]) },
   "auth.clerk": { express: ["auth.clerk"] },
   "auth.supabase": { express: ["auth.supabase"] },
-  "auth.social": PRO_STACKS(["pro.capability.social-auth"]),
+  "auth.social": { express: ["pro.capability.social-auth"], ...PRO_STACKS(["pro.capability.social-auth"]) },
   "auth.fine-grained": { express: ["pro.capability.fine-grained-auth"], ...PRO_STACKS(["pro.capability.fine-grained-auth"]) },
   "capability.redis-cache": { express: ["cache.redis"], ...PRO_STACKS(["pro.capability.redis-cache"]) },
   ...Object.fromEntries(
@@ -141,11 +141,6 @@ export const PENDING: readonly PendingEntry[] = [
     module: "auth.supabase",
     on: ["django", "gin"],
     reason: "Supabase Auth on Django and Gin arrives with the restructured stacks; choose --auth jwt or --auth none",
-  },
-  {
-    module: "auth.social",
-    on: ["express"],
-    reason: "social sign-in on Express arrives with the Express capabilities; choose --stack django or --stack gin for it now",
   },
   // One entry per capability, so the slice that brings a capability to Express
   // deletes only its own line (spec 15, phase 2). An entry naming the module

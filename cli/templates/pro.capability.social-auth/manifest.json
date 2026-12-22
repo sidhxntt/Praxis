@@ -6,7 +6,11 @@
       "source": "files/go",
       "proStack": "go-gin",
       "capability": "social-auth"
-    }
+    },
+    { "scope": "backend", "source": "files/express", "stack": "express", "capability": "social-auth" }
+  ],
+  "packages": [
+    { "scope": "backend", "stack": "express", "capability": "social-auth", "dependencies": { "arctic": "3.7.0" } }
   ],
   "patches": [
     {
@@ -88,6 +92,102 @@
       "replace": "  parameters:\n    SocialProvider:\n      name: provider\n      in: path\n      required: true\n      schema:\n        type: string\n        enum: [github, google]\n  # @praxis:openapi-components",
       "proStack": "go-gin",
       "capability": "social-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "import { z } from \"zod\";\n",
+      "replace": "import { z } from \"zod\";\nimport { readSocialConfig, type SocialConfig } from \"./social.js\";\n",
+      "stack": "express",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config\n",
+      "replace": "  SESSION_SECRET: optional(z.string()),\n  OAUTH_GITHUB_CLIENT_ID: optional(z.string()),\n  OAUTH_GITHUB_CLIENT_SECRET: optional(z.string()),\n  OAUTH_GITHUB_CALLBACK_URL: optional(z.string()),\n  OAUTH_GOOGLE_CLIENT_ID: optional(z.string()),\n  OAUTH_GOOGLE_CLIENT_SECRET: optional(z.string()),\n  OAUTH_GOOGLE_CALLBACK_URL: optional(z.string()),\n  // @praxis:config\n",
+      "stack": "express",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config-shape\n",
+      "replace": "  /** Social sign-in (src/config/social.ts, src/modules/social, src/platform/oauth.ts). */\n  social: SocialConfig;\n  // @praxis:config-shape\n",
+      "stack": "express",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "    // @praxis:config-values\n",
+      "replace": "    social: readSocialConfig(env, (key, detail) => {\n      throw new ConfigError(key, detail);\n    }),\n    // @praxis:config-values\n",
+      "stack": "express",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "test/support/env.ts",
+      "find": "  // @praxis:config\n",
+      "replace": "  SESSION_SECRET: \"test-only-session-secret-0123456789abcdef\",\n  // Production needs a provider with an explicit https callback (src/config/social.ts).\n  OAUTH_GITHUB_CLIENT_ID: \"test-only-github-client-id\",\n  OAUTH_GITHUB_CLIENT_SECRET: \"test-only-github-client-secret-0123456789\",\n  OAUTH_GITHUB_CALLBACK_URL: \"https://api.test/api/v1/auth/social/github/callback\",\n  // @praxis:config\n",
+      "stack": "express",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "src/http/router.ts",
+      "find": "// @praxis:imports",
+      "replace": "import { createSocialRouter } from \"../modules/social/index.js\";\n// @praxis:imports",
+      "stack": "express",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "src/http/router.ts",
+      "find": "  // @praxis:routes",
+      "replace": "  router.use(createSocialRouter(deps));\n  // @praxis:routes",
+      "stack": "express",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "| `DATABASE_URL` | required | PostgreSQL connection string |\n",
+      "replace": "| `DATABASE_URL` | required | PostgreSQL connection string |\n| `SESSION_SECRET` | required outside development | Signs the social sign-in state cookie; at least 32 random characters (development makes one up per process when unset) |\n| `OAUTH_GITHUB_CLIENT_ID`, `OAUTH_GITHUB_CLIENT_SECRET` | unset | A GitHub OAuth app; GitHub sign-in is enabled when both are set |\n| `OAUTH_GITHUB_CALLBACK_URL` | `http://localhost:4000/api/v1/auth/social/github/callback` | The app's callback URL; required in production, https there (http only on localhost) |\n| `OAUTH_GOOGLE_CLIENT_ID`, `OAUTH_GOOGLE_CLIENT_SECRET` | unset | A Google OAuth client; Google sign-in is enabled when both are set |\n| `OAUTH_GOOGLE_CALLBACK_URL` | `http://localhost:4000/api/v1/auth/social/google/callback` | As for GitHub |\n",
+      "stack": "express",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "## Shutdown\n",
+      "replace": "## Social sign-in\n\n`src/modules/social` signs users in with GitHub and Google (OAuth 2.0 authorization code with PKCE, through [arctic](https://arcticjs.dev)); `src/platform/oauth.ts` talks to the providers. Production needs at least one provider configured (see Environment).\n\n| Method | Path | What it does |\n| --- | --- | --- |\n| GET | `/api/v1/auth/social/{provider}` | Redirects the browser to the provider (`github` or `google`) and sets the `praxis_oauth_state` cookie |\n| GET | `/api/v1/auth/social/{provider}/callback` | Where the provider sends the browser back: `{ provider, subject, email }` |\n\nNavigate the browser to the first route; do not call it with `fetch`. The server generates the `state` and the PKCE verifier and seals them, signed with `SESSION_SECRET`, into an HttpOnly, SameSite=Lax cookie (Secure in production) valid for 10 minutes; a `state` in the request is ignored. The callback is accepted only with that cookie, for the same provider and the same state, and the cookie is cleared either way. A refused or expired sign-in is a 401 `social_sign_in_failed`; an unreachable provider a 502 `provider_unavailable`. `subject` is the provider's stable user ID and `email` its verified primary address (or null): link accounts by provider and subject, never by email alone. Register each callback URL with the provider exactly as configured.\n\n## Shutdown\n",
+      "stack": "express",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "openapi/openapi.yaml",
+      "find": "  # @praxis:openapi-paths",
+      "replace": "  /api/v1/auth/social/{provider}:\n    parameters:\n      - $ref: \"#/components/parameters/SocialProvider\"\n    get:\n      operationId: startSocialSignIn\n      summary: Start a social sign-in\n      description: >-\n        Redirects the browser to the provider's consent page with a state and a PKCE challenge the\n        server generated (a state in the request is ignored), and sets the praxis_oauth_state cookie\n        the callback needs. Navigate the browser here rather than calling it with fetch. Every\n        /api/v1/auth route shares the AUTH_RATE_LIMIT_* limit per client IP.\n      tags: [auth]\n      responses:\n        \"302\":\n          description: Redirect to the provider; the state cookie is set.\n          headers:\n            Location:\n              schema:\n                type: string\n                format: uri\n        \"404\":\n          description: The provider is unknown or has no client ID and secret (unknown_provider).\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/ErrorEnvelope\"\n        \"422\":\n          $ref: \"#/components/responses/ValidationFailed\"\n        \"429\":\n          $ref: \"#/components/responses/RateLimited\"\n        \"500\":\n          $ref: \"#/components/responses/InternalError\"\n  /api/v1/auth/social/{provider}/callback:\n    parameters:\n      - $ref: \"#/components/parameters/SocialProvider\"\n    get:\n      operationId: finishSocialSignIn\n      summary: Finish a social sign-in\n      description: >-\n        The provider redirects the browser here. The request must carry the praxis_oauth_state cookie\n        the start route set, for the same provider and with the same state; the cookie is cleared\n        whatever the outcome.\n      tags: [auth]\n      parameters:\n        - name: code\n          in: query\n          schema:\n            type: string\n            maxLength: 2048\n        - name: state\n          in: query\n          schema:\n            type: string\n            maxLength: 512\n        - name: error\n          in: query\n          description: Set by the provider instead of code when the user declined (access_denied) or it failed.\n          schema:\n            type: string\n            maxLength: 128\n      responses:\n        \"200\":\n          description: The provider confirmed the user.\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/SocialIdentity\"\n        \"401\":\n          description: >-\n            The sign-in was not started here, has expired or does not match, the user declined, or the\n            provider refused the code (social_sign_in_failed).\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/ErrorEnvelope\"\n        \"404\":\n          description: The provider is unknown or has no client ID and secret (unknown_provider).\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/ErrorEnvelope\"\n        \"422\":\n          $ref: \"#/components/responses/ValidationFailed\"\n        \"429\":\n          $ref: \"#/components/responses/RateLimited\"\n        \"500\":\n          $ref: \"#/components/responses/InternalError\"\n        \"502\":\n          description: The provider could not be reached or answered unexpectedly (provider_unavailable).\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/ErrorEnvelope\"\n  # @praxis:openapi-paths",
+      "stack": "express",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "openapi/openapi.yaml",
+      "find": "    # @praxis:openapi-schemas",
+      "replace": "    SocialIdentity:\n      type: object\n      additionalProperties: false\n      required: [provider, subject, email]\n      properties:\n        provider:\n          type: string\n          enum: [github, google]\n        subject:\n          type: string\n          description: The provider's stable user ID.\n        email:\n          type: [\"string\", \"null\"]\n          description: The user's verified primary email at the provider, or null when it has none.\n    # @praxis:openapi-schemas",
+      "stack": "express",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "openapi/openapi.yaml",
+      "find": "\n  headers:\n    RequestId:\n",
+      "replace": "\n    SocialProvider:\n      name: provider\n      in: path\n      required: true\n      schema:\n        type: string\n        enum: [github, google]\n  headers:\n    RequestId:\n",
+      "stack": "express",
+      "capability": "social-auth"
     }
   ],
   "env": [
@@ -102,6 +202,21 @@
         "OAUTH_GOOGLE_CALLBACK_URL=http://localhost:8080/api/v1/auth/social/google/callback",
         "SESSION_SECRET="
       ],
+      "projectType": "pro-backend",
+      "capability": "social-auth"
+    },
+    {
+      "scope": "backend",
+      "keys": [
+        "OAUTH_GITHUB_CALLBACK_URL=http://localhost:4000/api/v1/auth/social/github/callback",
+        "OAUTH_GITHUB_CLIENT_ID",
+        "OAUTH_GITHUB_CLIENT_SECRET",
+        "OAUTH_GOOGLE_CALLBACK_URL=http://localhost:4000/api/v1/auth/social/google/callback",
+        "OAUTH_GOOGLE_CLIENT_ID",
+        "OAUTH_GOOGLE_CLIENT_SECRET",
+        "SESSION_SECRET"
+      ],
+      "stack": "express",
       "capability": "social-auth"
     }
   ]
