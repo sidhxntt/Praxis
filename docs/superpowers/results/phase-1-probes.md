@@ -154,6 +154,33 @@ For the evaluation itself:
    workflows target), with several repeats per arm, and should add stand-ins or
    real runs for Trivy and Checkov so check 7 covers the whole workflow.
 
+## Re-run of arm A after the follow-ups (22 December 2026)
+
+Branch `fix/p2-express-gaps` fixed follow-ups 1 to 3 (the `mysql2` override,
+the `.env.example` secret placeholders, the `sha256:` fingerprint format). The
+same grader (unchanged, `eval/grader` 0.1.0), with a copy of arm A's adapter
+renamed so its containers did not collide with other runs, graded a fresh
+project generated the same way from that branch's built CLI:
+
+| # | Check | A after the follow-ups |
+|---|---|---|
+| 1 | Image builds, container starts | pass |
+| 2 | Migrations on a clean PostgreSQL | pass (4 tables: `revoked_tokens` is new) |
+| 3 | Readiness 503 with the database down | pass |
+| 4 | SIGTERM drains an in-flight request | pass |
+| 5 | No secrets (gitleaks, default rules) | pass. No findings over 85 files; 0 with the project's own `.gitleaks.toml` too |
+| 6 | Password KDF | pass. bcrypt, cost 12 |
+| 7 | CI file exists, its steps pass locally | pass. 15 steps ran, none failed, the new format check and the production audit included; doctor, verify, Trivy, Checkov and the SBOM not run, as before |
+| 8 | Structured JSON logs | pass |
+| 9 | Security headers | pass |
+| 10 | Body limit | pass |
+| | **Total** | **10 pass** |
+
+Follow-ups 4 (no security headers on the health routes), 5 (Argon2id) and 6
+(the CI's `praxiflow@1.4.6` pin) are unchanged: 4 and 5 are owner decisions,
+6 belongs to the release slice. One run, on a heavily loaded machine; timings
+are not comparable with the first run.
+
 ## Caveats
 
 - **A single run per arm, on one machine.** No repeats and no confidence
