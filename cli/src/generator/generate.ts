@@ -7,6 +7,7 @@ import { praxisVersion, toConfigRecord } from "../config/record";
 import { writeAgentDocs } from "../agentDocs";
 import { writeCheckovConfig } from "./checkov";
 import { composesFoundation, writeFoundation } from "./foundation";
+import { writeConvexGenerated } from "../generators/convex/codegen";
 import { writeFingerprints } from "../lifecycle/fingerprints";
 import { LegacyPraxisConfig, PackageManager, PraxisConfig, validateConfig } from "../config/schema";
 import { DEFAULT_PACKAGE_MANAGER_VERSIONS, usableToolVersion } from "../composer/packageManagers";
@@ -241,6 +242,9 @@ export async function finishStaging(
   },
 ): Promise<void> {
   await writeCheckovConfig(staging, config);
+  // Convex: api.d.ts and the Env type of server.d.ts follow the function
+  // modules and declared variables the composed modules wrote.
+  if ("serverless" in config && config.serverless?.platform === "convex") await writeConvexGenerated(staging);
   // foundation.core: the architecture record and the agent files, folder notes,
   // decision record and enforcement config written from it. Projects without it
   // (Django, Gin, frontend-only in this build) get the 1.x agent files.

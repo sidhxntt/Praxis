@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { CAPABILITIES } from "./capabilities";
+import { CAPABILITIES, serverlessRefusal } from "./capabilities";
 import { PraxisConfigV4 } from "./v4";
 
 /*
@@ -71,10 +71,20 @@ export const TRANSITION: Readonly<Record<string, Row>> = {
   // PostgreSQL (Prisma on Express) is part of the server stack templates themselves.
   "database.postgres": { express: [], django: [], gin: [] },
   "auth.jwt": { express: ["auth.self-hosted"], ...PRO_STACKS(["pro.capability.jwt-auth"]) },
-  "auth.clerk": { express: ["auth.clerk"] },
+  // On Convex, auth.clerk's Convex entries (selected by platform "convex")
+  // wire Clerk into the frontend's Convex client and auth.config.ts.
+  "auth.clerk": { express: ["auth.clerk"], convex: ["auth.clerk"] },
   "auth.supabase": { express: ["auth.supabase"] },
-  "auth.social": { express: ["pro.capability.social-auth"], ...PRO_STACKS(["pro.capability.social-auth"]) },
-  "auth.fine-grained": { express: ["pro.capability.fine-grained-auth"], ...PRO_STACKS(["pro.capability.fine-grained-auth"]) },
+  "auth.social": {
+    express: ["pro.capability.social-auth"],
+    ...PRO_STACKS(["pro.capability.social-auth"]),
+    convex: ["pro.capability.social-auth"],
+  },
+  "auth.fine-grained": {
+    express: ["pro.capability.fine-grained-auth"],
+    ...PRO_STACKS(["pro.capability.fine-grained-auth"]),
+    convex: ["pro.capability.fine-grained-auth"],
+  },
   "capability.redis-cache": { express: ["cache.redis"], ...PRO_STACKS(["pro.capability.redis-cache"]) },
   ...Object.fromEntries(
     CAPABILITIES.filter(
@@ -90,6 +100,10 @@ export const TRANSITION: Readonly<Record<string, Row>> = {
       {
         express: INFRASTRUCTURE_ONLY.includes(capability) ? [] : [`pro.capability.${capability}`],
         ...PRO_STACKS([`pro.capability.${capability}`]),
+        // The capabilities that apply on Convex (spec 6.4) have Convex
+        // entries in the same folder, selected by platform "convex"; the
+        // others are refused before resolution (serverlessRefusal).
+        ...(serverlessRefusal(capability, "convex") ? {} : { convex: [`pro.capability.${capability}`] }),
       },
     ]),
   ),
@@ -148,24 +162,26 @@ export const PENDING: readonly PendingEntry[] = [
   // Phase 2 brought every capability to Express: each is served by its
   // pro.capability.* folder (redis-cache by cache.redis, and those realised
   // only in the infrastructure templates by infra.*), so none is pending there.
+  // Convex composes Clerk, social sign-in, fine-grained permissions and every
+  // capability that applies there (phase 4, feat/p4-convex-complete).
   {
     module: "auth.clerk",
-    on: ["convex", "supabase"],
+    on: ["supabase"],
     reason: "Clerk beside Convex or Supabase needs the Clerk session wired into each frontend's platform client, which arrives with the serverless auth slice; choose --auth platform for now (both platforms accept Clerk-issued tokens later without a migration)",
   },
   {
     module: "auth.social",
-    on: ["convex", "supabase"],
+    on: ["supabase"],
     reason: "social sign-in on Convex and Supabase is configured in the auth provider and arrives as a module with the serverless capabilities; leave the social auth option out for now",
   },
   {
     module: "auth.fine-grained",
-    on: ["convex", "supabase"],
+    on: ["supabase"],
     reason: "role checks on Convex (requireRole in convex/_shared/auth.ts) and RLS role claims on Supabase arrive as a module with the serverless capabilities; leave the fine-grained auth option out for now",
   },
   {
     module: "capability.*",
-    on: ["convex", "supabase"],
+    on: ["supabase"],
     reason: "the capabilities that apply on a serverless platform (spec 6.4) get their Convex and Supabase implementations in a later phase 4 slice; choose no capabilities with --architecture serverless for now",
   },
   {

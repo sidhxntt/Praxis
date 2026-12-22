@@ -1,4 +1,4 @@
-import type { Capability, CloudProvider } from "../config/capabilities";
+import { serverlessRefusal, type Capability, type CloudProvider } from "../config/capabilities";
 import type { PraxisConfig } from "../config/legacy";
 import { normalizeConfig } from "../config/normalize";
 import type { Architecture, PraxisConfigV4, ServerlessPlatform, ServerStack } from "../config/v4";
@@ -207,13 +207,13 @@ function stackMatches(selector: ManifestSelector & { scope?: OutputScope }, cont
 }
 
 /**
- * Capability and cloud selectors apply on the server stacks. On Express the
- * capability modules are still mostly pending (config/transition.ts), so the
- * entries that match there are the language-neutral infrastructure's
- * (infra.compose, infra.kubernetes, infra.terraform.*) and redis-cache's.
+ * Capability and cloud selectors apply wherever there is a backend: the server
+ * stacks, and Convex, whose capability entries sit in the same
+ * pro.capability.* folders (selected by platform "convex"). Cloud selectors
+ * never match on a serverless platform, which has no Terraform cloud.
  */
 function capabilitySelectorsApply(context: SelectionContext): boolean {
-  return context.architecture === "server";
+  return context.architecture === "server" || context.platform === "convex";
 }
 
 /** Does this manifest entry apply to this exact configuration? */
@@ -246,6 +246,8 @@ export function selectorFitsStack(
 ): boolean {
   if (!stackMatches(selector, context)) return false;
   if ((selector.capability || selector.cloud) && !capabilitySelectorsApply(context)) return false;
+  // On Convex only the capabilities that apply there (spec 6.4) can ever be chosen.
+  if (selector.capability && context.platform && serverlessRefusal(selector.capability, context.platform)) return false;
   if ((selector.cache || selector.database) && (context.stack === "django" || context.stack === "gin")) return false;
   return true;
 }

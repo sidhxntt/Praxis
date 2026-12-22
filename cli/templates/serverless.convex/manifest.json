@@ -92,6 +92,16 @@
       "allowBuilds": { "esbuild": true }
     }
   ],
+  "patches": [
+    {"scope": "frontend", "platform": "convex", "projectType": "fullstack", "framework": "next", "language": "typescript", "file": "app/layout.tsx", "find": "import \"./globals.css\";", "replace": "import \"./globals.css\";\nimport { ConvexClientProvider } from \"./ConvexClientProvider\";"},
+    {"scope": "frontend", "platform": "convex", "projectType": "fullstack", "framework": "next", "language": "typescript", "file": "app/layout.tsx", "find": "<body>{children}</body>", "replace": "<body><ConvexClientProvider>{children}</ConvexClientProvider></body>"},
+    {"scope": "frontend", "platform": "convex", "projectType": "fullstack", "framework": "vite", "language": "typescript", "file": "src/main.tsx", "find": "import App from \"./App\";", "replace": "import App from \"./App\";\nimport { ConvexClientProvider } from \"./ConvexClientProvider\";"},
+    {"scope": "frontend", "platform": "convex", "projectType": "fullstack", "framework": "vite", "language": "typescript", "file": "src/main.tsx", "find": "<App />", "replace": "<ConvexClientProvider><App /></ConvexClientProvider>"},
+    {"scope": "frontend", "platform": "convex", "projectType": "fullstack", "framework": "next", "language": "javascript", "file": "app/layout.jsx", "find": "import \"./globals.css\";", "replace": "import \"./globals.css\";\nimport { ConvexClientProvider } from \"./ConvexClientProvider\";"},
+    {"scope": "frontend", "platform": "convex", "projectType": "fullstack", "framework": "next", "language": "javascript", "file": "app/layout.jsx", "find": "<body>{children}</body>", "replace": "<body><ConvexClientProvider>{children}</ConvexClientProvider></body>"},
+    {"scope": "frontend", "platform": "convex", "projectType": "fullstack", "framework": "vite", "language": "javascript", "file": "src/main.jsx", "find": "import App from \"./App\";", "replace": "import App from \"./App\";\nimport { ConvexClientProvider } from \"./ConvexClientProvider\";"},
+    {"scope": "frontend", "platform": "convex", "projectType": "fullstack", "framework": "vite", "language": "javascript", "file": "src/main.jsx", "find": "<App />", "replace": "<ConvexClientProvider><App /></ConvexClientProvider>"}
+  ],
   "env": [
     { "scope": "frontend", "platform": "convex", "projectType": "fullstack", "framework": "next", "keys": ["NEXT_PUBLIC_CONVEX_URL=http://127.0.0.1:3210"] },
     { "scope": "frontend", "platform": "convex", "projectType": "fullstack", "framework": "vite", "keys": ["VITE_CONVEX_URL=http://127.0.0.1:3210"] },

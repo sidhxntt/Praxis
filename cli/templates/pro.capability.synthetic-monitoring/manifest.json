@@ -1,7 +1,7 @@
 {
   "id": "pro.capability.synthetic-monitoring",
   "overlays": [
-    { "scope": "root", "source": "files/common", "capability": "synthetic-monitoring" },
+    { "scope": "root", "source": "files/common", "architecture": "server", "capability": "synthetic-monitoring" },
     { "scope": "backend", "source": "files/express-backend", "stack": "express", "capability": "synthetic-monitoring" }
   ],
   "patches": [

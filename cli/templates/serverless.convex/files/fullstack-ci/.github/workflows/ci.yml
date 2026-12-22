@@ -82,3 +82,13 @@ jobs:
         run: {{packageManager}} run test:frontend
       - name: Build
         run: {{packageManager}} run build
+        env:
+          # The frontend reads the Convex deployment URL (and, with Clerk, the
+          # publishable key) when it builds. Set the repository variables
+          # CONVEX_URL and CLERK_PUBLISHABLE_KEY to build against your
+          # production deployment; until then the build uses local placeholders.
+          NEXT_PUBLIC_CONVEX_URL: ${{ vars.CONVEX_URL || 'http://127.0.0.1:3210' }}
+          VITE_CONVEX_URL: ${{ vars.CONVEX_URL || 'http://127.0.0.1:3210' }}
+          PUBLIC_CONVEX_URL: ${{ vars.CONVEX_URL || 'http://127.0.0.1:3210' }}
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.CLERK_PUBLISHABLE_KEY || 'pk_test_cHJheGlzLWNpMC5jbGVyay5hY2NvdW50cy5kZXYk' }}
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ vars.CLERK_PUBLISHABLE_KEY || 'pk_test_cHJheGlzLWNpMC5jbGVyay5hY2NvdW50cy5kZXYk' }}

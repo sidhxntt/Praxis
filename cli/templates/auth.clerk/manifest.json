@@ -3,36 +3,74 @@
   "overlays": [
     {
       "scope": "backend",
+      "stack": "express",
       "source": "files/express"
     },
     {
       "scope": "frontend",
+      "stack": "express",
       "source": "files/next-typescript",
       "language": "typescript",
       "framework": "next"
     },
     {
       "scope": "frontend",
+      "stack": "express",
       "source": "files/next-javascript",
       "language": "javascript",
       "framework": "next"
     },
     {
       "scope": "frontend",
+      "stack": "express",
       "source": "files/vite-typescript",
       "language": "typescript",
       "framework": "vite"
     },
     {
       "scope": "frontend",
+      "stack": "express",
       "source": "files/vite-javascript",
       "language": "javascript",
       "framework": "vite"
+    },
+    {
+      "scope": "frontend",
+      "platform": "convex",
+      "framework": "next",
+      "language": "typescript",
+      "source": "files/convex-next-typescript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "platform": "convex",
+      "framework": "next",
+      "language": "javascript",
+      "source": "files/convex-next-javascript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "platform": "convex",
+      "framework": "vite",
+      "language": "typescript",
+      "source": "files/convex-vite-typescript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "platform": "convex",
+      "framework": "vite",
+      "language": "javascript",
+      "source": "files/convex-vite-javascript",
+      "replace": true
     }
   ],
   "packages": [
     {
       "scope": "backend",
+      "stack": "express",
       "dependencies": {
         "@clerk/express": "1.7.87"
       },
@@ -42,6 +80,7 @@
     },
     {
       "scope": "frontend",
+      "stack": "express",
       "framework": "next",
       "dependencies": {
         "@clerk/nextjs": "6.39.11"
@@ -52,6 +91,29 @@
     },
     {
       "scope": "frontend",
+      "stack": "express",
+      "framework": "vite",
+      "dependencies": {
+        "@clerk/clerk-react": "5.61.12"
+      },
+      "allowBuilds": {
+        "@clerk/shared": false
+      }
+    },
+    {
+      "scope": "frontend",
+      "platform": "convex",
+      "framework": "next",
+      "dependencies": {
+        "@clerk/nextjs": "6.39.11"
+      },
+      "allowBuilds": {
+        "@clerk/shared": false
+      }
+    },
+    {
+      "scope": "frontend",
+      "platform": "convex",
       "framework": "vite",
       "dependencies": {
         "@clerk/clerk-react": "5.61.12"
@@ -64,6 +126,7 @@
   "env": [
     {
       "scope": "backend",
+      "stack": "express",
       "keys": [
         "CLERK_PUBLISHABLE_KEY",
         "CLERK_SECRET_KEY"
@@ -71,6 +134,7 @@
     },
     {
       "scope": "frontend",
+      "stack": "express",
       "framework": "next",
       "keys": [
         "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"
@@ -78,6 +142,23 @@
     },
     {
       "scope": "frontend",
+      "stack": "express",
+      "framework": "vite",
+      "keys": [
+        "VITE_CLERK_PUBLISHABLE_KEY"
+      ]
+    },
+    {
+      "scope": "frontend",
+      "platform": "convex",
+      "framework": "next",
+      "keys": [
+        "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"
+      ]
+    },
+    {
+      "scope": "frontend",
+      "platform": "convex",
       "framework": "vite",
       "keys": [
         "VITE_CLERK_PUBLISHABLE_KEY"
@@ -87,72 +168,84 @@
   "patches": [
     {
       "scope": "backend",
+      "stack": "express",
       "file": "src/config/index.ts",
       "find": "  // @praxis:config\n",
       "replace": "  CLERK_SECRET_KEY: z.preprocess(blankToUndefined, z.string({ error: (issue) => (issue.input === undefined ? \"is required\" : \"must be text\") })),\n  CLERK_PUBLISHABLE_KEY: z.preprocess(blankToUndefined, z.string({ error: (issue) => (issue.input === undefined ? \"is required\" : \"must be text\") })),\n  // @praxis:config\n"
     },
     {
       "scope": "backend",
+      "stack": "express",
       "file": "src/config/index.ts",
       "find": "  // @praxis:config-shape\n",
       "replace": "  /** Clerk keys (src/http/middleware/auth.ts). */\n  auth: { secretKey: string; publishableKey: string };\n  // @praxis:config-shape\n"
     },
     {
       "scope": "backend",
+      "stack": "express",
       "file": "src/config/index.ts",
       "find": "    // @praxis:config-values\n",
       "replace": "    auth: { secretKey: env.CLERK_SECRET_KEY, publishableKey: env.CLERK_PUBLISHABLE_KEY },\n    // @praxis:config-values\n"
     },
     {
       "scope": "backend",
+      "stack": "express",
       "file": "test/support/env.ts",
       "find": "  // @praxis:config\n",
       "replace": "  CLERK_SECRET_KEY: [\"sk\", \"test\", \"praxis0unit0tests0only0not0a0real0key\"].join(\"_\"),\n  CLERK_PUBLISHABLE_KEY: [\"pk\", \"test\", Buffer.from(\"praxis-tests.clerk.accounts.dev$\").toString(\"base64\")].join(\"_\"),\n  // @praxis:config\n"
     },
     {
       "scope": "backend",
+      "stack": "express",
       "file": "src/http/router.ts",
       "find": "// @praxis:imports",
       "replace": "import { createAuthRouter } from \"../modules/auth/index.js\";\n// @praxis:imports"
     },
     {
       "scope": "backend",
+      "stack": "express",
       "file": "src/http/router.ts",
       "find": "  // @praxis:routes",
       "replace": "  router.use(createAuthRouter(deps));\n  // @praxis:routes"
     },
     {
       "scope": "backend",
+      "stack": "express",
       "file": "README.md",
       "find": "| `DATABASE_URL` | required | PostgreSQL connection string |\n",
       "replace": "| `DATABASE_URL` | required | PostgreSQL connection string |\n| `CLERK_SECRET_KEY` | required | Secret key from the Clerk dashboard (API keys); verifies session tokens |\n| `CLERK_PUBLISHABLE_KEY` | required | Publishable key from the Clerk dashboard; Clerk needs it as well as the secret key |\n"
     },
     {
       "scope": "backend",
+      "stack": "express",
       "file": "README.md",
       "find": "## Shutdown\n",
       "replace": "## Authentication\n\nClerk signs users in on the frontend. The API verifies the Clerk session token the frontend sends as `Authorization: Bearer <token>` (from `getToken()` in the Clerk SDK), or the Clerk session cookie on the same origin.\n\n| Method | Path | Auth | What it does |\n| --- | --- | --- | --- |\n| GET | `/api/v1/me` | Clerk session | The signed-in user's Clerk id |\n\nTo protect another route, add `requireAuth(deps.config.auth)` from `src/http/middleware/auth.ts` before its handler and read the caller with `principalOf(response)`.\n\n## Shutdown\n"
     },
     {
       "scope": "backend",
+      "stack": "express",
       "file": "openapi/openapi.yaml",
       "find": "  # @praxis:openapi-paths",
       "replace": "  /api/v1/me:\n    get:\n      operationId: getMe\n      summary: The signed-in user\n      description: \"Requires a Clerk session token, sent as `Authorization: Bearer <token>` (or the Clerk session cookie on the same origin).\"\n      tags: [auth]\n      security:\n        - bearerAuth: []\n      responses:\n        \"200\":\n          description: The token is valid.\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/CurrentUser\"\n        \"401\":\n          description: \"No Clerk session, or a malformed or forged token (unauthorized).\"\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/ErrorEnvelope\"\n        \"500\":\n          $ref: \"#/components/responses/InternalError\"\n  # @praxis:openapi-paths"
     },
     {
       "scope": "backend",
+      "stack": "express",
       "file": "openapi/openapi.yaml",
       "find": "    # @praxis:openapi-schemas",
       "replace": "    CurrentUser:\n      type: object\n      additionalProperties: false\n      required: [user]\n      properties:\n        user:\n          type: object\n          additionalProperties: false\n          required: [id]\n          properties:\n            id:\n              type: string\n              description: The Clerk user id.\n    # @praxis:openapi-schemas"
     },
     {
       "scope": "backend",
+      "stack": "express",
       "file": "openapi/openapi.yaml",
       "find": "  # @praxis:openapi-components",
       "replace": "  securitySchemes:\n    bearerAuth:\n      type: http\n      scheme: bearer\n      bearerFormat: JWT\n      description: \"A Clerk session token, from `getToken()` in the Clerk frontend SDK.\"\n  # @praxis:openapi-components"
     },
     {
       "scope": "frontend",
+      "stack": "express",
       "file": "app/layout.tsx",
       "find": "import \"./globals.css\";",
       "replace": "import \"./globals.css\";\nimport { AuthProvider } from \"../components/auth-provider\";",
@@ -161,6 +254,7 @@
     },
     {
       "scope": "frontend",
+      "stack": "express",
       "file": "app/layout.tsx",
       "find": "<body>{children}</body>",
       "replace": "<body><AuthProvider>{children}</AuthProvider></body>",
@@ -169,6 +263,7 @@
     },
     {
       "scope": "frontend",
+      "stack": "express",
       "file": "app/layout.jsx",
       "find": "import \"./globals.css\";",
       "replace": "import \"./globals.css\";\nimport { AuthProvider } from \"../components/auth-provider\";",
@@ -177,6 +272,7 @@
     },
     {
       "scope": "frontend",
+      "stack": "express",
       "file": "app/layout.jsx",
       "find": "<body>{children}</body>",
       "replace": "<body><AuthProvider>{children}</AuthProvider></body>",
@@ -185,6 +281,7 @@
     },
     {
       "scope": "frontend",
+      "stack": "express",
       "file": "src/main.tsx",
       "find": "import App from \"./App\";",
       "replace": "import App from \"./App\";\nimport { AuthProvider } from \"./auth-provider\";",
@@ -193,6 +290,7 @@
     },
     {
       "scope": "frontend",
+      "stack": "express",
       "file": "src/main.tsx",
       "find": "<App />",
       "replace": "<AuthProvider><App /></AuthProvider>",
@@ -201,6 +299,7 @@
     },
     {
       "scope": "frontend",
+      "stack": "express",
       "file": "src/main.jsx",
       "find": "import App from \"./App\";",
       "replace": "import App from \"./App\";\nimport { AuthProvider } from \"./auth-provider\";",
@@ -209,11 +308,19 @@
     },
     {
       "scope": "frontend",
+      "stack": "express",
       "file": "src/main.jsx",
       "find": "<App />",
       "replace": "<AuthProvider><App /></AuthProvider>",
       "language": "javascript",
       "framework": "vite"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "file": "docs/operations/manual-setup.md",
+      "find": "- [ ] In the frontend, pass the provider's token to the Convex client\n      (`ConvexProviderWithClerk` for Clerk with React, or\n      `client.setAuth(fetchToken)` with `convex/browser`).\n",
+      "replace": "- [ ] This project uses Clerk (`auth.clerk`). Clerk dashboard → JWT templates →\n      New template → Convex: keep the name `convex`. Copy its issuer (your\n      Frontend API URL) into `AUTH_ISSUER_URL`; `AUTH_APPLICATION_ID` stays\n      `convex`.\n- [ ] Frontend: set the Clerk publishable key (`NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`\n      or `VITE_CLERK_PUBLISHABLE_KEY`, see `frontend/.env.example`) in\n      `frontend/.env.local` and at your frontend host. `ConvexClientProvider`\n      wraps the app in `ClerkProvider` and `ConvexProviderWithClerk`, which\n      sends Clerk's `convex` token with every Convex call.\n- [ ] Social sign-in (Google, GitHub, ...) is a Clerk setting: Clerk dashboard →\n      User & authentication → SSO connections.\n"
     }
   ]
 }
