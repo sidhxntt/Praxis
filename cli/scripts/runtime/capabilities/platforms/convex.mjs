@@ -47,9 +47,16 @@ function codegen() {
   return require(path.join(cliRoot, "dist/generators/convex/codegen.js"));
 }
 
-/** The Convex specs, validated by the shared engine, in run order. */
+/**
+ * The Convex specs, validated by the shared engine, in run order. They are
+ * Convex's own files, so a probe without `stacks` runs on Convex: the engine
+ * runs such a probe only on the server stacks (SERVER_SPEC_STACKS).
+ */
 export function convexSpecs() {
-  return engine().loadSpecs(CONVEX_SPECS_DIRECTORY);
+  return engine().loadSpecs(CONVEX_SPECS_DIRECTORY).map((spec) => ({
+    ...spec,
+    probes: spec.probes.map((probe) => (probe.stacks ? probe : { ...probe, stacks: ["convex"] })),
+  }));
 }
 
 export function convexSpecCapabilities() {
