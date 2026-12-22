@@ -635,8 +635,8 @@ const CONVEX: StackDescriptor = {
     },
     {
       id: "tests",
-      description: "Foundation tests (the mirror of the pgTAP foundation suite).",
-      paths: ["tests/**"],
+      description: "Foundation tests (the mirror of the pgTAP foundation suite) and convex/test.setup.ts, the module list convex-test loads.",
+      paths: ["tests/**", "convex/test.setup.ts"],
       mayImport: ["*"],
       generators: [],
       belongs: ["foundation.test.ts."],

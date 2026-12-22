@@ -333,12 +333,16 @@ export const doctorStep: VerifyStep = {
   },
 };
 
-/** The serverless platforms' own static checks; filled in by the platform work (phase 4). */
+/**
+ * The serverless platforms' own static checks; filled in by the platform work
+ * (phase 4). Convex has its own (steps/convex.ts: static.convex-codegen, with
+ * ESLint's architecture rules in the lint and architecture steps).
+ */
 export const platformStaticStep: VerifyStep = {
   id: "static.platform",
   phase: "static",
   title: "platform checks",
-  applies: (context) => context.project.backend?.architecture === "serverless",
+  applies: (context) => context.project.backend?.architecture === "serverless" && context.project.backend.platform !== "convex",
   requires(context) {
     const backend = context.project.backend;
     if (backend?.architecture !== "serverless") return [];

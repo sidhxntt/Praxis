@@ -309,12 +309,12 @@ export const downStep: VerifyStep = {
   },
 };
 
-/** The serverless platforms' local stacks (supabase start, the Convex local backend); filled in by phase 4. */
+/** The serverless platforms' local stacks (supabase start); filled in by phase 4. Convex: runtime.convex (steps/convex.ts). */
 export const platformRuntimeStep: VerifyStep = {
   id: "runtime.platform",
   phase: "runtime",
   title: "local platform stack",
-  applies: (context) => context.project.backend?.architecture === "serverless",
+  applies: (context) => context.project.backend?.architecture === "serverless" && context.project.backend.platform !== "convex",
   requires(context) {
     const backend = context.project.backend;
     if (backend?.architecture !== "serverless") return [];
