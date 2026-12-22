@@ -132,7 +132,10 @@ praxiflow add cache.redis            # a Flow module
 praxiflow add redis                  # the same, by its short name
 praxiflow add auth.self-hosted
 praxiflow add deployment.docker
-praxiflow add sentry                 # a Pro capability (pro.capability.sentry)
+praxiflow add sentry                 # a capability (capability.sentry on Express, pro.capability.sentry on Pro)
+praxiflow add capability.background-jobs      # Express: the worker, Redis, Compose and Kubernetes services
+praxiflow add auth.social                     # Express: social sign-in beside the API's own accounts
+praxiflow add infra.kubernetes                # Express: Kubernetes manifests
 praxiflow add disaster-recovery --cloud aws   # implies Terraform, which needs a cloud
 praxiflow add cache.redis --dry-run --json
 ```
@@ -141,13 +144,15 @@ praxiflow add cache.redis --dry-run --json
 
 Both configurations are then composed into temporary folders, and every file that differs between the two foundations is brought forward:
 
-- A file the project still has exactly as the old foundation wrote it takes the new foundation's content. An untouched project therefore ends up byte for byte what create writes today; the contract test `cli/tests/lifecycle/addMatrix.test.ts` checks this for every Flow module on four bases and for a sample of Pro capabilities on both stacks (all 29 with `PRAXIS_FULL_ADD_MATRIX=1`).
+- A file the project still has exactly as the old foundation wrote it takes the new foundation's content. An untouched project therefore ends up byte for byte what create writes today, apart from its decision records (below); the contract test `cli/tests/lifecycle/addMatrix.test.ts` checks this for every Flow module on four bases and for a sample of Pro capabilities on both stacks (all 29 with `PRAXIS_FULL_ADD_MATRIX=1`).
 - A file edited since generation receives only the new module's contributions, with the composer's rules: overlay files never overwrite a different file, each patch needs its anchor exactly once (a removed or duplicated `@praxis:` anchor stops the run; an anchor line a formatter re-indented, as `go mod tidy` does in `go.mod`, still matches), a dependency or script with a different value is a conflict, and `.env.example` entries are merged. A patch to a rewritten README whose target text is gone is documentation, not wiring: it is skipped with a note.
 - A file edited since generation that the change would have to take something out of (for example `Dockerfile.backend` when a database replaces the database-less variant) is a conflict. Undo the edits to that file or wire the module by hand.
 
 Nothing is written until every file has been computed. The results are staged in `.<name>.praxis-add-*` beside the project and swapped in file by file; the originals are kept until every rename has succeeded, and any failure restores them. `praxis.config.json` is updated in the same swap: only the fields the module changes are rewritten, `praxisVersion` keeps the version that wrote the foundation, and fields this version does not know are kept. Afterwards `add` runs the project's install command (skip it with `--no-install`) and lists new environment variables to copy into `.env`.
 
-Modules: `database.*`, `auth.*`, `cache.*`, `deployment.*` and, for Next.js and Vite starters, `ui.<hero>` on Flow; every capability (`pro.capability.<name>` or the bare name), `pro.kubernetes` and `pro.terraform.<cloud>` on Pro.
+Modules: `database.*`, `auth.*`, `cache.*`, `deployment.*` and, for Next.js and Vite starters, `ui.<hero>` on Flow; on an Express backend also every capability (`capability.<name>`, `pro.capability.<name>` or the bare name), `auth.social`, `auth.fine-grained` (with JWT auth), `infra.kubernetes` and `infra.terraform.<cloud>`; every capability (`pro.capability.<name>` or the bare name), `pro.kubernetes` and `pro.terraform.<cloud>` on Pro. On Express the change goes into the version 4 record as at create time, so implied capabilities, the Compose and Kubernetes services, the architecture record and the agent files follow; `cli/tests/lifecycle/expressAdd.test.ts` covers it.
+
+**Decision records (spec 10.6).** `docs/decisions/0001-architecture.md` records the architecture as it was generated and is never rewritten. When `add` changes `praxis.architecture.json` (a capability, an auth option, infrastructure; not a deployment target or a landing page template), it appends the next record, `docs/decisions/NNNN-add-<module>.md`: what was added, the capabilities gained and now present, the modules and the new environment variables, with the reasons left for you to write. It is fingerprinted like the other files Praxis writes; `doctor`, `diff` and `add` compose a project's decision records as the project has them.
 
 ### Feature generators: add resource, endpoint, job and migration
 
