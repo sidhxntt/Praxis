@@ -104,7 +104,8 @@ describe.runIf(hasShell("bash"))("the bash script", () => {
     expect(bashComplete(["praxiflow", "--type", ""])).toEqual(QUESTIONS.find((question) => question.flag === "--type")!.values.map((value) => value.value));
     expect(bashComplete(["praxiflow", "my-app", "--package-man"])).toEqual(["--package-manager"]);
     expect(bashComplete(["praxiflow", "completion", ""])).toEqual(["bash", "zsh", "fish"]);
-    expect(bashComplete(["praxiflow", "schema", "--output", ""])).toEqual(["config", "verify"]);
+    expect(bashComplete(["praxiflow", "schema", "--output", ""])).toEqual(["config", "verify", "add-resource", "add-endpoint", "add-job", "add-migration"]);
+    expect(bashComplete(["praxiflow", "schema", "--output", "add-r"])).toEqual(["add-resource"]);
     expect(bashComplete(["praxiflow", "add", "--cloud", "a"])).toEqual(["aws", "azure"]);
     // An option's value is not mistaken for the command.
     expect(bashComplete(["praxiflow", "--config", "doctor", "--fi"])).toEqual([]);
