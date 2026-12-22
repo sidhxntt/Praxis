@@ -190,6 +190,30 @@ describe("add migration and add job on Convex", () => {
   });
 });
 
+describe("the agent files name only generators that run", () => {
+  it("list resource, function, internal and migration, and job only with a jobs capability, each accepted by the CLI", async () => {
+    for (const [capabilities, expected] of [
+      [[], ["resource", "function", "internal", "migration"]],
+      [["background-jobs"], ["resource", "function", "internal", "job", "migration"]],
+    ] as const) {
+      const root = await convexProject([...capabilities]);
+      const record = JSON.parse(await read(root, "praxis.architecture.json")) as { generators: string[] };
+      expect(record.generators).toEqual(expected);
+      const agents = await read(root, "AGENTS.md");
+      for (const generator of ["resource", "function", "internal", "job", "migration", "endpoint", "rpc"]) {
+        expect(agents.includes(`add ${generator} `), `${generator} with ${capabilities.join(",") || "no capabilities"}`).toBe((expected as readonly string[]).includes(generator));
+      }
+      // Every generator the record names runs on this project (a dry run).
+      await expect(generateMigration("check_generators", { cwd: root, dryRun: true })).resolves.toMatchObject({ status: "dry-run" });
+      await expect(generateInternal("notes", "probe", { cwd: root, dryRun: true })).resolves.toMatchObject({ status: "dry-run" });
+      await expect(generateFunction("notes", "probe", { cwd: root, auth: "user", dryRun: true })).resolves.toMatchObject({ status: "dry-run" });
+      if ((expected as readonly string[]).includes("job")) {
+        await expect(generateJob("notes", "probe", { cwd: root, dryRun: true })).resolves.toMatchObject({ status: "dry-run" });
+      }
+    }
+  });
+});
+
 describe("the generators keep to their stack", () => {
   it("refuses add endpoint on Convex and add function on Express, naming the one to use", async () => {
     const root = await convexProject();
