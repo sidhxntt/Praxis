@@ -238,8 +238,6 @@ export const MODULE_FAMILY_PAGES: ReadonlyArray<readonly [prefix: string, page: 
   ["cache.", "docs/express-architecture.md"],
   ["deployment.docker", "docs/compose-architecture.md"],
   ["deployment.", "docs/standard-projects.md"],
-  ["pro.core", "docs/template-architecture.md"],
-  ["pro.django", "docs/django-architecture.md"],
   ["server.gin", "docs/gin-architecture.md"],
   ["infra.compose", "docs/compose-architecture.md"],
   ["infra.kubernetes", "docs/kubernetes-architecture.md"],
