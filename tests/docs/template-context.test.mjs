@@ -21,6 +21,8 @@ test("context map covers every architecture family and infrastructure target", a
     "standard-frontend",
     "standard-express",
     "standard-fullstack",
+    "server-django",
+    "server-gin",
     "pro-django",
     "pro-gin",
     "infra-compose",
@@ -53,15 +55,14 @@ test("standard configuration resolves ordered frontend, backend, and integration
   for (const source of [
     "cli/templates/frontend.next",
     "cli/templates/ui.leo",
-    "cli/templates/backend.express",
-    "cli/templates/database.postgres",
+    "cli/templates/server.express",
     "cli/templates/auth.self-hosted",
     "cli/templates/cache.redis",
     "cli/templates/deployment.docker",
   ]) assert.ok(result.sources.includes(source), `missing selected source ${source}`);
 });
 
-test("Pro configuration resolves capability prerequisites and selected Terraform cloud", async () => {
+test("1.x production-backend configuration resolves the 2.0 stack, capability prerequisites and the Terraform cloud", async () => {
   const map = await loadContextMap(root);
   const result = resolveContext(map, {
     schemaVersion: 2,
@@ -85,6 +86,46 @@ test("Pro configuration resolves capability prerequisites and selected Terraform
   assert.ok(redis >= 0 && redis < jobs && jobs < scheduled);
   assert.ok(result.bundleIds.includes("infra-terraform-shared"));
   assert.ok(result.bundleIds.includes("infra-terraform-aws"));
+  assert.ok(result.bundleIds.includes("server-django"));
+  assert.ok(result.sources.includes("cli/templates/server.django"));
+  assert.ok(!result.sources.some((source) => /pro\.(core|django|gin)$/.test(source)), "1.x stack folders are gone");
+});
+
+test("schema version 4 configurations resolve every backend's context", async () => {
+  const map = await loadContextMap(root);
+  const server = resolveContext(map, {
+    schemaVersion: 4,
+    name: "shop",
+    shape: "fullstack",
+    backend: {
+      architecture: "server",
+      stack: "gin",
+      database: "postgres",
+      auth: { provider: "jwt", social: false, fineGrained: false },
+      capabilities: { requested: ["background-jobs"], resolved: ["jwt-auth", "redis-cache", "background-jobs"] },
+      infrastructure: { kubernetes: false, terraform: null },
+      deployment: [],
+    },
+    frontend: { framework: "next", language: "typescript", styling: "tailwind-shadcn", ui: { mode: "starter" }, deployment: ["vercel"] },
+    packageManager: "npm",
+  });
+  for (const id of ["standard-frontend", "server-gin", "infra-compose", "capability-background-jobs", "agent-foundation", "standard-deployment"]) {
+    assert.ok(server.bundleIds.includes(id), `missing ${id}`);
+  }
+  for (const source of ["cli/templates/server.gin", "cli/templates/pro.capability.background-jobs", "cli/templates/foundation.core", "cli/templates/deployment.vercel"]) {
+    assert.ok(server.sources.includes(source), `missing ${source}`);
+  }
+  assert.ok(server.pages.some((page) => page.localPath === "docs/layout-contract.md"));
+
+  const serverless = resolveContext(map, {
+    schemaVersion: 4,
+    name: "notes",
+    shape: "backend",
+    backend: { architecture: "serverless", platform: "supabase", auth: { provider: "platform" }, capabilities: { requested: [], resolved: [] }, environments: ["dev", "prod"] },
+  });
+  assert.ok(serverless.bundleIds.includes("serverless-supabase"));
+  assert.ok(serverless.sources.includes("cli/templates/serverless.supabase"));
+  assert.throws(() => resolveContext(map, { schemaVersion: 4, shape: "backend", backend: { architecture: "server", stack: "rails" } }), /unsupported server stack/i);
 });
 
 test("text and JSON formats expose identical ordered bundle membership", async () => {
@@ -151,7 +192,7 @@ test("CLI resolves a config in both output modes", async () => {
   for (const id of json.bundleIds) assert.match(textResult.stdout, new RegExp(`(?:^|\\n)- ${id}(?:\\n|$)`));
 });
 
-test("Home and sidebar establish the two-domain Wiki", async () => {
+test("Home and sidebar establish the two-domain Wiki for one product", async () => {
   const home = await readFile(path.join(root, "docs/index.md"), "utf8");
   const sidebar = await readFile(path.join(root, "docs/_Sidebar.md"), "utf8");
   for (const content of [home, sidebar]) {
@@ -161,8 +202,24 @@ test("Home and sidebar establish the two-domain Wiki", async () => {
   }
   assert.match(home, /flowchart/);
   assert.match(home, /not (?:a )?runtime dependency/i);
-  assert.match(home, /Standard Praxis/);
-  assert.match(home, /Praxis Pro/);
+  assert.match(home, /the architecture foundation for agentic development/);
+  assert.match(home, /server/);
+  assert.match(home, /serverless/);
+  for (const page of ["layout-contract.md", "agent-foundation.md", "migration-from-1x.md"]) assert.match(home, new RegExp(escapeRegExp(page)));
+});
+
+test("retired product names appear only on the 1.x migration page and the moved-page stubs", async () => {
+  const { readdir } = await import("node:fs/promises");
+  const allowed = new Set(["migration-from-1x.md", "edge-case-status.md", "release-notes-2.0.0.md"]);
+  for (const name of await readdir(path.join(root, "docs"))) {
+    if (!name.endsWith(".md") || allowed.has(name)) continue;
+    const markdown = await readFile(path.join(root, "docs", name), "utf8");
+    assert.doesNotMatch(markdown, /Praxis (?:Flow|Pro)\b|Standard Praxis/, `${name} names a retired product`);
+  }
+  for (const file of ["README.md", "SUMMARY.md"]) {
+    const markdown = await readFile(path.join(root, file), "utf8");
+    assert.doesNotMatch(markdown, /Praxis (?:Flow|Pro)\b|Standard Praxis/, `${file} names a retired product`);
+  }
 });
 
 test("rendered Wiki links use display text before the page target", async () => {
