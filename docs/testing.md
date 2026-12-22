@@ -137,6 +137,8 @@ node cli/scripts/runtime/verify.mjs --target compose-pro-go-operations --capabil
 node cli/scripts/runtime/infra.mjs --specs --stack gin --cloud aws      # the static specs
 ```
 
+On Express, the extended tier has one host target per integration capability (`express-object-storage`, `express-search`, `express-realtime`, `express-kafka`, `express-feature-flags`), `express-integrations` with all five, and `compose-express-integrations`, which brings up the project's own Compose stack (Versity Gateway, Elasticsearch, Redpanda with `kafka-init`, Redis) and runs the same specs against its published ports. The Express program probes are TypeScript files the harness writes to `praxisprobe/` in the generated project, run with `node --import tsx/esm`.
+
 `praxiflow verify` reads the same specs (bundled into the package as `dist/capability-specs.json`): its runtime phase runs each recorded capability's HTTP probes against the Compose stack, stops and starts Compose services where a spec does, and reports the rest (programs, logs, SQL, WebSockets, tools) as run only by the harness.
 
 Services start with Docker on free loopback ports: PostgreSQL 16, MongoDB 8 as a single-node replica set, Redis, Memcached, and what the capability specs name: Elasticsearch and Redpanda for the all-capability profile, Mailpit, an S3 server and the fake Sentry DSN receiver also for the capability targets. Set `PRAXIS_RUNTIME_LABEL=<name>` to prefix the containers and Compose projects the harness creates. If `PRAXIS_RUNTIME_<SERVICE>=host:port` is set, the script uses that service instead (`PRAXIS_RUNTIME_SMTP_HTTP` gives Mailpit's API address); CI does this for its PostgreSQL, Redis, Memcached, Mailpit and S3 gateway service containers.

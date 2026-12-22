@@ -56,6 +56,11 @@ There is no runtime plugin loader: the generated source imports the selected int
 | `auth.clerk` | `src/http/middleware/auth.ts` (Clerk's middleware with the keys from config; a malformed token is a 401), `src/modules/auth` with `GET /api/v1/me`; the frontend provider and pages as before |
 | `auth.supabase` | `src/http/middleware/auth.ts` (access tokens checked with Supabase), `src/modules/auth` with `GET /api/v1/me`; the frontend client as before |
 | `capability.redis-cache` (`cache.redis`) | `src/platform/cache.ts` (one client in the lifecycle, a readiness check, `get`/`set`/`delete`), the Redis store behind both rate limits, the Compose and CI services, `REDIS_URL` |
+| `capability.object-storage` (`pro.capability.object-storage`) | `src/config/storage.ts`, `src/platform/storage.ts` (`@aws-sdk/client-s3`; path-style with `S3_ENDPOINT`; SigV4 presigned GET/PUT; `HeadBucket` at startup and in readiness), Versity Gateway in Compose and CI, `S3_*` |
+| `capability.search` (`pro.capability.search`) | `src/config/search.ts`, `src/platform/search.ts` (the official Elasticsearch client; ping at startup and in readiness), Elasticsearch in Compose and CI, `ELASTICSEARCH_*` |
+| `capability.realtime` (`pro.capability.realtime`) | `src/config/realtime.ts`, `src/platform/realtime.ts` (Redis pub/sub on `room.<room>`), `src/http/realtime.ts` (`ws` on `GET /ws/v1/rooms/{room}` beside `/api/v1`, as on Go; the origin allow-list `WEBSOCKET_ORIGINS`; a 426 route for plain GETs in OpenAPI); sockets close before the HTTP drain |
+| `capability.kafka` (`pro.capability.kafka`) | `src/config/kafka.ts`, `src/platform/events.ts` (`@platformatic/kafka`; keyed JSON events; consumers commit after their handler; topic metadata at startup and in readiness), Redpanda and `kafka-init` in Compose, Redpanda in CI, `KAFKA_*`; `dev` and the shutdown test use `tsx/esm` |
+| `capability.feature-flags` (`pro.capability.feature-flags`) | `src/config/flags.ts` (`FEATURE_FLAGS` in the Go format), `src/platform/flags.ts` (OpenFeature with an in-memory provider; `enabled(key, fallback, subject)`) |
 | `foundation.core` | `praxis.architecture.json`, `AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, the folder notes in `src/modules`, `src/platform`, `src/http`, `docs/decisions/0001-architecture.md` and `template.md`, `.dependency-cruiser.cjs`, the `lint:architecture` script |
 
 Auth routes register under `/api/v1/auth` (the stricter `AUTH_RATE_LIMIT_*` limit) except `/api/v1/me`, which a frontend calls often. Every provider answers a missing or forged token with 401 `unauthorized` in the envelope. Capability settings are typed: a capability adds its variables to the schema, its field to `AppConfig` and the value to `loadConfig`, and its test value to `test/support/env.ts`.
@@ -68,7 +73,7 @@ PostgreSQL is part of `server.express` (`database.postgres` composes nothing ext
 
 ## Infrastructure relationship
 
-`docker compose up --build --wait` starts PostgreSQL, runs the `migrate` service once, then starts the API from the production image and returns when its health check passes. Every port is published on `127.0.0.1`. With `redis-cache`, Redis joins and the API waits for it. With the Docker deploy target in a full-stack project, the frontend image joins too and receives its public build-time variables (`NEXT_PUBLIC_*`, `VITE_*`, `PUBLIC_*` from its `.env.example`) as build args.
+`docker compose up --build --wait` starts PostgreSQL, runs the `migrate` service once, then starts the API from the production image and returns when its health check passes. Every port is published on `127.0.0.1`. With `redis-cache`, Redis joins and the API waits for it; object-storage, search and kafka add Versity Gateway, Elasticsearch and Redpanda (with the one-shot `kafka-init` topic job) the same way. With the Docker deploy target in a full-stack project, the frontend image joins too and receives its public build-time variables (`NEXT_PUBLIC_*`, `VITE_*`, `PUBLIC_*` from its `.env.example`) as build args.
 
 | Target | Backend |
 | --- | --- |
