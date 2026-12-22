@@ -74,7 +74,11 @@ export function addableModules(config: PraxisConfig): string[] {
       ...CACHES.map((value) => `cache.${value}`),
     );
   }
-  modules.push(...DEPLOYMENTS.map((value) => `deployment.${value}`));
+  // Railway and Render host server backends; a serverless platform deploys its own.
+  const deployments = config.serverless
+    ? DEPLOYMENTS.filter((value) => value !== "railway" && value !== "render")
+    : DEPLOYMENTS;
+  modules.push(...deployments.map((value) => `deployment.${value}`));
   if (config.frontend && supportsUiTemplates(config.frontend.framework)) {
     modules.push(...UI_STYLE_IDS.map((style) => `ui.${style}`));
   }

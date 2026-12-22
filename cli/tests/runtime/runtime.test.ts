@@ -315,7 +315,7 @@ describe("deterministic output", () => {
     const base = { schemaVersion: 3, name: "same-app", installDependencies: false, initializeGit: false };
     const config = raw.projectType === "pro-backend"
       ? projectConfig({ id: "same-app", kind: "pro", config: raw }, pro)
-      : { ...base, ...raw };
+      : raw.shape ? { ...base, ...raw, schemaVersion: 4 } : { ...base, ...raw };
     const one = await generateProject(validateConfig({ ...config, name: "same-app" }), { cwd: path.join(root, "a") });
     const two = await generateProject(validateConfig({ ...config, name: "same-app" }), { cwd: path.join(root, "deeper", "b") });
     const left = await fingerprint(one);
