@@ -24,7 +24,9 @@ describe("FEATURE_FLAGS", () => {
   });
 
   it("stops startup on an entry without a value, a bad name or a value that is not a boolean", () => {
-    expect(() => testConfig({ FEATURE_FLAGS: "not-a-flag" })).toThrow('Invalid configuration: FEATURE_FLAGS entry "not-a-flag" must look like name=true');
+    expect(() => testConfig({ FEATURE_FLAGS: "not-a-flag" })).toThrow(
+      'Invalid configuration: FEATURE_FLAGS entry "not-a-flag" must look like name=true',
+    );
     expect(() => testConfig({ FEATURE_FLAGS: "bad name=true" })).toThrow(/entry "bad name=true" must look like name=true/);
     expect(() => testConfig({ FEATURE_FLAGS: "beta=yes" })).toThrow(/entry "beta=yes" needs a true or false value/);
     expect(() => testConfig({ FEATURE_FLAGS: `${"x".repeat(65)}=true` })).toThrow(/must look like name=true/);

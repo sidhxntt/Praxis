@@ -27,7 +27,10 @@ export interface Locks {
 }
 
 export class LockTimeoutError extends Error {
-  constructor(readonly lockName: string, waitMs: number) {
+  constructor(
+    readonly lockName: string,
+    waitMs: number,
+  ) {
     super(`could not acquire lock "${lockName}" within ${waitMs} ms`);
     this.name = "LockTimeoutError";
   }
@@ -47,24 +50,30 @@ const DEFAULT_WAIT_MS = 5_000;
 export function createAdvisoryLocks(db: Database): Locks {
   return {
     async tryWithLock(name, work, options = {}) {
-      return db.$transaction(async (tx) => {
-        const [row] = await tx.$queryRaw<Array<{ locked: boolean }>>`
+      return db.$transaction(
+        async (tx) => {
+          const [row] = await tx.$queryRaw<Array<{ locked: boolean }>>`
           SELECT pg_try_advisory_xact_lock(hashtextextended(${name}, 0)) AS locked`;
-        if (!row?.locked) return { acquired: false } as const;
-        return { acquired: true, value: await work(tx) } as const;
-      }, { timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS });
+          if (!row?.locked) return { acquired: false } as const;
+          return { acquired: true, value: await work(tx) } as const;
+        },
+        { timeout: options.timeoutMs ?? DEFAULT_TIMEOUT_MS },
+      );
     },
 
     async withLock(name, work, options = {}) {
       const waitMs = options.waitMs ?? DEFAULT_WAIT_MS;
       try {
-        return await db.$transaction(async (tx) => {
-          // lock_timeout bounds the wait; set_config(..., true) scopes it to this transaction.
-          await tx.$executeRaw`SELECT set_config('lock_timeout', ${`${waitMs}ms`}, true)`;
-          // $executeRaw: the function returns void, which $queryRaw cannot deserialise.
-          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${name}, 0))`;
-          return work(tx);
-        }, { timeout: (options.timeoutMs ?? DEFAULT_TIMEOUT_MS) + waitMs, maxWait: waitMs });
+        return await db.$transaction(
+          async (tx) => {
+            // lock_timeout bounds the wait; set_config(..., true) scopes it to this transaction.
+            await tx.$executeRaw`SELECT set_config('lock_timeout', ${`${waitMs}ms`}, true)`;
+            // $executeRaw: the function returns void, which $queryRaw cannot deserialise.
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${name}, 0))`;
+            return work(tx);
+          },
+          { timeout: (options.timeoutMs ?? DEFAULT_TIMEOUT_MS) + waitMs, maxWait: waitMs },
+        );
       } catch (error) {
         if (isLockTimeout(error)) throw new LockTimeoutError(name, waitMs);
         throw error;

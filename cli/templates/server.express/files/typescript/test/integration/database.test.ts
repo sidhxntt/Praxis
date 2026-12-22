@@ -60,9 +60,13 @@ describe("advisory locks", () => {
   it("lets only one holder run at a time", async () => {
     const locks = createAdvisoryLocks(database.client);
     let release: () => void = () => undefined;
-    const held = new Promise<void>((resolve) => { release = resolve; });
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     let entered: () => void = () => undefined;
-    const holding = new Promise<void>((resolve) => { entered = resolve; });
+    const holding = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
     const first = locks.tryWithLock("test:exclusive", async () => {
       entered();
       await held;

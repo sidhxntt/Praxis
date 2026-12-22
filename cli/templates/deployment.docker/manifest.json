@@ -24,6 +24,7 @@
     {"scope": "root", "file": "docker-compose.yml", "find": "\"127.0.0.1:3000:3000\"", "replace": "\"127.0.0.1:3000:80\"", "framework": "vite"},
     {"scope": "root", "file": "docker-compose.yml", "find": "\"127.0.0.1:3000:3000\"", "replace": "\"127.0.0.1:3000:80\"", "framework": "vue"},
     {"scope": "root", "file": "docker-compose.yml", "find": "\"127.0.0.1:3000:3000\"", "replace": "\"127.0.0.1:3000:80\"", "framework": "astro"},
-    {"scope": "root", "file": "docker-compose.yml", "find": "\"127.0.0.1:3000:3000\"", "replace": "\"127.0.0.1:3000:80\"", "framework": "angular"}
+    {"scope": "root", "file": "docker-compose.yml", "find": "\"127.0.0.1:3000:3000\"", "replace": "\"127.0.0.1:3000:80\"", "framework": "angular"},
+    {"scope": "root", "projectType": "fullstack", "stack": "express", "framework": "next", "file": "docker-compose.yml", "find": "    ports:\n      - \"127.0.0.1:3000:3000\"\n", "replace": "    environment:\n      # Server-side requests (the /status page) reach the API inside this network;\n      # the browser still uses NEXT_PUBLIC_API_URL.\n      API_INTERNAL_URL: http://api:4000\n    ports:\n      - \"127.0.0.1:3000:3000\"\n"}
   ]
 }

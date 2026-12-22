@@ -67,6 +67,7 @@ export interface DoctorFinding {
     | "template-changed"
     | "fingerprints-missing"
     | "fingerprints-invalid"
+    | "fingerprints-format"
     | "express-layout-1x"
     | "gin-layout-1x"
     | "architecture"
@@ -391,6 +392,15 @@ async function diagnose(options: DoctorOptions): Promise<Diagnosis> {
     await checkUndeclaredModules(project, plan, foundation.tree, templatesRoot, findings);
     if (fingerprints) {
       await sortByFingerprints(project, running, foundation.tree, fingerprints, rewrites, ignored, findings, agentFiles);
+      if (fingerprints.legacyFormat) {
+        findings.push({
+          severity: "info",
+          code: "fingerprints-format",
+          file: FINGERPRINTS_FILE,
+          message: `${FINGERPRINTS_FILE} stores bare SHA-256 digests (the format before 2.0). Secret scanners with their default rules, such as gitleaks's generic-api-key, report them as API keys next to paths such as src/http/middleware/auth.ts.`,
+          fix: `praxiflow doctor --fix rewrites each digest as sha256:<hex> and records the new file's digest in ${CONFIG_FILE}; nothing else changes.`,
+        });
+      }
     } else {
       if (project.writtenBy !== running) groupVersionDifferences(project, running, findings);
       findings.push(
@@ -784,6 +794,17 @@ async function planFixes(
     fingerprintsChanged = true;
   }
 
+  if (files && fingerprints?.legacyFormat) {
+    fingerprintsChanged = true;
+    fixes.push({
+      id: "fingerprints-format",
+      file: FINGERPRINTS_FILE,
+      action: "record",
+      status: "planned",
+      detail: `Rewrite the ${Object.keys(files).length} digests in ${FINGERPRINTS_FILE} as sha256:<hex>, so default secret-scanner rules do not flag them, and record its new digest in ${CONFIG_FILE}.`,
+    });
+  }
+
   let next: Fingerprints | undefined;
   if (files && fingerprintsChanged) next = { praxisVersion: fingerprints!.praxisVersion, files };
   if (!files) {
@@ -1090,7 +1111,9 @@ async function checkWiring(
     // foundation itself still contains verbatim.
     if (!base || !normalize(base.contents.toString("utf8")).includes(snippet)) continue;
     const contents = await readText(root, item.path);
-    if (contents === undefined || normalize(contents).includes(snippet)) continue;
+    // The wiring may have gained lines since (the resource generator adds a
+    // back-relation to a model a module wrote): its lines in order still count.
+    if (contents === undefined || normalize(contents).includes(snippet) || linesInOrder(contents, inserted)) continue;
     const key = `${item.module}:${item.path}`;
     if (reported.has(key)) continue;
     reported.add(key);
@@ -1332,6 +1355,20 @@ async function detect(project: LoadedProject, entry: ChangelogEntry): Promise<"p
 
 function normalize(value: string): string {
   return value.replace(/\s+/g, " ").trim();
+}
+
+/** Every non-blank line of `snippet` appears in `contents`, in the same order (whitespace normalised). */
+function linesInOrder(contents: string, snippet: string): boolean {
+  const lines = (text: string) => text.split(/\r?\n/).map(normalize).filter(Boolean);
+  const wanted = lines(snippet);
+  const have = lines(contents);
+  let at = 0;
+  for (const line of wanted) {
+    while (at < have.length && have[at] !== line) at += 1;
+    if (at === have.length) return false;
+    at += 1;
+  }
+  return wanted.length > 0;
 }
 
 function occurrences(contents: string, needle: string): number {

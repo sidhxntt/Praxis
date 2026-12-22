@@ -11,7 +11,16 @@ import { LEGACY_RECORD_KEYS } from "../config/legacy";
 import { isLegacyConfig } from "../config/normalize";
 import { configSchemaUrl, praxisVersion, toConfigRecord } from "../config/record";
 import { PraxisConfig } from "../config/schema";
+import {
+  ARCHITECTURE_RECORD_FILE,
+  changeDecisionFile,
+  DECISION_FILE,
+  DECISIONS_DIRECTORY,
+  FIRST_DECISION_FILE,
+  renderChangeDecisionRecord,
+} from "../foundation";
 import { findExecutable, TOOL_HINTS } from "../generator/environment";
+import { generationDate, recordedDecisions } from "../generator/foundation";
 import { installCommand } from "../generator/generate";
 import { withStagingCleanup } from "../generator/staging";
 import {
@@ -269,6 +278,18 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
         await rm(work, { recursive: true, force: true });
       }
 
+      // Decision records (spec 10.6): the foundations above compose the project's own
+      // records, so 0001 keeps the architecture as generated; the change gets the next one.
+      const decisionFile = await appendDecisionRecord(project.root, before.tree, after.tree, {
+        module: change.module,
+        command: `praxiflow add ${change.module}${options.cloud ? ` --cloud ${options.cloud}` : ""}`,
+        praxisVersion: running,
+        // As the record names them (2.0 IDs), not the template folders that serve them.
+        modulesAdded: recordedModules(next, recordVersion).filter((id) => !recordedModules(project.config, recordVersion).includes(id)),
+        environment: environmentAdditions(current, results),
+      }, results);
+      if (decisionFile) changes.push({ path: decisionFile, action: "create", method: "record" });
+
       // praxis.fingerprints.json: a file that takes the new foundation gets its
       // fingerprint; a file Praxis wrote that received the module's wiring at
       // its anchors gets the fingerprint of the result; an edited file keeps
@@ -295,6 +316,8 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
           }
         }
         for (const file of alreadyCurrent) follow(file);
+        // The new decision record is Praxis's until someone edits it.
+        if (decisionFile) files[decisionFile] = sha256(results.get(decisionFile)!.contents);
         fingerprintsText = serializeFingerprints({ praxisVersion: prints.fingerprints.praxisVersion, files });
         results.set(FINGERPRINTS_FILE, { contents: Buffer.from(fingerprintsText), executable: false });
         changes.push({ path: FINGERPRINTS_FILE, action: "update", method: "record" });
@@ -345,6 +368,53 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
   } finally {
     await before.dispose();
   }
+}
+
+/**
+ * Writes the next decision record into `results` when the change touches the
+ * architecture (praxis.architecture.json differs) and the project has decision
+ * records (foundation.core). Returns its path.
+ */
+async function appendDecisionRecord(
+  root: string,
+  before: Map<string, TreeFile>,
+  after: Map<string, TreeFile>,
+  change: { module: string; command: string; praxisVersion: string; modulesAdded: string[]; environment: Array<{ file: string; keys: string[] }> },
+  results: Map<string, TreeFile | undefined>,
+): Promise<string | undefined> {
+  if (!after.has(FIRST_DECISION_FILE)) return undefined;
+  const capabilities = (tree: Map<string, TreeFile>): string[] => {
+    try {
+      const record = JSON.parse(tree.get(ARCHITECTURE_RECORD_FILE)?.contents.toString("utf8") ?? "{}") as { capabilities?: unknown };
+      return Array.isArray(record.capabilities) ? record.capabilities.filter((item): item is string => typeof item === "string") : [];
+    } catch {
+      return [];
+    }
+  };
+  const capabilitiesBefore = capabilities(before);
+  const capabilitiesAfter = capabilities(after);
+  // The architecture is what praxis.architecture.json records: a deployment target or a
+  // landing page template leaves it as it is, and gets no record.
+  const recordText = (tree: Map<string, TreeFile>) => tree.get(ARCHITECTURE_RECORD_FILE)?.contents.toString("utf8");
+  if (recordText(before) === recordText(after)) return undefined;
+  const numbers = Object.keys(await recordedDecisions(root))
+    .map((file) => Number(DECISION_FILE.exec(file.slice(DECISIONS_DIRECTORY.length + 1))?.[1] ?? 0));
+  const number = Math.max(1, ...numbers) + 1;
+  const file = changeDecisionFile(number, change.module);
+  const text = renderChangeDecisionRecord({
+    ...change,
+    number,
+    date: generationDate(),
+    capabilitiesBefore,
+    capabilitiesAfter,
+  });
+  results.set(file, { contents: Buffer.from(text), executable: false });
+  return file;
+}
+
+function recordedModules(config: PraxisConfig, version: string): string[] {
+  const modules = toConfigRecord(config, version).modules;
+  return Array.isArray(modules) ? modules.filter((item): item is string => typeof item === "string") : [];
 }
 
 function describeModules(items: PlannedContribution[]): string {

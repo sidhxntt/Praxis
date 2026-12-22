@@ -22,12 +22,13 @@ afterAll(async () => {
 
 describe("the seed's admin account (JWT auth)", () => {
   it("creates the account once, with a bcrypt hash, and never resets it", async () => {
-    const config = (password: string) => loadSeedConfig({
-      NODE_ENV: "test",
-      DATABASE_URL: process.env.DATABASE_URL,
-      SEED_ADMIN_EMAIL: email,
-      SEED_ADMIN_PASSWORD: password,
-    }).seed;
+    const config = (password: string) =>
+      loadSeedConfig({
+        NODE_ENV: "test",
+        DATABASE_URL: process.env.DATABASE_URL,
+        SEED_ADMIN_EMAIL: email,
+        SEED_ADMIN_PASSWORD: password,
+      }).seed;
     await seed(database.client, config("first-admin-password"), logger);
     await seed(database.client, config("second-admin-password"), logger);
     const users = await database.client.user.findMany({ where: { email: email.toLowerCase() } });

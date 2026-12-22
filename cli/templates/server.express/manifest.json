@@ -38,6 +38,7 @@
         "@types/node": "24.19.5",
         "eslint": "10.17.0",
         "globals": "17.15.0",
+        "prettier": "3.10.3",
         "prisma": "7.10.1",
         "tsx": "4.23.16",
         "typescript": "6.0.3",
@@ -47,7 +48,8 @@
         "yaml": "2.9.1"
       },
       "overrides": {
-        "effect": "3.22.6"
+        "effect": "3.22.6",
+        "mysql2": "3.26.1"
       },
       "allowBuilds": {
         "@prisma/engines": true,
@@ -89,7 +91,7 @@
     { "scope": "backend", "projectType": "fullstack", "framework": "vue", "keys": ["CORS_ORIGIN=http://localhost:5173"] },
     { "scope": "backend", "projectType": "fullstack", "framework": "astro", "keys": ["CORS_ORIGIN=http://localhost:4321"] },
     { "scope": "backend", "projectType": "fullstack", "framework": "angular", "keys": ["CORS_ORIGIN=http://localhost:4200"] },
-    { "scope": "frontend", "projectType": "fullstack", "framework": "next", "keys": ["NEXT_PUBLIC_API_URL=http://localhost:4000"] },
+    { "scope": "frontend", "projectType": "fullstack", "framework": "next", "keys": ["API_INTERNAL_URL=\"\" # server-side calls (the /status page) go here when set; docker-compose.yml sets http://api:4000", "NEXT_PUBLIC_API_URL=http://localhost:4000"] },
     { "scope": "frontend", "projectType": "fullstack", "framework": "vite", "keys": ["VITE_API_URL=http://localhost:4000"] },
     { "scope": "frontend", "projectType": "fullstack", "framework": "vue", "keys": ["VITE_API_URL=http://localhost:4000"] },
     { "scope": "frontend", "projectType": "fullstack", "framework": "astro", "keys": ["PUBLIC_API_URL=http://localhost:4000"] }

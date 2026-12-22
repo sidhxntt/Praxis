@@ -35,7 +35,12 @@ describe("the schedules", () => {
 
   it("refuse duplicates, bad cron expressions and intervals under a second, naming the schedule", () => {
     const check = (schedules: Array<ScheduledJob<never>>) => () => checkSchedules(schedules);
-    expect(check([{ name: "a.b", cron: "0 3 * * *", run }, { name: "a.b", everyMs: 60_000, run }])).toThrow('schedule "a.b" is listed twice');
+    expect(
+      check([
+        { name: "a.b", cron: "0 3 * * *", run },
+        { name: "a.b", everyMs: 60_000, run },
+      ]),
+    ).toThrow('schedule "a.b" is listed twice');
     expect(check([{ name: "a.b", cron: "every day", run }])).toThrow('"every day" is not a five-field cron expression');
     expect(check([{ name: "a.b", everyMs: 10, run }])).toThrow("at least 1000");
     expect(check([{ name: "a b", everyMs: 60_000, run }])).toThrow("a name uses letters");
@@ -52,7 +57,13 @@ describe("a scheduled run", () => {
   it("runs the task while holding the schedule's advisory lock", async () => {
     const ran: string[] = [];
     const locks = fakeLocks(false);
-    const schedule: ScheduledJob<{ logger: typeof logger }> = { name: "orders.closeStale", cron: "0 3 * * *", run: async () => { ran.push("ran"); } };
+    const schedule: ScheduledJob<{ logger: typeof logger }> = {
+      name: "orders.closeStale",
+      cron: "0 3 * * *",
+      run: async () => {
+        ran.push("ran");
+      },
+    };
     expect(await runScheduled(schedule, locks, { logger }, 60_000)).toBe(true);
     expect(ran).toEqual(["ran"]);
     expect(locks.names).toEqual(["schedule:orders.closeStale"]);
@@ -61,7 +72,13 @@ describe("a scheduled run", () => {
 
   it("is skipped while the previous run still holds the lock", async () => {
     const ran: string[] = [];
-    const schedule: ScheduledJob<{ logger: typeof logger }> = { name: "orders.closeStale", everyMs: 60_000, run: async () => { ran.push("ran"); } };
+    const schedule: ScheduledJob<{ logger: typeof logger }> = {
+      name: "orders.closeStale",
+      everyMs: 60_000,
+      run: async () => {
+        ran.push("ran");
+      },
+    };
     expect(await runScheduled(schedule, fakeLocks(true), { logger }, 60_000)).toBe(false);
     expect(ran).toEqual([]);
   });

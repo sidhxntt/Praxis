@@ -14,6 +14,12 @@ import { readTree, Tree, TreeFile } from "./tree";
  * praxis.config.json carries "fingerprints": "sha256:<hex>" of this file, so
  * a fingerprint file that was edited by hand or belongs to another record is
  * not trusted.
+ *
+ * Each digest is written as "sha256:<hex>". Files written before 2.0 hold the
+ * bare hex, which secret scanners' generic API-key rules (gitleaks's
+ * generic-api-key, with its default rules) report as a key next to a path such
+ * as "src/http/middleware/auth.ts". Both forms are read; doctor --fix rewrites
+ * the old one.
  */
 export const FINGERPRINTS_FILE = "praxis.fingerprints.json";
 const RECORD_FILE = "praxis.config.json";
@@ -26,7 +32,13 @@ export interface Fingerprints {
   praxisVersion: string;
   /** Project-relative path to the SHA-256 (hex) of its contents, or null when unknown. */
   files: Record<string, string | null>;
+  /** Read from a file that stores bare hex digests (before 2.0); writing it again uses "sha256:<hex>". */
+  legacyFormat?: boolean;
 }
+
+/** How a digest is written in the file: prefixed, so it does not look like an API key to generic secret rules. */
+const DIGEST_PREFIX = "sha256:";
+const DIGEST = /^(sha256:)?([0-9a-f]{64})$/;
 
 /** Files that are provenance, not foundation: they are never fingerprinted. */
 export function isProvenanceFile(file: string): boolean {
@@ -50,7 +62,10 @@ export function fingerprintTree(tree: Tree): Record<string, string> {
 /** The file's text: keys sorted, so the same fingerprints always give the same bytes. */
 export function serializeFingerprints(fingerprints: Fingerprints): string {
   const files: Record<string, string | null> = {};
-  for (const file of Object.keys(fingerprints.files).sort()) files[file] = fingerprints.files[file];
+  for (const file of Object.keys(fingerprints.files).sort()) {
+    const digest = fingerprints.files[file];
+    files[file] = digest === null ? null : `${DIGEST_PREFIX}${digest.replace(DIGEST, "$2")}`;
+  }
   return `${JSON.stringify({ $comment: COMMENT, praxisVersion: fingerprints.praxisVersion, files }, null, 2)}\n`;
 }
 
@@ -104,11 +119,26 @@ export async function readFingerprints(root: string, record: Record<string, unkn
     if (
       typeof parsed.praxisVersion !== "string"
       || !files || typeof files !== "object" || Array.isArray(files)
-      || Object.values(files).some((value) => value !== null && (typeof value !== "string" || !/^[0-9a-f]{64}$/.test(value)))
+      || Object.values(files).some((value) => value !== null && (typeof value !== "string" || !DIGEST.test(value)))
     ) {
       return { status: "invalid", reason: `${FINGERPRINTS_FILE} is not in the format Praxis writes` };
     }
-    return { status: "valid", fingerprints: { praxisVersion: parsed.praxisVersion, files } };
+    // Kept in memory as bare hex, the form sha256() returns.
+    const digests: Record<string, string | null> = {};
+    let legacyFormat = false;
+    for (const [file, value] of Object.entries(files)) {
+      if (value === null) {
+        digests[file] = null;
+        continue;
+      }
+      const match = DIGEST.exec(value)!;
+      if (!match[1]) legacyFormat = true;
+      digests[file] = match[2];
+    }
+    return {
+      status: "valid",
+      fingerprints: { praxisVersion: parsed.praxisVersion, files: digests, ...(legacyFormat ? { legacyFormat } : {}) },
+    };
   } catch {
     return { status: "invalid", reason: `${FINGERPRINTS_FILE} is not valid JSON` };
   }

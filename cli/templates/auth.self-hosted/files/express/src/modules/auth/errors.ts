@@ -14,6 +14,13 @@ export class InvalidCredentialsError extends UnauthorizedError {
   }
 }
 
+/** Refresh and revoke: not a valid refresh token, expired, already used or revoked (401). */
+export class InvalidRefreshTokenError extends UnauthorizedError {
+  constructor() {
+    super("The refresh token is invalid, expired, already used or revoked.", "invalid_refresh_token");
+  }
+}
+
 /** The token is valid but its user no longer exists (404). */
 export class UserNotFoundError extends NotFoundError {
   constructor() {

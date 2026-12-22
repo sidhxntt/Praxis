@@ -32,10 +32,10 @@ describe("PostgreSQL idempotency store", () => {
     const request = input();
     expect(await store.begin(request)).toEqual({ kind: "started" });
     expect(await store.begin(request)).toEqual({ kind: "in_progress" });
-    await store.complete({ ...request, response: { status: 201, body: "{\"id\":1}", contentType: "application/json; charset=utf-8" } });
+    await store.complete({ ...request, response: { status: 201, body: '{"id":1}', contentType: "application/json; charset=utf-8" } });
     expect(await store.begin(request)).toEqual({
       kind: "replay",
-      response: { status: 201, body: "{\"id\":1}", contentType: "application/json; charset=utf-8" },
+      response: { status: 201, body: '{"id":1}', contentType: "application/json; charset=utf-8" },
     });
   });
 
@@ -85,11 +85,12 @@ describe("Idempotency-Key over HTTP with the PostgreSQL store", () => {
     const { app } = buildApp({ idempotency: store, middleware: [create] });
     await withServer(app, async (url) => {
       const key = randomUUID();
-      const send = (amount: number) => fetch(`${url}/api/v1/_test/payments`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Idempotency-Key": key },
-        body: JSON.stringify({ amount }),
-      });
+      const send = (amount: number) =>
+        fetch(`${url}/api/v1/_test/payments`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+          body: JSON.stringify({ amount }),
+        });
       const first = await send(100);
       const retry = await send(100);
       expect(first.status).toBe(201);

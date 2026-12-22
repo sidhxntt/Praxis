@@ -383,6 +383,76 @@ export function renderDecisionRecord(record: ArchitectureRecord, options: Decisi
   ]);
 }
 
+/** A decision record file after 0001: NNNN-<slug>.md. */
+export const DECISION_FILE = /^(\d{4})-[a-z0-9][a-z0-9-]*\.md$/;
+
+export interface ChangeDecisionOptions {
+  /** The Praxis version that made the change. */
+  praxisVersion: string;
+  /** The record's number, 2 or more. */
+  number: number;
+  /** ISO date (YYYY-MM-DD). */
+  date: string;
+  /** The command that made the change, e.g. "praxiflow add capability.sentry". */
+  command: string;
+  /** The module the command added, e.g. "capability.sentry". */
+  module: string;
+  /** Capabilities before and after the change, as the architecture record lists them. */
+  capabilitiesBefore: readonly string[];
+  capabilitiesAfter: readonly string[];
+  /** Modules the project gained (template folders), including implied ones. */
+  modulesAdded: readonly string[];
+  /** Variables the change added, by .env.example file. */
+  environment: ReadonlyArray<{ file: string; keys: readonly string[] }>;
+}
+
+/** The file name of a later decision record: 0002-add-capability-sentry.md. */
+export function changeDecisionFile(number: number, module: string): string {
+  const slug = `add-${module}`.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return `${DECISIONS_DIRECTORY}/${String(number).padStart(4, "0")}-${slug}.md`;
+}
+
+/**
+ * The record praxiflow add appends when it changes the architecture (spec
+ * 10.6). 0001 keeps the architecture as it was generated; each later change
+ * gets its own record, so the history stays readable. The reasons are left
+ * for the person or agent who made the change to write.
+ */
+export function renderChangeDecisionRecord(options: ChangeDecisionOptions): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(options.date)) {
+    throw new Error(`Decision date "${options.date}" must be an ISO date such as 2026-12-21.`);
+  }
+  if (!Number.isInteger(options.number) || options.number < 2 || options.number > 9999) {
+    throw new Error(`Decision number ${options.number} must be between 2 and 9999.`);
+  }
+  const number = String(options.number).padStart(4, "0");
+  const gained = options.capabilitiesAfter.filter((item) => !options.capabilitiesBefore.includes(item));
+  const environment = options.environment
+    .filter((entry) => entry.keys.length > 0)
+    .map((entry) => `${entry.keys.map(code).join(", ")} (${code(entry.file)})`);
+  return document([
+    `# ${number}. Add ${options.module}`,
+    bullets(["Status: accepted", `Date: ${options.date}`, `Recorded by: Praxis ${options.praxisVersion}, ${code(options.command)}`]),
+    "## Context",
+    `The architecture recorded in ${code("0001-architecture.md")} changed after generation. This record describes the change, so 0001 keeps the architecture as it was chosen.`,
+    "## Decision",
+    bullets([
+      `Added: ${code(options.module)}`,
+      `Capabilities gained: ${gained.length ? gained.map(code).join(", ") : "none"}`,
+      `Capabilities now: ${options.capabilitiesAfter.length ? options.capabilitiesAfter.map(code).join(", ") : "none"}`,
+      `Modules gained: ${options.modulesAdded.length ? options.modulesAdded.map(code).join(", ") : "none"}`,
+      `New environment variables: ${environment.length ? environment.join("; ") : "none"}`,
+    ]),
+    "## Reasons",
+    "Not recorded by praxiflow add. Write why the project needs this change, and the alternatives you considered.",
+    "## Consequences",
+    bullets([
+      `${code(ARCHITECTURE_RECORD_FILE)}, the agent files and the enforcement config describe the new architecture; ${code("praxiflow sync")} keeps them current.`,
+      `Set the new environment variables wherever the project runs, then check the change with ${code("praxiflow verify")}.`,
+    ]),
+  ]);
+}
+
 /** The template for later decision records. */
 export function renderDecisionTemplate(): string {
   return document([

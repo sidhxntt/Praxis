@@ -66,14 +66,20 @@ const listen = async (server: Server) => {
 beforeAll(async () => {
   provider = createServer(async (request, response) => {
     const url = new URL(request.url ?? "/", "http://provider.test");
-    const json = (status: number, value: unknown) => response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(value));
+    const json = (status: number, value: unknown) =>
+      response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(value));
 
     // GitHub: client_secret_post, and a refused code is 200 with an error.
     if (request.method === "POST" && url.pathname === "/login/oauth/access_token") {
       const form = await body(request);
       const client = form.get("client_id") === GITHUB_CLIENT_ID && form.get("client_secret") === GITHUB_CLIENT_SECRET;
-      if (!client || request.headers.authorization !== undefined || form.get("redirect_uri") !== GITHUB_CALLBACK
-        || form.get("grant_type") !== "authorization_code" || !spendCode(form)) {
+      if (
+        !client ||
+        request.headers.authorization !== undefined ||
+        form.get("redirect_uri") !== GITHUB_CALLBACK ||
+        form.get("grant_type") !== "authorization_code" ||
+        !spendCode(form)
+      ) {
         return json(200, { error: "bad_verification_code" });
       }
       return json(200, { access_token: "github-access-token", token_type: "bearer", scope: "read:user,user:email" });
@@ -154,7 +160,10 @@ async function signIn(base: string, name: SocialProviderName = "github") {
   expect(authorize.searchParams.get("code_challenge_method")).toBe("S256");
   const code = `code-${Math.random().toString(36).slice(2)}`;
   issued.set(code, authorize.searchParams.get("code_challenge")!);
-  const cookie = started.headers.getSetCookie().find((value) => value.startsWith(`${STATE_COOKIE}=`))!.split(";")[0]!;
+  const cookie = started.headers
+    .getSetCookie()
+    .find((value) => value.startsWith(`${STATE_COOKIE}=`))!
+    .split(";")[0]!;
   return { code, state: authorize.searchParams.get("state")!, cookie };
 }
 

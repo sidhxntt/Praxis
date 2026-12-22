@@ -33,7 +33,9 @@ describe("audit configuration", () => {
 
   it("refuses a retention shorter than 90 days in production", () => {
     const production = { NODE_ENV: "production", LOG_LEVEL: "info" };
-    expect(() => testConfig({ ...production, AUDIT_RETENTION_DAYS: "30" })).toThrow(/AUDIT_RETENTION_DAYS must be at least 90 in production/);
+    expect(() => testConfig({ ...production, AUDIT_RETENTION_DAYS: "30" })).toThrow(
+      /AUDIT_RETENTION_DAYS must be at least 90 in production/,
+    );
     expect(testConfig({ ...production, AUDIT_RETENTION_DAYS: "90" }).audit.retentionDays).toBe(90);
   });
 });
@@ -45,15 +47,28 @@ describe("the audit middleware", () => {
       if (request.get("x-test-user")) response.locals.principal = { id: request.get("x-test-user") };
       next();
     };
-    const created = route("POST", "/api/v1/_test/orders", (_request, response) => { response.status(201).json({ ok: true }); });
+    const created = route("POST", "/api/v1/_test/orders", (_request, response) => {
+      response.status(201).json({ ok: true });
+    });
     await withServer(buildApp({ audit: auditTrail(trail), middleware: [signedIn, created] }).app, async (url) => {
-      const write = await fetch(`${url}/api/v1/_test/orders?token=abc`, { method: "POST", headers: { "Content-Type": "application/json", "X-Test-User": "user-1" }, body: "{}" });
+      const write = await fetch(`${url}/api/v1/_test/orders?token=abc`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Test-User": "user-1" },
+        body: "{}",
+      });
       expect(write.status).toBe(201);
       expect((await fetch(`${url}/api/v1/_test/missing`, { method: "DELETE" })).status).toBe(404);
       expect((await fetch(`${url}/api/v1/_test/orders`)).status).toBe(404);
       await settle();
       expect(trail.events).toEqual([
-        expect.objectContaining({ event_type: "audit.http_mutation", method: "POST", path: "/api/v1/_test/orders", status: 201, actor: "user-1", request_id: write.headers.get("x-request-id") }),
+        expect.objectContaining({
+          event_type: "audit.http_mutation",
+          method: "POST",
+          path: "/api/v1/_test/orders",
+          status: 201,
+          actor: "user-1",
+          request_id: write.headers.get("x-request-id"),
+        }),
         expect.objectContaining({ method: "DELETE", path: "/api/v1/_test/missing", status: 404, actor: "anonymous" }),
       ]);
     });
@@ -88,7 +103,14 @@ describe("the audit middleware", () => {
       });
       expect(response.status).toBe(413);
       await settle();
-      expect(trail.events).toEqual([expect.objectContaining({ method: "POST", path: "/api/v1/_test/orders", status: 413, request_id: response.headers.get("x-request-id") })]);
+      expect(trail.events).toEqual([
+        expect.objectContaining({
+          method: "POST",
+          path: "/api/v1/_test/orders",
+          status: 413,
+          request_id: response.headers.get("x-request-id"),
+        }),
+      ]);
     });
   });
 
@@ -114,7 +136,10 @@ describe("the audit middleware", () => {
       const response = await fetch(`${url}/api/v1/_test/anything`, { method: "POST" });
       expect(response.status).toBe(404);
       await settle();
-      expect(lines().find((line) => line.msg === "audit event could not be stored")).toMatchObject({ level: "error", requestId: response.headers.get("x-request-id") });
+      expect(lines().find((line) => line.msg === "audit event could not be stored")).toMatchObject({
+        level: "error",
+        requestId: response.headers.get("x-request-id"),
+      });
     });
   });
 });

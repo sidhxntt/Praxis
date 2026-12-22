@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   buildArchitectureRecord,
+  changeDecisionFile,
   DECISION_TEMPLATE_FILE,
   FIRST_DECISION_FILE,
   renderAgentsMd,
   renderArchitectureMd,
+  renderChangeDecisionRecord,
   renderClaudeMd,
   renderDecisionRecord,
   renderDecisionTemplate,
@@ -87,6 +89,31 @@ describe("full-stack paths", () => {
 });
 
 describe("decision records", () => {
+  it("writes a later record for a change: numbered, named after the module, with what was gained", () => {
+    const options = {
+      praxisVersion: "2.0.0",
+      number: 2,
+      date: "2026-12-22",
+      command: "praxiflow add capability.email-tasks",
+      module: "capability.email-tasks",
+      capabilitiesBefore: ["jwt-auth"],
+      capabilitiesAfter: ["jwt-auth", "redis-cache", "background-jobs", "email-tasks"],
+      modulesAdded: ["capability.redis-cache", "capability.background-jobs", "capability.email-tasks"],
+      environment: [{ file: ".env.example", keys: ["REDIS_URL", "SMTP_HOST"] }, { file: "frontend/.env.example", keys: [] }],
+    };
+    expect(changeDecisionFile(2, "capability.email-tasks")).toBe("docs/decisions/0002-add-capability-email-tasks.md");
+    expect(changeDecisionFile(12, "infra.terraform.aws")).toBe("docs/decisions/0012-add-infra-terraform-aws.md");
+    const text = renderChangeDecisionRecord(options);
+    expect(text).toMatch(/^# 0002\. Add capability\.email-tasks\n/);
+    expect(text).toContain("- Recorded by: Praxis 2.0.0, `praxiflow add capability.email-tasks`");
+    expect(text).toContain("- Capabilities gained: `redis-cache`, `background-jobs`, `email-tasks`");
+    expect(text).toContain("- New environment variables: `REDIS_URL`, `SMTP_HOST` (`.env.example`)");
+    expect(text).toContain("## Reasons\n\nNot recorded by praxiflow add.");
+    expect(renderChangeDecisionRecord(options)).toBe(text);
+    expect(() => renderChangeDecisionRecord({ ...options, number: 1 })).toThrow(/between 2 and 9999/);
+    expect(() => renderChangeDecisionRecord({ ...options, date: "22/12/2026" })).toThrow(/ISO date/);
+  });
+
   it("lists the plan's reasons and refuses a non-ISO date", () => {
     const record = recordFor("express");
     const text = renderDecisionRecord(record, DECISION);

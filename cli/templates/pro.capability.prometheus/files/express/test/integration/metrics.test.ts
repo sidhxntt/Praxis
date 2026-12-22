@@ -17,11 +17,18 @@ beforeAll(async () => {
   delete env.HTTP_ADDRESS;
   child = spawn(process.execPath, ["--import", "tsx", "src/server.ts"], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
   let output = "";
-  child.stdout!.on("data", (chunk: Buffer) => { output += chunk.toString("utf8"); });
-  child.stderr!.on("data", (chunk: Buffer) => { output += chunk.toString("utf8"); });
+  child.stdout!.on("data", (chunk: Buffer) => {
+    output += chunk.toString("utf8");
+  });
+  child.stderr!.on("data", (chunk: Buffer) => {
+    output += chunk.toString("utf8");
+  });
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
-    const lines = output.split("\n").filter((line) => line.startsWith("{")).map((line) => JSON.parse(line) as Record<string, unknown>);
+    const lines = output
+      .split("\n")
+      .filter((line) => line.startsWith("{"))
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
     const listening = lines.find((line) => line.msg === "listening");
     if (listening && lines.some((line) => line.msg === "started")) {
       baseUrl = `http://127.0.0.1:${String(listening.port)}`;

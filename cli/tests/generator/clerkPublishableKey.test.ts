@@ -39,8 +39,9 @@ describe("Clerk backend environment", () => {
     const project = await clerkProject(projectType, "9.9.9");
     const backend = projectType === "fullstack" ? path.join(project, "backend") : project;
     const example = await readFile(path.join(backend, ".env.example"), "utf8");
-    expect(example).toMatch(/^CLERK_PUBLISHABLE_KEY=$/m);
-    expect(example).toMatch(/^CLERK_SECRET_KEY=$/m);
+    // Empty, with a note after the quotes (a default-rules secret scan would otherwise read the next line as the value).
+    expect(example).toMatch(/^CLERK_PUBLISHABLE_KEY="" # required: /m);
+    expect(example).toMatch(/^CLERK_SECRET_KEY="" # required: /m);
     const readme = await readFile(path.join(backend, "README.md"), "utf8");
     expect(readme).toContain("| `CLERK_PUBLISHABLE_KEY` |");
   });
@@ -48,7 +49,8 @@ describe("Clerk backend environment", () => {
   it("doctor flags a project without the publishable key and --fix adds it", async () => {
     const project = await clerkProject("backend", "1.4.5");
     const file = path.join(project, ".env.example");
-    const fresh = await readFile(file, "utf8");
+    // As 1.4.5 wrote it: both keys plain empty, the publishable key missing.
+    const fresh = (await readFile(file, "utf8")).replace(/^(CLERK_[A-Z_]+_KEY)="" # .*$/gm, "$1=");
     await writeFile(file, fresh.replace("CLERK_PUBLISHABLE_KEY=\n", ""));
     await writeFingerprints(project, "1.4.5");
 

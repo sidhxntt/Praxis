@@ -12,6 +12,8 @@ import {
   buildArchitectureRecord,
   DecisionReason,
   enforcementFiles,
+  DECISION_FILE,
+  DECISIONS_DIRECTORY,
   FIRST_DECISION_FILE,
   mergeTomlSection,
   renderFoundationDocs,
@@ -91,6 +93,9 @@ export async function writeFoundation(staging: string, config: PraxisConfig, opt
     else files[file.path] = mergeTomlSection(await readFile(path.join(staging, ...file.path.split("/")), "utf8"), file.section!, file.contents);
   }
   for (const [file, contents] of Object.entries(frameworkAgentFiles(config))) files[file] = contents;
+  // Decision records are written once (0001 at generation, later ones by add) and
+  // then belong to the project: doctor, diff and add compose them as the project has them.
+  if (options.projectRoot) Object.assign(files, await recordedDecisions(options.projectRoot));
   for (const [file, contents] of Object.entries(files)) {
     const target = path.join(staging, ...file.split("/"));
     await mkdir(path.dirname(target), { recursive: true });
@@ -228,6 +233,26 @@ export function generationDate(now: Date = new Date(), env: NodeJS.ProcessEnv = 
   const epoch = env.SOURCE_DATE_EPOCH;
   const date = epoch && /^\d+$/.test(epoch) ? new Date(Number(epoch) * 1000) : now;
   return date.toISOString().slice(0, 10);
+}
+
+/** A project's decision records (docs/decisions/NNNN-*.md), by project-relative path. */
+export async function recordedDecisions(projectRoot: string): Promise<Record<string, string>> {
+  const records: Record<string, string> = {};
+  let names: string[];
+  try {
+    names = await readdir(path.join(projectRoot, ...DECISIONS_DIRECTORY.split("/")));
+  } catch {
+    return records;
+  }
+  for (const name of names.sort()) {
+    if (!DECISION_FILE.test(name)) continue;
+    try {
+      records[`${DECISIONS_DIRECTORY}/${name}`] = await readFile(path.join(projectRoot, ...DECISIONS_DIRECTORY.split("/"), name), "utf8");
+    } catch {
+      // A folder or an unreadable entry is not a record.
+    }
+  }
+  return records;
 }
 
 /** The date in a project's docs/decisions/0001-architecture.md, when it has one. */

@@ -24,7 +24,9 @@ export const exampleJobs = {
     const parsed = processPayloadSchema.safeParse(payload);
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
-      throw new PermanentJobError(`example.process needs { resourceId }: ${issue?.path.join(".") || "payload"} ${issue?.message ?? "is invalid"}`);
+      throw new PermanentJobError(
+        `example.process needs { resourceId }: ${issue?.path.join(".") || "payload"} ${issue?.message ?? "is invalid"}`,
+      );
     }
     context.logger.info({ resourceId: parsed.data.resourceId }, "example processed");
   },

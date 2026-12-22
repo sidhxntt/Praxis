@@ -65,14 +65,20 @@ export function readSocialConfig(env: SocialEnvironment, fail: ConfigFailure): S
     if (!clientId) fail(key("CLIENT_ID"), `is required when ${key("CLIENT_SECRET")} is set`);
     if (!clientSecret) fail(key("CLIENT_SECRET"), `is required when ${key("CLIENT_ID")} is set`);
     if (!callback && production) {
-      fail(key("CALLBACK_URL"), `is required in production when ${key("CLIENT_ID")} is set: this API's https URL ending in /api/v1/auth/social/${name}/callback`);
+      fail(
+        key("CALLBACK_URL"),
+        `is required in production when ${key("CLIENT_ID")} is set: this API's https URL ending in /api/v1/auth/social/${name}/callback`,
+      );
     }
     const callbackUrl = callback ?? `http://localhost:${env.PORT ?? 4000}/api/v1/auth/social/${name}/callback`;
     checkCallbackUrl(key("CALLBACK_URL"), callbackUrl, production, fail);
     providers[name] = { clientId, clientSecret, callbackUrl };
   }
   if (production && Object.keys(providers).length === 0) {
-    fail("OAUTH_GITHUB_CLIENT_ID", "or OAUTH_GOOGLE_CLIENT_ID (each with its secret) must be set in production: social sign-in is enabled but has no provider");
+    fail(
+      "OAUTH_GITHUB_CLIENT_ID",
+      "or OAUTH_GOOGLE_CLIENT_ID (each with its secret) must be set in production: social sign-in is enabled but has no provider",
+    );
   }
   return {
     sessionSecret: readSessionSecret(env, fail),
@@ -85,7 +91,10 @@ function readSessionSecret(env: SocialEnvironment, fail: ConfigFailure): string 
   const secret = env.SESSION_SECRET;
   if (!secret) {
     if (env.NODE_ENV === "development") return randomBytes(32).toString("base64url");
-    fail("SESSION_SECRET", `is required outside development: at least ${MIN_SESSION_SECRET_LENGTH} random characters, which sign the social sign-in state cookie`);
+    fail(
+      "SESSION_SECRET",
+      `is required outside development: at least ${MIN_SESSION_SECRET_LENGTH} random characters, which sign the social sign-in state cookie`,
+    );
   }
   if (secret.length < MIN_SESSION_SECRET_LENGTH) {
     fail("SESSION_SECRET", `must be at least ${MIN_SESSION_SECRET_LENGTH} characters (it has ${secret.length})`);

@@ -11,7 +11,10 @@ function fakeDatabase(users: string[], initial: Array<{ userId: string; role: st
   const userRole = {
     async findMany({ where }: { where: { userId: string } }) {
       if (failing) throw new Error("connection refused");
-      return rows.filter((row) => row.userId === where.userId).map(({ role }) => ({ role })).sort((a, b) => a.role.localeCompare(b.role));
+      return rows
+        .filter((row) => row.userId === where.userId)
+        .map(({ role }) => ({ role }))
+        .sort((a, b) => a.role.localeCompare(b.role));
     },
     async createMany({ data }: { data: Array<{ userId: string; role: string }> }) {
       for (const row of data) {
@@ -26,7 +29,12 @@ function fakeDatabase(users: string[], initial: Array<{ userId: string; role: st
       return { count: before - rows.length };
     },
   };
-  return { db: { userRole } as unknown as Database, fail: () => { failing = true; } };
+  return {
+    db: { userRole } as unknown as Database,
+    fail: () => {
+      failing = true;
+    },
+  };
 }
 
 const admin = randomUUID();

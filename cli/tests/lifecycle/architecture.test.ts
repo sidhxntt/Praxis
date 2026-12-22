@@ -201,6 +201,8 @@ describe("the Express route reader", () => {
       "GET /api/v1/health/startup src/http/health.ts",
       "POST /api/v1/auth/register src/modules/auth/routes.ts",
       "POST /api/v1/auth/login src/modules/auth/routes.ts",
+      "POST /api/v1/auth/token/refresh src/modules/auth/routes.ts",
+      "POST /api/v1/auth/token/revoke src/modules/auth/routes.ts",
       "GET /api/v1/me src/modules/auth/routes.ts",
     ]);
     expect(unmounted.size).toBe(0);
@@ -208,7 +210,8 @@ describe("the Express route reader", () => {
     const operations = describedOperations("openapi/openapi.yaml", yaml);
     expect(operations.map((item) => `${item.method} ${item.path}`)).toEqual([
       "get /api/v1/health/live", "get /api/v1/health/ready", "get /api/v1/health/startup",
-      "post /api/v1/auth/register", "post /api/v1/auth/login", "get /api/v1/me",
+      "post /api/v1/auth/register", "post /api/v1/auth/login", "post /api/v1/auth/token/refresh", "post /api/v1/auth/token/revoke",
+      "get /api/v1/me",
     ]);
     const lines = yaml.split("\n");
     for (const operation of operations) expect(lines[operation.line! - 1].trim()).toBe(`${operation.method}:`);

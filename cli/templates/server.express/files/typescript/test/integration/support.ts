@@ -13,7 +13,9 @@ export async function connect(overrides: Record<string, string> = {}): Promise<D
   const config = integrationConfig(overrides);
   const database = createDatabase(config.database, createLogger({ level: "silent", service: "test" }));
   await database.start!();
-  const [table] = await database.client.$queryRaw<Array<{ name: string | null }>>`SELECT to_regclass('public.idempotency_keys')::text AS name`;
+  const [table] = await database.client.$queryRaw<
+    Array<{ name: string | null }>
+  >`SELECT to_regclass('public.idempotency_keys')::text AS name`;
   if (!table?.name) {
     await database.stop!();
     throw new Error("The idempotency_keys table is missing: run the migrate script against DATABASE_URL first.");

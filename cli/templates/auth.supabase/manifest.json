@@ -49,7 +49,7 @@
       "scope": "backend",
       "keys": [
         "SUPABASE_URL",
-        "SUPABASE_SERVICE_ROLE_KEY"
+        "SUPABASE_SERVICE_ROLE_KEY=\"\" # the service role key from the Supabase dashboard; server only"
       ]
     },
     {
@@ -74,7 +74,7 @@
       "scope": "backend",
       "file": "src/config/index.ts",
       "find": "  // @praxis:config\n",
-      "replace": "  SUPABASE_URL: z.preprocess(blankToUndefined, z.url({ error: (issue) => (issue.input === undefined ? \"is required\" : \"must be a URL such as https://<project>.supabase.co\") })),\n  SUPABASE_SERVICE_ROLE_KEY: z.preprocess(blankToUndefined, z.string({ error: (issue) => (issue.input === undefined ? \"is required\" : \"must be text\") })),\n  // @praxis:config\n"
+      "replace": "  SUPABASE_URL: z.preprocess(\n    blankToUndefined,\n    z.url({ error: (issue) => (issue.input === undefined ? \"is required\" : \"must be a URL such as https://<project>.supabase.co\") }),\n  ),\n  SUPABASE_SERVICE_ROLE_KEY: z.preprocess(\n    blankToUndefined,\n    z.string({ error: (issue) => (issue.input === undefined ? \"is required\" : \"must be text\") }),\n  ),\n  // @praxis:config\n"
     },
     {
       "scope": "backend",
@@ -167,6 +167,18 @@
       "replace": "<Button>Get started</Button>\n        <ProtectedExample />",
       "language": "javascript",
       "framework": "vite"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "// @praxis:imports",
+      "replace": "import { identify } from \"./http/middleware/auth.js\";\n// @praxis:imports"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "    idempotency: idempotencyStore,\n",
+      "replace": "    // Supabase access tokens are checked before Idempotency-Key, which scopes keys to the caller.\n    authenticate: identify(config.auth),\n    idempotency: idempotencyStore,\n"
     }
   ]
 }

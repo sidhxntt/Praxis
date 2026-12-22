@@ -25,10 +25,12 @@ type FlagConfiguration = ConstructorParameters<typeof InMemoryProvider>[0];
 
 /** OpenFeature's in-memory flag configuration for the parsed FEATURE_FLAGS. */
 export function inMemoryFlags(definitions: AppConfig["flags"]["definitions"]): NonNullable<FlagConfiguration> {
-  return Object.fromEntries(Object.entries(definitions).map(([name, value]) => [
-    name,
-    { variants: { on: true, off: false }, defaultVariant: value ? "on" : "off", disabled: false },
-  ]));
+  return Object.fromEntries(
+    Object.entries(definitions).map(([name, value]) => [
+      name,
+      { variants: { on: true, off: false }, defaultVariant: value ? "on" : "off", disabled: false },
+    ]),
+  );
 }
 
 /** `domain` scopes the provider to this API, so a library's own OpenFeature use never sees these flags. */

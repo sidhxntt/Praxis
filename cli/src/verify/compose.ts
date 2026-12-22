@@ -27,6 +27,9 @@ export const SECRET_NAME = /(?:_SECRET|_SECRET_KEY|_SIGNING_KEY|_PRIVATE_KEY)$/;
 
 export interface ComposeService {
   image?: string;
+  /** Set when Compose builds the service's image from the project (the API, its worker and scheduler). */
+  build?: unknown;
+  command?: string[] | string | null;
   environment?: Record<string, string | null>;
   ports?: Array<{ target?: number | string; published?: string | number; host_ip?: string } | string | number>;
   depends_on?: Record<string, unknown> | string[];
@@ -113,9 +116,22 @@ export function readDotenv(file: string): Map<string, string> {
   }
   for (const line of text.split(/\r?\n/)) {
     const match = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line);
-    if (match) values.set(match[1], match[2].replace(/^(["'])(.*)\1$/, "$2"));
+    if (match) values.set(match[1], dotenvValue(match[2]));
   }
   return values;
+}
+
+/**
+ * A dotenv value as Node's process.loadEnvFile and Compose read it: quoted
+ * text without its quotes (a comment may follow the closing quote, as in
+ * .env.example's `JWT_SIGNING_KEY="" # required: …`), or unquoted text up to
+ * a ` #` comment.
+ */
+export function dotenvValue(raw: string): string {
+  const quoted = /^(["'])(.*?)\1(?:\s+#.*)?$/.exec(raw);
+  if (quoted) return quoted[2];
+  if (raw.startsWith("#")) return "";
+  return raw.replace(/\s+#.*$/, "");
 }
 
 /** The target (container) port of each published port of a service. */
@@ -155,19 +171,38 @@ const yamlString = (value: string) => JSON.stringify(value);
  * loopback port (`!override` replaces the list instead of adding to it), and
  * a throwaway value for each missing secret of `service`.
  */
-export function overrideYaml(config: ComposeConfig, secrets: Readonly<Record<string, Record<string, string>>> = {}): string {
+export function overrideYaml(
+  config: ComposeConfig,
+  secrets: Readonly<Record<string, Record<string, string>>> = {},
+  /**
+   * Per service: container ports to publish on a chosen host port instead of
+   * a free one Docker picks, and a command that replaces the service's own.
+   * A Kafka broker needs both: clients connect to the address it advertises.
+   */
+  fixed: Readonly<Record<string, { published?: Readonly<Record<number, number>>; command?: readonly string[] }>> = {},
+): string {
   const lines = ["# Written by praxiflow verify for one run; removed when it ends.", "services:"];
   const names = Object.keys(config.services ?? {}).sort();
   let any = false;
   for (const name of names) {
     const ports = targetPorts(config.services?.[name]);
     const values = secrets[name] ?? {};
-    if (ports.length === 0 && Object.keys(values).length === 0) continue;
+    const extra = fixed[name] ?? {};
+    if (ports.length === 0 && Object.keys(values).length === 0 && !extra.command) continue;
     any = true;
     lines.push(`  ${yamlString(name)}:`);
     if (ports.length > 0) {
       lines.push("    ports: !override");
-      for (const port of ports) lines.push(`      - target: ${port}`, '        host_ip: "127.0.0.1"');
+      for (const port of ports) {
+        lines.push(`      - target: ${port}`);
+        const published = extra.published?.[port];
+        if (published !== undefined) lines.push(`        published: "${published}"`);
+        lines.push('        host_ip: "127.0.0.1"');
+      }
+    }
+    if (extra.command) {
+      lines.push("    command: !override");
+      for (const part of extra.command) lines.push(`      - ${yamlString(part)}`);
     }
     if (Object.keys(values).length > 0) {
       lines.push("    environment:");

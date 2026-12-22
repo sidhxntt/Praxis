@@ -107,7 +107,9 @@ export function createOAuthProviders(
   options: OAuthProviderOptions = {},
 ): ReadonlyMap<SocialProviderName, OAuthProvider> {
   const providers = new Map<SocialProviderName, OAuthProvider>();
-  for (const [name, settings] of Object.entries(config) as Array<[SocialProviderName, NonNullable<SocialConfig["providers"][SocialProviderName]>]>) {
+  for (const [name, settings] of Object.entries(config) as Array<
+    [SocialProviderName, NonNullable<SocialConfig["providers"][SocialProviderName]>]
+  >) {
     const override = options.endpoints?.[name];
     const endpoints = override ?? PROVIDER_ENDPOINTS[name];
     const request: RequestSettings = {
@@ -138,9 +140,7 @@ export function createOAuthProviders(
       },
       async identify(code, codeVerifier) {
         const accessToken = await exchange({ server, client, clientAuth, redirectUri: settings.callbackUrl, code, codeVerifier, request });
-        return name === "github"
-          ? githubIdentity(endpoints, accessToken, getJson)
-          : googleIdentity(endpoints, accessToken, getJson);
+        return name === "github" ? githubIdentity(endpoints, accessToken, getJson) : googleIdentity(endpoints, accessToken, getJson);
       },
     });
   }
@@ -180,7 +180,12 @@ async function exchange({ server, client, clientAuth, redirectUri, code, codeVer
   try {
     // GitHub answers a bad or reused code with 200 and { "error": "bad_verification_code" }.
     if (response.status === 200) {
-      const error = record(await response.clone().json().catch(() => undefined)).error;
+      const error = record(
+        await response
+          .clone()
+          .json()
+          .catch(() => undefined),
+      ).error;
       if (typeof error === "string") {
         await response.body?.cancel();
         throw new OAuthRejectedError(`the provider refused the code (${error})`);
@@ -190,7 +195,8 @@ async function exchange({ server, client, clientAuth, redirectUri, code, codeVer
     return tokens.access_token;
   } catch (error) {
     if (error instanceof OAuthRejectedError) throw error;
-    if (error instanceof oauth.ResponseBodyError) throw new OAuthRejectedError(`the provider refused the code (${error.error})`, { cause: error });
+    if (error instanceof oauth.ResponseBodyError)
+      throw new OAuthRejectedError(`the provider refused the code (${error.error})`, { cause: error });
     if (error instanceof oauth.WWWAuthenticateChallengeError) {
       throw new OAuthRejectedError(`the provider refused the client credentials (${error.status})`, { cause: error });
     }
@@ -233,11 +239,12 @@ async function fetchJson(url: string, accessToken: string, request: RequestSetti
 }
 
 const record = (value: unknown): Record<string, unknown> =>
-  (typeof value === "object" && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : {});
+  typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 
 async function githubIdentity(endpoints: ProviderEndpoints, accessToken: string, getJson: GetJson): Promise<SocialIdentity> {
   const profile = record(await getJson(endpoints.profile, accessToken));
-  if (typeof profile.id !== "number" && typeof profile.id !== "string") throw new OAuthUnavailableError("GitHub returned a profile without an id");
+  if (typeof profile.id !== "number" && typeof profile.id !== "string")
+    throw new OAuthUnavailableError("GitHub returned a profile without an id");
   // /user shows only a public email; /user/emails says which address is primary and verified.
   const emails = endpoints.emails ? await getJson(endpoints.emails, accessToken) : [];
   const primary = (Array.isArray(emails) ? emails : []).map(record).find((entry) => entry.primary === true && entry.verified === true);

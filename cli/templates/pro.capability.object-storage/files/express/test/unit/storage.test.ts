@@ -26,7 +26,9 @@ describe("object storage configuration", () => {
   });
 
   it("refuses half a credential pair, an invalid bucket and an invalid endpoint", () => {
-    expect(() => testConfig({ S3_ACCESS_KEY: "praxis" })).toThrow(new ConfigError("S3_SECRET_KEY", "is required when S3_ACCESS_KEY is set"));
+    expect(() => testConfig({ S3_ACCESS_KEY: "praxis" })).toThrow(
+      new ConfigError("S3_SECRET_KEY", "is required when S3_ACCESS_KEY is set"),
+    );
     expect(() => testConfig({ S3_SECRET_KEY: "x".repeat(40) })).toThrow(/S3_ACCESS_KEY is required when S3_SECRET_KEY is set/);
     expect(() => testConfig({ S3_BUCKET: "Not_A_Bucket" })).toThrow(/S3_BUCKET/);
     expect(() => testConfig({ S3_BUCKET: "" })).toThrow(/S3_BUCKET is required/);
@@ -63,7 +65,10 @@ describe("object storage adapter", () => {
   });
 
   it("fails startup with the bucket's name when the store cannot be reached", async () => {
-    const storage = createStorage(testConfig({ ...local, S3_ENDPOINT: "http://127.0.0.1:1", S3_REQUEST_TIMEOUT_MS: "500" }).storage, logger);
+    const storage = createStorage(
+      testConfig({ ...local, S3_ENDPOINT: "http://127.0.0.1:1", S3_REQUEST_TIMEOUT_MS: "500" }).storage,
+      logger,
+    );
     await expect(storage.start!()).rejects.toThrow(/object storage bucket "praxis" is not usable/);
     await storage.stop!();
   });

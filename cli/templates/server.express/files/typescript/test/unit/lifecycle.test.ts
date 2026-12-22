@@ -70,8 +70,18 @@ describe("createShutdown", () => {
     const shutdown = createShutdown({
       logger,
       steps: [
-        { name: "http", run: async () => { order.push("http"); } },
-        { name: "platform", run: async () => { order.push("platform"); } },
+        {
+          name: "http",
+          run: async () => {
+            order.push("http");
+          },
+        },
+        {
+          name: "platform",
+          run: async () => {
+            order.push("platform");
+          },
+        },
       ],
     });
     const [first, second] = await Promise.all([shutdown("SIGTERM"), shutdown("SIGTERM")]);
@@ -88,8 +98,18 @@ describe("createShutdown", () => {
     const shutdown = createShutdown({
       logger,
       steps: [
-        { name: "http", run: async () => { throw new Error("close failed"); } },
-        { name: "platform", run: async () => { order.push("platform"); } },
+        {
+          name: "http",
+          run: async () => {
+            throw new Error("close failed");
+          },
+        },
+        {
+          name: "platform",
+          run: async () => {
+            order.push("platform");
+          },
+        },
       ],
     });
     expect(await shutdown("SIGINT")).toBe(1);

@@ -36,7 +36,9 @@ describe("requestMetrics", () => {
   it("labels a request with the full template of the route it matched, through nested routers", async () => {
     const metrics = createHttpMetrics(new Registry());
     const orders = Router();
-    orders.get("/:id", (_request, response) => { response.json({ ok: true }); });
+    orders.get("/:id", (_request, response) => {
+      response.json({ ok: true });
+    });
     const api = Router();
     api.use("/orders", orders);
     const app = express();
@@ -54,8 +56,12 @@ describe("requestMetrics", () => {
   it("labels a route's errors with the same full template as its successes", async () => {
     const metrics = createHttpMetrics(new Registry());
     const orders = Router();
-    orders.get("/async/:id", async () => { throw new Error("boom"); });
-    orders.get("/:id", () => { throw new Error("boom"); });
+    orders.get("/async/:id", async () => {
+      throw new Error("boom");
+    });
+    orders.get("/:id", () => {
+      throw new Error("boom");
+    });
     const account = Router();
     account.get("/me", (request, response, next) => {
       if (!request.get("authorization")) {

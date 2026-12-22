@@ -6,7 +6,9 @@ import { buildApp, route, testConfig, withServer } from "../support/app.js";
 const reported = vi.hoisted(() => [] as Array<{ error: unknown; request: { id: string; method: string; path: string } }>);
 vi.mock("../../src/platform/sentry.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/platform/sentry.js")>()),
-  reportRequestError: (error: unknown, request: { id: string; method: string; path: string }) => { reported.push({ error, request }); },
+  reportRequestError: (error: unknown, request: { id: string; method: string; path: string }) => {
+    reported.push({ error, request });
+  },
 }));
 
 afterEach(() => {
@@ -16,8 +18,10 @@ afterEach(() => {
 describe("Sentry configuration", () => {
   it("is off without a DSN and reads the environment name", () => {
     expect(testConfig().sentry).toEqual({ dsn: undefined, environment: "test" });
-    expect(testConfig({ SENTRY_DSN: "https://public@o0.ingest.sentry.io/1", SENTRY_ENVIRONMENT: "staging" }).sentry)
-      .toEqual({ dsn: "https://public@o0.ingest.sentry.io/1", environment: "staging" });
+    expect(testConfig({ SENTRY_DSN: "https://public@o0.ingest.sentry.io/1", SENTRY_ENVIRONMENT: "staging" }).sentry).toEqual({
+      dsn: "https://public@o0.ingest.sentry.io/1",
+      environment: "staging",
+    });
   });
 
   it("refuses a value that is not a DSN the SDK accepts, naming the variable", () => {
@@ -30,8 +34,12 @@ describe("Sentry configuration", () => {
 
   it("refuses a plain-HTTP DSN in production", () => {
     const production = { NODE_ENV: "production", LOG_LEVEL: "info" };
-    expect(() => testConfig({ ...production, SENTRY_DSN: "http://public@sentry.internal/1" })).toThrow(/SENTRY_DSN must use https in production/);
-    expect(testConfig({ ...production, SENTRY_DSN: "https://public@sentry.internal/1" }).sentry.dsn).toBe("https://public@sentry.internal/1");
+    expect(() => testConfig({ ...production, SENTRY_DSN: "http://public@sentry.internal/1" })).toThrow(
+      /SENTRY_DSN must use https in production/,
+    );
+    expect(testConfig({ ...production, SENTRY_DSN: "https://public@sentry.internal/1" }).sentry.dsn).toBe(
+      "https://public@sentry.internal/1",
+    );
   });
 });
 

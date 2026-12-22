@@ -265,7 +265,8 @@ describe("running a spec", () => {
     expect(probesForStack(terraform, "gin", "aws").run.map((probe) => probe.id)).toEqual(["replication", "runbook", "validate"]);
     expect(probesForStack(terraform, "gin", "azure").run.map((probe) => probe.id)).toEqual(["replication", "geo-redundant", "runbook", "validate"]);
     const jwt = loadSpecs().find((item) => item.capability === "jwt-auth")!;
-    expect(probesForStack(jwt, "express", undefined).pending.map((item) => item.probe.id)).toEqual(["refresh-rotates", "refresh-reuse", "revoke", "revoked-refused"]);
+    expect(probesForStack(jwt, "express", undefined).pending).toEqual([]);
+    expect(probesForStack(jwt, "express", undefined).run.map((probe) => probe.id)).toEqual(expect.arrayContaining(["me-refresh-token", "refresh-rotates", "refresh-reuse", "rotated-access", "revoke", "revoked-refused"]));
     expect(probesForStack(jwt, "gin", undefined).pending).toEqual([]);
   });
 });

@@ -24,7 +24,9 @@ export const notificationsJobs = {
     const parsed = emailMessageSchema.safeParse(payload);
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
-      throw new PermanentJobError(`notifications.sendEmail got an invalid email: ${issue?.path.join(".") || "payload"} ${issue?.message ?? "is invalid"}`);
+      throw new PermanentJobError(
+        `notifications.sendEmail got an invalid email: ${issue?.path.join(".") || "payload"} ${issue?.message ?? "is invalid"}`,
+      );
     }
     const { messageId } = await context.mailer.send(parsed.data);
     context.logger.info({ messageId, recipients: parsed.data.to.length }, "email sent");

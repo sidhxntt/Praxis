@@ -47,8 +47,13 @@ export function createSocialService({ providers, sessionSecret, now = Date.now }
     if (!payload || !signature || extra !== undefined || !safeEqual(signature, sign(payload))) return undefined;
     try {
       const value = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as Partial<SealedState>;
-      if (typeof value.provider !== "string" || typeof value.state !== "string"
-        || typeof value.verifier !== "string" || typeof value.expiresAt !== "number") return undefined;
+      if (
+        typeof value.provider !== "string" ||
+        typeof value.state !== "string" ||
+        typeof value.verifier !== "string" ||
+        typeof value.expiresAt !== "number"
+      )
+        return undefined;
       return value as SealedState;
     } catch {
       return undefined;
@@ -77,8 +82,13 @@ export function createSocialService({ providers, sessionSecret, now = Date.now }
     async finish(name: string, query: CallbackQuery, sealedState: string | undefined): Promise<SocialIdentity> {
       const chosen = provider(name);
       const started = unseal(sealedState);
-      if (!started || started.provider !== chosen.name || started.expiresAt <= now()
-        || !query.state || !safeEqual(query.state, started.state)) {
+      if (
+        !started ||
+        started.provider !== chosen.name ||
+        started.expiresAt <= now() ||
+        !query.state ||
+        !safeEqual(query.state, started.state)
+      ) {
         throw new SocialSignInFailedError("This sign-in was not started here or has expired. Start it again.");
       }
       if (query.error) throw new SocialSignInFailedError(`The provider did not sign you in (${query.error}).`);
@@ -86,7 +96,8 @@ export function createSocialService({ providers, sessionSecret, now = Date.now }
       try {
         return await chosen.identify(query.code, started.verifier);
       } catch (error) {
-        if (error instanceof OAuthRejectedError) throw new SocialSignInFailedError("The provider did not confirm the sign-in. Start it again.");
+        if (error instanceof OAuthRejectedError)
+          throw new SocialSignInFailedError("The provider did not confirm the sign-in. Start it again.");
         if (error instanceof OAuthUnavailableError) throw new ProviderUnavailableError({ cause: error });
         throw error;
       }

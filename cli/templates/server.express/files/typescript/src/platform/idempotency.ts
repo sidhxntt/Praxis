@@ -26,10 +26,7 @@ export interface BeginInput extends IdempotencyRecordKey {
 }
 
 export type BeginResult =
-  | { kind: "started" }
-  | { kind: "replay"; response: StoredResponse }
-  | { kind: "mismatch" }
-  | { kind: "in_progress" };
+  { kind: "started" } | { kind: "replay"; response: StoredResponse } | { kind: "mismatch" } | { kind: "in_progress" };
 
 export interface IdempotencyStore {
   /** Claims the key for this request, or reports what an earlier request with the same key did. */
@@ -129,8 +126,11 @@ export function createIdempotencyPurger(store: IdempotencyStore, logger: Logger,
     name: "idempotency-purger",
     async start() {
       timer = setInterval(() => {
-        store.purgeExpired()
-          .then((count) => { if (count > 0) logger.info({ count }, "expired idempotency keys deleted"); })
+        store
+          .purgeExpired()
+          .then((count) => {
+            if (count > 0) logger.info({ count }, "expired idempotency keys deleted");
+          })
           .catch((error: unknown) => logger.warn({ err: error }, "could not delete expired idempotency keys"));
       }, intervalMs);
       timer.unref();

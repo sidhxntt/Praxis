@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { missingSecrets, overrideYaml, postgresUrl, readDotenv, targetPorts } from "../../src/verify/compose";
+import { advertisedCommand, testServices } from "../../src/verify/steps/tests";
 import { loadVerifyProject } from "../../src/verify/project";
 import { runVerify } from "../../src/verify/runner";
 import { defaultSteps } from "../../src/verify/steps";
@@ -44,6 +45,12 @@ const expressCompose = {
   },
 };
 
+/** The same with the Redis service redis-cache brings, which its integration tests use. */
+const expressComposeWithRedis = {
+  services: { ...expressCompose.services, redis: { image: "redis:8.8-alpine", ports: [{ target: 6379 }] } },
+};
+const REDIS_PORT = { "redis 6379": "127.0.0.1:56379" };
+
 const composeYaml = "services:\n  postgres:\n    image: postgres:17-alpine\n  migrate:\n    build: .\n  api:\n    build: .\n";
 
 interface Call extends CommandSpec {
@@ -55,9 +62,9 @@ interface Call extends CommandSpec {
  * A scripted runner: `docker compose ... config` prints `config`, `port <service> <port>`
  * prints a free port, everything else succeeds unless `fail` names a prefix of its display.
  */
-function scriptedDocker(config: unknown, fail: Record<string, Partial<CommandResult>> = {}): CommandRunner & { calls: Call[] } {
+function scriptedDocker(config: unknown, fail: Record<string, Partial<CommandResult>> = {}, extraPorts: Record<string, string> = {}): CommandRunner & { calls: Call[] } {
   const calls: Call[] = [];
-  const ports: Record<string, string> = { "postgres 5432": "127.0.0.1:55432", "api 4000": "127.0.0.1:54000", "api 8080": "0.0.0.0:58080" };
+  const ports: Record<string, string> = { "postgres 5432": "127.0.0.1:55432", "api 4000": "127.0.0.1:54000", "api 8080": "0.0.0.0:58080", ...extraPorts };
   const runner = (async (spec: CommandSpec) => {
     const overrideAt = spec.args.indexOf("-f", spec.args.indexOf("-f") + 1);
     const overrideFile = overrideAt > 0 ? spec.args[overrideAt + 1] : undefined;
@@ -81,6 +88,9 @@ function scriptedDocker(config: unknown, fail: Record<string, Partial<CommandRes
 function fakeApi(overrides: Record<string, number> = {}, redis = { down: false }) {
   const requests: Array<{ url: string; options: HttpRequestOptions }> = [];
   const users = new Set<string>();
+  // Refresh tokens: each works once, and a revoked one is refused.
+  const used = new Set<string>();
+  let issued = 0;
   const envelope = (status: number, code: string) => ({
     status,
     body: JSON.stringify({ error: { status, code, message: code, requestId: "01JREQUEST" } }),
@@ -94,7 +104,7 @@ function fakeApi(overrides: Record<string, number> = {}, redis = { down: false }
     const kind = auth === "Bearer header.payload.signature" ? " token" : auth === "Bearer header.payload.forged-signature" ? " tampered" : " forged";
     const key = `${options.method} ${pathname}${auth ? kind : ""}`;
     if (overrides[key] !== undefined) return { status: overrides[key], body: "{}" };
-    const body = options.json as { email: string; password: string } | undefined;
+    const body = options.json as { email: string; password: string; refresh: string } | undefined;
     if (key === "GET /api/v1/health/ready") {
       return redis.down ? { status: 503, body: JSON.stringify({ status: "unavailable" }) } : { status: 200, body: JSON.stringify({ status: "ready" }) };
     }
@@ -110,7 +120,16 @@ function fakeApi(overrides: Record<string, number> = {}, redis = { down: false }
       return { status: 201, body: JSON.stringify({ user: { email }, token: "header.payload.signature" }) };
     }
     if (key === "POST /api/v1/auth/login") {
-      return body!.password === "wrong-password" ? envelope(401, "unauthorized") : { status: 200, body: JSON.stringify({ token: "header.payload.signature" }) };
+      if (body!.password === "wrong-password") return envelope(401, "unauthorized");
+      return { status: 200, body: JSON.stringify({ token: "header.payload.signature", refresh: `refresh.payload.${++issued}` }) };
+    }
+    if (key === "POST /api/v1/auth/token/refresh" || key === "POST /api/v1/auth/token/revoke") {
+      const known = /^refresh\.payload\.\d+$/.test(body!.refresh);
+      const first = known && !used.has(body!.refresh);
+      if (known) used.add(body!.refresh);
+      if (key.endsWith("revoke")) return known ? { status: 204, body: "" } : envelope(401, "invalid_refresh_token");
+      if (!first) return envelope(401, "invalid_refresh_token");
+      return { status: 200, body: JSON.stringify({ access: "header.payload.signature", refresh: `refresh.payload.${++issued}` }) };
     }
     if (key === "GET /api/v1/me token") return { status: 200, body: JSON.stringify({ user: { email: [...users][0] } }) };
     return envelope(401, "unauthorized");
@@ -174,6 +193,85 @@ describe("the integration tests' PostgreSQL", () => {
     const up = runner.calls.find((call) => call.args.includes("up"))!;
     expect(up.override).toContain('"postgres":\n    ports: !override\n      - target: 5432\n        host_ip: "127.0.0.1"');
     expect(existsSync(up.args[up.args.indexOf("-f", up.args.indexOf("-f") + 1) + 1])).toBe(false);
+  });
+
+  it("starts the services the capabilities' integration tests need beside it, with the variables the CI job sets", async () => {
+    const redpanda = ["redpanda", "start", "--kafka-addr", "internal://0.0.0.0:9092,external://0.0.0.0:19092", "--advertise-kafka-addr", "internal://redpanda:9092,external://localhost:19092"];
+    const compose = {
+      services: {
+        ...expressCompose.services,
+        api: {
+          ...expressCompose.services.api,
+          environment: { ...expressCompose.services.api.environment, S3_BUCKET: "praxis", S3_ACCESS_KEY: "praxis", S3_SECRET_KEY: "local-development-only-object-storage-secret", S3_REGION: "us-east-1" },
+        },
+        redis: { image: "redis:8.8-alpine", ports: [{ target: 6379 }] },
+        redpanda: { image: "docker.redpanda.com/redpandadata/redpanda:v25.3.6", command: redpanda, ports: [{ target: 19092 }] },
+        "kafka-init": { image: "docker.redpanda.com/redpandadata/redpanda:v25.3.6" },
+        elasticsearch: { image: "docker.elastic.co/elasticsearch/elasticsearch:9.5.0", ports: [{ target: 9200 }] },
+        "object-storage": { image: "versity/versitygw:v1.12.0", ports: [{ target: 7070 }] },
+        mailpit: { image: "axllent/mailpit:v1.27.8", ports: [{ target: 1025 }, { target: 8025 }] },
+      },
+    };
+    const runner = scriptedDocker(compose, {}, {
+      "redis 6379": "127.0.0.1:56379",
+      "elasticsearch 9200": "127.0.0.1:59200",
+      "object-storage 7070": "127.0.0.1:57070",
+      "mailpit 1025": "127.0.0.1:51025",
+      "mailpit 8025": "127.0.0.1:58025",
+    });
+    const project = expressProject({ record: { capabilities: ["jwt-auth", "redis-cache", "background-jobs", "email-tasks", "object-storage", "search", "kafka"] } });
+    const run = await verify(project, { runner, fast: true });
+    expect(run.report.ok).toBe(true);
+    const calls = dockerCalls(runner);
+    expect(calls).toContain("praxis-verify-shop-tests up --wait --wait-timeout 300 postgres redis redpanda elasticsearch object-storage mailpit");
+    expect(calls).toContain("praxis-verify-shop-tests run --rm kafka-init");
+    // Kafka clients connect to the address the broker advertises, so verify picks its host port.
+    const up = runner.calls.find((call) => call.args.includes("up"))!;
+    const published = /"redpanda":\n {4}ports: !override\n {6}- target: 19092\n {8}published: "(\d+)"/.exec(up.override ?? "")?.[1];
+    expect(published).toBeDefined();
+    expect(up.override).toContain(`      - "internal://redpanda:9092,external://127.0.0.1:${published}"`);
+    expect(up.override).toContain('      - "internal://0.0.0.0:9092,external://0.0.0.0:19092"');
+    const integration = runner.calls.find((call) => call.display === "npm run test:integration")!;
+    expect(integration.env).toEqual({
+      DATABASE_URL: "postgresql://app:app@127.0.0.1:55432/app",
+      REDIS_URL: "redis://127.0.0.1:56379/0",
+      KAFKA_BROKERS: `127.0.0.1:${published}`,
+      ELASTICSEARCH_URL: "http://127.0.0.1:59200",
+      S3_ENDPOINT: "http://127.0.0.1:57070",
+      S3_REGION: "us-east-1",
+      S3_BUCKET: "praxis",
+      S3_ACCESS_KEY: "praxis",
+      S3_SECRET_KEY: "local-development-only-object-storage-secret",
+      SMTP_HOST: "127.0.0.1",
+      SMTP_PORT: "51025",
+      SMTP_USE_TLS: "false",
+      MAILPIT_URL: "http://127.0.0.1:58025",
+    });
+    // Migrations need only the database.
+    expect(runner.calls.find((call) => call.display === "npm run migrate")!.env).toEqual({ DATABASE_URL: "postgresql://app:app@127.0.0.1:55432/app" });
+    expect(calls.at(-1)).toBe("praxis-verify-shop-tests down --volumes --remove-orphans");
+  });
+
+  it("fails with the capability when the Compose file lacks a service its integration tests need", async () => {
+    const runner = scriptedDocker(expressCompose);
+    const run = await verify(expressProject({ record: { capabilities: ["jwt-auth", "search"] } }), { runner, fast: true });
+    expect(run.report.steps.find((step) => step.id === "tests.database")).toMatchObject({
+      ok: false,
+      findings: [expect.objectContaining({ rule: "tests/services", message: expect.stringContaining("no service for search") })],
+    });
+    expect(dockerCalls(runner)).not.toContainEqual(expect.stringContaining(" up "));
+  });
+
+  it("chooses services by capability (implied ones included) and rewrites only the advertised Kafka listener", () => {
+    const config = { services: { redis: {}, mailpit: {}, cache: { image: "valkey/valkey:9" } } };
+    expect(testServices(["redis-cache"], config).found.map((item) => item.service)).toEqual(["redis"]);
+    expect(testServices(["jwt-auth"], config)).toEqual({ found: [], missing: [] });
+    expect(testServices(["email-tasks", "kafka"], config)).toMatchObject({ found: [{ service: "mailpit" }], missing: ["kafka"] });
+    expect(testServices(["redis-cache"], { services: { cache: { image: "valkey/valkey:9" } } }).found.map((item) => item.service)).toEqual(["cache"]);
+    expect(advertisedCommand("redpanda start --advertise-kafka-addr=external://localhost:19092", 19092, 41000))
+      .toEqual(["redpanda", "start", "--advertise-kafka-addr=external://127.0.0.1:41000"]);
+    expect(advertisedCommand(["redpanda", "start", "--kafka-addr", "external://0.0.0.0:19092"], 19092, 41000)).toBeUndefined();
+    expect(advertisedCommand(undefined, 19092, 41000)).toBeUndefined();
   });
 
   it("is the one CI provides (CI=true and DATABASE_URL) or PRAXIS_VERIFY_DATABASE_URL, never a local DATABASE_URL", async () => {
@@ -280,19 +378,25 @@ describe("the runtime steps", () => {
     // The jwt-auth spec: register (twice: a conflict, then a password over bcrypt's 72 bytes),
     // log in (and a wrong password), then /me
     // without a token (and its error envelope), with a forged token, with the real token's
-    // signature replaced and with the token.
+    // signature replaced, with the refresh token and with the token; then the refresh token
+    // rotates once, the rotated access token works, and the rotated refresh token is revoked.
     expect(request.requests.map(({ url, options }) => `${options.method} ${new URL(url).pathname}`)).toEqual([
       "POST /api/v1/auth/register", "POST /api/v1/auth/register", "POST /api/v1/auth/register", "POST /api/v1/auth/login", "POST /api/v1/auth/login",
-      "GET /api/v1/me", "GET /api/v1/me", "GET /api/v1/me", "GET /api/v1/me", "GET /api/v1/me",
+      "GET /api/v1/me", "GET /api/v1/me", "GET /api/v1/me", "GET /api/v1/me", "GET /api/v1/me", "GET /api/v1/me",
+      "POST /api/v1/auth/token/refresh", "POST /api/v1/auth/token/refresh", "GET /api/v1/me",
+      "POST /api/v1/auth/token/revoke", "POST /api/v1/auth/token/refresh",
     ]);
     expect(request.requests.map(({ options }) => options.headers?.authorization).filter(Boolean)).toEqual([
-      "Bearer forged.token.value", "Bearer header.payload.forged-signature", "Bearer header.payload.signature",
+      "Bearer forged.token.value", "Bearer header.payload.forged-signature", "Bearer refresh.payload.1",
+      "Bearer header.payload.signature", "Bearer header.payload.signature",
     ]);
-    // Refresh rotation and revocation are pending on Express in this build: a note, not a failure.
-    expect(run.report.steps.find((step) => step.id === "runtime.probes")).toMatchObject({
-      ok: true,
-      findings: [expect.objectContaining({ rule: "verify/pending", message: expect.stringContaining("jwt-auth") })],
-    });
+    expect(request.requests.filter(({ url }) => url.includes("/token/")).map(({ options }) => (options.json as { refresh: string }).refresh)).toEqual([
+      "refresh.payload.1", "refresh.payload.1", "refresh.payload.2", "refresh.payload.2",
+    ]);
+    // Nothing of jwt-auth is pending on Express any more.
+    const probes = run.report.steps.find((step) => step.id === "runtime.probes")!;
+    expect(probes.ok).toBe(true);
+    expect(probes.findings.filter((finding) => finding.message.includes("jwt-auth"))).toEqual([]);
   });
 
   it("fail the probes when a capability misbehaves, naming the spec's probe", async () => {
@@ -326,7 +430,7 @@ describe("the runtime steps", () => {
 
   it("run the redis-cache spec: readiness follows Redis through docker compose stop and start", async () => {
     const redis = { down: false };
-    const docker = scriptedDocker(expressCompose);
+    const docker = scriptedDocker(expressComposeWithRedis, {}, REDIS_PORT);
     const runner = (async (spec: CommandSpec) => {
       if (spec.args.includes("stop") && spec.args.includes("redis")) redis.down = true;
       if (spec.args.includes("start") && spec.args.includes("redis")) redis.down = false;
@@ -341,7 +445,7 @@ describe("the runtime steps", () => {
   });
 
   it("fail the redis-cache spec when readiness ignores Redis", async () => {
-    const run = await verify(expressProject({ record: { capabilities: ["redis-cache"] } }), { request: fakeApi() });
+    const run = await verify(expressProject({ record: { capabilities: ["redis-cache"] } }), { request: fakeApi(), runner: scriptedDocker(expressComposeWithRedis, {}, REDIS_PORT) });
     expect(run.report.steps.find((step) => step.id === "runtime.probes")).toMatchObject({
       ok: false,
       findings: [expect.objectContaining({ rule: "probe/redis-cache", message: expect.stringContaining("readiness answers 503 while Redis is down: status 200, expected 503") })],
@@ -431,8 +535,8 @@ describe("Compose helpers", () => {
     expect(postgresUrl({ environment: { POSTGRES_USER: "app", POSTGRES_PASSWORD: "p@ss word", POSTGRES_DB: "app" } }, 5433))
       .toBe("postgresql://app:p%40ss%20word@127.0.0.1:5433/app");
     expect(postgresUrl({ environment: { POSTGRES_PASSWORD: "x" } }, 1)).toBe("postgresql://postgres:x@127.0.0.1:1/postgres");
-    const root = fakeProject({ files: { ".env.example": "# comment\nexport A=1\nB = \"two\"\n\nC=\n" } });
-    expect([...readDotenv(path.join(root, ".env.example"))]).toEqual([["A", "1"], ["B", "two"], ["C", ""]]);
+    const root = fakeProject({ files: { ".env.example": "# comment\nexport A=1\nB = \"two\"\n\nC=\nD=\"\" # required: 32+ characters\nE=x # note\nF= # note\n" } });
+    expect([...readDotenv(path.join(root, ".env.example"))]).toEqual([["A", "1"], ["B", "two"], ["C", ""], ["D", ""], ["E", "x"], ["F", ""]]);
     expect(overrideYaml({ services: { worker: {} } })).toBe("# Written by praxiflow verify for one run; removed when it ends.\nservices: {}\n");
   });
 
@@ -441,5 +545,28 @@ describe("Compose helpers", () => {
     const context = { project: loadVerifyProject(root) } as VerifyContext;
     // docker compose config has already merged the person's .env into the environment.
     expect(missingSecrets(context, { services: { api: { environment: { SESSION_SECRET: "from-their-env-file-0123456789abcdef" } } } }, "api")).toEqual(["JWT_SIGNING_KEY"]);
+  });
+
+  it("give the worker and the scheduler, built from the project like the API, the API's throwaway secrets", async () => {
+    const compose = {
+      services: {
+        ...expressCompose.services,
+        api: { ...expressCompose.services.api, build: { context: "." } },
+        worker: { build: { context: "." }, environment: { NODE_ENV: "production" } },
+        scheduler: { build: { context: "." }, environment: { NODE_ENV: "production", JWT_SIGNING_KEY: "set-by-the-compose-file-0123456789abcdef" } },
+        redis: { image: "redis:8.8-alpine" },
+      },
+    };
+    const runner = scriptedDocker(compose);
+    await verify(expressProject({ record: { capabilities: ["jwt-auth"] } }), { runner, request: fakeApi() });
+    const up = runner.calls.find((call) => call.args.includes("up") && call.args.includes("--build"))!;
+    const api = /"api":[\s\S]*?JWT_SIGNING_KEY: "([0-9a-f]{48})"/.exec(up.override ?? "")?.[1];
+    const worker = /"worker":\n {4}environment:\n {6}JWT_SIGNING_KEY: "([0-9a-f]{48})"/.exec(up.override ?? "")?.[1];
+    expect(api).toBeDefined();
+    expect(worker).toBe(api);
+    // A value the Compose file sets stays; a service Compose pulls gets none.
+    const scheduler = /"scheduler":\n {4}environment:\n((?: {6}.*\n)+)/.exec(up.override ?? "")?.[1] ?? "";
+    expect(scheduler).toMatch(/^ {6}STRIPE_SECRET: "[0-9a-f]{48}"\n$/);
+    expect(up.override).not.toContain('"redis"');
   });
 });

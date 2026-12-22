@@ -38,10 +38,14 @@ export function createAuthorizer(options: { auth: AuthConfig; rolesOf: RolesOf }
   };
   return {
     signedIn: () => [authenticate, loadAbility],
-    can: (action, subject) => [authenticate, loadAbility, (_request, response, next) => {
-      assertCan(abilityOf(response), action, subject);
-      next();
-    }],
+    can: (action, subject) => [
+      authenticate,
+      loadAbility,
+      (_request, response, next) => {
+        assertCan(abilityOf(response), action, subject);
+        next();
+      },
+    ],
   };
 }
 

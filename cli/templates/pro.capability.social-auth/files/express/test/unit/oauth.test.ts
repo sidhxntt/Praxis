@@ -3,8 +3,16 @@ import { describe, expect, it } from "vitest";
 import { createOAuthProviders, pkceChallenge, PROVIDER_ENDPOINTS } from "../../src/platform/oauth.js";
 
 const providers = createOAuthProviders({
-  github: { clientId: "Iv1.github-client", clientSecret: "github-secret", callbackUrl: "https://api.example.com/api/v1/auth/social/github/callback" },
-  google: { clientId: "1234-abc.apps.googleusercontent.com", clientSecret: "google-secret", callbackUrl: "https://api.example.com/api/v1/auth/social/google/callback" },
+  github: {
+    clientId: "Iv1.github-client",
+    clientSecret: "github-secret",
+    callbackUrl: "https://api.example.com/api/v1/auth/social/github/callback",
+  },
+  google: {
+    clientId: "1234-abc.apps.googleusercontent.com",
+    clientSecret: "google-secret",
+    callbackUrl: "https://api.example.com/api/v1/auth/social/google/callback",
+  },
 });
 const verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
 
@@ -15,7 +23,10 @@ describe("OAuth providers", () => {
   });
 
   it("builds each provider's authorization URL with the code flow, its scopes, the state and the PKCE challenge", () => {
-    for (const [name, scope] of [["github", "read:user user:email"], ["google", "openid email profile"]] as const) {
+    for (const [name, scope] of [
+      ["github", "read:user user:email"],
+      ["google", "openid email profile"],
+    ] as const) {
       const url = providers.get(name)!.authorizationUrl("the-state", verifier);
       expect(url.origin + url.pathname).toBe(PROVIDER_ENDPOINTS[name].authorization);
       expect(url.protocol).toBe("https:");
@@ -32,6 +43,8 @@ describe("OAuth providers", () => {
   });
 
   it("enables only the configured providers", () => {
-    expect([...createOAuthProviders({ google: { clientId: "id", clientSecret: "secret", callbackUrl: "https://a.test/cb" } }).keys()]).toEqual(["google"]);
+    expect([
+      ...createOAuthProviders({ google: { clientId: "id", clientSecret: "secret", callbackUrl: "https://a.test/cb" } }).keys(),
+    ]).toEqual(["google"]);
   });
 });

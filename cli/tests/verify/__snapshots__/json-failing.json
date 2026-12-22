@@ -17,15 +17,7 @@
       "id": "static.format",
       "ok": true,
       "durationMs": 0,
-      "findings": [
-        {
-          "file": null,
-          "line": null,
-          "rule": "verify/not-configured",
-          "message": "No format check is configured: there is no \"format:check\" script and no commands.format in praxis.architecture.json.",
-          "fix": "Add a \"format:check\" script to package.json, or set commands.format in praxis.architecture.json."
-        }
-      ]
+      "findings": []
     },
     {
       "id": "static.lint",

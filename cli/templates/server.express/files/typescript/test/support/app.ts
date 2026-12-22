@@ -37,7 +37,12 @@ export function captureLogger(level: AppConfig["log"]["level"] = "info"): { logg
   const logger = createLogger({ level, service: "test", destination });
   return {
     logger,
-    lines: () => chunks.join("").split("\n").filter(Boolean).map((line) => JSON.parse(line) as Record<string, unknown>),
+    lines: () =>
+      chunks
+        .join("")
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as Record<string, unknown>),
   };
 }
 
@@ -46,6 +51,8 @@ export interface TestAppOptions {
   checks?: ReadinessCheck[];
   state?: RuntimeState;
   idempotency?: IdempotencyStore;
+  /** The identify step of the auth provider (src/http/middleware/auth.ts), as src/server.ts wires it. */
+  authenticate?: RequestHandler;
   middleware?: RequestHandler[];
   logger?: Logger;
   rateLimitStore?: RateLimitStoreFactory;
@@ -63,6 +70,7 @@ export function buildApp(options: TestAppOptions = {}): { app: Express; config: 
     health: { state, checks: options.checks ?? [] },
     idempotency: options.idempotency ?? createMemoryIdempotencyStore(),
     rateLimitStore: options.rateLimitStore,
+    authenticate: options.authenticate,
     middleware: options.middleware,
     api: { config, logger, db: options.db ?? ({} as Database), locks: {} as Locks },
   });

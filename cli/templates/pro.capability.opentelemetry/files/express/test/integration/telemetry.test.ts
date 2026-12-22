@@ -44,9 +44,17 @@ beforeAll(async () => {
   };
   delete env.START_SERVER;
   delete env.HTTP_ADDRESS;
-  child = spawn(process.execPath, ["--import", "tsx", "--import", "./src/instrumentation.ts", "src/server.ts"], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
-  child.stdout!.on("data", (chunk: Buffer) => { output += chunk.toString("utf8"); });
-  child.stderr!.on("data", (chunk: Buffer) => { output += chunk.toString("utf8"); });
+  child = spawn(process.execPath, ["--import", "tsx", "--import", "./src/instrumentation.ts", "src/server.ts"], {
+    cwd: root,
+    env,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  child.stdout!.on("data", (chunk: Buffer) => {
+    output += chunk.toString("utf8");
+  });
+  child.stderr!.on("data", (chunk: Buffer) => {
+    output += chunk.toString("utf8");
+  });
 });
 
 afterAll(async () => {
@@ -55,7 +63,10 @@ afterAll(async () => {
 });
 
 function logs(): Array<Record<string, unknown>> {
-  return output.split("\n").filter((line) => line.startsWith("{")).map((line) => JSON.parse(line) as Record<string, unknown>);
+  return output
+    .split("\n")
+    .filter((line) => line.startsWith("{"))
+    .map((line) => JSON.parse(line) as Record<string, unknown>);
 }
 
 async function until<T>(what: string, check: () => T | undefined, timeoutMs = 30_000): Promise<T> {
@@ -80,7 +91,8 @@ describe("OpenTelemetry tracing of the running API", () => {
     const response = await fetch(`http://127.0.0.1:${String(listening.port)}/api/v1/health/live`);
     expect(response.status).toBe(200);
     const traces = await until("a trace export naming the request", () =>
-      exports.find((item) => item.path === "/v1/traces" && item.body.includes("/api/v1/health/live")));
+      exports.find((item) => item.path === "/v1/traces" && item.body.includes("/api/v1/health/live")),
+    );
     expect(traces.body.includes(SERVICE)).toBe(true);
     const exited = once(child, "exit");
     child.kill("SIGTERM");

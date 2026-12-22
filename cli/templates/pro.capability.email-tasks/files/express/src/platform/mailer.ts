@@ -45,9 +45,12 @@ export interface Mailer extends LifecycleComponent {
 /** The SMTP settings the worker sends with; throws ConfigError naming the variable at fault. */
 export function resolveSmtp(config: SmtpConfig, isProduction: boolean): SmtpSettings {
   if (!config.host) throw new ConfigError("SMTP_HOST", "is required to send email (the worker sends notifications.sendEmail jobs)");
-  if (!config.from) throw new ConfigError("EMAIL_FROM", "is required to send email: the From address, such as \"Acme <noreply@acme.com>\"");
+  if (!config.from) throw new ConfigError("EMAIL_FROM", 'is required to send email: the From address, such as "Acme <noreply@acme.com>"');
   if ((config.username === undefined) !== (config.password === undefined)) {
-    throw new ConfigError(config.username === undefined ? "SMTP_USERNAME" : "SMTP_PASSWORD", "must be set together with the other SMTP credential");
+    throw new ConfigError(
+      config.username === undefined ? "SMTP_USERNAME" : "SMTP_PASSWORD",
+      "must be set together with the other SMTP credential",
+    );
   }
   const secure = config.port === 465;
   if (isProduction && config.username !== undefined && !secure && !config.useTls) {

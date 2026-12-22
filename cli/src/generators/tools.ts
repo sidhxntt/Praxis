@@ -73,7 +73,32 @@ function resolvePrismaCli(backendDir: string): string {
   }
 }
 
-function run(command: string, args: string[], cwd: string): Promise<void> {
+/**
+ * The project's own Prettier (Express ships it, with format and format:check),
+ * run over the TypeScript and JavaScript a generator wrote, so the code passes
+ * the project's format check whatever the names' lengths. The project's
+ * .prettierrc.json and .prettierignore apply. Returns false when the project
+ * has no Prettier (a project written before it did), and throws when it fails.
+ */
+export async function formatWithProjectPrettier(backendDir: string, files: readonly string[]): Promise<boolean> {
+  const code = files.filter((file) => /\.(?:[cm]?[jt]s|tsx|jsx)$/.test(file));
+  if (code.length === 0) return true;
+  let cli: string;
+  try {
+    const require = createRequire(path.join(backendDir, "package.json"));
+    const manifestPath = require.resolve("prettier/package.json");
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { bin?: string | Record<string, string> };
+    const bin = typeof manifest.bin === "string" ? manifest.bin : manifest.bin?.prettier;
+    if (!bin) return false;
+    cli = path.join(path.dirname(manifestPath), bin);
+  } catch {
+    return false;
+  }
+  await run(process.execPath, [cli, "--write", "--log-level", "warn", ...code], backendDir, "prettier --write");
+  return true;
+}
+
+function run(command: string, args: string[], cwd: string, label?: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
       cwd,
@@ -86,7 +111,7 @@ function run(command: string, args: string[], cwd: string): Promise<void> {
     child.on("error", reject);
     child.on("close", (code) => {
       if (code === 0) resolve();
-      else reject(new Error(`prisma ${args[1]} ${args[2] ?? ""} exited with code ${code}:\n${output.trim()}`.replace("  ", " ")));
+      else reject(new Error(`${label ?? `prisma ${args[1]} ${args[2] ?? ""}`.replace("  ", " ")} exited with code ${code}:\n${output.trim()}`));
     });
   });
 }

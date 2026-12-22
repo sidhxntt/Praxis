@@ -29,7 +29,9 @@ const handlers = {
     throw new PermanentJobError("the payload is invalid");
   },
   async "test.slow"() {
-    await new Promise<void>((resolve) => { release = resolve; });
+    await new Promise<void>((resolve) => {
+      release = resolve;
+    });
     ran.push({ name: "test.slow", payload: {} });
   },
 };

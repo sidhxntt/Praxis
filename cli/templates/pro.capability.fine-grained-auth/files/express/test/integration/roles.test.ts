@@ -41,8 +41,9 @@ describe("roles against PostgreSQL", () => {
       expect((await fetch(`${base}/api/v1/admin`, { headers: member.headers })).status).toBe(403);
 
       // Two concurrent grants of the same role both succeed and store one row.
-      const grants = await Promise.all([1, 2].map(() =>
-        fetch(`${base}/api/v1/users/${member.id}/roles/admin`, { method: "PUT", headers: admin.headers })));
+      const grants = await Promise.all(
+        [1, 2].map(() => fetch(`${base}/api/v1/users/${member.id}/roles/admin`, { method: "PUT", headers: admin.headers })),
+      );
       expect(grants.map((response) => response.status)).toEqual([200, 200]);
       expect(await database.client.userRole.count({ where: { userId: member.id } })).toBe(1);
       expect((await fetch(`${base}/api/v1/admin`, { headers: member.headers })).status).toBe(200);

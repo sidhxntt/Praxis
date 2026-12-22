@@ -21,11 +21,19 @@ describe("log lines for the ELK pipeline", () => {
     const logged = lines();
     expect(logged.length).toBeGreaterThanOrEqual(3);
     for (const line of logged) {
-      expect(line).toMatchObject({ level: expect.stringMatching(/^(trace|debug|info|warn|error|fatal)$/), service: "test", msg: expect.any(String) });
+      expect(line).toMatchObject({
+        level: expect.stringMatching(/^(trace|debug|info|warn|error|fatal)$/),
+        service: "test",
+        msg: expect.any(String),
+      });
       expect(Date.parse(String(line.time))).not.toBeNaN();
     }
     const failure = logged.find((line) => line.msg === "request failed");
     expect(failure).toMatchObject({ level: "error", requestId: expect.any(String), err: { message: "first line\nsecond line" } });
-    expect(logged.find((line) => line.path === "/api/v1/_test/elk-probe")).toMatchObject({ msg: "request completed", status: 404, requestId: expect.any(String) });
+    expect(logged.find((line) => line.path === "/api/v1/_test/elk-probe")).toMatchObject({
+      msg: "request completed",
+      status: 404,
+      requestId: expect.any(String),
+    });
   });
 });

@@ -5,7 +5,7 @@ import { REQUIRED_TEST_ENV } from "../support/env.js";
 // The shared test values configure GitHub; these tests start from no provider (blank is unset).
 const noProvider = { OAUTH_GITHUB_CLIENT_ID: "", OAUTH_GITHUB_CLIENT_SECRET: "", OAUTH_GITHUB_CALLBACK_URL: "" };
 const base = { ...REQUIRED_TEST_ENV, ...noProvider, DATABASE_URL: "postgresql://app:app@127.0.0.1:1/app" };
-const github = { OAUTH_GITHUB_CLIENT_ID: "Iv1.github-client", OAUTH_GITHUB_CLIENT_SECRET: "0123456789abcdef0123456789abcdef01234567" };
+const github = { OAUTH_GITHUB_CLIENT_ID: "Iv1.github-client", OAUTH_GITHUB_CLIENT_SECRET: "test-only-oauth-app-client-secret-of-40-chars" };
 const production = {
   ...base,
   NODE_ENV: "production",
@@ -46,11 +46,18 @@ describe("social sign-in configuration", () => {
   it("in production needs a provider and an explicit https (or loopback) callback URL, and Secure cookies", () => {
     expect(failure(production).key).toBe("OAUTH_GITHUB_CLIENT_ID");
     expect(failure({ ...production, ...github }).key).toBe("OAUTH_GITHUB_CALLBACK_URL");
-    expect(failure({ ...production, ...github, OAUTH_GITHUB_CALLBACK_URL: "http://api.example.com/api/v1/auth/social/github/callback" }).message)
-      .toMatch(/https/);
-    const config = loadConfig({ ...production, ...github, OAUTH_GITHUB_CALLBACK_URL: "https://api.example.com/api/v1/auth/social/github/callback" });
+    expect(
+      failure({ ...production, ...github, OAUTH_GITHUB_CALLBACK_URL: "http://api.example.com/api/v1/auth/social/github/callback" }).message,
+    ).toMatch(/https/);
+    const config = loadConfig({
+      ...production,
+      ...github,
+      OAUTH_GITHUB_CALLBACK_URL: "https://api.example.com/api/v1/auth/social/github/callback",
+    });
     expect(config.social.secureCookies).toBe(true);
     // The local Compose stack runs in production mode on localhost.
-    expect(() => loadConfig({ ...production, ...github, OAUTH_GITHUB_CALLBACK_URL: "http://localhost:4000/api/v1/auth/social/github/callback" })).not.toThrow();
+    expect(() =>
+      loadConfig({ ...production, ...github, OAUTH_GITHUB_CALLBACK_URL: "http://localhost:4000/api/v1/auth/social/github/callback" }),
+    ).not.toThrow();
   });
 });

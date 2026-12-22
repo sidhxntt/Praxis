@@ -37,7 +37,7 @@
       "scope": "backend",
       "file": "src/config/index.ts",
       "find": "  // @praxis:config\n",
-      "replace": "  SMTP_HOST: optional(z.string().trim().min(1)),\n  SMTP_PORT: withDefault(integer(1, 65_535), 587),\n  SMTP_USERNAME: optional(z.string()),\n  SMTP_PASSWORD: optional(z.string()),\n  SMTP_USE_TLS: withDefault(z.enum([\"true\", \"false\"], { error: \"must be true or false\" }), \"true\"),\n  SMTP_CONNECT_TIMEOUT_MS: duration(10_000),\n  EMAIL_FROM: optional(z.string().trim().regex(/^(?:[^\\s@<>][^@<>]*<[^\\s@<>]+@[^\\s@<>]+>|[^\\s@<>]+@[^\\s@<>]+)$/, \"must be an address such as noreply@acme.com or \\\"Acme <noreply@acme.com>\\\"\")),\n  // @praxis:config\n",
+      "replace": "  SMTP_HOST: optional(z.string().trim().min(1)),\n  SMTP_PORT: withDefault(integer(1, 65_535), 587),\n  SMTP_USERNAME: optional(z.string()),\n  SMTP_PASSWORD: optional(z.string()),\n  SMTP_USE_TLS: withDefault(z.enum([\"true\", \"false\"], { error: \"must be true or false\" }), \"true\"),\n  SMTP_CONNECT_TIMEOUT_MS: duration(10_000),\n  EMAIL_FROM: optional(\n    z\n      .string()\n      .trim()\n      .regex(\n        /^(?:[^\\s@<>][^@<>]*<[^\\s@<>]+@[^\\s@<>]+>|[^\\s@<>]+@[^\\s@<>]+)$/,\n        'must be an address such as noreply@acme.com or \"Acme <noreply@acme.com>\"',\n      ),\n  ),\n  // @praxis:config\n",
       "stack": "express",
       "capability": "email-tasks"
     },
@@ -335,7 +335,7 @@
         "EMAIL_FROM=noreply@example.com",
         "SMTP_CONNECT_TIMEOUT_MS=10000",
         "SMTP_HOST=localhost",
-        "SMTP_PASSWORD=",
+        "SMTP_PASSWORD=\"\" # optional: with SMTP_USERNAME; production needs SMTP_USE_TLS=true",
         "SMTP_PORT=1025",
         "SMTP_USERNAME=",
         "SMTP_USE_TLS=false"

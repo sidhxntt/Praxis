@@ -34,21 +34,49 @@ describe("the audit_events table", () => {
       rows = await database.client.auditEvent.findMany({ where: { path } });
       if (rows.length === 0) await new Promise((resolve) => setTimeout(resolve, 100));
     }
-    expect(rows).toEqual([expect.objectContaining({ requestId, actor: "anonymous", method: "POST", status: 404, eventType: "audit.http_mutation" })]);
+    expect(rows).toEqual([
+      expect.objectContaining({ requestId, actor: "anonymous", method: "POST", status: 404, eventType: "audit.http_mutation" }),
+    ]);
   });
 
   it("refuses to change a stored event", async () => {
     const path = `/api/v1/_test/audit-${randomUUID()}`;
-    await trail.record({ event_type: "audit.http_mutation", timestamp: new Date().toISOString(), request_id: randomUUID(), actor: "anonymous", method: "DELETE", path, status: 204 });
-    await expect(database.client.auditEvent.updateMany({ where: { path }, data: { status: 200 } })).rejects.toThrow(/audit_events rows cannot be changed/);
+    await trail.record({
+      event_type: "audit.http_mutation",
+      timestamp: new Date().toISOString(),
+      request_id: randomUUID(),
+      actor: "anonymous",
+      method: "DELETE",
+      path,
+      status: 204,
+    });
+    await expect(database.client.auditEvent.updateMany({ where: { path }, data: { status: 200 } })).rejects.toThrow(
+      /audit_events rows cannot be changed/,
+    );
   });
 
   it("deletes only the events past the retention period", async () => {
     const old = `/api/v1/_test/audit-old-${randomUUID()}`;
     const recent = `/api/v1/_test/audit-recent-${randomUUID()}`;
     const longAgo = new Date(Date.now() - 400 * 24 * 3_600_000).toISOString();
-    await trail.record({ event_type: "audit.http_mutation", timestamp: longAgo, request_id: randomUUID(), actor: "anonymous", method: "POST", path: old, status: 201 });
-    await trail.record({ event_type: "audit.http_mutation", timestamp: new Date().toISOString(), request_id: randomUUID(), actor: "anonymous", method: "POST", path: recent, status: 201 });
+    await trail.record({
+      event_type: "audit.http_mutation",
+      timestamp: longAgo,
+      request_id: randomUUID(),
+      actor: "anonymous",
+      method: "POST",
+      path: old,
+      status: 201,
+    });
+    await trail.record({
+      event_type: "audit.http_mutation",
+      timestamp: new Date().toISOString(),
+      request_id: randomUUID(),
+      actor: "anonymous",
+      method: "POST",
+      path: recent,
+      status: 201,
+    });
     expect(await trail.purge()).toBeGreaterThanOrEqual(1);
     expect(await database.client.auditEvent.count({ where: { path: old } })).toBe(0);
     expect(await database.client.auditEvent.count({ where: { path: recent } })).toBe(1);

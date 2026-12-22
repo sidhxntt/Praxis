@@ -175,6 +175,27 @@ describe("the default steps", () => {
     expect(runner.calls.map((call) => call.display)).toEqual(["gofmt -l .", "go vet ./...", "go build ./...", "go test ./..."]);
   });
 
+  it("report Prettier's unformatted files (Express's format:check) as findings, with the format script as the fix", async () => {
+    const root = fakeProject({
+      config: expressConfig,
+      installed: true,
+      packageJson: { scripts: { format: "prettier --write .", "format:check": "prettier --check .", lint: "eslint ." } },
+    });
+    const output = "Checking formatting...\n[warn] src/modules/orders/service.ts\n[warn] test/unit/orders.test.ts\n[warn] Code style issues found in 2 files. Run Prettier with --write to fix.\n";
+    const runner = fakeRunner({ "npm run format:check": { code: 1, output } });
+    const run = await verify(root, { runner, fast: true });
+    expect(run.report.steps.find((step) => step.id === "static.format")).toMatchObject({
+      ok: false,
+      findings: [
+        { file: "src/modules/orders/service.ts", rule: "prettier/unformatted", fix: "Format it with: npm run format (or npx prettier --write src/modules/orders/service.ts)" },
+        { file: "test/unit/orders.test.ts", rule: "prettier/unformatted" },
+      ],
+    });
+    // A clean check passes.
+    const clean = await verify(root, { runner: fakeRunner({ "npm run format:check": { code: 0, output: "All matched files use Prettier code style!\n" } }), fast: true });
+    expect(clean.report.steps.find((step) => step.id === "static.format")).toMatchObject({ ok: true, findings: [] });
+  });
+
   it("require pdm for Django, go for Gin, and docker only when there is a Compose file", async () => {
     const missing = (root: string, fast = false) => verify(root, { tools: () => undefined, fast }).then(
       () => [],

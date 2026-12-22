@@ -52,15 +52,23 @@ describe("scheduled jobs (BullMQ repeatable jobs under advisory locks)", () => {
   it("registers its schedules in Redis and runs each on time", async () => {
     let ticks = 0;
     const scheduler = await start([
-      { name: "test.tick", everyMs: 1_000, run: async () => { ticks += 1; } },
+      {
+        name: "test.tick",
+        everyMs: 1_000,
+        run: async () => {
+          ticks += 1;
+        },
+      },
       { name: "test.nightly", cron: "0 3 * * *", run: async () => undefined },
     ]);
     await until(() => ticks >= 2);
     const registered = await listSchedules(config.jobs, config.redis, logger);
-    expect(registered).toEqual(expect.arrayContaining([
-      expect.objectContaining({ name: "test.tick", everyMs: 1_000 }),
-      expect.objectContaining({ name: "test.nightly", cron: "0 3 * * *" }),
-    ]));
+    expect(registered).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: "test.tick", everyMs: 1_000 }),
+        expect.objectContaining({ name: "test.nightly", cron: "0 3 * * *" }),
+      ]),
+    );
     await scheduler.close();
   });
 

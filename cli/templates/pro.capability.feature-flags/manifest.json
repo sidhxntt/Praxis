@@ -61,7 +61,7 @@
       "scope": "backend",
       "file": "src/config/index.ts",
       "find": "    // @praxis:config-values\n",
-      "replace": "    flags: parseFeatureFlags(env.FEATURE_FLAGS, (key, detail) => { throw new ConfigError(key, detail); }),\n    // @praxis:config-values\n",
+      "replace": "    flags: parseFeatureFlags(env.FEATURE_FLAGS, (key, detail) => {\n      throw new ConfigError(key, detail);\n    }),\n    // @praxis:config-values\n",
       "stack": "express",
       "capability": "feature-flags"
     },

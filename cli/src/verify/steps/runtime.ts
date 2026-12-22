@@ -97,8 +97,17 @@ export const upStep: VerifyStep = {
       return { ok: false, findings: [projectFinding("runtime/compose-config", `"${read.display}" failed: ${read.error}`, `Run "${read.display}" and fix the Compose file it reports.`)] };
     }
     const { service } = runtimeTarget(context);
-    const secrets = Object.fromEntries(missingSecrets(context, read.config, service).map((key) => [key, throwawaySecret()]));
-    const override = writeOverride(overrideYaml(read.config, { [service]: secrets }));
+    // The API's processes built from the same project (the worker, the scheduler, the
+    // seed job) load the same configuration, so they get the same throwaway values.
+    const values = new Map<string, string>();
+    const throwaway = (key: string) => values.get(key) ?? values.set(key, throwawaySecret()).get(key)!;
+    const secrets: Record<string, Record<string, string>> = {};
+    for (const name of Object.keys(read.config.services ?? {}).sort()) {
+      if (name !== service && !read.config.services?.[name]?.build) continue;
+      const missing = missingSecrets(context, read.config, name);
+      if (missing.length > 0) secrets[name] = Object.fromEntries(missing.map((key) => [key, throwaway(key)]));
+    }
+    const override = writeOverride(overrideYaml(read.config, secrets));
     const run: ComposeRun = { file, override, name, config: read.config };
     const down = runCommandFor(context, run, ["down", "--volumes", "--remove-orphans", "--rmi", "local"]);
     // Ctrl-C while the stack is up: take it down before exiting.

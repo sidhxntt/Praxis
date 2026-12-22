@@ -11,6 +11,7 @@ import { defineRailway, postgres, preserve, project, service } from "railway/iac
 export default defineRailway(() => {
   // Managed PostgreSQL. The backend's DATABASE_URL references it.
   const db = postgres("postgres");
+  // @praxis:railway-resources
 
   const backend = service("{{projectName}}-backend", {
     build: "{{backendRun}} build",
@@ -25,5 +26,13 @@ export default defineRailway(() => {
     },
   });
 
-  return project("{{projectName}}", { resources: [db, backend] });
+  // @praxis:railway-services
+
+  return project("{{projectName}}", {
+    resources: [
+      db,
+      backend,
+      // @praxis:railway-resource-list
+    ],
+  });
 });

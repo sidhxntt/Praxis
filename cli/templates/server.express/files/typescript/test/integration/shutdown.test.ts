@@ -14,14 +14,29 @@ afterEach(() => {
 
 /** Starts src/server.ts as a real process on a free port and waits until it listens. */
 async function startServer(): Promise<{ port: number; process: ChildProcess; logs: () => Array<Record<string, unknown>> }> {
-  const env: NodeJS.ProcessEnv = { ...REQUIRED_TEST_ENV, ...process.env, PORT: "0", NODE_ENV: "test", LOG_LEVEL: "info", SHUTDOWN_DRAIN_TIMEOUT_MS: "10000" };
+  const env: NodeJS.ProcessEnv = {
+    ...REQUIRED_TEST_ENV,
+    ...process.env,
+    PORT: "0",
+    NODE_ENV: "test",
+    LOG_LEVEL: "info",
+    SHUTDOWN_DRAIN_TIMEOUT_MS: "10000",
+  };
   delete env.START_SERVER;
   delete env.HTTP_ADDRESS;
   child = spawn(process.execPath, ["--import", "tsx", "src/server.ts"], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
   let output = "";
-  child.stdout!.on("data", (chunk: Buffer) => { output += chunk.toString("utf8"); });
-  child.stderr!.on("data", (chunk: Buffer) => { output += chunk.toString("utf8"); });
-  const logs = () => output.split("\n").filter((line) => line.startsWith("{")).map((line) => JSON.parse(line) as Record<string, unknown>);
+  child.stdout!.on("data", (chunk: Buffer) => {
+    output += chunk.toString("utf8");
+  });
+  child.stderr!.on("data", (chunk: Buffer) => {
+    output += chunk.toString("utf8");
+  });
+  const logs = () =>
+    output
+      .split("\n")
+      .filter((line) => line.startsWith("{"))
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
     const listening = logs().find((line) => line.msg === "listening");
@@ -74,8 +89,9 @@ describe("graceful shutdown of the real server (SIGTERM)", () => {
     const messages = server.logs().map((line) => line.msg);
     expect(messages.filter((message) => message === "shutdown started")).toHaveLength(1);
     expect(messages).toContain("shutdown already in progress");
-    const order = ["shutdown started", "shutdown step finished", "component stopped", "shutdown finished"]
-      .map((message) => messages.indexOf(message));
+    const order = ["shutdown started", "shutdown step finished", "component stopped", "shutdown finished"].map((message) =>
+      messages.indexOf(message),
+    );
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(server.logs().find((line) => line.msg === "shutdown finished")).toMatchObject({ exitCode: 0 });
   });
@@ -85,7 +101,9 @@ describe("graceful shutdown of the real server (SIGTERM)", () => {
     delete env.START_SERVER;
     child = spawn(process.execPath, ["--import", "tsx", "src/server.ts"], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
     let stderr = "";
-    child.stderr!.on("data", (chunk: Buffer) => { stderr += chunk.toString("utf8"); });
+    child.stderr!.on("data", (chunk: Buffer) => {
+      stderr += chunk.toString("utf8");
+    });
     const [code] = await once(child, "exit");
     expect(code).toBe(1);
     expect(stderr).toContain("Invalid configuration: DATABASE_URL is required");

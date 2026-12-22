@@ -3,7 +3,7 @@ Verifying shop (Express, praxiflow <version>)
 Static
   ✓ dependencies installed        <t>
   ✓ architecture record           <t>
-  ✓ format                        <t>  1 note
+  ✓ format                        <t>
   ✗ lint                          <t>  1 problem
   ✗ type check                    <t>  1 problem
   ✓ architecture check            <t>
@@ -14,17 +14,13 @@ Static
 
 Tests
   ✗ unit tests                    <t>  1 problem
-  ✓ test database (PostgreSQL)    <t>
+  ✓ test database and services    <t>
   ✓ integration tests             <t>
 
 Runtime
   skipped: --fast
 
 ✗ 3 of 13 steps found problems: lint, type check, unit tests.
-
-Notes
-  · No format check is configured: there is no "format:check" script and no commands.format in praxis.architecture.json.
-    Add a "format:check" script to package.json, or set commands.format in praxis.architecture.json.
 
 How to fix
   1. src/server.ts:92 (eslint/@typescript-eslint/no-unused-vars)

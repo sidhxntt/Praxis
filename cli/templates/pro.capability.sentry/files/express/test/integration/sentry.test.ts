@@ -29,7 +29,10 @@ beforeAll(async () => {
   receiver.listen(0, "127.0.0.1");
   await once(receiver, "listening");
   const { port } = receiver.address() as AddressInfo;
-  sentry = createSentry({ dsn: `http://public@127.0.0.1:${port}/1`, environment: "test" }, createLogger({ level: "silent", service: "test" }));
+  sentry = createSentry(
+    { dsn: `http://public@127.0.0.1:${port}/1`, environment: "test" },
+    createLogger({ level: "silent", service: "test" }),
+  );
   await sentry.start!();
 });
 
@@ -47,7 +50,12 @@ describe("Sentry error reporting", () => {
     await withServer(buildApp({ middleware: [failing] }).app, async (url) => {
       const response = await fetch(`${url}/api/v1/_test/boom?token=${secret}`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${secret}`, Cookie: `session=${secret}`, "X-Api-Key": secret, "Content-Type": "application/json" },
+        headers: {
+          Authorization: `Bearer ${secret}`,
+          Cookie: `session=${secret}`,
+          "X-Api-Key": secret,
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({ password: secret }),
       });
       expect(response.status).toBe(500);

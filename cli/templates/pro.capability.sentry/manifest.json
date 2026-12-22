@@ -76,7 +76,7 @@
       "scope": "backend",
       "file": "src/config/index.ts",
       "find": "  // @praxis:config\n",
-      "replace": "  // The grammar @sentry/node accepts: the public key is letters, digits and underscores.\n  SENTRY_DSN: optional(z.string().regex(/^https?:\\/\\/\\w+(?::\\w*)?@(?:\\[[:.%\\w]+\\]|[\\w.-]+)(?::\\d+)?\\/\\S+$/, \"must be a Sentry DSN such as https://<public key>@o0.ingest.sentry.io/<project id>\")),\n  SENTRY_ENVIRONMENT: optional(z.string().regex(/^[\\w.-]{1,64}$/, \"must be at most 64 letters, digits, dots, dashes or underscores\")),\n  // @praxis:config\n",
+      "replace": "  // The grammar @sentry/node accepts: the public key is letters, digits and underscores.\n  SENTRY_DSN: optional(\n    z\n      .string()\n      .regex(\n        /^https?:\\/\\/\\w+(?::\\w*)?@(?:\\[[:.%\\w]+\\]|[\\w.-]+)(?::\\d+)?\\/\\S+$/,\n        \"must be a Sentry DSN such as https://<public key>@o0.ingest.sentry.io/<project id>\",\n      ),\n  ),\n  SENTRY_ENVIRONMENT: optional(z.string().regex(/^[\\w.-]{1,64}$/, \"must be at most 64 letters, digits, dots, dashes or underscores\")),\n  // @praxis:config\n",
       "stack": "express",
       "capability": "sentry"
     },

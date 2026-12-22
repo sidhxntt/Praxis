@@ -64,10 +64,10 @@ export function createHealthRouter(options: HealthOptions): Router {
       send(response, 503, { status: "unavailable" });
       return;
     }
-    const results = await Promise.allSettled(
-      checks.map((item) => withTimeout(item.check(), timeoutMs, `readiness check ${item.name}`)),
+    const results = await Promise.allSettled(checks.map((item) => withTimeout(item.check(), timeoutMs, `readiness check ${item.name}`)));
+    const failed = results.flatMap((result, index) =>
+      result.status === "rejected" ? [{ name: checks[index]!.name, error: result.reason as unknown }] : [],
     );
-    const failed = results.flatMap((result, index) => (result.status === "rejected" ? [{ name: checks[index]!.name, error: result.reason as unknown }] : []));
     if (failed.length > 0) {
       for (const failure of failed) logger.warn({ check: failure.name, err: failure.error }, "readiness check failed");
       send(response, 503, { status: "unavailable" });

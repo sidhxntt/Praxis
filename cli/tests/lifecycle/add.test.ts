@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { addModule, AddConflictError } from "../../src/lifecycle/add";
 import { addModuleToConfig } from "../../src/lifecycle/modules";
 import { readTree } from "../../src/lifecycle/tree";
-import { cleanupScratch, flowConfig, generate, proConfig, scratch, VERSION } from "./helpers";
+import { cleanupScratch, decisionRecords, flowConfig, generate, proConfig, scratch, VERSION, withoutDecisionHistory } from "./helpers";
 
 afterEach(cleanupScratch);
 
@@ -16,15 +16,22 @@ async function treeText(root: string): Promise<Record<string, string>> {
 }
 
 describe("praxiflow add", () => {
-  it("makes an untouched project byte-identical to one created with the module", async () => {
+  it("makes an untouched project byte-identical to one created with the module, apart from the decision history", async () => {
     const project = await generate(flowConfig());
+    const generated = await decisionRecords(project);
     const result = await addModule("cache.redis", { ...options, cwd: project });
 
     expect(result.status).toBe("added");
     expect(result.addedModules).toEqual(["cache.redis"]);
     expect(result.environment).toEqual([{ file: ".env.example", keys: ["REDIS_CONNECT_TIMEOUT_MS", "REDIS_URL"] }]);
     const expected = await generate(flowConfig({ backend: { framework: "express", database: "none", auth: "none", cache: "redis" } }));
-    expect(await treeText(project)).toEqual(await treeText(expected));
+    expect(await withoutDecisionHistory(project)).toEqual(await withoutDecisionHistory(expected));
+    // 0001 stays as generated; the change is the next record (spec 10.6).
+    const records = await decisionRecords(project);
+    expect(Object.keys(records)).toEqual(["0001-architecture.md", "0002-add-cache-redis.md"]);
+    expect(records["0001-architecture.md"]).toBe(generated["0001-architecture.md"]);
+    expect(records["0002-add-cache-redis.md"]).toContain("- Capabilities gained: `redis-cache`");
+    expect(result.changes).toContainEqual({ path: "docs/decisions/0002-add-cache-redis.md", action: "create", method: "record" });
   });
 
   it("wires into edited files at the @praxis: anchors and keeps the edits", async () => {
@@ -112,8 +119,14 @@ describe("praxiflow add", () => {
       .rejects.toThrow("Memcached is no longer offered in Praxis 2.0");
     await expect(addModule("database.mongo", { ...options, cwd: project }))
       .rejects.toThrow("MongoDB is no longer offered in Praxis 2.0");
-    await expect(addModule("capability.sentry", { ...options, cwd: project }))
-      .rejects.toThrow(/capability.sentry is not available for this backend project in this build/);
+    await expect(addModule("auth.social", { ...options, cwd: project }))
+      .rejects.toThrow(/auth.social is part of Clerk/);
+    await expect(addModule("auth.fine-grained", { ...options, cwd: project }))
+      .rejects.toThrow(/needs JWT auth: add auth.jwt first/);
+    await expect(addModule("capability.edge-protection", { ...options, cwd: project }))
+      .rejects.toThrow(/implies Terraform, which needs a cloud/);
+    await expect(addModule("capability.nginx", { ...options, cwd: project, cloud: "aws" }))
+      .rejects.toThrow(/--cloud is only used when Terraform is part of the project/);
     // The 2.0 module IDs are accepted as aliases of the ones this project was composed from.
     await expect(addModule("capability.redis-cache", { ...options, cwd: project }))
       .resolves.toMatchObject({ status: "already-present" });
@@ -124,7 +137,7 @@ describe("praxiflow add", () => {
   it.each([
     ["frontend", { projectType: "frontend", frontend: { framework: "angular", styling: "tailwind-shadcn" }, backend: undefined, packageManager: "npm" }],
     ["fullstack", { projectType: "fullstack", frontend: { framework: "next", styling: "tailwind-shadcn" }, packageManager: "pnpm", deployment: ["docker"] }],
-  ])("adds deployment.netlify to a %s project, byte-identical to create", async (_layout, overrides) => {
+  ])("adds deployment.netlify to a %s project, byte-identical to create but for decision record 0001", async (_layout, overrides) => {
     const base = flowConfig(overrides as Record<string, unknown>);
     const project = await generate(base);
     const result = await addModule("deployment.netlify", { ...options, cwd: project });
@@ -133,7 +146,9 @@ describe("praxiflow add", () => {
     expect(result.addedModules).toEqual(["deployment.netlify"]);
     expect(result.changes).toContainEqual(expect.objectContaining({ path: "netlify.toml", action: "create" }));
     const expected = await generate(flowConfig({ ...overrides, deployment: [...base.deployment, "netlify"] } as Record<string, unknown>));
-    expect(await treeText(project)).toEqual(await treeText(expected));
+    expect(await withoutDecisionHistory(project)).toEqual(await withoutDecisionHistory(expected));
+    // A deployment target leaves praxis.architecture.json as it is: no decision record.
+    expect(Object.keys(await decisionRecords(project)).filter((name) => name !== "0001-architecture.md")).toEqual([]);
     const record = JSON.parse(await readFile(path.join(project, "praxis.config.json"), "utf8"));
     expect(record.frontend.deployment).toContain("netlify");
     await expect(addModule("deployment.netlify", { ...options, cwd: project }))
@@ -157,7 +172,7 @@ describe("praxiflow add", () => {
       deployment: ["docker"],
       backend: { framework: "express", database: "postgres", auth: "self-hosted", cache: "redis" },
     }));
-    expect(await treeText(project)).toEqual(await treeText(expected));
+    expect(await withoutDecisionHistory(project)).toEqual(await withoutDecisionHistory(expected));
   });
 
   it("dry run reports and writes nothing", async () => {

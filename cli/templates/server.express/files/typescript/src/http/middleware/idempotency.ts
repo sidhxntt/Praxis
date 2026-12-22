@@ -15,10 +15,26 @@ export interface IdempotencyOptions {
   ttlSeconds: number;
   lockSeconds: number;
   /**
-   * Whose keys these are. Every caller shares "anonymous" until an auth
-   * module scopes keys to the signed-in principal.
+   * Whose keys these are; principalScope when omitted. Undefined means the
+   * request is not recorded at all.
    */
-  scope?: (request: Request) => string;
+  scope?: (request: Request, response: Response) => string | undefined;
+}
+
+/**
+ * Keys belong to the caller. The authenticate step (AppDependencies.authenticate,
+ * run just before this middleware) records the principal of valid credentials
+ * on response.locals.principal, so two signed-in callers who pick the same key
+ * never see each other's responses. A request without credentials shares the
+ * "anonymous" scope, which only routes that need no sign-in can answer with
+ * anything but a 401. A request whose credentials were refused
+ * (response.locals.authenticationFailed) is not recorded: its route answers
+ * 401, and that answer must not be replayed to anyone.
+ */
+export function principalScope(_request: Request, response: Response): string | undefined {
+  if (response.locals.authenticationFailed === true) return undefined;
+  const id = (response.locals.principal as { id?: unknown } | undefined)?.id;
+  return typeof id === "string" && id.length > 0 ? `principal:${id}` : "anonymous";
 }
 
 /**
@@ -31,6 +47,7 @@ export interface IdempotencyOptions {
  * - The same key while the first request still runs: 409 idempotency_request_in_progress.
  * - A 5xx response is not stored, so the retry runs again.
  * - Requests without the header are not affected.
+ * - Keys are scoped to the caller (principalScope).
  */
 export function idempotency(options: IdempotencyOptions): RequestHandler {
   const { store, ttlSeconds, lockSeconds } = options;
@@ -41,7 +58,8 @@ export function idempotency(options: IdempotencyOptions): RequestHandler {
     if (!VALID_KEY.test(key)) {
       throw new BadRequestError("Idempotency-Key must be 1 to 255 visible ASCII characters, such as a UUID.", "invalid_idempotency_key");
     }
-    const scope = options.scope?.(request) ?? "anonymous";
+    const scope = (options.scope ?? principalScope)(request, response);
+    if (scope === undefined) return next();
     const fingerprint = fingerprintRequest(request);
     const outcome = await store.begin({ scope, key, fingerprint, ttlSeconds, lockSeconds });
     switch (outcome.kind) {
@@ -51,9 +69,13 @@ export function idempotency(options: IdempotencyOptions): RequestHandler {
       case "mismatch":
         throw new ConflictError("This Idempotency-Key was already used for a different request.", "idempotency_key_reused");
       case "in_progress":
-        throw new ConflictError("A request with this Idempotency-Key is still being processed. Retry shortly.", "idempotency_request_in_progress", {
-          headers: { "Retry-After": "1" },
-        });
+        throw new ConflictError(
+          "A request with this Idempotency-Key is still being processed. Retry shortly.",
+          "idempotency_request_in_progress",
+          {
+            headers: { "Retry-After": "1" },
+          },
+        );
       case "started":
         recordResponse(request, response, { store, scope, key, fingerprint });
         next();
@@ -138,7 +160,8 @@ function recordResponse(request: Request, response: Response, claim: Claim): voi
   response.on("close", () => {
     if (settled || response.writableFinished) return;
     settled = true;
-    store.release({ scope, key, fingerprint })
+    store
+      .release({ scope, key, fingerprint })
       .catch((error: unknown) => request.log.error({ err: error }, "could not release the idempotency key"));
   });
 }

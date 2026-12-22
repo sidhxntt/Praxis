@@ -98,7 +98,11 @@ describe("limits", () => {
       });
       expect(large.status).toBe(413);
       expect((await readError(large)).code).toBe("payload_too_large");
-      const malformed = await fetch(`${url}/api/v1/_test/things`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{" });
+      const malformed = await fetch(`${url}/api/v1/_test/things`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{",
+      });
       expect(malformed.status).toBe(400);
       expect((await readError(malformed)).code).toBe("invalid_json");
     });
@@ -134,7 +138,14 @@ describe("errors", () => {
       const response = await fetch(`${url}/api/v1/_test/explode`);
       const body = await response.json();
       expect(response.status).toBe(500);
-      expect(body).toEqual({ error: { status: 500, code: "internal_error", message: "An unexpected error occurred.", requestId: response.headers.get("x-request-id") } });
+      expect(body).toEqual({
+        error: {
+          status: 500,
+          code: "internal_error",
+          message: "An unexpected error occurred.",
+          requestId: response.headers.get("x-request-id"),
+        },
+      });
       expect(JSON.stringify(body)).not.toContain("hunter2");
       const failure = lines().find((line) => line.msg === "request failed");
       expect(failure).toMatchObject({ level: "error", requestId: response.headers.get("x-request-id") });

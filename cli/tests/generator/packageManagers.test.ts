@@ -47,7 +47,7 @@ const backend = (database: "postgres" | "mongo" | "none", auth: "self-hosted" | 
   ({ framework: "express", database, auth, cache: "none" }) as const;
 
 // Prisma 7 in server.express: effect is pinned past GHSA-7589-6fvf-x4pw.
-const PRISMA_OVERRIDES = { effect: "3.22.6" };
+const PRISMA_OVERRIDES = { effect: "3.22.6", mysql2: "3.26.1" };
 const EXACT = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 
 describe("exact pins (F21)", () => {
@@ -362,7 +362,8 @@ describe("Railway and Render provision the database and migrate before deploy", 
     expect(railway).toContain("JWT_SIGNING_KEY: preserve(),");
     expect(railway).toContain("CORS_ORIGIN: preserve(),");
     expect(railway).not.toMatch(/PORT: preserve/);
-    expect(railway).toContain("resources: [db, backend]");
+    // No capability needs Redis, a worker or a scheduler here (deploymentServices.test.ts covers those).
+    expect(railway).toContain("    resources: [\n      db,\n      backend,\n    ],");
     expect(railway).not.toContain("@praxis:");
 
     const render = await readFile(path.join(output, "render.yaml"), "utf8");

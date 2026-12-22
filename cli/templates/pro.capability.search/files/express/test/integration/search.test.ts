@@ -6,14 +6,19 @@ import { integrationConfig } from "./support.js";
 
 // Like DATABASE_URL, a missing Elasticsearch fails the run instead of skipping it.
 if (!process.env.ELASTICSEARCH_URL) {
-  throw new Error("The search integration tests need ELASTICSEARCH_URL, for example: docker compose up -d --wait elasticsearch, then ELASTICSEARCH_URL=http://localhost:9200");
+  throw new Error(
+    "The search integration tests need ELASTICSEARCH_URL, for example: docker compose up -d --wait elasticsearch, then ELASTICSEARCH_URL=http://localhost:9200",
+  );
 }
 
 let search: SearchAdapter;
 const index = `test-${randomUUID()}`;
 
 beforeAll(async () => {
-  search = createSearch(integrationConfig({ ELASTICSEARCH_URL: process.env.ELASTICSEARCH_URL! }).search, createLogger({ level: "silent", service: "test" }));
+  search = createSearch(
+    integrationConfig({ ELASTICSEARCH_URL: process.env.ELASTICSEARCH_URL! }).search,
+    createLogger({ level: "silent", service: "test" }),
+  );
   await search.start!();
 });
 
