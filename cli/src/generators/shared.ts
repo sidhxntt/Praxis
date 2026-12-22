@@ -1,6 +1,6 @@
 import path from "node:path";
 import { ChangeSet, insertAtAnchor } from "./changes";
-import { defaultPrismaTools, PrismaTools } from "./tools";
+import { defaultPrismaTools, formatWithProjectPrettier, PrismaTools } from "./tools";
 import { GeneratorProject } from "./project";
 import { GeneratorChange, GeneratorError, GeneratorKind, GeneratorResult, GeneratorSummary } from "./types";
 
@@ -14,6 +14,8 @@ export interface GeneratorOptions {
   now?: Date;
   /** The Prisma CLI calls (migrate diff, generate); tests replace them. */
   prisma?: PrismaTools;
+  /** Formats the written code with the project's Prettier; tests replace it. */
+  format?: (backendDir: string, files: readonly string[]) => Promise<boolean>;
 }
 
 /** The backend-relative folder of a layer: "src/http" from "src/http/**". */
@@ -71,6 +73,16 @@ export async function finish(
   };
   if (options.dryRun) return result;
   await changes.apply();
+  // The project's own formatter, so what was written passes its format check.
+  const backendFiles = list
+    .map((change) => path.relative(project.backendDir, changes.absolute(change.path)))
+    .filter((file) => !file.startsWith("..") && !path.isAbsolute(file))
+    .map((file) => file.split(path.sep).join("/"));
+  try {
+    await (options.format ?? formatWithProjectPrettier)(project.backendDir, backendFiles);
+  } catch (error) {
+    result.notes.push(`Prettier could not format the written files (${error instanceof Error ? error.message.split("\n")[0] : String(error)}); run the project's format script.`);
+  }
   if (details.regenerateClient) {
     try {
       await (options.prisma ?? defaultPrismaTools).generate(project.backendDir);

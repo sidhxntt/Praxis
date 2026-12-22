@@ -103,6 +103,28 @@ export const formatStep = commandStep({
   fixAt: (display, location) => `Format ${location} with the project's formatter, then check with: ${display}`,
   notConfigured: (context) => configured(context, "format", "format:check", "format check"),
   interpret(context, resolved, result) {
+    // Prettier's --check (Express's format:check) exits 1 and names each file it would reformat.
+    const prettier = result.code === 1 ? prettierUnformatted(result.output) : [];
+    if (prettier.length > 0) {
+      const base = path.relative(context.project.root, resolved.spec.cwd).split(path.sep).join("/");
+      const { packageManager, scripts, backendScripts } = context.project;
+      const write = scripts?.format !== undefined
+        ? `${packageManager} run format`
+        : backendScripts?.format !== undefined && base ? `cd ${base} && ${packageManager} run format` : undefined;
+      return {
+        ok: false,
+        findings: capFindings(prettier.map((file): Finding => {
+          const relative = base ? `${base}/${file}` : file;
+          return {
+            file: relative,
+            line: null,
+            rule: "prettier/unformatted",
+            message: "The file is not formatted as the project's Prettier config formats it.",
+            fix: write ? `Format it with: ${write} (or npx prettier --write ${file})` : `npx prettier --write ${file}`,
+          };
+        })),
+      };
+    }
     // gofmt -l exits 0 and lists the files it would reformat.
     if (resolved.spec.command !== "gofmt" || result.code !== 0) return undefined;
     const files = result.output.split(/\r?\n/).map((line) => line.trim()).filter((line) => line.endsWith(".go"));
@@ -367,3 +389,14 @@ export const STATIC_STEPS: readonly VerifyStep[] = [
   doctorArchitectureStep,
   platformStaticStep,
 ];
+
+/**
+ * The files `prettier --check` reports (one "[warn] <file>" line each, then a
+ * "[warn] Code style issues ..." summary), relative to where it ran.
+ */
+export function prettierUnformatted(output: string): string[] {
+  return output
+    .split(/\r?\n/)
+    .map((line) => /^\[warn\] (\S+)$/.exec(line.trim())?.[1])
+    .filter((file): file is string => file !== undefined);
+}
