@@ -42,6 +42,7 @@ const pages = [
   ["generated-backends.md", "Generated-Backends.md"],
   ["ui-templates.md", "UI-Templates.md"],
   ["testing.md", "Testing.md"],
+  ["agent-evaluation.md", "Agent-Evaluation.md"],
   ["agent-guide.md", "Agent-Guide.md"],
   ["template-agent-guide.md", "Template-Agent-Guide.md"],
   ["wiki-publishing.md", "Wiki-Publishing.md"],

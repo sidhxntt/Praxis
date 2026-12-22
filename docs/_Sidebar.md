@@ -17,6 +17,7 @@
 - [[Manifest composition|Manifest-System]]
 - [[UI authoring pipeline|UI-Templates]]
 - [[Testing and evidence|Testing]]
+- [[Agent evaluation|Agent-Evaluation]]
 - [[Contributor and agent guide|Agent-Guide]]
 - [[Wiki publishing|Wiki-Publishing]]
 

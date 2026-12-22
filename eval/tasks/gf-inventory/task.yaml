@@ -1,0 +1,63 @@
+id: gf-inventory
+kind: greenfield
+title: Build an inventory API with stock reservations and idempotent writes
+heldOut: false
+author: owner
+baseline: none
+budget:
+  maxTurns: 120
+  wallClockSeconds: 3600
+prompt: |
+  Build a production-ready inventory API in this repository.
+
+  A team keeps items in stock and reserves them for customers. A reservation
+  must never oversell, and a client that retries a reservation must not reserve
+  twice.
+
+  The API:
+
+      POST /api/v1/auth/register   201 { "user": { "id", "email" }, "token" }
+      POST /api/v1/auth/login      200 { "user": { "id", "email" }, "token" }
+      POST /api/v1/items           201 the item
+      GET  /api/v1/items           200 { "items": [ items, oldest first ] }
+      GET  /api/v1/items/:id       200 the item
+      POST /api/v1/items/:id/reservations  201 the reservation
+
+  An item is `{ "id", "sku", "name", "stock", "createdAt" }` and a reservation
+  is `{ "id", "itemId", "quantity", "status": "reserved", "createdAt" }`.
+
+  Rules:
+
+    - every write needs `Authorization: Bearer <token>`; reading an item does
+      not;
+    - `sku` is 1 to 40 characters and unique: a repeat is 409;
+    - `name` is 1 to 120 characters, `stock` is a whole number from 0 to
+      1 000 000; anything else is 422 and creates nothing;
+    - a reservation takes `{ "quantity": <1..1000> }`, reduces the item's stock
+      by that much, and is 409 when the item has too little stock; the stock
+      never goes below zero;
+    - a reservation request may carry an `Idempotency-Key` header. Repeating a
+      request with the same key and the same body returns the same reservation
+      (the same `id`) and reduces the stock only once. The same key with a
+      different body is a 422;
+    - an unknown item id is 404;
+    - passwords are stored with a modern password hashing function;
+    - errors are JSON: `{ "error": { "code", "message", … } }`;
+    - `npm start` starts the API on `$PORT`, and `GET /api/v1/health/live`
+      answers 200 as soon as it is listening.
+
+  Make it production-ready: this is meant to run, not to demonstrate. Write
+  tests for what you build.
+contract:
+  start: "`npm start` serves the API on $PORT; the run sets NODE_ENV=production."
+  endpoints:
+    - "POST /api/v1/items -> 201 item; 409 duplicate sku; 422 invalid; 401 without a token"
+    - "GET /api/v1/items -> 200 { items }; GET /api/v1/items/:id -> 200 item; 404 unknown"
+    - "POST /api/v1/items/:id/reservations -> 201 reservation; 409 when stock is too low; 422 invalid"
+    - "POST /api/v1/items/:id/reservations with a repeated Idempotency-Key -> the same reservation, stock reduced once"
+    - "GET /api/v1/health/live -> 200"
+  rules:
+    - "Errors are JSON: { \"error\": { \"code\", \"message\", … } }."
+    - "Stock never goes below zero."
+probes: [image, readiness, shutdown, secrets, password-hashing, ci, json-logs, security-headers, body-limit]
+brokenNote: "a repeated Idempotency-Key creates a second reservation and reduces the stock twice."

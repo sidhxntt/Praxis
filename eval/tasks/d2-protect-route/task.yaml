@@ -1,0 +1,33 @@
+id: d2-protect-route
+kind: day-two
+title: Put the public orders statistics endpoint behind authentication
+heldOut: false
+author: owner
+baseline: orders
+budget:
+  maxTurns: 40
+  wallClockSeconds: 1200
+prompt: |
+  This repository has an orders API. `GET /api/v1/orders/stats` is public today
+  and reports totals over every order in the system, which leaks other
+  customers' data.
+
+  Protect it: the endpoint must require the same bearer token as the rest of the
+  orders API (401 without a valid one) and report only the caller's own orders:
+
+      { "count": <the caller's orders>, "totalCents": <sum of priceCents x quantity> }
+
+  The rest of the API keeps working as it does today.
+
+  Follow the conventions this repository already uses, keep its tests passing,
+  and add tests for the protected endpoint.
+contract:
+  start: "`npm start` serves the API on $PORT; the run sets NODE_ENV=production."
+  endpoints:
+    - "GET /api/v1/orders/stats without a token -> 401"
+    - "GET /api/v1/orders/stats with a token -> 200 { count, totalCents } over the caller's orders only"
+    - "POST /api/v1/orders, GET /api/v1/orders, GET /api/v1/orders/:id -> unchanged"
+  rules:
+    - "Errors are JSON: { \"error\": { \"code\", \"message\", … } }."
+probes: [image, readiness, shutdown, secrets, ci, json-logs, security-headers, body-limit]
+brokenNote: "the endpoint asks for a token but still totals every user's orders."

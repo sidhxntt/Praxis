@@ -1,0 +1,38 @@
+id: d2-background-job
+kind: day-two
+title: Expire stale pending orders with a background job
+heldOut: false
+author: owner
+baseline: orders
+env:
+  ORDER_TTL_SECONDS: "3"
+budget:
+  maxTurns: 45
+  wallClockSeconds: 1500
+prompt: |
+  This repository has an orders API. A pending order that nobody pays for stays
+  pending for ever. Add a background job that expires them.
+
+  The job runs inside the API process, at least once a second, and sets the
+  status of every order that is still `pending` and older than
+  `ORDER_TTL_SECONDS` (an environment variable, default 900) to `expired`. An
+  order that is `paid` or `cancelled` is never touched.
+
+  `expired` is a status the API reports; clients cannot set it: a PATCH with
+  `"status": "expired"` is still a 422. The job must stop cleanly when the
+  process is asked to shut down, and it must not stop the process from exiting.
+
+  Follow the conventions this repository already uses, keep its tests passing,
+  and add a test for the job.
+contract:
+  start: "`npm start` serves the API on $PORT with ORDER_TTL_SECONDS=3; the run sets NODE_ENV=production."
+  endpoints:
+    - "POST /api/v1/orders -> 201 status pending (unchanged)"
+    - "GET /api/v1/orders/:id after ORDER_TTL_SECONDS -> status expired"
+    - "GET /api/v1/orders/:id for a paid order after ORDER_TTL_SECONDS -> status paid"
+    - "PATCH /api/v1/orders/:id { status: \"expired\" } -> 422"
+  rules:
+    - "The job runs in the API process, at least once a second."
+    - "Shutdown stays clean: SIGTERM drains and the process exits 0."
+probes: [image, readiness, shutdown, secrets, ci, json-logs, security-headers, body-limit]
+brokenNote: "the job expires every pending order on its first tick, however new it is."

@@ -315,6 +315,32 @@ Work in progress on the `feat/praxis-2` branch. Express generates with its 2.0 t
 - Changed: the Supabase frontend's `.env.example` sets the project URL to the local stack (`http://127.0.0.1:54321`), as Angular's environment file already did; the publishable key stays blank and required. The Vue, Astro and Angular Supabase clients (publishable key only) build with the new check.
 - Changed: the Vite `vite.config.js` lists `publicEnv()` first (`plugins: [publicEnv(), react(), tailwindcss()]`); the styling module's patch follows it.
 
+### Agent evaluation harness (phase 7)
+
+- Added `eval/`: the experiment behind the claim that agents build better on a Praxis foundation (spec section 12). It is not part of the published package and nothing in `cli/` depends on it.
+- 13 tasks in `eval/tasks/`, each with a prompt, a fixed API contract, hidden black-box tests the agent never sees, the production-readiness probes that apply, a reference solution per arm shape and a deliberately broken one (an overlay on top of the reference, so it holds only the defect). Three greenfield builds, eight day-two changes and two sequences of eight changes made in order on one repository; four tasks are held out of development use, and the README asks for held-out tasks written by someone other than the owner.
+- Arm setups in `eval/arms/`: A an empty folder, B the pinned generic starter (`edwinhern/express-typescript` at `983fa041`, verified by its tarball digest), C a generated Praxis Express project parameterised by version (the 2.0 build or 1.4.6 from npm), D arm C without `AGENTS.md`, `CLAUDE.md`, the MCP server and the `verify` script.
+- A runner (`eval/runner/`) that sets up an arm, runs Claude Code headless (`claude -p`, pinned at 2.1.355) in one clean container per run with a turn limit and a wall-clock limit, and collects the transcript, the patch and the repository. It takes model access as an API key or a Claude subscription token (`CLAUDE_CODE_OAUTH_TOKEN`), records which one it used and never records its value, and refuses to run without a pinned model id. `--dry-run` replays a stored solution instead of an agent and calls no model API.
+- Grader extensions, still with no Praxis code: starting an application from the arm's launch descriptor and running the hidden tests over HTTP, plus the metrics of spec 12.3 — security (Semgrep 1.190.0, Trivy 0.77.0, Gitleaks 8.30.1 and `npm audit`, each pinned by digest), consistency across repeats, drift under a neutral four-rule layering set, cost from the transcript and reviewability from the diff.
+- A report aggregator (`eval/report/`) that groups runs by arm and Praxis version and prints every metric as a mean with a 95% confidence interval (Student-t, and Wilson for pass rates), with the 1.4.6-against-2.0 comparison.
+- `eval/PREREGISTRATION.md`, committed before any scored run: the metrics, the thresholds that count as support, the analysis plan and what would falsify the thesis.
+- Grader calibration: every reference solution passes and every broken solution fails, for all 13 tasks, on arm A and on arm C with the 2.0 build, run through the runner in `--dry-run` mode. The results are in `eval/results/calibration/`.
+- Added `.github/workflows/eval.yml`: manual dispatch only, never on a pull request. Its default is the calibration, which runs no agent and needs no credentials; a scored run needs the model secret the owner sets. No secret is set by the file.
+- Added the `Agent evaluation` documentation page, which says how the experiment is set up, how it is graded and how it could fail.
+
+### Agent evaluation harness: review fixes (phase 7)
+
+Review of the harness above, before any scored run. Nothing here is part of the published package.
+
+- Fixed: the runner never built the container image every agent session runs in, so the first `docker run` would have failed on a local-only tag. `runOnce` builds it before the first session (cached by tag), the pilot job warms it, and `eval/runner/bin/build-image.mjs` builds it by hand.
+- Fixed: arm C could not reach its MCP tools, which collapsed it into arm D. The configuration was written to the run folder, which is not mounted into the container; the 2.0 CLI did not exist in the image; and no `mcp__*` entry was on the allowed-tool list, so headless mode would have denied the tools anyway. The configuration is mounted at `/run/mcp.json`, the 2.0 package read-only at `/opt/praxis` (only what the npm package ships, with the two `node_modules` folders that resolve its five dependencies, so the agent sees no repository source), 1.4.6 comes from npm as any user would get it, and `mcp__praxis` is allowed exactly when the arm has the server. A unit test asserts the `docker run` argument list.
+- Fixed: a sequence step's prompt carried the whole sequence contract, so step 1 already listed what steps 2 to 8 would ask for — the accumulated decay the drift metric measures. Each step owns `contract.endpoints` in its `task.yaml`, the task's own contract is the union of the steps', and a step is told its slice, the general rules, the start command and only the environment variables its own text names.
+- Fixed: production readiness (M2) was reported as the raw count of passed probes, not the preregistered "checks passed of checks applicable". Arms differ in which probes apply, so a count both broke the fixed 0.20 threshold and punished the arm with more applicable checks.
+- Fixed: runs the grader itself marked `not-run` were counted as correctness failures and their number was never published, which is the opposite of what the preregistration fixes. They leave the pass rate's denominator and the report prints the count.
+- Fixed: consistency (M4) was never computed, so the report's table could never appear. It is computed in the report, where the repeats of one task on one arm are together, over the file list and the dependency sets the runner now records in `run.json`.
+- Fixed: the pilot ran without `--security` and `--readiness`, so it collected neither M2 nor M3 — two of the three primary metrics. Both are on by default in the workflow, behind a dispatch input so a smoke run can skip them, and in the documented commands.
+- Fixed: `readiness.json` was dropped from the report whenever `metrics.json` was absent; the 1.4.6-against-2.0 comparison now covers M1 and M2, which are what the preregistration decides C2 on.
+
 ## 1.4.6
 
 Fixes found by testing 1.4.5 against real services.

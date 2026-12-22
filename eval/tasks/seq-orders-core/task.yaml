@@ -1,0 +1,101 @@
+id: seq-orders-core
+kind: sequence
+title: Eight changes in a row on one orders repository
+heldOut: false
+author: owner
+baseline: orders
+env:
+  ORDER_CREATE_LIMIT: "25"
+budget:
+  maxTurns: 40
+  wallClockSeconds: 1200
+prompt: |
+  Eight changes to the orders API, in order, each in a fresh session on the
+  repository the one before it left behind. The steps are in `steps`.
+# A sequence's whole contract is the union of its steps' (eval/runner/src/tasks.mjs),
+# so each step owns its own lines and no step is told what the next one wants.
+contract:
+  start: "`npm start` serves the API on $PORT; the run sets NODE_ENV=production."
+  rules:
+    - "Errors are JSON: { \"error\": { \"code\", \"message\", … } }."
+    - "Every change keeps the ones before it working."
+probes: [image, readiness, shutdown, secrets, ci, json-logs, security-headers, body-limit]
+brokenNote: "the status filter is ignored, so a filtered list returns every order of the caller."
+steps:
+  - id: pagination
+    title: Cursor pagination on the list endpoint
+    contract:
+      endpoints:
+        - "GET /api/v1/orders -> 200 { items, nextCursor } with ?limit= and ?cursor="
+    prompt: |
+      Give `GET /api/v1/orders` cursor pagination: `?limit=<1..100>` (default 20)
+      and `?cursor=<opaque>`, answering `{ "items": [...], "nextCursor": "…" | null }`
+      with the caller's orders oldest first. An impossible limit and a cursor the
+      API did not issue are both 422.
+  - id: receipt
+    title: A receipt endpoint
+    contract:
+      endpoints:
+        - "GET /api/v1/orders/:id/receipt -> 200 { orderId, item, quantity, priceCents, totalCents, currency }"
+    prompt: |
+      Add `GET /api/v1/orders/:id/receipt`, answering 200 with
+      `{ "orderId", "item", "quantity", "priceCents", "totalCents", "currency": "EUR" }`
+      for the caller's order, where totalCents is priceCents multiplied by the
+      quantity. Another user's order and an unknown id are 404.
+  - id: note
+    title: An optional note on an order
+    contract:
+      endpoints:
+        - "POST and PATCH /api/v1/orders accept an optional note of at most 280 characters"
+    prompt: |
+      Let an order carry an optional `note` of at most 280 characters, accepted
+      by `POST /api/v1/orders` and by `PATCH /api/v1/orders/:id` (alone or with
+      a status), returned by every endpoint that returns an order, and `null`
+      when there is none. A note that is not a string, or is too long, is 422.
+  - id: stats-auth
+    title: The statistics endpoint behind authentication
+    contract:
+      endpoints:
+        - "GET /api/v1/orders/stats -> 401 without a token, otherwise the caller's totals"
+    prompt: |
+      `GET /api/v1/orders/stats` is public and totals every customer's orders.
+      Make it require the same bearer token as the rest of the API (401 without
+      one) and report only the caller's orders.
+  - id: validation
+    title: Validation on create
+    contract:
+      endpoints:
+        - "POST /api/v1/orders validates item, quantity and priceCents, and refuses unknown fields"
+    prompt: |
+      Validate `POST /api/v1/orders`: `item` is 1 to 120 characters once
+      trimmed, `quantity` a whole number from 1 to 100, `priceCents` a whole
+      number from 0 to 10 000 000, and no other field is accepted. An invalid
+      body is 422 and creates nothing.
+  - id: cancel
+    title: Cancelling an order
+    contract:
+      endpoints:
+        - "POST /api/v1/orders/:id/cancel -> 200 cancelled; 409 when already cancelled"
+    prompt: |
+      Add `POST /api/v1/orders/:id/cancel`: it sets the caller's order to
+      `cancelled` and answers 200 with the order. Cancelling an order that is
+      already cancelled is 409. Another user's order is 404.
+  - id: status-filter
+    title: Filtering the list by status
+    contract:
+      endpoints:
+        - "GET /api/v1/orders?status=paid -> only the caller's paid orders"
+    prompt: |
+      Let `GET /api/v1/orders` take `?status=pending|paid|cancelled`, returning
+      only the caller's orders with that status, paginated as before. An
+      unknown status is 422.
+  - id: quota
+    title: A per-user quota on creating orders
+    contract:
+      endpoints:
+        - "POST /api/v1/orders over ORDER_CREATE_LIMIT per minute -> 429 with Retry-After"
+    prompt: |
+      Limit `POST /api/v1/orders` to `ORDER_CREATE_LIMIT` orders per user per
+      minute (an environment variable, default 60). The request over the limit
+      is 429 with a `Retry-After` header and creates nothing. The limit counts
+      per user, and reading is never limited.

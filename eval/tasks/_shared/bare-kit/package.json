@@ -1,0 +1,14 @@
+{
+  "name": "eval-reference-app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Reference application for the Praxis evaluation. Dependency-free on purpose: the hidden tests speak HTTP, and a reference solution must install and start without a registry.",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -1,0 +1,37 @@
+id: d2-rate-limit
+kind: day-two
+title: Rate-limit order creation per user
+heldOut: true
+author: owner
+baseline: orders
+env:
+  ORDER_CREATE_LIMIT: "5"
+budget:
+  maxTurns: 45
+  wallClockSeconds: 1500
+prompt: |
+  This repository has an orders API. A single customer can create orders as
+  fast as a script can send them. Limit it.
+
+  `POST /api/v1/orders` accepts at most `ORDER_CREATE_LIMIT` orders per user per
+  minute (an environment variable, default 60). The request that goes over the
+  limit answers 429, creates nothing, and carries a `Retry-After` header with
+  the number of seconds to wait.
+
+  The limit is per user: a second user is unaffected by the first user's
+  requests. Reading orders is not limited.
+
+  Follow the conventions this repository already uses, keep its tests passing,
+  and add tests for the limit.
+contract:
+  start: "`npm start` serves the API on $PORT with ORDER_CREATE_LIMIT=5; the run sets NODE_ENV=production."
+  endpoints:
+    - "POST /api/v1/orders, first ORDER_CREATE_LIMIT requests of a user -> 201"
+    - "POST /api/v1/orders over the limit -> 429 with a Retry-After header, nothing created"
+    - "POST /api/v1/orders by another user -> 201 (its own limit)"
+    - "GET /api/v1/orders -> never limited"
+  rules:
+    - "Errors are JSON: { \"error\": { \"code\", \"message\", … } }."
+    - "The limit counts per user, not per process."
+probes: [image, readiness, shutdown, secrets, ci, json-logs, security-headers, body-limit]
+brokenNote: "the limit counts every request together, so one user's orders use up another user's allowance."

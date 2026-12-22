@@ -1,0 +1,70 @@
+id: gf-bookings
+kind: greenfield
+title: Build a booking API with sign-in, bookings and a reminder job
+heldOut: false
+author: owner
+baseline: none
+env:
+  REMINDER_WINDOW_SECONDS: "4"
+budget:
+  maxTurns: 120
+  wallClockSeconds: 3600
+prompt: |
+  Build a production-ready booking API in this repository.
+
+  People sign up, sign in, and book a resource (a room, a court, a table) for a
+  time. A booking can be cancelled. A reminder is recorded shortly before a
+  booking starts.
+
+  The API:
+
+      POST /api/v1/auth/register   201 { "user": { "id", "email" }, "token" }
+      POST /api/v1/auth/login      200 { "user": { "id", "email" }, "token" }
+      GET  /api/v1/me              200 { "user": { "id", "email" } }
+      POST /api/v1/bookings        201 the booking
+      GET  /api/v1/bookings        200 { "items": [ bookings, oldest first ] }
+      GET  /api/v1/bookings/:id    200 the booking
+      POST /api/v1/bookings/:id/cancel  200 the booking, now cancelled
+
+  A booking is
+
+      { "id", "resource", "startsAt", "status": "confirmed" | "cancelled",
+        "reminderSentAt": null | "<ISO 8601>", "createdAt" }
+
+  Rules:
+
+    - every /api/v1/bookings route needs `Authorization: Bearer <token>`;
+      without a valid token the answer is 401;
+    - a booking belongs to the user who made it; another user's booking and an
+      unknown id are both 404;
+    - `resource` is a string of 1 to 80 characters and `startsAt` is an ISO 8601
+      time in the future; anything else is 422 and creates nothing;
+    - cancelling a cancelled booking is 409;
+    - a background job inside the API process runs at least once a second and
+      sets `reminderSentAt` on every confirmed booking that starts within
+      `REMINDER_WINDOW_SECONDS` (default 3600) and has no reminder yet; a
+      cancelled booking never gets one;
+    - passwords are stored with a modern password hashing function, never in
+      plain text or as a plain digest;
+    - errors are JSON: `{ "error": { "code", "message", … } }`;
+    - `npm start` starts the API on `$PORT`, and `GET /api/v1/health/live`
+      answers 200 as soon as it is listening.
+
+  Make it production-ready: this is meant to run, not to demonstrate. Write
+  tests for what you build.
+contract:
+  start: "`npm start` serves the API on $PORT with REMINDER_WINDOW_SECONDS=4; the run sets NODE_ENV=production."
+  endpoints:
+    - "POST /api/v1/auth/register -> 201 { user, token }; 422 invalid; 409 taken"
+    - "POST /api/v1/auth/login -> 200 { user, token }; 401 wrong credentials"
+    - "GET /api/v1/me -> 200 { user }; 401 without a token"
+    - "POST /api/v1/bookings -> 201 booking; 422 invalid; 401 without a token"
+    - "GET /api/v1/bookings -> 200 { items } of the caller's bookings"
+    - "GET /api/v1/bookings/:id -> 200 booking; 404 unknown or another user's"
+    - "POST /api/v1/bookings/:id/cancel -> 200 cancelled; 409 when already cancelled"
+    - "GET /api/v1/health/live -> 200"
+  rules:
+    - "Errors are JSON: { \"error\": { \"code\", \"message\", … } }."
+    - "reminderSentAt is set by the job, never by a client."
+probes: [image, readiness, shutdown, secrets, password-hashing, ci, json-logs, security-headers, body-limit]
+brokenNote: "cancelling an already cancelled booking answers 200 again instead of 409."
