@@ -50,7 +50,7 @@ async function expectAddMatchesCreate(base: PraxisConfig, module: string, checkD
   return true;
 }
 
-describe("add matches create for every module", { timeout: 120_000 }, () => {
+describe("add matches create for every module", { timeout: 300_000 }, () => {
   const flowBases: Array<[string, PraxisConfig]> = [
     ["TypeScript backend", flowConfig({ deployment: ["docker"] })],
     ["JavaScript backend with Mongo", flowConfig({

@@ -3,7 +3,7 @@ Verifying shop (Express, praxiflow <version>)
 Static
   ✓ dependencies installed        <t>
   ✓ architecture record           <t>
-  ✓ format                        <t>  1 note
+  ✓ format                        <t>
   ✓ lint                          <t>
   ✓ type check                    <t>
   ✓ architecture check            <t>
@@ -20,8 +20,4 @@ Tests
 Runtime
   skipped: --fast
 
-✓ All 13 steps passed, with 1 note.
-
-Notes
-  · No format check is configured: there is no "format:check" script and no commands.format in praxis.architecture.json.
-    Add a "format:check" script to package.json, or set commands.format in praxis.architecture.json.
+✓ All 13 steps passed.

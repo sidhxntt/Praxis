@@ -362,7 +362,8 @@ describe("Railway and Render provision the database and migrate before deploy", 
     expect(railway).toContain("JWT_SIGNING_KEY: preserve(),");
     expect(railway).toContain("CORS_ORIGIN: preserve(),");
     expect(railway).not.toMatch(/PORT: preserve/);
-    expect(railway).toContain("resources: [db, backend]");
+    // No capability needs Redis, a worker or a scheduler here (deploymentServices.test.ts covers those).
+    expect(railway).toContain("    resources: [\n      db,\n      backend,\n    ],");
     expect(railway).not.toContain("@praxis:");
 
     const render = await readFile(path.join(output, "render.yaml"), "utf8");
