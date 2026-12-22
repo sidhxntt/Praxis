@@ -195,13 +195,18 @@ describe("praxiflow add", () => {
       .rejects.toThrow(/Nothing was changed because npm is missing/);
   });
 
-  it("adds a Pro capability with its implications and matches create", async () => {
+  it("adds a Pro capability with its implications and matches create, apart from the decision history", async () => {
     const project = await generate(proConfig("go-gin", ["sentry"]));
+    const generated = await decisionRecords(project);
     const result = await addModule("background-jobs", { ...options, cwd: project });
     expect(result.module).toBe("pro.capability.background-jobs");
     expect(result.addedModules).toEqual(expect.arrayContaining(["pro.capability.background-jobs", "pro.capability.redis-cache"]));
     const expected = await generate(proConfig("go-gin", ["sentry", "background-jobs"]));
-    expect(await treeText(project)).toEqual(await treeText(expected));
+    expect(await withoutDecisionHistory(project)).toEqual(await withoutDecisionHistory(expected));
+    // Gin has praxis.architecture.json since phase 3: 0001 stays as generated and the change is 0002 (spec 10.6).
+    const records = await decisionRecords(project);
+    expect(Object.keys(records)).toEqual(["0001-architecture.md", "0002-add-pro-capability-background-jobs.md"]);
+    expect(records["0001-architecture.md"]).toBe(generated["0001-architecture.md"]);
   });
 
   it("adds a capability to an edited Django project through its settings anchors", async () => {

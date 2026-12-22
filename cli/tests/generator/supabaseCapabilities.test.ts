@@ -68,7 +68,7 @@ describe("Clerk on Supabase", () => {
       expect(read(project, "supabase/config.toml")).toContain('[auth.third_party.clerk]\n');
       const client = read(project, framework === "next" ? "frontend/lib/supabase.ts" : "frontend/src/lib/supabase.ts");
       expect(client).toContain("createClient(env.url, env.publishableKey, { accessToken: clerkSessionToken })");
-      expect(read(project, "frontend/package.json")).toContain(framework === "next" ? "@clerk/nextjs" : "@clerk/clerk-react");
+      expect(read(project, "frontend/package.json")).toContain(framework === "next" ? "@clerk/nextjs" : "\"@clerk/react\"");
       expect(existsSync(path.join(project, "supabase/functions/me"))).toBe(false);
       expect(read(project, "supabase/.env.example")).toMatch(/^CLERK_DOMAIN=$/m);
     }
