@@ -228,6 +228,29 @@
             "replace": "FROM python:3.13-slim AS runtime\n# The application runs from the locked virtual environment and never installs a package at run\n# time, so the base image's own pip (with the urllib3, msgpack and setuptools it vendors) is removed\n# rather than shipped and scanned.\nRUN python -m pip uninstall --yes pip setuptools wheel\n"
           }
         ]
+      },
+      {
+        "id": "gitleaks-node20",
+        "severity": "high",
+        "affectedThrough": "1.4.6",
+        "summary": "The CI's secret scan pins gitleaks/gitleaks-action v2.3.9, a Node 20 action. GitHub removed Node 20 from its runners on 16 September 2026, so the step, and with it the CI, fails before scanning anything.",
+        "fix": "Run praxiflow doctor --fix with a Praxis release that has this fix: it replaces the pin in .github/workflows/ci.yml with gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e (v3.0.0, a Node 24 action). Its inputs and the GITHUB_TOKEN it reads are unchanged.",
+        "detect": [
+          {
+            "scope": "root",
+            "file": ".github/workflows/ci.yml",
+            "pattern": "gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7"
+          }
+        ],
+        "repair": [
+          {
+            "scope": "root",
+            "file": ".github/workflows/ci.yml",
+            "action": "patch",
+            "find": "gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9",
+            "replace": "gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0"
+          }
+        ]
       }
     ],
     "pro.gin": [
@@ -374,6 +397,29 @@
             "action": "patch",
             "find": "// #nosec G107 -- loopback probe",
             "replace": "// #nosec G107 G704 -- loopback probe"
+          }
+        ]
+      },
+      {
+        "id": "gitleaks-node20",
+        "severity": "high",
+        "affectedThrough": "1.4.6",
+        "summary": "The CI's secret scan pins gitleaks/gitleaks-action v2.3.9, a Node 20 action. GitHub removed Node 20 from its runners on 16 September 2026, so the step, and with it the CI, fails before scanning anything.",
+        "fix": "Run praxiflow doctor --fix with a Praxis release that has this fix: it replaces the pin in .github/workflows/ci.yml with gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e (v3.0.0, a Node 24 action). Its inputs and the GITHUB_TOKEN it reads are unchanged.",
+        "detect": [
+          {
+            "scope": "root",
+            "file": ".github/workflows/ci.yml",
+            "pattern": "gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7"
+          }
+        ],
+        "repair": [
+          {
+            "scope": "root",
+            "file": ".github/workflows/ci.yml",
+            "action": "patch",
+            "find": "gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9",
+            "replace": "gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0"
           }
         ]
       }
