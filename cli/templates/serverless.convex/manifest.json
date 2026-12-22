@@ -1,9 +1,10 @@
 {
   "id": "serverless.convex",
-  "status": "staged",
   "overlays": [
     { "scope": "root", "source": "files/root", "platform": "convex" },
     { "scope": "root", "source": "files/backend-only", "platform": "convex", "projectType": "backend" },
+    { "scope": "root", "source": "files/fullstack", "platform": "convex", "projectType": "fullstack" },
+    { "scope": "root", "source": "files/fullstack-ci", "platform": "convex", "projectType": "fullstack", "replace": true },
     { "scope": "frontend", "source": "files/frontend/next-typescript", "platform": "convex", "projectType": "fullstack", "framework": "next", "language": "typescript" },
     { "scope": "frontend", "source": "files/frontend/next-javascript", "platform": "convex", "projectType": "fullstack", "framework": "next", "language": "javascript" },
     { "scope": "frontend", "source": "files/frontend/vite-typescript", "platform": "convex", "projectType": "fullstack", "framework": "vite", "language": "typescript" },
@@ -62,17 +63,25 @@
       "platform": "convex",
       "projectType": "fullstack",
       "scripts": {
-        "convex:dev": "convex dev",
-        "convex:test": "vitest run",
-        "convex:lint": "eslint . && tsc --noEmit -p convex/tsconfig.json && tsc --noEmit -p tsconfig.json",
-        "convex:typecheck": "tsc --noEmit -p convex/tsconfig.json && tsc --noEmit -p tsconfig.json",
-        "convex:types": "convex codegen",
-        "convex:verify": "sh scripts/verify.sh",
-        "convex:verify:secrets": "sh scripts/verify-secrets.sh",
-        "convex:deploy:check": "sh scripts/deploy-check.sh",
-        "convex:deploy": "sh scripts/deploy.sh",
-        "convex:env:push:dev": "convex env set --from-file .env.development.local",
-        "convex:env:push:prod": "convex env set --prod --from-file .env.production.local"
+        "dev": "concurrently --kill-others-on-fail --names convex,frontend --prefix-colors yellow,cyan \"{{packageManager}}:dev:convex\" \"{{packageManager}}:dev:frontend\"",
+        "dev:convex": "convex dev",
+        "dev:frontend": "cd frontend && {{packageManager}} run dev",
+        "lint": "{{packageManager}} run lint:frontend && {{packageManager}} run lint:convex",
+        "lint:frontend": "cd frontend && {{packageManager}} run lint",
+        "lint:convex": "eslint . && tsc --noEmit -p convex/tsconfig.json && tsc --noEmit -p tsconfig.json",
+        "typecheck": "tsc --noEmit -p convex/tsconfig.json && tsc --noEmit -p tsconfig.json",
+        "test": "{{packageManager}} run test:frontend && {{packageManager}} run test:convex",
+        "test:frontend": "cd frontend && {{packageManager}} run test",
+        "test:convex": "vitest run",
+        "build": "cd frontend && {{packageManager}} run build",
+        "types": "convex codegen",
+        "verify": "npx --yes praxiflow@{{praxisVersion}} verify",
+        "verify:convex": "sh scripts/verify.sh",
+        "verify:secrets": "sh scripts/verify-secrets.sh",
+        "deploy:check": "sh scripts/deploy-check.sh",
+        "deploy": "sh scripts/deploy.sh",
+        "env:push:dev": "convex env set --from-file .env.development.local",
+        "env:push:prod": "convex env set --prod --from-file .env.production.local"
       }
     },
     {

@@ -146,7 +146,15 @@ export interface DoctorOptions {
   force?: boolean;
 }
 
-const ANCHOR = /(?:\/\/|#|<!--|\/\*|\{\/\*)\s*@praxis:[A-Za-z0-9_.-]+/;
+const ANCHOR = /(?:\/\/|#|<!--|\/\*|\{\/\*)\s*@praxis:([A-Za-z0-9_.-]+)/;
+
+/**
+ * Markers that share the @praxis: prefix but are not anchors: they annotate
+ * the code below them, appear once per function, and nothing is wired in at
+ * them (`// @praxis:auth user` on Convex, `// @praxis:public <reason>` on
+ * Supabase). The architecture checks read them instead.
+ */
+const MARKERS: ReadonlySet<string> = new Set(["auth", "public"]);
 
 /**
  * `praxiflow doctor`: checks a project against its praxis.config.json.
@@ -888,7 +896,7 @@ async function checkAnchors(
     const anchors = new Set<string>();
     for (const line of text.split(/\r?\n/)) {
       const match = ANCHOR.exec(line);
-      if (match) anchors.add(match[0]);
+      if (match && !MARKERS.has(match[1])) anchors.add(match[0]);
     }
     if (anchors.size === 0) continue;
     const contents = await readText(root, file);

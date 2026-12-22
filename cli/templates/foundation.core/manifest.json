@@ -10,6 +10,13 @@
       "scripts": {
         "lint:architecture": "depcruise src test --config .dependency-cruiser.cjs --output-type err-long"
       }
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "scripts": {
+        "lint:architecture": "eslint convex tests"
+      }
     }
   ]
 }

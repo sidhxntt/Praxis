@@ -745,6 +745,7 @@ export function flowSteps(
   };
   if (config.projectType === "fullstack") copyEnv("frontend");
   if (config.projectType === "frontend") copyEnv(".");
+  if (config.serverless) return [...steps, ...serverlessSteps(config.serverless.platform, pm, config.installDependencies)];
   if (config.backend) {
     copyEnv(backendDir);
     const envFile = backendDir === "." ? ".env" : "backend/.env";
@@ -762,4 +763,30 @@ export function flowSteps(
   // In a fullstack workspace the root `dev` script starts the backend and the frontend together.
   steps.push(`${pm} run dev`);
   return steps;
+}
+
+/**
+ * A serverless backend's first run: its env file (one per deployment, never
+ * committed), the install, then `dev`, which starts the platform's local
+ * stack (and the frontend beside it in a full-stack project).
+ */
+function serverlessSteps(platform: "convex" | "supabase", pm: string, installed: boolean | undefined): string[] {
+  const install = installed ? [] : [`${pm} install`];
+  if (platform === "supabase") {
+    return [
+      "cp supabase/.env.example supabase/.env.development.local",
+      "# fill in every value supabase/.env.development.local lists (the file says how to mint each)",
+      ...install,
+      "# dev runs supabase start, which needs Docker running",
+      `${pm} run dev`,
+    ];
+  }
+  return [
+    "cp .env.example .env.development.local",
+    "# fill in every value .env.development.local lists (the file says what each one is)",
+    ...install,
+    "# dev runs convex dev: a local backend without an account, or your dev deployment",
+    `${pm} run dev`,
+    `# then, in a second terminal: ${pm} run env:push:dev`,
+  ];
 }

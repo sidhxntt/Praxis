@@ -47,7 +47,10 @@ const PRO_STACKS = (folders: readonly string[]): Row => ({ django: folders, gin:
 
 /** New module ID -> the 1.x template folders that serve it, per backend ("*" for every backend). */
 export const TRANSITION: Readonly<Record<string, Row>> = {
-  "workspace.fullstack": { express: ["base.workspace"] },
+  // A serverless full-stack project's root (workspace package.json, README,
+  // CI) is written by serverless.convex or serverless.supabase themselves:
+  // the platform folder sits at the root beside frontend/ (spec 8.1).
+  "workspace.fullstack": { express: ["base.workspace"], convex: [], supabase: [] },
   "server.django": { django: ["pro.core", "pro.django"] },
   "server.gin": { gin: ["pro.core", "pro.gin"] },
   // PostgreSQL (Prisma on Express) is part of the server stack templates themselves.
@@ -74,9 +77,16 @@ export const TRANSITION: Readonly<Record<string, Row>> = {
   ),
 };
 
-/** Families whose IDs did not change: frontend.*, styling.*, ui.* everywhere; deployment.* for Express and frontends. */
+/**
+ * Families whose IDs did not change: frontend.*, styling.*, ui.* everywhere;
+ * deployment.* for Express and frontends, and the frontend hosts (Vercel,
+ * Netlify) beside a serverless backend, which its platform deploys.
+ */
 function sameNameRow(id: string): Row | undefined {
   if (/^(frontend|styling|ui)\./.test(id)) return { "*": [id] };
+  if (id === "deployment.vercel" || id === "deployment.netlify") {
+    return { express: [id], none: [id], convex: [id], supabase: [id] };
+  }
   if (id.startsWith("deployment.")) return { express: [id], none: [id] };
   return undefined;
 }
@@ -95,14 +105,6 @@ export interface PendingEntry {
 /** The one list of modules this build cannot compose yet. */
 export const PENDING: readonly PendingEntry[] = [
   {
-    module: "serverless.convex",
-    reason: "the Convex backend arrives with the serverless templates; choose --architecture server for now",
-  },
-  {
-    module: "serverless.supabase",
-    reason: "the Supabase backend arrives with the serverless templates; choose --architecture server for now",
-  },
-  {
     module: "foundation.core",
     on: ["none", "django", "gin"],
     skip: true,
@@ -110,8 +112,8 @@ export const PENDING: readonly PendingEntry[] = [
   },
   {
     module: "workspace.fullstack",
-    on: ["django", "gin", "convex", "supabase"],
-    reason: "full-stack projects pair a frontend with Express only in this build; choose --stack express, or a backend-only project",
+    on: ["django", "gin"],
+    reason: "full-stack projects pair a frontend with Express, Convex or Supabase in this build; choose --stack express, --architecture serverless, or a backend-only project",
   },
   {
     module: "auth.clerk",
@@ -144,19 +146,29 @@ export const PENDING: readonly PendingEntry[] = [
     reason: "Kubernetes and Terraform for Express arrive with the language-neutral infrastructure templates; choose --stack django or --stack gin for them now",
   },
   {
-    module: "auth.*",
+    module: "auth.clerk",
     on: ["convex", "supabase"],
-    reason: "serverless authentication arrives with the serverless templates",
+    reason: "Clerk beside Convex or Supabase needs the Clerk session wired into each frontend's platform client, which arrives with the serverless auth slice; choose --auth platform for now (both platforms accept Clerk-issued tokens later without a migration)",
+  },
+  {
+    module: "auth.social",
+    on: ["convex", "supabase"],
+    reason: "social sign-in on Convex and Supabase is configured in the auth provider and arrives as a module with the serverless capabilities; leave the social auth option out for now",
+  },
+  {
+    module: "auth.fine-grained",
+    on: ["convex", "supabase"],
+    reason: "role checks on Convex (requireRole in convex/_shared/auth.ts) and RLS role claims on Supabase arrive as a module with the serverless capabilities; leave the fine-grained auth option out for now",
   },
   {
     module: "capability.*",
     on: ["convex", "supabase"],
-    reason: "serverless capabilities arrive with the serverless templates",
+    reason: "the capabilities that apply on a serverless platform (spec 6.4) get their Convex and Supabase implementations in a later phase 4 slice; choose no capabilities with --architecture serverless for now",
   },
   {
-    module: "deployment.*",
+    module: "deployment.docker",
     on: ["convex", "supabase"],
-    reason: "frontend deployment next to a serverless backend arrives with the serverless templates",
+    reason: "a Docker image of the frontend beside a serverless backend arrives with the full-stack Compose work (phase 5); deploy the frontend with --deploy vercel or --deploy netlify, and the backend with its platform",
   },
   {
     module: "deployment.*",

@@ -1,10 +1,10 @@
 {
   "id": "serverless.supabase",
-  "status": "staged",
   "overlays": [
     { "scope": "root", "source": "files/common", "platform": "supabase" },
     { "scope": "root", "source": "files/backend", "platform": "supabase", "projectType": "backend" },
     { "scope": "root", "source": "files/fullstack", "platform": "supabase", "projectType": "fullstack" },
+    { "scope": "root", "source": "files/fullstack-ci", "platform": "supabase", "projectType": "fullstack", "replace": true },
 
     { "scope": "frontend", "source": "files/frontend/shared/typescript", "target": "lib", "platform": "supabase", "framework": "next", "language": "typescript" },
     { "scope": "frontend", "source": "files/frontend/shared/javascript", "target": "lib", "platform": "supabase", "framework": "next", "language": "javascript" },
@@ -54,12 +54,20 @@
       "devDependencies": { "deno": "2.9.9", "supabase": "3.7.0" },
       "allowBuilds": { "deno": false },
       "scripts": {
-        "supabase:dev": "supabase start && supabase functions serve --env-file supabase/.env.development.local",
-        "supabase:test": "deno test -A --config supabase/functions/deno.json && supabase test db",
-        "supabase:lint": "deno fmt --check --config supabase/functions/deno.json && deno lint --config supabase/functions/deno.json && supabase db lint --schema public,private --level warning --fail-on warning",
-        "supabase:types": "supabase gen types --lang typescript --schema public > types/database.ts",
-        "supabase:types:check": "supabase gen types --lang typescript --schema public | diff -u types/database.ts -",
-        "supabase:verify": "{{packageManager}} run supabase:lint && {{packageManager}} run supabase:types:check && {{packageManager}} run supabase:test",
+        "dev": "concurrently --kill-others-on-fail --names supabase,frontend --prefix-colors green,cyan \"{{packageManager}}:dev:supabase\" \"{{packageManager}}:dev:frontend\"",
+        "dev:supabase": "supabase start && supabase functions serve --env-file supabase/.env.development.local",
+        "dev:frontend": "cd frontend && {{packageManager}} run dev",
+        "lint": "{{packageManager}} run lint:frontend && {{packageManager}} run lint:supabase",
+        "lint:frontend": "cd frontend && {{packageManager}} run lint",
+        "lint:supabase": "deno fmt --check --config supabase/functions/deno.json && deno lint --config supabase/functions/deno.json && supabase db lint --schema public,private --level warning --fail-on warning",
+        "test": "{{packageManager}} run test:frontend && {{packageManager}} run test:supabase",
+        "test:frontend": "cd frontend && {{packageManager}} run test",
+        "test:supabase": "deno test -A --config supabase/functions/deno.json && supabase test db",
+        "build": "cd frontend && {{packageManager}} run build",
+        "types": "supabase gen types --lang typescript --schema public > types/database.ts",
+        "types:check": "supabase gen types --lang typescript --schema public | diff -u types/database.ts -",
+        "verify": "npx --yes praxiflow@{{praxisVersion}} verify",
+        "verify:supabase": "{{packageManager}} run lint:supabase && {{packageManager}} run types:check && {{packageManager}} run test:supabase",
         "deploy:check": "sh scripts/deploy-check.sh",
         "deploy": "sh scripts/deploy.sh"
       }

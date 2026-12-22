@@ -156,6 +156,9 @@ function flowToV4(config: LegacyPraxisConfig): NormalizedConfig {
     if (has(target) && !config.frontend) throw new Error(`${target} requires a frontend project`);
   }
   for (const target of ["railway", "render"]) {
+    if (has(target) && config.serverless) {
+      throw new Error(`${target} hosts server backends: a ${config.serverless.platform} backend is deployed by its platform`);
+    }
     if (has(target) && !config.backend) throw new Error(`${target} requires a backend project`);
   }
   const raw: Record<string, unknown> = {
@@ -176,6 +179,8 @@ function flowToV4(config: LegacyPraxisConfig): NormalizedConfig {
       deployment: ["railway", "render", "docker"].filter(has),
     };
   }
+  // The engine view of a serverless backend carries the version 4 backend as is.
+  if (config.serverless) raw.backend = config.serverless;
   if (config.frontend) {
     raw.frontend = {
       framework: config.frontend.framework,

@@ -83,6 +83,10 @@ describe("the transition from new module IDs to today's templates", () => {
       if (id.startsWith("server.")) return id === `server.${backend}`;
       if (id.startsWith("serverless.")) return id === `serverless.${backend}`;
       if (/^(database|infra)\./.test(id)) return server;
+      // Serverless auth is the platform's or Clerk: the validator refuses jwt and supabase there.
+      if ((id === "auth.jwt" || id === "auth.supabase") && !server) return false;
+      // Railway and Render host server backends; a platform deploys a serverless one.
+      if ((id === "deployment.railway" || id === "deployment.render") && (backend === "convex" || backend === "supabase")) return false;
       if (/^(workspace|auth|capability)\./.test(id)) return backend !== "none";
       return true;
     };
@@ -129,13 +133,36 @@ describe("the transition from new module IDs to today's templates", () => {
     expect(Object.keys(TRANSITION)).toContain("capability.kafka");
   });
 
-  it("lists serverless.convex and serverless.supabase as pending, and skips foundation.core off Express", () => {
-    const pending = PENDING.filter((entry) => !entry.on).map((entry) => entry.module);
-    expect(pending).toEqual(["serverless.convex", "serverless.supabase"]);
+  it("has no module pending on every backend, and skips foundation.core on Django, Gin and frontend-only projects", () => {
+    expect(PENDING.filter((entry) => !entry.on).map((entry) => entry.module)).toEqual([]);
     for (const backend of ["none", "django", "gin"] as const) {
       expect(resolveTemplate("foundation.core", backend, defaultTemplatesRoot()), backend).toMatchObject({ kind: "skip" });
     }
-    expect(() => resolveTemplate("serverless.convex", "convex", defaultTemplatesRoot())).toThrow(NotAvailableYetError);
+    for (const backend of ["express", "convex", "supabase"] as const) {
+      expect(resolveTemplate("foundation.core", backend, defaultTemplatesRoot()), backend).toEqual({ kind: "folders", folders: ["foundation.core"], via: "own" });
+    }
+  });
+
+  it("serves Convex and Supabase from their own templates, with the workspace inside them", () => {
+    const root = defaultTemplatesRoot();
+    for (const platform of ["convex", "supabase"] as const) {
+      expect(resolveTemplate(`serverless.${platform}`, platform, root)).toEqual({ kind: "folders", folders: [`serverless.${platform}`], via: "own" });
+      // The serverless template writes the full-stack root (package.json, README, CI) itself.
+      expect(resolveTemplate("workspace.fullstack", platform, root)).toEqual({ kind: "folders", folders: [], via: "transition" });
+      for (const target of ["vercel", "netlify"]) {
+        expect(resolveTemplate(`deployment.${target}`, platform, root)).toEqual({ kind: "folders", folders: [`deployment.${target}`], via: "transition" });
+      }
+    }
+  });
+
+  it("refuses, with a reason, what Convex and Supabase cannot compose yet", () => {
+    const root = defaultTemplatesRoot();
+    for (const platform of ["convex", "supabase"] as const) {
+      for (const id of ["auth.clerk", "auth.social", "auth.fine-grained", "capability.background-jobs", "capability.sentry", "deployment.docker"]) {
+        expect(() => resolveTemplate(id, platform, root), `${id} on ${platform}`).toThrow(NotAvailableYetError);
+        expect(() => resolveTemplate(id, platform, root)).toThrow(new RegExp(`^${id.replace(".", "\\.")} \\(on ${platform}\\) is not available yet in this build: .+\\.$`));
+      }
+    }
   });
 
   it("lets a PENDING entry that names a module beat that module's own folder on its backends", async () => {
@@ -175,7 +202,7 @@ describe("the transition from new module IDs to today's templates", () => {
     ]);
   });
 
-  it("keeps a serverless template out while PENDING names it, even once its folder exists", async () => {
+  it("composes a serverless backend from its template, the frontend first, foundation.core after it", () => {
     const convex = parseConfigV4({
       schemaVersion: 4,
       name: "notes",
@@ -183,10 +210,18 @@ describe("the transition from new module IDs to today's templates", () => {
       backend: { architecture: "serverless", platform: "convex", auth: { provider: "platform" } },
       packageManager: "npm",
     });
-    expect(() => resolveModules(convex)).toThrow("serverless.convex (on convex) is not available yet in this build");
-    // The slice that wires Convex in deletes its PENDING entry, as for any module that ships.
-    const templatesRoot = await templatesWith("serverless.convex");
-    expect(() => resolveModules(convex, { templatesRoot })).toThrow(NotAvailableYetError);
+    expect(resolveModules(convex)).toEqual(["serverless.convex", "foundation.core"]);
+    const supabase = parseConfigV4({
+      schemaVersion: 4,
+      name: "notes",
+      shape: "fullstack",
+      backend: { architecture: "serverless", platform: "supabase", auth: { provider: "platform" } },
+      frontend: { framework: "vue", deployment: ["netlify"] },
+      packageManager: "pnpm",
+    });
+    expect(resolveModules(supabase)).toEqual([
+      "frontend.vue", "styling.tailwind-shadcn", "serverless.supabase", "foundation.core", "deployment.netlify",
+    ]);
   });
 
   it("does not let a 1.x folder that keeps its name take over on another backend", async () => {

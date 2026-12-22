@@ -1,0 +1,24 @@
+# Weekly dependency update pull requests. Everything is pinned exactly, so
+# Dependabot is how new releases and security fixes arrive:
+#   - github-actions: the SHA-pinned actions in .github/workflows (SHA and version comment)
+#   - {{dependabotEcosystem}}: package.json (the Supabase CLI and Deno) and the frontend workspace
+# Dependabot does not read deno.json: update the npm:/jsr: pins in
+# supabase/functions/**/deno.json together (they must stay identical), refresh
+# supabase/functions/deno.lock, and keep DENO_VERSION / SUPABASE_CLI_VERSION in
+# .github/workflows/supabase.yml equal to package.json.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
+  - package-ecosystem: {{dependabotEcosystem}}
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      tooling:
+        patterns: ["*"]

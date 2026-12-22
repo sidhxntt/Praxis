@@ -90,6 +90,12 @@ describe("the same project as answer flags", () => {
     ["full-stack, every service", flow({ backend: { framework: "express", database: "postgres", auth: "clerk", cache: "redis" }, deployment: ["vercel", "render", "docker"], packageManager: "yarn" })],
     ["Pro with Terraform", pro(["jwt-auth", "terraform"], "aws")],
     ["Pro with nothing", pro([])],
+    ["Convex backend", validateConfig({ schemaVersion: 4, name: "shop", shape: "backend", packageManager: "npm", backend: { architecture: "serverless", platform: "convex", auth: { provider: "platform" } } })],
+    ["Supabase full-stack with a preview environment", validateConfig({
+      schemaVersion: 4, name: "shop", shape: "fullstack", packageManager: "pnpm",
+      backend: { architecture: "serverless", platform: "supabase", auth: { provider: "platform" }, environments: ["dev", "prod", "preview"] },
+      frontend: { framework: "vue", deployment: ["netlify"] },
+    })],
   ];
 
   it.each(configs)("creates the identical configuration: %s", (_name, config) => {
@@ -139,6 +145,33 @@ describe("next steps", () => {
   it("add nothing for a frontend", () => {
     const site = humanNextSteps(flow({ projectType: "frontend", backend: undefined }), destination, cwd, everything);
     expect(site.some((step) => step.startsWith("docker"))).toBe(false);
+  });
+
+  it("start a serverless backend with its env file and dev, without Compose or migrations", () => {
+    const supabase = validateConfig({
+      schemaVersion: 4, name: "shop", shape: "fullstack", packageManager: "npm",
+      backend: { architecture: "serverless", platform: "supabase", auth: { provider: "platform" } },
+      frontend: { framework: "next", deployment: [] },
+    });
+    expect(humanNextSteps(supabase, destination, cwd, everything)).toEqual([
+      "cd shop",
+      "cp frontend/.env.example frontend/.env",
+      "cp supabase/.env.example supabase/.env.development.local",
+      "# fill in every value supabase/.env.development.local lists (the file says how to mint each)",
+      "npm install",
+      "# dev runs supabase start, which needs Docker running",
+      "npm run dev",
+    ]);
+    const convex = validateConfig({
+      schemaVersion: 4, name: "shop", shape: "backend", packageManager: "bun",
+      backend: { architecture: "serverless", platform: "convex", auth: { provider: "platform" } },
+    });
+    const steps = humanNextSteps({ ...convex, installDependencies: true }, destination, cwd, everything);
+    expect(steps).toContain("cp .env.example .env.development.local");
+    expect(steps).toContain("bun run dev");
+    expect(steps.at(-1)).toBe("# then, in a second terminal: bun run env:push:dev");
+    expect(steps.some((step) => /docker compose|migrate/.test(step))).toBe(false);
+    expect(describeConfig(convex)).toContainEqual(["Backend", "Convex (serverless), platform auth, no capabilities, environments dev, prod"]);
   });
 
   it("keep Pro's own steps", () => {

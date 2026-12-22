@@ -59,11 +59,32 @@ export const DETERMINISM_CONFIGS = {
   "pro-go-all": { projectType: "pro-backend", stack: "go-gin", profile: "all", cloud: "azure" },
   "pro-django-all": { projectType: "pro-backend", stack: "python-django", profile: "all", cloud: "aws" },
   "pro-django-minimal": { projectType: "pro-backend", stack: "python-django", profile: "minimal" },
+  // Serverless backends are schema version 4 records: the platform folder at the
+  // root, the workspace root the platform template writes, foundation.core.
+  "serverless-supabase-backend": {
+    shape: "backend", packageManager: "pnpm",
+    backend: { architecture: "serverless", platform: "supabase", auth: { provider: "platform" } },
+  },
+  "serverless-supabase-next": {
+    shape: "fullstack", packageManager: "npm",
+    backend: { architecture: "serverless", platform: "supabase", auth: { provider: "platform" } },
+    frontend: { framework: "next", ui: { mode: "template", style: "alpina" }, deployment: ["vercel"] },
+  },
+  "serverless-convex-backend": {
+    shape: "backend", packageManager: "bun",
+    backend: { architecture: "serverless", platform: "convex", auth: { provider: "platform" } },
+  },
+  "serverless-convex-vite": {
+    shape: "fullstack", packageManager: "yarn",
+    backend: { architecture: "serverless", platform: "convex", auth: { provider: "platform" }, environments: ["dev", "prod", "preview"] },
+    frontend: { framework: "vite", deployment: ["netlify"] },
+  },
 };
 
 function configFor(id) {
   const base = { schemaVersion: 3, name: "same-app", installDependencies: false, initializeGit: false };
   const config = DETERMINISM_CONFIGS[id];
+  if (config.shape) return { ...base, ...config, schemaVersion: 4 };
   if (config.projectType !== "pro-backend") return { ...base, ...config };
   const pro = require(path.join(cliRoot, "dist/config/pro.js"));
   const requested = config.profile === "all" ? [...pro.proCapabilities] : [];

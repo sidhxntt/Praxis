@@ -14,6 +14,7 @@ import {
 } from "../ui/catalog";
 import { assertValidProjectName, nameTargetsFor } from "./name";
 import { REMOVED_UI_STYLES, unsupportedValue } from "./suggest";
+import type { ServerlessBackend } from "./v4";
 
 /*
  * Praxis 1.x records (schema versions 1, 2 and 3) and the engine view.
@@ -109,6 +110,13 @@ export interface LegacyPraxisConfig extends RunTimeOptions {
     auth: AuthProvider;
     cache: CacheProvider;
   };
+  /**
+   * Engine view only (schemaVersion 3, never written to a file): the version 4
+   * serverless backend (Convex or Supabase), which has no 1.x shape. It takes
+   * the place of `backend`; the two never appear together. config/view.ts
+   * sets it and config/normalize.ts reads it back.
+   */
+  serverless?: ServerlessBackend;
   deployment: DeploymentTarget[];
   packageManager: PackageManager;
   /**
@@ -137,6 +145,7 @@ const topLevelKeys = new Set([
   "language",
   "frontend",
   "backend",
+  "serverless",
   "deployment",
   "packageManager",
   "packageManagerVersion",
@@ -185,8 +194,24 @@ export function validateLegacyConfig(input: unknown): PraxisConfig {
   if (projectType === "backend" && value.frontend) {
     throw new Error("frontend configuration is not allowed");
   }
-  if (projectType !== "frontend" && !value.backend) {
+  const serverless = value.serverless;
+  if (serverless !== undefined) {
+    // The engine view of a serverless backend; its contents are validated as
+    // version 4 when the view is normalised (config/normalize.ts).
+    if (value.schemaVersion !== LEGACY_SCHEMA_VERSION) {
+      throw new Error(`serverless is part of the engine view only (schemaVersion ${LEGACY_SCHEMA_VERSION}); write a schema version 4 record instead`);
+    }
+    if (!serverless || typeof serverless !== "object" || Array.isArray(serverless)
+      || (serverless as Record<string, unknown>).architecture !== "serverless") {
+      throw new Error("serverless must be a serverless backend ({ architecture: \"serverless\", platform, auth, capabilities, environments })");
+    }
+    if (value.backend !== undefined) throw new Error("backend and serverless cannot both be set");
+  }
+  if (projectType !== "frontend" && !value.backend && serverless === undefined) {
     throw new Error("backend configuration is required");
+  }
+  if (projectType === "frontend" && serverless !== undefined) {
+    throw new Error("backend configuration is not allowed");
   }
   if (projectType === "frontend" && value.backend) {
     throw new Error("backend configuration is not allowed");

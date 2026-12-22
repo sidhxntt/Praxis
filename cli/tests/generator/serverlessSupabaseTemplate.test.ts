@@ -128,15 +128,26 @@ describe("serverless.supabase manifest", () => {
     expect(workflow).toContain(dbLint);
   });
 
-  it("never redefines a root script the full-stack workspace already owns", () => {
-    const workspace = JSON.parse(read(templatesRoot, "base.workspace/files/common/package.json")) as {
-      scripts: Record<string, string>;
-    };
+  it("gives a full-stack project the root command surface, composed from both sides (patterns 1.8, spec 8.2)", () => {
     const fullstack = manifest.packages?.find((item) => item.projectType === "fullstack" && item.scope === "root");
-    expect(fullstack).toBeDefined();
-    for (const name of Object.keys(fullstack?.scripts ?? {})) {
-      expect(Object.keys(workspace.scripts), name).not.toContain(name);
+    const scripts = fullstack?.scripts ?? {};
+    for (const name of ["dev", "test", "lint", "build", "types", "verify", "deploy:check", "deploy"]) {
+      expect(scripts[name], name).toBeDefined();
     }
+    expect(scripts.test).toBe("{{packageManager}} run test:frontend && {{packageManager}} run test:supabase");
+    expect(scripts.lint).toBe("{{packageManager}} run lint:frontend && {{packageManager}} run lint:supabase");
+    expect(scripts.verify).toBe("npx --yes praxiflow@{{praxisVersion}} verify");
+    // The backend's parts match the backend-only commands.
+    const backend = manifest.packages?.find((item) => item.projectType === "backend" && item.scope === "root");
+    expect(scripts["test:supabase"]).toBe(backend?.scripts?.test);
+    expect(scripts["lint:supabase"]).toBe(backend?.scripts?.lint);
+    expect(scripts["dev:supabase"]).toBe(backend?.scripts?.dev);
+    // The frontend CI runs the frontend's own scripts; the backend's runs in supabase.yml.
+    const frontendCi = read(moduleRoot, "files/fullstack-ci/.github/workflows/ci.yml");
+    expect(frontendCi).toContain("run: {{packageManager}} run lint:frontend");
+    expect(frontendCi).toContain("run: {{packageManager}} run test:frontend");
+    const workspace = JSON.parse(read(moduleRoot, "files/fullstack/package.json")) as { workspaces: string[] };
+    expect(workspace.workspaces).toEqual(["frontend"]);
   });
 
   it("connects all five frontend frameworks, TypeScript and (where the framework has it) JavaScript", () => {

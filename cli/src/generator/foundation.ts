@@ -5,7 +5,7 @@ import { code } from "../agentDocs/markdown";
 import { CAPABILITY_IMPLICATIONS, Capability } from "../config/capabilities";
 import { asConfigV4 } from "../config/resolver";
 import { PraxisConfig } from "../config/schema";
-import { PraxisConfigV4, ServerBackend } from "../config/v4";
+import { PraxisConfigV4, ServerBackend, ServerlessBackend } from "../config/v4";
 import {
   ARCHITECTURE_RECORD_FILE,
   ArchitectureRecord,
@@ -24,12 +24,15 @@ import {
  *
  *   praxis.architecture.json      the record (layers, rules, contracts, anchors, commands)
  *   AGENTS.md ARCHITECTURE.md CLAUDE.md
- *   <backend>/src/{modules,platform,http}/README.md   folder notes
+ *   folder notes: <backend>/src/{modules,platform,http}/README.md (Express),
+ *     convex/README.md and convex/_shared/README.md (Convex),
+ *     supabase/{migrations,functions,functions/_shared}/README.md (Supabase)
  *   docs/decisions/0001-architecture.md + template.md
- *   <backend>/.dependency-cruiser.cjs                  the layer rules, from the record
+ *   the enforcement config written from the record: <backend>/.dependency-cruiser.cjs
+ *     (Express), eslint.architecture.mjs (Convex); Supabase has none of its own
  *
- * Express only in this build; Django, Gin and frontend-only projects keep the
- * agent files written as in 1.x (config/transition.ts PENDING).
+ * Express, Convex and Supabase in this build; Django, Gin and frontend-only
+ * projects keep the agent files written as in 1.x (config/transition.ts PENDING).
  */
 
 export const FOUNDATION_MODULE = "foundation.core";
@@ -51,25 +54,16 @@ export function composesFoundation(modules: readonly string[]): boolean {
 
 export async function writeFoundation(staging: string, config: PraxisConfig, options: FoundationOptions): Promise<ArchitectureRecord> {
   const v4 = asConfigV4(config);
-  const backend = v4.backend;
-  if (backend?.architecture !== "server" || backend.stack !== "express") {
-    throw new Error("foundation.core writes the architecture record for Express projects only in this build");
-  }
-  const root = v4.shape === "fullstack" ? "backend" : "";
-  const record = buildArchitectureRecord({
-    stack: "express",
-    capabilities: backend.capabilities.resolved,
-    features: await featureFolders(path.join(staging, root, "src/modules")),
-    praxisVersion: options.praxisVersion,
-    packageManager: v4.packageManager ?? "npm",
-    root,
-    frontend: v4.frontend ? (root ? "frontend" : "") : null,
-  });
+  const record = await foundationRecord(staging, v4, options.praxisVersion);
+  const backend = v4.backend!;
   const files: Record<string, string> = {
     [ARCHITECTURE_RECORD_FILE]: serializeArchitectureRecord(record),
     ...renderFoundationDocs(record, {
       projectName: v4.name,
-      decision: { date: options.decisionDate ?? generationDate(), reasons: decisionReasons(v4, backend) },
+      decision: {
+        date: options.decisionDate ?? generationDate(),
+        reasons: backend.architecture === "server" ? decisionReasons(v4, backend) : serverlessDecisionReasons(v4, backend),
+      },
     }),
   };
   for (const file of enforcementFiles(record)) {
@@ -83,6 +77,54 @@ export async function writeFoundation(staging: string, config: PraxisConfig, opt
   }
   await appendReadmeSection(staging, config, foundationReadmeSection(record), options.praxisVersion);
   return record;
+}
+
+/**
+ * The architecture record of the project in `staging`. Express keeps its
+ * backend in backend/ beside a frontend; Convex and Supabase keep their
+ * platform folder at the root in every shape (spec 8.1), so the frontend is
+ * frontend/ in a full-stack project and the record's root is "".
+ */
+async function foundationRecord(staging: string, v4: PraxisConfigV4, praxisVersion: string): Promise<ArchitectureRecord> {
+  const backend = v4.backend;
+  const packageManager = v4.packageManager ?? "npm";
+  if (backend?.architecture === "server" && backend.stack === "express") {
+    const root = v4.shape === "fullstack" ? "backend" : "";
+    return buildArchitectureRecord({
+      stack: "express",
+      capabilities: backend.capabilities.resolved,
+      features: await featureFolders(path.join(staging, root, "src/modules")),
+      praxisVersion,
+      packageManager,
+      root,
+      frontend: v4.frontend ? (root ? "frontend" : "") : null,
+    });
+  }
+  if (backend?.architecture === "serverless") {
+    return buildArchitectureRecord({
+      platform: backend.platform,
+      capabilities: backend.capabilities.resolved,
+      features: await serverlessFeatures(staging, backend.platform),
+      praxisVersion,
+      packageManager,
+      root: "",
+      frontend: v4.frontend ? "frontend" : null,
+    });
+  }
+  throw new Error("foundation.core writes the architecture record for Express, Convex and Supabase projects only in this build");
+}
+
+/**
+ * Features of a serverless project: Convex feature folders under convex/
+ * (every folder but _generated and _shared), Supabase Edge Function folders
+ * under supabase/functions (every folder but _shared). A folder whose name is
+ * not a feature name (webhook-example) stays a function folder only and is
+ * left out of the record's features.
+ */
+async function serverlessFeatures(staging: string, platform: ServerlessBackend["platform"]): Promise<string[]> {
+  const folder = platform === "convex" ? path.join(staging, "convex") : path.join(staging, "supabase", "functions");
+  const exclude = platform === "convex" ? ["_generated", "_shared"] : ["_shared"];
+  return (await featureFolders(folder)).filter((name) => !exclude.includes(name) && /^[a-z][a-z0-9_]*$/.test(name));
 }
 
 /** Feature module folders under src/modules, sorted. */
@@ -148,6 +190,53 @@ export function decisionReasons(config: PraxisConfigV4, backend: ServerBackend):
   }
   const targets = [...backend.deployment, ...(config.frontend?.deployment ?? []).filter((target) => !backend.deployment.includes(target))];
   for (const target of targets) reasons.push({ choice: `Deploy target ${target}`, reason: chosen("deployment") });
+  return reasons;
+}
+
+const SERVERLESS_AUTH_CHOICES: Readonly<Record<ServerlessBackend["auth"]["provider"], string>> = {
+  platform: "Authentication: the platform's own auth",
+  clerk: "Authentication: Clerk (auth.clerk)",
+};
+
+const PLATFORM_NAMES: Readonly<Record<ServerlessBackend["platform"], string>> = {
+  convex: "Convex",
+  supabase: "Supabase",
+};
+
+/** Why each part of a serverless architecture is there, as the plan states it. */
+export function serverlessDecisionReasons(config: PraxisConfigV4, backend: ServerlessBackend): DecisionReason[] {
+  const chosen = (field: string) => `Chosen at generation (${code(field)} in ${code("praxis.config.json")})`;
+  const platform = PLATFORM_NAMES[backend.platform];
+  const convex = backend.platform === "convex";
+  const reasons: DecisionReason[] = [
+    { choice: `Serverless architecture on ${platform}`, reason: chosen("backend.platform") },
+    {
+      choice: convex
+        ? "convex/schema.ts as the data contract, with handler.ts as the only data access"
+        : "Forward-only SQL migrations with row level security on every table",
+      reason: convex
+        ? "The schema validates every document, and one data-access file per feature keeps authorization in one place"
+        : "The database is the authority: RLS, constraints and triggers hold whatever client or function writes",
+    },
+    {
+      choice: "Rate limiting and idempotency enforced in the database",
+      reason: "A limit or a replay check kept in the database holds across every function instance and retry",
+    },
+    { choice: SERVERLESS_AUTH_CHOICES[backend.auth.provider], reason: chosen("backend.auth") },
+  ];
+  for (const capability of backend.capabilities.resolved) {
+    reasons.push({ choice: `Capability ${capability}`, reason: chosen("backend.capabilities.requested") });
+  }
+  reasons.push({
+    choice: `Environments: ${backend.environments.join(", ")}`,
+    reason: `${chosen("backend.environments")}; each is its own ${platform} deployment with its own variables`,
+  });
+  if (config.frontend) {
+    reasons.push({ choice: `Frontend: ${config.frontend.framework} (${config.frontend.language})`, reason: chosen("frontend.framework") });
+    for (const target of config.frontend.deployment) {
+      reasons.push({ choice: `Deploy target ${target}`, reason: chosen("frontend.deployment") });
+    }
+  }
   return reasons;
 }
 

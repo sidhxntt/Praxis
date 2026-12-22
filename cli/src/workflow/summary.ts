@@ -60,6 +60,16 @@ export function describeConfig(config: PraxisConfig): Array<[string, string]> {
     ];
     rows.push(["Backend", parts.join(", ")]);
   }
+  if (config.serverless) {
+    const { platform, auth, capabilities, environments } = config.serverless;
+    const parts = [
+      `${label("platform", platform)} (serverless)`,
+      auth.provider === "clerk" ? "Clerk auth" : "platform auth",
+      capabilities.resolved.length ? capabilities.resolved.join(", ") : "no capabilities",
+      `environments ${environments.join(", ")}`,
+    ];
+    rows.push(["Backend", parts.join(", ")]);
+  }
   rows.push([
     "Deploy",
     config.deployment.length ? config.deployment.map((target) => label("deploy", target)).join(", ") : "none",
@@ -93,6 +103,18 @@ export function configToArguments(config: PraxisConfig): string[] {
         "--database", config.backend.database,
         "--auth", config.backend.auth === "self-hosted" ? "jwt" : config.backend.auth,
         "--capabilities", config.backend.cache === "redis" ? "redis-cache" : "none",
+      );
+    }
+    if (config.serverless) {
+      const { platform, auth, capabilities, environments } = config.serverless;
+      const options = [...(auth.social ? ["social"] : []), ...(auth.fineGrained ? ["fine-grained"] : [])];
+      args.push(
+        "--architecture", "serverless",
+        "--platform", platform,
+        "--auth", auth.provider,
+        "--auth-options", options.length ? options.join(",") : "none",
+        "--capabilities", capabilities.requested.length ? capabilities.requested.join(",") : "none",
+        "--environments", environments.join(","),
       );
     }
     args.push("--deploy", config.deployment.length ? config.deployment.join(",") : "none");

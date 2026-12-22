@@ -244,6 +244,9 @@ async function ensureProjectReadmes(
 
   await writeReadmeIfMissing(staging, workspaceReadme(config));
   await writeReadmeIfMissing(path.join(staging, "frontend"), frontendReadme(config));
+  // A serverless platform folder (convex/, supabase/) sits at the root and
+  // its template writes the root README; there is no backend/ folder.
+  if (config.serverless) return;
   await writeReadmeIfMissing(path.join(staging, "backend"), backendReadme(config));
 }
 
@@ -625,7 +628,10 @@ async function applyPackages(
 
     for (const { module, contribution } of items) {
       for (const field of PACKAGE_FIELDS) {
-        for (const [key, value] of Object.entries(contribution[field] ?? {})) {
+        for (const [key, raw] of Object.entries(contribution[field] ?? {})) {
+          // Scripts may name the package manager or the Praxis version
+          // ({{packageManager}} run lint), as the template files do.
+          const value = field === "scripts" ? replaceTokens(raw, config) : raw;
           const id = `${field}.${key}`;
           const owner = owners.get(id);
           if (owner !== undefined && owner !== module && records[field][key] !== value) {

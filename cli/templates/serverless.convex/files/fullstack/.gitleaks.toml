@@ -1,0 +1,9 @@
+# gitleaks configuration, read by the gitleaks step in .github/workflows/ci.yml.
+# Keeps every default rule and allows one file: praxis.fingerprints.json lists
+# the SHA-256 digest of each generated file next to its path.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Praxis file fingerprints (SHA-256 digests of generated files, not secrets)"
+paths = ['''^praxis\.fingerprints\.json$''']
