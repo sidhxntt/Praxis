@@ -59,6 +59,30 @@ export function requestIdFrom(request: Request): string {
   return incoming && REQUEST_ID.test(incoming) ? incoming : crypto.randomUUID();
 }
 
+/** What an error reporter (Sentry, with the sentry capability) receives for an error log line. */
+export interface ErrorReport {
+  fn: string;
+  event: string;
+  requestId: string;
+  errorName: string;
+  errorMessage: string;
+  /** The line's other fields, already redacted. */
+  fields: LogFields;
+}
+
+export type ErrorReporter = (report: ErrorReport) => Promise<unknown> | void;
+
+let errorReporter: ErrorReporter | undefined;
+
+/**
+ * Sends every error log line that carries an `error` to a reporter as well;
+ * `undefined` turns it off. Registered once, in _shared/config.ts, when the
+ * project reports errors (SENTRY_DSN). A failing reporter never fails a request.
+ */
+export function registerErrorReporter(reporter: ErrorReporter | undefined): void {
+  errorReporter = reporter;
+}
+
 export interface LoggerOptions {
   fn: string;
   requestId: string;
@@ -85,6 +109,22 @@ export function createLogger(options: LoggerOptions): Logger {
       if (!(key in line)) line[key] = value;
     }
     sink(JSON.stringify(line), level);
+    const error = fields.error;
+    if (level === "error" && errorReporter && error instanceof Error) {
+      const { error: _error, ...rest } = redact(fields) as LogFields;
+      try {
+        void Promise.resolve(errorReporter({
+          fn: options.fn,
+          event,
+          requestId: options.requestId,
+          errorName: error.name,
+          errorMessage: error.message,
+          fields: rest,
+        })).catch(() => undefined);
+      } catch {
+        // Reporting is best effort.
+      }
+    }
   };
   return {
     fn: options.fn,

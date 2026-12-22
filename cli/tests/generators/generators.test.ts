@@ -431,10 +431,10 @@ describe("projects the generators do not cover", () => {
     const project = await expressProject();
     await generateMigration("first", { cwd: project, now: NOW });
     const recordPath = path.join(project, ARCHITECTURE_RECORD_FILE);
-    const serverless = buildArchitectureRecord({ platform: "supabase", capabilities: [], features: [], praxisVersion: parseArchitectureRecord(JSON.parse(await readFile(recordPath, "utf8"))).praxisVersion, packageManager: "npm" });
+    const serverless = buildArchitectureRecord({ platform: "convex", capabilities: [], features: [], praxisVersion: parseArchitectureRecord(JSON.parse(await readFile(recordPath, "utf8"))).praxisVersion, packageManager: "npm" });
     await writeFile(recordPath, `${JSON.stringify(serverless, null, 2)}\n`);
     const error = await refusal(generateResource("orders", { cwd: project, now: NOW, prisma: stubPrisma() }));
     expect([error.code, error.exitCode]).toEqual(["not_available", 2]);
-    expect(error.message).toContain("this project's backend is supabase. Convex and Supabase get generators in phase 4");
+    expect(error.message).toContain("this project's backend is convex. Convex gets generators in phase 4");
   });
 });

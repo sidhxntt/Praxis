@@ -366,6 +366,9 @@ function checkCompatibility(parsed: Parsed): PraxisConfigV4 {
       ? checkServer(parsed.backend, frontend !== undefined)
       : checkServerless(parsed.backend)
     : undefined;
+  if (backend?.architecture === "serverless" && backend.platform === "supabase" && backend.auth.provider === "clerk") {
+    checkClerkOnSupabase(backend, frontend?.framework);
+  }
 
   const nodeParts = Boolean(frontend) || backend?.architecture === "serverless"
     || (backend?.architecture === "server" && backend.stack === "express");
@@ -543,6 +546,38 @@ function checkServer(backend: Extract<NonNullable<Parsed["backend"]>, { architec
     infrastructure,
     deployment,
   };
+}
+
+/** Frontends whose Clerk SDK the Supabase client takes the session token from (auth.clerk). */
+export const CLERK_SUPABASE_FRAMEWORKS = ["next", "vite"] as const;
+
+/**
+ * Capabilities that key rows to Supabase Auth users (auth.uid(), auth.users,
+ * the access token hook): with Clerk the user id is auth.jwt() ->> 'sub', so
+ * they are not offered beside Clerk in this build.
+ */
+export const CLERK_SUPABASE_REFUSALS: Readonly<Partial<Record<Capability, string>>> = {
+  search: "search keys its documents to Supabase Auth users (auth.uid()); with --auth clerk on Supabase it is not offered yet",
+  realtime: "realtime keys its messages to Supabase Auth users (auth.uid()); with --auth clerk on Supabase it is not offered yet",
+  "object-storage": "object-storage keys its folder policies to Supabase Auth users (auth.uid()); with --auth clerk on Supabase it is not offered yet",
+  "fine-grained-auth": "fine-grained-auth puts roles into Supabase Auth tokens (an access token hook); with Clerk, put roles in the Clerk session token instead (backend.auth.fineGrained false)",
+};
+
+function checkClerkOnSupabase(backend: ServerlessBackend, framework: string | undefined): void {
+  // backend.auth.social turns on Supabase Auth's own providers, a second way
+  // to sign in beside Clerk; the server stacks refuse it for the same reason.
+  if (backend.auth.social) {
+    throw new Error("Clerk includes social sign-in: backend.auth.social applies to the platform's own auth (--auth platform); set it to false and enable social connections in Clerk");
+  }
+  if (framework !== undefined && !(CLERK_SUPABASE_FRAMEWORKS as readonly string[]).includes(framework)) {
+    throw new Error(
+      `Clerk on Supabase needs a frontend whose Clerk SDK hands the session token to the Supabase client (${CLERK_SUPABASE_FRAMEWORKS.join(" or ")}); ${framework} has none in this build: choose --auth platform (Supabase Auth), or --framework next or vite`,
+    );
+  }
+  for (const capability of backend.capabilities.resolved) {
+    const reason = CLERK_SUPABASE_REFUSALS[capability];
+    if (reason) throw new Error(reason);
+  }
 }
 
 function checkServerless(backend: Extract<NonNullable<Parsed["backend"]>, { architecture: "serverless" }>): ServerlessBackend {

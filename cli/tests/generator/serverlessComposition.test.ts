@@ -125,9 +125,9 @@ describe.each(PLATFORMS)("%s beside each frontend", (platform) => {
 describe("what Convex and Supabase still refuse in this build", () => {
   it.each([
     ["Clerk", { backend: { architecture: "serverless", platform: "convex", auth: { provider: "clerk" } } }, "auth.clerk (on convex)"],
-    ["social sign-in", { backend: { architecture: "serverless", platform: "supabase", auth: { provider: "platform", social: true } } }, "auth.social (on supabase)"],
+    ["social sign-in", { backend: { architecture: "serverless", platform: "convex", auth: { provider: "platform", social: true } } }, "auth.social (on convex)"],
     ["fine-grained permissions", { backend: { architecture: "serverless", platform: "convex", auth: { provider: "platform", fineGrained: true } } }, "auth.fine-grained (on convex)"],
-    ["a capability that applies", { backend: { architecture: "serverless", platform: "supabase", auth: { provider: "platform" }, capabilities: { requested: ["sentry"] } } }, "capability.sentry (on supabase)"],
+    ["a capability that applies", { backend: { architecture: "serverless", platform: "convex", auth: { provider: "platform" }, capabilities: { requested: ["sentry"] } } }, "capability.sentry (on convex)"],
   ])("%s, with exit code 2 and a reason", (_label, change, module) => {
     const input = { ...record("convex"), ...change };
     expect(() => validateConfig(input)).toThrow(NotAvailableYetError);

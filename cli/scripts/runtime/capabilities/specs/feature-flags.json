@@ -11,7 +11,145 @@
       "title": "flags evaluate as configured; an unknown flag falls back",
       "kind": "program",
       "program": "feature-flags",
-      "expect": { "json": { "on": true, "off": false } }
+      "expect": {
+        "json": {
+          "on": true,
+          "off": false
+        }
+      }
+    },
+    {
+      "id": "supabase-flag-set",
+      "title": "an operator sets a flag in the database",
+      "kind": "sql",
+      "query": "insert into public.feature_flags (key, enabled) values ('probe_{nonce}', true) returning key",
+      "expect": {
+        "equals": "probe_{nonce}"
+      },
+      "save": {
+        "flag": "output"
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-reader-create",
+      "title": "a confirmed user (reader) is created with the Auth admin API",
+      "kind": "http",
+      "method": "POST",
+      "path": "/auth/v1/admin/users",
+      "headers": {
+        "apikey": "{service.supabase.serviceRoleKey}",
+        "authorization": "Bearer {service.supabase.serviceRoleKey}"
+      },
+      "json": {
+        "email": "flags-reader-{nonce}@example.com",
+        "password": "Runtime-Probe-Password-0123",
+        "email_confirm": true
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "id": "$string"
+        }
+      },
+      "save": {
+        "readerId": "id"
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-reader-sign-in",
+      "title": "the reader signs in with a password",
+      "kind": "http",
+      "method": "POST",
+      "path": "/auth/v1/token?grant_type=password",
+      "headers": {
+        "apikey": "{service.supabase.anonKey}"
+      },
+      "json": {
+        "email": "flags-reader-{nonce}@example.com",
+        "password": "Runtime-Probe-Password-0123"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "access_token": "$string"
+        }
+      },
+      "save": {
+        "readerToken": "access_token"
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-flag-read",
+      "title": "a signed-in user reads it through the Data API",
+      "kind": "http",
+      "path": "/rest/v1/feature_flags?key=eq.{s.flag}&select=key,enabled",
+      "headers": {
+        "apikey": "{service.supabase.anonKey}",
+        "authorization": "Bearer {s.readerToken}"
+      },
+      "expect": {
+        "status": 200,
+        "json": [
+          {
+            "key": "probe_{nonce}",
+            "enabled": true
+          }
+        ]
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-flag-write-refused",
+      "title": "a signed-in user cannot change a flag",
+      "kind": "http",
+      "method": "PATCH",
+      "path": "/rest/v1/feature_flags?key=eq.{s.flag}",
+      "headers": {
+        "apikey": "{service.supabase.anonKey}",
+        "authorization": "Bearer {s.readerToken}"
+      },
+      "json": {
+        "enabled": false
+      },
+      "expect": {
+        "status": [
+          401,
+          403
+        ]
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-anon-refused",
+      "title": "an anonymous caller cannot read flags",
+      "kind": "http",
+      "path": "/rest/v1/feature_flags?select=key",
+      "headers": {
+        "apikey": "{service.supabase.anonKey}",
+        "authorization": "Bearer {service.supabase.anonKey}"
+      },
+      "expect": {
+        "status": [
+          401,
+          403
+        ]
+      },
+      "stacks": [
+        "supabase"
+      ]
     }
   ]
 }

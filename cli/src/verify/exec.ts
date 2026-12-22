@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
-import type { CommandResult, CommandRunner, CommandSpec, HttpGet, HttpRequest } from "./types";
+import type { BackgroundRunner, CommandResult, CommandRunner, CommandSpec, HttpGet, HttpRequest } from "./types";
 
 /** Output kept per command; findings come from the end of it, where tools print summaries. */
 const MAX_OUTPUT = 2 * 1024 * 1024;
@@ -65,7 +65,10 @@ export const httpGet: HttpGet = async (url, timeoutMs) => {
 export const httpRequest: HttpRequest = async (url, options) => {
   try {
     const headers: Record<string, string> = { ...options.headers };
-    if (options.json !== undefined) headers["content-type"] = "application/json";
+    // A probe may send a JSON body with another declared type (to check that it is refused).
+    if (options.json !== undefined && !Object.keys(headers).some((name) => name.toLowerCase() === "content-type")) {
+      headers["content-type"] = "application/json";
+    }
     const response = await fetch(url, {
       method: options.method,
       headers,
@@ -94,3 +97,35 @@ export function toolReady(tool: string, args: readonly string[]): { ok: boolean;
   const first = output.split(/\r?\n/).find((line) => line.trim() !== "")?.trim();
   return { ok: result.status === 0, detail: first ?? `exit code ${result.status}` };
 }
+
+/** Starts a command in the background with its output kept; stop() sends SIGTERM. */
+export const runBackground: BackgroundRunner = (spec: CommandSpec) => {
+  let output = "";
+  let done = false;
+  const child = spawn(spec.command, spec.args, {
+    cwd: spec.cwd,
+    shell: spec.shell === true,
+    stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, CI: process.env.CI ?? "true", FORCE_COLOR: "0", NO_COLOR: "1", ...spec.env },
+  });
+  const append = (chunk: Buffer) => {
+    output += chunk.toString("utf8");
+    if (output.length > MAX_OUTPUT) output = output.slice(output.length - MAX_OUTPUT);
+  };
+  child.stdout?.on("data", append);
+  child.stderr?.on("data", append);
+  child.on("error", (error) => {
+    output += `\n${error.message}`;
+    done = true;
+  });
+  child.on("close", () => {
+    done = true;
+  });
+  return {
+    stop() {
+      if (!done) child.kill("SIGTERM");
+    },
+    exited: () => done,
+    output: () => stripAnsi(output),
+  };
+};

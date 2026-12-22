@@ -8,6 +8,12 @@
       "capability": "realtime"
     },
     {
+      "scope": "root",
+      "source": "files/supabase",
+      "platform": "supabase",
+      "capability": "realtime"
+    },
+    {
       "scope": "backend",
       "source": "files/gin",
       "stack": "gin",

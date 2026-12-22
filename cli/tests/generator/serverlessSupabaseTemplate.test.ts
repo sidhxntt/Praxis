@@ -174,7 +174,7 @@ describe("serverless.supabase manifest", () => {
 
 describe("serverless.supabase Edge Functions", () => {
   it("declares at least the two example functions", () => {
-    expect(blocks.map((block) => block.name).sort()).toEqual(expect.arrayContaining(["health", "webhook-example"]));
+    expect(blocks.map((block) => block.name).sort()).toEqual(expect.arrayContaining(["health", "webhook_example"]));
   });
 
   it("has a folder for every function in config.toml and a config.toml block for every folder", () => {

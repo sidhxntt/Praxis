@@ -95,10 +95,13 @@ verify_jwt = false
 entrypoint = "./functions/health/index.ts"
 import_map = "./functions/health/deno.json"
 
-[functions.webhook-example]
+[functions.webhook_example]
 # Called by a database webhook or a provider, which cannot send a user JWT. The
 # function authenticates the caller itself with a shared secret header
 # (verifyWebhookSecret in _shared/auth.ts), compared in constant time.
 verify_jwt = false
-entrypoint = "./functions/webhook-example/index.ts"
-import_map = "./functions/webhook-example/deno.json"
+entrypoint = "./functions/webhook_example/index.ts"
+import_map = "./functions/webhook_example/deno.json"
+
+# praxiflow add function inserts each new [functions.<name>] block above this line.
+# @praxis:functions

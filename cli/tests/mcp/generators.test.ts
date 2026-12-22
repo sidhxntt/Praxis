@@ -59,7 +59,7 @@ describe("generator tools", () => {
     expect(Object.keys(byName.add_resource.inputSchema.properties ?? {})).toEqual(["project", "name", "fields", "dryRun"]);
     expect(byName.add_endpoint.inputSchema.required).toEqual(["module", "method", "path"]);
     expect((byName.add_endpoint.inputSchema.properties as Record<string, { enum?: string[] }>).method.enum).toEqual(["GET", "POST", "PUT", "PATCH", "DELETE"]);
-    expect(Object.keys(byName.add_job.inputSchema.properties ?? {})).toEqual(["project", "module", "name", "schedule", "dryRun"]);
+    expect(Object.keys(byName.add_job.inputSchema.properties ?? {})).toEqual(["project", "module", "name", "schedule", "function", "dryRun"]);
     expect(byName.add_migration.inputSchema.required).toEqual(["name"]);
     for (const name of ["add_resource", "add_endpoint", "add_job", "add_migration"]) {
       expect(byName[name].annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });

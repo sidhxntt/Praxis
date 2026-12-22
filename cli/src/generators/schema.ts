@@ -48,10 +48,10 @@ export function buildGeneratorSchema(kind: GeneratorKind): Schema {
         additionalProperties: false,
         required: ["routes", "model", "migration", "job"],
         properties: {
-          routes: { type: "array", items: { type: "string", pattern: "^(GET|POST|PUT|PATCH|DELETE) /api/v1/" }, description: "\"METHOD /api/v1/path\" (OpenAPI style, {param}) of each route the generator added." },
-          model: nullableString("The Prisma model the generator added."),
+          routes: { type: "array", items: { type: "string", pattern: "^(GET|POST|PUT|PATCH|DELETE) /" }, description: "\"METHOD /api/v1/path\" (OpenAPI style, {param}) of each route the generator added; \"POST /functions/v1/<name>\" for a Supabase Edge Function." },
+          model: nullableString("The Prisma model the generator added; on Supabase the table or function (public.orders, public.close_stale())."),
           migration: nullableString("The migration folder, relative to the project root."),
-          job: nullableString("The job's \"<module>.<name>\"."),
+          job: nullableString("The job's \"<module>.<name>\" (on Supabase the pg_cron job name)."),
         },
       },
       changes: { type: "array", items: change, description: "Every file created or changed, sorted by path." },
@@ -71,7 +71,7 @@ export function buildGeneratorSchema(kind: GeneratorKind): Schema {
           code: {
             type: "string",
             description:
-              "usage, project_not_found, not_available or capability_missing (exit code 2: change the command or the project); missing_tools (3); conflict or missing_anchor (4: nothing was written, including a second run of the same generator); setup_failed (5: the files were written, regenerating the Prisma client failed). Another code from praxiflow's error documents is possible for unexpected failures.",
+              "usage, project_not_found, not_available or capability_missing (exit code 2: change the command or the project); missing_tools (3); conflict or missing_anchor (4: nothing was written, including a second run of the same generator); setup_failed (5: the files were written, regenerating the Prisma client or, on Supabase, types/database.ts failed). Another code from praxiflow's error documents is possible for unexpected failures.",
           },
           message: { type: "string" },
           exitCode: { type: "integer" },

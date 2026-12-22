@@ -14,6 +14,13 @@
       "capability": "jwt-auth"
     },
     {
+      "scope": "root",
+      "source": "files/supabase",
+      "platform": "supabase",
+      "capability": "seed-data",
+      "replace": true
+    },
+    {
       "scope": "backend",
       "source": "files/gin",
       "stack": "gin",

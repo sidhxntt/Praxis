@@ -8,6 +8,12 @@
       "capability": "fine-grained-auth"
     },
     {
+      "scope": "root",
+      "source": "files/supabase",
+      "platform": "supabase",
+      "capability": "fine-grained-auth"
+    },
+    {
       "scope": "backend",
       "source": "files/gin",
       "stack": "gin",
@@ -93,6 +99,22 @@
       "find": "\n  headers:\n    RequestId:\n",
       "replace": "\n    RoleUserId:\n      name: userId\n      in: path\n      required: true\n      schema:\n        type: string\n        format: uuid\n    RoleName:\n      name: role\n      in: path\n      required: true\n      description: A role of src/http/policy.ts (ROLES).\n      schema:\n        type: string\n        enum: [admin]\n  headers:\n    RequestId:\n",
       "stack": "express",
+      "capability": "fine-grained-auth"
+    },
+    {
+      "scope": "root",
+      "file": "supabase/config.toml",
+      "find": "[auth.email]\n",
+      "replace": "[auth.hook.custom_access_token]\n# fine-grained-auth: adds the user's roles (private.user_roles) to every access\n# token as the app_roles claim. Hosted projects: enable the same hook in\n# Authentication -> Hooks (docs/operations/manual-setup.md).\nenabled = true\nuri = \"pg-functions://postgres/public/custom_access_token_hook\"\n\n[auth.email]\n",
+      "platform": "supabase",
+      "capability": "fine-grained-auth"
+    },
+    {
+      "scope": "root",
+      "file": "docs/operations/manual-setup.md",
+      "find": "## 6. Before the first deploy\n",
+      "replace": "## Fine-grained auth (roles)\n\n- [ ] **Authentication -> Hooks -> Customize Access Token (JWT) Claims:** choose the Postgres function `public.custom_access_token_hook`. Locally, `supabase/config.toml` enables it.\n- [ ] Grant the first admin in the SQL editor: `insert into private.user_roles (user_id, role) values ('<user id>', 'admin');`. The role applies from the user's next token.\n\n## 6. Before the first deploy\n",
+      "platform": "supabase",
       "capability": "fine-grained-auth"
     },
     {

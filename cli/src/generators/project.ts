@@ -59,7 +59,7 @@ export async function loadGeneratorProject(start: string, generator: GeneratorKi
   if (record.architecture !== "server") {
     throw new GeneratorError(
       "not_available",
-      `praxiflow add ${generator} writes Express, Django and Gin code in this build; this project's backend is ${record.platform}. Convex and Supabase get generators in phase 4 of Praxis 2.0.`,
+      `praxiflow add ${generator} writes Express, Django, Gin and Supabase code in this build; this project's backend is ${record.platform}. Convex gets generators in phase 4 of Praxis 2.0.`,
     );
   }
   if (!record.generators.includes(generator) && generator !== "job") {

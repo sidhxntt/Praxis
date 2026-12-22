@@ -59,6 +59,10 @@ export function toolAvailable(
     if (!findExecutable("npx")) return false;
     return existsSync(path.join(project.root, "node_modules", ".bin", "convex"));
   }
+  // A Supabase project pins both in package.json; verify runs the project's own copy when it is installed.
+  if ((requirement.name === "supabase" || requirement.name === "deno") && existsSync(path.join(project.root, "node_modules", ".bin", requirement.name))) {
+    return true;
+  }
   return findExecutable(requirement.name) !== undefined;
 }
 

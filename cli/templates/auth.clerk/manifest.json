@@ -3,7 +3,8 @@
   "overlays": [
     {
       "scope": "backend",
-      "source": "files/express"
+      "source": "files/express",
+      "stack": "express"
     },
     {
       "scope": "frontend",
@@ -38,7 +39,8 @@
       },
       "allowBuilds": {
         "@clerk/shared": false
-      }
+      },
+      "stack": "express"
     },
     {
       "scope": "frontend",
@@ -67,7 +69,8 @@
       "keys": [
         "CLERK_PUBLISHABLE_KEY",
         "CLERK_SECRET_KEY"
-      ]
+      ],
+      "stack": "express"
     },
     {
       "scope": "frontend",
@@ -89,67 +92,78 @@
       "scope": "backend",
       "file": "src/config/index.ts",
       "find": "  // @praxis:config\n",
-      "replace": "  CLERK_SECRET_KEY: z.preprocess(blankToUndefined, z.string({ error: (issue) => (issue.input === undefined ? \"is required\" : \"must be text\") })),\n  CLERK_PUBLISHABLE_KEY: z.preprocess(blankToUndefined, z.string({ error: (issue) => (issue.input === undefined ? \"is required\" : \"must be text\") })),\n  // @praxis:config\n"
+      "replace": "  CLERK_SECRET_KEY: z.preprocess(blankToUndefined, z.string({ error: (issue) => (issue.input === undefined ? \"is required\" : \"must be text\") })),\n  CLERK_PUBLISHABLE_KEY: z.preprocess(blankToUndefined, z.string({ error: (issue) => (issue.input === undefined ? \"is required\" : \"must be text\") })),\n  // @praxis:config\n",
+      "stack": "express"
     },
     {
       "scope": "backend",
       "file": "src/config/index.ts",
       "find": "  // @praxis:config-shape\n",
-      "replace": "  /** Clerk keys (src/http/middleware/auth.ts). */\n  auth: { secretKey: string; publishableKey: string };\n  // @praxis:config-shape\n"
+      "replace": "  /** Clerk keys (src/http/middleware/auth.ts). */\n  auth: { secretKey: string; publishableKey: string };\n  // @praxis:config-shape\n",
+      "stack": "express"
     },
     {
       "scope": "backend",
       "file": "src/config/index.ts",
       "find": "    // @praxis:config-values\n",
-      "replace": "    auth: { secretKey: env.CLERK_SECRET_KEY, publishableKey: env.CLERK_PUBLISHABLE_KEY },\n    // @praxis:config-values\n"
+      "replace": "    auth: { secretKey: env.CLERK_SECRET_KEY, publishableKey: env.CLERK_PUBLISHABLE_KEY },\n    // @praxis:config-values\n",
+      "stack": "express"
     },
     {
       "scope": "backend",
       "file": "test/support/env.ts",
       "find": "  // @praxis:config\n",
-      "replace": "  CLERK_SECRET_KEY: [\"sk\", \"test\", \"praxis0unit0tests0only0not0a0real0key\"].join(\"_\"),\n  CLERK_PUBLISHABLE_KEY: [\"pk\", \"test\", Buffer.from(\"praxis-tests.clerk.accounts.dev$\").toString(\"base64\")].join(\"_\"),\n  // @praxis:config\n"
+      "replace": "  CLERK_SECRET_KEY: [\"sk\", \"test\", \"praxis0unit0tests0only0not0a0real0key\"].join(\"_\"),\n  CLERK_PUBLISHABLE_KEY: [\"pk\", \"test\", Buffer.from(\"praxis-tests.clerk.accounts.dev$\").toString(\"base64\")].join(\"_\"),\n  // @praxis:config\n",
+      "stack": "express"
     },
     {
       "scope": "backend",
       "file": "src/http/router.ts",
       "find": "// @praxis:imports",
-      "replace": "import { createAuthRouter } from \"../modules/auth/index.js\";\n// @praxis:imports"
+      "replace": "import { createAuthRouter } from \"../modules/auth/index.js\";\n// @praxis:imports",
+      "stack": "express"
     },
     {
       "scope": "backend",
       "file": "src/http/router.ts",
       "find": "  // @praxis:routes",
-      "replace": "  router.use(createAuthRouter(deps));\n  // @praxis:routes"
+      "replace": "  router.use(createAuthRouter(deps));\n  // @praxis:routes",
+      "stack": "express"
     },
     {
       "scope": "backend",
       "file": "README.md",
       "find": "| `DATABASE_URL` | required | PostgreSQL connection string |\n",
-      "replace": "| `DATABASE_URL` | required | PostgreSQL connection string |\n| `CLERK_SECRET_KEY` | required | Secret key from the Clerk dashboard (API keys); verifies session tokens |\n| `CLERK_PUBLISHABLE_KEY` | required | Publishable key from the Clerk dashboard; Clerk needs it as well as the secret key |\n"
+      "replace": "| `DATABASE_URL` | required | PostgreSQL connection string |\n| `CLERK_SECRET_KEY` | required | Secret key from the Clerk dashboard (API keys); verifies session tokens |\n| `CLERK_PUBLISHABLE_KEY` | required | Publishable key from the Clerk dashboard; Clerk needs it as well as the secret key |\n",
+      "stack": "express"
     },
     {
       "scope": "backend",
       "file": "README.md",
       "find": "## Shutdown\n",
-      "replace": "## Authentication\n\nClerk signs users in on the frontend. The API verifies the Clerk session token the frontend sends as `Authorization: Bearer <token>` (from `getToken()` in the Clerk SDK), or the Clerk session cookie on the same origin.\n\n| Method | Path | Auth | What it does |\n| --- | --- | --- | --- |\n| GET | `/api/v1/me` | Clerk session | The signed-in user's Clerk id |\n\nTo protect another route, add `requireAuth(deps.config.auth)` from `src/http/middleware/auth.ts` before its handler and read the caller with `principalOf(response)`.\n\n## Shutdown\n"
+      "replace": "## Authentication\n\nClerk signs users in on the frontend. The API verifies the Clerk session token the frontend sends as `Authorization: Bearer <token>` (from `getToken()` in the Clerk SDK), or the Clerk session cookie on the same origin.\n\n| Method | Path | Auth | What it does |\n| --- | --- | --- | --- |\n| GET | `/api/v1/me` | Clerk session | The signed-in user's Clerk id |\n\nTo protect another route, add `requireAuth(deps.config.auth)` from `src/http/middleware/auth.ts` before its handler and read the caller with `principalOf(response)`.\n\n## Shutdown\n",
+      "stack": "express"
     },
     {
       "scope": "backend",
       "file": "openapi/openapi.yaml",
       "find": "  # @praxis:openapi-paths",
-      "replace": "  /api/v1/me:\n    get:\n      operationId: getMe\n      summary: The signed-in user\n      description: \"Requires a Clerk session token, sent as `Authorization: Bearer <token>` (or the Clerk session cookie on the same origin).\"\n      tags: [auth]\n      security:\n        - bearerAuth: []\n      responses:\n        \"200\":\n          description: The token is valid.\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/CurrentUser\"\n        \"401\":\n          description: \"No Clerk session, or a malformed or forged token (unauthorized).\"\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/ErrorEnvelope\"\n        \"500\":\n          $ref: \"#/components/responses/InternalError\"\n  # @praxis:openapi-paths"
+      "replace": "  /api/v1/me:\n    get:\n      operationId: getMe\n      summary: The signed-in user\n      description: \"Requires a Clerk session token, sent as `Authorization: Bearer <token>` (or the Clerk session cookie on the same origin).\"\n      tags: [auth]\n      security:\n        - bearerAuth: []\n      responses:\n        \"200\":\n          description: The token is valid.\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/CurrentUser\"\n        \"401\":\n          description: \"No Clerk session, or a malformed or forged token (unauthorized).\"\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/ErrorEnvelope\"\n        \"500\":\n          $ref: \"#/components/responses/InternalError\"\n  # @praxis:openapi-paths",
+      "stack": "express"
     },
     {
       "scope": "backend",
       "file": "openapi/openapi.yaml",
       "find": "    # @praxis:openapi-schemas",
-      "replace": "    CurrentUser:\n      type: object\n      additionalProperties: false\n      required: [user]\n      properties:\n        user:\n          type: object\n          additionalProperties: false\n          required: [id]\n          properties:\n            id:\n              type: string\n              description: The Clerk user id.\n    # @praxis:openapi-schemas"
+      "replace": "    CurrentUser:\n      type: object\n      additionalProperties: false\n      required: [user]\n      properties:\n        user:\n          type: object\n          additionalProperties: false\n          required: [id]\n          properties:\n            id:\n              type: string\n              description: The Clerk user id.\n    # @praxis:openapi-schemas",
+      "stack": "express"
     },
     {
       "scope": "backend",
       "file": "openapi/openapi.yaml",
       "find": "  # @praxis:openapi-components",
-      "replace": "  securitySchemes:\n    bearerAuth:\n      type: http\n      scheme: bearer\n      bearerFormat: JWT\n      description: \"A Clerk session token, from `getToken()` in the Clerk frontend SDK.\"\n  # @praxis:openapi-components"
+      "replace": "  securitySchemes:\n    bearerAuth:\n      type: http\n      scheme: bearer\n      bearerFormat: JWT\n      description: \"A Clerk session token, from `getToken()` in the Clerk frontend SDK.\"\n  # @praxis:openapi-components",
+      "stack": "express"
     },
     {
       "scope": "frontend",
@@ -214,6 +228,106 @@
       "replace": "<AuthProvider><App /></AuthProvider>",
       "language": "javascript",
       "framework": "vite"
+    },
+    {
+      "scope": "root",
+      "file": "supabase/config.toml",
+      "find": "enable_signup = true\n",
+      "replace": "# auth.clerk: Clerk is the only sign-in. Supabase Auth takes no signups, or anyone\n# holding the public key could get an authenticated token without Clerk.\nenable_signup = false\n",
+      "platform": "supabase"
+    },
+    {
+      "scope": "root",
+      "file": "supabase/config.toml",
+      "find": "[auth.email]\n",
+      "replace": "[auth.third_party.clerk]\n# auth.clerk: Supabase accepts Clerk session tokens (third-party auth). Row level\n# security reads the Clerk user id as auth.jwt() ->> 'sub', and the token's\n# role claim (authenticated) is set by Clerk's Supabase integration. CLERK_DOMAIN\n# is the Clerk Frontend API domain (your-app.clerk.accounts.dev): put it in\n# supabase/.env locally; hosted, see docs/operations/manual-setup.md.\nenabled = true\ndomain = \"env(CLERK_DOMAIN)\"\n\n[auth.email]\n# auth.clerk: no email signups through Supabase Auth; Clerk signs people up.\nenable_signup = false\n",
+      "platform": "supabase"
+    },
+    {
+      "scope": "root",
+      "file": "supabase/.env.example",
+      "find": "WEBHOOK_EXAMPLE_SECRET=\n",
+      "replace": "WEBHOOK_EXAMPLE_SECRET=\n\n# Clerk's Frontend API domain (your-app.clerk.accounts.dev), read by\n# supabase/config.toml's [auth.third_party.clerk] block: copy it into\n# supabase/.env for `supabase start`. Not a secret; differs per Clerk instance.\nCLERK_DOMAIN=\n",
+      "platform": "supabase"
+    },
+    {
+      "scope": "root",
+      "file": "docs/operations/manual-setup.md",
+      "find": "## 6. Before the first deploy\n",
+      "replace": "## Clerk (third-party auth)\n\n- [ ] In Clerk: **Integrations -> Supabase**, activate it for the instance; it adds the `role: authenticated` claim to session tokens.\n- [ ] In Supabase: **Authentication -> Sign In / Providers -> Third-party Auth**, add Clerk with the instance's Frontend API domain.\n- [ ] In Supabase: **Authentication -> Sign In / Providers**, turn off **Allow new users to sign up**, and disable Email and every other Supabase Auth provider: Clerk is the only sign-in. Otherwise anyone holding the publishable key can sign up through `/auth/v1/signup` and get an `authenticated` token without Clerk.\n- [ ] Locally, put `CLERK_DOMAIN=<your-app>.clerk.accounts.dev` in `supabase/.env` (gitignored) before `supabase start`.\n- [ ] Policies compare `(select auth.jwt() ->> 'sub')` (the Clerk user id, text) with the row's owner, not `auth.uid()`.\n\n## 6. Before the first deploy\n",
+      "platform": "supabase"
+    },
+    {
+      "scope": "frontend",
+      "file": "lib/supabase.ts",
+      "find": "let client: SupabaseClient | undefined;",
+      "replace": "let client: SupabaseClient | undefined;\n\n/**\n * The signed-in user's Clerk session token, which Supabase verifies (auth.clerk,\n * third-party auth); null when nobody is signed in. Clerk's SDK sets window.Clerk.\n */\nasync function clerkSessionToken(): Promise<string | null> {\n  const clerk = (globalThis as { Clerk?: { session?: { getToken(): Promise<string | null> } | null } }).Clerk;\n  return (await clerk?.session?.getToken()) ?? null;\n}",
+      "platform": "supabase",
+      "framework": "next",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "file": "lib/supabase.ts",
+      "find": "    client = createClient(env.url, env.publishableKey);",
+      "replace": "    // With Clerk, supabase.auth is not used: every request carries the Clerk session token.\n    client = createClient(env.url, env.publishableKey, { accessToken: clerkSessionToken });",
+      "platform": "supabase",
+      "framework": "next",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "file": "lib/supabase.js",
+      "find": "let client;",
+      "replace": "let client;\n\n/**\n * The signed-in user's Clerk session token, which Supabase verifies (auth.clerk,\n * third-party auth); null when nobody is signed in. Clerk's SDK sets window.Clerk.\n */\nasync function clerkSessionToken() {\n  return (await globalThis.Clerk?.session?.getToken()) ?? null;\n}",
+      "platform": "supabase",
+      "framework": "next",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "file": "lib/supabase.js",
+      "find": "    client = createClient(env.url, env.publishableKey);",
+      "replace": "    // With Clerk, supabase.auth is not used: every request carries the Clerk session token.\n    client = createClient(env.url, env.publishableKey, { accessToken: clerkSessionToken });",
+      "platform": "supabase",
+      "framework": "next",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "file": "src/lib/supabase.ts",
+      "find": "let client: SupabaseClient | undefined;",
+      "replace": "let client: SupabaseClient | undefined;\n\n/**\n * The signed-in user's Clerk session token, which Supabase verifies (auth.clerk,\n * third-party auth); null when nobody is signed in. Clerk's SDK sets window.Clerk.\n */\nasync function clerkSessionToken(): Promise<string | null> {\n  const clerk = (globalThis as { Clerk?: { session?: { getToken(): Promise<string | null> } | null } }).Clerk;\n  return (await clerk?.session?.getToken()) ?? null;\n}",
+      "platform": "supabase",
+      "framework": "vite",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "file": "src/lib/supabase.ts",
+      "find": "    client = createClient(env.url, env.publishableKey);",
+      "replace": "    // With Clerk, supabase.auth is not used: every request carries the Clerk session token.\n    client = createClient(env.url, env.publishableKey, { accessToken: clerkSessionToken });",
+      "platform": "supabase",
+      "framework": "vite",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "file": "src/lib/supabase.js",
+      "find": "let client;",
+      "replace": "let client;\n\n/**\n * The signed-in user's Clerk session token, which Supabase verifies (auth.clerk,\n * third-party auth); null when nobody is signed in. Clerk's SDK sets window.Clerk.\n */\nasync function clerkSessionToken() {\n  return (await globalThis.Clerk?.session?.getToken()) ?? null;\n}",
+      "platform": "supabase",
+      "framework": "vite",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "file": "src/lib/supabase.js",
+      "find": "    client = createClient(env.url, env.publishableKey);",
+      "replace": "    // With Clerk, supabase.auth is not used: every request carries the Clerk session token.\n    client = createClient(env.url, env.publishableKey, { accessToken: clerkSessionToken });",
+      "platform": "supabase",
+      "framework": "vite",
+      "language": "javascript"
     }
   ]
 }

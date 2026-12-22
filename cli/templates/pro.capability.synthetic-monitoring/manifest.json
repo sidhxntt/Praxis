@@ -1,8 +1,9 @@
 {
   "id": "pro.capability.synthetic-monitoring",
   "overlays": [
-    { "scope": "root", "source": "files/common", "capability": "synthetic-monitoring" },
-    { "scope": "backend", "source": "files/express-backend", "stack": "express", "capability": "synthetic-monitoring" }
+    { "scope": "root", "source": "files/common", "capability": "synthetic-monitoring", "architecture": "server" },
+    { "scope": "backend", "source": "files/express-backend", "stack": "express", "capability": "synthetic-monitoring" },
+    {"scope": "root", "source": "files/supabase", "platform": "supabase", "capability": "synthetic-monitoring"}
   ],
   "patches": [
     {

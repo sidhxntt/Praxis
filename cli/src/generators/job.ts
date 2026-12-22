@@ -3,12 +3,15 @@ import { checkFeatureName, checkJobName, kebabCase } from "./names";
 import { ginJob } from "./gin";
 import { loadGeneratorProject } from "./project";
 import { alreadyExists, finish, GeneratorOptions, importPath, layerFolder, wireAt } from "./shared";
+import { isSupabaseProject } from "./supabase/project";
 import { GeneratorError, GeneratorResult } from "./types";
 import { generateDjangoJob, isDjango } from "./django";
 
 export interface JobOptions extends GeneratorOptions {
   /** --schedule: a five-field cron expression, run by the scheduler. */
   schedule?: string;
+  /** --function (Supabase): the Edge Function pg_cron calls instead of a new RPC. */
+  function?: string;
 }
 
 /** Checks a five-field cron expression (minute hour day-of-month month day-of-week). */
@@ -35,6 +38,10 @@ export function checkSchedule(value: string): string {
  * capability, when the architecture record does not list it.
  */
 export async function generateJob(module: string, name: string, options: JobOptions = {}): Promise<GeneratorResult> {
+  // On Supabase a job has no module: pg_cron calls an RPC or a function (the MCP tool passes the name twice).
+  if (await isSupabaseProject(options.cwd ?? process.cwd())) {
+    return (await import("./supabase/generators")).generateSupabaseJob(name || module, options);
+  }
   const project = await loadGeneratorProject(options.cwd ?? process.cwd(), "job");
   const feature = checkFeatureName(module, "module");
   const job = checkJobName(name);

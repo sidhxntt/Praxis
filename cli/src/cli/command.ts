@@ -40,6 +40,8 @@ export const SCHEMA_OUTPUTS = [
   "add-endpoint",
   "add-job",
   "add-migration",
+  "add-function",
+  "add-rpc",
   "sync",
   "explain",
   "status",

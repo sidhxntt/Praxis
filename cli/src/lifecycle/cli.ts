@@ -61,7 +61,7 @@ export const SPECS: Record<LifecycleCommand, Spec> = {
   add: {
     usage: "praxiflow add <module> [--project <dir>] [--cloud <aws|azure|gcp>] [--dry-run] [--no-install] [--json]",
     summary:
-      "Apply one module (for example cache.redis, auth.self-hosted, deployment.docker or a Pro capability such as sentry) to the project, as if it had been chosen at create time. Files you have not edited take the new foundation; edited files get the module's wiring at the @praxis: anchors. Conflicts, missing or duplicated anchors and incompatible modules stop it before anything is written, and praxis.config.json is updated in the same step. On an Express project the feature generators write feature code instead: add resource <name> [--fields ...], add endpoint <module> <METHOD> <path>, add job <module> <name> [--schedule ...] and add migration <name> (each has --help); they never overwrite a file (exit code 4).",
+      "Apply one module (for example cache.redis, auth.self-hosted, deployment.docker or a Pro capability such as sentry) to the project, as if it had been chosen at create time. Files you have not edited take the new foundation; edited files get the module's wiring at the @praxis: anchors. Conflicts, missing or duplicated anchors and incompatible modules stop it before anything is written, and praxis.config.json is updated in the same step. On an Express project the feature generators write feature code instead: add resource <name> [--fields ...], add endpoint <module> <METHOD> <path>, add job <module> <name> [--schedule ...] and add migration <name>; on a Supabase project add resource, add function <name> --auth <mode>, add rpc <name> --role <role>, add job <name> --schedule <cron> and add migration (each has --help); they never overwrite a file (exit code 4).",
     flags: {
       "--project": { value: "dir", description: "The project folder (default: the current folder or the nearest one above it with praxis.config.json)" },
       "--cloud": { value: "cloud", description: "Cloud for Terraform when the module implies it" },
@@ -70,6 +70,9 @@ export const SPECS: Record<LifecycleCommand, Spec> = {
       "--json": { description: "Print the result as JSON" },
       "--fields": { value: "fields", description: "add resource: the columns, as name:type,... (title:string,price:int,ownerId:ref(users))" },
       "--schedule": { value: "cron", description: "add job: run the job on this cron schedule (\"0 3 * * *\")" },
+      "--auth": { value: "mode", description: "add function (Supabase): user, webhook, hook, public or operator" },
+      "--role": { value: "role", description: "add rpc (Supabase): authenticated or service_role" },
+      "--function": { value: "name", description: "add job (Supabase): call this Edge Function on the schedule" },
     },
     positionals: { min: 1, max: 1 },
   },
@@ -262,9 +265,10 @@ export async function runLifecycleCommand(
     return 0;
   }
   if (command === "add") {
-    for (const name of ["--fields", "--schedule"]) {
+    const owners: Record<string, string> = { "--fields": "praxiflow add resource", "--schedule": "praxiflow add job", "--auth": "praxiflow add function", "--role": "praxiflow add rpc", "--function": "praxiflow add job" };
+    for (const name of Object.keys(owners)) {
       if (flag(name) !== undefined) {
-        throw new LifecycleUsageError(`${name} belongs to the feature generators (${name === "--fields" ? "praxiflow add resource" : "praxiflow add job"}), not to adding a module.`);
+        throw new LifecycleUsageError(`${name} belongs to the feature generators (${owners[name]}), not to adding a module.`);
       }
     }
     const result = await addModule(parsed.positionals[0], {

@@ -2,7 +2,9 @@
   "capability": "seed-data",
   "title": "The seed command populates the database and running it again changes nothing",
   "context": "host",
-  "services": ["postgres"],
+  "services": [
+    "postgres"
+  ],
   "env": {
     "SEED_ADMIN_EMAIL": "admin@example.com",
     "SEED_ADMIN_PASSWORD": "runtime-verification-password",
@@ -22,28 +24,95 @@
       "title": "the seed command succeeds",
       "kind": "command",
       "command": "seed",
-      "expect": { "exitCode": 0 }
+      "expect": {
+        "exitCode": 0
+      }
     },
     {
       "id": "populated",
       "title": "the seed rows are in the database",
       "kind": "sql",
       "query": "{v.seededRows}",
-      "expect": { "equals": "1" }
+      "expect": {
+        "equals": "1"
+      }
     },
     {
       "id": "seed-again",
       "title": "running the seed command a second time succeeds",
       "kind": "command",
       "command": "seed",
-      "expect": { "exitCode": 0 }
+      "expect": {
+        "exitCode": 0
+      }
     },
     {
       "id": "idempotent",
       "title": "the second run duplicated nothing",
       "kind": "sql",
       "query": "{v.seededRows}",
-      "expect": { "equals": "1" }
+      "expect": {
+        "equals": "1"
+      }
+    },
+    {
+      "id": "supabase-seeded",
+      "title": "supabase start loaded the seed: the demo user exists",
+      "kind": "sql",
+      "query": "select count(*) from auth.users where email = 'demo@example.com'",
+      "expect": {
+        "equals": "1"
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-seed-again",
+      "title": "running the seed again succeeds",
+      "kind": "command",
+      "command": "seed",
+      "expect": {
+        "exitCode": 0
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-idempotent",
+      "title": "the second run duplicated nothing",
+      "kind": "sql",
+      "query": "select count(*) from auth.users where email = 'demo@example.com'",
+      "expect": {
+        "equals": "1"
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-demo-sign-in",
+      "title": "the demo user signs in with the documented local password",
+      "kind": "http",
+      "method": "POST",
+      "path": "/auth/v1/token?grant_type=password",
+      "headers": {
+        "apikey": "{service.supabase.anonKey}"
+      },
+      "json": {
+        "email": "demo@example.com",
+        "password": "Local-Demo-Password-1"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "access_token": "$string"
+        }
+      },
+      "stacks": [
+        "supabase"
+      ]
     }
   ]
 }

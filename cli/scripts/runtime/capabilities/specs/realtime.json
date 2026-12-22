@@ -2,14 +2,21 @@
   "capability": "realtime",
   "title": "WebSocket rooms refuse foreign origins and deliver one client's message to another",
   "context": "host",
-  "services": ["redis"],
+  "services": [
+    "redis"
+  ],
   "env": {
     "WEBSOCKET_ORIGINS": "localhost:3000"
   },
   "order": 50,
   "values": {
-    "roomPath": { "default": "/ws/v1/rooms/probe-{nonce}" },
-    "payload": { "default": "hello from {nonce}", "django": "{\"message\":\"hello from {nonce}\"}" }
+    "roomPath": {
+      "default": "/ws/v1/rooms/probe-{nonce}"
+    },
+    "payload": {
+      "default": "hello from {nonce}",
+      "django": "{\"message\":\"hello from {nonce}\"}"
+    }
   },
   "probes": [
     {
@@ -28,7 +35,96 @@
       "origin": "http://localhost:3000",
       "mode": "broadcast",
       "send": "{v.payload}",
-      "expect": { "contains": ["hello from {nonce}"] }
+      "expect": {
+        "contains": [
+          "hello from {nonce}"
+        ]
+      }
+    },
+    {
+      "id": "supabase-publication",
+      "title": "public.messages is in the supabase_realtime publication",
+      "kind": "sql",
+      "query": "select count(*) from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'messages'",
+      "expect": {
+        "equals": "1"
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-author-create",
+      "title": "a confirmed user (author) is created with the Auth admin API",
+      "kind": "http",
+      "method": "POST",
+      "path": "/auth/v1/admin/users",
+      "headers": {
+        "apikey": "{service.supabase.serviceRoleKey}",
+        "authorization": "Bearer {service.supabase.serviceRoleKey}"
+      },
+      "json": {
+        "email": "realtime-author-{nonce}@example.com",
+        "password": "Runtime-Probe-Password-0123",
+        "email_confirm": true
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "id": "$string"
+        }
+      },
+      "save": {
+        "authorId": "id"
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-author-sign-in",
+      "title": "the author signs in with a password",
+      "kind": "http",
+      "method": "POST",
+      "path": "/auth/v1/token?grant_type=password",
+      "headers": {
+        "apikey": "{service.supabase.anonKey}"
+      },
+      "json": {
+        "email": "realtime-author-{nonce}@example.com",
+        "password": "Runtime-Probe-Password-0123"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "access_token": "$string"
+        }
+      },
+      "save": {
+        "authorToken": "access_token"
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-change-delivered",
+      "title": "a subscriber receives the insert of a row it may read",
+      "kind": "program",
+      "program": "realtime-insert",
+      "env": {
+        "PRAXIS_PROBE_TOKEN": "{s.authorToken}",
+        "PRAXIS_PROBE_ROOM": "room-{nonce}"
+      },
+      "expect": {
+        "json": {
+          "event": "INSERT",
+          "room": "room-{nonce}"
+        }
+      },
+      "stacks": [
+        "supabase"
+      ]
     }
   ]
 }

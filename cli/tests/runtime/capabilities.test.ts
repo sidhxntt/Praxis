@@ -130,7 +130,8 @@ describe("the capability specs in the harness", () => {
       if (key === "express") continue; // No Kubernetes or Terraform there.
       const cloud = key.split(":")[1];
       for (const spec of specs) {
-        for (const probe of spec.probes.filter((item) => item.kind === "file" && (!item.clouds || item.clouds.includes(cloud!)))) {
+        // The server stacks' probes (a probe naming only supabase runs on the Supabase targets).
+        for (const probe of spec.probes.filter((item) => item.kind === "file" && !item.stacks?.every((stack) => stack === "supabase") && (!item.clouds || item.clouds.includes(cloud!)))) {
           const expanded = expandDeep(probe, { stack: "gin", nonce: "n", project: { name: path.basename(project), root: project }, services: {}, saved: {}, values: spec.values });
           await expect(fileOutcome(expanded, { root: project, cloud }), `${spec.capability} ${probe.id} (${key})`).resolves.toBeDefined();
         }

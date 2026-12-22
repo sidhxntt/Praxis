@@ -187,10 +187,21 @@ describe("the transition from new module IDs to today's templates", () => {
   it("refuses, with a reason, what Convex and Supabase cannot compose yet", () => {
     const root = defaultTemplatesRoot();
     for (const platform of ["convex", "supabase"] as const) {
-      for (const id of ["auth.clerk", "auth.social", "auth.fine-grained", "capability.background-jobs", "capability.sentry", "deployment.docker"]) {
+      const pending = platform === "convex"
+        ? ["auth.clerk", "auth.social", "auth.fine-grained", "capability.background-jobs", "capability.sentry", "deployment.docker"]
+        : ["capability.kafka", "capability.redis-cache", "deployment.docker"];
+      for (const id of pending) {
         expect(() => resolveTemplate(id, platform, root), `${id} on ${platform}`).toThrow(NotAvailableYetError);
         expect(() => resolveTemplate(id, platform, root)).toThrow(new RegExp(`^${id.replace(".", "\\.")} \\(on ${platform}\\) is not available yet in this build: .+\\.$`));
       }
+    }
+  });
+
+  it("serves Clerk, social sign-in, fine-grained auth and the capabilities that apply on Supabase from their folders", () => {
+    const root = defaultTemplatesRoot();
+    expect(resolveTemplate("auth.clerk", "supabase", root)).toEqual({ kind: "folders", folders: ["auth.clerk"], via: "transition" });
+    for (const [id, folder] of [["auth.social", "pro.capability.social-auth"], ["auth.fine-grained", "pro.capability.fine-grained-auth"], ["capability.compliance-audit", "pro.capability.compliance-audit"], ["capability.search", "pro.capability.search"]]) {
+      expect(resolveTemplate(id, "supabase", root)).toEqual({ kind: "folders", folders: [folder], via: "transition" });
     }
   });
 

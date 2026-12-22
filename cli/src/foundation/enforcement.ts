@@ -562,6 +562,20 @@ export function supabaseChecks(record: ArchitectureRecord): SupabaseCheck[] {
       fix: "Move the privileged step into an Edge Function or a security definer RPC and call that from the frontend.",
     },
     {
+      id: "migration-headers",
+      runner: "praxis",
+      command: doctor,
+      rule: "Every migration starts with a header: what it does, why, and whether it is reversible and how (a warning).",
+      fix: "Add `-- What:`, `-- Why:` and `-- Reversible:` lines at the top; praxiflow add migration writes them.",
+    },
+    {
+      id: "types-list-tables",
+      runner: "praxis",
+      command: doctor,
+      rule: `${types} has a type for every public table the migrations create.`,
+      fix: `Regenerate ${types} (${record.commands.types ?? "the types script"}) with the local stack running, and commit it.`,
+    },
+    {
       id: "env-outside-config",
       runner: "praxis",
       command: doctor,

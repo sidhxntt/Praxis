@@ -4,7 +4,7 @@
  * a single file is written.
  */
 
-export const GENERATOR_KINDS = ["resource", "endpoint", "job", "migration"] as const;
+export const GENERATOR_KINDS = ["resource", "endpoint", "job", "migration", "function", "rpc"] as const;
 export type GeneratorKind = (typeof GENERATOR_KINDS)[number];
 
 export function isGeneratorKind(value: string | undefined): value is GeneratorKind {
@@ -39,9 +39,9 @@ export interface GeneratorResult {
 }
 
 export interface GeneratorSummary {
-  /** "METHOD /api/v1/path" for each route the generator added. */
+  /** "METHOD /api/v1/path" for each route the generator added ("POST /functions/v1/<name>" for a Supabase function). */
   routes: string[];
-  /** The Prisma model the generator added, or null. */
+  /** The Prisma model the generator added (on Supabase: the table or function, public.orders), or null. */
   model: string | null;
   /** The migration folder, relative to the project root, or null. */
   migration: string | null;

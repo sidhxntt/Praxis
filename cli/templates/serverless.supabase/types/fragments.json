@@ -1,0 +1,63 @@
+{
+  "$comment": "supabase gen types output (Supabase CLI 3.7.0) for the public tables and functions the foundation and each capability migration create, one entry per name. src/generator/supabaseTypes.ts assembles types/database.ts from the entries a project's capabilities own; tests/generator/supabaseTypes.test.ts checks the assembly against the real typegen.",
+  "tables": {
+    "documents": {
+      "owner": "search",
+      "text": "\"documents\": {\n                  Row: {\n                    \"body\": string,\"created_at\": string,\"id\": string,\"owner_id\": string,\"search\": unknown,\"title\": string,\"updated_at\": string\n                  }\n                  ComputedFields: never\n                  Insert: {\n                    \"body\"?: string,\"created_at\"?: string,\"id\"?: string,\"owner_id\"?: string,\"search\"?: never,\"title\": string,\"updated_at\"?: string\n                  }\n                  Update: {\n                    \"body\"?: string,\"created_at\"?: string,\"id\"?: string,\"owner_id\"?: string,\"search\"?: never,\"title\"?: string,\"updated_at\"?: string\n                  }\n                  Relationships: [\n                    \n                  ]\n                }"
+    },
+    "feature_flags": {
+      "owner": "feature-flags",
+      "text": "\"feature_flags\": {\n                  Row: {\n                    \"description\": string,\"enabled\": boolean,\"key\": string,\"updated_at\": string\n                  }\n                  ComputedFields: never\n                  Insert: {\n                    \"description\"?: string,\"enabled\"?: boolean,\"key\": string,\"updated_at\"?: string\n                  }\n                  Update: {\n                    \"description\"?: string,\"enabled\"?: boolean,\"key\"?: string,\"updated_at\"?: string\n                  }\n                  Relationships: [\n                    \n                  ]\n                }"
+    },
+    "messages": {
+      "owner": "realtime",
+      "text": "\"messages\": {\n                  Row: {\n                    \"body\": string,\"created_at\": string,\"id\": string,\"owner_id\": string,\"room\": string\n                  }\n                  ComputedFields: never\n                  Insert: {\n                    \"body\": string,\"created_at\"?: string,\"id\"?: string,\"owner_id\"?: string,\"room\": string\n                  }\n                  Update: {\n                    \"body\"?: string,\"created_at\"?: string,\"id\"?: string,\"owner_id\"?: string,\"room\"?: string\n                  }\n                  Relationships: [\n                    \n                  ]\n                }"
+    }
+  },
+  "functions": {
+    "admin_status": {
+      "owner": "fine-grained-auth",
+      "text": "\"admin_status\":\n{ Args: Record<PropertyKey, never>; Returns: Json\n                           }"
+    },
+    "claim_jobs": {
+      "owner": "background-jobs",
+      "text": "\"claim_jobs\":\n{ Args: { \"p_limit\"?: number,\"p_visibility_seconds\"?: number }; Returns: {\n              \"attempts\": number,\"id\": number,\"name\": string,\"payload\": Json\n            }[]\n                           }"
+    },
+    "custom_access_token_hook": {
+      "owner": "fine-grained-auth",
+      "text": "\"custom_access_token_hook\":\n{ Args: { \"event\": Json }; Returns: Json\n                           }"
+    },
+    "enqueue_job": {
+      "owner": "background-jobs",
+      "text": "\"enqueue_job\":\n{ Args: { \"p_delay_seconds\"?: number,\"p_name\": string,\"p_payload\"?: Json }; Returns: number\n                           }"
+    },
+    "finish_job": {
+      "owner": "background-jobs",
+      "text": "\"finish_job\":\n{ Args: { \"p_id\": number,\"p_outcome\": string }; Returns: boolean\n                           }"
+    },
+    "has_role": {
+      "owner": "fine-grained-auth",
+      "text": "\"has_role\":\n{ Args: { \"p_role\": string }; Returns: boolean\n                           }"
+    },
+    "idempotency_record": {
+      "owner": "foundation",
+      "text": "\"idempotency_record\":\n{ Args: { \"p_body\": Json,\"p_fingerprint\": string,\"p_key\": string,\"p_scope\": string,\"p_status\": number }; Returns: boolean\n                           }"
+    },
+    "idempotency_replay": {
+      "owner": "foundation",
+      "text": "\"idempotency_replay\":\n{ Args: { \"p_fingerprint\": string,\"p_key\": string,\"p_scope\": string,\"p_ttl_seconds\": number }; Returns: Json\n                           }"
+    },
+    "purge_expired_operational_rows": {
+      "owner": "foundation",
+      "text": "\"purge_expired_operational_rows\":\n{ Args: Record<PropertyKey, never>; Returns: Json\n                           }"
+    },
+    "search_documents": {
+      "owner": "search",
+      "text": "\"search_documents\":\n{ Args: { \"p_limit\"?: number,\"p_query\": string }; Returns: {\n              \"id\": string,\"rank\": number,\"title\": string\n            }[]\n                           }"
+    },
+    "take_rate_limit": {
+      "owner": "foundation",
+      "text": "\"take_rate_limit\":\n{ Args: { \"p_limit\": number,\"p_policy_key\": string,\"p_subject_hash\": string,\"p_window_seconds\": number }; Returns: Json\n                           }"
+    }
+  }
+}

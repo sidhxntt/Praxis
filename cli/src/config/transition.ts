@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { CAPABILITIES } from "./capabilities";
+import { CAPABILITIES, serverlessRefusal } from "./capabilities";
 import { PraxisConfigV4 } from "./v4";
 
 /*
@@ -69,10 +69,14 @@ export const TRANSITION: Readonly<Record<string, Row>> = {
   // PostgreSQL (Prisma on Express) is part of the server stack templates themselves.
   "database.postgres": { express: [], django: [], gin: [] },
   "auth.jwt": { express: ["auth.self-hosted"], ...PRO_STACKS(["pro.capability.jwt-auth"]) },
-  "auth.clerk": { express: ["auth.clerk"] },
+  "auth.clerk": { express: ["auth.clerk"], supabase: ["auth.clerk"] },
   "auth.supabase": { express: ["auth.supabase"] },
-  "auth.social": { express: ["pro.capability.social-auth"], ...PRO_STACKS(["pro.capability.social-auth"]) },
-  "auth.fine-grained": { express: ["pro.capability.fine-grained-auth"], ...PRO_STACKS(["pro.capability.fine-grained-auth"]) },
+  "auth.social": { express: ["pro.capability.social-auth"], ...PRO_STACKS(["pro.capability.social-auth"]), supabase: ["pro.capability.social-auth"] },
+  "auth.fine-grained": {
+    express: ["pro.capability.fine-grained-auth"],
+    ...PRO_STACKS(["pro.capability.fine-grained-auth"]),
+    supabase: ["pro.capability.fine-grained-auth"],
+  },
   "capability.redis-cache": { express: ["cache.redis"], ...PRO_STACKS(["pro.capability.redis-cache"]) },
   ...Object.fromEntries(
     CAPABILITIES.filter(
@@ -88,6 +92,8 @@ export const TRANSITION: Readonly<Record<string, Row>> = {
       {
         express: INFRASTRUCTURE_ONLY.includes(capability) ? [] : [`pro.capability.${capability}`],
         ...PRO_STACKS([`pro.capability.${capability}`]),
+        // Spec 6.4: on Supabase the capabilities that apply have their entries in the same folder.
+        ...(serverlessRefusal(capability as never, "supabase") ? {} : { supabase: [`pro.capability.${capability}`] }),
       },
     ]),
   ),
@@ -148,23 +154,30 @@ export const PENDING: readonly PendingEntry[] = [
   // only in the infrastructure templates by infra.*), so none is pending there.
   {
     module: "auth.clerk",
-    on: ["convex", "supabase"],
-    reason: "Clerk beside Convex or Supabase needs the Clerk session wired into each frontend's platform client, which arrives with the serverless auth slice; choose --auth platform for now (both platforms accept Clerk-issued tokens later without a migration)",
+    on: ["convex"],
+    reason: "Clerk beside Convex needs the Clerk session wired into each frontend's platform client, which arrives with the serverless auth slice; choose --auth platform for now (Convex accepts Clerk-issued tokens later without a migration)",
   },
   {
     module: "auth.social",
-    on: ["convex", "supabase"],
-    reason: "social sign-in on Convex and Supabase is configured in the auth provider and arrives as a module with the serverless capabilities; leave the social auth option out for now",
+    on: ["convex"],
+    reason: "social sign-in on Convex is configured in the auth provider and arrives as a module with the serverless capabilities; leave the social auth option out for now",
   },
   {
     module: "auth.fine-grained",
-    on: ["convex", "supabase"],
-    reason: "role checks on Convex (requireRole in convex/_shared/auth.ts) and RLS role claims on Supabase arrive as a module with the serverless capabilities; leave the fine-grained auth option out for now",
+    on: ["convex"],
+    reason: "role checks on Convex (requireRole in convex/_shared/auth.ts) arrive as a module with the serverless capabilities; leave the fine-grained auth option out for now",
+  },
+  {
+    // Only the capabilities that do not apply reach this on Supabase: the ones
+    // that apply have a supabase row in TRANSITION, which a family entry does not beat.
+    module: "capability.*",
+    on: ["supabase"],
+    reason: "it is platform-managed on Supabase (spec 6.4); praxiflow options lists the capabilities that apply",
   },
   {
     module: "capability.*",
-    on: ["convex", "supabase"],
-    reason: "the capabilities that apply on a serverless platform (spec 6.4) get their Convex and Supabase implementations in a later phase 4 slice; choose no capabilities with --architecture serverless for now",
+    on: ["convex"],
+    reason: "the capabilities that apply on a serverless platform (spec 6.4) get their Convex implementations in a later phase 4 slice; choose no capabilities with --platform convex for now",
   },
   {
     module: "deployment.docker",

@@ -170,10 +170,7 @@ const SERVERLESS_REFUSALS: Readonly<Partial<Record<Capability, Partial<Record<Se
   "database-resilience": { convex: `database-resilience ${PLATFORM_MANAGED}`, supabase: `database-resilience ${PLATFORM_MANAGED}` },
   "disaster-recovery": { convex: `disaster-recovery ${PLATFORM_MANAGED}`, supabase: `disaster-recovery ${PLATFORM_MANAGED}` },
   "cloud-secrets": { convex: `cloud-secrets ${PLATFORM_MANAGED}`, supabase: `cloud-secrets ${PLATFORM_MANAGED}` },
-  "compliance-audit": {
-    convex: `compliance-audit ${PLATFORM_MANAGED}`,
-    supabase: "compliance-audit is not offered on Supabase yet (an audit table with triggers is planned for phase 4)",
-  },
+  "compliance-audit": { convex: `compliance-audit ${PLATFORM_MANAGED}` },
 };
 
 /** Why `capability` cannot be used on `platform`, or undefined when it applies. */

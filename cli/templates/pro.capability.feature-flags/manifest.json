@@ -8,6 +8,12 @@
       "capability": "feature-flags"
     },
     {
+      "scope": "root",
+      "source": "files/supabase",
+      "platform": "supabase",
+      "capability": "feature-flags"
+    },
+    {
       "scope": "backend",
       "source": "files/gin",
       "stack": "gin",
@@ -83,6 +89,14 @@
       "find": "## Shutdown\n",
       "replace": "## Feature flags (OpenFeature)\n\n`src/platform/flags.ts` evaluates flags through the OpenFeature server SDK with an in-memory provider built from `FEATURE_FLAGS`. A module receives `flags` from `src/server.ts` and calls `flags.enabled(\"new-checkout\", false, user.id)`; an unknown flag returns the fallback. To manage flags in a service (flagd, LaunchDarkly, Unleash, ...), install that vendor's OpenFeature provider in `createFlags`; callers do not change.\n\n## Shutdown\n",
       "stack": "express",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "root",
+      "file": "supabase/.env.example",
+      "find": "WEBHOOK_EXAMPLE_SECRET=\n",
+      "replace": "WEBHOOK_EXAMPLE_SECRET=\n\n# Feature flag overrides for this environment, comma-separated name=true|false\n# (new_editor=true,beta=false). They win over public.feature_flags; leave empty\n# to use the table as it is. Not a secret.\nFEATURE_FLAGS=\n",
+      "platform": "supabase",
       "capability": "feature-flags"
     },
     {

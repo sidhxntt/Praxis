@@ -8,6 +8,12 @@
       "capability": "compliance-audit"
     },
     {
+      "scope": "root",
+      "source": "files/supabase",
+      "platform": "supabase",
+      "capability": "compliance-audit"
+    },
+    {
       "scope": "backend",
       "source": "files/common",
       "stack": "gin",

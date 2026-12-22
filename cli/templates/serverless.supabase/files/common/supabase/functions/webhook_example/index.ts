@@ -1,4 +1,4 @@
-// Auth: shared secret header (verifyWebhookSecret in handler.ts); verify_jwt = false in config.toml.
+// Auth: shared secret header, checked by verifyWebhookSecret before any work; verify_jwt = false in config.toml.
 //
 // Transport only: reads configuration, wires dependencies and hands the
 // request to handler.ts. Deno.serve runs only when this file is the entry
@@ -12,6 +12,7 @@ import {
   operationalPolicy,
   requireEnv,
 } from "../_shared/config.ts";
+import { verifyWebhookSecret } from "../_shared/auth.ts";
 import { serviceClient } from "../_shared/clients.ts";
 import { errorResponse, HttpError } from "../_shared/http.ts";
 import { databaseIdempotencyStore, type IdempotencyStore } from "../_shared/idempotency.ts";
@@ -19,7 +20,7 @@ import { createLogger, type LogSink, requestIdFrom } from "../_shared/observabil
 import type { RpcCall } from "../_shared/rate_limit.ts";
 import { handleWebhook, type WebhookDeps } from "./handler.ts";
 
-export const FUNCTION_NAME = "webhook-example";
+export const FUNCTION_NAME = "webhook_example";
 
 export interface ServerOptions {
   sink?: LogSink;
@@ -41,7 +42,7 @@ export function createServer(env: EnvSource, options: ServerOptions = {}): (requ
       store = databaseIdempotencyStore(rpc);
     }
     shared = {
-      webhookSecret,
+      verifyCaller: (request) => verifyWebhookSecret(request, webhookSecret),
       maxBodyBytes: operationalPolicy.requestBody.maxBytes,
       idempotency: { store, ttlSeconds: operationalPolicy.idempotency.ttlSeconds },
     };

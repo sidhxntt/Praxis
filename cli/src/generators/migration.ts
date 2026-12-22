@@ -4,6 +4,7 @@ import { generatorClock, migrationsNamed, nextMigrationTimestamp } from "./prism
 import { ginMigration } from "./gin";
 import { folders, loadGeneratorProject } from "./project";
 import { alreadyExists, finish, GeneratorOptions } from "./shared";
+import { isSupabaseProject } from "./supabase/project";
 import { GeneratorResult } from "./types";
 import { generateDjangoMigration, isDjango } from "./django";
 
@@ -14,6 +15,9 @@ import { generateDjangoMigration, isDjango } from "./django";
  * nextMigrationTimestamp), and a name is used once.
  */
 export async function generateMigration(name: string, options: GeneratorOptions = {}): Promise<GeneratorResult> {
+  if (await isSupabaseProject(options.cwd ?? process.cwd())) {
+    return (await import("./supabase/generators")).generateSupabaseMigration(name, options);
+  }
   const project = await loadGeneratorProject(options.cwd ?? process.cwd(), "migration");
   if (isDjango(project)) return generateDjangoMigration(project, name, options);
   const migration = checkMigrationName(name);

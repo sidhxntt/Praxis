@@ -11,6 +11,7 @@ import { recordFeature } from "./record";
 import { alreadyExists, anchorFile, finish, GeneratorOptions, importPath, layerFolder, wireAt } from "./shared";
 import { defaultPrismaTools, migrateDiffOrError } from "./tools";
 import { generateDjangoResource, isDjango } from "./django";
+import { isSupabaseProject } from "./supabase/project";
 import { GeneratorError, GeneratorResult } from "./types";
 
 export interface ResourceOptions extends GeneratorOptions {
@@ -26,6 +27,9 @@ export interface ResourceOptions extends GeneratorOptions {
  * registration and the record's features, then the agent files.
  */
 export async function generateResource(name: string, options: ResourceOptions = {}): Promise<GeneratorResult> {
+  if (await isSupabaseProject(options.cwd ?? process.cwd())) {
+    return (await import("./supabase/generators")).generateSupabaseResource(name, options);
+  }
   const project = await loadGeneratorProject(options.cwd ?? process.cwd(), "resource");
   if (isDjango(project)) return generateDjangoResource(project, name, options);
   const feature = checkFeatureName(name);
