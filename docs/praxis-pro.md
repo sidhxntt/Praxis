@@ -43,7 +43,7 @@ The exact implication graph and canonical order are in [`cli/src/config/pro.ts`]
 ## Composition order
 
 1. `pro.core` — shared repository/operations baseline.
-2. `pro.django` or `pro.gin` — application framework and database lifecycle.
+2. `server.django` (Django, on the 2.0 layout contract; see [Django architecture](django-architecture.md)) or `pro.gin` — application framework and database lifecycle.
 3. `pro.capability.<name>` for each resolved capability.
 4. `infra.compose` — local production-shaped service topology for the effective set.
 5. `infra.kubernetes` when selected/implied.
@@ -107,5 +107,5 @@ Praxis Pro produces a strong starting repository and executable operational wiri
 - Pro model: [`cli/src/config/pro.ts`](../cli/src/config/pro.ts)
 - Pro validation: [`cli/src/config/schema.ts`](../cli/src/config/schema.ts)
 - Resolver: [`cli/src/config/resolver.ts`](../cli/src/config/resolver.ts)
-- Core/stack manifests: [`cli/templates/pro.core/`](../cli/templates/pro.core/), [`cli/templates/pro.django/`](../cli/templates/pro.django/), [`cli/templates/pro.gin/`](../cli/templates/pro.gin/)
+- Core/stack manifests: [`cli/templates/pro.core/`](../cli/templates/pro.core/), [`cli/templates/server.django/`](../cli/templates/server.django/) (Django, since 2.0), [`cli/templates/pro.gin/`](../cli/templates/pro.gin/)
 - Release matrix: [`cli/tests/generator/proMatrix.test.ts`](../cli/tests/generator/proMatrix.test.ts)

@@ -38,7 +38,14 @@ praxis.architecture.json  AGENTS.md  ARCHITECTURE.md  CLAUDE.md  docs/decisions/
 
 The foundation packages live inside `core/` (`core.platform`, `core.http`) so they never shadow Python's standard-library `http` and `platform` modules, which Django imports.
 
-## The layers and their rules
+## Runtime entry points
+
+`config.asgi:application` is the production entry point, served by Gunicorn with Uvicorn workers (`gunicorn -c config/gunicorn.py config.asgi:application`, the image's command). `config.wsgi` serves `python manage.py runserver` in development (`pdm run dev`). `manage.py` owns administration and migrations (`pdm run migrate`). With background-jobs, `config/celery.py` is the composition root of `celery -A config worker` and `celery -A config beat`. `python -m config.healthcheck` is the container health check.
+
+## Dependency wiring
+
+The composition root wires everything: settings choose the apps, the middleware and the typed values; `config/urls.py` mounts each module's `urls.py`; `config/runtime.py` registers the platform adapters with the lifecycle. Capability manifests and generators insert at the `@praxis:` anchors of those files.
+
 
 | Layer | Paths | May import |
 | --- | --- | --- |
@@ -83,7 +90,7 @@ Every error, from DRF or from Django itself (404, 400, 403, 500), is the shared 
 
 Every route is under `/api/v1` with no trailing slash (`APPEND_SLASH = False`). Lists paginate with a cursor: `?limit=&cursor=` in, `{"items": [...], "nextCursor": ... | null}` out (`core.http.pagination`).
 
-## Startup, readiness and shutdown
+## Startup, readiness, and shutdown
 
 `config/runtime.py` registers the adapters in start order (database, the idempotency purger, then capability adapters such as the cache and telemetry) and their readiness checks. Gunicorn runs Uvicorn workers; the ASGI lifespan in `config/asgi.py` starts the adapters before the worker takes traffic and marks the process started. On SIGTERM, Gunicorn stops accepting connections and lets in-flight requests finish within `SHUTDOWN_DRAIN_TIMEOUT_MS`; the lifespan shutdown then marks the process not ready, runs the shutdown anchor (workers) and stops the adapters in reverse order, each within `SHUTDOWN_TASK_TIMEOUT_MS`, once.
 
@@ -97,7 +104,7 @@ Migrations are never applied by the web process. They run as their own command, 
 - `core.platform.logging`: one JSON line per log record with the request ID, sensitive keys redacted.
 - `core.platform.lifecycle`: the registry, the readiness checks and the process state.
 
-## Feature modules and generators
+## Extension points
 
 `praxiflow add resource <name> [--fields ...]` writes `modules/<name>/` as a Django app (views, urls, services, repositories, serializers, model and its `0001_initial` migration, errors, api, apps, unit and PostgreSQL integration tests), adds it to `INSTALLED_APPS` and `config/urls.py`, records the feature, and adds its import-linter contract. `add endpoint <module> <METHOD> <path>`, `add job <module> <name> [--schedule]` (a Celery task, with a `CELERY_BEAT_SCHEDULE` entry for a schedule) and `add migration <name>` (an empty migration in `core/migrations`) follow the same rules. Afterwards each generator formats the Python it wrote with the project's ruff and regenerates `openapi/openapi.yaml` with drf-spectacular, so `pdm run format-check` and `pdm run schema-check` pass at once.
 
