@@ -464,12 +464,9 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 [authOptions: as drawn]
 │
 ◆  Authentication options (space to select, enter to confirm)
-│  – Social sign-in ¹
-│  – Fine-grained permissions ²
-│  ¹ Not available yet: social sign-in on Express arrives with the Express
-│    capabilities; choose --stack django or --stack gin for it now.
-│  ² Not available yet: fine-grained permissions on Express arrive with the
-│    Express capabilities; choose --stack django or --stack gin for them now.
+│  ◻ Social sign-in
+│      Google, GitHub and other OAuth providers.
+│  ◻ Fine-grained permissions
 └
 
 [authOptions: answered]
@@ -740,12 +737,9 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 [authOptions: as drawn]
 │
 ◆  Authentication options (space to select, enter to confirm)
-│  – Social sign-in ¹
-│  – Fine-grained permissions ²
-│  ¹ Not available yet: social sign-in on Express arrives with the Express
-│    capabilities; choose --stack django or --stack gin for it now.
-│  ² Not available yet: fine-grained permissions on Express arrive with the
-│    Express capabilities; choose --stack django or --stack gin for them now.
+│  ◻ Social sign-in
+│      Google, GitHub and other OAuth providers.
+│  ◻ Fine-grained permissions
 └
 
 [authOptions: answered]
@@ -1032,12 +1026,9 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 [authOptions: as drawn]
 │
 ◆  Authentication options (space to select, enter to confirm)
-│  – Social sign-in ¹
-│  – Fine-grained permissions ²
-│  ¹ Not available yet: social sign-in on Express arrives with the Express
-│    capabilities; choose --stack django or --stack gin for it now.
-│  ² Not available yet: fine-grained permissions on Express arrive with the
-│    Express capabilities; choose --stack django or --stack gin for them now.
+│  ◻ Social sign-in
+│      Google, GitHub and other OAuth providers.
+│  ◻ Fine-grained permissions
 └
 
 [authOptions: answered]

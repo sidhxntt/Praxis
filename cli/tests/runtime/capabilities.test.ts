@@ -145,8 +145,9 @@ describe("the capability specs in the harness", () => {
   });
 
   it("report, per stack, whether this build generates the capability or why it is pending", () => {
-    expect(availability("jwt-auth", "express", transition)).toEqual({ status: "available" });
-    expect(availability("redis-cache", "express", transition)).toEqual({ status: "available" });
+    for (const capability of ["jwt-auth", "social-auth", "fine-grained-auth", "redis-cache"]) {
+      expect(availability(capability, "express", transition), capability).toEqual({ status: "available" });
+    }
     expect(availability("sentry", "express", transition)).toEqual({
       status: "pending",
       reason: expect.stringContaining("capability.sentry (on express) is not available yet in this build"),
@@ -163,7 +164,7 @@ describe("the capability specs in the harness", () => {
     for (const stack of ["django", "gin"]) {
       for (const capability of CAPABILITIES) expect(availability(capability, stack, transition), `${capability} on ${stack}`).toEqual({ status: "available" });
     }
-    for (const capability of CAPABILITIES.filter((item) => !["jwt-auth", "redis-cache", ...infrastructure].includes(item))) {
+    for (const capability of CAPABILITIES.filter((item) => !["jwt-auth", "social-auth", "fine-grained-auth", "redis-cache", ...infrastructure].includes(item))) {
       expect(availability(capability, "express", transition).status, capability).toBe("pending");
     }
   });
