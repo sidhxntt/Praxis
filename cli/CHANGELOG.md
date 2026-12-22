@@ -424,6 +424,13 @@ Review of the harness above, before any scored run. Nothing here is part of the 
 - Changed: the Claude Code plugin's skill is rewritten around the 2.0 flow (propose, create, the generators for every feature, edit, verify) and names all 21 tools.
 - Tests: success and failure snapshots of every command at a terminal and without one (`cli/tests/cli/commandOutput.test.ts`), schema tests for every `--json` output, a pseudo-terminal run through the whole builder on the serverless path with back navigation to another platform, and the extended MCP parity test.
 
+### Phases 5 and 6 on the integration branch
+
+- Fixed: on Convex, a generator run after another one refused `convex/convex.config.ts` ("REVIEW_PROVIDER_ENABLED is declared as ..., which Praxis cannot read") once Prettier had wrapped `v.optional(v.union(...))` over several lines with a trailing comma. `v.optional()` and `v.literal()` now read a wrapped argument.
+- Fixed: on Convex with scheduled-jobs, `praxiflow add job` reformatted the heartbeat cron in `convex/crons.ts`, after which `doctor` reported `doctor/wiring-missing` for `pro.capability.scheduled-jobs` and `verify` failed. The wiring is written in Prettier's layout.
+- Runtime harness: the Convex capability specs run their probes again (they were all reported pending since probes without `stacks` run only on the server stacks).
+- The package budgets are 13.85 MB packed and 1,600 files with phases 5 and 6 together.
+
 ## 1.4.6
 
 Fixes found by testing 1.4.5 against real services.
