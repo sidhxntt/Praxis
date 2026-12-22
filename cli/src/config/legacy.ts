@@ -14,6 +14,7 @@ import {
 } from "../ui/catalog";
 import { assertValidProjectName, nameTargetsFor } from "./name";
 import { REMOVED_UI_STYLES, unsupportedValue } from "./suggest";
+import type { CloudProvider, Capability } from "./capabilities";
 import type { ServerlessBackend } from "./v4";
 
 /*
@@ -109,6 +110,13 @@ export interface LegacyPraxisConfig extends RunTimeOptions {
     database: Database;
     auth: AuthProvider;
     cache: CacheProvider;
+    /**
+     * Engine view only (schemaVersion 3, never written to a file): the version 4
+     * requested capabilities and infrastructure of an Express backend, when they
+     * say more than `cache` (Kubernetes, Terraform and the capabilities realised
+     * in them). config/view.ts sets it and config/normalize.ts reads it back.
+     */
+    server?: ExpressServerView;
   };
   /**
    * Engine view only (schemaVersion 3, never written to a file): the version 4
@@ -126,6 +134,12 @@ export interface LegacyPraxisConfig extends RunTimeOptions {
    * tool's version, or the default in composer/packageManagers.ts.
    */
   packageManagerVersion?: string;
+}
+
+/** The part of a version 4 Express backend the 1.x backend shape has no field for. */
+export interface ExpressServerView {
+  requested: Capability[];
+  infrastructure: { kubernetes: boolean; terraform: CloudProvider | null };
 }
 
 export interface ProPraxisConfig extends RunTimeOptions {
@@ -222,7 +236,7 @@ export function validateLegacyConfig(input: unknown): PraxisConfig {
   }
 
   validateFrontend(value.frontend, value.language as Language);
-  validateBackend(value.backend);
+  validateBackend(value.backend, value.schemaVersion);
 
   const deployments: readonly unknown[] = DEPLOYMENT_TARGETS;
   if (!Array.isArray(value.deployment)) {
@@ -461,17 +475,29 @@ function validateFrontendUi(value: unknown): void {
   throw unsupportedValue("frontend UI mode must be starter or template", ui.mode, ["starter", "template"]);
 }
 
-function validateBackend(value: unknown): void {
+function validateBackend(value: unknown, schemaVersion: unknown): void {
   if (value === undefined) return;
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("backend must be an object");
   }
-  const backend = value as Record<string, unknown>;
+  const { server: serverView, ...backend } = value as Record<string, unknown>;
   assertKnownKeys(
     backend,
     ["framework", "database", "auth", "cache"],
     "backend",
   );
+  if (serverView !== undefined) {
+    // The engine view of an Express backend with infrastructure; its contents are
+    // validated as version 4 when the view is normalised (config/normalize.ts).
+    if (schemaVersion !== LEGACY_SCHEMA_VERSION) {
+      throw new Error(`backend.server is part of the engine view only (schemaVersion ${LEGACY_SCHEMA_VERSION}); write a schema version 4 record instead`);
+    }
+    const server = serverView as Record<string, unknown> | null;
+    if (!server || typeof server !== "object" || Array.isArray(server)
+      || !Array.isArray(server.requested) || !server.infrastructure || typeof server.infrastructure !== "object") {
+      throw new Error("backend.server must be { requested, infrastructure: { kubernetes, terraform } }");
+    }
+  }
   if (!(BACKEND_FRAMEWORKS as readonly unknown[]).includes(backend.framework)) {
     throw unsupportedValue("backend framework must be express", backend.framework, BACKEND_FRAMEWORKS);
   }

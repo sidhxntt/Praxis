@@ -218,7 +218,7 @@ function addToFlow(config: LegacyPraxisConfig, module: string): ConfigChange {
         `This project already uses ${kind}.${current}. praxiflow add only adds modules; replacing ${kind}.${current} with ${module} means removing code, which it does not do.`,
       );
     }
-    (next.backend as Record<string, string>)[kind] = value;
+    (next.backend as unknown as Record<string, string>)[kind] = value;
     return { module, config: next };
   }
   if (kind === "deployment") {

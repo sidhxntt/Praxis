@@ -35,9 +35,9 @@ export interface ManifestSelector {
   platform?: ServerlessPlatform;
   /** Deprecated alias of `stack`, read for the 1.x templates: python-django is django, go-gin is gin. */
   proStack?: "python-django" | "go-gin";
-  /** A capability the backend resolves. Django and Gin only in this build, as in 1.x. */
+  /** A capability the server backend resolves (Express, Django or Gin). */
   capability?: Capability;
-  /** The Terraform cloud. Django and Gin only in this build, as in 1.x. */
+  /** The Terraform cloud of a server backend. */
   cloud?: CloudProvider;
 }
 
@@ -206,9 +206,14 @@ function stackMatches(selector: ManifestSelector & { scope?: OutputScope }, cont
     && (!selector.framework || selector.framework === context.framework);
 }
 
-/** In this build, capability and cloud selectors apply on Django and Gin only, as in 1.x. */
+/**
+ * Capability and cloud selectors apply on the server stacks. On Express the
+ * capability modules are still mostly pending (config/transition.ts), so the
+ * entries that match there are the language-neutral infrastructure's
+ * (infra.compose, infra.kubernetes, infra.terraform.*) and redis-cache's.
+ */
 function capabilitySelectorsApply(context: SelectionContext): boolean {
-  return context.stack === "django" || context.stack === "gin";
+  return context.architecture === "server";
 }
 
 /** Does this manifest entry apply to this exact configuration? */
@@ -232,7 +237,7 @@ export function selectorMatches(
  * Could this entry apply to a project with this stack once a different module
  * set is chosen? Selectors that pick a module choice (database, cache,
  * capability, cloud, package manager) are ignored, except where they can
- * never apply: capability and cloud off Django and Gin, cache and database
+ * never apply: capability and cloud off the server stacks, cache and database
  * off Express.
  */
 export function selectorFitsStack(
