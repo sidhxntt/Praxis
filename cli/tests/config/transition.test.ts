@@ -191,12 +191,16 @@ describe("the transition from new module IDs to today's templates", () => {
   it("lists each capability not yet on Express as its own PENDING entry, with the phase 2 reason", () => {
     const express = PENDING.filter((entry) => entry.on?.includes("express") && entry.module.startsWith("capability."));
     const capabilityModules = CAPABILITIES
-      .filter((id) => !["jwt-auth", "social-auth", "fine-grained-auth", "kubernetes", "terraform", "redis-cache"].includes(id))
+      .filter((id) => ![
+        "jwt-auth", "social-auth", "fine-grained-auth", "kubernetes", "terraform", "redis-cache",
+        // Realised in the infrastructure templates, which serve Express.
+        "autoscaling", "high-availability", "cloud-secrets", "edge-protection", "database-resilience", "disaster-recovery",
+      ].includes(id))
       .map((id) => `capability.${id}`);
     expect(express.map((entry) => entry.module).sort()).toEqual(capabilityModules.sort());
     expect(express.every((entry) => entry.on!.length === 1)).toBe(true);
     expect(new Set(express.map((entry) => entry.reason))).toEqual(new Set([
-      "Express gains the operational capabilities in phase 2 (redis-cache is available now); choose --stack django or --stack gin for them now",
+      "Express gains the operational capabilities in phase 2 (redis-cache and the capabilities realised in Kubernetes and Terraform are available now); choose --stack django or --stack gin for them now",
     ]));
     expect(PENDING.some((entry) => entry.module === "capability.*" && entry.on?.includes("express"))).toBe(false);
     expect(resolveTemplate("capability.redis-cache", "express", defaultTemplatesRoot())).toEqual({ kind: "folders", folders: ["cache.redis"], via: "transition" });

@@ -134,7 +134,7 @@ Pull requests run the host specs that need no Kafka or Elasticsearch in the `pro
 node cli/scripts/runtime/verify.mjs --target pro-go-all --capabilities kafka
 node cli/scripts/runtime/verify.mjs --target pro-django-capabilities
 node cli/scripts/runtime/verify.mjs --target compose-pro-go-operations --capabilities nginx
-node cli/scripts/runtime/infra.mjs --specs --stack go-gin --cloud aws   # the static specs
+node cli/scripts/runtime/infra.mjs --specs --stack gin --cloud aws      # the static specs
 ```
 
 `praxiflow verify` reads the same specs (bundled into the package as `dist/capability-specs.json`): its runtime phase runs each recorded capability's HTTP probes against the Compose stack, stops and starts Compose services where a spec does, and reports the rest (programs, logs, SQL, WebSockets, tools) as run only by the harness.

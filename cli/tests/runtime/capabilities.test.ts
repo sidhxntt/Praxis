@@ -151,11 +151,19 @@ describe("the capability specs in the harness", () => {
       status: "pending",
       reason: expect.stringContaining("capability.sentry (on express) is not available yet in this build"),
     });
-    expect(availability("kubernetes", "express", transition).status).toBe("pending");
+    // Kubernetes, Terraform and the capabilities realised in them come from the
+    // language-neutral infrastructure templates, which serve Express too.
+    const infrastructure = [
+      "kubernetes", "terraform", "autoscaling", "high-availability", "cloud-secrets",
+      "edge-protection", "database-resilience", "disaster-recovery",
+    ];
+    for (const capability of infrastructure) {
+      expect(availability(capability, "express", transition), capability).toEqual({ status: "available" });
+    }
     for (const stack of ["django", "gin"]) {
       for (const capability of CAPABILITIES) expect(availability(capability, stack, transition), `${capability} on ${stack}`).toEqual({ status: "available" });
     }
-    for (const capability of CAPABILITIES.filter((item) => !["jwt-auth", "redis-cache"].includes(item))) {
+    for (const capability of CAPABILITIES.filter((item) => !["jwt-auth", "redis-cache", ...infrastructure].includes(item))) {
       expect(availability(capability, "express", transition).status, capability).toBe("pending");
     }
   });
