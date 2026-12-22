@@ -468,13 +468,14 @@ async function withBackground(checks, processes, options, action) {
 }
 
 /**
- * Runs the static and host capability specs (capabilities/specs) for the
- * capabilities the project has, against the API running on the host: HTTP
- * probes from here, the stack's programs and commands for what has no route.
+ * Runs the host capability specs (capabilities/specs) for the capabilities the
+ * project has, against the API running on the host: HTTP probes from here, the
+ * stack's programs and commands for what has no route. The static specs
+ * (Kubernetes and Terraform) run in infra.mjs --specs, beside the tools they need.
  */
 async function runHostSpecs(checks, context, { stack, project, env, baseUrl, background, schedule, logs }) {
   const capabilities = capabilitiesOf(context.config);
-  const specs = [...specsFor(capabilities, "static"), ...specsFor(capabilities, "host")];
+  const specs = specsFor(capabilities, "host");
   if (!specs.length) return;
   const engine = loadEngine();
   const cloud = context.config.pro?.cloud;
@@ -634,7 +635,9 @@ async function verifyCompose(target, project, checks, context) {
     // The README's first step: the API refuses to start without JWT_SIGNING_KEY (32+ characters in production).
     await checks.step("write backend .env from .env.example", () => writeEnvFile(backendDir, { JWT_SIGNING_KEY: RUNTIME_JWT_SIGNING_KEY }));
   }
-  const normalized = await checks.step("docker compose config", async () => JSON.parse(await run("docker", ["compose", "--project-directory", project, "-f", path.join(project, "docker-compose.yml"), "config", "--format", "json"], { cwd: project, quiet: true })));
+  // --profile "*" keeps the tool services (load-test, seed) in the normalised file, with their
+  // profiles, so a spec can `docker compose run` them while a plain `up` still leaves them out.
+  const normalized = await checks.step("docker compose config", async () => JSON.parse(await run("docker", ["compose", "--project-directory", project, "-f", path.join(project, "docker-compose.yml"), "--profile", "*", "config", "--format", "json"], { cwd: project, quiet: true })));
   const capabilities = capabilitiesOf(config);
   await writeFile(composeFile, JSON.stringify(withEphemeralPorts(composeForSpecs(normalized, capabilities)), null, 2));
   // A target may bring up only the API and the services its compose specs need (not Kibana, say).

@@ -21,6 +21,12 @@
 //
 // Each check runs for the smallest profile that writes the files and for the
 // all-capability profile, which adds the optional manifests and .tf files.
+//
+// --specs runs the static capability specs instead (capabilities/specs: the
+// infrastructure capabilities' content assertions and these same checks, each
+// once per project) on the all-capability project of each stack and cloud:
+//
+//   node scripts/runtime/infra.mjs --specs [--stack go-gin,python-django] [--cloud aws,azure,gcp]
 
 import { readFileSync } from "node:fs";
 import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -358,11 +364,50 @@ async function checkTerraform(cli, root, clouds, options, results) {
   }
 }
 
+/**
+ * The static capability specs (kubernetes, terraform, autoscaling,
+ * high-availability, cloud-secrets, edge-protection, database-resilience,
+ * disaster-recovery) on the all-capability project of each stack and cloud.
+ */
+async function checkSpecs(cli, root, options, results) {
+  const { loadEngine, newNonce, runSpecs, specsFor, specStack, staticExecutors } = await import("./capabilities/runner.mjs");
+  const engine = loadEngine();
+  const all = cli.pro.resolveProCapabilities([...cli.pro.proCapabilities]);
+  const specs = specsFor(all, "static");
+  const table = [];
+  for (const stack of options.stacks) {
+    for (const cloud of options.clouds) {
+      const label = `specs ${stack} ${cloud}`;
+      const name = `specs-${stack === "go-gin" ? "go" : "django"}-${cloud}`;
+      const capabilities = [];
+      try {
+        const project = await generate(cli, root, name, stack, [...cli.pro.proCapabilities], cloud);
+        const executors = staticExecutors({ root: project, cloud, workDir: path.join(root, `${name}.work`) });
+        const scope = { nonce: newNonce(), project: { name, root: project }, services: {}, cloud };
+        await runSpecs({ engine, specs, stack: specStack(stack), executors, scope, results: capabilities });
+        results.push({ check: label, status: "passed" });
+      } catch (error) {
+        results.push({ check: label, status: "failed", error: String(error?.message ?? error) });
+        process.stderr.write(`${label} FAILED: ${error?.message ?? error}\n`);
+      }
+      for (const spec of capabilities) {
+        const count = (status) => spec.probes.filter((probe) => probe.status === status).length;
+        table.push(`| ${spec.capability} | ${spec.stack} | ${cloud} | ${spec.status} | ${count("passed")} passed, ${count("failed")} failed, ${count("pending")} pending |`);
+      }
+    }
+  }
+  if (table.length) log(`\n| Capability | Stack | Cloud | Spec | Probes |\n| --- | --- | --- | --- | --- |\n${table.join("\n")}`);
+}
+
 function parseArgs(args) {
-  const options = { kubernetes: false, terraform: false, tflint: true, checkov: true, clouds: CLOUDS, out: undefined, keep: false };
+  const options = { kubernetes: false, terraform: false, specs: false, stacks: ["go-gin", "python-django"], tflint: true, checkov: true, clouds: CLOUDS, out: undefined, keep: false };
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
-    if (argument === "--kubernetes" || argument === "--terraform" || argument === "--keep") options[argument.slice(2)] = true;
+    if (argument === "--kubernetes" || argument === "--terraform" || argument === "--keep" || argument === "--specs") options[argument.slice(2)] = true;
+    else if (argument === "--stack") {
+      options.stacks = (args[++index] ?? "").split(",").filter(Boolean);
+      for (const stack of options.stacks) if (!["go-gin", "python-django"].includes(stack)) usage(`unknown stack "${stack}"`);
+    }
     else if (argument === "--no-tflint") options.tflint = false;
     else if (argument === "--no-checkov") options.checkov = false;
     else if (argument === "--cloud") {
@@ -371,7 +416,7 @@ function parseArgs(args) {
     } else if (argument === "--out") options.out = args[++index];
     else usage(`unknown argument "${argument}"`);
   }
-  if (!options.kubernetes && !options.terraform) {
+  if (!options.kubernetes && !options.terraform && !options.specs) {
     options.kubernetes = true;
     options.terraform = true;
   }
@@ -379,7 +424,7 @@ function parseArgs(args) {
 }
 
 function usage(message) {
-  process.stderr.write(`${message}\nUsage: node scripts/runtime/infra.mjs [--kubernetes] [--terraform] [--cloud aws,azure,gcp] [--no-tflint] [--no-checkov] [--out DIR] [--keep]\n`);
+  process.stderr.write(`${message}\nUsage: node scripts/runtime/infra.mjs [--kubernetes] [--terraform] [--specs [--stack go-gin,python-django]] [--cloud aws,azure,gcp] [--no-tflint] [--no-checkov] [--out DIR] [--keep]\n`);
   process.exit(2);
 }
 
@@ -391,6 +436,7 @@ async function main() {
   const results = [];
   if (options.kubernetes) await checkKubernetes(cli, root, options, results);
   if (options.terraform) await checkTerraform(cli, root, options.clouds, options, results);
+  if (options.specs) await checkSpecs(cli, root, options, results);
   log("\n| Check | Result |\n| --- | --- |");
   for (const result of results) log(`| ${result.check} | ${result.status} |`);
   const failed = results.some((result) => result.status !== "passed");

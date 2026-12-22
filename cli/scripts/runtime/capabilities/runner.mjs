@@ -353,12 +353,25 @@ export function composeExecutors(engine, { compose, published, apiService = "api
     async "compose-run"(probe) {
       const environment = Object.entries(probe.environment ?? {}).flatMap(([key, value]) => ["-e", `${key}=${value}`]);
       const result = await capture("docker", [...compose, "run", "--rm", ...environment, probe.service], { timeout: 15 * 60_000 });
+      // The tool's summary (k6's thresholds, Locust's statistics) is the evidence; keep it in the log.
+      log(`docker compose run --rm ${probe.service} (exit ${result.code}), last lines:\n${result.output.split("\n").slice(-40).join("\n")}`);
       return { exitCode: result.code, text: result.output };
     },
     async service(probe) {
       await run("docker", [...compose, probe.action, probe.service], { quiet: true, timeout: 300_000 });
       return {};
     },
+    file: (probe) => fileOutcome(probe, { root, cloud }),
+    async infra(probe) {
+      await runInfraCheck(probe.check, { project: root, cloud, workDir });
+      return {};
+    },
+  };
+}
+
+/** The executors for a static spec: the generated files and infra.mjs's checks. */
+export function staticExecutors({ root, cloud, workDir }) {
+  return {
     file: (probe) => fileOutcome(probe, { root, cloud }),
     async infra(probe) {
       await runInfraCheck(probe.check, { project: root, cloud, workDir });

@@ -5,7 +5,8 @@
   "services": [],
   "composeServices": ["filebeat"],
   "composeOverrides": {
-    "logstash": { "environment": { "LS_JAVA_OPTS": "-Xms256m -Xmx512m" } }
+    "logstash": { "environment": { "LS_JAVA_OPTS": "-Xms256m -Xmx512m" } },
+    "api": { "logging": { "driver": "json-file" } }
   },
   "env": {},
   "order": 40,

@@ -17,7 +17,7 @@
     },
     {
       "id": "proxied",
-      "title": "the API's readiness answers through nginx, with the security headers and no nginx version",
+      "title": "the API's readiness answers through nginx, with the security headers and no nginx version (a header the API also sends may arrive twice with the same value; the last Referrer-Policy wins)",
       "kind": "http",
       "target": "nginx:80",
       "path": "/api/v1/health/ready",
@@ -25,9 +25,9 @@
         "status": 200,
         "json": { "status": "ready" },
         "headers": {
-          "x-content-type-options": "nosniff",
-          "x-frame-options": "DENY",
-          "referrer-policy": "no-referrer",
+          "x-content-type-options": { "$regex": "^nosniff(, nosniff)*$" },
+          "x-frame-options": { "$regex": "^DENY(, DENY)*$" },
+          "referrer-policy": { "$regex": "(^|, )no-referrer$" },
           "server": { "$not": { "$regex": "[0-9]" } }
         }
       }

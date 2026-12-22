@@ -26,7 +26,7 @@ One behavioural spec per capability (spec section 7.2), as a JSON file in `specs
 | --- | --- |
 | `capability` | The capability ID; the file is named after it. |
 | `title` | What the spec proves, as one sentence. |
-| `context` | `host`: the API (and its worker and scheduler) runs on the host against harness services. `compose`: the project's own `docker-compose.yml`. `static`: the generated files only. |
+| `context` | `host`: the API (and its worker and scheduler) runs on the host against harness services (`verify.mjs` host targets). `compose`: the project's own `docker-compose.yml` (`verify.mjs` Compose targets). `static`: the generated files only (`infra.mjs --specs`, which has the tools). |
 | `services` | Backing services the harness starts (`../services.mjs`): `postgres`, `redis`, `elasticsearch`, `kafka`, `smtp` (Mailpit), `s3` (Versity Gateway), `sentry` (a fake DSN receiver that records envelopes). |
 | `composeServices` | Compose context: the project's services the spec needs beside the API. A target with `composeUp: "specs"` starts only these. |
 | `composeOverrides` | Compose context: harness-only changes to a service (a verbose exporter, a smaller JVM heap). |
@@ -91,7 +91,7 @@ A program is named after what it does (`issue-token-pair`, `sentry-error`), so s
 node scripts/runtime/verify.mjs --target pro-go-capabilities        # host specs needing no Kafka or Elasticsearch
 node scripts/runtime/verify.mjs --target pro-go-all --capabilities kafka,search
 node scripts/runtime/verify.mjs --target compose-pro-go-operations  # nginx, OpenTelemetry, ELK, synthetic monitoring, load testing
-node scripts/runtime/verify.mjs --target pro-go-all --capabilities terraform,edge-protection   # static specs (kubeconform, Checkov, tflint, terraform)
+node scripts/runtime/infra.mjs --specs --stack go-gin --cloud aws  # static specs (kubeconform, Checkov, tflint, terraform)
 node scripts/runtime/capabilities/runner.mjs --status               # per capability and stack: generates, or pending with the reason
 ```
 
