@@ -6,6 +6,7 @@
 // frontend build. No Convex account and no secrets: every backend is an
 // anonymous local one in the target's own folder.
 
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { capture, cliRoot, log } from "./lib.mjs";
 import { convexSpecCapabilities, runConvexSpecs } from "./capabilities/platforms/convex.mjs";
@@ -46,8 +47,20 @@ export async function verifyConvex(target, project, checks, context) {
     checks.result.capabilities.push(...results);
   }
   if (target.build) {
-    await checks.step("frontend build", async () => {
-      const result = await capture("npm", ["run", "build"], { cwd: project, timeout: 20 * 60_000 });
+    await checks.step("frontend build (as the frontend CI builds it)", async () => {
+      // The generated .github/workflows/ci.yml builds with these placeholders until the repository variables exist.
+      const env = {
+        NEXT_PUBLIC_CONVEX_URL: "http://127.0.0.1:3210",
+        VITE_CONVEX_URL: "http://127.0.0.1:3210",
+        PUBLIC_CONVEX_URL: "http://127.0.0.1:3210",
+        NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_test_cHJheGlzLWNpMC5jbGVyay5hY2NvdW50cy5kZXYk",
+        VITE_CLERK_PUBLISHABLE_KEY: "pk_test_cHJheGlzLWNpMC5jbGVyay5hY2NvdW50cy5kZXYk",
+      };
+      const workflow = await readFile(path.join(project, ".github", "workflows", "ci.yml"), "utf8");
+      for (const [name, value] of Object.entries(env)) {
+        if (!workflow.includes(`${name}: \${{ vars.`) || !workflow.includes(`'${value}'`)) throw new Error(`.github/workflows/ci.yml no longer builds with ${name}=${value}; keep the harness in step`);
+      }
+      const result = await capture("npm", ["run", "build"], { cwd: project, env, timeout: 20 * 60_000 });
       if (result.code !== 0) throw new Error(`npm run build failed\n${result.output.slice(-3000)}`);
     });
   }
