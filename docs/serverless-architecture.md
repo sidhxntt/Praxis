@@ -69,3 +69,73 @@ that fails with the variable's name: `ConvexProvider` for Next.js and Vite
 React, and the official framework-agnostic `convex/browser` client for Vue
 (a live-query composable), Astro (HTTP client for frontmatter, WebSocket
 client for scripts) and Angular (a service exposing live queries as signals).
+
+## Generating a serverless project
+
+```bash
+npx praxiflow notes --type backend --architecture serverless --platform supabase
+npx praxiflow notes --type fullstack --architecture serverless --platform convex --framework vite
+```
+
+Both platforms pair with each of the five frontends (Next.js, Vite React, Vue,
+Astro, Angular). The resolver composes `serverless.<platform>`, then
+`foundation.core`, with the frontend modules before them and the frontend's
+deploy targets after (`deployment.vercel`, `deployment.netlify`).
+
+The platform folder (`convex/` or `supabase/`) sits at the repository root in
+both shapes; a full-stack project adds `frontend/` beside it as an npm, pnpm,
+Yarn or Bun workspace. There is no `backend/` folder and no Compose file: the
+platform's own local stack (`npx convex dev`, `supabase start`) replaces it.
+The serverless template writes the full-stack root itself (`package.json`
+with the `frontend` workspace, `README.md`, `.gitignore`,
+`pnpm-workspace.yaml`); `base.workspace` serves Express only.
+
+### Root commands
+
+| Script | Backend-only | Full-stack |
+|---|---|---|
+| `dev` | the platform's local stack | the platform's (`dev:convex` / `dev:supabase`) and the frontend's (`dev:frontend`) side by side |
+| `test` | Vitest with convex-test / Deno tests then pgTAP | `test:frontend`, then `test:convex` / `test:supabase` |
+| `lint` | ESLint with the architecture rules and the type check / `deno fmt`, `deno lint`, `supabase db lint` | `lint:frontend`, then `lint:convex` / `lint:supabase` |
+| `build` | none | the frontend's build |
+| `types` | `convex codegen` / `supabase gen types` | the same |
+| `verify` | the platform's own checks | `npx praxiflow@<version> verify` (`verify:convex` / `verify:supabase` run the platform's) |
+| `deploy:check`, `deploy` | the platform's dry run and ordered deploy | the same |
+
+### CI
+
+A backend-only project has one workflow (`ci.yml`). A full-stack project has
+two: `.github/workflows/ci.yml` for the frontend (install, `lint:frontend`,
+`test:frontend`, `build`; it replaces the frontend module's own and runs only
+when `frontend/`, the root `package.json` or the lockfile change) and the
+backend's (`convex.yml` or `supabase.yml`, the backend-only workflow with the
+platform's scripts), which runs `praxiflow doctor` and the deploy on `main`.
+
+### The architecture record
+
+`foundation.core` writes `praxis.architecture.json` with `architecture:
+"serverless"`, the platform, `root: ""` and `frontend: "frontend"` (or `null`),
+the features (Convex feature folders, Supabase function folders), and from it
+`AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, the folder notes
+(`convex/README.md`, `convex/_shared/README.md`;
+`supabase/migrations/README.md`, `supabase/functions/README.md`,
+`supabase/functions/_shared/README.md`), `docs/decisions/0001-architecture.md`
+and, on Convex, `eslint.architecture.mjs`, which `eslint.config.mjs` imports.
+Supabase is enforced by `doctor --architecture`, `supabase db lint`, pgTAP
+and the Deno checks; its `deno fmt` leaves the Markdown folder notes alone.
+
+### Not available yet
+
+These stop generation with exit code 2 and a reason (`praxiflow options` lists
+them under `constraints.notAvailableYet`):
+
+- Clerk (`--auth clerk`) beside Convex or Supabase: the Clerk session has to be
+  wired into each frontend's platform client. Both backends already trust an
+  OIDC issuer, so a later switch needs no migration.
+- Social sign-in and fine-grained permissions (`--auth-options`).
+- The capabilities that apply on a platform (spec 6.4): background and
+  scheduled jobs, email, object storage, search, realtime, feature flags, seed
+  data, Sentry, load testing and synthetic monitoring. The ones that do not
+  apply are refused with their own reason.
+- A Docker image of the frontend (`--deploy docker`). Railway and Render host
+  server backends and are refused next to a serverless one.

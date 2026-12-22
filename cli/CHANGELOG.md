@@ -82,6 +82,21 @@ Work in progress on the `feat/praxis-2` branch. Express generates with its 2.0 t
 - Exit codes now follow one table: 0 success, 1 problems found, 2 usage error, 3 missing tool, 4 composition error (nothing written), 5 install or git failed after generation (project kept), 130 interrupted. A failed install now exits 5 (was 1), a `praxiflow add` conflict exits 4 (was 1), and running a project command outside a project exits 2 (was 1).
 - `praxiflow --help` lists verify, completion, `schema --output` and the exit codes.
 
+### Serverless composition: Convex and Supabase
+
+- Added: `--architecture serverless --platform convex|supabase` generates a project: backend-only, or full-stack with Next.js, Vite React, Vue, Astro or Angular (TypeScript, and JavaScript where the framework has it). `serverless.convex` and `serverless.supabase` are no longer staged.
+- Added: the platform folder (`convex/`, `supabase/`) sits at the repository root in both shapes; a full-stack project puts the frontend in `frontend/` as the one workspace, with no `backend/` folder and no Compose file. The serverless template writes that root (`package.json`, `README.md`, `.gitignore`, `pnpm-workspace.yaml`) instead of `base.workspace`.
+- Added: root scripts per the reference patterns: `dev`, `test`, `lint`, `types`, `verify`, `deploy:check`, `deploy`; in a full-stack project `dev`, `test` and `lint` run both sides (`dev:frontend` and `dev:convex` / `dev:supabase`, and so on), `build` builds the frontend and `verify` is `npx praxiflow@<version> verify`. Breaking against the staged template: the full-stack Supabase scripts `supabase:dev`, `supabase:test`, `supabase:lint`, `supabase:types`, `supabase:verify` are now `dev:supabase`, `test:supabase`, `lint:supabase`, `types`, `verify:supabase`, and Convex's `convex:*` scripts are `dev:convex`, `lint:convex`, `test:convex`, `verify:convex` and the backend-only names.
+- Added: a full-stack serverless project has two workflows: `.github/workflows/ci.yml` for the frontend (install, `lint:frontend`, `test:frontend`, build; path-filtered) and `convex.yml` or `supabase.yml` for the backend, with doctor and the deploy on `main`. Dependabot covers the workspace and the actions.
+- Added: `foundation.core` writes `praxis.architecture.json`, `AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, the folder notes and `docs/decisions/0001-architecture.md` (with the serverless reasons) for Convex and Supabase. Convex also gets `eslint.architecture.mjs` from the record, and `eslint.config.mjs` imports it. The templates' own folder notes were removed: the record writes them.
+- Added: Vercel and Netlify deploy the frontend beside a serverless backend.
+- Not available yet (exit code 2, with the reason): Clerk, social sign-in and fine-grained permissions on Convex and Supabase; the capabilities that apply on a platform; a Docker image of the frontend. Railway and Render are refused next to a serverless backend.
+- Added: the plan, the equivalent command and the next steps describe a serverless backend (copy the platform's env file, then `dev`; no PostgreSQL or migrations).
+- Fixed: `{{packageManager}}` and `{{praxisVersion}}` in a module's package scripts are now replaced; the Supabase backend-only `verify` script kept the token.
+- Fixed: Supabase `deno fmt --check` failed on the folder notes Praxis writes in `supabase/functions/`; Markdown is excluded from `deno fmt` there.
+- Fixed: `doctor` read Convex's `// @praxis:auth <mode>` markers as anchors and reported each repeated one as duplicated. Markers (`@praxis:auth`, `@praxis:public`) are not anchors.
+- Fixed: `praxiflow add` no longer lists Railway and Render for a serverless project.
+
 ## 1.4.6
 
 Fixes found by testing 1.4.5 against real services.
