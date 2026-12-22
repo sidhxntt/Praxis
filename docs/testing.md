@@ -123,17 +123,18 @@ What each spec proves, in short:
 | `compliance-audit` | a POST writes one audit event to the structured log that satisfies the project's `ops/compliance/audit-event.schema.json` |
 | `opentelemetry` | a request produces a span the project's collector records (its debug exporter turned to detailed for the run) |
 | `elk` | a log line for a unique path reaches Elasticsearch through Filebeat and Logstash |
-| `nginx` | nginx answers its health check; the API's readiness answers through it with the security headers and no version; `/metrics` is not served |
+| `nginx` | nginx answers its health check; the API's readiness answers through it with the security headers and no version; a caller's `X-Request-ID` reaches the API through it and comes back; `/metrics` is not served |
 | `synthetic-monitoring` | the blackbox check `ops/prometheus/prometheus.yml` configures passes, and Prometheus scrapes it as up |
-| `load-testing` | a short smoke run of the project's load-test service (k6 on Gin, Locust on Django) exits 0 |
+| `load-testing` | a short smoke run of the project's load-test service (k6 on Gin and Express, Locust on Django) exits 0 |
 | infrastructure | the manifests or Terraform the capability adds are there with the settings it promises, and pass kubeconform or `terraform validate` (Kubernetes and Terraform also Checkov and tflint) |
 
-Pull requests run the host specs that need no Kafka or Elasticsearch in the `pro-*-capabilities` targets; pushes to `main` and the nightly run add the all-capability targets (Kafka and search) and the `compose-pro-*-operations` targets (the compose specs; only the API and the services those specs name are started). The harness prints a table of every spec it ran, with the stack, target, result and passed, failed and pending probes, and writes it under `capabilities` in `--json`. `node cli/scripts/runtime/capabilities/runner.mjs --status` lists, per capability and stack, whether this build generates it or why it is pending. To reproduce one spec on a small machine, narrow a Pro target's capabilities:
+Pull requests run the host specs that need no Kafka or Elasticsearch in the `pro-*-capabilities` targets; pushes to `main` and the nightly run add the all-capability targets (Kafka and search) and the `compose-pro-*-operations` and `compose-express-operations` targets (the compose specs; only the API and the services those specs name are started; the Express target carries the compose-spec capabilities Express composes, `EXPRESS_COMPOSE_CAPABILITIES` in `targets.mjs`). The harness prints a table of every spec it ran, with the stack, target, result and passed, failed and pending probes, and writes it under `capabilities` in `--json`. `node cli/scripts/runtime/capabilities/runner.mjs --status` lists, per capability and stack, whether this build generates it or why it is pending. To reproduce one spec on a small machine, narrow the capabilities of a Pro target or of the Express operations target:
 
 ```bash
 node cli/scripts/runtime/verify.mjs --target pro-go-all --capabilities kafka
 node cli/scripts/runtime/verify.mjs --target pro-django-capabilities
 node cli/scripts/runtime/verify.mjs --target compose-pro-go-operations --capabilities nginx
+node cli/scripts/runtime/verify.mjs --target compose-express-operations --capabilities load-testing
 node cli/scripts/runtime/infra.mjs --specs --stack gin --cloud aws      # the static specs
 ```
 

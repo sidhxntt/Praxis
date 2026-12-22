@@ -165,6 +165,19 @@ Work in progress on the `feat/praxis-2` branch. Express generates with its 2.0 t
 - Patch `find` text may use tokens, so a capability patch can find a line whose text is a stack parameter.
 - `cli/scripts/runtime/infra.mjs --stack express,gin,django` validates the Kubernetes and Terraform output for each stack, Express included.
 
+### Express operations capabilities: nginx, load testing, synthetic monitoring
+
+- Express projects can now choose nginx (`--capabilities nginx`). `ops/nginx.conf`, beside `docker-compose.yml`, proxies to `api:4000`, answers `/nginx-health`, refuses `/metrics`, hides its version, refuses bodies over 1 MiB (the API's default `HTTP_BODY_LIMIT_BYTES`), sets `X-Content-Type-Options`, `X-Frame-Options` and `Referrer-Policy` once on every response, its own errors included, and writes one JSON access-log line per request with the `X-Request-ID` it keeps from the caller or starts, which the API then logs too. Compose runs the shared nginx service and sets `TRUSTED_PROXIES: uniquelocal` for the API; Kubernetes gets the shared `k8s/base/nginx.yaml`.
+- Breaking for Express projects with nginx: with `NODE_ENV=production` the API refuses to start without `TRUSTED_PROXIES` (`src/config/proxy.ts`, called at the config anchor in `src/server.ts`). Behind a proxy that is not trusted, every client shares the proxy's rate-limit bucket. Compose and Kubernetes set it; on Render and Railway, set it to `1`.
+- The interactive builder now pre-ticks nginx for Express, as it does for Django and Gin, because nginx is in the recommended set and Express now composes it.
+- Express projects can now choose load testing (`--capabilities load-testing`). `ops/load/k6.js` runs a `SCENARIO` of routes at a constant arrival rate, and k6 exits non-zero when more than 1% of requests fail, the 95th percentile is over 500 ms or a check fails. The `load-test` Compose tool service (`grafana/k6:1.3.0`, profile `tools`, the image Gin uses) runs it, `npm run load:smoke` runs it for 15 seconds, and with Kubernetes the suspended `k8s/tools/load-test-job.yaml` Job is written as on Gin. `test/unit/load-test.test.ts` fails when a step calls a route that `openapi/openapi.yaml` does not describe.
+- Synthetic monitoring has its Express overlay: Prometheus's `blackbox-http` job checks `http://api:4000/api/v1/health/live` through the shared `blackbox-exporter` service, and `test/unit/synthetic-monitoring.test.ts` checks the job against the API's port and contract. It implies prometheus, so it is still refused on Express, naming `capability.prometheus`, until prometheus is available there.
+- Each of these adds a README section to the Express project. Without redis-cache, an Express `k8s/README.md` now says that each API pod counts rate limits on its own, so three replicas (high-availability) or an autoscaler multiply the limits.
+- Changed: `runner.mjs --status` (and `availability()`) reports a capability as pending when one it implies is pending.
+- The nginx spec also checks, on every stack, that a caller's `X-Request-ID` reaches the API through nginx and comes back on the response.
+- The runtime harness runs the compose specs on Express. The new `compose-express-operations` target (extended tier) carries every compose-spec capability Express composes (`EXPRESS_COMPOSE_CAPABILITIES` in `targets.mjs`: nginx and load-testing). `--capabilities` now narrows an Express target that chooses capabilities, and the harness gives an Express project the capabilities its `backend.server` record chooses, with what they imply. `infra.mjs`'s Express all-capability profile adds nginx and load-testing.
+- Django and Gin projects are byte-identical to before for every capability profile.
+
 ## 1.4.6
 
 Fixes found by testing 1.4.5 against real services.
