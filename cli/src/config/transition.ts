@@ -122,9 +122,6 @@ export interface PendingEntry {
   skip?: true;
 }
 
-const EXPRESS_CAPABILITY_REASON =
-  "Express gains the operational capabilities in phase 2 (redis-cache and the capabilities realised in Kubernetes and Terraform are available now); choose --stack django or --stack gin for them now";
-
 /** The one list of modules this build cannot compose yet. */
 export const PENDING: readonly PendingEntry[] = [
   {
@@ -148,12 +145,9 @@ export const PENDING: readonly PendingEntry[] = [
     on: ["django", "gin"],
     reason: "Supabase Auth on Django and Gin arrives with the restructured stacks; choose --auth jwt or --auth none",
   },
-  // One entry per capability, so the slice that brings a capability to Express
-  // deletes only its own line (spec 15, phase 2). An entry naming the module
-  // beats the module's own folder, so a capability folder cannot take over
-  // before its slice removes the line. redis-cache is served on Express today
-  // (cache.redis), and the capabilities realised only in the infrastructure
-  // templates (INFRASTRUCTURE_ONLY) compose there, so they have none.
+  // Phase 2 brought every capability to Express: each is served by its
+  // pro.capability.* folder (redis-cache by cache.redis, and those realised
+  // only in the infrastructure templates by infra.*), so none is pending there.
   {
     module: "auth.clerk",
     on: ["convex", "supabase"],

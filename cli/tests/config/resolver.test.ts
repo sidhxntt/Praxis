@@ -172,10 +172,11 @@ describe("resolveModules (the template folders composed today)", () => {
   });
 
   it("refuses what this build cannot compose, naming the module and the reason", () => {
-    const pending = PENDING.find((entry) => entry.module.startsWith("capability.") && entry.on?.includes("express"))!.module;
-    const express = server("express", { capabilities: { requested: [pending.slice("capability.".length)] } });
-    expect(() => resolveModules(express)).toThrow(NotAvailableYetError);
-    expect(() => resolveModules(express)).toThrow(`${pending} (on express) is not available yet in this build`);
+    // Every capability composes on Express now (phase 2); Supabase Auth on Django is still pending.
+    expect(PENDING.some((entry) => entry.module.startsWith("capability.") && entry.on?.includes("express"))).toBe(false);
+    const django = server("django", { auth: { provider: "supabase" } });
+    expect(() => resolveModules(django)).toThrow(NotAvailableYetError);
+    expect(() => resolveModules(django)).toThrow("auth.supabase (on django) is not available yet in this build");
     // The observability capabilities compose on Express from their own folders.
     const observed = server("express", { capabilities: { requested: ["sentry", "prometheus", "opentelemetry", "elk", "compliance-audit"] } });
     expect(resolveModules(observed)).toEqual(expect.arrayContaining([

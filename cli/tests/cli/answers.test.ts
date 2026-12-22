@@ -273,9 +273,10 @@ describe("applyAnswers", () => {
       .toThrow("edge-protection needs Terraform, which needs a cloud: set backend.infrastructure.terraform. Valid values: aws, azure, gcp");
     expect(() => validateConfig(applyAnswers({ architecture: "serverless", capabilities: ["kafka"] }, { name: "x" })))
       .toThrow("kafka is platform-managed on a serverless backend");
-    const pending = PENDING.find((entry) => entry.module.startsWith("capability.") && entry.on?.includes("express"))!.module;
-    expect(() => validateConfig(applyAnswers({ stack: "express", capabilities: [pending.slice("capability.".length)] }, { name: "x" })))
-      .toThrow(`${pending} (on express) is not available yet in this build`);
+    // Every capability composes on Express now; what this build cannot compose is still refused with the module and reason.
+    expect(PENDING.some((entry) => entry.module.startsWith("capability.") && entry.on?.includes("express"))).toBe(false);
+    expect(() => validateConfig(applyAnswers({ type: "backend", stack: "django", auth: "supabase" }, { name: "x" })))
+      .toThrow("auth.supabase (on django) is not available yet in this build");
     expect(() => validateConfig(applyAnswers({ stack: "express", capabilities: ["sentry", "prometheus", "opentelemetry", "elk", "compliance-audit"] }, { name: "x" })))
       .not.toThrow();
   });

@@ -3,7 +3,6 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { NotAvailableYetError } from "../../src/config/transition";
 import { parseConfigV4 } from "../../src/config/v4";
 import { generateProject } from "../../src/generator/generate";
 import { parseYaml } from "../../src/lifecycle/client/yaml";
@@ -122,8 +121,16 @@ describe("operations capabilities on Express", () => {
     expect(await read(project, "backend/test/unit/nginx.test.ts")).toContain('existsSync("docker-compose.yml") ? "." : ".."');
   });
 
-  it("synthetic-monitoring is refused until prometheus, which it implies, is available on Express", async () => {
-    await expect(generate({ requested: ["synthetic-monitoring"] })).rejects.toThrow(NotAvailableYetError);
-    await expect(generate({ requested: ["synthetic-monitoring"] })).rejects.toThrow(/capability\.prometheus \(on express\)/);
+  it("synthetic-monitoring: Prometheus's blackbox-http job checks the API's liveness, with prometheus, which it implies", async () => {
+    const project = await generate({ requested: ["synthetic-monitoring"] });
+    const record = JSON.parse(await read(project, "praxis.config.json"));
+    expect(record.backend.capabilities.resolved).toEqual(["jwt-auth", "prometheus", "synthetic-monitoring"]);
+    const prometheus = await read(project, "ops/prometheus/prometheus.yml");
+    expect(prometheus).toContain("job_name: blackbox-http");
+    expect(prometheus).toContain("blackbox-exporter:9115");
+    expect(existsSync(path.join(project, "ops/blackbox.yml"))).toBe(true);
+    expect(existsSync(path.join(project, "test/unit/synthetic-monitoring.test.ts"))).toBe(true);
+    const compose = parseYaml(await read(project, "docker-compose.yml")) as Compose;
+    expect(Object.keys(compose.services)).toEqual(expect.arrayContaining(["api", "blackbox-exporter", "prometheus"]));
   });
 });

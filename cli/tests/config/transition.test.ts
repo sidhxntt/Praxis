@@ -25,8 +25,6 @@ const BACKENDS: BackendKind[] = ["none", "express", "django", "gin", "convex", "
 
 /** The capabilities whose 1.x folders gained an Express overlay (phase 2, feat/p2-caps-observability). */
 const OBSERVABILITY = ["sentry", "prometheus", "opentelemetry", "elk", "compliance-audit"];
-/** A capability still pending on Express, for the tests of what pending means. */
-const STILL_PENDING = PENDING.find((entry) => entry.module.startsWith("capability.") && entry.on?.includes("express"))!.module.slice("capability.".length);
 
 /** Every module ID the resolver can produce. */
 const MODULE_IDS = [
@@ -152,7 +150,8 @@ describe("the transition from new module IDs to today's templates", () => {
     for (const backend of ["express", "django", "gin"] as const) {
       for (const capability of OBSERVABILITY) expect(folders(`capability.${capability}`, backend)).toEqual([`pro.capability.${capability}`]);
     }
-    expect(() => resolveTemplate(`capability.${STILL_PENDING}`, "express", root)).toThrow(NotAvailableYetError);
+    // What this build cannot compose is refused: Supabase Auth on Django, say.
+    expect(() => resolveTemplate("auth.supabase", "django", root)).toThrow(NotAvailableYetError);
     // PostgreSQL is part of the server stack templates: Prisma in server.express.
     expect(folders("database.postgres", "django")).toEqual([]);
     expect(folders("database.postgres", "express")).toEqual([]);
@@ -197,42 +196,23 @@ describe("the transition from new module IDs to today's templates", () => {
     const templatesRoot = await templatesWith("foundation.core", "pro.core", "pro.django");
     expect(resolveTemplate("foundation.core", "express", templatesRoot)).toEqual({ kind: "folders", folders: ["foundation.core"], via: "own" });
     expect(resolveTemplate("foundation.core", "django", templatesRoot)).toMatchObject({ kind: "skip" });
-    // Each Express capability has its own entry, so a capability folder does not take over
-    // until its slice deletes that line; redis-cache has none, so its own folder would.
-    const withFolders = await templatesWith("capability.redis-cache", `capability.${STILL_PENDING}`);
+    // An entry naming the module beats the module's own folder, so a folder cannot take over
+    // before its slice deletes the line; redis-cache has none, so its own folder would.
+    const withFolders = await templatesWith("capability.redis-cache", "capability.sentry", "auth.supabase");
     expect(resolveTemplate("capability.redis-cache", "express", withFolders)).toMatchObject({ via: "own" });
-    expect(() => resolveTemplate(`capability.${STILL_PENDING}`, "express", withFolders)).toThrow(NotAvailableYetError);
+    expect(() => resolveTemplate("auth.supabase", "django", withFolders)).toThrow(NotAvailableYetError);
     // A family entry (capability.* on Convex) does not beat an own folder.
-    expect(resolveTemplate(`capability.${STILL_PENDING}`, "convex", withFolders)).toMatchObject({ via: "own" });
+    expect(resolveTemplate("capability.sentry", "convex", withFolders)).toMatchObject({ via: "own" });
   });
 
-  it("lists each capability not yet on Express as its own PENDING entry, with the phase 2 reason", () => {
-    const express = PENDING.filter((entry) => entry.on?.includes("express") && entry.module.startsWith("capability."));
-    const capabilityModules = CAPABILITIES
-      .filter((id) => ![
-        "jwt-auth", "social-auth", "fine-grained-auth", "kubernetes", "terraform", "redis-cache",
-        // Realised in the infrastructure templates, which serve Express.
-        "autoscaling", "high-availability", "cloud-secrets", "edge-protection", "database-resilience", "disaster-recovery",
-        // Brought to Express in phase 2: Express overlays in their pro.capability.* folders.
-        "background-jobs", "scheduled-jobs", "email-tasks", "seed-data",
-        // Served on Express by their pro.capability.* folders (stack "express" entries).
-        "object-storage", "search", "realtime", "kafka", "feature-flags",
-        // With an Express overlay in their own folders.
-        ...OBSERVABILITY,
-        // Express overlays in their pro.capability folders (synthetic-monitoring also needs prometheus).
-        "nginx", "load-testing", "synthetic-monitoring",
-      ].includes(id))
-      .map((id) => `capability.${id}`);
-    expect(express.map((entry) => entry.module).sort()).toEqual(capabilityModules.sort());
-    expect(express.every((entry) => entry.on!.length === 1)).toBe(true);
-    expect(new Set(express.map((entry) => entry.reason))).toEqual(new Set([
-      "Express gains the operational capabilities in phase 2 (redis-cache and the capabilities realised in Kubernetes and Terraform are available now); choose --stack django or --stack gin for them now",
-    ]));
+  it("has no capability pending on Express: phase 2 brought every one there", () => {
+    expect(PENDING.filter((entry) => entry.on?.includes("express") && entry.module.startsWith("capability."))).toEqual([]);
     expect(PENDING.some((entry) => entry.module === "capability.*" && entry.on?.includes("express"))).toBe(false);
     expect(resolveTemplate("capability.redis-cache", "express", defaultTemplatesRoot())).toEqual({ kind: "folders", folders: ["cache.redis"], via: "transition" });
-    for (const capability of ["background-jobs", "scheduled-jobs", "email-tasks", "seed-data"]) {
+    for (const capability of CAPABILITIES.filter((id) => !["jwt-auth", "social-auth", "fine-grained-auth", "redis-cache", "kubernetes", "terraform"].includes(id))) {
+      const infrastructureOnly = ["autoscaling", "high-availability", "cloud-secrets", "edge-protection", "database-resilience", "disaster-recovery"].includes(capability);
       expect(resolveTemplate(`capability.${capability}`, "express", defaultTemplatesRoot()), capability)
-        .toEqual({ kind: "folders", folders: [`pro.capability.${capability}`], via: "transition" });
+        .toEqual({ kind: "folders", folders: infrastructureOnly ? [] : [`pro.capability.${capability}`], via: "transition" });
     }
   });
 
