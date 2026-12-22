@@ -47,7 +47,7 @@ const backend = (database: "postgres" | "mongo" | "none", auth: "self-hosted" | 
   ({ framework: "express", database, auth, cache: "none" }) as const;
 
 // Prisma 7 in server.express: effect is pinned past GHSA-7589-6fvf-x4pw.
-const PRISMA_OVERRIDES = { effect: "3.22.6" };
+const PRISMA_OVERRIDES = { effect: "3.22.6", mysql2: "3.26.1" };
 const EXACT = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 
 describe("exact pins (F21)", () => {

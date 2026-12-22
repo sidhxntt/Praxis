@@ -545,6 +545,34 @@
           }
         ]
       }
+    ],
+    "server.express": [
+      {
+        "id": "mysql2-advisory",
+        "severity": "high",
+        "affectedThrough": "1.4.6",
+        "summary": "prisma 7.10.1, a production dependency because @prisma/client declares it as a peer, pins mysql2 3.24.4. GHSA-f763-mv98-7rv9 (high, fixed in mysql2 3.25.0) makes the CI's npm audit --omit=dev --audit-level=high step fail on the first push.",
+        "fix": "Add \"mysql2\": \"3.26.1\" to the overrides in package.json (next to effect), run the install again so the lockfile takes it, and commit both files.",
+        "detect": [
+          {
+            "scope": "backend",
+            "file": "package.json",
+            "pattern": "\"overrides\": \\{\\s*\"effect\": \"3\\.22\\.6\"\\s*\\}"
+          }
+        ],
+        "repair": [
+          {
+            "scope": "backend",
+            "file": "package.json",
+            "action": "json-set",
+            "key": [
+              "overrides",
+              "mysql2"
+            ],
+            "value": "3.26.1"
+          }
+        ]
+      }
     ]
   }
 }

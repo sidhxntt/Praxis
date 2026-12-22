@@ -211,6 +211,25 @@ describe("praxiflow doctor", () => {
     expect(await readFile(ci, "utf8")).not.toContain("ff98106e4c7b2bc287b24eaf42907196329070c7");
   });
 
+  it("finds and fixes the missing mysql2 override (GHSA-f763-mv98-7rv9) in an Express project", async () => {
+    const project = await generate(flowConfig({ backend: { framework: "express", database: "postgres", auth: "self-hosted", cache: "none" } }));
+    const manifestPath = path.join(project, "package.json");
+    const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+    expect(manifest.overrides).toEqual({ effect: "3.22.6", mysql2: "3.26.1" });
+    expect(codes(await doctor(project))).not.toContain("known-defect");
+    // As the build before the fix wrote it.
+    delete manifest.overrides.mysql2;
+    await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    await withoutFingerprints(project, { praxisVersion: "1.4.6" });
+    const report = await doctor(project);
+    expect(report.findings).toContainEqual(expect.objectContaining({
+      code: "known-defect", module: "server.express", message: expect.stringContaining("mysql2-advisory"),
+    }));
+    const fixed = await doctor(project, { fix: true });
+    expect(fixed.fixes).toContainEqual(expect.objectContaining({ id: "mysql2-advisory", file: "package.json", status: "applied" }));
+    expect(JSON.parse(await readFile(manifestPath, "utf8")).overrides).toEqual({ effect: "3.22.6", mysql2: "3.26.1" });
+  });
+
   it("recognises a 1.x Express layout and adds no 2.0 files to it", async () => {
     const project = await generate(flowConfig());
     await rm(path.join(project, "src/platform"), { recursive: true });
