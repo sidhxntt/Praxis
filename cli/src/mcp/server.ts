@@ -15,6 +15,10 @@ import { runDiff } from "../lifecycle/diff";
 import { runDoctor } from "../lifecycle/doctor";
 import { AddUsageError } from "../lifecycle/modules";
 import { ProjectNotFoundError } from "../lifecycle/project";
+import { foundationErrorDocument } from "../lifecycle/errors";
+import { runExplain } from "../lifecycle/explain";
+import { runStatus } from "../lifecycle/status";
+import { runSync } from "../lifecycle/sync";
 
 /**
  * `praxiflow mcp`: an MCP server on stdio so an AI agent can drive Praxis.
@@ -27,7 +31,8 @@ Typical flow: propose_config with the user's own words, show the user the summar
 list_options lists every question and value; validate_config checks a configuration and lists valid values for anything wrong.
 Every configuration can be given as "config" (praxis.config.json shape, may "extends" a team preset), as "answers" (one value per builder question), or both (answers win).
 Nothing is written except by create_project, which never overwrites an existing folder, and add_module.
-After day one, on a project Praxis generated (pass its folder as "project"): doctor checks it against praxis.config.json, diff shows what changed since generation, add_module adds a module (dryRun first; the project's AGENTS.md lists the modules it accepts), and doctor_fix applies the known fixes doctor lists under "fixes" (show them to the user first).`;
+After day one, on a project Praxis generated (pass its folder as "project"): status gives the project at a glance and the next command, doctor checks it against praxis.config.json, diff shows what changed since generation, add_module adds a module (dryRun first; the project's AGENTS.md lists the modules it accepts), and doctor_fix applies the known fixes doctor lists under "fixes" (show them to the user first).
+On a project with praxis.architecture.json: explain says what a path is (layer, rules, what it may import, the generator to use) before you add or move code, and sync regenerates AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder notes and the enforcement config after you add or remove a feature folder (it never overwrites a file the user edited unless force).`;
 
 function answersShape(): Record<string, z.ZodTypeAny> {
   const shape: Record<string, z.ZodTypeAny> = {};
@@ -359,6 +364,68 @@ export function createMcpServer(): McpServer {
         return result({ ok: true, changed: report.entries.length > 0, ...report });
       } catch (error) {
         return lifecycleFailure(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "status",
+    {
+      title: "The project at a glance",
+      description:
+        "praxiflow status (also what praxiflow alone prints inside a project): the architecture (backend, layers, features, capabilities), drift from doctor, stale agent files, the modules, capabilities and generators that can be added, an available upgrade, and next: the one command to run next with the reason. Same JSON as praxiflow status --json. Writes nothing.",
+      inputSchema: { ...projectInput },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async (args: { project?: string }) => {
+      try {
+        return result(await runStatus({ cwd: projectDirectory(args.project) }));
+      } catch (error) {
+        return result(foundationErrorDocument(error), true);
+      }
+    },
+  );
+
+  server.registerTool(
+    "explain",
+    {
+      title: "Explain a path in the project's architecture",
+      description:
+        "praxiflow explain: for a file or folder (it need not exist yet), its layer, the rules for it, mayImport (what it may import), importedBy (what may import it), the generator to use for new code there, and the docs to read, from praxis.architecture.json. Ask before adding or moving code. Same JSON as praxiflow explain <path> --json. Writes nothing.",
+      inputSchema: {
+        ...projectInput,
+        path: z.string().min(1).describe("The file or folder, relative to project (or absolute), for example src/modules/users/repository.ts."),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async (args: { project?: string; path: string }) => {
+      try {
+        const folder = projectDirectory(args.project);
+        return result(await runExplain(args.path, { cwd: folder, base: folder }));
+      } catch (error) {
+        return result(foundationErrorDocument(error), true);
+      }
+    },
+  );
+
+  server.registerTool(
+    "sync",
+    {
+      title: "Regenerate the agent files",
+      description:
+        "praxiflow sync: refreshes praxis.architecture.json's features from the feature folders, then writes AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder notes and the enforcement config from the record. A file the user edited since Praxis wrote it is left alone (action \"skip\") unless force. Run after adding or removing a feature folder; doctor fails while an agent file is stale. Same JSON as praxiflow sync --json.",
+      inputSchema: {
+        ...projectInput,
+        dryRun: z.boolean().optional().describe("List what would change; write nothing. Default false."),
+        force: z.boolean().optional().describe("Also rewrite agent files the user edited. Default false; ask the user first."),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args: { project?: string; dryRun?: boolean; force?: boolean }) => {
+      try {
+        return result(await runSync({ cwd: projectDirectory(args.project), dryRun: args.dryRun ?? false, force: args.force ?? false }));
+      } catch (error) {
+        return result(foundationErrorDocument(error), true);
       }
     },
   );
