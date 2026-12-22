@@ -163,7 +163,10 @@ describe("the capability specs in the harness", () => {
     for (const stack of ["django", "gin"]) {
       for (const capability of CAPABILITIES) expect(availability(capability, stack, transition), `${capability} on ${stack}`).toEqual({ status: "available" });
     }
-    for (const capability of CAPABILITIES.filter((item) => !["jwt-auth", "redis-cache", ...infrastructure].includes(item))) {
+    // Brought to Express in phase 2.
+    const jobs = ["background-jobs", "scheduled-jobs", "email-tasks", "seed-data"];
+    for (const capability of jobs) expect(availability(capability, "express", transition), capability).toEqual({ status: "available" });
+    for (const capability of CAPABILITIES.filter((item) => !["jwt-auth", "redis-cache", ...infrastructure, ...jobs].includes(item))) {
       expect(availability(capability, "express", transition).status, capability).toBe("pending");
     }
   });
