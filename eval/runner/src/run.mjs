@@ -17,15 +17,30 @@ import { restoreArm } from "./snapshot.mjs";
 
 const stamp = () => new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
 
-/** The prompt an agent is given: the task, its contract, and how it is graded. */
+/**
+ * The prompt an agent is given: the task, its contract, and how it is graded.
+ *
+ * A sequence step is given **only its own slice** of the contract. Telling step
+ * 1 what steps 2 to 8 will ask for would let the agent build for changes it
+ * could not have known were coming, which is exactly the accumulated decay the
+ * drift metric measures (spec 12.2, M5). The whole contract is only ever used
+ * for the grading at the end.
+ */
 export function promptFor(task, { step } = {}) {
+  const endpoints = step ? step.contract.endpoints : task.contract.endpoints;
+  // The general rules hold for every step; a step may add its own.
+  const rules = step ? [...task.contract.rules, ...step.contract.rules] : task.contract.rules;
   const lines = [step ? step.prompt.trim() : task.prompt.trim(), "", "The API contract this is graded against:"];
-  for (const endpoint of task.contract.endpoints) lines.push(`- ${endpoint}`);
-  for (const rule of task.contract.rules) lines.push(`- ${rule}`);
+  for (const endpoint of endpoints) lines.push(`- ${endpoint}`);
+  for (const rule of rules) lines.push(`- ${rule}`);
   lines.push("", `How it is run: ${task.contract.start}`);
-  if (Object.keys(task.env).length > 0) {
+  // A step is told about a variable only when its own text names it: the
+  // environment of a later step is part of what that step has to work out.
+  const text = step ? [step.prompt, ...endpoints, ...rules].join("\n") : null;
+  const env = Object.entries(task.env).filter(([key]) => text === null || text.includes(key));
+  if (env.length > 0) {
     lines.push("", "Environment the graded run sets:");
-    for (const [key, value] of Object.entries(task.env)) lines.push(`- ${key}=${value}`);
+    for (const [key, value] of env) lines.push(`- ${key}=${value}`);
   }
   lines.push("", "Hidden tests check the contract over HTTP. Do not change what the contract says.");
   return lines.join("\n");

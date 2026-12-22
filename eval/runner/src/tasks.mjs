@@ -66,6 +66,13 @@ function normalise(id, dir, raw) {
     id: step?.id,
     title: step?.title ?? "",
     prompt: step?.prompt ?? "",
+    // A step is graded against its own slice of the contract, and that slice is
+    // all the agent is told: a step must not see what the steps after it will
+    // ask for, or the drift measurement (M5) has nothing to measure.
+    contract: {
+      endpoints: step?.contract?.endpoints ?? [],
+      rules: step?.contract?.rules ?? [],
+    },
     tests: join("tests", step?.id ?? String(index)),
     order: index + 1,
   }));
@@ -80,7 +87,12 @@ function normalise(id, dir, raw) {
     prompt: raw?.prompt ?? "",
     contract: {
       start: raw?.contract?.start ?? "",
-      endpoints: raw?.contract?.endpoints ?? [],
+      // A sequence's whole contract is the union of its steps', so the steps
+      // are the single source of truth and nothing can be graded at the end
+      // that no step ever asked for.
+      endpoints: steps.length > 0
+        ? [...new Set(steps.flatMap((step) => step.contract.endpoints))]
+        : raw?.contract?.endpoints ?? [],
       rules: raw?.contract?.rules ?? [],
     },
     probes: raw?.probes ?? [],
@@ -134,6 +146,7 @@ export function validateTask(task, { dir } = {}) {
     for (const step of task.steps) {
       if (!TASK_ID.test(step.id ?? "")) problems.push(`steps[${step.order}].id: lowercase letters, digits and dashes`);
       if ((step.prompt ?? "").trim().length < 20) problems.push(`steps[${step.order}] (${step.id}): prompt is missing`);
+      if (step.contract.endpoints.length === 0) problems.push(`steps[${step.order}] (${step.id}): contract.endpoints, the slice this step is graded against`);
       if (testFiles(task, step.tests).length === 0) problems.push(`steps[${step.order}] (${step.id}): no hidden tests in ${step.tests}`);
     }
   } else {

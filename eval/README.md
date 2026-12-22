@@ -47,6 +47,13 @@ on what the broken solution gets wrong), hidden tests the agent never sees, and
 a reference and a broken solution for each arm shape. **The broken solution is
 an overlay on top of its reference**, so it holds only the defect.
 
+**A sequence step owns its own slice of the contract** (`steps[].contract`), and
+the step's prompt carries that slice, the general rules and the start command —
+never the lines a later step will ask for. The task's whole contract is the
+union of the steps', used only for the grading at the end. Step 1 that already
+knew about step 8 would have nothing left for the drift metric to measure
+(spec 12.2).
+
 **Held-out tasks** (4 of 13, `heldOut: true`) are excluded from development use:
 `node runner/bin/tasks.mjs --held-out exclude` is the list to develop against,
 and the pilot scores the whole set once. Held-out tasks are the stronger

@@ -31,6 +31,36 @@ test("a sequence step's prompt replaces the task's own", () => {
   assert.ok(!prompt.includes("Eight changes to the orders API"), "the step, not the whole sequence");
 });
 
+test("a step is told its own slice of the contract and nothing a later step will ask for", () => {
+  for (const id of ["seq-orders-core", "seq-orders-growth"]) {
+    const task = loadTask(id);
+    // The whole contract is the union of the steps', so nothing is graded at
+    // the end that no step ever asked for.
+    assert.deepEqual(
+      [...task.contract.endpoints].sort(),
+      [...new Set(task.steps.flatMap((step) => step.contract.endpoints))].sort(),
+      `${id}: the task contract is the union of the steps'`,
+    );
+
+    const first = promptFor(task, { step: task.steps[0] });
+    for (const endpoint of task.steps[0].contract.endpoints) assert.ok(first.includes(endpoint), `${id}: step 1 is told its own line`);
+    for (const step of task.steps.slice(1)) {
+      for (const endpoint of step.contract.endpoints) {
+        assert.ok(!first.includes(endpoint), `${id}: step 1 must not mention ${step.id}'s endpoint`);
+      }
+    }
+    // The general rules and the start command still reach every step.
+    for (const rule of task.contract.rules) assert.ok(first.includes(rule), `${id}: the general rules reach step 1`);
+    assert.ok(first.includes(task.contract.start), `${id}: step 1 is told how the app is run`);
+  }
+
+  // seq-orders-core's quota step is the only one that names ORDER_CREATE_LIMIT,
+  // so it is the only one told the value the graded run sets.
+  const core = loadTask("seq-orders-core");
+  assert.ok(!promptFor(core, { step: core.steps[0] }).includes("ORDER_CREATE_LIMIT"), "step 1 learns nothing about the quota step's variable");
+  assert.match(promptFor(core, { step: core.steps.at(-1) }), /ORDER_CREATE_LIMIT=25/);
+});
+
 test("the agent command pins the version, the model and the limits", () => {
   const command = agentCommand({ prompt: "do the task", model: "test-model-id", maxTurns: 40, mcpConfig: "/run/mcp.json", allowedTools: ALLOWED_TOOLS });
   assert.equal(command[0], "claude");

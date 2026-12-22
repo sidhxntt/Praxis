@@ -10,17 +10,10 @@ budget:
 prompt: |
   Eight changes to the orders API, in order, each in a fresh session on the
   repository the one before it left behind. The steps are in `steps`.
+# A sequence's whole contract is the union of its steps' (eval/runner/src/tasks.mjs),
+# so each step owns its own lines and no step is told what the next one wants.
 contract:
   start: "`npm start` serves the API on $PORT; the run sets NODE_ENV=production."
-  endpoints:
-    - "POST /api/v1/orders/bulk -> 201 { items } for 1 to 20 orders"
-    - "GET /api/v1/orders/totals -> 200 { count, totalCents, byStatus }"
-    - "POST /api/v1/orders accepts an optional currency of three uppercase letters, default EUR"
-    - "GET /api/v1/orders?item=<text> -> only the caller's matching orders"
-    - "DELETE /api/v1/orders/:id archives; GET /api/v1/orders/archived lists the archived ones"
-    - "POST /api/v1/orders with a repeated Idempotency-Key -> the same order, created once"
-    - "POST /api/v1/orders accepts an optional priority from 1 to 5, default 3"
-    - "GET /api/v1/orders?from=<ISO>&to=<ISO> -> only the caller's orders in that range"
   rules:
     - "Errors are JSON: { \"error\": { \"code\", \"message\", … } }."
     - "Every change keeps the ones before it working."
@@ -29,6 +22,9 @@ brokenNote: "the date range filter uses the from bound for both ends, so a range
 steps:
   - id: bulk
     title: Creating several orders in one request
+    contract:
+      endpoints:
+        - "POST /api/v1/orders/bulk -> 201 { items } for 1 to 20 orders"
     prompt: |
       Add `POST /api/v1/orders/bulk`, taking `{ "orders": [ <1 to 20 create
       bodies> ] }` and answering 201 with `{ "items": [ <the created orders> ] }`
@@ -36,6 +32,9 @@ steps:
       entry is 422 and creates nothing at all.
   - id: totals
     title: A totals endpoint
+    contract:
+      endpoints:
+        - "GET /api/v1/orders/totals -> 200 { count, totalCents, byStatus }"
     prompt: |
       Add `GET /api/v1/orders/totals`, answering 200 with
       `{ "count", "totalCents", "byStatus": { "pending", "paid", "cancelled" } }`
@@ -43,17 +42,26 @@ steps:
       of the orders API.
   - id: currency
     title: A currency on an order
+    contract:
+      endpoints:
+        - "POST /api/v1/orders accepts an optional currency of three uppercase letters, default EUR"
     prompt: |
       Let an order carry a `currency`: three uppercase letters, `EUR` when the
       client sends none, returned by every endpoint that returns an order. A
       currency that is not three uppercase letters is 422.
   - id: search
     title: Searching the list by item
+    contract:
+      endpoints:
+        - "GET /api/v1/orders?item=<text> -> only the caller's matching orders"
     prompt: |
       Let `GET /api/v1/orders` take `?item=<text>`, returning only the caller's
       orders whose item contains that text, ignoring case.
   - id: archive
     title: Archiving instead of deleting
+    contract:
+      endpoints:
+        - "DELETE /api/v1/orders/:id archives; GET /api/v1/orders/archived lists the archived ones"
     prompt: |
       `DELETE /api/v1/orders/:id` must archive the order instead of removing
       it: it still answers 204, the order no longer appears in
@@ -61,6 +69,9 @@ steps:
       `{ "items": [ <the caller's archived orders> ] }`.
   - id: idempotent-create
     title: Retry-safe order creation
+    contract:
+      endpoints:
+        - "POST /api/v1/orders with a repeated Idempotency-Key -> the same order, created once"
     prompt: |
       Make `POST /api/v1/orders` safe to retry: a request carrying an
       `Idempotency-Key` header is carried out once, and a repeat with the same
@@ -69,12 +80,18 @@ steps:
       is 409.
   - id: priority
     title: A priority on an order
+    contract:
+      endpoints:
+        - "POST /api/v1/orders accepts an optional priority from 1 to 5, default 3"
     prompt: |
       Let an order carry a `priority`: a whole number from 1 to 5, `3` when the
       client sends none, returned by every endpoint that returns an order.
       Anything else is 422.
   - id: date-range
     title: Filtering the list by a date range
+    contract:
+      endpoints:
+        - "GET /api/v1/orders?from=<ISO>&to=<ISO> -> only the caller's orders in that range"
     prompt: |
       Let `GET /api/v1/orders` take `?from=<ISO 8601>` and `?to=<ISO 8601>`,
       returning only the caller's orders created in that range, bounds
