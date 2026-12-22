@@ -102,9 +102,10 @@
     },
     {
       "id": "tests",
-      "description": "Foundation tests (the mirror of the pgTAP foundation suite).",
+      "description": "Foundation tests (the mirror of the pgTAP foundation suite) and convex/test.setup.ts, the module list convex-test loads.",
       "paths": [
-        "tests/**"
+        "tests/**",
+        "convex/test.setup.ts"
       ],
       "mayImport": [
         "*"

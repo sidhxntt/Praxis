@@ -7,7 +7,8 @@
       "proStack": "go-gin",
       "capability": "social-auth"
     },
-    { "scope": "backend", "source": "files/express", "stack": "express", "capability": "social-auth" }
+    { "scope": "backend", "source": "files/express", "stack": "express", "capability": "social-auth" },
+    {"scope": "root", "source": "files/convex", "platform": "convex", "capability": "social-auth"}
   ],
   "packages": [
     { "scope": "backend", "stack": "express", "capability": "social-auth", "dependencies": { "oauth4webapi": "3.8.9" } }
@@ -188,7 +189,8 @@
       "replace": "\n    SocialProvider:\n      name: provider\n      in: path\n      required: true\n      schema:\n        type: string\n        enum: [github, google]\n  headers:\n    RequestId:\n",
       "stack": "express",
       "capability": "social-auth"
-    }
+    },
+    {"scope": "root", "platform": "convex", "capability": "social-auth", "file": "docs/operations/manual-setup.md", "find": "## 3. Environment variables (secrets)\n", "replace": "## 2c. Social sign-in (social-auth)\n\n- [ ] Enable each social connection in the auth provider and register its\n      callback URL with the social provider: `docs/operations/social-sign-in.md`.\n\n## 3. Environment variables (secrets)\n"}
   ],
   "env": [
     {

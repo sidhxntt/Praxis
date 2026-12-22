@@ -22,7 +22,7 @@ const ACTION_REGISTRARS = new Set(["action", "internalAction", "httpAction"]);
 const WRAPPERS = new Set(["handleHttp", "observe"]);
 const MARKER = /^\s*@praxis:auth\s+(\S+)(?:\s+(.*))?$/;
 const AUTH_HELPERS = {
-  user: ["requireUser", "requireRole"],
+  user: ["requireUser", "requireRole", "requirePermission"],
   webhook: ["verifyWebhookSecret", "verifyStandardWebhook"],
   operator: ["requireOperator", "requireRole"],
 };

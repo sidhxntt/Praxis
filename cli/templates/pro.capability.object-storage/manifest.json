@@ -12,7 +12,8 @@
       "source": "files/express",
       "stack": "express",
       "capability": "object-storage"
-    }
+    },
+    {"scope": "root", "source": "files/convex", "platform": "convex", "capability": "object-storage"}
   ],
   "patches": [
     {
@@ -170,7 +171,12 @@
       "replace": "## Object storage (S3)\n\n`src/platform/storage.ts` is the S3 adapter (`@aws-sdk/client-s3`). Startup checks the bucket with `HeadBucket` and fails when it is missing or the credentials cannot use it; `/api/v1/health/ready` answers 503 while it is unreachable. A module that stores files receives `storage` from `src/server.ts` in its dependencies and uses `put`, `get`, `delete`, `presignGet` and `presignPut`; nothing else creates an S3 client.\n\nEvery request is signed with SigV4, presigned URLs included. With `S3_ENDPOINT` set (Versity Gateway, MinIO, R2) the bucket goes in the path. Locally, `docker compose up -d --wait object-storage` starts the gateway on `localhost:7070` with the `praxis` bucket; set `S3_SECRET_KEY` in `.env` to the value in `docker-compose.yml`.\n\n## Shutdown\n",
       "stack": "express",
       "capability": "object-storage"
-    }
+    },
+    {"scope": "root", "platform": "convex", "capability": "object-storage", "file": "convex/schema.ts", "find": "  // @praxis:tables", "replace": "  // files: uploads in Convex file storage (convex/files/), one owner each.\n  files: defineTable({\n    ownerId: v.string(),\n    storageId: v.id(\"_storage\"),\n    name: v.string(),\n    contentType: v.string(),\n    size: v.number(),\n  })\n    .index(\"by_owner\", [\"ownerId\"])\n    .index(\"by_storage\", [\"storageId\"]),\n  // @praxis:tables"},
+    {"scope": "root", "platform": "convex", "capability": "object-storage", "file": "convex/_shared/limits.json", "find": "  \"rateLimits\": {\n", "replace": "  \"rateLimits\": {\n    \"files.upload\": { \"windowSeconds\": 60, \"limit\": 30 },\n"},
+    {"scope": "root", "platform": "convex", "capability": "object-storage", "file": "convex/_shared/limits.json", "find": "  \"idempotency\": { \"retentionHours\": 24 },\n", "replace": "  \"idempotency\": { \"retentionHours\": 24 },\n  \"files\": { \"maxBytes\": 5242880, \"nameMaxLength\": 200, \"listMax\": 100, \"orphanMinutes\": 60, \"contentTypes\": [\"application/pdf\", \"image/jpeg\", \"image/png\", \"image/webp\", \"text/plain\"] },\n"},
+    {"scope": "root", "platform": "convex", "capability": "object-storage", "file": "convex/_shared/config.ts", "find": "  cleanup: limitsFile.cleanup,\n", "replace": "  cleanup: limitsFile.cleanup,\n  files: limitsFile.files,\n"},
+    {"scope": "root", "platform": "convex", "capability": "object-storage", "file": "convex/crons.ts", "find": "// @praxis:crons", "replace": "crons.hourly(\n  \"delete orphaned uploads\",\n  { minuteUTC: 41 },\n  internal.files.internal.deleteOrphanUploads,\n  {},\n);\n\n// @praxis:crons"}
   ],
   "env": [
     {

@@ -8,7 +8,8 @@
       "source": "files/express",
       "stack": "express",
       "capability": "realtime"
-    }
+    },
+    {"scope": "root", "source": "files/convex", "platform": "convex", "capability": "realtime"}
   ],
   "patches": [
     {

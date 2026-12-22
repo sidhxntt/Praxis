@@ -18,7 +18,8 @@
       "source": "files/express",
       "stack": "express",
       "capability": "background-jobs"
-    }
+    },
+    {"scope": "root", "source": "files/convex", "platform": "convex", "capability": "background-jobs"}
   ],
   "patches": [
     {
@@ -188,7 +189,12 @@
       "replace": "- The worker (and the scheduler) run as processes of their own (`npm run worker`, `npm run scheduler`), each its own composition root: on SIGTERM they stop taking work, wait for the running jobs (`JOBS_SHUTDOWN_TIMEOUT_MS`), then close their adapters. The API only enqueues (`deps.queue`).\n",
       "stack": "express",
       "capability": "background-jobs"
-    }
+    },
+    {"scope": "root", "platform": "convex", "capability": "background-jobs", "file": "convex/schema.ts", "find": "  // @praxis:tables", "replace": "  // jobRuns: background jobs (convex/jobs/). The row records the intent; the\n  // scheduler runs it after the mutation that queued it commits.\n  jobRuns: defineTable({\n    ownerId: v.string(),\n    kind: v.literal(\"example\"),\n    input: v.string(),\n    status: v.union(v.literal(\"queued\"), v.literal(\"succeeded\"), v.literal(\"failed\")),\n    attempts: v.number(),\n    result: v.optional(v.string()),\n    updatedAt: v.number(),\n  })\n    .index(\"by_owner\", [\"ownerId\"])\n    .index(\"by_updated_at\", [\"updatedAt\"]),\n  // @praxis:tables"},
+    {"scope": "root", "platform": "convex", "capability": "background-jobs", "file": "convex/_shared/limits.json", "find": "  \"rateLimits\": {\n", "replace": "  \"rateLimits\": {\n    \"jobs.enqueue\": { \"windowSeconds\": 60, \"limit\": 30 },\n"},
+    {"scope": "root", "platform": "convex", "capability": "background-jobs", "file": "convex/_shared/limits.json", "find": "  \"idempotency\": { \"retentionHours\": 24 },\n", "replace": "  \"idempotency\": { \"retentionHours\": 24 },\n  \"jobs\": { \"inputMaxLength\": 10000, \"retentionHours\": 168 },\n"},
+    {"scope": "root", "platform": "convex", "capability": "background-jobs", "file": "convex/_shared/config.ts", "find": "  cleanup: limitsFile.cleanup,\n", "replace": "  cleanup: limitsFile.cleanup,\n  jobs: limitsFile.jobs,\n"},
+    {"scope": "root", "platform": "convex", "capability": "background-jobs", "file": "convex/crons.ts", "find": "// @praxis:crons", "replace": "crons.daily(\n  \"delete finished jobs\",\n  { hourUTC: 4, minuteUTC: 23 },\n  internal.jobs.internal.deleteFinished,\n  {},\n);\n\n// @praxis:crons"}
   ],
   "packages": [
     {

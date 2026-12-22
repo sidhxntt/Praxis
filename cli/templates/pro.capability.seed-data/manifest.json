@@ -24,7 +24,8 @@
       "source": "files/express-jwt",
       "stack": "express",
       "capability": "jwt-auth"
-    }
+    },
+    {"scope": "root", "source": "files/convex", "platform": "convex", "capability": "seed-data"}
   ],
   "patches": [
     {
@@ -122,7 +123,9 @@
       "replace": "## Seed data\n\n`prisma/seed.ts` writes the data a fresh database needs; run it after the migrations with `npm run seed`. Every write inserts what is missing and changes only what differs, so running it again changes nothing. Add your rows to `seed()` the same way (`createMany` with `skipDuplicates`, `updateMany` for values that may change). It reads `DATABASE_URL` and the `SEED_*` variables only (`loadSeedConfig` in `src/config/index.ts`). The image ships it compiled (`node dist/seed/prisma/seed.js`): `docker compose run --rm seed` in Compose, the suspended `seed` Job in Kubernetes.\n\n## Shutdown\n",
       "stack": "express",
       "capability": "seed-data"
-    }
+    },
+    {"scope": "root", "platform": "convex", "capability": "seed-data", "file": "convex/convex.config.ts", "find": "    // @praxis:env", "replace": "    // Development seed data (npm run seed): refused unless exactly \"true\".\n    // Set it on development deployments only.\n    SEED_DATA_ENABLED: v.optional(v.union(v.literal(\"true\"), v.literal(\"false\"))),\n    // @praxis:env"},
+    {"scope": "root", "platform": "convex", "capability": "seed-data", "file": ".env.example", "find": "# @praxis:env", "replace": "# ── Seed data (seed-data) ───────────────────────────────────────────────────\n# \"true\" on development deployments only: npm run seed refuses anywhere else.\nSEED_DATA_ENABLED=true\n\n# @praxis:env"}
   ],
   "env": [
     {
@@ -171,6 +174,7 @@
       "scripts": {
         "seed": "tsx prisma/seed.ts"
       }
-    }
+    },
+    {"scope": "root", "platform": "convex", "capability": "seed-data", "scripts": {"seed": "convex run seed/internal:run"}}
   ]
 }

@@ -40,7 +40,7 @@ A file belongs to the first layer whose paths match it. A layer may always impor
 | `http` | `convex/http.ts` | generated, shared, modules through public entries (handler.ts) |
 | `crons` | `convex/crons.ts` | generated |
 | `modules` | `convex/*/**/*` | generated, shared, schema, other features through their public entry (handler.ts) |
-| `tests` | `tests/**` | anything |
+| `tests` | `tests/**`, `convex/test.setup.ts` | anything |
 
 ### Layer `generated`
 
@@ -163,9 +163,9 @@ Does not belong here:
 
 ### Layer `tests`
 
-Foundation tests (the mirror of the pgTAP foundation suite).
+Foundation tests (the mirror of the pgTAP foundation suite) and convex/test.setup.ts, the module list convex-test loads.
 
-- Paths: `tests/**`
+- Paths: `tests/**`, `convex/test.setup.ts`
 - May import: anything
 - Imported by: nothing
 

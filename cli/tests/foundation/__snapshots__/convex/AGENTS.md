@@ -53,7 +53,7 @@ Run these from the repository root.
 | `http` | `convex/http.ts` | generated, shared, modules through public entries (handler.ts) |
 | `crons` | `convex/crons.ts` | generated |
 | `modules` | `convex/*/**/*` | generated, shared, schema, other features through their public entry (handler.ts) |
-| `tests` | `tests/**` | anything |
+| `tests` | `tests/**`, `convex/test.setup.ts` | anything |
 
 A file belongs to the first layer whose paths match it. Details for each layer: `ARCHITECTURE.md`.
 

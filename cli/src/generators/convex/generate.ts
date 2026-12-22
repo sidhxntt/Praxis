@@ -1,4 +1,4 @@
-import { ChangeSet, insertAtAnchor } from "../changes";
+import { ChangeSet, hasAnchor, insertAtAnchor } from "../changes";
 import { FieldSpec, parseFields } from "../fields";
 import { camelCase, checkFeatureName, checkJobName, checkMigrationName, kebabCase, pascalCase, resourceNames, snakeCase } from "../names";
 import { GeneratorProject } from "../project";
@@ -422,7 +422,8 @@ async function declareEnv(changes: ChangeSet, name: string, auth: ConvexAuthMode
   const example = ".env.example";
   const text = await changes.read(example);
   if (text !== undefined && !new RegExp(`^${name}=`, "m").test(text)) {
-    await changes.update(example, appendBlock(text, [
+    const add = (block: string) => (hasAnchor(text, "env") ? insertAtAnchor(text, "env", `${block}\n`, example) : appendBlock(text, block));
+    await changes.update(example, add([
       `# ── ${auth === "webhook" ? "Webhook secret" : "Operator secret"} (${name}) ──`,
       auth === "webhook"
         ? "# Shared secret the provider sends in the X-Webhook-Secret header. Different in\n# every deployment; give the same value to the provider. Mint one: openssl rand -hex 32"

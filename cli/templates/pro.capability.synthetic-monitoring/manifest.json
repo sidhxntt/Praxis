@@ -2,7 +2,8 @@
   "id": "pro.capability.synthetic-monitoring",
   "overlays": [
     { "scope": "root", "source": "files/common", "architecture": "server", "capability": "synthetic-monitoring" },
-    { "scope": "backend", "source": "files/express-backend", "stack": "express", "capability": "synthetic-monitoring" }
+    { "scope": "backend", "source": "files/express-backend", "stack": "express", "capability": "synthetic-monitoring" },
+    {"scope": "root", "source": "files/convex", "platform": "convex", "capability": "synthetic-monitoring"}
   ],
   "patches": [
     {
@@ -29,5 +30,8 @@
       "replace": "## Synthetic monitoring\n\nThe `blackbox-exporter` service (`ops/blackbox.yml`) checks `{{healthLivePath}}` from outside the API, the way a user's request would arrive, and Prometheus scrapes the result as the `blackbox-http` job (`ops/prometheus/prometheus.yml`): `probe_success` is 1 while the check passes, and `probe_duration_seconds` is how long it took. Alert on `probe_success == 0`. In Kubernetes, `k8s/base/blackbox-exporter.yaml` runs the exporter and the in-cluster Prometheus scrapes it the same way. Add a target for each public URL you want checked (the frontend, a key API route).\n\n## Shutdown\n",
       "stack": "express", "capability": "synthetic-monitoring"
     }
+  ],
+  "packages": [
+    {"scope": "root", "platform": "convex", "capability": "synthetic-monitoring", "scripts": {"synthetic:check": "node scripts/synthetic-check.mjs"}}
   ]
 }
