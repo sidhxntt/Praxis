@@ -180,6 +180,14 @@
       "replace": "## Background jobs\n\nJobs run on Redis with BullMQ. `src/platform/queue.ts` is the adapter: the API registers the producer with the lifecycle (startup fails when Redis is unreachable, and `/api/v1/health/ready` answers 503 while it is down), and modules enqueue through `deps.queue`:\n\n```ts\nawait deps.queue.enqueue(\"example.process\", { resourceId: order.id }, { jobId: `order-${order.id}` });\n```\n\nA job's code belongs to its module (`src/modules/<feature>/jobs.ts`, exported from its `index.ts`); `src/jobs/worker.ts` is the worker's composition root and lists every job in `JOBS` as `\"<module>.<job>\"`. `praxiflow add job <module> <name>` writes a job, registers it and adds a test. Run the worker beside the API with `npm run dev:worker` (or `npm run worker` after a build); in Compose it is the `worker` service.\n\nA job is retried `JOBS_ATTEMPTS` times with exponential backoff, so it must be safe to run twice; throw `PermanentJobError` for a payload that can never succeed and it fails at once. A `jobId` makes enqueueing idempotent. Completed jobs are kept for a day and failed ones for a week (`queue.inspect(id)` reads a job's state). On SIGTERM the worker stops taking jobs, waits up to `JOBS_SHUTDOWN_TIMEOUT_MS` for the running ones, then closes its adapters; `node dist/jobs/worker.js healthcheck` is its container health check.\n\n## Shutdown\n",
       "stack": "express",
       "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "src/jobs/README.md",
+      "find": "- Workers stop during shutdown after the HTTP server has drained (the `shutdown` anchor in `src/server.ts`).\n",
+      "replace": "- The worker (and the scheduler) run as processes of their own (`npm run worker`, `npm run scheduler`), each its own composition root: on SIGTERM they stop taking work, wait for the running jobs (`JOBS_SHUTDOWN_TIMEOUT_MS`), then close their adapters. The API only enqueues (`deps.queue`).\n",
+      "stack": "express",
+      "capability": "background-jobs"
     }
   ],
   "packages": [
