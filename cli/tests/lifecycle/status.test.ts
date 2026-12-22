@@ -6,7 +6,7 @@ import { validateConfig } from "../../src/config/schema";
 import { runLifecycleCommand } from "../../src/lifecycle/cli";
 import { buildStatusSchema } from "../../src/lifecycle/schemas";
 import { formatStatus, runStatus, StatusReport } from "../../src/lifecycle/status";
-import { cleanupScratch, generate, legacyRecordProject, proConfig, VERSION } from "./helpers";
+import { cleanupScratch, generate, legacyRecordProject, proConfig, VERSION, generateWithoutArchitectureRecord } from "./helpers";
 
 afterEach(cleanupScratch);
 
@@ -78,7 +78,7 @@ describe("the status view", () => {
   });
 
   it("works on a project without an architecture record (Django, and a 1.x record)", async () => {
-    const django = await generate(proConfig("python-django", ["redis-cache"]));
+    const django = await generateWithoutArchitectureRecord(proConfig("python-django", ["redis-cache"]));
     const report = await status(django);
     valid(report);
     expect(report.architecture).toMatchObject({ kind: "server", backend: "django", record: false, layers: [], features: [] });

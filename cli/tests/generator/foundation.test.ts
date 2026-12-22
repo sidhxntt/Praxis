@@ -20,7 +20,7 @@ async function generate(input: Record<string, unknown>): Promise<string> {
 }
 
 describe("foundation.core wiring", () => {
-  it("is composed for Express and Django: Gin and frontend-only projects keep the 1.x agent files", async () => {
+  it("is composed for Express, Django and Gin: frontend-only projects keep the 1.x agent files", async () => {
     const express = await generate({
       schemaVersion: 4, name: "api", shape: "backend", packageManager: "npm",
       backend: { architecture: "server", stack: "express", auth: { provider: "none" } },
@@ -47,11 +47,15 @@ describe("foundation.core wiring", () => {
       schemaVersion: 4, name: "svc2", shape: "backend",
       backend: { architecture: "server", stack: "gin", auth: { provider: "none" }, capabilities: { requested: [] } },
     });
+    expect(JSON.parse(await readFile(path.join(gin, "praxis.architecture.json"), "utf8"))).toMatchObject({ stack: "gin", root: "", features: [] });
+    expect(existsSync(path.join(gin, "docs/decisions/0001-architecture.md"))).toBe(true);
+    expect(existsSync(path.join(gin, ".go-arch-lint.yml"))).toBe(true);
+
     const site = await generate({
       schemaVersion: 4, name: "site", shape: "frontend", packageManager: "npm",
       frontend: { framework: "vite", deployment: [] },
     });
-    for (const project of [gin, site]) {
+    for (const project of [site]) {
       expect(existsSync(path.join(project, "praxis.architecture.json")), project).toBe(false);
       expect(existsSync(path.join(project, "docs/decisions/0001-architecture.md")), project).toBe(false);
       expect(await readFile(path.join(project, "AGENTS.md"), "utf8")).not.toContain("praxis.architecture.json");

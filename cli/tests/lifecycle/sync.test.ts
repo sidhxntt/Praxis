@@ -12,7 +12,7 @@ import { readFingerprints, sha256 } from "../../src/lifecycle/fingerprints";
 import { buildSyncSchema } from "../../src/lifecycle/schemas";
 import { agentFileState, insideProject, NoArchitectureRecordError, runSync } from "../../src/lifecycle/sync";
 import { loadProject } from "../../src/lifecycle/project";
-import { cleanupScratch, generate, proConfig, VERSION, withoutFingerprints } from "./helpers";
+import { cleanupScratch, generate, proConfig, VERSION, withoutFingerprints, generateWithoutArchitectureRecord } from "./helpers";
 
 afterEach(cleanupScratch);
 
@@ -274,7 +274,7 @@ describe("praxiflow sync", () => {
   });
 
   it("explains that a project without a record has nothing to sync", async () => {
-    const project = await generate(proConfig("python-django", []));
+    const project = await generateWithoutArchitectureRecord(proConfig("python-django", []));
     await expect(sync(project)).rejects.toBeInstanceOf(NoArchitectureRecordError);
     expect((await agentFileState(await loadProject(project, VERSION))).available).toBe(false);
   });
@@ -310,7 +310,7 @@ describe("praxiflow sync on the command line", () => {
   });
 
   it("prints a JSON error with exit code 2 outside a project or without a record", async () => {
-    const project = await generate(proConfig("python-django", []));
+    const project = await generateWithoutArchitectureRecord(proConfig("python-django", []));
     const result = await cli(["--json"], project);
     expect(JSON.parse(result.text)).toMatchObject({ ok: false, error: { code: "no_architecture_record" } });
     expect((result.error as { exitCode: number }).exitCode).toBe(2);

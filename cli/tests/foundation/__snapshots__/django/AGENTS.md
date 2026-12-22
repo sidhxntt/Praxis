@@ -26,12 +26,12 @@ Run these from the repository root.
 | --- | --- |
 | `cd backend && pdm run dev` | Start the development server (or the local platform stack) with reload |
 | `cd backend && pdm run test` | Run the tests |
-| `cd backend && pdm run test-integration` | See README.md |
+| `cd backend && pdm run test-integration` | Run the integration tests against PostgreSQL at DATABASE_URL |
 | `cd backend && pdm run format-check` | See README.md |
 | `cd backend && pdm run lint` | Lint |
 | `cd backend && pdm run typecheck` | Type check |
 | `cd backend && pdm run architecture` | Check the layer rules (fails on a forbidden import) |
-| `cd backend && pdm run schema-check` | See README.md |
+| `cd backend && pdm run schema-check` | Check openapi/openapi.yaml against the routes the router serves |
 | `cd backend && pdm run migrate` | Apply committed migrations |
 | `cd backend && pdm run celery -A config worker --loglevel INFO` | Run the background-job worker (after a build) |
 | `npx praxiflow@2.0.0 verify` | Format, lint, type check, architecture, contracts, doctor, tests and runtime probes: run before you finish |

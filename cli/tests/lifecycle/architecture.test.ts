@@ -5,7 +5,7 @@ import { ArchitectureRecord, parseArchitectureRecord } from "../../src/foundatio
 import { checkOpenApiRoutes, describedOperations, expressRoutes, readProjectFiles } from "../../src/lifecycle/architecture";
 import { runLifecycleCommand } from "../../src/lifecycle/cli";
 import { DoctorFinding, formatDoctorReport, runDoctor } from "../../src/lifecycle/doctor";
-import { cleanupScratch, flowConfig, generate, proConfig, VERSION } from "./helpers";
+import { cleanupScratch, flowConfig, generate, proConfig, VERSION, generateWithoutArchitectureRecord } from "./helpers";
 
 afterEach(cleanupScratch);
 
@@ -67,7 +67,7 @@ describe("praxiflow doctor --architecture", () => {
   });
 
   it("notes a project without an architecture record and checks nothing", async () => {
-    const project = await generate(proConfig("python-django", []));
+    const project = await generateWithoutArchitectureRecord(proConfig("python-django", []));
     const report = await doctor(project);
     expect(report.ok).toBe(true);
     expect(report.findings).toContainEqual(expect.objectContaining({ severity: "info", code: "architecture-record-missing" }));

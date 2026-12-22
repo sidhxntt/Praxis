@@ -195,10 +195,10 @@ describe("the transition from new module IDs to today's templates", () => {
   });
 
   it("lets a PENDING entry that names a module beat that module's own folder on its backends", async () => {
-    // foundation.core has a folder (it serves Express and Django), yet Gin keeps the 1.x agent files.
-    const templatesRoot = await templatesWith("foundation.core", "pro.core", "pro.gin");
+    // foundation.core has a folder (it serves every backend), yet frontend-only projects keep the 1.x agent files.
+    const templatesRoot = await templatesWith("foundation.core");
     expect(resolveTemplate("foundation.core", "express", templatesRoot)).toEqual({ kind: "folders", folders: ["foundation.core"], via: "own" });
-    expect(resolveTemplate("foundation.core", "gin", templatesRoot)).toMatchObject({ kind: "skip" });
+    expect(resolveTemplate("foundation.core", "none", templatesRoot)).toMatchObject({ kind: "skip" });
     // An entry naming the module beats the module's own folder, so a folder cannot take over
     // before its slice deletes the line; redis-cache has none, so its own folder would.
     const withFolders = await templatesWith("capability.redis-cache", "capability.sentry", "auth.supabase");
@@ -278,13 +278,13 @@ describe("the transition from new module IDs to today's templates", () => {
   });
 
   it("does not let a 1.x folder that keeps its name take over on another backend", async () => {
-    const templatesRoot = await templatesWith("database.postgres", "auth.clerk", "infra.compose");
+    const templatesRoot = await templatesWith("database.postgres", "auth.clerk", "infra.compose", "server.gin", "foundation.core");
     const gin = parseConfigV4({
       schemaVersion: 4,
       name: "payments",
       shape: "backend",
       backend: { architecture: "server", stack: "gin", auth: { provider: "jwt" }, capabilities: { requested: [] } },
     });
-    expect(resolveModules(gin, { templatesRoot })).toEqual(["pro.core", "pro.gin", "pro.capability.jwt-auth", "infra.compose"]);
+    expect(resolveModules(gin, { templatesRoot })).toEqual(["server.gin", "pro.capability.jwt-auth", "infra.compose", "foundation.core"]);
   });
 });

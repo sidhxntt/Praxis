@@ -131,3 +131,13 @@ export async function legacyRecordProject(
   await writeFile(recordPath, `${JSON.stringify(record, null, 2)}\n`);
   return { project, record };
 }
+
+/**
+ * A server project without praxis.architecture.json, as Praxis 1.x wrote them: since phase 3
+ * every server stack gets the record, so the tests remove it from a fresh Django project.
+ */
+export async function generateWithoutArchitectureRecord(config: PraxisConfig): Promise<string> {
+  const project = await generate(config);
+  await rm(path.join(project, "praxis.architecture.json"));
+  return project;
+}

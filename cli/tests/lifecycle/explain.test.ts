@@ -6,7 +6,7 @@ import { runLifecycleCommand } from "../../src/lifecycle/cli";
 import { ExplainPathError, formatExplainReport, runExplain } from "../../src/lifecycle/explain";
 import { buildExplainSchema } from "../../src/lifecycle/schemas";
 import { NoArchitectureRecordError } from "../../src/lifecycle/sync";
-import { cleanupScratch, generate, proConfig, VERSION } from "./helpers";
+import { cleanupScratch, generate, proConfig, VERSION, generateWithoutArchitectureRecord } from "./helpers";
 
 afterEach(cleanupScratch);
 
@@ -89,7 +89,7 @@ describe("praxiflow explain", () => {
     expect(JSON.parse(outside.text)).toMatchObject({ ok: false, error: { code: "usage" } });
     expect((outside.error as { exitCode: number }).exitCode).toBe(2);
 
-    const django = await generate(proConfig("python-django", []));
+    const django = await generateWithoutArchitectureRecord(proConfig("python-django", []));
     await expect(runExplain("core", { cwd: django })).rejects.toBeInstanceOf(NoArchitectureRecordError);
     const missing = await cli(["core", "--json"], django);
     expect(JSON.parse(missing.text)).toMatchObject({ ok: false, error: { code: "no_architecture_record" } });
