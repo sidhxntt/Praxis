@@ -16,20 +16,45 @@ export function routeTemplate(request: Request): string {
 }
 
 /**
+ * Remembers the full route template the moment Express matches a route. By the
+ * time a response finishes, a router that a handler left through next(err) or
+ * a throw has already restored `request.baseUrl` to its parent's, so reading it
+ * then would label an error `/:id` where its success is `/api/v1/orders/:id`.
+ * Returns what was matched so far.
+ */
+function captureRouteTemplate(request: Request): () => string | undefined {
+  let matched: string | undefined;
+  let current: unknown = request.route;
+  Object.defineProperty(request, "route", {
+    configurable: true,
+    enumerable: true,
+    get: () => current,
+    set(value: unknown) {
+      current = value;
+      const path = (value as { path?: unknown } | undefined)?.path;
+      if (typeof path === "string") matched = `${request.baseUrl}${path}` || "/";
+    },
+  });
+  return () => matched;
+}
+
+/**
  * Counts every request and observes its latency when the response finishes
  * (or the client goes away). src/app.ts registers it first, before the health
- * probes, so they are counted too.
+ * probes, so they are counted too. A route's errors carry the same template as
+ * its successes, as with Gin's c.FullPath().
  */
 export function requestMetrics(metrics: HttpMetrics): RequestHandler {
   return (request, response, next) => {
     const started = process.hrtime.bigint();
+    const matchedRoute = captureRouteTemplate(request);
     let recorded = false;
     const record = () => {
       if (recorded) return;
       recorded = true;
       metrics.observe({
         method: request.method,
-        route: routeTemplate(request),
+        route: matchedRoute() ?? routeTemplate(request),
         status: response.statusCode,
         durationSeconds: Number(process.hrtime.bigint() - started) / 1e9,
       });

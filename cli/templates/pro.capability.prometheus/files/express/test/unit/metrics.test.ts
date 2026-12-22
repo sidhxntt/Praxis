@@ -51,6 +51,43 @@ describe("requestMetrics", () => {
     });
   });
 
+  it("labels a route's errors with the same full template as its successes", async () => {
+    const metrics = createHttpMetrics(new Registry());
+    const orders = Router();
+    orders.get("/async/:id", async () => { throw new Error("boom"); });
+    orders.get("/:id", () => { throw new Error("boom"); });
+    const account = Router();
+    account.get("/me", (request, response, next) => {
+      if (!request.get("authorization")) {
+        next(Object.assign(new Error("unauthenticated"), { status: 401 }));
+        return;
+      }
+      response.json({ ok: true });
+    });
+    const api = Router();
+    api.use("/orders", orders);
+    api.use(account);
+    const app = express();
+    app.use(requestMetrics(metrics));
+    app.use(createMetricsRouter(metrics));
+    app.use("/api/v1", api);
+    app.use(((error, _request, response, _next) => {
+      response.status((error as { status?: number }).status ?? 500).json({ error: "failed" });
+    }) as express.ErrorRequestHandler);
+    await withServer(app, async (url) => {
+      expect((await fetch(`${url}/api/v1/orders/42`)).status).toBe(500);
+      expect((await fetch(`${url}/api/v1/orders/async/42`)).status).toBe(500);
+      expect((await fetch(`${url}/api/v1/me`)).status).toBe(401);
+      expect((await fetch(`${url}/api/v1/me`, { headers: { Authorization: "Bearer x" } })).status).toBe(200);
+      const text = await scrape(url);
+      expect(text).toMatch(/^http_requests_total\{method="GET",route="\/api\/v1\/orders\/:id",status="500"\} 1$/m);
+      expect(text).toMatch(/^http_requests_total\{method="GET",route="\/api\/v1\/orders\/async\/:id",status="500"\} 1$/m);
+      expect(text).toMatch(/^http_requests_total\{method="GET",route="\/api\/v1\/me",status="401"\} 1$/m);
+      expect(text).toMatch(/^http_requests_total\{method="GET",route="\/api\/v1\/me",status="200"\} 1$/m);
+      expect(text).not.toMatch(/route="\/(:id|me|async\/:id)"/);
+    });
+  });
+
   it("adds the Node.js process metrics once the lifecycle starts them, and only once", async () => {
     const metrics = createHttpMetrics(new Registry());
     await createProcessMetrics(metrics).start!();
