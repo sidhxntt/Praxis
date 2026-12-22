@@ -33,7 +33,7 @@ const expressV4 = {
 const expressCompose = {
   services: {
     postgres: {
-      image: "postgres:17-alpine",
+      image: "postgres:17.12-alpine",
       environment: { POSTGRES_USER: "app", POSTGRES_PASSWORD: "app", POSTGRES_DB: "app" },
       ports: [{ target: 5432, published: "5432", host_ip: "127.0.0.1" }],
     },
@@ -47,11 +47,11 @@ const expressCompose = {
 
 /** The same with the Redis service redis-cache brings, which its integration tests use. */
 const expressComposeWithRedis = {
-  services: { ...expressCompose.services, redis: { image: "redis:8.8-alpine", ports: [{ target: 6379 }] } },
+  services: { ...expressCompose.services, redis: { image: "redis:8.8.6-alpine", ports: [{ target: 6379 }] } },
 };
 const REDIS_PORT = { "redis 6379": "127.0.0.1:56379" };
 
-const composeYaml = "services:\n  postgres:\n    image: postgres:17-alpine\n  migrate:\n    build: .\n  api:\n    build: .\n";
+const composeYaml = "services:\n  postgres:\n    image: postgres:17.12-alpine\n  migrate:\n    build: .\n  api:\n    build: .\n";
 
 interface Call extends CommandSpec {
   /** The override file's text at the time of the call. */
@@ -204,7 +204,7 @@ describe("the integration tests' PostgreSQL", () => {
           ...expressCompose.services.api,
           environment: { ...expressCompose.services.api.environment, S3_BUCKET: "praxis", S3_ACCESS_KEY: "praxis", S3_SECRET_KEY: "local-development-only-object-storage-secret", S3_REGION: "us-east-1" },
         },
-        redis: { image: "redis:8.8-alpine", ports: [{ target: 6379 }] },
+        redis: { image: "redis:8.8.6-alpine", ports: [{ target: 6379 }] },
         redpanda: { image: "docker.redpanda.com/redpandadata/redpanda:v25.3.6", command: redpanda, ports: [{ target: 19092 }] },
         "kafka-init": { image: "docker.redpanda.com/redpandadata/redpanda:v25.3.6" },
         elasticsearch: { image: "docker.elastic.co/elasticsearch/elasticsearch:9.5.0", ports: [{ target: 9200 }] },
@@ -554,7 +554,7 @@ describe("Compose helpers", () => {
         api: { ...expressCompose.services.api, build: { context: "." } },
         worker: { build: { context: "." }, environment: { NODE_ENV: "production" } },
         scheduler: { build: { context: "." }, environment: { NODE_ENV: "production", JWT_SIGNING_KEY: "set-by-the-compose-file-0123456789abcdef" } },
-        redis: { image: "redis:8.8-alpine" },
+        redis: { image: "redis:8.8.6-alpine" },
       },
     };
     const runner = scriptedDocker(compose);

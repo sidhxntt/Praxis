@@ -40,3 +40,33 @@ describe("auth.clerk backend (server.express layout)", () => {
     expect(testEnv).not.toMatch(/pk_(test|live)_[A-Za-z0-9]/);
   });
 });
+
+describe("auth.clerk on Next.js (Clerk Core 3)", () => {
+  const packages = (JSON.parse(readFileSync(path.join(root, "manifest.json"), "utf8")) as {
+    packages: Array<{ framework?: string; dependencies?: Record<string, string> }>;
+  }).packages.filter((entry) => entry.framework === "next");
+  const read = (file: string) => readFileSync(path.join(root, "files", file), "utf8");
+
+  it("pins @clerk/nextjs 7 (Core 3) on every backend that pairs with Next.js", () => {
+    expect(packages.length).toBe(3);
+    for (const entry of packages) expect(entry.dependencies?.["@clerk/nextjs"]).toMatch(/^7\.\d+\.\d+$/);
+  });
+
+  it("runs clerkMiddleware from proxy.ts (Next.js 16) in every Next.js variant, deciding nothing", () => {
+    for (const file of ["next-typescript/proxy.ts", "next-javascript/proxy.js", "convex-next-typescript/proxy.ts", "convex-next-javascript/proxy.js"]) {
+      const proxy = read(file);
+      expect(proxy, file).toContain("export default clerkMiddleware();");
+      expect(proxy, file).toContain('"/(api|trpc)(.*)"');
+      expect(proxy, file).not.toContain("createRouteMatcher");
+    }
+  });
+
+  it("renders the protected page with <Show>, which replaces SignedIn and SignedOut", () => {
+    for (const file of ["next-typescript/app/protected/page.tsx", "next-javascript/app/protected/page.jsx"]) {
+      const page = read(file);
+      expect(page, file).toContain('<Show when="signed-in" fallback={<SignInButton />}>');
+      expect(page, file).toContain("<Suspense>");
+      expect(page, file).not.toMatch(/SignedIn|SignedOut/);
+    }
+  });
+});

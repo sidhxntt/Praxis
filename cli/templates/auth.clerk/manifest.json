@@ -111,7 +111,7 @@
       "stack": "express",
       "framework": "next",
       "dependencies": {
-        "@clerk/nextjs": "6.39.11"
+        "@clerk/nextjs": "7.15.3"
       },
       "allowBuilds": {
         "@clerk/shared": false
@@ -133,7 +133,7 @@
       "platform": "convex",
       "framework": "next",
       "dependencies": {
-        "@clerk/nextjs": "6.39.11"
+        "@clerk/nextjs": "7.15.3"
       },
       "allowBuilds": {
         "@clerk/shared": false
@@ -155,7 +155,7 @@
       "platform": "supabase",
       "framework": "next",
       "dependencies": {
-        "@clerk/nextjs": "6.39.11"
+        "@clerk/nextjs": "7.15.3"
       },
       "allowBuilds": {
         "@clerk/shared": false

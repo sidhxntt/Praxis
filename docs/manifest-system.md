@@ -117,7 +117,7 @@ Patches apply exact string replacement to an existing text file:
   "scope": "root",
   "file": "docker-compose.yml",
   "find": "  # @praxis:services",
-  "replace": "  redis:\n    image: redis:8.8-alpine\n  # @praxis:services",
+  "replace": "  redis:\n    image: redis:8.8.6-alpine\n  # @praxis:services",
   "capability": "redis-cache"
 }
 ```

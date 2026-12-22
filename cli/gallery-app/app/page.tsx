@@ -147,7 +147,7 @@ export default function GalleryPage() {
   return <>
     <div className="site-nav" data-shown={navShown} aria-hidden={!navShown}>
       <header>
-        <a className="site-nav-logo" href="#home" tabIndex={navShown ? 0 : -1}><span aria-hidden="true" />Praxis Flow</a>
+        <a className="site-nav-logo" href="#home" tabIndex={navShown ? 0 : -1}><span aria-hidden="true" />Praxis</a>
         <nav aria-label="Sections">
           <a href="#gallery" tabIndex={navShown ? 0 : -1}>Browse</a>
           <a href="#frameworks" tabIndex={navShown ? 0 : -1}>Frameworks</a>
@@ -157,7 +157,7 @@ export default function GalleryPage() {
     </div>
 
     <PraxisHero
-      brand="Praxis Flow"
+      brand="Praxis"
       line1="Choose a direction,"
       line2="then make it yours."
       lede="Preview each animated landing-page hero, then send your choice straight back to the waiting Praxis CLI."
@@ -208,7 +208,7 @@ export default function GalleryPage() {
     </main>
 
     <footer className="gallery-foot">
-      <span><span className="dot" aria-hidden="true" />Praxis Flow</span>
+      <span><span className="dot" aria-hidden="true" />Praxis</span>
       <span>Nothing leaves your machine. Pick a direction and the CLI carries on.</span>
     </footer>
 

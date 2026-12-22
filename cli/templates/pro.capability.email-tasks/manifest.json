@@ -116,8 +116,8 @@
     {
       "scope": "root",
       "file": ".github/workflows/ci.yml",
-      "find": "      postgres:\n        image: postgres:17-alpine\n",
-      "replace": "      mailpit:\n        image: axllent/mailpit:v1.27.8\n        ports:\n          - \"1025:1025\"\n          - \"8025:8025\"\n      postgres:\n        image: postgres:17-alpine\n",
+      "find": "      postgres:\n        image: postgres:17.12-alpine\n",
+      "replace": "      mailpit:\n        image: axllent/mailpit:v1.27.8\n        ports:\n          - \"1025:1025\"\n          - \"8025:8025\"\n      postgres:\n        image: postgres:17.12-alpine\n",
       "stack": "express",
       "capability": "email-tasks",
       "projectType": "backend"
@@ -134,8 +134,8 @@
     {
       "scope": "root",
       "file": ".github/workflows/backend.yml",
-      "find": "      postgres:\n        image: postgres:17-alpine\n",
-      "replace": "      mailpit:\n        image: axllent/mailpit:v1.27.8\n        ports:\n          - \"1025:1025\"\n          - \"8025:8025\"\n      postgres:\n        image: postgres:17-alpine\n",
+      "find": "      postgres:\n        image: postgres:17.12-alpine\n",
+      "replace": "      mailpit:\n        image: axllent/mailpit:v1.27.8\n        ports:\n          - \"1025:1025\"\n          - \"8025:8025\"\n      postgres:\n        image: postgres:17.12-alpine\n",
       "stack": "express",
       "capability": "email-tasks",
       "projectType": "fullstack"

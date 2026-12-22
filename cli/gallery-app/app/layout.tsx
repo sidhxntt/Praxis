@@ -4,7 +4,7 @@ import "./globals.css";
 import "./drawer.css";
 
 export const metadata: Metadata = {
-  title: "Choose a Praxis Flow landing page",
+  title: "Choose a Praxis landing page",
   description: "Browse and select one of the animated Praxis landing-page heroes.",
 };
 

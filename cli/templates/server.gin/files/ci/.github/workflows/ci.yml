@@ -38,7 +38,7 @@ jobs:
     timeout-minutes: 25
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:17.12-alpine
         env:
           POSTGRES_USER: app
           POSTGRES_PASSWORD: app

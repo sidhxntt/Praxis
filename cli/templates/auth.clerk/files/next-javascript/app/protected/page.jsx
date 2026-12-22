@@ -1,5 +1,17 @@
-import { SignedIn, SignedOut, SignInButton, UserButton } from "@clerk/nextjs";
+import { Show, SignInButton, UserButton } from "@clerk/nextjs";
+import { Suspense } from "react";
 
+// <Show> reads the session on the server (proxy.js runs clerkMiddleware), so it
+// sits inside <Suspense>: the rest of the page can still be prerendered.
 export default function ProtectedPage() {
-  return <main className="p-8"><SignedIn><UserButton /><h1>Protected content</h1></SignedIn><SignedOut><SignInButton /></SignedOut></main>;
+  return (
+    <main className="p-8">
+      <Suspense>
+        <Show when="signed-in" fallback={<SignInButton />}>
+          <UserButton />
+          <h1>Protected content</h1>
+        </Show>
+      </Suspense>
+    </main>
+  );
 }

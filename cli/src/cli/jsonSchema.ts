@@ -7,15 +7,39 @@ import {
   serverlessRefusal,
   SERVERLESS_PLATFORMS,
 } from "../config/capabilities";
+import { MAX_INFRA_NAME_LENGTH, NAME_PATTERNS, NameTarget } from "../config/name";
+import { pendingEntry } from "../config/transition";
 import {
   BACKEND_DEPLOYMENT_TARGETS,
+  CLERK_SUPABASE_FRAMEWORKS,
+  CLERK_SUPABASE_REFUSALS,
   configV4Shape,
+  CONVEX_CLERK_FRAMEWORKS,
   FRONTEND_DEPLOYMENT_TARGETS,
   SCHEMA_VERSION_4,
+  SERVER_STACKS,
 } from "../config/v4";
 import { UI_TEMPLATE_FRAMEWORKS } from "../ui/catalog";
 
 type Schema = Record<string, unknown>;
+
+/**
+ * The validator's refusals that JSON Schema cannot express. The schema's
+ * $comment lists them, and cli/tests/cli/jsonSchema.test.ts keeps a
+ * configuration for each that the validator refuses and the schema accepts.
+ * Every other refusal is in the schema, and that test checks, over a
+ * generated set of configurations, that the two always agree.
+ */
+export const RULES_NOT_IN_SCHEMA = [
+  {
+    id: "resolved-closure",
+    rule: "backend.capabilities.resolved, when present, must equal what the requested capabilities, the authentication answers and the infrastructure resolve to, with everything they imply, in catalog order. JSON Schema cannot compute that closure or compare the order; leave resolved out and Praxis computes it.",
+  },
+  {
+    id: "preset-merge",
+    rule: "A team preset (a file with extends) is checked after it is merged with the files it extends. The schema checks each file on its own, so a rule whose facts sit in different files (a Django backend in one, packageManager in another) is checked only when Praxis reads the merged configuration.",
+  },
+] as const;
 
 /**
  * JSON Schema (draft-07, which every common editor understands) for
@@ -52,6 +76,7 @@ export function buildConfigSchema(): Schema {
     title: "Praxis configuration (praxis.config.json)",
     description:
       `The intent record Praxis writes to praxis.config.json, and the format praxiflow --config reads. A file with "extends" is a team preset layered over the files it names, and may leave out any field. Current schemaVersion: ${SCHEMA_VERSION_4}; records of versions 1 to 3 are still read and normalised. Print this schema with: praxiflow schema`,
+    $comment: `Every combination praxiflow refuses is refused here too, including what this build cannot compose yet, except: ${RULES_NOT_IN_SCHEMA.map((entry) => `(${entry.id}) ${entry.rule}`).join(" ")}`,
     type: "object",
     additionalProperties: false,
     properties: {
@@ -81,6 +106,19 @@ export function buildConfigSchema(): Schema {
         },
         then: { properties: { packageManager: false, packageManagerVersion: false } },
       },
+      // Railway's project file is run by an npm package: a Django or Gin backend on its own has none.
+      {
+        if: {
+          required: ["shape", "backend"],
+          properties: {
+            shape: { const: "backend" },
+            backend: { required: ["stack"], properties: { stack: { enum: ["django", "gin"] } } },
+          },
+        },
+        then: { properties: { backend: { properties: { deployment: { not: { contains: { const: "railway" } } } } } } },
+      },
+      ...serverlessFrontendRules(),
+      ...nameRules(),
       // Yarn means Yarn 1.
       {
         if: { required: ["packageManager"], properties: { packageManager: { const: "yarn" } } },
@@ -91,6 +129,7 @@ export function buildConfigSchema(): Schema {
         if: { not: { required: ["extends"] } },
         then: {
           ...complete,
+          dependencies: { packageManagerVersion: ["packageManager"] },
           allOf: [
             ...((complete.allOf as Schema[] | undefined) ?? []),
             { if: shapeIn(["fullstack", "backend"]), then: { required: ["backend"] } },
@@ -118,6 +157,100 @@ function shapeIs(shape: string): Schema {
 
 function shapeIn(shapes: string[]): Schema {
   return { required: ["shape"], properties: { shape: { enum: shapes } } };
+}
+
+/** A record whose backend has `key` set to one of `values` (in this file). */
+function backendWith(key: string, values: readonly string[]): Schema {
+  return { required: ["backend"], properties: { backend: { required: [key], properties: { [key]: { enum: [...values] } } } } };
+}
+
+/** The name must follow `target`'s rule (config/name.ts). */
+function nameFollows(target: NameTarget): Schema {
+  const infrastructure = target === "kubernetes" || target === "terraform";
+  return {
+    properties: {
+      name: { pattern: NAME_PATTERNS[target].source, ...(infrastructure ? { maxLength: MAX_INFRA_NAME_LENGTH } : {}) },
+    },
+  };
+}
+
+/** Requestable capabilities whose implications bring in `target` on a server stack. */
+function bringingIn(target: (typeof CAPABILITIES)[number]): (typeof CAPABILITIES)[number][] {
+  return REQUESTABLE_CAPABILITIES.filter((capability) => resolveCapabilities([capability]).includes(target));
+}
+
+/**
+ * The project name is written into more than the folder: the npm package
+ * (Node parts), the Compose project (Django, Gin), the Python package
+ * (Django), Kubernetes and Terraform resources. Each place's rule applies
+ * when the configuration writes the name there (config/name.ts nameTargetsFor).
+ */
+function nameRules(): Schema[] {
+  const kubernetesCapabilities = bringingIn("kubernetes");
+  const withInfrastructure = (infrastructure: Schema): Schema => ({
+    required: ["backend"],
+    properties: { backend: { required: ["infrastructure"], properties: { infrastructure } } },
+  });
+  const terraformSet = withInfrastructure({ required: ["terraform"], properties: { terraform: { enum: [...CLOUD_PROVIDERS] } } });
+  return [
+    {
+      if: { anyOf: [{ required: ["frontend"] }, backendWith("architecture", ["serverless"]), backendWith("stack", ["express"])] },
+      then: nameFollows("npm"),
+    },
+    { if: backendWith("stack", ["django", "gin"]), then: nameFollows("compose") },
+    { if: backendWith("stack", ["django"]), then: nameFollows("python") },
+    {
+      if: {
+        anyOf: [
+          withInfrastructure({ required: ["kubernetes"], properties: { kubernetes: { const: true } } }),
+          terraformSet,
+          {
+            required: ["backend"],
+            properties: {
+              backend: {
+                required: ["capabilities"],
+                properties: { capabilities: { required: ["requested"], properties: { requested: { contains: { enum: kubernetesCapabilities } } } } },
+              },
+            },
+          },
+        ],
+      },
+      then: nameFollows("kubernetes"),
+    },
+    { if: terraformSet, then: nameFollows("terraform") },
+  ];
+}
+
+/**
+ * What a serverless backend allows beside it: Clerk needs a React frontend
+ * (ConvexProviderWithClerk on Convex, the Clerk SDK's session token on
+ * Supabase), and the platforms where this build has no frontend Docker image.
+ */
+function serverlessFrontendRules(): Schema[] {
+  const clerkFrontends = (platform: string, frameworks: readonly string[]): Schema => ({
+    if: {
+      required: ["backend", "frontend"],
+      properties: {
+        backend: {
+          required: ["platform", "auth"],
+          properties: { platform: { const: platform }, auth: { required: ["provider"], properties: { provider: { const: "clerk" } } } },
+        },
+        frontend: { required: ["framework"] },
+      },
+    },
+    then: { properties: { frontend: { properties: { framework: { enum: [...frameworks] } } } } },
+  });
+  const noDockerImage = SERVERLESS_PLATFORMS.filter((platform) => pendingEntry("deployment.docker", platform));
+  return [
+    clerkFrontends("convex", CONVEX_CLERK_FRAMEWORKS),
+    clerkFrontends("supabase", CLERK_SUPABASE_FRAMEWORKS),
+    ...(noDockerImage.length
+      ? [{
+        if: { allOf: [{ required: ["frontend"] }, backendWith("platform", noDockerImage)] },
+        then: { properties: { frontend: { properties: { deployment: { not: { contains: { const: "docker" } } } } } } },
+      }]
+      : []),
+  ];
 }
 
 /**
@@ -208,6 +341,19 @@ function restrictServer(server: Schema): void {
       if: { required: ["auth"], properties: { auth: { required: ["social"], properties: { social: { const: true } } } } },
       then: { properties: { auth: { properties: { provider: { enum: ["none", "jwt"] } } } } },
     },
+    // Hosted sign-in this build does not compose on a stack yet (config/transition.ts PENDING).
+    ...(["clerk", "supabase"] as const).flatMap((provider) => {
+      const stacks = SERVER_STACKS.filter((stack) => pendingEntry(`auth.${provider}`, stack));
+      return stacks.length
+        ? [{
+          if: {
+            required: ["stack", "auth"],
+            properties: { stack: { enum: stacks }, auth: { required: ["provider"], properties: { provider: { const: provider } } } },
+          },
+          then: { properties: { auth: { properties: { provider: { not: { const: provider } } } } } },
+        }]
+        : [];
+    }),
     // A capability that brings in Terraform needs the cloud.
     {
       if: {
@@ -245,12 +391,45 @@ function restrictServerless(serverless: Schema): void {
         },
       },
     })),
+    // Clerk includes social sign-in: auth.social turns on the platform's own providers.
+    {
+      if: { required: ["auth"], properties: { auth: { required: ["social"], properties: { social: { const: true } } } } },
+      then: { properties: { auth: { properties: { provider: { const: "platform" } } } } },
+    },
+    // Clerk on Supabase: capabilities keyed to Supabase Auth users are not offered beside it.
+    {
+      if: {
+        required: ["platform", "auth"],
+        properties: { platform: { const: "supabase" }, auth: { required: ["provider"], properties: { provider: { const: "clerk" } } } },
+      },
+      then: clerkOnSupabase(),
+    },
     // dev and prod are always deployed.
     {
       if: { required: ["environments"] },
       then: { properties: { environments: { allOf: [{ contains: { const: "dev" } }, { contains: { const: "prod" } }] } } },
     },
   ];
+}
+
+/**
+ * CLERK_SUPABASE_REFUSALS as a schema: no requested capability whose
+ * implications on Supabase reach a refused one, and no fineGrained.
+ */
+function clerkOnSupabase(): Schema {
+  const refused = Object.keys(CLERK_SUPABASE_REFUSALS);
+  const keep = (implied: (typeof CAPABILITIES)[number]) => !serverlessRefusal(implied, "supabase");
+  const reaches = (root: (typeof CAPABILITIES)[number]) => resolveCapabilities([root], keep).some((capability) => refused.includes(capability));
+  const requested = REQUESTABLE_CAPABILITIES.filter(reaches);
+  const auth: Record<string, Schema> = {};
+  if (reaches("fine-grained-auth")) auth.fineGrained = { const: false };
+  if (reaches("social-auth")) auth.social = { const: false };
+  return {
+    properties: {
+      ...(Object.keys(auth).length ? { auth: { properties: auth } } : {}),
+      capabilities: { properties: { requested: { items: { not: { enum: requested } } } } },
+    },
+  };
 }
 
 /** The schema as committed and printed: two-space JSON with a trailing newline. */

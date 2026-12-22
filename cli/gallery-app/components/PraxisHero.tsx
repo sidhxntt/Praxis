@@ -3,8 +3,8 @@
 /**
  * PRAXIS · website hero (adapted from the Ora hero)
  *
- * The first screen of Praxis. One saturated brand colour (Flow blue, Pro
- * emerald), the headline in white in the middle, and a glossy glass ball in
+ * The first screen of Praxis. One saturated brand colour (Praxis blue by
+ * default), the headline in white in the middle, and a glossy glass ball in
  * front of it, warm inside: deep red through orange to coral, marbled with
  * lighter streaks. The ball drifts on a slow lazy figure-eight across the
  * headline and works like a real lens: the letters under it swell, bend and
@@ -22,7 +22,7 @@
  * One file, React only. The typefaces come from Google Fonts (loaded in the CSS).
  *
  *   <PraxisHero />
- *   <PraxisHero brand="Praxis Pro" ground="#047857" ... />
+ *   <PraxisHero brand="Praxis" ground="#2563eb" ... />
  *
  * Fills its container's width; height is var(--design-h, 100svh), never under
  * 640px. Responsive by container query. The scene is drawn in one WebGL canvas
@@ -289,15 +289,14 @@ type Layout = {
 
 type CallState = "idle" | "ring" | "live";
 
-const FLOW_LINKS: Link[] = [
+const DEFAULT_LINKS: Link[] = [
   { label: "Product", href: "#product" },
   { label: "How it works", href: "#how" },
   { label: "FAQ", href: "#faqs" },
-  { label: "Praxis Pro", href: "/pro" },
 ];
 
 export default function PraxisHero({
-  brand = "Praxis Flow",
+  brand = "Praxis",
   line1 = "Your whole stack,",
   line2 = "composed to order.",
   lede = "Pick a framework, a backend, a database and a deploy target. Praxis validates the set and writes one coherent repository.",
@@ -307,7 +306,7 @@ export default function PraxisHero({
   command = "npx praxiflow",
   speaker = "praxis",
   result = "Resolved 8 modules, composed them in staging, then wrote my-app/. Nothing partial.",
-  links = FLOW_LINKS,
+  links = DEFAULT_LINKS,
   navCta = { label: "Agent Wiki", href: "https://github.com/sidhxntt/Praxis/wiki/Agent-Guide" },
   stat = ["40", "landing-page styles ship with the CLI"],
   meta = "Next.js · Vite · Vue · Astro · Angular · Express",

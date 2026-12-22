@@ -1,7 +1,7 @@
 # Builds the {{projectName}} Next.js frontend with {{packageManager}} and runs
 # it with `next start`.
 
-FROM node:22-alpine AS base
+FROM node:22.24.0-alpine AS base
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 NEXT_TELEMETRY_DISABLED=1
 # The package manager is {{packageManagerSpec}}, the release package.json pins:
 # npm and Bun are installed at it; Corepack runs pnpm and Yarn at it.

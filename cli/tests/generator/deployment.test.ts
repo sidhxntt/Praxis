@@ -117,7 +117,7 @@ describe("Docker deployment output", () => {
       deployment: ["docker"],
     });
     const compose = await readFile(path.join(output, "docker-compose.yml"), "utf8");
-    expect(compose).toContain("  postgres:\n    image: postgres:17-alpine");
+    expect(compose).toContain("  postgres:\n    image: postgres:17.12-alpine");
     expect(compose).toMatch(/ {2}postgres:[\s\S]*?healthcheck:/);
     expect(compose).toContain("DATABASE_URL: postgresql://app:app@postgres:5432/app");
     expect(compose).toContain("      postgres:\n        condition: service_healthy");

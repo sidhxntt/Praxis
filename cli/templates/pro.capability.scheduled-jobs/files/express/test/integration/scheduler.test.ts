@@ -7,7 +7,7 @@ import { createJobScheduler, listSchedules, type JobScheduler, type ScheduledJob
 import { connect, integrationConfig } from "./support.js";
 
 if (!process.env.REDIS_URL) {
-  throw new Error("The scheduled-jobs integration tests need REDIS_URL, for example: docker run -d -p 6379:6379 redis:8.8-alpine");
+  throw new Error("The scheduled-jobs integration tests need REDIS_URL, for example: docker run -d -p 6379:6379 redis:8.8.6-alpine");
 }
 
 const logger = createLogger({ level: "silent", service: "test" });

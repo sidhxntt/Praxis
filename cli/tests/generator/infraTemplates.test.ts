@@ -153,7 +153,7 @@ describe("infra.compose", () => {
     expect(text).not.toMatch(/\{\{\w+\}\}/);
     const compose = parseYaml(text) as { name?: string; services: Record<string, ComposeService>; volumes: Record<string, unknown> };
     const { api, postgres, migrate } = compose.services;
-    expect(postgres.image).toBe("postgres:17-alpine");
+    expect(postgres.image).toBe("postgres:17.12-alpine");
     expect(Object.keys(compose.volumes)).toEqual(["postgres-data"]);
     const port = STACK_INFRASTRUCTURE[stack].port;
     expect(api.ports?.[0]).toMatch(new RegExp(`^127\\.0\\.0\\.1:(${port}|\\$\\{API_PORT:-${port}\\}):${port}$`));
@@ -189,7 +189,7 @@ describe("infra.compose", () => {
   it("adds Redis to Express through the same capability patches Django and Gin use", async () => {
     const project = await generate("express", { requested: ["redis-cache"] });
     const compose = parseYaml(await read(project, "docker-compose.yml")) as { services: Record<string, ComposeService>; volumes: Record<string, unknown> };
-    expect(compose.services.redis.image).toBe("redis:8.8-alpine");
+    expect(compose.services.redis.image).toBe("redis:8.8.6-alpine");
     expect(compose.services.api.environment?.REDIS_URL).toBe("redis://redis:6379/0");
     expect(compose.services.api.depends_on?.redis).toEqual({ condition: "service_healthy" });
     expect(Object.keys(compose.volumes)).toEqual(["postgres-data", "redis-data"]);
