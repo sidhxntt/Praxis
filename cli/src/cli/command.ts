@@ -35,6 +35,13 @@ export interface CreateCommand {
 /** The JSON Schemas praxiflow schema prints: --output <name>; config without it. */
 export const SCHEMA_OUTPUTS = [
   "config",
+  "create",
+  "options",
+  "propose",
+  "add",
+  "doctor",
+  "diff",
+  "upgrade",
   "verify",
   "add-resource",
   "add-endpoint",

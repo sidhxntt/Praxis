@@ -5,6 +5,7 @@ import { praxisVersion } from "../config/record";
 import { errorDocument, ReportedError, writeJson } from "./output";
 import { exitCodeFor } from "./exitCodes";
 import { formatConfigSchema } from "./jsonSchema";
+import { COMMAND_SCHEMA_OUTPUTS, CommandSchemaOutput, formatCommandSchema } from "./outputSchemas";
 import { optionsCatalog, QUESTIONS, RULES } from "./catalog";
 import { proposeConfig } from "./propose";
 import { validateConfig } from "../config/schema";
@@ -55,6 +56,9 @@ async function dispatch(
       return;
     case "schema":
       if (command.output === "verify") write((await import("../verify/schema")).formatVerifySchema().trimEnd());
+      else if ((COMMAND_SCHEMA_OUTPUTS as readonly string[]).includes(command.output ?? "")) {
+        write(formatCommandSchema(command.output as CommandSchemaOutput).trimEnd());
+      }
       else if (command.output?.startsWith("add-")) {
         const { formatGeneratorSchema } = await import("../generators/schema");
         write(formatGeneratorSchema(command.output as Parameters<typeof formatGeneratorSchema>[0]).trimEnd());

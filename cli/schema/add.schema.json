@@ -1,0 +1,176 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$comment": "praxiflow add output format version 1",
+  "title": "praxiflow add --json output (format version 1)",
+  "description": "The one JSON document praxiflow add <module> --json prints (and the MCP tool add_module returns). The feature generators have their own: praxiflow schema --output add-resource and the rest. Print this schema with: praxiflow schema --output add",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "ok",
+        "status",
+        "root",
+        "module",
+        "addedModules",
+        "changes",
+        "environment",
+        "notes",
+        "nextSteps"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ok": {
+          "const": true
+        },
+        "status": {
+          "enum": [
+            "added",
+            "already-present",
+            "dry-run"
+          ]
+        },
+        "root": {
+          "type": "string"
+        },
+        "module": {
+          "type": "string"
+        },
+        "addedModules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "action",
+              "method"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "Project-relative path, with forward slashes."
+              },
+              "action": {
+                "enum": [
+                  "create",
+                  "update",
+                  "delete"
+                ]
+              },
+              "method": {
+                "enum": [
+                  "foundation",
+                  "anchors",
+                  "record"
+                ],
+                "description": "foundation: the file takes the new foundation; anchors: an edited file gets the module's wiring at its @praxis: anchors; record: provenance (praxis.config.json, fingerprints, a decision record)."
+              }
+            }
+          }
+        },
+        "environment": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "file",
+              "keys"
+            ],
+            "properties": {
+              "file": {
+                "type": "string"
+              },
+              "keys": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "install": {
+          "type": "string",
+          "description": "The install command that ran, or that should be run."
+        },
+        "nextSteps": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "ok",
+        "error"
+      ],
+      "properties": {
+        "ok": {
+          "const": false
+        },
+        "error": {
+          "type": "object",
+          "required": [
+            "code",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "description": "project_not_found, usage, add_conflict (with module and problems; nothing was written), install_failed (with result; the module was added) or error."
+            },
+            "message": {
+              "type": "string"
+            },
+            "flag": {
+              "type": "string"
+            },
+            "value": {},
+            "suggestion": {
+              "type": "string"
+            },
+            "validValues": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "destination": {
+              "type": "string"
+            },
+            "module": {
+              "type": "string"
+            },
+            "problems": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "result": {
+          "type": "object",
+          "description": "install_failed: the add result; the module was added."
+        }
+      },
+      "description": "Printed instead when the command cannot run. The exit code follows spec 11.5: 2 usage (usage, invalid_value, invalid_config, not_available, project_not_found, project_newer), 3 missing_tools, 4 a conflict (destination_exists, add_conflict), 5 a post-generation step (setup_failed, install_failed)."
+    }
+  ]
+}

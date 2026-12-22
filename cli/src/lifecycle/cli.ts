@@ -297,7 +297,15 @@ export async function runLifecycleCommand(
   args: string[],
   io: LifecycleIo,
 ): Promise<number> {
-  const parsed = parseLifecycleArgs(command, args);
+  let parsed: Parsed;
+  try {
+    parsed = parseLifecycleArgs(command, args);
+  } catch (error) {
+    // With --json, a usage mistake is one JSON document too (exit code 2).
+    if (!args.includes("--json") || command === "client") throw error;
+    io.write(JSON.stringify(lifecycleErrorDocument(error), null, 2));
+    throw new ReportedError(exitCodeFor(error));
+  }
   const generator = command === "add" && isGeneratorKind(parsed.positionals[0]) ? parsed.positionals[0] : undefined;
   if (parsed.help) {
     io.write(generator ? (await import("../generators/cli")).formatGeneratorHelp(generator) : formatLifecycleHelp(command));

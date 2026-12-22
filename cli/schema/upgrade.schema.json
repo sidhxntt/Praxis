@@ -1,0 +1,285 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$comment": "praxiflow upgrade output format version 1",
+  "title": "praxiflow upgrade --json output (format version 1)",
+  "description": "The one JSON document praxiflow upgrade [--dry-run] [--out <dir>] --json prints (and the MCP tool upgrade returns). It exits 0 whenever it ran, whatever is left under manual. Print this schema with: praxiflow schema --output upgrade",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ok",
+        "schemaVersion",
+        "root",
+        "from",
+        "to",
+        "status",
+        "layout",
+        "fingerprints",
+        "dryRun",
+        "applied",
+        "manual",
+        "decisionRecord",
+        "layoutChange",
+        "notes",
+        "next"
+      ],
+      "properties": {
+        "ok": {
+          "const": true
+        },
+        "schemaVersion": {
+          "const": 1
+        },
+        "root": {
+          "type": "string"
+        },
+        "from": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The Praxis version that wrote the project."
+        },
+        "to": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "up-to-date",
+            "upgraded",
+            "dry-run",
+            "needs-fingerprints",
+            "layout-changed",
+            "generated"
+          ]
+        },
+        "layout": {
+          "enum": [
+            "current",
+            "1.x"
+          ]
+        },
+        "fingerprints": {
+          "enum": [
+            "valid",
+            "missing",
+            "invalid"
+          ]
+        },
+        "dryRun": {
+          "type": "boolean"
+        },
+        "applied": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "action",
+              "reason"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "Project-relative path, with forward slashes."
+              },
+              "action": {
+                "enum": [
+                  "update",
+                  "create"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "Fingerprint-exact changes, applied (or that would be with --dry-run)."
+        },
+        "manual": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "reason",
+              "message"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "Project-relative path, with forward slashes."
+              },
+              "reason": {
+                "enum": [
+                  "edited",
+                  "deleted",
+                  "added-by-project",
+                  "unknown-origin",
+                  "removed-by-template"
+                ]
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "What upgrade left for a person; never changed or deleted."
+        },
+        "decisionRecord": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "layoutChange": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "stack",
+                "message",
+                "out",
+                "command",
+                "moves"
+              ],
+              "properties": {
+                "stack": {
+                  "enum": [
+                    "express",
+                    "gin"
+                  ]
+                },
+                "message": {
+                  "type": "string"
+                },
+                "out": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "command": {
+                  "type": "string"
+                },
+                "moves": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "path",
+                      "to",
+                      "origin",
+                      "note"
+                    ],
+                    "properties": {
+                      "path": {
+                        "type": "string",
+                        "description": "Project-relative path, with forward slashes."
+                      },
+                      "to": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "description": "Where it goes in the 2.0 layout; null when it keeps its path."
+                      },
+                      "origin": {
+                        "enum": [
+                          "edited",
+                          "added",
+                          "unknown"
+                        ]
+                      },
+                      "note": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "next": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "ok",
+        "error"
+      ],
+      "properties": {
+        "ok": {
+          "const": false
+        },
+        "error": {
+          "type": "object",
+          "required": [
+            "code",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "description": "project_not_found, project_newer (written by a newer Praxis), usage, destination_exists (--out names a folder that exists) or error."
+            },
+            "message": {
+              "type": "string"
+            },
+            "flag": {
+              "type": "string"
+            },
+            "value": {},
+            "suggestion": {
+              "type": "string"
+            },
+            "validValues": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "destination": {
+              "type": "string"
+            },
+            "module": {
+              "type": "string"
+            },
+            "problems": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "result": {
+          "type": "object",
+          "description": "install_failed: the add result; the module was added."
+        }
+      },
+      "description": "Printed instead when the command cannot run. The exit code follows spec 11.5: 2 usage (usage, invalid_value, invalid_config, not_available, project_not_found, project_newer), 3 missing_tools, 4 a conflict (destination_exists, add_conflict), 5 a post-generation step (setup_failed, install_failed)."
+    }
+  ]
+}

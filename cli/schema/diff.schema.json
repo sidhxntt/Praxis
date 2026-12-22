@@ -1,0 +1,216 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$comment": "praxiflow diff output format version 1",
+  "title": "praxiflow diff --json output (format version 1)",
+  "description": "The one JSON document praxiflow diff [--stat] --json prints (and the MCP tool diff returns). Print this schema with: praxiflow schema --output diff",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "ok",
+        "changed",
+        "root",
+        "runningVersion",
+        "entries",
+        "lockfiles",
+        "fingerprints",
+        "upgrades"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ok": {
+          "const": true
+        },
+        "changed": {
+          "type": "boolean",
+          "description": "Whether entries is not empty: what --exit-code reports as exit 1."
+        },
+        "root": {
+          "type": "string"
+        },
+        "writtenBy": {
+          "type": "string"
+        },
+        "runningVersion": {
+          "type": "string"
+        },
+        "versionNote": {
+          "type": "string"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "status",
+              "binary",
+              "additions",
+              "deletions"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "Project-relative path, with forward slashes."
+              },
+              "status": {
+                "enum": [
+                  "added",
+                  "modified",
+                  "deleted"
+                ]
+              },
+              "binary": {
+                "type": "boolean"
+              },
+              "modeOnly": {
+                "type": "boolean"
+              },
+              "secret": {
+                "type": "boolean",
+                "description": "A file that holds secrets (.env): its contents are never printed."
+              },
+              "patch": {
+                "type": "string",
+                "description": "Unified diff; left out with --stat, for binary and secret files."
+              },
+              "templateChanged": {
+                "type": "boolean"
+              },
+              "additions": {
+                "type": "integer"
+              },
+              "deletions": {
+                "type": "integer"
+              }
+            }
+          },
+          "description": "The project's own changes since generation."
+        },
+        "lockfiles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "fingerprints": {
+          "enum": [
+            "valid",
+            "missing",
+            "invalid"
+          ]
+        },
+        "upgrades": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "status",
+              "binary",
+              "additions",
+              "deletions"
+            ],
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "Project-relative path, with forward slashes."
+              },
+              "status": {
+                "enum": [
+                  "added",
+                  "modified",
+                  "deleted"
+                ]
+              },
+              "binary": {
+                "type": "boolean"
+              },
+              "modeOnly": {
+                "type": "boolean"
+              },
+              "secret": {
+                "type": "boolean",
+                "description": "A file that holds secrets (.env): its contents are never printed."
+              },
+              "patch": {
+                "type": "string",
+                "description": "Unified diff; left out with --stat, for binary and secret files."
+              },
+              "templateChanged": {
+                "type": "boolean"
+              },
+              "additions": {
+                "type": "integer"
+              },
+              "deletions": {
+                "type": "integer"
+              }
+            }
+          },
+          "description": "Unchanged files today's templates write differently (what praxiflow upgrade applies)."
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "ok",
+        "error"
+      ],
+      "properties": {
+        "ok": {
+          "const": false
+        },
+        "error": {
+          "type": "object",
+          "required": [
+            "code",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "description": "project_not_found, usage or error."
+            },
+            "message": {
+              "type": "string"
+            },
+            "flag": {
+              "type": "string"
+            },
+            "value": {},
+            "suggestion": {
+              "type": "string"
+            },
+            "validValues": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "destination": {
+              "type": "string"
+            },
+            "module": {
+              "type": "string"
+            },
+            "problems": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "result": {
+          "type": "object",
+          "description": "install_failed: the add result; the module was added."
+        }
+      },
+      "description": "Printed instead when the command cannot run. The exit code follows spec 11.5: 2 usage (usage, invalid_value, invalid_config, not_available, project_not_found, project_newer), 3 missing_tools, 4 a conflict (destination_exists, add_conflict), 5 a post-generation step (setup_failed, install_failed)."
+    }
+  ]
+}

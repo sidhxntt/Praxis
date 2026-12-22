@@ -1,0 +1,209 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$comment": "praxiflow options output format version 4",
+  "title": "praxiflow options --json output (format version 4)",
+  "description": "The one JSON document praxiflow options --json prints: every builder question, the flag that answers it, its values with a description of each, the rules and constraints. The website's questionnaire reads it (web/lib/cli-options.json); the MCP tool list_options returns it with ok and the configuration's JSON Schema added. Print this schema with: praxiflow schema --output options",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "questions",
+        "rules",
+        "constraints",
+        "capabilityGroups"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "const": 4,
+          "description": "The praxis.config.json schema version the answers build."
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "key",
+              "flag",
+              "configPath",
+              "question",
+              "appliesTo",
+              "multiple",
+              "default",
+              "values"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "description": "The key in the MCP tools' answers object."
+              },
+              "flag": {
+                "type": "string"
+              },
+              "configPath": {
+                "type": "string",
+                "description": "Where the answer lands in praxis.config.json (schema version 4)."
+              },
+              "question": {
+                "type": "string"
+              },
+              "appliesTo": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "fullstack",
+                    "frontend",
+                    "backend"
+                  ]
+                }
+              },
+              "architectures": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "server",
+                    "serverless"
+                  ]
+                }
+              },
+              "multiple": {
+                "type": "boolean"
+              },
+              "default": {
+                "type": "string"
+              },
+              "deprecated": {
+                "type": "string"
+              },
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "value",
+                    "label",
+                    "description"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": "string"
+                    },
+                    "deprecated": {
+                      "type": "string",
+                      "description": "A 1.x spelling still accepted, with what to use instead."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "constraints": {
+          "type": "object",
+          "required": [
+            "serverlessRefusals",
+            "notAvailableYet",
+            "recommendedCapabilities",
+            "capabilityImplications"
+          ],
+          "description": "The combination rules as data: hero and TypeScript-only frameworks, deploy targets and what each needs, capability implications, recommended capabilities, what each serverless platform refuses and why, and what this build cannot compose yet."
+        },
+        "capabilityGroups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "question",
+              "capabilities"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "question": {
+                "type": "string"
+              },
+              "capabilities": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "ok",
+        "error"
+      ],
+      "properties": {
+        "ok": {
+          "const": false
+        },
+        "error": {
+          "type": "object",
+          "required": [
+            "code",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "description": "usage."
+            },
+            "message": {
+              "type": "string"
+            },
+            "flag": {
+              "type": "string"
+            },
+            "value": {},
+            "suggestion": {
+              "type": "string"
+            },
+            "validValues": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "destination": {
+              "type": "string"
+            },
+            "module": {
+              "type": "string"
+            },
+            "problems": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "result": {
+          "type": "object",
+          "description": "install_failed: the add result; the module was added."
+        }
+      },
+      "description": "Printed instead when the command cannot run. The exit code follows spec 11.5: 2 usage (usage, invalid_value, invalid_config, not_available, project_not_found, project_newer), 3 missing_tools, 4 a conflict (destination_exists, add_conflict), 5 a post-generation step (setup_failed, install_failed)."
+    }
+  ]
+}
