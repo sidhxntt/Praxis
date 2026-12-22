@@ -77,11 +77,11 @@ describe("the status view", () => {
     expect(older.next.command).toBe(`npx praxiflow@${VERSION}`);
   });
 
-  it("works on a project without an architecture record (Gin, and a 1.x record)", async () => {
-    const gin = await generate(proConfig("go-gin", ["redis-cache"]));
-    const report = await status(gin);
+  it("works on a project without an architecture record (Django, and a 1.x record)", async () => {
+    const django = await generate(proConfig("python-django", ["redis-cache"]));
+    const report = await status(django);
     valid(report);
-    expect(report.architecture).toMatchObject({ kind: "server", backend: "gin", record: false, layers: [], features: [] });
+    expect(report.architecture).toMatchObject({ kind: "server", backend: "django", record: false, layers: [], features: [] });
     expect(report.architecture.capabilities).toContain("redis-cache");
     expect(report.agentFiles.available).toBe(false);
     expect(report.addable.capabilities.length).toBeGreaterThan(0);
@@ -92,6 +92,13 @@ describe("the status view", () => {
     const old = await status(legacy);
     valid(old);
     expect(old.upgrade).toMatchObject({ available: true, from: "1.4.6", to: VERSION });
+  });
+
+  it("reads a Gin project's architecture record, as on Express", async () => {
+    const report = await status(await generate(proConfig("go-gin", ["redis-cache"])));
+    valid(report);
+    expect(report.architecture).toMatchObject({ kind: "server", backend: "gin", record: true, layers: ["root", "config", "platform", "http", "modules", "jobs", "db"], features: [] });
+    expect(report.architecture.capabilities).toContain("redis-cache");
   });
 
   it("renders calmly: colour only at a terminal, plain text otherwise (snapshots)", async () => {

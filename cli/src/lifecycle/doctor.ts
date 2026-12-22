@@ -68,6 +68,7 @@ export interface DoctorFinding {
     | "fingerprints-missing"
     | "fingerprints-invalid"
     | "express-layout-1x"
+    | "gin-layout-1x"
     | "architecture"
     | "architecture-record-missing"
     | "architecture-record-invalid"
@@ -314,8 +315,8 @@ async function diagnose(options: DoctorOptions): Promise<Diagnosis> {
   fingerprintStatus = prints.status;
   const fingerprints = prints.status === "valid" ? prints.fingerprints : undefined;
   checkVersion(project, running, fingerprints, findings);
-  const expressLayout1x = await checkExpressLayout(project, findings);
-  // A 1.x Express layout is not restructured in place, so sync does not manage its agent files.
+  const expressLayout1x = await checkExpressLayout(project, findings) || await checkGinLayout(project, findings);
+  // A 1.x Express or Gin layout is not restructured in place, so sync does not manage its agent files.
   const agentFiles = expressLayout1x ? new Set<string>() : await checkAgentFiles(project, findings);
 
   const templatesRoot = options.templatesRoot ?? defaultTemplatesRoot();
@@ -439,6 +440,27 @@ async function checkExpressLayout(project: LoadedProject, findings: DoctorFindin
     code: "express-layout-1x",
     file: `${backend}src/server.${await exists(project.root, `${backend}src/server.ts`) ? "ts" : "js"}`,
     message: "This Express backend has the Praxis 1.x layout (src/lib/). Praxis 2.0 generates Express with src/config, src/platform, src/http and src/modules, so the files below that it reports missing or different are the 2.0 layout's; 1.x projects are not restructured in place. Known defects are still checked for the version that wrote the project.",
+    fix: `Keep using the Praxis version that wrote it (npx praxiflow@${project.writtenBy ?? "<that version>"} doctor), or generate a 2.0 project from the same configuration into a new folder (praxiflow --config ${CONFIG_FILE} --out ../${config.name}-2) and move your code across. doctor --fix applies the known fixes only; it adds no 2.0 files to this layout.`,
+  });
+  return true;
+}
+
+/**
+ * Praxis 2.0 composes Gin as server.gin (internal/config, internal/platform,
+ * internal/http, internal/modules). A project Praxis 1.x wrote has
+ * internal/httpserver instead and, like a 1.x Express layout, is never
+ * restructured in place: say so once, check its known defects, add no 2.0 files.
+ */
+async function checkGinLayout(project: LoadedProject, findings: DoctorFinding[]): Promise<boolean> {
+  const config = project.config;
+  if (config.projectType !== "pro-backend" || config.pro.stack !== "go-gin") return false;
+  if (await exists(project.root, "internal/platform/lifecycle/lifecycle.go")) return false;
+  if (!(await exists(project.root, "internal/httpserver/router.go"))) return false;
+  findings.push({
+    severity: "warning",
+    code: "gin-layout-1x",
+    file: "internal/httpserver/router.go",
+    message: "This Gin backend has the Praxis 1.x layout (internal/httpserver). Praxis 2.0 generates Gin with internal/config, internal/platform, internal/http and internal/modules, so the files below that it reports missing or different are the 2.0 layout's; 1.x projects are not restructured in place. Known defects are still checked for the version that wrote the project.",
     fix: `Keep using the Praxis version that wrote it (npx praxiflow@${project.writtenBy ?? "<that version>"} doctor), or generate a 2.0 project from the same configuration into a new folder (praxiflow --config ${CONFIG_FILE} --out ../${config.name}-2) and move your code across. doctor --fix applies the known fixes only; it adds no 2.0 files to this layout.`,
   });
   return true;
@@ -679,7 +701,7 @@ async function planFixes(
   force: boolean,
   fixes: DoctorFix[],
   writes: Map<string, TreeFile | undefined>,
-  /** A 1.x Express layout: today's server.express files are not added to it. */
+  /** A 1.x Express or Gin layout: today's server.express or server.gin files are not added to it. */
   expressLayout1x = false,
 ): Promise<void> {
   const files = fingerprints ? { ...fingerprints.files } : undefined;
@@ -753,8 +775,8 @@ async function planFixes(
     }
   }
 
-  // Never on a 1.x Express layout: its foundation is the 2.0 layout, and adding those
-  // files to a src/lib project would leave it half-restructured (spec 14).
+  // Never on a 1.x Express or Gin layout: its foundation is the 2.0 layout, and adding
+  // those files to a src/lib or internal/httpserver project would leave it half-restructured (spec 14).
   if (!expressLayout1x && await planNewTemplateFiles(project, running, foundation.tree, plan, files, rewrites, ignored, current, fixes, writes)) {
     fingerprintsChanged = true;
   }
@@ -1227,13 +1249,20 @@ function alternativeConfig(config: PraxisConfig, module: string): PraxisConfig {
  * today's Praxis composes for it, its 2.0 module IDs, and the modules the
  * version that wrote it used. A 1.x Express project keeps the database.*,
  * auth.* and cache.* modules it was written with even though 2.0 composes
- * server.express instead, so their defects (F1) are still found and fixed.
+ * server.express instead, so their defects (F1) are still found and fixed, and
+ * a 1.x Gin project keeps pro.core and pro.gin.
  */
 export function changelogModules(project: LoadedProject, composed: readonly string[]): string[] {
   const modules = new Set<string>(composed);
   for (const id of resolveModuleIds(project.config)) modules.add(id);
   const recorded = project.record.modules;
   if (Array.isArray(recorded)) for (const id of recorded) if (typeof id === "string") modules.add(id);
+  // A 1.x Gin project was composed from pro.core and pro.gin, which 2.0 replaced with
+  // server.gin; their defects are still found in a project a 1.x release wrote.
+  if (project.config.projectType === "pro-backend" && project.config.pro.stack === "go-gin") {
+    modules.add("pro.core");
+    modules.add("pro.gin");
+  }
   const backend = project.record.backend;
   if (typeof project.record.projectType === "string" && backend && typeof backend === "object") {
     // A 1.x Flow record (schema 1 to 3, with or without a module list).

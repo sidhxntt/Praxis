@@ -31,9 +31,11 @@ export const DECISION_TEMPLATE_FILE = `${DECISIONS_DIRECTORY}/template.md`;
 const COMMAND_PURPOSES: Readonly<Record<string, string>> = {
   dev: "Start the development server (or the local platform stack) with reload",
   test: "Run the tests",
+  "test:integration": "Run the integration tests against PostgreSQL at DATABASE_URL",
   lint: "Lint",
   typecheck: "Type check",
   architecture: "Check the layer rules (fails on a forbidden import)",
+  contract: "Check openapi/openapi.yaml against the routes the router serves",
   migrate: "Apply committed migrations",
   worker: "Run the background-job worker (after a build)",
   scheduler: "Run the scheduler for the scheduled jobs (after a build)",

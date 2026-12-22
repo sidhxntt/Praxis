@@ -89,9 +89,9 @@ describe("praxiflow explain", () => {
     expect(JSON.parse(outside.text)).toMatchObject({ ok: false, error: { code: "usage" } });
     expect((outside.error as { exitCode: number }).exitCode).toBe(2);
 
-    const gin = await generate(proConfig("go-gin", []));
-    await expect(runExplain("internal", { cwd: gin })).rejects.toBeInstanceOf(NoArchitectureRecordError);
-    const missing = await cli(["internal", "--json"], gin);
+    const django = await generate(proConfig("python-django", []));
+    await expect(runExplain("core", { cwd: django })).rejects.toBeInstanceOf(NoArchitectureRecordError);
+    const missing = await cli(["core", "--json"], django);
     expect(JSON.parse(missing.text)).toMatchObject({ ok: false, error: { code: "no_architecture_record" } });
     expect((missing.error as { exitCode: number }).exitCode).toBe(2);
     await expect(runLifecycleCommand("explain", [], { write: () => undefined, cwd: project })).rejects.toThrow(/Usage: praxiflow explain <path>/);

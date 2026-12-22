@@ -67,7 +67,7 @@ describe("praxiflow doctor --architecture", () => {
   });
 
   it("notes a project without an architecture record and checks nothing", async () => {
-    const project = await generate(proConfig("go-gin", []));
+    const project = await generate(proConfig("python-django", []));
     const report = await doctor(project);
     expect(report.ok).toBe(true);
     expect(report.findings).toContainEqual(expect.objectContaining({ severity: "info", code: "architecture-record-missing" }));
@@ -239,14 +239,14 @@ describe("the Express route reader", () => {
     expect(checkOpenApiRoutes(current, files)).toEqual([]);
   });
 
-  it("ignores routes in comments and tests, and applies only to Express", async () => {
+  it("ignores routes in comments and tests, and applies only to Express and Gin", async () => {
     const project = await generate(expressWithAuth());
     const current = await record(project);
     const files = await readProjectFiles(project);
     files.set("src/modules/auth/routes.ts", `${files.get("src/modules/auth/routes.ts")}\n// router.get("/commented", handler);\n/* router.post("/also", handler); */\n`);
     files.set("src/modules/auth/extra.test.ts", 'router.get("/only-in-a-test", handler);\n');
     expect(checkOpenApiRoutes(current, files)).toEqual([]);
-    expect(checkOpenApiRoutes({ ...current, stack: "gin" } as ArchitectureRecord, new Map())).toEqual([]);
+    expect(checkOpenApiRoutes({ ...current, stack: "django" } as ArchitectureRecord, new Map())).toEqual([]);
     files.delete("openapi/openapi.yaml");
     expect(checkOpenApiRoutes(current, files)).toEqual([expect.objectContaining({ file: "openapi/openapi.yaml", rule: "openapi-route-unserved", line: null })]);
   });
