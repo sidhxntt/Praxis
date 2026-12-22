@@ -112,7 +112,7 @@ describe("the transition from new module IDs to today's templates", () => {
       return resolution.kind === "folders" ? resolution.folders : [];
     };
     expect(folders("workspace.fullstack", "express")).toEqual(["base.workspace"]);
-    expect(folders("server.express", "express")).toEqual(["backend.express"]);
+    expect(folders("server.express", "express")).toEqual(["server.express"]);
     expect(folders("server.django", "django")).toEqual(["pro.core", "pro.django"]);
     expect(folders("server.gin", "gin")).toEqual(["pro.core", "pro.gin"]);
     expect(folders("auth.jwt", "express")).toEqual(["auth.self-hosted"]);
@@ -121,29 +121,47 @@ describe("the transition from new module IDs to today's templates", () => {
     expect(folders("capability.background-jobs", "django")).toEqual(["pro.capability.background-jobs"]);
     expect(folders("infra.compose", "django")).toEqual(["pro.compose"]);
     expect(folders("infra.terraform.aws", "gin")).toEqual(["pro.terraform.aws"]);
-    // PostgreSQL is part of the Django and Gin templates.
+    // PostgreSQL is part of the server stack templates: Prisma in server.express.
     expect(folders("database.postgres", "django")).toEqual([]);
+    expect(folders("database.postgres", "express")).toEqual([]);
+    expect(folders("infra.compose", "express")).toEqual([]);
+    expect(folders("foundation.core", "express")).toEqual(["foundation.core"]);
     expect(Object.keys(TRANSITION)).toContain("capability.kafka");
   });
 
-  it("lists serverless.convex, serverless.supabase and foundation.core as pending; foundation.core is skipped", () => {
+  it("lists serverless.convex and serverless.supabase as pending, and skips foundation.core off Express", () => {
     const pending = PENDING.filter((entry) => !entry.on).map((entry) => entry.module);
-    expect(pending).toEqual(["serverless.convex", "serverless.supabase", "foundation.core"]);
-    expect(resolveTemplate("foundation.core", "express", defaultTemplatesRoot())).toMatchObject({ kind: "skip" });
+    expect(pending).toEqual(["serverless.convex", "serverless.supabase"]);
+    for (const backend of ["none", "django", "gin"] as const) {
+      expect(resolveTemplate("foundation.core", backend, defaultTemplatesRoot()), backend).toMatchObject({ kind: "skip" });
+    }
     expect(() => resolveTemplate("serverless.convex", "convex", defaultTemplatesRoot())).toThrow(NotAvailableYetError);
   });
 
-  it("prefers a folder named exactly after a new module ID over the mapping", async () => {
-    expect(resolveModules(express())).toContain("backend.express");
-    const templatesRoot = await templatesWith("server.express");
-    const modules = resolveModules(express(), { templatesRoot });
-    expect(modules).toContain("server.express");
-    expect(modules).not.toContain("backend.express");
-    // The rest still comes from the mapping.
-    expect(modules).toContain("auth.self-hosted");
+  it("lets a PENDING entry that names a module beat that module's own folder on its backends", async () => {
+    // foundation.core has a folder (it serves Express), yet Django keeps the 1.x agent files.
+    const templatesRoot = await templatesWith("foundation.core", "pro.core", "pro.django");
+    expect(resolveTemplate("foundation.core", "express", templatesRoot)).toEqual({ kind: "folders", folders: ["foundation.core"], via: "own" });
+    expect(resolveTemplate("foundation.core", "django", templatesRoot)).toMatchObject({ kind: "skip" });
+    // A family entry (capability.* on Express) does not: an own folder still takes over.
+    const withRedis = await templatesWith("capability.redis-cache");
+    expect(resolveTemplate("capability.redis-cache", "express", withRedis)).toMatchObject({ via: "own" });
   });
 
-  it("composes in the 1.x order while a 1.x template serves the stack, and in the 2.0 order once the new one exists", async () => {
+  it("prefers a folder named exactly after a new module ID over the mapping", async () => {
+    expect(resolveModules(express())).toEqual(["server.express", "auth.self-hosted", "foundation.core"]);
+    // server.express and foundation.core are their own folders; auth.jwt keeps auth.self-hosted.
+    const templatesRoot = await templatesWith("server.express", "auth.jwt", "foundation.core");
+    expect(resolveModules(express(), { templatesRoot })).toEqual(["server.express", "auth.jwt", "foundation.core"]);
+  });
+
+  it("does not let a staged template take over", async () => {
+    const templatesRoot = await templatesWith("server.express");
+    await writeFile(path.join(templatesRoot, "server.express", "manifest.json"), JSON.stringify({ id: "server.express", status: "staged" }));
+    expect(() => resolveModules(express(), { templatesRoot })).toThrow(/no template for module server.express/);
+  });
+
+  it("composes the frontend right after the workspace, before the stack that wires it", async () => {
     const fullstack = parseConfigV4({
       schemaVersion: 4,
       name: "shop",
@@ -153,15 +171,11 @@ describe("the transition from new module IDs to today's templates", () => {
       packageManager: "npm",
     });
     expect(resolveModules(fullstack)).toEqual([
-      "base.workspace", "frontend.next", "styling.tailwind-shadcn", "backend.express", "database.postgres", "deployment.vercel",
-    ]);
-    const templatesRoot = await templatesWith("server.express");
-    expect(resolveModules(fullstack, { templatesRoot })).toEqual([
-      "base.workspace", "server.express", "database.postgres", "frontend.next", "styling.tailwind-shadcn", "deployment.vercel",
+      "base.workspace", "frontend.next", "styling.tailwind-shadcn", "server.express", "foundation.core", "deployment.vercel",
     ]);
   });
 
-  it("lets a serverless template take over once its folder exists", async () => {
+  it("keeps a serverless template out while PENDING names it, even once its folder exists", async () => {
     const convex = parseConfigV4({
       schemaVersion: 4,
       name: "notes",
@@ -170,8 +184,9 @@ describe("the transition from new module IDs to today's templates", () => {
       packageManager: "npm",
     });
     expect(() => resolveModules(convex)).toThrow("serverless.convex (on convex) is not available yet in this build");
+    // The slice that wires Convex in deletes its PENDING entry, as for any module that ships.
     const templatesRoot = await templatesWith("serverless.convex");
-    expect(resolveModules(convex, { templatesRoot })).toEqual(["serverless.convex"]);
+    expect(() => resolveModules(convex, { templatesRoot })).toThrow(NotAvailableYetError);
   });
 
   it("does not let a 1.x folder that keeps its name take over on another backend", async () => {

@@ -83,8 +83,12 @@ describe("dependency-cruiser config", () => {
     expect(fromNot.test("src/modules/orders/service.ts")).toBe(false);
   });
 
-  it("treats @prisma/client as a package and the database adapter as a file", () => {
-    expect(byName["praxis-data-access"].to.path).toBe("^src/platform/database\\.ts$|(?:^|/)node_modules/@prisma/client/");
+  it("treats @prisma/client as a package, and the database adapter and the generated client as files", () => {
+    expect(byName["praxis-data-access"].to.path).toBe("^src/platform/database\\.ts$|^src/generated(?:/.*|)$|(?:^|/)node_modules/@prisma/client/");
+  });
+
+  it("does not follow the generated Prisma client, which the record excludes from the sources", () => {
+    expect(config.options.doNotFollow.path).toBe("(^|/)node_modules/|^src/generated/");
   });
 
   it("every rule carries a fix", () => {

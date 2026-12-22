@@ -51,7 +51,7 @@ describe("lifecycle command line", () => {
     expect(await runLifecycleCommand("doctor", [path.basename(project)], fresh.io)).toBe(0);
     expect(fresh.output[0]).toMatch(/^OK: 0 errors/m);
 
-    await rm(path.join(project, "src/lib/cache.ts"));
+    await rm(path.join(project, "src/platform/cache.ts"));
     const broken = io(project);
     expect(await runLifecycleCommand("doctor", ["--json"], broken.io)).toBe(1);
     const report = JSON.parse(broken.output[0]);
@@ -123,8 +123,8 @@ describe("lifecycle command line", () => {
     const added = io(project);
     expect(await runLifecycleCommand("add", ["cache.redis", "--no-install"], added.io)).toBe(0);
     expect(added.output[0]).toContain("Added cache.redis to");
-    expect(added.output[0]).toContain("+ src/lib/cache.ts");
-    expect(added.output[0]).toContain("Set CACHE_URL in .env (see .env.example).");
+    expect(added.output[0]).toContain("+ src/platform/cache.ts");
+    expect(added.output[0]).toMatch(/Set [^\n]*REDIS_URL[^\n]* in \.env \(see \.env\.example\)\./);
     expect(added.output[0]).toContain("Install the new dependencies: npm install");
 
     const diff = io(project);

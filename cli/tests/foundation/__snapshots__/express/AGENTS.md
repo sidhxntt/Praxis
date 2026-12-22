@@ -58,7 +58,7 @@ A file belongs to the first layer whose paths match it. Details for each layer: 
 - Each feature lives in `src/modules/<feature>/` and has its own `index.ts`.
 - Another feature is imported only through `index.ts`; never its `repository.ts`, `schemas.ts` or `errors.ts`.
 - Call order inside a feature: `routes.ts` → `service.ts` → `repository.ts`. A file imports only the next stage, never an earlier one and never one further down.
-- Data access (`src/platform/database.ts` and `@prisma/client`) happens only in `repository.ts`.
+- Data access (`src/platform/database.ts`, `src/generated/**` and `@prisma/client`) happens only in `repository.ts`.
 - Every feature has a test (`**/*.test.ts`).
 - Only `src/config/**` and `src/server.ts` read the environment; everything else receives config.
 - `config`, `platform`, `http` and `db` never import from `modules`.
@@ -81,11 +81,12 @@ Generators and `praxiflow add` insert code at these `@praxis:` comments. Keep th
 
 | File | Anchors |
 | --- | --- |
-| `src/server.ts` | `@praxis:imports`, `@praxis:config`, `@praxis:platform`, `@praxis:startup`, `@praxis:shutdown` |
-| `src/app.ts` | `@praxis:imports`, `@praxis:middleware` |
+| `src/server.ts` | `@praxis:imports`, `@praxis:config`, `@praxis:platform`, `@praxis:middleware`, `@praxis:shutdown`, `@praxis:startup` |
+| `src/config/index.ts` | `@praxis:config-shape`, `@praxis:config`, `@praxis:config-values` |
 | `src/http/router.ts` | `@praxis:imports`, `@praxis:routes` |
 | `prisma/schema.prisma` | `@praxis:models` |
 | `openapi/openapi.yaml` | `@praxis:openapi-paths`, `@praxis:openapi-schemas`, `@praxis:openapi-components` |
+| `test/support/env.ts` | `@praxis:config` |
 
 ## Enforcement
 

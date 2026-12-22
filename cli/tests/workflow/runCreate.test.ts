@@ -429,7 +429,7 @@ describe("runCreate outside an interactive terminal", () => {
     expect(text).toMatch(/Installing dependencies \(npm install\)\.\.\.\nInstalled dependencies \(npm install\) \(\d+\.\ds\)/);
     expect(text).toMatch(/acme is ready \(\d+\.\ds\)\./);
     expect(text).toContain("Next steps:\n  cd acme\n");
-    expect(text).toContain("docker run -d --name acme-db");
+    expect(text).toContain("docker compose up -d --wait postgres");
     expect(text).toContain("Learn more:\n  acme/README.md");
     // The interactive builder alone repeats the answers as flags.
     expect(text).not.toContain("Same project without questions");

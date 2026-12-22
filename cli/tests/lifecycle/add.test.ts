@@ -22,7 +22,7 @@ describe("praxiflow add", () => {
 
     expect(result.status).toBe("added");
     expect(result.addedModules).toEqual(["cache.redis"]);
-    expect(result.environment).toEqual([{ file: ".env.example", keys: ["CACHE_URL"] }]);
+    expect(result.environment).toEqual([{ file: ".env.example", keys: ["REDIS_CONNECT_TIMEOUT_MS", "REDIS_URL"] }]);
     const expected = await generate(flowConfig({ backend: { framework: "express", database: "none", auth: "none", cache: "redis" } }));
     expect(await treeText(project)).toEqual(await treeText(expected));
   });
@@ -31,8 +31,8 @@ describe("praxiflow add", () => {
     const project = await generate(flowConfig());
     const server = path.join(project, "src/server.ts");
     const edited = (await readFile(server, "utf8")).replace(
-      "// @praxis:middleware",
-      "// @praxis:middleware\napp.get(\"/api/orders\", (_request, response) => { response.json([]); });",
+      "  // @praxis:middleware",
+      "  // @praxis:middleware\n  middleware.push((_request, response, next) => { response.setHeader(\"X-Orders\", \"1\"); next(); });",
     );
     await writeFile(server, edited);
     const packagePath = path.join(project, "package.json");
@@ -43,14 +43,14 @@ describe("praxiflow add", () => {
     const result = await addModule("redis", { ...options, cwd: path.join(project, "src") });
 
     const after = await readFile(server, "utf8");
-    expect(after).toContain("/api/orders");
-    expect(after).toContain("import { cacheGet, cacheSet, connectCache, disconnectCache } from \"./lib/cache.js\";");
-    expect(after).toContain("await connectCache();");
+    expect(after).toContain("X-Orders");
+    expect(after).toContain("import { createCache, redisRateLimitStore } from \"./platform/cache.js\";");
+    expect(after).toContain("lifecycle.register(createCache(config.redis, logger));");
     expect(after.match(/\/\/ @praxis:middleware/g)).toHaveLength(1);
     const updated = JSON.parse(await readFile(packagePath, "utf8"));
     expect(updated.dependencies).toMatchObject({ zod: "4.0.0", redis: expect.any(String) });
     expect(result.changes).toContainEqual({ path: "src/server.ts", action: "update", method: "anchors" });
-    expect(result.changes).toContainEqual({ path: "src/lib/cache.ts", action: "create", method: "foundation" });
+    expect(result.changes).toContainEqual({ path: "src/platform/cache.ts", action: "create", method: "foundation" });
     const record = JSON.parse(await readFile(path.join(project, "praxis.config.json"), "utf8"));
     // Schema version 4: the cache is the redis-cache capability.
     expect(record.schemaVersion).toBe(4);
@@ -61,7 +61,7 @@ describe("praxiflow add", () => {
   it("refuses a removed anchor and leaves the project unchanged", async () => {
     const project = await generate(flowConfig());
     const server = path.join(project, "src/server.ts");
-    await writeFile(server, (await readFile(server, "utf8")).replace("  // @praxis:startup\n", "\n"));
+    await writeFile(server, (await readFile(server, "utf8")).replace("  // @praxis:platform\n", "\n"));
     const before = await treeText(project);
 
     const failure = addModule("cache.redis", { ...options, cwd: project });
@@ -77,7 +77,7 @@ describe("praxiflow add", () => {
     const result = await addModule("cache.redis", { ...options, cwd: project });
     expect(await readFile(path.join(project, "README.md"), "utf8")).toBe("# app\n\nOur own README.\n");
     expect(result.notes.join("\n")).toMatch(/README.md was rewritten after generation[\s\S]*cache.redis/);
-    expect(await readFile(path.join(project, "src/server.ts"), "utf8")).toContain("await connectCache();");
+    expect(await readFile(path.join(project, "src/server.ts"), "utf8")).toContain("createCache(config.redis, logger)");
   });
 
   it("refuses an ambiguous anchor", async () => {
@@ -165,7 +165,7 @@ describe("praxiflow add", () => {
     const before = await treeText(project);
     const result = await addModule("cache.redis", { ...options, cwd: project, dryRun: true });
     expect(result.status).toBe("dry-run");
-    expect(result.changes.map((item) => item.path)).toContain("src/lib/cache.ts");
+    expect(result.changes.map((item) => item.path)).toContain("src/platform/cache.ts");
     expect(await treeText(project)).toEqual(before);
   });
 
@@ -229,22 +229,21 @@ describe("praxiflow add", () => {
     await expect(addModule("cache.redis", { ...options, cwd: root })).rejects.toThrow(/No praxis.config.json found/);
   });
 
-  it("updates AGENTS.md: the stack, and the modules that can still be added", async () => {
+  it("updates the architecture record and the agent files written from it", async () => {
     const project = await generate(flowConfig());
-    const agents = () => readFile(path.join(project, "AGENTS.md"), "utf8");
-    const addable = (text: string) => text.slice(text.indexOf("### Modules you can add"), text.indexOf("## Regenerating"));
-    const before = await agents();
-    expect(before).toContain("no cache");
-    expect(addable(before)).toContain("`cache.redis`");
-    expect(addable(before)).not.toContain("`cache.memcached`");
+    const read = (file: string) => readFile(path.join(project, file), "utf8");
+    const record = async () => JSON.parse(await read("praxis.architecture.json")) as { capabilities: string[]; praxisVersion: string };
+    expect((await record()).capabilities).toEqual([]);
+    const decision = await read("docs/decisions/0001-architecture.md");
 
     const result = await addModule("cache.redis", { ...options, cwd: project });
-    expect(result.changes).toContainEqual({ path: "AGENTS.md", action: "update", method: "foundation" });
-    const after = await agents();
-    expect(after).toContain("Redis cache");
-    expect(after).toContain(`npx praxiflow@${VERSION} add <module> --dry-run`);
-    // Redis now holds the cache slot, so neither cache can be added any more.
-    expect(addable(after)).not.toContain("`cache.");
-    expect(addable(after)).toContain("`auth.self-hosted`");
+    for (const file of ["praxis.architecture.json", "AGENTS.md", "ARCHITECTURE.md"]) {
+      expect(result.changes).toContainEqual({ path: file, action: "update", method: "foundation" });
+    }
+    expect((await record()).capabilities).toEqual(["redis-cache"]);
+    expect(await read("AGENTS.md")).toContain("`redis-cache`");
+    // The decision record keeps the date it was written on.
+    const date = /^- Date: (.+)$/m.exec(decision)![1];
+    expect(await read("docs/decisions/0001-architecture.md")).toContain(`- Date: ${date}`);
   });
 });

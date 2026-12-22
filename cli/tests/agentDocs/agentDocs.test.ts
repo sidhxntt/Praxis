@@ -9,6 +9,16 @@ import { generateProject } from "../../src/generator/generate";
 import { readCiSteps } from "../../src/agentDocs/project";
 import { addableModules, addModuleToConfig } from "../../src/lifecycle/modules";
 import { NEXT_AGENTS_MD } from "../../src/agentDocs/frameworks";
+import {
+  ARCHITECTURE_RECORD_FILE,
+  ArchitectureRecord,
+  DECISION_TEMPLATE_FILE,
+  FIRST_DECISION_FILE,
+  parseArchitectureRecord,
+  renderDependencyCruiserConfig,
+  runArchitectureChecks,
+} from "../../src/foundation";
+import { projectPath } from "../../src/foundation/model";
 
 const templatesRoot = path.resolve(__dirname, "../../templates");
 const VERSION = "9.8.7";
@@ -213,7 +223,11 @@ function printedCommands(agents: string): string[] {
   return [...tableCommands, ...checklist];
 }
 
-describe.each(Object.keys(CASES))("agent files for %s", (label) => {
+const isExpress = (config: PraxisConfig) => config.projectType !== "pro-backend" && config.backend !== undefined;
+const LEGACY_LABELS = Object.keys(CASES).filter((label) => !isExpress(CASES[label]));
+const EXPRESS_LABELS = Object.keys(CASES).filter((label) => isExpress(CASES[label]));
+
+describe.each(LEGACY_LABELS)("agent files for %s", (label) => {
   const config = CASES[label];
   const project = () => projects.get(label)!;
 
@@ -394,19 +408,6 @@ describe.each(Object.keys(CASES))("agent files for %s", (label) => {
 });
 
 describe("agent files content", () => {
-  it("quotes the Express startup steps and registrations from the generated server", () => {
-    const project = projects.get("quick fullstack (npm)")!;
-    const architecture = read(project, "ARCHITECTURE.md");
-    const server = read(project, "backend/src/server.ts");
-    for (const line of ["assertAuthConfig();", "await prisma.$connect();", "shutdownTasks.push(() => prisma.$disconnect());"]) {
-      expect(server).toContain(line);
-      expect(section(architecture, "Startup and shutdown")).toContain(line);
-    }
-    expect(section(architecture, "Request flow")).toContain('app.get("/api/me", requireAuth, meHandler);');
-    expect(section(architecture, "Startup and shutdown").indexOf("assertAuthConfig();"))
-      .toBeLessThan(section(architecture, "Startup and shutdown").indexOf("await prisma.$connect();"));
-  });
-
   it("states the Go shutdown order from the deferred calls", () => {
     const architecture = read(projects.get("go with jwt and kubernetes")!, "ARCHITECTURE.md");
     expect(architecture).toContain("pool, err := database.Open(ctx, cfg.DatabaseURL)");
@@ -428,16 +429,9 @@ describe("agent files content", () => {
 
   it("lists only modules whose slot is free and leaves out the ones already present", () => {
     const ids = (label: string) => listedModules(read(projects.get(label)!, "AGENTS.md")).map((item) => item.id);
-    const quick = ids("quick fullstack (npm)");
-    expect(quick).toEqual(expect.arrayContaining(["cache.redis", "deployment.docker", "ui.ora"]));
-    expect(quick).not.toContain("database.postgres");
-    // MongoDB and Memcached are no longer offered (F2, F3).
-    expect(quick).not.toContain("database.mongo");
-    expect(quick).not.toContain("cache.memcached");
-    expect(quick).not.toContain("auth.clerk");
-    const hero = ids("vite hero fullstack with docker (bun)");
-    expect(hero.filter((id) => /^(cache|auth|database|ui)\./.test(id))).toEqual([]);
-    expect(hero.filter((id) => id.startsWith("deployment."))).toEqual(["deployment.netlify", "deployment.railway"]);
+    const vue = ids("vue frontend (pnpm)");
+    expect(vue).toEqual(expect.arrayContaining(["deployment.docker", "deployment.netlify"]));
+    expect(vue).not.toContain("deployment.vercel");
     const go = ids("go with jwt and kubernetes");
     expect(go).toContain("pro.capability.sentry");
     expect(go).not.toContain("pro.kubernetes");
@@ -457,11 +451,91 @@ describe("agent files content", () => {
       { ...config, installDependencies: false, initializeGit: false },
       { cwd: root.path, outDir: "determinism", praxisVersion: VERSION, templatesRoot },
     );
-    for (const file of ["AGENTS.md", "ARCHITECTURE.md", "CLAUDE.md", "README.md", "praxis.config.json"]) {
+    for (const file of ["AGENTS.md", "ARCHITECTURE.md", "CLAUDE.md", "README.md", "praxis.config.json", ARCHITECTURE_RECORD_FILE, FIRST_DECISION_FILE, "backend/.dependency-cruiser.cjs"]) {
       expect(read(again, file), file).toBe(read(projects.get("vite hero fullstack with docker (bun)")!, file));
     }
   });
 });
+
+/** Every text file of a generated project, by project-relative POSIX path. */
+async function projectFiles(project: string): Promise<Map<string, string>> {
+  const files = new Map<string, string>();
+  async function walk(relative: string): Promise<void> {
+    for (const entry of await readdir(path.join(project, relative), { withFileTypes: true })) {
+      const child = relative ? `${relative}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        if (entry.name !== "node_modules" && entry.name !== ".git") await walk(child);
+        continue;
+      }
+      const buffer = await readFile(path.join(project, child));
+      if (!buffer.includes(0)) files.set(child, buffer.toString("utf8"));
+    }
+  }
+  await walk("");
+  return files;
+}
+
+describe.each(EXPRESS_LABELS)("foundation.core agent files for %s", (label) => {
+  const config = CASES[label] as Extract<PraxisConfig, { projectType: "backend" | "fullstack" }>;
+  const project = () => projects.get(label)!;
+  const record = (): ArchitectureRecord => parseArchitectureRecord(JSON.parse(read(project(), ARCHITECTURE_RECORD_FILE)));
+
+  it("writes a valid architecture record that matches the project", () => {
+    const architecture = record();
+    expect(architecture).toMatchObject({ architecture: "server", stack: "express", praxisVersion: VERSION, packageManager: config.packageManager });
+    expect(architecture.root).toBe(config.projectType === "fullstack" ? "backend" : "");
+    expect(architecture.frontend).toBe(config.projectType === "fullstack" ? "frontend" : null);
+    // A 1.x configuration is read as 2.0: every auth provider brings the auth module.
+    expect(architecture.features).toEqual(config.backend!.auth === "none" ? [] : ["auth"]);
+    expect(architecture.capabilities).toEqual(resolvedCapabilities(config));
+    expect(architecture.commands.verify).toBe(`npx praxiflow@${VERSION} verify`);
+  });
+
+  it("writes AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder notes and decision record 0001 from it", () => {
+    for (const file of ["AGENTS.md", "ARCHITECTURE.md", "CLAUDE.md", FIRST_DECISION_FILE, DECISION_TEMPLATE_FILE]) {
+      expect(existsSync(path.join(project(), file)), file).toBe(true);
+    }
+    expect(read(project(), "CLAUDE.md")).toContain("Read @AGENTS.md");
+    for (const note of record().folderNotes) expect(existsSync(path.join(project(), projectPath(record(), note.path))), note.path).toBe(true);
+    expect(read(project(), FIRST_DECISION_FILE)).toMatch(/^- Date: \d{4}-\d{2}-\d{2}$/m);
+    expect(read(project(), FIRST_DECISION_FILE)).toContain(`Recorded by: Praxis ${VERSION}, at generation`);
+  });
+
+  it("writes .dependency-cruiser.cjs from the record", () => {
+    const architecture = record();
+    expect(read(project(), projectPath(architecture, architecture.enforcement.config))).toBe(renderDependencyCruiserConfig(architecture));
+  });
+
+  it("passes its own architecture checks", async () => {
+    const findings = runArchitectureChecks(record(), await projectFiles(project()));
+    expect(findings.filter((finding) => finding.severity === "error")).toEqual([]);
+  });
+
+  it("names commands the backend defines", () => {
+    const architecture = record();
+    const manifest = JSON.parse(read(project(), projectPath(architecture, "package.json")));
+    for (const [name, command] of Object.entries(architecture.commands)) {
+      if (name === "verify") continue;
+      const script = /\brun ([\w:-]+)$/.exec(command)?.[1];
+      expect(manifest.scripts?.[script!], `${name}: ${command}`).toBeDefined();
+    }
+  });
+
+  it("links the agent files from the README and says how to regenerate with the same version", () => {
+    const readme = read(project(), "README.md");
+    expect(readme).toContain("## Working on this project with agents");
+    expect(readme).toContain(ARCHITECTURE_RECORD_FILE);
+    expect(readme).toContain(`npx praxiflow@${VERSION} --config praxis.config.json`);
+  });
+});
+
+/** The capabilities a 1.x Express configuration resolves to in 2.0. */
+function resolvedCapabilities(config: Extract<PraxisConfig, { projectType: "backend" | "fullstack" }>): string[] {
+  const capabilities: string[] = [];
+  if (config.backend!.auth === "self-hosted") capabilities.push("jwt-auth");
+  if (config.backend!.cache !== "none") capabilities.push("redis-cache");
+  return capabilities;
+}
 
 async function findAnchorsIndependently(project: string): Promise<Array<{ file: string; line: number; name: string }>> {
   const found: Array<{ file: string; line: number; name: string }> = [];

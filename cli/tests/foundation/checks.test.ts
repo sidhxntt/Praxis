@@ -22,14 +22,16 @@ const EXPRESS: Record<string, string> = {
     "// @praxis:config",
     "const config = loadConfig(process.env);",
     "// @praxis:platform",
-    "// @praxis:startup",
+    "// @praxis:middleware",
     "// @praxis:shutdown",
+    "// @praxis:startup",
   ].join("\n"),
-  "src/app.ts": "// @praxis:imports\n// @praxis:middleware\n",
+  "src/app.ts": "export const createApp = () => ({});\n",
   "src/http/router.ts": "// @praxis:imports\n// @praxis:routes\n",
   "prisma/schema.prisma": "// @praxis:models\n",
   "openapi/openapi.yaml": "# @praxis:openapi-paths\n# @praxis:openapi-schemas\n# @praxis:openapi-components\n",
-  "src/config/index.ts": "export const loadConfig = (env: NodeJS.ProcessEnv) => ({ port: env.PORT ?? process.env.PORT });\n",
+  "src/config/index.ts": "// @praxis:config-shape\n// @praxis:config\nexport const loadConfig = (env: NodeJS.ProcessEnv) => ({ port: env.PORT ?? process.env.PORT });\n// @praxis:config-values\n",
+  "test/support/env.ts": "export const REQUIRED_TEST_ENV = {\n  // @praxis:config\n};\n",
   "src/platform/database.ts": "export const database = {};\n",
   "src/modules/orders/index.ts": 'export * from "./routes";\n',
   "src/modules/orders/routes.ts": "export const routes = [];\n",
@@ -135,13 +137,13 @@ describe("anchors", () => {
   });
 
   it("reports a removed anchor and a missing file", () => {
-    const files = { ...EXPRESS, "src/app.ts": "// @praxis:imports\n// @praxis:middleware-before\n" };
+    const files = { ...EXPRESS, "src/server.ts": EXPRESS["src/server.ts"].replace("// @praxis:middleware", "// @praxis:middleware-before") };
     delete (files as Record<string, string>)["src/http/router.ts"];
     const findings = checkAnchors(record, files);
     expect(findings.map((finding) => [finding.file, finding.message])).toEqual([
-      ["src/app.ts", "src/app.ts no longer has the anchor @praxis:middleware."],
       ["src/http/router.ts", "src/http/router.ts is missing, so its anchor @praxis:imports is gone."],
       ["src/http/router.ts", "src/http/router.ts is missing, so its anchor @praxis:routes is gone."],
+      ["src/server.ts", "src/server.ts no longer has the anchor @praxis:middleware."],
     ]);
   });
 

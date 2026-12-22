@@ -46,7 +46,8 @@ async function exists(file: string): Promise<boolean> {
 const backend = (database: "postgres" | "mongo" | "none", auth: "self-hosted" | "clerk" | "none" = "none") =>
   ({ framework: "express", database, auth, cache: "none" }) as const;
 
-const PRISMA_OVERRIDES = { "deepmerge-ts": "8.0.2", effect: "3.22.6" };
+// Prisma 7 in server.express: effect is pinned past GHSA-7589-6fvf-x4pw.
+const PRISMA_OVERRIDES = { effect: "3.22.6" };
 const EXACT = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 
 describe("exact pins (F21)", () => {
@@ -148,7 +149,7 @@ describe("Prisma advisories are overridden for every package manager", () => {
     });
     const workspace = await readFile(path.join(output, "pnpm-workspace.yaml"), "utf8");
     expect(workspace).toMatch(/^packages:\n {2}- frontend\n {2}- backend\n/);
-    expect(workspace).toContain('overrides:\n  "deepmerge-ts": "8.0.2"\n  "effect": "3.22.6"\n');
+    expect(workspace).toContain('overrides:\n  "effect": "3.22.6"\n');
     for (const file of ["package.json", "backend/package.json"]) {
       const packageJson = await json(path.join(output, file));
       expect(packageJson.overrides, file).toBeUndefined();
@@ -194,9 +195,9 @@ describe("dependency build scripts are approved for the packages a project uses"
     });
     const workspace = await readFile(path.join(output, "pnpm-workspace.yaml"), "utf8");
     expect(workspace).toContain(
-      'allowBuilds:\n  "@prisma/client": true\n  "@prisma/engines": true\n  "esbuild": true\n  "fsevents": false\n  "prisma": true\n',
+      'allowBuilds:\n  "@prisma/engines": true\n  "esbuild": true\n  "fsevents": false\n  "prisma": true\n',
     );
-    expect(workspace).toContain('onlyBuiltDependencies:\n  - "@prisma/client"\n  - "@prisma/engines"\n  - "esbuild"\n  - "prisma"\n');
+    expect(workspace).toContain('onlyBuiltDependencies:\n  - "@prisma/engines"\n  - "esbuild"\n  - "prisma"\n');
     expect(workspace).toContain('ignoredBuiltDependencies:\n  - "fsevents"\n');
     expect(workspace).not.toContain("packages:");
   });
@@ -241,14 +242,13 @@ describe("dependency build scripts are approved for the packages a project uses"
     };
     const npm = await json(path.join(await generate({ ...input, name: "builds-npm" }), "package.json"));
     expect(npm.allowScripts).toEqual({
-      "@prisma/client": true,
       "@prisma/engines": true,
       esbuild: true,
       fsevents: false,
       prisma: true,
     });
     const bun = await json(path.join(await generate({ ...input, name: "builds-bun", packageManager: "bun" }), "package.json"));
-    expect(bun.trustedDependencies).toEqual(["@prisma/client", "@prisma/engines", "esbuild", "prisma"]);
+    expect(bun.trustedDependencies).toEqual(["@prisma/engines", "esbuild", "prisma"]);
     expect(bun.allowScripts).toBeUndefined();
     const yarn = await json(path.join(await generate({ ...input, name: "builds-yarn", packageManager: "yarn" }), "package.json"));
     expect(yarn.allowScripts).toBeUndefined();
@@ -355,9 +355,11 @@ describe("Railway and Render provision the database and migrate before deploy", 
     expect(railway).toContain('const db = postgres("postgres");');
     // Full-stack: built from the workspace root, scripts filtered to the backend.
     expect(railway).not.toContain("rootDirectory");
-    expect(railway).toContain('preDeploy: "pnpm --filter ./backend run db:deploy",');
+    expect(railway).toContain('preDeploy: "pnpm --filter ./backend run migrate",');
+    // Railway sends traffic once the API is ready, which includes the database check.
+    expect(railway).toContain('healthcheck: "/api/v1/health/ready",');
     expect(railway).toContain("DATABASE_URL: db.env.DATABASE_URL,");
-    expect(railway).toContain("JWT_SECRET: preserve(),");
+    expect(railway).toContain("JWT_SIGNING_KEY: preserve(),");
     expect(railway).toContain("CORS_ORIGIN: preserve(),");
     expect(railway).not.toMatch(/PORT: preserve/);
     expect(railway).toContain("resources: [db, backend]");
@@ -365,9 +367,12 @@ describe("Railway and Render provision the database and migrate before deploy", 
 
     const render = await readFile(path.join(output, "render.yaml"), "utf8");
     expect(render).toContain("databases:\n  # Managed PostgreSQL. The backend's DATABASE_URL references it.\n  - name: deploy-pg-db\n");
-    expect(render).toContain("    preDeployCommand: pnpm --filter ./backend run db:deploy\n");
+    expect(render).toContain("    preDeployCommand: pnpm --filter ./backend run migrate\n");
+    expect(render).toContain("    healthCheckPath: /api/v1/health/ready\n");
+    // NODE_ENV=production is set in the start command only, so the build keeps its dev dependencies.
+    expect(render).not.toMatch(/key: NODE_ENV/);
     expect(render).toContain("      - key: DATABASE_URL\n        fromDatabase:\n          name: deploy-pg-db\n          property: connectionString\n");
-    expect(render).toContain("      - key: JWT_SECRET\n        sync: false\n");
+    expect(render).toContain("      - key: JWT_SIGNING_KEY\n        sync: false\n");
     expect(render.match(/key: DATABASE_URL/g)).toHaveLength(1);
     expect(render).not.toContain("@praxis:");
   });

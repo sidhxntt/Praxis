@@ -235,7 +235,8 @@ describe("deployment.netlify", () => {
     // The schema check has teeth: wrong types are refused.
     expect(validateNetlify({ ...parsed, build: { ...parsed.build, publish: 1 } })).toBe(false);
     expect(validateNetlify({ ...parsed, redirects: [{ from: "/*", to: "/index.html", status: "200" }] })).toBe(false);
-    const agents = await readFile(path.join(output, "AGENTS.md"), "utf8");
-    expect(agents).toContain("Deployment: Vercel, Netlify, Railway, Render and Docker Compose");
+    // Express projects get the foundation's agent files; the decision record names every target.
+    const decision = await readFile(path.join(output, "docs/decisions/0001-architecture.md"), "utf8");
+    for (const target of ["vercel", "netlify", "railway", "render", "docker"]) expect(decision).toContain(`Deploy target ${target}`);
   });
 });

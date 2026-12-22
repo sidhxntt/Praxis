@@ -140,13 +140,13 @@ module.exports = {
     {
       "name": "praxis-data-access",
       "severity": "error",
-      "comment": "Only repository.ts touches the database (src/platform/database.ts, @prisma/client). Fix: add a repository function and call it from the service.",
+      "comment": "Only repository.ts touches the database (src/platform/database.ts, src/generated/**, @prisma/client). Fix: add a repository function and call it from the service.",
       "from": {
         "path": "^src/modules/[^/]+/",
         "pathNot": "^src/modules/[^/]+/repository\\.ts$|(?:^(?:.*/|)[^/]*\\.test\\.ts$|^test(?:/.*|)$)"
       },
       "to": {
-        "path": "^src/platform/database\\.ts$|(?:^|/)node_modules/@prisma/client/"
+        "path": "^src/platform/database\\.ts$|^src/generated(?:/.*|)$|(?:^|/)node_modules/@prisma/client/"
       }
     },
     {
@@ -161,7 +161,7 @@ module.exports = {
   ],
   "options": {
     "doNotFollow": {
-      "path": "(^|/)node_modules/"
+      "path": "(^|/)node_modules/|^src/generated/"
     },
     "exclude": {
       "path": "(^|/)(dist|coverage)/"
