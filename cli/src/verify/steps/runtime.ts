@@ -1,71 +1,73 @@
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
+import { resolveCommand } from "../commands";
+import {
+  composeCommand,
+  composeFile,
+  composeProjectName,
+  ComposeRun,
+  hostPort,
+  missingSecrets,
+  overrideYaml,
+  postgresService,
+  postgresUrl,
+  readComposeConfig,
+  removeOverride,
+  runCommandFor,
+  targetPorts,
+  throwawaySecret,
+  writeOverride,
+} from "../compose";
 import { tail } from "../parse";
-import { ARCHITECTURE_FILE } from "../project";
+import { ARCHITECTURE_FILE, describeStack } from "../project";
+import { probesFor } from "../probes";
 import { tool } from "../tools";
 import type { CommandSpec, Finding, StepOutcome, VerifyContext, VerifyStep } from "../types";
 import { note, notAvailable, projectFinding } from "./common";
 
-/**
- * The runtime phase (left out by --fast): bring the project up with Docker
- * Compose, apply migrations and seed data when the record names the
- * commands, call the health endpoints, then tear everything down, whatever
- * happened before.
- */
+export { composeFile, composeProjectName, publishedPort } from "../compose";
 
-const COMPOSE_FILES = ["docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"];
+/**
+ * The runtime phase (left out by --fast): bring the whole project up with
+ * Docker Compose (on free loopback ports, with throwaway values for the
+ * secrets nothing sets), apply the migrations, seed when the project has a
+ * seed command, call the health endpoints, run the capability probes, then
+ * tear everything down, whatever happened before.
+ */
 
 /** The health endpoints every server stack serves (spec 5.5). */
 export const DEFAULT_HEALTH_PATHS = ["/api/v1/health/live", "/api/v1/health/ready", "/api/v1/health/startup"];
 export const DEFAULT_API_SERVICE = "api";
 export const DEFAULT_API_PORT = 8080;
 
-const UP_TIMEOUT_MS = 15 * 60 * 1000;
+const UP_TIMEOUT_MS = 30 * 60 * 1000;
 const COMPOSE_STATE = "runtime.compose";
 
-interface ComposeState {
-  file: string;
-  project: string;
+interface RuntimeState extends ComposeRun {
   /** Unregisters the Ctrl-C cleanup once the stack is down. */
   release: () => void;
 }
 
 const isServer = (context: VerifyContext) => context.project.backend?.architecture === "server";
+const hasCompose = (context: VerifyContext) => isServer(context) && composeFile(context) !== undefined;
+const started = (context: VerifyContext) => context.state.get(COMPOSE_STATE) as RuntimeState | undefined;
 
-export function composeFile(context: VerifyContext): string | undefined {
-  const { project } = context;
-  for (const base of [project.backendDir, project.root]) {
-    for (const name of COMPOSE_FILES) {
-      const file = path.join(base, name);
-      if (existsSync(file)) return file;
-    }
-  }
-  return undefined;
+/** The API service, its container port and the health paths: the record's runtime section, else the Compose file. */
+export function runtimeTarget(context: VerifyContext, run?: ComposeRun): { service: string; port: number; healthPaths: string[] } {
+  const runtime = context.project.record?.runtime;
+  const service = runtime?.service ?? DEFAULT_API_SERVICE;
+  const port = runtime?.port ?? targetPorts(run?.config.services?.[service])[0] ?? DEFAULT_API_PORT;
+  return { service, port, healthPaths: runtime?.healthPaths ?? DEFAULT_HEALTH_PATHS };
 }
 
-/** A Compose project name of its own, so verify never touches the stack a person is running. */
-export function composeProjectName(context: VerifyContext): string {
-  const slug = context.project.name.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^[-_]+|[-_]+$/g, "") || "project";
-  return `praxis-verify-${slug}`;
-}
+const ok = (): StepOutcome => ({ ok: true, findings: [] });
+const succeeded = (result: { code: number | null; error?: string; timedOut?: boolean }) => result.code === 0 && !result.error && !result.timedOut;
 
-function compose(context: VerifyContext, file: string, args: string[]): CommandSpec {
-  const project = composeProjectName(context);
-  const relative = path.relative(context.project.root, file) || file;
-  return {
-    command: "docker",
-    args: ["compose", "-f", file, "-p", project, ...args],
-    cwd: path.dirname(file),
-    display: `docker compose -f ${relative} -p ${project} ${args.join(" ")}`,
-  };
+async function logsTail(context: VerifyContext, run: ComposeRun, service?: string): Promise<string> {
+  const result = await context.run(runCommandFor(context, run, ["logs", "--no-color", "--tail", "30", ...(service ? [service] : [])]), { timeoutMs: 60_000 });
+  return tail(result.output, 20);
 }
-
-const runtimeConfig = (context: VerifyContext) => ({
-  service: context.project.record?.runtime?.service ?? DEFAULT_API_SERVICE,
-  port: context.project.record?.runtime?.port ?? DEFAULT_API_PORT,
-  healthPaths: context.project.record?.runtime?.healthPaths ?? DEFAULT_HEALTH_PATHS,
-});
 
 export const upStep: VerifyStep = {
   id: "runtime.up",
@@ -82,85 +84,151 @@ export const upStep: VerifyStep = {
         "No action needed for a project generated by Praxis 1.x; praxiflow verify --fast skips the runtime checks.",
       );
     }
-    const down = compose(context, file, ["down", "--volumes", "--remove-orphans"]);
+    const name = composeProjectName(context);
+    const read = await readComposeConfig(context, file, name);
+    if (!read.config) {
+      return { ok: false, findings: [projectFinding("runtime/compose-config", `"${read.display}" failed: ${read.error}`, `Run "${read.display}" and fix the Compose file it reports.`)] };
+    }
+    const { service } = runtimeTarget(context);
+    const secrets = Object.fromEntries(missingSecrets(context, read.config, service).map((key) => [key, throwawaySecret()]));
+    const override = writeOverride(overrideYaml(read.config, { [service]: secrets }));
+    const run: ComposeRun = { file, override, name, config: read.config };
+    const down = runCommandFor(context, run, ["down", "--volumes", "--remove-orphans", "--rmi", "local"]);
     // Ctrl-C while the stack is up: take it down before exiting.
     const release = context.onInterrupt(() => {
       spawnSync(down.command, down.args, { cwd: down.cwd, stdio: "ignore" });
+      removeOverride(override);
     });
-    context.state.set(COMPOSE_STATE, { file, project: composeProjectName(context), release } satisfies ComposeState);
-    const up = compose(context, file, ["up", "--wait", "--build"]);
+    context.state.set(COMPOSE_STATE, { ...run, release } satisfies RuntimeState);
+    const up = runCommandFor(context, run, ["up", "--build", "--wait", "--wait-timeout", "900"]);
     const result = await context.run(up, { timeoutMs: UP_TIMEOUT_MS });
-    if (result.code === 0 && !result.error && !result.timedOut) return { ok: true, findings: [] };
-    const { service } = runtimeConfig(context);
+    if (succeeded(result)) return ok();
     const detail = result.error ?? (result.timedOut ? "it did not finish in time" : tail(result.output, 15));
+    const logs = result.error ? "" : await logsTail(context, run);
     return {
       ok: false,
       findings: [projectFinding(
         "runtime/compose-up",
-        `"${up.display}" failed: ${detail}`,
-        `Read the failing service's logs (${compose(context, file, ["logs", service]).display}); a port already in use usually means another copy of the project is running.`,
+        `"${up.display}" failed: ${detail}${logs ? `\nLast log lines:\n${logs}` : ""}`,
+        `Read the failing service's logs (${composeCommand(context, file, name, ["logs", service]).display}) while the stack runs: docker compose -f ${path.relative(context.project.root, file) || file} up --build. A variable the API refuses is named in its log.`,
       )],
     };
   },
 };
 
-function recordCommandStep(id: string, title: string, key: "migrate" | "seed"): VerifyStep {
+/** DATABASE_URL for a command run on the host against the stack's PostgreSQL, when it has one. */
+async function stackDatabaseEnv(context: VerifyContext, run: ComposeRun): Promise<Record<string, string> | undefined> {
+  const service = postgresService(run.config);
+  if (!service) return undefined;
+  const port = await hostPort(context, run, service, 5432);
+  return port === undefined ? undefined : { DATABASE_URL: postgresUrl(run.config.services![service], port) };
+}
+
+/** Whether the Compose file declares a service, read from its text (steps choose before anything runs). */
+function declaresService(context: VerifyContext, name: string): boolean {
+  const file = composeFile(context);
+  if (!file) return false;
+  try {
+    return new RegExp(`^\\s{2,4}${name}:\\s*$`, "m").test(readFileSync(file, "utf8"));
+  } catch {
+    return false;
+  }
+}
+
+function hostCommand(context: VerifyContext, purpose: "migrate" | "seed"): CommandSpec | undefined {
+  const line = context.project.record?.commands?.[purpose];
+  if (line) return { command: line, args: [], cwd: context.project.root, shell: true, display: line };
+  return resolveCommand(context.project, purpose)?.spec;
+}
+
+function hostCommandFailure(key: "migrate" | "seed", spec: CommandSpec, detail: string): StepOutcome {
   return {
-    id,
-    phase: "runtime",
-    title,
-    applies: (context) => isServer(context) && composeFile(context) !== undefined && Boolean(context.project.record?.commands?.[key]),
-    needs: [upStep.id],
-    async run(context) {
-      const line = context.project.record!.commands![key];
-      const result = await context.run({ command: line, args: [], cwd: context.project.root, shell: true, display: line });
-      if (result.code === 0 && !result.error && !result.timedOut) return { ok: true, findings: [] };
-      return {
-        ok: false,
-        findings: [projectFinding(
-          `runtime/${key}`,
-          `"${line}" (commands.${key} in ${ARCHITECTURE_FILE}) failed: ${result.error ?? tail(result.output, 15)}`,
-          `Run "${line}" against the running stack and fix what it reports.`,
-        )],
-      };
+    ok: false,
+    findings: [projectFinding(
+      `runtime/${key}`,
+      `"${spec.display}" failed: ${detail}`,
+      `Run "${spec.display}" against the running stack and fix what it reports.${key === "migrate" ? " Never edit a migration that is already applied; add a new one." : ""}`,
+    )],
+  };
+}
+
+/**
+ * Applies the migrations: the Compose file's one-shot migrate service when it
+ * has one (as a deployment does), else the project's migrate command on the
+ * host, against the stack's PostgreSQL.
+ */
+export const migrateStep: VerifyStep = {
+  id: "runtime.migrate",
+  phase: "runtime",
+  title: "migrate",
+  applies: (context) => hasCompose(context) && (declaresService(context, "migrate") || hostCommand(context, "migrate") !== undefined),
+  needs: [upStep.id],
+  async run(context) {
+    const run = started(context)!;
+    if (run.config.services?.migrate) {
+      const spec = runCommandFor(context, run, ["run", "--rm", "migrate"]);
+      const result = await context.run(spec, { timeoutMs: 10 * 60 * 1000 });
+      return succeeded(result) ? ok() : hostCommandFailure("migrate", spec, result.error ?? tail(result.output, 15));
+    }
+    const command = hostCommand(context, "migrate")!;
+    const env = await stackDatabaseEnv(context, run);
+    const spec = env ? { ...command, env: { ...command.env, ...env } } : command;
+    const result = await context.run(spec, { timeoutMs: 10 * 60 * 1000 });
+    return succeeded(result) ? ok() : hostCommandFailure("migrate", spec, result.error ?? tail(result.output, 15));
+  },
+};
+
+/** Loads the seed data, when the project has a seed command (the seed-data capability). */
+export const seedStep: VerifyStep = {
+  id: "runtime.seed",
+  phase: "runtime",
+  title: "seed",
+  applies: (context) => hasCompose(context) && hostCommand(context, "seed") !== undefined,
+  needs: [upStep.id],
+  async run(context) {
+    const run = started(context)!;
+    const command = hostCommand(context, "seed")!;
+    const env = await stackDatabaseEnv(context, run);
+    const spec = env ? { ...command, env: { ...command.env, ...env } } : command;
+    const result = await context.run(spec, { timeoutMs: 10 * 60 * 1000 });
+    return succeeded(result) ? ok() : hostCommandFailure("seed", spec, result.error ?? tail(result.output, 15));
+  },
+};
+
+/** The base URL of the API from the host, or a failing outcome saying why there is none. */
+async function apiBase(context: VerifyContext, run: ComposeRun): Promise<{ base?: string; failure?: StepOutcome }> {
+  const { service, port } = runtimeTarget(context, run);
+  const published = await hostPort(context, run, service, port);
+  if (published !== undefined) return { base: `http://127.0.0.1:${published}` };
+  return {
+    failure: {
+      ok: false,
+      findings: [projectFinding(
+        "runtime/port",
+        `The "${service}" service does not publish port ${port}, so its endpoints cannot be reached.`,
+        `Publish it in ${path.relative(context.project.root, run.file)} (ports: "127.0.0.1:${port}:${port}"), or set runtime.service and runtime.port in ${ARCHITECTURE_FILE}.`,
+      )],
     },
   };
 }
 
-export const migrateStep = recordCommandStep("runtime.migrate", "migrate", "migrate");
-export const seedStep = recordCommandStep("runtime.seed", "seed", "seed");
-
-/** "127.0.0.1:8080", "0.0.0.0:8080" or "[::]:8080" -> 8080. */
-export function publishedPort(output: string): number | undefined {
-  const match = /:(\d+)\s*$/m.exec(output.trim().split(/\r?\n/)[0] ?? "");
-  return match ? Number(match[1]) : undefined;
-}
+const BASE_STATE = "runtime.base";
 
 export const healthStep: VerifyStep = {
   id: "runtime.health",
   phase: "runtime",
   title: "health endpoints",
-  applies: (context) => isServer(context) && composeFile(context) !== undefined,
+  applies: hasCompose,
   needs: [upStep.id],
   async run(context) {
-    const file = composeFile(context)!;
-    const { service, port, healthPaths } = runtimeConfig(context);
-    const lookup = compose(context, file, ["port", service, String(port)]);
-    const published = await context.run(lookup);
-    const hostPort = published.code === 0 ? publishedPort(published.output) : undefined;
-    if (hostPort === undefined) {
-      return {
-        ok: false,
-        findings: [projectFinding(
-          "runtime/port",
-          `The "${service}" service does not publish port ${port}, so its health endpoints cannot be reached.`,
-          `Publish it in ${path.relative(context.project.root, file)} (ports: "127.0.0.1:${port}:${port}"), or set runtime.service and runtime.port in ${ARCHITECTURE_FILE}.`,
-        )],
-      };
-    }
+    const run = started(context)!;
+    const { service, healthPaths } = runtimeTarget(context, run);
+    const { base, failure } = await apiBase(context, run);
+    if (!base) return failure!;
+    context.state.set(BASE_STATE, base);
     const findings: Finding[] = [];
     for (const healthPath of healthPaths) {
-      const url = `http://127.0.0.1:${hostPort}${healthPath}`;
+      const url = `${base}${healthPath}`;
       let response = await context.httpGet(url, 5000);
       // The API may still be binding its port right after a healthy container start.
       for (let attempt = 1; response.status === 0 && attempt < 5; attempt += 1) {
@@ -173,7 +241,7 @@ export const healthStep: VerifyStep = {
           response.status === 0
             ? `GET ${healthPath} could not connect: ${response.body}`
             : `GET ${healthPath} returned ${response.status}, expected 200.`,
-          `Check the API's logs: ${compose(context, file, ["logs", service]).display}`,
+          `Check the API's logs: ${composeCommand(context, run.file, run.name, ["logs", service]).display}`,
         ));
       }
     }
@@ -181,36 +249,62 @@ export const healthStep: VerifyStep = {
   },
 };
 
-/** The capability probes (spec 7.2) for the selected capabilities; filled in by phase 2. */
+/**
+ * The capability probes (spec 7.2) for the capabilities in the record: each
+ * capability with a probe for this stack is exercised against the running
+ * API; the others are noted until their spec lands (phase 2).
+ */
 export const probesStep: VerifyStep = {
   id: "runtime.probes",
   phase: "runtime",
   title: "capability probes",
-  applies: (context) => isServer(context) && composeFile(context) !== undefined,
+  applies: hasCompose,
   needs: [healthStep.id],
-  run: async (context) => notAvailable(context, "Capability probes"),
+  async run(context) {
+    const capabilities = context.project.record?.capabilities ?? [];
+    if (capabilities.length === 0) return ok();
+    const base = context.state.get(BASE_STATE) as string | undefined;
+    const { probes, missing } = probesFor(context, capabilities);
+    const findings: Finding[] = [];
+    let passed = true;
+    for (const probe of probes) {
+      const outcome = await probe.run(context, base!);
+      if (!outcome.ok) passed = false;
+      findings.push(...outcome.findings);
+    }
+    if (missing.length > 0) {
+      findings.push(projectFinding(
+        "verify/not-available",
+        `No capability probe for ${missing.join(", ")} on ${describeStack(context.project)} yet, so ${missing.length === 1 ? "it was" : "they were"} not exercised.`,
+        "No action needed: a later praxiflow release adds the capability specs (spec 7.2).",
+      ));
+    }
+    return { ok: passed, findings };
+  },
 };
 
 export const downStep: VerifyStep = {
   id: "runtime.down",
   phase: "runtime",
   title: "tear down",
-  applies: (context) => isServer(context) && composeFile(context) !== undefined,
+  applies: hasCompose,
   always: true,
   async run(context): Promise<StepOutcome> {
-    const state = context.state.get(COMPOSE_STATE) as ComposeState | undefined;
-    if (!state) return { ok: true, findings: [] };
-    const down = compose(context, state.file, ["down", "--volumes", "--remove-orphans"]);
-    const result = await context.run(down);
+    const state = started(context);
+    if (!state) return ok();
+    const down = runCommandFor(context, state, ["down", "--volumes", "--remove-orphans", "--rmi", "local"]);
+    const result = await context.run(down, { timeoutMs: 5 * 60 * 1000 });
+    removeOverride(state.override);
     state.release();
     context.state.delete(COMPOSE_STATE);
-    if (result.code === 0 && !result.error) return { ok: true, findings: [] };
+    context.state.delete(BASE_STATE);
+    if (result.code === 0 && !result.error) return ok();
     return {
       ok: false,
       findings: [projectFinding(
         "runtime/compose-down",
         `"${down.display}" failed: ${result.error ?? tail(result.output, 10)}`,
-        `Remove the stack by hand: ${down.display}`,
+        `Remove the stack by hand: docker compose -p ${state.name} down --volumes --remove-orphans --rmi local`,
       )],
     };
   },

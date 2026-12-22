@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { frozenInstall } from "../commands";
+import { frozenInstall, resolveCommand } from "../commands";
+import { dependencyCruiserFindings, isDependencyCruiserOutput } from "../depcruise";
+import { capFindings } from "../parse";
 import { ARCHITECTURE_FILE, describeStack, stackId } from "../project";
 import { tool } from "../tools";
 import type { Finding, StepOutcome, VerifyContext, VerifyStep } from "../types";
@@ -148,6 +150,16 @@ export const architectureStep = commandStep({
   genericRule: "architecture/violation",
   fixAt: (display, location) =>
     `Change the import at ${location} so it follows the layer rules in ARCHITECTURE.md (import other modules only through their public entry), then run: ${display}`,
+  interpret(context, resolved, result) {
+    // dependency-cruiser names the rule and its fix for each forbidden import.
+    if (result.code === 0 || result.error || result.timedOut || !isDependencyCruiserOutput(result.output)) return undefined;
+    const findings = dependencyCruiserFindings(result.output, {
+      root: context.project.root,
+      cwd: resolved.spec.cwd,
+      display: resolved.spec.display,
+    });
+    return findings.length > 0 ? { ok: false, findings: capFindings(findings) } : undefined;
+  },
   notConfigured: (context) =>
     context.project.record
       ? configured(context, "architecture", "lint:architecture", "architecture check")
@@ -237,6 +249,60 @@ export const openApiStep: VerifyStep = {
   },
 };
 
+/**
+ * The OpenAPI contract test: the project's own test that every route the
+ * app registers is in openapi/openapi.yaml and every operation there is
+ * served (test/contract on Express). It also runs with the unit tests; here
+ * it stands on its own so a contract break is named as one.
+ */
+export const contractStep: VerifyStep = {
+  ...commandStep({
+    id: "static.contract",
+    phase: "static",
+    title: "OpenAPI contract test",
+    purpose: "contract",
+    genericRule: "test/failed",
+    fixAt: (display, location) =>
+      `Make openapi/openapi.yaml and the routes agree (${location}): add, change or remove the operation, or the route, then run: ${display}`,
+    notConfigured: () => ({ ok: true, findings: [] }),
+  }),
+  // Only where there is a contract test to run; the unit tests cover the rest.
+  applies: (context) => resolveCommand(context.project, "contract") !== undefined,
+};
+
+/** praxiflow doctor --architecture, in process: the code against praxis.architecture.json's rules (spec 10.4). */
+export const doctorArchitectureStep: VerifyStep = {
+  id: "static.doctor-architecture",
+  phase: "static",
+  title: "doctor --architecture",
+  applies: (context) => context.project.record !== undefined,
+  async run(context) {
+    const { runArchitectureCheck } = await import("../../lifecycle/architecture");
+    const check = await runArchitectureCheck(context.project.root);
+    if (check.status !== "checked") {
+      return {
+        ok: false,
+        findings: [{
+          file: ARCHITECTURE_FILE,
+          line: null,
+          rule: "architecture/record-invalid",
+          message: `${ARCHITECTURE_FILE} cannot be checked: ${check.reason ?? "it is missing"}`,
+          fix: `Restore it from version control (git checkout -- ${ARCHITECTURE_FILE}), or correct what the message names.`,
+        }],
+      };
+    }
+    // Errors fail the step; warnings (a file outside every layer, a feature not in the record) are notes.
+    const findings = check.findings.map((finding): Finding => ({
+      file: finding.file,
+      line: finding.line,
+      rule: `architecture/${finding.rule}`,
+      message: finding.message,
+      fix: finding.fix,
+    }));
+    return { ok: check.findings.every((finding) => finding.severity !== "error"), findings: capFindings(findings) };
+  },
+};
+
 /** praxiflow doctor, in process: drift from the foundation and known defects. */
 export const doctorStep: VerifyStep = {
   id: "static.doctor",
@@ -296,6 +362,8 @@ export const STATIC_STEPS: readonly VerifyStep[] = [
   typecheckStep,
   architectureStep,
   openApiStep,
+  contractStep,
   doctorStep,
+  doctorArchitectureStep,
   platformStaticStep,
 ];
