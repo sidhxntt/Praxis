@@ -1,5 +1,7 @@
+import type { Capability } from "../config/capabilities";
 import type { PraxisConfig } from "../config/schema";
 import type { ServerStack } from "../config/v4";
+import { selectionContext } from "./manifest";
 
 /*
  * The language-neutral infrastructure templates (spec 7.4): infra.compose,
@@ -362,6 +364,31 @@ export const STACK_INFRASTRUCTURE: Readonly<Record<ServerStack, StackInfrastruct
   },
 };
 
+/**
+ * What the Express worker and scheduler need in Compose besides the database
+ * and Redis: they load the same configuration as the API, which refuses to
+ * start in production without each chosen capability's settings. These are the
+ * lines infra.compose's patches give the API (its S3 secret as on Express).
+ */
+const EXPRESS_JOB_CAPABILITY_ENVIRONMENT: Partial<Record<Capability, (name: string) => readonly string[]>> = {
+  "object-storage": () => [
+    "S3_ENDPOINT: http://object-storage:7070",
+    "S3_REGION: us-east-1",
+    "S3_BUCKET: praxis",
+    "S3_ACCESS_KEY: praxis",
+    "S3_SECRET_KEY: local-development-only-object-storage-secret",
+  ],
+  search: () => ["ELASTICSEARCH_URL: http://elasticsearch:9200"],
+  kafka: (name) => ["KAFKA_BROKERS: redpanda:9092", "KAFKA_TOPIC: application-events", `KAFKA_GROUP_ID: ${name}`],
+  opentelemetry: (name) => ["OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318", `OTEL_SERVICE_NAME: ${name}`],
+};
+
+/** The capability lines of the Express worker's and scheduler's Compose environment, in catalog order. */
+function expressJobCapabilityEnvironment(config: PraxisConfig): string[] {
+  const resolved = selectionContext(config).capabilities;
+  return resolved.flatMap((capability) => EXPRESS_JOB_CAPABILITY_ENVIRONMENT[capability]?.(config.name) ?? []);
+}
+
 /** The server stack of an engine view, or undefined for frontend-only and serverless projects. */
 export function serverStackOf(config: PraxisConfig): ServerStack | undefined {
   if (config.projectType === "pro-backend") return config.pro.stack === "python-django" ? "django" : "gin";
@@ -486,7 +513,10 @@ export function infrastructureTokens(config: PraxisConfig): TokenSource {
     composeHealthcheck: () => list(row.compose.healthcheck),
     composeHealthcheckStartPeriod: () => row.compose.healthcheckStartPeriod,
     // Compose: the worker, scheduler and seed services (background-jobs, scheduled-jobs, seed-data)
-    composeJobEnvironment: () => lines(6, jobs().environment ?? (jobs().useDatabase ? row.compose.databaseEnvironment : [])),
+    composeJobEnvironment: () => lines(6, [
+      ...(jobs().environment ?? (jobs().useDatabase ? row.compose.databaseEnvironment : [])),
+      ...(stack === "express" ? expressJobCapabilityEnvironment(config) : []),
+    ]),
     composeJobDatabaseReady: () => (jobs().useDatabase ? databaseReady() : ""),
     composeJobEnvFile: () => (jobs().envFile ? `    env_file:\n      - path: ./${fullstack ? "backend/" : ""}.env\n        required: false\n` : ""),
     composeWorkerEntrypoint: () => start(job("worker")).entrypoint,

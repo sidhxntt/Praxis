@@ -163,6 +163,23 @@ describe("the jobs capabilities on Express", () => {
     }
   });
 
+  it("give the worker and scheduler the Compose settings of the capabilities the API has, which their configuration requires", async () => {
+    const integrations = ["object-storage", "search", "kafka", "opentelemetry"];
+    const project = await generateProject(express(["background-jobs", "scheduled-jobs", ...integrations]), { cwd: await scratch() });
+    const compose = parseYaml(readFileSync(path.join(project, "docker-compose.yml"), "utf8")) as ComposeFile;
+    const { api, worker, scheduler } = compose.services;
+    const own = ["NODE_ENV", "PORT", "DATABASE_URL", "REDIS_URL"];
+    const capabilityKeys = Object.keys(api?.environment ?? {}).filter((key) => !own.includes(key));
+    expect(capabilityKeys).toEqual(expect.arrayContaining(["S3_ENDPOINT", "S3_SECRET_KEY", "ELASTICSEARCH_URL", "KAFKA_BROKERS", "OTEL_EXPORTER_OTLP_ENDPOINT"]));
+    for (const service of [worker, scheduler]) {
+      for (const key of capabilityKeys) expect(service?.environment?.[key], key).toBe(api?.environment?.[key]);
+    }
+    // Without them, the worker's environment is the database, Redis and its own.
+    const plain = await generateProject(express(["background-jobs"]), { cwd: await scratch() });
+    const plainCompose = parseYaml(readFileSync(path.join(plain, "docker-compose.yml"), "utf8")) as ComposeFile;
+    expect(Object.keys(plainCompose.services.worker?.environment ?? {})).toEqual(["NODE_ENV", "DATABASE_URL", "REDIS_URL"]);
+  });
+
   it("seed an admin account only with JWT auth", async () => {
     const project = await generateProject(express(["seed-data"], { auth: "none" }), { cwd: await scratch() });
     const seed = readFileSync(path.join(project, "prisma/seed.ts"), "utf8");
