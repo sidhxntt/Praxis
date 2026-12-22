@@ -195,7 +195,9 @@ describe("Docker deployment output", () => {
       deployment: ["docker"],
     });
     const compose = await readFile(path.join(output, "docker-compose.yml"), "utf8");
-    expect(compose).toContain("      dockerfile: frontend/Dockerfile.frontend\n      args:\n        - NEXT_PUBLIC_API_URL\n");
+    // A key with a local value in .env.example defaults to it; a blank one is
+    // passed only when set, and the frontend's build check names it if not.
+    expect(compose).toContain("      dockerfile: frontend/Dockerfile.frontend\n      args:\n        - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:4000}\n");
     expect(compose).toContain("        - NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY\n");
     const dockerfile = await readFile(path.join(output, "frontend/Dockerfile.frontend"), "utf8");
     expect(dockerfile).toContain("ARG NEXT_PUBLIC_API_URL\nARG NEXT_PUBLIC_APP_URL\nARG NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY\nRUN mkdir -p public");

@@ -14,7 +14,7 @@
     {"scope": "frontend", "source": "files/workspace-frontend-angular", "projectType": "fullstack", "framework": "angular"},
     {"scope": "frontend", "source": "files/nginx", "framework": "vite"},
     {"scope": "frontend", "source": "files/nginx", "framework": "vue"},
-    {"scope": "frontend", "source": "files/nginx", "framework": "astro"},
+    {"scope": "frontend", "source": "files/nginx-static", "framework": "astro"},
     {"scope": "frontend", "source": "files/nginx", "framework": "angular"},
     {"scope": "frontend", "source": "files/context", "projectType": "frontend"},
     {"scope": "root", "source": "files/context", "projectType": "fullstack"}

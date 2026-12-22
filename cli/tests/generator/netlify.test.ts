@@ -189,8 +189,24 @@ describe("deployment.netlify", () => {
       } else {
         expect(parsed).not.toHaveProperty("plugins");
       }
+      // Security headers (spec 9.2) on every path; Next.js sends them from
+      // next.config.mjs, which the OpenNext adapter applies.
+      if (framework === "next") {
+        expect(parsed).not.toHaveProperty("headers");
+      } else {
+        expect(parsed.headers).toHaveLength(1);
+        expect(parsed.headers[0].for).toBe("/*");
+        expect(Object.keys(parsed.headers[0].values).sort()).toEqual([
+          "Content-Security-Policy",
+          "Cross-Origin-Opener-Policy",
+          "Permissions-Policy",
+          "Referrer-Policy",
+          "X-Content-Type-Options",
+          "X-Frame-Options",
+        ]);
+      }
       expect(Object.keys(parsed).sort()).toEqual(
-        ["$schema", "build", ...(parsed.redirects ? ["redirects"] : []), ...(parsed.plugins ? ["plugins"] : [])].sort(),
+        ["$schema", "build", ...(parsed.redirects ? ["redirects"] : []), ...(parsed.plugins ? ["plugins"] : []), ...(parsed.headers ? ["headers"] : [])].sort(),
       );
 
       // The README says how Netlify installs; the record lists the module.

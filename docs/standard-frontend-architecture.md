@@ -49,6 +49,51 @@ React Compiler readiness rules from `eslint-plugin-react-hooks` report as warnin
 
 Framework versions are pinned exactly. The [Flow Output workflow](../.github/workflows/flow-output.yml) generates every starter and runs `npm audit` on it, failing on any critical advisory, on every pull request and weekly.
 
+## Production baseline
+
+Every frontend gets the same small baseline (spec 9.2), with or without a backend and with a landing-page hero.
+
+**Public settings are checked when the frontend builds.** `public-env.mjs`, beside the frontend's `package.json`, reads the keys `.env.example` lists. Each one is required, except the frontend's own `NEXT_PUBLIC_APP_URL`, `VITE_APP_URL` or `PUBLIC_APP_URL`, and a key ending in `_URL` must be an http(s) URL. A missing, blank or malformed value stops the build with one error that names every such key:
+
+```text
+The build needs a public setting that is missing or invalid:
+  NEXT_PUBLIC_API_URL is not set
+```
+
+| Framework | Where the check runs | Which env it reads |
+| --- | --- | --- |
+| Next.js | `next.config.mjs`, in the `phase-production-build` phase only (a dynamic import, so the Docker runtime stage, which copies only `next.config.*`, still starts) | `process.env` after Next.js has loaded the `.env` files |
+| Vite/React, Vue | `publicEnv()`, a Vite plugin with `apply: "build"`, first in `vite.config` | the env Vite loaded for the build's mode |
+| Astro | the same plugin, in `astro.config.mjs` under `vite.plugins` | the env Vite loaded for the build |
+| Angular | not checked: Angular builds read no environment variables. Its settings are TypeScript constants (`src/app/api.ts`, `src/app/convex.ts`, `src/environments/supabase.environment.ts`) that start with local values, and each client refuses a bad one at startup with its name | — |
+
+Development servers and tests are not checked. Which keys a project needs depends on what sits beside the frontend: `NEXT_PUBLIC_API_URL` (or the `VITE_`/`PUBLIC_` form) for a server backend, `*_CONVEX_URL` for Convex, `*_SUPABASE_URL` and `*_SUPABASE_PUBLISHABLE_KEY` for Supabase, the Clerk publishable key with Clerk. A backend module that adds a key to the frontend's `.env.example` makes it required with no other change.
+
+The generated CI builds with `node public-env.mjs example > .env.production.local` first ("Public settings for the check build"): each key gets its `.env.example` value, or a placeholder where that is blank. That build deploys nothing. Vercel, Netlify and Docker builds use the real values; Compose passes each key as a build argument and defaults it to its `.env.example` value when there is one (`NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:4000}`), so the local stack builds as generated.
+
+**Security headers on every response**, the same six everywhere a config can send them: `Content-Security-Policy: base-uri 'self'; frame-ancestors 'none'; object-src 'none'`, `Cross-Origin-Opener-Policy: same-origin-allow-popups`, `Permissions-Policy: camera=(), geolocation=(), microphone=(), payment=(), usb=()`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`. The policy leaves scripts, styles, images and API calls alone, so the heroes and every backend keep working; tighten `script-src` and `connect-src` once the app's needs are known.
+
+| Where | Next.js | Vite/React, Vue, Angular | Astro |
+| --- | --- | --- | --- |
+| Framework | `headers()` in `next.config.mjs` (also `poweredByHeader: false`); applies to `next start`, the Docker image, Vercel and Netlify | — | — |
+| `vercel.json` | none (Vercel applies `next.config.mjs`) | `headers`, plus a rewrite of unknown paths to `index.html` | `headers` |
+| `netlify.toml` | none (the OpenNext adapter applies `next.config.mjs`) | `[[headers]]` for `/*` | `[[headers]]` for `/*` |
+| Docker image (nginx) | — | `add_header … always`, `server_tokens off`, unknown paths to `index.html` | the same headers; unknown paths get `404.html` with status 404 |
+
+`Strict-Transport-Security` is left to whatever terminates TLS: Vercel and Netlify add it on HTTPS, and the Docker image sits behind a proxy or load balancer.
+
+**An error page and a not-found page in the starter.**
+
+| Framework | Error | Not found |
+| --- | --- | --- |
+| Next.js | `app/error.*` (the route error boundary, with `reset()`) and `app/global-error.*` (when the root layout fails) | `app/not-found.*` |
+| Vite/React | `src/ErrorBoundary.*`, around the page in `src/main.*` | `src/NotFound.*` |
+| Vue | `src/ErrorBoundary.vue` (`onErrorCaptured`), around the page in `src/main.*` | `src/NotFound.vue` |
+| Astro | `src/pages/500.astro` | `src/pages/404.astro` (built to `dist/404.html`) |
+| Angular | `src/app/error-handler.ts`, the app's `ErrorHandler`: it logs and replaces the page with a message | `src/app/not-found.ts` |
+
+The single-page starters have no router: `src/main.*` renders the home page for `/` (and `/index.html`) and the not-found page for any other path, which the hosts and nginx send to `index.html`. Replace that check with the router's catch-all route when you add one. Heroes replace only the page (`app/page.*`, `src/App.*`) and its theme, so the error and not-found pages, which use the shared design tokens, stay. Each framework's tests render both pages (`test/pages.test.*`, Angular `src/app/pages.spec.ts`).
+
 ## Integration
 
 In a fullstack workspace the root scripts coordinate independent frontend/backend packages. The frontend talks to the backend through an environment-defined HTTP boundary; it does not import backend source. Docker publishes the frontend and backend as separate services when selected.
@@ -60,4 +105,5 @@ In a fullstack workspace the root scripts coordinate independent frontend/backen
 - UI architecture: [UI templates](ui-templates.md)
 - Matrix contracts: [`cli/tests/generator/matrix.test.ts`](../cli/tests/generator/matrix.test.ts)
 - Safety-net, alias and pin contracts: [`cli/tests/generator/flowSafety.test.ts`](../cli/tests/generator/flowSafety.test.ts)
+- Production baseline (public settings, security headers, error and not-found pages): [`cli/tests/generator/frontendBaseline.test.ts`](../cli/tests/generator/frontendBaseline.test.ts); the check itself: [`cli/templates/frontend.next/files/public-env/public-env.mjs`](../cli/templates/frontend.next/files/public-env/public-env.mjs)
 - Generated-output audit and checks: [`cli/scripts/flow/verify.mjs`](../cli/scripts/flow/verify.mjs)

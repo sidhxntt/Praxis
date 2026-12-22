@@ -8,10 +8,22 @@
   # [build.environment] keeps the build to the committed {{lockfile}}.
   command = "{{packageManager}} run build"
   # Astro builds a static site (no adapter) into dist/: one HTML file per
-  # page, so no single-page fallback is needed; Netlify serves dist/404.html,
-  # if a page writes one, for unknown paths.
+  # page, so no single-page fallback is needed; Netlify serves dist/404.html
+  # (src/pages/404.astro) for unknown paths.
   publish = "dist"
 
 [build.environment]
   # The Node.js major the generated CI workflow builds with.
   NODE_VERSION = "24"
+
+# Security headers on every response, the same set the Docker image's nginx
+# and vercel.json send. Netlify adds Strict-Transport-Security on HTTPS.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Content-Security-Policy = "base-uri 'self'; frame-ancestors 'none'; object-src 'none'"
+    Cross-Origin-Opener-Policy = "same-origin-allow-popups"
+    Permissions-Policy = "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"

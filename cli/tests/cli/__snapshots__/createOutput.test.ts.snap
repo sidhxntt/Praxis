@@ -37,7 +37,7 @@ Welcome to Praxis ⚡️🚀
 │    │   │   └── status/       <n> files                                                        │
 │    │   ├── components/ui/    <n> files                                                        │
 │    │   ├── lib/              <n> files                                                       │
-│    │   └── test/             <n> files                                                        │
+│    │   └── test/             <n> files                                                       │
 │    └── <n> files              .dockerignore, .gitattributes, .gitignore, .gitleaks.toml, …  │
 │                                                                                            │
 │  Modules                                                                                   │

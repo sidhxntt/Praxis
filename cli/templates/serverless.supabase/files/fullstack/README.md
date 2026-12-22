@@ -12,7 +12,9 @@ level security, Edge Functions, pgTAP tests).
   `frontend/src/environments/supabase.environment.ts`). For the local stack the
   URL is `http://127.0.0.1:54321` and the key is the publishable (anon) key
   `supabase status` prints. Never put a secret or service-role key there: the
-  frontend client refuses one.
+  frontend client refuses one. Outside Angular, the frontend's `build` stops,
+  naming the key, when either value is missing (`frontend/public-env.mjs`);
+  set both on the frontend's host too.
 
 ## Run both sides
 
