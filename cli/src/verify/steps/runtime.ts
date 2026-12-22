@@ -21,7 +21,7 @@ import {
 } from "../compose";
 import { tail } from "../parse";
 import { ARCHITECTURE_FILE, describeStack } from "../project";
-import { probesFor } from "../probes";
+import { probeFindings, runCapabilityProbes } from "../probes";
 import { tool } from "../tools";
 import type { CommandSpec, Finding, StepOutcome, VerifyContext, VerifyStep } from "../types";
 import { note, notAvailable, projectFinding } from "./common";
@@ -250,9 +250,10 @@ export const healthStep: VerifyStep = {
 };
 
 /**
- * The capability probes (spec 7.2) for the capabilities in the record: each
- * capability with a probe for this stack is exercised against the running
- * API; the others are noted until their spec lands (phase 2).
+ * The capability specs (spec 7.2) for the capabilities in the record, run
+ * against the started stack: the HTTP probes against the API and published
+ * service ports, and Compose stop/start for the specs that check behaviour
+ * while a service is down. What only the runtime harness can run is a note.
  */
 export const probesStep: VerifyStep = {
   id: "runtime.probes",
@@ -263,23 +264,21 @@ export const probesStep: VerifyStep = {
   async run(context) {
     const capabilities = context.project.record?.capabilities ?? [];
     if (capabilities.length === 0) return ok();
-    const base = context.state.get(BASE_STATE) as string | undefined;
-    const { probes, missing } = probesFor(context, capabilities);
-    const findings: Finding[] = [];
-    let passed = true;
-    for (const probe of probes) {
-      const outcome = await probe.run(context, base!);
-      if (!outcome.ok) passed = false;
-      findings.push(...outcome.findings);
-    }
-    if (missing.length > 0) {
-      findings.push(projectFinding(
-        "verify/not-available",
-        `No capability probe for ${missing.join(", ")} on ${describeStack(context.project)} yet, so ${missing.length === 1 ? "it was" : "they were"} not exercised.`,
-        "No action needed: a later praxiflow release adds the capability specs (spec 7.2).",
-      ));
-    }
-    return { ok: passed, findings };
+    const run = started(context)!;
+    const base = context.state.get(BASE_STATE) as string;
+    const probeRun = await runCapabilityProbes(context, capabilities, {
+      base,
+      async published(service, port) {
+        const found = await hostPort(context, run, service, port);
+        return found === undefined ? undefined : `http://127.0.0.1:${found}`;
+      },
+      async compose(args) {
+        const result = await context.run(runCommandFor(context, run, args), { timeoutMs: 5 * 60 * 1000 });
+        return { ok: succeeded(result), output: result.error ?? result.output };
+      },
+    });
+    const findings = probeFindings(probeRun, describeStack(context.project));
+    return { ok: probeRun.results.every((result) => result.status !== "failed"), findings };
   },
 };
 

@@ -79,10 +79,15 @@ export interface HttpRequestOptions {
   /** Sent as JSON. */
   json?: unknown;
   timeoutMs: number;
+  /** Follow redirects; by default a 3xx is returned as it is, so probes can assert it. */
+  followRedirects?: boolean;
 }
 
-/** Any HTTP request, for the capability probes. Never throws: a failed request has status 0 and the error as body. */
-export type HttpRequest = (url: string, options: HttpRequestOptions) => Promise<{ status: number; body: string }>;
+/**
+ * Any HTTP request, for the capability probes. Never throws: a failed request
+ * has status 0 and the error as body. Headers are lower-case.
+ */
+export type HttpRequest = (url: string, options: HttpRequestOptions) => Promise<{ status: number; body: string; headers?: Record<string, string> }>;
 
 /** A tool on PATH (or in the project) that a step needs. */
 export interface ToolRequirement {

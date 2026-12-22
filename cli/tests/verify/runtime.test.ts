@@ -73,23 +73,41 @@ function scriptedDocker(config: unknown, fail: Record<string, Partial<CommandRes
   return runner;
 }
 
-/** The Express API as the jwt-auth probe sees it. */
-function fakeApi(overrides: Record<string, number> = {}) {
+/**
+ * The Express API as the jwt-auth and redis-cache specs see it: register,
+ * login and /api/v1/me with the error envelope, and readiness that follows
+ * `redis.down` (the scripted Docker flips it on compose stop/start redis).
+ */
+function fakeApi(overrides: Record<string, number> = {}, redis = { down: false }) {
   const requests: Array<{ url: string; options: HttpRequestOptions }> = [];
+  const users = new Set<string>();
+  const envelope = (status: number, code: string) => ({
+    status,
+    body: JSON.stringify({ error: { status, code, message: code, requestId: "01JREQUEST" } }),
+    headers: status === 401 ? { "www-authenticate": "Bearer" } : {},
+  });
   const request = async (url: string, options: HttpRequestOptions) => {
     requests.push({ url, options });
     const { pathname } = new URL(url);
     const auth = options.headers?.authorization;
-    const key = `${options.method} ${pathname}${auth ? (auth.endsWith("forged-signature") ? " forged" : " token") : ""}`;
+    const key = `${options.method} ${pathname}${auth ? (auth === "Bearer header.payload.signature" ? " token" : " forged") : ""}`;
     if (overrides[key] !== undefined) return { status: overrides[key], body: "{}" };
+    const body = options.json as { email: string; password: string } | undefined;
+    if (key === "GET /api/v1/health/ready") {
+      return redis.down ? { status: 503, body: JSON.stringify({ status: "unavailable" }) } : { status: 200, body: JSON.stringify({ status: "ready" }) };
+    }
+    if (key === "GET /api/v1/health/live") return { status: 200, body: JSON.stringify({ status: "ok" }) };
     if (key === "POST /api/v1/auth/register") {
-      return { status: 201, body: JSON.stringify({ user: { email: (options.json as { email: string }).email }, token: "header.payload.signature" }) };
+      const email = body!.email.toLowerCase();
+      if (users.has(email)) return envelope(409, "conflict");
+      users.add(email);
+      return { status: 201, body: JSON.stringify({ user: { email }, token: "header.payload.signature" }) };
     }
-    if (key === "GET /api/v1/me token") {
-      const email = (requests.find((item) => item.url.endsWith("/register"))!.options.json as { email: string }).email;
-      return { status: 200, body: JSON.stringify({ user: { email } }) };
+    if (key === "POST /api/v1/auth/login") {
+      return body!.password === "wrong-password" ? envelope(401, "unauthorized") : { status: 200, body: JSON.stringify({ token: "header.payload.signature" }) };
     }
-    return { status: 401, body: "{}" };
+    if (key === "GET /api/v1/me token") return { status: 200, body: JSON.stringify({ user: { email: [...users][0] } }) };
+    return envelope(401, "unauthorized");
   };
   return Object.assign(request, { requests });
 }
@@ -253,25 +271,65 @@ describe("the runtime steps", () => {
     const up = runner.calls.find((call) => call.args.includes("up") && call.args.includes("--build"))!;
     expect(up.override).toMatch(/"api":\n {4}ports: !override\n {6}- target: 4000\n {8}host_ip: "127\.0\.0\.1"\n {4}environment:\n {6}JWT_SIGNING_KEY: "[0-9a-f]{48}"\n {6}STRIPE_SECRET: "[0-9a-f]{48}"\n/);
     expect(up.override).not.toContain("CORS_ORIGIN");
-    // jwt-auth: register, the token on /me, no token and a forged one refused, a wrong password refused.
+    // The jwt-auth spec: register (twice: a conflict), log in (and a wrong password), then /me
+    // without a token (and its error envelope), with a forged token and with the token.
     expect(request.requests.map(({ url, options }) => `${options.method} ${new URL(url).pathname}`)).toEqual([
-      "POST /api/v1/auth/register", "GET /api/v1/me", "GET /api/v1/me", "GET /api/v1/me", "POST /api/v1/auth/login",
+      "POST /api/v1/auth/register", "POST /api/v1/auth/register", "POST /api/v1/auth/login", "POST /api/v1/auth/login",
+      "GET /api/v1/me", "GET /api/v1/me", "GET /api/v1/me", "GET /api/v1/me",
     ]);
-    expect(run.report.steps.find((step) => step.id === "runtime.probes")).toMatchObject({ ok: true, findings: [] });
+    // Refresh rotation and revocation are pending on Express in this build: a note, not a failure.
+    expect(run.report.steps.find((step) => step.id === "runtime.probes")).toMatchObject({
+      ok: true,
+      findings: [expect.objectContaining({ rule: "verify/pending", message: expect.stringContaining("jwt-auth") })],
+    });
   });
 
-  it("fail the probes when a capability misbehaves, and note capabilities without a probe", async () => {
-    const run = await verify(expressProject({ record: { capabilities: ["jwt-auth", "redis-cache"] } }), { request: fakeApi({ "GET /api/v1/me forged": 200 }) });
+  it("fail the probes when a capability misbehaves, naming the spec's probe", async () => {
+    const run = await verify(expressProject(), { request: fakeApi({ "GET /api/v1/me forged": 200 }) });
     expect(run.report.steps.find((step) => step.id === "runtime.probes")).toEqual({
       id: "runtime.probes",
       ok: false,
       durationMs: expect.any(Number),
       findings: [
-        expect.objectContaining({ rule: "probe/jwt-auth", message: "GET /api/v1/me with a token whose signature was changed returned 200, expected 401." }),
-        expect.objectContaining({ rule: "verify/not-available", message: "No capability probe for redis-cache on Express yet, so it was not exercised." }),
+        expect.objectContaining({ rule: "probe/jwt-auth", message: "jwt-auth: the protected route refuses a forged token: status 200, expected 401: {}." }),
       ],
     });
     expect(run.report.steps.at(-1)).toMatchObject({ id: "runtime.down", ok: true });
+  });
+
+  it("run the redis-cache spec: readiness follows Redis through docker compose stop and start", async () => {
+    const redis = { down: false };
+    const docker = scriptedDocker(expressCompose);
+    const runner = (async (spec: CommandSpec) => {
+      if (spec.args.includes("stop") && spec.args.includes("redis")) redis.down = true;
+      if (spec.args.includes("start") && spec.args.includes("redis")) redis.down = false;
+      return docker(spec);
+    }) as CommandRunner;
+    const run = await verify(expressProject({ record: { capabilities: ["redis-cache"] } }), { runner, request: fakeApi({}, redis) });
+    expect(run.report.steps.find((step) => step.id === "runtime.probes")).toMatchObject({ ok: true, findings: [] });
+    expect(dockerCalls(docker).filter((call) => /\b(stop|start) redis$/.test(call))).toEqual([
+      "praxis-verify-shop stop redis", "praxis-verify-shop start redis",
+    ]);
+    expect(redis.down).toBe(false);
+  });
+
+  it("fail the redis-cache spec when readiness ignores Redis", async () => {
+    const run = await verify(expressProject({ record: { capabilities: ["redis-cache"] } }), { request: fakeApi() });
+    expect(run.report.steps.find((step) => step.id === "runtime.probes")).toMatchObject({
+      ok: false,
+      findings: [expect.objectContaining({ rule: "probe/redis-cache", message: expect.stringContaining("readiness answers 503 while Redis is down: status 200, expected 503") })],
+    });
+  });
+
+  it("note the parts of a spec only the runtime harness runs", async () => {
+    const run = await verify(expressProject({ record: { capabilities: ["seed-data"] } }));
+    expect(run.report.steps.find((step) => step.id === "runtime.probes")).toMatchObject({
+      ok: true,
+      findings: [
+        expect.objectContaining({ rule: "verify/not-available", message: expect.stringContaining("seed-data") }),
+        expect.objectContaining({ rule: "verify/pending", message: expect.stringContaining("seed-data") }),
+      ],
+    });
   });
 
   it("run the record's migrate and seed commands on the host when there is no migrate service, and read the API port from Compose", async () => {
