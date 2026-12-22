@@ -134,7 +134,9 @@ them under `constraints.notAvailableYet`):
   6.4).
 - Clerk on Supabase with a Vue, Astro or Angular frontend, and with search,
   realtime, object-storage or fine-grained-auth (they key rows to Supabase Auth
-  users).
+  users). `backend.auth.social` with Clerk is refused as on the server stacks:
+  Clerk includes social sign-in, and the flag would turn on Supabase Auth's own
+  providers.
 - A Docker image of the frontend (`--deploy docker`). Railway and Render host
   server backends and are refused next to a serverless one.
 
@@ -163,8 +165,10 @@ snake_case, so a function is `send_email`, not `send-email`.
 ### Verify
 
 `praxiflow verify` copies `supabase/` to a temporary folder, gives it its own
-`project_id` (`praxis-verify-<name>`) and a free loopback port for every port
-in `config.toml`, and runs the Supabase CLI against the copy:
+`project_id` (`praxis-verify-<name>`, at most 40 characters: the Supabase CLI
+cuts longer ids when it names containers, so a longer one ends in a short hash
+of the whole name) and a free loopback port for every port in `config.toml`,
+and runs the Supabase CLI against the copy:
 
 | Phase | Steps |
 |---|---|
@@ -214,4 +218,8 @@ domain from `CLERK_DOMAIN`), and the Next.js and Vite Supabase clients pass the
 Clerk session token as `accessToken`. Row level security reads the Clerk user
 id as `auth.jwt() ->> 'sub'` (text): generated resources and RPCs use it, a
 `--auth user` function is refused, and `docs/operations/manual-setup.md` lists
-the Clerk and Supabase dashboard steps.
+the Clerk and Supabase dashboard steps. Clerk is the only sign-in:
+`config.toml` sets `enable_signup = false` under `[auth]` and `[auth.email]`,
+and the manual setup turns off signups and every Supabase Auth provider on the
+hosted project, so nobody gets an `authenticated` token from Supabase Auth
+without going through Clerk.
