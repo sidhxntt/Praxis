@@ -1,0 +1,25 @@
+---
+// Astro builds this to dist/404.html. Netlify, Vercel and the Docker image's
+// nginx serve it, with status 404, for every path that has no page.
+import "../styles/global.css";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="robots" content="noindex" />
+    <title>Page not found · {{projectName}}</title>
+  </head>
+  <body>
+    <main class="grid min-h-screen place-items-center bg-background px-gutter text-foreground">
+      <section class="max-w-xl text-center">
+        <p class="mb-4 type-label-sm uppercase tracking-[0.24em] text-muted-foreground">404</p>
+        <h1 class="type-headline-lg">This page does not exist</h1>
+        <p class="mt-4 type-body-lg text-muted-foreground">The link may be old, or the address may have a typo.</p>
+        <a class="mt-8 inline-block type-label-md underline underline-offset-4" href={import.meta.env.BASE_URL}>Back to the home page</a>
+      </section>
+    </main>
+  </body>
+</html>
