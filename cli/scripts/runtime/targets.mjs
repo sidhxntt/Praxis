@@ -361,7 +361,80 @@ export const COMPOSE_TARGETS = [
   },
 ];
 
-export const ALL_TARGETS = [...RUNTIME_TARGETS, ...COMPOSE_TARGETS];
+/** The capabilities that apply on Convex (spec 6.4) and are chosen as capabilities, not auth options. */
+const CONVEX_CAPABILITIES = [
+  "background-jobs",
+  "scheduled-jobs",
+  "email-tasks",
+  "object-storage",
+  "search",
+  "realtime",
+  "feature-flags",
+  "seed-data",
+  "sentry",
+  "synthetic-monitoring",
+  "load-testing",
+];
+
+function convex(id, { tier = "core", shape = "backend", frontend, auth = { provider: "platform" }, capabilities = [], ...extra } = {}) {
+  return {
+    id,
+    group: id,
+    tier,
+    kind: "convex",
+    mode: "host",
+    config: {
+      schemaVersion: 4,
+      shape,
+      packageManager: "npm",
+      backend: { architecture: "serverless", platform: "convex", auth, capabilities: { requested: capabilities } },
+      ...(frontend ? { frontend } : {}),
+    },
+    ...extra,
+  };
+}
+
+/**
+ * Convex on an anonymous local backend (no account, no secrets): a fresh
+ * project plus every generator then praxiflow verify (full); every applicable
+ * capability with its spec; and the React frontends wired to the Convex
+ * client, with Clerk.
+ */
+export const CONVEX_TARGETS = [
+  convex("convex-backend", {
+    generators: [
+      ["resource", "tasks", "--fields", "title:string,done:boolean,dueAt:datetime?"],
+      ["resource", "comments", "--fields", "body:text,taskId:ref(tasks)"],
+      ["function", "tasks", "archive", "--auth", "user"],
+      ["function", "tasks", "summary", "--auth", "user", "--kind", "query"],
+      ["function", "tasks", "delivered", "--auth", "webhook"],
+      ["function", "tasks", "signup", "--auth", "public"],
+      ["internal", "tasks", "recount"],
+      ["migration", "add_task_status"],
+    ],
+  }),
+  convex("convex-capabilities", {
+    auth: { provider: "platform", social: true, fineGrained: true },
+    capabilities: CONVEX_CAPABILITIES,
+    specs: true,
+    generators: [["job", "notes", "digest"], ["job", "notes", "cleanup", "--schedule", "17 3 * * *"]],
+  }),
+  convex("convex-fullstack-next-clerk", {
+    tier: "extended",
+    shape: "fullstack",
+    auth: { provider: "clerk" },
+    frontend: { framework: "next", language: "typescript", styling: "tailwind-shadcn", ui: { mode: "starter" }, deployment: [] },
+    build: true,
+  }),
+  convex("convex-fullstack-vite", {
+    tier: "extended",
+    shape: "fullstack",
+    frontend: { framework: "vite", language: "typescript", styling: "tailwind-shadcn", ui: { mode: "starter" }, deployment: [] },
+    build: true,
+  }),
+];
+
+export const ALL_TARGETS = [...RUNTIME_TARGETS, ...COMPOSE_TARGETS, ...CONVEX_TARGETS];
 
 export const TIERS = ["core", "extended"];
 

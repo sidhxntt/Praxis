@@ -1,0 +1,73 @@
+{
+  "capability": "social-auth",
+  "title": "Social sign-in is the auth provider's: the setup is documented, and a user from any connection is an ordinary signed-in user",
+  "context": "host",
+  "services": [],
+  "env": {},
+  "probes": [
+    {
+      "id": "guide",
+      "title": "the social sign-in guide names the provider steps",
+      "kind": "file",
+      "file": "docs/operations/social-sign-in.md",
+      "contains": [
+        "callback URL",
+        "linking by verified email",
+        "requireUser(ctx)"
+      ]
+    },
+    {
+      "id": "checklist",
+      "title": "the manual-setup checklist lists social sign-in",
+      "kind": "file",
+      "file": "docs/operations/manual-setup.md",
+      "contains": [
+        "Social sign-in (social-auth)"
+      ]
+    },
+    {
+      "id": "social-user-writes",
+      "title": "a user signed in through a social connection writes their own note",
+      "kind": "convex-run",
+      "function": "notes/mutations:create",
+      "args": {
+        "title": "social {nonce}",
+        "body": ""
+      },
+      "identity": {
+        "subject": "google-oauth2|{nonce}",
+        "issuer": "https://issuer.praxis.invalid"
+      },
+      "save": {
+        "noteId": "id"
+      },
+      "expect": {
+        "exitCode": 0,
+        "json": {
+          "title": "social {nonce}"
+        }
+      }
+    },
+    {
+      "id": "stranger-refused",
+      "title": "another user cannot read it",
+      "kind": "convex-run",
+      "function": "notes/queries:get",
+      "args": {
+        "noteId": "{s.noteId}"
+      },
+      "identity": {
+        "subject": "bob-{nonce}",
+        "issuer": "https://issuer.praxis.invalid"
+      },
+      "expect": {
+        "exitCode": 1,
+        "json": {
+          "error": {
+            "code": "not_found"
+          }
+        }
+      }
+    }
+  ]
+}

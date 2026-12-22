@@ -1,0 +1,43 @@
+{
+  "capability": "synthetic-monitoring",
+  "title": "The synthetic check passes against a running deployment and fails, naming why, against one that is down",
+  "context": "host",
+  "services": [],
+  "env": {},
+  "probes": [
+    {
+      "id": "workflow",
+      "title": "a scheduled workflow runs the check",
+      "kind": "file",
+      "file": ".github/workflows/synthetic.yml",
+      "contains": [
+        "schedule:",
+        "node scripts/synthetic-check.mjs"
+      ]
+    },
+    {
+      "id": "passes",
+      "title": "the check passes against the local backend",
+      "kind": "command",
+      "command": "synthetic-check",
+      "expect": {
+        "exitCode": 0,
+        "contains": [
+          "-> 200"
+        ]
+      }
+    },
+    {
+      "id": "fails-down",
+      "title": "the check fails against a URL nothing answers",
+      "kind": "command",
+      "command": "synthetic-check-down",
+      "expect": {
+        "exitCode": 1,
+        "contains": [
+          "did not answer"
+        ]
+      }
+    }
+  ]
+}

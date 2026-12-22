@@ -1,0 +1,97 @@
+{
+  "capability": "background-jobs",
+  "title": "A queued job runs on the scheduler after the mutation commits, records its outcome on its row, and only its owner sees it",
+  "context": "host",
+  "services": [],
+  "env": {},
+  "probes": [
+    {
+      "id": "enqueue",
+      "title": "a signed-in user queues a job",
+      "kind": "convex-run",
+      "function": "jobs/mutations:enqueue",
+      "args": {
+        "kind": "example",
+        "input": " Hello "
+      },
+      "identity": {
+        "subject": "alice-{nonce}",
+        "issuer": "https://issuer.praxis.invalid"
+      },
+      "save": {
+        "jobId": "id"
+      },
+      "expect": {
+        "exitCode": 0,
+        "json": {
+          "status": "queued",
+          "attempts": 0
+        }
+      }
+    },
+    {
+      "id": "runs",
+      "title": "the scheduler runs it and the row records the result",
+      "kind": "convex-run",
+      "function": "jobs/queries:get",
+      "args": {
+        "jobId": "{s.jobId}"
+      },
+      "identity": {
+        "subject": "alice-{nonce}",
+        "issuer": "https://issuer.praxis.invalid"
+      },
+      "retry": {
+        "attempts": 20,
+        "delayMs": 500
+      },
+      "expect": {
+        "exitCode": 0,
+        "json": {
+          "status": "succeeded",
+          "attempts": 1,
+          "result": "processed:hello"
+        }
+      }
+    },
+    {
+      "id": "stranger-refused",
+      "title": "another user gets not_found for it",
+      "kind": "convex-run",
+      "function": "jobs/queries:get",
+      "args": {
+        "jobId": "{s.jobId}"
+      },
+      "identity": {
+        "subject": "bob-{nonce}",
+        "issuer": "https://issuer.praxis.invalid"
+      },
+      "expect": {
+        "exitCode": 1,
+        "json": {
+          "error": {
+            "code": "not_found"
+          }
+        }
+      }
+    },
+    {
+      "id": "unauthenticated",
+      "title": "an unauthenticated caller cannot queue one",
+      "kind": "convex-run",
+      "function": "jobs/mutations:enqueue",
+      "args": {
+        "kind": "example",
+        "input": "x"
+      },
+      "expect": {
+        "exitCode": 1,
+        "json": {
+          "error": {
+            "code": "unauthenticated"
+          }
+        }
+      }
+    }
+  ]
+}

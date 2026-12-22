@@ -90,6 +90,35 @@ On Express, the Compose target `compose-express-integrations` also runs the host
 
 A program is named after what it does (`issue-token-pair`, `sentry-error`), so specs can share one (`fine-grained-auth` issues tokens with `jwt-auth`'s).
 
+## Convex specs
+
+Convex is not a server stack: its functions run on the Convex backend and are
+called through the Convex client, not over `/api/v1`. Its specs live apart, in
+`platforms/convex/<capability>.json`, one for each capability that applies on
+Convex (spec 6.4), in the same format and validated by the same engine
+(`loadSpecs`). `platforms/convex.mjs` runs them against an anonymous local
+Convex backend (no account, no secrets) it starts in the generated project,
+with throwaway values for the required variables and each spec's `env` set on
+the deployment first. Two probe kinds are Convex's:
+
+| Kind | Fields | What runs |
+| --- | --- | --- |
+| `convex-run` | `function`, `args`, `identity` | `npx convex run [--identity <json>] <function> <args>`. The result is the probe's JSON; a refusal exits 1 and its JSON is `{ "error": <envelope> }`, so `expect: { "exitCode": 1, "json": { "error": { "code": "forbidden" } } }` checks it. Without `identity` the call is unauthenticated; internal functions run as the operator. |
+| `convex-subscribe` | `function`, `args`, `identity`, `trigger` | `npx convex run --watch` of a query, then `trigger` (`{ function, args, identity }`); what the subscription printed after the trigger must `contain` the change. |
+
+The Convex runner also serves `http` (an absolute URL a function returned,
+such as an upload URL, or a path on the deployment's `.convex.site` URL; a
+string `json` is sent as the raw body), `file`, `service-log` with service
+`receiver` (an HTTP server the runner starts, `{service.receiver.url}`, which
+records every request and answers `{ "id": ... }`: the email provider and the
+Sentry DSN point at it) and `command` (`seed`, `load-test`, `synthetic-check`,
+`synthetic-check-down`).
+
+```bash
+node scripts/runtime/capabilities/platforms/convex.mjs <installed Convex project> [capability ...]
+node scripts/runtime/verify.mjs --target convex-capabilities   # generate, install, verify, then every Convex spec
+```
+
 ## Running
 
 ```bash

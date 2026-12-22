@@ -754,20 +754,22 @@ export async function generateConvexJob(
   await writeInternal(changes, feature, fn, handlerName, existing, "internalMutation", [
     "  args: {},",
     "  returns: v.object({ processed: v.number() }),",
-    `  handler: async (ctx) => await ${handlerName}(ctx),`,
+    `  handler: async () => await ${handlerName}(),`,
   ]);
-  let nextHandler = ensureNamedImport(handler, "../_generated/server", ["MutationCtx"], handlerFile, true);
+  let nextHandler = handler;
   const lines = [
     "/**",
     ` * The ${fn} job (${schedule ? `crons.ts, "${schedule}" UTC` : "background: schedule it with enqueue" + pascalCase(fn)}). Work in`,
     " * bounded batches and make a rerun safe: the scheduler retries nothing by",
-    " * itself, and a cron can overlap a slow previous run.",
+    " * itself, and a cron can overlap a slow previous run. Give it the",
+    ` * mutation's ctx (${feature}/internal.ts passes it) once it reads or writes data.`,
     " */",
-    `export async function ${handlerName}(_ctx: MutationCtx): Promise<{ processed: number }> {`,
+    `export async function ${handlerName}(): Promise<{ processed: number }> {`,
     "  return { processed: 0 };",
     "}",
   ];
   if (!schedule) {
+    nextHandler = ensureNamedImport(nextHandler, "../_generated/server", ["MutationCtx"], handlerFile, true);
     nextHandler = ensureNamedImport(nextHandler, "../_generated/api", ["internal"], handlerFile);
     lines.push(
       "",

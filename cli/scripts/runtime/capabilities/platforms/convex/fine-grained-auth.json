@@ -1,0 +1,94 @@
+{
+  "capability": "fine-grained-auth",
+  "title": "The role claim decides what a caller may do: an admin reads the role table, a member is forbidden, nobody unauthenticated gets in",
+  "context": "host",
+  "services": [],
+  "env": {},
+  "probes": [
+    {
+      "id": "admin-permissions",
+      "title": "an admin's token grants access:read and notes:moderate",
+      "kind": "convex-run",
+      "function": "access/queries:me",
+      "args": {},
+      "identity": {
+        "subject": "alice-{nonce}",
+        "issuer": "https://issuer.praxis.invalid",
+        "roles": [
+          "admin"
+        ]
+      },
+      "expect": {
+        "exitCode": 0,
+        "json": {
+          "roles": [
+            "admin"
+          ],
+          "permissions": [
+            "access:read",
+            "notes:moderate"
+          ]
+        }
+      }
+    },
+    {
+      "id": "admin-reads-roles",
+      "title": "an admin reads the role table",
+      "kind": "convex-run",
+      "function": "access/queries:roles",
+      "args": {},
+      "identity": {
+        "subject": "alice-{nonce}",
+        "issuer": "https://issuer.praxis.invalid",
+        "roles": [
+          "admin"
+        ]
+      },
+      "expect": {
+        "exitCode": 0,
+        "json": {
+          "$some": {
+            "role": "admin"
+          }
+        }
+      }
+    },
+    {
+      "id": "member-forbidden",
+      "title": "a member without access:read is forbidden",
+      "kind": "convex-run",
+      "function": "access/queries:roles",
+      "args": {},
+      "identity": {
+        "subject": "bob-{nonce}",
+        "issuer": "https://issuer.praxis.invalid",
+        "roles": [
+          "member"
+        ]
+      },
+      "expect": {
+        "exitCode": 1,
+        "json": {
+          "error": {
+            "code": "forbidden"
+          }
+        }
+      }
+    },
+    {
+      "id": "unauthenticated",
+      "title": "an unauthenticated caller is refused",
+      "kind": "convex-run",
+      "function": "access/queries:me",
+      "args": {},
+      "expect": {
+        "exitCode": 1,
+        "json": {
+          "error": {
+            "code": "unauthenticated"
+          }
+        }
+      }
+    }
+  ]
+}
