@@ -897,7 +897,8 @@ async function verifyCompose(target, project, checks, context) {
   const down = track(async () => {
     const logs = await capture("docker", [...compose, "logs", "--no-color", "--tail", "80"], { timeout: 60_000 });
     await writeFile(path.join(context.logDir, "compose.log"), logs.output);
-    await capture("docker", [...compose, "down", "--volumes", "--remove-orphans", "--rmi", "local"], { timeout: 300_000 });
+    // --profile "*" includes the tool services (seed, load-test), so the images `docker compose run` built for them go too.
+    await capture("docker", [...compose, "--profile", "*", "down", "--volumes", "--remove-orphans", "--rmi", "local"], { timeout: 300_000 });
   });
   try {
     await checks.step(`docker compose up --build --wait${upServices.length ? ` ${upServices.join(" ")}` : ""}`, () => run("docker", [...compose, "up", "--build", "--detach", "--wait", "--wait-timeout", "900", ...upServices], { cwd: project, timeout: 30 * 60_000 }));
