@@ -39,6 +39,8 @@ npm --workspace cli run ui:verify
 npm audit --workspace cli --omit=dev --audit-level=critical
 ```
 
+Before pinning or bumping an npm package in a template, check that npm does not mark the pinned version as deprecated. `node cli/scripts/deprecated-npm.mjs` asks the registry about every exact pin in the template manifests and `package.json` files, lists the deprecated ones with the files that pin them, and exits 1 if there is one (`--json` prints the same as JSON). It needs the network, so it is a manual check and not part of `npm test`.
+
 When a retained Git worktree exists beneath `.worktrees/`, run Vitest from the `cli` workspace or explicitly exclude the worktree. Running an unscoped root search can discover duplicate test modules.
 
 ## Flow output audit and checks
