@@ -87,7 +87,11 @@ export async function readError(response: Response): Promise<ErrorEnvelope["erro
   return ((await response.json()) as ErrorEnvelope).error;
 }
 
-/** A test-only route, added through the capability middleware slot. */
+/**
+ * A test-only route, added through the capability middleware slot. Tests put
+ * these under /api/v1/_test/: no route praxiflow add writes has an underscore
+ * in its path, so they never collide with a feature module.
+ */
 export function route(method: string, path: string, handler: RequestHandler): RequestHandler {
   return (request, response, next) => {
     if (request.method === method && request.path === path) return handler(request, response, next);

@@ -5,7 +5,7 @@ import { createMemoryIdempotencyStore } from "../support/memory-idempotency-stor
 
 function counterApp(status = 201) {
   let calls = 0;
-  const create = route("POST", "/api/v1/orders", (request, response) => {
+  const create = route("POST", "/api/v1/_test/orders", (request, response) => {
     calls += 1;
     response.status(status).json({ id: calls, item: request.body?.item });
   });
@@ -15,7 +15,7 @@ function counterApp(status = 201) {
 }
 
 const post = (url: string, key: string | undefined, body: unknown) =>
-  fetch(`${url}/api/v1/orders`, {
+  fetch(`${url}/api/v1/_test/orders`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...(key ? { "Idempotency-Key": key } : {}) },
     body: JSON.stringify(body),
@@ -73,7 +73,7 @@ describe("Idempotency-Key middleware", () => {
 
   it("answers 409 idempotency_request_in_progress while the first request runs", async () => {
     let release: () => void = () => undefined;
-    const slow = route("POST", "/api/v1/orders", async (_request, response) => {
+    const slow = route("POST", "/api/v1/_test/orders", async (_request, response) => {
       await new Promise<void>((resolve) => { release = resolve; });
       response.status(201).json({ ok: true });
     });
@@ -100,7 +100,7 @@ describe("Idempotency-Key middleware", () => {
       await post(url, undefined, { item: "book" });
       await post(url, undefined, { item: "book" });
       expect(calls()).toBe(2);
-      const get = await fetch(`${url}/api/v1/orders`, { headers: { "Idempotency-Key": "k" } });
+      const get = await fetch(`${url}/api/v1/_test/orders`, { headers: { "Idempotency-Key": "k" } });
       expect(get.status).toBe(404);
     });
   });
