@@ -888,7 +888,8 @@ async function verifyCompose(target, project, checks, context) {
   const normalized = await checks.step("docker compose config", async () => JSON.parse(await run("docker", ["compose", "--project-directory", project, "-f", path.join(project, "docker-compose.yml"), "--profile", "*", "config", "--format", "json"], { cwd: project, quiet: true })));
   const capabilities = capabilitiesOf(config);
   const harnessCompose = withEphemeralPorts(composeForSpecs(normalized, capabilities));
-  const kafkaPort = config.backend ? await advertiseKafkaOnLoopback(harnessCompose) : undefined;
+  // Programs on this machine (Express and Gin host specs) reach Redpanda on a loopback port.
+  const kafkaPort = config.backend || ginProject ? await advertiseKafkaOnLoopback(harnessCompose) : undefined;
   await writeFile(composeFile, JSON.stringify(harnessCompose, null, 2));
   // A target may bring up only the API and the services its compose specs need (not Kibana, say).
   const upServices = target.composeUp === "specs" ? ["api", ...specComposeServices(capabilities)] : [];
