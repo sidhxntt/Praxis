@@ -100,8 +100,9 @@ node scripts/runtime/verify.mjs --target express-jobs,compose-express-jobs  # th
 node scripts/runtime/verify.mjs --target express-kafka               # one Express integration capability (express-<capability>)
 node scripts/runtime/verify.mjs --target express-integrations,compose-express-integrations  # all five, on the host and in Compose
 node scripts/runtime/verify.mjs --target express-observability --capabilities sentry   # one Express capability; compose-express-observability for OpenTelemetry and ELK
+node scripts/runtime/verify.mjs --target compose-express-operations --capabilities nginx   # the compose specs Express composes
 node scripts/runtime/infra.mjs --specs --stack gin --cloud aws     # static specs (kubeconform, Checkov, tflint, terraform)
-node scripts/runtime/capabilities/runner.mjs --status               # per capability and stack: generates, or pending with the reason
+node scripts/runtime/capabilities/runner.mjs --status               # per capability and stack: generates, or pending with the reason (its own or an implied capability's)
 ```
 
 The harness prints a table of every spec it ran (capability, stack, target, result, passed, failed and pending probes) and writes it under `capabilities` in `--json`. Set `PRAXIS_RUNTIME_LABEL=<name>` to prefix the containers and Compose projects it creates.

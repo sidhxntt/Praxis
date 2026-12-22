@@ -8,7 +8,7 @@ import { generateProject } from "../../src/generator/generate";
 // @ts-expect-error -- plain ESM scripts without type declarations
 import { ALL_TARGETS, COMPOSE_TARGETS, RUNTIME_TARGETS, flowModules, plan, targetsForTier } from "../../scripts/runtime/targets.mjs";
 // @ts-expect-error -- plain ESM scripts without type declarations
-import { advertiseKafkaOnLoopback, fillEnv, projectConfig, servicesFor, withCapabilities, withEphemeralPorts } from "../../scripts/runtime/verify.mjs";
+import { advertiseKafkaOnLoopback, capabilitiesOf, fillEnv, projectConfig, servicesFor, withCapabilities, withEphemeralPorts } from "../../scripts/runtime/verify.mjs";
 // @ts-expect-error -- plain ESM scripts without type declarations
 import { compareFingerprints, fingerprint } from "../../scripts/runtime/lib.mjs";
 // @ts-expect-error -- plain ESM scripts without type declarations
@@ -222,6 +222,18 @@ describe("capability probes", () => {
     expect(compose.services.redpanda.command.at(-1)).toBe(`internal://redpanda:9092,external://127.0.0.1:${port}`);
     expect(compose.services.redpanda.ports).toEqual([{ target: 9644, host_ip: "127.0.0.1" }, { target: 19092, published: String(port), host_ip: "127.0.0.1" }]);
     expect(await advertiseKafkaOnLoopback({ services: {} })).toBeUndefined();
+  });
+
+  it("let --capabilities narrow the Express operations target, whose capabilities include what they imply", () => {
+    const operations = (ALL_TARGETS as Target[]).find((target) => target.id === "compose-express-operations")!;
+    expect(capabilitiesOf(projectConfig(operations, pro))).toEqual(["jwt-auth", "load-testing", "nginx"]);
+    const [nginx] = withCapabilities([operations], ["nginx"]);
+    const config = projectConfig(nginx, pro);
+    expect(capabilitiesOf(config)).toEqual(["jwt-auth", "nginx"]);
+    expect((validateConfig(config) as { backend?: { server?: { requested: string[] } } }).backend?.server?.requested).toEqual(["nginx"]);
+    // An implied capability is the harness's too (synthetic-monitoring brings prometheus).
+    const [synthetic] = withCapabilities([operations], ["synthetic-monitoring"]);
+    expect(capabilitiesOf(projectConfig(synthetic, pro))).toEqual(["jwt-auth", "prometheus", "synthetic-monitoring"]);
   });
 
   it("read the result line a probe prints", () => {

@@ -54,11 +54,12 @@ export const STACKS = ["gin", "django", "express"];
 
 /**
  * The capabilities Express composes in this build besides JWT, Kubernetes and Terraform:
- * redis-cache, the jobs capabilities (their worker, scheduler and seed Job) and the
- * capabilities realised in the infrastructure templates. Terraform implies autoscaling,
+ * redis-cache, the jobs capabilities (their worker, scheduler and seed Job), nginx and
+ * load-testing (k8s/base/nginx.yaml, k8s/tools/load-test-job.yaml) and the capabilities
+ * realised in the infrastructure templates. Terraform implies autoscaling,
  * high-availability, cloud-secrets, edge-protection and database-resilience.
  */
-export const EXPRESS_ALL = ["redis-cache", "background-jobs", "scheduled-jobs", "email-tasks", "seed-data", "disaster-recovery"];
+export const EXPRESS_ALL = ["redis-cache", "background-jobs", "scheduled-jobs", "email-tasks", "seed-data", "nginx", "load-testing", "disaster-recovery"];
 
 /** The Checkov release CI installs (pip install checkov==CHECKOV_VERSION). */
 export const CHECKOV_VERSION = "3.4.15";

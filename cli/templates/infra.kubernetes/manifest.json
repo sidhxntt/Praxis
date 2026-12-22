@@ -47,6 +47,12 @@
     },
     {
       "scope": "backend",
+      "source": "files/load-testing-k6",
+      "capability": "load-testing",
+      "stack": "express"
+    },
+    {
+      "scope": "backend",
       "source": "files/redis",
       "capability": "redis-cache"
     },
@@ -102,6 +108,15 @@
     }
   ],
   "patches": [
+    {
+      "scope": "backend",
+      "file": "k8s/README.md",
+      "find": "Use a dedicated namespace, ",
+      "replace": "Each Express API pod counts rate limits on its own until the redis-cache capability shares the\ncounters in Redis: with three replicas (high-availability) or an autoscaler, a client can make that\nmany times `RATE_LIMIT_MAX` and `AUTH_RATE_LIMIT_MAX`. Choose redis-cache for one shared limit.\n\nUse a dedicated namespace, ",
+      "stack": "express",
+      "cache": "none",
+      "capability": "kubernetes"
+    },
     {
       "scope": "backend",
       "file": "k8s/base/kustomization.yaml",

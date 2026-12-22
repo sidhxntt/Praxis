@@ -219,6 +219,8 @@ describe("the transition from new module IDs to today's templates", () => {
         "object-storage", "search", "realtime", "kafka", "feature-flags",
         // With an Express overlay in their own folders.
         ...OBSERVABILITY,
+        // Express overlays in their pro.capability folders (synthetic-monitoring also needs prometheus).
+        "nginx", "load-testing", "synthetic-monitoring",
       ].includes(id))
       .map((id) => `capability.${id}`);
     expect(express.map((entry) => entry.module).sort()).toEqual(capabilityModules.sort());

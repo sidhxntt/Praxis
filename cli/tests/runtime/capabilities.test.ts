@@ -147,10 +147,11 @@ describe("the capability specs in the harness", () => {
 
   it("name Compose services and targets the generated Compose files define", async () => {
     const targets = COMPOSE_TARGETS.filter((target: { profile?: string }) => target.profile === "operations");
-    expect(targets.map((target: { id: string }) => target.id)).toEqual(["compose-pro-go-operations", "compose-pro-django-operations"]);
+    expect(targets.map((target: { id: string }) => target.id)).toEqual(["compose-pro-go-operations", "compose-pro-django-operations", "compose-express-operations"]);
     for (const target of targets) {
       const config = projectConfig(target, pro);
-      const capabilities = config.pro.resolvedCapabilities;
+      const capabilities = capabilitiesOf(config);
+      expect(specsFor(capabilities, "compose").length, target.id).toBeGreaterThan(0);
       const project = await generateProject(validateConfig(config), { cwd: path.join(root, target.id) });
       const compose = await readFile(path.join(project, "docker-compose.yml"), "utf8");
       const declared = (name: string) => new RegExp(`^  ${name}:\\s*$`, "m").test(compose);
@@ -192,34 +193,19 @@ describe("the capability specs in the harness", () => {
   });
 
   it("report, per stack, whether this build generates the capability or why it is pending", () => {
-    for (const capability of ["jwt-auth", "social-auth", "fine-grained-auth", "redis-cache"]) {
-      expect(availability(capability, "express", transition), capability).toEqual({ status: "available" });
-    }
-    const pending = transition.PENDING.find((entry: { module: string; on?: string[] }) => entry.module.startsWith("capability.") && entry.on?.includes("express"))!.module;
-    expect(availability(pending.slice("capability.".length), "express", transition)).toEqual({
-      status: "pending",
-      reason: expect.stringContaining(`${pending} (on express) is not available yet in this build`),
-    });
-    // Kubernetes, Terraform and the capabilities realised in them come from the
-    // language-neutral infrastructure templates, which serve Express too.
-    const infrastructure = [
-      "kubernetes", "terraform", "autoscaling", "high-availability", "cloud-secrets",
-      "edge-protection", "database-resilience", "disaster-recovery",
-    ];
-    // These have an Express overlay in their own folders.
-    const observability = ["sentry", "prometheus", "opentelemetry", "elk", "compliance-audit"];
-    for (const capability of [...infrastructure, ...INTEGRATIONS, ...observability]) {
-      expect(availability(capability, "express", transition), capability).toEqual({ status: "available" });
-    }
-    for (const stack of ["django", "gin"]) {
+    // Phase 2 brought every capability to Express: authentication, redis-cache, the jobs,
+    // integration, observability and operations capabilities through Express overlays in their
+    // pro.capability.* folders, and Kubernetes, Terraform and the capabilities realised in them
+    // through the language-neutral infrastructure templates.
+    for (const stack of ["express", "django", "gin"]) {
       for (const capability of CAPABILITIES) expect(availability(capability, stack, transition), `${capability} on ${stack}`).toEqual({ status: "available" });
     }
-    // Brought to Express in phase 2.
-    const jobs = ["background-jobs", "scheduled-jobs", "email-tasks", "seed-data"];
-    for (const capability of jobs) expect(availability(capability, "express", transition), capability).toEqual({ status: "available" });
-    for (const capability of CAPABILITIES.filter((item) => !["jwt-auth", "social-auth", "fine-grained-auth", "redis-cache", ...infrastructure, ...jobs, ...INTEGRATIONS, ...observability].includes(item))) {
-      expect(availability(capability, "express", transition).status, capability).toBe("pending");
-    }
+    expect(transition.PENDING.some((entry: { module: string; on?: string[] }) => entry.module.startsWith("capability.") && entry.on?.includes("express"))).toBe(false);
+    // A platform that does not serve capabilities yet reports why.
+    expect(availability("sentry", "convex", transition)).toEqual({
+      status: "pending",
+      reason: expect.stringContaining("is not available yet in this build"),
+    });
   });
 
   it("read structured lines from a log that mixes text and JSON", async () => {

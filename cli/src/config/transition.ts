@@ -154,9 +154,6 @@ export const PENDING: readonly PendingEntry[] = [
   // before its slice removes the line. redis-cache is served on Express today
   // (cache.redis), and the capabilities realised only in the infrastructure
   // templates (INFRASTRUCTURE_ONLY) compose there, so they have none.
-  { module: "capability.synthetic-monitoring", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
-  { module: "capability.load-testing", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
-  { module: "capability.nginx", on: ["express"], reason: EXPRESS_CAPABILITY_REASON },
   {
     module: "auth.clerk",
     on: ["convex", "supabase"],

@@ -442,15 +442,23 @@ function capabilityModule(capability) {
   return `capability.${capability}`;
 }
 
-/** { status: "available" | "pending", reason? } for a capability on a stack, from config/transition.ts. */
+/**
+ * { status: "available" | "pending", reason? } for a capability on a stack, from
+ * config/transition.ts. A capability is generated only with what it implies
+ * (synthetic-monitoring needs prometheus), so a pending implied one makes it pending.
+ */
 export function availability(capability, stack, transition) {
-  try {
-    const resolution = transition.resolveTemplate(capabilityModule(capability), stack, path.join(cliRoot, "templates"));
-    return resolution.kind === "skip" ? { status: "pending", reason: resolution.reason } : { status: "available" };
-  } catch (error) {
-    if (error?.name === "NotAvailableYetError") return { status: "pending", reason: String(error.message) };
-    throw error;
+  const { resolveCapabilities } = require(path.join(cliRoot, "dist/config/capabilities.js"));
+  for (const needed of [capability, ...resolveCapabilities([capability]).filter((item) => item !== capability)]) {
+    try {
+      const resolution = transition.resolveTemplate(capabilityModule(needed), stack, path.join(cliRoot, "templates"));
+      if (resolution.kind === "skip") return { status: "pending", reason: resolution.reason };
+    } catch (error) {
+      if (error?.name === "NotAvailableYetError") return { status: "pending", reason: String(error.message) };
+      throw error;
+    }
   }
+  return { status: "available" };
 }
 
 async function main() {

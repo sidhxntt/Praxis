@@ -494,26 +494,23 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 │  ◼ Prometheus metrics (recommended)
 │  ◼ OpenTelemetry tracing (recommended)
 │  ◻ ELK log aggregation
-│  – Synthetic uptime checks ¹
-│  – Load testing ¹
+│  ◻ Synthetic uptime checks
+│  ◻ Load testing
 │  ◻ Compliance audit controls
 │  Deployment and reliability
-│  – Nginx reverse proxy ¹
+│  ◼ Nginx reverse proxy (recommended)
 │  ◻ Autoscaling
 │  ◻ High availability
 │  ◻ Cloud secrets
 │  ◻ Edge protection
 │  ◻ Database resilience
 │  ◻ Multi-region disaster recovery
-│  ¹ Not available yet: Express gains the operational capabilities in phase 2
-│    (redis-cache and the capabilities realised in Kubernetes and Terraform are
-│    available now); choose --stack django or --stack gin for them now.
 └
 
 [capabilities: answered]
 │
 ◇  Capabilities
-│  Redis caching, Background jobs, Sentry error monitoring, Prometheus metrics, OpenTelemetry tracing
+│  Redis caching, Background jobs, Sentry error monitoring, Prometheus metrics, OpenTelemetry tracing, Nginx reverse proxy
 
 [infrastructure: as drawn]
 │
@@ -767,26 +764,23 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 │  ◼ Prometheus metrics (recommended)
 │  ◼ OpenTelemetry tracing (recommended)
 │  ◻ ELK log aggregation
-│  – Synthetic uptime checks ¹
-│  – Load testing ¹
+│  ◻ Synthetic uptime checks
+│  ◻ Load testing
 │  ◻ Compliance audit controls
 │  Deployment and reliability
-│  – Nginx reverse proxy ¹
+│  ◼ Nginx reverse proxy (recommended)
 │  ◻ Autoscaling
 │  ◻ High availability
 │  ◻ Cloud secrets
 │  ◻ Edge protection
 │  ◻ Database resilience
 │  ◻ Multi-region disaster recovery
-│  ¹ Not available yet: Express gains the operational capabilities in phase 2
-│    (redis-cache and the capabilities realised in Kubernetes and Terraform are
-│    available now); choose --stack django or --stack gin for them now.
 └
 
 [capabilities: answered]
 │
 ◇  Capabilities
-│  Redis caching, Background jobs, Sentry error monitoring, Prometheus metrics, OpenTelemetry tracing
+│  Redis caching, Background jobs, Sentry error monitoring, Prometheus metrics, OpenTelemetry tracing, Nginx reverse proxy
 
 [infrastructure: as drawn]
 │
@@ -1056,26 +1050,23 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 │  ◼ Prometheus metrics (recommended)
 │  ◼ OpenTelemetry tracing (recommended)
 │  ◻ ELK log aggregation
-│  – Synthetic uptime checks ¹
-│  – Load testing ¹
+│  ◻ Synthetic uptime checks
+│  ◻ Load testing
 │  ◻ Compliance audit controls
 │  Deployment and reliability
-│  – Nginx reverse proxy ¹
+│  ◼ Nginx reverse proxy (recommended)
 │  ◻ Autoscaling
 │  ◻ High availability
 │  ◻ Cloud secrets
 │  ◻ Edge protection
 │  ◻ Database resilience
 │  ◻ Multi-region disaster recovery
-│  ¹ Not available yet: Express gains the operational capabilities in phase 2
-│    (redis-cache and the capabilities realised in Kubernetes and Terraform are
-│    available now); choose --stack django or --stack gin for them now.
 └
 
 [capabilities: answered]
 │
 ◇  Capabilities
-│  Redis caching, Background jobs, Sentry error monitoring, Prometheus metrics, OpenTelemetry tracing
+│  Redis caching, Background jobs, Sentry error monitoring, Prometheus metrics, OpenTelemetry tracing, Nginx reverse proxy
 
 [infrastructure: as drawn]
 │

@@ -21,8 +21,10 @@
 // a job is enqueued and finished by the worker, a token pair is used, rotated and
 // revoked, a WebSocket broadcast is received, a span reaches the collector, and
 // so on. Host targets run the static and host specs, Compose targets the compose
-// specs. --capabilities replaces a Pro target's capability set, for reproducing
-// one spec on a small machine (for example --target pro-go-all --capabilities kafka).
+// specs. --capabilities replaces the capability set of a Pro target, or of an
+// Express target that chooses capabilities, for reproducing one spec on a small
+// machine (for example --target pro-go-all --capabilities kafka, or
+// --target compose-express-operations --capabilities nginx).
 
 import { mkdir, mkdtemp, readFile, rm, writeFile, access, readdir } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -151,9 +153,10 @@ function resolveCapabilities(capabilities) {
  * The capabilities a target's project has. Pro: its resolved set. Express (a 1.x
  * Flow config): self-hosted auth is jwt-auth, a Redis or Memcached cache is
  * redis-cache (F3), the engine view's `server.auth` adds social sign-in and
- * fine-grained permissions, and its backend.server.requested adds the Express
- * capabilities, with what they imply (realtime brings redis-cache). An Express
- * target generated from a version 4 record: its resolved set.
+ * fine-grained permissions, and the capabilities and infrastructure in its
+ * `backend.server` (the engine view's Express choices) add the rest, with what
+ * they imply (realtime brings redis-cache). An Express target generated from a
+ * version 4 record: its resolved set.
  */
 export function capabilitiesOf(config) {
   if (config.projectType === "pro-backend") return [...config.pro.resolvedCapabilities];
@@ -164,7 +167,11 @@ export function capabilitiesOf(config) {
   if (config.backend.server?.auth?.social) capabilities.push("social-auth");
   if (config.backend.server?.auth?.fineGrained) capabilities.push("fine-grained-auth");
   if (config.backend.cache && config.backend.cache !== "none") capabilities.push("redis-cache");
-  const requested = config.backend.server?.requested ?? [];
+  const server = config.backend.server;
+  if (!server) return capabilities;
+  const requested = [...(server.requested ?? [])];
+  if (server.infrastructure?.kubernetes) requested.push("kubernetes");
+  if (server.infrastructure?.terraform) requested.push("terraform");
   return requested.length ? resolveCapabilities([...capabilities, ...requested]) : capabilities;
 }
 
@@ -898,13 +905,14 @@ async function verifyCompose(target, project, checks, context) {
       if (!match) throw new Error(`${service}:${port} is not published (${output})`);
       return `http://127.0.0.1:${match[1]}`;
     };
-    // The compose capability specs (OpenTelemetry, ELK, nginx, ...) against the project's own stack.
+    // The compose capability specs (OpenTelemetry, ELK, nginx, load-testing, ...) against the running stack; `root` is where
+    // docker-compose.yml and ops/ live (the workspace root of a full-stack project).
     const runComposeSpecs = async (stack, apiPort, cloud) => {
       const specs = specsFor(capabilities, "compose");
       if (!specs.length) return;
       const engine = loadEngine();
-      const executors = composeExecutors(engine, { compose, published, apiPort, root: backendDir, cloud, workDir: context.workDir });
-      const scope = { nonce: newNonce(), project: { name: config.name, root: backendDir }, services: {}, cloud };
+      const executors = composeExecutors(engine, { compose, published, apiPort, root: project, cloud, workDir: context.workDir });
+      const scope = { nonce: newNonce(), project: { name: config.name, root: project }, services: {}, cloud };
       await runSpecs({ engine, specs, stack, executors, scope, checks, results: checks.result.capabilities });
     };
     if (config.projectType === "pro-backend") {
