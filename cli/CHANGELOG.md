@@ -226,6 +226,19 @@ Work in progress on the `feat/praxis-2` branch. Express generates with its 2.0 t
 - The runtime harness runs the compose specs on Express. The new `compose-express-operations` target (extended tier) carries every compose-spec capability Express composes (`EXPRESS_COMPOSE_CAPABILITIES` in `targets.mjs`: nginx and load-testing). `--capabilities` now narrows an Express target that chooses capabilities, and the harness gives an Express project the capabilities its `backend.server` record chooses, with what they imply. `infra.mjs`'s Express all-capability profile adds nginx and load-testing.
 - Django and Gin projects are byte-identical to before for every capability profile.
 
+### Agent evaluation harness (phase 7)
+
+- Added `eval/`: the experiment behind the claim that agents build better on a Praxis foundation (spec section 12). It is not part of the published package and nothing in `cli/` depends on it.
+- 13 tasks in `eval/tasks/`, each with a prompt, a fixed API contract, hidden black-box tests the agent never sees, the production-readiness probes that apply, a reference solution per arm shape and a deliberately broken one (an overlay on top of the reference, so it holds only the defect). Three greenfield builds, eight day-two changes and two sequences of eight changes made in order on one repository; four tasks are held out of development use, and the README asks for held-out tasks written by someone other than the owner.
+- Arm setups in `eval/arms/`: A an empty folder, B the pinned generic starter (`edwinhern/express-typescript` at `983fa041`, verified by its tarball digest), C a generated Praxis Express project parameterised by version (the 2.0 build or 1.4.6 from npm), D arm C without `AGENTS.md`, `CLAUDE.md`, the MCP server and the `verify` script.
+- A runner (`eval/runner/`) that sets up an arm, runs Claude Code headless (`claude -p`, pinned at 2.1.355) in one clean container per run with a turn limit and a wall-clock limit, and collects the transcript, the patch and the repository. It takes model access as an API key or a Claude subscription token (`CLAUDE_CODE_OAUTH_TOKEN`), records which one it used and never records its value, and refuses to run without a pinned model id. `--dry-run` replays a stored solution instead of an agent and calls no model API.
+- Grader extensions, still with no Praxis code: starting an application from the arm's launch descriptor and running the hidden tests over HTTP, plus the metrics of spec 12.3 — security (Semgrep 1.190.0, Trivy 0.77.0, Gitleaks 8.30.1 and `npm audit`, each pinned by digest), consistency across repeats, drift under a neutral four-rule layering set, cost from the transcript and reviewability from the diff.
+- A report aggregator (`eval/report/`) that groups runs by arm and Praxis version and prints every metric as a mean with a 95% confidence interval (Student-t, and Wilson for pass rates), with the 1.4.6-against-2.0 comparison.
+- `eval/PREREGISTRATION.md`, committed before any scored run: the metrics, the thresholds that count as support, the analysis plan and what would falsify the thesis.
+- Grader calibration: every reference solution passes and every broken solution fails, for all 13 tasks, on arm A and on arm C with the 2.0 build, run through the runner in `--dry-run` mode. The results are in `eval/results/calibration/`.
+- Added `.github/workflows/eval.yml`: manual dispatch only, never on a pull request. Its default is the calibration, which runs no agent and needs no credentials; a scored run needs the model secret the owner sets. No secret is set by the file.
+- Added the `Agent evaluation` documentation page, which says how the experiment is set up, how it is graded and how it could fail.
+
 ## 1.4.6
 
 Fixes found by testing 1.4.5 against real services.

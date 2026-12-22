@@ -1,0 +1,168 @@
+name: Agent evaluation
+
+# The experiment of spec section 12. Manual dispatch only: it is never started
+# by a pull request, a push or a schedule, because a scored run spends model
+# credits and the arms must be set up by hand.
+#
+# The default job is the grader calibration, which runs no agent and needs no
+# credentials: every reference solution must pass and every broken solution must
+# fail (spec 12.4). A scored run is started with mode "pilot" and needs the
+# model credentials below, which the owner sets as repository secrets:
+#
+#   CLAUDE_CODE_OAUTH_TOKEN  a Claude subscription token (claude setup-token), or
+#   ANTHROPIC_API_KEY        an API key, with a spend limit set in the console
+#
+# Neither secret is set by this file, and the workflow stops before it would
+# call a model when neither is present.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: What to run
+        type: choice
+        default: calibration
+        options:
+          - calibration
+          - pilot
+      arms:
+        description: Arms to run, comma-separated (a, b, c, d)
+        type: string
+        default: a,c
+      praxis-version:
+        description: Praxis version for arms C and D
+        type: choice
+        default: "2.0"
+        options:
+          - "2.0"
+          - 1.4.6
+      tasks:
+        description: Task ids, comma-separated; empty means every task
+        type: string
+        default: ""
+      model:
+        description: The pinned model id (required for the pilot)
+        type: string
+        default: ""
+      repeats:
+        description: Repeats per arm and task (pilot)
+        type: string
+        default: "3"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-evaluation
+  cancel-in-progress: false
+
+jobs:
+  calibration:
+    name: Grader calibration (no agent)
+    if: inputs.mode == 'calibration'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build:cli
+      - name: Install the harness and the grader
+        run: |
+          npm --prefix eval ci
+          npm --prefix eval/grader ci
+      - name: Grader tests, including the isolation test
+        run: npm --prefix eval/grader test
+      - name: Harness tests
+        run: npm --prefix eval test
+      - name: Task set
+        run: node eval/runner/bin/tasks.mjs --check
+      - name: Calibrate
+        run: |
+          set -eu
+          mkdir -p eval/results/calibration
+          for arm in $(echo "${{ inputs.arms }}" | tr ',' ' '); do
+            node eval/runner/bin/calibrate.mjs \
+              --arms "$arm" \
+              --praxis-version "${{ inputs['praxis-version'] }}" \
+              ${{ inputs.tasks != '' && format('--tasks "{0}"', inputs.tasks) || '' }} \
+              --port 41800 \
+              --out "eval/results/calibration/arm-$arm-${{ inputs['praxis-version'] }}.json"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: calibration
+          path: eval/results/calibration
+          retention-days: 30
+
+  pilot:
+    name: Pilot (scored runs; spends credits)
+    if: inputs.mode == 'pilot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 720
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check the inputs and the credentials
+        run: |
+          set -eu
+          if [ -z "${{ inputs.model }}" ]; then
+            echo "::error::A pilot needs the pinned model id in the 'model' input." && exit 1
+          fi
+          if [ -z "${ANTHROPIC_API_KEY}" ] && [ -z "${CLAUDE_CODE_OAUTH_TOKEN}" ]; then
+            echo "::error::Set ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN as a repository secret first." && exit 1
+          fi
+      - run: npm ci
+      - run: npm run build:cli
+      - name: Install the harness and the grader
+        run: |
+          npm --prefix eval ci
+          npm --prefix eval/grader ci
+      - name: Run the matrix
+        run: |
+          set -eu
+          tasks="${{ inputs.tasks }}"
+          if [ -z "$tasks" ]; then
+            tasks=$(node eval/runner/bin/tasks.mjs --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).map(t=>t.id).join(",")))')
+          fi
+          for arm in $(echo "${{ inputs.arms }}" | tr ',' ' '); do
+            for task in $(echo "$tasks" | tr ',' ' '); do
+              for repeat in $(seq 1 "${{ inputs.repeats }}"); do
+                node eval/runner/bin/run.mjs \
+                  --task "$task" --arm "$arm" --repeat "$repeat" \
+                  --praxis-version "${{ inputs['praxis-version'] }}" \
+                  --model "${{ inputs.model }}" \
+                  --port 41790 || echo "::warning::run failed: $task/$arm/$repeat"
+              done
+            done
+          done
+      - name: Aggregate
+        if: always()
+        run: node eval/report/bin/report.mjs --runs eval/runs --out eval/results/pilot --title "Praxis agent evaluation — pilot"
+      - name: Collect the transcripts and the results
+        if: always()
+        run: |
+          set -eu
+          mkdir -p eval/results/pilot/runs
+          for dir in eval/runs/*/; do
+            name=$(basename "$dir")
+            mkdir -p "eval/results/pilot/runs/$name"
+            cp "$dir"run.json "$dir"transcript.jsonl "$dir"changes.patch "eval/results/pilot/runs/$name/" 2>/dev/null || true
+            cp "$dir"grading.json "$dir"metrics.json "eval/results/pilot/runs/$name/" 2>/dev/null || true
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pilot
+          path: eval/results/pilot
+          retention-days: 90
