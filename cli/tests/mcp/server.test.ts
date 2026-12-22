@@ -144,7 +144,7 @@ describe("praxiflow mcp", () => {
 
   it("propose_config explains each choice", async () => {
     const { data } = await client.call("propose_config", { description: "a landing page for my AI voice receptionist startup" });
-    expect(data.config).toMatchObject({ projectType: "frontend", frontend: { ui: { mode: "template", style: "ora" } } });
+    expect(data.config).toMatchObject({ schemaVersion: 4, shape: "frontend", frontend: { ui: { mode: "template", style: "ora" } } });
     expect(data.explanations.length).toBeGreaterThan(4);
     expect(data.nextStep).toContain("dry_run");
   });
@@ -154,10 +154,10 @@ describe("praxiflow mcp", () => {
     expect(isError).toBe(false);
     expect(data).toMatchObject({
       ok: true,
-      config: { name: "my-app", projectType: "frontend", frontend: { framework: "next" }, deployment: ["netlify"], packageManager: "pnpm" },
+      config: { schemaVersion: 4, name: "my-app", shape: "frontend", frontend: { framework: "next", deployment: ["netlify"] }, packageManager: "pnpm" },
     });
     expect(data.config.backend).toBeUndefined();
-    const why = data.explanations.find((item: { field: string }) => item.field === "projectType").why;
+    const why = data.explanations.find((item: { field: string }) => item.field === "shape").why;
     expect(why).not.toContain("Nothing");
   });
 
