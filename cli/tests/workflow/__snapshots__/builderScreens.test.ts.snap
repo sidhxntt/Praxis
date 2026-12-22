@@ -669,6 +669,292 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 "
 `;
 
+exports[`builder screens at a terminal > full-stack Express without Docker: the frontend's Docker is disabled with the reason 1`] = `
+"
+[shape: as drawn]
+│
+◆  What are you building?
+│  ● Full-stack (recommended)
+│      A web frontend and a backend in one repository.
+│  ○ Backend only
+│      An API with no frontend.
+│  ○ Frontend only
+│      A website or web app with no backend of its own.
+└
+
+[shape: answered]
+│
+◇  What are you building?
+│  Full-stack
+
+[architecture: as drawn]
+│
+◆  Architecture
+│  ● Server (recommended)
+│      An API you run: Express, Django or Gin, with PostgreSQL and Docker
+│      Compose.
+│  – Serverless
+│      Not available yet: the Convex backend arrives with the serverless
+│      templates; choose --architecture server for now.
+└
+
+[architecture: answered]
+│
+◇  Architecture
+│  Server
+
+[stack: as drawn]
+│
+◆  Language and framework
+│  ● TypeScript + Express (recommended)
+│      A Node.js API in TypeScript; the reference layout.
+│  – Python + Django/DRF
+│      Not available yet: full-stack projects pair a frontend with Express only
+│      in this build; choose --stack express, or a backend-only project.
+│  – Go + Gin
+│      Not available yet: full-stack projects pair a frontend with Express only
+│      in this build; choose --stack express, or a backend-only project.
+└
+
+[stack: answered]
+│
+◇  Language and framework
+│  TypeScript + Express
+
+[fixed]
+│
+◇  Database
+│  PostgreSQL (the only server database)
+
+[auth: as drawn]
+│
+◆  Authentication
+│  ○ None
+│      No sign-in.
+│  ● JWT (built-in) (recommended)
+│      Email and password accounts in your database, with JWT tokens.
+│  ○ Clerk
+│      Hosted sign-in from Clerk; needs a Clerk account.
+│  ○ Supabase Auth
+│      Hosted sign-in from Supabase; needs a Supabase project.
+└
+
+[auth: answered]
+│
+◇  Authentication
+│  JWT (built-in)
+
+[authOptions: as drawn]
+│
+◆  Authentication options (space to select, enter to confirm)
+│  – Social sign-in ¹
+│  – Fine-grained permissions ²
+│  ¹ Not available yet: social sign-in on Express arrives with the Express
+│    capabilities; choose --stack django or --stack gin for it now.
+│  ² Not available yet: fine-grained permissions on Express arrive with the
+│    Express capabilities; choose --stack django or --stack gin for them now.
+└
+
+[authOptions: answered]
+│
+◇  Authentication options
+│  none
+
+[capabilities: as drawn]
+│
+◆  Capabilities (space to select, enter to confirm)
+│  Application services
+│  ◼ Redis caching (recommended)
+│      A Redis cache for hot reads and rate limits
+│  – Background jobs ¹
+│  – Scheduled jobs ¹
+│  – Asynchronous email ¹
+│  – Object storage ¹
+│  – Elasticsearch search ¹
+│  – Realtime WebSockets ¹
+│  – Kafka event streaming ¹
+│  – Feature flags ¹
+│  – Development seed data ¹
+│  Observability and operations
+│  – Sentry error monitoring ¹
+│  – Prometheus metrics ¹
+│  – OpenTelemetry tracing ¹
+│  – ELK log aggregation ¹
+│  – Synthetic uptime checks ¹
+│  – Load testing ¹
+│  – Compliance audit controls ¹
+│  Deployment and reliability
+│  – Nginx reverse proxy ¹
+│  – Autoscaling ²
+│  – High availability ²
+│  – Cloud secrets ²
+│  – Edge protection ²
+│  – Database resilience ²
+│  – Multi-region disaster recovery ²
+│  ¹ Not available yet: Express gains the operational capabilities in phase 2
+│    (redis-cache is available now); choose --stack django or --stack gin for
+│    them now.
+│  ² Not available yet: Kubernetes and Terraform for Express arrive with the
+│    language-neutral infrastructure templates; choose --stack django or
+│    --stack gin for them now.
+└
+
+[capabilities: answered]
+│
+◇  Capabilities
+│  Redis caching
+
+[infrastructure: as drawn]
+│
+◆  Infrastructure
+│  ● Docker Compose (recommended)
+│      Compose only; every server project has it.
+│  – + Kubernetes
+│      Not available yet: Kubernetes and Terraform for Express arrive with the
+│      language-neutral infrastructure templates; choose --stack django or
+│      --stack gin for them now.
+│  – + Terraform
+│      Not available yet: Kubernetes and Terraform for Express arrive with the
+│      language-neutral infrastructure templates; choose --stack django or
+│      --stack gin for them now.
+└
+
+[infrastructure: answered]
+│
+◇  Infrastructure
+│  Docker Compose
+
+[backendDeploy: as drawn]
+│
+◆  Backend deploy targets (space to select, enter to confirm)
+│  ◼ Docker (recommended)
+│      A production image and Compose file for any host.
+│  ◻ Railway
+│  ◻ Render
+└
+
+[backendDeploy: answered]
+│
+◇  Backend deploy targets
+│  Railway
+
+[framework: as drawn]
+│
+◆  Frontend framework
+│  ● Next.js (recommended)
+│      React with routing and server rendering; the widest-used choice. Supports
+│      the landing-page heroes.
+│  ○ Vite (React)
+│      A fast single-page React app. Supports the landing-page heroes.
+│  ○ Vue
+│      Vue 3 single-page app.
+│  ○ Astro
+│      Content-first sites such as blogs and docs; ships little JavaScript.
+│  ○ Angular
+│      Google's batteries-included framework; TypeScript only.
+└
+
+[framework: answered]
+│
+◇  Frontend framework
+│  Next.js
+
+[language: as drawn]
+│
+◆  Frontend language
+│  ● TypeScript (recommended)
+│      Typed JavaScript; catches mistakes before the code runs. Required by
+│      Angular.
+│  ○ JavaScript
+│      Plain JavaScript, no type checking.
+└
+
+[language: answered]
+│
+◇  Frontend language
+│  TypeScript
+
+[design: as drawn]
+│
+◆  Design
+│  ● Starter page (recommended)
+│      A plain Tailwind + shadcn/ui page to build on.
+│  ○ Landing-page hero
+│      Choose one of 18 heroes, in the browser gallery or here.
+└
+
+[design: answered]
+│
+◇  Design
+│  Starter page
+
+[frontendDeploy: as drawn]
+│
+◆  Frontend deploy targets (space to select, enter to confirm)
+│  ◻ Vercel
+│      Vercel project configuration.
+│  ◻ Netlify
+│  – Docker ¹
+│  ¹ Docker images cover both sides of a full-stack project in this build:
+│    choose Docker under Backend deploy targets.
+└
+
+[frontendDeploy: answered]
+│
+◇  Frontend deploy targets
+│  Vercel
+
+[packageManager: as drawn]
+│
+◆  Package manager
+│  ● npm (recommended)
+│      Ships with Node.js.
+│  ○ pnpm
+│      Fast and disk-efficient.
+│  ○ Yarn
+│      Yarn 1 (classic) only.
+│  ○ Bun
+│      The Bun runtime's package manager.
+└
+
+[packageManager: answered]
+│
+◇  Package manager
+│  npm
+
+[Plan]
+│
+◇  Plan
+│  (the plan: see plan.test.ts)
+
+[action: as drawn]
+│
+◆  Create this project?
+│  ● Yes, create it (recommended)
+│  ○ Change: Project name  shop
+│  ○ Change: What you are building  Full-stack
+│  ○ Change: Architecture  Server
+│  ○ Change: Language and framework  TypeScript + Express
+│  ○ Change: Authentication  JWT (built-in)
+│  ○ Change: Authentication options  none
+│  ○ Change: Capabilities  Redis caching
+│  ○ Change: Infrastructure  Docker Compose
+│  ○ Change: Backend deploy targets  Railway
+│  ○ Change: Frontend framework  Next.js
+│  ○ Change: Frontend language  TypeScript
+│  ○ Change: Design  Starter page
+│  ○ Change: Frontend deploy targets  Vercel
+│  ○ Change: Package manager  npm
+│  ○ No, stop here  nothing is written
+└
+
+[action: answered]
+│
+◇  Create this project?
+│  Yes, create it
+"
+`;
+
 exports[`builder screens at a terminal > the recommended path: full-stack Express, with install and Git asked 1`] = `
 "
 [name: as drawn]
@@ -905,7 +1191,7 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 │  ◻ Vercel
 │      Vercel project configuration.
 │  ◻ Netlify
-│  ◼ Docker (recommended)
+│  ◼ Docker (always)
 └
 
 [frontendDeploy: answered]

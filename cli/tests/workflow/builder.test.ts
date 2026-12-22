@@ -152,7 +152,8 @@ describe("the builder state machine", () => {
     expect(recordOf(answers)).toMatchObject({
       shape: "fullstack",
       backend: { stack: "express", deployment: ["docker"] },
-      frontend: { framework: "vue", deployment: ["vercel"] },
+      // Docker under Backend deploy targets covers both sides of a full-stack server project.
+      frontend: { framework: "vue", deployment: ["vercel", "docker"] },
     });
   });
 
@@ -301,6 +302,45 @@ describe("the builder state machine", () => {
     const again = io.screens.filter((item) => item.step === "capabilities").at(-1)!.screen;
     expect(again.kind === "checklist" && again.initial).toEqual(["sentry"]);
     expect(answers.capabilities).toEqual(["sentry"]);
+  });
+
+  it("full-stack Express: Docker is one choice for both sides, made under Backend deploy targets", async () => {
+    const io = scriptedIO([["backendDeploy", []], ["frontendDeploy", ["vercel"]]]);
+    const { answers, config } = await runBuilder({ name: "shop" }, testContext(), io, planner);
+    const frontend = io.screens.find((item) => item.step === "frontendDeploy")!.screen;
+    expect(frontend.kind === "checklist" && frontend.choices.find((choice) => choice.value === "docker")).toMatchObject({
+      disabled: "Docker images cover both sides of a full-stack project in this build: choose Docker under Backend deploy targets.",
+    });
+    expect(frontend.kind === "checklist" && frontend.initial).toEqual([]);
+    expect(recordOf(answers)).toMatchObject({ backend: { deployment: [] }, frontend: { deployment: ["vercel"] } });
+    // No Docker files on either side.
+    expect(config.deployment).not.toContain("docker");
+  });
+
+  it("full-stack Express: Docker under Backend deploy targets is shown locked on the frontend and follows a change", async () => {
+    const io = scriptedIO([["action", "change:backendDeploy"], ["backendDeploy", ["railway"]]]);
+    const { answers, config } = await runBuilder({ name: "shop" }, testContext(), io, planner);
+    const first = io.screens.find((item) => item.step === "frontendDeploy")!.screen;
+    expect(first.kind === "checklist" && first.choices.find((choice) => choice.value === "docker")).toMatchObject({
+      locked: true,
+      hint: "Written for both sides; chosen under Backend deploy targets.",
+    });
+    // Unticking Docker for the backend takes it off the frontend too, without asking again.
+    const afterChange = io.events.slice(io.events.indexOf('ask backendDeploy -> ["railway"]') + 1);
+    expect(afterChange).toEqual(["show Plan", 'ask action -> "create"']);
+    expect(answers.frontendDeploy).toEqual([]);
+    expect(recordOf(answers)).toMatchObject({ backend: { deployment: ["railway"] }, frontend: { deployment: [] } });
+    expect(config.deployment).not.toContain("docker");
+  });
+
+  it("the change menu shows the frontend's Docker when the backend answer brings it", () => {
+    const screen = actionScreen(
+      { name: "shop", shape: "fullstack", architecture: "server", stack: "express", backendDeploy: ["docker"], frontendDeploy: ["vercel"] },
+      testContext(),
+      true,
+    );
+    expect(screen.kind === "select" && screen.choices.find((choice) => choice.value === "change:frontendDeploy")?.hint)
+      .toBe("Vercel, Docker");
   });
 
   it("the change menu lists every question that applies, with its answer", () => {

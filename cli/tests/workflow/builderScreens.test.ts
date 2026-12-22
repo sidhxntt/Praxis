@@ -84,6 +84,14 @@ describe("builder screens at a terminal", () => {
     )).toMatchSnapshot();
   });
 
+  it("full-stack Express without Docker: the frontend's Docker is disabled with the reason", async () => {
+    expect(await scenario(
+      { name: "shop" },
+      [["backendDeploy", ["railway"]], ["frontendDeploy", ["vercel"]]],
+      testContext(),
+    )).toMatchSnapshot();
+  });
+
   it("a frontend: Angular rules out JavaScript; a hero for Vite", async () => {
     expect(await scenario(
       { name: "site" },
