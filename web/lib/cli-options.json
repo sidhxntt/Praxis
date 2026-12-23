@@ -369,10 +369,13 @@
         {
           "value": "ritaglio",
           "label": "Ritaglio",
-          "description": "A paper-cut animation studio on black: two huge words beside a cut-paper swimming pool whose pieces move in stop-motion and can be picked up. (dark; studio, illustrated, playful; next or vite)",
+          "description": "A paper-cut animation studio on black: two huge words beside a cut-paper swimming pool whose pieces move in stop-motion and can be picked up. (dark; studio, illustrated, playful; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
-            "vite"
+            "vite",
+            "vue",
+            "astro",
+            "angular"
           ]
         },
         {
