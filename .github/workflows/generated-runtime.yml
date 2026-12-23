@@ -2,18 +2,21 @@ name: Generated Runtime
 
 # Generates projects with the built CLI and runs them the way a user does:
 # install, build, start against real services, check health and readiness over
-# HTTP, and run the project's own tests (cli/scripts/runtime/verify.mjs). Pro
-# targets also run a functional probe per capability (scripts/runtime/probes.mjs):
+# HTTP, and run the project's own tests (cli/scripts/runtime/verify.mjs). Server
+# stack targets (Express, Django, Gin) also run a functional probe per capability (scripts/runtime/probes.mjs):
 # a job finished by the worker, a JWT used, rotated and revoked, a WebSocket
 # broadcast, an email in Mailpit, an object on the S3 gateway, a feature flag,
-# the metrics endpoint, and (all-capability targets) Kafka and search. Also runs
+# the metrics endpoint, and (all-capability targets) Kafka and search. Convex
+# targets run in the same plan; Supabase targets run the generated project's own
+# `praxiflow verify` against a local Supabase stack (scripts/runtime/supabase.mjs).
+# Also runs
 # the Docker Compose path, validates the generated Kubernetes manifests and
 # Terraform (kubeconform, terraform validate, tflint, Checkov), checks that
 # output is deterministic, and smoke-tests generated projects on Windows and macOS.
 #
-# Pull requests run the core set, which includes the pro-*-capabilities probe
-# targets. Pushes to main, the nightly schedule and manual runs with tier
-# "extended" add the full-stack variants, the all-capability Pro profiles (with
+# Pull requests run the core set, which includes the Django and Gin capability
+# probe targets. Pushes to main, the nightly schedule and manual runs with tier
+# "extended" add the full-stack variants, the all-capability Django and Gin profiles (with
 # the Kafka and Elasticsearch probes) and the recommended-profile Compose runs.
 # None of these jobs is a required check.
 
@@ -84,7 +87,7 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.host) }}
     # PostgreSQL, Redis, Memcached, Mailpit and the S3 gateway run as service
-    # containers; the Pro capability probes use the last two (an email lands in
+    # containers; the server-stack capability probes use the last two (an email lands in
     # Mailpit, an object is put and read back). MongoDB needs a replica set for
     # Prisma, which a service container cannot be started with, and Elasticsearch
     # and Redpanda are only needed by the all-capability targets, so the script
@@ -194,7 +197,7 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-      # Pro images install from go.sum or pdm.lock, which the harness writes on the runner first.
+      # Django and Gin images install from go.sum or pdm.lock, which the harness writes on the runner first.
       - if: startsWith(matrix.group, 'compose-pro-go')
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
@@ -274,6 +277,32 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node cli/scripts/runtime/infra.mjs ${{ matrix.args }}
 
+  supabase:
+    name: supabase ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - supabase-backend
+          - supabase-vite
+          - supabase-generators
+          - supabase-capabilities
+          - supabase-clerk-next
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build:cli
+      - name: Generate, then run the project's own praxiflow verify (local Supabase stack)
+        run: node cli/scripts/runtime/supabase.mjs --target ${{ matrix.target }}
+
   determinism:
     name: Deterministic output
     runs-on: ubuntu-latest
@@ -309,7 +338,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:cli
-      - name: Generate, install, test and build a Flow starter and Express backends
+      - name: Generate, install, test and build a frontend starter and Express backends
         run: >-
           node cli/scripts/flow/verify.mjs --target next-ts,express-ts,express-ts-postgres
           --install --test --build --audit-level critical
