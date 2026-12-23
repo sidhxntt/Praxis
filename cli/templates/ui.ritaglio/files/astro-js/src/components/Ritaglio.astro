@@ -1,0 +1,29 @@
+---
+/*
+ * RITAGLIO · website hero, for Astro.
+ *
+ * The hero itself (markup, CSS, the stop-motion clock, events, cleanup) is
+ * ritaglio-core.ts beside this file, shared with every framework Praxis
+ * generates. The page is rendered on the server with the core's markup, so
+ * the HTML already carries the headline; the script below mounts the core on
+ * it in the browser. No UI framework runs on the page.
+ *
+ *   <Ritaglio />
+ *   <Ritaglio line1="made by" line2="Hand" accent="#f5c63c" fps={8} />
+ *
+ * Props: see ritaglio-core.ts (brand, tag, line1, line2, lede, cta, accent,
+ * fps, pool, swimmer, floater, diver, ball, ring, umbrella, lido, market,
+ * parade, sound). The button dispatches a bubbling "ritaglio:cta" event.
+ */
+import { render } from "./ritaglio-core";
+const props = Astro.props;
+---
+
+<div data-praxis-hero="ritaglio" data-props={JSON.stringify(props)} set:html={render(props)} />
+
+<script>
+  import { mount } from "./ritaglio-core";
+  for (const host of document.querySelectorAll("[data-praxis-hero=ritaglio]")) {
+      mount(host, JSON.parse(host.getAttribute("data-props") ?? "{}"));
+  }
+</script>

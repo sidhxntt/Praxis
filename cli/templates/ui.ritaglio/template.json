@@ -2,6 +2,13 @@
   "id": "ritaglio",
   "name": "Ritaglio",
   "component": "Ritaglio",
+  "frameworks": [
+    "next",
+    "vite",
+    "vue",
+    "astro",
+    "angular"
+  ],
   "description": "A paper-cut animation studio on black: two huge words beside a cut-paper swimming pool whose pieces move in stop-motion and can be picked up.",
   "traits": [
     "studio",
