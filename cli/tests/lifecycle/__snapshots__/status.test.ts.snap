@@ -3,18 +3,18 @@
 exports[`the status view > renders calmly: colour only at a terminal, plain text otherwise (snapshots) > TTY 1`] = `
 "[1mapi[22m  [2m. · Praxis 9.9.9[22m
 
-Architecture
+[1mArchitecture[22m
   Backend       TypeScript + Express (server)
   Layers        root, config, platform, http, modules, jobs, db, tests
   Features      none yet
   Capabilities  none
 
-Health
+[1mHealth[22m
   [32m✓[39m doctor: no drift
   [31m✗[39m agent files: 2 stale: praxis.architecture.json, AGENTS.md
   [32m✓[39m version: up to date (9.9.9)
 
-Can be added
+[1mCan be added[22m
   Modules       auth.jwt, auth.clerk, auth.supabase, auth.social,
                 infra.kubernetes, infra.terraform.aws, infra.terraform.azure,
                 infra.terraform.gcp and 3 more
@@ -26,8 +26,8 @@ Can be added
                 praxiflow add endpoint <module> <METHOD> <path>
                 praxiflow add migration <name>
 
-Next
-  praxiflow sync
+[1mNext[22m
+  [36mpraxiflow sync[39m
   [2m2 agent files no longer match praxis.architecture.json and the code.[22m"
 `;
 
