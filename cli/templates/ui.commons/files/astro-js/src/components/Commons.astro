@@ -1,0 +1,30 @@
+---
+/*
+ * COMMONS · website hero, for Astro.
+ *
+ * The hero itself (markup, CSS, the lawn and everything moving on it, events,
+ * cleanup) is commons-core.ts beside this file, shared with every framework
+ * Praxis generates. The page is rendered on the server with the core's
+ * markup, so the HTML already carries the headline; the script below mounts
+ * the core on it in the browser. No UI framework runs on the page.
+ *
+ *   <Commons />
+ *   <Commons lawn="#6fb35a" pace={1.3} park="Villa Borghese · the pine lawn" />
+ *
+ * Props: see commons-core.ts (brand, title, lede, cta, chip, search, park,
+ * people, shade, lawn, pace, the twelve cut-outs, sound). The button
+ * dispatches a bubbling "commons:cta" event and the search a "commons:search"
+ * event with its text in `detail`.
+ */
+import { render } from "./commons-core";
+const props = Astro.props;
+---
+
+<div data-praxis-hero="commons" data-props={JSON.stringify(props)} set:html={render(props)} />
+
+<script>
+  import { mount } from "./commons-core";
+  for (const host of document.querySelectorAll("[data-praxis-hero=commons]")) {
+      mount(host, JSON.parse(host.getAttribute("data-props") ?? "{}"));
+  }
+</script>
