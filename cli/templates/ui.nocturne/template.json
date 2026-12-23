@@ -2,6 +2,13 @@
   "id": "nocturne",
   "name": "Nocturne",
   "component": "Nocturne",
+  "frameworks": [
+    "next",
+    "vite",
+    "vue",
+    "astro",
+    "angular"
+  ],
   "description": "A streaming service whose film is already playing: one picture fills the page and moves like a dolly shot under a floating interface.",
   "traits": [
     "streaming",
