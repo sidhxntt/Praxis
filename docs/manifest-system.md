@@ -57,6 +57,12 @@ Text and binary are told apart by content, not by extension: a file is text when
 
 The executable bit is preserved: a template file committed as executable (for example Django's `manage.py`) arrives with mode `755`; other files arrive as `644`.
 
+### Hero modules: frameworks as data
+
+Which frameworks a hero (`ui.<id>`) ships for is data in its own folder, never a list in the CLI. `template.json` declares `"frameworks"` (absent means `next` and `vite`, the React-only heroes before the port; all 18 now list `next`, `vite`, `vue`, `astro` and `angular`). `cli/scripts/ui/build-design.mjs` turns that list into the hero's `manifest.json`: for each target it ships (`cli/scripts/ui/hero-targets.mjs`), one overlay of `files/<framework>-<language>/` with `framework` and `language` selectors and `replace: true` (the hero's page replaces the starter's), and one overlay of `files/core-ts/` or `files/core-js/` with `target` set to that framework's components folder (`components`, `src/components` or `src/app/components`), plus `files/shared/` and the font overlays. A framework the hero does not list gets no overlay.
+
+The CLI reads the list back from the manifest's selectors (`uiStyleFrameworks` and `supportsUiTemplate` in `cli/src/ui/catalog.ts`), and every consumer asks that one function: the resolver and validation (a `ui.<id>` on a framework it does not ship for is refused with the frameworks it does), `praxiflow add ui.<id>`, the builder's design step, the gallery and the terminal selector, `praxiflow options` (each hero value lists its `frameworks`, exported to `web/lib/cli-options.json` for the website's questionnaire) and the configuration JSON Schema (`cli/schema/praxis.config.schema.json`, one block per hero, written by `npm --workspace cli run schema`). Porting a hero to another framework is therefore an edit to its folder plus those two regenerated files.
+
 ### Dotfiles npm will not pack
 
 `npm publish` never includes a file named `.gitignore`. Templates therefore store it as `gitignore` (and `.gitattributes` as `gitattributes`), and the composer restores the leading dot on copy. Never commit a `.gitignore` or `.npmrc` inside `cli/templates`; `package.test.ts` fails if one appears.

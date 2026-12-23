@@ -379,7 +379,7 @@ export function proposeConfig(description: string, options: { name?: string } = 
       why = "An app that lives behind a login suits a single-page React app; Vite builds it fastest.";
     } else {
       framework = "next";
-      why = "Next.js is the most widely used React framework and supports the landing-page heroes.";
+      why = "Next.js is the most widely used React framework, with routing and server rendering.";
     }
     explain("frontend.framework", framework, why);
     let language: "typescript" | "javascript" = javascript ? "javascript" : "typescript";

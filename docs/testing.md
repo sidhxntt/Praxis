@@ -13,15 +13,15 @@ Praxis tests the generator at several boundaries because a passing TypeScript bu
 | Deploy files | `deployment.test.ts`, `packageManagerPin.test.ts`, `netlify.test.ts` | each deploy file uses the chosen package manager, its pinned release and the frozen install; every generated `netlify.toml` (each framework, language, package manager, standalone and full-stack) validates against Netlify's published schema (`fixtures/netlify.schema.json`, see `NOTICE`) and publishes the directory its framework builds to |
 | Django, Gin and capability generation | `pro*.test.ts` (named after the 1.x module family) | stacks, capabilities, Compose, Kubernetes, Terraform, runtime contracts; images and CI that install only from `pdm.lock` or `go.sum`, and `.checkov.yaml` per capability set (`proLockfilesCheckov.test.ts`); what the first push of generated Django and Gin CI to GitHub found: golangci-lint pinned, Trivy ignoring only unfixed findings, no pip in the Django runtime image, no unchecked `Close` in Go code, and `doctor --fix` for older projects (`proCiFirstPush.test.ts`) |
 | API contracts | `proOpenapi.test.ts`, `expressOpenapi.test.ts` | each backend's `openapi/openapi.yaml` describes exactly the routes its server registers; Express variants (TypeScript and JavaScript, standalone and full-stack, every route-adding module) validated against the OpenAPI 3.1 JSON Schema; `praxiflow client` output type-checks |
-| UI artifacts | `cli/tests/ui/` | catalog, the four React targets (Next.js and Vite, JavaScript and TypeScript), composition, design tokens and `DESIGN.md`, gallery server and browser, previews, visual structure |
-| Complete UI matrix | `uiMatrix.test.ts`, `ui:matrix` | all 18 templates plus starter across every React target |
+| UI artifacts | `cli/tests/ui/` | catalog, every target a hero ships for (`hero-targets.mjs`: Next.js, Vite, Vue and Astro in JavaScript and TypeScript, Angular in TypeScript), each hero's core and wrappers (`heroCore.test.ts`), composition, design tokens and `DESIGN.md`, gallery server and browser, previews, visual structure |
+| Complete UI matrix | `uiMatrix.test.ts`, `ui:matrix` | all 18 templates plus starter across all nine targets |
 | Frontend and Express safety net | `flowSafety.test.ts` | lint, test, CI and Dependabot files in every frontend and Express output; shadcn aliases; patched framework pins |
 | Frontend and Express output | `cli/scripts/flow/verify.mjs`, `flow-output.yml` | `npm audit` on every generated starter and backend; install, lint, test and build of each |
 | Generated runtime | `cli/scripts/runtime/verify.mjs`, `generated-runtime.yml` | every frontend and Express module, and Express, Django and Gin at the minimal, recommended and all-capability profiles, installed, built, started against real services, probed over HTTP and tested; each capability's spec run against its real services (`capabilities/specs`, `capabilities/runner.mjs`); the Compose path; Windows and macOS smoke |
 | Generated infrastructure | `cli/scripts/runtime/infra.mjs` | `kubeconform -strict` and Checkov on the Kubernetes manifests; `terraform fmt`, `init`, `validate`, tflint (warnings fail) and Checkov for AWS, Azure and GCP; Checkov over each whole project with its generated `.checkov.yaml`, as its CI runs it |
 | Determinism | `cli/scripts/runtime/determinism.mjs`, `cli/tests/runtime/` | the same config twice gives byte-identical output |
 | Heroes in a browser | `heroesBrowser.test.ts`, `heroes-browser.yml` | every hero built for `next-ts` and `vite-ts`, served and opened at desktop and phone size: no console errors, no serious or critical axe violations, LCP and CLS budgets, headline in the Next.js server HTML |
-| One hero on every target | `ui:hero -- verify <hero>`, `heroCore.test.ts` | one hero built for every target it ships for, compared with its React baseline at a frozen frame (`cli/tests/ui/hero-baselines/`, at most 1% of pixels may differ) and opened in Chromium with the same checks as above; its JavaScript is the transpile of its TypeScript ([Porting a hero](hero-porting.md)) |
+| One hero on every target | `ui:hero -- verify <hero>`, `heroCore.test.ts` | one hero built for every target it ships for, compared with its React baseline at a frozen frame (`cli/tests/ui/hero-baselines/`; a pixel differs when a channel is off by more than 40/255, and at most 1% of pixels may differ) and opened in Chromium with the same checks as above; its JavaScript is the transpile of its TypeScript ([Porting a hero](hero-porting.md)) |
 | Packaging | `package.test.ts` | npm tarball contains runtime templates, every project's `gitignore` and executable modes, and excludes authoring sources; packed-size budget; each font file once |
 | Website | `npm run build:web`, `npm run web:options:check`, `cli/tests/cli/webQuestionnaire.test.ts` | production Next.js build; `web/lib/cli-options.json` equals `praxiflow options --json`; every questionnaire path gives a 2.0 command the CLI accepts with the same choices and no deprecation notice, a representative set (serverless, full-stack Django and Gin) also through the built CLI's `--dry-run --json`, and every choice it disables is one the CLI rejects |
 | Documentation | `npm run docs:check` | resolvable links and renderable Wiki pages |
@@ -58,7 +58,7 @@ node cli/scripts/flow/verify.mjs --target vue-ts --install --lint --test --build
 
 ## UI framework build matrix
 
-CI builds 19 projects per target: one starter and all 18 templates. Targets are `next-js`, `next-ts`, `vite-js`, and `vite-ts`; Vue, Astro and Angular do not offer UI templates.
+CI builds 19 projects per target: one starter and all 18 templates. The targets are the nine every hero ships for: `next-js`, `next-ts`, `vite-js`, `vite-ts`, `vue-js`, `vue-ts`, `astro-js`, `astro-ts` and `angular-ts` (each project's `npm run build` includes its type check: `vue-tsc` on Vue TypeScript, `astro check` on Astro, the Angular compiler). One hero on all nine: `ui:matrix -- --hero <id> --target all --install --build`.
 
 To reproduce one shard:
 
@@ -87,9 +87,20 @@ PRAXIS_HERO_BROWSER=next-ts,vite-ts npm --workspace cli exec -- vitest run tests
 
 `PRAXIS_HERO_BROWSER_STYLES=ora,sayso` narrows the heroes, `PRAXIS_HERO_BROWSER_WORKSPACE` reuses a workspace that `ui:matrix -- --install --build --keep` left behind, and `PRAXIS_HERO_BROWSER_REPORT` sets the report path. `heroes-browser.yml` runs both targets on every pull request and uploads the reports; it is not a required check.
 
+## One hero on every target: baselines, diff and checks
+
+`cli/scripts/ui/hero.mjs` (`npm --workspace cli run ui:hero -- <mode> <hero>`) proves that a hero looks and behaves the same on every target it ships for ([Porting a hero](hero-porting.md)):
+
+- **Baselines** are the hero's original React component built for `next-ts` and captured at a frozen frame: the clock is paused while the page loads and the hero mounts, `Math.random` is seeded, the clock then runs 2.4 s and every CSS animation is paused at 2.4 s. Two sizes, 1440×900 and 390×844, stored as WebP in `cli/tests/ui/hero-baselines/<hero>/` (outside the npm package). `ui:hero -- baseline <hero>` (or `--all`) writes them from the React component; they are never regenerated after a port, because they are what the port is compared with.
+- **`diff <hero>`** builds every target (as the matrix does) and captures each at the same frozen frame. A pixel differs when any channel is off by more than **40/255**; a target passes when at most **1%** of its pixels differ.
+- **`check <hero>`** opens each build in Chromium at both sizes: no console error or failed request, no serious or critical axe violation, LCP ≤ 4 s, CLS ≤ 0.1, an `<h1>`, and on Next.js and Astro the same headline in the HTML the server sends (the page loaded with JavaScript off).
+- **`verify <hero>`** does both in one run. `--targets vue-ts,astro-ts` narrows the targets, `--keep` keeps the build workspace and `--workspace DIR` reuses one (also one that `ui:matrix -- --target <t> --install --build --keep` left, moved under one folder per target). Each run writes `report.json`, the screenshots and red-on-grey diff pictures to `<tmp>/praxis-hero-<hero>/` (`--report DIR`) and exits non-zero on any problem.
+
+`heroCore.test.ts` runs in the normal suite: every hero's committed JavaScript is the transpile of its TypeScript (what `ui:transpile -- --check` checks), its manifest ships exactly the frameworks its `template.json` declares, and every target it ships for has its page, wrapper and core. `ui:verify` (`verify-generated.mjs`) checks that each core's CSS is the brief's byte for byte.
+
 ## Package size
 
-`package.test.ts` packs the CLI with `npm pack --dry-run --json` and fails when the tarball exceeds 13.5 MB packed, 19 MB unpacked or 1,050 files (it was 14.8 MB, 20.3 MB and 1,144 files before hero fonts were stored once and `dist/` stopped shipping source maps and type declarations; it is 12.9 MB, 17.9 MB and 989 files now). It also fails when any WOFF2 file ships twice or `dist/` contains `.map` or `.d.ts` files. Raise a budget deliberately, in review, never to make a change fit.
+`package.test.ts` packs the CLI with `npm pack --dry-run --json` and fails when the tarball exceeds 19 MB packed, 28.9 MB unpacked or 2,360 files (each raise is explained in the test). With all 18 heroes on nine targets it is 18.44 MB packed, 28.05 MB unpacked and 2,334 files: each hero's one core, in TypeScript and JavaScript, replaced its four React copies. It also fails when any WOFF2 file ships twice or `dist/` contains `.map` or `.d.ts` files. Raise a budget deliberately, in review, never to make a change fit.
 
 ## Generated runtime
 

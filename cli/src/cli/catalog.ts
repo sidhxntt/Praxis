@@ -241,8 +241,8 @@ export const QUESTIONS: readonly Question[] = [
     appliesTo: WITH_FRONTEND,
     multiple: false,
     values: values(FRONTEND_FRAMEWORKS_V4, {
-      next: ["Next.js", "React with routing and server rendering; the widest-used choice. Supports the landing-page heroes."],
-      vite: ["Vite (React)", "A fast single-page React app. Supports the landing-page heroes."],
+      next: ["Next.js", "React with routing and server rendering; the widest-used choice."],
+      vite: ["Vite (React)", "A fast single-page React app."],
       vue: ["Vue", "Vue 3 single-page app."],
       astro: ["Astro", "Content-first sites such as blogs and docs; ships little JavaScript."],
       angular: ["Angular", "Google's batteries-included framework; TypeScript only."],

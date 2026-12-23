@@ -1,6 +1,6 @@
 # UI template architecture
 
-Praxis contains 18 website heroes. Each started as a single React component, offered for Next.js and Vite (JavaScript and TypeScript). A hero can be ported to a framework-free TypeScript core with thin wrappers, and then ships for Vue (JavaScript and TypeScript), Astro (JavaScript and TypeScript) and Angular (TypeScript) as well; [Porting a hero](hero-porting.md) is the guide, and Hana is the first.
+Praxis contains 18 website heroes, and every one ships for every frontend: Next.js, Vite, Vue and Astro (JavaScript and TypeScript) and Angular (TypeScript), nine targets. Each started as a single React component and is now one framework-free TypeScript core with a thin wrapper per framework, so it looks the same everywhere; [Porting a hero](hero-porting.md) is the contract and the record of each port, and [Frontend architecture](standard-frontend-architecture.md#landing-page-heroes) shows where the files land in a generated project.
 
 Which frameworks a hero ships for is data in its own folder: `"frameworks"` in `template.json`, which `build-design.mjs` turns into one overlay per target in `manifest.json`. The CLI reads the manifest (`uiStyleFrameworks` in `cli/src/ui/catalog.ts`): validation, `praxiflow add`, the builder, the gallery, the terminal selector and `praxiflow options` (each hero value lists its `frameworks`, which the website's questionnaire reads) offer a hero only where it ships. A framework no hero ships for gets the plain starter.
 

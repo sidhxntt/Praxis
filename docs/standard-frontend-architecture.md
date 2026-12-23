@@ -94,6 +94,28 @@ The generated CI builds with `node public-env.mjs example > .env.production.loca
 
 The single-page starters have no router: `src/main.*` renders the home page for `/` (and `/index.html`) and the not-found page for any other path, which the hosts and nginx send to `index.html`. Replace that check with the router's catch-all route when you add one. Heroes replace only the page (`app/page.*`, `src/App.*`) and its theme, so the error and not-found pages, which use the shared design tokens, stay. Each framework's tests render both pages (`test/pages.test.*`, Angular `src/app/pages.spec.ts`).
 
+## Landing-page heroes
+
+A hero (`ui.<id>`, 18 of them) ships for every frontend: Next.js, Vite, Vue and Astro in TypeScript and JavaScript, and Angular in TypeScript. Each is one framework-free TypeScript **core** plus one thin **wrapper** per framework; [Porting a hero](hero-porting.md) has the contract and [UI templates](ui-templates.md) the module layout.
+
+- The **core** (`<id>-core.ts`, or `<id>-core.js` in a JavaScript project) holds the whole hero: the markup (`render(props)` returns it as HTML and runs on the server), the CSS, the canvas or WebGL scene, the animation loop, pointer and keyboard handling, reduced motion, sound and cleanup. `mount(element, props)` hydrates the markup already in `element` (or writes it) and returns `{ update(props), destroy() }`. It imports nothing, and the generated project does not depend on Praxis.
+- The **wrapper** only hands props to the core and its callbacks back to the framework. React (Next.js and Vite share one file) writes `render(props)` once and mounts in an effect; Next.js renders it on the server. Vue writes it with `v-html` and mounts in `onMounted`. Astro renders it in the frontmatter and mounts from a small `<script>`, so the page carries no React. Angular is a standalone component, selector `praxis-<id>` (`praxis-ora-call` for Ora), mounting in `ngAfterViewInit`.
+- **Callbacks:** a callback prop (`onCta`, `onBook`) is called and also fires a bubbling DOM event `<id>:<name>` (`alpina:book`), which is how an Astro page listens. Vue emits the name without `on` (`cta`). An Angular output whose name is already an input (most heroes have a `cta` label input) is renamed: `ctaPress` on most heroes, `ctaClick` on Furrow, Quanta and Vesper, `action` on Slate and `searchSend` for Commons' search.
+- **The look does not change between frameworks:** the CSS is the hero's original, byte for byte, with the same pictures, props, defaults and timing, and the headline and copy are in the server HTML on Next.js and Astro.
+- A JavaScript project gets the JavaScript the TypeScript transpiles to, committed in the template (`ui:transpile`), never a hand-written copy.
+
+Where the files land, for a hero whose component is `<Component>` (the root in a frontend-only project, `frontend/` in a full-stack one):
+
+| Framework | Page | Wrapper | Core | Tokens |
+| --- | --- | --- | --- | --- |
+| Next.js | `app/page.tsx` | `components/<Component>.tsx` | `components/<id>-core.ts` | `app/theme.css` |
+| Vite | `src/App.tsx` | `src/components/<Component>.tsx` | `src/components/<id>-core.ts` | `src/theme.css` |
+| Vue | `src/App.vue` | `src/components/<Component>.vue` | `src/components/<id>-core.ts` | `src/theme.css` |
+| Astro | `src/pages/index.astro` | `src/components/<Component>.astro` | `src/components/<id>-core.ts` | `src/styles/theme.css` |
+| Angular | `src/app/app.ts`, `src/app/app.html` | `src/app/components/<component-kebab>.ts` | `src/app/components/<id>-core.ts` | `src/theme.css` |
+
+JavaScript targets use `.jsx` and `.js` in place of `.tsx` and `.ts` (Vue and Astro keep `.vue` and `.astro`). Every framework also gets the hero's `DESIGN.md`, its pictures in `public/design/websites/<id>/` and its self-hosted fonts in `public/fonts/<family>/`. Astro's page and Angular's `app.html` wrap the hero in `<main>`. The paths are data in [`cli/scripts/ui/hero-targets.mjs`](../cli/scripts/ui/hero-targets.mjs), which writes each hero's `manifest.json`.
+
 ## Design and agent kit
 
 Every frontend, in every shape, also gets `foundation.design`: skills in `.claude/skills/` at the repository root (`web-design` for UI work, `brand`, `app-design`, `ui-sound`, `web-motion`, `threejs`, `swarm`), agent guides in `docs/agents/`, and a `## Brand card` section in `DESIGN.md`. The frontend ESLint configs ignore `.claude/**`. See [Design and agent kit](design-kit.md).

@@ -166,10 +166,9 @@ exports[`builder screens at a terminal > Clerk on Supabase: social sign-in, fine
 │
 ◆  Frontend framework
 │  ● Next.js (recommended)
-│      React with routing and server rendering; the widest-used choice. Supports
-│      the landing-page heroes.
+│      React with routing and server rendering; the widest-used choice.
 │  ○ Vite (React)
-│      A fast single-page React app. Supports the landing-page heroes.
+│      A fast single-page React app.
 │  – Vue
 │      Clerk on Supabase needs a frontend whose Clerk SDK hands its session to
 │      the Supabase client: Next.js or Vite (React). Choose one, or Supabase
@@ -529,10 +528,9 @@ exports[`builder screens at a terminal > a frontend: Angular rules out JavaScrip
 │
 ◆  Frontend framework
 │  ● Next.js (recommended)
-│      React with routing and server rendering; the widest-used choice. Supports
-│      the landing-page heroes.
+│      React with routing and server rendering; the widest-used choice.
 │  ○ Vite (React)
-│      A fast single-page React app. Supports the landing-page heroes.
+│      A fast single-page React app.
 │  ○ Vue
 │      Vue 3 single-page app.
 │  ○ Astro
@@ -635,10 +633,9 @@ exports[`builder screens at a terminal > a frontend: Angular rules out JavaScrip
 │
 ◆  Frontend framework
 │  ○ Next.js (recommended)
-│      React with routing and server rendering; the widest-used choice. Supports
-│      the landing-page heroes.
+│      React with routing and server rendering; the widest-used choice.
 │  ○ Vite (React)
-│      A fast single-page React app. Supports the landing-page heroes.
+│      A fast single-page React app.
 │  ○ Vue
 │      Vue 3 single-page app.
 │  ○ Astro
@@ -1079,10 +1076,9 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 │
 ◆  Frontend framework
 │  ● Next.js (recommended)
-│      React with routing and server rendering; the widest-used choice. Supports
-│      the landing-page heroes.
+│      React with routing and server rendering; the widest-used choice.
 │  ○ Vite (React)
-│      A fast single-page React app. Supports the landing-page heroes.
+│      A fast single-page React app.
 │  ○ Vue
 │      Vue 3 single-page app.
 │  ○ Astro
@@ -1361,10 +1357,9 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 │
 ◆  Frontend framework
 │  ● Next.js (recommended)
-│      React with routing and server rendering; the widest-used choice. Supports
-│      the landing-page heroes.
+│      React with routing and server rendering; the widest-used choice.
 │  ○ Vite (React)
-│      A fast single-page React app. Supports the landing-page heroes.
+│      A fast single-page React app.
 │  ○ Vue
 │      Vue 3 single-page app.
 │  ○ Astro
@@ -1657,10 +1652,9 @@ exports[`builder screens at a terminal > the serverless path (once the platforms
 │
 ◆  Frontend framework
 │  ● Next.js (recommended)
-│      React with routing and server rendering; the widest-used choice. Supports
-│      the landing-page heroes.
+│      React with routing and server rendering; the widest-used choice.
 │  ○ Vite (React)
-│      A fast single-page React app. Supports the landing-page heroes.
+│      A fast single-page React app.
 │  – Vue
 │      Clerk on Convex needs a frontend whose Clerk SDK hands its session to the
 │      Convex client: Next.js or Vite (React). Choose one, or Convex Auth.

@@ -1,6 +1,6 @@
 # Porting a hero to every framework
 
-Each landing-page hero started as one React component. A ported hero is one framework-free TypeScript **core** plus thin **wrappers**, and ships for Next.js, Vite, Vue, Astro and Angular, in TypeScript and JavaScript (Angular is TypeScript only): nine targets. **Hana** (`cli/templates/ui.hana/`) is the worked example; copy it.
+Each landing-page hero started as one React component. A ported hero is one framework-free TypeScript **core** plus thin **wrappers**, and ships for Next.js, Vite, Vue, Astro and Angular, in TypeScript and JavaScript (Angular is TypeScript only): nine targets. All 18 heroes are ported (results below). **Hana** (`cli/templates/ui.hana/`) was the pilot and is the worked example; copy it when a new hero is added.
 
 **The look must not change.** Same CSS (byte for byte: `ui:verify` fails when the core's `const css` (or `CSS`) literal differs from the brief's), same pictures, same props and defaults, same timing. The headline and copy are in the server HTML on Next.js and Astro.
 
@@ -44,6 +44,7 @@ export function mount(host: HTMLElement, props?: Props): Hero;
 - React state that only toggled classes or attributes (`live`, `booked`) becomes direct `classList` and `setAttribute` calls. Refs read by the loop become plain variables or a live `settings` object.
 - `update` applies new props: texts at once, numbers on the next frame, pictures by restarting the scene. `destroy` undoes everything, including the classes it added, so a React StrictMode remount works; it empties `host` only if `mount` filled it.
 - Callback props (`onBook`) are called and also fire a bubbling DOM event `<hero>:<name>` (`hana:book`) for Astro pages.
+- Element React re-created through `key` (a rolling number, a ping ring) is replaced with a new element, so its CSS animation replays exactly as before.
 - Keep the module free of side effects at load: no `window` or `document` outside functions.
 
 ## The wrappers
@@ -53,7 +54,7 @@ Copy Hana's and change the names and the props list. They are mechanical:
 - **React** (`next-ts`, `vite-ts`, the same file): `"use client"`, render `<div ref dangerouslySetInnerHTML={{ __html: html }} />` with `html` from `useState(() => render(props))` (written once), `mount` in a mount-only effect, `update(props)` in an effect without dependencies.
 - **Vue**: `v-html` with the markup computed once in `setup`, `mount` in `onMounted`, `watch` the props, `destroy` in `onBeforeUnmount`; callbacks become emits.
 - **Astro**: frontmatter renders `<div data-praxis-hero="<hero>" data-props={JSON.stringify(props)} set:html={render(props)} />`; a `<script>` imports `mount` and mounts every such element. No React on the page.
-- **Angular**: a standalone component with `template: ""` and `:host { display: block; }`, `@Input()` per prop, `@Output()` per callback, `mount` in `ngAfterViewInit`, `update` in `ngOnChanges`, `destroy` in `ngOnDestroy`.
+- **Angular**: a standalone component with `template: ""` and `:host { display: block; }`, `@Input()` per prop, `@Output()` per callback (an output may not share an input's name: `onCta` beside a `cta` label input becomes `ctaPress`, as on most heroes; Furrow, Quanta and Vesper use `ctaClick`, Slate `action`, and Commons' search `searchSend`), `mount` in `ngAfterViewInit`, `update` in `ngOnChanges`, `destroy` in `ngOnDestroy`.
 - Pages: Vue `App.vue` and Next/Vite pages render only the hero; Astro's `index.astro` and Angular's `app.html` wrap it in `<main>` (the starters' tests look for it).
 
 ## The commands (all take the hero's name)
@@ -97,7 +98,8 @@ All nine targets build (`astro check` and `vue-tsc` included), match the baselin
 - **`<app-root>` and custom elements are inline**: Angular's wrapper needs `:host { display: block; }`.
 - **Do not let a framework re-render the markup**: React writes `__html` once and Vue's `v-html` value never changes; text props reach the DOM through `update`.
 - **The JavaScript output style is the TypeScript printer's** (four-space indent, blank lines dropped), like every JavaScript hero before; it depends on the locked TypeScript version. Never edit a `-js` file by hand: `ui:transpile --check` and `heroCore.test.ts` fail.
-- **`commons` is not deterministic at 390×844** (1.3% of pixels differ between two captures of one build); its porter should find what still runs on real time before trusting a diff.
+- **A frozen frame can sit on a timing boundary.** Commons' React original mounts at 0 or 1 ms of the frozen clock at random, and its scene at 2.4 s is exactly where a shuttlecock turns, so two captures of one build differed by 1.3% at 390×844. Its core advances the first frame by exactly 1/60 s, which makes the frame independent of the mount instant (desktop 0.84%, phone 0.59% against the baselines, which were taken on either side of that boundary).
+- **Under heavy machine load** an IntersectionObserver can fire late, so fewer frames run before the capture (Quanta's particles moved, 1.56% once); re-run the target on the same build before suspecting the port.
 - `add-template.mjs --sync` leaves a ported hero's files alone; the brief stays the design reference (DESIGN.md's props table is read from it), so the core's props must keep the brief's names and defaults.
 
 ## When you are done

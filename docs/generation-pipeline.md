@@ -71,7 +71,7 @@ Validation is strict:
 - exact known keys;
 - shape- and architecture-specific presence/absence rules;
 - supported framework, stack, platform, auth, capability and deployment values, and the capabilities a platform refuses (each with its reason); every unsupported value or unknown key lists all the valid ones, and names the nearest when it looks like a typo;
-- valid UI style IDs; a style removed with the 1.4.x catalog names the nearest of the current heroes;
+- valid UI style IDs; a style removed with the 1.4.x catalog names the nearest of the current heroes; a hero on a framework its `template.json` does not list is refused with the frameworks it ships for (`supportsUiTemplate` in `cli/src/ui/catalog.ts`, which reads the hero's `manifest.json`; today all 18 heroes list all five frameworks);
 - stack, capability and cloud consistency (Terraform needs a cloud; fine-grained permissions need JWT);
 - `schemaVersion` 4, which Praxis writes; versions 1, 2 and 3 are still read and normalised to 4. Version 3 removed the 40 brand-named styles and the run-time flags;
 - a combination this build cannot compose yet stops with exit code 2 (`not_available`) and the reason.
@@ -98,6 +98,8 @@ deployment.docker
 ```
 
 Later modules may intentionally replace starter files or patch anchors introduced earlier. Changing order is therefore a behavior change.
+
+A hero (`ui.<id>`) composes right after `styling.tailwind-shadcn`. Its manifest has one overlay per target it ships for, selected by `framework` and `language`: the page and the thin wrapper for that framework (replacing the starter's page) and the hero's framework-free core copied into that framework's components folder (`core-ts/` or the committed `core-js/` transpile). Which frameworks those are is data, `"frameworks"` in the hero's `template.json`, written into `manifest.json` by `build-design.mjs`; the resolver, validation, `praxiflow options`, the builder, the gallery, the configuration schema and the website's questionnaire all read it from there. See [Manifest composition system](manifest-system.md#hero-modules-frameworks-as-data) and [Frontend architecture](standard-frontend-architecture.md#landing-page-heroes).
 
 For a Django or Gin backend, the order is stack → database → auth → capabilities → Compose → Kubernetes → shared Terraform → cloud Terraform → foundation.
 

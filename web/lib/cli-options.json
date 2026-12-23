@@ -171,12 +171,12 @@
         {
           "value": "next",
           "label": "Next.js",
-          "description": "React with routing and server rendering; the widest-used choice. Supports the landing-page heroes."
+          "description": "React with routing and server rendering; the widest-used choice."
         },
         {
           "value": "vite",
           "label": "Vite (React)",
-          "description": "A fast single-page React app. Supports the landing-page heroes."
+          "description": "A fast single-page React app."
         },
         {
           "value": "vue",
