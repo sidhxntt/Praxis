@@ -1,0 +1,32 @@
+---
+/*
+ * VESPER · website hero, for Astro.
+ *
+ * The hero itself (markup, CSS, the floating tiles, events, cleanup) is
+ * vesper-core.ts beside this file, shared with every framework Praxis
+ * generates. The page is rendered on the server with the core's markup, so
+ * the HTML already carries the headline; the script below mounts the core on
+ * it in the browser. No UI framework runs on the page.
+ *
+ *   <Vesper />
+ *   <Vesper line={"Your day,\nread for you."} light="#2f6bff" depth={1.4} />
+ *
+ * Props: see vesper-core.ts (brand, line, cta, figure, light, depth, sound).
+ * The white button dispatches a bubbling "vesper:cta" event.
+ */
+import { render, type Props as HeroProps } from "./vesper-core";
+
+type Props = Omit<HeroProps, "onCta">;
+
+const props: Props = Astro.props;
+---
+
+<div data-praxis-hero="vesper" data-props={JSON.stringify(props)} set:html={render(props)} />
+
+<script>
+  import { mount } from "./vesper-core";
+
+  for (const host of document.querySelectorAll<HTMLElement>("[data-praxis-hero=vesper]")) {
+    mount(host, JSON.parse(host.getAttribute("data-props") ?? "{}"));
+  }
+</script>

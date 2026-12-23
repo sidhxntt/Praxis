@@ -390,10 +390,13 @@
         {
           "value": "vesper",
           "label": "Vesper",
-          "description": "A personal system that reads your day, shown as thirteen live tiles floating at three depths around a figure on a black stage. (mixed; product, data, 3d; next or vite)",
+          "description": "A personal system that reads your day, shown as thirteen live tiles floating at three depths around a figure on a black stage. (mixed; product, data, 3d; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
-            "vite"
+            "vite",
+            "vue",
+            "astro",
+            "angular"
           ]
         }
       ]
