@@ -56,9 +56,11 @@ const CSS_TIME_MS = 2_400;
  * Visual diff threshold. A pixel differs when any channel is off by more than
  * PIXEL_TOLERANCE (of 255): that absorbs the WebP baseline's compression and
  * anti-aliasing at glyph and canvas edges. A target passes when no more than
- * MAX_DIFF_RATIO of its pixels differ: re-capturing one build differs by
- * about 0.1 %, the React hero on next-ts against vite-ts by under 0.5 %, and a
- * moved glyph, a lost texture or a shifted layer costs several percent.
+ * MAX_DIFF_RATIO of its pixels differ. Re-capturing one build is identical
+ * for 33 of the 36 baselines (slate desktop 0.12%, solene phone 0.01%,
+ * commons phone 1.3%: see docs/hero-porting.md) and the Hana pilot is 0.00%
+ * on all nine targets, while a moved glyph, a lost texture or a shifted layer
+ * costs several percent.
  */
 export const PIXEL_TOLERANCE = 40;
 export const MAX_DIFF_RATIO = 0.01;

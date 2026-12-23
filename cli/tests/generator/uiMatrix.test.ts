@@ -2,9 +2,27 @@ import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { UI_STYLE_IDS } from "../../src/ui/catalog";
+import { UI_STYLE_IDS, uiStyleFrameworks } from "../../src/ui/catalog";
 import { FrontendFramework, Language, validateConfig } from "../../src/config/schema";
 import { generateProject } from "../../src/generator/generate";
+// @ts-expect-error The authoring scripts are plain ESM without type declarations.
+import { HERO_TARGETS } from "../../scripts/ui/hero-targets.mjs";
+
+interface HeroTarget {
+  dir: string;
+  framework: FrontendFramework;
+  language: Language;
+  components: string;
+  page: string;
+  theme: string;
+  wrapper: (component: string) => string;
+}
+
+/** The targets a hero ships for, from its manifest (see src/ui/catalog.ts). */
+function targetsOf(style: (typeof UI_STYLE_IDS)[number]): HeroTarget[] {
+  const frameworks: readonly string[] = uiStyleFrameworks(style);
+  return (HERO_TARGETS as HeroTarget[]).filter((target) => frameworks.includes(target.framework));
+}
 
 export const TEMPLATE_TARGETS = [
   target("next-js", "next", "javascript", "app/page.jsx", "components", "jsx"),
@@ -23,10 +41,10 @@ const STARTER_TARGETS = [
 ] as const;
 
 describe("complete generated UI matrix", () => {
-  it("defines one styled output per style and React target, plus nine starters", () => {
+  it("defines one styled output per style and target it ships for, plus nine starters", () => {
     const styled = UI_STYLE_IDS.flatMap((style) =>
-      TEMPLATE_TARGETS.map(({ id }) => `${style}:${id}`));
-    expect(styled).toHaveLength(UI_STYLE_IDS.length * 4);
+      targetsOf(style).map(({ dir }) => `${style}:${dir}`));
+    expect(styled.length).toBeGreaterThanOrEqual(UI_STYLE_IDS.length * 4);
     expect(new Set(styled).size).toBe(styled.length);
     expect(STARTER_TARGETS).toHaveLength(9);
   });
@@ -34,9 +52,9 @@ describe("complete generated UI matrix", () => {
   it("generates every styled output and every starter", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "praxis-ui-matrix-"));
     try {
-      for (const adapter of TEMPLATE_TARGETS) {
-        for (const styleId of UI_STYLE_IDS) {
-          const name = `styled-${adapter.id}-${styleId}`;
+      for (const styleId of UI_STYLE_IDS) {
+        for (const adapter of targetsOf(styleId)) {
+          const name = `styled-${adapter.dir}-${styleId}`;
           const output = await generateProject(frontendConfig(
             name,
             adapter.framework,
@@ -46,28 +64,27 @@ describe("complete generated UI matrix", () => {
           const template = JSON.parse(
             await readFile(path.resolve("templates", `ui.${styleId}`, "template.json"), "utf8"),
           ) as { component: string; images: Array<{ path: string }> };
-          const entry = await readFile(path.join(output, adapter.entry), "utf8");
-          expect(entry, `${styleId}:${adapter.id} renders its hero`)
-            .toContain(`<${template.component} />`);
-          const component = await readFile(
-            path.join(output, adapter.components, `${template.component}.${adapter.extension}`),
-            "utf8",
-          );
-          expect(component, `${styleId}:${adapter.id} component`)
-            .toContain(`export default function ${template.component}`);
-          if (adapter.language === "javascript") {
-            expect(component, `${styleId}:${adapter.id} has no type syntax`).not.toMatch(/\bimport type\b|\btype [A-Z]\w* = /);
+          const entry = await readFile(path.join(output, adapter.page), "utf8");
+          expect(entry, `${styleId}:${adapter.dir} renders its hero`)
+            .toMatch(adapter.framework === "angular" ? new RegExp(`\\b${template.component}\\b`) : new RegExp(`<${template.component}[ />]`));
+          const component = await readFile(path.join(output, adapter.components, adapter.wrapper(template.component)), "utf8");
+          if (adapter.framework === "next" || adapter.framework === "vite") {
+            expect(component, `${styleId}:${adapter.dir} component`)
+              .toContain(`export default function ${template.component}`);
           }
-          expect(await readFile(path.join(output, "DESIGN.md"), "utf8"), `${styleId}:${adapter.id} DESIGN.md`)
+          if (adapter.language === "javascript") {
+            expect(component, `${styleId}:${adapter.dir} has no type syntax`).not.toMatch(/\bimport type\b|\btype [A-Z]\w* = |lang="ts"/);
+          }
+          expect(await readFile(path.join(output, "DESIGN.md"), "utf8"), `${styleId}:${adapter.dir} DESIGN.md`)
             .toMatch(/^---\nversion: "alpha"\n[\s\S]*?\n---\n\n# /);
           expect(
-            await readFile(path.join(output, adapter.framework === "next" ? "app/theme.css" : "src/theme.css"), "utf8"),
-            `${styleId}:${adapter.id} theme`,
+            await readFile(path.join(output, adapter.theme), "utf8"),
+            `${styleId}:${adapter.dir} theme`,
           ).toContain("@theme static {");
-          expect(await unresolvedTokens(output), `${styleId}:${adapter.id} unresolved tokens`)
+          expect(await unresolvedTokens(output), `${styleId}:${adapter.dir} unresolved tokens`)
             .toEqual([]);
           const packageJson = JSON.parse(await readFile(path.join(output, "package.json"), "utf8"));
-          expect(packageJson.scripts.build, `${styleId}:${adapter.id} build script`).toBeTruthy();
+          expect(packageJson.scripts.build, `${styleId}:${adapter.dir} build script`).toBeTruthy();
           await rm(output, { recursive: true });
         }
       }

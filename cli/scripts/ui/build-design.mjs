@@ -105,14 +105,14 @@ async function heroOutputs(name, registry) {
 function corePaths(id, component, frameworks, pictures) {
   const names = { next: "Next.js", vite: "Vite", vue: "Vue", astro: "Astro", angular: "Angular" };
   const targets = heroTargetsFor(frameworks).filter((target) => target.language === "typescript");
-  const each = (pick) => targets.map((target) => `${pick(target)} (${names[target.framework]})`).join(", ");
+  const each = (pick) => targets.map((target) => `${pick(target)} in ${names[target.framework]}`).join(", ");
   const starter = (framework) => STARTERS.find((item) => item.dir === framework);
   return {
-    component: `${each((target) => `\`${target.components}/${target.wrapper(component)}\``)}; JavaScript projects get \`.jsx\` and plain \`.vue\` and \`.astro\` scripts. Each is a thin wrapper around \`${coreFile(id)}\` (\`.js\` in JavaScript) beside it, which holds the markup, the CSS and the scene`,
+    component: `${each((target) => `\`${target.components}/${target.wrapper(component)}\``)} (\`.jsx\` in JavaScript; each a thin wrapper around \`${coreFile(id)}\` beside it, \`.js\` in JavaScript, which holds the markup, the CSS and the scene)`,
     page: each((target) => `\`${target.page}\``),
     theme: [...new Set(targets.map((target) => `\`${target.theme}\``))].join(" or "),
     globals: [...new Set(frameworks.map((framework) => `\`${starter(framework).globals}\``))].join(" or "),
-    button: frameworks.map((framework) => `${starter(framework).button} (${names[framework]})`).join(", "),
+    button: frameworks.map((framework) => `${starter(framework).button} in ${names[framework]}`).join(", "),
     pictures,
   };
 }

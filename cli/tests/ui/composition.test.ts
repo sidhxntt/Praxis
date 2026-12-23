@@ -7,7 +7,7 @@ import { resolveModules } from "../../src/config/resolver";
 import { LegacyPraxisConfig, quickConfig } from "../../src/config/schema";
 import { UI_STYLE_IDS } from "../../src/ui/catalog";
 // @ts-expect-error The authoring script is plain ESM without type declarations.
-import { parseBrief, stripTypes } from "../../scripts/ui/add-template.mjs";
+import { parseBrief } from "../../scripts/ui/add-template.mjs";
 
 const roots: string[] = [];
 
@@ -27,7 +27,7 @@ async function scaffold(config: LegacyPraxisConfig): Promise<string> {
 }
 
 describe("selected UI composition", () => {
-  it("replaces a frontend-only starter with the hero exactly as written and its design system as DESIGN.md", async () => {
+  it("replaces a frontend-only starter with the hero exactly as its template ships it and its design system as DESIGN.md", async () => {
     const config = quickConfig("stillform");
     config.projectType = "frontend";
     config.backend = undefined;
@@ -39,8 +39,9 @@ describe("selected UI composition", () => {
 
     expect(await readFile(path.join(destination, "app/page.tsx"), "utf8"))
       .toContain('import OraCall from "../components/OraCall";');
+    // The template's file (the brief's component, or its wrapper once the hero is built on a core; ui:verify checks which).
     expect(await readFile(path.join(destination, "components/OraCall.tsx"), "utf8"))
-      .toBe(brief.source);
+      .toBe(await readFile(path.resolve("templates/ui.ora/files/next-ts/components/OraCall.tsx"), "utf8"));
     const design = await readFile(path.join(destination, "DESIGN.md"), "utf8");
     expect(design).toMatch(/^---\nversion: "alpha"\nname: "Ora"\n/);
     expect(design).toContain("\n# Ora · AI voice receptionist hero\n");
@@ -66,12 +67,12 @@ describe("selected UI composition", () => {
     config.frontend = { framework: "vite", styling: "tailwind-shadcn", ui: { mode: "template", style: "sayso" } };
 
     const destination = await scaffold(config);
-    const brief = parseBrief(await readFile(path.resolve("templates/ui.sayso/brief.txt"), "utf8"));
 
     expect(await readFile(path.join(destination, "src/App.jsx"), "utf8"))
       .toContain('import Sayso from "./components/Sayso";');
     expect(await readFile(path.join(destination, "src/components/Sayso.jsx"), "utf8"))
-      .toBe(stripTypes(brief.source, "Sayso.tsx"));
+      .toBe(await readFile(path.resolve("templates/ui.sayso/files/vite-js/src/components/Sayso.jsx"), "utf8"));
+    expect(await readFile(path.join(destination, "src/components/Sayso.jsx"), "utf8")).not.toMatch(/\bimport type\b|\btype [A-Z]\w* = /);
     await expect(readFile(path.join(destination, "src/components/Sayso.tsx"), "utf8")).rejects.toThrow();
   });
 

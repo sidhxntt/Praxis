@@ -9,6 +9,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
+import { heroCoreResolver } from "./hero-targets.mjs";
 
 const cliRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const templatesRoot = path.join(cliRoot, "templates");
@@ -57,6 +58,7 @@ createRoot(document.getElementById("root")!).render(
     configFile: false,
     logLevel: "error",
     publicDir: false,
+    plugins: [heroCoreResolver(templatesRoot)],
     resolve: { dedupe: ["react", "react-dom"] },
     oxc: { jsx: { runtime: "automatic" } },
     build: {

@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-// Checks that every UI template ships its hero exactly as its brief gives it:
+// Checks that every UI template ships its hero exactly as its brief gives it
+// (a hero built on a core, files/core-ts/: its JavaScript is the transpile of
+// its TypeScript and its CSS is the brief's, byte for byte; otherwise):
 // the TypeScript component is byte-for-byte the brief's ```tsx block, the
 // JavaScript one is that same code with only its types removed, and the
 // manifest and template.json agree with the brief. It also checks the design
@@ -12,6 +14,13 @@ import { fileURLToPath } from "node:url";
 import { parseBrief, stripTypes } from "./add-template.mjs";
 import { checkDesign } from "./build-design.mjs";
 import { FONT_STORE, parseProps } from "./design.mjs";
+import { coreFile, hasCore } from "./hero-targets.mjs";
+import { checkHero } from "./transpile-hero.mjs";
+
+/** The hero's stylesheet: the template literal assigned to `const css` (or `CSS`), if it has one. */
+function cssOf(source) {
+  return source.match(/\nconst (?:css|CSS) = `([\s\S]*?)`;\n/)?.[1];
+}
 
 const cliRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const templatesRoot = path.join(cliRoot, "templates");
@@ -24,17 +33,27 @@ for (const name of (await readdir(templatesRoot)).sort()) {
   const brief = parseBrief(await readFile(path.join(root, "brief.txt"), "utf8"));
   const template = JSON.parse(await readFile(path.join(root, "template.json"), "utf8"));
   const manifest = JSON.parse(await readFile(path.join(root, "manifest.json"), "utf8"));
-  const js = stripTypes(brief.source, `${brief.component}.tsx`);
-  const files = {
-    [`files/next-ts/components/${brief.component}.tsx`]: brief.source,
-    [`files/vite-ts/src/components/${brief.component}.tsx`]: brief.source,
-    [`files/next-js/components/${brief.component}.jsx`]: js,
-    [`files/vite-js/src/components/${brief.component}.jsx`]: js,
-  };
-  for (const [relative, expected] of Object.entries(files)) {
-    let actual;
-    try { actual = await readFile(path.join(root, relative), "utf8"); } catch { actual = undefined; }
-    if (actual !== expected) problems.push(`${name}/${relative} differs from its brief`);
+  if (hasCore(root)) {
+    // A hero built on a core: its JavaScript is the transpile of its TypeScript,
+    // and the core keeps the brief's CSS byte for byte (the look must not change).
+    problems.push(...await checkHero(root));
+    const core = await readFile(path.join(root, "files", "core-ts", coreFile(name.slice(3))), "utf8").catch(() => "");
+    if (!core) problems.push(`${name}/files/core-ts/${coreFile(name.slice(3))} is missing`);
+    const briefCss = cssOf(brief.source);
+    if (briefCss !== undefined && cssOf(core) !== briefCss) problems.push(`${name}: the core's css differs from the brief's; the look must not change`);
+  } else {
+    const js = stripTypes(brief.source, `${brief.component}.tsx`);
+    const files = {
+      [`files/next-ts/components/${brief.component}.tsx`]: brief.source,
+      [`files/vite-ts/src/components/${brief.component}.tsx`]: brief.source,
+      [`files/next-js/components/${brief.component}.jsx`]: js,
+      [`files/vite-js/src/components/${brief.component}.jsx`]: js,
+    };
+    for (const [relative, expected] of Object.entries(files)) {
+      let actual;
+      try { actual = await readFile(path.join(root, relative), "utf8"); } catch { actual = undefined; }
+      if (actual !== expected) problems.push(`${name}/${relative} differs from its brief`);
+    }
   }
   if (template.name !== brief.name) problems.push(`${name}/template.json name differs from its brief`);
   if (template.component !== brief.component) problems.push(`${name}/template.json component differs from its brief`);
