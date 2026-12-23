@@ -50,10 +50,10 @@ exports[`command output at a terminal > 'completion' 'success': praxiflow [ 'com
 # Load it in this shell:  praxiflow completion fish | source
 # Load it in every shell: praxiflow completion fish > ~/.config/fish/completions/praxiflow.fish
 complete -c praxiflow -f
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status' -a create -d 'Create a project (same as praxiflow <name>)'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status' -a help -d 'Show help'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status' -a schema -d 'Print a JSON Schema (praxis.config.json, or --output verify|add-<generator>)'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status' -a mcp -d 'Start the MCP server on stdio, for AI agents'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view' -a create -d 'Create a project (same as praxiflow <name>)'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view' -a help -d 'Show help'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view' -a schema -d 'Print a JSON Schema (praxis.config.json, or --output verify|add-<generator>)'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view' -a mcp -d 'Start the MCP server on stdio, for AI agents'
 …"
 `;
 
@@ -199,7 +199,7 @@ Explore and plan:
 
 Inside a generated project (each has --help):
   praxiflow                               Status and the command to run next
-  praxiflow verify [--fast] [--json]      Static checks, tests and runtime
+  praxiflow view                          Read-only dashboard in the browser
 …"
 `;
 
@@ -413,6 +413,37 @@ exports[`command output at a terminal > 'version' 'success': praxiflow [ '--vers
 "
 `;
 
+exports[`command output at a terminal > 'view' 'failure': praxiflow [ 'view', '--no-open' ] 1`] = `
+"Error: praxiflow view runs inside a project Praxis generated: there is no praxis.config.json in <workspace>/outside or the folders above it. cd into the project, or pass --project <dir>.
+"
+`;
+
+exports[`command output at a terminal > 'view' 'success': praxiflow [ 'view', '--help' ] 1`] = `
+"Examples:
+  praxiflow view                         # open the dashboard in the browser
+  praxiflow view --no-open --port 4800   # print the link only
+
+Usage:
+  praxiflow view [--project <dir>] [--port <port>] [--no-open]
+
+A read-only dashboard of the project in the browser, for people (agents use
+the --json commands): the architecture map from praxis.architecture.json with
+doctor --architecture's findings, the doctor checklist from the fingerprints,
+the OpenAPI routes, and the environment variables each module needs, marked
+when .env does not set them (names only, never values). Its one action runs
+praxiflow verify --fast and streams each step. It serves on 127.0.0.1 only,
+behind a per-session token in the printed link, writes nothing in the project
+and stops on Ctrl-C.
+
+Options:
+  --project <dir>         The project folder (default: the current folder or the
+                          nearest one above it with praxis.config.json)
+  --port <port>           Serve on this port (default: a free one)
+  --no-open               Print the link without opening a browser
+  -h, --help              Show this help
+"
+`;
+
 exports[`command output without a terminal > 'add' 'failure': praxiflow [ 'add', 'no.such-module' ] 1`] = `
 "[stderr]
 Error: Unknown module "no.such-module" for this backend project. Modules you can add: database.postgres, auth.jwt, auth.clerk, auth.supabase, capability.redis-cache, auth.social, auth.fine-grained, capability.background-jobs, capability.scheduled-jobs, capability.email-tasks, capability.object-storage, capability.search, capability.realtime, capability.kafka, capability.feature-flags, capability.seed-data, capability.sentry, capability.prometheus, capability.opentelemetry, capability.elk, capability.synthetic-monitoring, capability.load-testing, capability.compliance-audit, capability.nginx, capability.autoscaling, capability.high-availability, capability.edge-protection, capability.database-resilience, capability.disaster-recovery, capability.cloud-secrets, infra.kubernetes, infra.terraform.aws, infra.terraform.azure, infra.terraform.gcp, deployment.vercel, deployment.netlify, deployment.railway, deployment.render, deployment.docker
@@ -465,10 +496,10 @@ exports[`command output without a terminal > 'completion' 'success': praxiflow [
 # Load it in this shell:  praxiflow completion fish | source
 # Load it in every shell: praxiflow completion fish > ~/.config/fish/completions/praxiflow.fish
 complete -c praxiflow -f
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status' -a create -d 'Create a project (same as praxiflow <name>)'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status' -a help -d 'Show help'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status' -a schema -d 'Print a JSON Schema (praxis.config.json, or --output verify|add-<generator>)'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status' -a mcp -d 'Start the MCP server on stdio, for AI agents'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view' -a create -d 'Create a project (same as praxiflow <name>)'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view' -a help -d 'Show help'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view' -a schema -d 'Print a JSON Schema (praxis.config.json, or --output verify|add-<generator>)'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view' -a mcp -d 'Start the MCP server on stdio, for AI agents'
 …"
 `;
 
@@ -617,7 +648,7 @@ Explore and plan:
 
 Inside a generated project (each has --help):
   praxiflow                               Status and the command to run next
-  praxiflow verify [--fast] [--json]      Static checks, tests and runtime
+  praxiflow view                          Read-only dashboard in the browser
 …"
 `;
 
@@ -831,5 +862,37 @@ doctor and doctor --architecture. Tests: unit, then integration against a
 
 exports[`command output without a terminal > 'version' 'success': praxiflow [ '--version' ] 1`] = `
 "<version>
+"
+`;
+
+exports[`command output without a terminal > 'view' 'failure': praxiflow [ 'view', '--no-open' ] 1`] = `
+"[stderr]
+Error: praxiflow view runs inside a project Praxis generated: there is no praxis.config.json in <workspace>/outside or the folders above it. cd into the project, or pass --project <dir>.
+"
+`;
+
+exports[`command output without a terminal > 'view' 'success': praxiflow [ 'view', '--help' ] 1`] = `
+"Examples:
+  praxiflow view                         # open the dashboard in the browser
+  praxiflow view --no-open --port 4800   # print the link only
+
+Usage:
+  praxiflow view [--project <dir>] [--port <port>] [--no-open]
+
+A read-only dashboard of the project in the browser, for people (agents use
+the --json commands): the architecture map from praxis.architecture.json with
+doctor --architecture's findings, the doctor checklist from the fingerprints,
+the OpenAPI routes, and the environment variables each module needs, marked
+when .env does not set them (names only, never values). Its one action runs
+praxiflow verify --fast and streams each step. It serves on 127.0.0.1 only,
+behind a per-session token in the printed link, writes nothing in the project
+and stops on Ctrl-C.
+
+Options:
+  --project <dir>         The project folder (default: the current folder or the
+                          nearest one above it with praxis.config.json)
+  --port <port>           Serve on this port (default: a free one)
+  --no-open               Print the link without opening a browser
+  -h, --help              Show this help
 "
 `;

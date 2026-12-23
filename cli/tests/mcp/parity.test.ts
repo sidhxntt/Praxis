@@ -31,6 +31,7 @@ const PARITY: Readonly<Record<string, readonly string[]>> = {
 /** Commands that do not work on a project, and why. */
 const NOT_PROJECT_COMMANDS: Readonly<Record<string, string>> = {
   client: "reads an OpenAPI file and writes a client; it never reads praxis.config.json",
+  view: "a dashboard for people in the browser; agents use the JSON commands it draws from (doctor, explain, verify)",
 };
 
 const GENERATOR_TOOLS = ["add_resource", "add_endpoint", "add_function", "add_internal", "add_job", "add_migration", "add_rpc"];

@@ -127,6 +127,9 @@ const CASES: Case[] = [
   { command: "explain", outcome: "failure", args: ["explain", "../elsewhere.ts"], where: "project", code: 2 },
   { command: "status", outcome: "success", args: ["status"], where: "project", code: 0 },
   { command: "status", outcome: "failure", args: ["status"], where: "outside", code: 2 },
+  // view serves until Ctrl-C, so its success case is its help.
+  { command: "view", outcome: "success", args: ["view", "--help"], where: "project", code: 0 },
+  { command: "view", outcome: "failure", args: ["view", "--no-open"], where: "outside", code: 2 },
 ];
 
 const folder = (where: Where) => (where === "project" ? project : where === "outside" ? outside : workspace);

@@ -102,6 +102,7 @@ ${table([
 Inside a generated project (each has --help):
 ${table([
     ["praxiflow", "Status and the command to run next"],
+    ["praxiflow view", "Read-only dashboard in the browser"],
     ["praxiflow verify [--fast] [--json]", "Static checks, tests and runtime"],
     ["praxiflow add resource <name>", "Feature module, model, migration, API"],
     ["praxiflow add endpoint <module> …", "One route in a feature module"],
