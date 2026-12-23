@@ -1,0 +1,29 @@
+---
+/*
+ * FARSIGHT · website hero, for Astro.
+ *
+ * The hero itself (markup, CSS, the 3D ring, events, cleanup) is
+ * farsight-core.ts beside this file, shared with every framework Praxis
+ * generates. The page is rendered on the server with the core's markup, so
+ * the HTML already carries the headline; the script below mounts the core on
+ * it in the browser. No UI framework runs on the page.
+ *
+ *   <Farsight />
+ *   <Farsight pace={1.4} glow={1.2} />
+ *
+ * Props: see farsight-core.ts (brand, cta, places, pace, glow, turn, sound).
+ * The nav button dispatches a bubbling "farsight:cta" event; pressing the
+ * middle card dispatches "farsight:open" with the place as its detail.
+ */
+import { render } from "./farsight-core";
+const props = Astro.props;
+---
+
+<div data-praxis-hero="farsight" data-props={JSON.stringify(props)} set:html={render(props)} />
+
+<script>
+  import { mount } from "./farsight-core";
+  for (const host of document.querySelectorAll("[data-praxis-hero=farsight]")) {
+      mount(host, JSON.parse(host.getAttribute("data-props") ?? "{}"));
+  }
+</script>
