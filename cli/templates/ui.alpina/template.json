@@ -2,6 +2,13 @@
   "id": "alpina",
   "name": "Alpina",
   "component": "Alpina",
+  "frameworks": [
+    "next",
+    "vite",
+    "vue",
+    "astro",
+    "angular"
+  ],
   "description": "A night train crossing a stone viaduct at sunrise, alive like footage: the train runs car by car while mist and light move through the valley.",
   "traits": [
     "travel",
