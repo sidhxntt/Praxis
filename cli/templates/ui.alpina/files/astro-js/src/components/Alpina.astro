@@ -1,0 +1,29 @@
+---
+/*
+ * ALPINA · website hero, for Astro.
+ *
+ * The hero itself (markup, CSS, the WebGL valley, the train, the booking pill,
+ * events, cleanup) is alpina-core.ts beside this file, shared with every
+ * framework Praxis generates. The page is rendered on the server with the
+ * core's markup, so the HTML already carries the headline; the script below
+ * mounts the core on it in the browser. No UI framework runs on the page.
+ *
+ *   <Alpina />
+ *   <Alpina speed={1.4} accent="#1f5fae" cta="See the cabins" />
+ *
+ * Props: see alpina-core.ts (brand, cta, accent, speed, plate, train, fg,
+ * masks, sound). "Book" dispatches a bubbling "alpina:book" event whose
+ * detail is the chosen departure ({ date, fare }).
+ */
+import { render } from "./alpina-core";
+const props = Astro.props;
+---
+
+<div data-praxis-hero="alpina" data-props={JSON.stringify(props)} set:html={render(props)} />
+
+<script>
+  import { mount } from "./alpina-core";
+  for (const host of document.querySelectorAll("[data-praxis-hero=alpina]")) {
+      mount(host, JSON.parse(host.getAttribute("data-props") ?? "{}"));
+  }
+</script>
