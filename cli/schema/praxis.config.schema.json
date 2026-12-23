@@ -949,7 +949,10 @@
               "framework": {
                 "enum": [
                   "next",
-                  "vite"
+                  "vite",
+                  "vue",
+                  "astro",
+                  "angular"
                 ]
               }
             }
