@@ -139,7 +139,7 @@ describe("praxiflow mcp", () => {
     expect(bad.isError).toBe(false);
     expect(bad.data).toMatchObject({ valid: false, ok: false, error: { code: "invalid_value", validValues: ["postgres", "mongo", "none"] } });
     const good = await client.call("validate_config", { answers: { type: "frontend", framework: "vue" }, name: "site" });
-    expect(good.data).toMatchObject({ valid: true, modules: ["foundation.core", "frontend.vue", "styling.tailwind-shadcn"], config: { name: "site" } });
+    expect(good.data).toMatchObject({ valid: true, modules: ["foundation.core", "frontend.vue", "styling.tailwind-shadcn", "foundation.design"], config: { name: "site" } });
   });
 
   it("propose_config explains each choice", async () => {

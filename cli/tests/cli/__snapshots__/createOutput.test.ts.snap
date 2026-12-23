@@ -13,6 +13,7 @@ Praxis: the architecture foundation for agentic development
 │                                                                                            │
 │  Project tree                                                                              │
 │    shop/                     <n> files                                                     │
+│    ├── .claude/skills/       <n> files                                                     │
 │    ├── .github/              <n> files                                                       │
 │    │   └── workflows/        <n> files                                                       │
 │    ├── backend/              <n> files                                                      │
@@ -31,7 +32,9 @@ Praxis: the architecture foundation for agentic development
 │    │       ├── integration/  <n> files                                                       │
 │    │       ├── support/      <n> files                                                       │
 │    │       └── unit/         <n> files                                                       │
-│    ├── docs/decisions/       <n> files                                                       │
+│    ├── docs/                 <n> files                                                      │
+│    │   ├── agents/           <n> files                                                      │
+│    │   └── decisions/        <n> files                                                       │
 │    ├── e2e/                  <n> files                                                        │
 │    ├── frontend/             <n> files                                                      │
 │    │   ├── app/              <n> files                                                       │
@@ -52,6 +55,7 @@ Praxis: the architecture foundation for agentic development
 │    foundation.core          Architecture record, agent files, checks                       │
 │    frontend.next            Next.js app                                                    │
 │    styling.tailwind-shadcn  Tailwind CSS with shadcn/ui                                    │
+│    foundation.design        Design skills, agent guides, brand card                        │
 │                                                                                            │
 │  Commands that will run                                                                    │
 │    npm install                                                                             │
@@ -143,6 +147,7 @@ Plan (dry run: nothing was written):
 
   Project tree
     shop/                     <n> files
+    ├── .claude/skills/       <n> files
     ├── .github/              <n> files
     │   └── workflows/        <n> files
     ├── backend/              <n> files
@@ -161,7 +166,9 @@ Plan (dry run: nothing was written):
     │       ├── integration/  <n> files
     │       ├── support/      <n> files
     │       └── unit/         <n> files
-    ├── docs/decisions/       <n> files
+    ├── docs/                 <n> files
+    │   ├── agents/           <n> files
+    │   └── decisions/        <n> files
     ├── e2e/                  <n> files
     ├── frontend/             <n> files
     │   ├── app/              <n> files
@@ -183,6 +190,7 @@ Plan (dry run: nothing was written):
     foundation.core          Architecture record, agent files, checks
     frontend.next            Next.js app
     styling.tailwind-shadcn  Tailwind CSS with shadcn/ui
+    foundation.design        Design skills, agent guides, brand card
 
   Commands that will run
     npm install

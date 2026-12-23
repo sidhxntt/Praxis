@@ -42,6 +42,7 @@ describe("--json and --dry-run", () => {
         "foundation.core",
         "frontend.vite",
         "styling.tailwind-shadcn",
+        "foundation.design",
         "deployment.docker",
       ],
       commands: [],
@@ -128,7 +129,7 @@ describe("prepareConfig", () => {
     const root = await tempRoot();
     await writeFile(path.join(root, "team.json"), JSON.stringify({ projectType: "frontend", language: "typescript", frontend: { framework: "vue", styling: "tailwind-shadcn" }, deployment: [], packageManager: "npm" }));
     const fromAnswers = await prepareConfig({}, { name: "a", answers: { type: "frontend" } });
-    expect(fromAnswers.modules).toEqual(["foundation.core", "frontend.next", "styling.tailwind-shadcn"]);
+    expect(fromAnswers.modules).toEqual(["foundation.core", "frontend.next", "styling.tailwind-shadcn", "foundation.design"]);
     const fromPreset = await prepareConfig({ extends: "./team.json", name: "b" }, { baseDirectory: root });
     expect(fromPreset.config).toMatchObject({ name: "b", frontend: { framework: "vue" } });
     await expect(prepareConfig({ projectType: "frontend" })).rejects.toThrow("name is required");

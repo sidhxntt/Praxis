@@ -8,8 +8,10 @@ Plan (dry run: nothing was written):
 
   Project tree
     site/                              <n> files
+    ├── .claude/skills/                <n> files
     ├── .github/                       <n> files
     │   └── workflows/                 <n> files
+    ├── docs/agents/                   <n> files
     ├── public/                        <n> files
     │   ├── design/websites/ora-call/  <n> files
     │   └── fonts/                     <n> files
@@ -27,6 +29,7 @@ Plan (dry run: nothing was written):
     frontend.vite            Vite (React) app
     styling.tailwind-shadcn  Tailwind CSS with shadcn/ui
     ui.ora                   Ora landing-page hero
+    foundation.design        Design skills, agent guides, brand card
     deployment.vercel        Vercel configuration
 
   Commands that will run
@@ -42,6 +45,7 @@ Plan (dry run: nothing was written):
 
   Project tree
     shop/                     <n> files
+    ├── .claude/skills/       <n> files
     ├── .github/              <n> files
     │   └── workflows/        <n> files
     ├── backend/              <n> files
@@ -60,7 +64,9 @@ Plan (dry run: nothing was written):
     │       ├── integration/  <n> files
     │       ├── support/      <n> files
     │       └── unit/         <n> files
-    ├── docs/decisions/       <n> files
+    ├── docs/                 <n> files
+    │   ├── agents/           <n> files
+    │   └── decisions/        <n> files
     ├── e2e/                  <n> files
     ├── frontend/             <n> files
     │   ├── app/              <n> files
@@ -83,6 +89,7 @@ Plan (dry run: nothing was written):
     foundation.core          Architecture record, agent files, checks
     frontend.next            Next.js app
     styling.tailwind-shadcn  Tailwind CSS with shadcn/ui
+    foundation.design        Design skills, agent guides, brand card
     deployment.docker        Production images for any host
 
   Commands that will run
@@ -99,6 +106,7 @@ exports[`the plan > full-stack Express: tree, modules, commands and the pinned p
 │
 │  Project tree
 │    shop/                     <n> files
+│    ├── .claude/skills/       <n> files
 │    ├── .github/              <n> files
 │    │   └── workflows/        <n> files
 │    ├── backend/              <n> files
@@ -117,7 +125,9 @@ exports[`the plan > full-stack Express: tree, modules, commands and the pinned p
 │    │       ├── integration/  <n> files
 │    │       ├── support/      <n> files
 │    │       └── unit/         <n> files
-│    ├── docs/decisions/       <n> files
+│    ├── docs/                 <n> files
+│    │   ├── agents/           <n> files
+│    │   └── decisions/        <n> files
 │    ├── e2e/                  <n> files
 │    ├── frontend/             <n> files
 │    │   ├── app/              <n> files
@@ -140,6 +150,7 @@ exports[`the plan > full-stack Express: tree, modules, commands and the pinned p
 │    foundation.core          Architecture record, agent files, checks
 │    frontend.next            Next.js app
 │    styling.tailwind-shadcn  Tailwind CSS with shadcn/ui
+│    foundation.design        Design skills, agent guides, brand card
 │    deployment.docker        Production images for any host
 │
 │  Commands that will run

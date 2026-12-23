@@ -488,7 +488,7 @@ export function plan(tier, mode) {
 export function flowModules(config) {
   const modules = [];
   if (config.projectType === "fullstack") modules.push("base.workspace");
-  if (config.frontend) modules.push(`frontend.${config.frontend.framework}`, `styling.${config.frontend.styling}`);
+  if (config.frontend) modules.push(`frontend.${config.frontend.framework}`, `styling.${config.frontend.styling}`, "foundation.design");
   if (config.backend) {
     modules.push("server.express", "infra.compose", "foundation.core");
     if (config.backend.auth && config.backend.auth !== "none") modules.push(`auth.${config.backend.auth}`);
