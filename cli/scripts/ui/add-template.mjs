@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { parseBrief } from "./brief.mjs";
 import { heroManifest, loadFontRegistry, templateFonts } from "./design.mjs";
+import { hasCore, templateFrameworks } from "./hero-targets.mjs";
 
 const cliRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const templatesRoot = path.join(cliRoot, "templates");
@@ -48,13 +49,19 @@ const TARGETS = [
 export async function writeTemplate({ id, brief, description, traits, theme }) {
   const parsed = parseBrief(brief);
   const root = path.join(templatesRoot, `ui.${id}`);
-  await rm(path.join(root, "files", "next-ts"), { recursive: true, force: true });
-  await rm(path.join(root, "files", "next-js"), { recursive: true, force: true });
-  await rm(path.join(root, "files", "vite-ts"), { recursive: true, force: true });
-  await rm(path.join(root, "files", "vite-js"), { recursive: true, force: true });
+  // A hero built on a core (files/core-ts/) keeps its own files: the brief is
+  // its design reference, not its source (see docs/hero-porting.md).
+  const core = hasCore(root);
+  const targets = core ? [] : TARGETS;
+  if (!core) {
+    await rm(path.join(root, "files", "next-ts"), { recursive: true, force: true });
+    await rm(path.join(root, "files", "next-js"), { recursive: true, force: true });
+    await rm(path.join(root, "files", "vite-ts"), { recursive: true, force: true });
+    await rm(path.join(root, "files", "vite-js"), { recursive: true, force: true });
+  }
   const js = stripTypes(parsed.source, `${parsed.component}.tsx`);
 
-  for (const target of TARGETS) {
+  for (const target of targets) {
     const ext = target.language === "typescript" ? "tsx" : "jsx";
     const componentFile = path.join(root, "files", target.dir, target.component, `${parsed.component}.${ext}`);
     await write(componentFile, target.language === "typescript" ? parsed.source : js);
@@ -71,11 +78,13 @@ export async function writeTemplate({ id, brief, description, traits, theme }) {
   // rewrites the manifest with them once template.json has its "design".
   const registry = await loadFontRegistry();
   const fonts = existing.design ? templateFonts({ id, ...existing }, registry) : [];
-  await write(path.join(root, "manifest.json"), `${JSON.stringify(heroManifest(id, fonts, registry), null, 2)}\n`);
+  const manifestOptions = { frameworks: templateFrameworks({ id, ...existing }), core };
+  await write(path.join(root, "manifest.json"), `${JSON.stringify(heroManifest(id, fonts, registry, manifestOptions), null, 2)}\n`);
   await write(path.join(root, "template.json"), `${JSON.stringify({
     id,
     name: parsed.name,
     component: parsed.component,
+    ...(existing.frameworks ? { frameworks: existing.frameworks } : {}),
     description,
     traits,
     theme,

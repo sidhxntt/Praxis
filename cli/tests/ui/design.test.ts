@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { access, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -141,11 +142,15 @@ describe("design reference", () => {
     const offenders: string[] = [];
     for (const id of UI_STYLE_IDS) {
       const root = path.join(templates, `ui.${id}`, "files");
-      for (const dir of ["next-ts/components", "next-js/components", "vite-ts/src/components", "vite-js/src/components"]) {
+      // A hero built on a core keeps its CSS, fonts and defaults there; the wrappers only mount it.
+      const dirs = existsSync(path.join(root, "core-ts"))
+        ? ["core-ts", "core-js"]
+        : ["next-ts/components", "next-js/components", "vite-ts/src/components", "vite-js/src/components"];
+      for (const dir of dirs) {
         for (const file of await readdir(path.join(root, dir))) {
           const source = await readFile(path.join(root, dir, file), "utf8");
           if (/fonts\.(googleapis|gstatic)\.com/.test(source)) offenders.push(`${dir}/${file} uses Google Fonts`);
-          if (/\bsound = true\b/.test(source) || !/\bsound = false\b/.test(source)) offenders.push(`${dir}/${file} sound default`);
+          if (/\bsound(?: =|:) true\b/.test(source) || !/\bsound(?: =|:) false\b/.test(source)) offenders.push(`${dir}/${file} sound default`);
           for (const [, url] of source.matchAll(/url\("(\/fonts\/[^"]+)"\)/g)) {
             // /fonts/<family>/<file>: stored once in ui.catalog/fonts and copied by a manifest overlay.
             const [, family, font] = url.split("/").filter(Boolean);

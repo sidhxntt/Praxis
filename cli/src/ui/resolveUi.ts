@@ -7,9 +7,11 @@ import { FallbackKey, waitForFallbackKey } from "./keypress";
 
 export interface ResolveUiDependencies {
   confirmGallery: () => Promise<boolean>;
-  startGallery: (options: { signal?: AbortSignal }) => Promise<GallerySession>;
+  startGallery: (options: { signal?: AbortSignal; framework?: string }) => Promise<GallerySession>;
   openBrowser: (url: string) => Promise<boolean>;
-  selectTerminal: () => Promise<UiStyleId>;
+  selectTerminal: (framework?: string) => Promise<UiStyleId>;
+  /** The project's frontend framework: only heroes that ship for it are offered. */
+  framework?: string;
   env: NodeJS.ProcessEnv | Record<string, string | undefined>;
   signal?: AbortSignal;
   /** Prints the gallery address and the fallback hint. */
@@ -18,7 +20,7 @@ export interface ResolveUiDependencies {
   waitForKey?: (signal: AbortSignal) => Promise<FallbackKey>;
 }
 
-const defaults: ResolveUiDependencies = {
+export const defaultUiDependencies: ResolveUiDependencies = {
   confirmGallery: confirmVisualGallery,
   startGallery,
   openBrowser,
@@ -29,20 +31,20 @@ const defaults: ResolveUiDependencies = {
 };
 
 export async function resolveUiStyle(
-  dependencies: ResolveUiDependencies = defaults,
+  dependencies: ResolveUiDependencies = defaultUiDependencies,
 ): Promise<UiStyleId> {
   const log = dependencies.log ?? (() => undefined);
   const waitForKey = dependencies.waitForKey ?? waitForFallbackKey;
   if (dependencies.signal?.aborted) throw new Error("UI selection cancelled");
-  if (isHeadless(dependencies.env)) return dependencies.selectTerminal();
-  if (!(await dependencies.confirmGallery())) return dependencies.selectTerminal();
+  if (isHeadless(dependencies.env)) return dependencies.selectTerminal(dependencies.framework);
+  if (!(await dependencies.confirmGallery())) return dependencies.selectTerminal(dependencies.framework);
 
   let gallery: GallerySession;
   try {
-    gallery = await dependencies.startGallery({ signal: dependencies.signal });
+    gallery = await dependencies.startGallery({ signal: dependencies.signal, framework: dependencies.framework });
   } catch {
     if (dependencies.signal?.aborted) throw new Error("UI selection cancelled");
-    return dependencies.selectTerminal();
+    return dependencies.selectTerminal(dependencies.framework);
   }
 
   const opened = await dependencies.openBrowser(gallery.url);
@@ -68,7 +70,7 @@ export async function resolveUiStyle(
   }
   if (dependencies.signal?.aborted) throw new Error("UI selection cancelled");
   if (outcome.kind === "ended") log("No style was chosen in the browser; choose one here.");
-  return dependencies.selectTerminal();
+  return dependencies.selectTerminal(dependencies.framework);
 }
 
 function isHeadless(env: ResolveUiDependencies["env"]): boolean {

@@ -2,6 +2,13 @@
   "id": "slate",
   "name": "Slate",
   "component": "Slate",
+  "frameworks": [
+    "next",
+    "vite",
+    "vue",
+    "astro",
+    "angular"
+  ],
   "description": "An architecture studio showing one house, its name set huge across the sky behind the roofline with a script word in front.",
   "traits": [
     "architecture",

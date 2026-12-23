@@ -2,6 +2,13 @@
   "id": "hana",
   "name": "Hana",
   "component": "Hana",
+  "frameworks": [
+    "next",
+    "vite",
+    "vue",
+    "astro",
+    "angular"
+  ],
   "description": "A speaker and advisor's site: a calm portrait on mint paper behind a pane of reeded glass rendered as live refraction.",
   "traits": [
     "personal",

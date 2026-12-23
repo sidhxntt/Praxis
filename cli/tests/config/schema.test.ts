@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { HERO_FRAMEWORK_ORDER, supportsUiTemplate, UI_STYLE_IDS } from "../../src/ui/catalog";
 import { quickConfig, validateConfig } from "../../src/config/schema";
 
 describe("PraxisConfig", () => {
@@ -102,19 +103,16 @@ describe("PraxisConfig", () => {
     },
   );
 
-  it.each(["vue", "astro", "angular"] as const)(
-    "rejects UI templates for %s, which is not React",
-    (framework) => {
+  // Each hero ships for the frameworks its manifest lists; a hero that does not
+  // ship for a framework is refused there, and one that does is accepted.
+  it.each(HERO_FRAMEWORK_ORDER.flatMap((framework) => UI_STYLE_IDS.map((style) => [framework, style] as const)))(
+    "checks UI template support on %s for %s",
+    (framework, style) => {
       const config = quickConfig("acme");
       config.language = "typescript";
-      config.frontend = {
-        framework,
-        styling: "tailwind-shadcn",
-        ui: { mode: "template", style: "ora" },
-      };
-      expect(() => validateConfig(config)).toThrow(
-        "UI templates are React components and require next or vite",
-      );
+      config.frontend = { framework, styling: "tailwind-shadcn", ui: { mode: "template", style } };
+      if (supportsUiTemplate(style, framework)) expect(() => validateConfig(config)).not.toThrow();
+      else expect(() => validateConfig(config)).toThrow(`UI template "${style}" ships for `);
     },
   );
 

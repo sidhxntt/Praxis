@@ -131,7 +131,7 @@ describe("every configuration refusal exits 2 (spec 11.5)", () => {
     ["a frontend project without a frontend", { schemaVersion: 4, name: "site", shape: "frontend", packageManager: "npm" }],
     ["a frontend in a backend project", { ...server({}), frontend: { framework: "next" } }],
     ["Angular in JavaScript", { schemaVersion: 4, name: "site", shape: "frontend", frontend: { framework: "angular", language: "javascript" }, packageManager: "npm" }],
-    ["a hero on Vue", { schemaVersion: 4, name: "site", shape: "frontend", frontend: { framework: "vue", ui: { mode: "template", style: "quanta" } }, packageManager: "npm" }],
+    ["an unknown hero", { schemaVersion: 4, name: "site", shape: "frontend", frontend: { framework: "vue", ui: { mode: "template", style: "nonesuch" } }, packageManager: "npm" }],
     ["a backend host on the frontend side", { schemaVersion: 4, name: "site", shape: "frontend", frontend: { framework: "next", deployment: ["render"] }, packageManager: "npm" }],
     ["an unknown deployment target", server({ deployment: ["heroku"] })],
     ["a repeated deployment target", server({ deployment: ["docker", "docker"] })],

@@ -154,7 +154,7 @@ ${paragraph("The 1.x flags --type pro, --stack python-django|go-gin and --auth s
 Frontend UI:
   Frameworks: Next.js, Vite (React), Vue, Astro, Angular (TypeScript only)
   Next.js, Vite, Vue, and Astro support JavaScript and TypeScript.
-${paragraph("Choose a plain Tailwind + shadcn starter or, with Next.js or Vite, one of the landing-page heroes. Template selection uses a private local visual gallery with a terminal fallback. Every frontend includes DESIGN.md and theme.css: the hero's design, or the starter's.")}
+${paragraph("Choose a plain Tailwind + shadcn starter or, on any framework, one of the landing-page heroes. Template selection uses a private local visual gallery with a terminal fallback. Every frontend includes DESIGN.md and theme.css: the hero's design, or the starter's.")}
 
 Every project:
   praxis.config.json records the choices, the Praxis version and the modules.

@@ -16,6 +16,7 @@ import { access, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseBrief } from "./brief.mjs";
+import { coreFile, hasCore, heroTargetsFor, templateFrameworks } from "./hero-targets.mjs";
 import {
   designMarkdown,
   FONT_STORE,
@@ -30,13 +31,6 @@ import {
 } from "./design.mjs";
 
 const scriptRoot = path.dirname(fileURLToPath(import.meta.url));
-
-const HERO_THEMES = [
-  ["next-ts", "app/theme.css"],
-  ["next-js", "app/theme.css"],
-  ["vite-ts", "src/theme.css"],
-  ["vite-js", "src/theme.css"],
-];
 
 const STARTERS = [
   { dir: "next", name: "Next.js", theme: "app/theme.css", globals: "app/globals.css", button: "`components/ui/button.tsx` (`.jsx` in JavaScript)" },
@@ -76,10 +70,13 @@ async function heroOutputs(name, registry) {
   if (!template.design) throw new Error(`${name}/template.json has no "design" tokens`);
   const brief = parseBrief(await readFile(path.join(root, "brief.txt"), "utf8"));
   const fonts = templateFonts(template, registry);
+  const frameworks = templateFrameworks(template);
+  const core = hasCore(root);
+  const targets = heroTargetsFor(frameworks);
   const outputs = {};
-  outputs[path.join(name, "manifest.json")] = `${JSON.stringify(heroManifest(name.slice(3), fonts, registry), null, 2)}\n`;
+  outputs[path.join(name, "manifest.json")] = `${JSON.stringify(heroManifest(name.slice(3), fonts, registry, { frameworks, core }), null, 2)}\n`;
   const theme = themeCss({ title: template.name, design: template.design, registry, fonts });
-  for (const [dir, file] of HERO_THEMES) outputs[path.join(name, "files", dir, file)] = theme;
+  for (const target of targets) outputs[path.join(name, "files", target.dir, target.theme)] = theme;
   if (template.images.length) outputs[path.join(name, "files", "shared", "NOTICE")] = heroNotice(template, fonts, registry);
   const component = brief.component;
   outputs[path.join(name, "files", "shared", "DESIGN.md")] = designMarkdown({
@@ -89,7 +86,7 @@ async function heroOutputs(name, registry) {
     prose: brief.design,
     props: parseProps(brief.source, `${component}.tsx`),
     usage: usageExamples(brief.source, component),
-    paths: {
+    paths: core ? corePaths(name.slice(3), component, frameworks, template.images.length > 0) : {
       component: `\`components/${component}.tsx\` (\`src/components/\` in Vite, \`.jsx\` in JavaScript)`,
       page: "`app/page.tsx` in Next.js, `src/App.tsx` in Vite",
       theme: "`app/theme.css` (Next.js) or `src/theme.css` (Vite)",
@@ -99,6 +96,25 @@ async function heroOutputs(name, registry) {
     },
   });
   return outputs;
+}
+
+/**
+ * DESIGN.md's file references for a hero built on a core, for each framework
+ * it ships for: the wrapper, the page that renders it, the tokens.
+ */
+function corePaths(id, component, frameworks, pictures) {
+  const names = { next: "Next.js", vite: "Vite", vue: "Vue", astro: "Astro", angular: "Angular" };
+  const targets = heroTargetsFor(frameworks).filter((target) => target.language === "typescript");
+  const each = (pick) => targets.map((target) => `${pick(target)} in ${names[target.framework]}`).join(", ");
+  const starter = (framework) => STARTERS.find((item) => item.dir === framework);
+  return {
+    component: `${each((target) => `\`${target.components}/${target.wrapper(component)}\``)} (\`.jsx\` in JavaScript; each a thin wrapper around \`${coreFile(id)}\` beside it, \`.js\` in JavaScript, which holds the markup, the CSS and the scene)`,
+    page: each((target) => `\`${target.page}\``),
+    theme: [...new Set(targets.map((target) => `\`${target.theme}\``))].join(" or "),
+    globals: [...new Set(frameworks.map((framework) => `\`${starter(framework).globals}\``))].join(" or "),
+    button: frameworks.map((framework) => `${starter(framework).button} in ${names[framework]}`).join(", "),
+    pictures,
+  };
 }
 
 /** The NOTICE a project with this hero's pictures receives: where the pictures

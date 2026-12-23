@@ -2,6 +2,13 @@
   "id": "farsight",
   "name": "Farsight",
   "component": "Farsight",
+  "frameworks": [
+    "next",
+    "vite",
+    "vue",
+    "astro",
+    "angular"
+  ],
   "description": "A magazine of places seen from far away: seven aerial photographs turn on a ring in real 3D under a thin serif headline.",
   "traits": [
     "editorial",

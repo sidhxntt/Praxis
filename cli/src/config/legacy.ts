@@ -8,9 +8,10 @@ import {
 } from "./pro";
 import {
   isUiStyleId,
-  supportsUiTemplates,
+  supportsUiTemplate,
   UI_STYLE_IDS,
   UiStyleId,
+  unsupportedUiTemplateMessage,
 } from "../ui/catalog";
 import { assertValidProjectName, nameTargetsFor } from "./name";
 import { REMOVED_UI_STYLES, unsupportedValue } from "./suggest";
@@ -530,9 +531,9 @@ function validateFrontend(value: unknown, language: Language): void {
   validateFrontendUi(frontend.ui);
   if (
     (frontend.ui as { mode?: unknown } | undefined)?.mode === "template" &&
-    !supportsUiTemplates(frontend.framework as string)
+    !supportsUiTemplate((frontend.ui as { style: string }).style, frontend.framework as string)
   ) {
-    throw new ConfigError("UI templates are React components and require next or vite");
+    throw new ConfigError(unsupportedUiTemplateMessage((frontend.ui as { style: string }).style, frontend.framework as string));
   }
 }
 

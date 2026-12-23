@@ -304,6 +304,7 @@ fsp.rename = async (from, to) => {
     await answer(session, ACTIVE("What are you building\\?"), `${KEYS.down.repeat(2)}${KEYS.enter}`); // Frontend only
     await answer(session, ACTIVE("Frontend framework"), `${KEYS.down.repeat(2)}${KEYS.enter}`); // Vue
     await answer(session, ACTIVE("Frontend language"), KEYS.enter);
+    await answer(session, ACTIVE("Design"), KEYS.enter); // Starter page (a hero ships for Vue too)
     await answer(session, ACTIVE("Frontend deploy targets"), KEYS.enter);
     await answer(session, ACTIVE("Package manager"), KEYS.enter);
     await session.waitFor(/◇\s+Plan/, 30_000);

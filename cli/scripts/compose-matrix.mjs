@@ -188,13 +188,14 @@ for (const entry of flow) {
   if (index % 1000 === 0) console.log(`flow ${index}/${flow.length}`);
 }
 
-// Every UI template on every React target, standalone and in a fullstack
-// workspace with Docker (the UI modules replace starter files and add assets).
-const { UI_STYLE_IDS } = require(path.join(dist, "ui/catalog.js"));
+// Every UI template on every target it ships for (its manifest says which),
+// standalone and in a fullstack workspace with Docker (the UI modules replace
+// starter files and add assets).
+const { UI_STYLES } = require(path.join(dist, "ui/catalog.js"));
 let uiComposed = 0;
-for (const style of UI_STYLE_IDS) {
-  for (const framework of ["next", "vite"]) {
-    for (const language of ["typescript", "javascript"]) {
+for (const { id: style, frameworks: heroFrameworks } of UI_STYLES) {
+  for (const framework of heroFrameworks) {
+    for (const language of framework === "angular" ? ["typescript"] : ["typescript", "javascript"]) {
       for (const projectType of ["frontend", "fullstack"]) {
         const entry = {
           projectType,

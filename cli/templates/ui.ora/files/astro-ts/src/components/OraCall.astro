@@ -1,0 +1,32 @@
+---
+/*
+ * ORA · website hero (AI voice receptionist), for Astro.
+ *
+ * The hero itself (markup, CSS, the WebGL glass ball, events, cleanup) is
+ * ora-core.ts beside this file, shared with every framework Praxis
+ * generates. The page is rendered on the server with the core's markup, so
+ * the HTML already carries the headline; the script below mounts the core on
+ * it in the browser. No UI framework runs on the page.
+ *
+ *   <OraCall />
+ *   <OraCall accent="#ff5a4e" drift={1.4} />
+ *
+ * Props: see ora-core.ts (brand, cta, ground, accent, drift, orb, sound).
+ * "Hear it answer" dispatches a bubbling "ora:cta" event.
+ */
+import { render, type Props as HeroProps } from "./ora-core";
+
+type Props = Omit<HeroProps, "onCta">;
+
+const props: Props = Astro.props;
+---
+
+<div data-praxis-hero="ora" data-props={JSON.stringify(props)} set:html={render(props)} />
+
+<script>
+  import { mount } from "./ora-core";
+
+  for (const host of document.querySelectorAll<HTMLElement>("[data-praxis-hero=ora]")) {
+    mount(host, JSON.parse(host.getAttribute("data-props") ?? "{}"));
+  }
+</script>

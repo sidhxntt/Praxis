@@ -2,7 +2,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, IncomingMessage, ServerResponse } from "node:http";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { isUiStyleId, UI_STYLE_IDS, UI_STYLES, UiStyleId } from "./catalog";
+import { isUiStyleId, supportsUiTemplate, UI_STYLE_IDS, UI_STYLES, UiStyleId } from "./catalog";
 
 export interface GalleryOptions {
   galleryRoot?: string;
@@ -10,6 +10,8 @@ export interface GalleryOptions {
   templatesRoot?: string;
   timeoutMs?: number;
   signal?: AbortSignal;
+  /** The project's frontend framework: the gallery lists, and accepts, only heroes that ship for it. */
+  framework?: string;
 }
 
 export interface GallerySession {
@@ -55,7 +57,7 @@ export async function startGallery(options: GalleryOptions = {}): Promise<Galler
 
   const server = createServer(async (request, response) => {
     try {
-      await handleRequest(request, response, { root, templatesRoot, token, origin }, () => selected, (id) => {
+      await handleRequest(request, response, { root, templatesRoot, token, origin, framework: options.framework }, () => selected, (id) => {
         selected = true;
         response.once("finish", () => {
           setTimeout(() => void finish(undefined, id), 20);
@@ -122,6 +124,8 @@ interface SessionContext {
   token: string;
   /** http://127.0.0.1:<port>; every request must be addressed to it. */
   origin: string;
+  /** Only heroes that ship for this framework are listed and accepted. */
+  framework?: string;
 }
 
 async function handleRequest(
@@ -149,6 +153,11 @@ async function handleRequest(
         catalog = await readFile(path.resolve(root, "../catalog.json"), "utf8");
       } catch {
         catalog = JSON.stringify(UI_STYLES);
+      }
+      if (context.framework !== undefined) {
+        const offered = (JSON.parse(catalog) as Array<{ id: string }>)
+          .filter((entry) => supportsUiTemplate(entry.id, context.framework));
+        catalog = JSON.stringify(offered);
       }
       return send(response, 200, catalog);
     }
@@ -258,6 +267,9 @@ async function handleRequest(
     const body = await readJsonBody(request);
     if (!body || typeof body !== "object" || !isUiStyleId((body as { id?: unknown }).id)) {
       return send(response, 400, "Invalid UI style");
+    }
+    if (context.framework !== undefined && !supportsUiTemplate((body as { id: UiStyleId }).id, context.framework)) {
+      return send(response, 400, "This UI style does not ship for the project's framework");
     }
     select((body as { id: UiStyleId }).id);
     return send(response, 204, "");

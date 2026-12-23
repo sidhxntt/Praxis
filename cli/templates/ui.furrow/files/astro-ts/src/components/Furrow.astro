@@ -1,0 +1,34 @@
+---
+/*
+ * FURROW · website hero, for Astro.
+ *
+ * The hero itself (markup, CSS, the sweep, events, cleanup) is
+ * furrow-core.ts beside this file, shared with every framework Praxis
+ * generates. The page is rendered on the server with the core's markup, so
+ * the HTML already carries the headline; the script below mounts the core on
+ * it in the browser. No UI framework runs on the page.
+ *
+ *   <Furrow />
+ *   <Furrow accent="#9be7ff" pace={8} cta="Book a demo" />
+ *
+ * Props: see furrow-core.ts (brand, headline, line, cta, photo, accent, pace,
+ * zones, autoplay, sound). The primary button dispatches a bubbling
+ * "furrow:cta" event; a planned fix dispatches "furrow:plan" with the zone's
+ * name in `detail`.
+ */
+import { render, type Props as HeroProps } from "./furrow-core";
+
+type Props = Omit<HeroProps, "onCta" | "onPlan">;
+
+const props: Props = Astro.props;
+---
+
+<div data-praxis-hero="furrow" data-props={JSON.stringify(props)} set:html={render(props)} />
+
+<script>
+  import { mount } from "./furrow-core";
+
+  for (const host of document.querySelectorAll<HTMLElement>("[data-praxis-hero=furrow]")) {
+    mount(host, JSON.parse(host.getAttribute("data-props") ?? "{}"));
+  }
+</script>

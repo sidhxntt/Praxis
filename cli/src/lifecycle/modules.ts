@@ -21,7 +21,7 @@ import {
   validateConfig,
 } from "../config/schema";
 import type { PraxisConfigV4 } from "../config/v4";
-import { isUiStyleId, supportsUiTemplates, UI_STYLE_IDS, UiStyleId } from "../ui/catalog";
+import { isUiStyleId, supportsUiTemplate, UI_STYLE_IDS, UiStyleId, unsupportedUiTemplateMessage } from "../ui/catalog";
 
 // MongoDB and Memcached are no longer offered (F2, F3): database.mongo and
 // cache.memcached are only read, as aliases, from 1.x projects.
@@ -142,8 +142,9 @@ export function addableModules(config: PraxisConfig): string[] {
     ? DEPLOYMENTS.filter((value) => value !== "railway" && value !== "render")
     : DEPLOYMENTS;
   modules.push(...deployments.map((value) => `deployment.${value}`));
-  if (config.frontend && supportsUiTemplates(config.frontend.framework)) {
-    modules.push(...UI_STYLE_IDS.map((style) => `ui.${style}`));
+  if (config.frontend) {
+    const framework = config.frontend.framework;
+    modules.push(...UI_STYLE_IDS.filter((style) => supportsUiTemplate(style, framework)).map((style) => `ui.${style}`));
   }
   return modules;
 }
@@ -439,6 +440,9 @@ function addToFlow(config: LegacyPraxisConfig, module: string): ConfigChange {
       throw new AddUsageError(`${module} needs a frontend, and this is a backend project.`);
     }
     if (!isUiStyleId(value)) throw new AddUsageError(`Unknown UI template "${value}".`);
+    if (!supportsUiTemplate(value, next.frontend.framework)) {
+      throw new AddUsageError(`${unsupportedUiTemplateMessage(value, next.frontend.framework)}.`);
+    }
     const ui = next.frontend.ui ?? { mode: "starter" };
     if (ui.mode === "template") {
       if (ui.style === value) return { module, config, alreadyPresent: `${module} is already part of this project.` };

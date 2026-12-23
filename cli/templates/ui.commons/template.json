@@ -2,6 +2,13 @@
   "id": "commons",
   "name": "Commons",
   "component": "Commons",
+  "frameworks": [
+    "next",
+    "vite",
+    "vue",
+    "astro",
+    "angular"
+  ],
   "description": "A guide to a city's parks drawn as a lawn seen from above, a grainy flat illustration where the afternoon carries on by itself.",
   "traits": [
     "guide",

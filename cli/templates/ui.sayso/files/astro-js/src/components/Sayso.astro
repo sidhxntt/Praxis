@@ -1,0 +1,29 @@
+---
+/*
+ * SAYSO · website hero, for Astro.
+ *
+ * The hero itself (markup, CSS, the device and its canvas grill, events,
+ * cleanup) is sayso-core.ts beside this file, shared with every framework
+ * Praxis generates. The page is rendered on the server with the core's
+ * markup, so the HTML already carries the headline; the script below mounts
+ * the core on it in the browser. No UI framework runs on the page.
+ *
+ *   <Sayso />
+ *   <Sayso tone="#1f4fff" set="work" />
+ *
+ * Props: see sayso-core.ts (brand, line, line2, cta, tone, set, sound,
+ * autoplay). Holding the white key dispatches a bubbling "sayso:speak" event,
+ * sending a "sayso:send" event with the request in `detail`.
+ */
+import { render } from "./sayso-core";
+const props = Astro.props;
+---
+
+<div data-praxis-hero="sayso" data-props={JSON.stringify(props)} set:html={render(props)} />
+
+<script>
+  import { mount } from "./sayso-core";
+  for (const host of document.querySelectorAll("[data-praxis-hero=sayso]")) {
+      mount(host, JSON.parse(host.getAttribute("data-props") ?? "{}"));
+  }
+</script>

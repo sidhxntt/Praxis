@@ -1,7 +1,15 @@
 #!/usr/bin/env node
 
-// Generates the starter and every UI template for one React target and, with
-// --install --build, builds each of them.
+// Generates the starter and every UI template for one target and, with
+// --install --build, builds each of them. --hero <id> narrows the run to one
+// hero (no starter); --target all runs every target that hero ships for.
+//
+//   node scripts/ui/matrix.mjs --target vite-ts --install --build
+//   node scripts/ui/matrix.mjs --hero hana --target all --install --build
+//
+// A hero is generated only for the frameworks its manifest declares (see
+// uiStyleFrameworks in src/ui/catalog.ts), so a hero that gains a framework
+// joins that framework's matrix without a change here.
 //
 // Dependencies are installed once, in the workspace root that holds every
 // generated project, and each project finds them by normal upward module
@@ -12,19 +20,29 @@
 
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
-import { lstat, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+/**
+ * Every frontend target. `entry` is the page the hero replaces; `dist` is the
+ * static build output (Next.js is served by `next start` instead).
+ */
 export const TARGETS = [
   { id: "next-js", framework: "next", language: "javascript", entry: "app/page.jsx" },
   { id: "next-ts", framework: "next", language: "typescript", entry: "app/page.tsx" },
-  { id: "vite-js", framework: "vite", language: "javascript", entry: "src/App.jsx" },
-  { id: "vite-ts", framework: "vite", language: "typescript", entry: "src/App.tsx" },
+  { id: "vite-js", framework: "vite", language: "javascript", entry: "src/App.jsx", dist: "dist" },
+  { id: "vite-ts", framework: "vite", language: "typescript", entry: "src/App.tsx", dist: "dist" },
+  { id: "vue-js", framework: "vue", language: "javascript", entry: "src/App.vue", dist: "dist" },
+  { id: "vue-ts", framework: "vue", language: "typescript", entry: "src/App.vue", dist: "dist" },
+  { id: "astro-js", framework: "astro", language: "javascript", entry: "src/pages/index.astro", dist: "dist" },
+  { id: "astro-ts", framework: "astro", language: "typescript", entry: "src/pages/index.astro", dist: "dist" },
+  { id: "angular-ts", framework: "angular", language: "typescript", entry: "src/app/app.ts", dist: "dist/app/browser" },
 ];
 
 const DEPENDENCY_FIELDS = ["dependencies", "devDependencies"];
+const cliRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 /**
  * Merges the dependencies of every generated project into one package.json for
@@ -87,59 +105,97 @@ export async function installWorkspace(root, outputs, name, run = command) {
   await run("npm", ["install", "--no-audit", "--no-fund"], root);
 }
 
+let loaded;
+/** The CLI's generator, validator and hero catalog, loaded from source through ts-node. */
+export function cliSource() {
+  if (loaded) return loaded;
+  const require = createRequire(import.meta.url);
+  require("ts-node/register/transpile-only");
+  loaded = {
+    ...require(path.join(cliRoot, "src/generator/generate.ts")),
+    ...require(path.join(cliRoot, "src/config/schema.ts")),
+    ...require(path.join(cliRoot, "src/ui/catalog.ts")),
+  };
+  return loaded;
+}
+
+/** The targets one hero ships for, from its manifest. */
+export function heroTargets(style) {
+  const frameworks = cliSource().uiStyleFrameworks(style);
+  return TARGETS.filter((target) => frameworks.includes(target.framework));
+}
+
+/** Generates one project (a hero, or the starter when style is undefined) for a target into root. */
+export async function generateOutput(target, style, root) {
+  const { generateProject, validateConfig } = cliSource();
+  const name = style ? `${target.id}-${style}` : `${target.id}-starter`;
+  const config = validateConfig({
+    schemaVersion: 1,
+    name,
+    projectType: "frontend",
+    language: target.language,
+    frontend: {
+      framework: target.framework,
+      styling: "tailwind-shadcn",
+      ui: style ? { mode: "template", style } : { mode: "starter" },
+    },
+    deployment: [],
+    packageManager: "npm",
+    installDependencies: false,
+    initializeGit: false,
+  });
+  const output = await generateProject(config, { cwd: root, templatesRoot: path.join(cliRoot, "templates") });
+  await readFile(path.join(output, target.entry));
+  return { name, output };
+}
+
+/**
+ * Generates, installs (once, hoisted) and optionally builds the given styles
+ * for one target in root/<target>/. Returns the generated projects.
+ */
+export async function buildTarget(target, styles, root, { install = true, build = true, log = () => {} } = {}) {
+  const dir = path.join(root, target.id);
+  await mkdir(dir, { recursive: true });
+  const outputs = [];
+  for (const style of styles) outputs.push(await generateOutput(target, style, dir));
+  if (install) await installWorkspace(dir, outputs, `praxis-ui-${target.id}`);
+  for (const [index, { name, output }] of outputs.entries()) {
+    if (build) {
+      await assertHoisted(output);
+      await command("npm", ["run", "build"], output);
+    }
+    log(`[${index + 1}/${styles.length}] ${name}${build ? " built" : " generated"}`);
+  }
+  return outputs;
+}
+
 async function main() {
   const options = parseArgs(process.argv.slice(2));
-  const target = resolveTarget(options);
-  const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-  const require = createRequire(import.meta.url);
-  require("ts-node/register");
-  const { generateProject } = require(path.join(repository, "src/generator/generate.ts"));
-  const { validateConfig } = require(path.join(repository, "src/config/schema.ts"));
-  const catalog = JSON.parse(
-    await readFile(path.join(repository, "templates/ui.catalog/catalog.json"), "utf8"),
-  );
-  const styles = [undefined, ...catalog.map(({ id }) => id)];
-  const root = await mkdtemp(path.join(os.tmpdir(), `praxis-ui-${target.id}-`));
+  const { UI_STYLE_IDS, supportsUiTemplate } = cliSource();
+  if (options.hero && !UI_STYLE_IDS.includes(options.hero)) usage(`unknown hero "${options.hero}"`);
+  const targets = resolveTargets(options);
+  const root = await mkdtemp(path.join(os.tmpdir(), `praxis-ui-${options.hero ?? targets[0].id}-`));
   let complete = false;
   try {
-    const outputs = [];
-    for (const style of styles) {
-      const name = style ? `${target.id}-${style}` : `${target.id}-starter`;
-      const config = validateConfig({
-        schemaVersion: 1,
-        name,
-        projectType: "frontend",
-        language: target.language,
-        frontend: {
-          framework: target.framework,
-          styling: "tailwind-shadcn",
-          ui: style ? { mode: "template", style } : { mode: "starter" },
-        },
-        deployment: [],
-        packageManager: "npm",
-        installDependencies: false,
-        initializeGit: false,
-      });
-      const output = await generateProject(config, {
-        cwd: root,
-        templatesRoot: path.join(repository, "templates"),
-      });
-      await readFile(path.join(output, target.entry));
-      outputs.push({ name, output });
-    }
-
-    if (options.install) await installWorkspace(root, outputs, `praxis-ui-${target.id}`);
-
-    for (const [index, { name, output }] of outputs.entries()) {
-      if (options.build) {
-        await assertHoisted(output);
-        await command("npm", ["run", "build"], output);
+    let verified = 0;
+    for (const target of targets) {
+      const heroes = (options.hero ? [options.hero] : UI_STYLE_IDS)
+        .filter((style) => supportsUiTemplate(style, target.framework));
+      if (options.hero && heroes.length === 0) {
+        if (options.target !== "all") usage(`${options.hero} does not ship for ${target.framework}`);
+        continue;
       }
-      process.stdout.write(`[${index + 1}/${styles.length}] ${name}${options.build ? " built" : " generated"}\n`);
-      if (!options.keep) await rm(output, { recursive: true, force: true });
+      const styles = options.hero ? heroes : [undefined, ...heroes];
+      const outputs = await buildTarget(target, styles, root, {
+        install: options.install,
+        build: options.build,
+        log: (line) => process.stdout.write(`${target.id} ${line}\n`),
+      });
+      if (!options.keep) for (const { output } of outputs) await rm(output, { recursive: true, force: true });
+      verified += outputs.length;
     }
     complete = true;
-    process.stdout.write(`Verified ${styles.length} ${target.id} outputs.\n`);
+    process.stdout.write(`Verified ${verified} outputs on ${targets.map(({ id }) => id).join(", ")}.\n`);
   } finally {
     if (complete && !options.keep) await rm(root, { recursive: true, force: true });
     else if (!complete || options.keep) process.stderr.write(`Matrix workspace: ${root}\n`);
@@ -154,7 +210,7 @@ function parseArgs(args) {
       options[argument.slice(2)] = true;
       continue;
     }
-    if (["--shard", "--target"].includes(argument)) {
+    if (["--shard", "--target", "--hero"].includes(argument)) {
       const value = args[++index];
       if (!value) usage(`${argument} requires a value`);
       options[argument.slice(2)] = value;
@@ -163,15 +219,17 @@ function parseArgs(args) {
     usage(`unknown argument "${argument}"`);
   }
   if (options.build && !options.install) usage("--build requires --install");
+  if (options.target === "all" && !options.hero) usage("--target all requires --hero");
   return options;
 }
 
-function resolveTarget(options) {
+function resolveTargets(options) {
   if (options.shard && options.target) usage("choose either --shard or --target");
+  if (options.target === "all") return heroTargets(options.hero);
   if (options.target) {
     const target = TARGETS.find(({ id }) => id === options.target);
     if (!target) usage(`unknown target "${options.target}"`);
-    return target;
+    return [target];
   }
   const match = options.shard?.match(/^(\d+)\/(\d+)$/);
   if (!match || Number(match[2]) !== TARGETS.length) {
@@ -179,21 +237,21 @@ function resolveTarget(options) {
   }
   const index = Number(match[1]);
   if (index < 1 || index > TARGETS.length) usage(`shard index must be between 1 and ${TARGETS.length}`);
-  return TARGETS[index - 1];
+  return [TARGETS[index - 1]];
 }
 
 function usage(message) {
-  process.stderr.write(`${message}\nUsage: node scripts/ui/matrix.mjs (--shard N/4 | --target ID) [--install --build] [--keep]\n`);
+  process.stderr.write(`${message}\nUsage: node scripts/ui/matrix.mjs (--shard N/${TARGETS.length} | --target ID | --hero ID --target all) [--hero ID] [--install --build] [--keep]\n`);
   process.exit(2);
 }
 
-function command(executable, args, cwd) {
+export function command(executable, args, cwd) {
   return new Promise((resolve, reject) => {
     const child = spawn(executable, args, { cwd, stdio: "inherit", shell: process.platform === "win32" });
     child.once("error", reject);
     child.once("close", (code) => code === 0
       ? resolve()
-      : reject(new Error(`${executable} ${args.join(" ")} exited with ${code}`)));
+      : reject(new Error(`${executable} ${args.join(" ")} exited with ${code} in ${cwd}`)));
   });
 }
 

@@ -166,10 +166,9 @@ exports[`builder screens at a terminal > Clerk on Supabase: social sign-in, fine
 │
 ◆  Frontend framework
 │  ● Next.js (recommended)
-│      React with routing and server rendering; the widest-used choice. Supports
-│      the landing-page heroes.
+│      React with routing and server rendering; the widest-used choice.
 │  ○ Vite (React)
-│      A fast single-page React app. Supports the landing-page heroes.
+│      A fast single-page React app.
 │  – Vue
 │      Clerk on Supabase needs a frontend whose Clerk SDK hands its session to
 │      the Supabase client: Next.js or Vite (React). Choose one, or Supabase
@@ -210,7 +209,7 @@ exports[`builder screens at a terminal > Clerk on Supabase: social sign-in, fine
 │  ● Starter page (recommended)
 │      A plain Tailwind + shadcn/ui page to build on.
 │  ○ Landing-page hero
-│      Choose one of 18 heroes, in the browser gallery or here.
+│      Choose one in the browser gallery or here.
 └
 
 [design: answered]
@@ -529,10 +528,9 @@ exports[`builder screens at a terminal > a frontend: Angular rules out JavaScrip
 │
 ◆  Frontend framework
 │  ● Next.js (recommended)
-│      React with routing and server rendering; the widest-used choice. Supports
-│      the landing-page heroes.
+│      React with routing and server rendering; the widest-used choice.
 │  ○ Vite (React)
-│      A fast single-page React app. Supports the landing-page heroes.
+│      A fast single-page React app.
 │  ○ Vue
 │      Vue 3 single-page app.
 │  ○ Astro
@@ -560,6 +558,20 @@ exports[`builder screens at a terminal > a frontend: Angular rules out JavaScrip
 │
 ◇  Frontend language
 │  TypeScript
+
+[design: as drawn]
+│
+◆  Design
+│  ● Starter page (recommended)
+│      A plain Tailwind + shadcn/ui page to build on.
+│  ○ Landing-page hero
+│      Choose one in the browser gallery or here.
+└
+
+[design: answered]
+│
+◇  Design
+│  Starter page
 
 [frontendDeploy: as drawn]
 │
@@ -606,6 +618,7 @@ exports[`builder screens at a terminal > a frontend: Angular rules out JavaScrip
 │  ○ Change: What you are building  Frontend only
 │  ○ Change: Frontend framework  Angular
 │  ○ Change: Frontend language  TypeScript
+│  ○ Change: Design  Starter page
 │  ○ Change: Frontend deploy targets  Docker
 │  ○ Change: Package manager  npm
 │  ○ No, stop here  nothing is written
@@ -620,10 +633,9 @@ exports[`builder screens at a terminal > a frontend: Angular rules out JavaScrip
 │
 ◆  Frontend framework
 │  ○ Next.js (recommended)
-│      React with routing and server rendering; the widest-used choice. Supports
-│      the landing-page heroes.
+│      React with routing and server rendering; the widest-used choice.
 │  ○ Vite (React)
-│      A fast single-page React app. Supports the landing-page heroes.
+│      A fast single-page React app.
 │  ○ Vue
 │      Vue 3 single-page app.
 │  ○ Astro
@@ -636,20 +648,6 @@ exports[`builder screens at a terminal > a frontend: Angular rules out JavaScrip
 │
 ◇  Frontend framework
 │  Vite (React)
-
-[design: as drawn]
-│
-◆  Design
-│  ● Starter page (recommended)
-│      A plain Tailwind + shadcn/ui page to build on.
-│  ○ Landing-page hero
-│      Choose one of 18 heroes, in the browser gallery or here.
-└
-
-[design: answered]
-│
-◇  Design
-│  Landing-page hero
 
 [Plan]
 │
@@ -664,7 +662,7 @@ exports[`builder screens at a terminal > a frontend: Angular rules out JavaScrip
 │  ○ Change: What you are building  Frontend only
 │  ○ Change: Frontend framework  Vite (React)
 │  ○ Change: Frontend language  TypeScript
-│  ○ Change: Design  Nocturne hero
+│  ○ Change: Design  Starter page
 │  ○ Change: Frontend deploy targets  Docker
 │  ○ Change: Package manager  npm
 │  ○ No, stop here  nothing is written
@@ -1078,10 +1076,9 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 │
 ◆  Frontend framework
 │  ● Next.js (recommended)
-│      React with routing and server rendering; the widest-used choice. Supports
-│      the landing-page heroes.
+│      React with routing and server rendering; the widest-used choice.
 │  ○ Vite (React)
-│      A fast single-page React app. Supports the landing-page heroes.
+│      A fast single-page React app.
 │  ○ Vue
 │      Vue 3 single-page app.
 │  ○ Astro
@@ -1116,7 +1113,7 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 │  ● Starter page (recommended)
 │      A plain Tailwind + shadcn/ui page to build on.
 │  ○ Landing-page hero
-│      Choose one of 18 heroes, in the browser gallery or here.
+│      Choose one in the browser gallery or here.
 └
 
 [design: answered]
@@ -1360,10 +1357,9 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 │
 ◆  Frontend framework
 │  ● Next.js (recommended)
-│      React with routing and server rendering; the widest-used choice. Supports
-│      the landing-page heroes.
+│      React with routing and server rendering; the widest-used choice.
 │  ○ Vite (React)
-│      A fast single-page React app. Supports the landing-page heroes.
+│      A fast single-page React app.
 │  ○ Vue
 │      Vue 3 single-page app.
 │  ○ Astro
@@ -1398,7 +1394,7 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 │  ● Starter page (recommended)
 │      A plain Tailwind + shadcn/ui page to build on.
 │  ○ Landing-page hero
-│      Choose one of 18 heroes, in the browser gallery or here.
+│      Choose one in the browser gallery or here.
 └
 
 [design: answered]
@@ -1656,10 +1652,9 @@ exports[`builder screens at a terminal > the serverless path (once the platforms
 │
 ◆  Frontend framework
 │  ● Next.js (recommended)
-│      React with routing and server rendering; the widest-used choice. Supports
-│      the landing-page heroes.
+│      React with routing and server rendering; the widest-used choice.
 │  ○ Vite (React)
-│      A fast single-page React app. Supports the landing-page heroes.
+│      A fast single-page React app.
 │  – Vue
 │      Clerk on Convex needs a frontend whose Clerk SDK hands its session to the
 │      Convex client: Next.js or Vite (React). Choose one, or Convex Auth.
@@ -1697,7 +1692,7 @@ exports[`builder screens at a terminal > the serverless path (once the platforms
 │  ● Starter page (recommended)
 │      A plain Tailwind + shadcn/ui page to build on.
 │  ○ Landing-page hero
-│      Choose one of 18 heroes, in the browser gallery or here.
+│      Choose one in the browser gallery or here.
 └
 
 [design: answered]

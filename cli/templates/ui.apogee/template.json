@@ -2,6 +2,13 @@
   "id": "apogee",
   "name": "Apogee",
   "component": "Apogee",
+  "frameworks": [
+    "next",
+    "vite",
+    "vue",
+    "astro",
+    "angular"
+  ],
   "description": "A weekly letter about the night sky: one living photograph of a tidal flat at dusk with a ringed planet half-set behind the horizon.",
   "traits": [
     "newsletter",

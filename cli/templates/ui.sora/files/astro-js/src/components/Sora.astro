@@ -1,0 +1,28 @@
+---
+/*
+ * SORA · website hero, for Astro.
+ *
+ * The hero itself (markup, CSS, the WebGL tile field and card, events,
+ * cleanup) is sora-core.ts beside this file, shared with every framework
+ * Praxis generates. The page is rendered on the server with the core's
+ * markup, so the HTML already carries the headline; the script below mounts
+ * the core on it in the browser. No UI framework runs on the page.
+ *
+ *   <Sora />
+ *   <Sora tone="#0e8a63" waves={1.4} cta="Open an account" />
+ *
+ * Props: see sora-core.ts (brand, cta, tone, waves, last4, sound). The main
+ * button dispatches a bubbling "sora:cta" event.
+ */
+import { render } from "./sora-core";
+const props = Astro.props;
+---
+
+<div data-praxis-hero="sora" data-props={JSON.stringify(props)} set:html={render(props)} />
+
+<script>
+  import { mount } from "./sora-core";
+  for (const host of document.querySelectorAll("[data-praxis-hero=sora]")) {
+      mount(host, JSON.parse(host.getAttribute("data-props") ?? "{}"));
+  }
+</script>

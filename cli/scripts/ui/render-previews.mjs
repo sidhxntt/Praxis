@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import sharp from "sharp";
 import { build } from "vite";
+import { heroCoreResolver } from "./hero-targets.mjs";
 
 const cliRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const templatesRoot = path.join(cliRoot, "templates");
@@ -97,6 +98,7 @@ async function bundle(id, template) {
     configFile: false,
     logLevel: "error",
     publicDir: path.join(templatesRoot, `ui.${id}`, "files", "shared", "public"),
+    plugins: [heroCoreResolver(templatesRoot)],
     resolve: { dedupe: ["react", "react-dom"] },
     oxc: { jsx: { runtime: "automatic" } },
     build: { outDir, emptyOutDir: true },

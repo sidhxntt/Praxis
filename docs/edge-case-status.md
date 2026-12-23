@@ -342,7 +342,7 @@ Generated projects were deployed to the real platforms, pushed to GitHub, and te
 ## Still open in the code
 
 - **Render's free instance type.** The generated `render.yaml` sets no `plan`, so Render proposes paid instance types when the Blueprint is created; with `plan: free` Render's validator rejects `preDeployCommand`, which runs only on paid instances. The file's comment says so and names the command to run by hand (`db:deploy`, or `db:push` for MongoDB) on the free type. Using the free type means editing the file: add `plan: free` and remove `preDeployCommand` (#132).
-- **Package weight.** Partly closed (#113): the gallery previews (2.8 MB, read by the gallery at run time), the Next.js and Vite copies of each hero component (about 0.6 MB packed) and the MCP SDK's dependencies are still in the package.
+- **Package weight.** Partly closed (#113): the gallery previews (2.8 MB, read by the gallery at run time), each hero's core in TypeScript and JavaScript with its thin wrappers (one copy of the hero instead of four React copies) and the MCP SDK's dependencies are still in the package.
 
 ## Not verified live
 

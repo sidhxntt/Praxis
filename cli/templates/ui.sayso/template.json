@@ -2,6 +2,13 @@
   "id": "sayso",
   "name": "Sayso",
   "component": "Sayso",
+  "frameworks": [
+    "next",
+    "vite",
+    "vue",
+    "astro",
+    "angular"
+  ],
   "description": "A product that builds a small app from one spoken sentence: a red moulded device like a toy radio alone on warm paper.",
   "traits": [
     "ai",

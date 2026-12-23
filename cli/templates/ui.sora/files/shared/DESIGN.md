@@ -160,13 +160,13 @@ components:
 
 # Sora · travel-money card hero
 
-> The design system of the Sora hero, carried to every page of the site. The YAML front matter is the normative token set in the open DESIGN.md format (`version: alpha`); `app/theme.css` (Next.js) or `src/theme.css` (Vite) holds the same tokens as CSS variables and a Tailwind v4 theme, imported by `app/globals.css` or `src/index.css`. Change a token in both places.
+> The design system of the Sora hero, carried to every page of the site. The YAML front matter is the normative token set in the open DESIGN.md format (`version: alpha`); `app/theme.css` or `src/theme.css` or `src/styles/theme.css` holds the same tokens as CSS variables and a Tailwind v4 theme, imported by `app/globals.css` or `src/index.css` or `src/styles/global.css` or `src/styles.css`. Change a token in both places.
 
 ## Overview
 
 The first screen of a consumer card for spending abroad: "Money that moves with you". A big red serif headline sits over a field of enamel tiles seen in perspective, drawn as real 3D columns. Slow swells roll across the field: where a swell is high the tiles rise and glaze into enamel red, where it is low they settle back to white. A navy payment card floats above the field in the same 3D space. It hovers, picks up a moving sheen, and its shadow and reflection slide over the tiles under it. Every 2.8 s the card hops to pay: a crouch, a spring up with a full flip over its long axis (edge and back flash past), a drop, and a landing on a damped spring with two small bounces. The landing kicks the field: a ring of tiles pops up, overshoots below and settles as it runs outward, and the receipt in the corner rolls to the next purchase in the next city. No photographs: everything is drawn.
 
-The hero is the first screen: `components/Sora.tsx` (`src/components/` in Vite, `.jsx` in JavaScript). Everything after it is built from the tokens below, so a second page reads as the same site: a confident travel-money brand. Red DM Serif Display headlines with an italic turn, Inter Tight UI, red pill actions on near-white.
+The hero is the first screen: `components/Sora.tsx` in Next.js, `src/components/Sora.tsx` in Vite, `src/components/Sora.vue` in Vue, `src/components/Sora.astro` in Astro, `src/app/components/sora.ts` in Angular (`.jsx` in JavaScript; each a thin wrapper around `sora-core.ts` beside it, `.js` in JavaScript, which holds the markup, the CSS and the scene). Everything after it is built from the tokens below, so a second page reads as the same site: a confident travel-money brand. Red DM Serif Display headlines with an italic turn, Inter Tight UI, red pill actions on near-white.
 
 ## Colors
 
@@ -230,7 +230,7 @@ Each level is a utility class (`type-<level>`) that sets family, size, line heig
 
 ## Components
 
-The front matter's `components` entries are the contract. The starter's `components/ui/button.tsx` already follows it: `bg-primary text-primary-foreground rounded-control`, with `variant="outline"` and `variant="ghost"` for quieter actions.
+The front matter's `components` entries are the contract. The starter's `components/ui/button.tsx` (`.jsx` in JavaScript) in Next.js, `src/components/ui/button.tsx` (`.jsx` in JavaScript) in Vite, `src/components/ui/Button.vue` in Vue, `src/components/ui/Button.astro` in Astro, `src/app/components/ui/button.ts` in Angular already follows it: `bg-primary text-primary-foreground rounded-control`, with `variant="outline"` and `variant="ghost"` for quieter actions.
 
 - **Primary button:** `bg-primary text-primary-foreground type-label-md rounded-control h-11 px-5`, hover `bg-primary/90`, focus `ring-2 ring-ring ring-offset-2`. One per section.
 - **Secondary button:** `bg-secondary text-secondary-foreground`, same size and shape.
@@ -252,7 +252,7 @@ The front matter's `components` entries are the contract. The starter's `compone
 
 ## Customising the hero
 
-`components/Sora.tsx` (`src/components/` in Vite, `.jsx` in JavaScript) takes these props. Pass them where the page renders it (`app/page.tsx` in Next.js, `src/App.tsx` in Vite). It draws everything in code; its fonts live in `public/fonts/`.
+`components/Sora.tsx` in Next.js, `src/components/Sora.tsx` in Vite, `src/components/Sora.vue` in Vue, `src/components/Sora.astro` in Astro, `src/app/components/sora.ts` in Angular (`.jsx` in JavaScript; each a thin wrapper around `sora-core.ts` beside it, `.js` in JavaScript, which holds the markup, the CSS and the scene) takes these props. Pass them where the page renders it (`app/page.tsx` in Next.js, `src/App.tsx` in Vite, `src/App.vue` in Vue, `src/pages/index.astro` in Astro, `src/app/app.ts` in Angular). It draws everything in code; its fonts live in `public/fonts/`.
 
 | Prop | Type | Default | What it changes |
 | --- | --- | --- | --- |

@@ -13,6 +13,7 @@ import { CONSTRAINTS } from "../../src/cli/catalog";
 import { EXIT_CODES, exitCodeFor } from "../../src/cli/exitCodes";
 import { REQUESTABLE_CAPABILITIES } from "../../src/config/capabilities";
 import { FRONTEND_FRAMEWORKS_V4 } from "../../src/config/v4";
+import { supportsUiTemplate, supportsUiTemplates, UI_STYLES, unsupportedUiTemplateMessage } from "../../src/ui/catalog";
 
 const planner = async () => ["(plan)"];
 
@@ -205,8 +206,8 @@ describe("the builder state machine", () => {
     const language = io.screens.find((item) => item.step === "language")!.screen;
     expect(language.kind === "select" && language.choices[1]).toMatchObject({ value: "javascript", disabled: "Angular is TypeScript only." });
     expect(answers.language).toBe("typescript");
-    // No design question: the heroes are React components (Next.js and Vite).
-    expect(io.screens.some((item) => item.step === "design")).toBe(false);
+    // The design question appears when a hero ships for Angular (the hero's manifest says so).
+    expect(io.screens.some((item) => item.step === "design")).toBe(supportsUiTemplates("angular"));
   });
 
   it("switching the framework to Angular asks the language again with the reason", async () => {
@@ -220,6 +221,22 @@ describe("the builder state machine", () => {
     const { answers } = await runBuilder({ name: "ng" }, testContext(), io, planner);
     expect(io.events).toContain("warn Frontend language: asked again because JavaScript is no longer available. Angular is TypeScript only.");
     expect(answers).toMatchObject({ framework: "angular", language: "typescript" });
+  });
+
+  // A hero that does not ship for Vue (none, once every hero is ported).
+  const reactOnly = UI_STYLES.find((style) => !supportsUiTemplate(style.id, "vue"));
+  it.skipIf(!reactOnly)("switching to a framework the chosen hero does not ship for asks the design again with the reason", async () => {
+    const io = scriptedIO([
+      ["shape", "frontend"],
+      ["framework", "next"],
+      ["design", "template"],
+      ["action", "change:framework"],
+      ["framework", "vue"],
+      ["design", "starter"],
+    ]);
+    const { answers } = await runBuilder({ name: "site" }, testContext({ chooseUiStyle: async () => reactOnly!.id }), io, planner);
+    expect(io.events).toContain(`warn Design: asked again because ${reactOnly!.label} hero is no longer available. ${unsupportedUiTemplateMessage(reactOnly!.id, "vue")}.`);
+    expect(answers).toMatchObject({ framework: "vue", design: "starter" });
   });
 
   it("a hero opens the picker, and the plan's change menu shows it", async () => {

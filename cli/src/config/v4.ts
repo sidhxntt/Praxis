@@ -13,7 +13,7 @@ import {
 } from "./capabilities";
 import { assertValidProjectName, nameTargetsFor } from "./name";
 import { nearestValue, REMOVED_UI_STYLES, unsupportedValue, UnsupportedValueError } from "./suggest";
-import { supportsUiTemplates, UI_STYLE_IDS, UiStyleId } from "../ui/catalog";
+import { supportsUiTemplate, UI_STYLE_IDS, UiStyleId, unsupportedUiTemplateMessage } from "../ui/catalog";
 import { ConfigError } from "./errors";
 
 /*
@@ -189,7 +189,7 @@ const uiSchema = z
     z.strictObject({ mode: z.literal("template"), style: z.enum(UI_STYLE_IDS) }),
   ])
   .default({ mode: "starter" })
-  .describe("Landing page: the plain starter, or one of the heroes (next and vite only).");
+  .describe("Landing page: the plain starter, or one of the heroes (each ships for the frameworks praxiflow options lists for it).");
 
 export const frontendSchema = z
   .strictObject({
@@ -430,8 +430,8 @@ function checkFrontend(frontend: NonNullable<Parsed["frontend"]>, hasBackend: bo
   if (frontend.framework === "angular" && frontend.language !== "typescript") {
     throw new ConfigError("Angular templates require TypeScript: set frontend.language to typescript");
   }
-  if (frontend.ui.mode === "template" && !supportsUiTemplates(frontend.framework)) {
-    throw new ConfigError("UI templates are React components and require next or vite");
+  if (frontend.ui.mode === "template" && !supportsUiTemplate(frontend.ui.style, frontend.framework)) {
+    throw new ConfigError(unsupportedUiTemplateMessage(frontend.ui.style, frontend.framework));
   }
   const deployment = checkTargets(frontend.deployment, "frontend", FRONTEND_DEPLOYMENT_TARGETS, (target) =>
     hasBackend

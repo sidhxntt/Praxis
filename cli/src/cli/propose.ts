@@ -4,7 +4,7 @@ import { asConfigV4 } from "../config/resolver";
 import { PraxisConfig, validateConfig } from "../config/schema";
 import { NotAvailableYetError } from "../config/transition";
 import { DeploymentTargetV4, parseConfigV4, PraxisConfigV4, SCHEMA_VERSION_4, ServerStack, Shape } from "../config/v4";
-import { UI_STYLES, UiStyleId } from "../ui/catalog";
+import { supportsUiTemplates, UI_STYLES, uiStylesFor, UiStyleId } from "../ui/catalog";
 import { recommendedCapabilities } from "./answers";
 import { CAPABILITY_DETAILS } from "./catalog";
 
@@ -211,9 +211,9 @@ const STYLE_KEYWORDS: Record<UiStyleId, string[]> = {
 };
 
 /** The hero whose keywords the description mentions most; ties go to the catalog order. */
-function pickHero(text: Text): { style: UiStyleId; term: string } | undefined {
+function pickHero(text: Text, framework: string): { style: UiStyleId; term: string } | undefined {
   let best: { style: UiStyleId; term: string; score: number } | undefined;
-  for (const style of UI_STYLES) {
+  for (const style of uiStylesFor(framework)) {
     const matched = text.allWanted(...STYLE_KEYWORDS[style.id]);
     if (matched.length > 0 && (!best || matched.length > best.score)) {
       best = { style: style.id, term: matched[0], score: matched.length };
@@ -379,7 +379,7 @@ export function proposeConfig(description: string, options: { name?: string } = 
       why = "An app that lives behind a login suits a single-page React app; Vite builds it fastest.";
     } else {
       framework = "next";
-      why = "Next.js is the most widely used React framework and supports the landing-page heroes.";
+      why = "Next.js is the most widely used React framework, with routing and server rendering.";
     }
     explain("frontend.framework", framework, why);
     let language: "typescript" | "javascript" = javascript ? "javascript" : "typescript";
@@ -395,15 +395,15 @@ export function proposeConfig(description: string, options: { name?: string } = 
 
     let ui: Record<string, unknown> = { mode: "starter" };
     const wantsLanding = text.wants("landing page", "marketing site", "marketing", "portfolio", "homepage", "home page", "launch", "startup", "product page", "brand");
-    const hero = wantsLanding ? pickHero(text) : undefined;
-    if (hero && (framework === "next" || framework === "vite")) {
+    const hero = wantsLanding ? pickHero(text, framework) : undefined;
+    if (hero) {
       ui = { mode: "template", style: hero.style };
       const label = UI_STYLES.find((style) => style.id === hero.style)!.label;
       explain("frontend.ui", ui, `A landing page about "${hero.term}" fits the ${label} hero; preview the others with the interactive builder or list them with praxiflow options.`);
-    } else if (wantsLanding && (framework === "next" || framework === "vite")) {
+    } else if (wantsLanding && supportsUiTemplates(framework)) {
       explain("frontend.ui", ui, "A plain starter page; nothing in the description matched one hero over another. Pick one with --ui <style> (praxiflow options lists them).");
     } else if (wantsLanding) {
-      explain("frontend.ui", ui, `The landing-page heroes are React components for next or vite, so ${framework} gets the plain starter.`);
+      explain("frontend.ui", ui, `No landing-page hero ships for ${framework} yet, so it gets the plain starter.`);
     } else {
       explain("frontend.ui", ui, "A plain Tailwind + shadcn starter to build your own screens on.");
     }

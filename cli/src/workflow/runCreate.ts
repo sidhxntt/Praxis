@@ -25,7 +25,7 @@ import { interactiveReporter, plainReporter, Reporter } from "./reporter";
 import { showWelcome } from "./welcome";
 import { formatFinishCard } from "./finishCard";
 import { decorationsAllowed, unicodeSupported } from "../ui/theme";
-import { resolveUiStyle } from "../ui/resolveUi";
+import { defaultUiDependencies, resolveUiStyle } from "../ui/resolveUi";
 import { applyAnswers, hasAnswers } from "../cli/answers";
 import { writeJson } from "../cli/output";
 import { createProject, CreateResult, planProject, PlanResult } from "../cli/project";
@@ -415,7 +415,7 @@ async function runInteractiveBuilder(command: CreateCommand, session: CreateSess
     insideRepository: findGitRoot(parent) !== undefined,
     hasTool: (name) => Boolean(findExecutable(name)),
     unavailable: templateAvailability(),
-    chooseUiStyle: () => resolveUiStyle(),
+    chooseUiStyle: (framework) => resolveUiStyle({ ...defaultUiDependencies, framework }),
     dryRun: command.dryRun,
     ...session.builderContext,
   };

@@ -34,7 +34,7 @@ praxiflow
 │         ├─ Capabilities             only those that apply to the platform
 │         └─ Environments             dev + prod (+ preview)
 ├─ (frontend or full-stack) Frontend  Next.js │ Vite React │ Vue │ Astro │ Angular
-│    ├─ Design                        starter │ one of 18 heroes (Next.js and Vite)
+│    ├─ Design                        starter │ one of 18 heroes (every frontend)
 │    └─ Deploy targets                Vercel │ Netlify │ Docker (not beside a serverless backend)
 ├─ Package manager (Node parts)       npm │ pnpm │ Yarn 1 │ Bun
 ├─ Plan: folder tree, modules, why each was added, commands that will run
