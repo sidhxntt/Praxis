@@ -15,10 +15,24 @@
     },
     {
       "scope": "frontend",
+      "source": "files/core-ts",
+      "target": "components",
+      "framework": "next",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
       "source": "files/next-js",
       "framework": "next",
       "language": "javascript",
       "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-js",
+      "target": "components",
+      "framework": "next",
+      "language": "javascript"
     },
     {
       "scope": "frontend",
@@ -29,10 +43,94 @@
     },
     {
       "scope": "frontend",
+      "source": "files/core-ts",
+      "target": "src/components",
+      "framework": "vite",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
       "source": "files/vite-js",
       "framework": "vite",
       "language": "javascript",
       "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-js",
+      "target": "src/components",
+      "framework": "vite",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/vue-ts",
+      "framework": "vue",
+      "language": "typescript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-ts",
+      "target": "src/components",
+      "framework": "vue",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/vue-js",
+      "framework": "vue",
+      "language": "javascript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-js",
+      "target": "src/components",
+      "framework": "vue",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/astro-ts",
+      "framework": "astro",
+      "language": "typescript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-ts",
+      "target": "src/components",
+      "framework": "astro",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/astro-js",
+      "framework": "astro",
+      "language": "javascript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-js",
+      "target": "src/components",
+      "framework": "astro",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/angular-ts",
+      "framework": "angular",
+      "language": "typescript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-ts",
+      "target": "src/app/components",
+      "framework": "angular",
+      "language": "typescript"
     },
     {
       "scope": "frontend",
