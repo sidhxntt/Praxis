@@ -4,7 +4,7 @@ exports[`the plan > a frontend-only project > no terminal 1`] = `
 "
 Plan (dry run: nothing was written):
   Folder           site/
-  Package manager  pnpm 10.12.1 (pinned in package.json)
+  Package manager  pnpm <version> (pinned in package.json)
 
   Project tree
     site/                              <n> files
@@ -41,7 +41,7 @@ exports[`the plan > full-stack Express: tree, modules, commands and the pinned p
 "
 Plan (dry run: nothing was written):
   Folder           shop/
-  Package manager  npm 11.17.0 (pinned in package.json)
+  Package manager  npm <version> (pinned in package.json)
 
   Project tree
     shop/                     <n> files
@@ -102,7 +102,7 @@ exports[`the plan > full-stack Express: tree, modules, commands and the pinned p
 "│
 ◇  Plan
 │  Folder           shop/
-│  Package manager  npm 11.17.0 (pinned in package.json)
+│  Package manager  npm <version> (pinned in package.json)
 │
 │  Project tree
 │    shop/                     <n> files

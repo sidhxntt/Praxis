@@ -101,6 +101,8 @@ export function stableOutput(text: string, options: { version?: string } = {}): 
     .replace(/\b\d+\.\d+s\b/g, "<time>")
     .replace(/\b\d+ files?\b/g, "<n> files");
   if (options.version) result = result.split(options.version).join("<version>");
+  // The package manager's own version is whatever the machine has (npm 10 on CI, 11 locally).
+  result = result.replace(/\b(npm|pnpm|yarn|bun) \d+\.\d+\.\d+ \(pinned/g, "$1 <version> (pinned");
   // A box's right border moves with the width of whatever was normalised above (a
   // package manager's version, a file count), so drop it and its padding.
   result = result.replace(/(\S)[ \t]+[│|]$/gm, "$1");

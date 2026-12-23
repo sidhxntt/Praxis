@@ -62,22 +62,27 @@ function plain(args: string[], cwd: string): { code: number | null; text: string
 }
 
 async function tty(args: string[], cwd: string): Promise<{ code: number | null; text: string }> {
-  const session = startPty([process.execPath, cli.entry, ...args], { cwd, env: { NO_COLOR: "1" }, cols: 100, rows: 60 });
-  let timer: NodeJS.Timeout | undefined;
-  try {
-    const code = await Promise.race([
-      session.exited,
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => {
-          session.kill();
-          reject(new Error(`no exit within 60s:\n${session.output().slice(-2000)}`));
-        }, 60_000);
-      }),
-    ]);
-    return { code, text: stable(renderScreen(session.raw())) };
-  } finally {
-    clearTimeout(timer);
+  // Linux `script` occasionally never reports the end of a command that finishes in
+  // a few milliseconds (a race in the FIFO and pseudo-terminal plumbing, not in
+  // praxiflow; seen on GitHub's runners before and after the 2.0 terminal UI). A run
+  // that has not ended in 20 s is retried, up to three attempts.
+  let last = "";
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    const session = startPty([process.execPath, cli.entry, ...args], { cwd, env: { NO_COLOR: "1" }, cols: 100, rows: 60 });
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      const code = await Promise.race([
+        session.exited,
+        new Promise<"timeout">((resolve) => { timer = setTimeout(() => resolve("timeout"), 20_000); }),
+      ]);
+      if (code !== "timeout") return { code, text: stable(renderScreen(session.raw())) };
+      session.kill();
+      last = session.output().slice(-2000);
+    } finally {
+      clearTimeout(timer);
+    }
   }
+  throw new Error(`no exit within 20s in three attempts:\n${last}`);
 }
 
 type Where = "project" | "outside" | "workspace";
