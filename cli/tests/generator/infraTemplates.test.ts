@@ -265,6 +265,20 @@ describe("infra.kubernetes on Express", () => {
     expect(await read(project, "k8s/base/deployment.yaml")).toContain("  replicas: 3\n");
   });
 
+  it.each(["express", "django", "gin"] as const)("gives the %s API a preStop sleep that fits, with the drain, in the grace period", async (stack) => {
+    const project = await generate(stack, { kubernetes: true });
+    const deployment = parseYaml(await read(project, "k8s/base/deployment.yaml")) as {
+      spec: { template: { spec: { terminationGracePeriodSeconds: number; containers: Array<{ lifecycle: unknown }> } } };
+    };
+    const pod = deployment.spec.template.spec;
+    // The sleep action, not an exec of sleep: the Express and Gin images are distroless.
+    expect(pod.containers[0].lifecycle).toEqual({ preStop: { sleep: { seconds: 5 } } });
+    expect(pod.terminationGracePeriodSeconds).toBe(45);
+    // Every stack drains for SHUTDOWN_DRAIN_TIMEOUT_MS (10 s by default) after the sleep.
+    expect(await read(project, ".env.example")).toContain("SHUTDOWN_DRAIN_TIMEOUT_MS=10000\n");
+    expect(5 + 10, "preStop + drain").toBeLessThan(pod.terminationGracePeriodSeconds);
+  });
+
   it("puts a full-stack workspace's manifests, Terraform and .checkov.yaml in backend/, beside the code its CI scans", async () => {
     const project = await generate("express", { shape: "fullstack", terraform: "aws" });
     expect(existsSync(path.join(project, "backend/k8s/base/deployment.yaml"))).toBe(true);

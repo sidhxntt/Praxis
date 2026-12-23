@@ -52,7 +52,7 @@ Django's foundation packages live inside `core/` (`core.config`, `core.platform`
 | Request ID | `X-Request-ID` is kept from trusted proxies (`TRUSTED_PROXIES`), otherwise generated; echoed in the response and the error envelope. |
 | Errors | One error envelope; no stack traces in production responses. |
 | Health | `GET /api/v1/health/live` (200 while the process runs), `/ready` (503 `{"status":"unavailable"}` when the database or a backing service is down), `/startup`. Registered before auth and every module middleware. |
-| Shutdown | SIGTERM/SIGINT: mark not-ready, stop accepting, drain in-flight requests (`SHUTDOWN_DRAIN_TIMEOUT_MS`), stop workers, stop adapters in reverse order, exit 0. A second signal does not run it twice. |
+| Shutdown | SIGTERM/SIGINT: mark not-ready, stop accepting, drain in-flight requests (`SHUTDOWN_DRAIN_TIMEOUT_MS`), stop workers, stop adapters in reverse order, exit 0. A second signal does not run it twice. On Kubernetes a 5-second preStop sleep (the kubelet's `sleep` action) comes before the signal, within a 45-second termination grace period. |
 | Security headers | Helmet-equivalent defaults (HSTS in production, no sniffing, frame denial, a strict referrer policy). |
 | CORS | An explicit allow-list from `CORS_ORIGIN`; empty means same-origin only. |
 | Limits | A body size limit, header, request and keep-alive timeouts, a global rate limit and a stricter one under `/api/v1/auth`, all configurable (shared through Redis with redis-cache). |

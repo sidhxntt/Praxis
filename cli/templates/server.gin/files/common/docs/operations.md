@@ -6,7 +6,7 @@ Use readiness for traffic admission, liveness only for process recovery, and sta
 
 ## Shutdown
 
-On SIGTERM or SIGINT the API marks itself not ready, stops accepting connections, drains in-flight requests for up to `SHUTDOWN_DRAIN_TIMEOUT_MS`, stops workers, then closes its adapters in reverse order, each within `SHUTDOWN_TASK_TIMEOUT_MS`, and exits 0. A second signal is logged and does not start a second shutdown. Give the orchestrator a termination grace period longer than the two timeouts together.
+On SIGTERM or SIGINT the API marks itself not ready, stops accepting connections, drains in-flight requests for up to `SHUTDOWN_DRAIN_TIMEOUT_MS`, stops workers, then closes its adapters in reverse order, each within `SHUTDOWN_TASK_TIMEOUT_MS`, and exits 0. A second signal is logged and does not start a second shutdown. Give the orchestrator a termination grace period longer than the two timeouts together. On Kubernetes the API container's preStop hook waits 5 seconds before the signal (the kubelet's sleep action: the distroless image has no shell), so the Service stops routing to the pod before it drains; the Deployment's 45-second termination grace period covers the wait, the drain and the adapters' stops.
 
 ## Backup, restore, and disaster recovery
 

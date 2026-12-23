@@ -107,10 +107,14 @@ export interface StackInfrastructure {
     /** A comment above the probes, and the headers they send. */
     probes: { note?: string; headers?: string };
     /**
-     * The API container's preStop command, when the stack has one: the kubelet runs it before
-     * SIGTERM, while the pod is removed from the Service's endpoints.
+     * How long the API container's preStop hook waits: the kubelet runs it before SIGTERM,
+     * while the pod is removed from the Service's endpoints, so no new request reaches a
+     * process that is draining. It is Kubernetes' own sleep action (GA in 1.34, on by
+     * default since 1.30), not an exec of `sleep`, because the Express and Gin images are
+     * distroless and have no shell or sleep binary. The wait plus SHUTDOWN_DRAIN_TIMEOUT_MS
+     * and the adapters' stops fit in the Deployment's terminationGracePeriodSeconds (45).
      */
-    preStop?: readonly string[];
+    preStopSleepSeconds: number;
     resources: { api: Resources; migrate: Resources };
     /** What k8s/README.md says about the praxis-secrets keys. */
     secretsNote: readonly string[];
@@ -207,6 +211,9 @@ export const STACK_INFRASTRUCTURE: Readonly<Record<ServerStack, StackInfrastruct
       configAfterLogLevel: ["TRUSTED_PROXIES: 10.0.0.0/8"],
       databaseSecrets: DATABASE_URL_SECRET,
       probes: {},
+      // SIGTERM marks the API not ready and closes the listener (src/server.ts); the pause before it
+      // gives the endpoints time to drop the pod, so no new request reaches a closed listener.
+      preStopSleepSeconds: 5,
       resources: {
         api: { requests: "{ cpu: 100m, memory: 256Mi }", limits: "{ cpu: \"1\", memory: 512Mi }" },
         migrate: { requests: "{ cpu: 100m, memory: 256Mi }", limits: "{ cpu: 500m, memory: 512Mi }" },
@@ -285,7 +292,7 @@ export const STACK_INFRASTRUCTURE: Readonly<Record<ServerStack, StackInfrastruct
       probes: {},
       // gunicorn's workers report not ready on SIGTERM (config/asgi.py); the pause before it gives the
       // endpoints time to drop the pod, so no new request reaches a worker that is draining.
-      preStop: ["sleep", "5"],
+      preStopSleepSeconds: 5,
       resources: {
         api: { requests: "{ cpu: 100m, memory: 256Mi }", limits: "{ cpu: \"1\", memory: 1Gi }" },
         migrate: { requests: "{ cpu: 100m, memory: 256Mi }", limits: "{ cpu: \"1\", memory: 512Mi }" },
@@ -357,6 +364,9 @@ export const STACK_INFRASTRUCTURE: Readonly<Record<ServerStack, StackInfrastruct
       configAfterLogLevel: ["TRUSTED_PROXIES: 10.0.0.0/8"],
       databaseSecrets: DATABASE_URL_SECRET,
       probes: {},
+      // SIGTERM marks the API not ready and runs http.Server.Shutdown (cmd/api/main.go); the pause
+      // before it gives the endpoints time to drop the pod, so no new request reaches a closed listener.
+      preStopSleepSeconds: 5,
       resources: {
         api: { requests: "{ cpu: 100m, memory: 128Mi }", limits: "{ cpu: \"1\", memory: 512Mi }" },
         migrate: { requests: "{ cpu: 50m, memory: 64Mi }", limits: "{ cpu: 500m, memory: 256Mi }" },
@@ -622,11 +632,10 @@ export function infrastructureTokens(config: PraxisConfig): TokenSource {
     kubernetesApiLimits: () => row.kubernetes.resources.api.limits,
     kubernetesProbeNote: () => (row.kubernetes.probes.note ? `          # ${row.kubernetes.probes.note}\n` : ""),
     kubernetesProbeHeaders: () => (row.kubernetes.probes.headers ? `, ${row.kubernetes.probes.headers}` : ""),
-    kubernetesApiLifecycle: () => (row.kubernetes.preStop
-      ? "          # The kubelet runs preStop before SIGTERM while the pod leaves the Service's endpoints;\n"
-        + "          # SIGTERM then turns readiness to 503 and drains the requests in flight.\n"
-        + `          lifecycle:\n            preStop:\n              exec:\n                command: ${list(row.kubernetes.preStop)}\n`
-      : ""),
+    kubernetesApiLifecycle: () => "          # The kubelet runs preStop before SIGTERM while the pod leaves the Service's endpoints;\n"
+      + "          # SIGTERM then turns readiness to 503, stops accepting and drains the requests in flight.\n"
+      + "          # The sleep action needs no shell or sleep binary in the image.\n"
+      + `          lifecycle:\n            preStop:\n              sleep:\n                seconds: ${row.kubernetes.preStopSleepSeconds}\n`,
     kubernetesConfig: () => lines(2, row.kubernetes.config),
     kubernetesLogLevel: () => row.kubernetes.logLevel,
     kubernetesConfigAfterLogLevel: () => row.kubernetes.configAfterLogLevel.map((line) => `\n  ${line}`).join(""),
