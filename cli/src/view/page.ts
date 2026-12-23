@@ -128,7 +128,8 @@ section[hidden]{display:none}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 @media (max-width:900px){.split,.grid{grid-template-columns:minmax(0,1fr)}.top,.tabs,main{padding-left:16px;padding-right:16px}}
 .map{overflow-x:auto;-webkit-overflow-scrolling:touch}
-.map svg{display:block;width:100%;height:auto;min-width:600px}
+.map svg{display:block;width:100%;height:auto}
+@media (max-width:900px){.map svg{width:auto;max-width:none!important}}
 .layer rect.box{fill:var(--box);stroke:var(--line);stroke-width:1.5}
 .layer.any rect.box{stroke-dasharray:5 4}
 .layer.bad rect.box{stroke:var(--bad);stroke-width:2}
@@ -272,7 +273,7 @@ function renderMap(){
   var pos={},colX=PAD,maxH=0;
   cols.forEach(function(col){var y=PAD;(col||[]).forEach(function(l){var h=height(l);pos[l.id]={x:colX,y:y,w:W,h:h};y+=h+20;});maxH=Math.max(maxH,y);colX+=W+GAP;});
   var width=colX-GAP+PAD,heightAll=maxH+PAD-20;
-  var root=svg("svg",{viewBox:"0 0 "+width+" "+heightAll,style:"max-width:"+width+"px",role:"group","aria-label":"Architecture layers; arrows point to the layers each may import"});
+  var root=svg("svg",{viewBox:"0 0 "+width+" "+heightAll,width:width,height:heightAll,style:"max-width:"+width+"px",role:"group","aria-label":"Architecture layers; arrows point to the layers each may import"});
   root.appendChild(svg("defs",null,[svg("marker",{id:"arrow",viewBox:"0 0 10 10",refX:"9",refY:"5",markerWidth:"7",markerHeight:"7",orient:"auto-start-reverse"},[svg("path",{d:"M0,0 L10,5 L0,10 z",class:"arrowhead"})])]));
   var edgeLayer=svg("g",{"aria-hidden":"true"});root.appendChild(edgeLayer);
   var edgeEls=[];
