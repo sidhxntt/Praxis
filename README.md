@@ -78,7 +78,20 @@ praxiflow doctor                                 # drift from praxis.config.json
 praxiflow diff                                   # what changed since generation
 praxiflow upgrade --dry-run                      # what a newer Praxis would change; a 1.x layout lists what moves where
 praxiflow client openapi/openapi.yaml --out ../frontend/lib/api-client   # a typed TypeScript client
+praxiflow view                                   # read-only dashboard in the browser
 ```
+
+Run `praxiflow view` inside a project for a read-only dashboard on `127.0.0.1`: the architecture map with any `doctor --architecture` findings, the project's health with a button that runs `verify --fast`, and the API routes with the environment variable names each module needs (never their values).
+
+### Design and agent kit
+
+Every project with a frontend, alone or beside any backend, also gets a design and agent-workflow kit as ordinary files (the `foundation.design` module; a backend alone gets none of it):
+
+- **Skills Claude Code loads** from `.claude/skills/` at the repository root: `web-design` (the process, references, rendered kits and render-and-check scripts for UI work), `app-design` (iPhone and Android screens), `brand` (identity: positioning, logo, colour, type), `swarm` (one goal run by a team of agents, verified blind), `ui-sound` (interface sound and haptics), `threejs` and `web-motion` (both MIT).
+- **Guides for working with coding agents** in `docs/agents/`: briefing, context, commands, writing skills, swarms, autopilot, spending less, security and payments.
+- **A brand card** in the frontend's `DESIGN.md`, and pointers to all of it in `AGENTS.md` and `CLAUDE.md`.
+
+Most of the kit is temporary placeholder content during 2.0 development; a release guard (`npm run release:check-placeholders`) refuses to publish while it is there. [Design and agent kit](docs/design-kit.md) has the details.
 
 [Agent foundation](docs/agent-foundation.md) describes each piece; [CLI commands](docs/cli-commands.md) lists every command and the exit codes (0 success, 1 problems found, 2 usage, 3 a missing tool, 4 a composition conflict, 5 a failed install or `git init` with the project kept, 130 interrupted).
 
