@@ -163,6 +163,8 @@ describe("foundation.design", () => {
     });
     await expectKit(convex, "frontend");
     await expectExactDoctor(convex);
+    // The Convex backend's `eslint .` runs at the project root, where the skills are.
+    expect(await read(convex, "eslint.config.mjs")).toContain('".claude/**"');
     const django = await generate({
       schemaVersion: 4,
       name: "ledger",

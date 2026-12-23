@@ -12,7 +12,8 @@ import architecture from "./eslint.architecture.mjs";
 
 export default defineConfig([
   {
-    ignores: ["convex/_generated/**", "node_modules/**", ".convex/**", "frontend/**", "coverage/**", "dist/**"],
+    // .claude/ holds the agent skills Praxis adds beside a frontend (foundation.design), not project code.
+    ignores: [".claude/**", "convex/_generated/**", "node_modules/**", ".convex/**", "frontend/**", "coverage/**", "dist/**"],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
