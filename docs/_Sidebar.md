@@ -21,6 +21,7 @@
 - [[Generation pipeline|Generation-Pipeline]]
 - [[Manifest composition|Manifest-System]]
 - [[UI authoring pipeline|UI-Templates]]
+- [[Porting a hero|Hero-Porting]]
 - [[Testing and evidence|Testing]]
 - [[Agent evaluation|Agent-Evaluation]]
 - [[Contributor and agent guide|Agent-Guide]]

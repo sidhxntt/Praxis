@@ -1,11 +1,8 @@
 # UI template architecture
 
-Praxis contains 18 website heroes. Each one is a single React component, so templates are offered only for the React frameworks:
+Praxis contains 18 website heroes. Each started as a single React component, offered for Next.js and Vite (JavaScript and TypeScript). A hero can be ported to a framework-free TypeScript core with thin wrappers, and then ships for Vue (JavaScript and TypeScript), Astro (JavaScript and TypeScript) and Angular (TypeScript) as well; [Porting a hero](hero-porting.md) is the guide, and Hana is the first.
 
-- Next.js JavaScript and TypeScript
-- Vite React JavaScript and TypeScript
-
-Vue, Astro and Angular projects always get the plain starter.
+Which frameworks a hero ships for is data in its own folder: `"frameworks"` in `template.json`, which `build-design.mjs` turns into one overlay per target in `manifest.json`. The CLI reads the manifest (`uiStyleFrameworks` in `cli/src/ui/catalog.ts`): validation, `praxiflow add`, the builder, the gallery, the terminal selector and `praxiflow options` (each hero value lists its `frameworks`, which the website's questionnaire reads) offer a hero only where it ships. A framework no hero ships for gets the plain starter.
 
 ## Template modules
 
@@ -15,9 +12,10 @@ Every hero lives in `cli/templates/ui.<id>/`:
 - `template.json` — name, description, traits, theme, component name, the pictures to download, and `design`: the hero's tokens (colours, font roles, type scale, radii, spacing, motion) and its rules for the rest of the site;
 - `manifest.json` — the overlays the composer applies, written by `build-design.mjs`;
 - `files/shared/` — `DESIGN.md`, `NOTICE` (heroes with pictures) and `public/design/websites/<id>/` pictures;
-- `files/<framework>-<language>/` — the page entry, the component and `theme.css` (`app/theme.css` for Next.js, `src/theme.css` for Vite).
+- `files/<framework>-<language>/` — the page entry, the component and `theme.css` (`app/theme.css` for Next.js, `src/styles/theme.css` for Astro, `src/theme.css` otherwise);
+- `files/core-ts/` and `files/core-js/` — a ported hero's core, copied beside its wrapper (see [Porting a hero](hero-porting.md)).
 
-TypeScript projects get the component byte for byte. JavaScript projects get the same file with only its type annotations removed.
+TypeScript projects get the component byte for byte. JavaScript projects get the same file with only its type annotations removed (for a ported hero, `ui:transpile` writes every JavaScript file from its TypeScript twin).
 
 Self-hosted fonts are stored once per family in `cli/templates/ui.catalog/fonts/<family>/` (WOFF2 files and `LICENSE.txt`), because heroes share families: Inter Tight alone shipped nine identical copies before. Each hero's manifest has one overlay per family it uses, `{ "source": "../ui.catalog/fonts/<family>", "target": "public/fonts/<family>" }`, so a generated project still gets exactly its hero's fonts in `public/fonts/`.
 
@@ -56,7 +54,7 @@ The heroes' pictures come from www.tobiadonadon.com. Their licence for redistrib
 
 ## Runtime selection
 
-After framework selection, Next.js and Vite projects are asked whether to use a landing-page template:
+After framework selection, a project whose framework at least one hero ships for is asked whether to use a landing-page template (the gallery and the terminal list show only the heroes that ship for it):
 
 - **Starter:** only framework and `styling.tailwind-shadcn` modules are composed.
 - **Template:** the local gallery or terminal selector returns a style ID; `ui.<id>` is added after styling.

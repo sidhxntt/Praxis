@@ -48,6 +48,7 @@ const pages = [
   ["cli-commands.md", "CLI-Commands.md"],
   ["generated-backends.md", "Generated-Backends.md"],
   ["ui-templates.md", "UI-Templates.md"],
+  ["hero-porting.md", "Hero-Porting.md"],
   ["testing.md", "Testing.md"],
   ["agent-evaluation.md", "Agent-Evaluation.md"],
   ["agent-guide.md", "Agent-Guide.md"],
