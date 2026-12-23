@@ -154,7 +154,7 @@ section[hidden]{display:none}
 .detail dt{color:var(--muted)}
 .detail dd{margin:0;overflow-wrap:anywhere}
 .findings,.files,.checklist,.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.finding{border-left:3px solid var(--bad);background:var(--bad-soft);padding:8px 10px;border-radius:6px;overflow-wrap:anywhere}
+.finding{border:1px solid var(--bad);background:var(--bad-soft);padding:8px 10px;border-radius:6px;overflow-wrap:anywhere}
 .finding.warning{border-color:var(--warn);background:var(--warn-soft)}
 .finding .where{font-weight:600}
 .finding button{all:unset;cursor:pointer;font-weight:600;color:var(--bad);text-decoration:underline;text-underline-offset:2px}
