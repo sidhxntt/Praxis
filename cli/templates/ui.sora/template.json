@@ -2,6 +2,13 @@
   "id": "sora",
   "name": "Sora",
   "component": "Sora",
+  "frameworks": [
+    "next",
+    "vite",
+    "vue",
+    "astro",
+    "angular"
+  ],
   "description": "A travel-money card floating over a 3D field of enamel tiles that swell red, hopping and flipping to pay while the receipt rolls through cities.",
   "traits": [
     "finance",
