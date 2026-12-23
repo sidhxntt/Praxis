@@ -305,9 +305,10 @@ fsp.rename = async (from, to) => {
     expect(output).toMatch(/Creating[\s\S]*Project\s+Full-stack, TypeScript/);
     expect(output).toMatch(/◇ {2}Generated \d+ files in fast-app {2}\d+\.\ds/);
     expect(output).toMatch(/fast-app is ready \(\d+\.\ds\)/);
-    // Next steps come after the frame, one command per line with no border.
-    expect(output).toMatch(/\nNext steps\n {2}cd fast-app\n/);
-    expect(output).toMatch(/\n {2}npm run dev\n/);
+    // The finish card comes after the frame, one command per line with no border.
+    expect(output).toMatch(/\n {2}Start it\n {4}cd fast-app\n/);
+    expect(output).toMatch(/\n {4}npm run dev\n/);
+    expect(output).toMatch(/\n {2}Next 3 commands\n {4}praxiflow /);
     expect(existsSync(path.join(cwd, "fast-app", "praxis.config.json"))).toBe(true);
   }, 60_000);
 
