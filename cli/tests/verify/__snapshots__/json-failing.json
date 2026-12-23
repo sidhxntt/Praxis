@@ -1,0 +1,107 @@
+{
+  "ok": false,
+  "steps": [
+    {
+      "id": "static.dependencies",
+      "ok": true,
+      "durationMs": 0,
+      "findings": []
+    },
+    {
+      "id": "static.record",
+      "ok": true,
+      "durationMs": 0,
+      "findings": []
+    },
+    {
+      "id": "static.format",
+      "ok": true,
+      "durationMs": 0,
+      "findings": []
+    },
+    {
+      "id": "static.lint",
+      "ok": false,
+      "durationMs": 0,
+      "findings": [
+        {
+          "file": "src/server.ts",
+          "line": 92,
+          "rule": "eslint/@typescript-eslint/no-unused-vars",
+          "message": "'unusedThing' is assigned a value but never used",
+          "fix": "Fix the lint error at src/server.ts:92, then run: npm run lint"
+        }
+      ]
+    },
+    {
+      "id": "static.typecheck",
+      "ok": false,
+      "durationMs": 0,
+      "findings": [
+        {
+          "file": "src/server.ts",
+          "line": 92,
+          "rule": "typescript/TS2322",
+          "message": "Type 'string' is not assignable to type 'number'.",
+          "fix": "Fix the type error at src/server.ts:92, then run: npm run typecheck"
+        }
+      ]
+    },
+    {
+      "id": "static.architecture",
+      "ok": true,
+      "durationMs": 0,
+      "findings": []
+    },
+    {
+      "id": "static.openapi",
+      "ok": true,
+      "durationMs": 0,
+      "findings": []
+    },
+    {
+      "id": "static.contract",
+      "ok": true,
+      "durationMs": 0,
+      "findings": []
+    },
+    {
+      "id": "static.doctor",
+      "ok": true,
+      "durationMs": 0,
+      "findings": []
+    },
+    {
+      "id": "static.doctor-architecture",
+      "ok": true,
+      "durationMs": 0,
+      "findings": []
+    },
+    {
+      "id": "tests.unit",
+      "ok": false,
+      "durationMs": 0,
+      "findings": [
+        {
+          "file": "test/health.test.ts",
+          "line": null,
+          "rule": "test/failed",
+          "message": "GET /health > responds 200 failed",
+          "fix": "Fix the failing test at test/health.test.ts, or the code it tests, then run: npm run test"
+        }
+      ]
+    },
+    {
+      "id": "tests.database",
+      "ok": true,
+      "durationMs": 0,
+      "findings": []
+    },
+    {
+      "id": "tests.integration",
+      "ok": true,
+      "durationMs": 0,
+      "findings": []
+    }
+  ]
+}

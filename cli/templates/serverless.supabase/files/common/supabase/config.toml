@@ -1,0 +1,107 @@
+# Supabase project configuration, read by the Supabase CLI (`supabase start`,
+# `supabase functions serve`, `supabase db push`, `supabase functions deploy`).
+# Reference: https://supabase.com/docs/guides/local-development/cli/config
+#
+# Settings left out here use the CLI's defaults. Every block below that only
+# affects the local stack says so.
+
+# Distinguishes this project's local containers from other projects on the same machine.
+project_id = "{{projectName}}"
+
+[api]
+enabled = true
+# Local only: the port of the local API gateway (Data API, Auth, Storage, Functions).
+port = 54321
+# Schemas exposed through the Data API. `private` is deliberately absent: its
+# tables are reachable only through the service_role functions in the foundation migration.
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+# Caps the rows one request can return, against accidental or abusive reads.
+max_rows = 1000
+
+[db]
+# Local only: the port of the local Postgres.
+port = 54322
+# Local only: the port `supabase db diff` uses for its shadow database.
+shadow_port = 54320
+# Must match the hosted project's major version (`show server_version;`).
+major_version = 17
+
+[db.migrations]
+enabled = true
+
+[db.seed]
+# Local only: seed.sql runs after migrations on `supabase db reset`. Never production data.
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[realtime]
+enabled = true
+
+[studio]
+# Local only: the Studio dashboard.
+enabled = true
+port = 54323
+api_url = "http://127.0.0.1"
+
+[local_smtp]
+# Local only: captures the emails Auth sends, so nothing leaves the machine.
+enabled = true
+port = 54324
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"
+
+[auth]
+enabled = true
+# The frontend's URL: the allow-list for redirects and the base of links in emails.
+site_url = "http://127.0.0.1:3000"
+additional_redirect_urls = ["http://127.0.0.1:3000"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+enable_signup = true
+enable_anonymous_sign_ins = false
+minimum_password_length = 8
+password_requirements = "lower_upper_letters_digits"
+
+[auth.email]
+enabled = true
+double_confirm_changes = true
+enable_confirmations = true
+
+[edge_runtime]
+enabled = true
+# Local only: `per_worker` reloads functions when their files change.
+policy = "per_worker"
+inspector_port = 8083
+deno_version = 2
+
+[analytics]
+# Local only: the log analytics containers are off so `supabase start` stays
+# fast and reliable. Hosted projects keep their logs; see docs/operations/manual-setup.md.
+enabled = false
+
+# ---------------------------------------------------------------------------
+# Edge Functions: one block per folder in supabase/functions/ (except _shared).
+# `verify_jwt` is explicit on every function, with the reason next to it.
+# ---------------------------------------------------------------------------
+
+[functions.health]
+# Public liveness check for uptime monitors: callers send no JWT. It reads
+# nothing private and is rate-limited per hashed client IP (operational_policy.json).
+verify_jwt = false
+entrypoint = "./functions/health/index.ts"
+import_map = "./functions/health/deno.json"
+
+[functions.webhook_example]
+# Called by a database webhook or a provider, which cannot send a user JWT. The
+# function authenticates the caller itself with a shared secret header
+# (verifyWebhookSecret in _shared/auth.ts), compared in constant time.
+verify_jwt = false
+entrypoint = "./functions/webhook_example/index.ts"
+import_map = "./functions/webhook_example/deno.json"
+
+# praxiflow add function inserts each new [functions.<name>] block above this line.
+# @praxis:functions

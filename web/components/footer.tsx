@@ -1,17 +1,16 @@
 import { products, type ProductKey } from "@/lib/products";
 
+const DOCS = "https://github.com/sidhxntt/Praxis/blob/main/docs";
+
 export function Footer({ product }: { product: ProductKey }) {
   const content = products[product];
-  const isPro = product === "pro";
   const columns = [
     {
       title: "Documentation",
       links: [
         { title: "Overview", href: "https://github.com/sidhxntt/Praxis#readme" },
-        { title: "Architecture", href: "https://github.com/sidhxntt/Praxis/tree/main/docs" },
-        isPro
-          ? { title: "Praxis Pro", href: "https://github.com/sidhxntt/Praxis/blob/main/docs/praxis-pro.md" }
-          : { title: "Standard projects", href: "https://github.com/sidhxntt/Praxis/blob/main/docs/standard-projects.md" },
+        { title: "Layout contract", href: `${DOCS}/layout-contract.md` },
+        { title: "Agent foundation", href: `${DOCS}/agent-foundation.md` },
       ],
     },
     {
@@ -23,10 +22,10 @@ export function Footer({ product }: { product: ProductKey }) {
       ],
     },
     {
-      title: "Products",
+      title: "Praxis",
       links: [
-        { title: "Praxis Flow", href: "/" },
-        { title: "Praxis Pro", href: "/pro" },
+        { title: "Backends", href: `${DOCS}/server-backends.md` },
+        { title: "Upgrading from 1.x", href: `${DOCS}/migration-from-1x.md` },
         { title: "FAQ", href: "#faqs" },
       ],
     },
@@ -45,9 +44,7 @@ export function Footer({ product }: { product: ProductKey }) {
               <span className="h-4 w-4 rounded-full bg-white" aria-hidden="true" />
               {content.name}
             </a>
-            <p className="mt-4 max-w-[280px] text-[14px] leading-[1.5]">
-              A configuration-driven CLI that composes standalone projects from maintained modules.
-            </p>
+            <p className="mt-4 max-w-[280px] text-[14px] leading-[1.5]">{content.tagline}</p>
           </div>
           <div className="grid grid-cols-2 gap-10 text-[14px] sm:grid-cols-4 lg:gap-16">
             {columns.map((col) => (

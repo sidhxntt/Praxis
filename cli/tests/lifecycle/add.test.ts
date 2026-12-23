@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { addModule, AddConflictError } from "../../src/lifecycle/add";
 import { addModuleToConfig } from "../../src/lifecycle/modules";
 import { readTree } from "../../src/lifecycle/tree";
-import { cleanupScratch, flowConfig, generate, proConfig, scratch, VERSION } from "./helpers";
+import { cleanupScratch, decisionRecords, flowConfig, generate, proConfig, scratch, VERSION, withoutDecisionHistory } from "./helpers";
 
 afterEach(cleanupScratch);
 
@@ -16,23 +16,30 @@ async function treeText(root: string): Promise<Record<string, string>> {
 }
 
 describe("praxiflow add", () => {
-  it("makes an untouched project byte-identical to one created with the module", async () => {
+  it("makes an untouched project byte-identical to one created with the module, apart from the decision history", async () => {
     const project = await generate(flowConfig());
+    const generated = await decisionRecords(project);
     const result = await addModule("cache.redis", { ...options, cwd: project });
 
     expect(result.status).toBe("added");
     expect(result.addedModules).toEqual(["cache.redis"]);
-    expect(result.environment).toEqual([{ file: ".env.example", keys: ["CACHE_URL"] }]);
+    expect(result.environment).toEqual([{ file: ".env.example", keys: ["REDIS_CONNECT_TIMEOUT_MS", "REDIS_URL"] }]);
     const expected = await generate(flowConfig({ backend: { framework: "express", database: "none", auth: "none", cache: "redis" } }));
-    expect(await treeText(project)).toEqual(await treeText(expected));
+    expect(await withoutDecisionHistory(project)).toEqual(await withoutDecisionHistory(expected));
+    // 0001 stays as generated; the change is the next record (spec 10.6).
+    const records = await decisionRecords(project);
+    expect(Object.keys(records)).toEqual(["0001-architecture.md", "0002-add-cache-redis.md"]);
+    expect(records["0001-architecture.md"]).toBe(generated["0001-architecture.md"]);
+    expect(records["0002-add-cache-redis.md"]).toContain("- Capabilities gained: `redis-cache`");
+    expect(result.changes).toContainEqual({ path: "docs/decisions/0002-add-cache-redis.md", action: "create", method: "record" });
   });
 
   it("wires into edited files at the @praxis: anchors and keeps the edits", async () => {
     const project = await generate(flowConfig());
     const server = path.join(project, "src/server.ts");
     const edited = (await readFile(server, "utf8")).replace(
-      "// @praxis:middleware",
-      "// @praxis:middleware\napp.get(\"/api/orders\", (_request, response) => { response.json([]); });",
+      "  // @praxis:middleware",
+      "  // @praxis:middleware\n  middleware.push((_request, response, next) => { response.setHeader(\"X-Orders\", \"1\"); next(); });",
     );
     await writeFile(server, edited);
     const packagePath = path.join(project, "package.json");
@@ -43,23 +50,25 @@ describe("praxiflow add", () => {
     const result = await addModule("redis", { ...options, cwd: path.join(project, "src") });
 
     const after = await readFile(server, "utf8");
-    expect(after).toContain("/api/orders");
-    expect(after).toContain("import { cacheGet, cacheSet, connectCache, disconnectCache } from \"./lib/cache.js\";");
-    expect(after).toContain("await connectCache();");
+    expect(after).toContain("X-Orders");
+    expect(after).toContain("import { createCache, redisRateLimitStore } from \"./platform/cache.js\";");
+    expect(after).toContain("lifecycle.register(createCache(config.redis, logger));");
     expect(after.match(/\/\/ @praxis:middleware/g)).toHaveLength(1);
     const updated = JSON.parse(await readFile(packagePath, "utf8"));
     expect(updated.dependencies).toMatchObject({ zod: "4.0.0", redis: expect.any(String) });
     expect(result.changes).toContainEqual({ path: "src/server.ts", action: "update", method: "anchors" });
-    expect(result.changes).toContainEqual({ path: "src/lib/cache.ts", action: "create", method: "foundation" });
+    expect(result.changes).toContainEqual({ path: "src/platform/cache.ts", action: "create", method: "foundation" });
     const record = JSON.parse(await readFile(path.join(project, "praxis.config.json"), "utf8"));
-    expect(record.backend.cache).toBe("redis");
+    // Schema version 4: the cache is the redis-cache capability.
+    expect(record.schemaVersion).toBe(4);
+    expect(record.backend.capabilities.requested).toEqual(["redis-cache"]);
     expect(record.praxisVersion).toBe(VERSION);
   });
 
   it("refuses a removed anchor and leaves the project unchanged", async () => {
     const project = await generate(flowConfig());
     const server = path.join(project, "src/server.ts");
-    await writeFile(server, (await readFile(server, "utf8")).replace("  // @praxis:startup\n", "\n"));
+    await writeFile(server, (await readFile(server, "utf8")).replace("  // @praxis:platform\n", "\n"));
     const before = await treeText(project);
 
     const failure = addModule("cache.redis", { ...options, cwd: project });
@@ -75,7 +84,7 @@ describe("praxiflow add", () => {
     const result = await addModule("cache.redis", { ...options, cwd: project });
     expect(await readFile(path.join(project, "README.md"), "utf8")).toBe("# app\n\nOur own README.\n");
     expect(result.notes.join("\n")).toMatch(/README.md was rewritten after generation[\s\S]*cache.redis/);
-    expect(await readFile(path.join(project, "src/server.ts"), "utf8")).toContain("await connectCache();");
+    expect(await readFile(path.join(project, "src/server.ts"), "utf8")).toContain("createCache(config.redis, logger)");
   });
 
   it("refuses an ambiguous anchor", async () => {
@@ -98,21 +107,37 @@ describe("praxiflow add", () => {
   });
 
   it("applies compatibility rules and refuses to replace a module", async () => {
-    const project = await generate(flowConfig({ backend: { framework: "express", database: "none", auth: "none", cache: "memcached" } }));
-    await expect(addModule("cache.redis", { ...options, cwd: project }))
-      .rejects.toThrow(/already uses cache.memcached/);
+    const project = await generate(flowConfig({ backend: { framework: "express", database: "postgres", auth: "clerk", cache: "redis" } }));
     await expect(addModule("auth.self-hosted", { ...options, cwd: project }))
-      .rejects.toThrow("self-hosted authentication requires a database");
+      .rejects.toThrow(/already uses auth.clerk/);
     await expect(addModule("frontend.next", { ...options, cwd: project }))
       .rejects.toThrow(/part of the project type/);
+    await expect(addModule("server.django", { ...options, cwd: project }))
+      .rejects.toThrow(/part of the project's architecture/);
+    // MongoDB and Memcached are read from 1.x projects but no longer added (F2, F3).
     await expect(addModule("cache.memcached", { ...options, cwd: project }))
+      .rejects.toThrow("Memcached is no longer offered in Praxis 2.0");
+    await expect(addModule("database.mongo", { ...options, cwd: project }))
+      .rejects.toThrow("MongoDB is no longer offered in Praxis 2.0");
+    await expect(addModule("auth.social", { ...options, cwd: project }))
+      .rejects.toThrow(/auth.social is part of Clerk/);
+    await expect(addModule("auth.fine-grained", { ...options, cwd: project }))
+      .rejects.toThrow(/needs JWT auth: add auth.jwt first/);
+    await expect(addModule("capability.edge-protection", { ...options, cwd: project }))
+      .rejects.toThrow(/implies Terraform, which needs a cloud/);
+    await expect(addModule("capability.nginx", { ...options, cwd: project, cloud: "aws" }))
+      .rejects.toThrow(/--cloud is only used when Terraform is part of the project/);
+    // The 2.0 module IDs are accepted as aliases of the ones this project was composed from.
+    await expect(addModule("capability.redis-cache", { ...options, cwd: project }))
+      .resolves.toMatchObject({ status: "already-present" });
+    await expect(addModule("database.postgres", { ...options, cwd: project }))
       .resolves.toMatchObject({ status: "already-present" });
   });
 
   it.each([
     ["frontend", { projectType: "frontend", frontend: { framework: "angular", styling: "tailwind-shadcn" }, backend: undefined, packageManager: "npm" }],
     ["fullstack", { projectType: "fullstack", frontend: { framework: "next", styling: "tailwind-shadcn" }, packageManager: "pnpm", deployment: ["docker"] }],
-  ])("adds deployment.netlify to a %s project, byte-identical to create", async (_layout, overrides) => {
+  ])("adds deployment.netlify to a %s project, byte-identical to create but for decision record 0001", async (_layout, overrides) => {
     const base = flowConfig(overrides as Record<string, unknown>);
     const project = await generate(base);
     const result = await addModule("deployment.netlify", { ...options, cwd: project });
@@ -121,9 +146,11 @@ describe("praxiflow add", () => {
     expect(result.addedModules).toEqual(["deployment.netlify"]);
     expect(result.changes).toContainEqual(expect.objectContaining({ path: "netlify.toml", action: "create" }));
     const expected = await generate(flowConfig({ ...overrides, deployment: [...base.deployment, "netlify"] } as Record<string, unknown>));
-    expect(await treeText(project)).toEqual(await treeText(expected));
+    expect(await withoutDecisionHistory(project)).toEqual(await withoutDecisionHistory(expected));
+    // A deployment target leaves praxis.architecture.json as it is: no decision record.
+    expect(Object.keys(await decisionRecords(project)).filter((name) => name !== "0001-architecture.md")).toEqual([]);
     const record = JSON.parse(await readFile(path.join(project, "praxis.config.json"), "utf8"));
-    expect(record.deployment).toContain("netlify");
+    expect(record.frontend.deployment).toContain("netlify");
     await expect(addModule("deployment.netlify", { ...options, cwd: project }))
       .resolves.toMatchObject({ status: "already-present" });
   });
@@ -145,16 +172,7 @@ describe("praxiflow add", () => {
       deployment: ["docker"],
       backend: { framework: "express", database: "postgres", auth: "self-hosted", cache: "redis" },
     }));
-    expect(await treeText(project)).toEqual(await treeText(expected));
-  });
-
-  it("refuses when an edited file would have to lose a variant", async () => {
-    const config = flowConfig({ deployment: ["docker"] });
-    const project = await generate(config);
-    const dockerfile = path.join(project, "Dockerfile.backend");
-    await writeFile(dockerfile, `${await readFile(dockerfile, "utf8")}# tuned by hand\n`);
-    await expect(addModule("database.postgres", { ...options, cwd: project }))
-      .rejects.toThrow(/Dockerfile.backend was edited after generation[\s\S]*deployment.docker/);
+    expect(await withoutDecisionHistory(project)).toEqual(await withoutDecisionHistory(expected));
   });
 
   it("dry run reports and writes nothing", async () => {
@@ -162,7 +180,7 @@ describe("praxiflow add", () => {
     const before = await treeText(project);
     const result = await addModule("cache.redis", { ...options, cwd: project, dryRun: true });
     expect(result.status).toBe("dry-run");
-    expect(result.changes.map((item) => item.path)).toContain("src/lib/cache.ts");
+    expect(result.changes.map((item) => item.path)).toContain("src/platform/cache.ts");
     expect(await treeText(project)).toEqual(before);
   });
 
@@ -177,13 +195,18 @@ describe("praxiflow add", () => {
       .rejects.toThrow(/Nothing was changed because npm is missing/);
   });
 
-  it("adds a Pro capability with its implications and matches create", async () => {
+  it("adds a Pro capability with its implications and matches create, apart from the decision history", async () => {
     const project = await generate(proConfig("go-gin", ["sentry"]));
+    const generated = await decisionRecords(project);
     const result = await addModule("background-jobs", { ...options, cwd: project });
     expect(result.module).toBe("pro.capability.background-jobs");
     expect(result.addedModules).toEqual(expect.arrayContaining(["pro.capability.background-jobs", "pro.capability.redis-cache"]));
     const expected = await generate(proConfig("go-gin", ["sentry", "background-jobs"]));
-    expect(await treeText(project)).toEqual(await treeText(expected));
+    expect(await withoutDecisionHistory(project)).toEqual(await withoutDecisionHistory(expected));
+    // Gin has praxis.architecture.json since phase 3: 0001 stays as generated and the change is 0002 (spec 10.6).
+    const records = await decisionRecords(project);
+    expect(Object.keys(records)).toEqual(["0001-architecture.md", "0002-add-pro-capability-background-jobs.md"]);
+    expect(records["0001-architecture.md"]).toBe(generated["0001-architecture.md"]);
   });
 
   it("adds a capability to an edited Django project through its settings anchors", async () => {
@@ -226,22 +249,21 @@ describe("praxiflow add", () => {
     await expect(addModule("cache.redis", { ...options, cwd: root })).rejects.toThrow(/No praxis.config.json found/);
   });
 
-  it("updates AGENTS.md: the stack, and the modules that can still be added", async () => {
+  it("updates the architecture record and the agent files written from it", async () => {
     const project = await generate(flowConfig());
-    const agents = () => readFile(path.join(project, "AGENTS.md"), "utf8");
-    const addable = (text: string) => text.slice(text.indexOf("### Modules you can add"), text.indexOf("## Regenerating"));
-    const before = await agents();
-    expect(before).toContain("no cache");
-    expect(addable(before)).toContain("`cache.redis`");
-    expect(addable(before)).toContain("`cache.memcached`");
+    const read = (file: string) => readFile(path.join(project, file), "utf8");
+    const record = async () => JSON.parse(await read("praxis.architecture.json")) as { capabilities: string[]; praxisVersion: string };
+    expect((await record()).capabilities).toEqual([]);
+    const decision = await read("docs/decisions/0001-architecture.md");
 
     const result = await addModule("cache.redis", { ...options, cwd: project });
-    expect(result.changes).toContainEqual({ path: "AGENTS.md", action: "update", method: "foundation" });
-    const after = await agents();
-    expect(after).toContain("Redis cache");
-    expect(after).toContain(`npx praxiflow@${VERSION} add <module> --dry-run`);
-    // Redis now holds the cache slot, so neither cache can be added any more.
-    expect(addable(after)).not.toContain("`cache.");
-    expect(addable(after)).toContain("`database.postgres`");
+    for (const file of ["praxis.architecture.json", "AGENTS.md", "ARCHITECTURE.md"]) {
+      expect(result.changes).toContainEqual({ path: file, action: "update", method: "foundation" });
+    }
+    expect((await record()).capabilities).toEqual(["redis-cache"]);
+    expect(await read("AGENTS.md")).toContain("`redis-cache`");
+    // The decision record keeps the date it was written on.
+    const date = /^- Date: (.+)$/m.exec(decision)![1];
+    expect(await read("docs/decisions/0001-architecture.md")).toContain(`- Date: ${date}`);
   });
 });

@@ -1,0 +1,147 @@
+{
+  "capability": "background-jobs",
+  "title": "The worker runs an enqueued job through the project's handler and rejects an invalid one",
+  "context": "host",
+  "services": [
+    "redis"
+  ],
+  "processes": [
+    "worker"
+  ],
+  "env": {},
+  "order": 60,
+  "probes": [
+    {
+      "id": "job-runs",
+      "title": "an enqueued example job is processed by the worker (on Gin an invalid one is archived without retries)",
+      "kind": "program",
+      "program": "background-jobs",
+      "expect": {
+        "json": {
+          "$oneOf": [
+            {
+              "processed": "$string",
+              "archived": "$string"
+            },
+            {
+              "result": {
+                "resource_id": "runtime-probe",
+                "status": "processed"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "supabase-enqueue",
+      "title": "a job is queued through public.enqueue_job (service_role)",
+      "kind": "http",
+      "method": "POST",
+      "path": "/rest/v1/rpc/enqueue_job",
+      "headers": {
+        "apikey": "{service.supabase.serviceRoleKey}",
+        "authorization": "Bearer {service.supabase.serviceRoleKey}"
+      },
+      "json": {
+        "p_name": "ping",
+        "p_payload": {
+          "probe": "{nonce}"
+        }
+      },
+      "expect": {
+        "status": 200
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-enqueue-refused",
+      "title": "a signed-out client cannot queue a job",
+      "kind": "http",
+      "method": "POST",
+      "path": "/rest/v1/rpc/enqueue_job",
+      "headers": {
+        "apikey": "{service.supabase.anonKey}",
+        "authorization": "Bearer {service.supabase.anonKey}"
+      },
+      "json": {
+        "p_name": "ping"
+      },
+      "expect": {
+        "status": [
+          401,
+          403,
+          404
+        ]
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-worker-refused",
+      "title": "the worker refuses a caller without the service-role key",
+      "kind": "http",
+      "method": "POST",
+      "path": "/functions/v1/jobs_worker",
+      "headers": {
+        "apikey": "{service.supabase.anonKey}",
+        "authorization": "Bearer {service.supabase.anonKey}"
+      },
+      "json": {
+        "dryRun": false
+      },
+      "expect": {
+        "status": 401
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-worker-runs",
+      "title": "the worker runs the queued job",
+      "kind": "http",
+      "method": "POST",
+      "path": "/functions/v1/jobs_worker",
+      "headers": {
+        "apikey": "{service.supabase.serviceRoleKey}",
+        "authorization": "Bearer {service.supabase.serviceRoleKey}"
+      },
+      "json": {
+        "dryRun": false,
+        "limit": 100
+      },
+      "retry": {
+        "attempts": 5,
+        "delayMs": 1000
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "dryRun": false,
+          "processed": {
+            "$gte": 1
+          }
+        }
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-queue-empty",
+      "title": "the finished job is no longer queued",
+      "kind": "sql",
+      "query": "select count(*) from pgmq.q_jobs where message -> 'payload' ->> 'probe' = '{nonce}'",
+      "expect": {
+        "equals": "0"
+      },
+      "stacks": [
+        "supabase"
+      ]
+    }
+  ]
+}

@@ -4,7 +4,8 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
 
 export default defineConfig([
-  globalIgnores(["dist", ".angular", "out-tsc", "coverage"]),
+  // .claude/ holds the agent skills Praxis adds (foundation.design), not project code.
+  globalIgnores([".claude/**", "dist", ".angular", "out-tsc", "coverage"]),
   {
     files: ["**/*.ts"],
     extends: [js.configs.recommended, tseslint.configs.recommended, angular.configs.tsRecommended],

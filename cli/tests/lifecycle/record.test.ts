@@ -20,7 +20,7 @@ describe("praxis.config.json is part of the composer's atomic step", () => {
     await composeProject(config, resolveModules(config), { templatesRoot, destination });
 
     const record = JSON.parse(await readFile(path.join(destination, "praxis.config.json"), "utf8"));
-    expect(record).toMatchObject({ schemaVersion: 3, praxisVersion: praxisVersion(), name: "acme" });
+    expect(record).toMatchObject({ schemaVersion: 4, praxisVersion: praxisVersion(), name: "acme", shape: "fullstack" });
     expect(record).not.toHaveProperty("installDependencies");
     expect(record).not.toHaveProperty("initializeGit");
   });

@@ -28,43 +28,28 @@ async function generate(stack: ProStack, capabilities: ProCapability[]) {
 }
 
 describe("Pro capability parity", () => {
-  it.each(["python-django", "go-gin"] as const)(
+  it.each(["python-django"] as const)(
     "wires JWT authentication into the %s runtime",
     async (stack) => {
       const destination = await generate(stack, ["jwt-auth"]);
       const environment = await readFile(path.join(destination, ".env.example"), "utf8");
       expect(environment).toContain("JWT_SIGNING_KEY=");
 
-      if (stack === "python-django") {
-        expect(await readFile(path.join(destination, "pyproject.toml"), "utf8"))
-          .toContain("djangorestframework-simplejwt==5.5.1");
-        const settings = await readFile(path.join(destination, "config/settings/base.py"), "utf8");
-        expect(settings).toContain("JWTAuthentication");
-        expect(settings).toContain('os.getenv("JWT_SIGNING_KEY", "")');
-        expect(await readFile(path.join(destination, "config/settings/production.py"), "utf8"))
-          .toContain("JWT_SIGNING_KEY must contain at least 32 characters");
-        expect(settings).toContain('"BLACKLIST_AFTER_ROTATION": True');
-        expect(settings).toContain('"rest_framework_simplejwt.token_blacklist"');
-        const urls = await readFile(path.join(destination, "config/urls.py"), "utf8");
-        expect(urls).toContain('path("api/v1/auth/token/"');
-        expect(urls).toContain('path("api/v1/auth/token/refresh/"');
-        expect(urls).toContain('path("api/v1/auth/token/revoke/"');
-      } else {
-        expect(await readFile(path.join(destination, "go.mod"), "utf8"))
-          .toContain("github.com/golang-jwt/jwt/v5 v5.3.1");
-        const jwt = await readFile(path.join(destination, "internal/auth/jwt.go"), "utf8");
-        expect(jwt).toContain("jwt.NewWithClaims");
-        expect(jwt).toContain("jwt.WithValidMethods");
-        expect(jwt).toContain("sub");
-        expect(jwt).toContain("IssuePair");
-        expect(jwt).toContain("RotateRefresh");
-        expect(jwt).toContain("RevocationStore");
-        expect(await readFile(path.join(destination, "db/migrations/000002_jwt.up.sql"), "utf8"))
-          .toContain("revoked_jwt");
-        const router = await readFile(path.join(destination, "internal/httpserver/router.go"), "utf8");
-        expect(router).toContain('router.GET("/api/v1/auth/me"');
-        expect(router).toContain("auth.RequireBearer");
-      }
+      expect(await readFile(path.join(destination, "pyproject.toml"), "utf8"))
+        .toContain("djangorestframework-simplejwt==5.5.1");
+      const settings = await readFile(path.join(destination, "config/settings/base.py"), "utf8");
+      expect(settings).toContain("JWTAuthentication");
+      // Required in production (core.config.require), at least 32 characters (the secret-name guard).
+      expect(settings).toContain('app_config.require(\n    os.environ, "JWT_SIGNING_KEY", APP_CONFIG');
+      expect(settings).toContain('"BLACKLIST_AFTER_ROTATION": True');
+      expect(settings).toContain('"rest_framework_simplejwt.token_blacklist"');
+      expect(settings).toContain('"modules.auth"');
+      expect(await readFile(path.join(destination, "config/urls.py"), "utf8")).toContain('path("", include("modules.auth.urls")),');
+      const urls = await readFile(path.join(destination, "modules/auth/urls.py"), "utf8");
+      expect(urls).toContain('path("api/v1/auth/token",');
+      expect(urls).toContain('path("api/v1/auth/token/refresh",');
+      expect(urls).toContain('path("api/v1/auth/token/revoke",');
+      expect(urls).toContain('path("api/v1/me",');
     },
   );
 
@@ -81,7 +66,7 @@ describe("Pro capability parity", () => {
     },
   );
 
-  it.each(["python-django", "go-gin"] as const)(
+  it.each(["python-django"] as const)(
     "wires social authentication into the %s runtime",
     async (stack) => {
       const destination = await generate(stack, ["social-auth"]);
@@ -90,53 +75,33 @@ describe("Pro capability parity", () => {
       expect(environment).toContain("OAUTH_GITHUB_CLIENT_SECRET=");
       expect(environment).toContain("OAUTH_GOOGLE_CLIENT_ID=");
 
-      if (stack === "python-django") {
-        expect(await readFile(path.join(destination, "pyproject.toml"), "utf8"))
-          .toContain("django-allauth[socialaccount]==65.23.2");
-        const settings = await readFile(path.join(destination, "config/settings/base.py"), "utf8");
-        expect(settings).toContain('"allauth.socialaccount.providers.github"');
-        expect(settings).toContain('"allauth.socialaccount.providers.google"');
-        expect(settings).toContain("SOCIALACCOUNT_PROVIDERS");
-        expect(await readFile(path.join(destination, "config/urls.py"), "utf8"))
-          .toContain('path("api/v1/auth/social/", include("allauth.urls"))');
-      } else {
-        const module = await readFile(path.join(destination, "go.mod"), "utf8");
-        expect(module).toContain("github.com/markbates/goth v1.82.0");
-        const social = await readFile(path.join(destination, "internal/httpserver/social.go"), "utf8");
-        expect(social).toContain("github.New");
-        expect(social).toContain("google.New");
-        expect(social).toContain("CompleteUserAuth");
-        expect(social).toContain("SESSION_SECRET");
-        expect(await readFile(path.join(destination, "internal/httpserver/router.go"), "utf8"))
-          .toContain("registerSocialRoutes");
-      }
+      expect(await readFile(path.join(destination, "pyproject.toml"), "utf8"))
+        .toContain("django-allauth[socialaccount]==65.23.2");
+      const settings = await readFile(path.join(destination, "config/settings/base.py"), "utf8");
+      expect(settings).toContain('"allauth.socialaccount.providers.github"');
+      expect(settings).toContain('"allauth.socialaccount.providers.google"');
+      expect(settings).toContain("SOCIALACCOUNT_PROVIDERS");
+      const urls = await readFile(path.join(destination, "config/urls.py"), "utf8");
+      expect(urls).toContain('path("api/v1/auth/social/", include("allauth.urls"))');
+      expect(urls).toContain("from django.urls import include, path");
     },
   );
 
-  it.each(["python-django", "go-gin"] as const)(
+  it.each(["python-django"] as const)(
     "wires fine-grained authorization into the authenticated %s runtime",
     async (stack) => {
       const destination = await generate(stack, ["fine-grained-auth"]);
       expect(await readFile(path.join(destination, ".env.example"), "utf8"))
         .toContain("JWT_SIGNING_KEY=");
-      if (stack === "python-django") {
-        const permissions = await readFile(path.join(destination, "core/permissions.py"), "utf8");
-        expect(permissions).toContain("class HasScopedPermission");
-        expect(permissions).toContain("required_permissions");
-        expect(await readFile(path.join(destination, "config/settings/base.py"), "utf8"))
-          .toContain("core.permissions.HasScopedPermission");
-      } else {
-        expect(await readFile(path.join(destination, "go.mod"), "utf8"))
-          .toContain("github.com/casbin/casbin/v2");
-        const authorization = await readFile(path.join(destination, "internal/authorization/casbin.go"), "utf8");
-        expect(authorization).toContain("casbin.NewEnforcer");
-        expect(authorization).toContain("Enforce");
-        expect(authorization).toContain("auth.SubjectKey");
-      }
+      const permissions = await readFile(path.join(destination, "core/http/permissions.py"), "utf8");
+      expect(permissions).toContain("class HasScopedPermission");
+      expect(permissions).toContain("required_permissions");
+      expect(await readFile(path.join(destination, "config/settings/base.py"), "utf8"))
+        .toContain('"DEFAULT_PERMISSION_CLASSES": ["core.http.permissions.HasScopedPermission"]');
     },
   );
 
-  it.each(["python-django", "go-gin"] as const)(
+  it.each(["python-django"] as const)(
     "wires asynchronous email into the %s worker and local SMTP stack",
     async (stack) => {
       const destination = await generate(stack, ["email-tasks"]);
@@ -146,52 +111,31 @@ describe("Pro capability parity", () => {
       expect(compose).toContain("worker:");
       expect(await readFile(path.join(destination, ".env.example"), "utf8"))
         .toContain("EMAIL_FROM=noreply@example.com");
-      if (stack === "python-django") {
-        const task = await readFile(path.join(destination, "core/email_tasks.py"), "utf8");
-        expect(task).toContain("send_mail");
-        expect(task).toContain("autoretry_for");
-        expect(await readFile(path.join(destination, "config/settings/base.py"), "utf8"))
-          .toContain("EMAIL_HOST");
-      } else {
-        expect(await readFile(path.join(destination, "go.mod"), "utf8"))
-          .toContain("github.com/wneessen/go-mail v0.8.1");
-        const task = await readFile(path.join(destination, "internal/jobs/email.go"), "utf8");
-        expect(task).toContain("TypeEmail");
-        expect(task).toContain("DialAndSendWithContext");
-        expect(await readFile(path.join(destination, "cmd/worker/main.go"), "utf8"))
-          .toContain("jobs.HandleEmail");
-      }
+      const task = await readFile(path.join(destination, "modules/notifications/tasks.py"), "utf8");
+      expect(task).toContain("send_mail");
+      expect(task).toContain("autoretry_for");
+      expect(await readFile(path.join(destination, "config/settings/base.py"), "utf8"))
+        .toContain("EMAIL_HOST");
     },
   );
 
-  it.each(["python-django", "go-gin"] as const)(
+  it.each(["python-django"] as const)(
     "wires Redis-backed realtime WebSockets into the %s runtime",
     async (stack) => {
       const destination = await generate(stack, ["realtime"]);
       expect(await readFile(path.join(destination, "docker-compose.yml"), "utf8"))
-        .toContain("redis:8.8-alpine");
-      if (stack === "python-django") {
-        const project = await readFile(path.join(destination, "pyproject.toml"), "utf8");
-        expect(project).toContain("channels==4.3.2");
-        expect(project).toContain("channels-redis==4.3.0");
-        expect(await readFile(path.join(destination, "config/asgi.py"), "utf8"))
-          .toContain("ProtocolTypeRouter");
-        expect(await readFile(path.join(destination, "core/consumers.py"), "utf8"))
-          .toContain("group_send");
-      } else {
-        const module = await readFile(path.join(destination, "go.mod"), "utf8");
-        expect(module).toContain("github.com/coder/websocket v1.8.14");
-        const realtime = await readFile(path.join(destination, "internal/httpserver/realtime.go"), "utf8");
-        expect(realtime).toContain("websocket.Accept");
-        expect(realtime).toContain("Subscribe");
-        expect(realtime).toContain("Publish");
-        expect(await readFile(path.join(destination, "internal/httpserver/router.go"), "utf8"))
-          .toContain("registerRealtimeRoute");
-      }
+        .toContain("redis:8.8.6-alpine");
+      const project = await readFile(path.join(destination, "pyproject.toml"), "utf8");
+      expect(project).toContain("channels==4.3.2");
+      expect(project).toContain("channels-redis==4.3.0");
+      expect(await readFile(path.join(destination, "config/asgi.py"), "utf8"))
+        .toContain("ProtocolTypeRouter");
+      expect(await readFile(path.join(destination, "core/http/realtime.py"), "utf8"))
+        .toContain("group_send");
     },
   );
 
-  it.each(["python-django", "go-gin"] as const)(
+  it.each(["python-django"] as const)(
     "wires Kafka event streaming into the %s runtime and local broker",
     async (stack) => {
       const destination = await generate(stack, ["kafka"]);
@@ -201,64 +145,41 @@ describe("Pro capability parity", () => {
       expect(compose).toContain("rpk cluster health");
       expect(await readFile(path.join(destination, ".env.example"), "utf8"))
         .toContain("KAFKA_BROKERS=localhost:19092");
-      if (stack === "python-django") {
-        expect(await readFile(path.join(destination, "pyproject.toml"), "utf8"))
-          .toContain("confluent-kafka==2.12.2");
-        const events = await readFile(path.join(destination, "core/events.py"), "utf8");
-        expect(events).toContain("Producer");
-        expect(events).toContain("Consumer");
-      } else {
-        expect(await readFile(path.join(destination, "go.mod"), "utf8"))
-          .toContain("github.com/twmb/franz-go v1.21.6");
-        const events = await readFile(path.join(destination, "internal/events/kafka.go"), "utf8");
-        expect(events).toContain("kgo.NewClient");
-        expect(events).toContain("ProduceSync");
-        expect(events).toContain("PollFetches");
-      }
+      expect(await readFile(path.join(destination, "pyproject.toml"), "utf8"))
+        .toContain("confluent-kafka==2.12.2");
+      const events = await readFile(path.join(destination, "core/platform/events.py"), "utf8");
+      expect(events).toContain("Producer");
+      expect(events).toContain("Consumer");
     },
   );
 
-  it.each(["python-django", "go-gin"] as const)(
+  it.each(["python-django"] as const)(
     "wires feature flags into the %s runtime",
     async (stack) => {
       const destination = await generate(stack, ["feature-flags"]);
-      if (stack === "python-django") {
-        expect(await readFile(path.join(destination, "pyproject.toml"), "utf8"))
-          .toContain("django-waffle==5.0.0");
-        expect(await readFile(path.join(destination, "config/settings/base.py"), "utf8"))
-          .toContain('"waffle"');
-        expect(await readFile(path.join(destination, "core/flags.py"), "utf8"))
-          .toContain("flag_is_active");
-      } else {
-        expect(await readFile(path.join(destination, "go.mod"), "utf8"))
-          .toContain("github.com/open-feature/go-sdk v1.18.0");
-        const flags = await readFile(path.join(destination, "internal/flags/flags.go"), "utf8");
-        expect(flags).toContain("openfeature.NewClient");
-        expect(flags).toContain("BooleanValue");
-      }
+      expect(await readFile(path.join(destination, "pyproject.toml"), "utf8"))
+        .toContain("django-waffle==5.0.0");
+      expect(await readFile(path.join(destination, "config/settings/base.py"), "utf8"))
+        .toContain('"waffle"');
+      expect(await readFile(path.join(destination, "core/platform/flags.py"), "utf8"))
+        .toContain("flag_is_active");
       expect(await readFile(path.join(destination, "docker-compose.yml"), "utf8"))
         .not.toContain("feature-flags:");
     },
   );
 
-  it.each(["python-django", "go-gin"] as const)(
+  it.each(["python-django"] as const)(
     "adds an explicit idempotent seed command for %s",
     async (stack) => {
       const destination = await generate(stack, ["seed-data"]);
       const compose = await readFile(path.join(destination, "docker-compose.yml"), "utf8");
       expect(compose).toContain("seed:");
       expect(compose).toContain('profiles: ["tools"]');
-      if (stack === "python-django") {
-        const seed = await readFile(path.join(destination, "core/management/commands/seed.py"), "utf8");
-        expect(seed).toContain("update_or_create");
-        expect(seed).toContain("SEED_ADMIN_PASSWORD");
-        expect(compose).toContain('command: ["python", "manage.py", "seed"]');
-      } else {
-        const seed = await readFile(path.join(destination, "cmd/seed/main.go"), "utf8");
-        expect(seed).toContain("ON CONFLICT");
-        expect(seed).toContain("SEED_METADATA_VALUE");
-        expect(compose).toContain('entrypoint: ["/seed"]');
-      }
+      const seed = await readFile(path.join(destination, "core/management/commands/seed.py"), "utf8");
+      // Created once, never reset (as on Express).
+      expect(seed).toContain("get_or_create");
+      expect(seed).toContain("SEED_ADMIN_PASSWORD");
+      expect(compose).toContain('command: ["python", "manage.py", "seed"]');
     },
   );
 
@@ -316,7 +237,7 @@ describe("Pro capability parity", () => {
     },
   );
 
-  it.each(["python-django", "go-gin"] as const)(
+  it.each(["python-django"] as const)(
     "adds privacy-safe compliance audit events for %s",
     async (stack) => {
       const destination = await generate(stack, ["compliance-audit"]);
@@ -325,28 +246,20 @@ describe("Pro capability parity", () => {
       expect(controls).toContain("retention");
       expect(await readFile(path.join(destination, "ops/compliance/audit-event.schema.json"), "utf8"))
         .toContain('"request_id"');
-      if (stack === "python-django") {
-        const audit = await readFile(path.join(destination, "core/audit.py"), "utf8");
-        expect(audit).toContain('"event_type": "audit.http_mutation"');
-        expect(audit).not.toContain("request.body");
-        expect(await readFile(path.join(destination, "config/settings/base.py"), "utf8"))
-          .toContain("core.audit.AuditMiddleware");
-      } else {
-        const audit = await readFile(path.join(destination, "internal/httpserver/audit.go"), "utf8");
-        expect(audit).toContain('"audit.http_mutation"');
-        expect(audit).not.toContain("Request.Body");
-        expect(await readFile(path.join(destination, "internal/httpserver/router.go"), "utf8"))
-          .toContain("auditTrail(log)");
-      }
+      const audit = await readFile(path.join(destination, "core/http/audit.py"), "utf8");
+      expect(audit).toContain('"event_type": "audit.http_mutation"');
+      expect(audit).not.toContain("request.body");
+      expect(await readFile(path.join(destination, "config/settings/base.py"), "utf8"))
+        .toContain('"core.http.middleware.RequestIdMiddleware",\n    "core.http.audit.AuditMiddleware",');
     },
   );
 
-  it.each(["python-django", "go-gin"] as const)(
+  it.each(["python-django"] as const)(
     "wires Redis into the %s runtime and local Compose stack",
     async (stack) => {
       const destination = await generate(stack, ["redis-cache"]);
       const compose = await readFile(path.join(destination, "docker-compose.yml"), "utf8");
-      expect(compose).toContain("redis:8.8-alpine");
+      expect(compose).toContain("redis:8.8.6-alpine");
       expect(compose).toContain('["CMD", "redis-cli", "ping"]');
       expect(compose).toContain("condition: service_healthy");
       expect(await readFile(path.join(destination, ".env.example"), "utf8"))
@@ -354,19 +267,10 @@ describe("Pro capability parity", () => {
       expect(compose).toContain("      REDIS_URL: redis://redis:6379/0");
       expect(compose).toContain('"127.0.0.1:${REDIS_PORT:-6379}:6379"');
 
-      if (stack === "python-django") {
-        expect(await readFile(path.join(destination, "pyproject.toml"), "utf8"))
-          .toContain("django-redis==7.0.0");
-        expect(await readFile(path.join(destination, "config/settings/base.py"), "utf8"))
-          .toContain("django_redis.cache.RedisCache");
-      } else {
-        expect(await readFile(path.join(destination, "go.mod"), "utf8"))
-          .toContain("github.com/redis/go-redis/v9 v9.21.0");
-        expect(await readFile(path.join(destination, "internal/cache/redis.go"), "utf8"))
-          .toContain("client.Ping");
-        expect(await readFile(path.join(destination, "cmd/api/main.go"), "utf8"))
-          .toContain("cache.Open");
-      }
+      expect(await readFile(path.join(destination, "pyproject.toml"), "utf8"))
+        .toContain("django-redis==7.0.0");
+      expect(await readFile(path.join(destination, "config/settings/base.py"), "utf8"))
+        .toContain("django_redis.cache.RedisCache");
     },
   );
 
@@ -375,13 +279,13 @@ describe("Pro capability parity", () => {
     async (stack) => {
       const destination = await generate(stack, []);
       const compose = await readFile(path.join(destination, "docker-compose.yml"), "utf8");
-      expect(compose).not.toContain("redis:8.8-alpine");
+      expect(compose).not.toContain("redis:8.8.6-alpine");
       expect(await readFile(path.join(destination, ".env.example"), "utf8"))
         .not.toContain("REDIS_URL");
     },
   );
 
-  it.each(["python-django", "go-gin"] as const)(
+  it.each(["python-django"] as const)(
     "wires background workers into the %s runtime and Compose stack",
     async (stack) => {
       const destination = await generate(stack, ["background-jobs"]);
@@ -390,21 +294,12 @@ describe("Pro capability parity", () => {
       expect(compose).toContain("condition: service_healthy");
       expect(compose).toContain("REDIS_URL: redis://redis:6379/0");
 
-      if (stack === "python-django") {
-        expect(await readFile(path.join(destination, "pyproject.toml"), "utf8"))
-          .toContain("celery==5.6.3");
-        expect(await readFile(path.join(destination, "config/celery.py"), "utf8"))
-          .toContain("autodiscover_tasks");
-        expect(await readFile(path.join(destination, "core/tasks.py"), "utf8"))
-          .toContain("autoretry_for");
-      } else {
-        expect(await readFile(path.join(destination, "go.mod"), "utf8"))
-          .toContain("github.com/hibiken/asynq v0.26.0");
-        expect(await readFile(path.join(destination, "cmd/worker/main.go"), "utf8"))
-          .toContain("server.Run");
-        expect(await readFile(path.join(destination, "internal/jobs/tasks.go"), "utf8"))
-          .toContain("MaxRetry");
-      }
+      expect(await readFile(path.join(destination, "pyproject.toml"), "utf8"))
+        .toContain("celery==5.6.3");
+      expect(await readFile(path.join(destination, "config/celery.py"), "utf8"))
+        .toContain("autodiscover_tasks");
+      expect(await readFile(path.join(destination, "modules/example/tasks.py"), "utf8"))
+        .toContain('"autoretry_for"');
     },
   );
 
@@ -428,7 +323,7 @@ describe("Pro capability parity", () => {
     },
   );
 
-  it.each(["python-django", "go-gin"] as const)(
+  it.each(["python-django"] as const)(
     "wires Sentry into the %s runtime without adding a local service",
     async (stack) => {
       const destination = await generate(stack, ["sentry"]);
@@ -437,23 +332,16 @@ describe("Pro capability parity", () => {
       expect(await readFile(path.join(destination, ".env.example"), "utf8"))
         .toContain("SENTRY_DSN=");
 
-      if (stack === "python-django") {
-        expect(await readFile(path.join(destination, "pyproject.toml"), "utf8"))
-          .toContain("sentry-sdk[django]");
-        const settings = await readFile(path.join(destination, "config/settings/base.py"), "utf8");
-        expect(settings).toContain("send_default_pii=False");
-        expect(settings).toContain("traces_sample_rate");
-      } else {
-        expect(await readFile(path.join(destination, "go.mod"), "utf8"))
-          .toContain("github.com/getsentry/sentry-go");
-        const main = await readFile(path.join(destination, "cmd/api/main.go"), "utf8");
-        expect(main).toContain("sentry.Init");
-        expect(main).toContain("sentry.Flush");
-      }
+      expect(await readFile(path.join(destination, "pyproject.toml"), "utf8"))
+        .toContain("sentry-sdk[django]");
+      expect(await readFile(path.join(destination, "config/settings/base.py"), "utf8")).toContain("configure_sentry(");
+      const sentry = await readFile(path.join(destination, "core/platform/sentry.py"), "utf8");
+      expect(sentry).toContain("send_default_pii=False");
+      expect(sentry).toContain("traces_sample_rate");
     },
   );
 
-  it.each(["python-django", "go-gin"] as const)(
+  it.each(["python-django"] as const)(
     "wires Prometheus metrics into the %s runtime and local Compose stack",
     async (stack) => {
       const destination = await generate(stack, ["prometheus"]);
@@ -467,19 +355,12 @@ describe("Pro capability parity", () => {
       expect(await readFile(path.join(destination, "ops/prometheus/alerts.yml"), "utf8"))
         .toContain("PraxisApiDown");
 
-      if (stack === "python-django") {
-        expect(await readFile(path.join(destination, "pyproject.toml"), "utf8"))
-          .toContain("django-prometheus==2.5.0");
-        expect(await readFile(path.join(destination, "config/settings/base.py"), "utf8"))
-          .toContain("django_prometheus.middleware.PrometheusBeforeMiddleware");
-        expect(await readFile(path.join(destination, "config/urls.py"), "utf8"))
-          .toContain('path("", include("django_prometheus.urls")),  # serves /metrics');
-      } else {
-        expect(await readFile(path.join(destination, "go.mod"), "utf8"))
-          .toContain("github.com/prometheus/client_golang v1.24.1");
-        expect(await readFile(path.join(destination, "internal/httpserver/router.go"), "utf8"))
-          .toContain('router.GET("/metrics", gin.WrapH(promhttp.Handler()))');
-      }
+      expect(await readFile(path.join(destination, "pyproject.toml"), "utf8"))
+        .toContain("django-prometheus==2.5.0");
+      expect(await readFile(path.join(destination, "config/settings/base.py"), "utf8"))
+        .toContain("django_prometheus.middleware.PrometheusBeforeMiddleware");
+      expect(await readFile(path.join(destination, "config/urls.py"), "utf8"))
+        .toContain('path("", include("django_prometheus.urls")),  # GET /metrics, outside /api/v1');
     },
   );
 
@@ -494,7 +375,7 @@ describe("Pro capability parity", () => {
     },
   );
 
-  it.each(["python-django", "go-gin"] as const)(
+  it.each(["python-django"] as const)(
     "wires OpenTelemetry into the %s runtime and local Collector",
     async (stack) => {
       const destination = await generate(stack, ["opentelemetry"]);
@@ -506,23 +387,13 @@ describe("Pro capability parity", () => {
       expect(collector).toContain("health_check:");
       expect(collector).toContain("endpoint: 0.0.0.0:13133");
 
-      if (stack === "python-django") {
-        const project = await readFile(path.join(destination, "pyproject.toml"), "utf8");
-        expect(project).toContain("opentelemetry-sdk==1.45.2");
-        expect(project).toContain("opentelemetry-instrumentation-django==0.66b2");
-        expect(await readFile(path.join(destination, "core/telemetry.py"), "utf8"))
-          .toContain("OTLPSpanExporter");
-        expect(await readFile(path.join(destination, "config/asgi.py"), "utf8"))
-          .toContain("configure_telemetry");
-      } else {
-        const goModule = await readFile(path.join(destination, "go.mod"), "utf8");
-        expect(goModule).toContain("go.opentelemetry.io/otel v1.47.0");
-        expect(goModule).toContain("go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin");
-        expect(await readFile(path.join(destination, "internal/telemetry/telemetry.go"), "utf8"))
-          .toContain("otlptracehttp.New");
-        expect(await readFile(path.join(destination, "internal/httpserver/router.go"), "utf8"))
-          .toContain('otelgin.Middleware("capability-api")');
-      }
+      const project = await readFile(path.join(destination, "pyproject.toml"), "utf8");
+      expect(project).toContain("opentelemetry-sdk==1.45.2");
+      expect(project).toContain("opentelemetry-instrumentation-django==0.66b2");
+      expect(await readFile(path.join(destination, "core/platform/telemetry.py"), "utf8"))
+        .toContain("OTLPSpanExporter");
+      expect(await readFile(path.join(destination, "config/asgi.py"), "utf8"))
+        .toContain("configure_telemetry");
     },
   );
 
@@ -565,7 +436,7 @@ describe("Pro capability parity", () => {
     },
   );
 
-  it.each(["python-django", "go-gin"] as const)(
+  it.each(["python-django"] as const)(
     "wires object storage into the %s runtime and local Compose stack",
     async (stack) => {
       const destination = await generate(stack, ["object-storage"]);
@@ -578,18 +449,11 @@ describe("Pro capability parity", () => {
       expect(await readFile(path.join(destination, ".env.example"), "utf8"))
         .toContain("S3_BUCKET=praxis");
 
-      if (stack === "python-django") {
-        const project = await readFile(path.join(destination, "pyproject.toml"), "utf8");
-        expect(project).toContain("django-storages[s3]==1.14.6");
-        expect(project).toContain("boto3==1.43.55");
-        expect(await readFile(path.join(destination, "config/settings/base.py"), "utf8"))
-          .toContain("storages.backends.s3.S3Storage");
-      } else {
-        expect(await readFile(path.join(destination, "go.mod"), "utf8"))
-          .toContain("github.com/aws/aws-sdk-go-v2/service/s3 v1.106.2");
-        expect(await readFile(path.join(destination, "internal/storage/s3.go"), "utf8"))
-          .toContain("options.UsePathStyle = true");
-      }
+      const project = await readFile(path.join(destination, "pyproject.toml"), "utf8");
+      expect(project).toContain("django-storages[s3]==1.14.6");
+      expect(project).toContain("boto3==1.43.55");
+      expect(await readFile(path.join(destination, "config/settings/base.py"), "utf8"))
+        .toContain("storages.backends.s3.S3Storage");
     },
   );
 
@@ -604,7 +468,7 @@ describe("Pro capability parity", () => {
     },
   );
 
-  it.each(["python-django", "go-gin"] as const)(
+  it.each(["python-django"] as const)(
     "wires Elasticsearch search into the %s runtime and local Compose stack",
     async (stack) => {
       const destination = await generate(stack, ["search"]);
@@ -616,18 +480,10 @@ describe("Pro capability parity", () => {
       expect(await readFile(path.join(destination, ".env.example"), "utf8"))
         .toContain("ELASTICSEARCH_URL=http://localhost:9200");
 
-      if (stack === "python-django") {
-        expect(await readFile(path.join(destination, "pyproject.toml"), "utf8"))
-          .toContain("django-elasticsearch-dsl==9.0");
-        expect(await readFile(path.join(destination, "config/settings/base.py"), "utf8"))
-          .toContain("ELASTICSEARCH_DSL");
-      } else {
-        expect(await readFile(path.join(destination, "go.mod"), "utf8"))
-          .toContain("github.com/elastic/go-elasticsearch/v9 v9.5.0");
-        const adapter = await readFile(path.join(destination, "internal/search/elasticsearch.go"), "utf8");
-        expect(adapter).toContain("elasticsearch.New(elasticsearch.WithAddresses(address))");
-        expect(adapter).toContain("client.Ping");
-      }
+      expect(await readFile(path.join(destination, "pyproject.toml"), "utf8"))
+        .toContain("django-elasticsearch-dsl==9.0");
+      expect(await readFile(path.join(destination, "config/settings/base.py"), "utf8"))
+        .toContain("ELASTICSEARCH_DSL");
     },
   );
 

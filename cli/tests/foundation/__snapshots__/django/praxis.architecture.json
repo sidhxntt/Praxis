@@ -1,0 +1,251 @@
+{
+  "$schema": "https://unpkg.com/praxiflow@2.0.0/schema/praxis.architecture.schema.json",
+  "architectureVersion": 1,
+  "praxisVersion": "2.0.0",
+  "architecture": "server",
+  "stack": "django",
+  "language": "python",
+  "packageManager": "npm",
+  "root": "backend",
+  "frontend": "frontend",
+  "layers": [
+    {
+      "id": "root",
+      "description": "Composition root: settings, the root URLconf, the ASGI/WSGI entry points, the platform wiring (config/runtime.py), Gunicorn's and Celery's configuration. The only place modules are wired together.",
+      "paths": [
+        "config/**",
+        "manage.py"
+      ],
+      "mayImport": [
+        "*"
+      ],
+      "generators": []
+    },
+    {
+      "id": "config",
+      "description": "The typed configuration: reads and validates the environment once (load_config), with production guards. Fails fast with the key name.",
+      "paths": [
+        "core/config.py"
+      ],
+      "mayImport": [],
+      "generators": []
+    },
+    {
+      "id": "platform",
+      "description": "Adapters to the outside world (database, locks, idempotency, logging, cache, queue, mailer, storage, telemetry) and the lifecycle registry. Each adapter has start() and stop(). No business logic.",
+      "paths": [
+        "core/platform/**"
+      ],
+      "mayImport": [
+        "config"
+      ],
+      "generators": []
+    },
+    {
+      "id": "http",
+      "description": "Middleware (request ID, access log, security headers, rate limits, body limit, Idempotency-Key), the error envelope (errors.py), cursor pagination and the health probes. No business logic.",
+      "paths": [
+        "core/http/**"
+      ],
+      "mayImport": [
+        "config",
+        "platform"
+      ],
+      "generators": []
+    },
+    {
+      "id": "tooling",
+      "description": "The core Django app shell: apps.py, its migrations (idempotency_keys) and management commands.",
+      "paths": [
+        "core/__init__.py",
+        "core/apps.py",
+        "core/migrations/**",
+        "core/management/**",
+        "modules/__init__.py"
+      ],
+      "mayImport": [
+        "*"
+      ],
+      "generators": []
+    },
+    {
+      "id": "modules",
+      "description": "Feature slices, each a Django app: views (transport), services, repositories, serializers, models, errors, tasks, migrations and tests, with a public entry (__init__.py and api.py).",
+      "paths": [
+        "modules/*/**"
+      ],
+      "mayImport": [
+        "config",
+        "platform",
+        "http",
+        "modules:public"
+      ],
+      "generators": [
+        "resource",
+        "endpoint",
+        "job"
+      ]
+    },
+    {
+      "id": "tests",
+      "description": "Project-level tests (health, contract, the http layer, integration against PostgreSQL).",
+      "paths": [
+        "tests/**"
+      ],
+      "mayImport": [
+        "*"
+      ],
+      "generators": []
+    }
+  ],
+  "moduleRules": {
+    "layer": "modules",
+    "root": "modules",
+    "exclude": [],
+    "publicEntry": "__init__.py",
+    "publicFiles": [
+      "__init__.py",
+      "api.py"
+    ],
+    "internal": [
+      "repositories.py",
+      "serializers.py",
+      "models.py",
+      "errors.py"
+    ],
+    "flow": [
+      [
+        "views.py"
+      ],
+      [
+        "services.py"
+      ],
+      [
+        "repositories.py"
+      ]
+    ],
+    "dataAccess": {
+      "allowedIn": [
+        "repositories.py",
+        "models.py"
+      ],
+      "targets": [
+        "models.py"
+      ]
+    },
+    "tests": [
+      "tests/**/test_*.py",
+      "test_*.py",
+      "tests.py"
+    ]
+  },
+  "contracts": {
+    "openapi": "openapi/openapi.yaml",
+    "migrations": "modules/*/migrations"
+  },
+  "anchors": {
+    "config/settings/base.py": [
+      "imports",
+      "installed-apps",
+      "middleware-before",
+      "middleware",
+      "settings"
+    ],
+    "config/runtime.py": [
+      "imports",
+      "platform"
+    ],
+    "config/asgi.py": [
+      "imports",
+      "config",
+      "startup",
+      "shutdown"
+    ],
+    "config/wsgi.py": [
+      "imports",
+      "config"
+    ],
+    "config/urls.py": [
+      "imports",
+      "routes"
+    ],
+    "pyproject.toml": [
+      "dependencies",
+      "dev-dependencies",
+      "mypy-overrides"
+    ],
+    "config/celery.py": [
+      "imports",
+      "platform"
+    ]
+  },
+  "envAccess": [
+    "config/**",
+    "core/config.py",
+    "manage.py"
+  ],
+  "tests": [
+    "tests/**",
+    "**/tests/**",
+    "**/test_*.py",
+    "**/conftest.py"
+  ],
+  "sources": {
+    "include": [
+      "**/*.py"
+    ],
+    "exclude": [
+      ".venv/**",
+      "venv/**",
+      "**/__pycache__/**"
+    ]
+  },
+  "features": [
+    "orders"
+  ],
+  "capabilities": [
+    "redis-cache",
+    "background-jobs"
+  ],
+  "commands": {
+    "dev": "cd backend && pdm run dev",
+    "test": "cd backend && pdm run test",
+    "test:integration": "cd backend && pdm run test-integration",
+    "format": "cd backend && pdm run format-check",
+    "lint": "cd backend && pdm run lint",
+    "typecheck": "cd backend && pdm run typecheck",
+    "architecture": "cd backend && pdm run architecture",
+    "contract": "cd backend && pdm run schema-check",
+    "migrate": "cd backend && pdm run migrate",
+    "worker": "cd backend && pdm run celery -A config worker --loglevel INFO",
+    "verify": "npx praxiflow@2.0.0 verify"
+  },
+  "generators": [
+    "resource",
+    "endpoint",
+    "job",
+    "migration"
+  ],
+  "folderNotes": [
+    {
+      "path": "modules/README.md",
+      "layer": "modules"
+    },
+    {
+      "path": "core/platform/README.md",
+      "layer": "platform"
+    },
+    {
+      "path": "core/http/README.md",
+      "layer": "http"
+    }
+  ],
+  "enforcement": {
+    "tool": "import-linter",
+    "packages": {
+      "import-linter": "2.18"
+    },
+    "config": "pyproject.toml",
+    "command": "cd backend && pdm run architecture"
+  }
+}

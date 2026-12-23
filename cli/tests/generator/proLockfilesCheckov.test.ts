@@ -1,15 +1,17 @@
+import { existsSync } from "node:fs";
 import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CloudProvider, ProCapability, proCapabilities, ProStack, resolveProCapabilities } from "../../src/config/pro";
 import { PraxisConfig, ProPraxisConfig } from "../../src/config/schema";
+import { parseConfigV4 } from "../../src/config/v4";
+import { toEngineConfig } from "../../src/config/view";
 import { CHECKOV_ACCEPTED as SOURCE, checkovScopes, renderCheckovConfig } from "../../src/generator/checkov";
 import { generateProject } from "../../src/generator/generate";
 import { addModule } from "../../src/lifecycle/add";
 import { runDiff } from "../../src/lifecycle/diff";
 import { runDoctor } from "../../src/lifecycle/doctor";
-import { writeFingerprints } from "../../src/lifecycle/fingerprints";
 import { loadModuleChangelog } from "../../src/lifecycle/changelog";
 import { flowConfig, withoutFingerprints } from "../lifecycle/helpers";
 // @ts-expect-error The runtime harness is plain JavaScript.
@@ -96,8 +98,10 @@ describe("Pro images install from a lockfile", () => {
     expect(readonly).toBeLessThan(guard);
     expect(guard).toBeLessThan(download);
     expect(download).toBeLessThan(source);
+    // One build of ./cmd/... writes every binary (api, migrate and each capability's) into /out/.
     const builds = [...dockerfile.matchAll(/go build /g)].map((match) => match.index ?? 0);
-    expect(builds.length).toBe(1 + requested.length);
+    expect(builds.length).toBe(1);
+    expect(dockerfile).toContain('RUN go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/...');
     for (const build of builds) expect(build).toBeGreaterThan(source);
   });
 
@@ -107,7 +111,7 @@ describe("Pro images install from a lockfile", () => {
     const install = ci.indexOf("run: pdm install --check --frozen-lockfile ||");
     expect(guard).toBeGreaterThan(ci.indexOf("setup-pdm"));
     expect(install).toBeGreaterThan(guard);
-    expect(install).toBeLessThan(ci.indexOf("pdm run ruff"));
+    expect(install).toBeLessThan(ci.indexOf("pdm run format-check"));
     expect(ci).toContain("pdm.lock does not match pyproject.toml. Run 'pdm lock' and commit the result.");
     expect(ci).not.toMatch(/run: pdm install\s*$/m);
   });
@@ -161,17 +165,37 @@ describe("Pro images install from a lockfile", () => {
   it("names the lockfile steps in AGENTS.md", async () => {
     const agents = await read(await generate("python-django"), "AGENTS.md");
     expect(agents).toContain("pdm.lock is committed");
-    expect(agents).toContain("Dependencies install exactly as pdm.lock pins them");
+    expect(agents).toContain("dependencies install exactly as pdm.lock pins them");
     expect(agents).toContain("`pdm lock`");
   });
 });
 
 describe("Checkov configuration in generated Pro projects", () => {
-  it("writes .checkov.yaml only for Pro projects", async () => {
+  it("writes .checkov.yaml from the same accepted findings for Express, without the Django and Gin image finding", async () => {
     const express: PraxisConfig = { ...flowConfig(), installDependencies: false, initializeGit: false };
-    expect(renderCheckovConfig(express)).toBeUndefined();
+    expect(checkovScopes(express)).toEqual(["project"]);
+    const text = renderCheckovConfig(express) ?? "";
+    expect(ids(text)).toEqual(["CKV_OPENAPI_4", "CKV_OPENAPI_5"]);
+    for (const { id, comment } of entries(text, "skip-check")) expect(comment, id).toBe(SOURCE.checks[id].reason);
+    // A full-stack workspace's CI scans backend/, where the root docker-compose.yml is not.
+    const fullstack = express.projectType === "fullstack";
+    expect(entries(text, "skip-path")).toEqual(fullstack ? [] : [{ id: "docker-compose.yml", comment: SOURCE.paths["docker-compose.yml"].reason }]);
     const project = await generateProject(express, { cwd: await tempRoot() });
-    await expect(stat(path.join(project, ".checkov.yaml"))).rejects.toThrow();
+    expect(await read(project, fullstack ? "backend/.checkov.yaml" : ".checkov.yaml")).toBe(text);
+    expect(existsSync(path.join(project, fullstack ? ".checkov.yaml" : "backend/.checkov.yaml"))).toBe(false);
+
+    const backendOnly = parseConfigV4({
+      schemaVersion: 4, name: "api", shape: "backend", packageManager: "npm",
+      backend: { architecture: "server", stack: "express", auth: { provider: "jwt" }, infrastructure: { kubernetes: true, terraform: "gcp" } },
+    });
+    const view = toEngineConfig(backendOnly);
+    expect(checkovScopes(view)).toEqual(["project", "kubernetes", "gcp"]);
+    const withInfrastructure = renderCheckovConfig(view) ?? "";
+    expect(ids(withInfrastructure)).toEqual(Object.entries(SOURCE.checks)
+      .filter(([, entry]) => ["project", "kubernetes", "gcp"].includes(entry.scope) && (!entry.stacks || entry.stacks.includes("express")))
+      .map(([id]) => id));
+    expect(ids(withInfrastructure)).not.toContain("CKV_DOCKER_2");
+    expect(entries(withInfrastructure, "skip-path")).toEqual([{ id: "docker-compose.yml", comment: SOURCE.paths["docker-compose.yml"].reason }]);
   });
 
   it.each([
@@ -258,7 +282,7 @@ describe("Checkov: the harness and generated projects accept the same findings",
       }
       return files;
     };
-    for (const module of (await readdir(templates)).filter((name) => name.startsWith("pro."))) {
+    for (const module of (await readdir(templates)).filter((name) => name.startsWith("pro.") || name.startsWith("infra."))) {
       for (const file of await walk(path.join(templates, module))) {
         const text = await readFile(file, "utf8");
         const where = path.relative(templates, file);
@@ -285,54 +309,20 @@ describe("doctor --fix brings a project from before the lockfile and Checkov fix
   const repairs = (module: string, id: string) =>
     loadModuleChangelog().modules[module].find((entry) => entry.id === id)?.repair ?? [];
 
-  /** The project as Praxis wrote it before the fixes: each repair undone, no .checkov.yaml. */
-  async function makeOld(project: string, module: string): Promise<void> {
-    for (const id of ["locked-image", "checkov-config"]) {
-      for (const step of repairs(module, id)) {
-        const file = path.join(project, step.file);
-        const text = await readFile(file, "utf8");
-        expect(text.split(step.replace ?? "").length, `${id} ${step.file}`).toBe(2);
-        await writeFile(file, text.replace(step.replace ?? "", step.find ?? ""));
-      }
-    }
-    await rm(path.join(project, ".checkov.yaml"));
-    const recordPath = path.join(project, "praxis.config.json");
-    const record = JSON.parse(await readFile(recordPath, "utf8"));
-    await writeFile(recordPath, `${JSON.stringify({ ...record, praxisVersion: "1.4.5" }, null, 2)}\n`);
-  }
-
-  it.each([
-    ["python-django", "pro.django", [] as ProCapability[]],
-    ["go-gin", "pro.gin", ["background-jobs", "seed-data", "kubernetes"] as ProCapability[]],
-  ] as const)("on %s, with fingerprints, ends where a fresh project starts", async (stack, module, requested) => {
-    const config = proConfig(stack, [...requested]);
-    const expected = await generateProject(config, { cwd: await tempRoot(), praxisVersion: "9.9.9" });
-    const project = await generateProject(config, { cwd: await tempRoot(), praxisVersion: "9.9.9" });
-    await makeOld(project, module);
-    await writeFingerprints(project, "1.4.5");
-
-    const report = await runDoctor({ cwd: project, praxisVersion: "9.9.9" });
-    const defects = report.findings.filter((item) => item.code === "known-defect").map((item) => item.message);
-    expect(defects.some((message) => message.includes("checkov-config")), stack).toBe(true);
-    expect(defects.some((message) => message.includes("locked-image")), stack).toBe(true);
-
-    await runDoctor({ cwd: project, praxisVersion: "9.9.9", fix: true });
-    for (const file of ["Dockerfile", ".github/workflows/ci.yml", ".checkov.yaml"]) {
-      expect(await read(project, file), `${stack} ${file}`).toBe(await read(expected, file));
-    }
-    const after = await runDoctor({ cwd: project, praxisVersion: "9.9.9" });
-    expect(after.findings.filter((item) => item.code === "known-defect"), stack).toEqual([]);
+  // Since phase 3 neither stack writes the 1.x pro.django or pro.gin files these repairs patch
+  // (Django is server.django, Gin is server.gin), so the undo-and-fix round trip has no fresh 1.x
+  // project to run on. Doctor still finds and fixes them in a project a 1.x release wrote
+  // (changelogModules keeps pro.django and pro.gin); tests/lifecycle/doctor.test.ts covers that.
+  it.each(["pro.django", "pro.gin"])("keeps the %s lockfile and Checkov repairs for 1.x projects", (module) => {
+    for (const id of ["locked-image", "checkov-config"]) expect(repairs(module, id).length, `${module} ${id}`).toBeGreaterThan(0);
   });
 
-  it("patches an unedited Go Dockerfile from its hash when the project has no fingerprints", async () => {
+  it("finds no pro.gin defect in a fresh Gin project, which has the 2.0 layout", async () => {
     for (const requested of [[], ["background-jobs"], ["scheduled-jobs", "seed-data"]] as ProCapability[][]) {
-      const config = proConfig("go-gin", requested);
-      const expected = await generateProject(config, { cwd: await tempRoot(), praxisVersion: "9.9.9" });
-      const project = await generateProject(config, { cwd: await tempRoot(), praxisVersion: "9.9.9" });
-      await makeOld(project, "pro.gin");
-      await withoutFingerprints(project);
-      await runDoctor({ cwd: project, praxisVersion: "9.9.9", fix: true });
-      expect(await read(project, "Dockerfile"), requested.join()).toBe(await read(expected, "Dockerfile"));
+      const project = await generateProject(proConfig("go-gin", requested), { cwd: await tempRoot(), praxisVersion: "9.9.9" });
+      await withoutFingerprints(project, { praxisVersion: "1.4.5" });
+      const report = await runDoctor({ cwd: project, praxisVersion: "9.9.9" });
+      expect(report.findings.filter((item) => item.code === "known-defect" && item.module === "pro.gin"), requested.join()).toEqual([]);
     }
   });
 });

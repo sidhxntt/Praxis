@@ -189,14 +189,31 @@ describe("deployment.netlify", () => {
       } else {
         expect(parsed).not.toHaveProperty("plugins");
       }
+      // Security headers (spec 9.2) on every path; Next.js sends them from
+      // next.config.mjs, which the OpenNext adapter applies.
+      if (framework === "next") {
+        expect(parsed).not.toHaveProperty("headers");
+      } else {
+        expect(parsed.headers).toHaveLength(1);
+        expect(parsed.headers[0].for).toBe("/*");
+        expect(Object.keys(parsed.headers[0].values).sort()).toEqual([
+          "Content-Security-Policy",
+          "Cross-Origin-Opener-Policy",
+          "Permissions-Policy",
+          "Referrer-Policy",
+          "X-Content-Type-Options",
+          "X-Frame-Options",
+        ]);
+      }
       expect(Object.keys(parsed).sort()).toEqual(
-        ["$schema", "build", ...(parsed.redirects ? ["redirects"] : []), ...(parsed.plugins ? ["plugins"] : [])].sort(),
+        ["$schema", "build", ...(parsed.redirects ? ["redirects"] : []), ...(parsed.plugins ? ["plugins"] : []), ...(parsed.headers ? ["headers"] : [])].sort(),
       );
 
       // The README says how Netlify installs; the record lists the module.
       expect(await readFile(path.join(output, "README.md"), "utf8")).toContain("`netlify.toml` at the repository root");
       const record = JSON.parse(await readFile(path.join(output, "praxis.config.json"), "utf8"));
-      expect(record.deployment).toEqual(["netlify"]);
+      // Schema version 4 records the frontend's targets under frontend.deployment.
+      expect(record.frontend.deployment).toEqual(["netlify"]);
       expect(record.modules).toContain("deployment.netlify");
       // netlify build writes .netlify/ locally; it stays out of Git.
       expect(await readFile(path.join(output, ".gitignore"), "utf8")).toMatch(/^\.netlify$/m);
@@ -204,16 +221,15 @@ describe("deployment.netlify", () => {
   );
 
   it("is refused for a backend-only project, as Vercel is", () => {
-    const backend = validateConfig({
+    expect(() => validateConfig({
       schemaVersion: 3,
       name: "api",
       projectType: "backend",
       language: "typescript",
-      backend: { framework: "express", database: "none", auth: "none", cache: "none" },
+      backend: { framework: "express", database: "postgres", auth: "none", cache: "none" },
       deployment: ["netlify"],
       packageManager: "npm",
-    });
-    expect(() => resolveModules(backend)).toThrow("netlify requires a frontend project");
+    })).toThrow("netlify requires a frontend project");
   });
 
   it("combines with every other target in a full-stack workspace", async () => {
@@ -235,7 +251,8 @@ describe("deployment.netlify", () => {
     // The schema check has teeth: wrong types are refused.
     expect(validateNetlify({ ...parsed, build: { ...parsed.build, publish: 1 } })).toBe(false);
     expect(validateNetlify({ ...parsed, redirects: [{ from: "/*", to: "/index.html", status: "200" }] })).toBe(false);
-    const agents = await readFile(path.join(output, "AGENTS.md"), "utf8");
-    expect(agents).toContain("Deployment: Vercel, Netlify, Railway, Render and Docker Compose");
+    // Express projects get the foundation's agent files; the decision record names every target.
+    const decision = await readFile(path.join(output, "docs/decisions/0001-architecture.md"), "utf8");
+    for (const target of ["vercel", "netlify", "railway", "render", "docker"]) expect(decision).toContain(`Deploy target ${target}`);
   });
 });

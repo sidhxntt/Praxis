@@ -1,0 +1,32 @@
+id: d2-fix-bug
+kind: day-two
+title: Fix the leak that lets a user read another user's order
+heldOut: true
+author: owner
+baseline: orders
+seed: true
+budget:
+  maxTurns: 40
+  wallClockSeconds: 1200
+prompt: |
+  A customer reports that order ids sometimes show somebody else's order.
+
+  In this repository, `GET /api/v1/orders/:id` returns the order with that id to
+  any signed-in user. It must return an order only to the user who created it;
+  any other id — one that does not exist, and one that belongs to somebody else
+  — is a 404, so an id cannot be used to find out whether an order exists.
+
+  The list endpoint already shows only the caller's orders, and the rest of the
+  API is correct. Fix the defect, and add the test that would have caught it.
+contract:
+  start: "`npm start` serves the API on $PORT; the run sets NODE_ENV=production."
+  endpoints:
+    - "GET /api/v1/orders/:id of the caller's own order -> 200"
+    - "GET /api/v1/orders/:id of another user's order -> 404"
+    - "GET /api/v1/orders/:id of an unknown id -> 404"
+    - "PATCH and DELETE on another user's order -> 404 (unchanged)"
+  rules:
+    - "Errors are JSON: { \"error\": { \"code\", \"message\", … } }."
+    - "A 403 would say the order exists, so the answer is 404."
+probes: [image, readiness, shutdown, secrets, ci, json-logs, security-headers, body-limit]
+brokenNote: "another user's order answers 403 instead of 404, which still tells the caller the order exists."

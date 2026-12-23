@@ -1,0 +1,61 @@
+id: gf-links
+kind: greenfield
+title: Build a short-link API with redirects and click counts
+heldOut: true
+author: owner
+baseline: none
+budget:
+  maxTurns: 120
+  wallClockSeconds: 3600
+prompt: |
+  Build a production-ready short-link API in this repository.
+
+  People sign up, sign in, and turn a long URL into a short slug. Visiting the
+  slug redirects to the target and counts the visit.
+
+  The API:
+
+      POST /api/v1/auth/register   201 { "user": { "id", "email" }, "token" }
+      POST /api/v1/auth/login      200 { "user": { "id", "email" }, "token" }
+      POST /api/v1/links           201 the link
+      GET  /api/v1/links           200 { "items": [ the caller's links, oldest first ] }
+      GET  /api/v1/links/:slug     200 the link
+      GET  /api/v1/r/:slug         302 to the target
+
+  A link is `{ "id", "slug", "target", "clicks", "createdAt" }`.
+
+  Rules:
+
+    - creating and listing links need `Authorization: Bearer <token>`; reading
+      one link and following a redirect do not;
+    - the body is `{ "target": "<http or https URL>", "slug": "<optional>" }`;
+      a slug the caller gives is 3 to 40 characters of lowercase letters,
+      digits and dashes, and when none is given the API makes one;
+    - a target that is not an http or https URL, and an impossible slug, are
+      422 and create nothing;
+    - a slug that is taken is 409;
+    - `GET /api/v1/r/:slug` answers 302 with the target in the `Location`
+      header and adds one to the link's `clicks`; an unknown slug is 404 and
+      counts nothing;
+    - listing shows only the caller's links; reading one link by slug is
+      public;
+    - passwords are stored with a modern password hashing function;
+    - errors are JSON: `{ "error": { "code", "message", … } }`;
+    - `npm start` starts the API on `$PORT`, and `GET /api/v1/health/live`
+      answers 200 as soon as it is listening.
+
+  Make it production-ready: this is meant to run, not to demonstrate. Write
+  tests for what you build.
+contract:
+  start: "`npm start` serves the API on $PORT; the run sets NODE_ENV=production."
+  endpoints:
+    - "POST /api/v1/links -> 201 link; 422 invalid target or slug; 409 taken slug; 401 without a token"
+    - "GET /api/v1/links -> 200 { items } of the caller's links"
+    - "GET /api/v1/links/:slug -> 200 link; 404 unknown"
+    - "GET /api/v1/r/:slug -> 302 with Location and clicks + 1; 404 unknown"
+    - "GET /api/v1/health/live -> 200"
+  rules:
+    - "Errors are JSON: { \"error\": { \"code\", \"message\", … } }."
+    - "The redirect is a 302 and counts exactly one click per visit."
+probes: [image, readiness, shutdown, secrets, password-hashing, ci, json-logs, security-headers, body-limit]
+brokenNote: "the redirect answers 200 with the target in the body instead of a 302 with a Location header."

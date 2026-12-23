@@ -1,0 +1,141 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$comment": "praxiflow propose output format version 2",
+  "title": "praxiflow propose --json output (format version 2)",
+  "description": "The one JSON document praxiflow propose \"<description>\" --json prints (and the MCP tool propose_config returns, with nextStep). Print this schema with: praxiflow schema --output propose",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "ok",
+        "config",
+        "explanations",
+        "notes",
+        "summary"
+      ],
+      "properties": {
+        "ok": {
+          "const": true
+        },
+        "config": {
+          "type": "object",
+          "required": [
+            "schemaVersion",
+            "name",
+            "shape"
+          ],
+          "properties": {
+            "schemaVersion": {
+              "const": 4
+            },
+            "name": {
+              "type": "string"
+            },
+            "shape": {
+              "enum": [
+                "fullstack",
+                "backend",
+                "frontend"
+              ]
+            }
+          },
+          "description": "A valid schema version 4 configuration: pass it to praxiflow --config, or to the MCP tools as config."
+        },
+        "explanations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "field",
+              "value",
+              "why"
+            ],
+            "properties": {
+              "field": {
+                "type": "string",
+                "description": "Where the choice lands in praxis.config.json."
+              },
+              "value": {},
+              "why": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What the description asked for that Praxis does not generate, and assumptions to confirm."
+        },
+        "summary": {
+          "type": "string"
+        },
+        "nextStep": {
+          "type": "string",
+          "description": "MCP propose_config only: what to do next."
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "ok",
+        "error"
+      ],
+      "properties": {
+        "ok": {
+          "const": false
+        },
+        "error": {
+          "type": "object",
+          "required": [
+            "code",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "description": "usage or invalid_config."
+            },
+            "message": {
+              "type": "string"
+            },
+            "flag": {
+              "type": "string"
+            },
+            "value": {},
+            "suggestion": {
+              "type": "string"
+            },
+            "validValues": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "destination": {
+              "type": "string"
+            },
+            "module": {
+              "type": "string"
+            },
+            "problems": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "result": {
+          "type": "object",
+          "description": "install_failed: the add result; the module was added."
+        }
+      },
+      "description": "Printed instead when the command cannot run. The exit code follows spec 11.5: 2 usage (usage, invalid_value, invalid_config, not_available, project_not_found, project_newer), 3 missing_tools, 4 a conflict (destination_exists, add_conflict), 5 a post-generation step (setup_failed, install_failed)."
+    }
+  ]
+}

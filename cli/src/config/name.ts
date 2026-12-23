@@ -1,3 +1,5 @@
+import { ConfigError } from "./errors";
+
 /**
  * Project-name rules.
  *
@@ -28,13 +30,30 @@ interface NameRule {
 /** Room left for suffixes such as `-blackbox-exporter` or `-production`. */
 export const MAX_INFRA_NAME_LENGTH = 40;
 
+/** The directory rule's length limit (npm's own limit). */
+export const MAX_DIRECTORY_NAME_LENGTH = 214;
+
+/**
+ * Each target's character rule. The JSON Schema (cli/jsonSchema.ts) reuses
+ * these, with the two length limits above, so the schema and the validator
+ * cannot drift apart.
+ */
+export const NAME_PATTERNS: Readonly<Record<NameTarget, RegExp>> = {
+  directory: /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/,
+  npm: /^[a-z0-9][a-z0-9._-]*$/,
+  compose: /^[a-z0-9][a-z0-9_-]*$/,
+  python: /^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$/,
+  kubernetes: /^[a-z]([a-z0-9-]*[a-z0-9])?$/,
+  terraform: /^[a-z]([a-z0-9-]*[a-z0-9])?$/,
+};
+
 const RULES: Record<NameTarget, NameRule> = {
   directory: {
     label: "the project directory",
     check(name) {
       if (name === "." || name === "..") return "it cannot be . or ..";
-      if (name.length > 214) return "it must be at most 214 characters";
-      if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(name)) {
+      if (name.length > MAX_DIRECTORY_NAME_LENGTH) return `it must be at most ${MAX_DIRECTORY_NAME_LENGTH} characters`;
+      if (!NAME_PATTERNS.directory.test(name)) {
         return "use letters, digits, dots, hyphens and underscores, starting with a letter or digit";
       }
       return undefined;
@@ -44,7 +63,7 @@ const RULES: Record<NameTarget, NameRule> = {
     label: "the npm package name",
     check(name) {
       if (/[A-Z]/.test(name)) return "it must be lowercase";
-      if (!/^[a-z0-9][a-z0-9._-]*$/.test(name)) {
+      if (!NAME_PATTERNS.npm.test(name)) {
         return "use lowercase letters, digits, dots, hyphens and underscores";
       }
       return undefined;
@@ -54,7 +73,7 @@ const RULES: Record<NameTarget, NameRule> = {
     label: "the Docker Compose project name",
     check(name) {
       if (/[A-Z]/.test(name)) return "it must be lowercase";
-      if (!/^[a-z0-9][a-z0-9_-]*$/.test(name)) {
+      if (!NAME_PATTERNS.compose.test(name)) {
         return "use lowercase letters, digits, hyphens and underscores (no dots)";
       }
       return undefined;
@@ -63,7 +82,7 @@ const RULES: Record<NameTarget, NameRule> = {
   python: {
     label: "the Python package name",
     check(name) {
-      if (!/^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$/.test(name)) {
+      if (!NAME_PATTERNS.python.test(name)) {
         return "it must start and end with a letter or digit";
       }
       return undefined;
@@ -71,20 +90,20 @@ const RULES: Record<NameTarget, NameRule> = {
   },
   kubernetes: {
     label: "the Kubernetes namespace and resource names",
-    check: dnsLabel,
+    check: (name) => dnsLabel(name, NAME_PATTERNS.kubernetes),
   },
   terraform: {
     label: "the Terraform cloud resource names",
-    check: dnsLabel,
+    check: (name) => dnsLabel(name, NAME_PATTERNS.terraform),
   },
 };
 
-function dnsLabel(name: string): string | undefined {
+function dnsLabel(name: string, pattern: RegExp): string | undefined {
   if (/[A-Z]/.test(name)) return "it must be lowercase";
   if (name.length > MAX_INFRA_NAME_LENGTH) {
     return `it must be at most ${MAX_INFRA_NAME_LENGTH} characters`;
   }
-  if (!/^[a-z]([a-z0-9-]*[a-z0-9])?$/.test(name)) {
+  if (!pattern.test(name)) {
     return "use lowercase letters, digits and hyphens, starting with a letter and ending with a letter or digit";
   }
   return undefined;
@@ -96,18 +115,47 @@ export interface NameProblem {
   reason: string;
 }
 
-/** The shape needed to know where a name will be written. */
+/** The shape needed to know where a name will be written: a 1.x record or a version 4 one. */
 export interface NameTargetSource {
   projectType?: string;
   pro?: { stack?: string; resolvedCapabilities?: readonly string[] };
+  shape?: string;
+  frontend?: unknown;
+  backend?: unknown;
+}
+
+interface BackendTargets {
+  architecture?: string;
+  stack?: string;
+  capabilities?: { resolved?: readonly string[] };
 }
 
 /** Targets the given configuration writes the project name into. */
 export function nameTargetsFor(config: NameTargetSource): NameTarget[] {
+  if (config.shape !== undefined && config.projectType === undefined) {
+    const backend = config.backend as BackendTargets | undefined;
+    const capabilities = backend?.capabilities?.resolved ?? [];
+    const nodeParts = config.frontend !== undefined
+      || backend?.architecture === "serverless"
+      || backend?.stack === "express";
+    // Django and Gin write the name into the Compose project (infra.compose);
+    // Express joins them when its Compose template arrives.
+    const compose = backend?.stack === "django" || backend?.stack === "gin";
+    return [
+      "directory",
+      ...(nodeParts ? ["npm" as const] : []),
+      ...(compose ? ["compose" as const] : []),
+      ...(backend?.stack === "django" ? ["python" as const] : []),
+      ...(capabilities.includes("kubernetes") ? ["kubernetes" as const] : []),
+      ...(capabilities.includes("terraform") ? ["terraform" as const] : []),
+    ];
+  }
   if (config.projectType === "pro-backend") {
     const capabilities = config.pro?.resolvedCapabilities ?? [];
     return [
       "directory",
+      // The engine view of a Django or Gin backend beside a frontend has Node parts.
+      ...(config.frontend !== undefined ? ["npm" as const] : []),
       "compose",
       ...(config.pro?.stack === "python-django" ? ["python" as const] : []),
       ...(capabilities.includes("kubernetes") ? ["kubernetes" as const] : []),
@@ -167,5 +215,5 @@ export function assertValidProjectName(
   targets: readonly NameTarget[],
 ): void {
   const message = describeNameProblems(name, targets);
-  if (message) throw new Error(message);
+  if (message) throw new ConfigError(message);
 }

@@ -145,16 +145,31 @@ describe("generateProject", () => {
         bcryptjs: expect.any(String),
       },
     });
-    // Quick mode writes no deployment files nobody asked for.
+    // Quick mode writes no deployment files nobody asked for. The backend's own image and
+    // the local Compose stack are part of every server backend's baseline (spec 5.4), and
+    // a full-stack Compose stack runs the frontend beside the API (spec 8.1), which the
+    // end-to-end CI job starts; the typed client is written from the backend's contract.
     for (const file of [
-      "docker-compose.yml",
       "frontend/vercel.json",
       ".railway/railway.ts",
-      "backend/Dockerfile.backend",
-      "frontend/Dockerfile.frontend",
+      "render.yaml",
     ]) {
       await expect(access(path.join(destination, file))).rejects.toThrow();
     }
+    for (const file of [
+      "docker-compose.yml",
+      "backend/Dockerfile",
+      "frontend/Dockerfile.frontend",
+      "frontend/lib/api-client/index.ts",
+      "e2e/api.e2e.mts",
+      "praxis.architecture.json",
+      "backend/.dependency-cruiser.cjs",
+    ]) {
+      await expect(access(path.join(destination, file)), file).resolves.toBeUndefined();
+    }
+    const compose = await readFile(path.join(destination, "docker-compose.yml"), "utf8");
+    expect(compose).toContain("  frontend:\n");
+    expect(compose).toContain("API_INTERNAL_URL: http://api:4000");
   });
 
   it("keeps the composed project when install fails and says how to finish", async () => {
@@ -282,7 +297,7 @@ describe("generateProject", () => {
 
     const destination = await generateProject(config, { cwd: root, praxisVersion: "1.2.3" });
     const record = JSON.parse(await readFile(path.join(destination, "praxis.config.json"), "utf8"));
-    expect(record).toMatchObject({ schemaVersion: 3, praxisVersion: "1.2.3", name: "acme" });
+    expect(record).toMatchObject({ schemaVersion: 4, praxisVersion: "1.2.3", name: "acme", shape: "fullstack" });
     expect(record).not.toHaveProperty("installDependencies");
     expect(record).not.toHaveProperty("initializeGit");
     // The record is a valid configuration on its own.

@@ -35,10 +35,29 @@ export function describeConfig(config: PraxisConfig): Array<[string, string]> {
     const capabilities = pro.resolvedCapabilities.length === 0
       ? "none (the core API only)"
       : pro.requestedCapabilities.join(", ") + (added.length ? ` (adds ${added.join(", ")})` : "");
+    if (config.frontend) {
+      // A Django or Gin backend beside a frontend (spec 8).
+      const ui = config.frontend.ui?.mode === "template"
+        ? `${label("ui", config.frontend.ui.style)} landing page`
+        : "starter page";
+      const deployment = config.deployment ?? [];
+      return [
+        ["Project", `Full-stack, ${label("language", config.language ?? "typescript")}`],
+        ["Frontend", `${label("framework", config.frontend.framework)}, Tailwind + shadcn/ui, ${ui}`],
+        ["Backend", `${label("stack", pro.stack)}, PostgreSQL`],
+        ["Capabilities", capabilities],
+        ...(pro.cloud ? [["Cloud", label("cloud", pro.cloud)] as [string, string]] : []),
+        ["Deploy", deployment.length ? deployment.map((target) => label("deploy", target)).join(", ") : "none"],
+        ["Packages", label("packageManager", config.packageManager ?? "npm")],
+      ];
+    }
     return [
-      ["Project", `Production backend (Pro): ${label("stack", pro.stack)}`],
+      ["Project", `Server backend: ${label("stack", pro.stack)}`],
       ["Capabilities", capabilities],
       ...(pro.cloud ? [["Cloud", label("cloud", pro.cloud)] as [string, string]] : []),
+      ...(config.deployment?.length
+        ? [["Deploy", config.deployment.map((target) => label("deploy", target)).join(", ")] as [string, string]]
+        : []),
     ];
   }
   const rows: Array<[string, string]> = [
@@ -55,8 +74,19 @@ export function describeConfig(config: PraxisConfig): Array<[string, string]> {
     const parts = [
       "Express",
       database === "none" ? "no database" : label("database", database),
-      auth === "none" ? "no auth" : auth === "self-hosted" ? "self-hosted auth" : /auth$/i.test(label("auth", auth)) ? label("auth", auth) : `${label("auth", auth)} auth`,
-      cache === "none" ? "no cache" : `${label("cache", cache)} cache`,
+      auth === "none" ? "no auth" : auth === "self-hosted" ? "JWT auth" : /auth$/i.test(label("auth", auth)) ? label("auth", auth) : `${label("auth", auth)} auth`,
+      // In 2.0 Redis is the redis-cache capability.
+      cache === "none" ? "no capabilities" : "Redis caching",
+    ];
+    rows.push(["Backend", parts.join(", ")]);
+  }
+  if (config.serverless) {
+    const { platform, auth, capabilities, environments } = config.serverless;
+    const parts = [
+      `${label("platform", platform)} (serverless)`,
+      auth.provider === "clerk" ? "Clerk auth" : "platform auth",
+      capabilities.resolved.length ? capabilities.resolved.join(", ") : "no capabilities",
+      `environments ${environments.join(", ")}`,
     ];
     rows.push(["Backend", parts.join(", ")]);
   }
@@ -74,11 +104,20 @@ export function describeConfig(config: PraxisConfig): Array<[string, string]> {
  */
 export function configToArguments(config: PraxisConfig): string[] {
   const args: string[] = [config.name];
+  // The 2.0 flags, so the command runs without deprecation notices.
   if (config.projectType === "pro-backend") {
     const { pro } = config;
-    args.push("--type", "pro", "--stack", pro.stack);
+    args.push("--type", config.frontend ? "fullstack" : "backend", "--stack", pro.stack === "python-django" ? "django" : "gin");
+    if (config.frontend) {
+      args.push("--language", config.language ?? "typescript", "--framework", config.frontend.framework);
+      const ui = config.frontend.ui;
+      args.push("--ui", ui?.mode === "template" ? ui.style : "starter");
+    }
+    args.push("--auth", pro.requestedCapabilities.includes("jwt-auth") || pro.requestedCapabilities.includes("fine-grained-auth") ? "jwt" : "none");
     args.push("--capabilities", pro.requestedCapabilities.length ? pro.requestedCapabilities.join(",") : "none");
     if (pro.cloud) args.push("--cloud", pro.cloud);
+    if (config.deployment?.length) args.push("--deploy", config.deployment.join(","));
+    if (config.frontend) args.push("--pm", config.packageManager ?? "npm");
   } else {
     args.push("--type", config.projectType, "--language", config.language);
     if (config.frontend) {
@@ -87,7 +126,23 @@ export function configToArguments(config: PraxisConfig): string[] {
       args.push("--ui", ui?.mode === "template" ? ui.style : "starter");
     }
     if (config.backend) {
-      args.push("--database", config.backend.database, "--auth", config.backend.auth, "--cache", config.backend.cache);
+      args.push(
+        "--database", config.backend.database,
+        "--auth", config.backend.auth === "self-hosted" ? "jwt" : config.backend.auth,
+        "--capabilities", config.backend.cache === "redis" ? "redis-cache" : "none",
+      );
+    }
+    if (config.serverless) {
+      const { platform, auth, capabilities, environments } = config.serverless;
+      const options = [...(auth.social ? ["social"] : []), ...(auth.fineGrained ? ["fine-grained"] : [])];
+      args.push(
+        "--architecture", "serverless",
+        "--platform", platform,
+        "--auth", auth.provider,
+        "--auth-options", options.length ? options.join(",") : "none",
+        "--capabilities", capabilities.requested.length ? capabilities.requested.join(",") : "none",
+        "--environments", environments.join(","),
+      );
     }
     args.push("--deploy", config.deployment.length ? config.deployment.join(",") : "none");
     args.push("--pm", config.packageManager);
@@ -136,27 +191,13 @@ export function wrapCommand(command: string, width: number): string[] {
 /** A local service the backend needs before it starts, with the README's command for one. */
 function localServices(config: LegacyPraxisConfig): string[] {
   if (!config.backend) return [];
-  const name = config.name;
-  const lines: string[] = [];
-  const { database, cache } = config.backend;
-  if (database === "postgres") {
-    lines.push(
-      "# PostgreSQL at DATABASE_URL; a local one with Docker:",
-      `docker run -d --name ${name}-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=app -p 5432:5432 postgres:17`,
-    );
-  } else if (database === "mongo") {
-    lines.push(
-      "# MongoDB (a replica set) at DATABASE_URL; a local one with Docker:",
-      `docker run -d --name ${name}-mongo -p 27017:27017 mongo:8 --replSet rs0`,
-      `docker exec ${name}-mongo mongosh --quiet --eval "rs.initiate()"`,
-    );
-  }
-  if (cache === "redis") {
-    lines.push("# Redis at CACHE_URL; the API will not start without it:", `docker run -d --name ${name}-redis -p 6379:6379 redis:7-alpine`);
-  } else if (cache === "memcached") {
-    lines.push("# Memcached at CACHE_URL; the API will not start without it:", `docker run -d --name ${name}-memcached -p 11211:11211 memcached:1.6-alpine`);
-  }
-  return lines;
+  // Every Express backend has PostgreSQL; docker-compose.yml runs it (and Redis
+  // with the redis-cache capability) on 127.0.0.1 with the URLs .env expects.
+  const redis = config.backend.cache === "redis";
+  return [
+    `# PostgreSQL${redis ? " and Redis" : ""} for development, from docker-compose.yml (the API will not start without ${redis ? "them" : "it"}):`,
+    `docker compose up -d --wait postgres${redis ? " redis" : ""}`,
+  ];
 }
 
 /**
@@ -176,7 +217,7 @@ export function humanNextSteps(
   const steps = flowSteps(config, destination, exists);
   const services = localServices(config);
   if (services.length) {
-    const first = steps.findIndex((step) => /\brun (db:migrate|db:push|dev)\b/.test(step));
+    const first = steps.findIndex((step) => /\brun (migrate|dev)\b/.test(step));
     steps.splice(first < 0 ? steps.length : first, 0, ...services);
   }
   return [...cd, ...steps];

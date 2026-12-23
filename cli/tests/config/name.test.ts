@@ -105,7 +105,9 @@ describe("unsupported value messages", () => {
   it("accepts schemaVersion 3 records and rejects versions from a newer Praxis", () => {
     const { installDependencies: _i, initializeGit: _g, ...intent } = quickConfig("acme");
     expect(() => validateConfig({ ...intent, schemaVersion: 3, praxisVersion: "1.4.2" })).not.toThrow();
-    expect(() => validateConfig({ ...intent, schemaVersion: 4 })).toThrow("written by a newer Praxis");
+    expect(() => validateConfig({ ...intent, schemaVersion: 5 })).toThrow("written by a newer Praxis");
+    // schemaVersion 4 describes the project with "shape", not "projectType".
+    expect(() => validateConfig({ ...intent, schemaVersion: 4 })).toThrow('schemaVersion 4 describes the project with "shape"');
     expect(() => validateConfig({ ...intent, schemaVersion: 3, praxisVersion: "latest" }))
       .toThrow("praxisVersion must be a version string");
   });

@@ -1,7 +1,7 @@
 {
   "name": "praxiflow",
-  "version": "1.4.6",
-  "description": "Composable frontend, backend, full-stack, and production-backend project generator.",
+  "version": "2.0.0",
+  "description": "Praxis: the architecture foundation for agentic development. Production-ready projects whose architecture stays enforced.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/sidhxntt/Praxis.git",
@@ -37,7 +37,7 @@
   "scripts": {
     "dev": "ts-node ./src/index.ts",
     "prod": "node ./dist/index.js",
-    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc && node -e \"require('node:fs').chmodSync('dist/index.js',0o755)\"",
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc && node -e \"const fs=require('node:fs');fs.chmodSync('dist/index.js',0o755);const d='scripts/runtime/capabilities/specs';fs.writeFileSync('dist/capability-specs.json',JSON.stringify(Object.fromEntries(fs.readdirSync(d).filter((f)=>f.endsWith('.json')).sort().map((f)=>[f,JSON.parse(fs.readFileSync(d+'/'+f,'utf8'))]))))\"",
     "test": "vitest run",
     "schema": "npm run build && node dist/index.js schema > schema/praxis.config.schema.json",
     "test:pro": "vitest run --exclude '.worktrees/**' tests/generator/pro*.test.ts",
@@ -50,7 +50,8 @@
     "ui:verify": "node scripts/ui/verify-generated.mjs",
     "ui:matrix": "node scripts/ui/matrix.mjs",
     "check": "npm run ui:images && npm run ui:verify && npm run ui:gallery && npm run test && npm run build",
-    "prepublishOnly": "npm run check"
+    "release:check-placeholders": "node scripts/release/check-placeholders.mjs",
+    "prepublishOnly": "npm run release:check-placeholders && npm run check"
   },
   "files": [
     "dist/",
@@ -63,6 +64,7 @@
     "!templates/ui.*/template.json"
   ],
   "dependencies": {
+    "@clack/core": "0.5.0",
     "@clack/prompts": "^0.11.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "picocolors": "^1.1.1",
@@ -77,9 +79,11 @@
     "@types/react-dom": "^19.3.0",
     "ajv": "8.20.0",
     "clsx": "^2.1.1",
+    "dependency-cruiser": "18.9.1",
     "motion": "^12.42.2",
     "next": "^16.5.3",
     "playwright": "1.66.0",
+    "prettier": "3.10.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-wrap-balancer": "^1.1.1",

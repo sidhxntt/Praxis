@@ -1,51 +1,309 @@
 {
   "id": "deployment.render",
   "overlays": [
-    { "scope": "root", "source": "files/backend", "projectType": "backend" },
-    { "scope": "root", "source": "files/fullstack", "projectType": "fullstack" }
+    {
+      "scope": "root",
+      "stack": "express",
+      "source": "files/backend",
+      "projectType": "backend"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "source": "files/fullstack",
+      "projectType": "fullstack"
+    },
+    {
+      "scope": "root",
+      "stack": "django",
+      "source": "files/django"
+    },
+    {
+      "scope": "root",
+      "stack": "gin",
+      "source": "files/gin"
+    }
   ],
   "patches": [
     {
       "scope": "root",
-      "database": "postgres",
-      "file": "render.yaml",
-      "find": "services:\n",
-      "replace": "databases:\n  # Managed PostgreSQL. The backend's DATABASE_URL references it.\n  - name: {{projectName}}-db\n    databaseName: app\n    # An empty allow list accepts private-network connections only.\n    ipAllowList: []\n\nservices:\n"
-    },
-    {
-      "scope": "root",
-      "database": "postgres",
-      "file": "render.yaml",
-      "find": "    healthCheckPath: /health\n",
-      "replace": "    healthCheckPath: /health\n    # Applies prisma/migrations before a deploy goes live. Render runs\n    # preDeployCommand on paid instance types; on the free type, run\n    # `{{backendRun}} db:deploy` from a shell after each schema change.\n    preDeployCommand: {{backendRun}} db:deploy\n"
-    },
-    {
-      "scope": "root",
-      "database": "postgres",
-      "file": "render.yaml",
-      "find": "    envVars:\n",
-      "replace": "    envVars:\n      - key: DATABASE_URL\n        fromDatabase:\n          name: {{projectName}}-db\n          property: connectionString\n"
-    },
-    {
-      "scope": "root",
-      "database": "mongo",
-      "file": "render.yaml",
-      "find": "    healthCheckPath: /health\n",
-      "replace": "    healthCheckPath: /health\n    # Creates collections and indexes from prisma/schema.prisma before a deploy\n    # goes live. Render runs preDeployCommand on paid instance types.\n    preDeployCommand: {{backendRun}} db:push\n"
-    },
-    {
-      "scope": "root",
-      "database": "mongo",
-      "file": "render.yaml",
-      "find": "    envVars:\n",
-      "replace": "    envVars:\n      # Render has no managed MongoDB. Prisma needs a replica set and a database\n      # name in the URL, for example a MongoDB Atlas cluster.\n      - key: DATABASE_URL\n        sync: false\n"
-    },
-    {
-      "scope": "root",
+      "stack": "express",
       "packageManager": "bun",
       "file": "render.yaml",
       "find": "    envVars:\n",
       "replace": "    envVars:\n      # The Bun release package.json pins; Render installs Bun at it.\n      - key: BUN_VERSION\n        value: \"{{packageManagerVersion}}\"\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "backend",
+      "capability": "redis-cache",
+      "file": "render.yaml",
+      "find": "      # @praxis:render-variables\n",
+      "replace": "      - key: REDIS_URL\n        fromService:\n          type: keyvalue\n          name: {{projectName}}-redis\n          property: connectionString\n      # @praxis:render-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "backend",
+      "capability": "redis-cache",
+      "file": "render.yaml",
+      "find": "  # @praxis:render-services\n",
+      "replace": "  # Managed Key Value (Redis-compatible): the cache, rate limits, the job queue\n  # and realtime fan-out. noeviction, because queued jobs must never be evicted.\n  - type: keyvalue\n    name: {{projectName}}-redis\n    ipAllowList: []\n    maxmemoryPolicy: noeviction\n  # @praxis:render-services\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "backend",
+      "capability": "kafka",
+      "file": "render.yaml",
+      "find": "      # @praxis:render-variables\n",
+      "replace": "      # Kafka (KAFKA_BROKERS): Render provisions none; point the variables at a managed service.\n      # @praxis:render-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "backend",
+      "capability": "search",
+      "file": "render.yaml",
+      "find": "      # @praxis:render-variables\n",
+      "replace": "      # Elasticsearch (ELASTICSEARCH_URL): Render provisions none; point the variables at a managed service.\n      # @praxis:render-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "backend",
+      "capability": "object-storage",
+      "file": "render.yaml",
+      "find": "      # @praxis:render-variables\n",
+      "replace": "      # S3-compatible object storage (S3_*): Render provisions none; point the variables at a managed service.\n      # @praxis:render-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "backend",
+      "capability": "email-tasks",
+      "file": "render.yaml",
+      "find": "      # @praxis:render-variables\n",
+      "replace": "      # SMTP (SMTP_*): Render provisions none; point the variables at a managed service.\n      # @praxis:render-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "backend",
+      "capability": "background-jobs",
+      "file": "render.yaml",
+      "find": "  # @praxis:render-services\n",
+      "replace": "  # The background-jobs worker: the API's build, its own process, no HTTP port.\n  # Render runs background workers on paid instance types. Its other\n  # variables come from the backend's, so each is set once.\n  - type: worker\n    name: {{projectName}}-worker\n    runtime: node\n    buildCommand: {{installFrozen}} && {{backendRun}} build\n    startCommand: NODE_ENV=production {{backendRun}} worker\n    envVars:\n      - key: DATABASE_URL\n        fromDatabase:\n          name: {{projectName}}-db\n          property: connectionString\n      - key: REDIS_URL\n        fromService:\n          type: keyvalue\n          name: {{projectName}}-redis\n          property: connectionString\n      # @praxis:render-shared-variables\n  # @praxis:render-services\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "backend",
+      "capability": "scheduled-jobs",
+      "file": "render.yaml",
+      "find": "  # @praxis:render-services\n",
+      "replace": "  # The scheduled-jobs scheduler (keep one instance): the API's build, its own process, no HTTP port.\n  # Render runs background workers on paid instance types. Its other\n  # variables come from the backend's, so each is set once.\n  - type: worker\n    name: {{projectName}}-scheduler\n    runtime: node\n    buildCommand: {{installFrozen}} && {{backendRun}} build\n    startCommand: NODE_ENV=production {{backendRun}} scheduler\n    envVars:\n      - key: DATABASE_URL\n        fromDatabase:\n          name: {{projectName}}-db\n          property: connectionString\n      - key: REDIS_URL\n        fromService:\n          type: keyvalue\n          name: {{projectName}}-redis\n          property: connectionString\n      # @praxis:render-shared-variables\n  # @praxis:render-services\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "fullstack",
+      "capability": "redis-cache",
+      "file": "render.yaml",
+      "find": "      # @praxis:render-variables\n",
+      "replace": "      - key: REDIS_URL\n        fromService:\n          type: keyvalue\n          name: {{projectName}}-redis\n          property: connectionString\n      # @praxis:render-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "fullstack",
+      "capability": "redis-cache",
+      "file": "render.yaml",
+      "find": "  # @praxis:render-services\n",
+      "replace": "  # Managed Key Value (Redis-compatible): the cache, rate limits, the job queue\n  # and realtime fan-out. noeviction, because queued jobs must never be evicted.\n  - type: keyvalue\n    name: {{projectName}}-redis\n    ipAllowList: []\n    maxmemoryPolicy: noeviction\n  # @praxis:render-services\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "fullstack",
+      "capability": "kafka",
+      "file": "render.yaml",
+      "find": "      # @praxis:render-variables\n",
+      "replace": "      # Kafka (KAFKA_BROKERS): Render provisions none; point the variables at a managed service.\n      # @praxis:render-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "fullstack",
+      "capability": "search",
+      "file": "render.yaml",
+      "find": "      # @praxis:render-variables\n",
+      "replace": "      # Elasticsearch (ELASTICSEARCH_URL): Render provisions none; point the variables at a managed service.\n      # @praxis:render-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "fullstack",
+      "capability": "object-storage",
+      "file": "render.yaml",
+      "find": "      # @praxis:render-variables\n",
+      "replace": "      # S3-compatible object storage (S3_*): Render provisions none; point the variables at a managed service.\n      # @praxis:render-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "fullstack",
+      "capability": "email-tasks",
+      "file": "render.yaml",
+      "find": "      # @praxis:render-variables\n",
+      "replace": "      # SMTP (SMTP_*): Render provisions none; point the variables at a managed service.\n      # @praxis:render-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "fullstack",
+      "capability": "background-jobs",
+      "file": "render.yaml",
+      "find": "  # @praxis:render-services\n",
+      "replace": "  # The background-jobs worker: the API's build, its own process, no HTTP port.\n  # Render runs background workers on paid instance types. Its other\n  # variables come from the backend's, so each is set once.\n  - type: worker\n    name: {{projectName}}-worker\n    runtime: node\n    buildCommand: {{installBackend}} && {{backendRun}} build\n    buildFilter:\n      paths:\n{{renderBuildFilterPaths}}\n    startCommand: NODE_ENV=production {{backendRun}} worker\n    envVars:\n      - key: DATABASE_URL\n        fromDatabase:\n          name: {{projectName}}-db\n          property: connectionString\n      - key: REDIS_URL\n        fromService:\n          type: keyvalue\n          name: {{projectName}}-redis\n          property: connectionString\n      # @praxis:render-shared-variables\n  # @praxis:render-services\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "fullstack",
+      "capability": "scheduled-jobs",
+      "file": "render.yaml",
+      "find": "  # @praxis:render-services\n",
+      "replace": "  # The scheduled-jobs scheduler (keep one instance): the API's build, its own process, no HTTP port.\n  # Render runs background workers on paid instance types. Its other\n  # variables come from the backend's, so each is set once.\n  - type: worker\n    name: {{projectName}}-scheduler\n    runtime: node\n    buildCommand: {{installBackend}} && {{backendRun}} build\n    buildFilter:\n      paths:\n{{renderBuildFilterPaths}}\n    startCommand: NODE_ENV=production {{backendRun}} scheduler\n    envVars:\n      - key: DATABASE_URL\n        fromDatabase:\n          name: {{projectName}}-db\n          property: connectionString\n      - key: REDIS_URL\n        fromService:\n          type: keyvalue\n          name: {{projectName}}-redis\n          property: connectionString\n      # @praxis:render-shared-variables\n  # @praxis:render-services\n"
+    },
+    {
+      "scope": "root",
+      "stack": "django",
+      "capability": "redis-cache",
+      "file": "render.yaml",
+      "find": "      # @praxis:render-variables\n",
+      "replace": "      - key: REDIS_URL\n        fromService:\n          type: keyvalue\n          name: {{projectName}}-redis\n          property: connectionString\n      # @praxis:render-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "django",
+      "capability": "redis-cache",
+      "file": "render.yaml",
+      "find": "  # @praxis:render-services\n",
+      "replace": "  # Managed Key Value (Redis-compatible): the cache, rate limits, the job queue\n  # and realtime fan-out. noeviction, because queued jobs must never be evicted.\n  - type: keyvalue\n    name: {{projectName}}-redis\n    ipAllowList: []\n    maxmemoryPolicy: noeviction\n  # @praxis:render-services\n"
+    },
+    {
+      "scope": "root",
+      "stack": "django",
+      "capability": "kafka",
+      "file": "render.yaml",
+      "find": "      # @praxis:render-variables\n",
+      "replace": "      # Kafka (KAFKA_BROKERS): Render provisions none; point the variables at a managed service.\n      # @praxis:render-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "django",
+      "capability": "search",
+      "file": "render.yaml",
+      "find": "      # @praxis:render-variables\n",
+      "replace": "      # Elasticsearch (ELASTICSEARCH_URL): Render provisions none; point the variables at a managed service.\n      # @praxis:render-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "django",
+      "capability": "object-storage",
+      "file": "render.yaml",
+      "find": "      # @praxis:render-variables\n",
+      "replace": "      # S3-compatible object storage (S3_*): Render provisions none; point the variables at a managed service.\n      # @praxis:render-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "django",
+      "capability": "email-tasks",
+      "file": "render.yaml",
+      "find": "      # @praxis:render-variables\n",
+      "replace": "      # SMTP (SMTP_*): Render provisions none; point the variables at a managed service.\n      # @praxis:render-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "django",
+      "capability": "background-jobs",
+      "file": "render.yaml",
+      "find": "  # @praxis:render-services\n",
+      "replace": "  # The background-jobs worker: the API's build, its own process, no HTTP port.\n  # Render runs background workers on paid instance types. Its other\n  # variables come from the backend's, so each is set once.\n  - type: worker\n    name: {{projectName}}-worker\n    runtime: docker\n{{renderRootDir}}    dockerfilePath: ./Dockerfile\n    dockerContext: .\n    dockerCommand: celery -A config worker --loglevel=INFO --concurrency=2\n    envVars:\n      - key: DATABASE_URL\n        fromDatabase:\n          name: {{projectName}}-db\n          property: connectionString\n      - key: REDIS_URL\n        fromService:\n          type: keyvalue\n          name: {{projectName}}-redis\n          property: connectionString\n      # @praxis:render-shared-variables\n  # @praxis:render-services\n"
+    },
+    {
+      "scope": "root",
+      "stack": "django",
+      "capability": "scheduled-jobs",
+      "file": "render.yaml",
+      "find": "  # @praxis:render-services\n",
+      "replace": "  # The scheduled-jobs scheduler (keep one instance): the API's build, its own process, no HTTP port.\n  # Render runs background workers on paid instance types. Its other\n  # variables come from the backend's, so each is set once.\n  - type: worker\n    name: {{projectName}}-scheduler\n    runtime: docker\n{{renderRootDir}}    dockerfilePath: ./Dockerfile\n    dockerContext: .\n    dockerCommand: celery -A config beat --loglevel=INFO --schedule=/tmp/celerybeat-schedule\n    envVars:\n      - key: DATABASE_URL\n        fromDatabase:\n          name: {{projectName}}-db\n          property: connectionString\n      - key: REDIS_URL\n        fromService:\n          type: keyvalue\n          name: {{projectName}}-redis\n          property: connectionString\n      # @praxis:render-shared-variables\n  # @praxis:render-services\n"
+    },
+    {
+      "scope": "root",
+      "stack": "gin",
+      "capability": "redis-cache",
+      "file": "render.yaml",
+      "find": "      # @praxis:render-variables\n",
+      "replace": "      - key: REDIS_URL\n        fromService:\n          type: keyvalue\n          name: {{projectName}}-redis\n          property: connectionString\n      # @praxis:render-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "gin",
+      "capability": "redis-cache",
+      "file": "render.yaml",
+      "find": "  # @praxis:render-services\n",
+      "replace": "  # Managed Key Value (Redis-compatible): the cache, rate limits, the job queue\n  # and realtime fan-out. noeviction, because queued jobs must never be evicted.\n  - type: keyvalue\n    name: {{projectName}}-redis\n    ipAllowList: []\n    maxmemoryPolicy: noeviction\n  # @praxis:render-services\n"
+    },
+    {
+      "scope": "root",
+      "stack": "gin",
+      "capability": "kafka",
+      "file": "render.yaml",
+      "find": "      # @praxis:render-variables\n",
+      "replace": "      # Kafka (KAFKA_BROKERS): Render provisions none; point the variables at a managed service.\n      # @praxis:render-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "gin",
+      "capability": "search",
+      "file": "render.yaml",
+      "find": "      # @praxis:render-variables\n",
+      "replace": "      # Elasticsearch (ELASTICSEARCH_URL): Render provisions none; point the variables at a managed service.\n      # @praxis:render-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "gin",
+      "capability": "object-storage",
+      "file": "render.yaml",
+      "find": "      # @praxis:render-variables\n",
+      "replace": "      # S3-compatible object storage (S3_*): Render provisions none; point the variables at a managed service.\n      # @praxis:render-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "gin",
+      "capability": "email-tasks",
+      "file": "render.yaml",
+      "find": "      # @praxis:render-variables\n",
+      "replace": "      # SMTP (SMTP_*): Render provisions none; point the variables at a managed service.\n      # @praxis:render-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "gin",
+      "capability": "background-jobs",
+      "file": "render.yaml",
+      "find": "  # @praxis:render-services\n",
+      "replace": "  # The background-jobs worker: the API's build, its own process, no HTTP port.\n  # Render runs background workers on paid instance types. Its other\n  # variables come from the backend's, so each is set once.\n  - type: worker\n    name: {{projectName}}-worker\n    runtime: go\n{{renderRootDir}}    buildCommand: go build -trimpath -ldflags=\"-s -w\" -o bin/ ./cmd/...\n    startCommand: ./bin/worker\n    envVars:\n      - key: DATABASE_URL\n        fromDatabase:\n          name: {{projectName}}-db\n          property: connectionString\n      - key: REDIS_URL\n        fromService:\n          type: keyvalue\n          name: {{projectName}}-redis\n          property: connectionString\n      # @praxis:render-shared-variables\n  # @praxis:render-services\n"
+    },
+    {
+      "scope": "root",
+      "stack": "gin",
+      "capability": "scheduled-jobs",
+      "file": "render.yaml",
+      "find": "  # @praxis:render-services\n",
+      "replace": "  # The scheduled-jobs scheduler (keep one instance): the API's build, its own process, no HTTP port.\n  # Render runs background workers on paid instance types. Its other\n  # variables come from the backend's, so each is set once.\n  - type: worker\n    name: {{projectName}}-scheduler\n    runtime: go\n{{renderRootDir}}    buildCommand: go build -trimpath -ldflags=\"-s -w\" -o bin/ ./cmd/...\n    startCommand: ./bin/scheduler\n    envVars:\n      - key: DATABASE_URL\n        fromDatabase:\n          name: {{projectName}}-db\n          property: connectionString\n      - key: REDIS_URL\n        fromService:\n          type: keyvalue\n          name: {{projectName}}-redis\n          property: connectionString\n      # @praxis:render-shared-variables\n  # @praxis:render-services\n"
     }
   ]
 }

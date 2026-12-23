@@ -4,8 +4,8 @@ import { TemplateCarousel } from "@/components/template-carousel";
 import { products } from "@/lib/products";
 import templates from "@/lib/ui-templates.json";
 
-const title = "UI templates, live — Praxis Flow";
-const description = `Play with all ${templates.length} animated landing-page heroes that ship with Praxis Flow, live on desktop or phone, before you generate a Next.js or Vite project with one: ${templates.map((t) => t.label).join(", ")}.`;
+const title = "UI templates, live — Praxis";
+const description = `Play with all ${templates.length} animated landing-page heroes that ship with Praxis, live on desktop or phone, before you generate a Next.js or Vite project with one: ${templates.map((t) => t.label).join(", ")}.`;
 
 export const metadata: Metadata = {
   title: { absolute: title },
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 };
 
 export default function PreviewPage() {
-  const c = products.flow.colors;
+  const c = products.praxis.colors;
   const style = {
     "--brand": c.brand,
     "--brand-soft": c.soft,

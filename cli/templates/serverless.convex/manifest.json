@@ -1,0 +1,114 @@
+{
+  "id": "serverless.convex",
+  "overlays": [
+    { "scope": "root", "source": "files/root", "platform": "convex" },
+    { "scope": "root", "source": "files/backend-only", "platform": "convex", "projectType": "backend" },
+    { "scope": "root", "source": "files/fullstack", "platform": "convex", "projectType": "fullstack" },
+    { "scope": "root", "source": "files/fullstack-ci", "platform": "convex", "projectType": "fullstack", "replace": true },
+    { "scope": "frontend", "source": "files/frontend/next-typescript", "platform": "convex", "projectType": "fullstack", "framework": "next", "language": "typescript" },
+    { "scope": "frontend", "source": "files/frontend/next-javascript", "platform": "convex", "projectType": "fullstack", "framework": "next", "language": "javascript" },
+    { "scope": "frontend", "source": "files/frontend/vite-typescript", "platform": "convex", "projectType": "fullstack", "framework": "vite", "language": "typescript" },
+    { "scope": "frontend", "source": "files/frontend/vite-javascript", "platform": "convex", "projectType": "fullstack", "framework": "vite", "language": "javascript" },
+    { "scope": "frontend", "source": "files/frontend/vue-typescript", "platform": "convex", "projectType": "fullstack", "framework": "vue", "language": "typescript" },
+    { "scope": "frontend", "source": "files/frontend/vue-javascript", "platform": "convex", "projectType": "fullstack", "framework": "vue", "language": "javascript" },
+    { "scope": "frontend", "source": "files/frontend/astro-typescript", "platform": "convex", "projectType": "fullstack", "framework": "astro", "language": "typescript" },
+    { "scope": "frontend", "source": "files/frontend/astro-javascript", "platform": "convex", "projectType": "fullstack", "framework": "astro", "language": "javascript" },
+    { "scope": "frontend", "source": "files/frontend/angular", "platform": "convex", "projectType": "fullstack", "framework": "angular" }
+  ],
+  "packages": [
+    {
+      "scope": "root",
+      "platform": "convex",
+      "dependencies": { "convex": "1.52.0" },
+      "devDependencies": {
+        "@convex-dev/eslint-plugin": "6.0.1",
+        "@edge-runtime/vm": "5.0.0",
+        "@eslint/js": "10.0.1",
+        "@types/node": "26.6.12",
+        "convex-test": "0.0.76",
+        "eslint": "10.17.0",
+        "globals": "17.15.0",
+        "typescript": "6.0.3",
+        "typescript-eslint": "8.76.0",
+        "vite": "8.4.5",
+        "vitest": "5.1.2"
+      },
+      "overrides": {
+        "@convex-dev/eslint-plugin>minimatch": "11.0.12"
+      },
+      "allowBuilds": { "esbuild": true, "fsevents": false }
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "projectType": "backend",
+      "scripts": {
+        "dev": "convex dev",
+        "test": "vitest run",
+        "lint": "eslint . && tsc --noEmit -p convex/tsconfig.json && tsc --noEmit -p tsconfig.json",
+        "typecheck": "tsc --noEmit -p convex/tsconfig.json && tsc --noEmit -p tsconfig.json",
+        "types": "convex codegen",
+        "verify": "sh scripts/verify.sh",
+        "verify:secrets": "sh scripts/verify-secrets.sh",
+        "deploy:check": "sh scripts/deploy-check.sh",
+        "deploy": "sh scripts/deploy.sh",
+        "env:push:dev": "convex env set --from-file .env.development.local",
+        "env:push:prod": "convex env set --prod --from-file .env.production.local"
+      }
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "projectType": "fullstack",
+      "scripts": {
+        "dev": "concurrently --kill-others-on-fail --names convex,frontend --prefix-colors yellow,cyan \"{{packageManager}}:dev:convex\" \"{{packageManager}}:dev:frontend\"",
+        "dev:convex": "convex dev",
+        "dev:frontend": "cd frontend && {{packageManager}} run dev",
+        "lint": "{{packageManager}} run lint:frontend && {{packageManager}} run lint:convex",
+        "lint:frontend": "cd frontend && {{packageManager}} run lint",
+        "lint:convex": "eslint . && tsc --noEmit -p convex/tsconfig.json && tsc --noEmit -p tsconfig.json",
+        "typecheck": "tsc --noEmit -p convex/tsconfig.json && tsc --noEmit -p tsconfig.json",
+        "test": "{{packageManager}} run test:frontend && {{packageManager}} run test:convex",
+        "test:frontend": "cd frontend && {{packageManager}} run test",
+        "test:convex": "vitest run",
+        "build": "cd frontend && {{packageManager}} run build",
+        "types": "convex codegen",
+        "verify": "npx --yes praxiflow@{{praxisVersion}} verify",
+        "verify:convex": "sh scripts/verify.sh",
+        "verify:secrets": "sh scripts/verify-secrets.sh",
+        "deploy:check": "sh scripts/deploy-check.sh",
+        "deploy": "sh scripts/deploy.sh",
+        "env:push:dev": "convex env set --from-file .env.development.local",
+        "env:push:prod": "convex env set --prod --from-file .env.production.local"
+      }
+    },
+    {
+      "scope": "frontend",
+      "platform": "convex",
+      "projectType": "fullstack",
+      "dependencies": { "convex": "1.52.0" },
+      "allowBuilds": { "esbuild": true }
+    }
+  ],
+  "patches": [
+    {"scope": "frontend", "platform": "convex", "projectType": "fullstack", "framework": "next", "language": "typescript", "file": "app/layout.tsx", "find": "import \"./globals.css\";", "replace": "import \"./globals.css\";\nimport { ConvexClientProvider } from \"./ConvexClientProvider\";"},
+    {"scope": "frontend", "platform": "convex", "projectType": "fullstack", "framework": "next", "language": "typescript", "file": "app/layout.tsx", "find": "<body>{children}</body>", "replace": "<body><ConvexClientProvider>{children}</ConvexClientProvider></body>"},
+    {"scope": "frontend", "platform": "convex", "projectType": "fullstack", "framework": "vite", "language": "typescript", "file": "src/main.tsx", "find": "import App from \"./App\";", "replace": "import App from \"./App\";\nimport { ConvexClientProvider } from \"./ConvexClientProvider\";"},
+    {"scope": "frontend", "platform": "convex", "projectType": "fullstack", "framework": "vite", "language": "typescript", "file": "src/main.tsx", "find": "<App />", "replace": "<ConvexClientProvider><App /></ConvexClientProvider>"},
+    {"scope": "frontend", "platform": "convex", "projectType": "fullstack", "framework": "next", "language": "javascript", "file": "app/layout.jsx", "find": "import \"./globals.css\";", "replace": "import \"./globals.css\";\nimport { ConvexClientProvider } from \"./ConvexClientProvider\";"},
+    {"scope": "frontend", "platform": "convex", "projectType": "fullstack", "framework": "next", "language": "javascript", "file": "app/layout.jsx", "find": "<body>{children}</body>", "replace": "<body><ConvexClientProvider>{children}</ConvexClientProvider></body>"},
+    {"scope": "frontend", "platform": "convex", "projectType": "fullstack", "framework": "vite", "language": "javascript", "file": "src/main.jsx", "find": "import App from \"./App\";", "replace": "import App from \"./App\";\nimport { ConvexClientProvider } from \"./ConvexClientProvider\";"},
+    {"scope": "frontend", "platform": "convex", "projectType": "fullstack", "framework": "vite", "language": "javascript", "file": "src/main.jsx", "find": "<App />", "replace": "<ConvexClientProvider><App /></ConvexClientProvider>"}
+  ],
+  "env": [
+    { "scope": "frontend", "platform": "convex", "projectType": "fullstack", "framework": "next", "keys": ["NEXT_PUBLIC_CONVEX_URL=http://127.0.0.1:3210"] },
+    { "scope": "frontend", "platform": "convex", "projectType": "fullstack", "framework": "vite", "keys": ["VITE_CONVEX_URL=http://127.0.0.1:3210"] },
+    { "scope": "frontend", "platform": "convex", "projectType": "fullstack", "framework": "vue", "keys": ["VITE_CONVEX_URL=http://127.0.0.1:3210"] },
+    { "scope": "frontend", "platform": "convex", "projectType": "fullstack", "framework": "astro", "keys": ["PUBLIC_CONVEX_URL=http://127.0.0.1:3210"] }
+  ],
+  "rewrites": [
+    { "scope": "root", "platform": "convex", "path": "convex/_generated/", "rule": "owned", "writtenBy": "npx convex dev and npx convex codegen (committed; CI fails when it is stale)" },
+    { "scope": "root", "platform": "convex", "path": ".convex/", "rule": "owned", "writtenBy": "npx convex dev (the local backend's state; gitignored)" },
+    { "scope": "root", "platform": "convex", "path": ".env.local", "rule": "owned", "writtenBy": "npx convex dev (which deployment this checkout targets; gitignored)" }
+  ]
+}

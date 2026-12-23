@@ -40,7 +40,19 @@ describe("Claude Code plugin", () => {
     expect(frontmatter).toMatch(/^name: praxiflow$/m);
     expect(frontmatter).toMatch(/^description: .{40,}$/m);
     const names = await toolNames();
-    expect(names).toEqual(["add_module", "create_project", "diff", "doctor", "doctor_fix", "dry_run", "list_options", "propose_config", "validate_config"]);
+    expect(names).toEqual(["add_endpoint", "add_function", "add_internal", "add_job", "add_migration", "add_module", "add_resource", "add_rpc", "create_project", "diff", "doctor", "doctor_fix", "dry_run", "explain", "list_options", "propose_config", "status", "sync", "upgrade", "validate_config", "verify"]);
     for (const name of names) expect(skill).toContain(`\`${name}\``);
+  });
+
+  it("teaches the 2.0 flow: propose, create, generators, edit, verify, as one product", () => {
+    const skill = readFileSync(path.join(pluginRoot, "skills", "praxiflow", "SKILL.md"), "utf8");
+    const steps = ["## 1. Propose", "## 2. Create", "## 3. Generators", "## 4. Edit", "## 5. Verify"].map((heading) => skill.indexOf(heading));
+    for (const at of steps) expect(at).toBeGreaterThan(0);
+    expect([...steps].sort((a, b) => a - b)).toEqual(steps);
+    expect(skill).toContain("Never hand-roll structure a generator covers");
+    expect(skill).toContain("the architecture foundation for agentic development");
+    // One product (F4): no Flow or Pro, no 1.x auth spelling.
+    expect(skill).not.toMatch(/\b(Praxis )?(Flow|Pro)\b/);
+    expect(skill).not.toContain("self-hosted");
   });
 });

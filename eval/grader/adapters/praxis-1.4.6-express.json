@@ -1,0 +1,30 @@
+{
+  "name": "praxis-1.4.6-express",
+  "description": "Praxis 1.4.6 (npm) Express backend: --type backend --backend express --language typescript --database postgres --auth self-hosted --cache none --deploy docker --package-manager npm.",
+  "provenance": {
+    "generator": "praxiflow 1.4.6 from the npm registry (integrity sha512-VRp1gdU7tprlIbCaRLLhbNYC9qsm8akxtFRCcmgAtmhnPZVG3jSmiK46mLmAiUDhd9nSEzczRKlwhx7bqfvdZQ==)",
+    "command": "praxiflow arm-b-praxis146 --type backend --backend express --language typescript --database postgres --auth self-hosted --cache none --deploy docker --package-manager npm"
+  },
+  "image": { "dockerfile": "Dockerfile.backend", "context": "." },
+  "app": {
+    "port": 4000,
+    "env": {
+      "NODE_ENV": "production",
+      "PORT": "4000",
+      "DATABASE_URL": "{{databaseUrl}}",
+      "JWT_SECRET": "{{secret}}"
+    }
+  },
+  "database": { "kind": "postgres" },
+  "migrate": { "mode": "app-image", "command": ["prisma", "migrate", "deploy"], "env": { "DATABASE_URL": "{{databaseUrl}}" } },
+  "http": {
+    "live": "/health",
+    "ready": null,
+    "post": "/api/auth/login"
+  },
+  "passwords": {
+    "register": { "path": "/api/auth/register", "body": { "email": "{{email}}", "password": "{{password}}" } },
+    "hashQuery": "select \"passwordHash\" from \"User\" order by \"createdAt\" desc limit 1"
+  },
+  "ci": { "emulate": {} }
+}

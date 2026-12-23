@@ -64,7 +64,7 @@ describe("did you mean", () => {
     expect(nearestValue("redis", allowedValues("capabilities"))).toBe("redis-cache");
     expect(nearestValue("auth", allowedValues("capabilities"))).toBeUndefined();
     expect(nearestValue("sqlite", allowedValues("database"))).toBeUndefined();
-    expect(nearestValue("mongodb", allowedValues("database"))).toBe("mongo");
+    expect(nearestValue("postgresql", allowedValues("database"))).toBe("postgres");
     expect(allowedValues("deploy")).toEqual(["vercel", "netlify", "railway", "render", "docker", "none"]);
     expect(nearestValue("netlfy", allowedValues("deploy"))).toBe("netlify");
     expect(nearestValue("netl", allowedValues("deploy"))).toBe("netlify");

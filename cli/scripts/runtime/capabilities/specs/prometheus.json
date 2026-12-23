@@ -1,0 +1,32 @@
+{
+  "capability": "prometheus",
+  "title": "The metrics endpoint counts the requests the API served",
+  "context": "host",
+  "services": [],
+  "env": {},
+  "order": 15,
+  "values": {
+    "metricsPath": { "default": "/metrics" },
+    "requestCounter": {
+      "default": "http_requests_total{method=\"GET\",route=\"/api/v1/health/live\"",
+      "django": "django_http_requests_total_by_method_total{method=\"GET\"}"
+    }
+  },
+  "probes": [
+    {
+      "id": "serve",
+      "title": "the API serves a request",
+      "kind": "http",
+      "path": "/api/v1/health/live",
+      "expect": { "status": 200 }
+    },
+    {
+      "id": "counted",
+      "title": "the metrics endpoint counts it by route template (by method on Django)",
+      "kind": "http",
+      "path": "{v.metricsPath}",
+      "retry": { "attempts": 5, "delayMs": 1000 },
+      "expect": { "status": 200, "contains": ["{v.requestCounter}"] }
+    }
+  ]
+}

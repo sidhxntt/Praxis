@@ -1,67 +1,284 @@
 {
   "id": "pro.capability.sentry",
   "overlays": [
-    { "scope": "root", "source": "files/go", "proStack": "go-gin", "capability": "sentry" }
+    {
+      "scope": "backend",
+      "source": "files/express",
+      "stack": "express",
+      "capability": "sentry"
+    },
+    {
+      "scope": "root",
+      "source": "files/convex",
+      "platform": "convex",
+      "capability": "sentry"
+    },
+    {
+      "scope": "root",
+      "source": "files/supabase",
+      "platform": "supabase",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "source": "files/gin",
+      "stack": "gin",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "source": "files/django",
+      "stack": "django",
+      "capability": "sentry"
+    }
   ],
-  "patches": [
+  "packages": [
     {
-      "scope": "root",
-      "file": "pyproject.toml",
-      "find": "  # @praxis:dependencies",
-      "replace": "  \"sentry-sdk[django]==2.66.1\",\n  # @praxis:dependencies",
-      "proStack": "python-django",
-      "capability": "sentry"
-    },
-    {
-      "scope": "root",
-      "file": "config/settings/base.py",
-      "find": "from pathlib import Path\n",
-      "replace": "from pathlib import Path\n\nimport sentry_sdk\n",
-      "proStack": "python-django",
-      "capability": "sentry"
-    },
-    {
-      "scope": "root",
-      "file": "config/settings/base.py",
-      "find": "# @praxis:settings",
-      "replace": "if sentry_dsn := os.getenv(\"SENTRY_DSN\"):\n    sentry_sdk.init(\n        dsn=sentry_dsn,\n        environment=os.getenv(\"APP_ENV\", \"development\"),\n        send_default_pii=False,\n        traces_sample_rate=float(os.getenv(\"SENTRY_TRACES_SAMPLE_RATE\", \"0.0\")),\n    )\n# @praxis:settings",
-      "proStack": "python-django",
-      "capability": "sentry"
-    },
-    {
-      "scope": "root",
-      "file": "go.mod",
-      "find": "\t// @praxis:dependencies",
-      "replace": "\tgithub.com/getsentry/sentry-go v0.46.2\n\t// @praxis:dependencies",
-      "proStack": "go-gin",
-      "capability": "sentry"
-    },
-    {
-      "scope": "root",
-      "file": "cmd/api/main.go",
-      "find": "\t// @praxis:imports",
-      "replace": "\n\t\"github.com/getsentry/sentry-go\"\n\t// @praxis:imports",
-      "proStack": "go-gin",
-      "capability": "sentry"
-    },
-    {
-      "scope": "root",
-      "file": "cmd/api/main.go",
-      "find": "\t// @praxis:startup",
-      "replace": "\tif dsn := os.Getenv(\"SENTRY_DSN\"); dsn != \"\" {\n\t\tif err := sentry.Init(sentry.ClientOptions{Dsn: dsn, Environment: cfg.Environment, SendDefaultPII: false}); err != nil {\n\t\t\tlog.Error(\"Sentry startup failed\", \"error\", err)\n\t\t\tos.Exit(1)\n\t\t}\n\t\tdefer sentry.Flush(2 * time.Second)\n\t}\n\t// @praxis:startup",
-      "proStack": "go-gin",
-      "capability": "sentry"
-    },
-    {
-      "scope": "root",
-      "file": "internal/httpserver/router.go",
-      "find": "\t// @praxis:middleware",
-      "replace": "\trouter.Use(sentryRecovery())\n\t// @praxis:middleware",
-      "proStack": "go-gin",
+      "scope": "backend",
+      "dependencies": {
+        "@sentry/node": "11.29.0"
+      },
+      "stack": "express",
       "capability": "sentry"
     }
   ],
   "env": [
-    { "scope": "root", "keys": ["SENTRY_DSN=", "SENTRY_TRACES_SAMPLE_RATE=0.0"], "capability": "sentry" }
+    {
+      "scope": "backend",
+      "keys": [
+        "SENTRY_DSN=",
+        "SENTRY_ENVIRONMENT="
+      ],
+      "stack": "express",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "keys": [
+        "SENTRY_DSN=",
+        "SENTRY_TRACES_SAMPLE_RATE=0.0"
+      ],
+      "stack": "gin",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "stack": "django",
+      "capability": "sentry",
+      "keys": [
+        "SENTRY_DSN=",
+        "SENTRY_TRACES_SAMPLE_RATE=0.0"
+      ]
+    }
+  ],
+  "patches": [
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config\n",
+      "replace": "  // The grammar @sentry/node accepts: the public key is letters, digits and underscores.\n  SENTRY_DSN: optional(\n    z\n      .string()\n      .regex(\n        /^https?:\\/\\/\\w+(?::\\w*)?@(?:\\[[:.%\\w]+\\]|[\\w.-]+)(?::\\d+)?\\/\\S+$/,\n        \"must be a Sentry DSN such as https://<public key>@o0.ingest.sentry.io/<project id>\",\n      ),\n  ),\n  SENTRY_ENVIRONMENT: optional(z.string().regex(/^[\\w.-]{1,64}$/, \"must be at most 64 letters, digits, dots, dashes or underscores\")),\n  // @praxis:config\n",
+      "stack": "express",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config-shape\n",
+      "replace": "  /** Sentry error reporting (src/platform/sentry.ts); without a DSN nothing is sent. */\n  sentry: { dsn: string | undefined; environment: string };\n  // @praxis:config-shape\n",
+      "stack": "express",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "    // @praxis:config-values\n",
+      "replace": "    sentry: { dsn: env.SENTRY_DSN, environment: env.SENTRY_ENVIRONMENT ?? env.NODE_ENV },\n    // @praxis:config-values\n",
+      "stack": "express",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  if (isProduction) assertProductionSafe(source);\n",
+      "replace": "  if (isProduction) assertProductionSafe(source);\n  if (isProduction && config.sentry.dsn?.startsWith(\"http://\")) {\n    throw new ConfigError(\"SENTRY_DSN\", \"must use https in production: error events carry request details\");\n  }\n",
+      "stack": "express",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "// @praxis:imports",
+      "replace": "import { createSentry } from \"./platform/sentry.js\";\n// @praxis:imports",
+      "stack": "express",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "  // @praxis:platform\n",
+      "replace": "  lifecycle.register(createSentry(config.sentry, logger));\n  // @praxis:platform\n",
+      "stack": "express",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "src/app.ts",
+      "find": "import { errorHandler, notFound } from \"./http/middleware/error-handler.js\";\n",
+      "replace": "import { errorHandler, notFound } from \"./http/middleware/error-handler.js\";\nimport { reportServerErrors } from \"./http/middleware/error-reporting.js\";\n",
+      "stack": "express",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "src/app.ts",
+      "find": "  app.use(errorHandler({ logger, isProduction: config.isProduction }));\n",
+      "replace": "  // Errors that become a 5xx go to Sentry before the envelope is sent (sentry capability).\n  app.use(reportServerErrors());\n  app.use(errorHandler({ logger, isProduction: config.isProduction }));\n",
+      "stack": "express",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "| `SHUTDOWN_TASK_TIMEOUT_MS` | `5000` | Longest each adapter may take to stop |\n",
+      "replace": "| `SHUTDOWN_TASK_TIMEOUT_MS` | `5000` | Longest each adapter may take to stop |\n| `SENTRY_DSN` | empty | Sentry DSN that unexpected errors (5xx) and crashes are reported to. Empty sends nothing. Production refuses a plain-`http://` DSN |\n| `SENTRY_ENVIRONMENT` | `NODE_ENV` | The environment name events are tagged with (`staging`, `production`) |\n",
+      "stack": "express",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "## Shutdown\n",
+      "replace": "## Error reporting (Sentry)\n\n`src/platform/sentry.ts` reports every error that becomes a 5xx (`src/http/middleware/error-reporting.ts`, registered just before the error handler in `src/app.ts`) and uncaught exceptions to `SENTRY_DSN`, tagged with the request ID. Client errors (4xx) are not reported. Events carry the method, the path without its query string and only the `accept`, `content-type`, `content-length`, `user-agent` and `x-request-id` headers: never `Authorization`, cookies, API keys, request bodies or the client IP (`scrubEvent` removes them from anything an integration attaches). The SDK is started by the lifecycle and flushed on shutdown. It sends errors only: traces come from the opentelemetry capability.\n\n## Shutdown\n",
+      "stack": "express",
+      "capability": "sentry"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "sentry",
+      "file": "convex/convex.config.ts",
+      "find": "    // @praxis:env",
+      "replace": "    // Sentry (convex/_shared/sentry.ts): errors from actions and HTTP actions.\n    // Off unless set. SENTRY_ENVIRONMENT defaults to \"development\".\n    SENTRY_DSN: v.optional(v.string()),\n    SENTRY_ENVIRONMENT: v.optional(v.string()),\n    // @praxis:env"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "sentry",
+      "file": ".env.example",
+      "find": "# @praxis:env",
+      "replace": "# ── Sentry (sentry; optional) ───────────────────────────────────────────────\n# The project's DSN (Sentry → Project settings → Client keys). Different\n# environments may share a DSN; tell them apart with SENTRY_ENVIRONMENT.\nSENTRY_DSN=\nSENTRY_ENVIRONMENT=development\n\n# @praxis:env"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "sentry",
+      "file": "convex/_shared/http.ts",
+      "find": "      return await work(id);",
+      "replace": "      return await captureErrors(fn, () => work(id));"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "sentry",
+      "file": "convex/_shared/http.ts",
+      "find": "import { observe, requestIdOf } from \"./observability\";",
+      "replace": "import { observe, requestIdOf } from \"./observability\";\nimport { captureErrors } from \"./sentry\";"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "sentry",
+      "file": "docs/operations/manual-setup.md",
+      "find": "- [ ] If the `sentry` capability is selected, connect the Sentry integration\n      (Settings → Integrations → Exception reporting).",
+      "replace": "- [ ] Sentry (`sentry`): set `SENTRY_DSN` (and `SENTRY_ENVIRONMENT`) on each\n      deployment, then send a test error: `npx convex run monitoring/internal:sentryCheck`.\n      Errors in actions and HTTP actions reach Sentry through\n      `convex/_shared/sentry.ts`; Convex's own exception reporting\n      integration (Settings → Integrations) also covers queries and mutations."
+    },
+    {
+      "scope": "root",
+      "file": "supabase/functions/_shared/config.ts",
+      "find": "import policyJson from \"./operational_policy.json\" with { type: \"json\" };\n",
+      "replace": "import policyJson from \"./operational_policy.json\" with { type: \"json\" };\nimport { registerErrorReporter } from \"./observability.ts\";\nimport { sentryReporter } from \"./sentry.ts\";\n",
+      "platform": "supabase",
+      "capability": "sentry"
+    },
+    {
+      "scope": "root",
+      "file": "supabase/functions/_shared/config.ts",
+      "find": "export const operationalPolicy: OperationalPolicy = validatePolicy(policyJson);\n",
+      "replace": "export const operationalPolicy: OperationalPolicy = validatePolicy(policyJson);\n\n// sentry: every function reports its error log lines to Sentry when SENTRY_DSN is set.\nconst sentryDsn = optionalEnv(denoEnv(), \"SENTRY_DSN\");\nif (sentryDsn) {\n  registerErrorReporter(sentryReporter({ dsn: sentryDsn, environment: optionalEnv(denoEnv(), \"SENTRY_ENVIRONMENT\") }));\n}\n",
+      "platform": "supabase",
+      "capability": "sentry"
+    },
+    {
+      "scope": "root",
+      "file": "supabase/.env.example",
+      "find": "WEBHOOK_EXAMPLE_SECRET=\n",
+      "replace": "WEBHOOK_EXAMPLE_SECRET=\n\n# Sentry DSN for the Edge Functions (Project Settings -> Client Keys), https only.\n# Empty: errors are only logged. Differs per environment (or set SENTRY_ENVIRONMENT).\nSENTRY_DSN=\nSENTRY_ENVIRONMENT=\n",
+      "platform": "supabase",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "go.mod",
+      "find": "\t// @praxis:dependencies",
+      "replace": "\tgithub.com/getsentry/sentry-go v0.50.1\n\t// @praxis:dependencies",
+      "stack": "gin",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config-shape\n",
+      "replace": "\n\tSentry Sentry\n\t// @praxis:config-shape\n",
+      "stack": "gin",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config\n",
+      "replace": "\tcfg.Sentry = r.sentry(environment)\n\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/errortracking\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:platform\n",
+      "replace": "\tlifecycle.Register(lc, errortracking.New(cfg.Sentry))\n\t// @praxis:platform\n",
+      "stack": "gin",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/http/server.go",
+      "find": "\t// @praxis:middleware\n",
+      "replace": "\tengine.Use(errorReporting())\n\t// @praxis:middleware\n",
+      "stack": "gin",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "pyproject.toml",
+      "find": "  # @praxis:dependencies\n",
+      "replace": "  \"sentry-sdk[django]==2.66.1\",\n  # @praxis:dependencies\n",
+      "stack": "django",
+      "capability": "sentry"
+    },
+    {
+      "scope": "backend",
+      "file": "config/settings/base.py",
+      "find": "# @praxis:settings\n",
+      "replace": "# Error reporting (sentry): unhandled exceptions go to SENTRY_DSN, without credentials or cookies.\nfrom core.platform.sentry import configure_sentry  # noqa: E402\n\nconfigure_sentry(\n    os.environ.get(\"SENTRY_DSN\"),\n    ENVIRONMENT,\n    float(os.environ.get(\"SENTRY_TRACES_SAMPLE_RATE\") or \"0\"),\n)\n# @praxis:settings\n",
+      "stack": "django",
+      "capability": "sentry"
+    }
   ]
 }

@@ -1,0 +1,275 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`create output at a terminal > --dry-run prints the plan 1`] = `
+"
+Praxis: the architecture foundation for agentic development
+
+┌  Praxis <version>
+│
+◇  Plan (dry run: nothing was written) ──────────────────────────────────────────────────────╮
+│                                                                                            │
+│  Folder           shop/                                                                    │
+│  Package manager  npm <version> (pinned in package.json)                                     │
+│                                                                                            │
+│  Project tree                                                                              │
+│    shop/                     <n> files                                                     │
+│    ├── .claude/skills/       <n> files                                                     │
+│    ├── .github/              <n> files                                                       │
+│    │   └── workflows/        <n> files                                                       │
+│    ├── backend/              <n> files                                                      │
+│    │   ├── openapi/          <n> files                                                        │
+│    │   ├── prisma/           <n> files                                                       │
+│    │   │   └── migrations/   <n> files                                                       │
+│    │   ├── src/              <n> files                                                      │
+│    │   │   ├── config/       <n> files                                                        │
+│    │   │   ├── http/         <n> files                                                      │
+│    │   │   ├── jobs/         <n> files                                                        │
+│    │   │   ├── modules/      <n> files                                                       │
+│    │   │   └── platform/     <n> files                                                       │
+│    │   └── test/             <n> files                                                      │
+│    │       ├── contract/     <n> files                                                        │
+│    │       ├── health/       <n> files                                                        │
+│    │       ├── integration/  <n> files                                                       │
+│    │       ├── support/      <n> files                                                       │
+│    │       └── unit/         <n> files                                                       │
+│    ├── docs/                 <n> files                                                      │
+│    │   ├── agents/           <n> files                                                      │
+│    │   └── decisions/        <n> files                                                       │
+│    ├── e2e/                  <n> files                                                        │
+│    ├── frontend/             <n> files                                                      │
+│    │   ├── app/              <n> files                                                       │
+│    │   │   └── status/       <n> files                                                        │
+│    │   ├── components/ui/    <n> files                                                        │
+│    │   ├── lib/              <n> files                                                       │
+│    │   │   └── api-client/   <n> files                                                        │
+│    │   └── test/             <n> files                                                       │
+│    └── <n> files              .dockerignore, .gitattributes, .gitignore, .gitleaks.toml, …  │
+│                                                                                            │
+│  Modules                                                                                   │
+│    workspace.fullstack      One repository: frontend/ and backend/                         │
+│    server.express           Express + TypeScript API, production baseline                  │
+│    database.postgres        PostgreSQL with migrations — on every server backend           │
+│    auth.jwt                 Email and password accounts, JWT tokens                        │
+│    infra.compose            Docker Compose for the API and its services — on every server  │
+│                             backend                                                        │
+│    foundation.core          Architecture record, agent files, checks                       │
+│    frontend.next            Next.js app                                                    │
+│    styling.tailwind-shadcn  Tailwind CSS with shadcn/ui                                    │
+│    foundation.design        Design skills, agent guides, brand card                        │
+│                                                                                            │
+│  Commands that will run                                                                    │
+│    npm install                                                                             │
+│    git init                                                                                │
+│                                                                                            │
+├────────────────────────────────────────────────────────────────────────────────────────────╯
+│
+◇  Next steps after a real run ─────────────────────────────────────────────────╮
+│                                                                               │
+│  cd shop                                                                      │
+│  cp frontend/.env.example frontend/.env                                       │
+│  cp backend/.env.example backend/.env                                         │
+│  # in backend/.env, set DATABASE_URL=postgresql://app:app@localhost:5432/app  │
+│  # in backend/.env, set JWT_SIGNING_KEY to 32+ random characters              │
+│  cd backend && npm run migrate && cd ..                                       │
+│  npm run dev                                                                  │
+│                                                                               │
+├───────────────────────────────────────────────────────────────────────────────╯
+│
+└  Dry run complete: nothing was written.
+"
+`;
+
+exports[`create output at a terminal > a mistyped flag: exit 2 and the nearest valid one 1`] = `
+"│
+■  Unknown option "--framwork". Did you mean "--framework"? Run "praxiflow help" for usage.
+"
+`;
+
+exports[`create output at a terminal > a successful run: each step with its time, then the next steps outside the frame 1`] = `
+"
+Praxis: the architecture foundation for agentic development
+
+┌  Praxis <version>
+│
+◇  Creating ──────────────────────────────────────────────────╮
+│                                                             │
+│  Project    Full-stack, TypeScript                          │
+│  Frontend   Next.js, Tailwind + shadcn/ui, starter page     │
+│  Backend    Express, PostgreSQL, JWT auth, no capabilities  │
+│  Deploy     none                                            │
+│  Packages   npm                                             │
+│  Folder     shop/                                           │
+│  Then runs  nothing (no install, no git init)               │
+│                                                             │
+├─────────────────────────────────────────────────────────────╯
+│
+◇  Generated <n> files in shop  <time>
+│
+└  shop is ready (<time>). Happy building ✨
+
+Next steps
+  cd shop
+  cp frontend/.env.example frontend/.env
+  cp backend/.env.example backend/.env
+  # in backend/.env, set DATABASE_URL=postgresql://app:app@localhost:5432/app
+  # in backend/.env, set JWT_SIGNING_KEY to 32+ random characters
+  npm install
+  # PostgreSQL for development, from docker-compose.yml (the API will not start without it):
+  docker compose up -d --wait postgres
+  cd backend && npm run migrate && cd ..
+  npm run dev
+
+Learn more
+  shop/README.md    how to run, test and deploy it
+  shop/AGENTS.md    rules and commands for you and your coding agent
+  praxiflow add     modules you can add later
+  praxiflow doctor  check the project against praxis.config.json
+  Docs              https://github.com/sidhxntt/Praxis/wiki
+"
+`;
+
+exports[`create output at a terminal > an --out folder that exists: exit 4 and the fix 1`] = `
+"
+Praxis: the architecture foundation for agentic development
+
+┌  Praxis <version>
+│
+■  --out taken already exists. Choose a folder that does not exist yet; Praxis never writes into an existing folder.
+"
+`;
+
+exports[`create output without a terminal > --dry-run prints the plan 1`] = `
+"Praxis <version>
+
+Plan (dry run: nothing was written):
+  Folder           shop/
+  Package manager  npm <version> (pinned in package.json)
+
+  Project tree
+    shop/                     <n> files
+    ├── .claude/skills/       <n> files
+    ├── .github/              <n> files
+    │   └── workflows/        <n> files
+    ├── backend/              <n> files
+    │   ├── openapi/          <n> files
+    │   ├── prisma/           <n> files
+    │   │   └── migrations/   <n> files
+    │   ├── src/              <n> files
+    │   │   ├── config/       <n> files
+    │   │   ├── http/         <n> files
+    │   │   ├── jobs/         <n> files
+    │   │   ├── modules/      <n> files
+    │   │   └── platform/     <n> files
+    │   └── test/             <n> files
+    │       ├── contract/     <n> files
+    │       ├── health/       <n> files
+    │       ├── integration/  <n> files
+    │       ├── support/      <n> files
+    │       └── unit/         <n> files
+    ├── docs/                 <n> files
+    │   ├── agents/           <n> files
+    │   └── decisions/        <n> files
+    ├── e2e/                  <n> files
+    ├── frontend/             <n> files
+    │   ├── app/              <n> files
+    │   │   └── status/       <n> files
+    │   ├── components/ui/    <n> files
+    │   ├── lib/              <n> files
+    │   │   └── api-client/   <n> files
+    │   └── test/             <n> files
+    └── <n> files              .dockerignore, .gitattributes, .gitignore, …
+
+  Modules
+    workspace.fullstack      One repository: frontend/ and backend/
+    server.express           Express + TypeScript API, production baseline
+    database.postgres        PostgreSQL with migrations — on every server
+                             backend
+    auth.jwt                 Email and password accounts, JWT tokens
+    infra.compose            Docker Compose for the API and its services —
+                             on every server backend
+    foundation.core          Architecture record, agent files, checks
+    frontend.next            Next.js app
+    styling.tailwind-shadcn  Tailwind CSS with shadcn/ui
+    foundation.design        Design skills, agent guides, brand card
+
+  Commands that will run
+    npm install
+    git init
+
+Next steps after a real run:
+  cd shop
+  cp frontend/.env.example frontend/.env
+  cp backend/.env.example backend/.env
+  # in backend/.env, set DATABASE_URL=postgresql://app:app@localhost:5432/app
+  # in backend/.env, set JWT_SIGNING_KEY to 32+ random characters
+  cd backend && npm run migrate && cd ..
+  npm run dev
+
+Dry run complete: nothing was written.
+"
+`;
+
+exports[`create output without a terminal > a destination that exists: exit 4 and the fix 1`] = `
+"Praxis <version>
+[stderr]
+Error: A folder named shop already exists here. Choose another name, or pass --out <folder>.
+"
+`;
+
+exports[`create output without a terminal > a mistyped flag: exit 2 and the nearest valid one 1`] = `
+"[stderr]
+Error: Unknown option "--framwork". Did you mean "--framework"? Run "praxiflow help" for usage.
+"
+`;
+
+exports[`create output without a terminal > a successful run: each step with its time, then the next steps 1`] = `
+"Praxis <version>
+
+Creating:
+  Project    Frontend, TypeScript
+  Frontend   Vue, Tailwind + shadcn/ui, starter page
+  Deploy     none
+  Packages   npm
+  Folder     site/
+  Then runs  nothing (no install, no git init)
+
+Generating site...
+Generated <n> files in site (<time>)
+site is ready (<time>).
+
+Next steps:
+  cd site
+  cp .env.example .env
+  npm install
+  npm run dev
+
+Learn more:
+  site/README.md    how to run, test and deploy it
+  site/AGENTS.md    rules and commands for you and your coding agent
+  praxiflow add     modules you can add later
+  praxiflow doctor  check the project against praxis.config.json
+  Docs              https://github.com/sidhxntt/Praxis/wiki
+"
+`;
+
+exports[`create output without a terminal > an --out folder that exists: exit 4 and the fix 1`] = `
+"Praxis <version>
+[stderr]
+Error: --out taken already exists. Choose a folder that does not exist yet; Praxis never writes into an existing folder.
+"
+`;
+
+exports[`create output without a terminal > the builder needs a terminal: exit 2 and how to run without one 1`] = `
+"[stderr]
+Error: The interactive builder needs a terminal, and none is attached.
+
+Run Praxis non-interactively with one of:
+  praxiflow <project-name> --quick [--no-install] [--no-git] [--out <dir>]
+  praxiflow <project-name> --type <fullstack|frontend|backend> [answer flags]
+  praxiflow --config <praxis.config.json> [<project-name>] [--no-install] [--no-git] [--out <dir>]
+Add --json for machine-readable output and --dry-run to write nothing.
+"praxiflow options" lists every answer flag and its values.
+
+Run "praxiflow --help" for every option.
+"
+`;

@@ -3,12 +3,25 @@ import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { resolveModules } from "../../src/config/resolver";
+import { resolveModuleIds, resolveModules } from "../../src/config/resolver";
 import { PraxisConfig } from "../../src/config/schema";
 import { generateProject } from "../../src/generator/generate";
 import { readCiSteps } from "../../src/agentDocs/project";
 import { addableModules, addModuleToConfig } from "../../src/lifecycle/modules";
 import { NEXT_AGENTS_MD } from "../../src/agentDocs/frameworks";
+import { RenderContext, stackLines } from "../../src/agentDocs/context";
+import {
+  ARCHITECTURE_RECORD_FILE,
+  ArchitectureRecord,
+  DECISION_TEMPLATE_FILE,
+  FIRST_DECISION_FILE,
+  parseArchitectureRecord,
+  renderDependencyCruiserConfig,
+  renderGoArchLintConfig,
+  renderImportLinterConfig,
+  runArchitectureChecks,
+} from "../../src/foundation";
+import { projectPath } from "../../src/foundation/model";
 
 const templatesRoot = path.resolve(__dirname, "../../templates");
 const VERSION = "9.8.7";
@@ -213,14 +226,28 @@ function printedCommands(agents: string): string[] {
   return [...tableCommands, ...checklist];
 }
 
-describe.each(Object.keys(CASES))("agent files for %s", (label) => {
+const isExpress = (config: PraxisConfig) => config.projectType !== "pro-backend" && config.backend !== undefined;
+const isDjango = (config: PraxisConfig) => config.projectType === "pro-backend" && config.pro.stack === "python-django";
+const isGin = (config: PraxisConfig) => config.projectType === "pro-backend" && config.pro.stack === "go-gin";
+// Express, Django and Gin projects get their agent files from praxis.architecture.json (foundation.core);
+// frontend-only projects keep the 1.x agent files.
+const isFoundation = (config: PraxisConfig) => isExpress(config) || isGin(config);
+const LEGACY_LABELS = Object.keys(CASES).filter((label) => !isFoundation(CASES[label]) && !isDjango(CASES[label]));
+const FOUNDATION_LABELS = Object.keys(CASES).filter((label) => isFoundation(CASES[label]));
+const DJANGO_LABELS = Object.keys(CASES).filter((label) => isDjango(CASES[label]));
+
+describe.each(LEGACY_LABELS)("agent files for %s", (label) => {
   const config = CASES[label];
   const project = () => projects.get(label)!;
 
   it("writes AGENTS.md, ARCHITECTURE.md and a one-line CLAUDE.md that imports AGENTS.md", () => {
     const claude = read(project(), "CLAUDE.md");
-    expect(claude.trimEnd().split("\n")).toHaveLength(1);
-    expect(claude).toContain("@AGENTS.md");
+    // A project with a frontend has the design kit (foundation.design): one more line points at it.
+    const kit = existsSync(path.join(project(), ".claude/skills/web-design/SKILL.md"));
+    const lines = claude.trimEnd().split("\n").filter(Boolean);
+    expect(lines).toHaveLength(kit ? 2 : 1);
+    expect(lines[0]).toContain("@AGENTS.md");
+    if (kit) expect(lines[1]).toContain(".claude/skills/web-design");
     expect(read(project(), "AGENTS.md")).toMatch(new RegExp(`^# AGENTS\\.md — ${config.name}\\n`));
     expect(read(project(), "ARCHITECTURE.md")).toMatch(new RegExp(`^# How ${config.name} is put together\\n`));
   });
@@ -295,9 +322,11 @@ describe.each(Object.keys(CASES))("agent files for %s", (label) => {
   it("records praxisVersion and the resolved modules in praxis.config.json", () => {
     const record = JSON.parse(read(project(), "praxis.config.json"));
     expect(record.praxisVersion).toBe(VERSION);
-    expect(record.modules).toEqual(resolveModules(config));
+    // The record lists the 2.0 module IDs; ARCHITECTURE.md describes the templates that composed them.
+    expect(record.schemaVersion).toBe(4);
+    expect(record.modules).toEqual(resolveModuleIds(config));
     const architecture = read(project(), "ARCHITECTURE.md");
-    for (const id of record.modules) expect(architecture).toContain(`\n### ${id}\n`);
+    for (const id of resolveModules(config)) expect(architecture).toContain(`\n### ${id}\n`);
   });
 
   it("links the agent files from the README and says how to regenerate with the same version", () => {
@@ -392,52 +421,28 @@ describe.each(Object.keys(CASES))("agent files for %s", (label) => {
 });
 
 describe("agent files content", () => {
-  it("quotes the Express startup steps and registrations from the generated server", () => {
-    const project = projects.get("quick fullstack (npm)")!;
-    const architecture = read(project, "ARCHITECTURE.md");
-    const server = read(project, "backend/src/server.ts");
-    for (const line of ["assertAuthConfig();", "await prisma.$connect();", "shutdownTasks.push(() => prisma.$disconnect());"]) {
-      expect(server).toContain(line);
-      expect(section(architecture, "Startup and shutdown")).toContain(line);
-    }
-    expect(section(architecture, "Request flow")).toContain('app.get("/api/me", requireAuth, meHandler);');
-    expect(section(architecture, "Startup and shutdown").indexOf("assertAuthConfig();"))
-      .toBeLessThan(section(architecture, "Startup and shutdown").indexOf("await prisma.$connect();"));
-  });
-
-  it("states the Go shutdown order from the deferred calls", () => {
+  it("states the Go startup and shutdown order of the composition root", () => {
     const architecture = read(projects.get("go with jwt and kubernetes")!, "ARCHITECTURE.md");
-    expect(architecture).toContain("pool, err := database.Open(ctx, cfg.DatabaseURL)");
-    expect(architecture).toContain("Deferred cleanups then run in reverse order of construction: `defer pool.Close()`");
-    expect(architecture).toContain("30-second deadline");
+    expect(architecture).toContain("cmd/api");
+    expect(architecture).toContain("lifecycle");
+    expect(architecture).toMatch(/reverse/);
   });
 
-  it("lists the Django middleware in order and the CI rules from pyproject.toml", () => {
+  it("describes the Django layout and its import-linter contracts", () => {
     const project = projects.get("django recommended")!;
-    const architecture = read(project, "ARCHITECTURE.md");
-    const flow = section(architecture, "Request flow");
-    expect(flow.indexOf("django_prometheus.middleware.PrometheusBeforeMiddleware"))
-      .toBeLessThan(flow.indexOf("django.middleware.security.SecurityMiddleware"));
     const agents = read(project, "AGENTS.md");
-    expect(agents).toContain("rule sets E, F, I, B, S, UP");
-    expect(agents).toContain("mypy passes in strict mode");
-    expect(agents).toContain("Every model change has a committed migration");
+    expect(agents).toContain("modules/<feature>/");
+    expect(agents).toContain("pdm run architecture");
+    const architecture = read(project, "ARCHITECTURE.md");
+    expect(architecture).toContain("core/platform");
+    expect(architecture).toContain("import-linter");
   });
 
   it("lists only modules whose slot is free and leaves out the ones already present", () => {
     const ids = (label: string) => listedModules(read(projects.get(label)!, "AGENTS.md")).map((item) => item.id);
-    const quick = ids("quick fullstack (npm)");
-    expect(quick).toEqual(expect.arrayContaining(["cache.redis", "cache.memcached", "deployment.docker", "ui.ora"]));
-    expect(quick).not.toContain("database.postgres");
-    expect(quick).not.toContain("database.mongo");
-    expect(quick).not.toContain("auth.clerk");
-    const hero = ids("vite hero fullstack with docker (bun)");
-    expect(hero.filter((id) => /^(cache|auth|database|ui)\./.test(id))).toEqual([]);
-    expect(hero.filter((id) => id.startsWith("deployment."))).toEqual(["deployment.netlify", "deployment.railway"]);
-    const go = ids("go with jwt and kubernetes");
-    expect(go).toContain("pro.capability.sentry");
-    expect(go).not.toContain("pro.kubernetes");
-    expect(go).not.toContain("pro.capability.jwt-auth");
+    const vue = ids("vue frontend (pnpm)");
+    expect(vue).toEqual(expect.arrayContaining(["deployment.docker", "deployment.netlify"]));
+    expect(vue).not.toContain("deployment.vercel");
   });
 
   it("ships Next.js's own AGENTS.md blocks in a Next.js app folder, so next dev leaves the tree clean", () => {
@@ -453,11 +458,150 @@ describe("agent files content", () => {
       { ...config, installDependencies: false, initializeGit: false },
       { cwd: root.path, outDir: "determinism", praxisVersion: VERSION, templatesRoot },
     );
-    for (const file of ["AGENTS.md", "ARCHITECTURE.md", "CLAUDE.md", "README.md", "praxis.config.json"]) {
+    for (const file of ["AGENTS.md", "ARCHITECTURE.md", "CLAUDE.md", "README.md", "praxis.config.json", ARCHITECTURE_RECORD_FILE, FIRST_DECISION_FILE, "backend/.dependency-cruiser.cjs"]) {
       expect(read(again, file), file).toBe(read(projects.get("vite hero fullstack with docker (bun)")!, file));
     }
   });
 });
+
+/** Every text file of a generated project, by project-relative POSIX path. */
+async function projectFiles(project: string): Promise<Map<string, string>> {
+  const files = new Map<string, string>();
+  async function walk(relative: string): Promise<void> {
+    for (const entry of await readdir(path.join(project, relative), { withFileTypes: true })) {
+      const child = relative ? `${relative}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        if (entry.name !== "node_modules" && entry.name !== ".git") await walk(child);
+        continue;
+      }
+      const buffer = await readFile(path.join(project, child));
+      if (!buffer.includes(0)) files.set(child, buffer.toString("utf8"));
+    }
+  }
+  await walk("");
+  return files;
+}
+
+describe.each(FOUNDATION_LABELS)("foundation.core agent files for %s", (label) => {
+  const config = CASES[label];
+  const project = () => projects.get(label)!;
+  const record = (): ArchitectureRecord => parseArchitectureRecord(JSON.parse(read(project(), ARCHITECTURE_RECORD_FILE)));
+
+  it("writes a valid architecture record that matches the project", () => {
+    const architecture = record();
+    if (config.projectType === "pro-backend") {
+      // packageManager is the one npx praxiflow runs with; a Go project has no other.
+      expect(architecture).toMatchObject({ architecture: "server", stack: "gin", praxisVersion: VERSION, packageManager: "npm", root: "", frontend: null });
+      expect(architecture.capabilities).toEqual(config.pro.resolvedCapabilities);
+      expect(architecture.features).toEqual(config.pro.resolvedCapabilities.includes("jwt-auth") ? ["auth"] : []);
+    } else {
+      expect(architecture).toMatchObject({ architecture: "server", stack: "express", praxisVersion: VERSION, packageManager: config.packageManager });
+      expect(architecture.root).toBe(config.projectType === "fullstack" ? "backend" : "");
+      expect(architecture.frontend).toBe(config.projectType === "fullstack" ? "frontend" : null);
+      // A 1.x configuration is read as 2.0: every auth provider brings the auth module.
+      expect(architecture.features).toEqual(config.backend!.auth === "none" ? [] : ["auth"]);
+      expect(architecture.capabilities).toEqual(resolvedCapabilities(config));
+    }
+    expect(architecture.commands.verify).toBe(`npx praxiflow@${VERSION} verify`);
+  });
+
+  it("writes AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder notes and decision record 0001 from it", () => {
+    for (const file of ["AGENTS.md", "ARCHITECTURE.md", "CLAUDE.md", FIRST_DECISION_FILE, DECISION_TEMPLATE_FILE]) {
+      expect(existsSync(path.join(project(), file)), file).toBe(true);
+    }
+    expect(read(project(), "CLAUDE.md")).toContain("Read @AGENTS.md");
+    for (const note of record().folderNotes) expect(existsSync(path.join(project(), projectPath(record(), note.path))), note.path).toBe(true);
+    expect(read(project(), FIRST_DECISION_FILE)).toMatch(/^- Date: \d{4}-\d{2}-\d{2}$/m);
+    expect(read(project(), FIRST_DECISION_FILE)).toContain(`Recorded by: Praxis ${VERSION}, at generation`);
+  });
+
+  it("writes its enforcement config from the record", () => {
+    const architecture = record();
+    const written = read(project(), projectPath(architecture, architecture.enforcement.config));
+    if (architecture.stack === "gin") expect(written).toBe(renderGoArchLintConfig(architecture));
+    else expect(written).toBe(renderDependencyCruiserConfig(architecture));
+  });
+
+  it("passes its own architecture checks", async () => {
+    const findings = runArchitectureChecks(record(), await projectFiles(project()));
+    expect(findings.filter((finding) => finding.severity === "error")).toEqual([]);
+  });
+
+  it("names commands the backend defines", () => {
+    const architecture = record();
+    if (architecture.stack === "gin") {
+      // Go commands name a package of this project or a tool at an exact version.
+      for (const [name, command] of Object.entries(architecture.commands)) {
+        if (name === "verify") continue;
+        for (const target of command.match(/\.\/cmd\/\w+/g) ?? []) expect(existsSync(path.join(project(), target)), `${name}: ${command}`).toBe(true);
+        for (const tool of command.match(/go run [\w./-]+@\S+/g) ?? []) expect(tool, name).toMatch(/@v\d+\.\d+\.\d+$/);
+      }
+      return;
+    }
+    const manifest = JSON.parse(read(project(), projectPath(architecture, "package.json")));
+    for (const [name, command] of Object.entries(architecture.commands)) {
+      if (name === "verify") continue;
+      const script = /\brun ([\w:-]+)$/.exec(command)?.[1];
+      expect(manifest.scripts?.[script!], `${name}: ${command}`).toBeDefined();
+    }
+  });
+
+  it("links the agent files from the README and says how to regenerate with the same version", () => {
+    const readme = read(project(), "README.md");
+    expect(readme).toContain("## Working on this project with agents");
+    expect(readme).toContain(ARCHITECTURE_RECORD_FILE);
+    expect(readme).toContain(`npx praxiflow@${VERSION} --config praxis.config.json`);
+  });
+});
+
+describe.each(DJANGO_LABELS)("foundation.core agent files for %s", (label) => {
+  const project = () => projects.get(label)!;
+  const record = (): ArchitectureRecord => parseArchitectureRecord(JSON.parse(read(project(), ARCHITECTURE_RECORD_FILE)));
+
+  it("writes a valid architecture record that matches the project", () => {
+    expect(record()).toMatchObject({ architecture: "server", stack: "django", language: "python", root: "", frontend: null, praxisVersion: VERSION });
+    expect(record().commands.verify).toBe(`npx praxiflow@${VERSION} verify`);
+  });
+
+  it("writes the agent files, the folder notes and decision record 0001 from it", () => {
+    for (const file of ["AGENTS.md", "ARCHITECTURE.md", "CLAUDE.md", FIRST_DECISION_FILE, DECISION_TEMPLATE_FILE]) {
+      expect(existsSync(path.join(project(), file)), file).toBe(true);
+    }
+    for (const note of record().folderNotes) expect(existsSync(path.join(project(), note.path)), note.path).toBe(true);
+    expect(read(project(), FIRST_DECISION_FILE)).toContain("Server architecture, Python + Django REST Framework");
+  });
+
+  it("writes the import-linter contracts into pyproject.toml from the record, once", () => {
+    const pyproject = read(project(), "pyproject.toml");
+    expect(pyproject.split("[tool.importlinter]")).toHaveLength(2);
+    expect(pyproject.endsWith(renderImportLinterConfig(record()))).toBe(true);
+  });
+
+  it("passes its own architecture checks", async () => {
+    const findings = runArchitectureChecks(record(), await projectFiles(project()));
+    expect(findings.filter((finding) => finding.severity === "error")).toEqual([]);
+  });
+
+  it("names commands pyproject.toml defines", () => {
+    const pyproject = read(project(), "pyproject.toml");
+    for (const [name, command] of Object.entries(record().commands)) {
+      if (name === "verify") continue;
+      const script = /^pdm run ([\w-]+)/.exec(command)?.[1];
+      expect(script, `${name}: ${command}`).toBeDefined();
+      // A pdm script, or a tool the dependencies install (celery, python).
+      if (!["celery", "python"].includes(script!)) expect(pyproject, `${name}: ${command}`).toContain(`\n${script} = `);
+    }
+  });
+});
+
+/** The capabilities a 1.x Express configuration resolves to in 2.0. */
+function resolvedCapabilities(config: Extract<PraxisConfig, { projectType: "backend" | "fullstack" }>): string[] {
+  if (!config.backend) return [];
+  const capabilities: string[] = [];
+  if (config.backend!.auth === "self-hosted") capabilities.push("jwt-auth");
+  if (config.backend!.cache !== "none") capabilities.push("redis-cache");
+  return capabilities;
+}
 
 async function findAnchorsIndependently(project: string): Promise<Array<{ file: string; line: number; name: string }>> {
   const found: Array<{ file: string; line: number; name: string }> = [];
@@ -490,3 +634,27 @@ async function loadManifests(): Promise<Map<string, { patches?: Array<{ file: st
   }
   return manifests;
 }
+
+describe("the full-stack project line names the backend it has", () => {
+  const firstLine = (config: PraxisConfig) => stackLines({ config } as RenderContext)[0];
+
+  it("Express in backend/", () => {
+    expect(firstLine(flow("shop", {}))).toBe("Project: Praxis full-stack workspace: frontend in `frontend/`, Express API in `backend/`");
+  });
+
+  it.each(["convex", "supabase"] as const)("%s at the repository root, not an Express API", (platform) => {
+    const config = flow("notes", {
+      backend: undefined,
+      serverless: {
+        architecture: "serverless",
+        platform,
+        auth: { provider: "platform", social: false, fineGrained: false },
+        capabilities: { requested: [], resolved: [] },
+        environments: ["dev", "prod"],
+      },
+    } as never);
+    const line = firstLine(config);
+    expect(line).toContain(`${platform === "convex" ? "Convex" : "Supabase"} backend in \`${platform}/\``);
+    expect(line).not.toContain("Express");
+  });
+});

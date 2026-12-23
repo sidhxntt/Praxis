@@ -228,6 +228,29 @@
             "replace": "FROM python:3.13-slim AS runtime\n# The application runs from the locked virtual environment and never installs a package at run\n# time, so the base image's own pip (with the urllib3, msgpack and setuptools it vendors) is removed\n# rather than shipped and scanned.\nRUN python -m pip uninstall --yes pip setuptools wheel\n"
           }
         ]
+      },
+      {
+        "id": "gitleaks-node20",
+        "severity": "high",
+        "affectedThrough": "1.4.6",
+        "summary": "The CI's secret scan pins gitleaks/gitleaks-action v2.3.9, a Node 20 action. GitHub removed Node 20 from its runners on 16 September 2026, so the step, and with it the CI, fails before scanning anything.",
+        "fix": "Run praxiflow doctor --fix with a Praxis release that has this fix: it replaces the pin in .github/workflows/ci.yml with gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e (v3.0.0, a Node 24 action). Its inputs and the GITHUB_TOKEN it reads are unchanged.",
+        "detect": [
+          {
+            "scope": "root",
+            "file": ".github/workflows/ci.yml",
+            "pattern": "gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7"
+          }
+        ],
+        "repair": [
+          {
+            "scope": "root",
+            "file": ".github/workflows/ci.yml",
+            "action": "patch",
+            "find": "gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9",
+            "replace": "gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0"
+          }
+        ]
       }
     ],
     "pro.gin": [
@@ -376,6 +399,29 @@
             "replace": "// #nosec G107 G704 -- loopback probe"
           }
         ]
+      },
+      {
+        "id": "gitleaks-node20",
+        "severity": "high",
+        "affectedThrough": "1.4.6",
+        "summary": "The CI's secret scan pins gitleaks/gitleaks-action v2.3.9, a Node 20 action. GitHub removed Node 20 from its runners on 16 September 2026, so the step, and with it the CI, fails before scanning anything.",
+        "fix": "Run praxiflow doctor --fix with a Praxis release that has this fix: it replaces the pin in .github/workflows/ci.yml with gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e (v3.0.0, a Node 24 action). Its inputs and the GITHUB_TOKEN it reads are unchanged.",
+        "detect": [
+          {
+            "scope": "root",
+            "file": ".github/workflows/ci.yml",
+            "pattern": "gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7"
+          }
+        ],
+        "repair": [
+          {
+            "scope": "root",
+            "file": ".github/workflows/ci.yml",
+            "action": "patch",
+            "find": "gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9",
+            "replace": "gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0"
+          }
+        ]
       }
     ],
     "pro.capability.redis-cache": [
@@ -496,6 +542,34 @@
             "action": "patch",
             "find": "CLERK_SECRET_KEY=",
             "replace": "CLERK_PUBLISHABLE_KEY=\nCLERK_SECRET_KEY="
+          }
+        ]
+      }
+    ],
+    "server.express": [
+      {
+        "id": "mysql2-advisory",
+        "severity": "high",
+        "affectedThrough": "1.4.6",
+        "summary": "prisma 7.10.1, a production dependency because @prisma/client declares it as a peer, pins mysql2 3.24.4. GHSA-f763-mv98-7rv9 (high, fixed in mysql2 3.25.0) makes the CI's npm audit --omit=dev --audit-level=high step fail on the first push.",
+        "fix": "Add \"mysql2\": \"3.26.1\" to the overrides in package.json (next to effect), run the install again so the lockfile takes it, and commit both files.",
+        "detect": [
+          {
+            "scope": "backend",
+            "file": "package.json",
+            "pattern": "\"overrides\": \\{\\s*\"effect\": \"3\\.22\\.6\"\\s*\\}"
+          }
+        ],
+        "repair": [
+          {
+            "scope": "backend",
+            "file": "package.json",
+            "action": "json-set",
+            "key": [
+              "overrides",
+              "mysql2"
+            ],
+            "value": "3.26.1"
           }
         ]
       }

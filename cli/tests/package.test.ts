@@ -41,6 +41,8 @@ describe("published package contents", () => {
     expect(files).toContain("templates/ui.catalog/catalog.json");
     // praxiflow doctor reads the module changelog at run time.
     expect(files).toContain("module-changelog.json");
+    // praxiflow verify runs the capability specs; the build bundles them out of scripts/ into one file.
+    expect(files).toContain("dist/capability-specs.json");
     expect(files).toContain("README.md");
     expect(files).toContain("LICENSE.txt");
     expect(files).toContain("templates/ui.catalog/gallery/index.html");
@@ -73,11 +75,10 @@ describe("published package contents", () => {
       "frontend.vue/files/common",
       "frontend.astro/files/common",
       "frontend.angular/files/common",
-      "backend.express/files/typescript",
-      "backend.express/files/javascript",
+      "server.express/files/typescript",
       "base.workspace/files/common",
-      "pro.django/files/common",
-      "pro.gin/files/common",
+      "server.django/files/common",
+      "server.gin/files/common",
     ]) {
       expect(files.has(`templates/${template}/gitignore`), template).toBe(true);
     }
@@ -85,7 +86,7 @@ describe("published package contents", () => {
       .filter((file) => [".gitignore", ".npmrc"].includes(path.basename(file)));
     expect(sourceDotfiles, "dotfiles npm drops from the package").toEqual([]);
 
-    expect(files.get("templates/pro.django/files/common/manage.py")?.mode).toBe(0o755);
+    expect(files.get("templates/server.django/files/common/manage.py")?.mode).toBe(0o755);
   }, 30_000);
 
   // Every `npx praxiflow` downloads the whole tarball. It was 14.8 MB packed
@@ -93,9 +94,49 @@ describe("published package contents", () => {
   // compiler's source maps and type declarations; the budget keeps it near
   // the 12.9 MB it is now. Raise it deliberately, in review, never to make a
   // change fit.
-  const PACKED_BUDGET = 13_500_000;
-  const UNPACKED_BUDGET = 19_000_000;
-  const ENTRY_BUDGET = 1_050;
+  // Raised from 13,500,000 when phases 3 and 4 met on feat/praxis-2: server.django and
+  // server.gin with their generators and the capabilities' Django and Gin overlays, and the
+  // Supabase and Convex generators, verify steps and capability overlays. Each slice raised it
+  // on its own branch (to 13.55, 13.6, 13.6 and 13.65 MB); with pro.core, pro.django and pro.gin
+  // removed the whole is 13.75 MB packed, and the budget keeps about 50 kB of headroom. Raised
+  // from 13,800,000 when phases 5 and 6 met there (the Django and Gin workspace and deploy
+  // files, the command schemas and upgrade): 13.80 MB packed, about 50 kB of headroom.
+  // Raised from 13,850,000 for foundation.design, the design and agent kit every
+  // frontend gets (docs/design-kit.md), stored once: 410 files, about 4.9 MB packed
+  // (web-design 2.9 MB with its stand-in fonts and kit shots, ui-sound 2.3 MB of
+  // audio with the .wav takes left out, brand 0.8 MB, app-design 0.4 MB, the
+  // MIT threejs and web-motion skills and the agent guides 0.7 MB). 18.75 MB
+  // packed, about 50 kB of headroom. Most of it is temporary placeholder content
+  // (spec section 17): lower the budget again when it is replaced.
+  const PACKED_BUDGET = 18_800_000;
+  // Raised from 19,000,000 for the Praxis 2.0 templates shipped beside the 1.x
+  // ones (server.express, serverless.supabase, serverless.convex), then from
+  // 19,500,000 when wave 2 met on feat/praxis-2: each slice fitted alone, but
+  // the generators, verify, sync/explain/status (with three --json schemas in
+  // schema/) and the state-machine builder together are 19.56 MB of code and
+  // no assets; then from 19,750,000 when the five Express capability groups
+  // (auth, jobs, integrations, observability, operations) met there: their
+  // Express overlays and tests in the pro.capability.* folders are 20.08 MB
+  // together; then from 20,250,000 when phases 3 and 4 met there (server.django,
+  // server.gin, the Supabase and Convex generators and every stack's capability
+  // overlays, with the Express gaps and frontend baseline slices): 21.31 MB with the
+  // 1.x Pro templates removed, about 100 kB of headroom; then from 21,400,000 for
+  // full-stack across languages (phase 5: the Django and Gin workspace, CI, deploy
+  // files and the end-to-end script, 21.44 MB alone) and phase 6 (a committed --json
+  // schema for every command and praxiflow upgrade, 21.43 MB alone), 21.55 MB together,
+  // keeping about 100 kB of headroom; then from 21,650,000 for foundation.design
+  // (6.8 MB unpacked, 28.42 MB in all), keeping about 100 kB of headroom.
+  const UNPACKED_BUDGET = 28_520_000;
+  // Raised from 1,050 for the Praxis 2.0 modules (server.express beside
+  // backend.express until the resolver switches over, serverless.supabase,
+  // serverless.convex), then from 1,250 for the Express overlays of the five
+  // capability groups (1,321 files together), then from 1,400 when phases 3
+  // and 4 met on feat/praxis-2 (1,557 files with pro.core, pro.django and
+  // pro.gin removed), then from 1,580 when phases 5 and 6 met there (1,583 files:
+  // the Django and Gin workspace, CI and deploy files, and seven more command schemas),
+  // then from 1,600 for foundation.design's 410 files (2,001 in all; 214 of them
+  // are the kit's fonts, images and sounds).
+  const ENTRY_BUDGET = 2_025;
 
   it("stays inside the package size budget", async () => {
     const report = await packReport();

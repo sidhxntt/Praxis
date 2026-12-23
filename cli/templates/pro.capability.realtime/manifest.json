@@ -1,62 +1,327 @@
 {
   "id": "pro.capability.realtime",
   "overlays": [
-    { "scope": "root", "source": "files/django", "proStack": "python-django", "capability": "realtime" },
-    { "scope": "root", "source": "files/go", "proStack": "go-gin", "capability": "realtime" }
-  ],
-  "patches": [
     {
-      "scope": "root", "file": "pyproject.toml",
-      "find": "  # @praxis:dependencies",
-      "replace": "  \"channels==4.3.2\",\n  \"channels-redis==4.3.0\",\n  \"websockets==17.4\",\n  # @praxis:dependencies",
-      "proStack": "python-django", "capability": "realtime"
-    },
-    {
-      "scope": "root", "file": "config/settings/base.py",
-      "find": "    # @praxis:installed-apps",
-      "replace": "    \"channels\",\n    # @praxis:installed-apps",
-      "proStack": "python-django", "capability": "realtime"
-    },
-    {
-      "scope": "root", "file": "config/settings/base.py",
-      "find": "# @praxis:settings",
-      "replace": "CHANNEL_LAYERS = {\n    \"default\": {\n        \"BACKEND\": \"channels_redis.core.RedisChannelLayer\",\n        \"CONFIG\": {\"hosts\": [os.getenv(\"REDIS_URL\", \"redis://localhost:6379/0\")]},\n    }\n}\n# @praxis:settings",
-      "proStack": "python-django", "capability": "realtime"
-    },
-    {
-      "scope": "root", "file": "config/asgi.py",
-      "find": "from django.core.asgi import get_asgi_application\n",
-      "replace": "from channels.auth import AuthMiddlewareStack\nfrom channels.routing import ProtocolTypeRouter, URLRouter\nfrom channels.security.websocket import AllowedHostsOriginValidator\nfrom django.core.asgi import get_asgi_application\n",
-      "proStack": "python-django", "capability": "realtime"
-    },
-    {
-      "scope": "root", "file": "config/asgi.py",
-      "find": "application = get_asgi_application()",
-      "replace": "django_application = get_asgi_application()\n\nfrom core.routing import websocket_urlpatterns  # noqa: E402\n\napplication = ProtocolTypeRouter({\n    \"http\": django_application,\n    # Sessions authenticate sockets, so a foreign Origin is refused (cross-site WebSocket\n    # hijacking); the Origin host must be in ALLOWED_HOSTS.\n    \"websocket\": AllowedHostsOriginValidator(AuthMiddlewareStack(URLRouter(websocket_urlpatterns))),\n})",
-      "proStack": "python-django", "capability": "realtime"
-    },
-    {
-      "scope": "root", "file": "go.mod",
-      "find": "\t// @praxis:dependencies",
-      "replace": "\tgithub.com/coder/websocket v1.8.14\n\t// @praxis:dependencies",
-      "proStack": "go-gin", "capability": "realtime"
-    },
-    {
-      "scope": "root", "file": "internal/httpserver/router.go",
-      "find": "\t// @praxis:routes",
-      "replace": "\tif err := registerRealtimeRoute(router); err != nil {\n\t\treturn nil, err\n\t}\n\t// @praxis:routes",
-      "proStack": "go-gin", "capability": "realtime"
+      "scope": "backend",
+      "source": "files/express",
+      "stack": "express",
+      "capability": "realtime"
     },
     {
       "scope": "root",
+      "source": "files/convex",
+      "platform": "convex",
+      "capability": "realtime"
+    },
+    {
+      "scope": "root",
+      "source": "files/supabase",
+      "platform": "supabase",
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "source": "files/gin",
+      "stack": "gin",
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "source": "files/django",
+      "stack": "django",
+      "capability": "realtime"
+    }
+  ],
+  "patches": [
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "import { z } from \"zod\";\n",
+      "replace": "import { z } from \"zod\";\nimport { readRealtimeConfig, type RealtimeConfig } from \"./realtime.js\";\n",
+      "stack": "express",
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config\n",
+      "replace": "  // Realtime rooms (src/http/realtime.ts): host patterns browsers may open WebSockets from, as on Go.\n  WEBSOCKET_ORIGINS: optional(z.string()),\n  // @praxis:config\n",
+      "stack": "express",
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config-shape\n",
+      "replace": "  /** WebSocket rooms (src/http/realtime.ts, src/platform/realtime.ts). */\n  realtime: RealtimeConfig;\n  // @praxis:config-shape\n",
+      "stack": "express",
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "    // @praxis:config-values\n",
+      "replace": "    realtime: readRealtimeConfig(env.WEBSOCKET_ORIGINS, {\n      isProduction,\n      fail: (key, detail) => {\n        throw new ConfigError(key, detail);\n      },\n    }),\n    // @praxis:config-values\n",
+      "stack": "express",
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "// @praxis:imports",
+      "replace": "import { attachRealtime, createRealtimeRouter } from \"./http/realtime.js\";\nimport { createRealtimeBroker } from \"./platform/realtime.js\";\n// @praxis:imports",
+      "stack": "express",
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "  // @praxis:platform\n",
+      "replace": "  // Realtime rooms publish and subscribe through Redis, so every instance sees every message.\n  const realtimeBroker = lifecycle.register(createRealtimeBroker(cache.client, logger));\n  readinessChecks.push({ name: \"realtime\", check: () => realtimeBroker.check() });\n  // @praxis:platform\n",
+      "stack": "express",
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "  // @praxis:middleware\n",
+      "replace": "  middleware.push(createRealtimeRouter());\n  // @praxis:middleware\n",
+      "stack": "express",
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "    // @praxis:startup\n",
+      "replace": "    // WebSocket rooms on the HTTP server. They close first on shutdown: an open socket would hold the drain.\n    const realtime = attachRealtime(listener.server, { broker: realtimeBroker, origins: config.realtime.origins, logger });\n    shutdownSteps.unshift({ name: \"realtime\", run: () => realtime.close() });\n    // @praxis:startup\n",
+      "stack": "express",
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
       "file": "openapi/openapi.yaml",
       "find": "  # @praxis:openapi-paths",
-      "replace": "  /ws/v1/rooms/{room}:\n    get:\n      operationId: joinRoom\n      summary: Join a realtime room over WebSocket\n      description: >-\n        Upgrades the connection to a WebSocket; open it with a WebSocket client, not fetch. Every\n        text message a member sends is broadcast to the room. Allowed origins come from\n        WEBSOCKET_ORIGINS.\n      tags: [realtime]\n      parameters:\n        - name: room\n          in: path\n          required: true\n          schema:\n            type: string\n            pattern: \"^[A-Za-z0-9_-]{1,64}$\"\n      responses:\n        \"101\":\n          description: Switched to the WebSocket protocol.\n        \"400\":\n          description: The room name is invalid.\n          content:\n            application/json:\n              schema:\n                type: object\n                required: [error]\n                properties:\n                  error:\n                    type: string\n        \"403\":\n          description: The request origin is not allowed.\n        \"426\":\n          description: The request is not a WebSocket upgrade.\n  # @praxis:openapi-paths",
-      "proStack": "go-gin",
+      "replace": "  /ws/v1/rooms/{room}:\n    get:\n      operationId: joinRoom\n      summary: Join a realtime room over WebSocket\n      description: >-\n        Upgrades the connection to a WebSocket; open it with a WebSocket client, not fetch. Every\n        text message a member sends (up to 4096 bytes) is broadcast to everyone in the room, on every\n        API instance. Browsers may connect from the API's own host or a host WEBSOCKET_ORIGINS lists.\n        The path is the same on every Praxis stack, beside /api/v1.\n      tags: [realtime]\n      parameters:\n        - name: room\n          in: path\n          required: true\n          schema:\n            type: string\n            pattern: \"^[A-Za-z0-9_-]{1,64}$\"\n      responses:\n        \"101\":\n          description: Switched to the WebSocket protocol.\n        \"400\":\n          description: The room name is invalid (invalid_room).\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/ErrorEnvelope\"\n        \"403\":\n          description: The request's Origin is not allowed (forbidden).\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/ErrorEnvelope\"\n        \"426\":\n          description: The request is not a WebSocket upgrade (upgrade_required).\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/ErrorEnvelope\"\n        \"503\":\n          description: The server is shutting down (unavailable).\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/ErrorEnvelope\"\n  # @praxis:openapi-paths",
+      "stack": "express",
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "file": "test/contract/openapi.test.ts",
+      "find": "/** Every \"METHOD /path\" Express serves, with :param written as OpenAPI's {param}. */\n",
+      "replace": "// The WebSocket rooms' plain-HTTP route (realtime capability), which src/server.ts adds.\nconst { createRealtimeRouter } = await import(\"../../src/http/realtime.js\");\napp.use(createRealtimeRouter());\n\n/** Every \"METHOD /path\" Express serves, with :param written as OpenAPI's {param}. */\n",
+      "stack": "express",
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "file": "test/contract/openapi.test.ts",
+      "find": "    for (const path of Object.keys(document.paths ?? {}))",
+      "replace": "    // The rooms keep the path every Praxis stack serves them on, beside /api/v1 (realtime capability).\n    delete document.paths[\"/ws/v1/rooms/{room}\"];\n    for (const path of Object.keys(document.paths ?? {}))",
+      "stack": "express",
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "| `DATABASE_URL` | required | PostgreSQL connection string |\n",
+      "replace": "| `DATABASE_URL` | required | PostgreSQL connection string |\n| `WEBSOCKET_ORIGINS` | the API's own host | Hosts whose pages may open a WebSocket, as host patterns (`localhost:3000`, `app.example.com`, `*.example.com`). Production refuses `*` |\n",
+      "stack": "express",
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "## Shutdown\n",
+      "replace": "## Realtime rooms (WebSocket)\n\n`GET /ws/v1/rooms/{room}` upgrades to a WebSocket (`ws`); the path and rules are the Go stack's. Every text message a member sends, up to 4096 bytes, is broadcast to everyone in the room through Redis pub/sub (`src/platform/realtime.ts`), so it reaches members connected to any instance. Binary or empty messages close the socket with 1003, larger ones with 1009, and idle sockets are pinged every 30 seconds. A browser's `Origin` must be the API's own host or match `WEBSOCKET_ORIGINS`; other origins get 403 before the upgrade. Rooms are public: to make them private, check the caller's token in `authorizeUpgrade` in `src/http/realtime.ts`. On shutdown, sockets are closed with 1001 before the HTTP server drains, and `/api/v1/health/ready` answers 503 while the Redis subscription is down.\n\n## Shutdown\n",
+      "stack": "express",
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "file": "go.mod",
+      "find": "\t// @praxis:dependencies",
+      "replace": "\tgithub.com/coder/websocket v1.8.14\n\t// @praxis:dependencies",
+      "stack": "gin",
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config-shape\n",
+      "replace": "\n\tRealtime Realtime\n\t// @praxis:config-shape\n",
+      "stack": "gin",
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config\n",
+      "replace": "\tcfg.Realtime = r.realtime(production)\n\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/modules/realtime\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:routes\n",
+      "replace": "\trealtime.Register(engine, realtime.NewRedisHub(deps.Cache.Client()), deps.Config.Realtime.Origins)\n\t// @praxis:routes\n",
+      "stack": "gin",
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "file": "openapi/openapi.yaml",
+      "find": "  # @praxis:openapi-paths",
+      "replace": "  /ws/v1/rooms/{room}:\n    get:\n      operationId: joinRoom\n      summary: Join a realtime room over WebSocket\n      description: >-\n        Open this path as a WebSocket from an origin WEBSOCKET_ORIGINS allows. Every text message\n        (4096 bytes at most) a client sends reaches every client in the room.\n      tags: [realtime]\n      parameters:\n        - name: room\n          in: path\n          required: true\n          schema:\n            type: string\n            pattern: \"^[A-Za-z0-9_-]{1,64}$\"\n      responses:\n        \"101\":\n          description: Switching to the WebSocket protocol.\n        \"400\":\n          $ref: \"#/components/responses/Error\"\n        \"403\":\n          description: The origin is not allowed.\n        \"426\":\n          $ref: \"#/components/responses/Error\"\n  # @praxis:openapi-paths",
+      "stack": "gin",
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "file": "pyproject.toml",
+      "find": "  # @praxis:dependencies\n",
+      "replace": "  \"channels==4.3.2\",\n  \"channels-redis==4.3.0\",\n  \"websockets==17.4\",\n  # @praxis:dependencies\n",
+      "stack": "django",
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "file": "config/settings/base.py",
+      "find": "    # @praxis:installed-apps\n",
+      "replace": "    \"channels\",\n    # @praxis:installed-apps\n",
+      "stack": "django",
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "file": "config/settings/base.py",
+      "find": "# @praxis:settings\n",
+      "replace": "# WebSockets (realtime): rooms broadcast through the Redis channel layer.\nCHANNEL_LAYERS = {\n    \"default\": {\n        \"BACKEND\": \"channels_redis.core.RedisChannelLayer\",\n        \"CONFIG\": {\"hosts\": [REDIS_URL]},\n    }\n}\n# @praxis:settings\n",
+      "stack": "django",
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "file": "config/asgi.py",
+      "find": "from django.core.asgi import get_asgi_application\n",
+      "replace": "from channels.auth import AuthMiddlewareStack\nfrom channels.routing import ProtocolTypeRouter, URLRouter\nfrom channels.security.websocket import AllowedHostsOriginValidator\nfrom django.core.asgi import get_asgi_application\n",
+      "stack": "django",
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "file": "config/asgi.py",
+      "find": "routes: ASGIApp = django_application\n",
+      "replace": "from core.http.realtime import websocket_urlpatterns  # noqa: E402  (needs the app loaded above)\n\n# WebSocket connections go to the rooms (realtime); the Origin host must be in ALLOWED_HOSTS.\nroutes: ASGIApp = ProtocolTypeRouter(\n    {\n        \"http\": django_application,\n        \"websocket\": AllowedHostsOriginValidator(AuthMiddlewareStack(URLRouter(websocket_urlpatterns))),\n    }\n)\n",
+      "stack": "django",
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "file": "pyproject.toml",
+      "find": "# @praxis:mypy-overrides\n",
+      "replace": "\n[[tool.mypy.overrides]]\nmodule = [\"channels\", \"channels.*\"]\nignore_missing_imports = true\n\n[[tool.mypy.overrides]]\nmodule = [\"core.http.realtime\"]\ndisallow_subclassing_any = false\n# @praxis:mypy-overrides\n",
+      "stack": "django",
       "capability": "realtime"
     }
   ],
   "env": [
-    { "scope": "root", "keys": ["WEBSOCKET_ORIGINS=localhost:8080,localhost:3000"], "capability": "realtime" }
+    {
+      "scope": "backend",
+      "stack": "django",
+      "keys": [
+        "WEBSOCKET_ORIGINS=localhost:8080,localhost:3000"
+      ],
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "stack": "gin",
+      "keys": [
+        "WEBSOCKET_ORIGINS=localhost:8080,localhost:3000"
+      ],
+      "capability": "realtime"
+    },
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "realtime",
+      "projectType": "backend",
+      "keys": [
+        "WEBSOCKET_ORIGINS="
+      ]
+    },
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "realtime",
+      "projectType": "fullstack",
+      "framework": "next",
+      "keys": [
+        "WEBSOCKET_ORIGINS=localhost:3000"
+      ]
+    },
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "realtime",
+      "projectType": "fullstack",
+      "framework": "vite",
+      "keys": [
+        "WEBSOCKET_ORIGINS=localhost:5173"
+      ]
+    },
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "realtime",
+      "projectType": "fullstack",
+      "framework": "vue",
+      "keys": [
+        "WEBSOCKET_ORIGINS=localhost:5173"
+      ]
+    },
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "realtime",
+      "projectType": "fullstack",
+      "framework": "astro",
+      "keys": [
+        "WEBSOCKET_ORIGINS=localhost:4321"
+      ]
+    },
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "realtime",
+      "projectType": "fullstack",
+      "framework": "angular",
+      "keys": [
+        "WEBSOCKET_ORIGINS=localhost:4200"
+      ]
+    }
+  ],
+  "packages": [
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "realtime",
+      "dependencies": {
+        "ws": "8.23.4"
+      },
+      "devDependencies": {
+        "@types/ws": "8.18.2"
+      }
+    }
   ]
 }

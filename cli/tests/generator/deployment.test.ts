@@ -107,47 +107,50 @@ describe("Docker deployment output", () => {
     expect(dockerfile).toContain("COPY --from=build /app/public ./public");
   });
 
-  it.each([
-    { database: "postgres" as const, image: "postgres:16-alpine", url: "postgresql://app:app@postgres:5432/app", apply: "prisma migrate deploy" },
-    { database: "mongo" as const, image: "mongo:7", url: "mongodb://mongo:27017/app", apply: "prisma db push" },
-  ])("adds a healthy $database service and an internal DATABASE_URL (F8)", async ({ database, image, url, apply }) => {
+  it("adds a healthy PostgreSQL service, an internal DATABASE_URL and a one-shot migrate service (F8)", async () => {
     const output = await generate({
-      name: `docker-${database}`,
+      name: "docker-postgres",
       projectType: "fullstack",
       language: "typescript",
       frontend: { framework: "vue", styling: "tailwind-shadcn" },
-      backend: { framework: "express", database, auth: "none", cache: "none" },
+      backend: { framework: "express", database: "postgres", auth: "none", cache: "none" },
       deployment: ["docker"],
     });
     const compose = await readFile(path.join(output, "docker-compose.yml"), "utf8");
-    expect(compose).toContain(`  ${database}:\n    image: ${image}`);
-    expect(compose).toMatch(new RegExp(`  ${database}:[\\s\\S]*?healthcheck:`));
-    expect(compose).toContain(`DATABASE_URL: ${url}`);
-    expect(compose).toContain(`      ${database}:\n        condition: service_healthy`);
-    expect(compose).toContain(`volumes:\n  ${database}-data:`);
-    expect(compose).toContain(apply);
-    const dockerfile = await readFile(path.join(output, "backend/Dockerfile.backend"), "utf8");
-    expect(dockerfile).toContain("prisma generate");
-    expect(dockerfile).toContain("apk add --no-cache openssl");
+    expect(compose).toContain("  postgres:\n    image: postgres:17.12-alpine");
+    expect(compose).toMatch(/ {2}postgres:[\s\S]*?healthcheck:/);
+    expect(compose).toContain("DATABASE_URL: postgresql://app:app@postgres:5432/app");
+    expect(compose).toContain("      postgres:\n        condition: service_healthy");
+    expect(compose).toContain("      migrate:\n        condition: service_completed_successfully");
+    expect(compose).toContain("volumes:\n  postgres-data:");
+    // Migrations run in the image's migrate target, never when the API starts.
+    expect(compose).toContain("      dockerfile: backend/Dockerfile\n      target: migrate\n");
+    expect(compose).not.toContain("command:");
+    const dockerfile = await readFile(path.join(output, "backend/Dockerfile"), "utf8");
+    expect(dockerfile).toContain("FROM build AS migrate");
+    expect(dockerfile).toContain('CMD ["prisma", "migrate", "deploy"]');
   });
 
-  it("puts the database and the cache under one depends_on mapping", async () => {
+  it("puts the database, the migration and the cache under one depends_on mapping", async () => {
     const output = await generate({
       name: "docker-db-cache",
       projectType: "backend",
-      language: "javascript",
+      language: "typescript",
       backend: { framework: "express", database: "postgres", auth: "none", cache: "redis" },
       deployment: ["docker"],
     });
     const compose = await readFile(path.join(output, "docker-compose.yml"), "utf8");
-    expect(compose.match(/^ {4}depends_on:$/gm)).toHaveLength(1);
-    expect(compose).toContain(
-      "    depends_on:\n      cache:\n        condition: service_healthy\n      postgres:\n        condition: service_healthy\n",
+    const api = compose.slice(compose.indexOf("\n  api:\n"));
+    expect(api.match(/^ {4}depends_on:$/gm)).toHaveLength(1);
+    expect(api).toContain(
+      // PostgreSQL is reached through the migrate job, which waits for it to be healthy.
+      "    depends_on:\n      migrate:\n        condition: service_completed_successfully\n      redis:\n        condition: service_healthy\n",
     );
-    expect(compose).toContain("exec node src/server.js");
+    expect(compose).toContain("      REDIS_URL: redis://redis:6379/0\n");
+    expect(compose).toContain("volumes:\n  postgres-data:\n  redis-data:\n");
   });
 
-  it("writes no database wiring when no database is chosen", async () => {
+  it("gives a 1.x backend without a database PostgreSQL, since every server backend has it in 2.0", async () => {
     const output = await generate({
       name: "docker-no-db",
       projectType: "backend",
@@ -156,9 +159,8 @@ describe("Docker deployment output", () => {
       deployment: ["docker"],
     });
     const compose = await readFile(path.join(output, "docker-compose.yml"), "utf8");
-    expect(compose).not.toMatch(/postgres|mongo|DATABASE_URL|depends_on/);
-    expect(await readFile(path.join(output, "Dockerfile.backend"), "utf8"))
-      .not.toContain("prisma");
+    expect(compose).toContain("DATABASE_URL: postgresql://app:app@postgres:5432/app");
+    expect(await readFile(path.join(output, "Dockerfile"), "utf8")).toContain("COPY prisma ./prisma");
   });
 
   it("binds published ports to loopback and labels local defaults", async () => {
@@ -172,15 +174,47 @@ describe("Docker deployment output", () => {
     });
     const compose = await readFile(path.join(output, "docker-compose.yml"), "utf8");
     const ports = [...compose.matchAll(/^\s+- "([^"]+)"$/gm)].map((match) => match[1]);
-    expect(ports.length).toBeGreaterThan(0);
+    expect(ports.length).toBeGreaterThan(1);
     for (const port of ports) expect(port).toMatch(/^127\.0\.0\.1:/);
-    expect(compose).toContain("local-development default");
-    expect(compose).toMatch(/Local-development credentials[^\n]*\n\s+POSTGRES_USER: app\n\s+POSTGRES_PASSWORD: app/);
+    expect(compose).toContain("local-development defaults");
+    expect(compose).toMatch(/POSTGRES_USER: app\n\s+POSTGRES_PASSWORD: app/);
     // Both images build from the repository root, so one .dockerignore there
     // applies to both.
     expect(await exists(path.join(output, ".dockerignore"))).toBe(true);
     expect(await exists(path.join(output, "frontend/.dockerignore"))).toBe(false);
     expect(await exists(path.join(output, "backend/.dockerignore"))).toBe(false);
+  });
+
+  it("passes a frontend's public build-time variables to its image as build args", async () => {
+    const output = await generate({
+      name: "docker-build-args",
+      projectType: "fullstack",
+      language: "typescript",
+      frontend: { framework: "next", styling: "tailwind-shadcn" },
+      backend: { framework: "express", database: "postgres", auth: "clerk", cache: "none" },
+      deployment: ["docker"],
+    });
+    const compose = await readFile(path.join(output, "docker-compose.yml"), "utf8");
+    // A key with a local value in .env.example defaults to it; a blank one is
+    // passed only when set, and the frontend's build check names it if not.
+    expect(compose).toContain("      dockerfile: frontend/Dockerfile.frontend\n      args:\n        - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-http://localhost:4000}\n");
+    expect(compose).toContain("        - NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY\n");
+    const dockerfile = await readFile(path.join(output, "frontend/Dockerfile.frontend"), "utf8");
+    expect(dockerfile).toContain("ARG NEXT_PUBLIC_API_URL\nARG NEXT_PUBLIC_APP_URL\nARG NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY\nRUN mkdir -p public");
+    expect(dockerfile).not.toContain("@praxis:build-args");
+    expect(compose).not.toContain("@praxis:build-args");
+    // Nothing secret is a build arg: only the browser-visible prefixes.
+    expect(compose).not.toContain("CLERK_SECRET_KEY");
+    // An Angular frontend reads no .env, so its image takes no build args.
+    const angular = await generate({
+      name: "docker-angular-args",
+      projectType: "frontend",
+      language: "typescript",
+      frontend: { framework: "angular", styling: "tailwind-shadcn" },
+      deployment: ["docker"],
+    });
+    expect(await readFile(path.join(angular, "docker-compose.yml"), "utf8")).not.toMatch(/args:|@praxis/);
+    expect(await readFile(path.join(angular, "Dockerfile.frontend"), "utf8")).not.toMatch(/\bARG\b|@praxis/);
   });
 
   it.runIf(dockerAvailable())("produces compose files that docker compose accepts", async () => {
@@ -234,7 +268,7 @@ describe("full-stack images build from the workspace root (F19)", () => {
   it("points both compose services at the root context and their Dockerfiles", async () => {
     const output = await generate(fullstack("pnpm"));
     const compose = await readFile(path.join(output, "docker-compose.yml"), "utf8");
-    expect(compose).toContain("    build:\n      context: .\n      dockerfile: backend/Dockerfile.backend\n");
+    expect(compose).toContain("  api:\n    build:\n      context: .\n      dockerfile: backend/Dockerfile\n");
     expect(compose).toContain("    build:\n      context: .\n      dockerfile: frontend/Dockerfile.frontend\n");
     expect(compose).not.toMatch(/context: \.\/(backend|frontend)/);
     const ignore = (await readFile(path.join(output, ".dockerignore"), "utf8")).split("\n");
@@ -278,8 +312,9 @@ describe("full-stack images build from the workspace root (F19)", () => {
       frontendProd: "bun install --frozen-lockfile --production --filter ./frontend",
     },
   ])("installs each $packageManager package from the root lockfile and install policy", async (expected) => {
-    const output = await generate(fullstack(expected.packageManager, "none"));
-    const backend = await readFile(path.join(output, "backend/Dockerfile.backend"), "utf8");
+    // Every server backend has PostgreSQL in 2.0: the backend image installs the workspace, whose install generates the Prisma client.
+    const output = await generate(fullstack(expected.packageManager, "postgres"));
+    const backend = await readFile(path.join(output, "backend/Dockerfile"), "utf8");
     const frontend = await readFile(path.join(output, "frontend/Dockerfile.frontend"), "utf8");
     for (const [name, dockerfile] of [["backend", backend], ["frontend", frontend]] as const) {
       expect(dockerfile, name).not.toMatch(/\{\{\w+\}\}/);
@@ -301,7 +336,8 @@ describe("full-stack images build from the workspace root (F19)", () => {
       expect(dockerfile, name).not.toMatch(new RegExp(`\\b${expected.packageManager} install\\s*$`, "m"));
     }
     expect(backend).toContain(` ${expected.backend}\n`);
-    expect(backend).toContain(` ${expected.backendProd}\n`);
+    expect(backend).toContain(` ${expected.backendProd} --ignore-scripts\n`);
+    expect(backend).toContain(`RUN ${expected.packageManager} run build\n`);
     expect(backend).toContain("COPY backend ./backend\nWORKDIR /app/backend\n");
     expect(frontend).toContain(` ${expected.frontend}\n`);
     expect(frontend).toContain(` ${expected.frontendProd}\n`);
@@ -310,12 +346,14 @@ describe("full-stack images build from the workspace root (F19)", () => {
 
   it("generates the Prisma client in the backend folder and runs prisma from PATH", async () => {
     const output = await generate(fullstack("pnpm", "postgres", "vue"));
-    const backend = await readFile(path.join(output, "backend/Dockerfile.backend"), "utf8");
+    const backend = await readFile(path.join(output, "backend/Dockerfile"), "utf8");
     expect(backend).toContain("COPY backend/prisma ./backend/prisma\n");
     expect(backend).toContain("ENV PATH=/app/backend/node_modules/.bin:/app/node_modules/.bin:$PATH");
-    expect(backend).toContain("RUN prisma generate && pnpm run build");
+    // `build` is `prisma generate && tsc`; the migrate target runs `prisma migrate deploy` from PATH.
+    expect(backend).toContain("RUN pnpm run build\n");
+    expect(backend).toContain('CMD ["prisma", "migrate", "deploy"]');
     const compose = await readFile(path.join(output, "docker-compose.yml"), "utf8");
-    expect(compose).toContain('command: ["sh", "-c", "prisma migrate deploy && exec node dist/server.js"]');
+    expect(compose).not.toContain("prisma migrate deploy &&");
     const frontend = await readFile(path.join(output, "frontend/Dockerfile.frontend"), "utf8");
     expect(frontend).toContain("COPY frontend/nginx.conf /etc/nginx/conf.d/default.conf");
     expect(frontend).toContain("COPY --from=build /app/frontend/dist /usr/share/nginx/html");
@@ -330,7 +368,7 @@ describe("full-stack images build from the workspace root (F19)", () => {
       const output = await generate(fullstack(packageManager, "postgres"));
       const frontend = await readFile(path.join(output, "frontend/Dockerfile.frontend"), "utf8");
       expect(frontend).not.toContain("backend/prisma");
-      expect(await readFile(path.join(output, "backend/Dockerfile.backend"), "utf8"))
+      expect(await readFile(path.join(output, "backend/Dockerfile"), "utf8"))
         .toContain("COPY backend/prisma ./backend/prisma\n");
     },
   );
@@ -344,13 +382,13 @@ describe("full-stack images build from the workspace root (F19)", () => {
       deployment: ["docker"],
       packageManager: "pnpm",
     });
-    const backend = await readFile(path.join(backendOnly, "Dockerfile.backend"), "utf8");
+    const backend = await readFile(path.join(backendOnly, "Dockerfile"), "utf8");
     expect(backend).not.toMatch(/backend\/|frontend\//);
     expect(backend).toContain("COPY package.json pnpm-lock.yaml* pnpm-workspace.yaml* ./\n");
     expect(backend).toMatch(/RUN (--mount=type=cache,target=\S+ )+pnpm install --frozen-lockfile\n/);
     expect(backend).toContain("ENV PATH=/app/node_modules/.bin:$PATH");
     expect(await readFile(path.join(backendOnly, "docker-compose.yml"), "utf8"))
-      .toContain("      context: .\n      dockerfile: Dockerfile.backend\n");
+      .toContain("  api:\n    build:\n      context: .\n    env_file:\n");
 
     const frontendOnly = await generate({
       name: "single-frontend",
@@ -379,7 +417,7 @@ describe("deployment files use the chosen package manager (F19)", () => {
     });
     const files = [
       "frontend/Dockerfile.frontend",
-      "backend/Dockerfile.backend",
+      "backend/Dockerfile",
       "frontend/vercel.json",
       ".railway/railway.ts",
       "render.yaml",
@@ -438,7 +476,8 @@ describe("database selector", () => {
 
   it.each([
     { projectType: "frontend" as const, database: undefined, expected: [] },
-    { projectType: "backend" as const, database: "none" as const, expected: ["none.txt"] },
+    // A 1.x database "none" is read as PostgreSQL in 2.0.
+    { projectType: "backend" as const, database: "none" as const, expected: ["postgres.txt"] },
     { projectType: "backend" as const, database: "postgres" as const, expected: ["postgres.txt"] },
   ])("matches $projectType projects with database $database", async ({ projectType, database, expected }) => {
     const root = await fixture();

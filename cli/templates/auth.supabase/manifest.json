@@ -1,35 +1,184 @@
 {
   "id": "auth.supabase",
   "overlays": [
-    { "scope": "backend", "source": "files/typescript", "language": "typescript" },
-    { "scope": "backend", "source": "files/javascript", "language": "javascript" },
-    { "scope": "frontend", "source": "files/next-typescript", "language": "typescript", "framework": "next" },
-    { "scope": "frontend", "source": "files/next-javascript", "language": "javascript", "framework": "next" },
-    { "scope": "frontend", "source": "files/vite-typescript", "language": "typescript", "framework": "vite" },
-    { "scope": "frontend", "source": "files/vite-javascript", "language": "javascript", "framework": "vite" }
+    {
+      "scope": "backend",
+      "source": "files/express"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/next-typescript",
+      "language": "typescript",
+      "framework": "next"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/next-javascript",
+      "language": "javascript",
+      "framework": "next"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/vite-typescript",
+      "language": "typescript",
+      "framework": "vite"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/vite-javascript",
+      "language": "javascript",
+      "framework": "vite"
+    }
   ],
   "packages": [
-    { "scope": "backend", "dependencies": { "@supabase/supabase-js": "2.120.0" } },
-    { "scope": "frontend", "dependencies": { "@supabase/supabase-js": "2.120.0" } }
+    {
+      "scope": "backend",
+      "dependencies": {
+        "@supabase/supabase-js": "2.120.0"
+      }
+    },
+    {
+      "scope": "frontend",
+      "dependencies": {
+        "@supabase/supabase-js": "2.120.0"
+      }
+    }
   ],
   "env": [
-    { "scope": "backend", "keys": ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY"] },
-    { "scope": "frontend", "framework": "next", "keys": ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY"] },
-    { "scope": "frontend", "framework": "vite", "keys": ["VITE_SUPABASE_URL", "VITE_SUPABASE_ANON_KEY"] }
+    {
+      "scope": "backend",
+      "keys": [
+        "SUPABASE_URL",
+        "SUPABASE_SERVICE_ROLE_KEY=\"\" # the service role key from the Supabase dashboard; server only"
+      ]
+    },
+    {
+      "scope": "frontend",
+      "framework": "next",
+      "keys": [
+        "NEXT_PUBLIC_SUPABASE_URL",
+        "NEXT_PUBLIC_SUPABASE_ANON_KEY"
+      ]
+    },
+    {
+      "scope": "frontend",
+      "framework": "vite",
+      "keys": [
+        "VITE_SUPABASE_URL",
+        "VITE_SUPABASE_ANON_KEY"
+      ]
+    }
   ],
   "patches": [
-    { "scope": "backend", "file": "src/server.ts", "find": "// @praxis:imports", "replace": "// @praxis:imports\nimport { requireAuth } from \"./auth/require-auth.js\";", "language": "typescript" },
-    { "scope": "backend", "file": "src/server.ts", "find": "// @praxis:middleware", "replace": "// @praxis:middleware\napp.get(\"/api/protected\", requireAuth, (_request, response) => response.json({ message: \"Protected route\" }));", "language": "typescript" },
-    { "scope": "backend", "file": "src/server.js", "find": "// @praxis:imports", "replace": "// @praxis:imports\nimport { requireAuth } from \"./auth/require-auth.js\";", "language": "javascript" },
-    { "scope": "backend", "file": "src/server.js", "find": "// @praxis:middleware", "replace": "// @praxis:middleware\napp.get(\"/api/protected\", requireAuth, (_request, response) => response.json({ message: \"Protected route\" }));", "language": "javascript" },
-    { "scope": "frontend", "file": "src/App.tsx", "find": "import { Button } from \"@/components/ui/button\";", "replace": "import { Button } from \"@/components/ui/button\";\nimport { ProtectedExample } from \"@/ProtectedExample\";", "language": "typescript", "framework": "vite" },
-    { "scope": "frontend", "file": "src/App.tsx", "find": "<Button>Get started</Button>", "replace": "<Button>Get started</Button>\n        <ProtectedExample />", "language": "typescript", "framework": "vite" },
-    { "scope": "frontend", "file": "src/App.jsx", "find": "import { Button } from \"@/components/ui/button\";", "replace": "import { Button } from \"@/components/ui/button\";\nimport { ProtectedExample } from \"@/ProtectedExample\";", "language": "javascript", "framework": "vite" },
-    { "scope": "frontend", "file": "src/App.jsx", "find": "<Button>Get started</Button>", "replace": "<Button>Get started</Button>\n        <ProtectedExample />", "language": "javascript", "framework": "vite" },
-    {"scope": "backend", "file": "README.md", "find": "| GET | `/health` | none | Liveness check |\n", "replace": "| GET | `/health` | none | Liveness check |\n| GET | `/api/protected` | `Authorization: Bearer <Supabase access token>` | Example protected route |\n"},
-    {"scope": "backend", "file": "README.md", "find": "| `PORT` |", "replace": "| `SUPABASE_URL` | Your Supabase project URL. |\n| `SUPABASE_SERVICE_ROLE_KEY` | Service role key, used only on the server to verify access tokens. Never expose it to the browser. |\n| `PORT` |"},
-    {"scope":"backend","file":"openapi/openapi.yaml","find":"  # @praxis:openapi-paths","replace":"  /api/protected:\n    get:\n      operationId: getProtected\n      summary: Example protected route\n      description: \"Requires a Supabase access token, sent as `Authorization: Bearer <token>`; the server checks it with Supabase.\"\n      tags: [auth]\n      security:\n        - bearerAuth: []\n      responses:\n        \"200\":\n          description: The token is valid.\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/ProtectedMessage\"\n        \"401\":\n          description: \"No token, or one Supabase does not accept.\"\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/ErrorMessage\"\n        \"500\":\n          $ref: \"#/components/responses/InternalError\"\n  # @praxis:openapi-paths"},
-    {"scope":"backend","file":"openapi/openapi.yaml","find":"    # @praxis:openapi-schemas","replace":"    ProtectedMessage:\n      type: object\n      required: [message]\n      properties:\n        message:\n          type: string\n    # @praxis:openapi-schemas"},
-    {"scope":"backend","file":"openapi/openapi.yaml","find":"  # @praxis:openapi-components","replace":"  securitySchemes:\n    bearerAuth:\n      type: http\n      scheme: bearer\n      bearerFormat: JWT\n      description: \"A Supabase access token (`session.access_token` in supabase-js).\"\n  # @praxis:openapi-components"}
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config\n",
+      "replace": "  SUPABASE_URL: z.preprocess(\n    blankToUndefined,\n    z.url({ error: (issue) => (issue.input === undefined ? \"is required\" : \"must be a URL such as https://<project>.supabase.co\") }),\n  ),\n  SUPABASE_SERVICE_ROLE_KEY: z.preprocess(\n    blankToUndefined,\n    z.string({ error: (issue) => (issue.input === undefined ? \"is required\" : \"must be text\") }),\n  ),\n  // @praxis:config\n"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config-shape\n",
+      "replace": "  /** Supabase Auth (src/http/middleware/auth.ts). */\n  auth: { url: string; serviceRoleKey: string };\n  // @praxis:config-shape\n"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "    // @praxis:config-values\n",
+      "replace": "    auth: { url: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY },\n    // @praxis:config-values\n"
+    },
+    {
+      "scope": "backend",
+      "file": "test/support/env.ts",
+      "find": "  // @praxis:config\n",
+      "replace": "  SUPABASE_URL: \"http://127.0.0.1:9\",\n  SUPABASE_SERVICE_ROLE_KEY: \"test-only-service-role-key\",\n  // @praxis:config\n"
+    },
+    {
+      "scope": "backend",
+      "file": "src/http/router.ts",
+      "find": "// @praxis:imports",
+      "replace": "import { createAuthRouter } from \"../modules/auth/index.js\";\n// @praxis:imports"
+    },
+    {
+      "scope": "backend",
+      "file": "src/http/router.ts",
+      "find": "  // @praxis:routes",
+      "replace": "  router.use(createAuthRouter(deps));\n  // @praxis:routes"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "| `DATABASE_URL` | required | PostgreSQL connection string |\n",
+      "replace": "| `DATABASE_URL` | required | PostgreSQL connection string |\n| `SUPABASE_URL` | required | Your Supabase project URL |\n| `SUPABASE_SERVICE_ROLE_KEY` | required | Service role key, used only on the server to check access tokens. Never expose it to a browser |\n"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "## Shutdown\n",
+      "replace": "## Authentication\n\nSupabase Auth signs users in on the frontend. The API checks the access token the frontend sends as `Authorization: Bearer <token>` (`session.access_token` in supabase-js) with Supabase.\n\n| Method | Path | Auth | What it does |\n| --- | --- | --- | --- |\n| GET | `/api/v1/me` | Supabase access token | The signed-in user's id and email |\n\nTo protect another route, add `requireAuth(deps.config.auth)` from `src/http/middleware/auth.ts` before its handler and read the caller with `principalOf(response)`.\n\n## Shutdown\n"
+    },
+    {
+      "scope": "backend",
+      "file": "openapi/openapi.yaml",
+      "find": "  # @praxis:openapi-paths",
+      "replace": "  /api/v1/me:\n    get:\n      operationId: getMe\n      summary: The signed-in user\n      description: \"Requires a Supabase access token, sent as `Authorization: Bearer <token>`; the API checks it with Supabase.\"\n      tags: [auth]\n      security:\n        - bearerAuth: []\n      responses:\n        \"200\":\n          description: The token is valid.\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/CurrentUser\"\n        \"401\":\n          description: \"No token, or one Supabase does not accept (unauthorized).\"\n          content:\n            application/json:\n              schema:\n                $ref: \"#/components/schemas/ErrorEnvelope\"\n        \"500\":\n          $ref: \"#/components/responses/InternalError\"\n  # @praxis:openapi-paths"
+    },
+    {
+      "scope": "backend",
+      "file": "openapi/openapi.yaml",
+      "find": "    # @praxis:openapi-schemas",
+      "replace": "    CurrentUser:\n      type: object\n      additionalProperties: false\n      required: [user]\n      properties:\n        user:\n          type: object\n          additionalProperties: false\n          required: [id, email]\n          properties:\n            id:\n              type: string\n              description: The Supabase user id.\n            email:\n              type: [string, \"null\"]\n    # @praxis:openapi-schemas"
+    },
+    {
+      "scope": "backend",
+      "file": "openapi/openapi.yaml",
+      "find": "  # @praxis:openapi-components",
+      "replace": "  securitySchemes:\n    bearerAuth:\n      type: http\n      scheme: bearer\n      bearerFormat: JWT\n      description: \"A Supabase access token (`session.access_token` in supabase-js).\"\n  # @praxis:openapi-components"
+    },
+    {
+      "scope": "frontend",
+      "file": "src/App.tsx",
+      "find": "import { Button } from \"@/components/ui/button\";",
+      "replace": "import { Button } from \"@/components/ui/button\";\nimport { ProtectedExample } from \"@/ProtectedExample\";",
+      "language": "typescript",
+      "framework": "vite"
+    },
+    {
+      "scope": "frontend",
+      "file": "src/App.tsx",
+      "find": "<Button>Get started</Button>",
+      "replace": "<Button>Get started</Button>\n        <ProtectedExample />",
+      "language": "typescript",
+      "framework": "vite"
+    },
+    {
+      "scope": "frontend",
+      "file": "src/App.jsx",
+      "find": "import { Button } from \"@/components/ui/button\";",
+      "replace": "import { Button } from \"@/components/ui/button\";\nimport { ProtectedExample } from \"@/ProtectedExample\";",
+      "language": "javascript",
+      "framework": "vite"
+    },
+    {
+      "scope": "frontend",
+      "file": "src/App.jsx",
+      "find": "<Button>Get started</Button>",
+      "replace": "<Button>Get started</Button>\n        <ProtectedExample />",
+      "language": "javascript",
+      "framework": "vite"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "// @praxis:imports",
+      "replace": "import { identify } from \"./http/middleware/auth.js\";\n// @praxis:imports"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "    idempotency: idempotencyStore,\n",
+      "replace": "    // Supabase access tokens are checked before Idempotency-Key, which scopes keys to the caller.\n    authenticate: identify(config.auth),\n    idempotency: idempotencyStore,\n"
+    }
   ]
 }

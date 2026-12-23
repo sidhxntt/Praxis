@@ -1,9 +1,11 @@
 import { commandSuggestion, CreateCommand, parseCommand, wantsJson } from "./command";
-import { formatHelp, formatNonInteractiveUsage } from "./help";
+import { formatCommandHelp, formatHelp, formatNonInteractiveUsage } from "./help";
 import { isInteractiveTerminal, UsageError } from "./terminal";
 import { praxisVersion } from "../config/record";
-import { errorDocument, describeError, ReportedError, writeJson } from "./output";
+import { errorDocument, ReportedError, writeJson } from "./output";
+import { exitCodeFor } from "./exitCodes";
 import { formatConfigSchema } from "./jsonSchema";
+import { COMMAND_SCHEMA_OUTPUTS, CommandSchemaOutput, formatCommandSchema } from "./outputSchemas";
 import { optionsCatalog, QUESTIONS, RULES } from "./catalog";
 import { proposeConfig } from "./propose";
 import { validateConfig } from "../config/schema";
@@ -22,6 +24,8 @@ export interface CliDependencies {
   version?: () => string;
   /** Starts the MCP server; loaded on demand so other commands stay light. */
   mcp?: () => Promise<void>;
+  /** Where one-line notices go (deprecated flags); stderr by default, so --json output stays clean. */
+  warn?: (message: string) => void;
 }
 
 export async function runCli(args: string[], dependencies: CliDependencies): Promise<void> {
@@ -33,7 +37,7 @@ export async function runCli(args: string[], dependencies: CliDependencies): Pro
     if (!json || error instanceof ReportedError) throw error;
     // With --json every failure, including a bad flag, is one JSON document.
     writeJson(errorDocument(error), write);
-    throw new ReportedError(describeError(error).exitCode);
+    throw new ReportedError(exitCodeFor(error));
   }
 }
 
@@ -45,14 +49,36 @@ async function dispatch(
   const command = parseCommand(args);
   switch (command.kind) {
     case "help":
-      write(formatHelp());
+      write(command.topic ? formatCommandHelp(command.topic) : formatHelp());
       return;
     case "version":
       write((dependencies.version ?? praxisVersion)());
       return;
     case "schema":
-      write(formatConfigSchema().trimEnd());
+      if (command.output === "verify") write((await import("../verify/schema")).formatVerifySchema().trimEnd());
+      else if ((COMMAND_SCHEMA_OUTPUTS as readonly string[]).includes(command.output ?? "")) {
+        write(formatCommandSchema(command.output as CommandSchemaOutput).trimEnd());
+      }
+      else if (command.output?.startsWith("add-")) {
+        const { formatGeneratorSchema } = await import("../generators/schema");
+        write(formatGeneratorSchema(command.output as Parameters<typeof formatGeneratorSchema>[0]).trimEnd());
+      } else if (command.output) {
+        const { formatFoundationSchema } = await import("../lifecycle/schemas");
+        write(formatFoundationSchema(command.output as Parameters<typeof formatFoundationSchema>[0]).trimEnd());
+      } else write(formatConfigSchema().trimEnd());
       return;
+    case "verify": {
+      const { runVerifyCommand } = await import("../verify/command");
+      const code = await runVerifyCommand(command, { write, praxisVersion: (dependencies.version ?? praxisVersion)() });
+      // The report is printed; the entry point only sets the exit code (1: problems found).
+      if (code !== 0) throw new ReportedError(code);
+      return;
+    }
+    case "completion": {
+      const { completionScript, formatCompletionHelp } = await import("./completion");
+      write(command.help || !command.shell ? formatCompletionHelp() : completionScript(command.shell).trimEnd());
+      return;
+    }
     case "options":
       if (command.json) writeJson(optionsCatalog(), write);
       else write(formatOptionsText());
@@ -104,16 +130,20 @@ async function dispatch(
     }
   }
 
+  const warn = dependencies.warn ?? ((message: string) => process.stderr.write(`${message}\n`));
+  for (const notice of command.notices ?? []) warn(`praxiflow: ${notice}`);
   await dependencies.create(command, { interactive });
 }
 
 function formatOptionsText(): string {
   const lines: string[] = ["Every builder question, the flag that answers it, and its values.", ""];
   for (const question of QUESTIONS) {
-    lines.push(`${question.question}  ${question.flag} <value${question.multiple ? ",..." : ""}>`);
-    lines.push(`  applies to: ${question.appliesTo.join(", ")}; default: ${question.defaultDescription}`);
+    lines.push(`${question.question}  ${question.flag} <value${question.multiple ? ",..." : ""}>${question.deprecated ? ` (deprecated: ${question.deprecated})` : ""}`);
+    const architectures = question.architectures ? ` (${question.architectures.join(", ")} backends)` : "";
+    lines.push(`  applies to: ${question.appliesTo.join(", ")}${architectures}; default: ${question.defaultDescription}`);
     for (const value of question.values) {
-      lines.push(`  ${value.value.padEnd(22)}${value.description}`);
+      const note = value.deprecated ? ` Deprecated: ${value.deprecated}.` : "";
+      lines.push(`  ${value.value.padEnd(22)}${value.description}${note}`);
     }
     lines.push("");
   }

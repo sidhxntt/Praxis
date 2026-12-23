@@ -1,13 +1,23 @@
 import path from "node:path";
+import { isCapability, resolveCapabilities } from "./capabilities";
+import { LEGACY_SCHEMA_VERSION, PraxisConfig } from "./legacy";
+import { isLegacyConfig, legacyNotices, normalizeConfig } from "./normalize";
 import { resolvePresetFile } from "./preset";
-import { isProCapability, resolveProCapabilities } from "./pro";
 import { praxisVersion, stripRunTimeKeys } from "./record";
-import { resolveModules } from "./resolver";
-import { CURRENT_SCHEMA_VERSION, PraxisConfig, validateConfig } from "./schema";
+import { resolveModuleIds, resolveModules } from "./resolver";
+import { isConfigV4Like, PraxisConfigV4, SCHEMA_VERSION_4 } from "./v4";
+import { toEngineConfig } from "./view";
+import { ConfigError } from "./errors";
 
 export interface LoadedConfig {
+  /** The engine view of the configuration (config/view.ts). */
   config: PraxisConfig;
-  /** Things the person should know about the file, such as ignored keys. */
+  /** The same configuration as a schema version 4 record. */
+  configV4: PraxisConfigV4;
+  /**
+   * Things the person should know about the file: ignored keys, what Praxis
+   * 2.0 changed in a 1.x configuration, a different writing version.
+   */
   notes: string[];
 }
 
@@ -24,9 +34,10 @@ export async function loadConfigFile(filePath: string): Promise<PraxisConfig> {
 }
 
 /**
- * Reads and validates a configuration file. Run-time flags saved by older
- * versions (installDependencies, initializeGit) are dropped: they belong to
- * the run, so `--no-install` and `--no-git` decide them now.
+ * Reads and validates a configuration file of any supported schema version.
+ * Run-time flags saved by older versions (installDependencies, initializeGit)
+ * are dropped: they belong to the run, so `--no-install` and `--no-git`
+ * decide them now.
  */
 export async function readConfigFile(
   filePath: string,
@@ -37,11 +48,10 @@ export async function readConfigFile(
   try {
     // Follows "extends", so a team preset and a per-service file load as one.
     const { config: parsed } = await resolvePresetFile(resolved);
-    const normalized = normalizeSchemaV1(parsed);
-    if (!normalized || typeof normalized !== "object" || Array.isArray(normalized)) {
-      return { config: validateConfig(normalized), notes: [] };
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      throw new ConfigError("configuration must be an object");
     }
-    const stripped = stripRunTimeKeys(normalized as Record<string, unknown>);
+    const stripped = stripRunTimeKeys(parsed as Record<string, unknown>);
     const { ignored } = stripped;
     const config = completePartialConfig(
       options.prepare ? options.prepare(stripped.config) : stripped.config,
@@ -55,47 +65,70 @@ export async function readConfigFile(
         );
       }
     }
-    const validated = validateConfig(config);
-    if (validated.praxisVersion && validated.praxisVersion !== runningVersion) {
+    const { config: configV4, notices } = normalizeConfig(config);
+    // The file's own 1.x choices earn their notices even when answer flags
+    // were laid over it (prepare turns it into version 4 first).
+    for (const notice of [...legacyNotices(stripped.config), ...notices]) {
+      if (!notes.includes(notice)) notes.push(notice);
+    }
+    const view = toEngineConfig(configV4);
+    if (configV4.praxisVersion && configV4.praxisVersion !== runningVersion) {
       notes.push(
-        `This configuration was written by Praxis ${validated.praxisVersion}; you are running ${runningVersion}. For an identical result run npx praxiflow@${validated.praxisVersion}.`,
+        `This configuration was written by Praxis ${configV4.praxisVersion}; you are running ${runningVersion}. For an identical result run npx praxiflow@${configV4.praxisVersion}.`,
       );
     }
-    if (validated.modules) {
-      const resolved = resolveModules(validated);
-      if (JSON.stringify(resolved) !== JSON.stringify(validated.modules)) {
-        const added = resolved.filter((id) => !validated.modules!.includes(id));
-        const removed = validated.modules.filter((id) => !resolved.includes(id));
-        const changes = [
-          added.length ? `adds ${added.join(", ")}` : "",
-          removed.length ? `drops ${removed.join(", ")}` : "",
-        ].filter(Boolean).join(" and ") || "orders them differently";
-        notes.push(
-          `The recorded modules differ from what Praxis ${runningVersion} resolves for these choices: it ${changes}. The project will be generated with the modules resolved now.`,
-        );
-      }
-    }
-    return { config: validated, notes };
+    const note = modulesNote(config, configV4, runningVersion);
+    if (note) notes.push(note);
+    return { config: view, configV4, notes };
   } catch (error) {
     // Keep the error's class (and its valid values) for machine-readable output.
     if (error instanceof Error) {
       error.message = `Unable to load configuration ${resolved}: ${error.message}`;
       throw error;
     }
-    throw new Error(`Unable to load configuration ${resolved}: ${String(error)}`);
+    throw new ConfigError(`Unable to load configuration ${resolved}: ${String(error)}`);
   }
 }
 
 /**
- * Fills what a partial (preset) file may leave out: the schema version, and
- * the resolved Pro capabilities, which follow from the requested ones.
+ * When the file records modules, says how they differ from what this version
+ * resolves. A version 4 record lists module IDs (resolveModuleIds); a 1.x
+ * record lists the 1.x template modules, which 2.0 composes in its own order,
+ * so those are compared as a set.
+ */
+function modulesNote(raw: Record<string, unknown>, config: PraxisConfigV4, runningVersion: string): string | undefined {
+  const recorded = config.modules;
+  if (!recorded) return undefined;
+  const legacy = isLegacyConfig(raw);
+  const resolved = legacy ? resolveModules(config) : resolveModuleIds(config);
+  const same = legacy
+    ? resolved.length === recorded.length && resolved.every((id) => recorded.includes(id))
+    : JSON.stringify(resolved) === JSON.stringify(recorded);
+  if (same) return undefined;
+  const added = resolved.filter((id) => !recorded.includes(id));
+  const removed = recorded.filter((id) => !resolved.includes(id));
+  const changes = [
+    added.length ? `adds ${added.join(", ")}` : "",
+    removed.length ? `drops ${removed.join(", ")}` : "",
+  ].filter(Boolean).join(" and ") || "orders them differently";
+  return `The recorded modules differ from what Praxis ${runningVersion} resolves for these choices: it ${changes}. The project will be generated with the modules resolved now.`;
+}
+
+/**
+ * Fills what a partial (preset) file may leave out: the schema version (4
+ * for a record with "shape", 3 for a 1.x one), and the resolved 1.x Pro
+ * capabilities, which follow from the requested ones. A version 4 record may
+ * leave its resolved capabilities out; validation computes them.
  */
 export function completePartialConfig(
   config: Record<string, unknown>,
 ): Record<string, unknown> {
   let completed = config;
   if (completed.schemaVersion === undefined) {
-    completed = { ...completed, schemaVersion: CURRENT_SCHEMA_VERSION };
+    completed = {
+      ...completed,
+      schemaVersion: isConfigV4Like(completed) ? SCHEMA_VERSION_4 : LEGACY_SCHEMA_VERSION,
+    };
   }
   const pro = completed.pro;
   if (
@@ -105,46 +138,12 @@ export function completePartialConfig(
     (pro as Record<string, unknown>).resolvedCapabilities === undefined
   ) {
     const requested = (pro as Record<string, unknown>).requestedCapabilities as unknown[];
-    if (requested.every(isProCapability)) {
+    if (requested.every(isCapability)) {
       completed = {
         ...completed,
-        pro: { ...(pro as Record<string, unknown>), resolvedCapabilities: resolveProCapabilities(requested) },
+        pro: { ...(pro as Record<string, unknown>), resolvedCapabilities: resolveCapabilities(requested) },
       };
     }
   }
   return completed;
-}
-
-function normalizeSchemaV1(input: unknown): unknown {
-  if (!input || typeof input !== "object" || Array.isArray(input)) return input;
-  const value = input as Record<string, unknown>;
-  if (value.schemaVersion !== 1) return input;
-
-  let normalized = value;
-  if (
-    value.backend
-    && typeof value.backend === "object"
-    && !Array.isArray(value.backend)
-    && !("cache" in value.backend)
-  ) {
-    normalized = {
-      ...normalized,
-      backend: { ...(value.backend as Record<string, unknown>), cache: "none" },
-    };
-  }
-  if (
-    value.frontend
-    && typeof value.frontend === "object"
-    && !Array.isArray(value.frontend)
-    && !("ui" in value.frontend)
-  ) {
-    normalized = {
-      ...normalized,
-      frontend: {
-        ...(value.frontend as Record<string, unknown>),
-        ui: { mode: "starter" },
-      },
-    };
-  }
-  return normalized;
 }

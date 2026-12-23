@@ -3,8 +3,8 @@
 /**
  * PRAXIS · website hero (adapted from the Ora hero)
  *
- * The first screen of Praxis. One saturated brand colour (Flow blue, Pro
- * emerald), the headline in white in the middle, and a glossy glass ball in
+ * The first screen of Praxis. One saturated brand colour (Praxis blue by
+ * default), the headline in white in the middle, and a glossy glass ball in
  * front of it, warm inside: deep red through orange to coral, marbled with
  * lighter streaks. The ball drifts on a slow lazy figure-eight across the
  * headline and works like a real lens: the letters under it swell, bend and
@@ -22,7 +22,7 @@
  * One file, React only. The typefaces come from Google Fonts (loaded in the CSS).
  *
  *   <PraxisHero />
- *   <PraxisHero brand="Praxis Pro" ground="#047857" ... />
+ *   <PraxisHero brand="Praxis" ground="#2563eb" ... />
  *
  * Fills its container's width; height is var(--design-h, 100svh), never under
  * 640px. Responsive by container query. The scene is drawn in one WebGL canvas
@@ -293,28 +293,28 @@ type Layout = {
 
 type CallState = "idle" | "ring" | "live";
 
-const FLOW_LINKS: Link[] = [
+const DEFAULT_LINKS: Link[] = [
   { label: "Product", href: "#product" },
   { label: "How it works", href: "#how" },
+  { label: "Try it", href: "#try" },
   { label: "FAQ", href: "#faqs" },
-  { label: "Praxis Pro", href: "/pro" },
 ];
 
 export default function PraxisHero({
-  brand = "Praxis Flow",
-  line1 = "Your whole stack,",
-  line2 = "composed to order.",
-  lede = "Pick a framework, a backend, a database and a deploy target. Praxis validates the set and writes one coherent repository.",
+  brand = "Praxis",
+  line1 = "One architecture,",
+  line2 = "enforced over time.",
+  lede = "The architecture foundation for agentic development. Choose server or serverless once; Praxis writes a production-ready project and keeps it on its architecture.",
   cta = "Watch it compose",
   busy = "Resolving…",
   done = "Composed",
   command = "npx praxiflow",
   speaker = "praxis",
-  result = "Resolved 6 modules, composed them in staging, then wrote my-app/. Nothing partial.",
-  links = FLOW_LINKS,
+  result = "Resolved 11 modules, composed them in staging, then wrote my-app/. Nothing partial.",
+  links = DEFAULT_LINKS,
   navCta = { label: "Agent Wiki", href: "https://github.com/sidhxntt/Praxis/wiki/Agent-Guide" },
-  stat = ["18", "landing-page heroes ship with the CLI"],
-  meta = "Next.js · Vite · Vue · Astro · Angular · Express",
+  stat = ["5", "backends, one layout contract"],
+  meta = "Express · Django · Gin · Convex · Supabase",
   ground = "#2563eb",
   accent = "#bfdbfe",
   ink = "#1d4ed8",

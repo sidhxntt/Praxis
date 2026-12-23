@@ -2,6 +2,8 @@ import { AnswerFlags, hasAnswers, parseAnswer } from "./answers";
 import { AnswerKey, QUESTIONS } from "./catalog";
 import { editDistance, nearestValue } from "../config/suggest";
 import { UsageError } from "./terminal";
+import { parseVerifyArgs, VerifyCommand } from "../verify/cliSpec";
+import type { HelpTopic } from "./help";
 
 /**
  * quick: recommended defaults. custom: the interactive builder. config: a
@@ -27,15 +29,47 @@ export interface CreateCommand {
   json?: boolean;
   /** --dry-run: resolve and report what would be written, write nothing. */
   dryRun?: boolean;
+  /** One line per deprecated 1.x flag or value used (--type pro, --stack python-django, ...). */
+  notices?: string[];
 }
 
+/** The JSON Schemas praxiflow schema prints: --output <name>; config without it. */
+export const SCHEMA_OUTPUTS = [
+  "config",
+  "create",
+  "options",
+  "propose",
+  "add",
+  "doctor",
+  "diff",
+  "upgrade",
+  "verify",
+  "add-resource",
+  "add-endpoint",
+  "add-function",
+  "add-internal",
+  "add-job",
+  "add-migration",
+  "add-rpc",
+  "sync",
+  "explain",
+  "status",
+] as const;
+export type SchemaOutput = (typeof SCHEMA_OUTPUTS)[number];
+
+/** Shells praxiflow completion writes a script for. */
+export const COMPLETION_SHELLS = ["bash", "zsh", "fish"] as const;
+export type CompletionShell = (typeof COMPLETION_SHELLS)[number];
+
 export type ParsedCommand =
-  | { kind: "help" }
+  | { kind: "help"; topic?: HelpTopic }
   | { kind: "version" }
-  | { kind: "schema" }
+  | { kind: "schema"; output?: Exclude<SchemaOutput, "config"> }
   | { kind: "mcp" }
   | { kind: "options"; json: boolean }
   | { kind: "propose"; description: string; name?: string; json: boolean }
+  | { kind: "completion"; shell?: CompletionShell; help: boolean }
+  | VerifyCommand
   | CreateCommand;
 
 /**
@@ -64,6 +98,7 @@ interface ParseState {
   json: boolean;
   dryRun: boolean;
   name?: string;
+  notices: string[];
 }
 
 function chooseMode(state: ParseState, candidate: Exclude<CreateMode, "flags">): void {
@@ -75,15 +110,17 @@ function chooseMode(state: ParseState, candidate: Exclude<CreateMode, "flags">):
 
 function answerOption(key: AnswerKey, names: string[], value: string): OptionSpec {
   const question = QUESTIONS.find((item) => item.key === key)!;
-  const shown = question.values.map((item) => item.value);
+  const shown = question.values.filter((item) => !item.deprecated).map((item) => item.value);
   const list = shown.length > 8 ? `${shown.slice(0, 3).join("|")}|... (see praxiflow options)` : shown.join("|");
   return {
     names,
     value,
     group: "answer",
-    description: `${question.question}: ${list}${question.multiple ? ", comma-separated" : ""}`,
+    description: question.deprecated
+      ? `Deprecated: ${question.deprecated}`
+      : `${question.question}: ${list}${question.multiple ? ", comma-separated" : ""}`,
     apply(state, raw) {
-      const parsed = parseAnswer(key, raw!);
+      const parsed = parseAnswer(key, raw!, state.notices);
       if (question.multiple) {
         // Repeating a list flag adds to it: --deploy docker --deploy vercel.
         const previous = (state.answers[key] as string[] | undefined) ?? [];
@@ -119,6 +156,9 @@ export const OPTIONS: readonly OptionSpec[] = [
     },
   },
   answerOption("type", ["--type"], "type"),
+  answerOption("architecture", ["--architecture"], "kind"),
+  answerOption("stack", ["--stack"], "stack"),
+  answerOption("platform", ["--platform"], "name"),
   answerOption("language", ["--language"], "language"),
   answerOption("framework", ["--framework"], "name"),
   answerOption("styling", ["--styling"], "name"),
@@ -126,12 +166,14 @@ export const OPTIONS: readonly OptionSpec[] = [
   answerOption("backend", ["--backend"], "name"),
   answerOption("database", ["--database"], "name"),
   answerOption("auth", ["--auth"], "provider"),
+  answerOption("authOptions", ["--auth-options"], "list"),
   answerOption("cache", ["--cache"], "provider"),
+  answerOption("capabilities", ["--capabilities"], "list"),
+  answerOption("infrastructure", ["--infrastructure"], "level"),
+  answerOption("cloud", ["--cloud"], "provider"),
+  answerOption("environments", ["--environments"], "list"),
   answerOption("deploy", ["--deploy"], "targets"),
   answerOption("packageManager", ["--package-manager", "--pm"], "name"),
-  answerOption("stack", ["--stack"], "stack"),
-  answerOption("capabilities", ["--capabilities"], "list"),
-  answerOption("cloud", ["--cloud"], "provider"),
   {
     names: ["--out"],
     value: "dir",
@@ -206,8 +248,39 @@ function findOption(name: string): OptionSpec | undefined {
 
 const SUBCOMMANDS = ["schema", "mcp", "options", "propose"] as const;
 
+/** The options each of SUBCOMMANDS accepts (parseSubcommand and parseSchemaArgs enforce them). */
+export const SUBCOMMAND_FLAGS: Readonly<Record<(typeof SUBCOMMANDS)[number], readonly string[]>> = {
+  schema: ["--output", "--json"],
+  mcp: [],
+  options: ["--json"],
+  propose: ["--name", "--json"],
+};
+
 /** Every command name, for "did you mean" when a project name looks like a mistyped one. */
-export const COMMAND_NAMES = ["create", "help", ...SUBCOMMANDS, "add", "doctor", "diff", "client"] as const;
+export const COMMAND_NAMES = [
+  "create", "help", ...SUBCOMMANDS, "add", "doctor", "diff", "upgrade", "client", "verify", "completion", "sync", "explain", "status",
+] as const;
+export type CommandName = (typeof COMMAND_NAMES)[number];
+
+/** One line per command, for shell completion. */
+export const COMMAND_SUMMARIES: Readonly<Record<CommandName, string>> = {
+  create: "Create a project (same as praxiflow <name>)",
+  help: "Show help",
+  schema: "Print a JSON Schema (praxis.config.json, or --output verify|add-<generator>)",
+  mcp: "Start the MCP server on stdio, for AI agents",
+  options: "List every builder question, value and rule",
+  propose: "Propose a configuration for a description",
+  add: "Add a module to the project",
+  doctor: "Check the project against praxis.config.json",
+  diff: "Show changes since generation",
+  upgrade: "Move the project onto this Praxis version's foundation",
+  client: "Generate a typed TypeScript API client",
+  verify: "Check the project: static checks, tests and runtime",
+  completion: "Print a shell completion script (bash, zsh or fish)",
+  sync: "Regenerate the agent files from praxis.architecture.json and the code",
+  explain: "Explain a path: its layer, rules, imports and generator",
+  status: "The project at a glance and the command to run next",
+};
 
 /**
  * The command a first argument was probably meant to be ("doctr" -> "doctor"),
@@ -247,6 +320,12 @@ export function wantsJson(args: readonly string[]): boolean {
 }
 
 export function parseCommand(args: string[]): ParsedCommand {
+  // Commands with options of their own.
+  if (args[0] === "verify") return parseVerifyArgs(args.slice(1));
+  if (args[0] === "completion") return parseCompletionArgs(args.slice(1));
+  if (args[0] === "schema" && args.slice(1).some((arg) => arg === "--output" || arg.startsWith("--output="))) {
+    return parseSchemaArgs(args.slice(1));
+  }
   const subcommand = (SUBCOMMANDS as readonly string[]).includes(args[0])
     ? (args[0] as (typeof SUBCOMMANDS)[number])
     : undefined;
@@ -258,7 +337,7 @@ export function parseCommand(args: string[]): ParsedCommand {
         `Unexpected argument "${createArguments[1]}". Run "praxiflow help" for usage.`,
       );
     }
-    return { kind: "help" };
+    return args[0] === "create" ? { kind: "help", topic: "create" } : { kind: "help" };
   }
 
   if (["legacy", "destroy"].includes(args[0])) {
@@ -275,6 +354,7 @@ export function parseCommand(args: string[]): ParsedCommand {
     answers: {},
     json: false,
     dryRun: false,
+    notices: [],
   };
   const positionals: string[] = [];
   const errors: Error[] = [];
@@ -325,7 +405,7 @@ export function parseCommand(args: string[]): ParsedCommand {
 
   // --help and --version win wherever they appear, so `praxiflow my-app --help`
   // prints help instead of failing on the name.
-  if (state.help) return { kind: "help" };
+  if (state.help) return subcommand ? { kind: "help", topic: subcommand } : args[0] === "create" ? { kind: "help", topic: "create" } : { kind: "help" };
   if (state.version) return { kind: "version" };
   if (errors.length > 0) throw errors[0];
 
@@ -354,6 +434,7 @@ export function parseCommand(args: string[]): ParsedCommand {
     ...(answers ? { answers } : {}),
     ...(state.json ? { json: true } : {}),
     ...(state.dryRun ? { dryRun: true } : {}),
+    ...(state.notices.length ? { notices: state.notices } : {}),
   };
 }
 
@@ -386,4 +467,52 @@ function parseSubcommand(
 
 function isHelpFlag(argument: string): boolean {
   return argument === "-h" || argument === "--help";
+}
+
+export const COMPLETION_USAGE = "praxiflow completion <bash|zsh|fish>";
+
+function parseCompletionArgs(args: readonly string[]): ParsedCommand {
+  if (args.some(isHelpFlag)) return { kind: "completion", help: true };
+  const option = args.find((arg) => arg.startsWith("-"));
+  if (option) throw new UsageError(`Unknown option "${option}" for praxiflow completion. Usage: ${COMPLETION_USAGE}`);
+  if (args.length !== 1) {
+    throw new UsageError(`praxiflow completion needs one shell: bash, zsh or fish. Usage: ${COMPLETION_USAGE}`);
+  }
+  const shell = args[0];
+  if (!(COMPLETION_SHELLS as readonly string[]).includes(shell)) {
+    const nearest = nearestValue(shell, COMPLETION_SHELLS);
+    throw new UsageError(
+      `"${shell}" is not a supported shell.${nearest ? ` Did you mean "${nearest}"?` : ""} Usage: ${COMPLETION_USAGE}`,
+    );
+  }
+  return { kind: "completion", shell: shell as CompletionShell, help: false };
+}
+
+function parseSchemaArgs(args: readonly string[]): ParsedCommand {
+  if (args.some(isHelpFlag)) return { kind: "help", topic: "schema" };
+  let output: SchemaOutput | undefined;
+  for (let index = 0; index < args.length; index += 1) {
+    const argument = args[index];
+    if (isHelpFlag(argument)) return { kind: "help", topic: "schema" };
+    // The schema is JSON already, so --json is accepted and changes nothing.
+    if (argument === "--json") continue;
+    let value: string | undefined;
+    if (argument.startsWith("--output=")) value = argument.slice("--output=".length);
+    else if (argument === "--output") {
+      value = args[index + 1];
+      if (value === undefined || value.startsWith("-")) throw new UsageError(`--output requires a value: ${SCHEMA_OUTPUTS.join(", ")}`);
+      index += 1;
+    } else {
+      throw new UsageError(`praxiflow schema takes only --output <${SCHEMA_OUTPUTS.join("|")}>. Run "praxiflow help" for usage.`);
+    }
+    if (output !== undefined) throw new UsageError("Pass --output once.");
+    if (!(SCHEMA_OUTPUTS as readonly string[]).includes(value)) {
+      const nearest = nearestValue(value, SCHEMA_OUTPUTS);
+      throw new UsageError(
+        `praxiflow schema has no output "${value}".${nearest ? ` Did you mean "${nearest}"?` : ""} Choose one of: ${SCHEMA_OUTPUTS.join(", ")}.`,
+      );
+    }
+    output = value as SchemaOutput;
+  }
+  return output === undefined || output === "config" ? { kind: "schema" } : { kind: "schema", output };
 }

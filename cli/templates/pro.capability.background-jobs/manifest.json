@@ -1,57 +1,309 @@
 {
   "id": "pro.capability.background-jobs",
   "overlays": [
-    { "scope": "root", "source": "files/django", "proStack": "python-django", "capability": "background-jobs" },
-    { "scope": "root", "source": "files/go", "proStack": "go-gin", "capability": "background-jobs" }
+    {
+      "scope": "backend",
+      "source": "files/express",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "root",
+      "source": "files/convex",
+      "platform": "convex",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "root",
+      "source": "files/supabase",
+      "platform": "supabase",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "source": "files/gin",
+      "stack": "gin",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "source": "files/django",
+      "stack": "django",
+      "capability": "background-jobs"
+    }
   ],
   "patches": [
     {
-      "scope": "root",
-      "file": "pyproject.toml",
-      "find": "  # @praxis:dependencies",
-      "replace": "  \"celery==5.6.3\",\n  # @praxis:dependencies",
-      "proStack": "python-django",
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config\n",
+      "replace": "  JOBS_QUEUE: withDefault(\n    z.string().regex(/^[a-z0-9][a-z0-9-]{0,62}$/, \"must be lowercase letters, digits and hyphens, such as jobs\"),\n    \"jobs\",\n  ),\n  JOBS_CONCURRENCY: withDefault(integer(1, 1_000), 5),\n  JOBS_ATTEMPTS: withDefault(integer(1, 100), 3),\n  JOBS_BACKOFF_MS: duration(1_000, 0),\n  JOBS_SHUTDOWN_TIMEOUT_MS: duration(30_000),\n  // @praxis:config\n",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config-shape\n",
+      "replace": "  /** Background jobs (src/platform/queue.ts, src/jobs/worker.ts). */\n  jobs: { queue: string; concurrency: number; attempts: number; backoffMs: number; shutdownTimeoutMs: number };\n  // @praxis:config-shape\n",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "    // @praxis:config-values\n",
+      "replace": "    jobs: {\n      queue: env.JOBS_QUEUE,\n      concurrency: env.JOBS_CONCURRENCY,\n      attempts: env.JOBS_ATTEMPTS,\n      backoffMs: env.JOBS_BACKOFF_MS,\n      shutdownTimeoutMs: env.JOBS_SHUTDOWN_TIMEOUT_MS,\n    },\n    // @praxis:config-values\n",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "// @praxis:imports",
+      "replace": "import { createJobQueue } from \"./platform/queue.js\";\n// @praxis:imports",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "  // @praxis:platform\n",
+      "replace": "  // The producer side of background jobs: modules enqueue with deps.queue; src/jobs/worker.ts runs them.\n  const queue = lifecycle.register(createJobQueue(config.jobs, config.redis, logger));\n  readinessChecks.push({ name: \"queue\", check: () => queue.check() });\n  // @praxis:platform\n",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "    api: { config, db: database.client, locks, logger",
+      "replace": "    api: { config, db: database.client, locks, logger, queue",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "src/http/router.ts",
+      "find": "// @praxis:imports",
+      "replace": "import type { JobQueue } from \"../platform/queue.js\";\n// @praxis:imports",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "src/http/router.ts",
+      "find": "  logger: Logger;\n",
+      "replace": "  logger: Logger;\n  /** Enqueues background jobs for src/jobs/worker.ts. */\n  queue: JobQueue;\n",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "test/support/app.ts",
+      "find": "import { createLogger, type Logger } from \"../../src/platform/logger.js\";\n",
+      "replace": "import { createLogger, type Logger } from \"../../src/platform/logger.js\";\nimport type { JobQueue } from \"../../src/platform/queue.js\";\n",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "test/support/app.ts",
+      "find": "    api: { config, logger, db: options.db ?? ({} as Database), locks: {} as Locks",
+      "replace": "    api: { config, logger, db: options.db ?? ({} as Database), locks: {} as Locks, queue: {} as JobQueue",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "eslint.config.js",
+      "find": "    ignores: [\"src/server.ts\"",
+      "replace": "    ignores: [\"src/server.ts\", \"src/jobs/worker.ts\"",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "| `{{packageManager}} start` | Runs the compiled API |\n",
+      "replace": "| `{{packageManager}} start` | Runs the compiled API |\n| `{{packageManager}} run dev:worker` | Starts the background-job worker and restarts it on changes |\n| `{{packageManager}} run worker` | Runs the compiled worker (`dist/jobs/worker.js`) |\n",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "| `SHUTDOWN_TASK_TIMEOUT_MS` | `5000` | Longest each adapter may take to stop |\n",
+      "replace": "| `SHUTDOWN_TASK_TIMEOUT_MS` | `5000` | Longest each adapter may take to stop |\n| `JOBS_QUEUE` | `jobs` | The BullMQ queue the API enqueues to and the worker takes jobs from (lowercase letters, digits, hyphens) |\n| `JOBS_CONCURRENCY` | `5` | Jobs one worker process runs at once |\n| `JOBS_ATTEMPTS` / `JOBS_BACKOFF_MS` | `3` / `1000` | Runs per job before it fails, and the first retry delay (doubling each time) |\n| `JOBS_SHUTDOWN_TIMEOUT_MS` | `30000` | Longest the worker waits for running jobs on shutdown; unfinished ones are retried |\n",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "## Shutdown\n",
+      "replace": "## Background jobs\n\nJobs run on Redis with BullMQ. `src/platform/queue.ts` is the adapter: the API registers the producer with the lifecycle (startup fails when Redis is unreachable, and `/api/v1/health/ready` answers 503 while it is down), and modules enqueue through `deps.queue`:\n\n```ts\nawait deps.queue.enqueue(\"example.process\", { resourceId: order.id }, { jobId: `order-${order.id}` });\n```\n\nA job's code belongs to its module (`src/modules/<feature>/jobs.ts`, exported from its `index.ts`); `src/jobs/worker.ts` is the worker's composition root and lists every job in `JOBS` as `\"<module>.<job>\"`. `praxiflow add job <module> <name>` writes a job, registers it and adds a test. Run the worker beside the API with `{{packageManager}} run dev:worker` (or `{{packageManager}} run worker` after a build); in Compose it is the `worker` service.\n\nA job is retried `JOBS_ATTEMPTS` times with exponential backoff, so it must be safe to run twice; throw `PermanentJobError` for a payload that can never succeed and it fails at once. A `jobId` makes enqueueing idempotent. Completed jobs are kept for a day and failed ones for a week (`queue.inspect(id)` reads a job's state). On SIGTERM the worker stops taking jobs, waits up to `JOBS_SHUTDOWN_TIMEOUT_MS` for the running ones, then closes its adapters; `node dist/jobs/worker.js healthcheck` is its container health check.\n\n## Shutdown\n",
+      "stack": "express",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "src/jobs/README.md",
+      "find": "- Workers stop during shutdown after the HTTP server has drained (the `shutdown` anchor in `src/server.ts`).\n",
+      "replace": "- The worker (and the scheduler) run as processes of their own (`{{packageManager}} run worker`, `{{packageManager}} run scheduler`), each its own composition root: on SIGTERM they stop taking work, wait for the running jobs (`JOBS_SHUTDOWN_TIMEOUT_MS`), then close their adapters. The API only enqueues (`deps.queue`).\n",
+      "stack": "express",
       "capability": "background-jobs"
     },
     {
       "scope": "root",
-      "file": "config/settings/base.py",
-      "find": "# @praxis:settings",
-      "replace": "CELERY_BROKER_URL = os.getenv(\"REDIS_URL\", \"redis://localhost:6379/0\")\nCELERY_RESULT_BACKEND = CELERY_BROKER_URL\nCELERY_TASK_ACKS_LATE = True\nCELERY_TASK_REJECT_ON_WORKER_LOST = True\nCELERY_TASK_TIME_LIMIT = 300\nCELERY_TASK_SOFT_TIME_LIMIT = 270\nCELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True\n# @praxis:settings",
-      "proStack": "python-django",
-      "capability": "background-jobs"
+      "platform": "convex",
+      "capability": "background-jobs",
+      "file": "convex/schema.ts",
+      "find": "  // @praxis:tables",
+      "replace": "  // jobRuns: background jobs (convex/jobs/). The row records the intent; the\n  // scheduler runs it after the mutation that queued it commits.\n  jobRuns: defineTable({\n    ownerId: v.string(),\n    kind: v.literal(\"example\"),\n    input: v.string(),\n    status: v.union(v.literal(\"queued\"), v.literal(\"succeeded\"), v.literal(\"failed\")),\n    attempts: v.number(),\n    result: v.optional(v.string()),\n    updatedAt: v.number(),\n  })\n    .index(\"by_owner\", [\"ownerId\"])\n    .index(\"by_updated_at\", [\"updatedAt\"]),\n  // @praxis:tables"
     },
     {
       "scope": "root",
-      "file": "config/__init__.py",
-      "find": "",
-      "replace": "from .celery import app as celery_app\n\n__all__ = (\"celery_app\",)\n",
-      "proStack": "python-django",
-      "capability": "background-jobs"
+      "platform": "convex",
+      "capability": "background-jobs",
+      "file": "convex/_shared/limits.json",
+      "find": "  \"rateLimits\": {\n",
+      "replace": "  \"rateLimits\": {\n    \"jobs.enqueue\": { \"windowSeconds\": 60, \"limit\": 30 },\n"
     },
     {
       "scope": "root",
+      "platform": "convex",
+      "capability": "background-jobs",
+      "file": "convex/_shared/limits.json",
+      "find": "  \"idempotency\": { \"retentionHours\": 24 },\n",
+      "replace": "  \"idempotency\": { \"retentionHours\": 24 },\n  \"jobs\": { \"inputMaxLength\": 10000, \"retentionHours\": 168 },\n"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "background-jobs",
+      "file": "convex/_shared/config.ts",
+      "find": "  cleanup: limitsFile.cleanup,\n",
+      "replace": "  cleanup: limitsFile.cleanup,\n  jobs: limitsFile.jobs,\n"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "background-jobs",
+      "file": "convex/crons.ts",
+      "find": "// @praxis:crons",
+      "replace": "crons.daily(\n  \"delete finished jobs\",\n  { hourUTC: 4, minuteUTC: 23 },\n  internal.jobs.internal.deleteFinished,\n  {},\n);\n\n// @praxis:crons"
+    },
+    {
+      "scope": "root",
+      "file": "supabase/config.toml",
+      "find": "# @praxis:functions",
+      "replace": "[functions.jobs_worker]\n# Operator-only: runs queued jobs (public.claim_jobs). The bearer must be the service-role\n# key (verifyServiceRoleBearer); call it from pg_cron, a database webhook or an operator.\nverify_jwt = false\nentrypoint = \"./functions/jobs_worker/index.ts\"\nimport_map = \"./functions/jobs_worker/deno.json\"\n\n# @praxis:functions",
+      "platform": "supabase",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
       "file": "go.mod",
       "find": "\t// @praxis:dependencies",
       "replace": "\tgithub.com/hibiken/asynq v0.26.0\n\t// @praxis:dependencies",
-      "proStack": "go-gin",
+      "stack": "gin",
       "capability": "background-jobs"
     },
     {
-      "scope": "root",
-      "file": "Dockerfile",
-      "find": "RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags=\"-s -w\" -o /out/api ./cmd/api",
-      "replace": "RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags=\"-s -w\" -o /out/api ./cmd/api && \\\n    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags=\"-s -w\" -o /out/worker ./cmd/worker",
-      "proStack": "go-gin",
+      "scope": "backend",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/queue\"\n\t// @praxis:imports",
+      "stack": "gin",
       "capability": "background-jobs"
     },
     {
-      "scope": "root",
-      "file": "Dockerfile",
-      "find": "COPY --from=builder /out/api /api",
-      "replace": "COPY --from=builder /out/api /api\nCOPY --from=builder /out/worker /worker",
-      "proStack": "go-gin",
+      "scope": "backend",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:platform\n",
+      "replace": "\tjobQueue, err := queue.New(cfg.Redis)\n\tif err != nil {\n\t\tlog.Error(\"startup failed\", \"error\", err)\n\t\treturn 1\n\t}\n\tlifecycle.Register(lc, jobQueue)\n\thealth.Add(httpx.Check{Name: \"queue\", Run: jobQueue.Check})\n\tdeps.Queue = jobQueue\n\t// @praxis:platform\n",
+      "stack": "gin",
       "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/queue\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:module-dependencies\n",
+      "replace": "\n\tQueue *queue.Queue\n\t// @praxis:module-dependencies\n",
+      "stack": "gin",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "pyproject.toml",
+      "find": "  # @praxis:dependencies\n",
+      "replace": "  \"celery==5.6.3\",\n  # @praxis:dependencies\n",
+      "stack": "django",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "config/__init__.py",
+      "find": "",
+      "replace": "from .celery import app as celery_app\n\n__all__ = (\"celery_app\",)\n",
+      "stack": "django",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "config/settings/base.py",
+      "find": "    # @praxis:installed-apps\n",
+      "replace": "    \"modules.example\",\n    # @praxis:installed-apps\n",
+      "stack": "django",
+      "capability": "background-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "config/settings/base.py",
+      "find": "# @praxis:settings\n",
+      "replace": "# Celery (background-jobs): Redis is the broker; a task is acknowledged after it ran, so a\n# worker that dies mid-task hands it to another.\nCELERY_BROKER_URL = REDIS_URL\nCELERY_RESULT_BACKEND = REDIS_URL\nCELERY_TASK_ACKS_LATE = True\nCELERY_TASK_REJECT_ON_WORKER_LOST = True\nCELERY_TASK_TIME_LIMIT = 300\nCELERY_TASK_SOFT_TIME_LIMIT = 270\nCELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True\nCELERY_WORKER_HIJACK_ROOT_LOGGER = False\n# @praxis:settings\n",
+      "stack": "django",
+      "capability": "background-jobs"
+    }
+  ],
+  "packages": [
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "background-jobs",
+      "dependencies": {
+        "bullmq": "6.9.0",
+        "ioredis": "6.2.0"
+      },
+      "scripts": {
+        "worker": "node dist/jobs/worker.js",
+        "dev:worker": "tsx watch src/jobs/worker.ts"
+      },
+      "allowBuilds": {
+        "msgpackr-extract": false
+      }
+    }
+  ],
+  "env": [
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "background-jobs",
+      "keys": [
+        "JOBS_ATTEMPTS=3",
+        "JOBS_BACKOFF_MS=1000",
+        "JOBS_CONCURRENCY=5",
+        "JOBS_QUEUE=jobs",
+        "JOBS_SHUTDOWN_TIMEOUT_MS=30000"
+      ]
     }
   ]
 }

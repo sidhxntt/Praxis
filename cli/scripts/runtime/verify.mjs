@@ -16,11 +16,15 @@
 // server) are started with Docker on free loopback ports unless
 // PRAXIS_RUNTIME_<SERVICE>=host:port points at one that is already running.
 //
-// Pro targets also run a functional probe per capability (scripts/runtime/probes.mjs):
+// Every target then runs the capability specs (scripts/runtime/capabilities/specs,
+// spec section 7.2) for the capabilities it has, through capabilities/runner.mjs:
 // a job is enqueued and finished by the worker, a token pair is used, rotated and
-// revoked, a WebSocket broadcast is received, and so on. --capabilities replaces
-// a Pro target's capability set, for reproducing one probe on a small machine
-// (for example --target pro-go-all --capabilities kafka).
+// revoked, a WebSocket broadcast is received, a span reaches the collector, and
+// so on. Host targets run the static and host specs, Compose targets the compose
+// specs. --capabilities replaces the capability set of a Pro target, or of an
+// Express target that chooses capabilities, for reproducing one spec on a small
+// machine (for example --target pro-go-all --capabilities kafka, or
+// --target compose-express-operations --capabilities nginx).
 
 import { mkdir, mkdtemp, readFile, rm, writeFile, access, readdir } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -28,10 +32,15 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { cliRoot, freePort, portIsFree, log, request, retry, run, capture, sleep, startProcess, tail, waitForHttp } from "./lib.mjs";
-import { DJANGO_PROBES, FRONTEND_ORIGIN, buildGoProbes, metricsPath, openSocket, probeOutput, probesFor, roomPath, waitForMail } from "./probes.mjs";
-import { S3_CREDENTIALS, startServices } from "./services.mjs";
+import { cliRoot, freePort, heldRequest, portIsFree, log, request, retry, run, capture, sleep, startProcess, tail, waitForHttp } from "./lib.mjs";
+import {
+  composeExecutors, composeForSpecs, hostExecutors, loadEngine, newNonce, runSpecs, SPECS_DIRECTORY, specComposeServices, specProcesses,
+  specServices, specsFor, specStack, stackAdapter,
+} from "./capabilities/runner.mjs";
+import { djangoComposeAdapter } from "./capabilities/stacks/django.mjs";
+import { runtimeLabel, startServices } from "./services.mjs";
 import { ALL_TARGETS, plan, targetsForTier } from "./targets.mjs";
+import { verifyConvex } from "./convex.mjs";
 
 const require = createRequire(import.meta.url);
 const cleanups = new Set();
@@ -59,6 +68,7 @@ async function exists(file) {
 /** The configuration the CLI receives for a target. */
 export function projectConfig(target, pro) {
   const base = { schemaVersion: 3, name: target.id, installDependencies: false, initializeGit: false };
+  if (target.kind === "convex") return { ...target.config, name: target.id, installDependencies: false, initializeGit: false };
   if (target.kind === "pro") {
     const { stack, profile, cloud, capabilities } = target.config;
     const requested = capabilities
@@ -79,28 +89,128 @@ export function projectConfig(target, pro) {
       },
     };
   }
+  if (target.config.capabilities) return expressRecord(target, base);
   return { ...base, packageManager: "npm", ...target.config };
 }
 
-/** Backing services a generated project needs to start. */
-export function servicesFor(config) {
-  if (config.projectType === "pro-backend") {
-    const capabilities = new Set(config.pro.resolvedCapabilities);
-    const services = ["postgres"];
-    if (capabilities.has("redis-cache")) services.push("redis");
-    if (capabilities.has("search")) services.push("elasticsearch");
-    if (capabilities.has("kafka")) services.push("kafka");
-    if (capabilities.has("email-tasks")) services.push("smtp");
-    if (capabilities.has("object-storage")) services.push("s3");
-    return services;
+const AUTH_PROVIDERS = { "self-hosted": "jwt", none: "none", clerk: "clerk", supabase: "supabase" };
+
+/**
+ * An Express target with operational capabilities, as the version 4 record it
+ * is generated from (1.x configurations have no capability list for Express).
+ * The target keeps the 1.x shape plus `capabilities`, which the harness reads.
+ */
+function expressRecord(target, base) {
+  const { projectType, backend, frontend, language, deployment = [], capabilities } = target.config;
+  const requested = [...(backend.cache && backend.cache !== "none" ? ["redis-cache"] : []), ...capabilities];
+  return {
+    schemaVersion: 4,
+    name: base.name,
+    installDependencies: false,
+    initializeGit: false,
+    shape: projectType,
+    backend: {
+      architecture: "server",
+      stack: "express",
+      database: "postgres",
+      auth: { provider: AUTH_PROVIDERS[backend.auth ?? "none"] },
+      capabilities: { requested },
+      deployment: deployment.filter((item) => item !== "vercel" && item !== "netlify"),
+    },
+    ...(frontend
+      ? { frontend: { framework: frontend.framework, language, styling: frontend.styling, ui: frontend.ui, deployment: deployment.filter((item) => item !== "railway" && item !== "render") } }
+      : {}),
+    packageManager: "npm",
+  };
+}
+
+/**
+ * What the harness reads of a target's configuration: the generated
+ * configuration, except that an Express target generated from a version 4
+ * record is read in its 1.x shape, with its resolved capabilities.
+ */
+export function harnessConfig(target, config, pro) {
+  if (config.schemaVersion !== 4) return config;
+  if (target.kind === "convex") return normalizeV4(config, pro);
+  const { backend } = target.config;
+  const roots = [...(backend.auth === "self-hosted" ? ["jwt-auth"] : []), ...config.backend.capabilities.requested];
+  const resolved = pro.resolveProCapabilities(roots);
+  return {
+    ...target.config,
+    name: config.name,
+    packageManager: config.packageManager,
+    backend: { ...backend, cache: resolved.includes("redis-cache") ? "redis" : "none" },
+    resolvedCapabilities: resolved,
+  };
+}
+
+/** A Convex target's record as the CLI normalises it (resolved capabilities included). */
+function normalizeV4(config) {
+  try {
+    return require(path.join(cliRoot, "dist/config/normalize.js")).normalizeConfig(config).config;
+  } catch {
+    return config;
   }
-  const services = [];
-  const { database, cache } = config.backend ?? {};
-  if (database === "postgres") services.push("postgres");
-  if (database === "mongo") services.push("mongo");
-  if (cache === "redis") services.push("redis");
-  if (cache === "memcached") services.push("memcached");
-  return services;
+}
+
+/** The closure of a capability list under its implications, from the built CLI when there is one. */
+function resolveCapabilities(capabilities) {
+  try {
+    return require(path.join(cliRoot, "dist/config/capabilities.js")).resolveCapabilities(capabilities);
+  } catch {
+    return [...new Set(capabilities)];
+  }
+}
+
+/**
+ * The capabilities a target's project has. Pro: its resolved set. Express (a 1.x
+ * Flow config): self-hosted auth is jwt-auth, a Redis or Memcached cache is
+ * redis-cache (F3), the engine view's `server.auth` adds social sign-in and
+ * fine-grained permissions, and the capabilities and infrastructure in its
+ * `backend.server` (the engine view's Express choices) add the rest, with what
+ * they imply (realtime brings redis-cache). An Express target generated from a
+ * version 4 record: its resolved set.
+ */
+export function capabilitiesOf(config) {
+  if (config.projectType === "pro-backend") return [...config.pro.resolvedCapabilities];
+  if (config.resolvedCapabilities) return [...config.resolvedCapabilities];
+  if (!config.backend) return [];
+  const capabilities = [];
+  if (config.backend.auth === "self-hosted") capabilities.push("jwt-auth");
+  if (config.backend.server?.auth?.social) capabilities.push("social-auth");
+  if (config.backend.server?.auth?.fineGrained) capabilities.push("fine-grained-auth");
+  if (config.backend.cache && config.backend.cache !== "none") capabilities.push("redis-cache");
+  const server = config.backend.server;
+  if (!server) return capabilities;
+  const requested = [...(server.requested ?? [])];
+  if (server.infrastructure?.kubernetes) requested.push("kubernetes");
+  if (server.infrastructure?.terraform) requested.push("terraform");
+  return requested.length ? resolveCapabilities([...capabilities, ...requested]) : capabilities;
+}
+
+/**
+ * The variables the capability specs of a project need, filled from the harness
+ * services (spec 5.5 names). The stack is the project's unless given.
+ */
+function specEnvironmentFor(config, addresses, stack = config.projectType === "pro-backend" ? specStack(config.pro.stack) : "express") {
+  const capabilities = capabilitiesOf(config);
+  if (!capabilities.length) return {};
+  const engine = loadEngine();
+  const specs = engine.specsFor(capabilities, engine.loadSpecs(SPECS_DIRECTORY));
+  return engine.specEnvironment(specs, { stack, nonce: "", project: { name: config.name, root: "" }, services: addresses });
+}
+
+/** The variables an Express project's capability specs need, with the same names on every stack (spec 5.5). */
+function expressSpecEnvironment(config, addresses, capabilities = capabilitiesOf(config)) {
+  const engine = loadEngine();
+  const specs = engine.specsFor(capabilities, engine.loadSpecs(SPECS_DIRECTORY));
+  return engine.specEnvironment(specs, { stack: "express", nonce: "", project: { name: config.name, root: "" }, services: addresses });
+}
+
+/** Backing services a generated project needs to start: PostgreSQL for every server backend (F2), and what its specs name. */
+export function servicesFor(config) {
+  if (config.projectType !== "pro-backend" && !config.backend) return [];
+  return specServices(capabilitiesOf(config));
 }
 
 /** Fills KEY= lines of an .env.example with the given values; other lines are kept. */
@@ -228,14 +338,14 @@ async function verifyFlowHost(target, project, checks, context) {
   const frontendOrigin = `http://127.0.0.1:${frontendPort}`;
   const backendUrl = `http://127.0.0.1:${backendPort}`;
   const { addresses } = context.services;
+  // What the capability specs require (S3_*, ELASTICSEARCH_URL, KAFKA_*, ...), pointed at the harness services.
+  const capabilityEnv = backendConfig ? specEnvironmentFor(config, addresses, "express") : {};
 
   if (backendConfig) {
-    const values = { PORT: String(backendPort) };
-    if (addresses.postgres) values.DATABASE_URL = `postgresql://app:app@${addresses.postgres.host}:${addresses.postgres.port}/app?schema=public`;
-    if (addresses.mongo) values.DATABASE_URL = `mongodb://${addresses.mongo.host}:${addresses.mongo.port}/app?directConnection=true`;
-    if (addresses.redis) values.CACHE_URL = `redis://${addresses.redis.host}:${addresses.redis.port}`;
-    if (addresses.memcached) values.CACHE_URL = `${addresses.memcached.host}:${addresses.memcached.port}`;
-    if (backendConfig.auth === "self-hosted") values.JWT_SECRET = "runtime-verification-only-jwt-secret-0123456789";
+    const values = { ...capabilityEnv, PORT: String(backendPort) };
+    if (addresses.postgres) values.DATABASE_URL = `postgresql://app:app@${addresses.postgres.host}:${addresses.postgres.port}/app`;
+    if (addresses.redis) values.REDIS_URL = `redis://${addresses.redis.host}:${addresses.redis.port}/0`;
+    if (backendConfig.auth === "self-hosted") values.JWT_SIGNING_KEY = RUNTIME_JWT_SIGNING_KEY;
     if (backendConfig.auth === "clerk") {
       // Not a real Clerk instance: the API must still start and refuse unauthenticated requests.
       // Built at run time from plain words so no key-shaped literal sits in the repo.
@@ -247,6 +357,8 @@ async function verifyFlowHost(target, project, checks, context) {
       values.SUPABASE_SERVICE_ROLE_KEY = "runtime-verification-only-service-role-key";
     }
     if (config.projectType === "fullstack") values.CORS_ORIGIN = frontendOrigin;
+    // Every variable a capability needs comes from its spec, with the same name on every stack (spec 5.5).
+    Object.assign(values, expressSpecEnvironment(config, addresses));
     await checks.step("write backend .env from .env.example", () => writeEnvFile(backendDir, values));
   }
   if (config.frontend && config.projectType === "fullstack") {
@@ -255,13 +367,30 @@ async function verifyFlowHost(target, project, checks, context) {
   }
 
   await checks.step("npm install", () => retry(() => run("npm", ["install", "--no-audit", "--no-fund"], { cwd: project })));
-  if (backendConfig?.database === "postgres") {
-    await checks.step("prisma migrate deploy (npm run db:deploy)", () => run("npm", ["run", "db:deploy"], { cwd: backendDir }));
-  } else if (backendConfig?.database === "mongo") {
-    await checks.step("prisma db push (npm run db:push)", () => run("npm", ["run", "db:push"], { cwd: backendDir }));
+  if (backendConfig) {
+    // Migrations are their own step, never part of API start (spec 5.4).
+    await checks.step("apply migrations (npm run migrate)", () => run("npm", ["run", "migrate"], { cwd: backendDir }));
+    await checks.step("npm run lint", () => run("npm", ["run", "lint"], { cwd: project }));
+    await checks.step("npm run typecheck", () => run("npm", ["run", "typecheck"], { cwd: backendDir }));
+    await checks.step("architecture check (npm run lint:architecture)", () => run("npm", ["run", "lint:architecture"], { cwd: backendDir }));
   }
   await checks.step("npm run build", () => run("npm", ["run", "build"], { cwd: project }));
   await checks.step("npm test", () => run("npm", ["test"], { cwd: project }));
+  if (backendConfig) {
+    // The integration tests read the real services from the environment, as the generated CI sets them.
+    const integration = { ...capabilityEnv, DATABASE_URL: addresses.postgres && `postgresql://app:app@${addresses.postgres.host}:${addresses.postgres.port}/app` };
+    if (addresses.redis) integration.REDIS_URL = `redis://${addresses.redis.host}:${addresses.redis.port}/0`;
+    if (addresses.smtp) {
+      // Mailpit, as the generated CI starts it: SMTP for the mailer, its API for the assertions.
+      Object.assign(integration, {
+        SMTP_HOST: addresses.smtp.host,
+        SMTP_PORT: String(addresses.smtp.port),
+        MAILPIT_URL: `http://${addresses.smtp.http.host}:${addresses.smtp.http.port}`,
+      });
+    }
+    await checks.step("integration tests against PostgreSQL (npm run test:integration)", () =>
+      run("npm", ["run", "test:integration"], { cwd: backendDir, env: { ...process.env, ...integration } }));
+  }
   for (const file of ["vercel.json", "railway.json"]) {
     for (const directory of new Set([project, backendDir, frontendDir])) {
       const candidate = path.join(directory, file);
@@ -285,32 +414,17 @@ async function verifyFlowHost(target, project, checks, context) {
     const server = startProcess("backend", "npm", ["start"], { cwd: backendDir, logFile });
     const stop = track(() => server.stop());
     try {
-      await checks.step("backend answers /health", () => waitForHttp(`${backendUrl}/health`, { server, timeout: 90_000 }));
-      await checks.expect("/health", `${backendUrl}/health`, { json: (body) => { if (body?.status !== "ok") throw new Error(`unexpected body ${JSON.stringify(body)}`); } });
-      if (backendConfig.cache !== "none") {
-        await checks.expect("/api/cache (round trip through the cache)", `${backendUrl}/api/cache`, { contains: "Cache is working" });
-      }
-      if (backendConfig.auth === "self-hosted") {
-        const credentials = { email: `Runtime.${Date.now()}@Example.com`, password: "correct-horse-battery-staple" };
-        const registered = await checks.expect("/api/auth/register", `${backendUrl}/api/auth/register`, { method: "POST", body: credentials, status: 201 });
-        await checks.expect("/api/auth/register (duplicate)", `${backendUrl}/api/auth/register`, { method: "POST", body: credentials, status: 409 });
-        const login = await checks.expect("/api/auth/login", `${backendUrl}/api/auth/login`, { method: "POST", body: credentials });
-        const token = login.json?.token ?? registered.json?.token;
-        await checks.expect("/api/me with a token", `${backendUrl}/api/me`, {
-          headers: { authorization: `Bearer ${token}` },
-          json: (body) => { if (!JSON.stringify(body).includes(credentials.email.toLowerCase())) throw new Error(`/api/me did not return the user: ${JSON.stringify(body)}`); },
-        });
-      }
-      if (backendConfig.auth !== "none") {
-        // Self-hosted auth protects /api/me; the Clerk and Supabase modules protect /api/protected.
-        const protectedPath = backendConfig.auth === "self-hosted" ? "/api/me" : "/api/protected";
-        await checks.expect(`${protectedPath} without a token`, `${backendUrl}${protectedPath}`, { status: 401 });
-        await checks.expect(`${protectedPath} with a forged token`, `${backendUrl}${protectedPath}`, { status: 401, headers: { authorization: "Bearer forged.token.value" } });
-      }
+      await checkHealth(checks, backendUrl, server);
+      await expressApiChecks(checks, backendUrl, backendConfig);
+      // The worker and the scheduler the specs need, from the build, reading the same .env.
+      const processes = specProcesses(capabilitiesOf(config)).map((name) => [name, "node", [`dist/jobs/${name}.js`]]);
+      await withBackground(checks, processes, { cwd: backendDir, env: {}, logDir: context.logDir }, (background) => runHostSpecs(checks, context, {
+        stack: "express", project: backendDir, env: {}, baseUrl: backendUrl, background, logs: { api: logFile },
+      }));
       if (config.projectType === "fullstack") {
-        // /health sits before the CORS middleware on purpose; a preflight for an API route does not.
+        // The health probes sit before the CORS middleware on purpose; a preflight for an API route does not.
         const preflight = (origin) => ({ method: "OPTIONS", status: 204, headers: { origin, "access-control-request-method": "POST" } });
-        await checks.expect("/api/auth/login preflight from the frontend origin (CORS)", `${backendUrl}/api/auth/login`, {
+        await checks.expect("/api/v1/auth/login preflight from the frontend origin (CORS)", `${backendUrl}/api/v1/auth/login`, {
           ...preflight(frontendOrigin),
           json: (_body, response) => {
             if (response.headers.get("access-control-allow-origin") !== frontendOrigin) {
@@ -318,7 +432,7 @@ async function verifyFlowHost(target, project, checks, context) {
             }
           },
         });
-        await checks.expect("/api/auth/login preflight from a foreign origin (CORS)", `${backendUrl}/api/auth/login`, {
+        await checks.expect("/api/v1/auth/login preflight from a foreign origin (CORS)", `${backendUrl}/api/v1/auth/login`, {
           ...preflight("https://foreign.example"),
           json: (_body, response) => {
             if (response.headers.get("access-control-allow-origin")) {
@@ -336,6 +450,33 @@ async function verifyFlowHost(target, project, checks, context) {
     }
   } else {
     await verifyFrontend(checks, frontendDir, config, frontendPort, context);
+  }
+}
+
+/** A signing key for the harness only: 32+ characters and no example placeholder, so production accepts it. */
+const RUNTIME_JWT_SIGNING_KEY = "runtime-verification-only-jwt-signing-key-0123456789";
+
+/**
+ * What every Express API answers, whichever way it runs: the auth module's
+ * routes under /api/v1 and the protected /api/v1/me.
+ */
+async function expressApiChecks(checks, baseUrl, backendConfig) {
+  if (backendConfig.auth === "self-hosted") {
+    const credentials = { email: `Runtime.${Date.now()}@Example.com`, password: "correct-horse-battery-staple" };
+    const registered = await checks.expect("/api/v1/auth/register", `${baseUrl}/api/v1/auth/register`, { method: "POST", body: credentials, status: 201 });
+    await checks.expect("/api/v1/auth/register (duplicate)", `${baseUrl}/api/v1/auth/register`, { method: "POST", body: credentials, status: 409 });
+    const login = await checks.expect("/api/v1/auth/login", `${baseUrl}/api/v1/auth/login`, { method: "POST", body: credentials });
+    const token = login.json?.token ?? registered.json?.token;
+    await checks.expect("/api/v1/me with a token", `${baseUrl}/api/v1/me`, {
+      headers: { authorization: `Bearer ${token}` },
+      json: (body) => { if (body?.user?.email !== credentials.email.toLowerCase()) throw new Error(`/api/v1/me did not return the user: ${JSON.stringify(body)}`); },
+    });
+  }
+  if (backendConfig.auth !== "none") {
+    // Every provider protects /api/v1/me; a missing or forged token is a 401 in the error envelope.
+    const envelope = (body) => { if (body?.error?.status !== 401 || body?.error?.code !== "unauthorized") throw new Error(`unexpected body ${JSON.stringify(body)}`); };
+    await checks.expect("/api/v1/me without a token", `${baseUrl}/api/v1/me`, { status: 401, json: envelope });
+    await checks.expect("/api/v1/me with a forged token", `${baseUrl}/api/v1/me`, { status: 401, headers: { authorization: "Bearer forged.token.value" }, json: envelope });
   }
 }
 
@@ -362,7 +503,6 @@ async function verifyFrontend(checks, directory, config, port, context, backendU
 // Praxis Pro on the host
 
 function proEnvironment(config, addresses, port) {
-  const capabilities = new Set(config.pro.resolvedCapabilities);
   const env = {
     LOG_LEVEL: "INFO",
     // No collector runs here; exporters must not stop the service from starting.
@@ -375,6 +515,7 @@ function proEnvironment(config, addresses, port) {
     Object.assign(env, {
       APP_ENV: "development",
       DATABASE_URL: `postgres://app:app@${pg.host}:${pg.port}/app?sslmode=disable`,
+      // HTTP_ADDRESS, the alias of PORT, also names the interface: loopback only here.
       HTTP_ADDRESS: `127.0.0.1:${port}`,
     });
   } else {
@@ -382,36 +523,13 @@ function proEnvironment(config, addresses, port) {
       DJANGO_SETTINGS_MODULE: "config.settings.development",
       DJANGO_SECRET_KEY: "runtime-verification-only-secret-key-runtime-verification",
       ALLOWED_HOSTS: "localhost,127.0.0.1",
-      DATABASE_HOST: pg.host,
-      DATABASE_PORT: String(pg.port),
-      DATABASE_NAME: "app",
-      DATABASE_USER: "app",
-      DATABASE_PASSWORD: "app",
+      // The shared names (spec 5.5): one DATABASE_URL, PORT for the listener.
+      DATABASE_URL: `postgresql://app:app@${pg.host}:${pg.port}/app`,
+      PORT: String(port),
     });
   }
-  if (addresses.redis) env.REDIS_URL = `redis://${addresses.redis.host}:${addresses.redis.port}/0`;
-  if (addresses.elasticsearch) env.ELASTICSEARCH_URL = `http://${addresses.elasticsearch.host}:${addresses.elasticsearch.port}`;
-  if (addresses.kafka) Object.assign(env, { KAFKA_BROKERS: `${addresses.kafka.host}:${addresses.kafka.port}`, KAFKA_GROUP_ID: `${config.name}-runtime` });
-  // The Go realtime route checks the Origin against WEBSOCKET_ORIGINS; Django checks ALLOWED_HOSTS.
-  if (capabilities.has("realtime")) env.WEBSOCKET_ORIGINS = new URL(FRONTEND_ORIGIN).host;
-  if (addresses.smtp) Object.assign(env, { SMTP_HOST: addresses.smtp.host, SMTP_PORT: String(addresses.smtp.port) });
-  if (addresses.s3) {
-    Object.assign(env, {
-      S3_ENDPOINT: `http://${addresses.s3.host}:${addresses.s3.port}`,
-      S3_ACCESS_KEY: S3_CREDENTIALS.accessKey,
-      S3_SECRET_KEY: S3_CREDENTIALS.secretKey,
-      S3_BUCKET: S3_CREDENTIALS.bucket,
-      S3_REGION: "us-east-1",
-    });
-  }
-  if (capabilities.has("jwt-auth")) env.JWT_SIGNING_KEY = "runtime-verification-only-jwt-signing-key-32-bytes";
-  if (capabilities.has("social-auth")) {
-    Object.assign(env, {
-      OAUTH_GITHUB_CLIENT_ID: "runtime", OAUTH_GITHUB_CLIENT_SECRET: "runtime",
-      OAUTH_GOOGLE_CLIENT_ID: "runtime", OAUTH_GOOGLE_CLIENT_SECRET: "runtime",
-      SESSION_SECRET: "runtime-verification-only-session-secret-32-bytes",
-    });
-  }
+  // Every variable a capability needs comes from its spec, with the same name on every stack (spec 5.5).
+  Object.assign(env, specEnvironmentFor(config, addresses));
   return env;
 }
 
@@ -469,197 +587,55 @@ async function withBackground(checks, processes, options, action) {
 }
 
 /**
- * Runs the functional probe of every capability the project has (probes.mjs):
- * HTTP checks from here, and the stack's probe programs for what has no route.
+ * Runs the host capability specs (capabilities/specs) for the capabilities the
+ * project has, against the API running on the host: HTTP probes from here, the
+ * stack's programs and commands for what has no route. The static specs
+ * (Kubernetes and Terraform) run in infra.mjs --specs, beside the tools they need.
  */
-async function runCapabilityProbes(checks, probe) {
-  const { config, baseUrl, addresses, background } = probe;
-  const stack = config.pro.stack;
-  const nonce = `praxis${Date.now().toString(36)}`;
-  const ids = probesFor(config);
-  let binaries = {};
-  if (stack === "go-gin" && ids.length) {
-    binaries = await checks.step("build the capability probes (praxisprobe/*)", () => buildGoProbes(probe.project, ids, { cwd: probe.project, env: probe.env }));
-  }
-  const program = async (id, extra = {}) => {
-    const env = { ...probe.env, PRAXIS_PROBE_NONCE: nonce, ...extra };
-    const output = stack === "go-gin"
-      ? await run(binaries[id], [], { cwd: probe.project, env, quiet: true, timeout: 180_000 })
-      : await run("pdm", ["run", "python", "manage.py", "shell", "-c", DJANGO_PROBES[id]], { cwd: probe.project, env, quiet: true, timeout: 180_000 });
-    const result = probeOutput(output);
-    // Tokens are shortened in the log.
-    log(`${id}: ${JSON.stringify(result, (_key, value) => (typeof value === "string" && value.length > 80 ? `${value.slice(0, 16)}...` : value))}`);
-    return result;
-  };
-  const bearer = (token) => ({ authorization: `Bearer ${token}` });
-  const pairOf = (body) => {
-    if (typeof body?.access !== "string" || typeof body?.refresh !== "string") throw new Error(`expected an access and a refresh token, got ${JSON.stringify(body)}`);
-  };
-
-  const probes = {
-    async prometheus() {
-      // Gin counts every request by route template; django-prometheus counts by method.
-      const counted = stack === "go-gin"
-        ? 'http_requests_total{method="GET",route="/api/v1/health/live"'
-        : 'django_http_requests_total_by_method_total{method="GET"}';
-      await checks.expect(`prometheus: ${metricsPath()} counts the requests served`, `${baseUrl}${metricsPath()}`, { contains: counted });
-    },
-
-    async "jwt-auth"() {
-      if (stack === "go-gin") {
-        const pair = await checks.step("jwt-auth: issue a token pair with internal/auth", () => program("jwt-auth", { PRAXIS_PROBE_SUBJECT: "runtime-probe-user" }));
-        const me = `${baseUrl}/api/v1/auth/me`;
-        await checks.expect("jwt-auth: /api/v1/auth/me without a token", me, { status: 401 });
-        await checks.expect("jwt-auth: /api/v1/auth/me with a forged token", me, { status: 401, headers: bearer("forged.token.value") });
-        await checks.expect("jwt-auth: /api/v1/auth/me with the refresh token", me, { status: 401, headers: bearer(pair.refresh) });
-        await checks.expect("jwt-auth: /api/v1/auth/me with the access token", me, {
-          headers: bearer(pair.access),
-          json: (body) => { if (body?.subject !== "runtime-probe-user") throw new Error(`unexpected body ${JSON.stringify(body)}`); },
-        });
-        const refresh = `${baseUrl}/api/v1/auth/token/refresh`;
-        const rotated = await checks.expect("jwt-auth: refresh rotates the pair", refresh, { method: "POST", body: { refresh: pair.refresh }, json: pairOf });
-        await checks.expect("jwt-auth: a used refresh token is refused", refresh, { method: "POST", body: { refresh: pair.refresh }, status: 401 });
-        await checks.expect("jwt-auth: the rotated access token works", me, { headers: bearer(rotated.json.access) });
-        await checks.expect("jwt-auth: revoke the rotated refresh token", `${baseUrl}/api/v1/auth/token/revoke`, { method: "POST", body: { refresh: rotated.json.refresh }, status: 204 });
-        await checks.expect("jwt-auth: a revoked refresh token is refused", refresh, { method: "POST", body: { refresh: rotated.json.refresh }, status: 401 });
-        return;
-      }
-      const credentials = { username: `probe-${nonce}@example.com`, password: "runtime-probe-password-0123" };
-      await checks.step("jwt-auth: create a user", () => program("jwt-auth:user", { PRAXIS_PROBE_USERNAME: credentials.username, PRAXIS_PROBE_PASSWORD: credentials.password }));
-      const token = `${baseUrl}/api/v1/auth/token/`;
-      await checks.expect("jwt-auth: a wrong password gets no token", token, { method: "POST", body: { ...credentials, password: "wrong-password" }, status: 401 });
-      const pair = await checks.expect("jwt-auth: obtain a token pair", token, { method: "POST", body: credentials, json: pairOf });
-      await checks.expect("jwt-auth: the API refuses a forged bearer token", `${baseUrl}/api/schema/`, { status: 401, headers: bearer("forged.token.value") });
-      await checks.expect("jwt-auth: the API accepts the access token", `${baseUrl}/api/schema/`, { headers: bearer(pair.json.access) });
-      await checks.step("jwt-auth: a view requiring login accepts only the access token", () => program("jwt-auth:protected", {
-        PRAXIS_PROBE_USERNAME: credentials.username, PRAXIS_PROBE_ACCESS: pair.json.access, PRAXIS_PROBE_REFRESH: pair.json.refresh,
-      }));
-      const refresh = `${baseUrl}/api/v1/auth/token/refresh/`;
-      const rotated = await checks.expect("jwt-auth: refresh rotates the pair", refresh, { method: "POST", body: { refresh: pair.json.refresh }, json: pairOf });
-      await checks.expect("jwt-auth: a used refresh token is refused", refresh, { method: "POST", body: { refresh: pair.json.refresh }, status: 401 });
-      await checks.expect("jwt-auth: revoke the rotated refresh token", `${baseUrl}/api/v1/auth/token/revoke/`, { method: "POST", body: { refresh: rotated.json.refresh } });
-      await checks.expect("jwt-auth: a revoked refresh token is refused", refresh, { method: "POST", body: { refresh: rotated.json.refresh }, status: 401 });
-    },
-
-    async "feature-flags"() {
-      await checks.step("feature-flags: enabled, disabled and unknown flags evaluate as configured", () => program("feature-flags"));
-    },
-
-    async "object-storage"() {
-      await checks.step(`object-storage: put and get an object on the S3 gateway${stack === "go-gin" ? "" : " (and through a presigned URL)"}`, () => program("object-storage"));
-    },
-
-    async realtime() {
-      const url = `${baseUrl.replace(/^http/, "ws")}${roomPath(stack, `probe-${nonce}`)}`;
-      await checks.step("realtime: a WebSocket from a foreign Origin is refused", async () => {
-        let socket;
-        try {
-          socket = await openSocket(url, "https://foreign.example");
-        } catch {
-          return;
-        }
-        socket.close();
-        throw new Error(`${url} accepted a WebSocket from https://foreign.example`);
-      });
-      await checks.step("realtime: a client receives another client's broadcast", async () => {
-        const sender = await openSocket(url, FRONTEND_ORIGIN);
-        const receiver = await openSocket(url, FRONTEND_ORIGIN);
-        const text = `hello from ${nonce}`;
-        const payload = stack === "go-gin" ? text : JSON.stringify({ message: text });
-        const matches = (message) => {
-          if (stack === "go-gin") return message === text;
-          try {
-            return JSON.parse(message).message === text;
-          } catch {
-            return false;
-          }
-        };
-        // The Go handler subscribes to Redis just after the handshake; resend until it has.
-        const resend = setInterval(() => sender.send(payload), 1_000);
-        try {
-          sender.send(payload);
-          await receiver.next(matches, 20_000);
-        } finally {
-          clearInterval(resend);
-          sender.close();
-          receiver.close();
-        }
-      });
-    },
-
-    async "background-jobs"() {
-      await checks.step(stack === "go-gin"
-        ? "background-jobs: the worker finishes an enqueued job and archives an invalid one"
-        : "background-jobs: the Celery worker runs example_task and returns its result", () => program("background-jobs"));
-    },
-
-    async "email-tasks"() {
-      const subject = `Praxis runtime probe ${nonce}`;
-      const recipient = `probe-${nonce}@example.com`;
-      await checks.step("email-tasks: queue an email for the worker", () => program("email-tasks", { PRAXIS_PROBE_SUBJECT: subject, PRAXIS_PROBE_RECIPIENT: recipient }));
-      const api = addresses.smtp?.http;
-      if (!api) throw new Error("no Mailpit API address: set PRAXIS_RUNTIME_SMTP_HTTP along with PRAXIS_RUNTIME_SMTP");
-      await checks.step("email-tasks: the email arrives in Mailpit", () => waitForMail(`http://${api.host}:${api.port}`, subject, recipient));
-    },
-
-    async kafka() {
-      await checks.step("kafka: publish an event and consume it back", () => program("kafka", { KAFKA_GROUP_ID: `${config.name}-probe-${nonce}` }));
-    },
-
-    async search() {
-      await checks.step("search: index a document and find it in Elasticsearch", () => program("search"));
-    },
-
-    async "scheduled-jobs"() {
-      if (stack === "go-gin") {
-        await checks.step("scheduled-jobs: the scheduler registers the example schedule", () => program("scheduled-jobs"));
-        return;
-      }
-      // Beat writes its schedule store on start and closes it on exit.
-      await background.scheduler?.stop();
-      await checks.step("scheduled-jobs: celery beat persisted the example schedule", () => program("scheduled-jobs", { PRAXIS_PROBE_SCHEDULE: probe.schedule }));
-    },
-  };
-
-  for (const id of ids) await probes[id]();
+async function runHostSpecs(checks, context, { stack, project, env, baseUrl, background, schedule, logs }) {
+  const capabilities = capabilitiesOf(context.config);
+  const specs = specsFor(capabilities, "host");
+  if (!specs.length) return;
+  const engine = loadEngine();
+  const cloud = context.config.pro?.cloud;
+  const adapter = stackAdapter(stack, { project, env, background, schedule });
+  const programs = [...new Set(specs.flatMap((spec) => engine.probesForStack(spec, stack, cloud).run)
+    .filter((probe) => probe.kind === "program").map((probe) => probe.program))];
+  if (programs.length) await checks.step(`build the capability programs (${programs.join(", ")})`, () => adapter.prepare(programs));
+  const executors = hostExecutors(engine, { baseUrl, adapter, services: context.services, logs, root: project, cloud, workDir: context.workDir });
+  const scope = { nonce: newNonce(), project: { name: context.config.name, root: project }, services: context.services.addresses, cloud };
+  await runSpecs({ engine, specs, stack, executors, scope, checks, results: checks.result.capabilities });
 }
 
 async function verifyGo(target, project, checks, context) {
-  // `api healthcheck` (the Compose and Kubernetes probe) always calls 127.0.0.1:8080, so the
-  // API listens there when the port is free; otherwise that one step is skipped.
-  const port = (await portIsFree(8080)) ? 8080 : await freePort();
+  const port = await freePort();
   const env = proEnvironment(context.config, context.services.addresses, port);
   const options = { cwd: project, env };
   await checks.step("go mod tidy", () => retry(() => run("go", ["mod", "tidy"], options)));
   // The image builds the same way: GOFLAGS=-mod=readonly, from the go.sum tidy wrote.
   await checks.step("go build -mod=readonly ./...", () => run("go", ["build", "-mod=readonly", "./..."], options));
   await checks.step("go vet ./...", () => run("go", ["vet", "./..."], options));
-  await checks.step("apply migrations (golang-migrate, as docker compose run migrate does)", () => run("go", [
-    "run", "-tags", "postgres", "github.com/golang-migrate/migrate/v4/cmd/migrate@v4.18.3",
-    "-path", "db/migrations", "-database", env.DATABASE_URL, "up",
-  ], options));
+  // cmd/migrate is what Compose's migrate service and the Kubernetes init container run.
+  await checks.step("apply migrations (go run ./cmd/migrate)", () => run("go", ["run", "./cmd/migrate"], options));
   await checks.step("go test ./...", () => run("go", ["test", "./..."], options));
+  await checks.step("integration tests against PostgreSQL (go test -tags integration ./...)", () =>
+    run("go", ["test", "-tags", "integration", "./..."], options));
   const bin = path.join(project, ".runtime-bin");
   await checks.step("build commands", () => run("go", ["build", "-o", bin + path.sep, "./cmd/..."], options));
-  if (await exists(path.join(bin, "seed"))) {
-    await checks.step("run the seed command", () => run(path.join(bin, "seed"), [], { ...options, env: { ...env, SEED_ADMIN_EMAIL: "admin@example.com", SEED_ADMIN_PASSWORD: "runtime-verification-password", SEED_METADATA_VALUE: "runtime-verification" } }));
-  }
   const logFile = path.join(context.logDir, "api.log");
   const server = startProcess("api", path.join(bin, "api"), [], { ...options, logFile });
   const stop = track(() => server.stop());
   try {
     await checkHealth(checks, `http://127.0.0.1:${port}`, server);
-    if (port === 8080) {
-      await checks.step("api healthcheck subcommand (the Compose health check)", () => run(path.join(bin, "api"), ["healthcheck"], options));
-    } else {
-      log("port 8080 is taken here: skipping the api healthcheck subcommand, which always calls 127.0.0.1:8080");
-    }
+    // The subcommand reads the same PORT or HTTP_ADDRESS as the API, so it follows the port.
+    await checks.step("api healthcheck subcommand (the Compose health check)", () => run(path.join(bin, "api"), ["healthcheck"], options));
     const processes = [];
-    for (const name of ["worker", "scheduler"]) {
-      if (await exists(path.join(bin, name))) processes.push([name, path.join(bin, name), []]);
+    for (const name of specProcesses(capabilitiesOf(context.config))) {
+      if (!(await exists(path.join(bin, name)))) throw new Error(`the capability specs need a ${name}, but the project builds no cmd/${name}`);
+      processes.push([name, path.join(bin, name), []]);
     }
-    await withBackground(checks, processes, { ...options, logDir: context.logDir }, (background) => runCapabilityProbes(checks, {
-      config: context.config, project, env, baseUrl: `http://127.0.0.1:${port}`, addresses: context.services.addresses, background,
+    await withBackground(checks, processes, { ...options, logDir: context.logDir }, (background) => runHostSpecs(checks, context, {
+      stack: "gin", project, env, baseUrl: `http://127.0.0.1:${port}`, background, logs: { api: logFile },
     }));
   } catch (error) {
     log(`api log (last lines):\n${await tail(logFile)}`);
@@ -680,28 +656,25 @@ async function verifyDjango(target, project, checks, context) {
   await checks.step("manage.py makemigrations --check", () => run("pdm", ["run", "python", "manage.py", "makemigrations", "--check", "--dry-run"], options));
   await checks.step("manage.py migrate", () => run("pdm", ["run", "python", "manage.py", "migrate", "--noinput"], options));
   await checks.step("pytest (against PostgreSQL, as the generated CI runs it)", () => run("pdm", ["run", "pytest"], { ...options, env: { ...env, DJANGO_SETTINGS_MODULE: "config.settings.test" } }));
-  if (context.config.pro.resolvedCapabilities.includes("seed-data")) {
-    await checks.step("manage.py seed", () => run("pdm", ["run", "python", "manage.py", "seed"], { ...options, env: { ...env, SEED_ADMIN_EMAIL: "admin@example.com", SEED_ADMIN_PASSWORD: "runtime-verification-password", SEED_METADATA_VALUE: "runtime-verification" } }));
-  }
   const logFile = path.join(context.logDir, "api.log");
+  // The image's command (config/gunicorn.py: uvicorn workers, the shared timeouts), on loopback.
   const server = startProcess("api", "pdm", [
-    "run", "gunicorn", "config.asgi:application", "--worker-class", "uvicorn_worker.UvicornWorker",
-    "--bind", `127.0.0.1:${port}`, "--workers", "1",
+    "run", "gunicorn", "-c", "config/gunicorn.py", "config.asgi:application", "--bind", `127.0.0.1:${port}`, "--workers", "1",
   ], { ...options, logFile });
   const stop = track(() => server.stop());
   try {
     await checkHealth(checks, `http://127.0.0.1:${port}`, server);
-    const capabilities = new Set(context.config.pro.resolvedCapabilities);
+    const needed = specProcesses(capabilitiesOf(context.config));
     const schedule = path.join(context.logDir, "celerybeat-schedule");
     const processes = [];
-    if (capabilities.has("background-jobs")) {
+    if (needed.includes("worker")) {
       processes.push(["worker", "pdm", ["run", "celery", "-A", "config", "worker", "--loglevel", "INFO", "--concurrency", "1"]]);
     }
-    if (capabilities.has("scheduled-jobs")) {
+    if (needed.includes("scheduler")) {
       processes.push(["scheduler", "pdm", ["run", "celery", "-A", "config", "beat", "--loglevel", "INFO", "--schedule", schedule]]);
     }
-    await withBackground(checks, processes, { ...options, logDir: context.logDir }, (background) => runCapabilityProbes(checks, {
-      config: context.config, project, env, baseUrl: `http://127.0.0.1:${port}`, addresses: context.services.addresses, background, schedule,
+    await withBackground(checks, processes, { ...options, logDir: context.logDir }, (background) => runHostSpecs(checks, context, {
+      stack: "django", project, env, baseUrl: `http://127.0.0.1:${port}`, background, schedule, logs: { api: logFile },
     }));
   } catch (error) {
     log(`api log (last lines):\n${await tail(logFile)}`);
@@ -730,6 +703,203 @@ export function withEphemeralPorts(compose) {
     });
   }
   return copy;
+}
+
+/**
+ * The capability specs' variables an Express project's docker-compose.yml does
+ * not set for the API (WEBSOCKET_ORIGINS, say), for its .env. Those it does set
+ * (S3_*, ELASTICSEARCH_URL, KAFKA_*) keep the Compose values.
+ */
+async function composeOnlyEnv(config, project) {
+  const composeText = await readFile(path.join(project, "docker-compose.yml"), "utf8");
+  const inCompose = (key) => new RegExp(`^\\s+${key}:`, "m").test(composeText);
+  // Only these are expanded: the others name harness services, which Compose replaces. A value
+  // that names a harness service the Compose file does not have (the fake Sentry receiver's
+  // SENTRY_DSN) is left out: its spec runs only on the host.
+  const specs = specsFor(capabilitiesOf(config)).map((spec) => ({
+    ...spec,
+    env: Object.fromEntries(Object.entries(spec.env ?? {}).filter(([key, value]) => !inCompose(key) && !String(value).includes("{service."))),
+  }));
+  return loadEngine().specEnvironment(specs, { stack: "express", nonce: "", project: { name: config.name, root: "" }, services: {} });
+}
+
+/**
+ * Redpanda advertises its external listener as localhost:19092, which a
+ * published ephemeral port would not match. The harness publishes it on a free
+ * loopback port and advertises that port instead, so programs on this machine
+ * can reach the broker. Returns the port, or undefined without Redpanda.
+ */
+export async function advertiseKafkaOnLoopback(compose) {
+  const redpanda = compose.services?.redpanda;
+  if (!redpanda || !Array.isArray(redpanda.command)) return undefined;
+  const port = await freePort();
+  redpanda.command = redpanda.command.map((part) => String(part).replace("external://localhost:19092", `external://127.0.0.1:${port}`));
+  redpanda.ports = (redpanda.ports ?? []).filter((item) => Number(item.target) !== 19092)
+    .concat({ target: 19092, published: String(port), host_ip: "127.0.0.1" });
+  return port;
+}
+
+/**
+ * An environment for programs on this machine from the API's Compose
+ * environment: every "<service>:<port>" the API uses becomes the port Compose
+ * published for it, and Kafka's internal listener becomes the loopback one.
+ */
+async function hostEnvironmentFromCompose(compose, published, kafkaPort) {
+  const environment = { ...(compose.services?.api?.environment ?? {}) };
+  const replacements = [];
+  for (const [service, definition] of Object.entries(compose.services ?? {})) {
+    for (const port of definition.ports ?? []) {
+      const target = Number(typeof port === "object" ? port.target : String(port).split(":").at(-1));
+      if (service === "api" || !target) continue;
+      const url = await published(service, target).catch(() => undefined);
+      if (url) replacements.push([`${service}:${target}`, url.replace(/^http:\/\//, "")]);
+    }
+  }
+  if (kafkaPort) replacements.push(["redpanda:9092", `127.0.0.1:${kafkaPort}`]);
+  for (const [key, value] of Object.entries(environment)) {
+    let text = String(value ?? "");
+    for (const [from, to] of replacements) text = text.split(from).join(to);
+    environment[key] = text;
+  }
+  return environment;
+}
+
+/** The harness service names the host specs use, as the generated Compose file names them. */
+const COMPOSE_SERVICE_NAMES = { postgres: "postgres", redis: "redis", smtp: "mailpit", elasticsearch: "elasticsearch", kafka: "redpanda", s3: "object-storage" };
+
+/** The probe kinds the Compose context below can run (no API log, which the harness reads only on the host). */
+const COMPOSE_HOST_PROBES = new Set(["http", "program", "websocket", "sql", "command", "service"]);
+
+/**
+ * Runs an Express project's host specs against its own Compose stack: the
+ * worker, the scheduler, Mailpit, the seed service and the integration
+ * services (Versity Gateway, Elasticsearch, Redpanda) are the generated
+ * Compose file's, not the harness's. HTTP and WebSocket probes call the
+ * published ports. Program probes run the project's code on this machine with
+ * the API's Compose environment, its in-network addresses replaced by the
+ * published ports, so a job they enqueue is taken by the Compose worker.
+ * `seed` is `docker compose run --rm seed`; SQL runs in the postgres container;
+ * a service probe stops and starts the Compose service. A spec runs here when
+ * every probe is one of those kinds and every service it names is in the
+ * Compose file (the fake Sentry receiver and API log probes are host-only).
+ */
+async function runComposeHostSpecs(checks, context, { project, backendDir, compose, published, api, normalized, kafkaPort, stack = "express" }) {
+  const present = (service) => Boolean(normalized.services?.[COMPOSE_SERVICE_NAMES[service] ?? service]);
+  const specs = specsFor(capabilitiesOf(context.config), "host")
+    .filter((spec) => spec.probes.every((probe) => COMPOSE_HOST_PROBES.has(probe.kind)) && (spec.services ?? []).every(present));
+  if (!specs.length) return;
+  const engine = loadEngine();
+  const port = async (service, target) => Number(new URL(await published(service, target)).port);
+  const addresses = {};
+  if (normalized.services.postgres) addresses.postgres = { host: "127.0.0.1", port: await port("postgres", 5432) };
+  if (normalized.services.redis) addresses.redis = { host: "127.0.0.1", port: await port("redis", 6379) };
+  if (normalized.services.mailpit) {
+    addresses.smtp = { host: "127.0.0.1", port: await port("mailpit", 1025), http: { host: "127.0.0.1", port: await port("mailpit", 8025) } };
+  }
+  const postgres = (await run("docker", [...compose, "ps", "-q", "postgres"], { quiet: true })).trim();
+  const services = {
+    addresses,
+    containers: postgres ? { postgres } : {},
+    async control(name, action) {
+      await run("docker", [...compose, action, COMPOSE_SERVICE_NAMES[name] ?? name], { quiet: true, timeout: 300_000 });
+      if (action === "start") await run("docker", [...compose, "up", "--wait", "--no-recreate", COMPOSE_SERVICE_NAMES[name] ?? name], { quiet: true, timeout: 300_000 });
+    },
+  };
+  const env = {
+    ...(await hostEnvironmentFromCompose(normalized, published, kafkaPort)),
+    ...(addresses.postgres ? { DATABASE_URL: `postgresql://app:app@127.0.0.1:${addresses.postgres.port}/app${stack === "gin" ? "?sslmode=disable" : ""}` } : {}),
+    ...(addresses.redis ? { REDIS_URL: `redis://127.0.0.1:${addresses.redis.port}/0` } : {}),
+  };
+  const scope = { nonce: newNonce(), project: { name: context.config.name, root: backendDir }, services: addresses };
+  const specEnv = engine.specEnvironment(specs.filter((spec) => spec.capability === "seed-data"), scope);
+  const adapter = stackAdapter(stack, { project: backendDir, env });
+  const programs = [...new Set(specs.flatMap((spec) => engine.probesForStack(spec, stack).run)
+    .filter((probe) => probe.kind === "program").map((probe) => probe.program))];
+  if (programs.length) {
+    // The programs import the project's code and packages; the images installed theirs inside Docker.
+    if (stack === "express") {
+      await checks.step("npm ci (the capability programs run the project's code on this machine)", () => retry(() => run("npm", ["ci", "--no-audit", "--no-fund"], { cwd: project })));
+    }
+    await checks.step(`${stack === "gin" ? "build" : "write"} the capability programs (${programs.join(", ")})`, () => adapter.prepare(programs));
+  }
+  const executors = hostExecutors(engine, { baseUrl: api, adapter, services, logs: {}, root: backendDir, workDir: context.workDir });
+  executors.command = async (probe) => {
+    if (probe.command !== "seed") throw new Error(`the Compose context has no "${probe.command}" command`);
+    const seedEnv = Object.entries(specEnv).filter(([key]) => key.startsWith("SEED_")).flatMap(([key, value]) => ["-e", `${key}=${value}`]);
+    const result = await capture("docker", [...compose, "run", "--rm", ...seedEnv, "seed"], { timeout: 15 * 60_000 });
+    return { exitCode: result.code, text: result.output };
+  };
+  await runSpecs({ engine, specs, stack, executors, scope, checks, results: checks.result.capabilities });
+  for (const name of ["worker", "scheduler"]) {
+    if (!normalized.services[name]) continue;
+    // SIGTERM: stop taking jobs, wait for the running ones, close the adapters and exit 0.
+    await checks.step(`SIGTERM stops the ${name} cleanly (docker compose stop ${name}, exit code 0)`, async () => {
+      await run("docker", [...compose, "stop", "--timeout", "60", name], { quiet: true });
+      const code = (await run("docker", [...compose, "ps", "--all", "--format", "{{.ExitCode}}", name], { quiet: true })).trim();
+      if (code !== "0") throw new Error(`the ${name} exited with ${code}`);
+    });
+  }
+}
+
+/**
+ * Gives the Django services of the harness's Compose file (API, worker,
+ * scheduler, seed) the capability specs' variables the generated file does not
+ * set or leaves empty (JWT_SIGNING_KEY, OAUTH_*, SEED_*), as a person puts them in
+ * the stack's environment. The generated values win, and values that name harness
+ * services are left out: the Compose file has its own services.
+ */
+function withDjangoSpecEnvironment(compose, config) {
+  const engine = loadEngine();
+  const specs = specsFor(capabilitiesOf(config)).map((spec) => ({
+    ...spec,
+    env: Object.fromEntries(Object.entries(spec.env ?? {}).filter(([, value]) => !String(value).includes("{service."))),
+  }));
+  const env = engine.specEnvironment(specs, { stack: "django", nonce: "", project: { name: config.name, root: "" }, services: {} });
+  for (const name of ["api", "worker", "scheduler", "seed"]) {
+    const service = compose.services?.[name];
+    // An empty generated value (SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}) asks for one: the spec's fills it.
+    const own = Object.fromEntries(Object.entries(service?.environment ?? {}).filter(([, value]) => value !== "" && value !== null));
+    if (service) service.environment = { ...env, ...own };
+  }
+  return compose;
+}
+
+/**
+ * Runs a Django project's host specs against its own Compose stack: HTTP and
+ * WebSocket probes call the published ports, programs run in a one-off API
+ * container (djangoComposeAdapter), SQL runs in the postgres container, a
+ * service probe stops and starts the Compose service. A spec runs here when
+ * every probe is one of those kinds and every service it names is in the
+ * Compose file; `only` lists the capabilities to run ("all" for every one).
+ */
+async function runDjangoComposeHostSpecs(checks, context, { project, compose, published, api, normalized, only }) {
+  const present = (service) => Boolean(normalized.services?.[COMPOSE_SERVICE_NAMES[service] ?? service]);
+  const wanted = (capability) => only === "all" || only.includes(capability);
+  const specs = specsFor(capabilitiesOf(context.config).filter(wanted), "host")
+    .filter((spec) => spec.probes.every((probe) => COMPOSE_HOST_PROBES.has(probe.kind)) && (spec.services ?? []).every(present));
+  if (!specs.length) return;
+  const engine = loadEngine();
+  const port = async (service, target) => Number(new URL(await published(service, target)).port);
+  const addresses = {};
+  if (normalized.services.postgres) addresses.postgres = { host: "127.0.0.1", port: await port("postgres", 5432) };
+  if (normalized.services.redis) addresses.redis = { host: "127.0.0.1", port: await port("redis", 6379) };
+  if (normalized.services.mailpit) {
+    addresses.smtp = { host: "127.0.0.1", port: await port("mailpit", 1025), http: { host: "127.0.0.1", port: await port("mailpit", 8025) } };
+  }
+  const postgres = (await run("docker", [...compose, "ps", "-q", "postgres"], { quiet: true })).trim();
+  const services = {
+    addresses,
+    containers: postgres ? { postgres } : {},
+    async control(name, action) {
+      await run("docker", [...compose, action, COMPOSE_SERVICE_NAMES[name] ?? name], { quiet: true, timeout: 300_000 });
+      if (action === "start") await run("docker", [...compose, "up", "--wait", "--no-recreate", COMPOSE_SERVICE_NAMES[name] ?? name], { quiet: true, timeout: 300_000 });
+    },
+  };
+  const scope = { nonce: newNonce(), project: { name: context.config.name, root: project }, services: addresses };
+  // The specs' variables are in the services' environment already (withDjangoSpecEnvironment).
+  const adapter = djangoComposeAdapter({ compose, workDir: context.workDir });
+  const executors = hostExecutors(engine, { baseUrl: api, adapter, services, logs: {}, root: project, workDir: context.workDir });
+  await runSpecs({ engine, specs, stack: "django", executors, scope, checks, results: checks.result.capabilities });
 }
 
 /**
@@ -769,48 +939,172 @@ async function verifyCompose(target, project, checks, context) {
     await checks.step("pdm lock (writes the pdm.lock the image installs from)", () =>
       retry(() => run("pdm", ["lock"], { cwd: project })));
   }
-  const name = `praxis-${target.id}`.toLowerCase();
+  const name = runtimeLabel(`praxis-${target.id}`).toLowerCase();
   const composeFile = path.join(context.workDir, `${target.id}.compose.json`);
   const backendDir = config.projectType === "fullstack" ? path.join(project, "backend") : project;
-  if (config.backend?.auth === "self-hosted") {
-    // The README's first step: the API refuses to start without JWT_SECRET.
-    await checks.step("write backend .env from .env.example", () => writeEnvFile(backendDir, { JWT_SECRET: "runtime-verification-only-jwt-secret-0123456789" }));
+  const ginProject = config.projectType === "pro-backend" && config.pro.stack === "go-gin";
+  if (config.backend || ginProject) {
+    // The README's first step: the API refuses to start without JWT_SIGNING_KEY (32+ characters in
+    // production), or without what the capabilities whose specs run here require (SESSION_SECRET, ...).
+    // A capability spec's variables the Compose file does not set (WEBSOCKET_ORIGINS) go in the
+    // same .env, which the API reads; the Compose file sets the service addresses itself.
+    const values = {
+      ...expressSpecEnvironment(config, {}, capabilitiesOf(config).filter((capability) => (target.hostSpecsInCompose ?? []).includes(capability))),
+      ...(await composeOnlyEnv(config, project)),
+      ...(config.backend?.auth === "self-hosted" ? { JWT_SIGNING_KEY: RUNTIME_JWT_SIGNING_KEY } : {}),
+    };
+    if (Object.keys(values).length > 0) await checks.step("write backend .env from .env.example", () => writeEnvFile(backendDir, values));
   }
-  const normalized = await checks.step("docker compose config", async () => JSON.parse(await run("docker", ["compose", "--project-directory", project, "-f", path.join(project, "docker-compose.yml"), "config", "--format", "json"], { cwd: project, quiet: true })));
-  await writeFile(composeFile, JSON.stringify(withEphemeralPorts(normalized), null, 2));
+  // --profile "*" keeps the tool services (load-test, seed) in the normalised file, with their
+  // profiles, so a spec can `docker compose run` them while a plain `up` still leaves them out.
+  const normalized = await checks.step("docker compose config", async () => JSON.parse(await run("docker", ["compose", "--project-directory", project, "-f", path.join(project, "docker-compose.yml"), "--profile", "*", "config", "--format", "json"], { cwd: project, quiet: true })));
+  const capabilities = capabilitiesOf(config);
+  const djangoHostSpecs = config.projectType === "pro-backend" && config.pro.stack === "python-django" && Boolean(target.hostSpecsInCompose);
+  const harnessCompose = withEphemeralPorts(composeForSpecs(djangoHostSpecs ? withDjangoSpecEnvironment(normalized, config) : normalized, capabilities));
+  // Programs on this machine (Express and Gin host specs) reach Redpanda on a loopback port.
+  const kafkaPort = config.backend || ginProject ? await advertiseKafkaOnLoopback(harnessCompose) : undefined;
+  await writeFile(composeFile, JSON.stringify(harnessCompose, null, 2));
+  // A target may bring up only the API and the services its compose specs need (not Kibana, say).
+  const upServices = target.composeUp === "specs" ? ["api", ...specComposeServices(capabilities)] : [];
   const compose = ["compose", "-p", name, "--project-directory", project, "-f", composeFile];
   const down = track(async () => {
     const logs = await capture("docker", [...compose, "logs", "--no-color", "--tail", "80"], { timeout: 60_000 });
     await writeFile(path.join(context.logDir, "compose.log"), logs.output);
-    await capture("docker", [...compose, "down", "--volumes", "--remove-orphans", "--rmi", "local"], { timeout: 300_000 });
+    // --profile "*" includes the tool services (seed, load-test), so the images `docker compose run` built for them go too.
+    await capture("docker", [...compose, "--profile", "*", "down", "--volumes", "--remove-orphans", "--rmi", "local"], { timeout: 300_000 });
   });
   try {
-    await checks.step("docker compose up --build --wait", () => run("docker", [...compose, "up", "--build", "--detach", "--wait", "--wait-timeout", "900"], { cwd: project, timeout: 30 * 60_000 }));
+    await checks.step(`docker compose up --build --wait${upServices.length ? ` ${upServices.join(" ")}` : ""}`, () => run("docker", [...compose, "up", "--build", "--detach", "--wait", "--wait-timeout", "900", ...upServices], { cwd: project, timeout: 30 * 60_000 }));
     const published = async (service, port) => {
       const output = (await run("docker", [...compose, "port", service, String(port)], { quiet: true })).trim();
       const match = output.match(/:(\d+)\s*$/);
       if (!match) throw new Error(`${service}:${port} is not published (${output})`);
       return `http://127.0.0.1:${match[1]}`;
     };
+    // The compose capability specs (OpenTelemetry, ELK, nginx, load-testing, ...) against the running stack; `root` is where
+    // docker-compose.yml and ops/ live (the workspace root of a full-stack project).
+    const runComposeSpecs = async (stack, apiPort, cloud) => {
+      const specs = specsFor(capabilities, "compose");
+      if (!specs.length) return;
+      const engine = loadEngine();
+      const executors = composeExecutors(engine, { compose, published, apiPort, root: project, cloud, workDir: context.workDir });
+      const scope = { nonce: newNonce(), project: { name: config.name, root: project }, services: {}, cloud };
+      await runSpecs({ engine, specs, stack, executors, scope, checks, results: checks.result.capabilities });
+    };
+    if (ginProject) {
+      // As Express below: the one-shot migrate service, the probes, every host spec the
+      // Compose stack can serve (its worker, scheduler, Mailpit, seed service and integration
+      // services), the compose specs, readiness following PostgreSQL, and a clean SIGTERM.
+      await checks.step("the migrate service applied the migrations and exited 0", async () => {
+        const code = (await run("docker", [...compose, "ps", "--all", "--format", "{{.ExitCode}}", "migrate"], { quiet: true })).trim();
+        if (code !== "0") throw new Error(`migrate exited with ${code || "nothing"}`);
+      });
+      const api = await published("api", 8080);
+      await checkHealth(checks, api, undefined);
+      if (target.composeUp !== "specs") {
+        await runComposeHostSpecs(checks, context, { project, backendDir: project, compose, published, api, normalized: harnessCompose, kafkaPort, stack: "gin" });
+      }
+      await runComposeSpecs("gin", 8080, config.pro.cloud);
+      await checks.step("docker compose stop postgres", () => run("docker", [...compose, "stop", "postgres"], { quiet: true }));
+      await checks.expect("/api/v1/health/ready with PostgreSQL stopped", `${api}/api/v1/health/ready`, {
+        status: 503,
+        json: (body) => { if (body?.status !== "unavailable") throw new Error(`unexpected body ${JSON.stringify(body)}`); },
+      });
+      await checks.expect("/api/v1/health/live with PostgreSQL stopped", `${api}/api/v1/health/live`);
+      await checks.step("docker compose start postgres", () => run("docker", [...compose, "start", "postgres"], { quiet: true }));
+      await checks.step("/api/v1/health/ready recovers", () => retry(async () => {
+        const response = await request(`${api}/api/v1/health/ready`);
+        if (response.status !== 200) throw new Error(`ready answered ${response.status}`);
+      }, { attempts: 30, delay: 1_000 }));
+      await checks.step("SIGTERM stops the API cleanly (docker compose stop api, exit code 0)", async () => {
+        await run("docker", [...compose, "stop", "--timeout", "30", "api"], { quiet: true });
+        const code = (await run("docker", [...compose, "ps", "--all", "--format", "{{.ExitCode}}", "api"], { quiet: true })).trim();
+        if (code !== "0") throw new Error(`the API exited with ${code}`);
+      });
+      return;
+    }
     if (config.projectType === "pro-backend") {
       const apiPort = config.pro.stack === "go-gin" ? 8080 : 8000;
-      await checkHealth(checks, await published("api", apiPort), undefined);
-      if (normalized.services.nginx) {
-        const nginxPort = normalized.services.nginx.ports?.[0]?.target ?? 80;
-        await checks.expect("/api/v1/health/ready through nginx", `${await published("nginx", nginxPort)}/api/v1/health/ready`);
+      const api = await published("api", apiPort);
+      await checkHealth(checks, api, undefined);
+      if (config.pro.stack === "python-django") {
+        // server.django: migrations ran once, in their own service, before the API started.
+        await checks.step("the migrate service applied the migrations and exited 0", async () => {
+          const code = (await run("docker", [...compose, "ps", "--all", "--format", "{{.ExitCode}}", "migrate"], { quiet: true })).trim();
+          if (code !== "0") throw new Error(`migrate exited with ${code || "nothing"}`);
+        });
+        // The host specs Compose can serve, against the project's own stack (target.hostSpecsInCompose).
+        if (target.hostSpecsInCompose) await runDjangoComposeHostSpecs(checks, context, { project, compose, published, api, normalized: harnessCompose, only: target.hostSpecsInCompose });
+      }
+      await runComposeSpecs(specStack(config.pro.stack), apiPort, config.pro.cloud);
+      if (config.pro.stack === "python-django") {
+        // Readiness follows the database, and SIGTERM drains and stops the adapters, exit code 0.
+        await checks.step("docker compose stop postgres", () => run("docker", [...compose, "stop", "postgres"], { quiet: true }));
+        await checks.expect("/api/v1/health/ready with PostgreSQL stopped", `${api}/api/v1/health/ready`, {
+          status: 503,
+          json: (body) => { if (body?.status !== "unavailable") throw new Error(`unexpected body ${JSON.stringify(body)}`); },
+        });
+        await checks.expect("/api/v1/health/live with PostgreSQL stopped", `${api}/api/v1/health/live`);
+        await checks.step("docker compose start postgres", () => run("docker", [...compose, "start", "postgres"], { quiet: true }));
+        await checks.step("/api/v1/health/ready recovers", () => retry(async () => {
+          const response = await request(`${api}/api/v1/health/ready`);
+          if (response.status !== 200) throw new Error(`ready answered ${response.status}`);
+        }, { attempts: 30, delay: 1_000 }));
+        await checks.step("SIGTERM: /api/v1/health/ready answers 503 while the API drains, then it exits 0 (docker compose stop api)", () =>
+          djangoReadyOnSigterm(compose, api));
       }
       return;
     }
     if (config.backend) {
-      const api = await published("backend", 4000);
-      await checks.expect("/health", `${api}/health`);
-      if (config.backend.cache !== "none") await checks.expect("/api/cache", `${api}/api/cache`, { contains: "Cache is working" });
-      if (config.backend.auth === "self-hosted") {
-        const credentials = { email: `compose.${Date.now()}@example.com`, password: "correct-horse-battery-staple" };
-        await checks.expect("/api/auth/register", `${api}/api/auth/register`, { method: "POST", body: credentials, status: 201 });
-        const login = await checks.expect("/api/auth/login", `${api}/api/auth/login`, { method: "POST", body: credentials });
-        await checks.expect("/api/me with a token", `${api}/api/me`, { headers: { authorization: `Bearer ${login.json?.token}` } });
+      // The migrate service ran once and exited 0 before the API started.
+      await checks.step("the migrate service applied the migrations and exited 0", async () => {
+        const code = (await run("docker", [...compose, "ps", "--all", "--format", "{{.ExitCode}}", "migrate"], { quiet: true })).trim();
+        if (code !== "0") throw new Error(`migrate exited with ${code || "nothing"}`);
+      });
+      const api = await published("api", 4000);
+      await checkHealth(checks, api, undefined);
+      await expressApiChecks(checks, api, config.backend);
+      if (target.hostSpecsInCompose) {
+        // A target may run the host specs of chosen capabilities against the Compose stack, which
+        // serves them in production mode (NODE_ENV=production) with its own PostgreSQL.
+        const hostSpecs = specsFor(target.hostSpecsInCompose.filter((capability) => capabilities.includes(capability)), "host");
+        if (hostSpecs.length) {
+          const engine = loadEngine();
+          const executors = composeExecutors(engine, { compose, published, apiPort: 4000, root: backendDir, workDir: context.workDir });
+          const scope = { nonce: newNonce(), project: { name: config.name, root: backendDir }, services: {} };
+          await runSpecs({ engine, specs: hostSpecs, stack: "express", executors, scope, checks, results: checks.result.capabilities });
+        }
+      } else {
+        // Otherwise the host specs Compose can serve run against the project's own stack (its
+        // worker, scheduler, Mailpit, seed service and integration services).
+        await runComposeHostSpecs(checks, context, { project, backendDir, compose, published, api, normalized: harnessCompose, kafkaPort });
       }
+      // The compose specs (OpenTelemetry, ELK, ...), before the checks below stop PostgreSQL and the API.
+      await runComposeSpecs("express", 4000, config.backend.server?.infrastructure?.terraform ?? undefined);
+      // Readiness follows the database: 503 while it is down, ready again once it is back.
+      await checks.step("docker compose stop postgres", () => run("docker", [...compose, "stop", "postgres"], { quiet: true }));
+      await checks.expect("/api/v1/health/ready with PostgreSQL stopped", `${api}/api/v1/health/ready`, {
+        status: 503,
+        json: (body) => { if (body?.status !== "unavailable") throw new Error(`unexpected body ${JSON.stringify(body)}`); },
+      });
+      await checks.expect("/api/v1/health/live with PostgreSQL stopped", `${api}/api/v1/health/live`);
+      await checks.step("docker compose start postgres", () => run("docker", [...compose, "start", "postgres"], { quiet: true }));
+      await checks.step("/api/v1/health/ready recovers", () => retry(async () => {
+        const response = await request(`${api}/api/v1/health/ready`);
+        if (response.status !== 200) throw new Error(`ready answered ${response.status}`);
+      }, { attempts: 30, delay: 1_000 }));
+      if (config.frontend) {
+        const service = normalized.services.frontend;
+        const port = service?.ports?.[0]?.target;
+        if (port) await checks.expect("/ (frontend container)", `${await published("frontend", port)}/`, { contains: "<html" });
+      }
+      // SIGTERM: drain, stop the adapters in reverse order and exit 0.
+      await checks.step("SIGTERM stops the API cleanly (docker compose stop api, exit code 0)", async () => {
+        await run("docker", [...compose, "stop", "--timeout", "30", "api"], { quiet: true });
+        const code = (await run("docker", [...compose, "ps", "--all", "--format", "{{.ExitCode}}", "api"], { quiet: true })).trim();
+        if (code !== "0") throw new Error(`the API exited with ${code}`);
+      });
+      return;
     }
     if (config.frontend) {
       const service = normalized.services.frontend;
@@ -826,22 +1120,71 @@ async function verifyCompose(target, project, checks, context) {
   }
 }
 
+/** How many times `pattern` occurs in the API container's log so far. */
+async function apiLogCount(compose, pattern) {
+  const { output } = await capture("docker", [...compose, "logs", "--no-color", "api"], { timeout: 60_000 });
+  return output.match(new RegExp(pattern.source, "g"))?.length ?? 0;
+}
+
+/**
+ * Django on SIGTERM: readiness answers 503 from the signal on, before the drain ends,
+ * and the API exits 0. A /ready request is held in flight across the signal (its body
+ * goes out only once every worker has logged "shutdown started"), so the drain waits
+ * for it and Django answers it with the state after SIGTERM. The 503 must come from
+ * the shutdown flag, which answers before any dependency check runs: a readiness check
+ * that fails meanwhile (a pooled connection left over from the PostgreSQL restart
+ * above, say) would also give 503, so no readiness-check failure may be logged.
+ * Without the flag the request was answered by the checks, after the drain began.
+ */
+export async function djangoReadyOnSigterm(compose, api) {
+  const workers = await apiLogCount(compose, /Booting worker with pid/);
+  if (workers === 0) throw new Error("the API log names no gunicorn worker");
+  if (await apiLogCount(compose, /shutdown started/)) throw new Error('the API logged "shutdown started" before SIGTERM');
+  const checkFailures = /readiness check (?:failed|timed out)/;
+  const failuresBefore = await apiLogCount(compose, checkFailures);
+  const held = await heldRequest(`${api}/api/v1/health/ready`);
+  // The headers reach a worker, which starts the request and waits for the body.
+  await sleep(1_000);
+  const stopping = run("docker", [...compose, "stop", "--timeout", "30", "api"], { quiet: true });
+  stopping.catch(() => undefined);
+  // Well inside the 10 s drain (SHUTDOWN_DRAIN_TIMEOUT_MS), so the held request is still answered.
+  let marked = 0;
+  for (const deadline = Date.now() + 5_000; Date.now() < deadline && marked < workers;) {
+    await sleep(250);
+    marked = await apiLogCount(compose, /shutdown started/);
+  }
+  const response = await held.finish();
+  await stopping;
+  if (response.status !== 503 || response.json?.status !== "unavailable") {
+    throw new Error(`/api/v1/health/ready during the drain answered ${response.status} ${response.text.slice(0, 200)}; expected 503 {"status":"unavailable"}`);
+  }
+  if (marked < workers) throw new Error(`${marked} of ${workers} workers logged "shutdown started" within 5 s of SIGTERM`);
+  if ((await apiLogCount(compose, checkFailures)) !== failuresBefore) {
+    throw new Error("the 503 came from a failing readiness check, not from the shutdown flag (the probe ran its checks after SIGTERM)");
+  }
+  const code = (await run("docker", [...compose, "ps", "--all", "--format", "{{.ExitCode}}", "api"], { quiet: true })).trim();
+  if (code !== "0") throw new Error(`the API exited with ${code}`);
+}
+
 // ---------------------------------------------------------------------------
 
 async function verifyTarget(target, root, cli) {
-  const result = { target: target.id, mode: target.mode, status: "passed", steps: [] };
+  const result = { target: target.id, mode: target.mode, status: "passed", steps: [], capabilities: [] };
   const checks = new Checks(result);
   const workDir = path.join(root, target.id);
   const logDir = path.join(workDir, "logs");
   await rm(workDir, { recursive: true, force: true });
   await mkdir(logDir, { recursive: true });
-  const config = projectConfig(target, cli.pro);
+  const generated = projectConfig(target, cli.pro);
+  const config = harnessConfig(target, generated, cli.pro);
   const started = Date.now();
   let services = { addresses: {}, stop: async () => {} };
   try {
-    const project = await checks.step("generate with the built CLI", () => cli.generateProject(config, { cwd: workDir, templatesRoot: path.join(cliRoot, "templates") }));
+    const project = await checks.step("generate with the built CLI", () => cli.generateProject(generated, { cwd: workDir, templatesRoot: path.join(cliRoot, "templates") }));
     const context = { config, logDir, workDir, services };
-    if (target.mode === "compose") {
+    if (target.kind === "convex") {
+      await verifyConvex(target, project, checks, context);
+    } else if (target.mode === "compose") {
       await verifyCompose(target, project, checks, context);
     } else {
       const needed = servicesFor(config);
@@ -900,9 +1243,18 @@ function selectTargets(options) {
   return options.capabilities ? withCapabilities(targets, options.capabilities.split(",")) : targets;
 }
 
-/** Replaces the capability set of the Pro targets (--capabilities); Flow targets are unchanged. */
+/**
+ * Replaces the capability set of the Pro targets and of the Express capability
+ * targets (those whose backend has a `server` entry) for --capabilities; other
+ * Flow targets are unchanged.
+ */
 export function withCapabilities(targets, capabilities) {
-  return targets.map((target) => (target.kind === "pro" ? { ...target, config: { ...target.config, capabilities } } : target));
+  return targets.map((target) => {
+    if (target.kind === "pro") return { ...target, config: { ...target.config, capabilities } };
+    const server = target.config.backend?.server;
+    if (!server) return target;
+    return { ...target, config: { ...target.config, backend: { ...target.config.backend, server: { ...server, requested: [...capabilities] } } } };
+  });
 }
 
 async function main() {
@@ -933,6 +1285,11 @@ async function main() {
     results.push(await verifyTarget(target, root, cli));
   }
 
+  const capabilityRows = results.flatMap((result) => result.capabilities.map((spec) => {
+    const count = (status) => spec.probes.filter((probe) => probe.status === status).length;
+    return `| ${spec.capability} | ${spec.stack} | ${result.target} | ${spec.status} | ${count("passed")} passed, ${count("failed")} failed, ${count("pending")} pending${count("unsupported") ? `, ${count("unsupported")} not run here` : ""} |`;
+  }));
+  if (capabilityRows.length) log(`\n| Capability | Stack | Target | Spec | Probes |\n| --- | --- | --- | --- | --- |\n${capabilityRows.join("\n")}`);
   log("\n| Target | Mode | Result | Seconds | Failed step |\n| --- | --- | --- | --- | --- |");
   for (const result of results) {
     const failed = result.steps.find((step) => step.status === "failed");

@@ -1,6 +1,9 @@
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
+import { isFullstackView } from "../config/legacy";
+import { normalizeConfig } from "../config/normalize";
 import { PraxisConfig } from "../config/schema";
+import type { ServerStack } from "../config/v4";
 import accepted from "./checkov-accepted.json";
 
 /**
@@ -12,6 +15,8 @@ export type CheckovScope = "project" | "kubernetes" | "aws" | "azure" | "gcp";
 export interface CheckovAcceptance {
   scope: CheckovScope;
   reason: string;
+  /** The server stacks the entry applies to; every stack when left out. */
+  stacks?: ServerStack[];
 }
 
 export interface CheckovInlineAcceptance extends CheckovAcceptance {
@@ -45,23 +50,50 @@ const SCOPE_TITLES: Record<CheckovScope, string> = {
   gcp: "Terraform for Google Cloud (infra/terraform/)",
 };
 
-/** The scopes whose files this configuration generates, in a fixed order. */
+/**
+ * The scopes whose files this configuration generates, in a fixed order:
+ * every server project (Express, Django, Gin), then its Kubernetes and its
+ * Terraform cloud. Frontend-only and serverless projects have none.
+ */
 export function checkovScopes(config: PraxisConfig): CheckovScope[] {
-  if (config.projectType !== "pro-backend") return [];
-  const capabilities = config.pro.resolvedCapabilities;
+  if (config.projectType === "pro-backend") {
+    const capabilities = config.pro.resolvedCapabilities;
+    const scopes: CheckovScope[] = ["project"];
+    if (capabilities.includes("kubernetes")) scopes.push("kubernetes");
+    if (capabilities.includes("terraform") && config.pro.cloud) scopes.push(config.pro.cloud);
+    return scopes;
+  }
+  if (!config.backend) return [];
+  const backend = normalizeConfig(config).config.backend;
+  if (backend?.architecture !== "server") return [];
   const scopes: CheckovScope[] = ["project"];
-  if (capabilities.includes("kubernetes")) scopes.push("kubernetes");
-  if (capabilities.includes("terraform") && config.pro.cloud) scopes.push(config.pro.cloud);
+  if (backend.capabilities.resolved.includes("kubernetes")) scopes.push("kubernetes");
+  if (backend.infrastructure.terraform !== null) scopes.push(backend.infrastructure.terraform);
   return scopes;
+}
+
+function stackOf(config: PraxisConfig): ServerStack {
+  if (config.projectType !== "pro-backend") return "express";
+  return config.pro.stack === "python-django" ? "django" : "gin";
 }
 
 /**
  * The project's .checkov.yaml: the accepted checks and paths for the modules it
- * has, each under a comment with its reason. Undefined outside Pro projects.
+ * has, each under a comment with its reason. Undefined for projects without a
+ * server backend. Paths are relative to the folder the backend's CI scans: a
+ * full-stack Express workspace scans backend/, which holds no docker-compose.yml.
  */
 export function renderCheckovConfig(config: PraxisConfig): string | undefined {
   const scopes = checkovScopes(config);
   if (scopes.length === 0) return undefined;
+  const stack = stackOf(config);
+  const workspace = isFullstackView(config);
+  const applies = (entry: CheckovAcceptance, id?: string) =>
+    (!entry.stacks || entry.stacks.includes(stack)) && !(workspace && id === "docker-compose.yml");
+  const titles: Record<CheckovScope, string> = {
+    ...SCOPE_TITLES,
+    ...(stack === "express" ? { project: "Every Express project" } : {}),
+  };
   const lines = [
     "# Checkov settings, written by Praxis. CI runs bridgecrewio/checkov-action with this file",
     "# (config_file: .checkov.yaml), and the step fails on any finding that is not accepted here.",
@@ -73,13 +105,13 @@ export function renderCheckovConfig(config: PraxisConfig): string | undefined {
     "",
   ];
   const section = (key: string, entries: Record<string, CheckovAcceptance>, quote: boolean) => {
-    const applicable = Object.values(entries).some((entry) => scopes.includes(entry.scope));
+    const applicable = Object.entries(entries).some(([id, entry]) => scopes.includes(entry.scope) && applies(entry, id));
     if (!applicable) return;
     lines.push(...(key === "skip-check" ? [] : [""]), `${key}:`);
     for (const scope of scopes) {
-      const selected = Object.entries(entries).filter(([, entry]) => entry.scope === scope);
+      const selected = Object.entries(entries).filter(([id, entry]) => entry.scope === scope && applies(entry, id));
       if (selected.length === 0) continue;
-      lines.push(`  # --- ${SCOPE_TITLES[scope]}`);
+      lines.push(`  # --- ${titles[scope]}`);
       for (const [id, entry] of selected) {
         lines.push(`  # ${entry.reason}`);
         lines.push(`  - ${quote ? JSON.stringify(id) : id}`);
@@ -91,8 +123,14 @@ export function renderCheckovConfig(config: PraxisConfig): string | undefined {
   return `${lines.join("\n")}\n`;
 }
 
-/** Writes .checkov.yaml into a Pro project folder; does nothing for other projects. */
+/**
+ * Writes .checkov.yaml where the backend's CI reads it: the backend folder,
+ * which is the project root, or backend/ beside a frontend (Express, Django
+ * and Gin alike). Does nothing for other projects.
+ */
 export async function writeCheckovConfig(directory: string, config: PraxisConfig): Promise<void> {
   const text = renderCheckovConfig(config);
-  if (text !== undefined) await writeFile(path.join(directory, CHECKOV_CONFIG_FILE), text);
+  if (text === undefined) return;
+  const backend = isFullstackView(config) ? path.join(directory, "backend") : directory;
+  await writeFile(path.join(backend, CHECKOV_CONFIG_FILE), text);
 }

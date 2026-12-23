@@ -34,9 +34,9 @@ describe("Praxis Pro release matrix", () => {
       for (const capabilities of [[], recommendedProCapabilities, [...proCapabilities]] as ProCapability[][]) {
         const destination = await generate(stack, capabilities, resolveProCapabilities(capabilities).includes("terraform") ? "aws" : undefined);
         const config = JSON.parse(await readFile(path.join(destination, "praxis.config.json"), "utf8"));
-        expect(config.pro.resolvedCapabilities).toEqual(resolveProCapabilities(capabilities));
+        expect(config.backend.capabilities.resolved).toEqual(resolveProCapabilities(capabilities));
         const readme = await readFile(path.join(destination, "README.md"), "utf8");
-        expect(readme).toContain(`Stack: \`${stack}\``);
+        expect(readme).toContain(stack === "python-django" ? "Stack: Python + Django REST Framework" : `Stack: \`${stack}\``);
         expect(readme).toContain("Explicitly selected:");
         expect(readme).toContain("Automatically implied:");
         expect(readme).toContain("Every effective capability writes code, configuration, or infrastructure");
@@ -51,7 +51,7 @@ describe("Praxis Pro release matrix", () => {
     for (const capability of proCapabilities) {
       const terraform = resolveProCapabilities([capability]).includes("terraform");
       const destination = await generate("go-gin", [capability], terraform ? "aws" : undefined);
-      expect(JSON.parse(await readFile(path.join(destination, "praxis.config.json"), "utf8")).pro.resolvedCapabilities)
+      expect(JSON.parse(await readFile(path.join(destination, "praxis.config.json"), "utf8")).backend.capabilities.resolved)
         .toContain(capability);
     }
   });

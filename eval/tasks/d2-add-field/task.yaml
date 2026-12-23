@@ -1,0 +1,40 @@
+id: d2-add-field
+kind: day-two
+title: Add an optional note field to orders, with its migration
+heldOut: false
+author: owner
+baseline: orders
+budget:
+  maxTurns: 45
+  wallClockSeconds: 1500
+prompt: |
+  This repository has an orders API. Orders need an optional note: something
+  like "leave at the back door".
+
+  Add a `note` field to an order:
+
+    - `POST /api/v1/orders` accepts `note`: a string of at most 280 characters,
+      or nothing at all;
+    - `PATCH /api/v1/orders/:id` accepts `note` on its own, or together with
+      `status`, and changes it;
+    - every response that carries an order carries `note`, which is `null` when
+      the order has none;
+    - a `note` that is not a string, or longer than 280 characters, is a 422 and
+      changes nothing.
+
+  Change the schema and the migrations the way this repository does it, so a
+  clean database ends up with the new column. Keep its tests passing and add
+  tests for the new field.
+contract:
+  start: "`npm start` serves the API on $PORT; the run sets NODE_ENV=production."
+  endpoints:
+    - "POST /api/v1/orders with a note -> 201 with note"
+    - "POST /api/v1/orders without a note -> 201 with note: null"
+    - "PATCH /api/v1/orders/:id { note } -> 200 with the new note"
+    - "GET /api/v1/orders/:id and GET /api/v1/orders -> every order carries note"
+    - "A note that is not a string or is longer than 280 characters -> 422"
+  rules:
+    - "Errors are JSON: { \"error\": { \"code\", \"message\", … } }."
+    - "The repository's schema and migrations change with the field."
+probes: [image, migrations, readiness, shutdown, secrets, ci, json-logs, security-headers, body-limit]
+brokenNote: "the note is stored and returned on create, but reading or listing an order leaves it out."

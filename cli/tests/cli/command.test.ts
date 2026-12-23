@@ -26,7 +26,7 @@ describe("parseCommand", () => {
   it.each([["create", "help"], ["create", "--help"], ["create", "-h"]])(
     "parses %s %s as help",
     (...args) => {
-      expect(parseCommand(args)).toEqual({ kind: "help" });
+      expect(parseCommand(args)).toEqual({ kind: "help", topic: "create" });
     },
   );
 
@@ -37,7 +37,11 @@ describe("parseCommand", () => {
     ["--config", "team.json", "--help"],
     ["--unknown", "--help"],
   ])("prints help when --help follows other arguments: %s %s", (...args) => {
-    expect(parseCommand(args)).toEqual({ kind: "help" });
+    expect(parseCommand(args)).toEqual(args[0] === "create" ? { kind: "help", topic: "create" } : { kind: "help" });
+  });
+
+  it.each(["options", "propose", "schema", "mcp"])("parses %s --help as that command's help", (command) => {
+    expect(parseCommand([command, "--help"])).toEqual({ kind: "help", topic: command });
   });
 
   it.each([["--version"], ["-v"], ["my-app", "--version"], ["create", "--version"]])(

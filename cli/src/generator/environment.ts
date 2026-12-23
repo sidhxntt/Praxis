@@ -47,7 +47,7 @@ export function readToolVersion(name: string, cwd?: string): string | undefined 
 }
 
 /**
- * Praxis Flow projects support Yarn 1 (classic) only. Yarn 2 and later
+ * Praxis projects support Yarn 1 (classic) only. Yarn 2 and later
  * ("Berry") install with Plug'n'Play by default, write a different lockfile
  * and replace `--frozen-lockfile` with `--immutable`, so the generated
  * workspace, Dockerfiles and CI would not work with it. Returns the reason to
@@ -57,7 +57,7 @@ export function unsupportedYarn(version: string | undefined): string | undefined
   const major = version === undefined ? Number.NaN : Number.parseInt(version, 10);
   if (Number.isNaN(major) || major < 2) return undefined;
   return (
-    `Praxis Flow projects use Yarn 1 (classic), but "yarn --version" reports ${version}. ` +
+    `Praxis projects use Yarn 1 (classic), but "yarn --version" reports ${version}. ` +
     `Yarn ${major} installs with Plug'n'Play and its own lockfile format, which the generated workspace, Dockerfiles and CI do not support. ` +
     `Install Yarn 1 (npm install --global yarn@1), choose another package manager with --pm npm, pnpm or bun, ` +
     `or pass --no-install and install later with Yarn 1.`

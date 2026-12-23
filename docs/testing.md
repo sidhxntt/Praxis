@@ -7,22 +7,22 @@ Praxis tests the generator at several boundaries because a passing TypeScript bu
 | Layer | Primary evidence | Protects |
 | --- | --- | --- |
 | CLI/parser | `cli/tests/cli/` | argument grammar, help, routing |
-| Config/workflow | `cli/tests/config/`, `cli/tests/workflow/` | validation, migrations, question order, Pro closure |
+| Config/workflow | `cli/tests/config/`, `cli/tests/workflow/` | validation, normalisation of versions 1 to 3, question order, capability closure |
 | Composer | `cli/tests/composer/` | overlays, scopes, conflicts, tokens, atomic cleanup; one test per documented manifest rule (`rules.test.ts`); generated `.gitignore` checked with `git check-ignore` (`dotfiles.test.ts`) |
 | Standard generation | `matrix`, `frameworks`, `generate`, `lifecycle` tests | supported standard combinations and runtime lifecycle |
 | Deploy files | `deployment.test.ts`, `packageManagerPin.test.ts`, `netlify.test.ts` | each deploy file uses the chosen package manager, its pinned release and the frozen install; every generated `netlify.toml` (each framework, language, package manager, standalone and full-stack) validates against Netlify's published schema (`fixtures/netlify.schema.json`, see `NOTICE`) and publishes the directory its framework builds to |
-| Pro generation | `pro*.test.ts` | stacks, capabilities, Compose, Kubernetes, Terraform, runtime contracts; images and CI that install only from `pdm.lock` or `go.sum`, and `.checkov.yaml` per capability set (`proLockfilesCheckov.test.ts`); what the first push of generated Pro CI to GitHub found: golangci-lint pinned, Trivy ignoring only unfixed findings, no pip in the Django runtime image, no unchecked `Close` in Go code, and `doctor --fix` for older projects (`proCiFirstPush.test.ts`) |
+| Django, Gin and capability generation | `pro*.test.ts` (named after the 1.x module family) | stacks, capabilities, Compose, Kubernetes, Terraform, runtime contracts; images and CI that install only from `pdm.lock` or `go.sum`, and `.checkov.yaml` per capability set (`proLockfilesCheckov.test.ts`); what the first push of generated Django and Gin CI to GitHub found: golangci-lint pinned, Trivy ignoring only unfixed findings, no pip in the Django runtime image, no unchecked `Close` in Go code, and `doctor --fix` for older projects (`proCiFirstPush.test.ts`) |
 | API contracts | `proOpenapi.test.ts`, `expressOpenapi.test.ts` | each backend's `openapi/openapi.yaml` describes exactly the routes its server registers; Express variants (TypeScript and JavaScript, standalone and full-stack, every route-adding module) validated against the OpenAPI 3.1 JSON Schema; `praxiflow client` output type-checks |
 | UI artifacts | `cli/tests/ui/` | catalog, the four React targets (Next.js and Vite, JavaScript and TypeScript), composition, design tokens and `DESIGN.md`, gallery server and browser, previews, visual structure |
 | Complete UI matrix | `uiMatrix.test.ts`, `ui:matrix` | all 18 templates plus starter across every React target |
-| Flow safety net | `flowSafety.test.ts` | lint, test, CI and Dependabot files in every Flow output; shadcn aliases; patched framework pins |
-| Flow output | `cli/scripts/flow/verify.mjs`, `flow-output.yml` | `npm audit` on every generated starter and backend; install, lint, test and build of each |
-| Generated runtime | `cli/scripts/runtime/verify.mjs`, `generated-runtime.yml` | every Flow module and both Pro stacks (minimal, recommended, all capabilities) installed, built, started against real services, probed over HTTP and tested; each Pro capability probed against its real service (`probes.mjs`); the Compose path; Windows and macOS smoke |
+| Frontend and Express safety net | `flowSafety.test.ts` | lint, test, CI and Dependabot files in every frontend and Express output; shadcn aliases; patched framework pins |
+| Frontend and Express output | `cli/scripts/flow/verify.mjs`, `flow-output.yml` | `npm audit` on every generated starter and backend; install, lint, test and build of each |
+| Generated runtime | `cli/scripts/runtime/verify.mjs`, `generated-runtime.yml` | every frontend and Express module, and Express, Django and Gin at the minimal, recommended and all-capability profiles, installed, built, started against real services, probed over HTTP and tested; each capability's spec run against its real services (`capabilities/specs`, `capabilities/runner.mjs`); the Compose path; Windows and macOS smoke |
 | Generated infrastructure | `cli/scripts/runtime/infra.mjs` | `kubeconform -strict` and Checkov on the Kubernetes manifests; `terraform fmt`, `init`, `validate`, tflint (warnings fail) and Checkov for AWS, Azure and GCP; Checkov over each whole project with its generated `.checkov.yaml`, as its CI runs it |
 | Determinism | `cli/scripts/runtime/determinism.mjs`, `cli/tests/runtime/` | the same config twice gives byte-identical output |
 | Heroes in a browser | `heroesBrowser.test.ts`, `heroes-browser.yml` | every hero built for `next-ts` and `vite-ts`, served and opened at desktop and phone size: no console errors, no serious or critical axe violations, LCP and CLS budgets, headline in the Next.js server HTML |
 | Packaging | `package.test.ts` | npm tarball contains runtime templates, every project's `gitignore` and executable modes, and excludes authoring sources; packed-size budget; each font file once |
-| Website | `npm run build:web`, `npm run web:options:check`, `cli/tests/cli/webQuestionnaire.test.ts` | production Next.js build; `web/lib/cli-options.json` equals `praxiflow options --json`; every questionnaire path gives a command the CLI accepts, and every choice it disables is one the CLI rejects |
+| Website | `npm run build:web`, `npm run web:options:check`, `cli/tests/cli/webQuestionnaire.test.ts` | production Next.js build; `web/lib/cli-options.json` equals `praxiflow options --json`; every questionnaire path gives a 2.0 command the CLI accepts with the same choices and no deprecation notice, a representative set (serverless, full-stack Django and Gin) also through the built CLI's `--dry-run --json`, and every choice it disables is one the CLI rejects |
 | Documentation | `npm run docs:check` | resolvable links and renderable Wiki pages |
 
 ## Local release gate
@@ -39,11 +39,13 @@ npm --workspace cli run ui:verify
 npm audit --workspace cli --omit=dev --audit-level=critical
 ```
 
+Before pinning or bumping an npm package in a template, check that npm does not mark the pinned version as deprecated. `node cli/scripts/deprecated-npm.mjs` asks the registry about every exact pin in the template manifests and `package.json` files, lists the deprecated ones with the files that pin them, and exits 1 if there is one (`--json` prints the same as JSON). It needs the network, so it is a manual check and not part of `npm test`.
+
 When a retained Git worktree exists beneath `.worktrees/`, run Vitest from the `cli` workspace or explicitly exclude the worktree. Running an unscoped root search can discover duplicate test modules.
 
-## Flow output audit and checks
+## Frontend and Express output audit and checks
 
-CI generates every Flow starter (each framework, TypeScript and JavaScript where offered), the Express backends with and without their optional modules, and a full-stack workspace. It runs `npm audit` on each and fails on a critical advisory; the same workflow runs weekly because advisories land on existing pins. A second job installs, lints, tests and builds each starter.
+CI generates every frontend starter (each framework, TypeScript and JavaScript where offered), the Express backends with and without their optional modules, and a full-stack workspace. It runs `npm audit` on each and fails on a critical advisory; the same workflow runs weekly because advisories land on existing pins. A second job installs, lints, tests and builds each starter.
 
 ```bash
 npm run build:cli
@@ -90,35 +92,65 @@ PRAXIS_HERO_BROWSER=next-ts,vite-ts npm --workspace cli exec -- vitest run tests
 
 ## Generated runtime
 
-`cli/scripts/runtime/verify.mjs` runs what a user runs. For each target it generates the project with the built CLI, writes `.env` from `.env.example`, installs, applies the database schema (Prisma `migrate deploy` or `db push`, golang-migrate, Django `migrate`), builds, runs the project's own tests and starts it. It then checks the result over HTTP: `/health`, the cache round trip, register, login and `/api/me`, CORS for full-stack workspaces, the Next.js `/status` page reaching the API, and `live`, `ready`, `startup` for Pro. Pro workers and schedulers must stay up for 15 seconds, and they keep running for the capability probes.
+`cli/scripts/runtime/verify.mjs` runs what a user runs. For each target it generates the project with the built CLI, writes `.env` from `.env.example`, installs, applies the database schema (Prisma `migrate deploy` or `db push`, golang-migrate, Django `migrate`), builds, runs the project's own tests and starts it. It then checks the result over HTTP: `/health`, the cache round trip, register, login and `/api/me`, CORS for full-stack workspaces, the Next.js `/status` page reaching the API, and `live`, `ready`, `startup` on every server stack. Workers and schedulers must stay up for 15 seconds, and they keep running for the capability probes.
 
-Targets cover every Flow module at least once (a test enforces this) and both Pro stacks at the minimal, recommended and all-capability profiles, plus `pro-go-capabilities` and `pro-django-capabilities`, which carry every capability with a probe except Kafka and search. Compose targets run `docker compose up --build --wait` on the generated file, with every port moved to a free loopback port, for one Flow project per database, a pnpm full-stack workspace (Angular, built from the workspace root), a Flow frontend, and each Pro stack. The generated images install with a frozen lockfile, so a target first writes the lockfile on the host, as generation's own install does: the package manager's lockfile for Flow, `go mod tidy` (`go.sum`) for Go and `pdm lock` for Django. In host mode, Go builds with `-mod=readonly` and Django checks `pdm lock --check` after `pdm install`.
+Targets cover every frontend and Express module at least once (a test enforces this) and Django and Gin at the minimal, recommended and all-capability profiles, plus `pro-go-capabilities` and `pro-django-capabilities`, which carry every capability with a probe except Kafka and search. Compose targets run `docker compose up --build --wait` on the generated file, with every port moved to a free loopback port, for an Express project, a pnpm full-stack workspace (Angular, built from the workspace root), a frontend, and Django and Gin. The generated images install with a frozen lockfile, so a target first writes the lockfile on the host, as generation's own install does: the package manager's lockfile for the Node parts, `go mod tidy` (`go.sum`) for Go and `pdm lock` for Django. In host mode, Go builds with `-mod=readonly` and Django checks `pdm lock --check` after `pdm install`.
 
-### Capability probes
+### Capability specs
 
-`cli/scripts/runtime/probes.mjs` gives each Pro capability a functional probe that runs against the real service behind it, on both stacks. What has an HTTP route is checked over HTTP; the rest runs through the project's own code: on Go, a small program per capability is written to `praxisprobe/<capability>/main.go` inside the generated module and calls its `internal/` packages; on Django, a script runs through `manage.py shell -c`.
+Each of the 29 capabilities has one language-neutral behavioural spec, `cli/scripts/runtime/capabilities/specs/<capability>.json` (spec section 7.2; the format is in [`cli/scripts/runtime/capabilities/README.md`](../cli/scripts/runtime/capabilities/README.md)). A spec names the services the capability needs, the environment it requires (the same variable names on every stack, each listed in the generated `.env.example`) and an ordered list of probes. The same file runs against Express, Django and Gin; per-stack values keep Django and Gin on their 1.x paths beside the shared `/api/v1` conventions, and behaviour a stack does not have yet is marked pending there with the reason, never left out. A capability is done on a stack only when its spec passes there.
 
-| Capability | Go | Django |
+What has an HTTP route is checked over HTTP. Where HTTP cannot reach a behaviour, a program probe runs the project's own code and prints `PRAXIS_PROBE <json>`: on Gin, a small Go program written to `praxisprobe/<program>/main.go` inside the generated module, calling its `internal/` packages; on Django, a script run through `manage.py shell -c`; on Express, a TypeScript file written to `praxisprobe/<program>.ts` and run with the project's `tsx`, importing its `src/` code (`stacks/express.mjs`). The harness runs the specs through `capabilities/runner.mjs` in three contexts:
+
+| Context | Capabilities | How |
 | --- | --- | --- |
-| `prometheus` | `/metrics` counts `GET /api/v1/health/live` by route | `/metrics` counts requests by method |
-| `jwt-auth` | `internal/auth` issues a pair; `/api/v1/auth/me` accepts the access token and refuses none, a forged one and the refresh token; refresh rotates, a used or revoked refresh token gets 401 | a user obtains a pair from `/api/v1/auth/token/`; the API refuses a forged bearer and accepts the access token; a view requiring login, run with the project's `REST_FRAMEWORK` settings, accepts only the access token; refresh rotates, revoke blacklists |
-| `feature-flags` | `flags.Configure` with `FEATURE_FLAGS`: on, off, unknown-uses-fallback, bad entry refused | Waffle flags for everyone on and off, unknown off |
-| `object-storage` | `storage.Open`, put, get, compare, delete on the S3 gateway | `default_storage` save, read, presigned URL fetch, delete |
-| `realtime` | a foreign `Origin` is refused; a second client in the room receives the first one's message | the same, through Channels and the Redis channel layer |
-| `background-jobs` | `jobs.EnqueueExample` finished by the worker; an invalid payload is archived without retries | `example_task.delay()` returns its result from the Celery worker |
-| `email-tasks` | `jobs.EnqueueEmail`; the worker sends it and the message arrives in Mailpit | `send_email_task.delay()`; the message arrives in Mailpit |
-| `kafka` | `events.Publish`, then `events.Consume` sees the event | `publish_event`, then `consume_events` sees it |
-| `search` | index a document with the `search.Open` client and find it | index and search through the `django_elasticsearch_dsl` connection |
-| `scheduled-jobs` | the asynq scheduler registers `@every 5m` for the example task | celery beat persists the example entry in its schedule store |
+| host | jwt-auth, social-auth, fine-grained-auth, redis-cache, background-jobs, scheduled-jobs, email-tasks, object-storage, search, realtime, kafka, feature-flags, seed-data, sentry, prometheus, compliance-audit | the API, worker and scheduler run on the host against harness services; HTTP, program, WebSocket, structured-log, SQL and command probes; a service can be stopped and started |
+| compose | nginx, opentelemetry, elk, synthetic-monitoring, load-testing | the project's own `docker-compose.yml`; probes call published service ports, read a service's log or run a tool service |
+| static | kubernetes, terraform, autoscaling, high-availability, cloud-secrets, edge-protection, database-resilience, disaster-recovery | content assertions on the generated files, and `infra.mjs`'s checks (kubeconform, Checkov, `terraform validate`, tflint); `infra.mjs --specs` runs them on the all-capability project of each stack and cloud, beside the tools they need |
 
-The Django stack ships no route that requires a login (applications add their own), which is why its protected-route check builds that view in the probe. Pull requests run the probes in the `pro-*-recommended` and `pro-*-capabilities` targets; pushes to `main` and the nightly run add the all-capability targets, the only ones with Kafka and Elasticsearch. To reproduce one probe on a small machine, narrow a Pro target's capabilities:
+What each spec proves, in short:
+
+| Capability | Probes |
+| --- | --- |
+| `jwt-auth` | a token is issued (Express and Gin: register, a duplicate refused, a password over bcrypt's 72 bytes refused with 422, login, a wrong password refused; Django: a user created, then the token endpoint, a wrong password refused); the protected route refuses no token (with the error envelope), a malformed or forged one, the real token with its signature replaced, and a refresh token, and accepts the access token; refresh rotates once and the reused refresh token is refused; revoke works and the revoked token is refused. Nothing is pending on any stack |
+| `social-auth` | starting a GitHub sign-in redirects to GitHub with the client ID and a server-generated state, ignoring a caller-supplied one; a callback without the state cookie is refused |
+| `fine-grained-auth` | the guarded route refuses anonymous and unauthorised subjects and admits the allowed one (Gin: the Casbin `/api/v1/admin` route; Django: `HasScopedPermission` on a view that declares a model permission) |
+| `redis-cache` | ready with Redis, 503 while it is stopped (live stays 200), ready again once it is back |
+| `background-jobs`, `scheduled-jobs`, `email-tasks` | the worker runs the example job (Gin also archives an invalid one); the scheduler holds the every-five-minutes entry; a queued email arrives in Mailpit |
+| `object-storage`, `search`, `kafka`, `feature-flags` | put, read back and delete an object (Django also through a presigned URL); index a document and find it; publish an event and consume it; flags evaluate as configured |
+| `realtime` | a foreign origin is refused; a second client receives the first one's message |
+| `seed-data` | the seed command populates the database, and a second run duplicates nothing |
+| `sentry` | a failing handler, called with a bearer token and a cookie, reaches a fake DSN receiver (a harness container that records envelopes) without either |
+| `prometheus` | the metrics endpoint counts the requests served |
+| `compliance-audit` | a POST writes one audit event to the structured log that satisfies the project's `ops/compliance/audit-event.schema.json` |
+| `opentelemetry` | a request produces a span the project's collector records (its debug exporter turned to detailed for the run) |
+| `elk` | a log line for a unique path reaches Elasticsearch through Filebeat and Logstash |
+| `nginx` | nginx answers its health check; the API's readiness answers through it with the security headers and no version; a caller's `X-Request-ID` reaches the API through it and comes back; `/metrics` is not served |
+| `synthetic-monitoring` | the blackbox check `ops/prometheus/prometheus.yml` configures passes, and Prometheus scrapes it as up |
+| `load-testing` | a short smoke run of the project's load-test service (k6 on Gin and Express, Locust on Django) exits 0 |
+| infrastructure | the manifests or Terraform the capability adds are there with the settings it promises, and pass kubeconform or `terraform validate` (Kubernetes and Terraform also Checkov and tflint) |
+
+Pull requests run the host specs that need no Kafka or Elasticsearch in the `pro-*-capabilities` targets; pushes to `main` and the nightly run add the all-capability targets (Kafka and search) and the `compose-pro-*-operations` and `compose-express-operations` targets (the compose specs; only the API and the services those specs name are started; the Express target carries the compose-spec capabilities Express composes, `EXPRESS_COMPOSE_CAPABILITIES` in `targets.mjs`). The harness prints a table of every spec it ran, with the stack, target, result and passed, failed and pending probes, and writes it under `capabilities` in `--json`. `node cli/scripts/runtime/capabilities/runner.mjs --status` lists, per capability and stack, whether this build generates it or why it is pending. To reproduce one spec on a small machine, narrow the capabilities of a Django or Gin target or of the Express operations target:
 
 ```bash
 node cli/scripts/runtime/verify.mjs --target pro-go-all --capabilities kafka
 node cli/scripts/runtime/verify.mjs --target pro-django-capabilities
+node cli/scripts/runtime/verify.mjs --target compose-pro-go-operations --capabilities nginx
+node cli/scripts/runtime/verify.mjs --target express-observability --capabilities sentry        # Express: sentry, prometheus, compliance-audit
+node cli/scripts/runtime/verify.mjs --target compose-express-observability --capabilities elk   # Express: opentelemetry, elk
+node cli/scripts/runtime/verify.mjs --target compose-express-operations --capabilities load-testing
+node cli/scripts/runtime/infra.mjs --specs --stack gin --cloud aws      # the static specs
 ```
 
-Services start with Docker on free loopback ports: PostgreSQL 16, MongoDB 8 as a single-node replica set, Redis, Memcached, and for the all-capability profile Elasticsearch, Redpanda, Mailpit and an S3 server (Mailpit and the S3 server also for the capability targets). If `PRAXIS_RUNTIME_<SERVICE>=host:port` is set, the script uses that service instead (`PRAXIS_RUNTIME_SMTP_HTTP` gives Mailpit's API address); CI does this for its PostgreSQL, Redis, Memcached, Mailpit and S3 gateway service containers.
+Express capabilities have Express targets: `flow-express-auth-capabilities` (JWT, social sign-in and fine-grained permissions, on every pull request), `flow-express-social` (social sign-in without JWT) and `flow-express-fine-grained`, and `compose-flow-express-auth`, which runs the same host specs against the project's own Compose stack in production mode (a target's `hostSpecsInCompose`), with SQL probes against its PostgreSQL service.
+
+`compose-express-all` generates one Express project with all 29 capabilities (JWT with social sign-in and fine-grained permissions, Kubernetes and Terraform on AWS), brings up its whole Compose stack and runs every host spec Compose can serve (all but sentry, whose fake receiver is a harness service, and compliance-audit, whose probe reads the API's log on the host) and every compose spec against it.
+
+On Express, the extended tier has one host target per integration capability (`express-object-storage`, `express-search`, `express-realtime`, `express-kafka`, `express-feature-flags`), `express-integrations` with all five, and `compose-express-integrations`, which brings up the project's own Compose stack (Versity Gateway, Elasticsearch, Redpanda with `kafka-init`, Redis) and runs the same specs against its published ports. The Express program probes are TypeScript files the harness writes to `praxisprobe/` in the generated project, run with `node --import tsx/esm`.
+
+`praxiflow verify` reads the same specs (bundled into the package as `dist/capability-specs.json`): its runtime phase runs each recorded capability's HTTP probes against the Compose stack, stops and starts Compose services where a spec does, and reports the rest (programs, logs, SQL, WebSockets, tools) as run only by the harness, with the probes that depend on them: those that read a value they would have saved, or name them in `after`.
+
+Services start with Docker on free loopback ports: PostgreSQL 16, MongoDB 8 as a single-node replica set, Redis, Memcached, and what the capability specs name: Elasticsearch and Redpanda for the all-capability profile, Mailpit, an S3 server and the fake Sentry DSN receiver also for the capability targets. Set `PRAXIS_RUNTIME_LABEL=<name>` to prefix the containers and Compose projects the harness creates. If `PRAXIS_RUNTIME_<SERVICE>=host:port` is set, the script uses that service instead (`PRAXIS_RUNTIME_SMTP_HTTP` gives Mailpit's API address); CI does this for its PostgreSQL, Redis, Memcached, Mailpit and S3 gateway service containers.
 
 ```bash
 npm run build:cli
@@ -127,21 +159,22 @@ node cli/scripts/runtime/verify.mjs --target flow-express-ts-postgres,pro-go-min
 node cli/scripts/runtime/verify.mjs --tier core --mode compose
 ```
 
-`generated-runtime.yml` runs the `core` tier on every pull request, one job per group. Pushes to `main`, a nightly schedule and manual runs add the `extended` tier: the other full-stack frameworks, the all-capability Pro profiles, the pnpm workspace Compose run and the recommended-profile Compose runs. The same workflow validates infrastructure, checks determinism and smoke-tests a Flow starter and two Express backends (install, test, build) on Windows and macOS. None of its jobs is a required check.
+`generated-runtime.yml` runs the `core` tier on every pull request, one job per group. Pushes to `main`, a nightly schedule and manual runs add the `extended` tier: the other full-stack frameworks, the all-capability Django and Gin profiles, the pnpm workspace Compose run and the recommended-profile Compose runs. The same workflow validates infrastructure, checks determinism and smoke-tests a frontend starter and two Express backends (install, test, build) on Windows and macOS. None of its jobs is a required check.
 
 ## Generated infrastructure and determinism
 
 ```bash
 node cli/scripts/runtime/infra.mjs --kubernetes                # needs kubectl (or kustomize), kubeconform and checkov
 node cli/scripts/runtime/infra.mjs --terraform --cloud aws     # needs terraform, tflint and checkov
+node cli/scripts/runtime/infra.mjs --stack express             # one stack: express, gin or django (default: all three)
 node cli/scripts/runtime/determinism.mjs
 ```
 
-The Kubernetes check renders `k8s/base` with Kustomize for both stacks, with Kubernetes alone and with every capability on each cloud. It validates the rendered output and `k8s/tools` with `kubeconform -strict` against Kubernetes 1.33. Custom resources such as `ExternalSecret` are checked against the community CRD catalog; only the kinds in `SKIPPED_KINDS` would be skipped, and today that list is empty. Checkov then scans the rendered manifests and `k8s/tools`. The Terraform check runs `terraform fmt -check`, Checkov, `terraform init -backend=false`, `terraform validate` and tflint with each cloud's ruleset, for Terraform alone and for every capability. tflint fails on errors and on warnings; the templates have none.
+The Kubernetes check renders `k8s/base` with Kustomize for each server stack (Gin, Django and Express), with Kubernetes alone and with every capability on each cloud; on Express that is all 29 capabilities (JWT with social sign-in and fine-grained permissions, every capability in `EXPRESS_ALL`, and what Terraform implies). It validates the rendered output and `k8s/tools` with `kubeconform -strict` against Kubernetes 1.33. Custom resources such as `ExternalSecret` are checked against the community CRD catalog; only the kinds in `SKIPPED_KINDS` would be skipped, and today that list is empty. Checkov then scans the rendered manifests and `k8s/tools`. The Terraform check runs `terraform fmt -check`, Checkov, `terraform init -backend=false`, `terraform validate` and tflint with each cloud's ruleset, for Terraform alone and for every capability, on Gin and on Express (the files are the same on every stack). tflint fails on errors and on warnings; the templates have none.
 
-Checkov fails on any finding that `CHECKOV_ACCEPTED` in `cli/scripts/runtime/infra.mjs` does not list. That list is read from [`cli/src/generator/checkov-accepted.json`](../cli/src/generator/checkov-accepted.json), the file the generator writes each Pro project's `.checkov.yaml` from, so Praxis's check and the generated CI accept the same findings. Each accepted check carries its reason and a scope (every project, Kubernetes, or one cloud). Findings accepted only for named resources are not in that list: the templates suppress them on the resource itself (`checkov.io/skipN` annotations on the workloads, `#checkov:skip` comments in Terraform), with the same reasons, and `proLockfilesCheckov.test.ts` checks that the templates carry exactly the suppressions the file lists. In short: image digests, pull policy and the `latest` placeholder tag are release-time settings; third-party images keep their own user IDs; the data stores need a writable root; applications read secrets from environment variables; only the API has a NetworkPolicy; workers and the scheduler serve no probes. On the cloud side: flow, access and query logs, customer-managed keys, private endpoints and private control planes, secret rotation, and Premium-only registry features are left to the team's landing zone. Findings fixed in the templates instead: numeric non-root users for the Praxis images (the Django image now runs as uid 10001, which Kubernetes needs to verify `runAsNonRoot`), resources and security contexts on init containers and tool Jobs, no service account tokens in pods that do not call the API, a liveness probe for the blackbox exporter, the tool Jobs' namespace, no egress from the AWS database and cache security groups and a locked-down default security group, aborted multipart uploads expiring, Log4j rules in the AWS WAF and Cloud Armor, Cloud SQL encrypted-only connections and connection logging, no client certificates on GKE, and no anonymous blob access on Azure storage.
+Checkov fails on any finding that `CHECKOV_ACCEPTED` in `cli/scripts/runtime/infra.mjs` does not list. That list is read from [`cli/src/generator/checkov-accepted.json`](../cli/src/generator/checkov-accepted.json), the file the generator writes each server project's `.checkov.yaml` from (Express, Django and Gin), so Praxis's check and the generated CI accept the same findings. Each accepted check carries its reason and a scope (every project, Kubernetes, or one cloud). Findings accepted only for named resources are not in that list: the templates suppress them on the resource itself (`checkov.io/skipN` annotations on the workloads, `#checkov:skip` comments in Terraform), with the same reasons, and `proLockfilesCheckov.test.ts` checks that the templates carry exactly the suppressions the file lists. In short: image digests, pull policy and the `latest` placeholder tag are release-time settings; third-party images keep their own user IDs; the data stores need a writable root; applications read secrets from environment variables; only the API has a NetworkPolicy; workers and the scheduler serve no probes. On the cloud side: flow, access and query logs, customer-managed keys, private endpoints and private control planes, secret rotation, and Premium-only registry features are left to the team's landing zone. Findings fixed in the templates instead: numeric non-root users for the Praxis images (the Django image now runs as uid 10001, which Kubernetes needs to verify `runAsNonRoot`), resources and security contexts on init containers and tool Jobs, no service account tokens in pods that do not call the API, a liveness probe for the blackbox exporter, the tool Jobs' namespace, no egress from the AWS database and cache security groups and a locked-down default security group, aborted multipart uploads expiring, Log4j rules in the AWS WAF and Cloud Armor, Cloud SQL encrypted-only connections and connection logging, no client certificates on GKE, and no anonymous blob access on Azure storage.
 
-After those scans, each generated project is scanned whole with its own `.checkov.yaml`, as its CI's `checkov-action` step runs it: every framework (Dockerfile, workflows, OpenAPI, secrets, the raw and the Kustomize-rendered manifests, Terraform), with no failed check allowed. That scan accepts a few findings the narrower scans never see: the Dockerfile has no `HEALTHCHECK` (one image runs the API, worker and scheduler), the OpenAPI file has no global security requirement (the health probes are public), the raw base manifests leave the namespace to Kustomize, and `docker-compose.yml`, which holds the labelled local credentials, is skipped (only the secret scan reads it). Without `.checkov.yaml`, every Pro project's CI failed that step, Kubernetes and Terraform or not.
+After those scans, each generated project is scanned whole with its own `.checkov.yaml`, as its CI's `checkov-action` step runs it: every framework (Dockerfile, workflows, OpenAPI, secrets, the raw and the Kustomize-rendered manifests, Terraform), with no failed check allowed. That scan accepts a few findings the narrower scans never see: the Dockerfile has no `HEALTHCHECK` (one image runs the API, worker and scheduler), the OpenAPI file has no global security requirement (the health probes are public), the raw base manifests leave the namespace to Kustomize, and `docker-compose.yml`, which holds the labelled local credentials, is skipped (only the secret scan reads it). Without `.checkov.yaml`, every Django and Gin project's CI failed that step in 1.x, Kubernetes and Terraform or not.
 
 ```bash
 pipx install checkov==3.4.15                                   # CHECKOV_VERSION in infra.mjs
@@ -152,18 +185,18 @@ The determinism check generates each configuration twice, in separate processes 
 
 ## Full composition matrix
 
-`cli/scripts/compose-matrix.mjs` composes, with the built CLI, every standard configuration with the starter UI (14,144 attempted, every subset of the five deployment targets; the invalid ones must be rejected by validation, not by the composer), every UI template on every React target, and a broad Pro set on both stacks: each capability alone, every pair, each capability with Terraform on all three clouds, all capabilities, and a seeded random sample. Each output is checked for a `.gitignore` that covers `.env`, a `.gitattributes`, valid `package.json` files, no unresolved tokens, no `Dockerfile.backend` in a frontend-only project and an executable `manage.py`.
+`cli/scripts/compose-matrix.mjs` composes, with the built CLI, every frontend and Express configuration with the starter UI (14,144 attempted, every subset of the five deployment targets; the invalid ones must be rejected by validation, not by the composer), every UI template on every React target, and a broad capability set on Django and Gin: each capability alone, every pair, each capability with Terraform on all three clouds, all capabilities, and a seeded random sample. Each output is checked for a `.gitignore` that covers `.env`, a `.gitattributes`, valid `package.json` files, no unresolved tokens, no `Dockerfile.backend` in a frontend-only project and an executable `manage.py`.
 
 ```bash
 npm --workspace cli run build
-node cli/scripts/compose-matrix.mjs            # add --pro-random 600 for a larger Pro sample
+node cli/scripts/compose-matrix.mjs            # add --pro-random 600 for a larger Django and Gin sample
 ```
 
 It exits non-zero on any failure. Run it after changing the composer or a manifest's patches, packages or environment keys.
 
-## Pro evidence
+## Django, Gin and capability evidence
 
-The Pro suite checks:
+The Django, Gin and capability suite checks:
 
 - minimal, recommended, and maximal capability sets for both stacks;
 - capability implication and absence contracts;
@@ -188,10 +221,10 @@ npm --workspace cli run test:pro
 | Change | Minimum focused checks before full gate |
 | --- | --- |
 | Parser/help | CLI command/help tests |
-| Schema/resolver | config tests plus standard and/or Pro matrix |
+| Schema/resolver | config tests plus the frontend and Express matrix and/or the capability matrix |
 | Composer | composer tests and affected generated-project tests |
 | One standard module | affected matrix configuration and lifecycle test |
-| Pro capability | capability, Compose, Kubernetes/Terraform tests as applicable; both stacks |
+| Capability | capability, Compose, Kubernetes/Terraform tests as applicable; every stack, and the capability spec |
 | UI template | `ui:add`, `ui:images`, `ui:previews`, `ui:gallery`, `ui:verify`, affected target build, UI quality tests |
 | Package contents | package test and `npm pack --dry-run` |
 | Wiki/docs | `docs:check` and representative rendered-page inspection |

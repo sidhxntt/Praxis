@@ -79,3 +79,49 @@ describe("unsupported values", () => {
     expect(report.validValues).toEqual(expect.arrayContaining(expected));
   });
 });
+
+const v4 = {
+  schemaVersion: 4,
+  name: "app",
+  shape: "fullstack",
+  backend: { architecture: "server", stack: "express", auth: { provider: "none" } },
+  frontend: { framework: "next" },
+  packageManager: "npm",
+};
+
+const v4Cases: Array<[string, Record<string, unknown>, string[]]> = [
+  ["shape", withValue(v4, ["shape"], "mobile"), ["fullstack", "backend", "frontend"]],
+  ["backend.architecture", withValue(v4, ["backend", "architecture"], "edge"), ["server", "serverless"]],
+  ["backend.stack", withValue(v4, ["backend", "stack"], "rails"), ["express", "django", "gin"]],
+  ["backend.database", withValue(v4, ["backend", "database"], "mongo"), ["postgres"]],
+  ["backend.auth.provider", withValue(v4, ["backend", "auth", "provider"], "auth0"), ["none", "jwt", "clerk", "supabase"]],
+  ["frontend.language", withValue(v4, ["frontend", "language"], "python"), ["typescript", "javascript"]],
+  ["unknown backend key", withValue(v4, ["backend", "orm"], "drizzle"), ["stack", "database", "auth"]],
+];
+
+describe("unsupported values in a schema version 4 record", () => {
+  it.each(v4Cases)("%s: the error lists the valid values, in text and as data", (_label, config, expected) => {
+    let error: unknown;
+    try {
+      validateConfig(config);
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toMatch(/Valid (values|keys): /);
+    const report = describeError(error);
+    expect(report.code).toBe("invalid_value");
+    expect(report.validValues).toEqual(expect.arrayContaining(expected));
+  });
+
+  it("reports a configuration this build cannot compose yet as not_available, exit code 2", () => {
+    let error: unknown;
+    try {
+      validateConfig({ schemaVersion: 4, name: "app", shape: "backend", backend: { architecture: "server", stack: "django", auth: { provider: "supabase" } } });
+    } catch (caught) {
+      error = caught;
+    }
+    expect(describeError(error)).toMatchObject({ code: "not_available", exitCode: 2 });
+    expect((error as Error).message).toContain("auth.supabase (on django) is not available yet in this build");
+  });
+});

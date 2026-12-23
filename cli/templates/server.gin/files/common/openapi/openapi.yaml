@@ -1,0 +1,211 @@
+openapi: 3.1.0
+info:
+  title: {{projectName}} API
+  version: 1.0.0
+  description: >-
+    Every route cmd/api serves. Each Praxis capability or generator that adds a route adds it here
+    too, and TestOpenAPIDescribesEveryRoute fails when a route and this file disagree. Errors use
+    the shared envelope (ErrorEnvelope). Generate a typed TypeScript client with:
+    npx praxiflow client openapi/openapi.yaml --out <dir>
+servers:
+  - url: http://localhost:{{backendPort}}
+    description: Local development
+paths:
+  /api/v1/health/live:
+    get:
+      operationId: healthLive
+      summary: Liveness probe
+      tags: [health]
+      responses:
+        "200":
+          description: The process is alive.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /api/v1/health/ready:
+    get:
+      operationId: healthReady
+      summary: Readiness probe
+      description: Checks the database and every service the capabilities add.
+      tags: [health]
+      responses:
+        "200":
+          description: Every dependency answers.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+        "503":
+          description: A dependency does not answer, startup has not finished, or the API is shutting down.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /api/v1/health/startup:
+    get:
+      operationId: healthStartup
+      summary: Startup probe
+      tags: [health]
+      responses:
+        "200":
+          description: Startup has finished.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+        "503":
+          description: Startup has not finished.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  # @praxis:openapi-paths
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, ready, unavailable]
+    ErrorEnvelope:
+      description: The body of every error response, identical on every Praxis server stack.
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [status, code, message, requestId]
+          properties:
+            status:
+              type: integer
+              description: The HTTP status, repeated for clients that only see the body.
+              minimum: 400
+              maximum: 599
+            code:
+              type: string
+              description: Stable snake_case code to branch on, such as validation_failed or not_found.
+              pattern: "^[a-z][a-z0-9_]*$"
+              maxLength: 64
+            message:
+              type: string
+              description: Human-readable explanation. Generic for unexpected errors in production.
+              maxLength: 1000
+            details:
+              type: object
+              description: Present on validation errors; maps each field path to its messages.
+              maxProperties: 100
+              additionalProperties:
+                type: array
+                maxItems: 20
+                items:
+                  type: string
+                  maxLength: 500
+            requestId:
+              type: string
+              description: Also in the X-Request-ID header and every log line for this request.
+              maxLength: 128
+    PageInfo:
+      description: >-
+        Cursor pagination. A list response is an object with `items` (the page) and `nextCursor`;
+        pass nextCursor as ?cursor= for the next page. null means this was the last page.
+      type: object
+      required: [nextCursor]
+      properties:
+        nextCursor:
+          type: [string, "null"]
+          maxLength: 1024
+    # @praxis:openapi-schemas
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Page size, 1 to 100 (default 20).
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: The nextCursor of the previous page.
+      schema:
+        type: string
+        maxLength: 1024
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: >-
+        Makes a POST or PATCH safe to retry: the first response for a key is stored and replayed
+        (with Idempotent-Replayed: true) for every retry of the same request.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
+  headers:
+    RequestId:
+      description: The request's ID, also in the error envelope and the logs.
+      schema:
+        type: string
+        maxLength: 128
+  responses:
+    Error:
+      description: An error in the shared envelope.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    BadRequest:
+      description: The request is malformed (for example invalid JSON or an invalid Idempotency-Key).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    NotFound:
+      description: The resource or route does not exist.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    Conflict:
+      description: >-
+        The request conflicts with the current state, or its Idempotency-Key was used for a different
+        request (idempotency_key_reused) or is still being processed (idempotency_request_in_progress).
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    PayloadTooLarge:
+      description: The body is larger than HTTP_BODY_LIMIT_BYTES.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    ValidationFailed:
+      description: The request is well-formed but invalid; details names each field.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    RateLimited:
+      description: Too many requests; Retry-After says when to try again.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    InternalError:
+      description: An unexpected error. The server logs it with the request ID.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    # @praxis:openapi-responses
+  # @praxis:openapi-components

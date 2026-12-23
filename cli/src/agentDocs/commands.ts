@@ -262,6 +262,15 @@ const CHECK_RULES: CheckRule[] = [
     enforces: () => "The lockfile is committed",
   },
   {
+    match: (step) => /public-env\.mjs" example/.test(step.run ?? ""),
+    enforces: (_step, project) => {
+      const file = ["public-env.mjs", "frontend/public-env.mjs"].find((candidate) => project.files.has(candidate));
+      return file
+        ? `The build below gets every public setting \`.env.example\` lists (its value, or a placeholder where it is blank); a build without one stops and names it (\`${file}\`)`
+        : "Nothing here: Angular builds read no environment variables, so there is no public setting to provide";
+    },
+  },
+  {
     match: by(/^(npm ci|(pnpm|yarn|bun) install --frozen-lockfile)$/),
     enforces: () => "Dependencies install exactly as the lockfile pins them; a package.json change without a lockfile update fails",
   },

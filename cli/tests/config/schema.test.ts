@@ -4,7 +4,7 @@ import { quickConfig, validateConfig } from "../../src/config/schema";
 describe("PraxisConfig", () => {
   it("creates deterministic fullstack quick-start defaults", () => {
     expect(quickConfig("acme")).toEqual({
-      schemaVersion: 1,
+      schemaVersion: 3,
       name: "acme",
       projectType: "fullstack",
       language: "typescript",

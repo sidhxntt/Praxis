@@ -1,24 +1,221 @@
 {
   "id": "pro.capability.seed-data",
   "overlays": [
-    { "scope": "root", "source": "files/django", "proStack": "python-django", "capability": "seed-data" },
-    { "scope": "root", "source": "files/go", "proStack": "go-gin", "capability": "seed-data" }
+    {
+      "scope": "backend",
+      "source": "files/express",
+      "stack": "express",
+      "capability": "seed-data"
+    },
+    {
+      "scope": "backend",
+      "source": "files/express-jwt",
+      "stack": "express",
+      "capability": "jwt-auth"
+    },
+    {
+      "scope": "root",
+      "source": "files/convex",
+      "platform": "convex",
+      "capability": "seed-data"
+    },
+    {
+      "scope": "root",
+      "source": "files/supabase",
+      "platform": "supabase",
+      "capability": "seed-data",
+      "replace": true
+    },
+    {
+      "scope": "backend",
+      "source": "files/gin",
+      "stack": "gin",
+      "capability": "seed-data"
+    },
+    {
+      "scope": "backend",
+      "source": "files/django",
+      "stack": "django",
+      "capability": "seed-data"
+    }
   ],
   "patches": [
     {
-      "scope": "root", "file": "Dockerfile",
-      "find": "CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags=\"-s -w\" -o /out/api ./cmd/api",
-      "replace": "CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags=\"-s -w\" -o /out/api ./cmd/api && \\\n    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags=\"-s -w\" -o /out/seed ./cmd/seed",
-      "proStack": "go-gin", "capability": "seed-data"
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "/** The origin a browser sends in its Origin header",
+      "replace": "/**\n * The seed's configuration (prisma/seed.ts): the database and the SEED_*\n * values only, so the seed runs without the API's other settings.\n */\nexport interface SeedConfig {\n  env: NodeEnvironment;\n  log: { level: LogLevel };\n  database: AppConfig[\"database\"];\n  seed: {\n    /** SEED_METADATA_VALUE: the value of the \"seed\" row in service_metadata. */\n    metadataValue: string;\n    /** SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD: an account the seed creates when JWT auth is selected. */\n    admin: { email: string; password: string } | undefined;\n  };\n}\n\nconst seedEnvironmentSchema = environmentSchema\n  .pick({\n    NODE_ENV: true,\n    LOG_LEVEL: true,\n    DATABASE_URL: true,\n    DATABASE_POOL_MAX: true,\n    DATABASE_STATEMENT_TIMEOUT_MS: true,\n    DATABASE_CONNECT_TIMEOUT_MS: true,\n  })\n  .extend({\n    SEED_METADATA_VALUE: withDefault(z.string().trim().min(1, \"is required\").max(500, \"must be at most 500 characters\"), \"seeded\"),\n    SEED_ADMIN_EMAIL: optional(\n      z\n        .string()\n        .trim()\n        .toLowerCase()\n        .pipe(z.email({ error: \"must be an email address\" })),\n    ),\n    SEED_ADMIN_PASSWORD: optional(\n      z.string().min(12, \"must be at least 12 characters\").max(72, \"must be at most 72 characters (the bcrypt limit)\"),\n    ),\n  });\n\n/** Reads the seed's variables; throws ConfigError naming the first at fault. Production refuses example placeholders. */\nexport function loadSeedConfig(source: EnvironmentSource): SeedConfig {\n  const result = seedEnvironmentSchema.safeParse(source);\n  if (!result.success) {\n    const issue = result.error.issues[0]!;\n    throw new ConfigError(String(issue.path[0] ?? \"environment\"), issue.message);\n  }\n  const env = result.data;\n  if ((env.SEED_ADMIN_EMAIL === undefined) !== (env.SEED_ADMIN_PASSWORD === undefined)) {\n    throw new ConfigError(\n      env.SEED_ADMIN_EMAIL === undefined ? \"SEED_ADMIN_EMAIL\" : \"SEED_ADMIN_PASSWORD\",\n      \"must be set together with the other SEED_ADMIN_ variable\",\n    );\n  }\n  if (env.NODE_ENV === \"production\") assertProductionSafe(source, Object.keys(seedEnvironmentSchema.shape));\n  return {\n    env: env.NODE_ENV,\n    log: { level: env.LOG_LEVEL },\n    database: {\n      url: env.DATABASE_URL,\n      poolMax: env.DATABASE_POOL_MAX,\n      statementTimeoutMs: env.DATABASE_STATEMENT_TIMEOUT_MS,\n      connectTimeoutMs: env.DATABASE_CONNECT_TIMEOUT_MS,\n    },\n    seed: {\n      metadataValue: env.SEED_METADATA_VALUE,\n      admin:\n        env.SEED_ADMIN_EMAIL !== undefined && env.SEED_ADMIN_PASSWORD !== undefined\n          ? { email: env.SEED_ADMIN_EMAIL, password: env.SEED_ADMIN_PASSWORD }\n          : undefined,\n    },\n  };\n}\n\n/** The origin a browser sends in its Origin header",
+      "stack": "express",
+      "capability": "seed-data"
     },
     {
-      "scope": "root", "file": "Dockerfile",
-      "find": "COPY --from=builder /out/api /api",
-      "replace": "COPY --from=builder /out/api /api\nCOPY --from=builder /out/seed /seed",
-      "proStack": "go-gin", "capability": "seed-data"
+      "scope": "backend",
+      "file": "prisma/schema.prisma",
+      "find": "// @praxis:models\n",
+      "replace": "/// Facts about this deployment, by key. prisma/seed.ts writes the \"seed\" row (SEED_METADATA_VALUE).\nmodel ServiceMetadata {\n  key       String   @id\n  value     String\n  updatedAt DateTime @default(now()) @updatedAt @map(\"updated_at\") @db.Timestamptz(3)\n\n  @@map(\"service_metadata\")\n}\n\n// @praxis:models\n",
+      "stack": "express",
+      "capability": "seed-data"
+    },
+    {
+      "scope": "backend",
+      "file": "package.json",
+      "find": "\"build\": \"prisma generate && tsc -p tsconfig.build.json\"",
+      "replace": "\"build\": \"prisma generate && tsc -p tsconfig.build.json && tsc -p tsconfig.seed.json\"",
+      "stack": "express",
+      "capability": "seed-data"
+    },
+    {
+      "scope": "backend",
+      "file": "tsconfig.json",
+      "find": "\"include\": [\"src\", \"test\", \"prisma.config.ts\"",
+      "replace": "\"include\": [\"src\", \"test\", \"prisma/seed.ts\", \"prisma.config.ts\"",
+      "stack": "express",
+      "capability": "seed-data"
+    },
+    {
+      "scope": "backend",
+      "file": "prisma/seed.ts",
+      "find": "// @praxis:imports",
+      "replace": "import bcrypt from \"bcryptjs\";\n// @praxis:imports",
+      "stack": "express",
+      "capability": "jwt-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "prisma/seed.ts",
+      "find": "  // @praxis:seed\n",
+      "replace": "  // The admin account (SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD): created once, never reset by a later run.\n  if (config.admin) {\n    // The cost src/modules/auth uses for every password.\n    const passwordHash = await bcrypt.hash(config.admin.password, 12);\n    const admin = await db.user.createMany({ data: [{ email: config.admin.email, passwordHash }], skipDuplicates: true });\n    logger.info(\n      { email: config.admin.email, created: admin.count > 0 },\n      admin.count > 0 ? \"admin account created\" : \"admin account exists; left unchanged\",\n    );\n  }\n  // @praxis:seed\n",
+      "stack": "express",
+      "capability": "jwt-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "| `{{packageManager}} run migrate` |",
+      "replace": "| `{{packageManager}} run seed` | Writes the seed data (`prisma/seed.ts`) to `DATABASE_URL`; safe to run again |\n| `{{packageManager}} run migrate` |",
+      "stack": "express",
+      "capability": "seed-data"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "| `SHUTDOWN_TASK_TIMEOUT_MS` | `5000` | Longest each adapter may take to stop |\n",
+      "replace": "| `SHUTDOWN_TASK_TIMEOUT_MS` | `5000` | Longest each adapter may take to stop |\n| `SEED_METADATA_VALUE` | `seeded` | The value `{{packageManager}} run seed` stores in the `service_metadata` row `seed` |\n",
+      "stack": "express",
+      "capability": "seed-data"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "| `SEED_METADATA_VALUE` | `seeded` | The value `{{packageManager}} run seed` stores in the `service_metadata` row `seed` |\n",
+      "replace": "| `SEED_METADATA_VALUE` | `seeded` | The value `{{packageManager}} run seed` stores in the `service_metadata` row `seed` |\n| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | empty | An account `{{packageManager}} run seed` creates (once; never reset). Both or neither; the password needs 12+ characters |\n",
+      "stack": "express",
+      "capability": "jwt-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "## Shutdown\n",
+      "replace": "## Seed data\n\n`prisma/seed.ts` writes the data a fresh database needs; run it after the migrations with `{{packageManager}} run seed`. Every write inserts what is missing and changes only what differs, so running it again changes nothing. Add your rows to `seed()` the same way (`createMany` with `skipDuplicates`, `updateMany` for values that may change). It reads `DATABASE_URL` and the `SEED_*` variables only (`loadSeedConfig` in `src/config/index.ts`). The image ships it compiled (`node dist/seed/prisma/seed.js`): `docker compose run --rm seed` in Compose, the suspended `seed` Job in Kubernetes.\n\n## Shutdown\n",
+      "stack": "express",
+      "capability": "seed-data"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "seed-data",
+      "file": "convex/convex.config.ts",
+      "find": "    // @praxis:env",
+      "replace": "    // Development seed data (npm run seed): refused unless exactly \"true\".\n    // Set it on development deployments only.\n    SEED_DATA_ENABLED: v.optional(v.union(v.literal(\"true\"), v.literal(\"false\"))),\n    // @praxis:env"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "seed-data",
+      "file": ".env.example",
+      "find": "# @praxis:env",
+      "replace": "# ── Seed data (seed-data) ───────────────────────────────────────────────────\n# \"true\" on development deployments only: npm run seed refuses anywhere else.\nSEED_DATA_ENABLED=true\n\n# @praxis:env"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/seed/main.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/modules/auth\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "jwt-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/seed/main.go",
+      "find": "\t\t// @praxis:seed\n",
+      "replace": "\t\tif seed.AdminEmail != \"\" {\n\t\t\tif err := auth.SeedAccount(ctx, tx, seed.AdminEmail, seed.AdminPassword); err != nil {\n\t\t\t\treturn err\n\t\t\t}\n\t\t}\n\t\t// @praxis:seed\n",
+      "stack": "gin",
+      "capability": "jwt-auth"
+    },
+    {
+      "scope": "backend",
+      "file": "config/settings/base.py",
+      "find": "# @praxis:settings\n",
+      "replace": "# Seed data (seed-data): `python manage.py seed` creates this administrator once.\nSEED_ADMIN_EMAIL = os.environ.get(\"SEED_ADMIN_EMAIL\") or \"\"\nSEED_ADMIN_PASSWORD = os.environ.get(\"SEED_ADMIN_PASSWORD\") or \"\"\n# @praxis:settings\n",
+      "stack": "django",
+      "capability": "seed-data"
     }
   ],
   "env": [
-    { "scope": "root", "keys": ["SEED_ADMIN_EMAIL=", "SEED_ADMIN_PASSWORD=", "SEED_METADATA_VALUE="], "capability": "seed-data" }
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "seed-data",
+      "keys": [
+        "SEED_METADATA_VALUE="
+      ]
+    },
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "jwt-auth",
+      "keys": [
+        "SEED_ADMIN_EMAIL=",
+        "SEED_ADMIN_PASSWORD=\"\" # optional: with SEED_ADMIN_EMAIL, the first admin account's password"
+      ]
+    },
+    {
+      "scope": "backend",
+      "keys": [
+        "SEED_ADMIN_EMAIL=",
+        "SEED_ADMIN_PASSWORD=",
+        "SEED_METADATA_VALUE="
+      ],
+      "stack": "gin",
+      "capability": "seed-data"
+    },
+    {
+      "scope": "backend",
+      "stack": "django",
+      "capability": "seed-data",
+      "keys": [
+        "SEED_ADMIN_EMAIL=",
+        "SEED_ADMIN_PASSWORD=",
+        "SEED_METADATA_VALUE="
+      ]
+    }
+  ],
+  "packages": [
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "seed-data",
+      "scripts": {
+        "seed": "tsx prisma/seed.ts"
+      }
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "seed-data",
+      "scripts": {
+        "seed": "convex run seed/internal:run"
+      }
+    }
   ]
 }

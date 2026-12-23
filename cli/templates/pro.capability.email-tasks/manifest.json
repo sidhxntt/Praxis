@@ -1,40 +1,382 @@
 {
   "id": "pro.capability.email-tasks",
   "overlays": [
-    { "scope": "root", "source": "files/django", "proStack": "python-django", "capability": "email-tasks" },
-    { "scope": "root", "source": "files/go", "proStack": "go-gin", "capability": "email-tasks" }
+    {
+      "scope": "backend",
+      "source": "files/express",
+      "stack": "express",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "root",
+      "source": "files/convex",
+      "platform": "convex",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "root",
+      "source": "files/supabase",
+      "platform": "supabase",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "backend",
+      "source": "files/gin",
+      "stack": "gin",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "backend",
+      "source": "files/django",
+      "stack": "django",
+      "capability": "email-tasks"
+    }
   ],
   "patches": [
     {
-      "scope": "root", "file": "config/settings/base.py",
-      "find": "# @praxis:settings",
-      "replace": "EMAIL_BACKEND = \"django.core.mail.backends.smtp.EmailBackend\"\nEMAIL_HOST = os.getenv(\"SMTP_HOST\", \"localhost\")\nEMAIL_PORT = int(os.getenv(\"SMTP_PORT\", \"1025\"))\nEMAIL_HOST_USER = os.getenv(\"SMTP_USERNAME\", \"\")\nEMAIL_HOST_PASSWORD = os.getenv(\"SMTP_PASSWORD\", \"\")\nEMAIL_USE_TLS = os.getenv(\"SMTP_USE_TLS\", \"false\").lower() == \"true\"\nDEFAULT_FROM_EMAIL = os.getenv(\"EMAIL_FROM\", \"noreply@example.com\")\n# @praxis:settings",
-      "proStack": "python-django", "capability": "email-tasks"
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config\n",
+      "replace": "  SMTP_HOST: optional(z.string().trim().min(1)),\n  SMTP_PORT: withDefault(integer(1, 65_535), 587),\n  SMTP_USERNAME: optional(z.string()),\n  SMTP_PASSWORD: optional(z.string()),\n  SMTP_USE_TLS: withDefault(z.enum([\"true\", \"false\"], { error: \"must be true or false\" }), \"true\"),\n  SMTP_CONNECT_TIMEOUT_MS: duration(10_000),\n  EMAIL_FROM: optional(\n    z\n      .string()\n      .trim()\n      .regex(\n        /^(?:[^\\s@<>][^@<>]*<[^\\s@<>]+@[^\\s@<>]+>|[^\\s@<>]+@[^\\s@<>]+)$/,\n        'must be an address such as noreply@acme.com or \"Acme <noreply@acme.com>\"',\n      ),\n  ),\n  // @praxis:config\n",
+      "stack": "express",
+      "capability": "email-tasks"
     },
     {
-      "scope": "root", "file": "core/tasks.py",
-      "find": "from celery import shared_task\n",
-      "replace": "from celery import shared_task\n\nfrom .email_tasks import send_email_task\n\n__all__ = (\"example_task\", \"send_email_task\")\n",
-      "proStack": "python-django", "capability": "email-tasks"
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config-shape\n",
+      "replace": "  /** SMTP for the worker's email job (src/platform/mailer.ts); the API itself never sends. */\n  smtp: {\n    host: string | undefined;\n    port: number;\n    username: string | undefined;\n    password: string | undefined;\n    useTls: boolean;\n    connectTimeoutMs: number;\n    from: string | undefined;\n  };\n  // @praxis:config-shape\n",
+      "stack": "express",
+      "capability": "email-tasks"
     },
     {
-      "scope": "root", "file": "go.mod",
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "    // @praxis:config-values\n",
+      "replace": "    smtp: {\n      host: env.SMTP_HOST,\n      port: env.SMTP_PORT,\n      username: env.SMTP_USERNAME,\n      password: env.SMTP_PASSWORD,\n      useTls: env.SMTP_USE_TLS === \"true\",\n      connectTimeoutMs: env.SMTP_CONNECT_TIMEOUT_MS,\n      from: env.EMAIL_FROM,\n    },\n    // @praxis:config-values\n",
+      "stack": "express",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "backend",
+      "file": "src/jobs/worker.ts",
+      "find": "// @praxis:imports",
+      "replace": "import { createMailer, type Mailer } from \"../platform/mailer.js\";\nimport { notificationsJobs } from \"../modules/notifications/index.js\";\n// @praxis:imports",
+      "stack": "express",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "backend",
+      "file": "src/jobs/worker.ts",
+      "find": "  logger: Logger;\n",
+      "replace": "  logger: Logger;\n  mailer: Mailer;\n",
+      "stack": "express",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "backend",
+      "file": "src/jobs/worker.ts",
+      "find": "  // @praxis:platform\n",
+      "replace": "  // Refuses to start without SMTP_HOST and EMAIL_FROM; start() checks the server accepts a connection.\n  const mailer = lifecycle.register(createMailer(config.smtp, config.isProduction, logger));\n  // @praxis:platform\n",
+      "stack": "express",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "backend",
+      "file": "src/jobs/worker.ts",
+      "find": "  const context: WorkerContext = { config, db: database.client, locks, logger",
+      "replace": "  const context: WorkerContext = { config, db: database.client, locks, logger, mailer",
+      "stack": "express",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "backend",
+      "file": "src/jobs/worker.ts",
+      "find": "  // @praxis:jobs\n",
+      "replace": "  \"notifications.sendEmail\": notificationsJobs.sendEmail,\n  // @praxis:jobs\n",
+      "stack": "express",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "| `SHUTDOWN_TASK_TIMEOUT_MS` | `5000` | Longest each adapter may take to stop |\n",
+      "replace": "| `SHUTDOWN_TASK_TIMEOUT_MS` | `5000` | Longest each adapter may take to stop |\n| `SMTP_HOST` / `SMTP_PORT` | worker: required / `587` | The SMTP server the worker sends email through (`localhost` / `1025`: Mailpit in Compose) |\n| `SMTP_USERNAME` / `SMTP_PASSWORD` | empty | SMTP credentials, both or neither |\n| `SMTP_USE_TLS` | `true` | Require STARTTLS (port 465 uses implicit TLS instead). Production refuses credentials without TLS |\n| `SMTP_CONNECT_TIMEOUT_MS` | `10000` | Longest to wait for the SMTP server |\n| `EMAIL_FROM` | worker: required | The From address, `noreply@acme.com` or `Acme <noreply@acme.com>` |\n",
+      "stack": "express",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "## Shutdown\n",
+      "replace": "## Email\n\nEmail is sent by the worker, never during a request. A module queues it through the notifications module's public entry:\n\n```ts\nimport { queueEmail } from \"../notifications/index.js\";\n\nawait queueEmail(deps.queue, { to: user.email, subject: \"Welcome\", text: \"…\" }, { jobId: `welcome-${user.id}` });\n```\n\n`queueEmail` validates the message (a 422 naming the field) and enqueues `notifications.sendEmail`; the worker sends it with Nodemailer (`src/platform/mailer.ts`) and retries it with backoff when the SMTP server fails. The `jobId` sends it once however often the caller retries. The worker refuses to start without `SMTP_HOST` and `EMAIL_FROM`, checks the server at startup, and in production refuses to send credentials without TLS. Locally, Compose runs Mailpit: the worker sends to it, and `http://localhost:8025` shows what was sent.\n\n## Shutdown\n",
+      "stack": "express",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "root",
+      "file": ".github/workflows/ci.yml",
+      "find": "      postgres:\n        image: postgres:17.12-alpine\n",
+      "replace": "      mailpit:\n        image: axllent/mailpit:v1.27.8\n        ports:\n          - \"1025:1025\"\n          - \"8025:8025\"\n      postgres:\n        image: postgres:17.12-alpine\n",
+      "stack": "express",
+      "capability": "email-tasks",
+      "projectType": "backend"
+    },
+    {
+      "scope": "root",
+      "file": ".github/workflows/ci.yml",
+      "find": "      DATABASE_URL: postgresql://app:app@localhost:5432/app\n",
+      "replace": "      DATABASE_URL: postgresql://app:app@localhost:5432/app\n      # Mailpit above: the email integration tests send through it and read its API.\n      SMTP_HOST: localhost\n      SMTP_PORT: \"1025\"\n      MAILPIT_URL: http://localhost:8025\n",
+      "stack": "express",
+      "capability": "email-tasks",
+      "projectType": "backend"
+    },
+    {
+      "scope": "root",
+      "file": ".github/workflows/backend.yml",
+      "find": "      postgres:\n        image: postgres:17.12-alpine\n",
+      "replace": "      mailpit:\n        image: axllent/mailpit:v1.27.8\n        ports:\n          - \"1025:1025\"\n          - \"8025:8025\"\n      postgres:\n        image: postgres:17.12-alpine\n",
+      "stack": "express",
+      "capability": "email-tasks",
+      "projectType": "fullstack"
+    },
+    {
+      "scope": "root",
+      "file": ".github/workflows/backend.yml",
+      "find": "      DATABASE_URL: postgresql://app:app@localhost:5432/app\n",
+      "replace": "      DATABASE_URL: postgresql://app:app@localhost:5432/app\n      # Mailpit above: the email integration tests send through it and read its API.\n      SMTP_HOST: localhost\n      SMTP_PORT: \"1025\"\n      MAILPIT_URL: http://localhost:8025\n",
+      "stack": "express",
+      "capability": "email-tasks",
+      "projectType": "fullstack"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "email-tasks",
+      "file": "convex/schema.ts",
+      "find": "  // @praxis:tables",
+      "replace": "  // emailMessages: outgoing email (convex/email/). The row records the intent;\n  // an internal action delivers it and records the provider's message id.\n  emailMessages: defineTable({\n    ownerId: v.string(),\n    to: v.string(),\n    subject: v.string(),\n    text: v.string(),\n    status: v.union(v.literal(\"queued\"), v.literal(\"sent\"), v.literal(\"skipped\"), v.literal(\"failed\")),\n    attempts: v.number(),\n    providerMessageId: v.optional(v.string()),\n    updatedAt: v.number(),\n  })\n    .index(\"by_owner\", [\"ownerId\"])\n    .index(\"by_provider_message\", [\"providerMessageId\"]),\n  // @praxis:tables"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "email-tasks",
+      "file": "convex/_shared/limits.json",
+      "find": "  \"rateLimits\": {\n",
+      "replace": "  \"rateLimits\": {\n    \"email.send\": { \"windowSeconds\": 3600, \"limit\": 20 },\n"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "email-tasks",
+      "file": "convex/_shared/limits.json",
+      "find": "  \"idempotency\": { \"retentionHours\": 24 },\n",
+      "replace": "  \"idempotency\": { \"retentionHours\": 24 },\n  \"email\": { \"subjectMaxLength\": 200, \"textMaxLength\": 20000 },\n"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "email-tasks",
+      "file": "convex/_shared/config.ts",
+      "find": "  cleanup: limitsFile.cleanup,\n",
+      "replace": "  cleanup: limitsFile.cleanup,\n  email: limitsFile.email,\n"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "email-tasks",
+      "file": "convex/convex.config.ts",
+      "find": "    // @praxis:env",
+      "replace": "    // Email delivery (convex/email/). Live only when EMAIL_ENABLED is exactly\n    // \"true\" and the three EMAIL_* values are set; otherwise nothing is sent.\n    EMAIL_ENABLED: v.optional(v.union(v.literal(\"true\"), v.literal(\"false\"))),\n    EMAIL_PROVIDER_URL: v.optional(v.string()),\n    EMAIL_PROVIDER_KEY: v.optional(v.string()),\n    EMAIL_FROM: v.optional(v.string()),\n    // @praxis:env"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "email-tasks",
+      "file": ".env.example",
+      "find": "# @praxis:env",
+      "replace": "# ── Email (email-tasks; optional, off unless all four are set) ──────────────\n# An HTTP email API that takes { from, to, subject, text } with a bearer key\n# and answers { id }: Resend is https://api.resend.com/emails. Different keys\n# per environment; EMAIL_FROM must be a sender the provider has verified.\nEMAIL_ENABLED=false\nEMAIL_PROVIDER_URL=https://api.resend.com/emails\nEMAIL_PROVIDER_KEY=\nEMAIL_FROM=\n\n# @praxis:env"
+    },
+    {
+      "scope": "root",
+      "file": "supabase/functions/jobs_worker/jobs.ts",
+      "find": "  // @praxis:jobs",
+      "replace": "  /** Sends one email: payload { to, subject, text } (patterns 1.4: gated, logged when off). */\n  send_email: async (payload, context) => {\n    const message = checkMessage(payload);\n    const outcome = await context.sendEmail({\n      ...message,\n      idempotencyKey: String(payload.idempotencyKey ?? message.subject),\n    });\n    context.logger.info(\"email_job\", { outcome });\n  },\n  // @praxis:jobs",
+      "platform": "supabase",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "root",
+      "file": "supabase/functions/jobs_worker/jobs.ts",
+      "find": "import type { Logger } from \"../_shared/observability.ts\";\n",
+      "replace": "import { checkMessage, type EmailSender } from \"../_shared/email.ts\";\nimport type { Logger } from \"../_shared/observability.ts\";\n",
+      "platform": "supabase",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "root",
+      "file": "supabase/functions/jobs_worker/jobs.ts",
+      "find": "  // @praxis:job-context",
+      "replace": "  sendEmail: EmailSender;\n  // @praxis:job-context",
+      "platform": "supabase",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "root",
+      "file": "supabase/functions/jobs_worker/index.ts",
+      "find": "        // @praxis:job-wiring",
+      "replace": "        sendEmail: emailSender(env, {\n          logger: createLogger({ fn: FUNCTION_NAME, requestId: \"email\", sink: options.sink }),\n        }),\n        // @praxis:job-wiring",
+      "platform": "supabase",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "root",
+      "file": "supabase/functions/jobs_worker/index.ts",
+      "find": "import { errorResponse, HttpError } from \"../_shared/http.ts\";\n",
+      "replace": "import { emailSender } from \"../_shared/email.ts\";\nimport { errorResponse, HttpError } from \"../_shared/http.ts\";\n",
+      "platform": "supabase",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "root",
+      "file": "supabase/functions/jobs_worker/handler_test.ts",
+      "find": "    context: {},\n",
+      "replace": "    context: { sendEmail: () => Promise.resolve(\"skipped\") },\n",
+      "platform": "supabase",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "root",
+      "file": "supabase/.env.example",
+      "find": "WEBHOOK_EXAMPLE_SECRET=\n",
+      "replace": "WEBHOOK_EXAMPLE_SECRET=\n\n# Email (email-tasks). Delivery is live only when EMAIL_ENABLED is exactly \"true\"\n# and the provider's variables are set; otherwise functions log what they would\n# have sent. Differs per environment.\nEMAIL_ENABLED=\n# mailpit (local: the stack's Mailpit, http://supabase_inbucket_<project_id>:8025 from\n# the edge runtime) or resend (production).\nEMAIL_PROVIDER=\n# The sender address, on a domain the provider has verified.\nEMAIL_FROM=\nMAILPIT_URL=\n# Resend API key (https://resend.com/api-keys); production only. Secret.\nRESEND_API_KEY=\n",
+      "platform": "supabase",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "backend",
+      "file": "go.mod",
       "find": "\t// @praxis:dependencies",
-      "replace": "\tgithub.com/wneessen/go-mail v0.8.1\n\t// @praxis:dependencies",
-      "proStack": "go-gin", "capability": "email-tasks"
+      "replace": "\tgithub.com/wneessen/go-mail v0.8.2\n\t// @praxis:dependencies",
+      "stack": "gin",
+      "capability": "email-tasks"
     },
     {
-      "scope": "root", "file": "cmd/worker/main.go",
-      "find": "\tmux.HandleFunc(jobs.TypeExample, jobs.HandleExample)",
-      "replace": "\tmux.HandleFunc(jobs.TypeExample, jobs.HandleExample)\n\tmux.HandleFunc(jobs.TypeEmail, jobs.HandleEmail)",
-      "proStack": "go-gin", "capability": "email-tasks"
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config-shape\n",
+      "replace": "\n\tEmail Email\n\t// @praxis:config-shape\n",
+      "stack": "gin",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config\n",
+      "replace": "\tcfg.Email = r.email(production)\n\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/worker/main.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/mailer\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/worker/main.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/modules/notifications\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/worker/main.go",
+      "find": "\t// @praxis:platform\n",
+      "replace": "\tmail := mailer.New(cfg.Email)\n\tif err := mail.Start(ctx); err != nil {\n\t\tlog.Error(\"startup failed\", \"error\", err)\n\t\treturn 1\n\t}\n\t// @praxis:platform\n",
+      "stack": "gin",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/worker/main.go",
+      "find": "\t// @praxis:jobs\n",
+      "replace": "\tmux.HandleFunc(notifications.TypeSendEmail, notifications.SendEmailHandler(mail))\n\t// @praxis:jobs\n",
+      "stack": "gin",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "backend",
+      "file": "config/settings/base.py",
+      "find": "    # @praxis:installed-apps\n",
+      "replace": "    \"modules.notifications\",\n    # @praxis:installed-apps\n",
+      "stack": "django",
+      "capability": "email-tasks"
+    },
+    {
+      "scope": "backend",
+      "file": "config/settings/base.py",
+      "find": "# @praxis:settings\n",
+      "replace": "# Email (email-tasks): the worker sends over SMTP; the API only queues.\nEMAIL_BACKEND = \"django.core.mail.backends.smtp.EmailBackend\"\nEMAIL_HOST = os.environ.get(\"SMTP_HOST\") or \"localhost\"\nEMAIL_PORT = app_config.read_integer(os.environ, \"SMTP_PORT\", 1025, 1, 65_535)\nEMAIL_HOST_USER = os.environ.get(\"SMTP_USERNAME\") or \"\"\nEMAIL_HOST_PASSWORD = os.environ.get(\"SMTP_PASSWORD\") or \"\"\nEMAIL_USE_TLS = app_config.read_boolean(os.environ, \"SMTP_USE_TLS\", False)\nEMAIL_TIMEOUT = 10\nDEFAULT_FROM_EMAIL = os.environ.get(\"EMAIL_FROM\") or \"noreply@example.com\"\nif APP_CONFIG.is_production and EMAIL_HOST_PASSWORD and not EMAIL_USE_TLS:\n    raise app_config.ConfigError(\"SMTP_USE_TLS\", \"must be true in production when SMTP_PASSWORD is set\")\n# @praxis:settings\n",
+      "stack": "django",
+      "capability": "email-tasks"
     }
   ],
   "env": [
     {
-      "scope": "root",
-      "keys": ["SMTP_HOST=localhost", "SMTP_PORT=1025", "SMTP_USERNAME=", "SMTP_PASSWORD=", "SMTP_USE_TLS=false", "EMAIL_FROM=noreply@example.com"],
+      "scope": "backend",
+      "stack": "express",
+      "capability": "email-tasks",
+      "keys": [
+        "EMAIL_FROM=noreply@example.com",
+        "SMTP_CONNECT_TIMEOUT_MS=10000",
+        "SMTP_HOST=localhost",
+        "SMTP_PASSWORD=\"\" # optional: with SMTP_USERNAME; production needs SMTP_USE_TLS=true",
+        "SMTP_PORT=1025",
+        "SMTP_USERNAME=",
+        "SMTP_USE_TLS=false"
+      ]
+    },
+    {
+      "scope": "backend",
+      "keys": [
+        "SMTP_HOST=localhost",
+        "SMTP_PORT=1025",
+        "SMTP_USERNAME=",
+        "SMTP_PASSWORD=",
+        "SMTP_USE_TLS=false",
+        "EMAIL_FROM=noreply@example.com",
+        "SMTP_CONNECT_TIMEOUT_MS=10000"
+      ],
+      "stack": "gin",
       "capability": "email-tasks"
+    },
+    {
+      "scope": "backend",
+      "stack": "django",
+      "capability": "email-tasks",
+      "keys": [
+        "SMTP_HOST=localhost",
+        "SMTP_PORT=1025",
+        "SMTP_USERNAME=",
+        "SMTP_PASSWORD=",
+        "SMTP_USE_TLS=false",
+        "EMAIL_FROM=noreply@example.com"
+      ]
+    }
+  ],
+  "packages": [
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "email-tasks",
+      "dependencies": {
+        "nodemailer": "10.6.10"
+      }
     }
   ]
 }

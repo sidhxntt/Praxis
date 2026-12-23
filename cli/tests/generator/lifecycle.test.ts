@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -6,17 +6,32 @@ import { afterEach, describe, expect, it } from "vitest";
 import { validateConfig } from "../../src/config/schema";
 import { generateProject } from "../../src/generator/generate";
 
-const roots: string[] = [];
+/**
+ * The startup and shutdown lifecycle of a generated Express backend
+ * (src/platform/lifecycle.ts, spec 5.4 "Shutdown"), loaded from the generated
+ * sources. The module imports nothing at run time, so it runs here without an
+ * install; the project's own tests (test/unit/lifecycle.test.ts and
+ * test/integration/shutdown.test.ts, a real server and SIGTERM) and the
+ * runtime harness cover the rest.
+ */
 
+const roots: string[] = [];
 afterEach(async () => {
-  delete process.env.CACHE_URL;
-  process.exitCode = undefined;
-  await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
-  );
+  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 
-async function generateBackend(cache: "redis" | "memcached" = "redis"): Promise<string> {
+interface Component { readonly name: string; start?(): Promise<void>; stop?(): Promise<void> }
+interface LifecycleModule {
+  createLifecycle(options: { logger: Logger; taskTimeoutMs: number }): {
+    register<T extends Component>(component: T): T;
+    start(): Promise<void>;
+    stop(): Promise<void>;
+  };
+  createShutdown(options: { logger: Logger; steps: Array<{ name: string; run(): Promise<void> }> }): (reason: string) => Promise<number>;
+}
+type Logger = Record<"info" | "warn" | "error", (fields: Record<string, unknown>, message: string) => void>;
+
+async function generateBackend(): Promise<string> {
   const root = await mkdtemp(path.join(os.tmpdir(), "praxis-lifecycle-"));
   roots.push(root);
   return generateProject(
@@ -24,13 +39,8 @@ async function generateBackend(cache: "redis" | "memcached" = "redis"): Promise<
       schemaVersion: 1,
       name: "api",
       projectType: "backend",
-      language: "javascript",
-      backend: {
-        framework: "express",
-        database: "none",
-        auth: "none",
-        cache,
-      },
+      language: "typescript",
+      backend: { framework: "express", database: "postgres", auth: "none", cache: "redis" },
       deployment: [],
       packageManager: "npm",
       installDependencies: false,
@@ -40,245 +50,79 @@ async function generateBackend(cache: "redis" | "memcached" = "redis"): Promise<
   );
 }
 
-const generateRedisBackend = () => generateBackend("redis");
-
-async function addCorsStub(project: string): Promise<void> {
-  await addStubPackage(project, "cors", { type: "module", exports: "./index.js" }, {
-    "index.js": "export default function cors() { return (_request, _response, next) => next(); }\n",
-  });
-}
-
-async function addStubPackage(
-  project: string,
-  name: string,
-  packageJson: Record<string, unknown>,
-  files: Record<string, string>,
-): Promise<void> {
-  const directory = path.join(project, "node_modules", name);
-  await mkdir(directory, { recursive: true });
-  await writeFile(
-    path.join(directory, "package.json"),
-    JSON.stringify(packageJson),
-  );
-  await Promise.all(
-    Object.entries(files).map(([file, contents]) =>
-      writeFile(path.join(directory, file), contents),
-    ),
-  );
+async function load(project: string): Promise<{ lifecycle: LifecycleModule; logger: Logger; messages: string[] }> {
+  const lifecycle = (await import(pathToFileURL(path.join(project, "src/platform/lifecycle.ts")).href)) as LifecycleModule;
+  const messages: string[] = [];
+  const record = (_fields: Record<string, unknown>, message: string) => { messages.push(message); };
+  return { lifecycle, logger: { info: record, warn: record, error: record }, messages };
 }
 
 describe.sequential("generated backend lifecycle", () => {
-  it("loads .env before constructing the cache client", async () => {
-    const project = await generateRedisBackend();
-    expect(
-      JSON.parse(await readFile(path.join(project, "package.json"), "utf8"))
-        .dependencies.dotenv,
-    ).toBeDefined();
-    await writeFile(
-      path.join(project, ".env"),
-      "CACHE_URL=redis://custom-cache:6380\n",
-    );
-    await addStubPackage(
-      project,
-      "dotenv",
-      {
-        type: "module",
-        exports: { "./config": "./config.js" },
-      },
-      {
-        "config.js": `import { readFileSync } from "node:fs";
-const value = readFileSync(new URL("../../.env", import.meta.url), "utf8").trim().split("=")[1];
-process.env.CACHE_URL = value;
-`,
-      },
-    );
-    await addStubPackage(
-      project,
-      "redis",
-      { type: "module", exports: "./index.js" },
-      {
-        "index.js": `export function createClient(options) {
-globalThis.__praxisCacheUrl = options.url;
-return { isOpen: false, on() {}, async connect() { this.isOpen = true; }, async set() {}, async get() { return "ready"; }, async quit() { this.isOpen = false; } };
-}
-`,
-      },
-    );
-    await addStubPackage(
-      project,
-      "express",
-      { type: "module", exports: "./index.js" },
-      {
-        "index.js": `function express() {
-return { use() {}, get() {}, listen(_port, callback) { callback(); return { close(done) { done(); } }; } };
-}
-express.json = () => (_request, _response, next) => next();
-export default express;
-`,
-      },
-    );
-
-    await addCorsStub(project);
-    await import(
-      `${pathToFileURL(path.join(project, "src/server.js")).href}?env=${Date.now()}`
-    );
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    expect(
-      (globalThis as typeof globalThis & { __praxisCacheUrl?: string })
-        .__praxisCacheUrl,
-    ).toBe("redis://custom-cache:6380");
-    process.emit("SIGTERM");
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    delete (globalThis as typeof globalThis & { __praxisCacheUrl?: string })
-      .__praxisCacheUrl;
+  it("registers the cache after the database, so shutdown closes it first", async () => {
+    const project = await generateBackend();
+    const server = await readFile(path.join(project, "src/server.ts"), "utf8");
+    const database = server.indexOf("lifecycle.register(createDatabase(");
+    const cache = server.indexOf("lifecycle.register(createCache(");
+    expect(database).toBeGreaterThan(-1);
+    expect(cache).toBeGreaterThan(database);
+    expect(server).toContain('readinessChecks.push({ name: "cache", check: () => cache.check() });');
+    // The environment is read once, before any adapter is built.
+    expect(server.indexOf("loadConfig(process.env)")).toBeLessThan(database);
+    expect(server.indexOf('process.loadEnvFile(".env")')).toBeLessThan(server.indexOf("loadConfig(process.env)"));
   });
 
-  it("runs server close and cleanup tasks only once across concurrent shutdowns", async () => {
-    const project = await generateRedisBackend();
-    const lifecycle = (await import(
-      `${pathToFileURL(path.join(project, "src/lib/shutdown.js")).href}?shutdown=${Date.now()}`
-    )) as {
-      createShutdown: (
-        tasks: Array<() => Promise<void>>,
-        close: () => Promise<void>,
-      ) => () => Promise<void>;
-    };
-    let closes = 0;
-    let cleanups = 0;
-    const shutdown = lifecycle.createShutdown(
-      [
-        async () => {
-          cleanups += 1;
-        },
-      ],
-      async () => {
-        closes += 1;
-      },
-    );
-
-    await Promise.all([shutdown(), shutdown(), shutdown()]);
-
-    expect(closes).toBe(1);
-    expect(cleanups).toBe(1);
-  });
-
-  it("waits for server close to settle before cleanup and cleans up after close failure", async () => {
-    const project = await generateRedisBackend();
-    const lifecycle = (await import(
-      `${pathToFileURL(path.join(project, "src/lib/shutdown.js")).href}?ordered=${Date.now()}`
-    )) as {
-      createShutdown: (
-        tasks: Array<() => Promise<void>>,
-        close: () => Promise<void>,
-      ) => () => Promise<void>;
-    };
-    const events: string[] = [];
-    let rejectClose: ((error: Error) => void) | undefined;
-    const close = new Promise<void>((_resolve, reject) => { rejectClose = reject; });
-    const shutdown = lifecycle.createShutdown(
-      [async () => { events.push("cleanup"); }],
-      async () => { events.push("close"); await close; },
-    );
-
-    const result = shutdown();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(events).toEqual(["close"]);
-    rejectClose?.(new Error("close failed"));
-    await expect(result).rejects.toThrow("close failed");
-    expect(events).toEqual(["close", "cleanup"]);
-  });
-
-  it("runs registered cleanup when startup fails", async () => {
-    const project = await generateRedisBackend();
-    await addStubPackage(project, "dotenv", {
-      type: "module",
-      exports: { "./config": "./config.js" },
-    }, { "config.js": "" });
-    await addStubPackage(project, "express", { type: "module", exports: "./index.js" }, {
-      "index.js": `function express() {
-return { use() {}, get() {}, listen() { throw new Error("listen failed"); } };
-}
-express.json = () => (_request, _response, next) => next();
-export default express;
-`,
-    });
-    await addStubPackage(project, "redis", { type: "module", exports: "./index.js" }, {
-      "index.js": `export function createClient() {
-return { isOpen: false, on() {}, async connect() { this.isOpen = true; }, async set() {}, async get() { return "ready"; }, async quit() { globalThis.__praxisStartupQuits = (globalThis.__praxisStartupQuits ?? 0) + 1; this.isOpen = false; } };
-}
-`,
-    });
-    await addCorsStub(project);
-    const originalError = console.error;
-    console.error = () => undefined;
-    try {
-      await import(`${pathToFileURL(path.join(project, "src/server.js")).href}?startup=${Date.now()}`);
-      await new Promise((resolve) => setTimeout(resolve, 10));
-      expect((globalThis as typeof globalThis & { __praxisStartupQuits?: number }).__praxisStartupQuits)
-        .toBe(1);
-      expect(process.exitCode).toBe(1);
-    } finally {
-      console.error = originalError;
-      delete (globalThis as typeof globalThis & { __praxisStartupQuits?: number }).__praxisStartupQuits;
-      process.exitCode = undefined;
+  it("starts in order, stops in reverse and stops only once across concurrent calls", async () => {
+    const { lifecycle, logger } = await load(await generateBackend());
+    const calls: string[] = [];
+    const registry = lifecycle.createLifecycle({ logger, taskTimeoutMs: 1_000 });
+    for (const name of ["database", "cache", "queue"]) {
+      registry.register({
+        name,
+        start: async () => { calls.push(`start ${name}`); },
+        stop: async () => { calls.push(`stop ${name}`); },
+      });
     }
+    await registry.start();
+    await Promise.all([registry.stop(), registry.stop(), registry.stop()]);
+    expect(calls).toEqual(["start database", "start cache", "start queue", "stop queue", "stop cache", "stop database"]);
   });
 
-  it("disconnects Redis when readiness fails after connecting", async () => {
-    const project = await generateRedisBackend();
-    await addStubPackage(
-      project,
-      "redis",
-      { type: "module", exports: "./index.js" },
-      {
-        "index.js": `export function createClient() {
-return { isOpen: false, on() {}, async connect() { this.isOpen = true; }, async set() { throw new Error("readiness failed"); }, async get() {}, async quit() { globalThis.__praxisRedisQuits = (globalThis.__praxisRedisQuits ?? 0) + 1; this.isOpen = false; } };
-}
-`,
-      },
-    );
-    const cache = (await import(
-      `${pathToFileURL(path.join(project, "src/lib/cache.js")).href}?rollback=${Date.now()}`
-    )) as { connectCache: () => Promise<void> };
-
-    await expect(cache.connectCache()).rejects.toThrow("readiness failed");
-    expect(
-      (globalThis as typeof globalThis & { __praxisRedisQuits?: number })
-        .__praxisRedisQuits,
-    ).toBe(1);
-    delete (globalThis as typeof globalThis & { __praxisRedisQuits?: number })
-      .__praxisRedisQuits;
+  it("runs the shutdown sequence once, every step even after a failure, and reports exit code 1", async () => {
+    const { lifecycle, logger, messages } = await load(await generateBackend());
+    const calls: string[] = [];
+    const shutdown = lifecycle.createShutdown({
+      logger,
+      steps: [
+        { name: "http", run: async () => { calls.push("http"); throw new Error("close failed"); } },
+        { name: "platform", run: async () => { calls.push("platform"); } },
+      ],
+    });
+    const [first, second] = await Promise.all([shutdown("SIGTERM"), shutdown("SIGTERM")]);
+    expect([first, second]).toEqual([1, 1]);
+    expect(calls).toEqual(["http", "platform"]);
+    expect(messages).toContain("shutdown already in progress");
   });
 
-  it("disconnects Memcached exactly once when readiness fails", async () => {
-    const project = await generateBackend("memcached");
-    await addStubPackage(
-      project,
-      "memjs",
-      { type: "module", exports: "./index.js" },
-      {
-        "index.js": `export const Client = { create() {
-return { set(_key, _value, _options, done) { done(new Error("readiness failed")); }, get() {}, quit() { globalThis.__praxisMemcachedQuits = (globalThis.__praxisMemcachedQuits ?? 0) + 1; } };
-} };
-`,
-      },
-    );
-    const cache = (await import(
-      `${pathToFileURL(path.join(project, "src/lib/cache.js")).href}?memcached=${Date.now()}`
-    )) as { connectCache: () => Promise<void>; disconnectCache: () => Promise<void> };
+  it("stops what started when startup fails, such as Redis after its readiness check fails", async () => {
+    const { lifecycle, logger } = await load(await generateBackend());
+    const calls: string[] = [];
+    const registry = lifecycle.createLifecycle({ logger, taskTimeoutMs: 1_000 });
+    registry.register({ name: "database", start: async () => { calls.push("start database"); }, stop: async () => { calls.push("stop database"); } });
+    registry.register({ name: "cache", start: async () => { calls.push("start cache"); throw new Error("PING failed"); }, stop: async () => { calls.push("stop cache"); } });
+    await expect(registry.start()).rejects.toThrow("PING failed");
+    // The cache never started, so only the database is stopped.
+    expect(calls).toEqual(["start database", "start cache", "stop database"]);
+  });
 
-    await expect(cache.connectCache()).rejects.toThrow("readiness failed");
-    expect(
-      (globalThis as typeof globalThis & { __praxisMemcachedQuits?: number })
-        .__praxisMemcachedQuits,
-    ).toBe(1);
-    await cache.disconnectCache();
-    expect(
-      (globalThis as typeof globalThis & { __praxisMemcachedQuits?: number })
-        .__praxisMemcachedQuits,
-    ).toBe(1);
-    delete (globalThis as typeof globalThis & { __praxisMemcachedQuits?: number })
-      .__praxisMemcachedQuits;
+  it("gives up on a component that does not stop in time, and still stops the rest", async () => {
+    const { lifecycle, logger, messages } = await load(await generateBackend());
+    const calls: string[] = [];
+    const registry = lifecycle.createLifecycle({ logger, taskTimeoutMs: 50 });
+    registry.register({ name: "database", stop: async () => { calls.push("stop database"); } });
+    registry.register({ name: "cache", stop: () => new Promise<void>(() => undefined) });
+    await registry.start();
+    await expect(registry.stop()).rejects.toThrow("stopping cache did not finish within 50 ms");
+    expect(calls).toEqual(["stop database"]);
+    expect(messages).toContain("component failed to stop");
   });
 });

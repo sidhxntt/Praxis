@@ -27,18 +27,18 @@ For machine consumption:
 node scripts/resolve-template-context.mjs --config /path/to/generated/praxis.config.json --json
 ```
 
-The JSON/text modes return identical ordered bundle membership plus local pages, public Wiki URLs, sources, tests, and verification commands. Unknown bundles and incomplete Terraform selections fail instead of returning partial context.
+The resolver reads every `praxis.config.json` Praxis has written: schema version 4 (Praxis 2.0) and the 1.x versions 1 to 3, mapped to the template folders 2.0 composes for them. The JSON/text modes return identical ordered bundle membership plus local pages, public Wiki URLs, sources, tests, and verification commands. Unknown bundles and incomplete Terraform selections fail instead of returning partial context.
 
 ## Resolve an explicit concern
 
 ```bash
 node scripts/resolve-template-context.mjs \
-  --bundle pro-django \
+  --bundle server-django \
   --bundle capability-background-jobs \
-  --bundle pro-compose
+  --bundle infra-compose
 ```
 
-Dependency expansion adds Redis context before background jobs. Use `node scripts/resolve-template-context.mjs --bundle pro-terraform-aws` for the shared Kubernetes/Terraform prerequisites plus AWS.
+Dependency expansion adds Redis context before background jobs. Use `node scripts/resolve-template-context.mjs --bundle infra-terraform-aws` for the shared Kubernetes/Terraform prerequisites plus AWS.
 
 ## Understand before editing
 
@@ -57,7 +57,7 @@ Do not call all stacks object-oriented. Express uses functional module compositi
 
 Before a template change, record a short declaration such as:
 
-> Loaded `template-foundations`, `pro-django`, `capability-redis-cache`, `capability-background-jobs`, and `pro-compose`; inspected their manifests/overlays and the Pro capability/runtime tests. Scope: Django worker startup and Compose dependency wiring.
+> Loaded `template-foundations`, `server-django`, `capability-redis-cache`, `capability-background-jobs`, and `infra-compose`; inspected their manifests/overlays and the capability and runtime tests. Scope: Django worker startup and Compose dependency wiring.
 
 This makes missing prerequisites visible during review.
 
@@ -69,7 +69,7 @@ npm run docs:test
 npm run docs:check
 ```
 
-The context validator ensures selectable template families, Pro capabilities, Terraform clouds, dependencies, pages, source roots, and tests remain represented. The map is routing metadata; source and executable tests remain authoritative.
+The context validator ensures selectable template families, capabilities, Terraform clouds, dependencies, pages, source roots, and tests remain represented. The map is routing metadata; source and executable tests remain authoritative.
 
 ## GitHub-only sessions
 

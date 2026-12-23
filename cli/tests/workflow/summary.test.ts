@@ -46,14 +46,14 @@ describe("the plan shown before writing", () => {
     const config = flow({
       projectType: "fullstack",
       frontend: { framework: "vite", styling: "tailwind-shadcn", ui: { mode: "template", style: "ora" } },
-      backend: { framework: "express", database: "mongo", auth: "supabase", cache: "redis" },
+      backend: { framework: "express", database: "postgres", auth: "supabase", cache: "redis" },
       deployment: ["vercel", "docker"],
       packageManager: "pnpm",
     });
     expect(describeConfig(config)).toEqual([
       ["Project", "Full-stack, TypeScript"],
       ["Frontend", "Vite (React), Tailwind + shadcn/ui, Ora landing page"],
-      ["Backend", "Express, MongoDB, Supabase Auth, Redis cache"],
+      ["Backend", "Express, PostgreSQL, Supabase Auth, Redis caching"],
       ["Deploy", "Vercel, Docker"],
       ["Packages", "pnpm"],
     ]);
@@ -74,7 +74,7 @@ describe("the plan shown before writing", () => {
 
   it("describes a Pro project with the capabilities it adds", () => {
     expect(describeConfig(pro(["realtime", "terraform"], "gcp"))).toEqual([
-      ["Project", "Production backend (Pro): Go + Gin"],
+      ["Project", "Server backend: Go + Gin"],
       ["Capabilities", expect.stringMatching(/^realtime, terraform \(adds .*redis-cache.*kubernetes.*\)$/)],
       ["Cloud", "GCP"],
     ]);
@@ -87,9 +87,15 @@ describe("the same project as answer flags", () => {
     ["quick", flow()],
     ["frontend with a hero", flow({ projectType: "frontend", backend: undefined, frontend: { framework: "next", styling: "tailwind-shadcn", ui: { mode: "template", style: "sayso" } } })],
     ["backend, no install or git", { ...flow({ projectType: "backend", frontend: undefined, language: "javascript", deployment: ["railway"], packageManager: "bun" }), installDependencies: false, initializeGit: false }],
-    ["full-stack, every service", flow({ backend: { framework: "express", database: "mongo", auth: "clerk", cache: "memcached" }, deployment: ["vercel", "render", "docker"], packageManager: "yarn" })],
+    ["full-stack, every service", flow({ backend: { framework: "express", database: "postgres", auth: "clerk", cache: "redis" }, deployment: ["vercel", "render", "docker"], packageManager: "yarn" })],
     ["Pro with Terraform", pro(["jwt-auth", "terraform"], "aws")],
     ["Pro with nothing", pro([])],
+    ["Convex backend", validateConfig({ schemaVersion: 4, name: "shop", shape: "backend", packageManager: "npm", backend: { architecture: "serverless", platform: "convex", auth: { provider: "platform" } } })],
+    ["Supabase full-stack with a preview environment", validateConfig({
+      schemaVersion: 4, name: "shop", shape: "fullstack", packageManager: "pnpm",
+      backend: { architecture: "serverless", platform: "supabase", auth: { provider: "platform" }, environments: ["dev", "prod", "preview"] },
+      frontend: { framework: "vue", deployment: ["netlify"] },
+    })],
   ];
 
   it.each(configs)("creates the identical configuration: %s", (_name, config) => {
@@ -103,7 +109,7 @@ describe("the same project as answer flags", () => {
     const command = configToCommand(configs[3][1]);
     expect(command).toBe(
       "npx praxiflow shop --type fullstack --language typescript --framework next --ui starter " +
-        "--database mongo --auth clerk --cache memcached --deploy vercel,render,docker --pm yarn",
+        "--database postgres --auth clerk --capabilities redis-cache --deploy vercel,render,docker --pm yarn",
     );
     const lines = wrapCommand(command, 60);
     for (const line of lines) expect(line.length).toBeLessThanOrEqual(60);
@@ -126,20 +132,46 @@ describe("next steps", () => {
     // Every --json step is there, in the same order.
     const json = flowSteps(config as never, destination, everything);
     expect(steps.filter((step) => json.includes(step))).toEqual(json);
-    const docker = steps.indexOf("docker run -d --name shop-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=app -p 5432:5432 postgres:17");
-    const redis = steps.indexOf("docker run -d --name shop-redis -p 6379:6379 redis:7-alpine");
-    const migrate = steps.findIndex((step) => step.includes("db:migrate"));
-    expect(docker).toBeGreaterThan(0);
-    expect(redis).toBeGreaterThan(docker);
-    expect(migrate).toBeGreaterThan(redis);
+    // PostgreSQL and Redis from the project's docker-compose.yml, before the migrations need them.
+    const services = steps.indexOf("docker compose up -d --wait postgres redis");
+    const migrate = steps.findIndex((step) => step.includes("run migrate"));
+    expect(services).toBeGreaterThan(0);
+    expect(migrate).toBeGreaterThan(services);
+    expect(steps.some((step) => step.includes("db:migrate"))).toBe(false);
     expect(steps.at(-1)).toBe("npm run dev");
   });
 
-  it("set up a MongoDB replica set, and add nothing for a frontend", () => {
-    const mongo = humanNextSteps(flow({ projectType: "backend", frontend: undefined, backend: { framework: "express", database: "mongo", auth: "none", cache: "none" } }), destination, cwd, everything);
-    expect(mongo).toContain('docker exec shop-mongo mongosh --quiet --eval "rs.initiate()"');
+  // The MongoDB replica-set steps went with MongoDB (F2).
+  it("add nothing for a frontend", () => {
     const site = humanNextSteps(flow({ projectType: "frontend", backend: undefined }), destination, cwd, everything);
     expect(site.some((step) => step.startsWith("docker"))).toBe(false);
+  });
+
+  it("start a serverless backend with its env file and dev, without Compose or migrations", () => {
+    const supabase = validateConfig({
+      schemaVersion: 4, name: "shop", shape: "fullstack", packageManager: "npm",
+      backend: { architecture: "serverless", platform: "supabase", auth: { provider: "platform" } },
+      frontend: { framework: "next", deployment: [] },
+    });
+    expect(humanNextSteps(supabase, destination, cwd, everything)).toEqual([
+      "cd shop",
+      "cp frontend/.env.example frontend/.env",
+      "cp supabase/.env.example supabase/.env.development.local",
+      "# fill in every value supabase/.env.development.local lists (the file says how to mint each)",
+      "npm install",
+      "# dev runs supabase start, which needs Docker running",
+      "npm run dev",
+    ]);
+    const convex = validateConfig({
+      schemaVersion: 4, name: "shop", shape: "backend", packageManager: "bun",
+      backend: { architecture: "serverless", platform: "convex", auth: { provider: "platform" } },
+    });
+    const steps = humanNextSteps({ ...convex, installDependencies: true }, destination, cwd, everything);
+    expect(steps).toContain("cp .env.example .env.development.local");
+    expect(steps).toContain("bun run dev");
+    expect(steps.at(-1)).toBe("# then, in a second terminal: bun run env:push:dev");
+    expect(steps.some((step) => /docker compose|migrate/.test(step))).toBe(false);
+    expect(describeConfig(convex)).toContainEqual(["Backend", "Convex (serverless), platform auth, no capabilities, environments dev, prod"]);
   });
 
   it("keep Pro's own steps", () => {

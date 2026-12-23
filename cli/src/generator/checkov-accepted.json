@@ -1,14 +1,16 @@
 {
   "$comment": [
-    "Checkov findings Praxis accepts in the Pro projects it generates, each with its reason.",
+    "Checkov findings Praxis accepts in the server projects it generates, each with its reason.",
     "checks: skipped project-wide. The generator writes the ones for the project's modules (scope) into .checkov.yaml, which the generated CI passes to checkov-action; cli/scripts/runtime/infra.mjs accepts the same list.",
     "paths: skipped in .checkov.yaml with skip-path.",
     "inline: accepted only for the named resources, by a suppression on the resource itself in the templates (checkov.io/skipN annotations in Kubernetes manifests, #checkov:skip comments in Terraform). A test checks that the templates carry exactly these.",
-    "Scopes: project (every Pro project), kubernetes, aws, azure, gcp."
+    "Scopes: project (every server project: Express, Django and Gin), kubernetes, aws, azure, gcp.",
+    "stacks: when present, the server stacks an entry applies to; without it, every stack."
   ],
   "checks": {
     "CKV_DOCKER_2": {
       "scope": "project",
+      "stacks": ["django", "gin"],
       "reason": "One image runs the API, the worker, the scheduler and the seed job, so a HEALTHCHECK for the API would mark the others unhealthy. Compose sets the API's health check, and Kubernetes uses its own probes and ignores HEALTHCHECK."
     },
     "CKV_OPENAPI_4": {

@@ -2,58 +2,156 @@
   "id": "pro.capability.redis-cache",
   "overlays": [
     {
-      "scope": "root",
-      "source": "files/go",
-      "proStack": "go-gin",
+      "scope": "backend",
+      "source": "files/django",
+      "stack": "django",
+      "capability": "redis-cache"
+    },
+    {
+      "scope": "backend",
+      "source": "files/gin",
+      "stack": "gin",
       "capability": "redis-cache"
     }
   ],
   "patches": [
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "pyproject.toml",
-      "find": "  # @praxis:dependencies",
-      "replace": "  \"django-redis==7.0.0\",\n  # @praxis:dependencies",
-      "proStack": "python-django",
+      "find": "  # @praxis:dependencies\n",
+      "replace": "  \"django-redis==7.0.0\",\n  # @praxis:dependencies\n",
+      "stack": "django",
       "capability": "redis-cache"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "config/settings/base.py",
-      "find": "# @praxis:settings",
-      "replace": "CACHES = {\n    \"default\": {\n        \"BACKEND\": \"django_redis.cache.RedisCache\",\n        \"LOCATION\": os.getenv(\"REDIS_URL\", \"redis://localhost:6379/0\"),\n        \"OPTIONS\": {\"CLIENT_CLASS\": \"django_redis.client.DefaultClient\"},\n        \"TIMEOUT\": 300,\n    }\n}\n# @praxis:settings",
-      "proStack": "python-django",
+      "find": "# @praxis:settings\n",
+      "replace": "# Redis (redis-cache): the default cache, the shared rate-limit counters and a readiness check.\n# REDIS_CONNECT_TIMEOUT_MS bounds each connection attempt (5 seconds by default, as on every stack).\nREDIS_URL = app_config.require(os.environ, \"REDIS_URL\", APP_CONFIG, \"redis://localhost:6379/0\")\nREDIS_CONNECT_TIMEOUT_MS = app_config.read_integer(os.environ, \"REDIS_CONNECT_TIMEOUT_MS\", 5_000, 1)\nCACHES = {\n    \"default\": {\n        \"BACKEND\": \"django_redis.cache.RedisCache\",\n        \"LOCATION\": REDIS_URL,\n        \"OPTIONS\": {\n            \"CLIENT_CLASS\": \"django_redis.client.DefaultClient\",\n            \"SOCKET_CONNECT_TIMEOUT\": REDIS_CONNECT_TIMEOUT_MS / 1000,\n            \"SOCKET_TIMEOUT\": 2,\n        },\n        \"TIMEOUT\": 300,\n    }\n}\n# @praxis:settings\n",
+      "stack": "django",
       "capability": "redis-cache"
     },
     {
       "scope": "root",
+      "file": ".github/workflows/ci.yml",
+      "find": "          # @praxis:production-env\n",
+      "replace": "          REDIS_URL: redis://localhost:6379/0\n          # @praxis:production-env\n",
+      "stack": "django",
+      "capability": "redis-cache",
+      "projectType": "pro-backend"
+    },
+    {
+      "scope": "root",
+      "file": ".github/workflows/backend.yml",
+      "find": "          # @praxis:production-env\n",
+      "replace": "          REDIS_URL: redis://localhost:6379/0\n          # @praxis:production-env\n",
+      "stack": "django",
+      "capability": "redis-cache",
+      "projectType": "fullstack"
+    },
+    {
+      "scope": "backend",
+      "file": "config/runtime.py",
+      "find": "    # @praxis:platform\n",
+      "replace": "    from core.platform.cache import Cache, check_cache\n\n    target.lifecycle.register(Cache())\n    target.add_check(\"cache\", check_cache)\n    # @praxis:platform\n",
+      "stack": "django",
+      "capability": "redis-cache"
+    },
+    {
+      "scope": "backend",
+      "file": "pyproject.toml",
+      "find": "# @praxis:mypy-overrides\n",
+      "replace": "\n[[tool.mypy.overrides]]\nmodule = [\"django_redis\", \"django_redis.*\"]\nignore_missing_imports = true\n# @praxis:mypy-overrides\n",
+      "stack": "django",
+      "capability": "redis-cache"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config_test.go",
+      "find": "\t\t// @praxis:config\n",
+      "replace": "\n\t\t\"REDIS_URL\": \"redis://cache.internal:6379/0\",\n\t\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "redis-cache"
+    },
+    {
+      "scope": "backend",
       "file": "go.mod",
       "find": "\t// @praxis:dependencies",
-      "replace": "\tgithub.com/redis/go-redis/v9 v9.21.0\n\t// @praxis:dependencies",
-      "proStack": "go-gin",
+      "replace": "\tgithub.com/redis/go-redis/v9 v9.24.1\n\t// @praxis:dependencies",
+      "stack": "gin",
       "capability": "redis-cache"
     },
     {
-      "scope": "root",
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config-shape\n",
+      "replace": "\n\tRedis Redis\n\t// @praxis:config-shape\n",
+      "stack": "gin",
+      "capability": "redis-cache"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config\n",
+      "replace": "\tcfg.Redis = r.redis(production)\n\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "redis-cache"
+    },
+    {
+      "scope": "backend",
       "file": "cmd/api/main.go",
       "find": "\t// @praxis:imports",
-      "replace": "\n\t\"example.com/{{projectName}}/internal/cache\"\n\t// @praxis:imports",
-      "proStack": "go-gin",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/cache\"\n\t// @praxis:imports",
+      "stack": "gin",
       "capability": "redis-cache"
     },
     {
-      "scope": "root",
+      "scope": "backend",
       "file": "cmd/api/main.go",
-      "find": "\t// @praxis:startup\n\n\trouter, err := httpserver.New(log, cfg.TrustedProxies, pool.Ping)",
-      "replace": "\tcacheClient, err := cache.Open(ctx, os.Getenv(\"REDIS_URL\"))\n\tif err != nil {\n\t\tlog.Error(\"redis startup failed\", \"error\", err)\n\t\tos.Exit(1)\n\t}\n\tdefer func() { _ = cacheClient.Close() }()\n\t// @praxis:startup\n\n\trouter, err := httpserver.New(log, cfg.TrustedProxies, pool.Ping, cacheClient.Ping)",
-      "proStack": "go-gin",
+      "find": "\t// @praxis:platform\n",
+      "replace": "\tredisCache, err := cache.New(cfg.Redis)\n\tif err != nil {\n\t\tlog.Error(\"startup failed\", \"error\", err)\n\t\treturn 1\n\t}\n\tlifecycle.Register(lc, redisCache)\n\thealth.Add(httpx.Check{Name: \"cache\", Run: redisCache.Check})\n\t// The rate limits count in Redis, so they hold across every instance.\n\trateLimitStore = redisCache.RateLimits()\n\tdeps.Cache = redisCache\n\t// @praxis:platform\n",
+      "stack": "gin",
+      "capability": "redis-cache"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/cache\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "redis-cache"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:module-dependencies\n",
+      "replace": "\n\tCache *cache.Cache\n\t// @praxis:module-dependencies\n",
+      "stack": "gin",
       "capability": "redis-cache"
     }
   ],
   "env": [
     {
-      "scope": "root",
-      "keys": ["REDIS_URL=redis://localhost:6379/0"],
+      "scope": "backend",
+      "keys": [
+        "REDIS_URL=redis://localhost:6379/0"
+      ],
+      "capability": "redis-cache"
+    },
+    {
+      "scope": "backend",
+      "keys": [
+        "REDIS_CONNECT_TIMEOUT_MS=5000"
+      ],
+      "stack": "gin",
+      "capability": "redis-cache"
+    },
+    {
+      "scope": "backend",
+      "keys": [
+        "REDIS_CONNECT_TIMEOUT_MS=5000"
+      ],
+      "stack": "django",
       "capability": "redis-cache"
     }
   ]

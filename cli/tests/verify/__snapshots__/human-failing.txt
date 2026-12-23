@@ -1,0 +1,34 @@
+Verifying shop (Express, praxiflow <version>)
+
+Static
+  ✓ dependencies installed        <t>
+  ✓ architecture record           <t>
+  ✓ format                        <t>
+  ✗ lint                          <t>  1 problem
+  ✗ type check                    <t>  1 problem
+  ✓ architecture check            <t>
+  ✓ OpenAPI contract              <t>
+  ✓ OpenAPI contract test         <t>
+  ✓ doctor                        <t>
+  ✓ doctor --architecture         <t>
+
+Tests
+  ✗ unit tests                    <t>  1 problem
+  ✓ test database and services    <t>
+  ✓ integration tests             <t>
+
+Runtime
+  skipped: --fast
+
+✗ 3 of 13 steps found problems: lint, type check, unit tests.
+
+How to fix
+  1. src/server.ts:92 (eslint/@typescript-eslint/no-unused-vars)
+     'unusedThing' is assigned a value but never used
+     Fix: Fix the lint error at src/server.ts:92, then run: npm run lint
+  2. src/server.ts:92 (typescript/TS2322)
+     Type 'string' is not assignable to type 'number'.
+     Fix: Fix the type error at src/server.ts:92, then run: npm run typecheck
+  3. test/health.test.ts (test/failed)
+     GET /health > responds 200 failed
+     Fix: Fix the failing test at test/health.test.ts, or the code it tests, then run: npm run test

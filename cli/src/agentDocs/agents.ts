@@ -1,6 +1,7 @@
 import { CI_WORKFLOW, runScript } from "./commands";
 import { backendDirectory, frontendDirectory, RenderContext, stackLines } from "./context";
 import { RuleSection, STACK_RULES } from "./knowledge";
+import { DESIGN_KIT_PROBE, designKitSection } from "./designKit";
 import { bullets, code, document, fence, table } from "./markdown";
 import { joinPath } from "./project";
 import { modulesAddableTo } from "../lifecycle/modules";
@@ -21,11 +22,19 @@ export function renderAgents(context: RenderContext): string {
     "## Praxis anchors",
     anchors(context),
     supabase(context),
+    designKit(context),
     "## Changing the foundation",
     changingTheFoundation(context),
     "## Regenerating",
     regenerating(context),
   ]);
+}
+
+/** foundation.design's pointers, when the project has the kit (every project with a frontend). */
+function designKit(context: RenderContext): string | undefined {
+  const frontend = frontendDirectory(context.config);
+  if (frontend === undefined || !context.project.files.has(DESIGN_KIT_PROBE)) return undefined;
+  return designKitSection(frontend);
 }
 
 function commands(context: RenderContext): string {
@@ -104,7 +113,7 @@ function apiContract(context: RenderContext): string | undefined {
     return [
       "## API contract",
       `${code(schema)} describes every route this API serves; it is the contract frontends build against. ${upkeep}`,
-      `A Praxis Flow frontend (or any TypeScript frontend) gets a typed, dependency-free client from it. Run this from the folder that holds both projects, with the frontend in a folder named frontend:`,
+      `A Praxis frontend (or any TypeScript frontend) gets a typed, dependency-free client from it. Run this from the folder that holds both projects, with the frontend in a folder named frontend:`,
       fence("sh", [`${praxis} client ${config.name}/${schema} --out frontend/src/api`]),
       "Regenerate the client whenever the contract changes.",
     ].join("\n\n");
@@ -121,7 +130,7 @@ function apiContract(context: RenderContext): string | undefined {
     );
   } else {
     lines.push(
-      "A Praxis Flow frontend (or any TypeScript frontend) gets a typed, dependency-free client from it. Run this from the folder that holds both projects, with the frontend in a folder named frontend:",
+      "A Praxis frontend (or any TypeScript frontend) gets a typed, dependency-free client from it. Run this from the folder that holds both projects, with the frontend in a folder named frontend:",
       fence("sh", [`${praxis} client ${config.name}/${schema} --out frontend/src/api`]),
     );
   }
@@ -295,7 +304,7 @@ function changingTheFoundation(context: RenderContext): string {
       code(`${praxis} client <openapi> --out <dir>`),
       openapi
         ? `When a TypeScript frontend calls this API: generates a typed fetch client from ${code(openapi)} (run it from the frontend, pointing at this file). Regenerate it whenever the API description changes.`
-        : "When this code calls an API described by OpenAPI 3 (for example the openapi/openapi.yaml a Praxis Pro API ships): writes a typed fetch client to <dir>/index.ts. Regenerate it whenever the API description changes.",
+        : "When this code calls an API described by OpenAPI 3 (for example the openapi/openapi.yaml a Praxis API ships): writes a typed fetch client to <dir>/index.ts. Regenerate it whenever the API description changes.",
     ],
     [
       code(`npx -y praxiflow@${context.praxisVersion} mcp`),

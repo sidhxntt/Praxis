@@ -4,7 +4,7 @@ import { addModule } from "../../src/lifecycle/add";
 import { runDoctor } from "../../src/lifecycle/doctor";
 import { addableModules, addModuleToConfig } from "../../src/lifecycle/modules";
 import { readTree } from "../../src/lifecycle/tree";
-import { cleanupScratch, flowConfig, generate, proConfig, VERSION } from "./helpers";
+import { cleanupScratch, flowConfig, generate, proConfig, VERSION, withoutDecisionHistory } from "./helpers";
 
 afterEach(cleanupScratch);
 
@@ -39,9 +39,10 @@ async function expectAddMatchesCreate(base: PraxisConfig, module: string, checkD
   const project = await generate(base);
   await addModule(module, { cwd: project, cloud, praxisVersion: VERSION, install: false });
   const expected = await generate(target);
-  const [actual, wanted] = [await snapshot(project), await snapshot(expected)];
-  expect([...actual.keys()], module).toEqual([...wanted.keys()]);
-  for (const [file, contents] of wanted) expect(actual.get(file), `${module}: ${file}`).toBe(contents);
+  // Decision records are the one difference by design: add keeps 0001 and appends one (spec 10.6).
+  const [actual, wanted] = [await withoutDecisionHistory(project), await withoutDecisionHistory(expected)];
+  expect(Object.keys(actual), module).toEqual(Object.keys(wanted));
+  for (const [file, contents] of Object.entries(wanted)) expect(actual[file], `${module}: ${file}`).toBe(contents);
   if (checkDoctor) {
     const report = await runDoctor({ cwd: project, praxisVersion: VERSION });
     expect(report.findings.filter((item) => item.severity !== "info"), module).toEqual([]);
@@ -49,7 +50,10 @@ async function expectAddMatchesCreate(base: PraxisConfig, module: string, checkD
   return true;
 }
 
-describe("add matches create for every module", { timeout: 120_000 }, () => {
+// Each base composes every addable module twice and compares whole trees; a
+// project with a frontend also carries foundation.design's 410 kit files, so
+// the Next full-stack base needs more than 300 s when the whole suite runs.
+describe("add matches create for every module", { timeout: 600_000 }, () => {
   const flowBases: Array<[string, PraxisConfig]> = [
     ["TypeScript backend", flowConfig({ deployment: ["docker"] })],
     ["JavaScript backend with Mongo", flowConfig({

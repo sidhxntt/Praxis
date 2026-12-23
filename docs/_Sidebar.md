@@ -4,6 +4,11 @@
 
 - [[Home|Home]]
 - [[What Praxis is|Overview]]
+- [[Backend layout contract|Layout-Contract]]
+- [[Agent foundation|Agent-Foundation]]
+- [[Design and agent kit|Design-Kit]]
+- [[CLI commands and exit codes|CLI-Commands]]
+- [[Migration from 1.x|Migration-From-1x]]
 - [[Terminology|Terminology]]
 - [[Edge-case status|Edge-Case-Status]]
 
@@ -17,25 +22,27 @@
 - [[Manifest composition|Manifest-System]]
 - [[UI authoring pipeline|UI-Templates]]
 - [[Testing and evidence|Testing]]
+- [[Agent evaluation|Agent-Evaluation]]
 - [[Contributor and agent guide|Agent-Guide]]
 - [[Wiki publishing|Wiki-Publishing]]
 
 ## Praxis Template Architecture
 
 - [[Template overview|Template-Architecture]]
-- [[Standard projects|Standard-Projects]]
-- [[Standard frontend|Standard-Frontend-Architecture]]
+- [[Project shapes and deploy targets|Project-Shapes]]
+- [[Server backends|Server-Backends]]
 - [[Express backend|Express-Architecture]]
-- [[Standard fullstack|Fullstack-Architecture]]
-- [[Praxis Pro|Praxis-Pro]]
 - [[Django and DRF|Django-Architecture]]
 - [[Go and Gin|Gin-Architecture]]
+- [[Serverless (Convex, Supabase)|Serverless-Architecture]]
+- [[Backend comparison|Generated-Backends]]
 - [[Capabilities|Capability-Architecture]]
+- [[Frontend|Standard-Frontend-Architecture]]
+- [[Full-stack workspace|Fullstack-Architecture]]
 - [[Docker Compose|Compose-Architecture]]
 - [[Kubernetes|Kubernetes-Architecture]]
 - [[Terraform clouds|Terraform-Architecture]]
 - [[Extension guide|Extending-Generated-Projects]]
-- [[Backend comparison|Generated-Backends]]
 
 ## Agent context
 

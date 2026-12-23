@@ -130,7 +130,7 @@ describe("packageManager pin", () => {
   it.each(cases)("installs the pinned $packageManager in every $projectType Dockerfile and in CI", async ({ packageManager, projectType }) => {
     const output = await generate({ projectType, packageManager });
     const version = INSTALLED[packageManager];
-    const dockerfiles = await filesNamed(output, /^Dockerfile\./);
+    const dockerfiles = await filesNamed(output, /^Dockerfile(\.|$)/);
     expect(dockerfiles.length).toBeGreaterThan(0);
     const setup = {
       npm: `npm install --global npm@${version}`,
@@ -238,7 +238,7 @@ describe("deploy files install from the lockfile (Vercel, Render)", () => {
     const render = await readFile(path.join(output, "render.yaml"), "utf8");
     expect(render).toContain(`    buildCommand: ${installFrozen(packageManager)} && ${packageManager} run build\n`);
     expect(render).toContain(`    startCommand: NODE_ENV=production ${packageManager} run start\n`);
-    expect(render).toContain(`    preDeployCommand: ${packageManager} run db:deploy\n`);
+    expect(render).toContain(`    preDeployCommand: ${packageManager} run migrate\n`);
     expect(render).not.toMatch(/rootDir|buildFilter/);
   });
 
@@ -252,7 +252,7 @@ describe("deploy files install from the lockfile (Vercel, Render)", () => {
       `    buildCommand: ${installFrozen(packageManager, { workspace: "backend" })} && ${run} build\n`,
     );
     expect(render).toContain(`    startCommand: NODE_ENV=production ${run} start\n`);
-    expect(render).toContain(`    preDeployCommand: ${run} db:deploy\n`);
+    expect(render).toContain(`    preDeployCommand: ${run} migrate\n`);
     const paths = ["backend/**", ...workspaceInstallFiles(packageManager)];
     expect(render).toContain(`    buildFilter:\n      paths:\n${paths.map((item) => `        - ${item}\n`).join("")}`);
     expect(paths).toContain(lockfileName(packageManager));
@@ -271,7 +271,7 @@ describe("Railway builds from the root that holds the lockfile", () => {
       `    build: {\n      buildCommand: "${run} build",\n      // Deploy only when the backend or a root install file changes.\n      watchPatterns: [${watch.map((item) => JSON.stringify(item)).join(", ")}],\n    },\n`,
     );
     expect(railway).toContain(`    start: "${run} start",\n`);
-    expect(railway).toContain(`    preDeploy: "${run} db:deploy",\n`);
+    expect(railway).toContain(`    preDeploy: "${run} migrate",\n`);
     // Railpack installs pnpm, Yarn and Bun with a frozen lockfile by itself;
     // npm needs to be told.
     expect(railway.includes('RAILPACK_NODE_NPM_INSTALL: "npm ci",')).toBe(packageManager === "npm");
@@ -399,7 +399,9 @@ undici-types@~6.21.0:
 `;
 
 describe("Yarn checks every workspace against yarn.lock", () => {
-  it.each(cases)("CI runs yarn check --integrity after the $packageManager $projectType install", async ({ packageManager, projectType }) => {
+  // A backend-only Express project is one package (its own CI, server.express): Yarn's frozen
+  // install already compares its package.json with yarn.lock, so it needs no workspace check.
+  it.each(cases.filter(({ projectType }) => projectType !== "backend"))("CI runs yarn check --integrity after the $packageManager $projectType install", async ({ packageManager, projectType }) => {
     const output = await generate({ projectType, packageManager });
     const ci = await readFile(path.join(output, ".github/workflows/ci.yml"), "utf8");
     // Every Flow CI file is the same text: the step runs only for Yarn.
@@ -407,15 +409,18 @@ describe("Yarn checks every workspace against yarn.lock", () => {
       `        run: ${installFrozen(packageManager)}\n      - name: Check yarn.lock matches every workspace\n`,
     );
     expect(ci).toMatch(/ {8}if: env\.PACKAGE_MANAGER == 'yarn'\n {8}run: \|\n {10}if ! yarn check --integrity; then\n {12}echo "::error file=yarn\.lock::[^\n]+"\n {12}exit 1\n {10}fi\n {6}- name: Lint\n/);
-    // AGENTS.md lists the check only where it runs.
-    const agents = await readFile(path.join(output, "AGENTS.md"), "utf8");
-    expect(agents.includes("| Check yarn.lock matches every workspace | yarn.lock matches every workspace's package.json"))
-      .toBe(packageManager === "yarn");
+    // The 1.x agent files of a frontend project list the check only where it runs; an Express
+    // project's agent files come from its architecture record, which lists commands, not CI steps.
+    if (projectType === "frontend") {
+      const agents = await readFile(path.join(output, "AGENTS.md"), "utf8");
+      expect(agents.includes("| Check yarn.lock matches every workspace | yarn.lock matches every workspace's package.json"))
+        .toBe(packageManager === "yarn");
+    }
   });
 
   it.each(cases)("only a full-stack Yarn image checks its workspace's manifest ($packageManager, $projectType)", async ({ packageManager, projectType }) => {
     const output = await generate({ projectType, packageManager });
-    for (const file of await filesNamed(output, /^Dockerfile\./)) {
+    for (const file of await filesNamed(output, /^Dockerfile(\.|$)/)) {
       const text = await readFile(file, "utf8");
       const name = path.relative(output, file);
       const command = lockCheckCommand(text);
@@ -437,7 +442,7 @@ describe("Yarn checks every workspace against yarn.lock", () => {
 
   it.each(["backend", "frontend"])("the %s image's check passes a complete yarn.lock and refuses a missing entry", async (workspace) => {
     const output = await generate({ projectType: "fullstack", packageManager: "yarn" });
-    const command = lockCheckCommand(await readFile(path.join(output, workspace, `Dockerfile.${workspace}`), "utf8"))!;
+    const command = lockCheckCommand(await readFile(path.join(output, workspace, workspace === "backend" ? "Dockerfile" : "Dockerfile.frontend"), "utf8"))!;
     expect(command).toBeDefined();
     const context = await mkdtemp(path.join(os.tmpdir(), "praxis-yarn-check-"));
     roots.push(context);

@@ -5,7 +5,8 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig([
-  globalIgnores(["dist", ".astro", "coverage"]),
+  // .claude/ holds the agent skills Praxis adds (foundation.design), not project code.
+  globalIgnores([".claude/**", "dist", ".astro", "coverage"]),
   js.configs.recommended,
   astro.configs.recommended,
   {

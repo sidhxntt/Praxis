@@ -1,8 +1,11 @@
+import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import ts from "typescript";
 import { afterEach, describe, expect, it } from "vitest";
 import { ProCapability, proCapabilities, recommendedProCapabilities, resolveProCapabilities } from "../../src/config/pro";
+import type { ArchitectureRecord } from "../../src/foundation/types";
+import { ginRoutes } from "../../src/lifecycle/architecture";
 import { generateClient, parseDocument } from "../../src/lifecycle/client/openapi";
 import { cleanupScratch, generate, proConfig } from "../lifecycle/helpers";
 
@@ -19,25 +22,28 @@ async function describedOperations(project: string): Promise<string[]> {
     .sort();
 }
 
-/**
- * Every route the generated Gin router registers, read from the Go sources: `x.Group("/p")`
- * prefixes and `x.GET("/p", ...)` calls, with gin's `:param` written as OpenAPI's `{param}`.
- */
-async function ginRoutes(project: string): Promise<string[]> {
-  const directory = path.join(project, "internal/httpserver");
-  const files = (await readdir(directory)).filter((file) => file.endsWith(".go") && !file.endsWith("_test.go"));
-  const routes: string[] = [];
-  for (const file of files) {
-    const source = await readFile(path.join(directory, file), "utf8");
-    const groups = new Map<string, string>();
-    for (const [, name, parent, prefix] of source.matchAll(/(\w+)\s*:=\s*(\w+)\.Group\("([^"]*)"\)/g)) {
-      groups.set(name, (groups.get(parent) ?? "") + prefix);
-    }
-    for (const [, receiver, method, route] of source.matchAll(/(\w+)\.(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\(\s*"([^"]*)"/g)) {
-      routes.push(`${method} ${(groups.get(receiver) ?? "") + route.replace(/[:*](\w+)/g, "{$1}")}`);
-    }
+/** Every .go file of a project, by its path relative to the project root. */
+async function goSources(project: string, directory = project): Promise<Map<string, string>> {
+  const files = new Map<string, string>();
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const full = path.join(directory, entry.name);
+    if (entry.isDirectory()) for (const [file, source] of await goSources(project, full)) files.set(file, source);
+    else if (entry.name.endsWith(".go")) files.set(path.relative(project, full).split(path.sep).join("/"), await readFile(full, "utf8"));
   }
-  return routes.sort();
+  return files;
+}
+
+/**
+ * Every route the generated Gin API registers, read from the Go sources the way
+ * doctor --architecture reads them: the probes and capability routes internal/http
+ * adds to the engine, and each module's routes under the prefix cmd/api/routes.go
+ * mounts it at, with gin's `:param` written as OpenAPI's `{param}`.
+ */
+async function ginRouteList(project: string): Promise<string[]> {
+  const record = JSON.parse(await readFile(path.join(project, "praxis.architecture.json"), "utf8")) as ArchitectureRecord;
+  const { routes, unmounted } = ginRoutes(record, await goSources(project));
+  expect([...unmounted.keys()]).toEqual([]);
+  return routes.map((route) => `${route.method.toUpperCase()} ${route.path}`).sort();
 }
 
 /**
@@ -45,16 +51,20 @@ async function ginRoutes(project: string): Promise<string[]> {
  * in config/urls.py, and core/urls.py under its include prefix. Admin, allauth, Prometheus and
  * the schema views themselves are not API operations.
  */
+/** The DRF routes config/urls.py mounts: each URLconf it includes from the project, read statically. */
 async function djangoRoutes(project: string): Promise<string[]> {
   const root = await readFile(path.join(project, "config/urls.py"), "utf8");
-  const core = await readFile(path.join(project, "core/urls.py"), "utf8");
   const views = (source: string, prefix: string) =>
-    [...source.matchAll(/path\("([^"]*)",\s*(\w+)\.as_view\(/g)]
-      .filter(([, , view]) => !view.startsWith("Spectacular"))
-      .map(([, route]) => `/${prefix}${route}`);
-  const corePrefix = /path\("([^"]*)",\s*include\("core\.urls"\)\)/.exec(root)?.[1];
-  expect(corePrefix).toBeDefined();
-  return [...views(root, ""), ...views(core, corePrefix!)].sort();
+    [...source.matchAll(/path\("([^"]*)",\s*([\w.]+)\.as_view\(/g)]
+      .map(([, route]) => `/${prefix}${route}`.replace(/<(?:\w+:)?(\w+)>/g, "{$1}"));
+  const routes: string[] = [];
+  for (const [, prefix, module] of root.matchAll(/path\("([^"]*)",\s*include\("([\w.]+)"\)\)/g)) {
+    const file = path.join(project, ...module.split(".")) + ".py";
+    if (!existsSync(file)) continue; // a package's own URLconf (allauth, django_prometheus): not DRF routes
+    routes.push(...views(await readFile(file, "utf8"), prefix));
+  }
+  expect(routes).toContain("/api/v1/health/live");
+  return routes.sort();
 }
 
 function typeCheck(file: string): string[] {
@@ -85,7 +95,7 @@ function cloudFor(capabilities: ProCapability[]): "aws" | undefined {
 describe("Pro OpenAPI contract", { timeout: 120_000 }, () => {
   it.each(capabilitySets)("Go openapi.yaml describes every route the router serves: %s", async (_label, capabilities) => {
     const project = await generate(proConfig("go-gin", capabilities, cloudFor(capabilities)));
-    const routes = await ginRoutes(project);
+    const routes = await ginRouteList(project);
     expect(routes).toContain("GET /api/v1/health/startup");
     expect(await describedOperations(project)).toEqual(routes);
     const document = await readFile(path.join(project, "openapi/openapi.yaml"), "utf8");
@@ -93,9 +103,9 @@ describe("Pro OpenAPI contract", { timeout: 120_000 }, () => {
     expect(document).toContain("# @praxis:openapi-paths");
     expect(document).not.toMatch(/\{\{[^}]+\}\}/);
     // The generated project checks the same thing at run time, from gin's own route table.
-    expect(await readFile(path.join(project, "internal/httpserver/openapi_test.go"), "utf8"))
+    expect(await readFile(path.join(project, "cmd/api/openapi_test.go"), "utf8"))
       .toContain("func TestOpenAPIDescribesEveryRoute");
-    expect(await readFile(path.join(project, "go.mod"), "utf8")).toContain("gopkg.in/yaml.v3");
+    expect(await readFile(path.join(project, "go.mod"), "utf8")).toContain("go.yaml.in/yaml/v3");
   });
 
   it.each(capabilitySets.filter(([label]) => ["minimal", "jwt-auth", "recommended", "every capability"].includes(label)))(
@@ -103,7 +113,7 @@ describe("Pro OpenAPI contract", { timeout: 120_000 }, () => {
     async (_label, capabilities) => {
       const project = await generate(proConfig("python-django", capabilities, cloudFor(capabilities)));
       expect(await describedOperations(project)).toEqual(
-        (await djangoRoutes(project)).map((route) => `${route.includes("/auth/token/") ? "POST" : "GET"} ${route}`).sort(),
+        (await djangoRoutes(project)).map((route) => `${route.includes("/auth/token") ? "POST" : "GET"} ${route}`).sort(),
       );
       const document = parseDocument(await readFile(path.join(project, "openapi/openapi.yaml"), "utf8"));
       expect((document.info as Record<string, unknown>).title).toBe("service API");
@@ -114,7 +124,7 @@ describe("Pro OpenAPI contract", { timeout: 120_000 }, () => {
       const command = await readFile(path.join(project, "core/management/commands/openapi.py"), "utf8");
       expect(command).toContain('"--fail-on-warn"');
       // The health views carry explicit schemas, so drf-spectacular has nothing to guess.
-      const views = await readFile(path.join(project, "core/views.py"), "utf8");
+      const views = await readFile(path.join(project, "core/http/health.py"), "utf8");
       for (const operation of ["healthLive", "healthReady", "healthStartup"]) expect(views).toContain(`operation_id="${operation}"`);
     },
   );
@@ -129,8 +139,13 @@ describe("Pro OpenAPI contract", { timeout: 120_000 }, () => {
     expect(await readFile(path.join(project, "README.md"), "utf8"))
       .toContain("npx praxiflow client service/openapi/openapi.yaml --out frontend/src/api");
     const agents = await readFile(path.join(project, "AGENTS.md"), "utf8");
-    expect(agents).toContain("## API contract");
-    expect(agents).toContain("npx praxiflow@9.9.9 client service/openapi/openapi.yaml --out frontend/src/api");
-    expect(agents).toContain(stack === "go-gin" ? "TestOpenAPIDescribesEveryRoute" : "pdm run schema-check");
+    if (stack === "go-gin") {
+      // Gin's AGENTS.md is written from praxis.architecture.json (foundation.core), as on Express.
+      expect(agents).toContain("| openapi | `openapi/openapi.yaml` |");
+      return;
+    }
+    // Django's AGENTS.md is written from praxis.architecture.json, which names the contract check.
+    expect(agents).toContain("openapi/openapi.yaml");
+    expect(agents).toContain("pdm run schema-check");
   });
 });

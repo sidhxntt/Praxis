@@ -1,0 +1,295 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the plan > a frontend-only project > no terminal 1`] = `
+"
+Plan (dry run: nothing was written):
+  Folder           site/
+  Package manager  pnpm 10.12.1 (pinned in package.json)
+
+  Project tree
+    site/                              <n> files
+    ├── .claude/skills/                <n> files
+    ├── .github/                       <n> files
+    │   └── workflows/                 <n> files
+    ├── docs/agents/                   <n> files
+    ├── public/                        <n> files
+    │   ├── design/websites/ora-call/  <n> files
+    │   └── fonts/                     <n> files
+    │       ├── instrument-serif/      <n> files
+    │       └── inter-tight/           <n> files
+    ├── src/                           <n> files
+    │   ├── components/                <n> files
+    │   │   └── ui/                    <n> files
+    │   └── lib/                       <n> files
+    ├── test/                          <n> files
+    └── <n> files                       .env.example, .gitattributes, .gitignore, …
+
+  Modules
+    foundation.core          AGENTS.md, ARCHITECTURE.md and CLAUDE.md
+    frontend.vite            Vite (React) app
+    styling.tailwind-shadcn  Tailwind CSS with shadcn/ui
+    ui.ora                   Ora landing-page hero
+    foundation.design        Design skills, agent guides, brand card
+    deployment.vercel        Vercel configuration
+
+  Commands that will run
+    none (no install, no git init)
+"
+`;
+
+exports[`the plan > full-stack Express: tree, modules, commands and the pinned package manager > no terminal 1`] = `
+"
+Plan (dry run: nothing was written):
+  Folder           shop/
+  Package manager  npm 11.17.0 (pinned in package.json)
+
+  Project tree
+    shop/                     <n> files
+    ├── .claude/skills/       <n> files
+    ├── .github/              <n> files
+    │   └── workflows/        <n> files
+    ├── backend/              <n> files
+    │   ├── openapi/          <n> files
+    │   ├── prisma/           <n> files
+    │   │   └── migrations/   <n> files
+    │   ├── src/              <n> files
+    │   │   ├── config/       <n> files
+    │   │   ├── http/         <n> files
+    │   │   ├── jobs/         <n> files
+    │   │   ├── modules/      <n> files
+    │   │   └── platform/     <n> files
+    │   └── test/             <n> files
+    │       ├── contract/     <n> files
+    │       ├── health/       <n> files
+    │       ├── integration/  <n> files
+    │       ├── support/      <n> files
+    │       └── unit/         <n> files
+    ├── docs/                 <n> files
+    │   ├── agents/           <n> files
+    │   └── decisions/        <n> files
+    ├── e2e/                  <n> files
+    ├── frontend/             <n> files
+    │   ├── app/              <n> files
+    │   │   └── status/       <n> files
+    │   ├── components/ui/    <n> files
+    │   ├── lib/              <n> files
+    │   │   └── api-client/   <n> files
+    │   └── test/             <n> files
+    └── <n> files              .dockerignore, .gitattributes, .gitignore, …
+
+  Modules
+    workspace.fullstack      One repository: frontend/ and backend/
+    server.express           Express + TypeScript API, production baseline
+    database.postgres        PostgreSQL with migrations — on every server
+                             backend
+    auth.jwt                 Email and password accounts, JWT tokens
+    capability.redis-cache   Redis caching
+    infra.compose            Docker Compose for the API and its services —
+                             on every server backend
+    foundation.core          Architecture record, agent files, checks
+    frontend.next            Next.js app
+    styling.tailwind-shadcn  Tailwind CSS with shadcn/ui
+    foundation.design        Design skills, agent guides, brand card
+    deployment.docker        Production images for any host
+
+  Commands that will run
+    npm install
+    git init
+"
+`;
+
+exports[`the plan > full-stack Express: tree, modules, commands and the pinned package manager > terminal 1`] = `
+"│
+◇  Plan
+│  Folder           shop/
+│  Package manager  npm 11.17.0 (pinned in package.json)
+│
+│  Project tree
+│    shop/                     <n> files
+│    ├── .claude/skills/       <n> files
+│    ├── .github/              <n> files
+│    │   └── workflows/        <n> files
+│    ├── backend/              <n> files
+│    │   ├── openapi/          <n> files
+│    │   ├── prisma/           <n> files
+│    │   │   └── migrations/   <n> files
+│    │   ├── src/              <n> files
+│    │   │   ├── config/       <n> files
+│    │   │   ├── http/         <n> files
+│    │   │   ├── jobs/         <n> files
+│    │   │   ├── modules/      <n> files
+│    │   │   └── platform/     <n> files
+│    │   └── test/             <n> files
+│    │       ├── contract/     <n> files
+│    │       ├── health/       <n> files
+│    │       ├── integration/  <n> files
+│    │       ├── support/      <n> files
+│    │       └── unit/         <n> files
+│    ├── docs/                 <n> files
+│    │   ├── agents/           <n> files
+│    │   └── decisions/        <n> files
+│    ├── e2e/                  <n> files
+│    ├── frontend/             <n> files
+│    │   ├── app/              <n> files
+│    │   │   └── status/       <n> files
+│    │   ├── components/ui/    <n> files
+│    │   ├── lib/              <n> files
+│    │   │   └── api-client/   <n> files
+│    │   └── test/             <n> files
+│    └── <n> files              .dockerignore, .gitattributes, .gitignore, …
+│
+│  Modules
+│    workspace.fullstack      One repository: frontend/ and backend/
+│    server.express           Express + TypeScript API, production baseline
+│    database.postgres        PostgreSQL with migrations — on every server
+│                             backend
+│    auth.jwt                 Email and password accounts, JWT tokens
+│    capability.redis-cache   Redis caching
+│    infra.compose            Docker Compose for the API and its services —
+│                             on every server backend
+│    foundation.core          Architecture record, agent files, checks
+│    frontend.next            Next.js app
+│    styling.tailwind-shadcn  Tailwind CSS with shadcn/ui
+│    foundation.design        Design skills, agent guides, brand card
+│    deployment.docker        Production images for any host
+│
+│  Commands that will run
+│    npm install
+│    git init
+"
+`;
+
+exports[`the plan > modules nobody asked for say what needs them > no terminal 1`] = `
+"
+Plan (dry run: nothing was written):
+  Folder           orders/
+  Package manager  Go modules, locked in go.sum
+
+  Project tree
+    orders/                   <n> files
+    ├── .github/              <n> files
+    │   └── workflows/        <n> files
+    ├── cmd/                  <n> files
+    │   ├── api/              <n> files
+    │   ├── migrate/          <n> files
+    │   ├── scheduler/        <n> files
+    │   └── worker/           <n> files
+    ├── db/                   <n> files
+    │   └── migrations/       <n> files
+    ├── docs/                 <n> files
+    │   └── decisions/        <n> files
+    ├── internal/             <n> files
+    │   ├── config/           <n> files
+    │   ├── http/             <n> files
+    │   ├── modules/          <n> files
+    │   │   ├── auth/         <n> files
+    │   │   └── example/      <n> files
+    │   └── platform/         <n> files
+    │       ├── cache/        <n> files
+    │       ├── database/     <n> files
+    │       ├── heartbeat/    <n> files
+    │       ├── idempotency/  <n> files
+    │       ├── lifecycle/    <n> files
+    │       ├── locks/        <n> files
+    │       ├── logger/       <n> files
+    │       └── queue/        <n> files
+    ├── k8s/                  <n> files
+    │   └── base/             <n> files
+    ├── openapi/              <n> files
+    ├── ops/                  <n> files
+    │   └── prometheus/       <n> files
+    └── <n> files              .checkov.yaml, .dockerignore, .env.example, …
+
+  Modules
+    server.gin                       Gin API in Go, production baseline
+    database.postgres                PostgreSQL with migrations — on every
+                                     server backend
+    auth.jwt                         Email and password accounts, JWT
+                                     tokens
+    capability.redis-cache           Redis caching — needed by Background
+                                     jobs
+    capability.background-jobs       Background jobs — needed by Scheduled
+                                     jobs
+    capability.scheduled-jobs        Scheduled jobs
+    capability.prometheus            Prometheus metrics — needed by
+                                     Synthetic uptime checks
+    capability.synthetic-monitoring  Synthetic uptime checks
+    capability.autoscaling           Autoscaling
+    infra.compose                    Docker Compose for the API and its
+                                     services — on every server backend
+    infra.kubernetes                 Kubernetes manifests — needed by
+                                     Autoscaling
+    foundation.core                  Architecture record, agent files,
+                                     checks
+
+  Commands that will run
+    none (no install, no git init)
+"
+`;
+
+exports[`the plan > modules nobody asked for say what needs them > terminal 1`] = `
+"│
+◇  Plan
+│  Folder           orders/
+│  Package manager  Go modules, locked in go.sum
+│
+│  Project tree
+│    orders/                   <n> files
+│    ├── .github/              <n> files
+│    │   └── workflows/        <n> files
+│    ├── cmd/                  <n> files
+│    │   ├── api/              <n> files
+│    │   ├── migrate/          <n> files
+│    │   ├── scheduler/        <n> files
+│    │   └── worker/           <n> files
+│    ├── db/                   <n> files
+│    │   └── migrations/       <n> files
+│    ├── docs/                 <n> files
+│    │   └── decisions/        <n> files
+│    ├── internal/             <n> files
+│    │   ├── config/           <n> files
+│    │   ├── http/             <n> files
+│    │   ├── modules/          <n> files
+│    │   │   ├── auth/         <n> files
+│    │   │   └── example/      <n> files
+│    │   └── platform/         <n> files
+│    │       ├── cache/        <n> files
+│    │       ├── database/     <n> files
+│    │       ├── heartbeat/    <n> files
+│    │       ├── idempotency/  <n> files
+│    │       ├── lifecycle/    <n> files
+│    │       ├── locks/        <n> files
+│    │       ├── logger/       <n> files
+│    │       └── queue/        <n> files
+│    ├── k8s/                  <n> files
+│    │   └── base/             <n> files
+│    ├── openapi/              <n> files
+│    ├── ops/                  <n> files
+│    │   └── prometheus/       <n> files
+│    └── <n> files              .checkov.yaml, .dockerignore, .env.example, …
+│
+│  Modules
+│    server.gin                       Gin API in Go, production baseline
+│    database.postgres                PostgreSQL with migrations — on every
+│                                     server backend
+│    auth.jwt                         Email and password accounts, JWT tokens
+│    capability.redis-cache           Redis caching — needed by Background
+│                                     jobs
+│    capability.background-jobs       Background jobs — needed by Scheduled
+│                                     jobs
+│    capability.scheduled-jobs        Scheduled jobs
+│    capability.prometheus            Prometheus metrics — needed by
+│                                     Synthetic uptime checks
+│    capability.synthetic-monitoring  Synthetic uptime checks
+│    capability.autoscaling           Autoscaling
+│    infra.compose                    Docker Compose for the API and its
+│                                     services — on every server backend
+│    infra.kubernetes                 Kubernetes manifests — needed by
+│                                     Autoscaling
+│    foundation.core                  Architecture record, agent files,
+│                                     checks
+│
+│  Commands that will run
+│    none (no install, no git init)
+"
+`;

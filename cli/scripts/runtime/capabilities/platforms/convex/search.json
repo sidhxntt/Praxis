@@ -1,0 +1,74 @@
+{
+  "capability": "search",
+  "title": "A search index finds the caller's notes by a word of the title, and never another user's",
+  "context": "host",
+  "services": [],
+  "env": {},
+  "probes": [
+    {
+      "id": "create",
+      "title": "a signed-in user writes a note",
+      "kind": "convex-run",
+      "function": "notes/mutations:create",
+      "args": {
+        "title": "Quarterly {nonce} plan",
+        "body": ""
+      },
+      "identity": {
+        "subject": "alice-{nonce}",
+        "issuer": "https://issuer.praxis.invalid"
+      },
+      "expect": {
+        "exitCode": 0
+      }
+    },
+    {
+      "id": "found",
+      "title": "searching a word of the title finds it",
+      "kind": "convex-run",
+      "function": "search/queries:notes",
+      "args": {
+        "text": "{nonce}"
+      },
+      "identity": {
+        "subject": "alice-{nonce}",
+        "issuer": "https://issuer.praxis.invalid"
+      },
+      "retry": {
+        "attempts": 20,
+        "delayMs": 500
+      },
+      "after": [
+        "create"
+      ],
+      "expect": {
+        "exitCode": 0,
+        "json": {
+          "$some": {
+            "title": "Quarterly {nonce} plan"
+          }
+        }
+      }
+    },
+    {
+      "id": "stranger-sees-nothing",
+      "title": "another user's search finds nothing",
+      "kind": "convex-run",
+      "function": "search/queries:notes",
+      "args": {
+        "text": "{nonce}"
+      },
+      "identity": {
+        "subject": "bob-{nonce}",
+        "issuer": "https://issuer.praxis.invalid"
+      },
+      "after": [
+        "create"
+      ],
+      "expect": {
+        "exitCode": 0,
+        "json": []
+      }
+    }
+  ]
+}

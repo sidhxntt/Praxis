@@ -130,7 +130,7 @@ describe("selected UI composition", () => {
     const destination = await scaffold(config);
 
     expect(await readFile(path.join(destination, "app/page.tsx"), "utf8"))
-      .toContain("Built with Praxis Flow");
+      .toContain("Built with Praxis");
     const design = await readFile(path.join(destination, "DESIGN.md"), "utf8");
     expect(design).toContain("Styling: Tailwind CSS with shadcn/ui-compatible primitives");
     expect(design).toMatch(/^---\nversion: "alpha"\n/);

@@ -1,0 +1,12 @@
+{
+  "$comment": "Operational limits as data. convex/_shared/config.ts reads this file; docs and tests quote the same numbers. Change a limit here, in one place.",
+  "rateLimits": {
+    "notes.create": { "windowSeconds": 60, "limit": 30 },
+    "notes.requestReview": { "windowSeconds": 3600, "limit": 10 },
+    "webhooks.review": { "windowSeconds": 60, "limit": 120 }
+  },
+  "idempotency": { "retentionHours": 24 },
+  "http": { "maxJsonBodyBytes": 65536 },
+  "notes": { "titleMaxLength": 200, "bodyMaxLength": 10000, "pageSizeMax": 100 },
+  "cleanup": { "batchSize": 500, "rateLimitRetentionHours": 24 }
+}

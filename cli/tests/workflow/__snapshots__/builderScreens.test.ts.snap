@@ -1,0 +1,1770 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`builder screens at a terminal > Clerk on Supabase: social sign-in, fine-grained permissions, the capabilities and frameworks it refuses 1`] = `
+"
+[shape: as drawn]
+│
+◆  What are you building?
+│  ● Full-stack (recommended)
+│      A web frontend and a backend in one repository.
+│  ○ Backend only
+│      An API with no frontend.
+│  ○ Frontend only
+│      A website or web app with no backend of its own.
+└
+
+[shape: answered]
+│
+◇  What are you building?
+│  Full-stack
+
+[architecture: as drawn]
+│
+◆  Architecture
+│  ● Server (recommended)
+│      An API you run: Express, Django or Gin, with PostgreSQL and Docker
+│      Compose.
+│  ○ Serverless
+│      A managed backend platform: Convex or Supabase.
+└
+
+[architecture: answered]
+│
+◇  Architecture
+│  Serverless
+
+[platform: as drawn]
+│
+◆  Serverless platform
+│  ● Convex (recommended)
+│      A reactive TypeScript backend with its own document database, functions
+│      and scheduler.
+│  ○ Supabase
+│      PostgreSQL with row-level security, Edge Functions, Auth, Storage and
+│      Realtime.
+└
+
+[platform: answered]
+│
+◇  Serverless platform
+│  Supabase
+
+[auth: as drawn]
+│
+◆  Authentication
+│  ● Supabase Auth (recommended)
+│      Sign-in from the platform itself (Supabase Auth).
+│  ○ Clerk
+│      Hosted sign-in from Clerk; needs a Clerk account.
+└
+
+[auth: answered]
+│
+◇  Authentication
+│  Clerk
+
+[authOptions: as drawn]
+│
+◆  Authentication options (space to select, enter to confirm)
+│  – Social sign-in ¹
+│  – Fine-grained permissions ²
+│  ¹ Clerk includes social sign-in: turn on the connections in the Clerk
+│    dashboard.
+│  ² Fine-grained-auth puts roles into Supabase Auth tokens (an access token
+│    hook); with Clerk, put roles in the Clerk session token instead
+│    (backend.auth.fineGrained false).
+└
+
+[authOptions: answered]
+│
+◇  Authentication options
+│  none
+
+[capabilities: as drawn]
+│
+◆  Capabilities (space to select, enter to confirm)
+│  Application services
+│  – Redis caching ¹
+│  ◻ Background jobs
+│      A worker that runs slow work off the request path; adds Redis
+│  ◻ Scheduled jobs
+│  ◻ Asynchronous email
+│  – Object storage ²
+│  – Elasticsearch search ³
+│  – Realtime WebSockets ⁴
+│  – Kafka event streaming ⁵
+│  ◻ Feature flags
+│  ◻ Development seed data
+│  Observability and operations
+│  ◻ Sentry error monitoring
+│  – Prometheus metrics ⁶
+│  – OpenTelemetry tracing ⁷
+│  – ELK log aggregation ⁸
+│  ◻ Synthetic uptime checks
+│  ◻ Load testing
+│  ◻ Compliance audit controls
+│  Deployment and reliability
+│  – Nginx reverse proxy ⁹
+│  – Autoscaling (10)
+│  – High availability (11)
+│  – Cloud secrets (12)
+│  – Edge protection (13)
+│  – Database resilience (14)
+│  – Multi-region disaster recovery (15)
+│  ¹ Redis-cache is platform-managed on a serverless backend, so Praxis does
+│    not offer it there.
+│  ² Object-storage keys its folder policies to Supabase Auth users
+│    (auth.uid()); with --auth clerk on Supabase it is not offered yet.
+│  ³ Search keys its documents to Supabase Auth users (auth.uid()); with --auth
+│    clerk on Supabase it is not offered yet.
+│  ⁴ Realtime keys its messages to Supabase Auth users (auth.uid()); with
+│    --auth clerk on Supabase it is not offered yet.
+│  ⁵ Kafka is platform-managed on a serverless backend, so Praxis does not
+│    offer it there.
+│  ⁶ Prometheus is platform-managed on a serverless backend, so Praxis does not
+│    offer it there.
+│  ⁷ Opentelemetry is platform-managed on a serverless backend, so Praxis does
+│    not offer it there.
+│  ⁸ Elk is platform-managed on a serverless backend, so Praxis does not offer
+│    it there.
+│  ⁹ Nginx is platform-managed on a serverless backend, so Praxis does not
+│    offer it there.
+│  (10) Autoscaling is platform-managed on a serverless backend, so Praxis does
+│    not offer it there.
+│  (11) High-availability is platform-managed on a serverless backend, so Praxis
+│    does not offer it there.
+│  (12) Cloud-secrets is platform-managed on a serverless backend, so Praxis does
+│    not offer it there.
+│  (13) Edge-protection is platform-managed on a serverless backend, so Praxis
+│    does not offer it there.
+│  (14) Database-resilience is platform-managed on a serverless backend, so Praxis
+│    does not offer it there.
+│  (15) Disaster-recovery is platform-managed on a serverless backend, so Praxis
+│    does not offer it there.
+└
+
+[capabilities: answered]
+│
+◇  Capabilities
+│  Sentry error monitoring
+
+[environments: as drawn]
+│
+◆  Environments (space to select, enter to confirm)
+│  ◼ Development (always)
+│  ◼ Production (always)
+│  ◻ Preview
+│      Per-branch preview deployments.
+└
+
+[environments: answered]
+│
+◇  Environments
+│  Development, Production
+
+[framework: as drawn]
+│
+◆  Frontend framework
+│  ● Next.js (recommended)
+│      React with routing and server rendering; the widest-used choice. Supports
+│      the landing-page heroes.
+│  ○ Vite (React)
+│      A fast single-page React app. Supports the landing-page heroes.
+│  – Vue
+│      Clerk on Supabase needs a frontend whose Clerk SDK hands its session to
+│      the Supabase client: Next.js or Vite (React). Choose one, or Supabase
+│      Auth.
+│  – Astro
+│      Clerk on Supabase needs a frontend whose Clerk SDK hands its session to
+│      the Supabase client: Next.js or Vite (React). Choose one, or Supabase
+│      Auth.
+│  – Angular
+│      Clerk on Supabase needs a frontend whose Clerk SDK hands its session to
+│      the Supabase client: Next.js or Vite (React). Choose one, or Supabase
+│      Auth.
+└
+
+[framework: answered]
+│
+◇  Frontend framework
+│  Next.js
+
+[language: as drawn]
+│
+◆  Frontend language
+│  ● TypeScript (recommended)
+│      Typed JavaScript; catches mistakes before the code runs. Required by
+│      Angular.
+│  ○ JavaScript
+│      Plain JavaScript, no type checking.
+└
+
+[language: answered]
+│
+◇  Frontend language
+│  TypeScript
+
+[design: as drawn]
+│
+◆  Design
+│  ● Starter page (recommended)
+│      A plain Tailwind + shadcn/ui page to build on.
+│  ○ Landing-page hero
+│      Choose one of 18 heroes, in the browser gallery or here.
+└
+
+[design: answered]
+│
+◇  Design
+│  Starter page
+
+[frontendDeploy: as drawn]
+│
+◆  Frontend deploy targets (space to select, enter to confirm)
+│  ◻ Vercel
+│      Vercel project configuration.
+│  ◻ Netlify
+│  – Docker ¹
+│  ¹ Not available yet: a Docker image of the frontend beside a serverless
+│    backend is not built in this release: the frontend imports the platform's
+│    generated code from the repository root, outside the frontend image, and
+│    the platform hosts the backend; deploy the frontend with --deploy vercel
+│    or --deploy netlify, and the backend with its platform.
+└
+
+[frontendDeploy: answered]
+│
+◇  Frontend deploy targets
+│  none
+
+[packageManager: as drawn]
+│
+◆  Package manager
+│  ● npm (recommended)
+│      Ships with Node.js.
+│  ○ pnpm
+│      Fast and disk-efficient.
+│  ○ Yarn
+│      Yarn 1 (classic) only.
+│  ○ Bun
+│      The Bun runtime's package manager.
+└
+
+[packageManager: answered]
+│
+◇  Package manager
+│  npm
+
+[Plan]
+│
+◇  Plan
+│  (the plan: see plan.test.ts)
+
+[action: as drawn]
+│
+◆  Create this project?
+│  ● Yes, create it (recommended)
+│  ○ Change: Project name  notes
+│  ○ Change: What you are building  Full-stack
+│  ○ Change: Architecture  Serverless
+│  ○ Change: Platform  Supabase
+│  ○ Change: Authentication  Clerk
+│  ○ Change: Authentication options  none
+│  ○ Change: Capabilities  Sentry error monitoring
+│  ○ Change: Environments  Development, Production
+│  ○ Change: Frontend framework  Next.js
+│  ○ Change: Frontend language  TypeScript
+│  ○ Change: Design  Starter page
+│  ○ Change: Frontend deploy targets  none
+│  ○ Change: Package manager  npm
+│  ○ No, stop here  nothing is written
+└
+
+[action: answered]
+│
+◇  Create this project?
+│  Yes, create it
+"
+`;
+
+exports[`builder screens at a terminal > a Django backend with Terraform, a name asked again, and the cloud question 1`] = `
+"
+[shape: as drawn]
+│
+◆  What are you building?
+│  ● Full-stack (recommended)
+│      A web frontend and a backend in one repository.
+│  ○ Backend only
+│      An API with no frontend.
+│  ○ Frontend only
+│      A website or web app with no backend of its own.
+└
+
+[shape: answered]
+│
+◇  What are you building?
+│  Backend only
+
+[architecture: as drawn]
+│
+◆  Architecture
+│  ● Server (recommended)
+│      An API you run: Express, Django or Gin, with PostgreSQL and Docker
+│      Compose.
+│  ○ Serverless
+│      A managed backend platform: Convex or Supabase.
+└
+
+[architecture: answered]
+│
+◇  Architecture
+│  Server
+
+[stack: as drawn]
+│
+◆  Language and framework
+│  ● TypeScript + Express (recommended)
+│      A Node.js API in TypeScript; the reference layout.
+│  ○ Python + Django/DRF
+│      Django REST Framework; quick to build with and widely known.
+│  ○ Go + Gin
+│      A compiled Go API; small, fast images and low memory use.
+└
+
+[stack: answered]
+│
+◇  Language and framework
+│  Python + Django/DRF
+
+[note]
+│
+▲  Project name: asked again. project name "Orders_API" cannot be used (the
+│  Docker Compose project name: it must be lowercase). Try "orders-api".
+
+[name: as drawn]
+│
+◆  Project name
+│  orders-api_
+└
+
+[name: answered]
+│
+◇  Project name
+│  orders-api
+
+[fixed]
+│
+◇  Database
+│  PostgreSQL (the only server database)
+
+[auth: as drawn]
+│
+◆  Authentication
+│  ○ None
+│      No sign-in.
+│  ● JWT (built-in) (recommended)
+│      Email and password accounts in your database, with JWT tokens.
+│  – Clerk
+│      Not available yet: Praxis 2.0 composes Clerk on Express, Convex and
+│      Supabase; on Django and Gin choose --auth jwt or --auth none.
+│  – Supabase Auth
+│      Not available yet: Praxis 2.0 composes Supabase Auth on Express; on
+│      Django and Gin choose --auth jwt or --auth none.
+└
+
+[auth: answered]
+│
+◇  Authentication
+│  JWT (built-in)
+
+[authOptions: as drawn]
+│
+◆  Authentication options (space to select, enter to confirm)
+│  ◻ Social sign-in
+│      Google, GitHub and other OAuth providers.
+│  ◻ Fine-grained permissions
+└
+
+[authOptions: answered]
+│
+◇  Authentication options
+│  Social sign-in, Fine-grained permissions
+
+[capabilities: as drawn]
+│
+◆  Capabilities (space to select, enter to confirm)
+│  Application services
+│  ◼ Redis caching (recommended)
+│      A Redis cache for hot reads and rate limits
+│  ◼ Background jobs (recommended)
+│  ◻ Scheduled jobs
+│  ◻ Asynchronous email
+│  ◻ Object storage
+│  ◻ Elasticsearch search
+│  ◻ Realtime WebSockets
+│  ◻ Kafka event streaming
+│  ◻ Feature flags
+│  ◻ Development seed data
+│  Observability and operations
+│  ◼ Sentry error monitoring (recommended)
+│  ◼ Prometheus metrics (recommended)
+│  ◼ OpenTelemetry tracing (recommended)
+│  ◻ ELK log aggregation
+│  ◻ Synthetic uptime checks
+│  ◻ Load testing
+│  ◻ Compliance audit controls
+│  Deployment and reliability
+│  ◼ Nginx reverse proxy (recommended)
+│  ◻ Autoscaling
+│  ◻ High availability
+│  ◻ Cloud secrets
+│  ◻ Edge protection
+│  ◻ Database resilience
+│  ◻ Multi-region disaster recovery
+└
+
+[capabilities: answered]
+│
+◇  Capabilities
+│  Redis caching, Background jobs, Sentry error monitoring
+
+[infrastructure: as drawn]
+│
+◆  Infrastructure
+│  ● Docker Compose (recommended)
+│      Compose only; every server project has it.
+│  ○ + Kubernetes
+│      Kubernetes manifests too (capability kubernetes).
+│  ○ + Terraform
+│      A managed cluster and database through Terraform, with its Kubernetes
+│      manifests; asks for a cloud next.
+└
+
+[infrastructure: answered]
+│
+◇  Infrastructure
+│  + Terraform
+
+[cloud: as drawn]
+│
+◆  Terraform cloud
+│  ● AWS
+│      Amazon Web Services.
+│  ○ Azure
+│      Microsoft Azure.
+│  ○ GCP
+│      Google Cloud.
+└
+
+[cloud: answered]
+│
+◇  Terraform cloud
+│  Azure
+
+[backendDeploy: as drawn]
+│
+◆  Backend deploy targets (space to select, enter to confirm)
+│  ◼ Docker (recommended)
+│      A production image and Compose file for any host.
+│  – Railway ¹
+│  ◻ Render
+│  ¹ Railway's project file (.railway/railway.ts) runs on Node, which a Django
+│    or Gin backend on its own does not have; choose Render or Docker, or a
+│    full-stack project.
+└
+
+[backendDeploy: answered]
+│
+◇  Backend deploy targets
+│  Docker
+
+[Plan]
+│
+◇  Plan
+│  (the plan: see plan.test.ts)
+
+[action: as drawn]
+│
+◆  Create this project?
+│  ● Yes, create it (recommended)
+│  ○ Change: Project name  orders-api
+│  ○ Change: What you are building  Backend only
+│  ○ Change: Architecture  Server
+│  ○ Change: Language and framework  Python + Django/DRF
+│  ○ Change: Authentication  JWT (built-in)
+│  ○ Change: Authentication options  Social sign-in, Fine-grained permissions
+│  ○ Change: Capabilities  Redis caching, Background jobs, Sentry error monito…
+│  ○ Change: Infrastructure  + Terraform
+│  ○ Change: Terraform cloud  Azure
+│  ○ Change: Backend deploy targets  Docker
+│  ○ No, stop here  nothing is written
+└
+
+[action: answered]
+│
+◇  Create this project?
+│  Yes, create it
+"
+`;
+
+exports[`builder screens at a terminal > a frontend: Angular rules out JavaScript; a hero for Vite 1`] = `
+"
+[shape: as drawn]
+│
+◆  What are you building?
+│  ● Full-stack (recommended)
+│      A web frontend and a backend in one repository.
+│  ○ Backend only
+│      An API with no frontend.
+│  ○ Frontend only
+│      A website or web app with no backend of its own.
+└
+
+[shape: answered]
+│
+◇  What are you building?
+│  Frontend only
+
+[framework: as drawn]
+│
+◆  Frontend framework
+│  ● Next.js (recommended)
+│      React with routing and server rendering; the widest-used choice. Supports
+│      the landing-page heroes.
+│  ○ Vite (React)
+│      A fast single-page React app. Supports the landing-page heroes.
+│  ○ Vue
+│      Vue 3 single-page app.
+│  ○ Astro
+│      Content-first sites such as blogs and docs; ships little JavaScript.
+│  ○ Angular
+│      Google's batteries-included framework; TypeScript only.
+└
+
+[framework: answered]
+│
+◇  Frontend framework
+│  Angular
+
+[language: as drawn]
+│
+◆  Frontend language
+│  ● TypeScript (recommended)
+│      Typed JavaScript; catches mistakes before the code runs. Required by
+│      Angular.
+│  – JavaScript
+│      Angular is TypeScript only.
+└
+
+[language: answered]
+│
+◇  Frontend language
+│  TypeScript
+
+[frontendDeploy: as drawn]
+│
+◆  Frontend deploy targets (space to select, enter to confirm)
+│  ◻ Vercel
+│      Vercel project configuration.
+│  ◻ Netlify
+│  ◼ Docker (recommended)
+└
+
+[frontendDeploy: answered]
+│
+◇  Frontend deploy targets
+│  Docker
+
+[packageManager: as drawn]
+│
+◆  Package manager
+│  ● npm (recommended)
+│      Ships with Node.js.
+│  ○ pnpm
+│      Fast and disk-efficient.
+│  ○ Yarn
+│      Yarn 1 (classic) only.
+│  ○ Bun
+│      The Bun runtime's package manager.
+└
+
+[packageManager: answered]
+│
+◇  Package manager
+│  npm
+
+[Plan]
+│
+◇  Plan
+│  (the plan: see plan.test.ts)
+
+[action: as drawn]
+│
+◆  Create this project?
+│  ● Yes, create it (recommended)
+│  ○ Change: Project name  site
+│  ○ Change: What you are building  Frontend only
+│  ○ Change: Frontend framework  Angular
+│  ○ Change: Frontend language  TypeScript
+│  ○ Change: Frontend deploy targets  Docker
+│  ○ Change: Package manager  npm
+│  ○ No, stop here  nothing is written
+└
+
+[action: answered]
+│
+◇  Create this project?
+│  Change: Frontend framework
+
+[framework: as drawn]
+│
+◆  Frontend framework
+│  ○ Next.js (recommended)
+│      React with routing and server rendering; the widest-used choice. Supports
+│      the landing-page heroes.
+│  ○ Vite (React)
+│      A fast single-page React app. Supports the landing-page heroes.
+│  ○ Vue
+│      Vue 3 single-page app.
+│  ○ Astro
+│      Content-first sites such as blogs and docs; ships little JavaScript.
+│  ● Angular
+│      Google's batteries-included framework; TypeScript only.
+└
+
+[framework: answered]
+│
+◇  Frontend framework
+│  Vite (React)
+
+[design: as drawn]
+│
+◆  Design
+│  ● Starter page (recommended)
+│      A plain Tailwind + shadcn/ui page to build on.
+│  ○ Landing-page hero
+│      Choose one of 18 heroes, in the browser gallery or here.
+└
+
+[design: answered]
+│
+◇  Design
+│  Landing-page hero
+
+[Plan]
+│
+◇  Plan
+│  (the plan: see plan.test.ts)
+
+[action: as drawn]
+│
+◆  Create this project?
+│  ● Yes, create it (recommended)
+│  ○ Change: Project name  site
+│  ○ Change: What you are building  Frontend only
+│  ○ Change: Frontend framework  Vite (React)
+│  ○ Change: Frontend language  TypeScript
+│  ○ Change: Design  Nocturne hero
+│  ○ Change: Frontend deploy targets  Docker
+│  ○ Change: Package manager  npm
+│  ○ No, stop here  nothing is written
+└
+
+[action: answered]
+│
+◇  Create this project?
+│  Yes, create it
+"
+`;
+
+exports[`builder screens at a terminal > back navigation from the plan: Express to Gin asks the deploy targets again 1`] = `
+"
+[shape: as drawn]
+│
+◆  What are you building?
+│  ● Full-stack (recommended)
+│      A web frontend and a backend in one repository.
+│  ○ Backend only
+│      An API with no frontend.
+│  ○ Frontend only
+│      A website or web app with no backend of its own.
+└
+
+[shape: answered]
+│
+◇  What are you building?
+│  Backend only
+
+[architecture: as drawn]
+│
+◆  Architecture
+│  ● Server (recommended)
+│      An API you run: Express, Django or Gin, with PostgreSQL and Docker
+│      Compose.
+│  ○ Serverless
+│      A managed backend platform: Convex or Supabase.
+└
+
+[architecture: answered]
+│
+◇  Architecture
+│  Server
+
+[stack: as drawn]
+│
+◆  Language and framework
+│  ● TypeScript + Express (recommended)
+│      A Node.js API in TypeScript; the reference layout.
+│  ○ Python + Django/DRF
+│      Django REST Framework; quick to build with and widely known.
+│  ○ Go + Gin
+│      A compiled Go API; small, fast images and low memory use.
+└
+
+[stack: answered]
+│
+◇  Language and framework
+│  TypeScript + Express
+
+[fixed]
+│
+◇  Database
+│  PostgreSQL (the only server database)
+
+[auth: as drawn]
+│
+◆  Authentication
+│  ○ None
+│      No sign-in.
+│  ● JWT (built-in) (recommended)
+│      Email and password accounts in your database, with JWT tokens.
+│  ○ Clerk
+│      Hosted sign-in from Clerk; needs a Clerk account.
+│  ○ Supabase Auth
+│      Hosted sign-in from Supabase; needs a Supabase project.
+└
+
+[auth: answered]
+│
+◇  Authentication
+│  JWT (built-in)
+
+[authOptions: as drawn]
+│
+◆  Authentication options (space to select, enter to confirm)
+│  ◻ Social sign-in
+│      Google, GitHub and other OAuth providers.
+│  ◻ Fine-grained permissions
+└
+
+[authOptions: answered]
+│
+◇  Authentication options
+│  none
+
+[capabilities: as drawn]
+│
+◆  Capabilities (space to select, enter to confirm)
+│  Application services
+│  ◼ Redis caching (recommended)
+│      A Redis cache for hot reads and rate limits
+│  ◼ Background jobs (recommended)
+│  ◻ Scheduled jobs
+│  ◻ Asynchronous email
+│  ◻ Object storage
+│  ◻ Elasticsearch search
+│  ◻ Realtime WebSockets
+│  ◻ Kafka event streaming
+│  ◻ Feature flags
+│  ◻ Development seed data
+│  Observability and operations
+│  ◼ Sentry error monitoring (recommended)
+│  ◼ Prometheus metrics (recommended)
+│  ◼ OpenTelemetry tracing (recommended)
+│  ◻ ELK log aggregation
+│  ◻ Synthetic uptime checks
+│  ◻ Load testing
+│  ◻ Compliance audit controls
+│  Deployment and reliability
+│  ◼ Nginx reverse proxy (recommended)
+│  ◻ Autoscaling
+│  ◻ High availability
+│  ◻ Cloud secrets
+│  ◻ Edge protection
+│  ◻ Database resilience
+│  ◻ Multi-region disaster recovery
+└
+
+[capabilities: answered]
+│
+◇  Capabilities
+│  Redis caching, Background jobs, Sentry error monitoring, Prometheus metrics, OpenTelemetry tracing, Nginx reverse proxy
+
+[infrastructure: as drawn]
+│
+◆  Infrastructure
+│  ● Docker Compose (recommended)
+│      Compose only; every server project has it.
+│  ○ + Kubernetes
+│      Kubernetes manifests too (capability kubernetes).
+│  ○ + Terraform
+│      A managed cluster and database through Terraform, with its Kubernetes
+│      manifests; asks for a cloud next.
+└
+
+[infrastructure: answered]
+│
+◇  Infrastructure
+│  Docker Compose
+
+[backendDeploy: as drawn]
+│
+◆  Backend deploy targets (space to select, enter to confirm)
+│  ◼ Docker (recommended)
+│      A production image and Compose file for any host.
+│  ◻ Railway
+│  ◻ Render
+└
+
+[backendDeploy: answered]
+│
+◇  Backend deploy targets
+│  Docker
+
+[packageManager: as drawn]
+│
+◆  Package manager
+│  ● npm (recommended)
+│      Ships with Node.js.
+│  ○ pnpm
+│      Fast and disk-efficient.
+│  ○ Yarn
+│      Yarn 1 (classic) only.
+│  ○ Bun
+│      The Bun runtime's package manager.
+└
+
+[packageManager: answered]
+│
+◇  Package manager
+│  npm
+
+[Plan]
+│
+◇  Plan
+│  (the plan: see plan.test.ts)
+
+[action: as drawn]
+│
+◆  Create this project?
+│  ● Yes, create it (recommended)
+│  ○ Change: Project name  api
+│  ○ Change: What you are building  Backend only
+│  ○ Change: Architecture  Server
+│  ○ Change: Language and framework  TypeScript + Express
+│  ○ Change: Authentication  JWT (built-in)
+│  ○ Change: Authentication options  none
+│  ○ Change: Capabilities  Redis caching, Background jobs, Sentry error monito…
+│  ○ Change: Infrastructure  Docker Compose
+│  ○ Change: Backend deploy targets  Docker
+│  ○ Change: Package manager  npm
+│  ○ No, stop here  nothing is written
+└
+
+[action: answered]
+│
+◇  Create this project?
+│  Change: Language and framework
+
+[stack: as drawn]
+│
+◆  Language and framework
+│  ● TypeScript + Express (recommended)
+│      A Node.js API in TypeScript; the reference layout.
+│  ○ Python + Django/DRF
+│      Django REST Framework; quick to build with and widely known.
+│  ○ Go + Gin
+│      A compiled Go API; small, fast images and low memory use.
+└
+
+[stack: answered]
+│
+◇  Language and framework
+│  Go + Gin
+
+[Plan]
+│
+◇  Plan
+│  (the plan: see plan.test.ts)
+
+[action: as drawn]
+│
+◆  Create this project?
+│  ● Yes, create it (recommended)
+│  ○ Change: Project name  api
+│  ○ Change: What you are building  Backend only
+│  ○ Change: Architecture  Server
+│  ○ Change: Language and framework  Go + Gin
+│  ○ Change: Authentication  JWT (built-in)
+│  ○ Change: Authentication options  none
+│  ○ Change: Capabilities  Redis caching, Background jobs, Sentry error monito…
+│  ○ Change: Infrastructure  Docker Compose
+│  ○ Change: Backend deploy targets  Docker
+│  ○ No, stop here  nothing is written
+└
+
+[action: answered]
+│
+◇  Create this project?
+│  Yes, create it
+"
+`;
+
+exports[`builder screens at a terminal > full-stack Express without Docker: the frontend's Docker is disabled with the reason 1`] = `
+"
+[shape: as drawn]
+│
+◆  What are you building?
+│  ● Full-stack (recommended)
+│      A web frontend and a backend in one repository.
+│  ○ Backend only
+│      An API with no frontend.
+│  ○ Frontend only
+│      A website or web app with no backend of its own.
+└
+
+[shape: answered]
+│
+◇  What are you building?
+│  Full-stack
+
+[architecture: as drawn]
+│
+◆  Architecture
+│  ● Server (recommended)
+│      An API you run: Express, Django or Gin, with PostgreSQL and Docker
+│      Compose.
+│  ○ Serverless
+│      A managed backend platform: Convex or Supabase.
+└
+
+[architecture: answered]
+│
+◇  Architecture
+│  Server
+
+[stack: as drawn]
+│
+◆  Language and framework
+│  ● TypeScript + Express (recommended)
+│      A Node.js API in TypeScript; the reference layout.
+│  ○ Python + Django/DRF
+│      Django REST Framework; quick to build with and widely known.
+│  ○ Go + Gin
+│      A compiled Go API; small, fast images and low memory use.
+└
+
+[stack: answered]
+│
+◇  Language and framework
+│  TypeScript + Express
+
+[fixed]
+│
+◇  Database
+│  PostgreSQL (the only server database)
+
+[auth: as drawn]
+│
+◆  Authentication
+│  ○ None
+│      No sign-in.
+│  ● JWT (built-in) (recommended)
+│      Email and password accounts in your database, with JWT tokens.
+│  ○ Clerk
+│      Hosted sign-in from Clerk; needs a Clerk account.
+│  ○ Supabase Auth
+│      Hosted sign-in from Supabase; needs a Supabase project.
+└
+
+[auth: answered]
+│
+◇  Authentication
+│  JWT (built-in)
+
+[authOptions: as drawn]
+│
+◆  Authentication options (space to select, enter to confirm)
+│  ◻ Social sign-in
+│      Google, GitHub and other OAuth providers.
+│  ◻ Fine-grained permissions
+└
+
+[authOptions: answered]
+│
+◇  Authentication options
+│  none
+
+[capabilities: as drawn]
+│
+◆  Capabilities (space to select, enter to confirm)
+│  Application services
+│  ◼ Redis caching (recommended)
+│      A Redis cache for hot reads and rate limits
+│  ◼ Background jobs (recommended)
+│  ◻ Scheduled jobs
+│  ◻ Asynchronous email
+│  ◻ Object storage
+│  ◻ Elasticsearch search
+│  ◻ Realtime WebSockets
+│  ◻ Kafka event streaming
+│  ◻ Feature flags
+│  ◻ Development seed data
+│  Observability and operations
+│  ◼ Sentry error monitoring (recommended)
+│  ◼ Prometheus metrics (recommended)
+│  ◼ OpenTelemetry tracing (recommended)
+│  ◻ ELK log aggregation
+│  ◻ Synthetic uptime checks
+│  ◻ Load testing
+│  ◻ Compliance audit controls
+│  Deployment and reliability
+│  ◼ Nginx reverse proxy (recommended)
+│  ◻ Autoscaling
+│  ◻ High availability
+│  ◻ Cloud secrets
+│  ◻ Edge protection
+│  ◻ Database resilience
+│  ◻ Multi-region disaster recovery
+└
+
+[capabilities: answered]
+│
+◇  Capabilities
+│  Redis caching, Background jobs, Sentry error monitoring, Prometheus metrics, OpenTelemetry tracing, Nginx reverse proxy
+
+[infrastructure: as drawn]
+│
+◆  Infrastructure
+│  ● Docker Compose (recommended)
+│      Compose only; every server project has it.
+│  ○ + Kubernetes
+│      Kubernetes manifests too (capability kubernetes).
+│  ○ + Terraform
+│      A managed cluster and database through Terraform, with its Kubernetes
+│      manifests; asks for a cloud next.
+└
+
+[infrastructure: answered]
+│
+◇  Infrastructure
+│  Docker Compose
+
+[backendDeploy: as drawn]
+│
+◆  Backend deploy targets (space to select, enter to confirm)
+│  ◼ Docker (recommended)
+│      A production image and Compose file for any host.
+│  ◻ Railway
+│  ◻ Render
+└
+
+[backendDeploy: answered]
+│
+◇  Backend deploy targets
+│  Railway
+
+[framework: as drawn]
+│
+◆  Frontend framework
+│  ● Next.js (recommended)
+│      React with routing and server rendering; the widest-used choice. Supports
+│      the landing-page heroes.
+│  ○ Vite (React)
+│      A fast single-page React app. Supports the landing-page heroes.
+│  ○ Vue
+│      Vue 3 single-page app.
+│  ○ Astro
+│      Content-first sites such as blogs and docs; ships little JavaScript.
+│  ○ Angular
+│      Google's batteries-included framework; TypeScript only.
+└
+
+[framework: answered]
+│
+◇  Frontend framework
+│  Next.js
+
+[language: as drawn]
+│
+◆  Frontend language
+│  ● TypeScript (recommended)
+│      Typed JavaScript; catches mistakes before the code runs. Required by
+│      Angular.
+│  ○ JavaScript
+│      Plain JavaScript, no type checking.
+└
+
+[language: answered]
+│
+◇  Frontend language
+│  TypeScript
+
+[design: as drawn]
+│
+◆  Design
+│  ● Starter page (recommended)
+│      A plain Tailwind + shadcn/ui page to build on.
+│  ○ Landing-page hero
+│      Choose one of 18 heroes, in the browser gallery or here.
+└
+
+[design: answered]
+│
+◇  Design
+│  Starter page
+
+[frontendDeploy: as drawn]
+│
+◆  Frontend deploy targets (space to select, enter to confirm)
+│  ◻ Vercel
+│      Vercel project configuration.
+│  ◻ Netlify
+│  – Docker ¹
+│  ¹ Docker images cover both sides of a full-stack project in this build:
+│    choose Docker under Backend deploy targets.
+└
+
+[frontendDeploy: answered]
+│
+◇  Frontend deploy targets
+│  Vercel
+
+[packageManager: as drawn]
+│
+◆  Package manager
+│  ● npm (recommended)
+│      Ships with Node.js.
+│  ○ pnpm
+│      Fast and disk-efficient.
+│  ○ Yarn
+│      Yarn 1 (classic) only.
+│  ○ Bun
+│      The Bun runtime's package manager.
+└
+
+[packageManager: answered]
+│
+◇  Package manager
+│  npm
+
+[Plan]
+│
+◇  Plan
+│  (the plan: see plan.test.ts)
+
+[action: as drawn]
+│
+◆  Create this project?
+│  ● Yes, create it (recommended)
+│  ○ Change: Project name  shop
+│  ○ Change: What you are building  Full-stack
+│  ○ Change: Architecture  Server
+│  ○ Change: Language and framework  TypeScript + Express
+│  ○ Change: Authentication  JWT (built-in)
+│  ○ Change: Authentication options  none
+│  ○ Change: Capabilities  Redis caching, Background jobs, Sentry error monito…
+│  ○ Change: Infrastructure  Docker Compose
+│  ○ Change: Backend deploy targets  Railway
+│  ○ Change: Frontend framework  Next.js
+│  ○ Change: Frontend language  TypeScript
+│  ○ Change: Design  Starter page
+│  ○ Change: Frontend deploy targets  Vercel
+│  ○ Change: Package manager  npm
+│  ○ No, stop here  nothing is written
+└
+
+[action: answered]
+│
+◇  Create this project?
+│  Yes, create it
+"
+`;
+
+exports[`builder screens at a terminal > the recommended path: full-stack Express, with install and Git asked 1`] = `
+"
+[name: as drawn]
+│
+◆  Project name
+│  my-app
+└
+
+[name: answered]
+│
+◇  Project name
+│  shop
+
+[shape: as drawn]
+│
+◆  What are you building?
+│  ● Full-stack (recommended)
+│      A web frontend and a backend in one repository.
+│  ○ Backend only
+│      An API with no frontend.
+│  ○ Frontend only
+│      A website or web app with no backend of its own.
+└
+
+[shape: answered]
+│
+◇  What are you building?
+│  Full-stack
+
+[architecture: as drawn]
+│
+◆  Architecture
+│  ● Server (recommended)
+│      An API you run: Express, Django or Gin, with PostgreSQL and Docker
+│      Compose.
+│  ○ Serverless
+│      A managed backend platform: Convex or Supabase.
+└
+
+[architecture: answered]
+│
+◇  Architecture
+│  Server
+
+[stack: as drawn]
+│
+◆  Language and framework
+│  ● TypeScript + Express (recommended)
+│      A Node.js API in TypeScript; the reference layout.
+│  ○ Python + Django/DRF
+│      Django REST Framework; quick to build with and widely known.
+│  ○ Go + Gin
+│      A compiled Go API; small, fast images and low memory use.
+└
+
+[stack: answered]
+│
+◇  Language and framework
+│  TypeScript + Express
+
+[fixed]
+│
+◇  Database
+│  PostgreSQL (the only server database)
+
+[auth: as drawn]
+│
+◆  Authentication
+│  ○ None
+│      No sign-in.
+│  ● JWT (built-in) (recommended)
+│      Email and password accounts in your database, with JWT tokens.
+│  ○ Clerk
+│      Hosted sign-in from Clerk; needs a Clerk account.
+│  ○ Supabase Auth
+│      Hosted sign-in from Supabase; needs a Supabase project.
+└
+
+[auth: answered]
+│
+◇  Authentication
+│  JWT (built-in)
+
+[authOptions: as drawn]
+│
+◆  Authentication options (space to select, enter to confirm)
+│  ◻ Social sign-in
+│      Google, GitHub and other OAuth providers.
+│  ◻ Fine-grained permissions
+└
+
+[authOptions: answered]
+│
+◇  Authentication options
+│  none
+
+[capabilities: as drawn]
+│
+◆  Capabilities (space to select, enter to confirm)
+│  Application services
+│  ◼ Redis caching (recommended)
+│      A Redis cache for hot reads and rate limits
+│  ◼ Background jobs (recommended)
+│  ◻ Scheduled jobs
+│  ◻ Asynchronous email
+│  ◻ Object storage
+│  ◻ Elasticsearch search
+│  ◻ Realtime WebSockets
+│  ◻ Kafka event streaming
+│  ◻ Feature flags
+│  ◻ Development seed data
+│  Observability and operations
+│  ◼ Sentry error monitoring (recommended)
+│  ◼ Prometheus metrics (recommended)
+│  ◼ OpenTelemetry tracing (recommended)
+│  ◻ ELK log aggregation
+│  ◻ Synthetic uptime checks
+│  ◻ Load testing
+│  ◻ Compliance audit controls
+│  Deployment and reliability
+│  ◼ Nginx reverse proxy (recommended)
+│  ◻ Autoscaling
+│  ◻ High availability
+│  ◻ Cloud secrets
+│  ◻ Edge protection
+│  ◻ Database resilience
+│  ◻ Multi-region disaster recovery
+└
+
+[capabilities: answered]
+│
+◇  Capabilities
+│  Redis caching, Background jobs, Sentry error monitoring, Prometheus metrics, OpenTelemetry tracing, Nginx reverse proxy
+
+[infrastructure: as drawn]
+│
+◆  Infrastructure
+│  ● Docker Compose (recommended)
+│      Compose only; every server project has it.
+│  ○ + Kubernetes
+│      Kubernetes manifests too (capability kubernetes).
+│  ○ + Terraform
+│      A managed cluster and database through Terraform, with its Kubernetes
+│      manifests; asks for a cloud next.
+└
+
+[infrastructure: answered]
+│
+◇  Infrastructure
+│  Docker Compose
+
+[backendDeploy: as drawn]
+│
+◆  Backend deploy targets (space to select, enter to confirm)
+│  ◼ Docker (recommended)
+│      A production image and Compose file for any host.
+│  ◻ Railway
+│  ◻ Render
+└
+
+[backendDeploy: answered]
+│
+◇  Backend deploy targets
+│  Docker
+
+[framework: as drawn]
+│
+◆  Frontend framework
+│  ● Next.js (recommended)
+│      React with routing and server rendering; the widest-used choice. Supports
+│      the landing-page heroes.
+│  ○ Vite (React)
+│      A fast single-page React app. Supports the landing-page heroes.
+│  ○ Vue
+│      Vue 3 single-page app.
+│  ○ Astro
+│      Content-first sites such as blogs and docs; ships little JavaScript.
+│  ○ Angular
+│      Google's batteries-included framework; TypeScript only.
+└
+
+[framework: answered]
+│
+◇  Frontend framework
+│  Next.js
+
+[language: as drawn]
+│
+◆  Frontend language
+│  ● TypeScript (recommended)
+│      Typed JavaScript; catches mistakes before the code runs. Required by
+│      Angular.
+│  ○ JavaScript
+│      Plain JavaScript, no type checking.
+└
+
+[language: answered]
+│
+◇  Frontend language
+│  TypeScript
+
+[design: as drawn]
+│
+◆  Design
+│  ● Starter page (recommended)
+│      A plain Tailwind + shadcn/ui page to build on.
+│  ○ Landing-page hero
+│      Choose one of 18 heroes, in the browser gallery or here.
+└
+
+[design: answered]
+│
+◇  Design
+│  Starter page
+
+[frontendDeploy: as drawn]
+│
+◆  Frontend deploy targets (space to select, enter to confirm)
+│  ◻ Vercel
+│      Vercel project configuration.
+│  ◻ Netlify
+│  ◼ Docker (always)
+└
+
+[frontendDeploy: answered]
+│
+◇  Frontend deploy targets
+│  Docker
+
+[packageManager: as drawn]
+│
+◆  Package manager
+│  ● npm (recommended)
+│      Ships with Node.js.
+│  ○ pnpm
+│      Fast and disk-efficient.
+│  ○ Yarn
+│      Yarn 1 (classic) only.
+│  ○ Bun
+│      bun is not installed; install it, or skip installing dependencies
+│      (--no-install)
+└
+
+[packageManager: answered]
+│
+◇  Package manager
+│  npm
+
+[install: as drawn]
+│
+◆  Install dependencies? (npm install)
+│  ● Yes / ○ No
+└
+
+[install: answered]
+│
+◇  Install dependencies? (npm install)
+│  Yes
+
+[git: as drawn]
+│
+◆  Initialize a Git repository?
+│  ● Yes / ○ No
+└
+
+[git: answered]
+│
+◇  Initialize a Git repository?
+│  Yes
+
+[Plan]
+│
+◇  Plan
+│  (the plan: see plan.test.ts)
+
+[action: as drawn]
+│
+◆  Create this project?
+│  ● Yes, create it (recommended)
+│  ○ Change: Project name  shop
+│  ○ Change: What you are building  Full-stack
+│  ○ Change: Architecture  Server
+│  ○ Change: Language and framework  TypeScript + Express
+│  ○ Change: Authentication  JWT (built-in)
+│  ○ Change: Authentication options  none
+│  ○ Change: Capabilities  Redis caching, Background jobs, Sentry error monito…
+│  ○ Change: Infrastructure  Docker Compose
+│  ○ Change: Backend deploy targets  Docker
+│  ○ Change: Frontend framework  Next.js
+│  ○ Change: Frontend language  TypeScript
+│  ○ Change: Design  Starter page
+│  ○ Change: Frontend deploy targets  Docker
+│  ○ Change: Package manager  npm
+│  ○ Change: Install dependencies  Yes
+│  ○ Change: Git repository  Yes
+│  ○ No, stop here  nothing is written
+└
+
+[action: answered]
+│
+◇  Create this project?
+│  Yes, create it
+"
+`;
+
+exports[`builder screens at a terminal > the serverless path (once the platforms ship): refusals, locked environments 1`] = `
+"
+[shape: as drawn]
+│
+◆  What are you building?
+│  ● Full-stack (recommended)
+│      A web frontend and a backend in one repository.
+│  ○ Backend only
+│      An API with no frontend.
+│  ○ Frontend only
+│      A website or web app with no backend of its own.
+└
+
+[shape: answered]
+│
+◇  What are you building?
+│  Full-stack
+
+[architecture: as drawn]
+│
+◆  Architecture
+│  ● Server (recommended)
+│      An API you run: Express, Django or Gin, with PostgreSQL and Docker
+│      Compose.
+│  ○ Serverless
+│      A managed backend platform: Convex or Supabase.
+└
+
+[architecture: answered]
+│
+◇  Architecture
+│  Serverless
+
+[platform: as drawn]
+│
+◆  Serverless platform
+│  ● Convex (recommended)
+│      A reactive TypeScript backend with its own document database, functions
+│      and scheduler.
+│  ○ Supabase
+│      PostgreSQL with row-level security, Edge Functions, Auth, Storage and
+│      Realtime.
+└
+
+[platform: answered]
+│
+◇  Serverless platform
+│  Convex
+
+[auth: as drawn]
+│
+◆  Authentication
+│  ● Convex Auth (recommended)
+│      Sign-in from the platform itself (Convex Auth).
+│  ○ Clerk
+│      Hosted sign-in from Clerk; needs a Clerk account.
+└
+
+[auth: answered]
+│
+◇  Authentication
+│  Clerk
+
+[authOptions: as drawn]
+│
+◆  Authentication options (space to select, enter to confirm)
+│  – Social sign-in ¹
+│  ◻ Fine-grained permissions
+│      Roles and per-object permissions.
+│  ¹ Clerk includes social sign-in: turn on the connections in the Clerk
+│    dashboard.
+└
+
+[authOptions: answered]
+│
+◇  Authentication options
+│  none
+
+[capabilities: as drawn]
+│
+◆  Capabilities (space to select, enter to confirm)
+│  Application services
+│  – Redis caching ¹
+│  ◻ Background jobs
+│      A worker that runs slow work off the request path; adds Redis
+│  ◻ Scheduled jobs
+│  ◻ Asynchronous email
+│  ◻ Object storage
+│  ◻ Elasticsearch search
+│  ◻ Realtime WebSockets
+│  – Kafka event streaming ²
+│  ◻ Feature flags
+│  ◻ Development seed data
+│  Observability and operations
+│  ◻ Sentry error monitoring
+│  – Prometheus metrics ³
+│  – OpenTelemetry tracing ⁴
+│  – ELK log aggregation ⁵
+│  ◻ Synthetic uptime checks
+│  ◻ Load testing
+│  – Compliance audit controls ⁶
+│  Deployment and reliability
+│  – Nginx reverse proxy ⁷
+│  – Autoscaling ⁸
+│  – High availability ⁹
+│  – Cloud secrets (10)
+│  – Edge protection (11)
+│  – Database resilience (12)
+│  – Multi-region disaster recovery (13)
+│  ¹ Redis-cache is platform-managed on a serverless backend, so Praxis does
+│    not offer it there.
+│  ² Kafka is platform-managed on a serverless backend, so Praxis does not
+│    offer it there.
+│  ³ Prometheus is platform-managed on a serverless backend, so Praxis does not
+│    offer it there.
+│  ⁴ Opentelemetry is platform-managed on a serverless backend, so Praxis does
+│    not offer it there.
+│  ⁵ Elk is platform-managed on a serverless backend, so Praxis does not offer
+│    it there.
+│  ⁶ Compliance-audit is platform-managed on a serverless backend, so Praxis
+│    does not offer it there.
+│  ⁷ Nginx is platform-managed on a serverless backend, so Praxis does not
+│    offer it there.
+│  ⁸ Autoscaling is platform-managed on a serverless backend, so Praxis does
+│    not offer it there.
+│  ⁹ High-availability is platform-managed on a serverless backend, so Praxis
+│    does not offer it there.
+│  (10) Cloud-secrets is platform-managed on a serverless backend, so Praxis does
+│    not offer it there.
+│  (11) Edge-protection is platform-managed on a serverless backend, so Praxis
+│    does not offer it there.
+│  (12) Database-resilience is platform-managed on a serverless backend, so Praxis
+│    does not offer it there.
+│  (13) Disaster-recovery is platform-managed on a serverless backend, so Praxis
+│    does not offer it there.
+└
+
+[capabilities: answered]
+│
+◇  Capabilities
+│  Background jobs, Realtime WebSockets
+
+[environments: as drawn]
+│
+◆  Environments (space to select, enter to confirm)
+│  ◼ Development (always)
+│  ◼ Production (always)
+│  ◻ Preview
+│      Per-branch preview deployments.
+└
+
+[environments: answered]
+│
+◇  Environments
+│  Development, Production, Preview
+
+[framework: as drawn]
+│
+◆  Frontend framework
+│  ● Next.js (recommended)
+│      React with routing and server rendering; the widest-used choice. Supports
+│      the landing-page heroes.
+│  ○ Vite (React)
+│      A fast single-page React app. Supports the landing-page heroes.
+│  – Vue
+│      Clerk on Convex needs a frontend whose Clerk SDK hands its session to the
+│      Convex client: Next.js or Vite (React). Choose one, or Convex Auth.
+│  – Astro
+│      Clerk on Convex needs a frontend whose Clerk SDK hands its session to the
+│      Convex client: Next.js or Vite (React). Choose one, or Convex Auth.
+│  – Angular
+│      Clerk on Convex needs a frontend whose Clerk SDK hands its session to the
+│      Convex client: Next.js or Vite (React). Choose one, or Convex Auth.
+└
+
+[framework: answered]
+│
+◇  Frontend framework
+│  Next.js
+
+[language: as drawn]
+│
+◆  Frontend language
+│  ● TypeScript (recommended)
+│      Typed JavaScript; catches mistakes before the code runs. Required by
+│      Angular.
+│  ○ JavaScript
+│      Plain JavaScript, no type checking.
+└
+
+[language: answered]
+│
+◇  Frontend language
+│  TypeScript
+
+[design: as drawn]
+│
+◆  Design
+│  ● Starter page (recommended)
+│      A plain Tailwind + shadcn/ui page to build on.
+│  ○ Landing-page hero
+│      Choose one of 18 heroes, in the browser gallery or here.
+└
+
+[design: answered]
+│
+◇  Design
+│  Starter page
+
+[frontendDeploy: as drawn]
+│
+◆  Frontend deploy targets (space to select, enter to confirm)
+│  ◻ Vercel
+│      Vercel project configuration.
+│  ◻ Netlify
+│  ◼ Docker (recommended)
+└
+
+[frontendDeploy: answered]
+│
+◇  Frontend deploy targets
+│  Docker
+
+[packageManager: as drawn]
+│
+◆  Package manager
+│  ● npm (recommended)
+│      Ships with Node.js.
+│  ○ pnpm
+│      Fast and disk-efficient.
+│  ○ Yarn
+│      Yarn 1 (classic) only.
+│  ○ Bun
+│      The Bun runtime's package manager.
+└
+
+[packageManager: answered]
+│
+◇  Package manager
+│  npm
+
+[Plan]
+│
+◇  Plan
+│  (the plan: see plan.test.ts)
+
+[action: as drawn]
+│
+◆  Create this project?
+│  ● Yes, create it (recommended)
+│  ○ Change: Project name  notes
+│  ○ Change: What you are building  Full-stack
+│  ○ Change: Architecture  Serverless
+│  ○ Change: Platform  Convex
+│  ○ Change: Authentication  Clerk
+│  ○ Change: Authentication options  none
+│  ○ Change: Capabilities  Background jobs, Realtime WebSockets
+│  ○ Change: Environments  Development, Production, Preview
+│  ○ Change: Frontend framework  Next.js
+│  ○ Change: Frontend language  TypeScript
+│  ○ Change: Design  Starter page
+│  ○ Change: Frontend deploy targets  Docker
+│  ○ Change: Package manager  npm
+│  ○ No, stop here  nothing is written
+└
+
+[action: answered]
+│
+◇  Create this project?
+│  Yes, create it
+"
+`;

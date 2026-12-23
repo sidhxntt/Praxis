@@ -1,40 +1,49 @@
 # Praxis Template Architecture
 
-Template Architecture documents the repositories Praxis produces: file ownership, framework entry points, request flow, dependency construction, capability integration, process lifecycle, and infrastructure topology.
+Template Architecture documents the repositories Praxis produces: file ownership, framework entry points, request flow, dependency construction, capability integration, process lifecycle, infrastructure topology, and the agent foundation every backend carries.
 
 ```mermaid
 flowchart LR
     Config[praxis.config.json] --> Modules[resolved template modules]
-    Modules --> Files[framework-native source]
+    Modules --> Files[framework-native source on the layout contract]
     Modules --> Runtime[dependency and lifecycle wiring]
-    Modules --> Compose[Docker Compose]
+    Modules --> Compose[Docker Compose, server stacks]
     Modules --> K8s[Kubernetes when selected]
     Modules --> TF[Terraform when selected]
+    Modules --> Record[praxis.architecture.json and agent files]
 ```
 
-## Standard Praxis
+## Architecture first
 
-- [Standard frontend architecture](standard-frontend-architecture.md)
-- [Express backend architecture](express-architecture.md)
-- [Fullstack workspace architecture](fullstack-architecture.md)
-- [Docker Compose architecture](compose-architecture.md)
+- [Backend layout contract](layout-contract.md): the layers, rules, anchors and shared conventions every server stack follows.
+- [Project shapes and deploy targets](project-shapes.md): frontend, backend and full-stack, and how Vercel, Netlify, Railway, Render and Docker attach.
+- [Agent foundation](agent-foundation.md): the architecture record, generators, `verify`, enforcement, `sync`, `explain`, `status` and MCP.
 
-Standard projects compose independent frontend, backend, integration, and deployment modules. Express integration is functional and uses stable lifecycle/route anchors; it is not a class hierarchy.
+## Server backends
 
-## Praxis Pro
-
+- [Server backends](server-backends.md): what the three stacks share and where they differ
+- [Express architecture](express-architecture.md) (the reference implementation)
 - [Django/DRF architecture](django-architecture.md)
 - [Go/Gin architecture](gin-architecture.md)
-- [Capability architecture](capability-architecture.md)
-- [Docker Compose architecture](compose-architecture.md)
-- [Kubernetes architecture](kubernetes-architecture.md)
-- [Terraform architecture](terraform-architecture.md)
+- [Capabilities per stack and platform](capability-architecture.md)
+- [Docker Compose](compose-architecture.md), [Kubernetes](kubernetes-architecture.md), [Terraform](terraform-architecture.md)
 
-Praxis Pro always generates a backend stack and local Compose topology. Selected capabilities add framework-specific application code and may add Compose, Kubernetes, or Terraform resources. Terraform requires a chosen cloud.
+Every server backend has PostgreSQL, the production baseline and a local Compose topology. Selected capabilities add stack-specific code and may add Compose, Kubernetes or Terraform resources. Terraform requires a chosen cloud.
+
+## Serverless backends
+
+- [Serverless architecture (Convex, Supabase)](serverless-architecture.md)
+
+Serverless projects follow the same conventions (contracts, typed config, one error envelope, tests, environments, CI, agent files, enforcement) in the folders the platform dictates.
+
+## Frontends and full-stack
+
+- [Frontend architecture](standard-frontend-architecture.md): Next.js, Vite React, Vue, Astro and Angular, the production baseline, heroes
+- [Full-stack workspace architecture](fullstack-architecture.md)
 
 ## Working safely
 
-Use [Extending generated projects](extending-generated-projects.md) when modifying an output. Agents changing templates must start with the [Template Agent Guide](template-agent-guide.md) and load the bounded context returned by `scripts/resolve-template-context.mjs`.
+Use the [extension guide](extending-generated-projects.md) and the [CLI commands](cli-commands.md) when modifying an output. Agents changing templates must start with the [Template Agent Guide](template-agent-guide.md) and load the bounded context returned by `scripts/resolve-template-context.mjs`.
 
 ## Generator boundary
 

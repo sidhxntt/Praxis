@@ -1,0 +1,39 @@
+{
+  "capability": "seed-data",
+  "title": "npm run seed writes the demo data once on a development deployment; a second run creates nothing",
+  "context": "host",
+  "services": [],
+  "env": {
+    "SEED_DATA_ENABLED": "true"
+  },
+  "probes": [
+    {
+      "id": "seed",
+      "title": "npm run seed writes the demo notes",
+      "kind": "command",
+      "command": "seed",
+      "expect": {
+        "exitCode": 0,
+        "contains": [
+          "created"
+        ]
+      }
+    },
+    {
+      "id": "idempotent",
+      "title": "a second run creates nothing",
+      "kind": "convex-run",
+      "function": "seed/internal:run",
+      "args": {},
+      "after": [
+        "seed"
+      ],
+      "expect": {
+        "exitCode": 0,
+        "json": {
+          "created": 0
+        }
+      }
+    }
+  ]
+}

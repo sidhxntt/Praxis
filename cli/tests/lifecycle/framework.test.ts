@@ -185,7 +185,10 @@ const frameworkConfig = (framework: string, language: "typescript" | "javascript
       backend: undefined,
     });
 
-describe("files each frontend framework rewrites, declared by its module", () => {
+// Each case generates a project, runs the framework's rewrites and doctor; with
+// foundation.design's kit in every frontend project a case can take more than
+// 30 s under the full suite's load (about 5 s alone). This file failed on that timeout before the kit too.
+describe("files each frontend framework rewrites, declared by its module", { timeout: 90_000 }, () => {
   it("lists every framework's rewrites in its own manifest", async () => {
     const declared: Record<string, string[]> = {};
     for (const framework of Object.keys(FRAMEWORK_OUTPUT)) {
@@ -203,7 +206,10 @@ describe("files each frontend framework rewrites, declared by its module", () =>
 
   it("resolves them below the frontend folder of a full-stack project", async () => {
     const rewrites = await loadFrameworkRewrites(frameworkConfig("astro", "typescript", true), templatesRoot);
-    expect(rewrites.files.map((file) => file.path)).toEqual(["frontend/**/.astro/"]);
+    // The Express backend's generated Prisma client is owned too, below backend/.
+    expect(rewrites.files.map((file) => file.path)[0]).toBe("frontend/**/.astro/");
+    expect(rewrites.owns("backend/src/generated/prisma/client.ts")).toBe(true);
+    expect(rewrites.owns("frontend/src/generated/prisma/client.ts")).toBe(false);
     expect(rewrites.owns("frontend/.astro/types.d.ts")).toBe(true);
     expect(rewrites.owns(".astro/types.d.ts")).toBe(false);
     expect(rewrites.owns("frontend/src/pages/index.astro")).toBe(false);

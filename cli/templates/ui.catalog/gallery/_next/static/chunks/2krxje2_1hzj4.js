@@ -1,0 +1,1 @@
+(globalThis.TURBOPACK||(globalThis.TURBOPACK=[])).push(["object"==typeof document?document.currentScript:void 0,37713,a=>{a.q("/_next/static/media/grain.2oj17btka0adl.svg")}]);

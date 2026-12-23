@@ -128,30 +128,36 @@ describe("Flow safety net (F23, F25)", () => {
     },
   );
 
-  it.each(["typescript", "javascript"] as const)(
-    "gives a %s Express backend a health test, a lint config, CI and Dependabot",
-    async (language) => {
-      const output = await generate({ projectType: "backend", language, backend });
-      const packageJson = await readJson(path.join(output, "package.json"));
-      const extension = language === "typescript" ? "ts" : "js";
-      const server = await readFile(path.join(output, `src/server.${extension}`), "utf8");
-
-      expect(packageJson.scripts).toMatchObject({ lint: "eslint .", test: "vitest run" });
-      const test = await readFile(path.join(output, `test/health.test.${extension}`), "utf8");
-      expect(test).toContain("/health");
-      expect(server).toContain("export const app = express();");
-      // The test imports the app with startup (listen, service connections) switched off,
-      // while a plain import, as in lifecycle.test.ts, still starts the server.
-      expect(test.indexOf('process.env.START_SERVER = "false"'))
-        .toBeLessThan(test.indexOf('await import("../src/server.js")'));
-      expect(server).toContain('process.env.START_SERVER === "false" ? Promise.resolve() : start()');
-      // Health checks answer before auth or service middleware runs.
-      expect(server.indexOf('app.get("/health"')).toBeLessThan(server.indexOf("// @praxis:middleware"));
-      expect(await eslintConfig(output)).toBeDefined();
-      assertWorkflow(await readFile(path.join(output, ".github/workflows/ci.yml"), "utf8"), "npm");
-      await assertDependabot(output);
-    },
-  );
+  // Server backends are TypeScript only (F1). The 2.0 Express backend (server.express)
+  // has its own CI with the full baseline (lint, type check, architecture, tests).
+  it("gives the Express backend health and contract tests, a lint config, CI and Dependabot", async () => {
+    const output = await generate({ projectType: "backend", language: "typescript", backend });
+    const packageJson = await readJson(path.join(output, "package.json"));
+    expect(packageJson.scripts).toMatchObject({
+      lint: "eslint .",
+      typecheck: "tsc --noEmit",
+      test: "vitest run --project unit",
+      "test:integration": "vitest run --project integration",
+      "lint:architecture": "depcruise src test --config .dependency-cruiser.cjs --output-type err-long",
+    });
+    const health = await readFile(path.join(output, "test/health/health.test.ts"), "utf8");
+    expect(health).toContain("/api/v1/health/live");
+    expect(await exists(path.join(output, "test/contract/openapi.test.ts"))).toBe(true);
+    const server = await readFile(path.join(output, "src/server.ts"), "utf8");
+    expect(server).toContain('process.env.START_SERVER !== "false"');
+    // Health checks answer before auth or any capability middleware (src/app.ts mounts them first).
+    const app = await readFile(path.join(output, "src/app.ts"), "utf8");
+    expect(app.indexOf("createHealthRouter(")).toBeLessThan(app.indexOf("requestId(logger)"));
+    expect(await eslintConfig(output)).toBeDefined();
+    const workflow = await readFile(path.join(output, ".github/workflows/ci.yml"), "utf8");
+    expect(workflow).not.toMatch(/\{\{\w+\}\}/);
+    expect(workflow).toContain("run: npm ci\n");
+    for (const step of ["run lint", "run typecheck", "run lint:architecture", "run test", "run test:integration", "run build"]) {
+      expect(workflow).toContain(`run: npm ${step}`);
+    }
+    for (const line of workflow.split("\n").filter((item) => /^\s*(-\s*)?uses:/.test(item))) expect(line).toMatch(SHA_PINNED);
+    await assertDependabot(output);
+  });
 
   it("runs a full-stack workspace's checks from the root with its package manager", async () => {
     const output = await generate(
@@ -204,7 +210,7 @@ describe("Flow safety net (F23, F25)", () => {
   it("keeps every module's copy of the CI workflow and Dependabot config identical", async () => {
     const modules = [
       "frontend.next", "frontend.vite", "frontend.vue", "frontend.astro", "frontend.angular",
-      "backend.express", "base.workspace",
+      "base.workspace",
     ];
     for (const file of [".github/workflows/ci.yml", ".github/dependabot.yml"]) {
       const copies = await Promise.all(

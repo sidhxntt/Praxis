@@ -1,0 +1,23 @@
+Verifying shop (Express, praxiflow <version>)
+
+Static
+  ✓ dependencies installed        <t>
+  ✓ architecture record           <t>
+  ✓ format                        <t>
+  ✓ lint                          <t>
+  ✓ type check                    <t>
+  ✓ architecture check            <t>
+  ✓ OpenAPI contract              <t>
+  ✓ OpenAPI contract test         <t>
+  ✓ doctor                        <t>
+  ✓ doctor --architecture         <t>
+
+Tests
+  ✓ unit tests                    <t>
+  ✓ test database and services    <t>
+  ✓ integration tests             <t>
+
+Runtime
+  skipped: --fast
+
+✓ All 13 steps passed.

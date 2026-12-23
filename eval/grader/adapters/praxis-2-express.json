@@ -1,0 +1,30 @@
+{
+  "name": "praxis-2.0-express",
+  "description": "Praxis 2.0 (feat/praxis-2) Express backend: --type backend --architecture server --stack express --auth jwt --package-manager npm, other answers default.",
+  "provenance": {
+    "generator": "praxiflow built from the feat/p2-phase1-probes branch (package version still reads 1.4.6 until release)",
+    "command": "node cli/dist/index.js arm-a-praxis2 --type backend --architecture server --stack express --auth jwt --package-manager npm"
+  },
+  "image": { "dockerfile": "Dockerfile", "context": "." },
+  "app": {
+    "port": 4000,
+    "env": {
+      "NODE_ENV": "production",
+      "PORT": "4000",
+      "DATABASE_URL": "{{databaseUrl}}",
+      "JWT_SIGNING_KEY": "{{secret}}"
+    }
+  },
+  "database": { "kind": "postgres" },
+  "migrate": { "mode": "image-target", "target": "migrate", "env": { "DATABASE_URL": "{{databaseUrl}}" } },
+  "http": {
+    "live": "/api/v1/health/live",
+    "ready": "/api/v1/health/ready",
+    "post": "/api/v1/auth/login"
+  },
+  "passwords": {
+    "register": { "path": "/api/v1/auth/register", "body": { "email": "{{email}}", "password": "{{password}}" } },
+    "hashQuery": "select password_hash from users order by created_at desc limit 1"
+  },
+  "ci": { "emulate": {} }
+}

@@ -1,0 +1,37 @@
+# Workspace dependencies (the root holds the Convex backend's; frontend/ carries its own rules too)
+node_modules/
+.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+
+# Environment: commit only the .env.example files. .env.local is written by
+# `npx convex dev` (which deployment this checkout targets);
+# .env.development.local and .env.production.local hold deployment values.
+.env
+.env.local
+.env.*.local
+.env.*
+!.env.example
+
+# Convex local backend state (written by `npx convex dev`)
+.convex/
+
+# Build output and caches anywhere in the workspace
+dist/
+coverage/
+*.tsbuildinfo
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Deployment and editor state
+.vercel
+.netlify
+.DS_Store

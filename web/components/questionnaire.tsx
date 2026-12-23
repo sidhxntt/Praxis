@@ -1,17 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { IconArrowLeft, IconCheck, IconCopy, IconRefresh } from "@tabler/icons-react";
 import { products, type ProductKey } from "@/lib/products";
 import {
   capabilityLabel,
-  commandFor,
+  chosenCapabilities,
+  hasBackend,
   impliedBy,
   infrastructureNotes,
-  requestedCapabilities,
-  resolveCapabilities,
-  stepsFor,
+  isServerless,
+  questionnaireCommand,
+  questionnaireSteps,
+  resolvedCapabilities,
   type Answers,
   type Choice,
   type Step,
@@ -24,14 +25,13 @@ function labelsFor(step: Step, value: string | string[] | undefined): string {
 }
 
 export function Questionnaire({ product }: { product: ProductKey }) {
-  const router = useRouter();
   const content = products[product];
   const [answers, setAnswers] = useState<Answers>({});
   const [stepIndex, setStepIndex] = useState(0);
   const [draft, setDraft] = useState<Record<string, string[]>>({});
   const [copied, setCopied] = useState(false);
 
-  const steps = stepsFor(product, answers);
+  const steps = questionnaireSteps(answers);
   const complete = stepIndex >= steps.length;
   const step = steps[Math.min(stepIndex, steps.length - 1)];
 
@@ -39,7 +39,7 @@ export function Questionnaire({ product }: { product: ProductKey }) {
   const answer = (id: string, value: string | string[]) => {
     setAnswers((current) => {
       if (JSON.stringify(current[id]) === JSON.stringify(value)) return current;
-      const order = stepsFor(product, current).map((item) => item.id);
+      const order = questionnaireSteps(current).map((item) => item.id);
       const index = order.indexOf(id);
       const next: Answers = {};
       for (const [key, existing] of Object.entries(current)) {
@@ -55,10 +55,6 @@ export function Questionnaire({ product }: { product: ProductKey }) {
 
   const choose = (choice: Choice) => {
     if (choice.disabled) return;
-    if (product === "flow" && step.id === "type" && choice.value === "pro") {
-      router.push("/pro#try");
-      return;
-    }
     answer(step.id, choice.value);
   };
 
@@ -70,7 +66,7 @@ export function Questionnaire({ product }: { product: ProductKey }) {
   };
 
   const toggle = (choice: Choice) => {
-    if (choice.disabled) return;
+    if (choice.disabled || step.locked?.includes(choice.value)) return;
     const current = selected(step);
     setDraft((drafts) => ({
       ...drafts,
@@ -89,7 +85,7 @@ export function Questionnaire({ product }: { product: ProductKey }) {
     setStepIndex(0);
   };
 
-  const command = commandFor(product, answers).join(" ");
+  const command = questionnaireCommand(answers).join(" ");
   const copy = () =>
     void navigator.clipboard?.writeText(command).then(
       () => {
@@ -99,14 +95,12 @@ export function Questionnaire({ product }: { product: ProductKey }) {
       () => {},
     );
 
-  // Pro: what the capabilities chosen so far (including this step's draft) add.
-  const proRequested =
-    product === "pro"
-      ? [
-          ...requestedCapabilities({ ...answers, ...(step?.multiple && !complete ? { [step.id]: selected(step) } : {}) }),
-        ]
-      : [];
-  const proAdded = impliedBy(proRequested);
+  // What the capabilities chosen so far (including this step's draft) add.
+  const backend = hasBackend(answers);
+  const withDraft: Answers = { ...answers, ...(step?.multiple && !complete ? { [step.id]: selected(step) } : {}) };
+  const platform = isServerless(answers) && typeof answers.platform === "string" ? answers.platform : undefined;
+  const added = backend ? impliedBy(chosenCapabilities(withDraft), platform) : [];
+  const capabilityStep = step?.id.startsWith("capabilities:") ?? false;
   const scroll = step.id === "ui" || step.multiple;
 
   return (
@@ -154,6 +148,7 @@ export function Questionnaire({ product }: { product: ProductKey }) {
           </div>
 
           <div className="p-5">
+            {!complete && step.note && <p className="mb-3 text-[13px] leading-[1.45] text-ink/55">{step.note}</p>}
             {!complete ? (
               <div key={step.id} className={`grid gap-2 sm:grid-cols-2 ${scroll ? "max-h-[430px] overflow-y-auto pr-1" : ""}`}>
                 {step.choices.map((choice, index) => {
@@ -184,7 +179,10 @@ export function Questionnaire({ product }: { product: ProductKey }) {
                         <span className="flex flex-wrap items-center gap-2 text-[15px] font-medium tracking-[-0.01em]">
                           {choice.label}
                           {choice.isDefault && (
-                            <span className="rounded-full bg-paper px-2 py-0.5 font-mono text-[10.5px] font-normal text-ink/50">default</span>
+                            <span className="rounded-full bg-paper px-2 py-0.5 font-mono text-[10.5px] font-normal text-ink/50">recommended</span>
+                          )}
+                          {step.locked?.includes(choice.value) && (
+                            <span className="rounded-full bg-paper px-2 py-0.5 font-mono text-[10.5px] font-normal text-ink/50">always</span>
                           )}
                         </span>
                         <span className="mt-1 block text-[13.5px] leading-[1.45] text-ink/55">
@@ -196,15 +194,15 @@ export function Questionnaire({ product }: { product: ProductKey }) {
                 })}
                 {step.multiple && (
                   <div className="sticky bottom-0 col-span-full mt-1 flex flex-col gap-2 rounded-[18px] bg-white/95 p-3 shadow-[inset_0_0_0_1px_rgba(11,22,48,0.07)] backdrop-blur">
-                    {product === "pro" && proAdded.length > 0 && (
+                    {capabilityStep && added.length > 0 && (
                       <p className="pl-1 text-[12.5px] leading-[1.45] text-ink/60">
                         Also added:{" "}
-                        {proAdded.map((item) => `${capabilityLabel(item.capability)} (by ${capabilityLabel(item.by)})`).join(", ")}
+                        {added.map((item) => `${capabilityLabel(item.capability)} (by ${capabilityLabel(item.by)})`).join(", ")}
                       </p>
                     )}
                     <div className="flex items-center justify-between">
                       <span className="pl-1 text-[12.5px] text-ink/50">
-                        {selected(step).length} selected{step.preselected?.length ? " · the CLI pre-ticks the defaults" : " · optional"}
+                        {selected(step).length} selected{step.locked?.length ? "" : step.preselected?.length ? " · the builder pre-ticks the recommended ones" : " · optional"}
                       </span>
                       <button type="button" onClick={continueMultiple} className="pill pill-brand !px-5 !py-2.5 !text-[14px]">
                         Continue
@@ -226,19 +224,19 @@ export function Questionnaire({ product }: { product: ProductKey }) {
                     </div>
                   ))}
                 </dl>
-                {product === "pro" && (
+                {backend && (
                   <div className="mt-3 rounded-[16px] bg-white p-4 text-[13.5px] leading-[1.5] text-ink/65 shadow-[inset_0_0_0_1px_rgba(11,22,48,0.07)]">
                     <p>
                       <span className="font-medium text-ink">Resolved capabilities: </span>
-                      {resolveCapabilities(proRequested).map(capabilityLabel).join(", ") || "none (the core API only)"}
+                      {resolvedCapabilities(answers).map(capabilityLabel).join(", ") || "none (the production baseline only)"}
                     </p>
-                    {proAdded.length > 0 && (
+                    {added.length > 0 && (
                       <p className="mt-1">
                         <span className="font-medium text-ink">Added by implication: </span>
-                        {proAdded.map((item) => `${capabilityLabel(item.capability)} (by ${capabilityLabel(item.by)})`).join(", ")}
+                        {added.map((item) => `${capabilityLabel(item.capability)} (by ${capabilityLabel(item.by)})`).join(", ")}
                       </p>
                     )}
-                    {infrastructureNotes(proRequested, typeof answers.cloud === "string" ? answers.cloud : undefined).map((note) => (
+                    {infrastructureNotes(answers).map((note) => (
                       <p key={note} className="mt-1">
                         {note}
                       </p>

@@ -1,0 +1,269 @@
+{
+  "capability": "object-storage",
+  "title": "An object is written to, read back from and deleted on the S3-compatible store",
+  "context": "host",
+  "services": [
+    "s3"
+  ],
+  "env": {
+    "S3_ENDPOINT": "http://{service.s3.host}:{service.s3.port}",
+    "S3_ACCESS_KEY": "praxis-runtime",
+    "S3_SECRET_KEY": "praxis-runtime-secret",
+    "S3_BUCKET": "praxis",
+    "S3_REGION": "us-east-1"
+  },
+  "order": 40,
+  "probes": [
+    {
+      "id": "put-get-delete",
+      "title": "put an object, read the same bytes back (on Django also through a presigned URL), delete it",
+      "kind": "program",
+      "program": "object-storage",
+      "expect": {
+        "json": {
+          "bytes": {
+            "$gte": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "supabase-owner-create",
+      "title": "a confirmed user (owner) is created with the Auth admin API",
+      "kind": "http",
+      "method": "POST",
+      "path": "/auth/v1/admin/users",
+      "headers": {
+        "apikey": "{service.supabase.serviceRoleKey}",
+        "authorization": "Bearer {service.supabase.serviceRoleKey}"
+      },
+      "json": {
+        "email": "storage-owner-{nonce}@example.com",
+        "password": "Runtime-Probe-Password-0123",
+        "email_confirm": true
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "id": "$string"
+        }
+      },
+      "save": {
+        "ownerId": "id"
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-owner-sign-in",
+      "title": "the owner signs in with a password",
+      "kind": "http",
+      "method": "POST",
+      "path": "/auth/v1/token?grant_type=password",
+      "headers": {
+        "apikey": "{service.supabase.anonKey}"
+      },
+      "json": {
+        "email": "storage-owner-{nonce}@example.com",
+        "password": "Runtime-Probe-Password-0123"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "access_token": "$string"
+        }
+      },
+      "save": {
+        "ownerToken": "access_token"
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-stranger-create",
+      "title": "a confirmed user (stranger) is created with the Auth admin API",
+      "kind": "http",
+      "method": "POST",
+      "path": "/auth/v1/admin/users",
+      "headers": {
+        "apikey": "{service.supabase.serviceRoleKey}",
+        "authorization": "Bearer {service.supabase.serviceRoleKey}"
+      },
+      "json": {
+        "email": "storage-stranger-{nonce}@example.com",
+        "password": "Runtime-Probe-Password-0123",
+        "email_confirm": true
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "id": "$string"
+        }
+      },
+      "save": {
+        "strangerId": "id"
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-stranger-sign-in",
+      "title": "the stranger signs in with a password",
+      "kind": "http",
+      "method": "POST",
+      "path": "/auth/v1/token?grant_type=password",
+      "headers": {
+        "apikey": "{service.supabase.anonKey}"
+      },
+      "json": {
+        "email": "storage-stranger-{nonce}@example.com",
+        "password": "Runtime-Probe-Password-0123"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "access_token": "$string"
+        }
+      },
+      "save": {
+        "strangerToken": "access_token"
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-upload-own-folder",
+      "title": "the owner uploads under their own folder",
+      "kind": "http",
+      "method": "POST",
+      "path": "/storage/v1/object/uploads/{s.ownerId}/probe-{nonce}.json",
+      "headers": {
+        "apikey": "{service.supabase.anonKey}",
+        "authorization": "Bearer {s.ownerToken}"
+      },
+      "json": {
+        "probe": "{nonce}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "Key": "uploads/{s.ownerId}/probe-{nonce}.json"
+        }
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-download-own",
+      "title": "the owner downloads it",
+      "kind": "http",
+      "path": "/storage/v1/object/authenticated/uploads/{s.ownerId}/probe-{nonce}.json",
+      "headers": {
+        "apikey": "{service.supabase.anonKey}",
+        "authorization": "Bearer {s.ownerToken}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "probe": "{nonce}"
+        }
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-stranger-cannot-read",
+      "title": "another user cannot download it",
+      "kind": "http",
+      "path": "/storage/v1/object/authenticated/uploads/{s.ownerId}/probe-{nonce}.json",
+      "headers": {
+        "apikey": "{service.supabase.anonKey}",
+        "authorization": "Bearer {s.strangerToken}"
+      },
+      "expect": {
+        "status": [
+          400,
+          403,
+          404
+        ]
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-other-folder-refused",
+      "title": "an upload into another user's folder is refused",
+      "kind": "http",
+      "method": "POST",
+      "path": "/storage/v1/object/uploads/{s.ownerId}/intruder-{nonce}.json",
+      "headers": {
+        "apikey": "{service.supabase.anonKey}",
+        "authorization": "Bearer {s.strangerToken}"
+      },
+      "json": {
+        "probe": "intruder"
+      },
+      "expect": {
+        "status": [
+          400,
+          403
+        ]
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-type-refused",
+      "title": "a content type outside the allow-list is refused",
+      "kind": "http",
+      "method": "POST",
+      "path": "/storage/v1/object/uploads/{s.ownerId}/page-{nonce}.html",
+      "headers": {
+        "apikey": "{service.supabase.anonKey}",
+        "authorization": "Bearer {s.ownerToken}",
+        "content-type": "text/html"
+      },
+      "json": {
+        "probe": "html"
+      },
+      "expect": {
+        "status": [
+          400,
+          415
+        ]
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-anon-refused",
+      "title": "an anonymous caller cannot download it",
+      "kind": "http",
+      "path": "/storage/v1/object/authenticated/uploads/{s.ownerId}/probe-{nonce}.json",
+      "headers": {
+        "apikey": "{service.supabase.anonKey}",
+        "authorization": "Bearer {service.supabase.anonKey}"
+      },
+      "expect": {
+        "status": [
+          400,
+          401,
+          403,
+          404
+        ]
+      },
+      "stacks": [
+        "supabase"
+      ]
+    }
+  ]
+}

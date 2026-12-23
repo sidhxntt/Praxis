@@ -1,0 +1,4 @@
+-- Local and development seed data, loaded by `supabase db reset` after the
+-- migrations. Never production data, never real people's details.
+--
+-- Schema belongs in supabase/migrations/, not here.

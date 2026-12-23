@@ -1,0 +1,24 @@
+---
+// The error page. A static build writes it to dist/500.html; with a server
+// adapter, Astro renders it whenever a page throws while rendering.
+import "../styles/global.css";
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="robots" content="noindex" />
+    <title>Something went wrong · {{projectName}}</title>
+  </head>
+  <body>
+    <main role="alert" class="grid min-h-screen place-items-center bg-background px-gutter text-foreground">
+      <section class="max-w-xl text-center">
+        <h1 class="type-headline-lg">Something went wrong</h1>
+        <p class="mt-4 type-body-lg text-muted-foreground">The page could not be shown. Try again, or come back later.</p>
+        <a class="mt-8 inline-block type-label-md underline underline-offset-4" href={import.meta.env.BASE_URL}>Back to the home page</a>
+      </section>
+    </main>
+  </body>
+</html>

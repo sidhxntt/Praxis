@@ -1,0 +1,58 @@
+{
+  "id": "infra.terraform.gcp",
+  "overlays": [
+    {
+      "scope": "backend",
+      "source": "files/common",
+      "cloud": "gcp"
+    },
+    {
+      "scope": "backend",
+      "source": "files/cache",
+      "cloud": "gcp",
+      "capability": "redis-cache"
+    },
+    {
+      "scope": "backend",
+      "source": "files/storage",
+      "cloud": "gcp",
+      "capability": "object-storage"
+    },
+    {
+      "scope": "backend",
+      "source": "files/search",
+      "cloud": "gcp",
+      "capability": "search"
+    },
+    {
+      "scope": "backend",
+      "source": "files/edge",
+      "cloud": "gcp",
+      "capability": "edge-protection"
+    },
+    {
+      "scope": "backend",
+      "source": "files/disaster-recovery",
+      "cloud": "gcp",
+      "capability": "disaster-recovery"
+    }
+  ],
+  "patches": [
+    {
+      "scope": "backend",
+      "file": "infra/terraform/main.tf",
+      "find": "    availability_type = \"ZONAL\"\n",
+      "replace": "    availability_type = \"REGIONAL\"\n",
+      "cloud": "gcp",
+      "capability": "database-resilience"
+    },
+    {
+      "scope": "backend",
+      "file": "infra/terraform/main.tf",
+      "find": "      backup_retention_settings {\n        retained_backups = 7\n",
+      "replace": "      backup_retention_settings {\n        retained_backups = 35\n",
+      "cloud": "gcp",
+      "capability": "database-resilience"
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "name": "praxis-eval-harness",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Task set, arm setup, runner and report aggregator for the Praxis agent evaluation (spec section 12). The grader is a separate package (eval/grader) that holds no Praxis code.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"runner/test/**/*.test.mjs\" \"report/test/**/*.test.mjs\"",
+    "tasks": "node runner/bin/tasks.mjs",
+    "run": "node runner/bin/run.mjs",
+    "calibrate": "node runner/bin/calibrate.mjs",
+    "report": "node report/bin/report.mjs"
+  },
+  "dependencies": {
+    "yaml": "2.9.1"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

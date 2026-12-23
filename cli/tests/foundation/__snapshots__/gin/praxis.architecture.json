@@ -1,0 +1,232 @@
+{
+  "$schema": "https://unpkg.com/praxiflow@2.0.0/schema/praxis.architecture.schema.json",
+  "architectureVersion": 1,
+  "praxisVersion": "2.0.0",
+  "architecture": "server",
+  "stack": "gin",
+  "language": "go",
+  "packageManager": "pnpm",
+  "root": "",
+  "frontend": null,
+  "layers": [
+    {
+      "id": "root",
+      "description": "Composition root: cmd/api loads config, registers platform adapters with the lifecycle in order, builds the router, mounts module routes (routes.go) and handles signals; cmd/migrate applies the migrations. The only place modules are wired together.",
+      "paths": [
+        "cmd/api/**",
+        "cmd/migrate/**"
+      ],
+      "mayImport": [
+        "*"
+      ],
+      "generators": []
+    },
+    {
+      "id": "config",
+      "description": "Reads and validates the environment once into a typed Config struct. Fails fast with the variable's name; production refuses unsafe defaults.",
+      "paths": [
+        "internal/config/**"
+      ],
+      "mayImport": [],
+      "generators": []
+    },
+    {
+      "id": "platform",
+      "description": "Adapters to the outside world (database, cache, queue, mailer, storage, logger, locks, idempotency), one package each under internal/platform/<adapter>, and the lifecycle (ordered Start/Stop with a context). No business logic.",
+      "paths": [
+        "internal/platform/**"
+      ],
+      "mayImport": [
+        "config"
+      ],
+      "generators": []
+    },
+    {
+      "id": "http",
+      "description": "The Gin engine, middleware (request ID, access log, security headers, CORS, rate limits, body limit, Idempotency-Key), the error envelope and the health probes. No business logic.",
+      "paths": [
+        "internal/http/**"
+      ],
+      "mayImport": [
+        "config",
+        "platform"
+      ],
+      "generators": []
+    },
+    {
+      "id": "modules",
+      "description": "Feature slices, one Go package each: handler (transport), service (business logic), repository (data access), DTOs, errors, jobs and tests. Other modules use only its exported identifiers.",
+      "paths": [
+        "internal/modules/*/**"
+      ],
+      "mayImport": [
+        "config",
+        "platform",
+        "http",
+        "modules:public"
+      ],
+      "generators": [
+        "resource",
+        "endpoint"
+      ]
+    },
+    {
+      "id": "jobs",
+      "description": "Worker, scheduler and seed entry points that run tasks the modules define.",
+      "paths": [
+        "cmd/worker/**",
+        "cmd/scheduler/**",
+        "cmd/seed/**"
+      ],
+      "mayImport": [
+        "config",
+        "platform",
+        "modules:public",
+        "db"
+      ],
+      "generators": []
+    },
+    {
+      "id": "db",
+      "description": "SQL migrations (db/migrations, golang-migrate file names), embedded into cmd/migrate by db/migrations.go.",
+      "paths": [
+        "db/**"
+      ],
+      "mayImport": [],
+      "generators": [
+        "migration"
+      ]
+    }
+  ],
+  "moduleRules": {
+    "layer": "modules",
+    "root": "internal/modules",
+    "exclude": [],
+    "publicEntry": null,
+    "publicFiles": [],
+    "internal": [
+      "repository.go"
+    ],
+    "flow": [
+      [
+        "handler.go"
+      ],
+      [
+        "service.go"
+      ],
+      [
+        "repository.go"
+      ]
+    ],
+    "dataAccess": {
+      "allowedIn": [
+        "repository.go"
+      ],
+      "targets": [
+        "github.com/jackc/pgx/v5",
+        "internal/platform/database"
+      ]
+    },
+    "tests": [
+      "*_test.go"
+    ]
+  },
+  "contracts": {
+    "openapi": "openapi/openapi.yaml",
+    "migrations": "db/migrations"
+  },
+  "anchors": {
+    "cmd/api/main.go": [
+      "imports",
+      "config",
+      "platform",
+      "shutdown",
+      "startup"
+    ],
+    "cmd/api/routes.go": [
+      "imports",
+      "module-dependencies",
+      "routes"
+    ],
+    "cmd/api/openapi_test.go": [
+      "config"
+    ],
+    "internal/config/config.go": [
+      "config-shape",
+      "config"
+    ],
+    "internal/config/config_test.go": [
+      "config"
+    ],
+    "internal/http/server.go": [
+      "imports",
+      "middleware-first",
+      "middleware"
+    ],
+    "go.mod": [
+      "dependencies"
+    ],
+    "openapi/openapi.yaml": [
+      "openapi-paths",
+      "openapi-schemas",
+      "openapi-responses",
+      "openapi-components"
+    ]
+  },
+  "envAccess": [
+    "internal/config/**",
+    "cmd/**"
+  ],
+  "tests": [
+    "**/*_test.go"
+  ],
+  "sources": {
+    "include": [
+      "**/*.go"
+    ],
+    "exclude": [
+      "vendor/**",
+      "praxisprobe/**"
+    ]
+  },
+  "features": [],
+  "capabilities": [],
+  "commands": {
+    "dev": "go run ./cmd/api",
+    "test": "go test -race ./...",
+    "test:integration": "go test -race -tags integration ./...",
+    "lint": "go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run",
+    "typecheck": "go vet ./... && go vet -tags integration ./...",
+    "architecture": "go run github.com/fe3dback/go-arch-lint@v1.19.3 check",
+    "contract": "go test -run 'TestOpenAPIDescribesEveryRoute|TestEveryRouteIsUnderTheAPIPrefix' ./cmd/api",
+    "migrate": "go run ./cmd/migrate",
+    "verify": "npx praxiflow@2.0.0 verify"
+  },
+  "generators": [
+    "resource",
+    "endpoint",
+    "migration"
+  ],
+  "folderNotes": [
+    {
+      "path": "internal/modules/README.md",
+      "layer": "modules"
+    },
+    {
+      "path": "internal/platform/README.md",
+      "layer": "platform"
+    },
+    {
+      "path": "internal/http/README.md",
+      "layer": "http"
+    }
+  ],
+  "enforcement": {
+    "tool": "go-arch-lint",
+    "packages": {
+      "github.com/fe3dback/go-arch-lint": "v1.19.3"
+    },
+    "config": ".go-arch-lint.yml",
+    "command": "go run github.com/fe3dback/go-arch-lint@v1.19.3 check"
+  }
+}

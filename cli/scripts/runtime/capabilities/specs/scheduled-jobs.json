@@ -1,0 +1,66 @@
+{
+  "capability": "scheduled-jobs",
+  "title": "The scheduler registers the example schedule (every five minutes)",
+  "context": "host",
+  "services": [
+    "redis"
+  ],
+  "processes": [
+    "worker",
+    "scheduler"
+  ],
+  "env": {},
+  "order": 90,
+  "values": {
+    "scheduleEntry": {
+      "default": "example-every-five-minutes",
+      "express": "example.tick"
+    }
+  },
+  "probes": [
+    {
+      "id": "schedule-registered",
+      "title": "the scheduler holds the example entry, every five minutes",
+      "kind": "program",
+      "program": "scheduled-jobs",
+      "expect": {
+        "json": {
+          "$oneOf": [
+            {
+              "spec": "@every 5m",
+              "type": "$string"
+            },
+            {
+              "entry": "{v.scheduleEntry}",
+              "seconds": 300
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "supabase-cron-job",
+      "title": "pg_cron has the retention job scheduled",
+      "kind": "sql",
+      "query": "select count(*) from cron.job where jobname = 'purge-expired-operational-rows'",
+      "expect": {
+        "equals": "1"
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-cron-runs",
+      "title": "the scheduled function runs and reports what it purged",
+      "kind": "sql",
+      "query": "select (public.purge_expired_operational_rows() ? 'rate_limit_windows')::text",
+      "expect": {
+        "equals": "true"
+      },
+      "stacks": [
+        "supabase"
+      ]
+    }
+  ]
+}

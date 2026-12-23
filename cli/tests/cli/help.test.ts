@@ -28,18 +28,21 @@ describe("formatHelp", () => {
     expect(help).toContain("Free and MIT-licensed");
   });
 
-  it("names the Pro capabilities that add Kubernetes or Terraform, from the implication graph", () => {
+  it("names the capabilities that add Kubernetes or Terraform, from the implication graph", () => {
     // Paragraphs are wrapped to 80 columns; compare the text as one line.
     const help = formatHelp().replace(/\n +/g, " ");
     expect(help).toContain("Autoscaling, high-availability and cloud-secrets add Kubernetes.");
     expect(help).toContain("Edge-protection, database-resilience and disaster-recovery add Terraform, which needs --cloud.");
   });
 
-  it("fits an 80-column terminal and leads with the commands and examples", () => {
+  it("fits an 80-column terminal and leads with examples, then the commands", () => {
     const help = formatHelp();
     for (const line of help.split("\n")) expect(line.length, line).toBeLessThanOrEqual(80);
-    expect(help).toMatch(/^Praxis Flow \d+\.\d+\.\d+\n/);
-    const order = ["Create a project:", "Explore and plan:", "Inside a generated project", "Examples:", "Answer flags"];
+    // One product (F4): Praxis with its tagline, no Flow or Pro.
+    expect(help).toMatch(/^Praxis \d+\.\d+\.\d+: the architecture foundation for agentic development\n/);
+    expect(help).not.toMatch(/\b(Flow|Pro)\b/);
+    // Examples first (spec 11.2), then the commands, then the options.
+    const order = ["Examples:", "Usage:", "Create a project:", "Explore and plan:", "Inside a generated project", "Answer flags"];
     const positions = order.map((heading) => help.indexOf(heading));
     expect(positions.every((position) => position >= 0)).toBe(true);
     expect([...positions].sort((a, b) => a - b)).toEqual(positions);
@@ -48,6 +51,31 @@ describe("formatHelp", () => {
     }
     expect(help).toContain("npx praxiflow my-app --quick");
     expect(help).toContain("praxiflow <command> --help");
+  });
+
+  it("starts every command's help with examples", async () => {
+    const { formatCommandHelp, HELP_TOPICS } = await import("../../src/cli/help");
+    const { formatLifecycleHelp, LIFECYCLE_COMMANDS } = await import("../../src/lifecycle/cli");
+    const { formatVerifyHelp } = await import("../../src/verify/cliSpec");
+    const { formatCompletionHelp } = await import("../../src/cli/completion");
+    const { formatGeneratorHelp } = await import("../../src/generators/cli");
+    const { GENERATOR_KINDS } = await import("../../src/generators/types");
+    const { COMMAND_NAMES } = await import("../../src/cli/command");
+    const helps: Record<string, string> = {
+      ...Object.fromEntries(HELP_TOPICS.map((topic) => [topic, formatCommandHelp(topic)])),
+      ...Object.fromEntries(LIFECYCLE_COMMANDS.map((command) => [command, formatLifecycleHelp(command)])),
+      ...Object.fromEntries(GENERATOR_KINDS.map((kind) => [`add ${kind}`, formatGeneratorHelp(kind)])),
+      verify: formatVerifyHelp(),
+      completion: formatCompletionHelp(),
+      help: formatHelp(),
+    };
+    for (const command of COMMAND_NAMES) expect(helps[command], `${command} has help`).toBeDefined();
+    for (const [command, text] of Object.entries(helps)) {
+      if (command === "help") continue;
+      expect(text, command).toMatch(/^Examples:\n {2}\S/);
+      expect(text, command).toMatch(/\n\nUsage:\n {2}/);
+      expect(text, command).not.toMatch(/\b(Flow|Pro)\b|self-hosted/);
+    }
   });
 
   it("lists every option the parser accepts", () => {

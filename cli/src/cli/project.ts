@@ -6,14 +6,14 @@ import { composeProject } from "../composer/compose";
 import { completePartialConfig } from "../config/load";
 import { resolvePresetObject } from "../config/preset";
 import { toConfigRecord, praxisVersion } from "../config/record";
-import { resolveModules } from "../config/resolver";
+import { resolveModuleIds, resolveModules } from "../config/resolver";
 import { PraxisConfig, validateConfig } from "../config/schema";
 import { findExecutable, findGitRoot, TOOL_HINTS, unsupportedYarn } from "../generator/environment";
 import {
   cachedToolVersion,
   finishStaging,
   generateProject,
-  installCommand,
+  installCommands,
   resolveDestination,
   withPinnedPackageManager,
 } from "../generator/generate";
@@ -62,13 +62,15 @@ export async function prepareConfig(
     }
   }
   const config = validateConfig(raw);
-  return { config, modules: resolveModules(config) };
+  return { config, modules: resolveModuleIds(config) };
 }
 
 export interface PlannedCommand {
   command: string;
   args: string[];
   purpose: string;
+  /** Where it runs, relative to the project root (backend for a Django or Gin backend beside a frontend). */
+  cwd?: string;
 }
 
 export interface PlanResult {
@@ -102,8 +104,9 @@ function templatesRootFor(options: LocationOptions): string {
 function postCommands(config: PraxisConfig, destination: string, warnings: string[]): PlannedCommand[] {
   const commands: PlannedCommand[] = [];
   if (config.installDependencies ?? true) {
-    const { command, args, purpose } = installCommand(config);
-    commands.push({ command, args, purpose });
+    for (const { command, args, purpose, cwd } of installCommands(config)) {
+      commands.push({ command, args, purpose, ...(cwd ? { cwd } : {}) });
+    }
   }
   if (config.initializeGit ?? true) {
     const repository = findGitRoot(path.dirname(destination));
@@ -162,7 +165,8 @@ export async function planProject(
     (name) => cachedToolVersion(name, cwd),
   );
   const destination = resolveDestination(validated, cwd, options.outDir);
-  const modules = resolveModules(validated);
+  const templatesRoot = templatesRootFor(options);
+  const modules = resolveModules(validated, { templatesRoot });
   const warnings: string[] = [];
   const commands = postCommands(validated, destination, warnings);
   for (const step of commands) {
@@ -178,13 +182,12 @@ export async function planProject(
   const scratch = await mkdtemp(path.join(os.tmpdir(), "praxis-dry-run-"));
   try {
     const target = path.join(scratch, path.basename(destination));
-    const templatesRoot = templatesRootFor(options);
     const version = praxisVersion();
     // Same record, .checkov.yaml, agent files and fingerprints as a real run, so the file list matches.
     await composeProject(validated, modules, {
       templatesRoot,
       destination: target,
-      record: toConfigRecord(validated, version, modules),
+      record: toConfigRecord(validated, version),
       beforePublish: (staging) => finishStaging(staging, validated, { templatesRoot, praxisVersion: version, modules }),
     });
     const files = await listFiles(target);
@@ -197,7 +200,7 @@ export async function planProject(
       projectName: validated.name,
       // The record as written, including its fingerprint digest.
       config: await readRecord(target),
-      modules,
+      modules: resolveModuleIds(validated),
       files,
       commands,
       nextSteps,
@@ -256,7 +259,7 @@ export async function createProject(
     destination,
     projectName: validated.name,
     config: await readRecord(destination),
-    modules: resolveModules(validated),
+    modules: resolveModuleIds(validated),
     files,
     commands: planned,
     commandsRun,

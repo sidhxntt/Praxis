@@ -45,143 +45,129 @@ const exists = async (directory: string, file: string) =>
 const envValue = (contents: string, key: string) =>
   contents.split("\n").find((line) => line.startsWith(`${key}=`))?.slice(key.length + 1);
 
-describe("Flow backend: Prisma (F1)", () => {
-  it.each(["postgres", "mongo"] as const)(
-    "keeps the %s Prisma schema, config and pinned version in agreement",
-    async (database) => {
-      const output = await generate(fullstack("next", { database }));
-      // Prisma 6 reads the URL from the schema; a prisma.config.ts importing `env`
-      // from "prisma/config" only works on Prisma 7, which has no MongoDB support.
-      expect(await exists(output, "backend/prisma.config.ts")).toBe(false);
-      expect(await read(output, "backend/prisma/schema.prisma"))
-        .toMatch(/datasource db \{[^}]*url\s*=\s*env\("DATABASE_URL"\)/);
-      const backend = await readJson(output, "backend/package.json");
-      expect(backend.dependencies.prisma).toMatch(/^6\.\d+\.\d+$/);
-      expect(backend.dependencies["@prisma/client"]).toBe(backend.dependencies.prisma);
-      expect(backend.devDependencies?.prisma).toBeUndefined();
-      expect(backend.scripts.postinstall).toBe("prisma generate");
-      expect(envValue(await read(output, "backend/.env.example"), "DATABASE_URL"))
-        .toMatch(database === "postgres" ? /^postgresql:\/\// : /^mongodb:\/\//);
-    },
-  );
+describe("Express backend: Prisma (F1)", () => {
+  it("keeps the Prisma schema, config and pinned version in agreement", async () => {
+    const output = await generate(fullstack("next"));
+    // Prisma 7: prisma.config.ts names the datasource URL; the schema has none.
+    const config = await read(output, "backend/prisma.config.ts");
+    expect(config).toContain('import { defineConfig } from "prisma/config";');
+    expect(config).toContain("url: process.env.DATABASE_URL");
+    expect(await read(output, "backend/prisma/schema.prisma")).toMatch(/datasource db \{\s*provider = "postgresql"\s*\}/);
+    const backend = await readJson(output, "backend/package.json");
+    expect(backend.devDependencies.prisma).toMatch(/^7\.\d+\.\d+$/);
+    expect(backend.dependencies["@prisma/client"]).toBe(backend.devDependencies.prisma);
+    expect(backend.dependencies["@prisma/adapter-pg"]).toBe(backend.devDependencies.prisma);
+    expect(backend.scripts.postinstall).toBe("prisma generate");
+    expect(backend.scripts.migrate).toBe("prisma migrate deploy");
+    expect(envValue(await read(output, "backend/.env.example"), "DATABASE_URL")).toMatch(/^postgresql:\/\//);
+  });
 
-  it("ships a first PostgreSQL migration that matches the self-hosted User model", async () => {
+  it("ships a migration that matches the JWT auth User model", async () => {
     const output = await generate(fullstack("next", { database: "postgres", auth: "self-hosted" }));
     const schema = await read(output, "backend/prisma/schema.prisma");
     expect(schema).toContain("model User {");
-    expect(schema).not.toContain('@map("_id")');
-    expect(await read(output, "backend/prisma/migrations/migration_lock.toml"))
-      .toContain('provider = "postgresql"');
-    const migration = await read(output, "backend/prisma/migrations/20261220000000_init/migration.sql");
-    expect(migration).toContain('CREATE TABLE "User"');
-    for (const column of ["id", "email", "passwordHash", "createdAt"]) {
-      expect(schema).toMatch(new RegExp(`^\\s+${column}\\s`, "m"));
+    expect(schema).toContain('@@map("users")');
+    expect(await read(output, "backend/prisma/migrations/migration_lock.toml")).toContain('provider = "postgresql"');
+    const migration = await read(output, "backend/prisma/migrations/20261222000000_users/migration.sql");
+    expect(migration).toContain('CREATE TABLE "users"');
+    for (const [field, column] of [["id", "id"], ["email", "email"], ["passwordHash", "password_hash"], ["createdAt", "created_at"]]) {
+      expect(schema).toMatch(new RegExp(`^\\s+${field}\\s`, "m"));
       expect(migration).toContain(`"${column}"`);
     }
-    expect(migration).toContain('CREATE UNIQUE INDEX "User_email_key"');
-    expect((await readJson(output, "backend/package.json")).scripts["db:migrate"]).toBe("prisma migrate dev");
+    expect(migration).toContain('CREATE UNIQUE INDEX "users_email_key"');
+    // Migrations sort after server.express's own (idempotency keys).
+    expect(await exists(output, "backend/prisma/migrations/20261221000000_idempotency_keys/migration.sql")).toBe(true);
   });
 
-  it("keeps the MongoDB _id mapping off PostgreSQL and on MongoDB", async () => {
-    const mongo = await generate(fullstack("next", { database: "mongo", auth: "self-hosted" }));
-    expect(await read(mongo, "backend/prisma/schema.prisma")).toContain('@map("_id")');
-    expect(await exists(mongo, "backend/prisma/migrations")).toBe(false);
-    expect((await readJson(mongo, "backend/package.json")).scripts["db:push"]).toBe("prisma db push");
-  });
-
-  it("documents the migrate step in the backend README", async () => {
+  it("documents the migrate step and the auth settings in the backend README", async () => {
     const output = await generate(fullstack("next"));
     const readme = await read(output, "backend/README.md");
-    expect(readme.indexOf("npm run db:migrate")).toBeGreaterThan(readme.indexOf("npm install"));
-    expect(readme.indexOf("npm run db:migrate")).toBeLessThan(readme.indexOf("npm run dev"));
+    expect(readme.indexOf("npm run migrate")).toBeGreaterThan(readme.indexOf("npm install"));
+    expect(readme.indexOf("npm run migrate")).toBeLessThan(readme.indexOf("npm run dev"));
     expect(readme).toContain("`DATABASE_URL`");
-    expect(readme).toContain("`JWT_SECRET`");
-    expect(readme).toContain("`/api/me`");
+    expect(readme).toContain("`JWT_SIGNING_KEY`");
+    expect(readme).toContain("`/api/v1/me`");
   });
 });
 
-describe("Flow backend: PORT (F13)", () => {
+describe("Express backend: PORT (F13)", () => {
   it("writes a usable PORT into .env.example", async () => {
     const output = await generate(fullstack("next"));
     expect(envValue(await read(output, "backend/.env.example"), "PORT")).toBe("4000");
   });
 
-  it.each([
-    ["typescript", "backend.express/files/typescript/src/lib/env.ts"],
-    ["javascript", "backend.express/files/javascript/src/lib/env.js"],
-  ])("treats an empty PORT as unset in the %s server", async (_language, file) => {
-    const env = (await import(pathToFileURL(path.resolve("templates", file)).href)) as {
-      readPort: (value: string | undefined) => number;
+  it("treats an empty PORT as unset and refuses a bad one, naming the variable", async () => {
+    const config = (await import(pathToFileURL(path.resolve("templates/server.express/files/typescript/src/config/index.ts")).href)) as {
+      loadConfig: (env: Record<string, string | undefined>) => { http: { port: number } };
       readList: (value: string | undefined) => string[];
     };
-    expect(env.readPort(undefined)).toBe(4000);
-    expect(env.readPort("")).toBe(4000);
-    expect(env.readPort("  ")).toBe(4000);
-    expect(env.readPort("5050")).toBe(5050);
-    expect(() => env.readPort("abc")).toThrow("PORT must be an integer");
-    expect(() => env.readPort("70000")).toThrow("PORT must be an integer");
-    expect(env.readList(" http://a.test, ,http://b.test ")).toEqual(["http://a.test", "http://b.test"]);
-    expect(env.readList("")).toEqual([]);
+    const base = { DATABASE_URL: "postgresql://app:app@localhost:5432/app" };
+    expect(config.loadConfig(base).http.port).toBe(4000);
+    expect(config.loadConfig({ ...base, PORT: "" }).http.port).toBe(4000);
+    expect(config.loadConfig({ ...base, PORT: "  " }).http.port).toBe(4000);
+    expect(config.loadConfig({ ...base, PORT: "5050" }).http.port).toBe(5050);
+    expect(() => config.loadConfig({ ...base, PORT: "abc" })).toThrow("Invalid configuration: PORT");
+    expect(() => config.loadConfig({ ...base, PORT: "70000" })).toThrow("Invalid configuration: PORT");
+    expect(config.readList(" http://a.test, ,http://b.test ")).toEqual(["http://a.test", "http://b.test"]);
+    expect(config.readList("")).toEqual([]);
   });
 
-  it("reads PORT through the helper in both server templates", async () => {
-    for (const file of ["typescript/src/server.ts", "javascript/src/server.js"]) {
-      const server = await read(path.resolve("templates/backend.express/files"), file);
-      expect(server).toContain("readPort(process.env.PORT)");
-      expect(server).not.toContain("Number(process.env.PORT");
-    }
+  it("reads the environment only in the composition root", async () => {
+    const output = await generate(fullstack("next"));
+    expect(await read(output, "backend/src/server.ts")).toContain("loadConfig(process.env)");
   });
 });
 
-describe("Flow backend: self-hosted auth (F16)", () => {
+describe("Express backend: JWT auth (F16)", () => {
+  // The language is the frontend's: the Express backend is TypeScript either way (F1).
   it.each(["typescript", "javascript"] as const)(
-    "wires requireAuth, a protected route, a rate limit and a startup secret check (%s)",
+    "mounts the auth module under /api/v1, rate-limits it and requires its signing key (%s frontend)",
     async (language) => {
       const output = await generate(fullstack("next", { auth: "self-hosted" }, language));
-      const extension = language === "typescript" ? "ts" : "js";
-      const server = await read(output, `backend/src/server.${extension}`);
-      expect(server).toContain('app.get("/api/me", requireAuth, meHandler)');
-      const check = server.indexOf("assertAuthConfig();");
-      expect(check).toBeGreaterThan(server.indexOf("// @praxis:startup"));
-      expect(check).toBeLessThan(server.indexOf("await prisma.$connect()"));
-      expect(check).toBeLessThan(server.indexOf("app.listen("));
-      const routes = await read(output, `backend/src/auth/routes.${extension}`);
-      expect(routes).toContain("rateLimit(");
-      expect(routes).toContain("parseCredentials(");
-      expect(await exists(output, `backend/src/auth/require-auth.${extension}`)).toBe(true);
-      expect((await readJson(output, "backend/package.json")).dependencies["express-rate-limit"])
-        .toBeDefined();
+      expect(await read(output, "backend/src/http/router.ts")).toContain("router.use(createAuthRouter(deps));");
+      const routes = await read(output, "backend/src/modules/auth/routes.ts");
+      for (const route of ['router.post("/auth/register"', 'router.post("/auth/login"', 'router.post("/auth/token/refresh"', 'router.post("/auth/token/revoke"', 'router.get("/me", requireAuth(config)']) {
+        expect(routes).toContain(route);
+      }
+      // /api/v1/auth gets the stricter AUTH_RATE_LIMIT_* limit in src/app.ts.
+      expect(await read(output, "backend/src/app.ts")).toContain("app.use(AUTH_PREFIX, rateLimiter(");
+      const config = await read(output, "backend/src/config/index.ts");
+      expect(config).toContain("JWT_SIGNING_KEY: z.preprocess(");
+      expect(config).toContain("auth: { signingKey: env.JWT_SIGNING_KEY, tokenTtlSeconds: env.JWT_TTL_SECONDS, refreshTtlSeconds: env.JWT_REFRESH_TTL_SECONDS },");
+      // Access tokens last 15 minutes and refresh tokens 7 days, as on Gin.
+      expect(config).toContain("JWT_TTL_SECONDS: withDefault(integer(60, 24 * 3_600), 900),");
+      expect(config).toContain("JWT_REFRESH_TTL_SECONDS: withDefault(integer(300, 90 * 24 * 3_600), 604_800),");
+      expect(await read(output, "backend/src/server.ts")).toMatch(/authenticate: identify\(config\.auth\),\n {4}idempotency: idempotencyStore,/);
+      for (const file of ["index.ts", "routes.ts", "service.ts", "repository.ts", "schemas.ts", "errors.ts", "auth.test.ts"]) {
+        expect(await exists(output, `backend/src/modules/auth/${file}`), file).toBe(true);
+      }
+      const backend = await readJson(output, "backend/package.json");
+      expect(backend.dependencies).toMatchObject({ bcryptjs: expect.any(String), jsonwebtoken: expect.any(String) });
     },
   );
 
-  it.each([
-    ["typescript", "auth.self-hosted/files/typescript/src/auth/validation.ts"],
-    ["javascript", "auth.self-hosted/files/javascript/src/auth/validation.js"],
-  ])("normalises emails and validates credentials and secrets (%s)", async (_language, file) => {
-    const validation = (await import(pathToFileURL(path.resolve("templates", file)).href)) as {
-      normalizeEmail: (value: unknown) => string | undefined;
-      parseCredentials: (body: unknown, options: { registering: boolean }) =>
-        { ok: true; email: string; password: string } | { ok: false; error: string };
-      validateJwtSecret: (value: string | undefined) => string;
+  it("normalises emails and validates credentials", async () => {
+    const schemas = (await import(pathToFileURL(path.resolve("templates/auth.self-hosted/files/express/src/modules/auth/schemas.ts")).href)) as {
+      registerSchema: { safeParse: (value: unknown) => { success: boolean; data?: { email: string; password: string } } };
+      loginSchema: { safeParse: (value: unknown) => { success: boolean; data?: { email: string; password: string } } };
     };
-    expect(validation.normalizeEmail("  Ada@Example.COM ")).toBe("ada@example.com");
-    expect(validation.normalizeEmail("not-an-email")).toBeUndefined();
-    expect(validation.normalizeEmail(42)).toBeUndefined();
-    expect(validation.parseCredentials(undefined, { registering: true }).ok).toBe(false);
-    expect(validation.parseCredentials({ email: "a@b.co", password: 12345678 }, { registering: false }).ok)
-      .toBe(false);
-    expect(validation.parseCredentials({ email: "a@b.co", password: "short" }, { registering: true }).ok)
-      .toBe(false);
-    expect(validation.parseCredentials({ email: "a@b.co", password: "short" }, { registering: false }))
-      .toEqual({ ok: true, email: "a@b.co", password: "short" });
-    expect(validation.parseCredentials({ email: "A@B.co", password: "x".repeat(73) }, { registering: true }).ok)
-      .toBe(false);
-    expect(validation.parseCredentials({ email: " A@B.co", password: "long-enough" }, { registering: true }))
-      .toEqual({ ok: true, email: "a@b.co", password: "long-enough" });
-    expect(() => validation.validateJwtSecret(undefined)).toThrow("JWT_SECRET must be set");
-    expect(() => validation.validateJwtSecret("")).toThrow("JWT_SECRET must be set");
-    expect(() => validation.validateJwtSecret("too-short")).toThrow("JWT_SECRET must be set");
-    expect(validation.validateJwtSecret("x".repeat(32))).toBe("x".repeat(32));
+    expect(schemas.registerSchema.safeParse({ email: "  Ada@Example.COM ", password: "long-enough" }).data)
+      .toEqual({ email: "ada@example.com", password: "long-enough" });
+    expect(schemas.registerSchema.safeParse({ email: "not-an-email", password: "long-enough" }).success).toBe(false);
+    expect(schemas.registerSchema.safeParse({ email: 42, password: "long-enough" }).success).toBe(false);
+    expect(schemas.registerSchema.safeParse(undefined).success).toBe(false);
+    expect(schemas.registerSchema.safeParse({ email: "a@b.co", password: "short" }).success).toBe(false);
+    expect(schemas.registerSchema.safeParse({ email: "a@b.co", password: "x".repeat(73) }).success).toBe(false);
+    expect(schemas.loginSchema.safeParse({ email: "a@b.co", password: 12345678 }).success).toBe(false);
+    expect(schemas.loginSchema.safeParse({ email: " A@B.co", password: "short" }).data).toEqual({ email: "a@b.co", password: "short" });
+  });
+
+  it("refuses a short signing key in production", async () => {
+    const output = await generate(fullstack("next", { auth: "self-hosted" }));
+    const env = await read(output, "backend/.env.example");
+    expect(env).toMatch(/^JWT_SIGNING_KEY="" # required: 32\+ random characters/m);
+    // Names ending in _SIGNING_KEY get the production length check from src/config.
+    expect(await read(output, "backend/src/config/index.ts")).toContain("const SECRET_NAME = /(_SECRET|_SECRET_KEY|_SIGNING_KEY|_PRIVATE_KEY)$/;");
   });
 });
 
@@ -207,10 +193,11 @@ describe("Flow fullstack link (F17)", () => {
       const api = await read(output, `frontend/${client}`);
       expect(api).toContain("export function getHealth(");
       expect(api).toContain("Promise<HealthResponse>");
+      expect(api).toContain('"/api/v1/health/live"');
       if (apiKey) expect(api).toContain(apiKey);
-      const server = await read(output, "backend/src/server.ts");
-      expect(server).toContain("cors({ origin:");
-      expect(server).toContain("process.env.CORS_ORIGIN");
+      // CORS_ORIGIN reaches the cors middleware through the typed config.
+      expect(await read(output, "backend/src/config/index.ts")).toContain("CORS_ORIGIN: optional(z.string()),");
+      expect(await read(output, "backend/src/app.ts")).toContain("app.use(corsPolicy(config.cors.origins));");
     },
   );
 
@@ -254,15 +241,16 @@ describe("Flow quick mode and next steps", () => {
     expect(steps).toEqual([
       "cp frontend/.env.example frontend/.env",
       "cp backend/.env.example backend/.env",
-      "# set JWT_SECRET in backend/.env (32+ random characters)",
+      "# in backend/.env, set DATABASE_URL=postgresql://app:app@localhost:5432/app",
+      "# in backend/.env, set JWT_SIGNING_KEY to 32+ random characters",
       "npm install",
-      "cd backend && npm run db:migrate && cd ..",
+      "cd backend && npm run migrate && cd ..",
       "npm run dev",
     ]);
     expect(steps).not.toContain("npm run dev:frontend");
   });
 
-  it("prints backend-only and MongoDB steps without workspace paths", () => {
+  it("prints backend-only steps without workspace paths; MongoDB is PostgreSQL in 2.0", () => {
     const config = quickConfig("api");
     config.projectType = "backend";
     config.frontend = undefined;
@@ -270,8 +258,9 @@ describe("Flow quick mode and next steps", () => {
     config.packageManager = "pnpm";
     expect(flowSteps(config, "/work/api", () => true)).toEqual([
       "cp .env.example .env",
-      "# set JWT_SECRET in .env (32+ random characters)",
-      "pnpm run db:push",
+      "# in .env, set DATABASE_URL=postgresql://app:app@localhost:5432/app",
+      "# in .env, set JWT_SIGNING_KEY to 32+ random characters",
+      "pnpm run migrate",
       "pnpm run dev",
     ]);
   });

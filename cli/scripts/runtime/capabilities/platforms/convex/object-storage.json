@@ -1,0 +1,184 @@
+{
+  "capability": "object-storage",
+  "title": "Uploads go straight to Convex file storage, only allowed types are saved, and only the owner can download",
+  "context": "host",
+  "services": [],
+  "env": {},
+  "probes": [
+    {
+      "id": "upload-url",
+      "title": "a signed-in user gets an upload URL",
+      "kind": "convex-run",
+      "function": "files/mutations:generateUploadUrl",
+      "args": {},
+      "identity": {
+        "subject": "alice-{nonce}",
+        "issuer": "https://issuer.praxis.invalid"
+      },
+      "save": {
+        "uploadUrl": "uploadUrl"
+      },
+      "expect": {
+        "exitCode": 0,
+        "json": {
+          "uploadUrl": "$string"
+        }
+      }
+    },
+    {
+      "id": "upload",
+      "title": "the bytes upload to that URL",
+      "kind": "http",
+      "method": "POST",
+      "path": "{s.uploadUrl}",
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "json": "hello {nonce}",
+      "expect": {
+        "status": 200,
+        "json": {
+          "storageId": "$string"
+        }
+      },
+      "save": {
+        "storageId": "storageId"
+      }
+    },
+    {
+      "id": "save",
+      "title": "the upload is saved as the caller's file",
+      "kind": "convex-run",
+      "function": "files/mutations:save",
+      "args": {
+        "storageId": "{s.storageId}",
+        "name": "hello.txt"
+      },
+      "identity": {
+        "subject": "alice-{nonce}",
+        "issuer": "https://issuer.praxis.invalid"
+      },
+      "save": {
+        "fileId": "id"
+      },
+      "expect": {
+        "exitCode": 0,
+        "json": {
+          "name": "hello.txt",
+          "contentType": "text/plain"
+        }
+      }
+    },
+    {
+      "id": "download-url",
+      "title": "the owner gets a download URL",
+      "kind": "convex-run",
+      "function": "files/queries:getUrl",
+      "args": {
+        "fileId": "{s.fileId}"
+      },
+      "identity": {
+        "subject": "alice-{nonce}",
+        "issuer": "https://issuer.praxis.invalid"
+      },
+      "save": {
+        "url": "url"
+      },
+      "expect": {
+        "exitCode": 0,
+        "json": {
+          "url": "$string"
+        }
+      }
+    },
+    {
+      "id": "download",
+      "title": "the URL serves the same bytes",
+      "kind": "http",
+      "path": "{s.url}",
+      "expect": {
+        "status": 200,
+        "contains": [
+          "hello {nonce}"
+        ]
+      }
+    },
+    {
+      "id": "stranger-refused",
+      "title": "another user gets not_found for the file",
+      "kind": "convex-run",
+      "function": "files/queries:getUrl",
+      "args": {
+        "fileId": "{s.fileId}"
+      },
+      "identity": {
+        "subject": "bob-{nonce}",
+        "issuer": "https://issuer.praxis.invalid"
+      },
+      "expect": {
+        "exitCode": 1,
+        "json": {
+          "error": {
+            "code": "not_found"
+          }
+        }
+      }
+    },
+    {
+      "id": "second-url",
+      "title": "a second upload URL",
+      "kind": "convex-run",
+      "function": "files/mutations:generateUploadUrl",
+      "args": {},
+      "identity": {
+        "subject": "alice-{nonce}",
+        "issuer": "https://issuer.praxis.invalid"
+      },
+      "save": {
+        "secondUrl": "uploadUrl"
+      },
+      "expect": {
+        "exitCode": 0
+      }
+    },
+    {
+      "id": "upload-html",
+      "title": "an HTML file uploads",
+      "kind": "http",
+      "method": "POST",
+      "path": "{s.secondUrl}",
+      "headers": {
+        "content-type": "text/html"
+      },
+      "json": "<p>{nonce}</p>",
+      "expect": {
+        "status": 200
+      },
+      "save": {
+        "htmlId": "storageId"
+      }
+    },
+    {
+      "id": "type-refused",
+      "title": "saving a type outside the allow-list is refused",
+      "kind": "convex-run",
+      "function": "files/mutations:save",
+      "args": {
+        "storageId": "{s.htmlId}",
+        "name": "page.html"
+      },
+      "identity": {
+        "subject": "alice-{nonce}",
+        "issuer": "https://issuer.praxis.invalid"
+      },
+      "expect": {
+        "exitCode": 1,
+        "json": {
+          "error": {
+            "code": "unsupported_media_type"
+          }
+        }
+      }
+    }
+  ]
+}

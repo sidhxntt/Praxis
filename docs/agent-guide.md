@@ -57,8 +57,9 @@ For non-template work, start with the README, inspect repository status, route t
 | Task | Start here | Then inspect |
 | --- | --- | --- |
 | Add/change CLI option | `cli/src/cli/command.ts`, `runCreate.ts` | schema, answers, help tests |
-| Add standard framework/provider | `cli/src/config/schema.ts` | resolver, matching template manifests, matrix tests |
-| Add Pro capability | `cli/src/config/pro.ts` | resolver, capability module, Compose/K8s/Terraform manifests, Pro tests |
+| Add a frontend framework or provider | `cli/src/config/v4.ts`, `cli/src/cli/catalog.ts` | resolver, matching template manifests, matrix tests |
+| Add or change a capability | `cli/src/config/capabilities.ts` | resolver, the capability module's overlay per stack and platform, Compose/K8s/Terraform parameters, the capability spec, generator tests |
+| Change a backend's layout or rules | `cli/src/foundation/stacks.ts` | the stack template, enforcement config, `doctor --architecture` checks, foundation snapshots |
 | Fix generated file | output `praxis.config.json` | resolved modules, overlay source, all patches targeting file |
 | Change UI style | `cli/scripts/ui/` | generated `ui.<style>`, previews, UI quality/matrix tests |
 | Change local gallery | `cli/src/ui/` | `templates/ui.catalog`, gallery browser tests |
@@ -89,17 +90,17 @@ When asked “where did this generated code come from?”:
 - Make replacement explicit.
 - Preserve reusable patch anchors when later modules depend on them.
 - Record effective configuration in every output.
-- Keep requested and resolved Pro capabilities distinct.
+- Keep requested and resolved capabilities distinct.
 - Do not add Angular JavaScript output.
 - Do not hand-edit generated UI matrices as the primary change.
 - Do not include UI authoring design sources in the published npm package.
-- Do not describe the legacy `pro` branch as architecture; Pro lives in `cli`.
+- Do not describe the legacy branch-per-template starters as architecture; every backend lives in `cli/templates`.
 
 ## Common reasoning mistakes
 
 ### “Every template generates a backend”
 
-False. `frontend` has no backend. `backend` and `fullstack` use Express. `pro-backend` uses Django or Gin. UI templates only replace frontend landing-page files.
+False. `frontend` has no backend. `backend` and `fullstack` have a server stack (Express, Django or Gin) or a serverless platform (Convex or Supabase); a 1.x `pro-backend` record reads as a Django or Gin backend. UI templates only replace frontend landing-page files.
 
 ### “A module directory means it is active”
 
@@ -132,9 +133,10 @@ Often wrong. For UI artifacts, fix the canonical renderer/profile. For manifest 
 
 Agents should prefer these stable data sources over prose lists:
 
-- supported standard values: exported constants/types in `cli/src/config/schema.ts`;
-- Pro capability order/implications: `cli/src/config/pro.ts`;
+- supported values: exported constants and types in `cli/src/config/v4.ts` and `cli/src/config/schema.ts`, and `praxiflow options --json`;
+- capability order and implications: `cli/src/config/capabilities.ts`;
+- a generated project's layers and rules: its `praxis.architecture.json`;
 - UI style IDs/metadata: `cli/src/ui/catalog.ts` and `cli/templates/ui.catalog/catalog.json`;
 - module declarations: `cli/templates/*/manifest.json`;
 - published package allowlist: `cli/package.json#files`;
-- CI truth: `.github/workflows/ci.yml`, `ui-matrix.yml`, `flow-output.yml`, `generated-runtime.yml` and `heroes-browser.yml`.
+- CI truth: `.github/workflows/ci.yml`, `ui-matrix.yml`, `flow-output.yml` (the frontend and Express output audit), `generated-runtime.yml` and `heroes-browser.yml`.

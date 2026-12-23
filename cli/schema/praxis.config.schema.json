@@ -1,13 +1,14 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Praxis configuration (praxis.config.json)",
-  "description": "The intent record Praxis writes to praxis.config.json, and the format praxiflow --config reads. A file with \"extends\" is a team preset layered over the files it names, and may leave out any field. Current schemaVersion: 3. Print this schema with: praxiflow schema",
+  "description": "The intent record Praxis writes to praxis.config.json, and the format praxiflow --config reads. A file with \"extends\" is a team preset layered over the files it names, and may leave out any field. Current schemaVersion: 4; records of versions 1 to 3 are still read and normalised. Print this schema with: praxiflow schema",
+  "$comment": "Every combination praxiflow refuses is refused here too, including what this build cannot compose yet, except: (resolved-closure) backend.capabilities.resolved, when present, must equal what the requested capabilities, the authentication answers and the infrastructure resolve to, with everything they imply, in catalog order. JSON Schema cannot compute that closure or compare the order; leave resolved out and Praxis computes it. (preset-merge) A team preset (a file with extends) is checked after it is merged with the files it extends. The schema checks each file on its own, so a rule whose facts sit in different files (a Django backend in one, packageManager in another) is checked only when Praxis reads the merged configuration.",
   "type": "object",
   "additionalProperties": false,
   "properties": {
     "$schema": {
-      "type": "string",
-      "description": "URL of this schema, for editors."
+      "description": "URL of this schema, for editors.",
+      "type": "string"
     },
     "extends": {
       "description": "Team preset: a path, or a list of paths, to configuration files this one is laid over. Relative to this file. Objects merge key by key; other values are replaced.",
@@ -26,61 +27,755 @@
         }
       ]
     },
-    "schemaVersion": {
-      "enum": [
-        1,
-        2,
-        3
-      ],
-      "description": "Format version. Praxis writes 3; Flow 1 and Pro 2 are still read. Defaults to 3 when left out."
-    },
     "praxisVersion": {
+      "description": "Version of Praxis that wrote the record. Rerun with npx praxiflow@<praxisVersion> for an identical result.",
       "type": "string",
-      "pattern": "^\\d+\\.\\d+\\.\\d+[0-9A-Za-z.+-]*$",
-      "description": "Version of Praxis that wrote the record. Rerun with npx praxiflow@<praxisVersion> for an identical result."
+      "pattern": "^\\d+\\.\\d+\\.\\d+[0-9A-Za-z.+-]*$"
     },
     "modules": {
+      "description": "Provenance: the module IDs this Praxis version resolved, in composition order. Praxis resolves them again when it reads the file and notes any difference.",
       "type": "array",
       "items": {
         "type": "string",
-        "minLength": 1
-      },
-      "description": "Provenance: the template modules this Praxis version composed, in order. Praxis resolves modules again when it reads the file and notes any difference."
+        "pattern": "^[a-z0-9][a-z0-9.-]*$"
+      }
     },
     "fingerprints": {
+      "description": "Provenance: the SHA-256 of praxis.fingerprints.json, which records a SHA-256 of every file as Praxis wrote it.",
       "type": "string",
-      "pattern": "^sha256:[0-9a-f]{64}$",
-      "description": "Provenance: the SHA-256 of praxis.fingerprints.json, which records a SHA-256 of every file as Praxis wrote it. praxiflow doctor and diff use it to tell the project's edits from template changes in later Praxis versions. Written by create, add and doctor --fix."
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "schemaVersion": {
+      "type": "number",
+      "const": 4,
+      "description": "Format version. Praxis writes 4; versions 1, 2 and 3 are still read."
     },
     "name": {
       "type": "string",
+      "description": "Project and folder name. Lowercase letters, digits and hyphens work for every target; npm, Docker Compose, Kubernetes and Terraform each add rules that Praxis checks and explains.",
       "minLength": 1,
       "maxLength": 214,
-      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$",
-      "description": "Project and folder name. Lowercase letters, digits and hyphens work for every target; npm, Docker Compose, Kubernetes and Terraform each add rules that Praxis checks and explains."
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]*$"
     },
-    "projectType": {
+    "shape": {
+      "type": "string",
       "enum": [
         "fullstack",
-        "frontend",
         "backend",
-        "pro-backend"
+        "frontend"
       ],
-      "description": "Project type. Flag: --type. fullstack: A web frontend and an Express API in one workspace. frontend: A website or web app with no server of its own. backend: An Express API with no frontend. pro-backend: A Django or Go API with production wiring: Docker Compose, CI, and optional Kubernetes and Terraform. Written as projectType \"pro-backend\"."
+      "description": "What you are building: fullstack (frontend and backend), backend or frontend."
     },
-    "language": {
-      "enum": [
-        "typescript",
-        "javascript"
-      ],
-      "description": "Language. Flag: --language. typescript: Typed JavaScript; catches mistakes before the code runs. Required by Angular. javascript: Plain JavaScript, no type checking."
+    "backend": {
+      "description": "The backend. Required for fullstack and backend projects; not allowed for frontend projects.",
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "architecture": {
+              "type": "string",
+              "const": "server"
+            },
+            "stack": {
+              "type": "string",
+              "enum": [
+                "express",
+                "django",
+                "gin"
+              ],
+              "description": "express (TypeScript + Express), django (Python + Django REST Framework) or gin (Go + Gin)."
+            },
+            "database": {
+              "default": "postgres",
+              "description": "PostgreSQL, the only server database.",
+              "type": "string",
+              "enum": [
+                "postgres"
+              ]
+            },
+            "auth": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "jwt",
+                    "clerk",
+                    "supabase"
+                  ],
+                  "description": "none, jwt (built-in accounts with JWT tokens: capability jwt-auth), clerk or supabase (hosted sign-in)."
+                },
+                "social": {
+                  "default": false,
+                  "description": "Social sign-in (Google, GitHub, ...): capability social-auth. With provider none or jwt; Clerk and Supabase Auth include it.",
+                  "type": "boolean"
+                },
+                "fineGrained": {
+                  "default": false,
+                  "description": "Roles and per-object permissions: capability fine-grained-auth. Needs provider jwt.",
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false,
+              "description": "Authentication."
+            },
+            "capabilities": {
+              "default": {
+                "requested": []
+              },
+              "description": "Operational capabilities.",
+              "type": "object",
+              "properties": {
+                "requested": {
+                  "default": [],
+                  "description": "Capabilities you asked for. The authentication capabilities (jwt-auth, social-auth, fine-grained-auth) are chosen through backend.auth, and kubernetes and terraform through backend.infrastructure. Praxis writes the list in catalog order.",
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "redis-cache",
+                      "background-jobs",
+                      "scheduled-jobs",
+                      "email-tasks",
+                      "object-storage",
+                      "search",
+                      "realtime",
+                      "kafka",
+                      "feature-flags",
+                      "seed-data",
+                      "sentry",
+                      "prometheus",
+                      "opentelemetry",
+                      "elk",
+                      "synthetic-monitoring",
+                      "load-testing",
+                      "compliance-audit",
+                      "nginx",
+                      "autoscaling",
+                      "high-availability",
+                      "edge-protection",
+                      "database-resilience",
+                      "disaster-recovery",
+                      "cloud-secrets"
+                    ]
+                  },
+                  "uniqueItems": true
+                },
+                "resolved": {
+                  "description": "What the requested capabilities, the authentication answers and the infrastructure resolve to, with everything they imply, in catalog order. Praxis computes and writes it; when present it must match.",
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "jwt-auth",
+                      "social-auth",
+                      "fine-grained-auth",
+                      "redis-cache",
+                      "background-jobs",
+                      "scheduled-jobs",
+                      "email-tasks",
+                      "object-storage",
+                      "search",
+                      "realtime",
+                      "kafka",
+                      "feature-flags",
+                      "seed-data",
+                      "sentry",
+                      "prometheus",
+                      "opentelemetry",
+                      "elk",
+                      "synthetic-monitoring",
+                      "load-testing",
+                      "compliance-audit",
+                      "nginx",
+                      "kubernetes",
+                      "terraform",
+                      "autoscaling",
+                      "high-availability",
+                      "edge-protection",
+                      "database-resilience",
+                      "disaster-recovery",
+                      "cloud-secrets"
+                    ]
+                  },
+                  "uniqueItems": true
+                }
+              },
+              "additionalProperties": false
+            },
+            "infrastructure": {
+              "default": {
+                "kubernetes": false,
+                "terraform": null
+              },
+              "description": "Infrastructure beyond Docker Compose, which every server project has.",
+              "type": "object",
+              "properties": {
+                "kubernetes": {
+                  "default": false,
+                  "description": "Kubernetes manifests, chosen directly. Capabilities that run on Kubernetes (autoscaling, high-availability, cloud-secrets) and Terraform add it to capabilities.resolved on their own.",
+                  "type": "boolean"
+                },
+                "terraform": {
+                  "default": null,
+                  "description": "Terraform for a managed cluster and database on aws, azure or gcp; null for none. Required when a capability implies Terraform.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "aws",
+                        "azure",
+                        "gcp"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "deployment": {
+              "default": [],
+              "description": "Targets that host the backend: docker, railway, render. An empty list writes no deployment files.",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "railway",
+                  "render",
+                  "docker"
+                ]
+              },
+              "uniqueItems": true
+            }
+          },
+          "additionalProperties": false,
+          "description": "A server backend.",
+          "allOf": [
+            {
+              "if": {
+                "required": [
+                  "auth"
+                ],
+                "properties": {
+                  "auth": {
+                    "required": [
+                      "fineGrained"
+                    ],
+                    "properties": {
+                      "fineGrained": {
+                        "const": true
+                      }
+                    }
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "auth": {
+                    "properties": {
+                      "provider": {
+                        "const": "jwt"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "required": [
+                  "auth"
+                ],
+                "properties": {
+                  "auth": {
+                    "required": [
+                      "social"
+                    ],
+                    "properties": {
+                      "social": {
+                        "const": true
+                      }
+                    }
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "auth": {
+                    "properties": {
+                      "provider": {
+                        "enum": [
+                          "none",
+                          "jwt"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "required": [
+                  "stack",
+                  "auth"
+                ],
+                "properties": {
+                  "stack": {
+                    "enum": [
+                      "django",
+                      "gin"
+                    ]
+                  },
+                  "auth": {
+                    "required": [
+                      "provider"
+                    ],
+                    "properties": {
+                      "provider": {
+                        "const": "clerk"
+                      }
+                    }
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "auth": {
+                    "properties": {
+                      "provider": {
+                        "not": {
+                          "const": "clerk"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "required": [
+                  "stack",
+                  "auth"
+                ],
+                "properties": {
+                  "stack": {
+                    "enum": [
+                      "django",
+                      "gin"
+                    ]
+                  },
+                  "auth": {
+                    "required": [
+                      "provider"
+                    ],
+                    "properties": {
+                      "provider": {
+                        "const": "supabase"
+                      }
+                    }
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "auth": {
+                    "properties": {
+                      "provider": {
+                        "not": {
+                          "const": "supabase"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "required": [
+                  "capabilities"
+                ],
+                "properties": {
+                  "capabilities": {
+                    "required": [
+                      "requested"
+                    ],
+                    "properties": {
+                      "requested": {
+                        "contains": {
+                          "enum": [
+                            "edge-protection",
+                            "database-resilience",
+                            "disaster-recovery"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "infrastructure"
+                ],
+                "properties": {
+                  "infrastructure": {
+                    "required": [
+                      "terraform"
+                    ],
+                    "properties": {
+                      "terraform": {
+                        "enum": [
+                          "aws",
+                          "azure",
+                          "gcp"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "architecture": {
+              "type": "string",
+              "const": "serverless"
+            },
+            "platform": {
+              "type": "string",
+              "enum": [
+                "convex",
+                "supabase"
+              ],
+              "description": "convex or supabase."
+            },
+            "auth": {
+              "type": "object",
+              "properties": {
+                "provider": {
+                  "type": "string",
+                  "enum": [
+                    "platform",
+                    "clerk"
+                  ],
+                  "description": "platform (Convex Auth or Supabase Auth) or clerk."
+                },
+                "social": {
+                  "default": false,
+                  "description": "Enable social sign-in in the platform's auth or Clerk.",
+                  "type": "boolean"
+                },
+                "fineGrained": {
+                  "default": false,
+                  "description": "Roles and permissions: role checks in Convex model helpers, or RLS policies with role claims on Supabase.",
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false,
+              "description": "Authentication."
+            },
+            "capabilities": {
+              "default": {
+                "requested": []
+              },
+              "description": "Operational capabilities.",
+              "type": "object",
+              "properties": {
+                "requested": {
+                  "default": [],
+                  "description": "Capabilities you asked for. The authentication capabilities (jwt-auth, social-auth, fine-grained-auth) are chosen through backend.auth, and kubernetes and terraform through backend.infrastructure. Praxis writes the list in catalog order.",
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "background-jobs",
+                      "scheduled-jobs",
+                      "email-tasks",
+                      "object-storage",
+                      "search",
+                      "realtime",
+                      "feature-flags",
+                      "seed-data",
+                      "sentry",
+                      "synthetic-monitoring",
+                      "load-testing",
+                      "compliance-audit"
+                    ]
+                  },
+                  "uniqueItems": true
+                },
+                "resolved": {
+                  "description": "What the requested capabilities, the authentication answers and the infrastructure resolve to, with everything they imply, in catalog order. Praxis computes and writes it; when present it must match.",
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "jwt-auth",
+                      "social-auth",
+                      "fine-grained-auth",
+                      "redis-cache",
+                      "background-jobs",
+                      "scheduled-jobs",
+                      "email-tasks",
+                      "object-storage",
+                      "search",
+                      "realtime",
+                      "kafka",
+                      "feature-flags",
+                      "seed-data",
+                      "sentry",
+                      "prometheus",
+                      "opentelemetry",
+                      "elk",
+                      "synthetic-monitoring",
+                      "load-testing",
+                      "compliance-audit",
+                      "nginx",
+                      "kubernetes",
+                      "terraform",
+                      "autoscaling",
+                      "high-availability",
+                      "edge-protection",
+                      "database-resilience",
+                      "disaster-recovery",
+                      "cloud-secrets"
+                    ]
+                  },
+                  "uniqueItems": true
+                }
+              },
+              "additionalProperties": false
+            },
+            "environments": {
+              "default": [
+                "dev",
+                "prod"
+              ],
+              "description": "Deployments of the platform: dev and prod, optionally preview.",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "dev",
+                  "prod",
+                  "preview"
+                ]
+              },
+              "uniqueItems": true
+            }
+          },
+          "additionalProperties": false,
+          "description": "A serverless backend.",
+          "allOf": [
+            {
+              "if": {
+                "required": [
+                  "platform"
+                ],
+                "properties": {
+                  "platform": {
+                    "const": "convex"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "capabilities": {
+                    "properties": {
+                      "requested": {
+                        "items": {
+                          "not": {
+                            "enum": [
+                              "jwt-auth",
+                              "redis-cache",
+                              "kafka",
+                              "prometheus",
+                              "opentelemetry",
+                              "elk",
+                              "compliance-audit",
+                              "nginx",
+                              "kubernetes",
+                              "terraform",
+                              "autoscaling",
+                              "high-availability",
+                              "edge-protection",
+                              "database-resilience",
+                              "disaster-recovery",
+                              "cloud-secrets"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "required": [
+                  "platform"
+                ],
+                "properties": {
+                  "platform": {
+                    "const": "supabase"
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "capabilities": {
+                    "properties": {
+                      "requested": {
+                        "items": {
+                          "not": {
+                            "enum": [
+                              "jwt-auth",
+                              "redis-cache",
+                              "kafka",
+                              "prometheus",
+                              "opentelemetry",
+                              "elk",
+                              "nginx",
+                              "kubernetes",
+                              "terraform",
+                              "autoscaling",
+                              "high-availability",
+                              "edge-protection",
+                              "database-resilience",
+                              "disaster-recovery",
+                              "cloud-secrets"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "required": [
+                  "auth"
+                ],
+                "properties": {
+                  "auth": {
+                    "required": [
+                      "social"
+                    ],
+                    "properties": {
+                      "social": {
+                        "const": true
+                      }
+                    }
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "auth": {
+                    "properties": {
+                      "provider": {
+                        "const": "platform"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "required": [
+                  "platform",
+                  "auth"
+                ],
+                "properties": {
+                  "platform": {
+                    "const": "supabase"
+                  },
+                  "auth": {
+                    "required": [
+                      "provider"
+                    ],
+                    "properties": {
+                      "provider": {
+                        "const": "clerk"
+                      }
+                    }
+                  }
+                }
+              },
+              "then": {
+                "properties": {
+                  "auth": {
+                    "properties": {
+                      "fineGrained": {
+                        "const": false
+                      }
+                    }
+                  },
+                  "capabilities": {
+                    "properties": {
+                      "requested": {
+                        "items": {
+                          "not": {
+                            "enum": [
+                              "object-storage",
+                              "search",
+                              "realtime"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "required": [
+                  "environments"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "environments": {
+                    "allOf": [
+                      {
+                        "contains": {
+                          "const": "dev"
+                        }
+                      },
+                      {
+                        "contains": {
+                          "const": "prod"
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
     },
     "frontend": {
-      "type": "object",
       "description": "The web frontend. Required for fullstack and frontend projects; not allowed for backend projects.",
-      "additionalProperties": false,
+      "type": "object",
       "properties": {
         "framework": {
+          "type": "string",
           "enum": [
             "next",
             "vite",
@@ -88,41 +783,50 @@
             "astro",
             "angular"
           ],
-          "description": "Frontend framework. Flag: --framework. next: React with routing and server rendering; the widest-used choice. Supports the landing-page heroes. vite: A fast single-page React app. Supports the landing-page heroes. vue: Vue 3 single-page app. astro: Content-first sites such as blogs and docs; ships little JavaScript. angular: Google's batteries-included framework; TypeScript only."
+          "description": "next, vite (React), vue, astro or angular."
+        },
+        "language": {
+          "default": "typescript",
+          "description": "typescript or javascript. Angular is TypeScript only. Server backends are always TypeScript (F1).",
+          "type": "string",
+          "enum": [
+            "typescript",
+            "javascript"
+          ]
         },
         "styling": {
+          "default": "tailwind-shadcn",
+          "description": "Tailwind CSS with shadcn/ui.",
+          "type": "string",
           "enum": [
             "tailwind-shadcn"
-          ],
-          "description": "Styling. Flag: --styling. tailwind-shadcn: Utility CSS with copy-in components."
+          ]
         },
         "ui": {
-          "description": "Landing page: the plain starter, or one of the heroes (next and vite only). Defaults to the starter.",
-          "oneOf": [
+          "default": {
+            "mode": "starter"
+          },
+          "description": "Landing page: the plain starter, or one of the heroes (next and vite only).",
+          "anyOf": [
             {
               "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "mode"
-              ],
               "properties": {
                 "mode": {
+                  "type": "string",
                   "const": "starter"
                 }
-              }
+              },
+              "additionalProperties": false
             },
             {
               "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "mode",
-                "style"
-              ],
               "properties": {
                 "mode": {
+                  "type": "string",
                   "const": "template"
                 },
                 "style": {
+                  "type": "string",
                   "enum": [
                     "alpina",
                     "apogee",
@@ -142,15 +846,49 @@
                     "solene",
                     "sora",
                     "vesper"
-                  ],
-                  "description": "Landing page template. Flag: --ui. starter: A plain Tailwind + shadcn starter page. alpina: A night train crossing a stone viaduct at sunrise, alive like footage: the train runs car by car while mist and light move through the valley. (mixed; travel, cinematic, photographic; next or vite only) apogee: A weekly letter about the night sky: one living photograph of a tidal flat at dusk with a ringed planet half-set behind the horizon. (dark; newsletter, cinematic, photographic; next or vite only) commons: A guide to a city's parks drawn as a lawn seen from above, a grainy flat illustration where the afternoon carries on by itself. (light; guide, illustrated, calm; next or vite only) farsight: A magazine of places seen from far away: seven aerial photographs turn on a ring in real 3D under a thin serif headline. (dark; editorial, photographic, 3d; next or vite only) furrow: Field intelligence for growers: a huge aerial photograph of fields with a survey grid, live sensors and a sweep of light across the farm. (light; agritech, data, photographic; next or vite only) hana: A speaker and advisor's site: a calm portrait on mint paper behind a pane of reeded glass rendered as live refraction. (light; personal, editorial, portrait; next or vite only) juno: A designer's portfolio as a page of her notebook, with polaroids and notes stuck on lined paper that visitors can pick up. (light; portfolio, playful, tactile; next or vite only) leo: A film photographer's portfolio: an enormous red greeting and a black-and-white cut-out who turns his head to follow the pointer. (light; portfolio, playful, photographic; next or vite only) limelight: A brand studio on a yellow halftone ground: a black silhouette before a giant word, with a moving light revealing the colour photograph. (light; agency, bold, colorful; next or vite only) nocturne: A streaming service whose film is already playing: one picture fills the page and moves like a dolly shot under a floating interface. (dark; streaming, cinematic, photographic; next or vite only) ora: An AI voice receptionist on electric blue, with a glossy glass ball drifting across the headline and bending the words like a real lens. (dark; ai, saas, bold; next or vite only) quanta: A fast reasoning model launch: a ring of light made of thousands of particles orbits a live console, all drawn in code. (dark; ai, developer, technical; next or vite only) ritaglio: A paper-cut animation studio on black: two huge words beside a cut-paper swimming pool whose pieces move in stop-motion and can be picked up. (dark; studio, illustrated, playful; next or vite only) sayso: A product that builds a small app from one spoken sentence: a red moulded device like a toy radio alone on warm paper. (light; ai, product, playful; next or vite only) slate: An architecture studio showing one house, its name set huge across the sky behind the roofline with a script word in front. (mixed; architecture, editorial, photographic; next or vite only) solene: A thermal bath house: one rounded, living photograph on a sage page, with a quiet statement and the name set large and thin along the bottom. (light; hospitality, calm, photographic; next or vite only) sora: A travel-money card floating over a 3D field of enamel tiles that swell red, hopping and flipping to pay while the receipt rolls through cities. (light; finance, 3d, bold; next or vite only) vesper: A personal system that reads your day, shown as thirteen live tiles floating at three depths around a figure on a black stage. (mixed; product, data, 3d; next or vite only)"
+                  ]
                 }
-              }
+              },
+              "additionalProperties": false
             }
           ]
+        },
+        "deployment": {
+          "default": [],
+          "description": "Targets that host the frontend: vercel, netlify, docker. An empty list writes no deployment files.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "vercel",
+              "netlify",
+              "docker"
+            ]
+          },
+          "uniqueItems": true
         }
       },
+      "additionalProperties": false,
       "allOf": [
+        {
+          "if": {
+            "required": [
+              "framework"
+            ],
+            "properties": {
+              "framework": {
+                "const": "angular"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "language": {
+                "const": "typescript"
+              }
+            }
+          }
+        },
         {
           "if": {
             "required": [
@@ -182,300 +920,38 @@
         }
       ]
     },
-    "backend": {
-      "type": "object",
-      "description": "The Express API. Required for fullstack and backend projects; not allowed for frontend projects.",
-      "additionalProperties": false,
-      "properties": {
-        "framework": {
-          "enum": [
-            "express"
-          ],
-          "description": "Backend framework. Flag: --backend. express: A Node.js HTTP API."
-        },
-        "database": {
-          "enum": [
-            "postgres",
-            "mongo",
-            "none"
-          ],
-          "description": "Database. Flag: --database. postgres: A relational database; the safe default for users, orders and anything with relations. Uses Prisma. mongo: A document database for loosely structured data. Uses Prisma. none: No database."
-        },
-        "auth": {
-          "enum": [
-            "self-hosted",
-            "clerk",
-            "supabase",
-            "none"
-          ],
-          "description": "Authentication. Flag: --auth. self-hosted: Email and password accounts stored in your database, with JWT tokens. Needs a database. clerk: Hosted sign-in from Clerk; needs a Clerk account. supabase: Hosted sign-in from Supabase; needs a Supabase project. none: No sign-in."
-        },
-        "cache": {
-          "enum": [
-            "redis",
-            "memcached",
-            "none"
-          ],
-          "description": "Cache. Flag: --cache. redis: An in-memory cache for hot reads. memcached: A simple in-memory cache. none: No cache."
-        }
-      },
-      "allOf": [
-        {
-          "if": {
-            "required": [
-              "auth"
-            ],
-            "properties": {
-              "auth": {
-                "const": "self-hosted"
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "database": {
-                "not": {
-                  "const": "none"
-                }
-              }
-            }
-          }
-        }
-      ]
-    },
-    "deployment": {
-      "type": "array",
-      "uniqueItems": true,
-      "items": {
-        "enum": [
-          "vercel",
-          "netlify",
-          "railway",
-          "render",
-          "docker"
-        ]
-      },
-      "description": "Deployment targets. Flag: --deploy. vercel: Hosts the frontend. Needs a frontend. netlify: Hosts the frontend. Needs a frontend. railway: Hosts the API. Needs a backend. render: Hosts the API. Needs a backend. docker: Dockerfiles and a Compose file for any host. An empty list writes no deployment files."
-    },
     "packageManager": {
+      "description": "npm, pnpm, yarn (Yarn 1) or bun. For the Node parts: required with a frontend, an Express backend or a serverless backend; not used by a Django or Gin backend on its own.",
+      "type": "string",
       "enum": [
         "npm",
         "pnpm",
         "yarn",
         "bun"
-      ],
-      "description": "Package manager. Flag: --package-manager. npm: Ships with Node.js. pnpm: Fast and disk-efficient. yarn: Yarn 1 (classic). Yarn 2 and later are not supported. bun: The Bun runtime's package manager."
-    },
-    "packageManagerVersion": {
-      "type": "string",
-      "pattern": "^\\d+\\.\\d+\\.\\d+$",
-      "description": "Exact release of the package manager, written to package.json's packageManager field and used by the Dockerfiles, CI and deploy files. Praxis records the installed tool's version (or its default) when it generates a project; keep it to regenerate with the same pin. Yarn must be 1.x."
-    },
-    "pro": {
-      "type": "object",
-      "description": "Production Backend settings. Required when projectType is pro-backend.",
-      "additionalProperties": false,
-      "properties": {
-        "stack": {
-          "enum": [
-            "python-django",
-            "go-gin"
-          ],
-          "description": "Backend stack. Flag: --stack. python-django: Django REST Framework; quick to build with and widely known. go-gin: A compiled Go API; small, fast images and low memory use."
-        },
-        "requestedCapabilities": {
-          "type": "array",
-          "uniqueItems": true,
-          "items": {
-            "enum": [
-              "jwt-auth",
-              "social-auth",
-              "fine-grained-auth",
-              "redis-cache",
-              "background-jobs",
-              "scheduled-jobs",
-              "email-tasks",
-              "object-storage",
-              "search",
-              "realtime",
-              "kafka",
-              "feature-flags",
-              "seed-data",
-              "sentry",
-              "prometheus",
-              "opentelemetry",
-              "elk",
-              "synthetic-monitoring",
-              "load-testing",
-              "compliance-audit",
-              "nginx",
-              "kubernetes",
-              "terraform",
-              "autoscaling",
-              "high-availability",
-              "edge-protection",
-              "database-resilience",
-              "disaster-recovery",
-              "cloud-secrets"
-            ],
-            "description": "jwt-auth: Sign-up, login and token-protected endpoints. social-auth: Sign in with Google, GitHub and other OAuth providers; adds JWT auth. fine-grained-auth: Roles and per-object permissions; adds JWT auth. redis-cache: A Redis cache for hot reads and rate limits. background-jobs: A worker that runs slow work off the request path; adds Redis. scheduled-jobs: Cron-style recurring tasks; adds background jobs. email-tasks: Send email from a background job; adds background jobs. object-storage: S3-compatible file and image uploads (Versity Gateway locally). search: Full-text search backed by Elasticsearch. realtime: Live updates over WebSockets; adds Redis. kafka: Publish and consume events through Kafka. feature-flags: Turn features on and off without a deploy. seed-data: A command that fills the database with sample data. sentry: Report crashes and errors to Sentry. prometheus: A /metrics endpoint for Prometheus. opentelemetry: Distributed traces through OpenTelemetry. elk: Logstash and Filebeat configuration for shipping logs to Elasticsearch and Kibana. synthetic-monitoring: Blackbox probes that check the API from outside; adds Prometheus. load-testing: Load-test scripts (Locust for Django, k6 for Go). compliance-audit: An audit log of who changed what. nginx: Nginx in front of the API. kubernetes: Kubernetes manifests for the API and its services. terraform: Terraform for a managed cluster and database; adds Kubernetes, autoscaling, high availability, cloud secrets, edge protection and database resilience. Needs a cloud. autoscaling: A HorizontalPodAutoscaler; adds Kubernetes. high-availability: Replicas, zone spread and a disruption budget; adds Kubernetes. edge-protection: Managed edge protection in the Terraform baseline; adds Terraform. database-resilience: Managed database resilience settings in the Terraform baseline; adds Terraform. disaster-recovery: Backup and image replication to a second region; adds Terraform. cloud-secrets: Secrets from the cloud provider through External Secrets Operator; adds Kubernetes."
-          },
-          "description": "Capabilities you asked for."
-        },
-        "resolvedCapabilities": {
-          "type": "array",
-          "uniqueItems": true,
-          "items": {
-            "enum": [
-              "jwt-auth",
-              "social-auth",
-              "fine-grained-auth",
-              "redis-cache",
-              "background-jobs",
-              "scheduled-jobs",
-              "email-tasks",
-              "object-storage",
-              "search",
-              "realtime",
-              "kafka",
-              "feature-flags",
-              "seed-data",
-              "sentry",
-              "prometheus",
-              "opentelemetry",
-              "elk",
-              "synthetic-monitoring",
-              "load-testing",
-              "compliance-audit",
-              "nginx",
-              "kubernetes",
-              "terraform",
-              "autoscaling",
-              "high-availability",
-              "edge-protection",
-              "database-resilience",
-              "disaster-recovery",
-              "cloud-secrets"
-            ],
-            "description": "jwt-auth: Sign-up, login and token-protected endpoints. social-auth: Sign in with Google, GitHub and other OAuth providers; adds JWT auth. fine-grained-auth: Roles and per-object permissions; adds JWT auth. redis-cache: A Redis cache for hot reads and rate limits. background-jobs: A worker that runs slow work off the request path; adds Redis. scheduled-jobs: Cron-style recurring tasks; adds background jobs. email-tasks: Send email from a background job; adds background jobs. object-storage: S3-compatible file and image uploads (Versity Gateway locally). search: Full-text search backed by Elasticsearch. realtime: Live updates over WebSockets; adds Redis. kafka: Publish and consume events through Kafka. feature-flags: Turn features on and off without a deploy. seed-data: A command that fills the database with sample data. sentry: Report crashes and errors to Sentry. prometheus: A /metrics endpoint for Prometheus. opentelemetry: Distributed traces through OpenTelemetry. elk: Logstash and Filebeat configuration for shipping logs to Elasticsearch and Kibana. synthetic-monitoring: Blackbox probes that check the API from outside; adds Prometheus. load-testing: Load-test scripts (Locust for Django, k6 for Go). compliance-audit: An audit log of who changed what. nginx: Nginx in front of the API. kubernetes: Kubernetes manifests for the API and its services. terraform: Terraform for a managed cluster and database; adds Kubernetes, autoscaling, high availability, cloud secrets, edge protection and database resilience. Needs a cloud. autoscaling: A HorizontalPodAutoscaler; adds Kubernetes. high-availability: Replicas, zone spread and a disruption budget; adds Kubernetes. edge-protection: Managed edge protection in the Terraform baseline; adds Terraform. database-resilience: Managed database resilience settings in the Terraform baseline; adds Terraform. disaster-recovery: Backup and image replication to a second region; adds Terraform. cloud-secrets: Secrets from the cloud provider through External Secrets Operator; adds Kubernetes."
-          },
-          "description": "requestedCapabilities plus the capabilities they add, in catalog order. Praxis writes it; in a preset it may be left out and is then computed."
-        },
-        "cloud": {
-          "enum": [
-            "aws",
-            "azure",
-            "gcp"
-          ],
-          "description": "Terraform cloud. Flag: --cloud. aws: Amazon Web Services. azure: Microsoft Azure. gcp: Google Cloud."
-        }
-      },
-      "allOf": [
-        {
-          "if": {
-            "anyOf": [
-              {
-                "required": [
-                  "requestedCapabilities"
-                ],
-                "properties": {
-                  "requestedCapabilities": {
-                    "contains": {
-                      "enum": [
-                        "terraform",
-                        "edge-protection",
-                        "database-resilience",
-                        "disaster-recovery"
-                      ]
-                    }
-                  }
-                }
-              },
-              {
-                "required": [
-                  "resolvedCapabilities"
-                ],
-                "properties": {
-                  "resolvedCapabilities": {
-                    "contains": {
-                      "const": "terraform"
-                    }
-                  }
-                }
-              }
-            ]
-          },
-          "then": {
-            "required": [
-              "cloud"
-            ]
-          },
-          "else": {
-            "properties": {
-              "cloud": false
-            }
-          }
-        }
       ]
     },
+    "packageManagerVersion": {
+      "description": "Exact release of the package manager, written to package.json's packageManager field and used by the Dockerfiles, CI and deploy files. Yarn must be 1.x.",
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
     "installDependencies": {
-      "type": "boolean",
-      "description": "Deprecated and ignored when read. A per-run choice: pass --no-install instead."
+      "description": "Deprecated and ignored when read. A per-run choice: pass --no-install instead.",
+      "type": "boolean"
     },
     "initializeGit": {
-      "type": "boolean",
-      "description": "Deprecated and ignored when read. A per-run choice: pass --no-git instead."
+      "description": "Deprecated and ignored when read. A per-run choice: pass --no-git instead.",
+      "type": "boolean"
     }
   },
   "allOf": [
     {
       "if": {
         "required": [
-          "projectType"
+          "shape"
         ],
         "properties": {
-          "projectType": {
-            "const": "pro-backend"
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "language": false,
-          "frontend": false,
-          "backend": false,
-          "deployment": false,
-          "packageManager": false,
-          "packageManagerVersion": false
-        }
-      }
-    },
-    {
-      "if": {
-        "required": [
-          "projectType"
-        ],
-        "properties": {
-          "projectType": {
-            "not": {
-              "const": "pro-backend"
-            }
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "pro": false
-        }
-      }
-    },
-    {
-      "if": {
-        "required": [
-          "projectType"
-        ],
-        "properties": {
-          "projectType": {
+          "shape": {
             "const": "backend"
           }
         }
@@ -489,10 +965,10 @@
     {
       "if": {
         "required": [
-          "projectType"
+          "shape"
         ],
         "properties": {
-          "projectType": {
+          "shape": {
             "const": "frontend"
           }
         }
@@ -506,48 +982,119 @@
     {
       "if": {
         "required": [
+          "shape",
+          "backend"
+        ],
+        "properties": {
+          "shape": {
+            "const": "backend"
+          },
+          "backend": {
+            "required": [
+              "stack"
+            ],
+            "properties": {
+              "stack": {
+                "enum": [
+                  "django",
+                  "gin"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "packageManager": false,
+          "packageManagerVersion": false
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "shape",
+          "backend"
+        ],
+        "properties": {
+          "shape": {
+            "const": "backend"
+          },
+          "backend": {
+            "required": [
+              "stack"
+            ],
+            "properties": {
+              "stack": {
+                "enum": [
+                  "django",
+                  "gin"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "backend": {
+            "properties": {
+              "deployment": {
+                "not": {
+                  "contains": {
+                    "const": "railway"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "backend",
           "frontend"
         ],
         "properties": {
+          "backend": {
+            "required": [
+              "platform",
+              "auth"
+            ],
+            "properties": {
+              "platform": {
+                "const": "convex"
+              },
+              "auth": {
+                "required": [
+                  "provider"
+                ],
+                "properties": {
+                  "provider": {
+                    "const": "clerk"
+                  }
+                }
+              }
+            }
+          },
           "frontend": {
             "required": [
               "framework"
-            ],
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "frontend": {
             "properties": {
               "framework": {
-                "const": "angular"
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "language": {
-            "const": "typescript"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "required": [
-          "projectType"
-        ],
-        "properties": {
-          "projectType": {
-            "const": "backend"
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "deployment": {
-            "items": {
-              "not": {
                 "enum": [
-                  "vercel",
-                  "netlify"
+                  "next",
+                  "vite"
                 ]
               }
             }
@@ -558,25 +1105,364 @@
     {
       "if": {
         "required": [
-          "projectType"
+          "backend",
+          "frontend"
         ],
         "properties": {
-          "projectType": {
-            "const": "frontend"
+          "backend": {
+            "required": [
+              "platform",
+              "auth"
+            ],
+            "properties": {
+              "platform": {
+                "const": "supabase"
+              },
+              "auth": {
+                "required": [
+                  "provider"
+                ],
+                "properties": {
+                  "provider": {
+                    "const": "clerk"
+                  }
+                }
+              }
+            }
+          },
+          "frontend": {
+            "required": [
+              "framework"
+            ]
           }
         }
       },
       "then": {
         "properties": {
-          "deployment": {
-            "items": {
-              "not": {
+          "frontend": {
+            "properties": {
+              "framework": {
                 "enum": [
-                  "railway",
-                  "render"
+                  "next",
+                  "vite"
                 ]
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "allOf": [
+          {
+            "required": [
+              "frontend"
+            ]
+          },
+          {
+            "required": [
+              "backend"
+            ],
+            "properties": {
+              "backend": {
+                "required": [
+                  "platform"
+                ],
+                "properties": {
+                  "platform": {
+                    "enum": [
+                      "convex",
+                      "supabase"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "frontend": {
+            "properties": {
+              "deployment": {
+                "not": {
+                  "contains": {
+                    "const": "docker"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "required": [
+              "frontend"
+            ]
+          },
+          {
+            "required": [
+              "backend"
+            ],
+            "properties": {
+              "backend": {
+                "required": [
+                  "architecture"
+                ],
+                "properties": {
+                  "architecture": {
+                    "enum": [
+                      "serverless"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "required": [
+              "backend"
+            ],
+            "properties": {
+              "backend": {
+                "required": [
+                  "stack"
+                ],
+                "properties": {
+                  "stack": {
+                    "enum": [
+                      "express"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "name": {
+            "pattern": "^[a-z0-9][a-z0-9._-]*$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "backend"
+        ],
+        "properties": {
+          "backend": {
+            "required": [
+              "stack"
+            ],
+            "properties": {
+              "stack": {
+                "enum": [
+                  "django",
+                  "gin"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "name": {
+            "pattern": "^[a-z0-9][a-z0-9_-]*$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "backend"
+        ],
+        "properties": {
+          "backend": {
+            "required": [
+              "stack"
+            ],
+            "properties": {
+              "stack": {
+                "enum": [
+                  "django"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "name": {
+            "pattern": "^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "required": [
+              "backend"
+            ],
+            "properties": {
+              "backend": {
+                "required": [
+                  "infrastructure"
+                ],
+                "properties": {
+                  "infrastructure": {
+                    "required": [
+                      "kubernetes"
+                    ],
+                    "properties": {
+                      "kubernetes": {
+                        "const": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "required": [
+              "backend"
+            ],
+            "properties": {
+              "backend": {
+                "required": [
+                  "infrastructure"
+                ],
+                "properties": {
+                  "infrastructure": {
+                    "required": [
+                      "terraform"
+                    ],
+                    "properties": {
+                      "terraform": {
+                        "enum": [
+                          "aws",
+                          "azure",
+                          "gcp"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "required": [
+              "backend"
+            ],
+            "properties": {
+              "backend": {
+                "required": [
+                  "capabilities"
+                ],
+                "properties": {
+                  "capabilities": {
+                    "required": [
+                      "requested"
+                    ],
+                    "properties": {
+                      "requested": {
+                        "contains": {
+                          "enum": [
+                            "autoscaling",
+                            "high-availability",
+                            "edge-protection",
+                            "database-resilience",
+                            "disaster-recovery",
+                            "cloud-secrets"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "name": {
+            "pattern": "^[a-z]([a-z0-9-]*[a-z0-9])?$",
+            "maxLength": 40
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "backend"
+        ],
+        "properties": {
+          "backend": {
+            "required": [
+              "infrastructure"
+            ],
+            "properties": {
+              "infrastructure": {
+                "required": [
+                  "terraform"
+                ],
+                "properties": {
+                  "terraform": {
+                    "enum": [
+                      "aws",
+                      "azure",
+                      "gcp"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "name": {
+            "pattern": "^[a-z]([a-z0-9-]*[a-z0-9])?$",
+            "maxLength": 40
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "packageManager"
+        ],
+        "properties": {
+          "packageManager": {
+            "const": "yarn"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "packageManagerVersion": {
+            "pattern": "^1\\.\\d+\\.\\d+$"
           }
         }
       }
@@ -592,62 +1478,139 @@
       "then": {
         "required": [
           "name",
-          "projectType"
+          "shape"
         ],
         "properties": {
-          "frontend": {
-            "required": [
-              "framework",
-              "styling"
-            ]
-          },
           "backend": {
             "required": [
-              "framework",
-              "database",
-              "auth",
-              "cache"
+              "architecture"
+            ],
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "architecture": {
+                      "const": "server"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "architecture",
+                    "stack",
+                    "auth"
+                  ],
+                  "properties": {
+                    "auth": {
+                      "required": [
+                        "provider"
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "architecture": {
+                      "const": "serverless"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "architecture",
+                    "platform",
+                    "auth"
+                  ],
+                  "properties": {
+                    "auth": {
+                      "required": [
+                        "provider"
+                      ]
+                    }
+                  }
+                }
+              }
             ]
           },
-          "pro": {
+          "frontend": {
             "required": [
-              "stack",
-              "requestedCapabilities"
-            ]
+              "framework"
+            ],
+            "properties": {
+              "ui": {
+                "required": [
+                  "mode"
+                ],
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "mode": {
+                          "const": "starter"
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "mode"
+                      ]
+                    }
+                  },
+                  {
+                    "if": {
+                      "properties": {
+                        "mode": {
+                          "const": "template"
+                        }
+                      }
+                    },
+                    "then": {
+                      "required": [
+                        "mode",
+                        "style"
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
           }
+        },
+        "dependencies": {
+          "packageManagerVersion": [
+            "packageManager"
+          ]
         },
         "allOf": [
           {
             "if": {
               "required": [
-                "projectType"
+                "shape"
               ],
               "properties": {
-                "projectType": {
-                  "const": "pro-backend"
+                "shape": {
+                  "enum": [
+                    "fullstack",
+                    "backend"
+                  ]
                 }
               }
             },
             "then": {
               "required": [
-                "pro"
-              ]
-            },
-            "else": {
-              "required": [
-                "language",
-                "deployment",
-                "packageManager"
+                "backend"
               ]
             }
           },
           {
             "if": {
               "required": [
-                "projectType"
+                "shape"
               ],
               "properties": {
-                "projectType": {
+                "shape": {
                   "enum": [
                     "fullstack",
                     "frontend"
@@ -663,21 +1626,51 @@
           },
           {
             "if": {
-              "required": [
-                "projectType"
-              ],
-              "properties": {
-                "projectType": {
-                  "enum": [
-                    "fullstack",
-                    "backend"
+              "anyOf": [
+                {
+                  "required": [
+                    "frontend"
                   ]
+                },
+                {
+                  "required": [
+                    "backend"
+                  ],
+                  "properties": {
+                    "backend": {
+                      "required": [
+                        "architecture"
+                      ],
+                      "properties": {
+                        "architecture": {
+                          "const": "serverless"
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "required": [
+                    "backend"
+                  ],
+                  "properties": {
+                    "backend": {
+                      "required": [
+                        "stack"
+                      ],
+                      "properties": {
+                        "stack": {
+                          "const": "express"
+                        }
+                      }
+                    }
+                  }
                 }
-              }
+              ]
             },
             "then": {
               "required": [
-                "backend"
+                "packageManager"
               ]
             }
           }

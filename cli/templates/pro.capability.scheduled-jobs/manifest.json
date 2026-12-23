@@ -1,32 +1,172 @@
 {
   "id": "pro.capability.scheduled-jobs",
   "overlays": [
-    { "scope": "root", "source": "files/go", "proStack": "go-gin", "capability": "scheduled-jobs" }
+    {
+      "scope": "backend",
+      "source": "files/express",
+      "stack": "express",
+      "capability": "scheduled-jobs"
+    },
+    {
+      "scope": "root",
+      "source": "files/convex",
+      "platform": "convex",
+      "capability": "scheduled-jobs"
+    },
+    {
+      "scope": "root",
+      "source": "files/supabase",
+      "platform": "supabase",
+      "capability": "scheduled-jobs"
+    },
+    {
+      "scope": "backend",
+      "source": "files/gin",
+      "stack": "gin",
+      "capability": "scheduled-jobs"
+    }
   ],
   "patches": [
     {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config\n",
+      "replace": "  SCHEDULER_LOCK_TIMEOUT_MS: duration(300_000, 1_000, 24 * 3_600_000),\n  // @praxis:config\n",
+      "stack": "express",
+      "capability": "scheduled-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config-shape\n",
+      "replace": "  /** Scheduled jobs (src/platform/scheduler.ts, src/jobs/scheduler.ts). */\n  scheduler: { lockTimeoutMs: number };\n  // @praxis:config-shape\n",
+      "stack": "express",
+      "capability": "scheduled-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "    // @praxis:config-values\n",
+      "replace": "    scheduler: { lockTimeoutMs: env.SCHEDULER_LOCK_TIMEOUT_MS },\n    // @praxis:config-values\n",
+      "stack": "express",
+      "capability": "scheduled-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "src/modules/example/jobs.ts",
+      "find": "  // @praxis:jobs\n",
+      "replace": "  /** example.tick (every five minutes, src/jobs/scheduler.ts). Replace the body with the periodic task. */\n  async tick(_payload: unknown, context: JobContext): Promise<void> {\n    context.logger.info(\"example tick\");\n  },\n  // @praxis:jobs\n",
+      "stack": "express",
+      "capability": "scheduled-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "eslint.config.js",
+      "find": "    ignores: [\"src/server.ts\"",
+      "replace": "    ignores: [\"src/server.ts\", \"src/jobs/scheduler.ts\"",
+      "stack": "express",
+      "capability": "scheduled-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "| `{{packageManager}} start` | Runs the compiled API |\n",
+      "replace": "| `{{packageManager}} start` | Runs the compiled API |\n| `{{packageManager}} run dev:scheduler` | Starts the scheduler and restarts it on changes |\n| `{{packageManager}} run scheduler` | Runs the compiled scheduler (`dist/jobs/scheduler.js`) |\n",
+      "stack": "express",
+      "capability": "scheduled-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "| `SHUTDOWN_TASK_TIMEOUT_MS` | `5000` | Longest each adapter may take to stop |\n",
+      "replace": "| `SHUTDOWN_TASK_TIMEOUT_MS` | `5000` | Longest each adapter may take to stop |\n| `SCHEDULER_LOCK_TIMEOUT_MS` | `300000` | Longest a scheduled run may hold its advisory lock before it is rolled back and fails |\n",
+      "stack": "express",
+      "capability": "scheduled-jobs"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "## Shutdown\n",
+      "replace": "## Scheduled jobs\n\n`src/jobs/scheduler.ts` lists the schedules in `SCHEDULES`, each a module's job with a five-field cron expression in UTC (`cron: \"0 3 * * *\"`) or an interval (`everyMs`). `praxiflow add job <module> <name> --schedule \"0 3 * * *\"` adds one. The scheduler registers them as BullMQ repeatable jobs on the `<JOBS_QUEUE>-schedules` queue and removes the ones no longer listed; Redis creates one run per tick however many scheduler replicas run, and each run holds the PostgreSQL advisory lock `schedule:<name>`, so a run that outlasts its interval is not overlapped: that tick is skipped and logged. A failed run is not retried; the next tick runs on time.\n\nRun it beside the API with `{{packageManager}} run dev:scheduler` (or `{{packageManager}} run scheduler` after a build); in Compose it is the `scheduler` service. `node dist/jobs/scheduler.js healthcheck` is its container health check.\n\n## Shutdown\n",
+      "stack": "express",
+      "capability": "scheduled-jobs"
+    },
+    {
       "scope": "root",
+      "platform": "convex",
+      "capability": "scheduled-jobs",
+      "file": "convex/schema.ts",
+      "find": "  // @praxis:tables",
+      "replace": "  // cronRuns: when each scheduled job last ran (convex/schedule/), newest kept.\n  cronRuns: defineTable({\n    name: v.string(),\n    ranAt: v.number(),\n  }).index(\"by_name_ran_at\", [\"name\", \"ranAt\"]),\n  // @praxis:tables"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "scheduled-jobs",
+      "file": "convex/_shared/limits.json",
+      "find": "  \"idempotency\": { \"retentionHours\": 24 },\n",
+      "replace": "  \"idempotency\": { \"retentionHours\": 24 },\n  \"schedule\": { \"keepRuns\": 24 },\n"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "scheduled-jobs",
+      "file": "convex/_shared/config.ts",
+      "find": "  cleanup: limitsFile.cleanup,\n",
+      "replace": "  cleanup: limitsFile.cleanup,\n  schedule: limitsFile.schedule,\n"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "scheduled-jobs",
+      "file": "convex/crons.ts",
+      "find": "// @praxis:crons",
+      "replace": "// Proof the scheduler runs: alert when schedule/internal:lastRun for\n// \"schedule.heartbeat\" is more than a few minutes old.\ncrons.interval(\n  \"schedule.heartbeat\",\n  { minutes: 1 },\n  internal.schedule.internal.heartbeat,\n  {},\n);\n\n// @praxis:crons"
+    },
+    {
+      "scope": "backend",
       "file": "config/settings/base.py",
-      "find": "# @praxis:settings",
-      "replace": "CELERY_BEAT_SCHEDULE = {\n    \"example-every-five-minutes\": {\n        \"task\": \"core.tasks.example_task\",\n        \"schedule\": 300.0,\n        \"args\": (\"scheduled-example\",),\n    }\n}\n# @praxis:settings",
-      "proStack": "python-django",
+      "find": "# @praxis:settings\n",
+      "replace": "# Celery beat (scheduled-jobs): every entry runs a module's task on a schedule (UTC; praxiflow add job --schedule\n# adds one below); the task\n# holds a PostgreSQL advisory lock, so one run happens at a time across the fleet.\nCELERY_TIMEZONE = \"UTC\"\nCELERY_BEAT_SCHEDULE = {\n    \"example-every-five-minutes\": {\"task\": \"example.tick\", \"schedule\": 300.0},\n}\n# @praxis:settings\n",
+      "stack": "django",
       "capability": "scheduled-jobs"
     },
     {
-      "scope": "root",
-      "file": "Dockerfile",
-      "find": "    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags=\"-s -w\" -o /out/worker ./cmd/worker",
-      "replace": "    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags=\"-s -w\" -o /out/worker ./cmd/worker && \\\n    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags=\"-s -w\" -o /out/scheduler ./cmd/scheduler",
-      "proStack": "go-gin",
+      "scope": "backend",
+      "file": "modules/example/tasks.py",
+      "find": "from celery import shared_task\n",
+      "replace": "from celery import shared_task\n\nfrom core.platform.locks import try_lock\n",
+      "stack": "django",
       "capability": "scheduled-jobs"
     },
     {
-      "scope": "root",
-      "file": "Dockerfile",
-      "find": "COPY --from=builder /out/worker /worker",
-      "replace": "COPY --from=builder /out/worker /worker\nCOPY --from=builder /out/scheduler /scheduler",
-      "proStack": "go-gin",
+      "scope": "backend",
+      "file": "modules/example/tasks.py",
+      "find": "# @praxis:jobs",
+      "replace": "@shared_task(name=\"example.tick\")  # type: ignore[misc]\ndef example_tick() -> bool:\n    \"\"\"Runs every five minutes (CELERY_BEAT_SCHEDULE); skipped when another run holds the lock.\"\"\"\n    with try_lock(\"schedule:example.tick\") as acquired:\n        if not acquired:\n            return False\n        log.info(\"example tick\")\n        return True\n\n\n# @praxis:jobs",
+      "stack": "django",
       "capability": "scheduled-jobs"
+    }
+  ],
+  "packages": [
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "scheduled-jobs",
+      "scripts": {
+        "scheduler": "node dist/jobs/scheduler.js",
+        "dev:scheduler": "tsx watch src/jobs/scheduler.ts"
+      }
+    }
+  ],
+  "env": [
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "scheduled-jobs",
+      "keys": [
+        "SCHEDULER_LOCK_TIMEOUT_MS=300000"
+      ]
     }
   ]
 }

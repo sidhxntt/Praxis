@@ -7,9 +7,20 @@ import {
   planProject,
   PlannedContribution,
 } from "../composer/compose";
-import { praxisVersion, toConfigRecord } from "../config/record";
+import { LEGACY_RECORD_KEYS } from "../config/legacy";
+import { isLegacyConfig } from "../config/normalize";
+import { configSchemaUrl, praxisVersion, toConfigRecord } from "../config/record";
 import { PraxisConfig } from "../config/schema";
+import {
+  ARCHITECTURE_RECORD_FILE,
+  changeDecisionFile,
+  DECISION_FILE,
+  DECISIONS_DIRECTORY,
+  FIRST_DECISION_FILE,
+  renderChangeDecisionRecord,
+} from "../foundation";
 import { findExecutable, TOOL_HINTS } from "../generator/environment";
+import { generationDate, recordedDecisions } from "../generator/foundation";
 import { installCommand } from "../generator/generate";
 import { withStagingCleanup } from "../generator/staging";
 import {
@@ -153,9 +164,9 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
 
   const templatesRoot = options.templatesRoot ?? defaultTemplatesRoot();
   const recordVersion = project.writtenBy ?? running;
-  const before = await composeFoundation(project.config, { templatesRoot, recordVersion });
+  const before = await composeFoundation(project.config, { templatesRoot, recordVersion, projectRoot: project.root });
   try {
-    const after = await composeFoundation(next, { templatesRoot, recordVersion });
+    const after = await composeFoundation(next, { templatesRoot, recordVersion, projectRoot: project.root });
     try {
       const oldPlan = await planProject(project.config, before.modules, { templatesRoot });
       const newPlan = await planProject(next, after.modules, { templatesRoot });
@@ -267,6 +278,18 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
         await rm(work, { recursive: true, force: true });
       }
 
+      // Decision records (spec 10.6): the foundations above compose the project's own
+      // records, so 0001 keeps the architecture as generated; the change gets the next one.
+      const decisionFile = await appendDecisionRecord(project.root, before.tree, after.tree, {
+        module: change.module,
+        command: `praxiflow add ${change.module}${options.cloud ? ` --cloud ${options.cloud}` : ""}`,
+        praxisVersion: running,
+        // As the record names them (2.0 IDs), not the template folders that serve them.
+        modulesAdded: recordedModules(next, recordVersion).filter((id) => !recordedModules(project.config, recordVersion).includes(id)),
+        environment: environmentAdditions(current, results),
+      }, results);
+      if (decisionFile) changes.push({ path: decisionFile, action: "create", method: "record" });
+
       // praxis.fingerprints.json: a file that takes the new foundation gets its
       // fingerprint; a file Praxis wrote that received the module's wiring at
       // its anchors gets the fingerprint of the result; an edited file keeps
@@ -293,6 +316,8 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
           }
         }
         for (const file of alreadyCurrent) follow(file);
+        // The new decision record is Praxis's until someone edits it.
+        if (decisionFile) files[decisionFile] = sha256(results.get(decisionFile)!.contents);
         fingerprintsText = serializeFingerprints({ praxisVersion: prints.fingerprints.praxisVersion, files });
         results.set(FINGERPRINTS_FILE, { contents: Buffer.from(fingerprintsText), executable: false });
         changes.push({ path: FINGERPRINTS_FILE, action: "update", method: "record" });
@@ -302,7 +327,10 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
 
       // praxis.config.json: update only what the configuration change touches,
       // keeping any field this version of Praxis does not write.
-      const record = updatedRecord(project.record, project.config, next, recordVersion);
+      const record = updatedRecord(project.record, project.config, next, recordVersion, running);
+      if (isLegacyConfig(project.record)) {
+        notes.push(`${CONFIG_FILE} was written in schema version ${String(project.record.schemaVersion)}; it is now rewritten in schema version 4 with the same choices.`);
+      }
       if (fingerprintsText) record.fingerprints = fingerprintsDigest(fingerprintsText);
       results.set(CONFIG_FILE, {
         contents: Buffer.from(`${JSON.stringify(record, null, 2)}\n`),
@@ -342,6 +370,53 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
   }
 }
 
+/**
+ * Writes the next decision record into `results` when the change touches the
+ * architecture (praxis.architecture.json differs) and the project has decision
+ * records (foundation.core). Returns its path.
+ */
+async function appendDecisionRecord(
+  root: string,
+  before: Map<string, TreeFile>,
+  after: Map<string, TreeFile>,
+  change: { module: string; command: string; praxisVersion: string; modulesAdded: string[]; environment: Array<{ file: string; keys: string[] }> },
+  results: Map<string, TreeFile | undefined>,
+): Promise<string | undefined> {
+  if (!after.has(FIRST_DECISION_FILE)) return undefined;
+  const capabilities = (tree: Map<string, TreeFile>): string[] => {
+    try {
+      const record = JSON.parse(tree.get(ARCHITECTURE_RECORD_FILE)?.contents.toString("utf8") ?? "{}") as { capabilities?: unknown };
+      return Array.isArray(record.capabilities) ? record.capabilities.filter((item): item is string => typeof item === "string") : [];
+    } catch {
+      return [];
+    }
+  };
+  const capabilitiesBefore = capabilities(before);
+  const capabilitiesAfter = capabilities(after);
+  // The architecture is what praxis.architecture.json records: a deployment target or a
+  // landing page template leaves it as it is, and gets no record.
+  const recordText = (tree: Map<string, TreeFile>) => tree.get(ARCHITECTURE_RECORD_FILE)?.contents.toString("utf8");
+  if (recordText(before) === recordText(after)) return undefined;
+  const numbers = Object.keys(await recordedDecisions(root))
+    .map((file) => Number(DECISION_FILE.exec(file.slice(DECISIONS_DIRECTORY.length + 1))?.[1] ?? 0));
+  const number = Math.max(1, ...numbers) + 1;
+  const file = changeDecisionFile(number, change.module);
+  const text = renderChangeDecisionRecord({
+    ...change,
+    number,
+    date: generationDate(),
+    capabilitiesBefore,
+    capabilitiesAfter,
+  });
+  results.set(file, { contents: Buffer.from(text), executable: false });
+  return file;
+}
+
+function recordedModules(config: PraxisConfig, version: string): string[] {
+  const modules = toConfigRecord(config, version).modules;
+  return Array.isArray(modules) ? modules.filter((item): item is string => typeof item === "string") : [];
+}
+
 function describeModules(items: PlannedContribution[]): string {
   return [...new Set(items.map((item) => item.module))].join(", ");
 }
@@ -363,21 +438,54 @@ export async function readProjectFile(root: string, file: string): Promise<TreeF
   }
 }
 
+/**
+ * The record add writes: the stored one with only what the configuration
+ * change touches updated, keeping any field this version of Praxis does not
+ * write. A 1.x record is first rewritten whole as schema version 4 (field by
+ * field merging would leave a record that is half of each format); the
+ * provenance policy still holds: praxisVersion stays what it was, or absent.
+ */
 function updatedRecord(
   stored: Record<string, unknown>,
   previous: PraxisConfig,
   next: PraxisConfig,
   version: string,
+  running: string,
 ): Record<string, unknown> {
   const before = toConfigRecord(previous, version);
   const after = toConfigRecord(next, version);
-  const record: Record<string, unknown> = { ...stored };
+  const record = isLegacyConfig(stored) ? legacyRecordAsV4(stored, before, running) : { ...stored };
   for (const [key, value] of Object.entries(after)) {
     if (JSON.stringify(before[key]) !== JSON.stringify(value)) record[key] = value;
   }
   for (const key of Object.keys(before)) {
     if (!(key in after)) delete record[key];
   }
+  return record;
+}
+
+/**
+ * A 1.x record as the version 4 record `current` (toConfigRecord of the same
+ * choices), keeping the stored praxisVersion (or its absence), the stored
+ * fingerprints and any key neither format defines. "$schema" points at the
+ * running version's schema, the first that describes version 4.
+ */
+function legacyRecordAsV4(
+  stored: Record<string, unknown>,
+  current: Record<string, unknown>,
+  running: string,
+): Record<string, unknown> {
+  const record: Record<string, unknown> = { ...current, $schema: configSchemaUrl(running) };
+  if (typeof stored.praxisVersion === "string") record.praxisVersion = stored.praxisVersion;
+  else delete record.praxisVersion;
+  const modules = record.modules;
+  delete record.modules;
+  for (const [key, value] of Object.entries(stored)) {
+    if (key in current || LEGACY_RECORD_KEYS.includes(key)) continue;
+    record[key] = value;
+  }
+  record.modules = modules;
+  if (stored.fingerprints !== undefined) record.fingerprints = stored.fingerprints;
   return record;
 }
 

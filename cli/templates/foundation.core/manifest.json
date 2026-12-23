@@ -1,0 +1,22 @@
+{
+  "id": "foundation.core",
+  "packages": [
+    {
+      "scope": "backend",
+      "stack": "express",
+      "devDependencies": {
+        "dependency-cruiser": "18.9.1"
+      },
+      "scripts": {
+        "lint:architecture": "depcruise src test --config .dependency-cruiser.cjs --output-type err-long"
+      }
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "scripts": {
+        "lint:architecture": "eslint convex tests"
+      }
+    }
+  ]
+}

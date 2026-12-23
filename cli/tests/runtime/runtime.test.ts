@@ -1,4 +1,5 @@
 import { access, chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -8,15 +9,17 @@ import { generateProject } from "../../src/generator/generate";
 // @ts-expect-error -- plain ESM scripts without type declarations
 import { ALL_TARGETS, COMPOSE_TARGETS, RUNTIME_TARGETS, flowModules, plan, targetsForTier } from "../../scripts/runtime/targets.mjs";
 // @ts-expect-error -- plain ESM scripts without type declarations
-import { fillEnv, projectConfig, servicesFor, withCapabilities, withEphemeralPorts } from "../../scripts/runtime/verify.mjs";
+import { advertiseKafkaOnLoopback, capabilitiesOf, fillEnv, projectConfig, servicesFor, withCapabilities, withEphemeralPorts } from "../../scripts/runtime/verify.mjs";
 // @ts-expect-error -- plain ESM scripts without type declarations
-import { compareFingerprints, fingerprint } from "../../scripts/runtime/lib.mjs";
+import { compareFingerprints, fingerprint, heldRequest, parseHttpResponse } from "../../scripts/runtime/lib.mjs";
 // @ts-expect-error -- plain ESM scripts without type declarations
 import { CHECKOV_ACCEPTED, CLOUDS, SKIPPED_KINDS, tflintConfig, unacceptedFindings } from "../../scripts/runtime/infra.mjs";
 // @ts-expect-error -- plain ESM scripts without type declarations
 import { DETERMINISM_CONFIGS } from "../../scripts/runtime/determinism.mjs";
 // @ts-expect-error -- plain ESM scripts without type declarations
-import { CORE_PROBE_CAPABILITIES, DJANGO_PROBES, GO_PROBES, PROBED_CAPABILITIES, metricsPath, probeOutput, probesFor, roomPath } from "../../scripts/runtime/probes.mjs";
+import { CORE_PROBE_CAPABILITIES, DJANGO_PROGRAMS, GO_PROGRAMS, PROBED_CAPABILITIES, probeOutput, probesFor } from "../../scripts/runtime/probes.mjs";
+// @ts-expect-error -- plain ESM scripts without type declarations
+import { SPEC_BY_CAPABILITY } from "../../scripts/runtime/capabilities/runner.mjs";
 
 type Target = { id: string; group: string; tier: string; kind: string; mode: string; config: Record<string, unknown> };
 
@@ -35,9 +38,20 @@ describe("runtime verification targets", () => {
   const templates = path.resolve("templates");
 
   it("cover every Flow module at least once", async () => {
-    const flowModuleIds = (await readdir(templates)).filter((id) => !id.startsWith("ui.") && !id.startsWith("pro."));
+    // serverless.* are verified against the platform's local stack, not by this harness,
+    // until the resolver wires them in. The Kubernetes manifests and Terraform are
+    // validated by scripts/runtime/infra.mjs (kubeconform, Checkov, tflint, terraform validate).
+    // server.gin is the Gin stack, which the pro-go targets verify.
+    const flowModuleIds = (await readdir(templates)).filter((id) =>
+      !id.startsWith("ui.") && !id.startsWith("pro.") && !id.startsWith("serverless.")
+      && id !== "infra.kubernetes" && !id.startsWith("infra.terraform.")
+      // server.django and server.gin are server stacks the pro-django-* and pro-go-* targets cover, like pro.* (spec 5.3).
+      && id !== "server.django" && id !== "server.gin"
+    );
     const covered = new Set((ALL_TARGETS as Target[]).filter((target) => target.kind === "flow").flatMap((target) => flowModules(target.config)));
     expect(flowModuleIds.filter((id) => !covered.has(id))).toEqual([]);
+    const gin = (ALL_TARGETS as Target[]).filter((target) => target.kind === "pro" && (target.config as { stack?: string }).stack === "go-gin");
+    expect(gin.map((target) => target.id)).toEqual(expect.arrayContaining(["pro-go-minimal", "pro-go-all", "compose-pro-go-all"]));
   });
 
   it("cover both Pro stacks at the minimal, recommended and all-capability profiles", () => {
@@ -48,11 +62,10 @@ describe("runtime verification targets", () => {
     }
   });
 
-  it("include a Compose run for Flow on each database and for each Pro stack", () => {
+  it("include a Compose run for an Express backend, a full-stack project and each Pro stack", () => {
     const compose = COMPOSE_TARGETS as Target[];
-    const databases = new Set(compose.map((target) => (target.config.backend as { database?: string } | undefined)?.database));
-    expect(databases).toContain("postgres");
-    expect(databases).toContain("mongo");
+    const shapes = new Set(compose.filter((target) => target.kind === "flow" && target.config.backend).map((target) => target.config.projectType));
+    expect(shapes).toEqual(new Set(["backend", "fullstack"]));
     for (const stack of ["go-gin", "python-django"]) {
       expect(compose.some((target) => target.tier === "core" && target.config.stack === stack)).toBe(true);
     }
@@ -65,7 +78,8 @@ describe("runtime verification targets", () => {
     for (const target of ALL_TARGETS as Target[]) {
       const config = projectConfig(target, pro);
       expect(() => validateConfig(config), target.id).not.toThrow();
-      if (target.mode === "compose" && target.kind === "flow") expect(config.deployment).toContain("docker");
+      // Express targets with capabilities are generated from a version 4 record.
+      if (target.mode === "compose" && target.kind === "flow") expect(config.deployment ?? config.backend.deployment).toContain("docker");
     }
   });
 
@@ -83,10 +97,13 @@ describe("runtime verification targets", () => {
 
   it("start the services each project connects to", () => {
     const all = resolveProCapabilities([...proCapabilities]);
+    // From the capability specs: Sentry's events go to a fake DSN receiver.
     expect(servicesFor({ projectType: "pro-backend", pro: { stack: "go-gin", resolvedCapabilities: all } }))
-      .toEqual(["postgres", "redis", "elasticsearch", "kafka", "smtp", "s3"]);
+      .toEqual(["postgres", "redis", "elasticsearch", "kafka", "smtp", "s3", "sentry"]);
     expect(servicesFor({ projectType: "pro-backend", pro: { stack: "go-gin", resolvedCapabilities: [] } })).toEqual(["postgres"]);
-    expect(servicesFor({ projectType: "backend", backend: { database: "mongo", cache: "memcached" } })).toEqual(["mongo", "memcached"]);
+    // Express always has PostgreSQL; a 1.x MongoDB and Memcached read as PostgreSQL and Redis (F2, F3).
+    expect(servicesFor({ projectType: "backend", backend: { database: "mongo", cache: "memcached" } })).toEqual(["postgres", "redis"]);
+    expect(servicesFor({ projectType: "backend", backend: { database: "none", cache: "none" } })).toEqual(["postgres"]);
     expect(servicesFor({ projectType: "frontend" })).toEqual([]);
   });
 
@@ -134,14 +151,18 @@ describe("capability probes", () => {
   it("probe every capability the gap list names, in both stacks", () => {
     expect(PROBED_CAPABILITIES).toEqual(expect.arrayContaining([
       "background-jobs", "scheduled-jobs", "jwt-auth", "realtime", "kafka", "search", "email-tasks", "object-storage", "feature-flags", "prometheus",
+      "redis-cache", "social-auth", "fine-grained-auth", "seed-data", "sentry", "compliance-audit",
     ]));
     for (const stack of ["go-gin", "python-django"]) {
       expect(probesFor(proConfig(stack, all))).toEqual(PROBED_CAPABILITIES);
       expect(probesFor(proConfig(stack, []))).toEqual([]);
     }
     expect(probesFor({ projectType: "backend", backend: { database: "postgres" } })).toEqual([]);
-    // The Django scheduled-jobs probe stops celery beat, so it runs last.
-    expect(PROBED_CAPABILITIES.at(-1)).toBe("scheduled-jobs");
+    // The Django scheduled-jobs program stops celery beat, so it runs after every job spec;
+    // redis-cache stops Redis, so it runs last.
+    const at = (id: string) => PROBED_CAPABILITIES.indexOf(id);
+    for (const id of ["background-jobs", "email-tasks", "realtime"]) expect(at("scheduled-jobs")).toBeGreaterThan(at(id));
+    expect(PROBED_CAPABILITIES.at(-1)).toBe("redis-cache");
   });
 
   it("run on every pull request except Kafka and search, which the all-capability targets cover", () => {
@@ -158,7 +179,7 @@ describe("capability probes", () => {
     // The core probe targets need no Elasticsearch or Kafka.
     for (const id of ["pro-go-capabilities", "pro-django-capabilities"]) {
       const config = projectConfig(targets.find((target) => target.id === id), pro);
-      expect(servicesFor(config)).toEqual(["postgres", "redis", "smtp", "s3"]);
+      expect(servicesFor(config)).toEqual(["postgres", "redis", "smtp", "s3", "sentry"]);
     }
   });
 
@@ -175,6 +196,52 @@ describe("capability probes", () => {
     expect(flow).toBe((ALL_TARGETS as Target[]).find((target) => target.id === "flow-express-ts"));
   });
 
+  it("give each Express integration capability a host target, and all five a host and a Compose target", () => {
+    const targets = ALL_TARGETS as Target[];
+    const capabilities = ["object-storage", "search", "realtime", "kafka", "feature-flags"];
+    for (const capability of capabilities) {
+      const target = targets.find((item) => item.id === `express-${capability}`)!;
+      expect(target.mode, capability).toBe("host");
+      expect((target.config.backend as { server: { requested: string[] } }).server.requested).toEqual([capability]);
+    }
+    for (const id of ["express-integrations", "compose-express-integrations"]) {
+      const target = targets.find((item) => item.id === id)!;
+      expect((target.config.backend as { server: { requested: string[] } }).server.requested, id).toEqual(capabilities);
+    }
+    // Realtime brings redis-cache; the harness starts every service the specs name (needs the built CLI).
+    const config = projectConfig(targets.find((item) => item.id === "express-integrations"), pro);
+    expect(servicesFor(config)).toEqual(["postgres", "redis", "elasticsearch", "kafka", "s3"]);
+    expect(servicesFor(projectConfig(targets.find((item) => item.id === "express-feature-flags"), pro))).toEqual(["postgres"]);
+  });
+
+  it("advertise Redpanda on the loopback port it publishes, so programs on the host reach the broker", async () => {
+    const compose = {
+      services: {
+        redpanda: {
+          command: ["redpanda", "start", "--advertise-kafka-addr", "internal://redpanda:9092,external://localhost:19092"],
+          ports: [{ target: 19092, host_ip: "127.0.0.1" }, { target: 9644, host_ip: "127.0.0.1" }],
+        },
+      },
+    };
+    const port = await advertiseKafkaOnLoopback(compose);
+    expect(port).toBeGreaterThan(0);
+    expect(compose.services.redpanda.command.at(-1)).toBe(`internal://redpanda:9092,external://127.0.0.1:${port}`);
+    expect(compose.services.redpanda.ports).toEqual([{ target: 9644, host_ip: "127.0.0.1" }, { target: 19092, published: String(port), host_ip: "127.0.0.1" }]);
+    expect(await advertiseKafkaOnLoopback({ services: {} })).toBeUndefined();
+  });
+
+  it("let --capabilities narrow the Express operations target, whose capabilities include what they imply", () => {
+    const operations = (ALL_TARGETS as Target[]).find((target) => target.id === "compose-express-operations")!;
+    expect(capabilitiesOf(projectConfig(operations, pro))).toEqual(["jwt-auth", "load-testing", "nginx"]);
+    const [nginx] = withCapabilities([operations], ["nginx"]);
+    const config = projectConfig(nginx, pro);
+    expect(capabilitiesOf(config)).toEqual(["jwt-auth", "nginx"]);
+    expect((validateConfig(config) as { backend?: { server?: { requested: string[] } } }).backend?.server?.requested).toEqual(["nginx"]);
+    // An implied capability is the harness's too (synthetic-monitoring brings prometheus).
+    const [synthetic] = withCapabilities([operations], ["synthetic-monitoring"]);
+    expect(capabilitiesOf(projectConfig(synthetic, pro))).toEqual(["jwt-auth", "prometheus", "synthetic-monitoring"]);
+  });
+
   it("read the result line a probe prints", () => {
     expect(probeOutput("noise\nPRAXIS_PROBE {\"ok\":true}\n")).toEqual({ ok: true });
     expect(() => probeOutput("Traceback ...")).toThrow(/no result line/);
@@ -184,13 +251,16 @@ describe("capability probes", () => {
     const project = await generatePro("go-gin");
     const module = (await readFile(path.join(project, "go.mod"), "utf8")).match(/^module\s+(\S+)/m)?.[1];
     expect(module).toBe("example.com/probe-go");
-    for (const [id, source] of Object.entries(GO_PROBES as Record<string, (module: string) => string>)) {
+    for (const [id, source] of Object.entries(GO_PROGRAMS as Record<string, (module: string) => string>)) {
       const text = source(module as string);
-      const packages = [...text.matchAll(new RegExp(`"${module}/internal/([a-z]+)"`, "g"))].map((match) => match[1]);
+      const packages = [...text.matchAll(new RegExp(`"${module}/internal/([a-z/]+)"`, "g"))].map((match) => match[1]);
       expect(packages.length, id).toBeGreaterThan(0);
-      for (const name of packages) {
-        const directory = path.join(project, "internal", name);
-        const code = (await Promise.all((await readdir(directory)).map((file) => readFile(path.join(directory, file), "utf8")))).join("\n");
+      for (const folder of packages) {
+        // internal/http is package httpx; every other package is named after its folder.
+        const name = folder === "http" ? "httpx" : folder.split("/").at(-1)!;
+        const directory = path.join(project, "internal", folder);
+        const files = (await readdir(directory)).filter((file) => file.endsWith(".go") && !file.endsWith("_test.go"));
+        const code = (await Promise.all(files.map((file) => readFile(path.join(directory, file), "utf8")))).join("\n");
         for (const [, identifier] of text.matchAll(new RegExp(`\\b${name}\\.([A-Z][A-Za-z]*)`, "g"))) {
           expect(code, `${id}: ${name}.${identifier}`).toMatch(new RegExp(`(func|type|const|var)\\s+(\\([^)]*\\)\\s*)?${identifier}\\b|^\\s+${identifier}\\s+=`, "m"));
         }
@@ -200,7 +270,7 @@ describe("capability probes", () => {
 
   it("import only Django modules and names the generated project defines", async () => {
     const project = await generatePro("python-django");
-    for (const [id, script] of Object.entries(DJANGO_PROBES as Record<string, string>)) {
+    for (const [id, script] of Object.entries(DJANGO_PROGRAMS as Record<string, string>)) {
       for (const [, module, names] of script.matchAll(/^from ((?:core|config)\.[a-z_.]+) import (.+)$/gm)) {
         const file = path.join(project, `${module.replaceAll(".", "/")}.py`);
         expect(await exists(file), `${id}: ${module}`).toBe(true);
@@ -215,15 +285,20 @@ describe("capability probes", () => {
   it("use the metrics path and WebSocket routes the templates serve", async () => {
     const goProject = await generatePro("go-gin");
     const djangoProject = await generatePro("python-django");
-    expect(await readFile(path.join(goProject, "internal/httpserver/router.go"), "utf8")).toContain(`router.GET("${metricsPath()}"`);
+    const values = (capability: string, name: string) => SPEC_BY_CAPABILITY[capability].values[name] as Record<string, string>;
+    const metrics = values("prometheus", "metricsPath").default;
+    expect(metrics).toBe("/metrics");
+    expect(await readFile(path.join(goProject, "internal/http/server.go"), "utf8")).toContain(`engine.GET("${metrics}"`);
     // django_prometheus.urls serves "metrics", included at the root.
     expect(await readFile(path.join(djangoProject, "config/urls.py"), "utf8")).toContain('path("", include("django_prometheus.urls"))');
-    expect(metricsPath()).toBe("/metrics");
-    expect(await readFile(path.join(goProject, "internal/httpserver/realtime.go"), "utf8")).toContain('"/ws/v1/rooms/:room"');
-    expect(roomPath("go-gin", "lobby")).toBe("/ws/v1/rooms/lobby");
-    const routing = await readFile(path.join(djangoProject, "core/routing.py"), "utf8");
+    const room = values("realtime", "roomPath");
+    expect(await readFile(path.join(goProject, "internal/modules/realtime/handler.go"), "utf8")).toContain('RoomsPath = "/ws/v1/rooms/:room"');
+    expect(room.default.replace("{nonce}", "lobby")).toBe("/ws/v1/rooms/probe-lobby");
+    // Django serves the same room path as the other stacks, with no trailing slash.
+    const routing = await readFile(path.join(djangoProject, "core/http/realtime.py"), "utf8");
     const pattern = new RegExp((routing.match(/re_path\(r"([^"]+)"/)?.[1] as string).replace("(?P<", "(?<"));
-    expect(roomPath("python-django", "lobby").slice(1)).toMatch(pattern);
+    expect(room.django).toBeUndefined();
+    expect(room.default.replace("{nonce}", "lobby").slice(1)).toMatch(pattern);
   });
 });
 
@@ -310,11 +385,45 @@ describe("deterministic output", () => {
     const base = { schemaVersion: 3, name: "same-app", installDependencies: false, initializeGit: false };
     const config = raw.projectType === "pro-backend"
       ? projectConfig({ id: "same-app", kind: "pro", config: raw }, pro)
-      : { ...base, ...raw };
+      : raw.shape ? { ...base, ...raw, schemaVersion: 4 } : { ...base, ...raw };
     const one = await generateProject(validateConfig({ ...config, name: "same-app" }), { cwd: path.join(root, "a") });
     const two = await generateProject(validateConfig({ ...config, name: "same-app" }), { cwd: path.join(root, "deeper", "b") });
     const left = await fingerprint(one);
     expect(left.length).toBeGreaterThan(10);
     expect(compareFingerprints(left, await fingerprint(two))).toEqual([]);
+  });
+});
+
+describe("the held request of the Django SIGTERM readiness check", () => {
+  it("is answered with the server's state when its body arrives, not when it connects", async () => {
+    // Like Django's ASGI handler: the whole body is read before the request is routed.
+    let state = "ready";
+    const server = createServer((request, response) => {
+      request.resume();
+      request.on("end", () => {
+        response.writeHead(state === "ready" ? 200 : 503, { "content-type": "application/json" });
+        response.end(JSON.stringify({ status: state }));
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    try {
+      const { port } = server.address() as { port: number };
+      const held = await heldRequest(`http://127.0.0.1:${port}/api/v1/health/ready`);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      state = "unavailable";
+      const answer = await held.finish();
+      expect(answer.status).toBe(503);
+      expect(answer.json).toEqual({ status: "unavailable" });
+    } finally {
+      server.close();
+    }
+  });
+
+  it("decodes chunked responses and reports a closed connection as status 0", () => {
+    const chunked = [
+      "HTTP/1.1 503 Service Unavailable", "transfer-encoding: chunked", "", "9", '{"status"', "f", ':"unavailable"}', "0", "", "",
+    ].join("\r\n");
+    expect(parseHttpResponse(chunked)).toEqual({ status: 503, text: '{"status":"unavailable"}', json: { status: "unavailable" } });
+    expect(parseHttpResponse("").status).toBe(0);
   });
 });

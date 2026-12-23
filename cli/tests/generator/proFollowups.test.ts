@@ -102,9 +102,11 @@ describe("object storage uses a pullable S3-compatible server", () => {
 
 describe("health and server runtime", () => {
   it("answers Django readiness with 503 when a dependency fails", async () => {
-    const views = await read(await generate("python-django", []), "core/views.py");
-    expect(views).toContain('Response({"status": "unavailable"}, status=503)');
-    expect(views).toMatch(/try:\n\s+check\(\)\n\s+except Exception:/);
+    const health = await read(await generate("python-django", []), "core/http/health.py");
+    expect(health).toContain('return 503, "unavailable"');
+    // A failed or timed-out check is "not ready", never a server error.
+    expect(health).toContain("error = future.exception()");
+    expect(health).toContain('log.warning("readiness check timed out"');
   });
 
   it("disables the gunicorn control socket the app user cannot create", async () => {
@@ -123,69 +125,65 @@ describe("health and server runtime", () => {
       "config/settings/production.py",
     );
     expect(production).not.toMatch(/(^|[^."(])os\.getenv/m);
-    expect(production).toContain('if len(SIMPLE_JWT["SIGNING_KEY"]) < 32:');
+    // Production guards live in the typed config (core/config.py), not in star-imported settings.
+    expect(production).not.toContain("SIMPLE_JWT");
   });
 });
 
 describe("Go capability wiring", () => {
   it("registers middleware before routes, since gin applies Use only to later routes", async () => {
-    const router = await read(await generate("go-gin", LOCAL), "internal/httpserver/router.go");
-    const firstRoute = router.indexOf("router.GET(");
-    for (const middleware of ["otelgin.Middleware(", "requestMetrics()", "sentryRecovery()"]) {
-      expect(router.indexOf(middleware)).toBeGreaterThan(0);
-      expect(router.indexOf(middleware)).toBeLessThan(firstRoute);
+    const destination = await generate("go-gin", LOCAL);
+    const server = await read(destination, "internal/http/server.go");
+    for (const middleware of ["otelgin.Middleware(", "errorReporting()"]) {
+      expect(server.indexOf(middleware), middleware).toBeGreaterThan(0);
     }
+    // httpx.New registers every middleware; the modules mount their routes after it returns.
+    const routes = await read(destination, "cmd/api/routes.go");
+    expect(routes.indexOf("httpx.New(opts)")).toBeGreaterThan(0);
+    expect(routes.indexOf("httpx.New(opts)")).toBeLessThan(routes.indexOf("registerRoutes(engine, deps)"));
   });
 
   it("rotates refresh tokens atomically and exposes revocation", async () => {
     const destination = await generate("go-gin", ["jwt-auth"]);
-    const jwt = await read(destination, "internal/auth/jwt.go");
-    expect(jwt).toContain("first, err := store.Revoke(ctx, claims.ID, claims.ExpiresAt.Time)");
-    expect(jwt).not.toContain("store.IsRevoked(ctx, claims.ID)");
-    expect(await read(destination, "internal/auth/postgres.go")).toContain("tag.RowsAffected() == 1");
-    expect(await read(destination, "internal/httpserver/router.go"))
-      .toContain('router.POST("/api/v1/auth/token/revoke"');
-    expect(await read(destination, "cmd/api/main.go")).toContain("auth.CheckConfiguration()");
+    expect(await read(destination, "internal/modules/auth/service.go"))
+      .toContain("first, err := s.store.Revoke(ctx, parsed.ID, parsed.ExpiresAt.Time)");
+    expect(await read(destination, "internal/modules/auth/repository.go")).toContain("tag.RowsAffected() == 1");
+    expect(await read(destination, "internal/modules/auth/module.go")).toContain('api.POST("/auth/token/revoke", h.revoke)');
   });
 
-  it("requires a session secret and ignores a caller-supplied OAuth state", async () => {
+  it("requires a session secret and seals the OAuth state and PKCE verifier in a cookie", async () => {
     const destination = await generate("go-gin", ["social-auth"]);
-    const social = await read(destination, "internal/httpserver/social.go");
-    expect(social).toContain('query.Del("state")');
-    expect(social).toContain("SESSION_SECRET must contain at least 32 characters");
-    expect(social).toContain("Secure:   !localEnvironment()");
-    expect(await read(destination, "internal/httpserver/router.go"))
-      .toContain("if err := registerSocialRoutes(router); err != nil {");
+    const config = await read(destination, "internal/config/social.go");
+    expect(config).toContain('r.fail("SESSION_SECRET", "is required outside development")');
+    expect(config).toContain('r.fail("SESSION_SECRET", "must be at least 32 characters")');
+    expect(await read(destination, "internal/modules/social/state.go")).toContain("HMAC-SHA256");
   });
 
   it("shares one Redis client across realtime connections and accepts text frames only", async () => {
-    const realtime = await read(await generate("go-gin", ["realtime"]), "internal/httpserver/realtime.go");
-    expect(realtime.match(/redis\.NewClient/g)).toHaveLength(1);
-    expect(realtime.indexOf("redis.NewClient")).toBeLessThan(realtime.indexOf("func realtimeHandler"));
-    expect(realtime).toContain("^[A-Za-z0-9_-]{1,64}$");
-    expect(realtime).toContain("websocket.StatusUnsupportedData");
-    expect(realtime).toContain("case <-ctx.Done():");
+    const destination = await generate("go-gin", ["realtime"]);
+    const handler = await read(destination, "internal/modules/realtime/handler.go");
+    expect(handler).not.toContain("redis.NewClient");
+    expect(await read(destination, "cmd/api/routes.go")).toContain("realtime.NewRedisHub(deps.Cache.Client())");
+    expect(handler).toContain("^[A-Za-z0-9_-]{1,64}$");
+    expect(handler).toContain("websocket.StatusUnsupportedData");
+    expect(handler).toContain("case <-ctx.Done():");
   });
 
   it("enables SMTP AUTH when a username is configured", async () => {
-    const email = await read(await generate("go-gin", ["email-tasks"]), "internal/jobs/email.go");
-    expect(email).toContain("mail.WithSMTPAuth(mail.SMTPAuthAutoDiscover)");
+    const mailer = await read(await generate("go-gin", ["email-tasks"]), "internal/platform/mailer/mailer.go");
+    expect(mailer).toContain("mail.WithSMTPAuth(mail.SMTPAuthAutoDiscover)");
   });
 
   it("evaluates feature flags from FEATURE_FLAGS through a real OpenFeature provider", async () => {
     const destination = await generate("go-gin", ["feature-flags"]);
-    expect(await read(destination, "internal/flags/flags.go")).toContain("memprovider.NewInMemoryProvider");
-    expect(await read(destination, "cmd/api/main.go")).toContain("flags.Configure()");
+    expect(await read(destination, "internal/platform/flags/flags.go")).toContain("memprovider.InMemoryFlag");
     expect(await read(destination, ".env.example")).toContain("FEATURE_FLAGS=");
   });
 
   it("fails closed when the authorization policy cannot be built", async () => {
-    const casbin = await read(
-      await generate("go-gin", ["fine-grained-auth"]),
-      "internal/authorization/casbin.go",
-    );
-    expect(casbin).toContain("enforcer, enforcerErr = casbin.NewEnforcer(modelDefinition)");
-    expect(casbin).toContain('if subject == "" || err != nil {');
+    const authorize = await read(await generate("go-gin", ["fine-grained-auth"]), "internal/http/authorize.go");
+    expect(authorize).toContain("policies, err := enforcer()\n\tif err != nil {\n\t\treturn false, err");
+    expect(authorize).toContain("a failure to read\n// the roles is a 500, never a pass.");
   });
 });
 
@@ -244,13 +242,11 @@ describe("local Compose and proxy hardening", () => {
     },
   );
 
-  it("sends Django Kubernetes probes with an allowed Host header", async () => {
+  it("answers Django Kubernetes probes before the Host check, so they need no Host header", async () => {
     const destination = await generate("python-django", ["kubernetes"]);
     const deployment = await read(destination, "k8s/base/deployment.yaml");
     for (const probe of ["startup", "ready", "live"]) {
-      expect(deployment).toContain(
-        `httpGet: { path: /api/v1/health/${probe}, port: http, httpHeaders: [{ name: Host, value: api }] }`,
-      );
+      expect(deployment).toContain(`httpGet: { path: /api/v1/health/${probe}, port: http }`);
     }
     expect(await read(destination, "k8s/base/configmap.yaml")).toMatch(/ALLOWED_HOSTS: api,/);
   });
@@ -267,9 +263,9 @@ describe("local Compose and proxy hardening", () => {
       const destination = await generate(stack, []);
       const middleware = await read(
         destination,
-        stack === "go-gin" ? "internal/httpserver/middleware.go" : "core/middleware.py",
+        stack === "go-gin" ? "internal/http/middleware.go" : "core/http/middleware.py",
       );
-      expect(middleware).toContain("[A-Za-z0-9._-]{1,128}");
+      expect(middleware).toContain("[A-Za-z0-9._:-]{1,128}");
     },
   );
 });

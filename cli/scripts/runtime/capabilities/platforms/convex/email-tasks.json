@@ -1,0 +1,102 @@
+{
+  "capability": "email-tasks",
+  "title": "A queued email is delivered by an internal action through the HTTP provider, which receives it once, and the row records the provider's id",
+  "context": "host",
+  "services": [
+    "receiver"
+  ],
+  "env": {
+    "EMAIL_ENABLED": "true",
+    "EMAIL_PROVIDER_URL": "{service.receiver.url}/emails",
+    "EMAIL_PROVIDER_KEY": "praxis-runtime-email-key",
+    "EMAIL_FROM": "noreply@example.test"
+  },
+  "probes": [
+    {
+      "id": "send",
+      "title": "a signed-in user queues an email",
+      "kind": "convex-run",
+      "function": "email/mutations:send",
+      "args": {
+        "to": "friend@example.test",
+        "subject": "Praxis runtime {nonce}",
+        "text": "Hello from the runtime harness."
+      },
+      "identity": {
+        "subject": "alice-{nonce}",
+        "issuer": "https://issuer.praxis.invalid"
+      },
+      "save": {
+        "messageId": "id"
+      },
+      "expect": {
+        "exitCode": 0,
+        "json": {
+          "status": "queued"
+        }
+      }
+    },
+    {
+      "id": "delivered",
+      "title": "the action delivers it and the row says sent",
+      "kind": "convex-run",
+      "function": "email/queries:get",
+      "args": {
+        "messageId": "{s.messageId}"
+      },
+      "identity": {
+        "subject": "alice-{nonce}",
+        "issuer": "https://issuer.praxis.invalid"
+      },
+      "retry": {
+        "attempts": 20,
+        "delayMs": 500
+      },
+      "expect": {
+        "exitCode": 0,
+        "json": {
+          "status": "sent",
+          "attempts": 1
+        }
+      }
+    },
+    {
+      "id": "provider-received",
+      "title": "the provider received the message with the bearer key",
+      "kind": "service-log",
+      "service": "receiver",
+      "after": [
+        "delivered"
+      ],
+      "expect": {
+        "contains": [
+          "POST /emails",
+          "Praxis runtime {nonce}",
+          "Bearer praxis-runtime-email-key",
+          "noreply@example.test"
+        ]
+      }
+    },
+    {
+      "id": "stranger-refused",
+      "title": "another user gets not_found for it",
+      "kind": "convex-run",
+      "function": "email/queries:get",
+      "args": {
+        "messageId": "{s.messageId}"
+      },
+      "identity": {
+        "subject": "bob-{nonce}",
+        "issuer": "https://issuer.praxis.invalid"
+      },
+      "expect": {
+        "exitCode": 1,
+        "json": {
+          "error": {
+            "code": "not_found"
+          }
+        }
+      }
+    }
+  ]
+}

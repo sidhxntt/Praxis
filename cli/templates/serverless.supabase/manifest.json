@@ -1,0 +1,91 @@
+{
+  "id": "serverless.supabase",
+  "overlays": [
+    { "scope": "root", "source": "files/common", "platform": "supabase" },
+    { "scope": "root", "source": "files/backend", "platform": "supabase", "projectType": "backend" },
+    { "scope": "root", "source": "files/fullstack", "platform": "supabase", "projectType": "fullstack" },
+    { "scope": "root", "source": "files/fullstack-ci", "platform": "supabase", "projectType": "fullstack", "replace": true },
+
+    { "scope": "frontend", "source": "files/frontend/shared/typescript", "target": "lib", "platform": "supabase", "framework": "next", "language": "typescript" },
+    { "scope": "frontend", "source": "files/frontend/shared/javascript", "target": "lib", "platform": "supabase", "framework": "next", "language": "javascript" },
+    { "scope": "frontend", "source": "files/frontend/next-typescript", "platform": "supabase", "framework": "next", "language": "typescript" },
+    { "scope": "frontend", "source": "files/frontend/next-javascript", "platform": "supabase", "framework": "next", "language": "javascript" },
+
+    { "scope": "frontend", "source": "files/frontend/shared/typescript", "target": "src/lib", "platform": "supabase", "framework": "vite", "language": "typescript" },
+    { "scope": "frontend", "source": "files/frontend/shared/javascript", "target": "src/lib", "platform": "supabase", "framework": "vite", "language": "javascript" },
+    { "scope": "frontend", "source": "files/frontend/vite-typescript", "platform": "supabase", "framework": "vite", "language": "typescript" },
+    { "scope": "frontend", "source": "files/frontend/vite-javascript", "platform": "supabase", "framework": "vite", "language": "javascript" },
+
+    { "scope": "frontend", "source": "files/frontend/shared/typescript", "target": "src/lib", "platform": "supabase", "framework": "vue", "language": "typescript" },
+    { "scope": "frontend", "source": "files/frontend/shared/javascript", "target": "src/lib", "platform": "supabase", "framework": "vue", "language": "javascript" },
+    { "scope": "frontend", "source": "files/frontend/vite-typescript", "platform": "supabase", "framework": "vue", "language": "typescript" },
+    { "scope": "frontend", "source": "files/frontend/vite-javascript", "platform": "supabase", "framework": "vue", "language": "javascript" },
+
+    { "scope": "frontend", "source": "files/frontend/shared/typescript", "target": "src/lib", "platform": "supabase", "framework": "astro", "language": "typescript" },
+    { "scope": "frontend", "source": "files/frontend/shared/javascript", "target": "src/lib", "platform": "supabase", "framework": "astro", "language": "javascript" },
+    { "scope": "frontend", "source": "files/frontend/astro-typescript", "platform": "supabase", "framework": "astro", "language": "typescript" },
+    { "scope": "frontend", "source": "files/frontend/astro-javascript", "platform": "supabase", "framework": "astro", "language": "javascript" },
+
+    { "scope": "frontend", "source": "files/frontend/shared/typescript", "target": "src/lib", "platform": "supabase", "framework": "angular", "language": "typescript" },
+    { "scope": "frontend", "source": "files/frontend/angular-typescript", "platform": "supabase", "framework": "angular", "language": "typescript" }
+  ],
+  "packages": [
+    {
+      "scope": "root",
+      "platform": "supabase",
+      "projectType": "backend",
+      "devDependencies": { "deno": "2.9.9", "supabase": "3.7.0" },
+      "allowBuilds": { "deno": false },
+      "scripts": {
+        "dev": "supabase start && supabase functions serve --env-file supabase/.env.development.local",
+        "test": "deno test -A --config supabase/functions/deno.json && supabase test db",
+        "lint": "deno fmt --check --config supabase/functions/deno.json && deno lint --config supabase/functions/deno.json && supabase db lint --schema public,private --level warning --fail-on warning",
+        "types": "supabase gen types --lang typescript --schema public > types/database.ts",
+        "types:check": "supabase gen types --lang typescript --schema public | diff -u types/database.ts -",
+        "verify": "{{packageManager}} run lint && {{packageManager}} run types:check && {{packageManager}} run test",
+        "deploy:check": "sh scripts/deploy-check.sh",
+        "deploy": "sh scripts/deploy.sh"
+      }
+    },
+    {
+      "scope": "root",
+      "platform": "supabase",
+      "projectType": "fullstack",
+      "devDependencies": { "deno": "2.9.9", "supabase": "3.7.0" },
+      "allowBuilds": { "deno": false },
+      "scripts": {
+        "dev": "concurrently --kill-others-on-fail --names supabase,frontend --prefix-colors green,cyan \"{{packageManager}}:dev:supabase\" \"{{packageManager}}:dev:frontend\"",
+        "dev:supabase": "supabase start && supabase functions serve --env-file supabase/.env.development.local",
+        "dev:frontend": "cd frontend && {{packageManager}} run dev",
+        "lint": "{{packageManager}} run lint:frontend && {{packageManager}} run lint:supabase",
+        "lint:frontend": "cd frontend && {{packageManager}} run lint",
+        "lint:supabase": "deno fmt --check --config supabase/functions/deno.json && deno lint --config supabase/functions/deno.json && supabase db lint --schema public,private --level warning --fail-on warning",
+        "test": "{{packageManager}} run test:frontend && {{packageManager}} run test:supabase",
+        "test:frontend": "cd frontend && {{packageManager}} run test",
+        "test:supabase": "deno test -A --config supabase/functions/deno.json && supabase test db",
+        "build": "cd frontend && {{packageManager}} run build",
+        "types": "supabase gen types --lang typescript --schema public > types/database.ts",
+        "types:check": "supabase gen types --lang typescript --schema public | diff -u types/database.ts -",
+        "verify": "npx --yes praxiflow@{{praxisVersion}} verify",
+        "verify:supabase": "{{packageManager}} run lint:supabase && {{packageManager}} run types:check && {{packageManager}} run test:supabase",
+        "deploy:check": "sh scripts/deploy-check.sh",
+        "deploy": "sh scripts/deploy.sh"
+      }
+    },
+    {
+      "scope": "frontend",
+      "platform": "supabase",
+      "dependencies": { "@supabase/supabase-js": "2.120.1" }
+    }
+  ],
+  "env": [
+    { "scope": "frontend", "platform": "supabase", "framework": "next", "keys": ["NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"] },
+    { "scope": "frontend", "platform": "supabase", "framework": "vite", "keys": ["VITE_SUPABASE_URL=http://127.0.0.1:54321", "VITE_SUPABASE_PUBLISHABLE_KEY"] },
+    { "scope": "frontend", "platform": "supabase", "framework": "vue", "keys": ["VITE_SUPABASE_URL=http://127.0.0.1:54321", "VITE_SUPABASE_PUBLISHABLE_KEY"] },
+    { "scope": "frontend", "platform": "supabase", "framework": "astro", "keys": ["PUBLIC_SUPABASE_URL=http://127.0.0.1:54321", "PUBLIC_SUPABASE_PUBLISHABLE_KEY"] }
+  ],
+  "rewrites": [
+    { "scope": "root", "platform": "supabase", "path": "supabase/.temp/", "rule": "owned", "writtenBy": "the Supabase CLI (linked project ref and service versions)" },
+    { "scope": "root", "platform": "supabase", "path": "supabase/.branches/", "rule": "owned", "writtenBy": "the Supabase CLI (local database branches)" }
+  ]
+}

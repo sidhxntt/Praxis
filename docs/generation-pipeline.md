@@ -49,49 +49,57 @@ Authoritative code: [`cli/src/cli/command.ts`](../cli/src/cli/command.ts).
 
 ## 2. Configuration acquisition
 
-- **Custom:** `runCreate` asks project type, language/framework, UI mode, backend choices, deployment targets, package manager, installation, and Git questions in dependency order. The project name and the destination folder are checked at the first prompt. Rules that depend on later answers (npm, Kubernetes, Terraform) are checked as soon as those answers are known, and only the name is asked again, with a suggested slug. Inside an existing Git repository the Git question is skipped. Options carry a short hint (what each project type, framework or provider is; "not installed" for a package manager, `pdm` or `go` missing from `PATH`), the multiple-choice questions say that space selects and enter confirms, and the install question names the command it runs. After the last question the builder shows the plan (project, frontend, backend, deploy targets, package manager, folder, the commands it will run) and asks "Create this project?"; answering no prints "Nothing was written." and exits with code 130.
-- **Quick:** `quickConfig` produces recommended fullstack defaults (Next.js, Express, PostgreSQL, self-hosted auth) without introducing an unexpected cache or any deployment target.
-- **Answer flags:** `applyAnswers` lays the flags over the builder's defaults for the chosen project type (self-hosted auth only with a database; for Pro, Django with the capabilities the builder pre-ticks). With `--quick` the flags override the quick defaults; with `--config` they override the file.
-- **Config:** `readConfigFile` parses JSON and follows `extends` (team presets): the named files are read first and the file is laid over them, objects merging key by key and other values replaced, with cycles and missing files reported by name. A preset may leave out `schemaVersion` and Pro's `resolvedCapabilities`, which are then filled in. An optional command-line project name overrides the file name, and is required when the file sets none. `installDependencies` and `initializeGit` in older files are ignored with a notice: they are per-run choices, set by `--no-install` and `--no-git`. When the file's `praxisVersion` differs from the running CLI, a notice names `npx praxiflow@<version>` for an identical result. A `modules` list is provenance only: modules are always resolved again, and a notice says which modules were added or dropped when the recorded list differs.
+- **Custom:** the interactive builder (`cli/src/workflow/builder.ts`) is a state machine over the answers, in the order of spec 4.1. It asks the project name and what you are building. A backend asks the architecture. A server then asks the language and framework, shows PostgreSQL as fixed, and asks authentication and its options, the capabilities (grouped, with the recommended ones the stack supports ticked), infrastructure, the Terraform cloud when Terraform is chosen or implied, and the backend deploy targets. A serverless backend asks the platform, authentication, the capabilities that apply (refused ones shown with the platform's reason) and the environments. A frontend asks the framework, the language, the design (Next.js and Vite) and its deploy targets; in a full-stack server project Docker is not asked there, because the engine keeps one deployment list, so the backend deploy targets answer decides Docker for both sides (`sharesDocker` and `frontendDeployment` in `cli/src/workflow/answers.ts`). Then come the package manager for the Node parts, and install and Git unless `--no-install`, `--no-git` or an enclosing repository already decided them.
+  - Each question is a step that knows when it applies and what it offers given the earlier answers. The machine asks the first step that applies and has no answer, or whose answer the other answers rule out; that one is asked again with a note giving the reason.
+  - Options this build cannot compose (the `PENDING` list in `config/transition.ts`) and options other answers rule out (JavaScript with Angular, social sign-in with Clerk) are shown disabled with the reason. They are never offered and then refused.
+  - Each option has a one-line hint ("not installed" for a package manager missing from `PATH`) and the recommended one is marked. Pressing Enter through every question gives full-stack Next.js and Express with PostgreSQL, JWT, Redis caching, Docker Compose, the Docker targets and npm.
+  - The project name and folder are checked where the name is typed. The name is asked again, with a suggested slug, as soon as an answer brings in a rule it breaks (npm, Compose, Python, Kubernetes, Terraform).
+  - After the last question the builder shows the plan (`workflow/plan.ts`, from a dry composition): the folder tree three levels deep, each module with one line on what it adds, what needs each module nobody asked for ("needed by Background jobs"), the commands that will run and the package manager with its pinned release. It then asks "Create this project?": create, "Change: <question>" for any answer, or stop ("Nothing was written.", exit code 130). A change keeps every later answer that is still valid. `--dry-run` prints the same plan.
+- **Quick:** `quickConfig` produces recommended full-stack defaults (Next.js, Express, PostgreSQL, JWT auth) without introducing an unexpected capability or any deployment target.
+- **Answer flags:** `applyAnswers` lays the flags over the builder's defaults for the chosen shape and architecture (Express with JWT; Django and Gin with JWT and the recommended capabilities; the deprecated `--type pro` keeps its 1.x defaults), and prints one line per deprecated flag. With `--quick` the flags override the quick defaults; with `--config` they override the file.
+- **Config:** `readConfigFile` parses JSON and follows `extends` (team presets): the named files are read first and the file is laid over them, objects merging key by key and other values replaced, with cycles and missing files reported by name. A preset may leave out `schemaVersion` and `capabilities.resolved`, which are then filled in. A 1.x file (schema versions 1 to 3) is normalised to version 4 with a notice for each change ([Migration from 1.x](migration-from-1x.md)). An optional command-line project name overrides the file name, and is required when the file sets none. `installDependencies` and `initializeGit` in older files are ignored with a notice: they are per-run choices, set by `--no-install` and `--no-git`. When the file's `praxisVersion` differs from the running CLI, a notice names `npx praxiflow@<version>` for an identical result. A `modules` list is provenance only: modules are always resolved again, and a notice says which modules were added or dropped when the recorded list differs.
 
 Before any question, the run stops if the current folder already contains `praxis.config.json` and no `--out` was given, since the new project would be nested inside it. `--out <dir>` writes to a folder that must not exist yet; that is how a committed configuration is regenerated into a new folder.
 
-Angular is TypeScript-only. If selected after JavaScript, the workflow makes the constraint explicit and lets the user switch language or reselect a framework; the loop ends as soon as a framework is kept. A deployment or capability multiselect may be submitted empty. Cancelling a question (Ctrl-C or Escape) prints one "Operation cancelled" line and exits with code 130, with nothing written. These paths, the plan and its confirmation, a failed install and Ctrl-C during an install are tested under a real pseudo-terminal in `cli/tests/workflow/prompts.pty.test.ts`.
+Angular is TypeScript-only: with Angular chosen, JavaScript is shown disabled, and switching the framework to Angular from the plan asks the language again. A deployment or capability checklist may be submitted empty. Cancelling a question (Ctrl-C or Escape) prints one "Operation cancelled" line and exits with code 130, with nothing written. These paths are tested under a real pseudo-terminal in `cli/tests/workflow/prompts.pty.test.ts`: Enter through the recommended defaults (the project generates), back navigation from the plan, stopping at the plan, a failed install and Ctrl-C during an install. Every builder screen is snapshotted in `cli/tests/workflow/builderScreens.test.ts`, the plan in `plan.test.ts`, and the create command's output at a terminal and without one in `cli/tests/cli/createOutput.test.ts`.
 
 ## 3. Validation
 
 Validation is strict:
 
-- safe destination names, plus the rules of each place the name is written: npm package names for Flow; Docker Compose project names and, for Django, Python package names for Pro; Kubernetes and Terraform names (lowercase letters, digits and hyphens, starting with a letter, at most 40 characters) when those capabilities are selected. Errors suggest a slug that satisfies every target;
+- safe destination names, plus the rules of each place the name is written: npm package names for the Node parts; Docker Compose project names; Python package names for Django; Kubernetes and Terraform names (lowercase letters, digits and hyphens, starting with a letter, at most 40 characters) when those capabilities are selected. Errors suggest a slug that satisfies every target;
 - exact known keys;
-- project-type-specific presence/absence rules;
-- supported framework, database, auth, cache, and deployment values; every unsupported value or unknown key lists all the valid ones, and names the nearest when it looks like a typo;
+- shape- and architecture-specific presence/absence rules;
+- supported framework, stack, platform, auth, capability and deployment values, and the capabilities a platform refuses (each with its reason); every unsupported value or unknown key lists all the valid ones, and names the nearest when it looks like a typo;
 - valid UI style IDs; a style removed with the 1.4.x catalog names the nearest of the current heroes;
-- Pro stack/capability/cloud consistency;
-- `schemaVersion` 1 (Flow) or 2 (Pro), still read, or 3 (both), which Praxis writes today. Version 3 removed the 40 brand-named styles and the run-time flags.
+- stack, capability and cloud consistency (Terraform needs a cloud; fine-grained permissions need JWT);
+- `schemaVersion` 4, which Praxis writes; versions 1, 2 and 3 are still read and normalised to 4. Version 3 removed the 40 brand-named styles and the run-time flags;
+- a combination this build cannot compose yet stops with exit code 2 (`not_available`) and the reason.
 
 The resolver calls validation again, so programmatic callers cannot bypass the boundary.
 
 ## 4. Module resolution
 
-Resolution produces order, not a set. For a standard fullstack example:
+Resolution produces order, not a set. `praxis.config.json` records the 2.0 module IDs in the spec's order (workspace → stack → database → auth → capabilities → infrastructure → foundation → frontend → design kit → deployment); the composer applies the template folders that serve them, with the frontend right after the workspace because the stack patches files the frontend writes. For a full-stack example (template folders, in composition order):
 
 ```text
-base.workspace
+base.workspace           (workspace.fullstack)
 frontend.next
 styling.tailwind-shadcn
 ui.ora
-backend.express
-database.postgres
-auth.self-hosted
-cache.redis
+server.express
+auth.self-hosted         (auth.jwt)
+cache.redis              (capability.redis-cache)
+infra.compose
+foundation.core
+foundation.design        (the design and agent kit every frontend gets)
 deployment.vercel
 deployment.docker
 ```
 
 Later modules may intentionally replace starter files or patch anchors introduced earlier. Changing order is therefore a behavior change.
 
-For Pro, the order is base → stack → capabilities → Compose → Kubernetes → shared Terraform → cloud Terraform.
+For a Django or Gin backend, the order is stack → database → auth → capabilities → Compose → Kubernetes → shared Terraform → cloud Terraform → foundation.
 
 ## 5. Composition transaction
 
@@ -104,7 +112,7 @@ The composer rejects an existing destination, creates a sibling temporary direct
 5. missing READMEs;
 6. the install policy (`overrides`, `allowBuilds`) written for the chosen package manager at the install root, the `packageManager` pin with `engines` (and, for npm, `.npmrc` with `engine-strict=true`), and the README's "Dependencies" section;
 7. the frontend `DESIGN.md` and a root `.gitattributes` (`* text=auto eol=lf`);
-8. `praxis.config.json`, the intent record the generator passes in as the composer's `record` option: `schemaVersion: 3`, the `praxisVersion` that wrote it, the choices (with `packageManagerVersion`, the pinned release), no run-time flags, and `modules`, the resolved module list in composition order;
+8. `praxis.config.json`, the intent record the generator passes in as the composer's `record` option: `schemaVersion: 4`, the `praxisVersion` that wrote it, the choices (with `packageManagerVersion`, the pinned release), no run-time flags, and `modules`, the resolved module list in composition order;
 9. the generator's `beforePublish` step (`finishStaging` in `cli/src/generator/generate.ts`), which renders the agent files (below) and then writes `praxis.fingerprints.json`, the SHA-256 of every staged file but the record and itself, and records that file's digest in `praxis.config.json` as `fingerprints`. `praxiflow doctor` and `diff` use it to tell a project's edits from template changes in later versions.
 
 It then sets the staging directory to mode `755` and renames it to the final destination. The rules each step enforces (conflicts, ambiguous anchors, binary detection, executable bits, dotfile renames, unselected scopes) are listed in [Manifest composition system](manifest-system.md). On any error, staging is recursively removed, and Ctrl-C, `SIGTERM` or `SIGHUP` during composition removes it before the process exits (with 130, 143 or 129). Because the temporary directory is beside the destination, the rename remains on the same filesystem and is atomic under normal filesystem semantics. Before the rename, the generator's `beforePublish` step renders `AGENTS.md`, `ARCHITECTURE.md` and `CLAUDE.md` from the staged files and manifests, then links them from the root README with the command that regenerates the project with the same version. The intent record (with a `$schema` reference to the JSON Schema shipped in the package for that version; `praxiflow schema` prints it), the agent files and the fingerprints are therefore part of the atomic step; a failure there removes staging like any other. See [Agent files in generated projects](extending-generated-projects.md#agent-files-in-generated-projects).
@@ -115,13 +123,13 @@ The same manifests serve existing projects: `planProject` lists what each select
 
 ## 6. Post-generation operations
 
-Dependency installation and Git initialization occur after composition. Standard projects use the selected JavaScript package manager. Pro projects use PDM for Django (`pdm install`, which writes `pdm.lock`) or Go modules for Gin (`go mod tidy`, which writes `go.sum`); the Pro Dockerfiles install only from those lockfiles and stop without them. Pro projects also get `.checkov.yaml` (written with the agent files, inside the staging folder) for the generated CI's Checkov step. Before composing, the generator checks that each tool it will run (the package manager, `pdm`, `go`, `git`) is on `PATH`; if one is missing nothing is written, and the error says where to get it and which flag skips the step. It also reads the package manager's `--version` when the tool is on `PATH` (with `--no-install` too) and pins that release in `package.json`, unless `praxis.config.json` already records one; without a usable version it pins the default kept in `cli/src/composer/packageManagers.ts`. If an install or `git init` fails, the composed project is kept and the error prints the command that failed and the commands to finish, for example `cd my-app && pdm install && git init`. When the destination is inside an existing Git repository, `git init` is skipped with a notice so no nested repository is created.
+Dependency installation and Git initialization occur after composition. The Node parts (frontends, Express, Convex, Supabase's tooling) use the selected JavaScript package manager. Django uses PDM (`pdm install`, which writes `pdm.lock`) and Gin Go modules (`go mod tidy`, which writes `go.sum`); their Dockerfiles install only from those lockfiles and stop without them. Server backends also get `.checkov.yaml` (written with the agent files, inside the staging folder) for the generated CI's Checkov step. Before composing, the generator checks that each tool it will run (the package manager, `pdm`, `go`, `git`) is on `PATH`; if one is missing nothing is written, and the error says where to get it and which flag skips the step. It also reads the package manager's `--version` when the tool is on `PATH` (with `--no-install` too) and pins that release in `package.json`, unless `praxis.config.json` already records one; without a usable version it pins the default kept in `cli/src/composer/packageManagers.ts`. If an install or `git init` fails, the composed project is kept and the error prints the command that failed and the commands to finish, for example `cd my-app && pdm install && git init`. When the destination is inside an existing Git repository, `git init` is skipped with a notice so no nested repository is created.
 
 ### What the terminal shows
 
 `runCreate` reports each step through `GenerateOptions.progress`: composing (which starts only after the tool checks pass, so a missing tool is reported before any spinner), then each command. At a terminal every step has its own spinner, which shows the time spent after a second and the latest line the tool printed, cut to the terminal width; it ends as `◇  Installed dependencies (npm install)  18.2s` or `■  npm install failed  after 3.1s`. There the install and `git init` output is captured (`captureOutput`) rather than drawn over the spinner, with stdin closed and Corepack's download prompt off; the last 40 lines are kept on the `PostGenerateError`, and the last 15 are shown when the command fails. Plain output, `--json` (stderr) and the MCP server keep the tools' output as before.
 
-After the last step the run ends with `<name> is ready (<time>)`, then, below the frame so that they copy without border characters, the next steps (the same commands as `--json`'s `nextSteps`, plus `docker run` lines for the PostgreSQL, MongoDB, Redis or Memcached the backend needs, taken from the README), where to read more, and, after the interactive builder, the same project as answer flags, wrapped into shell lines with `\`. Ctrl-C during an install or `git init` keeps the project and prints the command that finishes it, with exit code 130.
+After the last step the run ends with `<name> is ready (<time>)`, then, below the frame so that they copy without border characters, the next steps (the same commands as `--json`'s `nextSteps`, for a server backend: copy `.env.example`, start PostgreSQL and the selected services with `docker compose up -d --wait`, set the secrets and run `migrate`; for a serverless one: copy the platform's env file and run `dev`), where to read more, and, after the interactive builder, the same project as answer flags, wrapped into shell lines with `\`. Ctrl-C during an install or `git init` keeps the project and prints the command that finishes it, with exit code 130.
 
 ## Failure table
 
@@ -132,7 +140,7 @@ After the last step the run ends with `<name> is ready (<time>)`, then, below th
 | Required tool missing from `PATH` | Nothing composed; the error names the tool and the skip flag, and repeats the command line with that flag |
 | Run inside a generated project without `--out` | Rejected before any question |
 | Ctrl-C at a question | One "Operation cancelled" line; exit code 130; nothing written |
-| "No" at "Create this project?" | "Nothing was written."; exit code 130 |
+| "No, stop here" at "Create this project?" | "Nothing was written."; exit code 130 |
 | Ctrl-C during install or `git init` | Composed destination kept; the step is marked stopped and the command to finish is printed; exit code 130 |
 | Ctrl-C during composition | Staging removed; destination absent; exit code 130 (the interactive spinner leaves the terminal in normal mode so the signal reaches the cleanup) |
 | Missing/invalid manifest | Staging removed; destination absent |

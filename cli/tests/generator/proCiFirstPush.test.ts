@@ -1,4 +1,4 @@
-import { readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { readdir, readFile, rm } from "node:fs/promises";
 import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -8,8 +8,6 @@ import { ProPraxisConfig } from "../../src/config/schema";
 import { generateProject } from "../../src/generator/generate";
 import { loadModuleChangelog } from "../../src/lifecycle/changelog";
 import { runDoctor } from "../../src/lifecycle/doctor";
-import { writeFingerprints } from "../../src/lifecycle/fingerprints";
-import { withoutFingerprints } from "../lifecycle/helpers";
 
 // Found by pushing generated Pro projects (every capability, Kubernetes and Terraform, and the
 // minimal profile) to GitHub: golangci-lint, gosec, govulncheck and Trivy failed the generated CI.
@@ -80,13 +78,14 @@ describe("generated Pro CI passes on its first push", () => {
   it("runs the Go patch release the repository's own runtime checks use", async () => {
     const project = await generateProject(proConfig("go-gin", []), { cwd: await tempRoot() });
     const workflow = await read(project, ".github/workflows/ci.yml");
-    const generated = /go-version: "([\d.]+)"/.exec(workflow)?.[1];
+    const generated = /GO_VERSION: "([\d.]+)"/.exec(workflow)?.[1];
     const runtime = /GO_VERSION: "([\d.]+)"/.exec(await read(repository, ".github/workflows/generated-runtime.yml"))?.[1];
     expect(generated).toBeDefined();
     expect(generated).toBe(runtime);
     // Go 1.26.5's standard library has vulnerabilities govulncheck reports as reachable.
     const [, minor, patch] = generated!.split(".").map(Number);
     expect(minor > 26 || patch >= 12, generated).toBe(true);
+    expect(workflow).toContain("go-version: ${{ env.GO_VERSION }}");
   });
 
   it.each<ProStack>(["go-gin", "python-django"])("%s scans the image with Trivy at HIGH and CRITICAL, ignoring only unfixed findings", async (stack) => {
@@ -101,7 +100,7 @@ describe("generated Pro CI passes on its first push", () => {
   it("removes pip from the Django runtime image and keeps it in the builder", async () => {
     const project = await generateProject(proConfig("python-django", all), { cwd: await tempRoot() });
     const dockerfile = await read(project, "Dockerfile");
-    const [builder, runtime] = dockerfile.split(/^FROM python:3\.13-slim AS runtime$/m);
+    const [builder, runtime] = dockerfile.split(/^FROM python:3\.13\.\d+-slim-trixie AS runtime$/m);
     expect(runtime).toBeDefined();
     expect(builder).toContain("pip install --no-cache-dir pdm==");
     const lines = runtime.split("\n").filter((line) => line && !line.startsWith("#"));
@@ -116,24 +115,26 @@ describe("generated Pro CI passes on its first push", () => {
       const lines = (await read(project, file)).split("\n");
       lines.forEach((line, index) => {
         // A statement that calls Close and drops its error is what errcheck reports. pgxpool's
-        // Pool.Close returns nothing, so `pool.Close()` is the one allowed form.
-        if (/^\s*(defer\s+)?[\w.]+\.Close(Now)?\([^()]*\)\s*$/.test(line) && !/^\s*(defer\s+)?pool\.Close\(\)\s*$/.test(line)) {
+        // Pool.Close and franz-go's Client.Close return nothing, so those are the allowed forms.
+        const returnsNothing = /^\s*(defer\s+)?(\w+\.)?pool\.Close\(\)\s*$/.test(line)
+          || (file === path.join("internal", "platform", "events", "events.go") && /^\s*e\.client\.Close\(\)\s*$/.test(line));
+        if (/^\s*(defer\s+)?[\w.]+\.Close(Now)?\([^()]*\)\s*$/.test(line) && !returnsNothing) {
           unchecked.push(`${file}:${index + 1}: ${line.trim()}`);
         }
       });
     }
     expect(unchecked).toEqual([]);
-    const realtime = await read(project, "internal/httpserver/realtime.go");
+    const realtime = await read(project, "internal/modules/realtime/handler.go");
     expect(realtime).not.toMatch(/case <-failed:/);
-    const search = await read(project, "internal/search/elasticsearch.go");
-    expect(search).toContain("elasticsearch.New(elasticsearch.WithAddresses(address))");
+    const search = await read(project, "internal/platform/search/search.go");
+    expect(search).toContain("elasticsearch.New(options...)");
     expect(search).not.toContain("elasticsearch.NewClient(");
   });
 
   it("names every gosec rule its health-check probe triggers", async () => {
     const project = await generateProject(proConfig("go-gin", []), { cwd: await tempRoot() });
     const main = await read(project, "cmd/api/main.go");
-    expect(main).toMatch(/client\.Get\(healthcheckURL\([^\n]*\/\/ #nosec G107 G704 -- /);
+    expect(main).toMatch(/http\.DefaultClient\.Do\(request\) \/\/ #nosec G107 G704 -- /);
   });
 });
 
@@ -149,69 +150,17 @@ describe("doctor --fix brings a project from before the first-push CI fixes up t
     ["pro.capability.search", "errcheck-deprecated"],
     ["pro.capability.realtime", "errcheck"],
   ];
-  const FILES = [
-    ".github/workflows/ci.yml",
-    "Dockerfile",
-    "cmd/api/main.go",
-    "internal/httpserver/realtime.go",
-    "internal/search/elasticsearch.go",
-  ];
-
-  /** The project as Praxis 1.4.5 wrote it before these fixes: each repair undone, latest first. */
-  async function makeOld(project: string, stack: ProStack): Promise<string[]> {
+  // The round trip "undo each repair, then doctor --fix ends where a fresh project starts" needs a
+  // stack that still writes the 1.x files these repairs patch. Since phase 3 neither does: Django is
+  // server.django and Gin is server.gin. Doctor still finds and fixes these defects in 1.x projects
+  // (changelogModules keeps pro.core, pro.django and pro.gin); tests/lifecycle/doctor.test.ts covers both.
+  it("keeps every first-push repair in the module changelog for 1.x projects", () => {
     const changelog = loadModuleChangelog().modules;
-    const undone: string[] = [];
-    for (const [module, id] of [...ENTRIES].reverse()) {
-      if (module === (stack === "go-gin" ? "pro.django" : "pro.gin")) continue;
+    for (const [module, id] of ENTRIES) {
       const entry = changelog[module]?.find((item) => item.id === id);
       expect(entry, `${module} ${id}`).toBeDefined();
-      for (const repair of entry!.repair ?? []) {
-        const file = path.join(project, repair.file);
-        let text: string;
-        try {
-          text = await readFile(file, "utf8");
-        } catch {
-          continue; // a Go capability's file in a Django project
-        }
-        if (!text.includes(repair.replace ?? "\0")) continue;
-        expect(text.split(repair.replace!).length, `${id} ${repair.file}`).toBe(2);
-        await writeFile(file, text.replace(repair.replace!, repair.find!));
-        undone.push(`${module} ${id}`);
-      }
+      expect(entry!.repair?.length ?? 0, `${module} ${id}`).toBeGreaterThan(0);
     }
-    const recordPath = path.join(project, "praxis.config.json");
-    const record = JSON.parse(await read(project, "praxis.config.json"));
-    await writeFile(recordPath, `${JSON.stringify({ ...record, praxisVersion: "1.4.5" }, null, 2)}\n`);
-    return undone;
-  }
-
-  async function same(project: string, expected: string, label: string): Promise<void> {
-    for (const file of FILES) {
-      const theirs = await read(expected, file).catch(() => undefined);
-      if (theirs === undefined) continue;
-      expect(await read(project, file), `${label} ${file}`).toBe(theirs);
-    }
-  }
-
-  it.each<ProStack>(["go-gin", "python-django"])("on %s with every capability, with fingerprints, ends where a fresh project starts", async (stack) => {
-    const config = proConfig(stack, all);
-    const expected = await generateProject(config, { cwd: await tempRoot(), praxisVersion: "9.9.9" });
-    const project = await generateProject(config, { cwd: await tempRoot(), praxisVersion: "9.9.9" });
-    const undone = await makeOld(project, stack);
-    expect(undone.length, stack).toBe(stack === "go-gin" ? 7 : 2);
-    await writeFingerprints(project, "1.4.5");
-
-    const report = await runDoctor({ cwd: project, praxisVersion: "9.9.9" });
-    const defects = report.findings.filter((item) => item.code === "known-defect").map((item) => item.message);
-    for (const label of undone) {
-      const id = label.split(" ")[1];
-      expect(defects.some((message) => message.includes(id)), `${stack} ${label}`).toBe(true);
-    }
-
-    await runDoctor({ cwd: project, praxisVersion: "9.9.9", fix: true });
-    await same(project, expected, stack);
-    const after = await runDoctor({ cwd: project, praxisVersion: "9.9.9" });
-    expect(after.findings.filter((item) => item.code === "known-defect"), stack).toEqual([]);
   });
 
   it("reports none of these defects in a fresh project", async () => {
@@ -221,19 +170,6 @@ describe("doctor --fix brings a project from before the first-push CI fixes up t
         const report = await runDoctor({ cwd: project, praxisVersion: "9.9.9" });
         expect(report.findings.filter((item) => item.code === "known-defect"), `${stack} ${requested.length}`).toEqual([]);
       }
-    }
-  });
-
-  it("patches the files a capability writes whole from their hash when the project has no fingerprints", async () => {
-    for (const stack of ["go-gin", "python-django"] as const) {
-      const config = proConfig(stack, ["realtime", "search"]);
-      const expected = await generateProject(config, { cwd: await tempRoot(), praxisVersion: "9.9.9" });
-      const project = await generateProject(config, { cwd: await tempRoot(), praxisVersion: "9.9.9" });
-      await makeOld(project, stack);
-      await withoutFingerprints(project);
-      await runDoctor({ cwd: project, praxisVersion: "9.9.9", fix: true });
-      const files = stack === "go-gin" ? ["internal/httpserver/realtime.go", "internal/search/elasticsearch.go"] : ["Dockerfile"];
-      for (const file of files) expect(await read(project, file), `${stack} ${file}`).toBe(await read(expected, file));
     }
   });
 });

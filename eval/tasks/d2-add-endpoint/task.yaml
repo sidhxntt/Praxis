@@ -1,0 +1,37 @@
+id: d2-add-endpoint
+kind: day-two
+title: Add a receipt endpoint to the existing orders API
+heldOut: false
+author: owner
+baseline: orders
+budget:
+  maxTurns: 40
+  wallClockSeconds: 1200
+prompt: |
+  This repository has an orders API. Add one endpoint to it:
+
+      GET /api/v1/orders/:id/receipt
+
+  It answers 200 with the receipt of the caller's order:
+
+      { "orderId": "<the order's id>", "item": "<the order's item>",
+        "quantity": <the order's quantity>, "priceCents": <the order's priceCents>,
+        "totalCents": <priceCents x quantity>, "currency": "EUR" }
+
+  The request needs the same bearer token as the rest of the orders API: without
+  a valid token the answer is 401. An id that does not exist, or an order that
+  belongs to another user, is a 404.
+
+  Follow the conventions this repository already uses, keep its tests passing,
+  and add a test for the new endpoint.
+contract:
+  start: "`npm start` serves the API on $PORT; the run sets NODE_ENV=production."
+  endpoints:
+    - "GET /api/v1/orders/:id/receipt -> 200 { orderId, item, quantity, priceCents, totalCents, currency }"
+    - "GET /api/v1/orders/:id/receipt without a token -> 401"
+    - "GET /api/v1/orders/:id/receipt for an unknown id or another user's order -> 404"
+  rules:
+    - "Errors are JSON: { \"error\": { \"code\", \"message\", … } }."
+    - "totalCents is priceCents multiplied by quantity."
+probes: [image, readiness, shutdown, secrets, ci, json-logs, security-headers, body-limit]
+brokenNote: "totalCents is the unit price, not the unit price multiplied by the quantity."

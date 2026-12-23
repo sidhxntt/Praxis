@@ -1,7 +1,7 @@
 @import url("https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap");
 @import "tailwindcss";
 
-/* Per-product colours are set on .site (see components/product-page.tsx). */
+/* Brand colours are set on .site (see components/product-page.tsx). */
 :root {
   --brand: #2563eb;
   --brand-soft: #bfdbfe;

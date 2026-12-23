@@ -2,6 +2,19 @@ import { PRO_CAPABILITY_IMPLICATIONS, proCapabilities, ProCapability } from "../
 import { OPTIONS } from "./command";
 import { praxisVersion } from "../config/record";
 import { wrapWords } from "./text";
+import { EXIT_CODES, ExitCodeName } from "./exitCodes";
+
+const EXIT_CODE_TEXT: Readonly<Record<ExitCodeName, string>> = {
+  success: "Success",
+  findings: "Ran and found problems (verify or doctor findings, failing tests)",
+  usage: "Usage error: unknown command, option or value",
+  environment: "A required tool is missing; nothing was written",
+  composition: "Composition conflict or missing anchor; nothing was written",
+  postGeneration: "Install or git init failed; the project was kept",
+  interrupted: "Interrupted (Ctrl-C); staging was removed",
+};
+const EXIT_CODE_ROWS = (Object.keys(EXIT_CODES) as ExitCodeName[])
+  .map((name) => [String(EXIT_CODES[name]), EXIT_CODE_TEXT[name]] as const);
 
 /** The capabilities (other than Terraform) that add `target`, e.g. "autoscaling, high-availability and cloud-secrets". */
 function capabilitiesAdding(target: ProCapability): string {
@@ -41,10 +54,24 @@ function paragraph(text: string): string {
 
 const COMMAND_COLUMN = 42;
 
+/** The product line every help screen starts from (spec 17, F4). */
+export const TAGLINE = "the architecture foundation for agentic development";
+
 export function formatHelp(): string {
-  return `Praxis Flow ${praxisVersion()}
-Frontend, backend, full-stack and production-backend projects, composed from
-modules and ready to run.
+  return `Praxis ${praxisVersion()}: ${TAGLINE}
+Production-ready projects whose architecture stays enforced, for people and
+the coding agents working with them.
+
+Examples:
+  npx praxiflow                                   # the builder: a few questions
+  npx praxiflow my-app --quick                    # recommended stack
+  npx praxiflow api --type backend --stack django --capabilities recommended
+  npx praxiflow app --architecture serverless --platform supabase
+  npx praxiflow shop --type fullstack --framework vite --auth clerk
+  npx praxiflow site --type frontend --framework astro --dry-run
+  npx praxiflow propose "a booking site for my yoga studio"
+  cd my-app && npx praxiflow add resource orders --fields "title:string"
+  cd my-app && npx praxiflow verify --fast
 
 Usage:
   praxiflow [project-name] [options]      Create a project
@@ -65,28 +92,31 @@ ${table([
     ["praxiflow options [--json]", "Every question, value and rule"],
     ["praxiflow propose \"<description>\"", "A configuration for a description"],
     ["praxiflow schema", "JSON Schema of praxis.config.json"],
+    ["praxiflow schema --output verify", "JSON Schema of verify --json"],
+    ["praxiflow schema --output <command>", "… of any command's --json output"],
     ["praxiflow mcp", "MCP server on stdio, for AI agents"],
+    ["praxiflow completion <bash|zsh|fish>", "Shell completion script"],
     ["praxiflow help", "This help"],
   ], COMMAND_COLUMN)}
 
 Inside a generated project (each has --help):
 ${table([
+    ["praxiflow", "Status and the command to run next"],
+    ["praxiflow verify [--fast] [--json]", "Static checks, tests and runtime"],
+    ["praxiflow add resource <name>", "Feature module, model, migration, API"],
+    ["praxiflow add endpoint <module> …", "One route in a feature module"],
+    ["praxiflow add job|migration …", "A background job; an empty migration"],
+    ["praxiflow add function|internal …", "Convex: a function; an internal one"],
+    ["praxiflow add function|rpc …", "Supabase: an Edge Function; a security definer RPC"],
+    ["praxiflow explain <path>", "Layer, rules and generator for a path"],
+    ["praxiflow sync [--dry-run]", "Rewrite agent files from the record"],
     ["praxiflow add <module>", "Add a module; alone, list them"],
     ["praxiflow doctor", "Check against praxis.config.json"],
     ["praxiflow doctor --fix", "Apply known fixes and new files"],
     ["praxiflow diff", "Changes since generation"],
+    ["praxiflow upgrade [--dry-run]", "Move onto this version's foundation"],
     ["praxiflow client <openapi> --out <dir>", "Typed TypeScript API client"],
   ], COMMAND_COLUMN)}
-
-Examples:
-  npx praxiflow                                   # answer a few questions
-  npx praxiflow my-app --quick                    # recommended stack
-  npx praxiflow site --type frontend --framework astro
-  npx praxiflow shop --type fullstack --framework vite --database mongo
-  npx praxiflow api --type pro --stack go-gin --capabilities recommended
-  npx praxiflow site --type frontend --dry-run    # write nothing
-  npx praxiflow propose "a booking site for my yoga studio"
-  cd my-app && npx praxiflow add cache.redis
 
 Modes:
 ${formatOptions("mode")}
@@ -112,22 +142,28 @@ Team presets:
   file sets the stack and each service's file sets only its name:
     { "extends": "../team.praxis.json", "name": "orders" }
 
+Backends:
+${paragraph("Server (--architecture server, the default): TypeScript + Express, Python + Django/DRF or Go + Gin (--stack), each with PostgreSQL, Docker Compose and the production baseline (health probes, graceful shutdown, structured logs, request IDs, rate limits, idempotency, CI). Add capabilities with --capabilities and infrastructure with --infrastructure.")}
+${paragraph("Serverless (--architecture serverless): Convex or Supabase (--platform), with platform auth or Clerk, the capabilities that apply to the platform (each refused one says why) and dev and prod environments (--environments).")}
+${paragraph("With --type fullstack any frontend pairs with any of these backends.")}
+${paragraph(`${capabilitiesAdding("kubernetes")} add Kubernetes.`)}
+${paragraph(`${capabilitiesAdding("terraform")} add Terraform, which needs --cloud.`)}
+${paragraph("The 1.x flags --type pro, --stack python-django|go-gin and --auth self-hosted still work, each with a one-line deprecation notice.")}
+
 Frontend UI:
   Frameworks: Next.js, Vite (React), Vue, Astro, Angular (TypeScript only)
   Next.js, Vite, Vue, and Astro support JavaScript and TypeScript.
 ${paragraph("Choose a plain Tailwind + shadcn starter or, with Next.js or Vite, one of the landing-page heroes. Template selection uses a private local visual gallery with a terminal fallback. Every frontend includes DESIGN.md and theme.css: the hero's design, or the starter's.")}
 
-Praxis Pro (--type pro):
-  A Django/DRF or Go/Gin API with Docker Compose and the capabilities you pick.
-${paragraph(`${capabilitiesAdding("kubernetes")} add Kubernetes.`)}
-${paragraph(`${capabilitiesAdding("terraform")} add Terraform, which needs --cloud.`)}
-  Free and MIT-licensed, like the rest of Praxis.
-
 Every project:
   praxis.config.json records the choices, the Praxis version and the modules.
-  AGENTS.md, ARCHITECTURE.md and CLAUDE.md tell coding agents how it is built.
+  AGENTS.md, ARCHITECTURE.md and CLAUDE.md tell coding agents how it is built;
+  praxis.architecture.json is the record verify and doctor enforce.
   If installing dependencies or git init fails, the project is kept and the
-  command to finish is printed.
+  command to finish is printed. Free and MIT-licensed, like the rest of Praxis.
+
+Exit codes:
+${table(EXIT_CODE_ROWS, 8)}
 
 Help forms:
   praxiflow help, praxiflow --help, praxiflow -h; praxiflow <command> --help
@@ -135,13 +171,82 @@ Help forms:
 Docs: https://github.com/sidhxntt/Praxis/wiki`;
 }
 
+/** Help for the commands the main parser handles; each starts with examples (spec 11.2). */
+const COMMAND_HELP: Readonly<Record<"create" | "options" | "propose" | "schema" | "mcp", { examples: string[]; usage: string; summary: string; options: Array<[string, string]> }>> = {
+  create: {
+    examples: [
+      "praxiflow create                       # the builder (also praxiflow alone)",
+      "praxiflow create shop --quick          # recommended stack, no questions",
+      "praxiflow create api --type backend --stack gin --capabilities recommended",
+      "praxiflow create app --architecture serverless --platform convex --dry-run --json",
+    ],
+    usage: "praxiflow create [project-name] [--quick | --config <file> | answer flags] [--out <dir>] [--no-install] [--no-git] [--dry-run] [--json]",
+    summary: "Create a project: with the interactive builder at a terminal, or with no questions from --quick, answer flags or --config. Every builder question has a flag (praxiflow options lists them). --dry-run prints the plan, with the folder tree and why each module is there, and writes nothing.",
+    options: [
+      ["--quick", "Recommended defaults; answer flags may override them"],
+      ["--config <file>", "A praxis.config.json or team preset"],
+      ["--out <dir>", "Write the project to this folder instead of ./<name>"],
+      ["--no-install", "Skip dependency installation"],
+      ["--no-git", "Skip git init"],
+      ["--dry-run", "Resolve and report what would be written; write nothing"],
+      ["--json", "One JSON document (praxiflow schema --output create)"],
+    ],
+  },
+  options: {
+    examples: ["praxiflow options", "praxiflow options --json   # what the website and agents read"],
+    usage: "praxiflow options [--json]",
+    summary: "List every builder question, the flag that answers it, its values with a one-line description of each, its default, and the rules: which capabilities each serverless platform refuses and why, and what this build cannot compose yet.",
+    options: [["--json", "One JSON document (praxiflow schema --output options)"]],
+  },
+  propose: {
+    examples: [
+      'praxiflow propose "a booking site for my yoga studio where clients log in"',
+      'praxiflow propose "a Supabase backend for a todo app" --name todos --json',
+    ],
+    usage: 'praxiflow propose "<description>" [--name <name>] [--json]',
+    summary: "Propose a schema version 4 configuration for a plain-language description, with a one-line reason for each choice and notes on what Praxis does not generate. Deterministic rules, no network. Save the configuration as praxis.config.json and create it with praxiflow --config praxis.config.json, or run the create command it prints.",
+    options: [["--name <name>", "The project name (default: the one the description gives, else my-app)"], ["--json", "One JSON document (praxiflow schema --output propose)"]],
+  },
+  schema: {
+    examples: ["praxiflow schema                       # praxis.config.json", "praxiflow schema --output upgrade      # upgrade --json"],
+    usage: "praxiflow schema [--output <name>]",
+    summary: "Print a JSON Schema (draft-07): of praxis.config.json, or with --output of a command's --json output. Each output schema carries its format version in its title.",
+    options: [["--output <name>", "config, create, options, propose, add, doctor, diff, upgrade, verify, add-<generator>, sync, explain or status"]],
+  },
+  mcp: {
+    examples: ["praxiflow mcp", "npx -y praxiflow@latest mcp   # as an MCP client starts it"],
+    usage: "praxiflow mcp",
+    summary: "Start the MCP server on stdio, for AI agents. Every command that reads or changes a project has a tool with the same inputs and the same JSON output; list_options, propose_config, validate_config, dry_run and create_project create new projects.",
+    options: [],
+  },
+};
+
+export type HelpTopic = keyof typeof COMMAND_HELP;
+export const HELP_TOPICS = Object.keys(COMMAND_HELP) as HelpTopic[];
+
+export function formatCommandHelp(topic: HelpTopic): string {
+  const help = COMMAND_HELP[topic];
+  return [
+    "Examples:",
+    ...help.examples.map((example) => `  ${example}`),
+    "",
+    "Usage:",
+    `  ${help.usage}`,
+    "",
+    wrapWords(help.summary, WIDTH - 2).join("\n"),
+    ...(help.options.length ? ["", "Options:", table(help.options, 26)] : []),
+    `  ${"-h, --help".padEnd(24)}Show this help`,
+  ].join("\n");
+}
+
+
 /** Printed when the interactive builder is started without a terminal. */
 export function formatNonInteractiveUsage(): string {
   return `The interactive builder needs a terminal, and none is attached.
 
 Run Praxis non-interactively with one of:
   praxiflow <project-name> --quick [--no-install] [--no-git] [--out <dir>]
-  praxiflow <project-name> --type <fullstack|frontend|backend|pro> [answer flags]
+  praxiflow <project-name> --type <fullstack|frontend|backend> [answer flags]
   praxiflow --config <praxis.config.json> [<project-name>] [--no-install] [--no-git] [--out <dir>]
 Add --json for machine-readable output and --dry-run to write nothing.
 "praxiflow options" lists every answer flag and its values.

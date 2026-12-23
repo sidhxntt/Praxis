@@ -35,6 +35,10 @@ jobs:
           test "cli-v${package_version}" = "$GITHUB_REF_NAME"
       - name: Verify CLI
         run: npm --workspace cli run check
+      # publish runs with --ignore-scripts, so prepublishOnly's guard runs here:
+      # it fails while foundation.design's temporary Construct content is in the templates.
+      - name: Refuse placeholder content
+        run: npm --workspace cli run release:check-placeholders
       - name: Publish package
         working-directory: cli
         env:

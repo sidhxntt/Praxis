@@ -1,38 +1,234 @@
 {
   "id": "pro.capability.feature-flags",
   "overlays": [
-    { "scope": "root", "source": "files/django", "proStack": "python-django", "capability": "feature-flags" },
-    { "scope": "root", "source": "files/go", "proStack": "go-gin", "capability": "feature-flags" }
+    {
+      "scope": "backend",
+      "source": "files/express",
+      "stack": "express",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "root",
+      "source": "files/convex",
+      "platform": "convex",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "root",
+      "source": "files/supabase",
+      "platform": "supabase",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "source": "files/gin",
+      "stack": "gin",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "source": "files/django",
+      "stack": "django",
+      "capability": "feature-flags"
+    }
   ],
   "patches": [
     {
-      "scope": "root", "file": "pyproject.toml",
-      "find": "  # @praxis:dependencies",
-      "replace": "  \"django-waffle==5.0.0\",\n  # @praxis:dependencies",
-      "proStack": "python-django", "capability": "feature-flags"
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "import { z } from \"zod\";\n",
+      "replace": "import { z } from \"zod\";\nimport { parseFeatureFlags, type FlagsConfig } from \"./flags.js\";\n",
+      "stack": "express",
+      "capability": "feature-flags"
     },
     {
-      "scope": "root", "file": "config/settings/base.py",
-      "find": "    # @praxis:installed-apps",
-      "replace": "    \"waffle\",\n    # @praxis:installed-apps",
-      "proStack": "python-django", "capability": "feature-flags"
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config\n",
+      "replace": "  // Feature flags (src/platform/flags.ts): \"name=true,other=false\", as on every Praxis stack.\n  FEATURE_FLAGS: optional(z.string()),\n  // @praxis:config\n",
+      "stack": "express",
+      "capability": "feature-flags"
     },
     {
-      "scope": "root", "file": "config/settings/base.py",
-      "find": "    # @praxis:middleware-after",
-      "replace": "    \"waffle.middleware.WaffleMiddleware\",\n    # @praxis:middleware-after",
-      "proStack": "python-django", "capability": "feature-flags"
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "  // @praxis:config-shape\n",
+      "replace": "  /** Feature flags (src/platform/flags.ts). */\n  flags: FlagsConfig;\n  // @praxis:config-shape\n",
+      "stack": "express",
+      "capability": "feature-flags"
     },
     {
-      "scope": "root", "file": "go.mod",
+      "scope": "backend",
+      "file": "src/config/index.ts",
+      "find": "    // @praxis:config-values\n",
+      "replace": "    flags: parseFeatureFlags(env.FEATURE_FLAGS, (key, detail) => {\n      throw new ConfigError(key, detail);\n    }),\n    // @praxis:config-values\n",
+      "stack": "express",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "// @praxis:imports",
+      "replace": "import { createFlags } from \"./platform/flags.js\";\n// @praxis:imports",
+      "stack": "express",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "src/server.ts",
+      "find": "  // @praxis:platform\n",
+      "replace": "  // Feature flags (OpenFeature): hand `flags` to the modules that evaluate them.\n  const flags = lifecycle.register(createFlags(config.flags, logger, SERVICE_NAME));\n  void flags;\n  // @praxis:platform\n",
+      "stack": "express",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "| `DATABASE_URL` | required | PostgreSQL connection string |\n",
+      "replace": "| `DATABASE_URL` | required | PostgreSQL connection string |\n| `FEATURE_FLAGS` | none | Flags and their values, `name=true,other=false` (the same format on every Praxis stack); a malformed entry stops startup |\n",
+      "stack": "express",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "README.md",
+      "find": "## Shutdown\n",
+      "replace": "## Feature flags (OpenFeature)\n\n`src/platform/flags.ts` evaluates flags through the OpenFeature server SDK with an in-memory provider built from `FEATURE_FLAGS`. A module receives `flags` from `src/server.ts` and calls `flags.enabled(\"new-checkout\", false, user.id)`; an unknown flag returns the fallback. To manage flags in a service (flagd, LaunchDarkly, Unleash, ...), install that vendor's OpenFeature provider in `createFlags`; callers do not change.\n\n## Shutdown\n",
+      "stack": "express",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "feature-flags",
+      "file": "convex/convex.config.ts",
+      "find": "    // @praxis:env",
+      "replace": "    // Feature flags (convex/_shared/flags.ts): \"name=true,other=false\", as on every Praxis stack.\n    FEATURE_FLAGS: v.optional(v.string()),\n    // @praxis:env"
+    },
+    {
+      "scope": "root",
+      "platform": "convex",
+      "capability": "feature-flags",
+      "file": ".env.example",
+      "find": "# @praxis:env",
+      "replace": "# ── Feature flags (feature-flags; optional) ─────────────────────────────────\n# Comma-separated name=true|false, the same format on every Praxis stack.\n# Usually different per environment (on in development, off in production).\nFEATURE_FLAGS=\n\n# @praxis:env"
+    },
+    {
+      "scope": "root",
+      "file": "supabase/.env.example",
+      "find": "WEBHOOK_EXAMPLE_SECRET=\n",
+      "replace": "WEBHOOK_EXAMPLE_SECRET=\n\n# Feature flag overrides for this environment, comma-separated name=true|false\n# (new_editor=true,beta=false). They win over public.feature_flags; leave empty\n# to use the table as it is. Not a secret.\nFEATURE_FLAGS=\n",
+      "platform": "supabase",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "go.mod",
       "find": "\t// @praxis:dependencies",
-      "replace": "\tgithub.com/open-feature/go-sdk v1.18.0\n\t// @praxis:dependencies",
-      "proStack": "go-gin", "capability": "feature-flags"
+      "replace": "\tgithub.com/open-feature/go-sdk v1.20.1\n\t// @praxis:dependencies",
+      "stack": "gin",
+      "capability": "feature-flags"
     },
-    {"scope":"root","file":"cmd/api/main.go","find":"\t// @praxis:imports","replace":"\n\t\"example.com/{{projectName}}/internal/flags\"\n\t// @praxis:imports","proStack":"go-gin","capability":"feature-flags"},
-    {"scope":"root","file":"cmd/api/main.go","find":"\t// @praxis:startup","replace":"\tif err := flags.Configure(); err != nil {\n\t\tlog.Error(\"feature flag configuration failed\", \"error\", err)\n\t\tos.Exit(1)\n\t}\n\t// @praxis:startup","proStack":"go-gin","capability":"feature-flags"}
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config-shape\n",
+      "replace": "\n\tFeatureFlags map[string]bool\n\t// @praxis:config-shape\n",
+      "stack": "gin",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "internal/config/config.go",
+      "find": "\t// @praxis:config\n",
+      "replace": "\tcfg.FeatureFlags = r.featureFlags()\n\t// @praxis:config\n",
+      "stack": "gin",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/flags\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/main.go",
+      "find": "\t// @praxis:platform\n",
+      "replace": "\tdeps.Flags = lifecycle.Register(lc, flags.New(cfg.FeatureFlags))\n\t// @praxis:platform\n",
+      "stack": "gin",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:imports",
+      "replace": "\n\t\"example.com/{{projectName}}/internal/platform/flags\"\n\t// @praxis:imports",
+      "stack": "gin",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "cmd/api/routes.go",
+      "find": "\t// @praxis:module-dependencies\n",
+      "replace": "\n\tFlags *flags.Flags\n\t// @praxis:module-dependencies\n",
+      "stack": "gin",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "pyproject.toml",
+      "find": "  # @praxis:dependencies\n",
+      "replace": "  \"django-waffle==5.0.0\",\n  # @praxis:dependencies\n",
+      "stack": "django",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "config/settings/base.py",
+      "find": "    # @praxis:installed-apps\n",
+      "replace": "    \"waffle\",\n    # @praxis:installed-apps\n",
+      "stack": "django",
+      "capability": "feature-flags"
+    },
+    {
+      "scope": "backend",
+      "file": "config/settings/base.py",
+      "find": "    # @praxis:middleware\n",
+      "replace": "    \"waffle.middleware.WaffleMiddleware\",\n    # @praxis:middleware\n",
+      "stack": "django",
+      "capability": "feature-flags"
+    }
   ],
   "env": [
-    { "scope": "root", "keys": ["FEATURE_FLAGS="], "proStack": "go-gin", "capability": "feature-flags" }
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "feature-flags",
+      "keys": [
+        "FEATURE_FLAGS="
+      ]
+    },
+    {
+      "scope": "backend",
+      "keys": [
+        "FEATURE_FLAGS="
+      ],
+      "stack": "gin",
+      "capability": "feature-flags"
+    }
+  ],
+  "packages": [
+    {
+      "scope": "backend",
+      "stack": "express",
+      "capability": "feature-flags",
+      "dependencies": {
+        "@openfeature/core": "1.12.0",
+        "@openfeature/server-sdk": "1.23.0"
+      }
+    }
   ]
 }

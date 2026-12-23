@@ -1,68 +1,453 @@
 {
   "id": "deployment.railway",
   "overlays": [
-    { "scope": "root", "source": "files/backend", "projectType": "backend" },
-    { "scope": "root", "source": "files/fullstack", "projectType": "fullstack" }
+    {
+      "scope": "root",
+      "stack": "express",
+      "source": "files/backend",
+      "projectType": "backend"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "source": "files/fullstack",
+      "projectType": "fullstack"
+    },
+    {
+      "scope": "root",
+      "stack": "django",
+      "source": "files/django"
+    },
+    {
+      "scope": "root",
+      "stack": "gin",
+      "source": "files/gin"
+    }
   ],
   "patches": [
     {
       "scope": "root",
-      "database": "postgres",
-      "file": ".railway/railway.ts",
-      "find": "import { defineRailway, preserve, project, service }",
-      "replace": "import { defineRailway, postgres, preserve, project, service }"
-    },
-    {
-      "scope": "root",
-      "database": "postgres",
-      "file": ".railway/railway.ts",
-      "find": "  const backend = service(",
-      "replace": "  // Managed PostgreSQL. The backend's DATABASE_URL references it.\n  const db = postgres(\"postgres\");\n\n  const backend = service("
-    },
-    {
-      "scope": "root",
-      "database": "postgres",
-      "file": ".railway/railway.ts",
-      "find": "    healthcheck: \"/health\",\n",
-      "replace": "    healthcheck: \"/health\",\n    // Applies prisma/migrations to the database before a deploy goes live.\n    preDeploy: \"{{backendRun}} db:deploy\",\n"
-    },
-    {
-      "scope": "root",
-      "database": "postgres",
-      "file": ".railway/railway.ts",
-      "find": "    env: {\n",
-      "replace": "    env: {\n      DATABASE_URL: db.env.DATABASE_URL,\n"
-    },
-    {
-      "scope": "root",
-      "database": "postgres",
-      "file": ".railway/railway.ts",
-      "find": "resources: [backend]",
-      "replace": "resources: [db, backend]"
-    },
-    {
-      "scope": "root",
-      "database": "mongo",
-      "file": ".railway/railway.ts",
-      "find": "    healthcheck: \"/health\",\n",
-      "replace": "    healthcheck: \"/health\",\n    // Creates collections and indexes from prisma/schema.prisma before a deploy goes live.\n    preDeploy: \"{{backendRun}} db:push\",\n"
-    },
-    {
-      "scope": "root",
-      "database": "mongo",
-      "file": ".railway/railway.ts",
-      "find": "    env: {\n",
-      "replace": "    env: {\n      // Prisma needs a MongoDB replica set and a database name in the URL. A plain\n      // Railway MongoDB service is a single node, so use a Railway MongoDB High\n      // Availability cluster or MongoDB Atlas and set DATABASE_URL in the dashboard.\n      DATABASE_URL: preserve(),\n"
-    },
-    {
-      "scope": "root",
+      "stack": "express",
       "packageManager": "npm",
       "file": ".railway/railway.ts",
       "find": "    env: {\n",
       "replace": "    env: {\n      // Railpack installs npm projects with \"npm install\" unless this says\n      // otherwise; npm ci installs exactly what package-lock.json pins.\n      RAILPACK_NODE_NPM_INSTALL: \"npm ci\",\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "backend",
+      "capability": "redis-cache",
+      "file": ".railway/railway.ts",
+      "find": "import { defineRailway, postgres, preserve, project, service } from \"railway/iac\";",
+      "replace": "import { defineRailway, postgres, preserve, project, redis, service } from \"railway/iac\";"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "backend",
+      "capability": "redis-cache",
+      "file": ".railway/railway.ts",
+      "find": "  // @praxis:railway-resources\n",
+      "replace": "  // Managed Redis: the cache, rate limits, the job queue and realtime fan-out (REDIS_URL).\n  const cache = redis(\"redis\");\n  // @praxis:railway-resources\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "backend",
+      "capability": "redis-cache",
+      "file": ".railway/railway.ts",
+      "find": "      DATABASE_URL: db.env.DATABASE_URL,\n      // @praxis:railway-variables\n",
+      "replace": "      DATABASE_URL: db.env.DATABASE_URL,\n      REDIS_URL: cache.env.REDIS_URL,\n      // @praxis:railway-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "backend",
+      "capability": "redis-cache",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-resource-list\n",
+      "replace": "      cache,\n      // @praxis:railway-resource-list\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "backend",
+      "capability": "kafka",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-variables\n",
+      "replace": "      // Kafka (KAFKA_BROKERS): Railway provisions none here; point the variables at a managed service.\n      // @praxis:railway-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "backend",
+      "capability": "search",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-variables\n",
+      "replace": "      // Elasticsearch (ELASTICSEARCH_URL): Railway provisions none here; point the variables at a managed service.\n      // @praxis:railway-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "backend",
+      "capability": "object-storage",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-variables\n",
+      "replace": "      // S3-compatible object storage (S3_*): Railway provisions none here; point the variables at a managed service.\n      // @praxis:railway-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "backend",
+      "capability": "email-tasks",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-variables\n",
+      "replace": "      // SMTP (SMTP_*): Railway provisions none here; point the variables at a managed service.\n      // @praxis:railway-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "backend",
+      "capability": "background-jobs",
+      "file": ".railway/railway.ts",
+      "find": "  // @praxis:railway-services",
+      "replace": "  // The background-jobs worker: the API's build, its own process, no HTTP port.\n  // Its other variables reference the backend's, so each is set once.\n  const worker = service(\"{{projectName}}-worker\", {\n    build: \"{{backendRun}} build\",\n    start: \"{{backendRun}} worker\",\n    env: {\n      DATABASE_URL: db.env.DATABASE_URL,\n      REDIS_URL: cache.env.REDIS_URL,\n      // @praxis:railway-shared-variables\n    },\n  });\n  // @praxis:railway-services"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "backend",
+      "capability": "background-jobs",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-resource-list\n",
+      "replace": "      worker,\n      // @praxis:railway-resource-list\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "backend",
+      "capability": "scheduled-jobs",
+      "file": ".railway/railway.ts",
+      "find": "  // @praxis:railway-services",
+      "replace": "  // The scheduled-jobs scheduler (keep one replica): the API's build, its own process, no HTTP port.\n  // Its other variables reference the backend's, so each is set once.\n  const scheduler = service(\"{{projectName}}-scheduler\", {\n    build: \"{{backendRun}} build\",\n    start: \"{{backendRun}} scheduler\",\n    env: {\n      DATABASE_URL: db.env.DATABASE_URL,\n      REDIS_URL: cache.env.REDIS_URL,\n      // @praxis:railway-shared-variables\n    },\n  });\n  // @praxis:railway-services"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "backend",
+      "capability": "scheduled-jobs",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-resource-list\n",
+      "replace": "      scheduler,\n      // @praxis:railway-resource-list\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "fullstack",
+      "capability": "redis-cache",
+      "file": ".railway/railway.ts",
+      "find": "import { defineRailway, postgres, preserve, project, service } from \"railway/iac\";",
+      "replace": "import { defineRailway, postgres, preserve, project, redis, service } from \"railway/iac\";"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "fullstack",
+      "capability": "redis-cache",
+      "file": ".railway/railway.ts",
+      "find": "  // @praxis:railway-resources\n",
+      "replace": "  // Managed Redis: the cache, rate limits, the job queue and realtime fan-out (REDIS_URL).\n  const cache = redis(\"redis\");\n  // @praxis:railway-resources\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "fullstack",
+      "capability": "redis-cache",
+      "file": ".railway/railway.ts",
+      "find": "      DATABASE_URL: db.env.DATABASE_URL,\n      // @praxis:railway-variables\n",
+      "replace": "      DATABASE_URL: db.env.DATABASE_URL,\n      REDIS_URL: cache.env.REDIS_URL,\n      // @praxis:railway-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "fullstack",
+      "capability": "redis-cache",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-resource-list\n",
+      "replace": "      cache,\n      // @praxis:railway-resource-list\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "fullstack",
+      "capability": "kafka",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-variables\n",
+      "replace": "      // Kafka (KAFKA_BROKERS): Railway provisions none here; point the variables at a managed service.\n      // @praxis:railway-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "fullstack",
+      "capability": "search",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-variables\n",
+      "replace": "      // Elasticsearch (ELASTICSEARCH_URL): Railway provisions none here; point the variables at a managed service.\n      // @praxis:railway-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "fullstack",
+      "capability": "object-storage",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-variables\n",
+      "replace": "      // S3-compatible object storage (S3_*): Railway provisions none here; point the variables at a managed service.\n      // @praxis:railway-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "fullstack",
+      "capability": "email-tasks",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-variables\n",
+      "replace": "      // SMTP (SMTP_*): Railway provisions none here; point the variables at a managed service.\n      // @praxis:railway-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "fullstack",
+      "capability": "background-jobs",
+      "file": ".railway/railway.ts",
+      "find": "  // @praxis:railway-services",
+      "replace": "  // The background-jobs worker: the API's build, its own process, no HTTP port.\n  // Its other variables reference the backend's, so each is set once.\n  const worker = service(\"{{projectName}}-worker\", {\n    build: {\n      buildCommand: \"{{backendRun}} build\",\n      watchPatterns: [{{railwayWatchPatterns}}],\n    },\n    start: \"{{backendRun}} worker\",\n    env: {\n      DATABASE_URL: db.env.DATABASE_URL,\n      REDIS_URL: cache.env.REDIS_URL,\n      // @praxis:railway-shared-variables\n    },\n  });\n  // @praxis:railway-services"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "fullstack",
+      "capability": "background-jobs",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-resource-list\n",
+      "replace": "      worker,\n      // @praxis:railway-resource-list\n"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "fullstack",
+      "capability": "scheduled-jobs",
+      "file": ".railway/railway.ts",
+      "find": "  // @praxis:railway-services",
+      "replace": "  // The scheduled-jobs scheduler (keep one replica): the API's build, its own process, no HTTP port.\n  // Its other variables reference the backend's, so each is set once.\n  const scheduler = service(\"{{projectName}}-scheduler\", {\n    build: {\n      buildCommand: \"{{backendRun}} build\",\n      watchPatterns: [{{railwayWatchPatterns}}],\n    },\n    start: \"{{backendRun}} scheduler\",\n    env: {\n      DATABASE_URL: db.env.DATABASE_URL,\n      REDIS_URL: cache.env.REDIS_URL,\n      // @praxis:railway-shared-variables\n    },\n  });\n  // @praxis:railway-services"
+    },
+    {
+      "scope": "root",
+      "stack": "express",
+      "projectType": "fullstack",
+      "capability": "scheduled-jobs",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-resource-list\n",
+      "replace": "      scheduler,\n      // @praxis:railway-resource-list\n"
+    },
+    {
+      "scope": "root",
+      "stack": "django",
+      "capability": "redis-cache",
+      "file": ".railway/railway.ts",
+      "find": "import { defineRailway, postgres, preserve, project, service } from \"railway/iac\";",
+      "replace": "import { defineRailway, postgres, preserve, project, redis, service } from \"railway/iac\";"
+    },
+    {
+      "scope": "root",
+      "stack": "django",
+      "capability": "redis-cache",
+      "file": ".railway/railway.ts",
+      "find": "  // @praxis:railway-resources\n",
+      "replace": "  // Managed Redis: the cache, rate limits, the job queue and realtime fan-out (REDIS_URL).\n  const cache = redis(\"redis\");\n  // @praxis:railway-resources\n"
+    },
+    {
+      "scope": "root",
+      "stack": "django",
+      "capability": "redis-cache",
+      "file": ".railway/railway.ts",
+      "find": "      DATABASE_URL: db.env.DATABASE_URL,\n",
+      "replace": "      DATABASE_URL: db.env.DATABASE_URL,\n      REDIS_URL: cache.env.REDIS_URL,\n"
+    },
+    {
+      "scope": "root",
+      "stack": "django",
+      "capability": "redis-cache",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-resource-list\n",
+      "replace": "      cache,\n      // @praxis:railway-resource-list\n"
+    },
+    {
+      "scope": "root",
+      "stack": "django",
+      "capability": "kafka",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-variables\n",
+      "replace": "      // Kafka (KAFKA_BROKERS): Railway provisions none here; point the variables at a managed service.\n      // @praxis:railway-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "django",
+      "capability": "search",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-variables\n",
+      "replace": "      // Elasticsearch (ELASTICSEARCH_URL): Railway provisions none here; point the variables at a managed service.\n      // @praxis:railway-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "django",
+      "capability": "object-storage",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-variables\n",
+      "replace": "      // S3-compatible object storage (S3_*): Railway provisions none here; point the variables at a managed service.\n      // @praxis:railway-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "django",
+      "capability": "email-tasks",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-variables\n",
+      "replace": "      // SMTP (SMTP_*): Railway provisions none here; point the variables at a managed service.\n      // @praxis:railway-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "django",
+      "capability": "background-jobs",
+      "file": ".railway/railway.ts",
+      "find": "  // @praxis:railway-services",
+      "replace": "  // The background-jobs worker: the API's build, its own process, no HTTP port.\n  // Its other variables reference the backend's, so each is set once.\n  const worker = service(\"{{projectName}}-worker\", {\n    rootDirectory: \"backend\",\n    build: {\n      builder: \"DOCKERFILE\",\n      dockerfilePath: \"Dockerfile\",\n      watchPatterns: [\"/backend/**\"],\n    },\n    start: \"celery -A config worker --loglevel=INFO --concurrency=2\",\n    env: {\n      DATABASE_URL: db.env.DATABASE_URL,\n      REDIS_URL: cache.env.REDIS_URL,\n      // @praxis:railway-shared-variables\n    },\n  });\n  // @praxis:railway-services"
+    },
+    {
+      "scope": "root",
+      "stack": "django",
+      "capability": "background-jobs",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-resource-list\n",
+      "replace": "      worker,\n      // @praxis:railway-resource-list\n"
+    },
+    {
+      "scope": "root",
+      "stack": "django",
+      "capability": "scheduled-jobs",
+      "file": ".railway/railway.ts",
+      "find": "  // @praxis:railway-services",
+      "replace": "  // The scheduled-jobs scheduler (keep one instance): the API's build, its own process, no HTTP port.\n  // Its other variables reference the backend's, so each is set once.\n  const scheduler = service(\"{{projectName}}-scheduler\", {\n    rootDirectory: \"backend\",\n    build: {\n      builder: \"DOCKERFILE\",\n      dockerfilePath: \"Dockerfile\",\n      watchPatterns: [\"/backend/**\"],\n    },\n    start: \"celery -A config beat --loglevel=INFO --schedule=/tmp/celerybeat-schedule\",\n    env: {\n      DATABASE_URL: db.env.DATABASE_URL,\n      REDIS_URL: cache.env.REDIS_URL,\n      // @praxis:railway-shared-variables\n    },\n  });\n  // @praxis:railway-services"
+    },
+    {
+      "scope": "root",
+      "stack": "django",
+      "capability": "scheduled-jobs",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-resource-list\n",
+      "replace": "      scheduler,\n      // @praxis:railway-resource-list\n"
+    },
+    {
+      "scope": "root",
+      "stack": "gin",
+      "capability": "redis-cache",
+      "file": ".railway/railway.ts",
+      "find": "import { defineRailway, postgres, preserve, project, service } from \"railway/iac\";",
+      "replace": "import { defineRailway, postgres, preserve, project, redis, service } from \"railway/iac\";"
+    },
+    {
+      "scope": "root",
+      "stack": "gin",
+      "capability": "redis-cache",
+      "file": ".railway/railway.ts",
+      "find": "  // @praxis:railway-resources\n",
+      "replace": "  // Managed Redis: the cache, rate limits, the job queue and realtime fan-out (REDIS_URL).\n  const cache = redis(\"redis\");\n  // @praxis:railway-resources\n"
+    },
+    {
+      "scope": "root",
+      "stack": "gin",
+      "capability": "redis-cache",
+      "file": ".railway/railway.ts",
+      "find": "      DATABASE_URL: db.env.DATABASE_URL,\n",
+      "replace": "      DATABASE_URL: db.env.DATABASE_URL,\n      REDIS_URL: cache.env.REDIS_URL,\n"
+    },
+    {
+      "scope": "root",
+      "stack": "gin",
+      "capability": "redis-cache",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-resource-list\n",
+      "replace": "      cache,\n      // @praxis:railway-resource-list\n"
+    },
+    {
+      "scope": "root",
+      "stack": "gin",
+      "capability": "kafka",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-variables\n",
+      "replace": "      // Kafka (KAFKA_BROKERS): Railway provisions none here; point the variables at a managed service.\n      // @praxis:railway-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "gin",
+      "capability": "search",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-variables\n",
+      "replace": "      // Elasticsearch (ELASTICSEARCH_URL): Railway provisions none here; point the variables at a managed service.\n      // @praxis:railway-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "gin",
+      "capability": "object-storage",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-variables\n",
+      "replace": "      // S3-compatible object storage (S3_*): Railway provisions none here; point the variables at a managed service.\n      // @praxis:railway-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "gin",
+      "capability": "email-tasks",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-variables\n",
+      "replace": "      // SMTP (SMTP_*): Railway provisions none here; point the variables at a managed service.\n      // @praxis:railway-variables\n"
+    },
+    {
+      "scope": "root",
+      "stack": "gin",
+      "capability": "background-jobs",
+      "file": ".railway/railway.ts",
+      "find": "  // @praxis:railway-services",
+      "replace": "  // The background-jobs worker: the API's build, its own process, no HTTP port.\n  // Its other variables reference the backend's, so each is set once.\n  const worker = service(\"{{projectName}}-worker\", {\n    rootDirectory: \"backend\",\n    build: {\n      buildCommand: \"go build -trimpath -ldflags=\\\"-s -w\\\" -o bin/ ./cmd/...\",\n      watchPatterns: [\"/backend/**\"],\n    },\n    start: \"./bin/worker\",\n    env: {\n      DATABASE_URL: db.env.DATABASE_URL,\n      REDIS_URL: cache.env.REDIS_URL,\n      // @praxis:railway-shared-variables\n    },\n  });\n  // @praxis:railway-services"
+    },
+    {
+      "scope": "root",
+      "stack": "gin",
+      "capability": "background-jobs",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-resource-list\n",
+      "replace": "      worker,\n      // @praxis:railway-resource-list\n"
+    },
+    {
+      "scope": "root",
+      "stack": "gin",
+      "capability": "scheduled-jobs",
+      "file": ".railway/railway.ts",
+      "find": "  // @praxis:railway-services",
+      "replace": "  // The scheduled-jobs scheduler (keep one instance): the API's build, its own process, no HTTP port.\n  // Its other variables reference the backend's, so each is set once.\n  const scheduler = service(\"{{projectName}}-scheduler\", {\n    rootDirectory: \"backend\",\n    build: {\n      buildCommand: \"go build -trimpath -ldflags=\\\"-s -w\\\" -o bin/ ./cmd/...\",\n      watchPatterns: [\"/backend/**\"],\n    },\n    start: \"./bin/scheduler\",\n    env: {\n      DATABASE_URL: db.env.DATABASE_URL,\n      REDIS_URL: cache.env.REDIS_URL,\n      // @praxis:railway-shared-variables\n    },\n  });\n  // @praxis:railway-services"
+    },
+    {
+      "scope": "root",
+      "stack": "gin",
+      "capability": "scheduled-jobs",
+      "file": ".railway/railway.ts",
+      "find": "      // @praxis:railway-resource-list\n",
+      "replace": "      scheduler,\n      // @praxis:railway-resource-list\n"
     }
   ],
   "packages": [
-    { "scope": "root", "devDependencies": { "railway": "3.26.0" } }
+    {
+      "scope": "root",
+      "devDependencies": {
+        "railway": "3.26.0"
+      }
+    }
   ]
 }

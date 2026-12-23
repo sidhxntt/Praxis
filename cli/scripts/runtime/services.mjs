@@ -19,11 +19,44 @@ export const SERVICE_IMAGES = {
   // MinIO images can no longer be pulled anonymously, so the harness uses
   // another S3-compatible server. The generated code only needs an S3 endpoint.
   s3: "versity/versitygw:v1.12.0",
+  // A fake Sentry DSN endpoint for the sentry capability spec: it records every
+  // envelope (decompressed) and lists them at GET /envelopes. Nothing leaves the machine.
+  sentry: "node:24.24.0-alpine",
 };
 
 export const S3_CREDENTIALS = { accessKey: "praxis-runtime", secretKey: "praxis-runtime-secret", bucket: "praxis" };
 
 const READY_TIMEOUT = 180_000;
+
+/** The DSN receiver the sentry service runs: POST /api/<project>/envelope/ is recorded, GET /envelopes lists them. */
+export const SENTRY_RECEIVER = [
+  'const http = require("node:http"), zlib = require("node:zlib");',
+  "const envelopes = [];",
+  "http.createServer((request, response) => {",
+  "  const chunks = [];",
+  "  request.on(\"data\", (chunk) => chunks.push(chunk));",
+  "  request.on(\"end\", () => {",
+  "    response.setHeader(\"content-type\", \"application/json\");",
+  "    if (request.method === \"GET\" && request.url === \"/health\") return response.end(\"{}\");",
+  "    if (request.method === \"GET\" && request.url === \"/envelopes\") return response.end(JSON.stringify({ envelopes }));",
+  "    let body = Buffer.concat(chunks);",
+  "    const encoding = String(request.headers[\"content-encoding\"] ?? \"\").toLowerCase();",
+  "    try {",
+  "      if (encoding === \"gzip\") body = zlib.gunzipSync(body);",
+  "      else if (encoding === \"br\") body = zlib.brotliDecompressSync(body);",
+  "      else if (encoding === \"deflate\") body = zlib.inflateSync(body);",
+  "    } catch {}",
+  "    envelopes.push({ path: request.url, body: body.toString(\"utf8\") });",
+  "    response.end(JSON.stringify({ id: \"00000000000000000000000000000000\" }));",
+  "  });",
+  "}).listen(9000);",
+].join("\n");
+
+/** Container names start with this, so parallel runs and other tools can tell them apart (PRAXIS_RUNTIME_LABEL). */
+export function runtimeLabel(label = "praxis-runtime") {
+  const prefix = process.env.PRAXIS_RUNTIME_LABEL;
+  return prefix ? `praxis-${prefix}-${label.replace(/^praxis-/, "")}` : label;
+}
 
 /** PRAXIS_RUNTIME_<NAME>[_<EXTRA>]=host:port, for a service that is already running. */
 export function externalAddress(name, extra) {
@@ -96,6 +129,12 @@ const definitions = {
     extraPorts: { http: 8025 },
     ready: (_container, address) => async () => (await request(`http://${address.http.host}:${address.http.port}/api/v1/info`)).status === 200,
   },
+  sentry: {
+    containerPort: 9000,
+    entrypoint: "node",
+    command: ["-e", SENTRY_RECEIVER],
+    ready: (_container, address) => async () => (await request(`http://${address.host}:${address.port}/health`)).status === 200,
+  },
   s3: {
     containerPort: 7070,
     entrypoint: "sh",
@@ -108,12 +147,21 @@ const definitions = {
 export const SERVICE_NAMES = Object.keys(definitions);
 
 /**
- * Starts (or adopts) the named services. Returns their addresses and a stop()
- * that removes every container this call started.
+ * Starts (or adopts) the named services. Returns their addresses, a stop()
+ * that removes every container this call started, and control(name, "stop" |
+ * "start") for the specs that check behaviour while a service is down.
  */
 export async function startServices(names, { label = "praxis-runtime" } = {}) {
+  label = runtimeLabel(label);
   const started = [];
   const addresses = {};
+  const containers = {};
+  const control = async (name, action) => {
+    const container = containers[name];
+    if (!container) throw new Error(`${name} was not started by the harness (PRAXIS_RUNTIME_${name.toUpperCase()} is set), so it cannot be ${action === "stop" ? "stopped" : "started"}`);
+    await run("docker", [action, container], { quiet: true, timeout: 120_000 });
+    if (action === "start") await until(name, definitions[name].ready(container, addresses[name]), definitions[name].readyTimeout);
+  };
   const stop = async () => {
     for (const container of started.reverse()) {
       const result = await capture("docker", ["rm", "-f", "-v", container], { timeout: 300_000 });
@@ -147,7 +195,8 @@ export async function startServices(names, { label = "praxis-runtime" } = {}) {
         published.push("-p", `127.0.0.1:${address[extra].port}:${extraPort}`);
       }
       const args = [
-        "run", "-d", "--rm", "--name", container, "--label", "praxis-runtime=1",
+        // No --rm: a spec may stop and start the container; stop() removes it.
+        "run", "-d", "--name", container, "--label", "praxis-runtime=1",
         ...published,
         ...(definition.entrypoint ? ["--entrypoint", definition.entrypoint] : []),
         ...(definition.args ?? []),
@@ -156,6 +205,7 @@ export async function startServices(names, { label = "praxis-runtime" } = {}) {
       ];
       await run("docker", args, { quiet: true, timeout: 10 * 60_000 });
       started.push(container);
+      containers[name] = container;
       addresses[name] = address;
       log(`service ${name}: started ${SERVICE_IMAGES[name]} as ${container} on ${address.host}:${port}`);
       await until(name, definition.ready(container, address), definition.readyTimeout);
@@ -165,5 +215,5 @@ export async function startServices(names, { label = "praxis-runtime" } = {}) {
     await stop();
     throw error;
   }
-  return { addresses, stop };
+  return { addresses, containers, stop, control };
 }

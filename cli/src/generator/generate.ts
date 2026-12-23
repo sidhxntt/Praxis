@@ -5,12 +5,18 @@ import { composeProject } from "../composer/compose";
 import { resolveModules } from "../config/resolver";
 import { praxisVersion, toConfigRecord } from "../config/record";
 import { writeAgentDocs } from "../agentDocs";
+import { writeApiClient } from "./apiClient";
 import { writeCheckovConfig } from "./checkov";
+import { composesFoundation, writeFoundation } from "./foundation";
+import { writeSupabaseTypes } from "./supabaseTypes";
+import { writeConvexGenerated } from "../generators/convex/codegen";
 import { writeFingerprints } from "../lifecycle/fingerprints";
 import { LegacyPraxisConfig, PackageManager, PraxisConfig, validateConfig } from "../config/schema";
+import { nodeSide, ProPraxisConfig } from "../config/legacy";
 import { DEFAULT_PACKAGE_MANAGER_VERSIONS, usableToolVersion } from "../composer/packageManagers";
 import { findExecutable, findGitRoot, readToolVersion, TOOL_HINTS, unsupportedYarn } from "./environment";
 import { SignalTarget, withStagingCleanup } from "./staging";
+import { CompositionError } from "../cli/exitCodes";
 
 export interface GenerateOptions {
   cwd?: string;
@@ -69,6 +75,14 @@ export interface ProjectCommand {
   purpose: string;
   /** The CLI flag that skips it. */
   skipFlag: "--no-install" | "--no-git";
+  /** Where it runs, relative to the project root; the root when left out. */
+  cwd?: string;
+}
+
+/** `pdm install` or `(cd backend && pdm install)`: a step as a person would type it from the project root. */
+export function displayStep(step: Pick<ProjectCommand, "command" | "args" | "cwd">): string {
+  const text = [step.command, ...step.args].join(" ");
+  return step.cwd ? `(cd ${step.cwd} && ${text})` : text;
 }
 
 /**
@@ -84,7 +98,7 @@ export class PostGenerateError extends Error {
     /** The last lines the failed command printed, when its output was captured. */
     readonly output: readonly string[] = [],
   ) {
-    const display = (step: ProjectCommand) => [step.command, ...step.args].join(" ");
+    const display = displayStep;
     const detail = cause instanceof Error ? cause.message : String(cause);
     const steps = [failed, ...remaining].map(display).join(" && ");
     super(
@@ -105,7 +119,7 @@ export async function generateProject(
   const note = options.onNote ?? (() => undefined);
 
   const steps: ProjectCommand[] = [];
-  if (config.installDependencies ?? true) steps.push(installCommand(config));
+  if (config.installDependencies ?? true) steps.push(...installCommands(config));
   if (config.initializeGit ?? true) {
     const repository = findGitRoot(path.dirname(destination));
     if (repository) {
@@ -135,7 +149,7 @@ export async function generateProject(
 
   const templatesRoot =
     options.templatesRoot ?? path.resolve(__dirname, "../../templates");
-  const modules = resolveModules(config);
+  const modules = resolveModules(config, { templatesRoot });
   const version = options.praxisVersion ?? praxisVersion();
   const progress = options.progress ?? {};
   progress.composing?.();
@@ -147,8 +161,11 @@ export async function generateProject(
     () => composeProject(config, modules, {
       templatesRoot,
       destination,
-      record: toConfigRecord(config, version, modules),
+      record: toConfigRecord(config, version),
       beforePublish: (staging) => finishStaging(staging, config, { templatesRoot, praxisVersion: version, modules }),
+    }).catch((error: unknown) => {
+      // The composer discarded its staging folder; nothing was written (exit code 4).
+      throw new CompositionError(error);
     }),
     options.signals,
   );
@@ -169,7 +186,7 @@ export async function generateProject(
     output.length = 0;
     progress.commandStarted?.(step, steps.slice(index));
     try {
-      await run(step.command, step.args, destination);
+      await run(step.command, step.args, step.cwd ? path.join(destination, step.cwd) : destination);
     } catch (error) {
       progress.commandFailed?.(step);
       throw new PostGenerateError(destination, step, steps.slice(index + 1), error, [...output]);
@@ -190,8 +207,9 @@ export function withPinnedPackageManager<T extends PraxisConfig>(
   lookup: ((name: string) => string | undefined) | undefined,
   readVersion: ((name: string) => string | undefined) | undefined,
 ): T {
-  if (config.projectType === "pro-backend") return config;
-  return { ...config, packageManagerVersion: pinnedVersion(config as LegacyPraxisConfig, lookup, readVersion) };
+  const node = nodeSide(config);
+  if (!node) return config;
+  return { ...config, packageManagerVersion: pinnedVersion(node, lookup, readVersion) };
 }
 
 function pinnedVersion(
@@ -226,10 +244,28 @@ export function cachedToolVersion(name: string, cwd: string): string | undefined
 export async function finishStaging(
   staging: string,
   config: PraxisConfig,
-  options: { templatesRoot: string; praxisVersion: string; modules: string[] },
+  options: {
+    templatesRoot: string;
+    praxisVersion: string;
+    modules: string[];
+    decisionDate?: string;
+    features?: readonly string[];
+    projectRoot?: string;
+  },
 ): Promise<void> {
   await writeCheckovConfig(staging, config);
-  await writeAgentDocs(staging, config, options);
+  // A full-stack server project: the frontend's typed client from backend/openapi/openapi.yaml.
+  await writeApiClient(staging, config);
+  // Supabase: types/database.ts as supabase gen types writes it for the capabilities' migrations.
+  await writeSupabaseTypes(staging, config, options.templatesRoot);
+  // Convex: api.d.ts and the Env type of server.d.ts follow the function
+  // modules and declared variables the composed modules wrote.
+  if ("serverless" in config && config.serverless?.platform === "convex") await writeConvexGenerated(staging);
+  // foundation.core: the architecture record and the agent files, folder notes,
+  // decision record and enforcement config written from it. Projects without it
+  // (frontend-only projects in this build) get the 1.x agent files.
+  if (composesFoundation(options.modules)) await writeFoundation(staging, config, options);
+  else await writeAgentDocs(staging, config, options);
   await writeFingerprints(staging, options.praxisVersion);
 }
 
@@ -294,8 +330,33 @@ export class MissingToolsError extends Error {
   }
 }
 
+/**
+ * Every install step of a project, in order: the Node workspace, then a Django
+ * or Gin backend beside a frontend (it is no Node workspace, so it installs in
+ * backend/ with its own tool).
+ */
+export function installCommands(config: PraxisConfig): ProjectCommand[] {
+  const node = nodeSide(config);
+  if (config.projectType !== "pro-backend" || !node) return [installCommand(config)];
+  const backend = backendInstall(config);
+  return [
+    { purpose: "to install dependencies", skipFlag: "--no-install", ...packageManagerInstall(node.packageManager) },
+    { ...backend, purpose: `to install the backend's dependencies (${backend.command})`, cwd: "backend" },
+  ];
+}
+
+function backendInstall(config: ProPraxisConfig): ProjectCommand {
+  const base = { purpose: "to install dependencies", skipFlag: "--no-install" as const };
+  return config.pro.stack === "python-django"
+    ? { ...base, command: "pdm", args: ["install"] }
+    : { ...base, command: "go", args: ["mod", "tidy"] };
+}
+
+/** The first install step: the Node workspace's, or a Django or Gin backend's on its own. */
 export function installCommand(config: PraxisConfig): ProjectCommand {
   const base = { purpose: "to install dependencies", skipFlag: "--no-install" as const };
+  const node = nodeSide(config);
+  if (config.projectType === "pro-backend" && node) return { ...base, ...packageManagerInstall(node.packageManager) };
   if (config.projectType === "pro-backend") {
     return config.pro.stack === "python-django"
       ? { ...base, command: "pdm", args: ["install"] }

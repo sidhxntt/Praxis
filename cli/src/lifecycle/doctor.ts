@@ -8,7 +8,7 @@ import {
   scopePrefix,
 } from "../composer/compose";
 import { praxisVersion, toConfigRecord } from "../config/record";
-import { resolveModules } from "../config/resolver";
+import { resolveModuleIds, resolveModules } from "../config/resolver";
 import { CURRENT_SCHEMA_VERSION, PraxisConfig } from "../config/schema";
 import { installCommand } from "../generator/generate";
 import { readProjectFile, swapIntoProject } from "./add";
@@ -36,7 +36,9 @@ import {
   loadProject,
   LoadedProject,
 } from "./project";
+import { agentFileCheck } from "./sync";
 import { createPathMatcher, Tree, TreeFile } from "./tree";
+import { ARCHITECTURE_RECORD_FILE, ArchitectureInputError } from "../foundation";
 
 export type Severity = "error" | "warning" | "info";
 
@@ -64,10 +66,23 @@ export interface DoctorFinding {
     | "upgrade-available"
     | "template-changed"
     | "fingerprints-missing"
-    | "fingerprints-invalid";
+    | "fingerprints-invalid"
+    | "fingerprints-format"
+    | "express-layout-1x"
+    | "gin-layout-1x"
+    | "architecture"
+    | "architecture-record-missing"
+    | "architecture-record-invalid"
+    | "agent-files-stale"
+    | "agent-file-stale"
+    | "agent-files-edited";
   message: string;
   module?: string;
   file?: string;
+  /** Architecture findings: the 1-based line, or null when the finding is about the whole file. */
+  line?: number | null;
+  /** Architecture findings: the rule (env-outside-config, openapi-route-unserved, ...). */
+  rule?: string;
   fix?: string;
   /** For foundation-changed, files-edited and upgrade-available: the individual items it stands for. */
   details?: DoctorFinding[];
@@ -143,9 +158,22 @@ export interface DoctorOptions {
   fix?: boolean;
   /** With fix: also change files edited since Praxis wrote them. */
   force?: boolean;
+  /**
+   * --architecture: also check the code against praxis.architecture.json's
+   * rules (spec 10.4); each finding has its file, line, rule and fix.
+   */
+  architecture?: boolean;
 }
 
-const ANCHOR = /(?:\/\/|#|<!--|\/\*|\{\/\*)\s*@praxis:[A-Za-z0-9_.-]+/;
+const ANCHOR = /(?:\/\/|#|<!--|\/\*|\{\/\*)\s*@praxis:([A-Za-z0-9_.-]+)/;
+
+/**
+ * Markers that share the @praxis: prefix but are not anchors: they annotate
+ * the code below them, appear once per function, and nothing is wired in at
+ * them (`// @praxis:auth user` on Convex, `// @praxis:public <reason>` on
+ * Supabase). The architecture checks read them instead.
+ */
+const MARKERS: ReadonlySet<string> = new Set(["auth", "public"]);
 
 /**
  * `praxiflow doctor`: checks a project against its praxis.config.json.
@@ -168,14 +196,61 @@ const ANCHOR = /(?:\/\/|#|<!--|\/\*|\{\/\*)\s*@praxis:[A-Za-z0-9_.-]+/;
  */
 export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorReport> {
   const first = await diagnose(options);
-  if (!options.fix || first.writes.size === 0) return first.report;
+  if (!options.fix || first.writes.size === 0) return withArchitecture(first.report, options);
   await swapIntoProject(first.report.root, first.writes, "doctor");
   const after = await diagnose({ ...options, fix: false });
-  return {
+  return withArchitecture({
     ...after.report,
     fixed: true,
     fixes: first.report.fixes.map((item) => item.status === "planned" ? { ...item, status: "applied" } : item),
+  }, options);
+}
+
+/** The findings of doctor --architecture for the project at root, in doctor's shape. */
+export async function architectureFindings(root: string): Promise<DoctorFinding[]> {
+  // Loaded on demand: plain doctor (and every other command) never reads the code.
+  const { runArchitectureCheck } = await import("./architecture");
+  const check = await runArchitectureCheck(root);
+  if (check.status === "missing") {
+    return [{
+      severity: "info",
+      code: "architecture-record-missing",
+      file: ARCHITECTURE_RECORD_FILE,
+      message: `The project has no ${ARCHITECTURE_RECORD_FILE} (Praxis writes it from 2.0 on), so there are no architecture rules to check.`,
+      fix: "No action needed for a project Praxis 1.x generated.",
+    }];
+  }
+  if (check.status === "invalid") {
+    return [{
+      severity: "error",
+      code: "architecture-record-invalid",
+      file: ARCHITECTURE_RECORD_FILE,
+      line: null,
+      rule: "architecture-record-invalid",
+      message: check.reason ?? `${ARCHITECTURE_RECORD_FILE} cannot be read.`,
+      fix: `Restore it from version control (git checkout -- ${ARCHITECTURE_RECORD_FILE}), or correct what the message names.`,
+    }];
+  }
+  return check.findings.map((finding) => ({
+    severity: finding.severity,
+    code: "architecture" as const,
+    file: finding.file,
+    line: finding.line,
+    rule: finding.rule,
+    message: finding.message,
+    fix: finding.fix,
+  }));
+}
+
+async function withArchitecture(report: DoctorReport, options: DoctorOptions): Promise<DoctorReport> {
+  if (!options.architecture || report.findings.some((finding) => finding.code === "config-missing")) return report;
+  const findings = [...report.findings, ...(await architectureFindings(report.root))];
+  const summary = {
+    errors: findings.filter((item) => item.severity === "error").length,
+    warnings: findings.filter((item) => item.severity === "warning").length,
+    infos: findings.filter((item) => item.severity === "info").length,
   };
+  return { ...report, findings, summary, ok: summary.errors === 0 && (!options.strict || summary.warnings === 0) };
 }
 
 interface Diagnosis {
@@ -241,11 +316,15 @@ async function diagnose(options: DoctorOptions): Promise<Diagnosis> {
   fingerprintStatus = prints.status;
   const fingerprints = prints.status === "valid" ? prints.fingerprints : undefined;
   checkVersion(project, running, fingerprints, findings);
+  const expressLayout1x = await checkExpressLayout(project, findings) || await checkGinLayout(project, findings);
+  // A 1.x Express or Gin layout is not restructured in place, so sync does not manage its agent files.
+  const agentFiles = expressLayout1x ? new Set<string>() : await checkAgentFiles(project, findings);
 
   const templatesRoot = options.templatesRoot ?? defaultTemplatesRoot();
   const foundation = await composeFoundation(project.config, {
     templatesRoot,
     recordVersion: project.writtenBy ?? running,
+    projectRoot: project.root,
   });
   try {
     const plan = await planProject(project.config, foundation.modules, { templatesRoot });
@@ -304,12 +383,24 @@ async function diagnose(options: DoctorOptions): Promise<Diagnosis> {
     }
 
     await checkAnchors(project.root, foundation.tree, missing, ignored, findings);
-    await checkWiring(project.root, plan, foundation.tree, missing, ignored, findings);
+    // Django's OpenAPI document is rewritten whole by drf-spectacular (pdm run schema) whenever a
+    // view changes, so the capabilities' patches to it do not stay verbatim; schema-check guards it.
+    const regenerated = (file: string) => file === "openapi/openapi.yaml" && (project.record.backend as { stack?: unknown } | undefined)?.stack === "django";
+    await checkWiring(project.root, plan, foundation.tree, missing, (file) => ignored(file) || rewrites.owns(file) || regenerated(file), findings);
     await checkPackages(project.root, plan, missing, ignored, findings);
     await checkEnvironment(project.root, plan, ignored, findings);
     await checkUndeclaredModules(project, plan, foundation.tree, templatesRoot, findings);
     if (fingerprints) {
-      await sortByFingerprints(project, running, foundation.tree, fingerprints, rewrites, ignored, findings);
+      await sortByFingerprints(project, running, foundation.tree, fingerprints, rewrites, ignored, findings, agentFiles);
+      if (fingerprints.legacyFormat) {
+        findings.push({
+          severity: "info",
+          code: "fingerprints-format",
+          file: FINGERPRINTS_FILE,
+          message: `${FINGERPRINTS_FILE} stores bare SHA-256 digests (the format before 2.0). Secret scanners with their default rules, such as gitleaks's generic-api-key, report them as API keys next to paths such as src/http/middleware/auth.ts.`,
+          fix: `praxiflow doctor --fix rewrites each digest as sha256:<hex> and records the new file's digest in ${CONFIG_FILE}; nothing else changes.`,
+        });
+      }
     } else {
       if (project.writtenBy !== running) groupVersionDifferences(project, running, findings);
       findings.push(
@@ -332,15 +423,133 @@ async function diagnose(options: DoctorOptions): Promise<Diagnosis> {
     }
     const defects = await checkChangelog(
       project,
-      foundation.modules,
+      changelogModules(project, foundation.modules),
       options.changelog ?? loadModuleChangelog(),
       findings,
     );
-    await planFixes(project, running, foundation, plan, prints.status, fingerprints, rewrites, ignored, defects, options.force === true, fixes, writes);
+    await planFixes(project, running, foundation, plan, prints.status, fingerprints, rewrites, ignored, defects, options.force === true, fixes, writes, expressLayout1x);
     return finish(project.root, project, foundation.modules);
   } finally {
     await foundation.dispose();
   }
+}
+
+/**
+ * The Praxis 1.x server layout a project still has, which 2.0 never
+ * restructures in place (spec 14): "express" for src/lib/ (or the JavaScript
+ * src/server.js) without src/platform, "gin" for internal/httpserver without
+ * internal/platform, "django" for core/middleware.py (or core/idempotency.py) without core/platform. undefined for every other project. doctor and upgrade
+ * share it.
+ */
+export async function legacyServerLayout(project: Pick<LoadedProject, "root" | "config">): Promise<"express" | "gin" | "django" | undefined> {
+  const config = project.config;
+  if (config.projectType === "pro-backend") {
+    if (config.pro.stack === "python-django") {
+      // 1.x Django kept core/{middleware,idempotency,locks,...}.py; 2.0 has core/platform and core/http.
+      if (await exists(project.root, "core/platform/lifecycle.py")) return undefined;
+      return await exists(project.root, "core/middleware.py") || await exists(project.root, "core/idempotency.py") ? "django" : undefined;
+    }
+    if (config.pro.stack !== "go-gin") return undefined;
+    if (await exists(project.root, "internal/platform/lifecycle/lifecycle.go")) return undefined;
+    return await exists(project.root, "internal/httpserver/router.go") ? "gin" : undefined;
+  }
+  if (!config.backend) return undefined;
+  const backend = config.projectType === "fullstack" ? "backend/" : "";
+  if (await exists(project.root, `${backend}src/platform/lifecycle.ts`)) return undefined;
+  // 1.x Express kept its helpers in src/lib (env.ts, shutdown.ts); its JavaScript variant had src/server.js.
+  const lib = await exists(project.root, `${backend}src/lib/env.ts`) || await exists(project.root, `${backend}src/lib/env.js`);
+  if (!lib && !(await exists(project.root, `${backend}src/server.js`))) return undefined;
+  return "express";
+}
+
+/**
+ * Praxis 2.0 composes Express as server.express (src/config, src/platform,
+ * src/http, src/modules). A project Praxis 1.x wrote has src/lib/ instead and
+ * is never restructured in place (spec 14), so the module files doctor
+ * compares it with are the 2.0 ones; say so once, before those findings.
+ */
+async function checkExpressLayout(project: LoadedProject, findings: DoctorFinding[]): Promise<boolean> {
+  const config = project.config;
+  if ((await legacyServerLayout(project)) !== "express") return false;
+  const backend = config.projectType === "fullstack" ? "backend/" : "";
+  findings.push({
+    severity: "warning",
+    code: "express-layout-1x",
+    file: `${backend}src/server.${await exists(project.root, `${backend}src/server.ts`) ? "ts" : "js"}`,
+    message: "This Express backend has the Praxis 1.x layout (src/lib/). Praxis 2.0 generates Express with src/config, src/platform, src/http and src/modules, so the files below that it reports missing or different are the 2.0 layout's; 1.x projects are not restructured in place. Known defects are still checked for the version that wrote the project.",
+    fix: `Keep using the Praxis version that wrote it (npx praxiflow@${project.writtenBy ?? "<that version>"} doctor), or generate a 2.0 project from the same configuration into a new folder (praxiflow --config ${CONFIG_FILE} --out ../${config.name}-2) and move your code across. doctor --fix applies the known fixes only; it adds no 2.0 files to this layout.`,
+  });
+  return true;
+}
+
+/**
+ * Praxis 2.0 composes Gin as server.gin (internal/config, internal/platform,
+ * internal/http, internal/modules). A project Praxis 1.x wrote has
+ * internal/httpserver instead and, like a 1.x Express layout, is never
+ * restructured in place: say so once, check its known defects, add no 2.0 files.
+ */
+async function checkGinLayout(project: LoadedProject, findings: DoctorFinding[]): Promise<boolean> {
+  const config = project.config;
+  if ((await legacyServerLayout(project)) !== "gin") return false;
+  findings.push({
+    severity: "warning",
+    code: "gin-layout-1x",
+    file: "internal/httpserver/router.go",
+    message: "This Gin backend has the Praxis 1.x layout (internal/httpserver). Praxis 2.0 generates Gin with internal/config, internal/platform, internal/http and internal/modules, so the files below that it reports missing or different are the 2.0 layout's; 1.x projects are not restructured in place. Known defects are still checked for the version that wrote the project.",
+    fix: `Keep using the Praxis version that wrote it (npx praxiflow@${project.writtenBy ?? "<that version>"} doctor), or generate a 2.0 project from the same configuration into a new folder (praxiflow --config ${CONFIG_FILE} --out ../${config.name}-2) and move your code across. doctor --fix applies the known fixes only; it adds no 2.0 files to this layout.`,
+  });
+  return true;
+}
+
+/**
+ * Agent files (spec 10.5): AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder
+ * notes, the enforcement config and the record's features must match what
+ * praxiflow sync writes from praxis.architecture.json and the code. A stale
+ * one is an error, so CI fails until sync runs; one edited by hand is a note,
+ * because sync leaves it alone. Returns every file sync manages: written
+ * from the record, they are never reported as template upgrades.
+ */
+async function checkAgentFiles(project: LoadedProject, findings: DoctorFinding[]): Promise<Set<string>> {
+  let check;
+  try {
+    check = await agentFileCheck(project);
+  } catch (error) {
+    if (!(error instanceof ArchitectureInputError)) throw error;
+    findings.push({
+      severity: "error",
+      code: "architecture-record-invalid",
+      file: ARCHITECTURE_RECORD_FILE,
+      message: error.message,
+      fix: `Correct ${ARCHITECTURE_RECORD_FILE} (praxiflow diff shows how it differs from what Praxis wrote), then run praxiflow sync.`,
+    });
+    return new Set();
+  }
+  const { state, managed } = check;
+  const plural = (count: number) => `${count} agent file${count === 1 ? "" : "s"}`;
+  if (state.stale.length > 0) {
+    findings.push({
+      severity: "error",
+      code: "agent-files-stale",
+      message: `${plural(state.stale.length)} no longer match${state.stale.length === 1 ? "es" : ""} ${ARCHITECTURE_RECORD_FILE} and the code: ${state.stale.join(", ")}.`,
+      fix: "Run praxiflow sync (praxiflow sync --dry-run lists what it writes; it never overwrites a file you edited).",
+      details: state.stale.map((file) => ({
+        severity: "error" as const,
+        code: "agent-file-stale" as const,
+        file,
+        message: `${file} is not what praxiflow sync writes from ${ARCHITECTURE_RECORD_FILE} and the code.`,
+        fix: "praxiflow sync",
+      })),
+    });
+  }
+  if (state.edited.length > 0) {
+    findings.push({
+      severity: "info",
+      code: "agent-files-edited",
+      message: `${plural(state.edited.length)} edited by hand differ${state.edited.length === 1 ? "s" : ""} from what praxiflow sync writes, so sync leaves ${state.edited.length === 1 ? "it" : "them"}: ${state.edited.join(", ")}.`,
+      fix: "Keep the edits, or run praxiflow sync --force to write them from the record (praxiflow diff shows your changes first).",
+    });
+  }
+  return new Set(managed);
 }
 
 function checkVersion(
@@ -431,6 +640,8 @@ async function sortByFingerprints(
   rewrites: FrameworkRewrites,
   ignored: (file: string) => boolean,
   findings: DoctorFinding[],
+  /** Files sync writes from the record: their differences are reported as stale agent files, not as template changes. */
+  agentFiles: ReadonlySet<string> = new Set(),
 ): Promise<void> {
   const states = new Map<string, FileState>();
   const paths = [...new Set([...Object.keys(fingerprints.files), ...foundation.keys()])].sort();
@@ -483,7 +694,7 @@ async function sortByFingerprints(
     });
   }
 
-  const drifted = [...states].filter(([, state]) => state.drift).map(([file]) => file);
+  const drifted = [...states].filter(([file, state]) => state.drift && !agentFiles.has(file)).map(([file]) => file);
   if (drifted.length > 0) {
     const untouched = drifted.filter((file) => !states.get(file)!.edited).length;
     findings.push({
@@ -525,6 +736,8 @@ async function planFixes(
   force: boolean,
   fixes: DoctorFix[],
   writes: Map<string, TreeFile | undefined>,
+  /** A 1.x Express or Gin layout: today's server.express or server.gin files are not added to it. */
+  expressLayout1x = false,
 ): Promise<void> {
   const files = fingerprints ? { ...fingerprints.files } : undefined;
   let fingerprintsChanged = false;
@@ -597,8 +810,21 @@ async function planFixes(
     }
   }
 
-  if (await planNewTemplateFiles(project, running, foundation.tree, plan, files, rewrites, ignored, current, fixes, writes)) {
+  // Never on a 1.x Express or Gin layout: its foundation is the 2.0 layout, and adding
+  // those files to a src/lib or internal/httpserver project would leave it half-restructured (spec 14).
+  if (!expressLayout1x && await planNewTemplateFiles(project, running, foundation.tree, plan, files, rewrites, ignored, current, fixes, writes)) {
     fingerprintsChanged = true;
+  }
+
+  if (files && fingerprints?.legacyFormat) {
+    fingerprintsChanged = true;
+    fixes.push({
+      id: "fingerprints-format",
+      file: FINGERPRINTS_FILE,
+      action: "record",
+      status: "planned",
+      detail: `Rewrite the ${Object.keys(files).length} digests in ${FINGERPRINTS_FILE} as sha256:<hex>, so default secret-scanner rules do not flag them, and record its new digest in ${CONFIG_FILE}.`,
+    });
   }
 
   let next: Fingerprints | undefined;
@@ -621,7 +847,7 @@ async function planFixes(
   if (!next) return;
   const text = serializeFingerprints(next);
   writes.set(FINGERPRINTS_FILE, { contents: Buffer.from(text), executable: false });
-  const record = migratedRecord(project, running, foundation.modules);
+  const record = migratedRecord(project, running);
   record.fingerprints = fingerprintsDigest(text);
   writes.set(CONFIG_FILE, { contents: Buffer.from(`${JSON.stringify(record, null, 2)}\n`), executable: false });
 }
@@ -826,10 +1052,10 @@ async function baselineFingerprints(
  * form with the same choices; praxisVersion stays what it was, or absent, so
  * known defects stay checked for the version that wrote the project.
  */
-function migratedRecord(project: LoadedProject, running: string, modules: string[]): Record<string, unknown> {
+function migratedRecord(project: LoadedProject, running: string): Record<string, unknown> {
   const stored = project.record;
   if (stored.schemaVersion === CURRENT_SCHEMA_VERSION && Array.isArray(stored.modules)) return { ...stored };
-  const record = toConfigRecord(project.config, project.writtenBy ?? running, modules);
+  const record = toConfigRecord(project.config, project.writtenBy ?? running);
   if (!project.writtenBy) delete record.praxisVersion;
   return record;
 }
@@ -857,13 +1083,13 @@ async function checkAnchors(
     const anchors = new Set<string>();
     for (const line of text.split(/\r?\n/)) {
       const match = ANCHOR.exec(line);
-      if (match) anchors.add(match[0]);
+      if (match && !MARKERS.has(match[1])) anchors.add(match[0]);
     }
     if (anchors.size === 0) continue;
     const contents = await readText(root, file);
     if (contents === undefined) continue;
     for (const anchor of anchors) {
-      const count = occurrences(contents, anchor);
+      const count = anchorOccurrences(contents, anchor);
       if (count === 0) {
         findings.push({
           severity: "error",
@@ -907,7 +1133,9 @@ async function checkWiring(
     // foundation itself still contains verbatim.
     if (!base || !normalize(base.contents.toString("utf8")).includes(snippet)) continue;
     const contents = await readText(root, item.path);
-    if (contents === undefined || normalize(contents).includes(snippet)) continue;
+    // The wiring may have gained lines since (the resource generator adds a
+    // back-relation to a model a module wrote): its lines in order still count.
+    if (contents === undefined || normalize(contents).includes(snippet) || linesInOrder(contents, inserted)) continue;
     const key = `${item.module}:${item.path}`;
     if (reported.has(key)) continue;
     reported.add(key);
@@ -1057,11 +1285,50 @@ function alternativeConfig(config: PraxisConfig, module: string): PraxisConfig {
     const [kind, value] = module.split(".");
     if ((kind === "database" || kind === "auth" || kind === "cache") && config.backend[kind] !== "none") {
       const swapped = structuredClone(config);
-      (swapped.backend as Record<string, string>)[kind] = value;
+      (swapped.backend as unknown as Record<string, string>)[kind] = value;
       return addModuleToConfig(swapped, module).config;
     }
   }
   return addModuleToConfig(config, module, { cloud: config.projectType === "pro-backend" ? config.pro.cloud ?? "aws" : undefined }).config;
+}
+
+/**
+ * The modules whose known defects apply to a project: the template folders
+ * today's Praxis composes for it, its 2.0 module IDs, and the modules the
+ * version that wrote it used. A 1.x Express project keeps the database.*,
+ * auth.* and cache.* modules it was written with even though 2.0 composes
+ * server.express instead, so their defects (F1) are still found and fixed, and
+ * a 1.x Gin project keeps pro.core and pro.gin.
+ */
+export function changelogModules(project: LoadedProject, composed: readonly string[]): string[] {
+  const modules = new Set<string>(composed);
+  for (const id of resolveModuleIds(project.config)) modules.add(id);
+  const recorded = project.record.modules;
+  if (Array.isArray(recorded)) for (const id of recorded) if (typeof id === "string") modules.add(id);
+  // A 1.x Gin project was composed from pro.core and pro.gin, which 2.0 replaced with
+  // server.gin; their defects are still found in a project a 1.x release wrote.
+  if (project.config.projectType === "pro-backend" && project.config.pro.stack === "go-gin") {
+    modules.add("pro.core");
+    modules.add("pro.gin");
+  }
+  const backend = project.record.backend;
+  if (typeof project.record.projectType === "string" && backend && typeof backend === "object") {
+    // A 1.x Flow record (schema 1 to 3, with or without a module list).
+    const fields = backend as Record<string, unknown>;
+    if (typeof fields.framework === "string") modules.add(`backend.${fields.framework}`);
+    for (const kind of ["database", "auth", "cache"]) {
+      if (typeof fields[kind] === "string" && fields[kind] !== "none") modules.add(`${kind}.${fields[kind]}`);
+    }
+  }
+  // Django was written by pro.core and pro.django before server.django (phase 3): a project from
+  // those releases keeps their defects (the entries' affectedThrough limits them to 1.x versions).
+  const pro = project.record.pro as { stack?: unknown } | undefined;
+  const server = project.record.backend as { stack?: unknown } | undefined;
+  if (pro?.stack === "python-django" || server?.stack === "django") {
+    modules.add("pro.core");
+    modules.add("pro.django");
+  }
+  return [...modules];
 }
 
 async function checkChangelog(
@@ -1112,12 +1379,35 @@ function normalize(value: string): string {
   return value.replace(/\s+/g, " ").trim();
 }
 
+/** Every non-blank line of `snippet` appears in `contents`, in the same order (whitespace normalised). */
+function linesInOrder(contents: string, snippet: string): boolean {
+  const lines = (text: string) => text.split(/\r?\n/).map(normalize).filter(Boolean);
+  const wanted = lines(snippet);
+  const have = lines(contents);
+  let at = 0;
+  for (const line of wanted) {
+    while (at < have.length && have[at] !== line) at += 1;
+    if (at === have.length) return false;
+    at += 1;
+  }
+  return wanted.length > 0;
+}
+
 function occurrences(contents: string, needle: string): number {
   let count = 0;
   for (let index = contents.indexOf(needle); index !== -1; index = contents.indexOf(needle, index + 1)) {
     count += 1;
   }
   return count;
+}
+
+/**
+ * How often an anchor ("// @praxis:config") occurs as a whole name: a longer
+ * anchor that starts with it ("// @praxis:config-shape") is another anchor.
+ */
+function anchorOccurrences(contents: string, anchor: string): number {
+  const pattern = new RegExp(`${anchor.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9_.-])`, "g");
+  return contents.match(pattern)?.length ?? 0;
 }
 
 async function exists(root: string, file: string): Promise<boolean> {
@@ -1162,7 +1452,11 @@ export function formatDoctorReport(report: DoctorReport): string {
   const label: Record<Severity, string> = { error: "ERROR", warning: "WARN ", info: "INFO " };
   for (const severity of ["error", "warning", "info"] as const) {
     for (const finding of report.findings.filter((item) => item.severity === severity)) {
-      lines.push(`${label[severity]} [${finding.code}] ${finding.message}`);
+      // Architecture findings lead with their rule and location, like a linter's.
+      const where = finding.code === "architecture" && finding.file
+        ? `${finding.file}${finding.line ? `:${finding.line}` : ""} `
+        : "";
+      lines.push(`${label[severity]} [${finding.rule ?? finding.code}] ${where}${finding.message}`);
       if (finding.fix) lines.push(`       fix: ${finding.fix}`);
     }
   }

@@ -6,6 +6,7 @@ import { composeProject } from "../composer/compose";
 import { readConfigFile } from "../config/load";
 import { praxisVersion, toConfigRecord } from "../config/record";
 import { finishStaging } from "../generator/generate";
+import { recordedDecisionDate, recordedFeatures } from "../generator/foundation";
 import { resolveModules } from "../config/resolver";
 import { PraxisConfig } from "../config/schema";
 import { readTree, Tree } from "./tree";
@@ -86,21 +87,39 @@ export interface Foundation {
  */
 export async function composeFoundation(
   config: PraxisConfig,
-  options: { templatesRoot?: string; recordVersion?: string } = {},
+  options: {
+    templatesRoot?: string;
+    recordVersion?: string;
+    /**
+     * The project whose foundation this is: its decision record's date, the
+     * features its record lists (the generators' resources) and its feature
+     * folders (what praxiflow sync records) are kept.
+     */
+    projectRoot?: string;
+  } = {},
 ): Promise<Foundation> {
   const parent = await mkdtemp(path.join(os.tmpdir(), "praxis-foundation-"));
   const directory = path.join(parent, config.name);
-  const modules = resolveModules(config);
+  const templatesRoot = options.templatesRoot ?? defaultTemplatesRoot();
+  const modules = resolveModules(config, { templatesRoot });
   try {
-    const templatesRoot = options.templatesRoot ?? defaultTemplatesRoot();
     const version = options.recordVersion ?? praxisVersion();
+    const decisionDate = options.projectRoot ? await recordedDecisionDate(options.projectRoot) : undefined;
+    const features = options.projectRoot ? await recordedFeatures(options.projectRoot) : undefined;
     await composeProject(config, modules, {
       templatesRoot,
       destination: directory,
-      record: toConfigRecord(config, version, modules),
+      record: toConfigRecord(config, version),
       // Same .checkov.yaml, agent files and fingerprints as a fresh project, so add carries
       // their updates and doctor and diff do not report them as drift.
-      beforePublish: (staging) => finishStaging(staging, config, { templatesRoot, praxisVersion: version, modules }),
+      beforePublish: (staging) => finishStaging(staging, config, {
+        templatesRoot,
+        praxisVersion: version,
+        modules,
+        decisionDate,
+        features,
+        projectRoot: options.projectRoot,
+      }),
     });
     return {
       directory,

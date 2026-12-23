@@ -6,31 +6,13 @@ import { commandSuggestion, CreateCommand } from "../cli/command";
 import { RunContext } from "../cli/run";
 import { readConfigFile } from "../config/load";
 import { describeNameProblems, NameTarget, nameTargetsFor, suggestProjectName } from "../config/name";
-import {
-  AuthProvider,
-  CacheProvider,
-  Database,
-  DeploymentTarget,
-  FrontendFramework,
-  Language,
-  PackageManager,
-  PraxisConfig,
-  ProjectType,
-  quickConfig,
-  validateConfig,
-} from "../config/schema";
-import {
-  CloudProvider,
-  ProCapability,
-  ProStack,
-  recommendedProCapabilities,
-  resolveProCapabilities,
-} from "../config/pro";
+import { PraxisConfig, quickConfig, validateConfig } from "../config/schema";
 import {
   GenerateOptions,
   GenerateProgress,
   generateProject,
-  installCommand,
+  displayStep,
+  installCommands,
   PostGenerateError,
   ProjectCommand,
 } from "../generator/generate";
@@ -39,15 +21,14 @@ import { praxisVersion } from "../config/record";
 import { columns, displayPath, formatDuration } from "../cli/text";
 import { configToCommand, describeConfig, finishCommand, humanNextSteps, learnMore, wrapCommand } from "./summary";
 import { findExecutable, findGitRoot } from "../generator/environment";
-import { answersToConfig, proAnswersToConfig } from "./answers";
 import { interactiveReporter, plainReporter, Reporter } from "./reporter";
 import { showWelcome } from "./welcome";
 import { resolveUiStyle } from "../ui/resolveUi";
-import { supportsUiTemplates, UI_STYLES } from "../ui/catalog";
 import { applyAnswers, hasAnswers } from "../cli/answers";
-import { PRO_CAPABILITY_DETAILS, PRO_CAPABILITY_GROUPS } from "../cli/catalog";
 import { writeJson } from "../cli/output";
 import { createProject, CreateResult, planProject, PlanResult } from "../cli/project";
+import { BuilderContext, BuilderDeclinedError, BuilderIO, Planner, runBuilder, templateAvailability, terminalIO } from "./builder";
+import { planModel, renderPlan } from "./plan";
 
 export interface CreateDependencies {
   /** Receives the --json document. Defaults to stdout. */
@@ -60,8 +41,12 @@ export interface CreateDependencies {
   generate: (config: PraxisConfig, options: GenerateOptions) => Promise<string>;
   reporter?: Reporter;
   cwd?: string;
-  /** Asks whether to write the project, after the plan is shown (interactive builder only). */
-  confirmCreate?: () => Promise<boolean>;
+  /** Where the interactive builder draws its questions and plan; the terminal by default. */
+  builderIO?: BuilderIO;
+  /** The builder's plan lines; a dry composition by default. */
+  planner?: Planner;
+  /** Overrides parts of the builder's context (tool lookup, availability, the hero picker). */
+  builderContext?: Partial<BuilderContext>;
 }
 
 /** What the config resolver needs to know about this run. */
@@ -69,6 +54,9 @@ export interface CreateSession {
   interactive: boolean;
   reporter: Reporter;
   cwd: string;
+  builderIO?: BuilderIO;
+  planner?: Planner;
+  builderContext?: Partial<BuilderContext>;
 }
 
 const defaultCreateDependencies: CreateDependencies = {
@@ -91,10 +79,17 @@ export async function runCreate(
   const reporter = dependencies.reporter
     ?? (command.json ? collectingReporter(warnings) : framed ? interactiveReporter() : plainReporter());
   const cwd = path.resolve(dependencies.cwd ?? process.cwd());
-  const session: CreateSession = { interactive: context.interactive && !command.json, reporter, cwd };
+  const session: CreateSession = {
+    interactive: context.interactive && !command.json,
+    reporter,
+    cwd,
+    builderIO: dependencies.builderIO,
+    planner: dependencies.planner,
+    builderContext: dependencies.builderContext,
+  };
 
-  if (framed) await dependencies.showSplash("Welcome to Praxis ⚡️🚀");
-  reporter.intro(`Praxis Flow ${praxisVersion()}`);
+  if (framed) await dependencies.showSplash("Praxis: the architecture foundation for agentic development");
+  reporter.intro(`Praxis ${praxisVersion()}`);
   if (command.mode === "custom" && !command.json) {
     const typo = commandSuggestion(command.projectName);
     if (typo) {
@@ -112,16 +107,14 @@ export async function runCreate(
   // Combination rules (a deploy target without the app it hosts, auth without
   // a database) are checked before anything starts, not halfway through.
   resolveModules(config);
+  // The builder has already shown the plan and asked before anything is written.
+  const planShown = command.mode === "custom";
   if (command.dryRun || command.json) {
-    await reportForAgents(command, config, cwd, reporter, warnings, dependencies.write);
+    await reportForAgents(command, config, cwd, reporter, warnings, dependencies.write, planShown);
     return;
   }
 
-  reporter.note(planLines(config, command, cwd).join("\n"), command.mode === "custom" ? "Ready to create" : "Creating");
-  if (framed && command.mode === "custom" && !(await (dependencies.confirmCreate ?? confirmCreate)())) {
-    p.cancel("Nothing was written.");
-    throw new Error("Operation cancelled");
-  }
+  if (!planShown) reporter.note(planLines(config, command, cwd).join("\n"), "Creating");
 
   const startedAt = Date.now();
   let stepStartedAt = startedAt;
@@ -205,18 +198,13 @@ function stoppedByInterrupt(error: PostGenerateError): boolean {
   return /stopped by SIGINT|exited with code 130$/.test(detail);
 }
 
-/** Asks once, after the plan is shown, before anything is written. */
-async function confirmCreate(): Promise<boolean> {
-  return confirm("Create this project?", true);
-}
-
 const STEP_LABELS = {
   install: { running: "Installing dependencies", done: "Installed dependencies" },
   git: { running: "Initializing a Git repository", done: "Initialized a Git repository" },
 } as const;
 
 function commandText(step: ProjectCommand): string {
-  return [step.command, ...step.args].join(" ");
+  return displayStep(step);
 }
 
 
@@ -224,7 +212,7 @@ function commandText(step: ProjectCommand): string {
 export function planLines(config: PraxisConfig, command: Pick<CreateCommand, "outDir">, cwd: string): string[] {
   const destination = command.outDir !== undefined ? path.resolve(cwd, command.outDir) : path.join(cwd, config.name);
   const then: string[] = [];
-  if (config.installDependencies !== false) then.push(commandText(installCommand(config)));
+  if (config.installDependencies !== false) then.push(...installCommands(config).map(displayStep));
   if (config.initializeGit !== false) then.push("git init");
   return [
     ...columns([
@@ -306,6 +294,7 @@ async function reportForAgents(
   reporter: Reporter,
   warnings: string[],
   write: (text: string) => void = (text) => process.stdout.write(`${text}\n`),
+  planShown = false,
 ): Promise<void> {
   const location = { cwd, outDir: command.outDir };
   let result: PlanResult | CreateResult;
@@ -326,22 +315,15 @@ async function reportForAgents(
     writeJson({ ok: true, dryRun: Boolean(command.dryRun), ...rest, warnings: allWarnings }, write);
     return;
   }
-  // A human-readable dry run.
-  for (const warning of result.warnings) reporter.warn(warning);
-  reporter.note(
-    [
-      `Destination: ${result.destination}`,
-      `Modules: ${result.modules.join(", ")}`,
-      `Files (${result.files.length}):`,
-      ...result.files.map((file) => `  ${file}`),
-      ...(result.commands.length
-        ? ["Then runs:", ...result.commands.map((step) => `  ${[step.command, ...step.args].join(" ")}`)]
-        : []),
-    ].join("\n"),
-    "Dry run: nothing was written",
-  );
+  // A human-readable dry run: the builder's plan screen (spec 11.2), unless
+  // the builder has just shown it.
+  if (!planShown) {
+    const { warnings: notes, ...rest } = planModel(result as PlanResult, cwd);
+    reporter.note(renderPlan({ ...rest, warnings: [] }, terminalWidth() - 6).join("\n"), "Plan (dry run: nothing was written)");
+    for (const note of notes) reporter.warn(note);
+  }
   reporter.note(result.nextSteps.join("\n"), "Next steps after a real run");
-  reporter.outro("Dry run complete");
+  reporter.outro("Dry run complete: nothing was written.");
 }
 
 /**
@@ -391,8 +373,8 @@ async function resolveCreateConfig(
     return validateConfig({ ...loaded, ...runTime });
   }
 
-  let name = await askName(command, session);
   if (command.mode === "quick" || command.mode === "flags") {
+    let name = await askName(command, session);
     // Without flags this is exactly quickConfig; flags override single answers
     // and every question they leave open keeps the builder's default.
     const draft = hasAnswers(command.answers)
@@ -405,163 +387,43 @@ async function resolveCreateConfig(
     return validateConfig({ ...draft, name, ...runTime });
   }
 
-  const projectType = await select<ProjectType | "pro-backend">("Project type", [
-    ["fullstack", "Fullstack", "a web frontend and an Express API in one workspace"],
-    ["frontend", "Frontend", "a website or web app with no server of its own"],
-    ["backend", "Backend", "an Express API"],
-    ["pro-backend", "Production Backend (Pro)", "a Django or Go API with Compose and CI; optional Kubernetes and Terraform"],
-  ]);
-  if (projectType === "pro-backend") {
-    return resolveProAnswers(name, command, session);
-  }
-  name = await ensureNameFits(name, nameTargetsFor({ projectType }), command, session);
-  let language = await select<Language>("Language", [
-    ["typescript", "TypeScript", "recommended"],
-    ["javascript", "JavaScript"],
-  ]);
-  let frontendFramework: FrontendFramework | undefined;
-  if (projectType !== "backend") {
-    while (!frontendFramework) {
-      const candidate = await select<FrontendFramework>("Frontend framework", [
-        ["next", "Next.js", "React with routing and server rendering; offers landing-page templates"],
-        ["vite", "Vite (React)", "a single-page React app; offers landing-page templates"],
-        ["vue", "Vue", "a Vue 3 single-page app"],
-        ["astro", "Astro", "content sites such as blogs and docs"],
-        ["angular", "Angular (TypeScript only)"],
-      ]);
-      if (candidate === "angular" && language === "javascript") {
-        const resolution = await select<"typescript" | "reselect">(
-          "Angular requires TypeScript",
-          [
-            ["typescript", "Continue with TypeScript"],
-            ["reselect", "Choose another framework"],
-          ],
-        );
-        if (resolution === "reselect") continue;
-        language = "typescript";
-      }
-      frontendFramework = candidate;
-    }
-  }
-  const uiMode = projectType === "backend"
-    ? undefined
-    : !supportsUiTemplates(frontendFramework)
-    ? "starter"
-    : await select<"template" | "starter">("Use a landing page template?", [
-        ["template", `Yes — browse ${UI_STYLES.length} visual styles`],
-        ["starter", "No — plain Tailwind + shadcn starter"],
-      ]);
-  const frontendUi = uiMode === "template"
-    ? { mode: "template" as const, style: await resolveUiStyle() }
-    : projectType === "backend" ? undefined : { mode: "starter" as const };
-  const database = projectType === "frontend"
-    ? undefined
-    : await select<Database>("Database", [
-        ["postgres", "PostgreSQL", "recommended; relational, with Prisma"],
-        ["mongo", "MongoDB", "documents, with Prisma"],
-        ["none", "None"],
-      ]);
-  const authOptions: Array<Choice<AuthProvider>> = [
-    ...(database === "none" ? [] : [["self-hosted", "Self-hosted", "email and password accounts in your database"]] as Array<Choice<AuthProvider>>),
-    ["clerk", "Clerk", "hosted sign-in; needs a Clerk account"],
-    ["supabase", "Supabase Auth", "hosted sign-in; needs a Supabase project"],
-    ["none", "None"],
-  ];
-  const auth = projectType === "frontend"
-    ? undefined
-    : await select<AuthProvider>("Authentication", authOptions);
-  const cache = projectType === "frontend"
-    ? undefined
-    : await select<CacheProvider>("Cache", [
-        ["redis", "Redis"],
-        ["memcached", "Memcached"],
-        ["none", "None", "add one later with praxiflow add"],
-      ]);
-  const deployment = await selectDeployments(projectType);
-  const packageManager = await select<PackageManager>("Package manager", [
-    ["npm", "npm", toolHint("npm", "ships with Node.js")],
-    ["pnpm", "pnpm", toolHint("pnpm")],
-    ["yarn", "Yarn", toolHint("yarn", "Yarn 1 (classic) only")],
-    ["bun", "Bun", toolHint("bun")],
-  ]);
-  const installDependencies = command.installDependencies
-    ? await confirm(`Install dependencies? (${packageManager === "yarn" ? "yarn" : `${packageManager} install`})`, true)
-    : false;
-  const initializeGit = await askInitializeGit(command, session);
-
-  return answersToConfig({
-    name,
-    projectType,
-    language,
-    frontendFramework,
-    frontendUi,
-    database,
-    auth,
-    cache,
-    deployment,
-    packageManager,
-    installDependencies,
-    initializeGit,
-  });
+  return runInteractiveBuilder(command, session);
 }
 
-async function resolveProAnswers(
-  initialName: string,
-  command: CreateCommand,
-  session: CreateSession,
-): Promise<PraxisConfig> {
-  const stack = await select<ProStack>("Backend stack", [
-    ["python-django", "Python + Django/DRF", toolHint("pdm", "quick to build with; uses pdm")],
-    ["go-gin", "Go + Gin", toolHint("go", "small, fast images")],
-  ]);
-  // The groups and their order are shared with `praxiflow options --json` and the website.
-  // Reliability capabilities are offered only where they write something: Kubernetes ones once
-  // Kubernetes is chosen, and cloud disaster recovery once Terraform is chosen.
-  const capabilities: ProCapability[] = [];
-  for (const group of PRO_CAPABILITY_GROUPS) {
-    const when = group.offeredWhen;
-    if (
-      when &&
-      (!capabilities.includes(when.selected) ||
-        (when.notSelected ?? []).some((capability) => capabilities.includes(capability)))
-    ) {
-      continue;
-    }
-    capabilities.push(
-      ...(await selectCapabilities(
-        group.question,
-        group.capabilities.map(capabilityChoice),
-      )),
-    );
-  }
-  const cloud = capabilities.includes("terraform")
-    ? await select<CloudProvider>("Terraform cloud", [
-        ["aws", "AWS"],
-        ["azure", "Azure"],
-        ["gcp", "GCP"],
-      ])
-    : undefined;
-  const name = await ensureNameFits(
-    initialName,
-    nameTargetsFor({
-      projectType: "pro-backend",
-      pro: { stack, resolvedCapabilities: resolveProCapabilities(capabilities) },
-    }),
-    command,
-    session,
-  );
-  const installDependencies = command.installDependencies
-    ? await confirm(`Install dependencies? (${stack === "python-django" ? "pdm install" : "go mod tidy"})`, true)
-    : false;
-  const initializeGit = await askInitializeGit(command, session);
-  return proAnswersToConfig({
-    name,
-    stack,
-    capabilities,
-    cloud,
-    installDependencies,
-    initializeGit,
+/**
+ * The interactive builder (spec 4.1, 11.2): one question at a time, the plan,
+ * then create, change any answer, or stop. Declining at the plan writes
+ * nothing and exits like a cancelled question (code 130).
+ */
+async function runInteractiveBuilder(command: CreateCommand, session: CreateSession): Promise<PraxisConfig> {
+  const parent = command.outDir !== undefined ? path.dirname(path.resolve(session.cwd, command.outDir)) : session.cwd;
+  const context: BuilderContext = {
+    cwd: session.cwd,
+    outDir: command.outDir,
+    run: { installDependencies: command.installDependencies, initializeGit: command.initializeGit },
+    insideRepository: findGitRoot(parent) !== undefined,
+    hasTool: (name) => Boolean(findExecutable(name)),
+    unavailable: templateAvailability(),
+    chooseUiStyle: () => resolveUiStyle(),
+    dryRun: command.dryRun,
+    ...session.builderContext,
+  };
+  const io = session.builderIO ?? terminalIO();
+  const planner: Planner = session.planner ?? (async (config) => {
+    const result = await planProject(config, { cwd: session.cwd, outDir: command.outDir });
+    return renderPlan(planModel(result, session.cwd), terminalWidth() - 4);
   });
+  try {
+    const initial = command.projectName !== undefined ? { name: command.projectName } : {};
+    const { config } = await runBuilder(initial, context, io, planner);
+    return config;
+  } catch (error) {
+    if (error instanceof BuilderDeclinedError) {
+      io.cancel?.("Nothing was written.");
+      throw new Error("Operation cancelled");
+    }
+    throw error;
+  }
 }
 
 /**
@@ -574,10 +436,10 @@ function validateDraft(raw: Record<string, unknown>): PraxisConfig {
 }
 
 /**
- * The project name is checked where it is typed: the characters every target
- * accepts, and whether the destination folder is free. Rules that depend on
- * later answers (npm, Kubernetes, Terraform) are checked by ensureNameFits as
- * soon as those answers are known.
+ * The project name for --quick and answer flags: the positional name, checked
+ * for the characters every target accepts and a free destination folder, or
+ * (at a terminal) asked for. Rules that depend on the answers (npm,
+ * Kubernetes, Terraform) are checked by ensureNameFits afterwards.
  */
 async function askName(command: CreateCommand, session: CreateSession): Promise<string> {
   const check = (value: string) => nameProblem(value, ["directory"], command, session.cwd);
@@ -615,7 +477,11 @@ async function promptForName(
     // @clack/prompts passes undefined for an empty answer.
     validate: (value) => check((value ?? "").trim()),
   });
-  return (cancelled(result) ?? "").trim();
+  if (p.isCancel(result)) {
+    p.cancel("Operation cancelled");
+    throw new Error("Operation cancelled");
+  }
+  return (result ?? "").trim();
 }
 
 function nameProblem(
@@ -635,103 +501,6 @@ function nameProblem(
   return undefined;
 }
 
-/** Inside an existing repository git init is skipped, so there is nothing to ask. */
-async function askInitializeGit(
-  command: CreateCommand,
-  session: CreateSession,
-): Promise<boolean> {
-  if (!command.initializeGit) return false;
-  const parent = command.outDir !== undefined
-    ? path.dirname(path.resolve(session.cwd, command.outDir))
-    : session.cwd;
-  if (findGitRoot(parent)) return true;
-  return confirm("Initialize a Git repository?", true);
-}
-
-/** A choice: value, label, and an optional hint shown next to the highlighted option. */
-type Choice<T extends string> = [value: T, label: string, hint?: string];
-
-async function select<T extends string>(
-  message: string,
-  options: Array<Choice<T>>,
-): Promise<T> {
-  const result = await p.select<T>({
-    message,
-    // @clack/prompts types each option with a conditional type that
-    // TypeScript cannot resolve for a generic T, so the cast is needed.
-    options: options.map(([value, label, hint]) => ({ value, label, ...(hint ? { hint } : {}) })) as never,
-  });
-  return cancelled(result) as T;
-}
-
-/** Said on every multiple-choice question: Enter alone selects nothing. */
-export const MULTISELECT_KEYS = "(space to select, enter to confirm)";
-
-function multiselectMessage(message: string): string {
-  return `${message} ${pc.dim(MULTISELECT_KEYS)}`;
-}
-
-/**
- * The hint for a tool choice: the description, or that the tool is not on
- * PATH, which would stop the install (the run can still go on without it).
- */
-function toolHint(tool: string, description?: string): string | undefined {
-  if (!findExecutable(tool)) return `${tool} is not installed; install it, or skip installing dependencies`;
-  return description;
-}
-
-/** The highlighted option's hint: what the capability writes, from the catalog. */
-function capabilityChoice(capability: ProCapability): Choice<ProCapability> {
-  const [label, description] = PRO_CAPABILITY_DETAILS[capability] ?? [capability, ""];
-  return [capability, label, description.replace(/\.$/, "")];
-}
-
-async function selectCapabilities(
-  message: string,
-  options: Array<Choice<ProCapability>>,
-): Promise<ProCapability[]> {
-  const result = await p.multiselect({
-    message: multiselectMessage(message),
-    options: options.map(([value, label, hint]) => ({ value, label, ...(hint ? { hint } : {}) })) as never,
-    initialValues: options
-      .map(([value]) => value)
-      .filter((value) => recommendedProCapabilities.includes(value)),
-    required: false,
-  });
-  return cancelled(result) as ProCapability[];
-}
-
-async function selectDeployments(projectType: ProjectType): Promise<DeploymentTarget[]> {
-  const options: Array<{ value: DeploymentTarget; label: string }> = [];
-  if (projectType !== "backend") {
-    options.push({ value: "vercel", label: "Vercel" });
-    options.push({ value: "netlify", label: "Netlify" });
-  }
-  if (projectType !== "frontend") {
-    options.push({ value: "railway", label: "Railway" });
-    options.push({ value: "render", label: "Render" });
-  }
-  options.push({ value: "docker", label: "Docker" });
-  const result = await p.multiselect({
-    message: multiselectMessage("Deployment targets"),
-    options,
-    required: false,
-  });
-  return cancelled(result) as DeploymentTarget[];
-}
-
-async function confirm(message: string, initialValue: boolean): Promise<boolean> {
-  return cancelled(await p.confirm({ message, initialValue })) as boolean;
-}
-
-function cancelled<T>(value: T | symbol): T {
-  if (p.isCancel(value)) {
-    p.cancel("Operation cancelled");
-    throw new Error("Operation cancelled");
-  }
-  return value as T;
-}
-
 export function flowSteps(
   config: Exclude<PraxisConfig, { projectType: "pro-backend" }>,
   destination: string,
@@ -748,23 +517,48 @@ export function flowSteps(
   };
   if (config.projectType === "fullstack") copyEnv("frontend");
   if (config.projectType === "frontend") copyEnv(".");
+  if (config.serverless) return [...steps, ...serverlessSteps(config.serverless.platform, pm, config.installDependencies)];
   if (config.backend) {
     copyEnv(backendDir);
+    const envFile = backendDir === "." ? ".env" : "backend/.env";
+    // The Compose PostgreSQL started below; .env.example's URL is a placeholder on purpose.
+    steps.push(`# in ${envFile}, set DATABASE_URL=postgresql://app:app@localhost:5432/app`);
     if (config.backend.auth === "self-hosted") {
-      steps.push(`# set JWT_SECRET in ${backendDir === "." ? "" : "backend/"}.env (32+ random characters)`);
+      steps.push(`# in ${envFile}, set JWT_SIGNING_KEY to 32+ random characters`);
     }
   }
   if (!config.installDependencies) steps.push(`${pm} install`);
-  const database = config.backend?.database;
-  if (database && database !== "none") {
-    const script = database === "postgres" ? "db:migrate" : "db:push";
-    steps.push(
-      backendDir === "."
-        ? `${pm} run ${script}`
-        : `cd backend && ${pm} run ${script} && cd ..`,
-    );
+  if (config.backend) {
+    // Applies the committed migrations (prisma migrate deploy); the API never migrates at start.
+    steps.push(backendDir === "." ? `${pm} run migrate` : `cd backend && ${pm} run migrate && cd ..`);
   }
   // In a fullstack workspace the root `dev` script starts the backend and the frontend together.
   steps.push(`${pm} run dev`);
   return steps;
+}
+
+/**
+ * A serverless backend's first run: its env file (one per deployment, never
+ * committed), the install, then `dev`, which starts the platform's local
+ * stack (and the frontend beside it in a full-stack project).
+ */
+function serverlessSteps(platform: "convex" | "supabase", pm: string, installed: boolean | undefined): string[] {
+  const install = installed ? [] : [`${pm} install`];
+  if (platform === "supabase") {
+    return [
+      "cp supabase/.env.example supabase/.env.development.local",
+      "# fill in every value supabase/.env.development.local lists (the file says how to mint each)",
+      ...install,
+      "# dev runs supabase start, which needs Docker running",
+      `${pm} run dev`,
+    ];
+  }
+  return [
+    "cp .env.example .env.development.local",
+    "# fill in every value .env.development.local lists (the file says what each one is)",
+    ...install,
+    "# dev runs convex dev: a local backend without an account, or your dev deployment",
+    `${pm} run dev`,
+    `# then, in a second terminal: ${pm} run env:push:dev`,
+  ];
 }

@@ -11,6 +11,7 @@
 // style comparisons rely on it.
 
 import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import os from "node:os";
@@ -59,11 +60,61 @@ export const DETERMINISM_CONFIGS = {
   "pro-go-all": { projectType: "pro-backend", stack: "go-gin", profile: "all", cloud: "azure" },
   "pro-django-all": { projectType: "pro-backend", stack: "python-django", profile: "all", cloud: "aws" },
   "pro-django-minimal": { projectType: "pro-backend", stack: "python-django", profile: "minimal" },
+  // Serverless backends are schema version 4 records: the platform folder at the
+  // root, the workspace root the platform template writes, foundation.core.
+  "serverless-supabase-backend": {
+    shape: "backend", packageManager: "pnpm",
+    backend: { architecture: "serverless", platform: "supabase", auth: { provider: "platform" } },
+  },
+  "serverless-supabase-next": {
+    shape: "fullstack", packageManager: "npm",
+    backend: { architecture: "serverless", platform: "supabase", auth: { provider: "platform" } },
+    frontend: { framework: "next", ui: { mode: "template", style: "alpina" }, deployment: ["vercel"] },
+  },
+  "serverless-convex-backend": {
+    shape: "backend", packageManager: "bun",
+    backend: { architecture: "serverless", platform: "convex", auth: { provider: "platform" } },
+  },
+  "serverless-convex-vite": {
+    shape: "fullstack", packageManager: "yarn",
+    backend: { architecture: "serverless", platform: "convex", auth: { provider: "platform" }, environments: ["dev", "prod", "preview"] },
+    frontend: { framework: "vite", deployment: ["netlify"] },
+  },
+  // Django and Gin beside a frontend (phase 5): the polyglot workspace root, the typed
+  // client written from the contract, Compose with the frontend, the deploy files.
+  "fullstack-django-next": {
+    shape: "fullstack", packageManager: "npm",
+    backend: {
+      architecture: "server", stack: "django", auth: { provider: "jwt" },
+      capabilities: { requested: ["redis-cache", "background-jobs", "scheduled-jobs", "prometheus"] },
+      deployment: ["docker", "railway", "render"],
+    },
+    frontend: { framework: "next", ui: { mode: "starter" }, deployment: ["vercel"] },
+  },
+  "fullstack-gin-vite": {
+    shape: "fullstack", packageManager: "pnpm",
+    backend: {
+      architecture: "server", stack: "gin", auth: { provider: "jwt" },
+      capabilities: { requested: ["redis-cache", "background-jobs", "nginx"] },
+      deployment: ["docker", "render"],
+    },
+    frontend: { framework: "vite", ui: { mode: "starter" }, deployment: ["netlify"] },
+  },
+  // Express with the integration capabilities, whose entries patch the composition root,
+  // config, Compose, CI, OpenAPI and the contract test.
+  "express-integrations": {
+    shape: "backend", packageManager: "npm",
+    backend: {
+      architecture: "server", stack: "express", auth: { provider: "jwt" },
+      capabilities: { requested: ["object-storage", "search", "realtime", "kafka", "feature-flags"] },
+    },
+  },
 };
 
 function configFor(id) {
   const base = { schemaVersion: 3, name: "same-app", installDependencies: false, initializeGit: false };
   const config = DETERMINISM_CONFIGS[id];
+  if (config.shape) return { ...base, ...config, schemaVersion: 4 };
   if (config.projectType !== "pro-backend") return { ...base, ...config };
   const pro = require(path.join(cliRoot, "dist/config/pro.js"));
   const requested = config.profile === "all" ? [...pro.proCapabilities] : [];
@@ -82,6 +133,21 @@ function configFor(id) {
 async function generateChild(id, parent) {
   const { generateProject } = require(path.join(cliRoot, "dist/generator/generate.js"));
   const destination = await generateProject(configFor(id), { cwd: parent, templatesRoot: path.join(cliRoot, "templates") });
+  // spec 11.3: praxiflow sync is deterministic too. A project with an
+  // architecture record gets a feature folder where its record keeps features
+  // (src/modules on Express, convex/ on Convex, supabase/functions on
+  // Supabase) and is synced, so its record, agent files and fingerprints are
+  // compared after sync.
+  const recordFile = path.join(destination, "praxis.architecture.json");
+  if (existsSync(recordFile)) {
+    const { root, moduleRules } = JSON.parse(readFileSync(recordFile, "utf8"));
+    const feature = path.join(destination, root, ...moduleRules.root.split("/"), "orders");
+    mkdirSync(feature, { recursive: true });
+    writeFileSync(path.join(feature, moduleRules.publicEntry || "index.ts"), "export const orders = {};\n");
+    const { runSync } = require(path.join(cliRoot, "dist/lifecycle/sync.js"));
+    const report = await runSync({ cwd: destination });
+    if (!report.written) throw new Error(`${id}: sync wrote nothing after a feature folder was added`);
+  }
   process.stdout.write(`${destination}\n`);
 }
 

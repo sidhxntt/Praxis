@@ -1,13 +1,16 @@
-import { CURRENT_SCHEMA_VERSION, PraxisConfig, validateConfig } from "../config/schema";
-import { ProCapability, resolveProCapabilities } from "../config/pro";
+import { AUTH_CAPABILITIES, Capability, CAPABILITIES, resolveCapabilities, serverlessRefusal, ServerlessPlatform } from "../config/capabilities";
 import { suggestProjectName } from "../config/name";
+import { asConfigV4 } from "../config/resolver";
+import { PraxisConfig, validateConfig } from "../config/schema";
+import { NotAvailableYetError } from "../config/transition";
+import { DeploymentTargetV4, parseConfigV4, PraxisConfigV4, SCHEMA_VERSION_4, ServerStack, Shape } from "../config/v4";
 import { UI_STYLES, UiStyleId } from "../ui/catalog";
 import { recommendedCapabilities } from "./answers";
-import { PRO_CAPABILITY_DETAILS } from "./catalog";
+import { CAPABILITY_DETAILS } from "./catalog";
 
 /**
  * Proposes a configuration from a plain-language description, for people who
- * do not want to choose between Redis and Memcached or Clerk and Supabase.
+ * do not want to choose between Express and Convex or Clerk and platform auth.
  * The rules are deterministic keyword rules: no network, no model, the same
  * description always gives the same proposal. Every choice comes with a
  * one-line reason, and anything not mentioned takes a safe default that says
@@ -22,7 +25,8 @@ export interface Explanation {
 }
 
 export interface Proposal {
-  config: PraxisConfig;
+  /** A valid schema version 4 configuration (praxis.config.json without provenance). */
+  config: PraxisConfigV4;
   explanations: Explanation[];
   /** Things the description asked for that Praxis cannot do, or assumptions worth confirming. */
   notes: string[];
@@ -101,7 +105,7 @@ const FILLER_WORDS = new Set([
   "next", "nextjs", "js", "vite", "vue", "vuejs", "astro", "angular", "react", "reactjs", "express", "expressjs",
   "node", "nodejs", "typescript", "javascript", "tailwind", "shadcn", "svelte", "sveltekit", "nuxt", "remix",
   "postgres", "postgresql", "mongodb", "mongo", "redis", "memcached", "clerk", "supabase", "graphql",
-  "docker", "container", "vercel", "netlify", "railway", "render", "pnpm", "yarn", "bun", "npm",
+  "docker", "container", "vercel", "netlify", "railway", "render", "pnpm", "yarn", "bun", "npm", "serverless", "convex",
   "deploy", "deployed", "deploying", "deployment", "hosted", "hosting", "host", "built", "made", "running", "runs",
   "database", "db", "auth", "login", "data", "customers", "clients", "users", "pay", "get", "emails",
   "team", "startup",
@@ -179,8 +183,8 @@ const NOT_GENERATED: Array<[string[], string]> = [
   [["payments", "pay", "stripe", "checkout", "subscriptions", "billing"], "Praxis does not generate payments; add a provider such as Stripe to the API afterwards."],
   [["mobile app", "ios", "android", "react native", "flutter"], "Praxis generates web projects, not mobile apps."],
   [["svelte", "sveltekit", "solid", "nuxt", "remix"], "That framework is not offered; the frameworks are Next.js, Vite (React), Vue, Astro and Angular."],
-  [["php", "laravel", "ruby", "rails", "java", "spring", "dotnet", ".net", "rust"], "That backend language is not offered; backends are Express (Flow) or Django and Go (Pro)."],
-  [["mysql", "sqlite", "dynamodb", "firebase", "firestore"], "That database is not offered; the databases are PostgreSQL and MongoDB."],
+  [["php", "laravel", "ruby", "rails", "java", "spring", "dotnet", ".net", "rust"], "That backend language is not offered; server backends are TypeScript + Express, Python + Django and Go + Gin, and serverless backends Convex and Supabase."],
+  [["mysql", "sqlite", "dynamodb", "firebase", "firestore"], "That database is not offered; PostgreSQL is the server database (Supabase is PostgreSQL too), and Convex the document-style serverless option."],
   [["graphql"], "The API is REST; GraphQL is not generated."],
   [["wordpress", "shopify", "cms"], "Praxis does not set up a CMS; content lives in the code or your own database."],
 ];
@@ -218,7 +222,7 @@ function pickHero(text: Text): { style: UiStyleId; term: string } | undefined {
   return best && { style: best.style, term: best.term };
 }
 
-const CAPABILITY_KEYWORDS: Array<[ProCapability, string[]]> = [
+const CAPABILITY_KEYWORDS: Array<[Capability, string[]]> = [
   ["jwt-auth", ["login", "log in", "sign in", "sign up", "signup", "accounts", "users", "authentication", "auth", "jwt"]],
   ["social-auth", ["google login", "sign in with google", "github login", "social login", "oauth", "social auth"]],
   ["fine-grained-auth", ["roles", "permissions", "rbac", "admin and", "access control", "multi-tenant", "tenants"]],
@@ -248,19 +252,35 @@ const CAPABILITY_KEYWORDS: Array<[ProCapability, string[]]> = [
   ["terraform", ["terraform", "infrastructure as code", "managed cloud"]],
 ];
 
+
+/** Words that ask for a serverless backend without naming the platform. */
+const SERVERLESS_WORDS = [
+  "serverless", "no servers", "no server to run", "without servers", "backend as a service", "baas",
+  "managed backend", "realtime database", "real-time database", "reactive database",
+];
+
+const STACK_LABELS: Readonly<Record<ServerStack, string>> = {
+  express: "TypeScript + Express",
+  django: "Python + Django",
+  gin: "Go + Gin",
+};
+
+const PLATFORM_LABELS: Readonly<Record<ServerlessPlatform, string>> = { convex: "Convex", supabase: "Supabase" };
+
 export function proposeConfig(description: string, options: { name?: string } = {}): Proposal {
   const text = new Text(description);
   const explanations: Explanation[] = [];
   const notes: string[] = [];
   const explain = (field: string, value: unknown, why: string) => explanations.push({ field, value, why });
+  const note = (message: string) => {
+    if (!notes.includes(message)) notes.push(message);
+  };
 
   const chosenName = options.name === undefined ? nameFrom(description, text) : { value: options.name, why: "The name you gave." };
   const name = chosenName.value;
   explain("name", name, chosenName.why);
 
-  // Project type ------------------------------------------------------------
-  // Words for something with screens. Pro reads these to tell a backend from a
-  // request that also wants a frontend.
+  // What it is ------------------------------------------------------------
   const frontendSignal = text.wants(
     "landing page", "website", "web site", "marketing site", "portfolio", "blog", "frontend", "front-end",
     "ui", "dashboard", "web app", "webapp", "online store", "web store", "a store", "the store", "my store",
@@ -272,91 +292,80 @@ export function proposeConfig(description: string, options: { name?: string } = 
     "frontend", "front-end", "front end", "static site", "static website", "landing page", "website", "web site",
     "marketing site", "portfolio", "blog", "brochure", "docs site", "documentation site", "homepage", "home page", "site",
   );
+  const noBackend = text.rejects("backend", "back-end", "api", "server");
   const frontendFramework = text.wants("next.js", "nextjs", "vite", "vue", "astro", "angular", "react");
   const frontendHost = text.wants("vercel", "netlify");
   // "Deploy to our own server" is about hosting, not about writing a server.
   const hostingServer = text.wants("own server", "on a server", "to a server", "onto a server", "on our server", "on my server");
+  const serverStackWord = text.wants("express", "express.js", "django", "python", "golang", "go gin", "gin framework", "go backend", "go api", "go service", "written in go", "in go");
+  const platformWord = text.wants("convex", "supabase");
+  const serverlessWord = text.wants(...SERVERLESS_WORDS);
   const backendSignal =
     text.wants(
-      "api", "apis", "rest api", "restful", "graphql api", "backend", "back-end", "back end", "express", "express.js",
+      "api", "apis", "rest api", "restful", "graphql api", "backend", "back-end", "back end",
       "microservice", "webhook", "webhooks", "bot", "endpoint", "endpoints",
-    ) ?? (hostingServer ? undefined : text.wants("server"));
-  // A database, sign-in or a cache needs a server behind the screens.
+    ) ?? serverStackWord ?? (hostingServer ? undefined : text.wants("server"));
+  // A database, sign-in or a cache needs a backend behind the screens.
   const dataSignal = text.wants(
     "users", "accounts", "login", "log in", "sign in", "sign up", "signup", "members", "customers", "orders",
     "save", "store data", "database", "data", "bookings", "booking", "profiles", "posts", "comments",
     "inventory", "payments", "checkout", "subscriptions", "admin", "postgres", "postgresql", "mongodb", "mongo",
-    "auth", "authentication", "password", "clerk", "supabase", "redis", "memcached", "cache", "caching",
+    "auth", "authentication", "password", "clerk", "redis", "memcached", "cache", "caching", "convex", "supabase", ...SERVERLESS_WORDS,
   );
-  const proStack = text.wants("django", "python", "golang", "go gin", "gin framework", "go backend", "go api", "go service", "written in go", "in go");
-  const proSignal = proStack ?? text.wants(
-    "kubernetes", "k8s", "terraform", "production-grade", "production grade", "production ready",
-    "production-ready", "enterprise", "at scale", "millions of", "high traffic", "kafka", "microservice",
-  );
-
   const fullstackSignal = text.wants("fullstack", "full-stack", "full stack");
   const screens = noFrontend ? undefined : frontendOnly ?? frontendSignal ?? frontendFramework;
   const hostName = frontendHost === "vercel" ? "Vercel" : "Netlify";
-  let projectType: "fullstack" | "frontend" | "backend" | "pro-backend";
+
+  let shape: Shape;
   if (fullstackSignal) {
-    projectType = "fullstack";
-    explain("projectType", projectType, `"${fullstackSignal}" was asked for: a web frontend and an API in one workspace.`);
-  } else if (proSignal && (!frontendSignal || noFrontend)) {
-    projectType = "pro-backend";
-    explain("projectType", projectType, `"${proSignal}" asks for a production backend: Pro adds Docker Compose, CI, health checks and optional Kubernetes or Terraform.`);
+    shape = "fullstack";
+    explain("shape", shape, `"${fullstackSignal}" was asked for: a web frontend and a backend in one repository.`);
+  } else if (noBackend && !noFrontend) {
+    shape = "frontend";
+    explain("shape", shape, `The description says no ${noBackend}, so a frontend on its own.`);
   } else if (noFrontend || (backendSignal && !screens)) {
-    projectType = "backend";
-    explain("projectType", projectType, `"${backendSignal ?? `no ${noFrontend}`}" describes an API with no screens of its own.`);
+    shape = "backend";
+    explain("shape", shape, `"${backendSignal ?? `no ${noFrontend}`}" describes a backend with no screens of its own.`);
   } else if (screens && backendSignal) {
-    projectType = "fullstack";
-    explain("projectType", projectType, `"${screens}" and "${backendSignal}" ask for screens and an API, so it gets a web frontend and an API in one workspace.`);
+    shape = "fullstack";
+    explain("shape", shape, `"${screens}" and "${backendSignal}" ask for screens and a backend, so it gets a web frontend and a backend in one repository.`);
   } else if (screens && dataSignal) {
-    projectType = "fullstack";
-    explain("projectType", projectType, `"${dataSignal}" needs a server behind the "${screens}" screens, so it gets a web frontend and an API.`);
+    shape = "fullstack";
+    explain("shape", shape, `"${dataSignal}" needs a backend behind the "${screens}" screens, so it gets a web frontend and a backend.`);
   } else if (frontendOnly) {
-    projectType = "frontend";
-    explain("projectType", projectType, `"${frontendOnly}" asks for a frontend, and nothing in the description needs a server or database of its own.`);
+    shape = "frontend";
+    explain("shape", shape, `"${frontendOnly}" asks for a frontend, and nothing in the description needs a backend or database of its own.`);
   } else if (frontendFramework && frontendHost) {
-    projectType = "frontend";
-    explain("projectType", projectType, `${frontendFramework} on ${hostName} is a frontend: ${hostName} hosts frontends, and nothing in the description needs a server or database.`);
+    shape = "frontend";
+    explain("shape", shape, `${frontendFramework} on ${hostName} is a frontend: ${hostName} hosts frontends, and nothing in the description needs a backend or database.`);
   } else if (dataSignal) {
-    projectType = "fullstack";
-    explain("projectType", projectType, `"${dataSignal}" means the app keeps data, so it needs an API; nothing said it has no screens, so it also gets a web frontend.`);
+    shape = "fullstack";
+    explain("shape", shape, `"${dataSignal}" means the app keeps data, so it needs a backend; nothing said it has no screens, so it also gets a web frontend.`);
   } else if (screens) {
-    projectType = "fullstack";
+    shape = "fullstack";
     explain(
-      "projectType",
-      projectType,
-      `"${screens}" asks for screens, but nothing said whether they need an API, so it gets both, the most flexible start; say "frontend", or name Vercel or Netlify, for a frontend alone.`,
+      "shape",
+      shape,
+      `"${screens}" asks for screens, but nothing said whether they need a backend, so it gets both, the most flexible start; say "frontend", or name Vercel or Netlify, for a frontend alone.`,
     );
   } else {
-    projectType = "fullstack";
+    shape = "fullstack";
     explain(
-      "projectType",
-      projectType,
-      `Nothing in the description says whether it has screens, an API or both, so it gets both, the most flexible start; say "frontend" or "API" to narrow it.`,
+      "shape",
+      shape,
+      `Nothing in the description says whether it has screens, a backend or both, so it gets both, the most flexible start; say "frontend" or "API" to narrow it.`,
     );
   }
-  if (proSignal && projectType !== "pro-backend") {
-    notes.push(`"${proSignal}" points at Praxis Pro, but Pro builds backends only and the description also wants a frontend. This proposal is a Flow ${projectType} project; create the Pro backend separately if you need it.`);
-  }
 
-  for (const [terms, note] of NOT_GENERATED) {
-    if (text.wants(...terms) && !notes.includes(note)) notes.push(note);
+  for (const [terms, message] of NOT_GENERATED) {
+    if (text.wants(...terms)) note(message);
   }
-
-  if (projectType === "pro-backend") {
-    return finishPro(text, name, proStack, explanations, notes, explain);
-  }
-
-  // Language ----------------------------------------------------------------
-  const javascript = (text.wants("javascript", "plain js", "vanilla js") && !text.wants("typescript")) || text.rejects("typescript");
-  let language: "typescript" | "javascript" = javascript ? "javascript" : "typescript";
 
   // Frontend ----------------------------------------------------------------
+  const javascript = (text.wants("javascript", "plain js", "vanilla js") && !text.wants("typescript")) || text.rejects("typescript");
   let frontend: Record<string, unknown> | undefined;
-  if (projectType !== "backend") {
-    let framework: string;
+  let framework: string | undefined;
+  if (shape !== "backend") {
     let why: string;
     const named = text.wants("next.js", "nextjs", "next", "vite", "vue", "astro", "angular", "react");
     if (named) {
@@ -372,11 +381,17 @@ export function proposeConfig(description: string, options: { name?: string } = 
       framework = "next";
       why = "Next.js is the most widely used React framework and supports the landing-page heroes.";
     }
+    explain("frontend.framework", framework, why);
+    let language: "typescript" | "javascript" = javascript ? "javascript" : "typescript";
     if (framework === "angular" && language === "javascript") {
       language = "typescript";
-      notes.push("Angular is TypeScript only, so the language is TypeScript even though JavaScript was mentioned.");
+      note("Angular is TypeScript only, so the frontend is TypeScript even though JavaScript was mentioned.");
     }
-    explain("frontend.framework", framework, why);
+    explain(
+      "frontend.language",
+      language,
+      language === "javascript" ? "JavaScript was asked for." : "TypeScript catches mistakes before the code runs, which also helps an AI agent change it safely.",
+    );
 
     let ui: Record<string, unknown> = { mode: "starter" };
     const wantsLanding = text.wants("landing page", "marketing site", "marketing", "portfolio", "homepage", "home page", "launch", "startup", "product page", "brand");
@@ -393,205 +408,291 @@ export function proposeConfig(description: string, options: { name?: string } = 
       explain("frontend.ui", ui, "A plain Tailwind + shadcn starter to build your own screens on.");
     }
     explain("frontend.styling", "tailwind-shadcn", "Tailwind with shadcn/ui components is the one styling Praxis ships.");
-    frontend = { framework, styling: "tailwind-shadcn", ui };
+    frontend = { framework, language, styling: "tailwind-shadcn", ui, deployment: [] };
+  } else if (javascript) {
+    note("Server backends are TypeScript, Python or Go, so JavaScript was not used; it applies to frontends only.");
   }
-  explain(
-    "language",
-    language,
-    language === "javascript" ? "JavaScript was asked for." : "TypeScript catches mistakes before the code runs, which also helps an AI agent change it safely.",
-  );
 
   // Backend -----------------------------------------------------------------
   let backend: Record<string, unknown> | undefined;
-  if (projectType !== "frontend") {
-    let database: string;
+  let stack: ServerStack | undefined;
+  let platform: ServerlessPlatform | undefined;
+  if (shape !== "frontend") {
     const mongo = text.wants("mongodb", "mongo", "document database", "flexible schema", "unstructured", "json documents");
-    const noDatabase = text.rejects("database", "db", "storage", "persistence") ?? text.wants("stateless", "proxy");
-    if (mongo) {
-      database = "mongo";
-      explain("backend.database", database, `"${mongo}" fits MongoDB, a document database.`);
-    } else if (noDatabase) {
-      database = "none";
-      explain("backend.database", database, `The description says no ${noDatabase === "stateless" || noDatabase === "proxy" ? `state ("${noDatabase}")` : noDatabase}, so no database.`);
+    const goTerms = ["golang", "go gin", "gin framework", "go backend", "go api", "go service", "written in go", "in go"];
+    const namedStack: ServerStack | undefined = !serverStackWord
+      ? undefined
+      : goTerms.includes(serverStackWord) ? "gin" : serverStackWord === "django" || serverStackWord === "python" ? "django" : "express";
+    if (platformWord && !namedStack) {
+      platform = platformWord as ServerlessPlatform;
+      explain("backend.architecture", "serverless", `${PLATFORM_LABELS[platform]} was named: a managed serverless backend, with nothing of your own to run.`);
+      explain("backend.platform", platform, `${PLATFORM_LABELS[platform]} was named.`);
+    } else if ((serverlessWord || (mongo && !namedStack)) && !namedStack) {
+      const sql = text.wants("postgres", "postgresql", "sql", "row level security", "rls", "relational");
+      platform = sql ? "supabase" : "convex";
+      explain("backend.architecture", "serverless", mongo && !serverlessWord
+        ? `"${mongo}" asks for document-style data: MongoDB is not offered, and Convex, a serverless backend with its own document database, is the document-style option.`
+        : `"${serverlessWord}" asks for a backend you do not run yourself.`);
+      explain("backend.platform", platform, platform === "supabase"
+        ? `"${sql}" points at PostgreSQL: Supabase is PostgreSQL with row level security, Edge Functions and Auth.`
+        : "Convex: a reactive TypeScript backend with its own document database, functions and scheduler; say Supabase for PostgreSQL.");
     } else {
-      database = "postgres";
-      explain("backend.database", database, "PostgreSQL is the safe default for users, orders and anything with relations.");
+      stack = namedStack ?? "express";
+      explain("backend.architecture", "server", namedStack
+        ? `"${serverStackWord}" names a server stack: an API you run, with PostgreSQL and Docker Compose.`
+        : "A server backend you run, with PostgreSQL and Docker Compose; say serverless, Convex or Supabase for a managed platform.");
+      explain("backend.stack", stack, namedStack
+        ? `${STACK_LABELS[stack]}: "${serverStackWord}" was named.`
+        : `${STACK_LABELS.express} is the reference layout every Praxis stack mirrors; name Django or Go for those.`);
+      if (mongo) {
+        explain("backend.database", "postgres", `"${mongo}" asks for a document database; MongoDB is no longer offered, so the server backend uses PostgreSQL (JSONB columns hold documents). The serverless Convex backend is the document-style option.`);
+      } else {
+        explain("backend.database", "postgres", "PostgreSQL is the only server database: migrations, locks, idempotency and readiness checks build on it.");
+      }
     }
+    if (platformWord && namedStack) {
+      note(`${PLATFORM_LABELS[platformWord as ServerlessPlatform]} is a serverless platform, and ${STACK_LABELS[namedStack]} was also named, so this proposal is the ${STACK_LABELS[namedStack]} server backend${platformWord === "supabase" ? " with Supabase Auth" : ""}.`);
+    }
+    if (text.wants("memcached")) note("Memcached is no longer offered in Praxis 2.0; the redis-cache capability covers caching on server backends.");
 
-    let auth: string;
-    const provider = text.wants("clerk", "supabase");
+    // Authentication
     const accounts = text.wants("login", "log in", "sign in", "sign up", "signup", "accounts", "users", "members", "profiles", "customers", "authentication", "auth", "password");
     const noAccounts = text.rejects("login", "log in", "accounts", "sign in", "auth", "authentication") ?? text.wants("public", "anonymous");
-    if (provider) {
-      auth = provider;
-      explain("backend.auth", auth, `${provider === "clerk" ? "Clerk" : "Supabase Auth"} was named; you will need an account with them.`);
-    } else if (noAccounts) {
-      auth = "none";
-      explain("backend.auth", auth, noAccounts === "public" || noAccounts === "anonymous" ? `"${noAccounts}": no sign-in.` : `The description says no ${noAccounts}, so no sign-in.`);
-    } else if (accounts && database !== "none") {
-      auth = "self-hosted";
-      explain("backend.auth", auth, `"${accounts}" needs sign-in; self-hosted accounts live in your own database, with no third-party service to sign up for.`);
-    } else if (accounts) {
-      auth = "clerk";
-      explain("backend.auth", auth, `"${accounts}" needs sign-in, and with no database the accounts are hosted by Clerk.`);
+    const social = text.wants("google login", "sign in with google", "github login", "social login", "oauth", "social auth", "sign in with github");
+    const roles = text.wants("roles", "permissions", "rbac", "access control", "multi-tenant", "tenants");
+    const clerk = text.wants("clerk");
+    let auth: Record<string, unknown>;
+    if (stack) {
+      let provider: string;
+      if (clerk) {
+        provider = "clerk";
+        explain("backend.auth", "clerk", "Clerk was named; you will need a Clerk account.");
+      } else if (platformWord === "supabase") {
+        provider = "supabase";
+        explain("backend.auth", "supabase", "Supabase was named alongside a server stack: Supabase Auth signs people in, and the API checks its tokens.");
+      } else if (noAccounts && !roles) {
+        provider = "none";
+        explain("backend.auth", "none", noAccounts === "public" || noAccounts === "anonymous" ? `"${noAccounts}": no sign-in.` : `The description says no ${noAccounts}, so no sign-in.`);
+      } else if (accounts || roles || social) {
+        provider = "jwt";
+        explain("backend.auth", "jwt", `"${accounts ?? roles ?? social}" needs sign-in: the API's own accounts with JWT tokens, in your database, with no third-party service to sign up for.`);
+      } else {
+        provider = "none";
+        explain("backend.auth", "none", "Nothing in the description needs sign-in; add it later with praxiflow add auth.jwt.");
+      }
+      const socialOn = Boolean(social) && (provider === "jwt" || provider === "none");
+      const fineGrained = Boolean(roles) && provider === "jwt";
+      if (social && !socialOn) note(`${provider === "clerk" ? "Clerk" : "Supabase Auth"} includes social sign-in, so it is set up there rather than in the API.`);
+      if (roles && provider !== "jwt") note("Fine-grained permissions build on the built-in JWT accounts, so they were left out with this sign-in provider.");
+      if (socialOn) explain("backend.auth.social", true, `"${social}": Google, GitHub and other OAuth providers (capability social-auth).`);
+      if (fineGrained) explain("backend.auth.fineGrained", true, `"${roles}": roles and per-object permissions (capability fine-grained-auth).`);
+      auth = { provider, social: socialOn, fineGrained };
     } else {
-      auth = "none";
-      explain("backend.auth", auth, "Nothing in the description needs sign-in; add it later if it does.");
+      const provider = clerk ? "clerk" : "platform";
+      explain("backend.auth", provider, clerk
+        ? "Clerk was named; you will need a Clerk account."
+        : `${PLATFORM_LABELS[platform!]} Auth: sign-in from the platform itself, with nothing extra to run.`);
+      auth = { provider, social: Boolean(social), fineGrained: Boolean(roles) };
+      if (social) explain("backend.auth.social", true, `"${social}": social sign-in in the platform's auth.`);
+      if (roles) explain("backend.auth.fineGrained", true, `"${roles}": roles and permissions (${platform === "convex" ? "role checks in the Convex model helpers" : "RLS policies with role claims"}).`);
     }
 
-    let cache: string;
-    const memcached = text.wants("memcached");
-    const redis = text.wants("redis", "cache", "caching", "high traffic", "leaderboard", "rate limit", "rate limiting");
-    if (memcached) {
-      cache = "memcached";
-      explain("backend.cache", cache, "Memcached was named.");
-    } else if (redis) {
-      cache = "redis";
-      explain("backend.cache", cache, `"${redis}" benefits from an in-memory cache; Redis is the common choice.`);
-    } else {
-      cache = "none";
-      explain("backend.cache", cache, "No cache until the app needs one; it is one less service to run.");
+    // Capabilities
+    const minimal = text.wants("minimal", "bare", "barebones", "core only", "lean");
+    const requested: Capability[] = [];
+    if (stack) {
+      if (minimal) {
+        explain("backend.capabilities.requested", [], `"${minimal}": the production baseline only, with no extra capabilities.`);
+      } else {
+        requested.push(...recommendedCapabilities());
+        explain("backend.capabilities.requested", recommendedCapabilities(), "The recommended set: Redis, background jobs, Sentry, Prometheus, OpenTelemetry and Nginx; say minimal for the baseline alone.");
+      }
     }
-    backend = { framework: "express", database, auth, cache };
-    explain("backend.framework", "express", "Express is the backend Praxis Flow ships: a small, widely known Node.js API.");
+    const cloudTerm = text.wants("aws", "amazon", "azure", "microsoft", "gcp", "google cloud");
+    let kubernetes = false;
+    let cloud: string | null = null;
+    for (const [capability, terms] of CAPABILITY_KEYWORDS) {
+      if ((AUTH_CAPABILITIES as readonly string[]).includes(capability)) continue;
+      const rejected = text.rejects(...terms);
+      if (rejected) {
+        if (requested.includes(capability)) {
+          requested.splice(requested.indexOf(capability), 1);
+          explain("backend.capabilities.requested", `-${capability}`, `Left out: the description says no ${rejected}.`);
+        }
+        continue;
+      }
+      const term = text.wants(...terms) ?? (capability === "terraform" && cloudTerm && stack ? cloudTerm : undefined);
+      if (!term) continue;
+      if (platform) {
+        const refusal = serverlessRefusal(capability, platform);
+        if (refusal) {
+          note(`"${term}" asks for ${capability}, which ${PLATFORM_LABELS[platform]} does not take: ${refusal}.`);
+          continue;
+        }
+      }
+      if (capability === "kubernetes") {
+        if (!kubernetes) explain("backend.infrastructure.kubernetes", true, `"${term}": Kubernetes manifests beside Docker Compose.`);
+        kubernetes = true;
+        continue;
+      }
+      if (capability === "terraform") {
+        cloud = cloudTerm === "azure" || cloudTerm === "microsoft" ? "azure" : cloudTerm === "gcp" || cloudTerm === "google cloud" ? "gcp" : "aws";
+        explain("backend.infrastructure.terraform", cloud, cloudTerm ? `"${term}": Terraform for a managed cluster and database on ${cloud.toUpperCase()}.` : `"${term}": Terraform needs a cloud and none was named, so AWS; change it with --cloud azure or --cloud gcp.`);
+        if (!cloudTerm) note("The cloud defaulted to AWS. Confirm it before creating the project.");
+        continue;
+      }
+      if (requested.includes(capability)) continue;
+      requested.push(capability);
+      explain("backend.capabilities.requested", `+${capability}`, `"${term}": ${CAPABILITY_DETAILS[capability][1]}`);
+    }
+    if (stack && !minimal && (kubernetes || cloud)) {
+      for (const capability of recommendedCapabilities(["kubernetes"])) {
+        if (requested.includes(capability)) continue;
+        requested.push(capability);
+        explain("backend.capabilities.requested", `+${capability}`, `Recommended once the API runs on Kubernetes: ${CAPABILITY_DETAILS[capability][1]}`);
+      }
+    }
+
+    if (stack) {
+      // Something the chosen capabilities imply may need Terraform, which needs a cloud.
+      const resolvedPreview = resolveCapabilities([...requested, ...(kubernetes ? ["kubernetes" as Capability] : []), ...(cloud ? ["terraform" as Capability] : [])]);
+      if (resolvedPreview.includes("terraform") && !cloud) {
+        cloud = cloudTerm === "azure" || cloudTerm === "microsoft" ? "azure" : cloudTerm === "gcp" || cloudTerm === "google cloud" ? "gcp" : "aws";
+        explain("backend.infrastructure.terraform", cloud, `The chosen capabilities run on managed cloud infrastructure through Terraform, which needs a cloud${cloudTerm ? `; "${cloudTerm}" was named` : ", and none was named, so AWS"}.`);
+        if (!cloudTerm) note("The cloud defaulted to AWS. Confirm it before creating the project.");
+      }
+      explain("backend.infrastructure", { kubernetes, terraform: cloud }, kubernetes || cloud
+        ? "Docker Compose for local runs, plus the infrastructure above."
+        : "Docker Compose, which every server backend has; say Kubernetes or Terraform for more.");
+      backend = { architecture: "server", stack, database: "postgres", auth, capabilities: { requested }, infrastructure: { kubernetes, terraform: cloud }, deployment: [] };
+    } else {
+      explain("backend.capabilities.requested", requested, requested.length
+        ? `What the description asks for that ${PLATFORM_LABELS[platform!]} takes; praxiflow options lists the capabilities each platform refuses, and why.`
+        : `None: ${PLATFORM_LABELS[platform!]} manages caching, metrics and scaling itself; praxiflow options lists the capabilities that apply.`);
+      const preview = text.wants("preview", "previews", "preview deployments", "branch previews", "pull request previews");
+      const environments = preview ? ["dev", "prod", "preview"] : ["dev", "prod"];
+      explain("backend.environments", environments, preview ? `"${preview}": per-branch preview deployments beside dev and prod.` : "A development and a production deployment of the platform; say previews for per-branch ones.");
+      backend = { architecture: "serverless", platform, auth, capabilities: { requested }, environments };
+    }
   }
 
   // Deployment --------------------------------------------------------------
-  const deployment: string[] = [];
-  const targets: Array<[string, string[]]> = [
+  const targets: Array<[DeploymentTargetV4, string[]]> = [
     ["vercel", ["vercel"]],
     ["netlify", ["netlify"]],
     ["railway", ["railway"]],
     ["render", ["render.com", "render"]],
     ["docker", ["docker", "container", "containers", "self-host", "self host", "own server", "vps"]],
   ];
+  const backendDeploy: string[] = [];
+  const frontendDeploy: string[] = [];
   for (const [target, terms] of targets) {
     const term = text.wants(...terms);
     if (!term) continue;
-    if ((target === "vercel" || target === "netlify") && projectType === "backend") {
-      const name = target === "vercel" ? "Vercel" : "Netlify";
-      notes.push(`${name} hosts frontends, and this project has none, so ${name} was left out.`);
+    const label = { vercel: "Vercel", netlify: "Netlify", railway: "Railway", render: "Render", docker: "Docker" }[target];
+    if (target === "vercel" || target === "netlify") {
+      if (frontend) frontendDeploy.push(target);
+      else note(`${label} hosts frontends, and this project has none, so ${label} was left out.`);
       continue;
     }
-    if ((target === "railway" || target === "render") && projectType === "frontend") {
-      notes.push(`${target} hosts backends, and this project has none, so it was left out.`);
+    if (target === "railway" || target === "render") {
+      if (target === "railway" && stack && stack !== "express" && !frontend) {
+        note(`Railway's project file (.railway/railway.ts) runs on Node, which a ${STACK_LABELS[stack]} backend on its own does not have, so Railway was left out; Render or Docker deploy it.`);
+      } else if (stack) backendDeploy.push(target);
+      else if (platform) note(`A ${PLATFORM_LABELS[platform]} backend deploys with its platform, so ${label} was left out.`);
+      else note(`${label} hosts backends, and this project has none, so ${label} was left out.`);
       continue;
     }
-    deployment.push(target);
+    // Docker: one image per side; a full-stack server project makes the one choice on the backend side.
+    if (stack === "express" || (stack && frontend)) backendDeploy.push("docker");
+    else if (frontend && !platform) frontendDeploy.push("docker");
+    else if (frontend && platform) note(`Praxis does not build a Docker image of the frontend beside ${PLATFORM_LABELS[platform]}; deploy the frontend with Vercel or Netlify, and the backend with its platform.`);
+    else if (stack) note("Django and Gin projects already ship Docker Compose and a production Dockerfile, so the Docker target adds nothing.");
   }
-  explain(
-    "deployment",
-    deployment,
-    deployment.length > 0
-      ? `Deployment files for ${deployment.join(", ")}, as named.`
-      : "No deployment files until you choose a host; add them later with --deploy.",
-  );
+  // In a full-stack server project, one Docker choice covers both sides (frontend.deployment carries it too).
+  if (frontend && stack && backendDeploy.includes("docker")) frontendDeploy.push("docker");
+  if (backend && backend.architecture === "server") {
+    backend.deployment = backendDeploy;
+    explain("backend.deployment", backendDeploy, backendDeploy.length ? `Deployment files for ${backendDeploy.join(", ")}, as named.` : "No deployment files until you choose a host; add them later with --deploy.");
+  }
+  if (frontend) {
+    frontend.deployment = frontendDeploy;
+    explain("frontend.deployment", frontendDeploy, frontendDeploy.length ? `Deployment files for ${frontendDeploy.join(", ")}, as named.` : "No deployment files until you choose a host; add them later with --deploy.");
+  }
 
-  const packageManager = text.wants("pnpm", "yarn", "bun") ?? "npm";
-  explain("packageManager", packageManager, packageManager === "npm" ? "npm ships with Node.js, so there is nothing extra to install." : `${packageManager} was named.`);
+  // Package manager: for the Node parts (a frontend, Express, Convex or Supabase).
+  const nodeParts = Boolean(frontend) || stack === "express" || Boolean(platform);
+  const named = text.wants("pnpm", "yarn", "bun");
+  let packageManager: string | undefined;
+  if (nodeParts) {
+    packageManager = named ?? "npm";
+    explain("packageManager", packageManager, packageManager === "npm" ? "npm ships with Node.js, so there is nothing extra to install." : `${packageManager} was named.`);
+  } else if (named) {
+    note(`${named} was named, but a ${STACK_LABELS[stack!]} backend has no Node parts, so no package manager is set.`);
+  }
 
-  const config = validateConfig({
-    schemaVersion: CURRENT_SCHEMA_VERSION,
+  const input: Record<string, unknown> = {
+    schemaVersion: SCHEMA_VERSION_4,
     name,
-    projectType,
-    language,
-    ...(frontend ? { frontend } : {}),
+    shape,
     ...(backend ? { backend } : {}),
-    deployment,
-    packageManager,
-  });
+    ...(frontend ? { frontend } : {}),
+    ...(packageManager ? { packageManager } : {}),
+  };
+  const config = composable(input, notes);
   return { config, explanations, notes, summary: summarize(config) };
 }
 
-function finishPro(
-  text: Text,
-  name: string,
-  proStack: string | undefined,
-  explanations: Explanation[],
-  notes: string[],
-  explain: (field: string, value: unknown, why: string) => void,
-): Proposal {
-  let stack: "python-django" | "go-gin";
-  const goTerms = ["golang", "go gin", "gin framework", "go backend", "go api", "go service", "written in go", "in go"];
-  if ((proStack && goTerms.includes(proStack)) || (!proStack && text.wants("high performance", "low latency", "low memory"))) {
-    stack = "go-gin";
-    explain("pro.stack", stack, proStack ? `${proStack} was named.` : "Go compiles to small, fast services with low memory use.");
-  } else {
-    stack = "python-django";
-    explain("pro.stack", stack, proStack ? `${proStack} was named.` : "Django is quick to build with and widely known; choose go-gin for raw speed.");
-  }
-
-  const minimal = text.wants("minimal", "bare", "barebones", "core only", "lean");
-  const requested: ProCapability[] = minimal ? [] : [...recommendedCapabilities()];
-  if (minimal) {
-    explain("pro.requestedCapabilities", [], `"${minimal}": starting from the core API with no extra capabilities.`);
-  } else {
-    explain("pro.requestedCapabilities", recommendedCapabilities(), "The recommended baseline: Redis, background jobs, Sentry, Prometheus, OpenTelemetry and Nginx.");
-  }
-  const cloudTerm = text.wants("aws", "amazon", "azure", "microsoft", "gcp", "google cloud");
-  for (const [capability, terms] of CAPABILITY_KEYWORDS) {
-    const rejected = text.rejects(...terms);
-    if (rejected && requested.includes(capability)) {
-      requested.splice(requested.indexOf(capability), 1);
-      explain("pro.requestedCapabilities", `-${capability}`, `Left out: the description says no ${rejected}.`);
-      continue;
-    }
-    const term = text.wants(...terms) ?? (capability === "terraform" && cloudTerm ? cloudTerm : undefined);
-    if (!term || requested.includes(capability)) continue;
-    requested.push(capability);
-    explain("pro.requestedCapabilities", `+${capability}`, `"${term}": ${PRO_CAPABILITY_DETAILS[capability][1]}`);
-  }
-  if (requested.includes("kubernetes") || requested.includes("terraform")) {
-    for (const capability of recommendedCapabilities(requested)) {
-      if (requested.includes(capability) || minimal) continue;
-      requested.push(capability);
-      explain("pro.requestedCapabilities", `+${capability}`, `Recommended once the API runs on Kubernetes: ${PRO_CAPABILITY_DETAILS[capability][1]}`);
+/**
+ * The proposal as this build composes it: a capability a platform cannot
+ * take yet is dropped with a note, then the record is validated. Throws only
+ * for a combination the rules above should never build.
+ */
+function composable(input: Record<string, unknown>, notes: string[]): PraxisConfigV4 {
+  for (let attempt = 0; attempt < CAPABILITIES.length; attempt += 1) {
+    try {
+      const config = parseConfigV4(input);
+      validateConfig(config);
+      // Plain JSON: no undefined keys.
+      return JSON.parse(JSON.stringify(config)) as PraxisConfigV4;
+    } catch (error) {
+      const module = error instanceof NotAvailableYetError ? error.module : undefined;
+      const capability = module ? /^(?:pro\.)?capability\.([a-z-]+)$/.exec(module)?.[1] : undefined;
+      const backend = input.backend as { capabilities: { requested: string[] } } | undefined;
+      if (!capability || !backend?.capabilities.requested.includes(capability)) throw error;
+      backend.capabilities.requested = backend.capabilities.requested.filter((item) => item !== capability);
+      notes.push(`${capability} was left out: ${(error as Error).message}`);
     }
   }
-  const resolved = resolveProCapabilities(requested);
-  const added = resolved.filter((capability) => !requested.includes(capability));
-  if (added.length > 0) {
-    explain("pro.resolvedCapabilities", added, "Added because the chosen capabilities need them.");
-  }
-  let cloud: string | undefined;
-  if (resolved.includes("terraform")) {
-    cloud = cloudTerm === "azure" || cloudTerm === "microsoft" ? "azure" : cloudTerm === "gcp" || cloudTerm === "google cloud" ? "gcp" : "aws";
-    explain("pro.cloud", cloud, cloudTerm ? `${cloudTerm} was named.` : "Terraform needs a cloud and none was named, so AWS; change it with --cloud azure or --cloud gcp.");
-    if (!cloudTerm) notes.push("The cloud defaulted to AWS. Confirm it before creating the project.");
-  }
-  const config = validateConfig({
-    schemaVersion: CURRENT_SCHEMA_VERSION,
-    name,
-    projectType: "pro-backend",
-    pro: {
-      stack,
-      requestedCapabilities: requested,
-      resolvedCapabilities: resolved,
-      ...(cloud ? { cloud } : {}),
-    },
-  });
-  return { config, explanations, notes, summary: summarize(config) };
+  throw new Error("could not build a proposal this build composes");
 }
 
-export function summarize(config: PraxisConfig): string {
-  if (config.projectType === "pro-backend") {
-    const stack = config.pro.stack === "go-gin" ? "Go + Gin" : "Django";
-    const count = config.pro.resolvedCapabilities.length;
-    return `A production ${stack} backend named ${config.name} with ${count} capabilit${count === 1 ? "y" : "ies"}${config.pro.cloud ? ` on ${config.pro.cloud.toUpperCase()}` : ""}.`;
-  }
+/** One sentence: what the configuration builds. Takes a version 4 record or the engine view. */
+export function summarize(input: PraxisConfigV4 | PraxisConfig): string {
+  const config = asConfigV4(input);
   const parts: string[] = [];
-  if (config.frontend) {
-    const ui = config.frontend.ui?.mode === "template" ? ` with the ${config.frontend.ui.style} hero` : "";
-    const article = /^[aeiou]/.test(config.frontend.framework) ? "an" : "a";
-    parts.push(`${article} ${config.frontend.framework} frontend${ui}`);
-  }
-  if (config.backend) {
+  if (config.backend?.architecture === "server") {
+    const backend = config.backend;
+    const auth = backend.auth.provider === "none" ? undefined : backend.auth.provider === "jwt" ? "JWT accounts" : `${backend.auth.provider === "clerk" ? "Clerk" : "Supabase Auth"} sign-in`;
+    const count = backend.capabilities.resolved.length;
     const details = [
-      config.backend.database !== "none" ? config.backend.database : undefined,
-      config.backend.auth !== "none" ? `${config.backend.auth} auth` : undefined,
-      config.backend.cache !== "none" ? config.backend.cache : undefined,
+      "PostgreSQL",
+      auth,
+      `${count} capabilit${count === 1 ? "y" : "ies"}`,
+      backend.infrastructure.terraform ? `Terraform on ${backend.infrastructure.terraform.toUpperCase()}` : backend.infrastructure.kubernetes ? "Kubernetes" : undefined,
     ].filter(Boolean);
-    parts.push(`an Express API${details.length ? ` (${details.join(", ")})` : ""}`);
+    parts.push(`a ${STACK_LABELS[backend.stack]} server backend (${details.join(", ")})`);
+  } else if (config.backend?.architecture === "serverless") {
+    const backend = config.backend;
+    const count = backend.capabilities.resolved.length;
+    parts.push(`a serverless ${PLATFORM_LABELS[backend.platform]} backend (${backend.auth.provider === "clerk" ? "Clerk" : `${PLATFORM_LABELS[backend.platform]} Auth`}, ${count} capabilit${count === 1 ? "y" : "ies"}, ${backend.environments.join(" + ")})`);
   }
-  return `${config.name}: ${parts.join(" and ")}, in ${config.language === "typescript" ? "TypeScript" : "JavaScript"}.`;
+  if (config.frontend) {
+    const ui = config.frontend.ui.mode === "template" ? ` with the ${config.frontend.ui.style} hero` : "";
+    const label = { next: "Next.js", vite: "Vite (React)", vue: "Vue", astro: "Astro", angular: "Angular" }[config.frontend.framework];
+    const article = /^[AEIOU]/.test(label) ? "an" : "a";
+    const language = config.frontend.language === "typescript" ? "TypeScript" : "JavaScript";
+    parts.unshift(`${article} ${label} frontend${ui} in ${language}`);
+  }
+  return `${config.name}: ${parts.join(" and ")}.`;
 }

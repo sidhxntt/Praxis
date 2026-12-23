@@ -1,0 +1,227 @@
+{
+  "capability": "search",
+  "title": "A document indexed through the project's search client is found by a query",
+  "context": "host",
+  "services": [
+    "elasticsearch"
+  ],
+  "env": {
+    "ELASTICSEARCH_URL": "http://{service.elasticsearch.host}:{service.elasticsearch.port}"
+  },
+  "order": 72,
+  "probes": [
+    {
+      "id": "index-and-find",
+      "title": "index a document and find it",
+      "kind": "program",
+      "program": "search",
+      "expect": {
+        "json": {
+          "index": "praxis-runtime-probe",
+          "hits": {
+            "$gte": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "supabase-owner-create",
+      "title": "a confirmed user (owner) is created with the Auth admin API",
+      "kind": "http",
+      "method": "POST",
+      "path": "/auth/v1/admin/users",
+      "headers": {
+        "apikey": "{service.supabase.serviceRoleKey}",
+        "authorization": "Bearer {service.supabase.serviceRoleKey}"
+      },
+      "json": {
+        "email": "search-owner-{nonce}@example.com",
+        "password": "Runtime-Probe-Password-0123",
+        "email_confirm": true
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "id": "$string"
+        }
+      },
+      "save": {
+        "ownerId": "id"
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-owner-sign-in",
+      "title": "the owner signs in with a password",
+      "kind": "http",
+      "method": "POST",
+      "path": "/auth/v1/token?grant_type=password",
+      "headers": {
+        "apikey": "{service.supabase.anonKey}"
+      },
+      "json": {
+        "email": "search-owner-{nonce}@example.com",
+        "password": "Runtime-Probe-Password-0123"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "access_token": "$string"
+        }
+      },
+      "save": {
+        "ownerToken": "access_token"
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-stranger-create",
+      "title": "a confirmed user (stranger) is created with the Auth admin API",
+      "kind": "http",
+      "method": "POST",
+      "path": "/auth/v1/admin/users",
+      "headers": {
+        "apikey": "{service.supabase.serviceRoleKey}",
+        "authorization": "Bearer {service.supabase.serviceRoleKey}"
+      },
+      "json": {
+        "email": "search-stranger-{nonce}@example.com",
+        "password": "Runtime-Probe-Password-0123",
+        "email_confirm": true
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "id": "$string"
+        }
+      },
+      "save": {
+        "strangerId": "id"
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-stranger-sign-in",
+      "title": "the stranger signs in with a password",
+      "kind": "http",
+      "method": "POST",
+      "path": "/auth/v1/token?grant_type=password",
+      "headers": {
+        "apikey": "{service.supabase.anonKey}"
+      },
+      "json": {
+        "email": "search-stranger-{nonce}@example.com",
+        "password": "Runtime-Probe-Password-0123"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "access_token": "$string"
+        }
+      },
+      "save": {
+        "strangerToken": "access_token"
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-index-document",
+      "title": "the owner writes a document through the Data API",
+      "kind": "http",
+      "method": "POST",
+      "path": "/rest/v1/documents",
+      "headers": {
+        "apikey": "{service.supabase.anonKey}",
+        "authorization": "Bearer {s.ownerToken}",
+        "prefer": "return=minimal"
+      },
+      "json": {
+        "title": "Praxis probe {nonce}",
+        "body": "a searchable body about lighthouses"
+      },
+      "expect": {
+        "status": 201
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-find-document",
+      "title": "a full-text query finds it",
+      "kind": "http",
+      "method": "POST",
+      "path": "/rest/v1/rpc/search_documents",
+      "headers": {
+        "apikey": "{service.supabase.anonKey}",
+        "authorization": "Bearer {s.ownerToken}"
+      },
+      "json": {
+        "p_query": "lighthouses {nonce}"
+      },
+      "expect": {
+        "status": 200,
+        "json": {
+          "$some": {
+            "title": "Praxis probe {nonce}"
+          }
+        }
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-stranger-finds-nothing",
+      "title": "another user's search does not find it",
+      "kind": "http",
+      "method": "POST",
+      "path": "/rest/v1/rpc/search_documents",
+      "headers": {
+        "apikey": "{service.supabase.anonKey}",
+        "authorization": "Bearer {s.strangerToken}"
+      },
+      "json": {
+        "p_query": "lighthouses {nonce}"
+      },
+      "expect": {
+        "status": 200,
+        "json": []
+      },
+      "stacks": [
+        "supabase"
+      ]
+    },
+    {
+      "id": "supabase-anon-refused",
+      "title": "an anonymous caller cannot search",
+      "kind": "http",
+      "method": "POST",
+      "path": "/rest/v1/rpc/search_documents",
+      "headers": {
+        "apikey": "{service.supabase.anonKey}",
+        "authorization": "Bearer {service.supabase.anonKey}"
+      },
+      "json": {
+        "p_query": "lighthouses"
+      },
+      "expect": {
+        "status": [
+          401,
+          404
+        ]
+      },
+      "stacks": [
+        "supabase"
+      ]
+    }
+  ]
+}

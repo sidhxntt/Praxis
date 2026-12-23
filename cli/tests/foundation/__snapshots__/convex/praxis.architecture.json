@@ -1,0 +1,234 @@
+{
+  "$schema": "https://unpkg.com/praxiflow@2.0.0/schema/praxis.architecture.schema.json",
+  "architectureVersion": 1,
+  "praxisVersion": "2.0.0",
+  "architecture": "serverless",
+  "platform": "convex",
+  "language": "typescript",
+  "packageManager": "pnpm",
+  "root": "",
+  "frontend": "frontend",
+  "layers": [
+    {
+      "id": "generated",
+      "description": "Convex-owned generated code (api, server, dataModel). Never edited by hand.",
+      "paths": [
+        "convex/_generated/**"
+      ],
+      "mayImport": [],
+      "generators": []
+    },
+    {
+      "id": "shared",
+      "description": "Code every feature may import: typed config, the error envelope, auth helpers, logging, the rate limiter and idempotency. Nothing here imports a feature.",
+      "paths": [
+        "convex/_shared/**"
+      ],
+      "mayImport": [
+        "generated"
+      ],
+      "generators": []
+    },
+    {
+      "id": "schema",
+      "description": "Tables, indexes and validators: the data contract.",
+      "paths": [
+        "convex/schema.ts"
+      ],
+      "mayImport": [
+        "shared"
+      ],
+      "generators": [
+        "resource"
+      ]
+    },
+    {
+      "id": "config",
+      "description": "Platform configuration: the auth provider and app configuration.",
+      "paths": [
+        "convex/auth.config.ts",
+        "convex/convex.config.ts"
+      ],
+      "mayImport": [],
+      "generators": []
+    },
+    {
+      "id": "http",
+      "description": "HTTP actions: /health and webhooks. Each route verifies its caller before anything else.",
+      "paths": [
+        "convex/http.ts"
+      ],
+      "mayImport": [
+        "generated",
+        "shared",
+        "modules:public"
+      ],
+      "generators": [
+        "function"
+      ]
+    },
+    {
+      "id": "crons",
+      "description": "Scheduled work (the mirror of pg_cron).",
+      "paths": [
+        "convex/crons.ts"
+      ],
+      "mayImport": [
+        "generated"
+      ],
+      "generators": [
+        "job"
+      ]
+    },
+    {
+      "id": "modules",
+      "description": "Feature folders: queries, mutations and actions (transport), internal functions (the service-role surface), handler.ts (the only data access) and tests.",
+      "paths": [
+        "convex/*/**/*"
+      ],
+      "mayImport": [
+        "generated",
+        "shared",
+        "schema",
+        "modules:public"
+      ],
+      "generators": [
+        "resource",
+        "function",
+        "internal",
+        "job",
+        "migration"
+      ]
+    },
+    {
+      "id": "tests",
+      "description": "Foundation tests (the mirror of the pgTAP foundation suite) and convex/test.setup.ts, the module list convex-test loads.",
+      "paths": [
+        "tests/**",
+        "convex/test.setup.ts"
+      ],
+      "mayImport": [
+        "*"
+      ],
+      "generators": []
+    }
+  ],
+  "moduleRules": {
+    "layer": "modules",
+    "root": "convex",
+    "exclude": [
+      "_generated",
+      "_shared"
+    ],
+    "publicEntry": "handler.ts",
+    "publicFiles": [
+      "handler.ts"
+    ],
+    "internal": [
+      "queries.ts",
+      "mutations.ts",
+      "actions.ts",
+      "internal.ts"
+    ],
+    "flow": [
+      [
+        "queries.ts",
+        "mutations.ts",
+        "actions.ts",
+        "internal.ts"
+      ],
+      [
+        "handler.ts"
+      ]
+    ],
+    "dataAccess": {
+      "allowedIn": [
+        "handler.ts"
+      ],
+      "targets": [
+        "ctx.db"
+      ]
+    },
+    "tests": [
+      "**/*.test.ts"
+    ]
+  },
+  "contracts": {
+    "schema": "convex/schema.ts",
+    "api": "convex/_generated/api.d.ts",
+    "changes": "convex/CHANGES.md"
+  },
+  "anchors": {
+    "convex/schema.ts": [
+      "tables"
+    ],
+    "convex/http.ts": [
+      "routes"
+    ],
+    "convex/crons.ts": [
+      "crons"
+    ],
+    "convex/convex.config.ts": [
+      "env"
+    ]
+  },
+  "envAccess": [
+    "convex/_shared/config.ts",
+    "convex/auth.config.ts",
+    "convex/convex.config.ts"
+  ],
+  "tests": [
+    "**/*.test.ts",
+    "tests/**"
+  ],
+  "sources": {
+    "include": [
+      "convex/**/*.ts",
+      "tests/**/*.ts"
+    ],
+    "exclude": [
+      "**/*.d.ts"
+    ]
+  },
+  "features": [
+    "tasks"
+  ],
+  "capabilities": [
+    "scheduled-jobs"
+  ],
+  "commands": {
+    "dev": "pnpm run dev",
+    "test": "pnpm run test",
+    "lint": "pnpm run lint",
+    "typecheck": "pnpm run typecheck",
+    "types": "pnpm run types",
+    "deploy:check": "pnpm run deploy:check",
+    "deploy": "pnpm run deploy",
+    "verify": "npx praxiflow@2.0.0 verify"
+  },
+  "generators": [
+    "resource",
+    "function",
+    "internal",
+    "job",
+    "migration"
+  ],
+  "folderNotes": [
+    {
+      "path": "convex/README.md",
+      "layer": "modules"
+    },
+    {
+      "path": "convex/_shared/README.md",
+      "layer": "shared"
+    }
+  ],
+  "enforcement": {
+    "tool": "eslint",
+    "packages": {
+      "@convex-dev/eslint-plugin": "6.0.1"
+    },
+    "config": "eslint.architecture.mjs",
+    "command": "pnpm run lint"
+  }
+}

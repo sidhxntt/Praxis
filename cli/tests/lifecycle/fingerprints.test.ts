@@ -32,17 +32,16 @@ let later: Promise<string> | undefined;
 
 /**
  * Today's templates as a later Praxis version might ship them: a copy of the
- * real templates in which backend.express's TypeScript tsconfig.json gained
- * an option. Copied once for the file (the agent files read the module
+ * real templates in which server.express's tsconfig.json gained an option. Copied once for the file (the agent files read the module
  * folders, so links would not do).
  */
 function laterTemplates(): Promise<string> {
   later ??= (async () => {
     const root = path.join(await mkdtemp(path.join(os.tmpdir(), "praxis-templates-")), "templates");
     await cp(templatesRoot, root, { recursive: true });
-    const tsconfig = path.join(root, "backend.express/files/typescript/tsconfig.json");
+    const tsconfig = path.join(root, "server.express/files/typescript/tsconfig.json");
     const value = JSON.parse(await readFile(tsconfig, "utf8"));
-    value.compilerOptions.noUncheckedIndexedAccess = true;
+    value.compilerOptions.noPropertyAccessFromIndexSignature = true;
     await writeFile(tsconfig, `${JSON.stringify(value, null, 2)}\n`);
     return root;
   })();
@@ -64,11 +63,48 @@ describe("fingerprints written at generation", () => {
     const tree = await readTree(project);
     const expected = Object.fromEntries(
       [...tree].filter(([file]) => file !== "praxis.config.json" && file !== FINGERPRINTS_FILE)
-        .map(([file, value]) => [file, sha(value.contents)]),
+        .map(([file, value]) => [file, `sha256:${sha(value.contents)}`]),
     );
     expect(fingerprints.files).toEqual(expected);
     expect(Object.keys(fingerprints.files)).toEqual(Object.keys(fingerprints.files).sort());
     expect((await readFingerprints(project, record)).status).toBe("valid");
+  });
+
+  it("writes each digest as sha256:<hex>, so a default-rules secret scan does not read it as an API key", async () => {
+    const project = await generate(flowConfig({ backend: { framework: "express", database: "postgres", auth: "self-hosted", cache: "none" } }));
+    const text = await read(project, FINGERPRINTS_FILE);
+    const values = Object.values(JSON.parse(text).files) as string[];
+    expect(values.length).toBeGreaterThan(20);
+    for (const value of values) expect(value).toMatch(/^sha256:[0-9a-f]{64}$/);
+    // gitleaks's generic-api-key needs 10+ of [\w.=-] right after the separator; "sha256" then ":" is 6.
+    expect(text).not.toMatch(/": "[0-9a-f]{10,}/);
+  });
+
+  it("reads the bare-hex format of earlier versions; doctor reports it and --fix rewrites it", async () => {
+    const project = await generate(redis());
+    const recordPath = path.join(project, "praxis.config.json");
+    const legacy = (await read(project, FINGERPRINTS_FILE)).replace(/"sha256:([0-9a-f]{64})"/g, '"$1"');
+    await writeFile(path.join(project, FINGERPRINTS_FILE), legacy);
+    const record = await readJson(project, "praxis.config.json");
+    record.fingerprints = `sha256:${sha(legacy)}`;
+    await writeFile(recordPath, `${JSON.stringify(record, null, 2)}\n`);
+    const state = await readFingerprints(project, record);
+    expect(state.status).toBe("valid");
+    if (state.status === "valid") {
+      expect(state.fingerprints.legacyFormat).toBe(true);
+      expect(Object.values(state.fingerprints.files).every((value) => value === null || /^[0-9a-f]{64}$/.test(value))).toBe(true);
+    }
+    const report = await runDoctor({ cwd: project, praxisVersion: VERSION });
+    expect(report.ok).toBe(true);
+    expect(report.findings).toContainEqual(expect.objectContaining({ code: "fingerprints-format", severity: "info" }));
+    const fixed = await runDoctor({ cwd: project, praxisVersion: VERSION, fix: true });
+    expect(fixed.fixes).toContainEqual(expect.objectContaining({ id: "fingerprints-format", status: "applied" }));
+    const rewritten = await read(project, FINGERPRINTS_FILE);
+    expect(rewritten).toBe(legacy.replace(/": "([0-9a-f]{64})"/g, '": "sha256:$1"'));
+    expect((await readJson(project, "praxis.config.json")).fingerprints).toBe(`sha256:${sha(rewritten)}`);
+    const again = await runDoctor({ cwd: project, praxisVersion: VERSION, fix: true });
+    expect(codes(again)).not.toContain("fingerprints-format");
+    expect(again.fixes).toEqual([]);
   });
 
   it("is deterministic: the same config gives the same fingerprints and record", async () => {
@@ -96,7 +132,7 @@ describe("doctor and diff with fingerprints, run by another Praxis version", () 
     let diff = await runDiff(run);
     expect(diff.entries).toEqual([]);
     expect(diff.upgrades.map((entry) => entry.path)).toEqual(["tsconfig.json"]);
-    expect(diff.upgrades[0].patch).toContain("+    \"noUncheckedIndexedAccess\": true");
+    expect(diff.upgrades[0].patch).toContain("+    \"noPropertyAccessFromIndexSignature\": true");
     expect(diff.upgrades[0].patch).toContain("--- project/tsconfig.json");
     expect(diff.versionNote).toContain("fingerprints separate");
 
@@ -158,12 +194,26 @@ describe("doctor and diff with fingerprints, run by another Praxis version", () 
 });
 
 describe("add keeps the fingerprints current", () => {
-  it("leaves an untouched project with the fingerprints create writes today", async () => {
+  it("leaves an untouched project with the fingerprints create writes today, and its decision records fingerprinted", async () => {
     const project = await generate(flowConfig());
     await addModule("cache.redis", { cwd: project, praxisVersion: VERSION, install: false });
     const fresh = await generate(redis());
-    expect(await read(project, FINGERPRINTS_FILE)).toBe(await read(fresh, FINGERPRINTS_FILE));
-    expect(await read(project, "praxis.config.json")).toBe(await read(fresh, "praxis.config.json"));
+    const ours = JSON.parse(await read(project, FINGERPRINTS_FILE)).files as Record<string, string>;
+    const theirs = JSON.parse(await read(fresh, FINGERPRINTS_FILE)).files as Record<string, string>;
+    // 0001 keeps the fingerprint of the file as generated; the change record is new.
+    const record = "docs/decisions/0002-add-cache-redis.md";
+    expect(ours[record]).toBe(`sha256:${sha(await readFile(path.join(project, record)))}`);
+    expect(ours["docs/decisions/0001-architecture.md"]).toBe(`sha256:${sha(await readFile(path.join(project, "docs/decisions/0001-architecture.md")))}`);
+    for (const file of [record, "docs/decisions/0001-architecture.md"]) {
+      delete ours[file];
+      delete theirs[file];
+    }
+    expect(ours).toEqual(theirs);
+    const [left, right] = [await readJson(project, "praxis.config.json"), await readJson(fresh, "praxis.config.json")];
+    delete left.fingerprints;
+    delete right.fingerprints;
+    expect(left).toEqual(right);
+    expect((await runDoctor({ cwd: project, praxisVersion: VERSION, strict: true })).ok).toBe(true);
   });
 
   it("keeps an edited file edited, and a Praxis file wired at its anchors unedited", async () => {
@@ -192,7 +242,7 @@ describe("files missing because the template is newer", () => {
   async function beforeOpenApi(): Promise<string> {
     const project = await generate(flowConfig());
     await rm(path.join(project, "openapi"), { recursive: true });
-    await rm(path.join(project, "test/openapi.test.ts"));
+    await rm(path.join(project, "test/contract/openapi.test.ts"));
     const packagePath = path.join(project, "package.json");
     const packageJson = JSON.parse(await readFile(packagePath, "utf8"));
     delete packageJson.devDependencies.yaml;
@@ -203,8 +253,9 @@ describe("files missing because the template is newer", () => {
   it("doctor --fix creates them and their dependencies, never over an existing file, so add works again", async () => {
     const project = await beforeOpenApi();
     await withoutFingerprints(project, { praxisVersion: "1.4.5" });
-    await writeFile(path.join(project, "test/openapi.test.ts"), "// mine\n");
-    const blocked = await addModule("cache.redis", { cwd: project, praxisVersion: VERSION, install: false }).catch((error) => error);
+    await writeFile(path.join(project, "test/contract/openapi.test.ts"), "// mine\n");
+    // JWT auth adds its routes to the OpenAPI contract, so it needs the file.
+    const blocked = await addModule("auth.jwt", { cwd: project, praxisVersion: VERSION, install: false }).catch((error) => error);
     expect(String(blocked)).toContain("openapi/openapi.yaml");
 
     let report = await runDoctor({ cwd: project, praxisVersion: VERSION });
@@ -220,14 +271,14 @@ describe("files missing because the template is newer", () => {
     const fresh = await generate(flowConfig());
     expect(await read(project, "openapi/openapi.yaml")).toBe(await read(fresh, "openapi/openapi.yaml"));
     // An existing file is never overwritten.
-    expect(await read(project, "test/openapi.test.ts")).toBe("// mine\n");
+    expect(await read(project, "test/contract/openapi.test.ts")).toBe("// mine\n");
     expect((await readJson(project, "package.json")).devDependencies.yaml)
       .toBe((await readJson(fresh, "package.json")).devDependencies.yaml);
     expect(report.findings.filter((item) => item.severity === "error")).toEqual([]);
 
-    const added = await addModule("cache.redis", { cwd: project, praxisVersion: VERSION, install: false });
+    const added = await addModule("auth.jwt", { cwd: project, praxisVersion: VERSION, install: false });
     expect(added.status).toBe("added");
-    expect(await read(project, "openapi/openapi.yaml")).toContain("/api/cache");
+    expect(await read(project, "openapi/openapi.yaml")).toContain("/api/v1/auth/register");
   });
 
   it("with fingerprints, creates only files Praxis never wrote for the project; a deleted one stays an error", async () => {
@@ -241,16 +292,16 @@ describe("files missing because the template is newer", () => {
     record.fingerprints = `sha256:${sha(text)}`;
     await writeFile(path.join(project, "praxis.config.json"), `${JSON.stringify(record, null, 2)}\n`);
     await rm(path.join(project, "openapi"), { recursive: true });
-    await rm(path.join(project, "test/health.test.ts"));
+    await rm(path.join(project, "test/health/health.test.ts"));
 
     const report = await runDoctor({ cwd: project, praxisVersion: VERSION });
     expect(report.fixes.map((item) => `${item.action} ${item.file}`)).toEqual(["create openapi/openapi.yaml"]);
-    expect(report.findings).toContainEqual(expect.objectContaining({ code: "file-missing", severity: "error", file: "test/health.test.ts" }));
+    expect(report.findings).toContainEqual(expect.objectContaining({ code: "file-missing", severity: "error", file: "test/health/health.test.ts" }));
     expect(report.findings.find((item) => item.code === "upgrade-available")?.message).toContain("openapi/openapi.yaml");
 
     const fixed = await runDoctor({ cwd: project, praxisVersion: VERSION, fix: true });
     expect(existsSync(path.join(project, "openapi/openapi.yaml"))).toBe(true);
-    expect(existsSync(path.join(project, "test/health.test.ts"))).toBe(false);
+    expect(existsSync(path.join(project, "test/health/health.test.ts"))).toBe(false);
     expect(fixed.fingerprints).toBe("valid");
     expect(codes(fixed)).not.toContain("upgrade-available");
   });
@@ -258,7 +309,7 @@ describe("files missing because the template is newer", () => {
   it("--ignore keeps a file removed on purpose from coming back", async () => {
     const project = await beforeOpenApi();
     await withoutFingerprints(project, { praxisVersion: "1.4.5" });
-    const report = await runDoctor({ cwd: project, praxisVersion: VERSION, fix: true, ignore: ["openapi/", "test/openapi.test.ts"] });
+    const report = await runDoctor({ cwd: project, praxisVersion: VERSION, fix: true, ignore: ["openapi/", "test/contract/openapi.test.ts"] });
     expect(report.fixes.map((item) => item.action)).toEqual(["record"]);
     expect(existsSync(path.join(project, "openapi/openapi.yaml"))).toBe(false);
   });
@@ -293,18 +344,24 @@ describe("a project from Praxis 1.4.4 (no praxisVersion, modules or fingerprints
     expect(report.findings).toContainEqual(expect.objectContaining({ code: "version-unknown", severity: "info" }));
 
     expect(existsSync(path.join(project, "prisma.config.ts"))).toBe(false);
-    expect(await read(project, "prisma/schema.prisma"))
-      .toBe(await readFile(path.join(templatesRoot, "database.postgres/files/common/prisma/schema.prisma"), "utf8"));
+    // The datasource gets its url back, as the F1 repair states it.
+    const old = await readFile(path.join(__dirname, "fixtures/praxis-1.4.4/express-postgres.schema.prisma"), "utf8");
+    expect(await read(project, "prisma/schema.prisma")).toBe(old.replace(
+      "datasource db {\n  provider = \"postgresql\"\n}",
+      "datasource db {\n  provider = \"postgresql\"\n  url      = env(\"DATABASE_URL\")\n}",
+    ));
     expect((await readJson(project, "package.json")).scripts.postinstall).toBe("prisma generate");
     const record = await readJson(project, "praxis.config.json");
-    expect(record).toMatchObject({ schemaVersion: 3, name: "shop", modules: expect.arrayContaining(["database.postgres"]) });
+    // doctor --fix records the provenance in today's form: schema version 4.
+    expect(record).toMatchObject({ schemaVersion: 4, name: "shop", shape: "backend", modules: expect.arrayContaining(["database.postgres"]) });
     expect(record.fingerprints).toMatch(/^sha256:[0-9a-f]{64}$/);
     expect(record).not.toHaveProperty("praxisVersion");
     expect(record).not.toHaveProperty("installDependencies");
 
-    // Later runs are exact and clean, and --fix has nothing left to do.
+    // Later runs are exact and clean but for the 1.x layout note, and --fix has nothing left to do.
     const again = await runDoctor({ cwd: project, praxisVersion: VERSION, fix: true, strict: true });
-    expect(again.ok).toBe(true);
+    expect(again.findings.filter((item) => item.severity !== "info").map((item) => item.code)).toEqual(["express-layout-1x"]);
+    expect(again.summary.errors).toBe(0);
     expect(again.fixed).toBe(false);
     expect(again.fixes).toEqual([]);
   });

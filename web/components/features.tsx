@@ -3,7 +3,7 @@ import { products, type ProductKey } from "@/lib/products";
 
 /** The metric card's button to a page of its own. */
 const EXPLORE: Partial<Record<ProductKey, { label: string; href: string }>> = {
-  flow: { label: "Explore UI templates", href: "/preview" },
+  praxis: { label: "Explore UI templates", href: "/preview" },
 };
 
 export function Features({ product }: { product: ProductKey }) {
