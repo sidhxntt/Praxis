@@ -122,6 +122,11 @@ async function main() {
         : "passed";
     }
 
+    // A full-stack frontend refuses to build without its public API URL (it is checked
+    // at build time); give every framework's name a local address, as a host would.
+    for (const key of ["NEXT_PUBLIC_API_URL", "VITE_API_URL", "PUBLIC_API_URL"]) {
+      process.env[key] ??= "http://127.0.0.1:4000";
+    }
     for (const script of ["lint", "test", "build"]) {
       if (!options[script]) continue;
       await step(result, script, "npm", ["run", script], output);

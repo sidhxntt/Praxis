@@ -9,3 +9,26 @@ fb49ee75f10fa4b067a776e680b21090e09e1ec5:docs/praxis-pro.md:generic-api-key:75
 # Placeholder Clerk keys in the runtime harness (base64 of plain words, never real); the file now builds them at run time.
 84b4f226cc64cde95a6c8a1cb6f3a2386b0e084e:cli/scripts/runtime/verify.mjs:generic-api-key:225
 84b4f226cc64cde95a6c8a1cb6f3a2386b0e084e:cli/scripts/runtime/verify.mjs:stripe-access-token:224
+
+# First 2.0 history scan (23 December 2026). Each reviewed: test fixtures, placeholders or prose, none a real credential.
+# Prose in the MIT web-motion skill ("every key number exact").
+02da5d21facdba3bbf38968d5b07c8da37dce132:cli/templates/foundation.design/files/skills/web-motion/animated-infographic/SKILL.md:generic-api-key:149
+# A list of Go package paths in a test.
+118484f6fd9bb470edc581ee655bca37497a55bf:cli/tests/generator/serverGinTemplate.test.ts:generic-api-key:34
+# Placeholder Clerk publishable keys (base64 of a made-up host; publishable keys are public by design) in the Convex harness and the Convex full-stack CI fallback.
+36ef40e3d7d6bda4b144acfba04ec78d4fb4d0f0:cli/scripts/runtime/convex.mjs:generic-api-key:56
+36ef40e3d7d6bda4b144acfba04ec78d4fb4d0f0:cli/scripts/runtime/convex.mjs:generic-api-key:57
+ea3f517d7314867fb3243df623e051cd2ba6f1cc:cli/templates/serverless.convex/files/fullstack-ci/.github/workflows/ci.yml:generic-api-key:93
+ea3f517d7314867fb3243df623e051cd2ba6f1cc:cli/templates/serverless.convex/files/fullstack-ci/.github/workflows/ci.yml:generic-api-key:94
+# Test passwords and keys in generated tests (readable words, example.com users).
+0807ca4252550238e0f554c7a304bdb6a4f42c17:cli/src/generators/django/files.ts:generic-api-key:585
+3fc69197697cf474d6271995d33a2930fac353cb:cli/templates/pro.capability.jwt-auth/files/django/modules/auth/tests/test_auth.py:generic-api-key:29
+3fc69197697cf474d6271995d33a2930fac353cb:cli/templates/pro.capability.jwt-auth/files/django/modules/auth/tests/test_auth.py:generic-api-key:32
+8ecd550b4d16e0b7e7b2990d8e18671cb7d4ed4d:cli/templates/server.gin/files/common/internal/http/server_test.go:generic-api-key:252
+1d7a6eb6d03a56ed31fdfe256322a623c32fe6e0:cli/templates/pro.capability.search/files/express/test/unit/search.test.ts:generic-api-key:28
+5592b1dcdbaf046592f61e55bba0a8ab9b2e15fa:cli/templates/pro.capability.social-auth/files/express/test/unit/social-config.test.ts:generic-api-key:8
+b94fce85eda052c9cf9a977d75dd62ad9fb31b8d:cli/tests/verify/capabilitySpecs.test.ts:generic-api-key:232
+# The WebSocket handshake's sample Sec-WebSocket-Key from RFC 6455, in a test.
+0fc58a876822f34ceacb7c751a3364e67a28c093:cli/templates/pro.capability.realtime/files/gin/internal/modules/realtime/realtime_test.go:generic-api-key:52
+# Reads the secret from the environment (env["S3_SECRET_KEY"]), not a literal.
+1d7a6eb6d03a56ed31fdfe256322a623c32fe6e0:cli/templates/pro.capability.object-storage/files/express/src/config/storage.ts:generic-api-key:44
