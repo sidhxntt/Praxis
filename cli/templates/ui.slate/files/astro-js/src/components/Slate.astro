@@ -1,0 +1,29 @@
+---
+/*
+ * SLATE · website hero, for Astro.
+ *
+ * The hero itself (markup, CSS, the camera, the walk, events, cleanup) is
+ * slate-core.ts beside this file, shared with every framework Praxis
+ * generates. The page is rendered on the server with the core's markup, so
+ * the HTML already carries the headline; the script below mounts the core on
+ * it in the browser. No UI framework runs on the page.
+ *
+ *   <Slate />
+ *   <Slate word="FJELL" weather={1.5} />
+ *
+ * Props: see slate-core.ts (brand, word, script, cta, house, sky, clouds,
+ * tone, weather, rain, autoplay, sound). The action at the top right
+ * dispatches a bubbling "slate:cta" event.
+ */
+import { render } from "./slate-core";
+const props = Astro.props;
+---
+
+<div data-praxis-hero="slate" data-props={JSON.stringify(props)} set:html={render(props)} />
+
+<script>
+  import { mount } from "./slate-core";
+  for (const host of document.querySelectorAll("[data-praxis-hero=slate]")) {
+      mount(host, JSON.parse(host.getAttribute("data-props") ?? "{}"));
+  }
+</script>
