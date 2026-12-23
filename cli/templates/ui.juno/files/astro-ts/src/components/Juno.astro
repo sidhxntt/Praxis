@@ -1,0 +1,32 @@
+---
+/*
+ * JUNO · website hero, for Astro.
+ *
+ * The hero itself (markup, CSS, the desk you can touch, events, cleanup) is
+ * juno-core.ts beside this file, shared with every framework Praxis
+ * generates. The page is rendered on the server with the core's markup, so
+ * the HTML already carries the headline; the script below mounts the core on
+ * it in the browser. No UI framework runs on the page.
+ *
+ *   <Juno />
+ *   <Juno name="MIRA" frame="#2f6bff" paper="grid" />
+ *
+ * Props: see juno-core.ts (name, line, cta, frame, paper, portrait, street,
+ * desk, sound). The button dispatches a bubbling "juno:cta" event.
+ */
+import { render, type Props as HeroProps } from "./juno-core";
+
+type Props = Omit<HeroProps, "onCta">;
+
+const props: Props = Astro.props;
+---
+
+<div data-praxis-hero="juno" data-props={JSON.stringify(props)} set:html={render(props)} />
+
+<script>
+  import { mount } from "./juno-core";
+
+  for (const host of document.querySelectorAll<HTMLElement>("[data-praxis-hero=juno]")) {
+    mount(host, JSON.parse(host.getAttribute("data-props") ?? "{}"));
+  }
+</script>
