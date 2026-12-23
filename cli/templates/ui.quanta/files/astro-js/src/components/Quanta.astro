@@ -1,0 +1,28 @@
+---
+/*
+ * QUANTA · website hero, for Astro.
+ *
+ * The hero itself (markup, CSS, the particle ring, the live console, events,
+ * cleanup) is quanta-core.ts beside this file, shared with every framework
+ * Praxis generates. The page is rendered on the server with the core's
+ * markup, so the HTML already carries the headline; the script below mounts
+ * the core on it in the browser. No UI framework runs on the page.
+ *
+ *   <Quanta />
+ *   <Quanta model="Quanta 3 Mini" tps={2400} tone="#0a7d4b" accent="#ffe14a" />
+ *
+ * Props: see quanta-core.ts (brand, model, tps, tone, accent, ask, cta,
+ * sound). The main button dispatches a bubbling "quanta:cta" event.
+ */
+import { render } from "./quanta-core";
+const props = Astro.props;
+---
+
+<div data-praxis-hero="quanta" data-props={JSON.stringify(props)} set:html={render(props)} />
+
+<script>
+  import { mount } from "./quanta-core";
+  for (const host of document.querySelectorAll("[data-praxis-hero=quanta]")) {
+      mount(host, JSON.parse(host.getAttribute("data-props") ?? "{}"));
+  }
+</script>

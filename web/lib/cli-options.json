@@ -336,10 +336,13 @@
         {
           "value": "quanta",
           "label": "Quanta",
-          "description": "A fast reasoning model launch: a ring of light made of thousands of particles orbits a live console, all drawn in code. (dark; ai, developer, technical; next or vite)",
+          "description": "A fast reasoning model launch: a ring of light made of thousands of particles orbits a live console, all drawn in code. (dark; ai, developer, technical; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
-            "vite"
+            "vite",
+            "vue",
+            "astro",
+            "angular"
           ]
         },
         {
