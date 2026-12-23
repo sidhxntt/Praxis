@@ -8,8 +8,22 @@ name: Generated npm output
 on:
   pull_request:
     branches: [main]
+    paths-ignore:
+      - "*.md"
+      - "docs/**"
+      - "cli/*.md"
+      - "plugin/**"
+      - "eval/**"
+      - "web/**"
   push:
     branches: [main]
+    paths-ignore:
+      - "*.md"
+      - "docs/**"
+      - "cli/*.md"
+      - "plugin/**"
+      - "eval/**"
+      - "web/**"
   schedule:
     # Advisories land on existing pins without any change in this repository.
     - cron: "17 6 * * 1"
