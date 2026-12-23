@@ -2,6 +2,13 @@
   "id": "juno",
   "name": "Juno",
   "component": "Juno",
+  "frameworks": [
+    "next",
+    "vite",
+    "vue",
+    "astro",
+    "angular"
+  ],
   "description": "A designer's portfolio as a page of her notebook, with polaroids and notes stuck on lined paper that visitors can pick up.",
   "traits": [
     "portfolio",

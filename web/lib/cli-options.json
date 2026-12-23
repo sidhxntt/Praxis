@@ -291,10 +291,13 @@
         {
           "value": "juno",
           "label": "Juno",
-          "description": "A designer's portfolio as a page of her notebook, with polaroids and notes stuck on lined paper that visitors can pick up. (light; portfolio, playful, tactile; next or vite)",
+          "description": "A designer's portfolio as a page of her notebook, with polaroids and notes stuck on lined paper that visitors can pick up. (light; portfolio, playful, tactile; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
-            "vite"
+            "vite",
+            "vue",
+            "astro",
+            "angular"
           ]
         },
         {
