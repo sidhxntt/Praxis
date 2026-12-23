@@ -1,0 +1,28 @@
+---
+/*
+ * LEO · website hero, for Astro.
+ *
+ * The hero itself (markup, CSS, the head turn, the dolly, the prints, events,
+ * cleanup) is leo-core.ts beside this file, shared with every framework Praxis
+ * generates. The page is rendered on the server with the core's markup, so
+ * the HTML already carries the headline; the script below mounts the core on
+ * it in the browser. No UI framework runs on the page.
+ *
+ *   <Leo />
+ *   <Leo ink="#1f3fd6" name="Leo" />
+ *
+ * Props: see leo-core.ts (ink, ground, name, fullName, line, cta, body, heads,
+ * prints, roll, sound). The main button dispatches a bubbling "leo:cta" event.
+ */
+import { render } from "./leo-core";
+const props = Astro.props;
+---
+
+<div data-praxis-hero="leo" data-props={JSON.stringify(props)} set:html={render(props)} />
+
+<script>
+  import { mount } from "./leo-core";
+  for (const host of document.querySelectorAll("[data-praxis-hero=leo]")) {
+      mount(host, JSON.parse(host.getAttribute("data-props") ?? "{}"));
+  }
+</script>

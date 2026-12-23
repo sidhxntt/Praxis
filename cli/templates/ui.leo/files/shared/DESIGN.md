@@ -164,13 +164,13 @@ components:
 
 # Leo · film photographer hero
 
-> The design system of the Leo hero, carried to every page of the site. The YAML front matter is the normative token set in the open DESIGN.md format (`version: alpha`); `app/theme.css` (Next.js) or `src/theme.css` (Vite) holds the same tokens as CSS variables and a Tailwind v4 theme, imported by `app/globals.css` or `src/index.css`. Change a token in both places.
+> The design system of the Leo hero, carried to every page of the site. The YAML front matter is the normative token set in the open DESIGN.md format (`version: alpha`); `app/theme.css` or `src/theme.css` or `src/styles/theme.css` holds the same tokens as CSS variables and a Tailwind v4 theme, imported by `app/globals.css` or `src/index.css` or `src/styles/global.css` or `src/styles.css`. Change a token in both places.
 
 ## Overview
 
 The first screen of a film photographer's portfolio, Leo Marchetti. A pale wall (#f2f1ee with a faint paper grain), his greeting set enormous in signal red, "HI, I'M LEO", and Leo himself in front of it: a black-and-white waist-up cut-out of a bearded man in a worn canvas work jacket over a flannel shirt, holding a 35 mm SLR at his chest. The idea is the glance. Leo turns his head to look at the visitor: the pointer moves and he follows it (far left, left, centre, right, far right); left alone he glances slowly around the room on his own. The turn must look like a real person turning, never a skew: it is a set of real photographs of the same man at five head angles, and the in-between frames are morphed with optical flow, so the nose, beard and curls rotate.
 
-The hero is the first screen: `components/Leo.tsx` (`src/components/` in Vite, `.jsx` in JavaScript). Everything after it is built from the tokens below, so a second page reads as the same site: a playful photographer's site. Enormous condensed red Archivo, black-and-white prints with white borders, small Inter Tight text and black pill buttons on warm off-white.
+The hero is the first screen: `components/Leo.tsx` in Next.js, `src/components/Leo.tsx` in Vite, `src/components/Leo.vue` in Vue, `src/components/Leo.astro` in Astro, `src/app/components/leo.ts` in Angular (`.jsx` in JavaScript; each a thin wrapper around `leo-core.ts` beside it, `.js` in JavaScript, which holds the markup, the CSS and the scene). Everything after it is built from the tokens below, so a second page reads as the same site: a playful photographer's site. Enormous condensed red Archivo, black-and-white prints with white borders, small Inter Tight text and black pill buttons on warm off-white.
 
 ## Colors
 
@@ -236,7 +236,7 @@ Each level is a utility class (`type-<level>`) that sets family, size, line heig
 
 ## Components
 
-The front matter's `components` entries are the contract. The starter's `components/ui/button.tsx` already follows it: `bg-primary text-primary-foreground rounded-control`, with `variant="outline"` and `variant="ghost"` for quieter actions.
+The front matter's `components` entries are the contract. The starter's `components/ui/button.tsx` (`.jsx` in JavaScript) in Next.js, `src/components/ui/button.tsx` (`.jsx` in JavaScript) in Vite, `src/components/ui/Button.vue` in Vue, `src/components/ui/Button.astro` in Astro, `src/app/components/ui/button.ts` in Angular already follows it: `bg-primary text-primary-foreground rounded-control`, with `variant="outline"` and `variant="ghost"` for quieter actions.
 
 - **Primary button:** `bg-primary text-primary-foreground type-label-md rounded-control h-11 px-5`, hover `bg-primary/90`, focus `ring-2 ring-ring ring-offset-2`. One per section.
 - **Secondary button:** `bg-secondary text-secondary-foreground`, same size and shape.
@@ -258,7 +258,7 @@ The front matter's `components` entries are the contract. The starter's `compone
 
 ## Customising the hero
 
-`components/Leo.tsx` (`src/components/` in Vite, `.jsx` in JavaScript) takes these props. Pass them where the page renders it (`app/page.tsx` in Next.js, `src/App.tsx` in Vite). Pictures live in `public/design/websites/` (see `NOTICE`: their licence is not yet confirmed); fonts in `public/fonts/`.
+`components/Leo.tsx` in Next.js, `src/components/Leo.tsx` in Vite, `src/components/Leo.vue` in Vue, `src/components/Leo.astro` in Astro, `src/app/components/leo.ts` in Angular (`.jsx` in JavaScript; each a thin wrapper around `leo-core.ts` beside it, `.js` in JavaScript, which holds the markup, the CSS and the scene) takes these props. Pass them where the page renders it (`app/page.tsx` in Next.js, `src/App.tsx` in Vite, `src/App.vue` in Vue, `src/pages/index.astro` in Astro, `src/app/app.ts` in Angular). Pictures live in `public/design/websites/` (see `NOTICE`: their licence is not yet confirmed); fonts in `public/fonts/`.
 
 | Prop | Type | Default | What it changes |
 | --- | --- | --- | --- |

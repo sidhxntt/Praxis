@@ -2,6 +2,13 @@
   "id": "leo",
   "name": "Leo",
   "component": "Leo",
+  "frameworks": [
+    "next",
+    "vite",
+    "vue",
+    "astro",
+    "angular"
+  ],
   "description": "A film photographer's portfolio: an enormous red greeting and a black-and-white cut-out who turns his head to follow the pointer.",
   "traits": [
     "portfolio",
