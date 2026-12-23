@@ -26,6 +26,8 @@ export interface CliDependencies {
   mcp?: () => Promise<void>;
   /** Where one-line notices go (deprecated flags); stderr by default, so --json output stays clean. */
   warn?: (message: string) => void;
+  /** The banner above the general --help, for a person at a terminal; none by default. */
+  banner?: () => string | undefined;
 }
 
 export async function runCli(args: string[], dependencies: CliDependencies): Promise<void> {
@@ -49,7 +51,11 @@ async function dispatch(
   const command = parseCommand(args);
   switch (command.kind) {
     case "help":
-      write(command.topic ? formatCommandHelp(command.topic) : formatHelp());
+      if (command.topic) write(formatCommandHelp(command.topic));
+      else {
+        const banner = dependencies.banner?.();
+        write(banner ? `${banner}\n${formatHelp()}` : formatHelp());
+      }
       return;
     case "version":
       write((dependencies.version ?? praxisVersion)());
