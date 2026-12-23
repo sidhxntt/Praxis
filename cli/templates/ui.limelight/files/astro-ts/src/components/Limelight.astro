@@ -1,0 +1,32 @@
+---
+/*
+ * LIMELIGHT · website hero, for Astro.
+ *
+ * The hero itself (markup, CSS, the WebGL2 light, events, cleanup) is
+ * limelight-core.ts beside this file, shared with every framework Praxis
+ * generates. The page is rendered on the server with the core's markup, so
+ * the HTML already carries the headline; the script below mounts the core on
+ * it in the browser. No UI framework runs on the page.
+ *
+ *   <Limelight />
+ *   <Limelight word="NOTICED" tone="#fb8b1e" light={1.3} />
+ *
+ * Props: see limelight-core.ts (brand, word, cta, tone, light, portrait,
+ * faces, sound). The nav button dispatches a bubbling "limelight:cta" event.
+ */
+import { render, type Props as HeroProps } from "./limelight-core";
+
+type Props = Omit<HeroProps, "onCta">;
+
+const props: Props = Astro.props;
+---
+
+<div data-praxis-hero="limelight" data-props={JSON.stringify(props)} set:html={render(props)} />
+
+<script>
+  import { mount } from "./limelight-core";
+
+  for (const host of document.querySelectorAll<HTMLElement>("[data-praxis-hero=limelight]")) {
+    mount(host, JSON.parse(host.getAttribute("data-props") ?? "{}"));
+  }
+</script>

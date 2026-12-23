@@ -159,13 +159,13 @@ components:
 
 # Limelight · brand studio hero
 
-> The design system of the Limelight hero, carried to every page of the site. The YAML front matter is the normative token set in the open DESIGN.md format (`version: alpha`); `app/theme.css` (Next.js) or `src/theme.css` (Vite) holds the same tokens as CSS variables and a Tailwind v4 theme, imported by `app/globals.css` or `src/index.css`. Change a token in both places.
+> The design system of the Limelight hero, carried to every page of the site. The YAML front matter is the normative token set in the open DESIGN.md format (`version: alpha`); `app/theme.css` or `src/theme.css` or `src/styles/theme.css` holds the same tokens as CSS variables and a Tailwind v4 theme, imported by `app/globals.css` or `src/index.css` or `src/styles/global.css` or `src/styles.css`. Change a token in both places.
 
 ## Overview
 
 The first screen of a brand studio whose pitch is being seen ("We put brands where the light is"). On a saturated yellow ground printed as a halftone, a woman with a sharp black bob stands in front of one giant white word, SPOTTED, as a pure black silhouette. (The word is chosen so it still reads with her head over its middle: the hidden letter is one of the two Ts. NOTICED and VISIBLE are the other options.) One soft warm light travels slowly over her, and wherever it falls the real colour photograph appears inside the black: an eye, the other eye, a cheek, the mouth, the fringe, and back. It must read as light, not as a hole in a mask: brightest in its middle, falling off to black, slightly warm, shaped by the face. Everything else answers the same light: the halftone dots swell and glow under it, the letters fill in solid white near it, a thin warm rim runs along the edge of her hair that faces it, and her head throws a soft shadow onto the letters on the far side. The pointer is a torch in the visitor's hand; a press fires a studio flash that shows the whole portrait for a moment.
 
-The hero is the first screen: `components/Limelight.tsx` (`src/components/` in Vite, `.jsx` in JavaScript). Everything after it is built from the tokens below, so a second page reads as the same site: a loud brand studio. A yellow halftone ground, giant Archivo ExtraBold words, white pill actions and near-black type.
+The hero is the first screen: `components/Limelight.tsx` in Next.js, `src/components/Limelight.tsx` in Vite, `src/components/Limelight.vue` in Vue, `src/components/Limelight.astro` in Astro, `src/app/components/limelight.ts` in Angular (`.jsx` in JavaScript; each a thin wrapper around `limelight-core.ts` beside it, `.js` in JavaScript, which holds the markup, the CSS and the scene). Everything after it is built from the tokens below, so a second page reads as the same site: a loud brand studio. A yellow halftone ground, giant Archivo ExtraBold words, white pill actions and near-black type.
 
 ## Colors
 
@@ -229,7 +229,7 @@ Each level is a utility class (`type-<level>`) that sets family, size, line heig
 
 ## Components
 
-The front matter's `components` entries are the contract. The starter's `components/ui/button.tsx` already follows it: `bg-primary text-primary-foreground rounded-control`, with `variant="outline"` and `variant="ghost"` for quieter actions.
+The front matter's `components` entries are the contract. The starter's `components/ui/button.tsx` (`.jsx` in JavaScript) in Next.js, `src/components/ui/button.tsx` (`.jsx` in JavaScript) in Vite, `src/components/ui/Button.vue` in Vue, `src/components/ui/Button.astro` in Astro, `src/app/components/ui/button.ts` in Angular already follows it: `bg-primary text-primary-foreground rounded-control`, with `variant="outline"` and `variant="ghost"` for quieter actions.
 
 - **Primary button:** `bg-primary text-primary-foreground type-label-md rounded-control h-11 px-5`, hover `bg-primary/90`, focus `ring-2 ring-ring ring-offset-2`. One per section.
 - **Secondary button:** `bg-secondary text-secondary-foreground`, same size and shape.
@@ -251,7 +251,7 @@ The front matter's `components` entries are the contract. The starter's `compone
 
 ## Customising the hero
 
-`components/Limelight.tsx` (`src/components/` in Vite, `.jsx` in JavaScript) takes these props. Pass them where the page renders it (`app/page.tsx` in Next.js, `src/App.tsx` in Vite). Pictures live in `public/design/websites/` (see `NOTICE`: their licence is not yet confirmed); fonts in `public/fonts/`.
+`components/Limelight.tsx` in Next.js, `src/components/Limelight.tsx` in Vite, `src/components/Limelight.vue` in Vue, `src/components/Limelight.astro` in Astro, `src/app/components/limelight.ts` in Angular (`.jsx` in JavaScript; each a thin wrapper around `limelight-core.ts` beside it, `.js` in JavaScript, which holds the markup, the CSS and the scene) takes these props. Pass them where the page renders it (`app/page.tsx` in Next.js, `src/App.tsx` in Vite, `src/App.vue` in Vue, `src/pages/index.astro` in Astro, `src/app/app.ts` in Angular). Pictures live in `public/design/websites/` (see `NOTICE`: their licence is not yet confirmed); fonts in `public/fonts/`.
 
 | Prop | Type | Default | What it changes |
 | --- | --- | --- | --- |

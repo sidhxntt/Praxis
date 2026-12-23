@@ -324,10 +324,13 @@
         {
           "value": "limelight",
           "label": "Limelight",
-          "description": "A brand studio on a yellow halftone ground: a black silhouette before a giant word, with a moving light revealing the colour photograph. (light; agency, bold, colorful; next or vite)",
+          "description": "A brand studio on a yellow halftone ground: a black silhouette before a giant word, with a moving light revealing the colour photograph. (light; agency, bold, colorful; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
-            "vite"
+            "vite",
+            "vue",
+            "astro",
+            "angular"
           ]
         },
         {
