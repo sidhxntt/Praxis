@@ -9,8 +9,22 @@ name: Heroes in a browser
 on:
   pull_request:
     branches: [main]
+    paths-ignore:
+      - "*.md"
+      - "docs/**"
+      - "cli/*.md"
+      - "plugin/**"
+      - "eval/**"
+      - "web/**"
   push:
     branches: [main]
+    paths-ignore:
+      - "*.md"
+      - "docs/**"
+      - "cli/*.md"
+      - "plugin/**"
+      - "eval/**"
+      - "web/**"
   workflow_dispatch:
 
 permissions:

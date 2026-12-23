@@ -160,7 +160,7 @@ node cli/scripts/runtime/verify.mjs --target flow-express-ts-postgres,pro-go-min
 node cli/scripts/runtime/verify.mjs --tier core --mode compose
 ```
 
-`generated-runtime.yml` runs the `core` tier on every pull request, one job per group. Pushes to `main`, a nightly schedule and manual runs add the `extended` tier: the other full-stack frameworks, the all-capability Django and Gin profiles, the pnpm workspace Compose run and the recommended-profile Compose runs. The same workflow validates infrastructure, checks determinism and smoke-tests a frontend starter and two Express backends (install, test, build) on Windows and macOS. None of its jobs is a required check.
+`generated-runtime.yml` does not run on pull requests (it is 37 jobs). Pushes to `main` that change more than documentation, a nightly schedule and manual runs run the `extended` tier, one job per group; `gh workflow run generated-runtime.yml --ref <branch> -f tier=core` runs the smaller `core` tier on a branch before merging a risky change. The `extended` tier adds to the core set the other full-stack frameworks, the all-capability Django and Gin profiles, the pnpm workspace Compose run and the recommended-profile Compose runs. The same workflow validates infrastructure, checks determinism and smoke-tests a frontend starter and two Express backends (install, test, build) on Windows and macOS. None of its jobs is a required check. `flow-output.yml` and `heroes-browser.yml` skip pull requests and pushes that change only Markdown, `docs/`, `plugin/`, `eval/` or `web/`; the required checks (`ci.yml`, `ui-matrix.yml`) run on every pull request.
 
 ## Generated infrastructure and determinism
 

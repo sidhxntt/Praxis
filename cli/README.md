@@ -117,6 +117,10 @@ praxiflow client openapi/openapi.yaml --out ../frontend/lib/api-client   # a typ
 
 Convex projects also have `add function` and `add internal`; Supabase projects `add function` and `add rpc`. Every generated backend carries `praxis.architecture.json`, `AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, folder notes, a decision record and the stack's enforcement config (dependency-cruiser, import-linter, go-arch-lint, ESLint rules, SQL checks), and its CI runs `praxiflow doctor` and `praxiflow verify --fast` with the exact Praxis version that wrote it. `praxis.fingerprints.json` records what Praxis wrote, so `doctor`, `diff` and `sync` tell your edits from template changes.
 
+Every project with a frontend also gets a design and agent kit: skills in `.claude/skills/` (`web-design`, `app-design`, `brand`, `swarm`, `ui-sound`, `threejs`, `web-motion`), guides for working with coding agents in `docs/agents/`, and a brand card in `DESIGN.md`. See [Design and agent kit](https://github.com/sidhxntt/Praxis/blob/main/docs/design-kit.md).
+
+At a terminal the builder opens with the Praxis banner, shows a step rail above each question and ends with a card of next commands; piped output, CI, `NO_COLOR`, `--json` and the MCP server get plain text.
+
 ## MCP server and Claude Code plugin
 
 `praxiflow mcp` starts an MCP server on stdio: `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` for new projects; `status`, `verify`, `doctor`, `doctor_fix`, `diff`, `upgrade`, `sync`, `explain`, `add_module` and the generators (`add_resource`, `add_endpoint`, `add_function`, `add_internal`, `add_rpc`, `add_job`, `add_migration`) for a project Praxis generated. The [Claude Code plugin](https://github.com/sidhxntt/Praxis/tree/main/plugin) wires it up with a skill:
