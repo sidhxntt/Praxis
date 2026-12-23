@@ -159,13 +159,13 @@ components:
 
 # Ora · AI voice receptionist hero
 
-> The design system of the Ora hero, carried to every page of the site. The YAML front matter is the normative token set in the open DESIGN.md format (`version: alpha`); `app/theme.css` (Next.js) or `src/theme.css` (Vite) holds the same tokens as CSS variables and a Tailwind v4 theme, imported by `app/globals.css` or `src/index.css`. Change a token in both places.
+> The design system of the Ora hero, carried to every page of the site. The YAML front matter is the normative token set in the open DESIGN.md format (`version: alpha`); `app/theme.css` or `src/theme.css` or `src/styles/theme.css` holds the same tokens as CSS variables and a Tailwind v4 theme, imported by `app/globals.css` or `src/index.css` or `src/styles/global.css` or `src/styles.css`. Change a token in both places.
 
 ## Overview
 
 The first screen of Ora, an AI receptionist that answers a small business's phone, books, reschedules and takes messages in the business's name. One saturated electric blue, a centred white headline, and one glossy glass ball in front of it, warm inside (deep red through orange to coral, marbled with paler streaks). The ball is the product's voice and the page's signature: it drifts slowly on a lazy figure-eight across the headline and behaves like a real lens, so the words under it swell, bend and split into a faint rainbow at its rim, then settle as it passes. "Hear it answer" plays a short ring and pick-up and types Ora's greeting.
 
-The hero is the first screen: `components/OraCall.tsx` (`src/components/` in Vite, `.jsx` in JavaScript). Everything after it is built from the tokens below, so a second page reads as the same site: a bold AI product on electric blue. Tight Inter Tight headlines, an ice-blue Instrument Serif italic line, white pill buttons with blue text.
+The hero is the first screen: `components/OraCall.tsx` in Next.js, `src/components/OraCall.tsx` in Vite, `src/components/OraCall.vue` in Vue, `src/components/OraCall.astro` in Astro, `src/app/components/ora-call.ts` in Angular (`.jsx` in JavaScript; each a thin wrapper around `ora-core.ts` beside it, `.js` in JavaScript, which holds the markup, the CSS and the scene). Everything after it is built from the tokens below, so a second page reads as the same site: a bold AI product on electric blue. Tight Inter Tight headlines, an ice-blue Instrument Serif italic line, white pill buttons with blue text.
 
 ## Colors
 
@@ -232,7 +232,7 @@ Each level is a utility class (`type-<level>`) that sets family, size, line heig
 
 ## Components
 
-The front matter's `components` entries are the contract. The starter's `components/ui/button.tsx` already follows it: `bg-primary text-primary-foreground rounded-control`, with `variant="outline"` and `variant="ghost"` for quieter actions.
+The front matter's `components` entries are the contract. The starter's `components/ui/button.tsx` (`.jsx` in JavaScript) in Next.js, `src/components/ui/button.tsx` (`.jsx` in JavaScript) in Vite, `src/components/ui/Button.vue` in Vue, `src/components/ui/Button.astro` in Astro, `src/app/components/ui/button.ts` in Angular already follows it: `bg-primary text-primary-foreground rounded-control`, with `variant="outline"` and `variant="ghost"` for quieter actions.
 
 - **Primary button:** `bg-primary text-primary-foreground type-label-md rounded-control h-11 px-5`, hover `bg-primary/90`, focus `ring-2 ring-ring ring-offset-2`. One per section.
 - **Secondary button:** `bg-secondary text-secondary-foreground`, same size and shape.
@@ -254,7 +254,7 @@ The front matter's `components` entries are the contract. The starter's `compone
 
 ## Customising the hero
 
-`components/OraCall.tsx` (`src/components/` in Vite, `.jsx` in JavaScript) takes these props. Pass them where the page renders it (`app/page.tsx` in Next.js, `src/App.tsx` in Vite). Pictures live in `public/design/websites/` (see `NOTICE`: their licence is not yet confirmed); fonts in `public/fonts/`.
+`components/OraCall.tsx` in Next.js, `src/components/OraCall.tsx` in Vite, `src/components/OraCall.vue` in Vue, `src/components/OraCall.astro` in Astro, `src/app/components/ora-call.ts` in Angular (`.jsx` in JavaScript; each a thin wrapper around `ora-core.ts` beside it, `.js` in JavaScript, which holds the markup, the CSS and the scene) takes these props. Pass them where the page renders it (`app/page.tsx` in Next.js, `src/App.tsx` in Vite, `src/App.vue` in Vue, `src/pages/index.astro` in Astro, `src/app/app.ts` in Angular). Pictures live in `public/design/websites/` (see `NOTICE`: their licence is not yet confirmed); fonts in `public/fonts/`.
 
 | Prop | Type | Default | What it changes |
 | --- | --- | --- | --- |

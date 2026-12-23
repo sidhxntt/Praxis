@@ -327,10 +327,13 @@
         {
           "value": "ora",
           "label": "Ora",
-          "description": "An AI voice receptionist on electric blue, with a glossy glass ball drifting across the headline and bending the words like a real lens. (dark; ai, saas, bold; next or vite)",
+          "description": "An AI voice receptionist on electric blue, with a glossy glass ball drifting across the headline and bending the words like a real lens. (dark; ai, saas, bold; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
-            "vite"
+            "vite",
+            "vue",
+            "astro",
+            "angular"
           ]
         },
         {

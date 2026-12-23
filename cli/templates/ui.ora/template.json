@@ -2,6 +2,13 @@
   "id": "ora",
   "name": "Ora",
   "component": "OraCall",
+  "frameworks": [
+    "next",
+    "vite",
+    "vue",
+    "astro",
+    "angular"
+  ],
   "description": "An AI voice receptionist on electric blue, with a glossy glass ball drifting across the headline and bending the words like a real lens.",
   "traits": [
     "ai",
