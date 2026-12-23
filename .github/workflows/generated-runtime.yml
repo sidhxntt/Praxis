@@ -14,17 +14,24 @@ name: Generated Runtime
 # Terraform (kubeconform, terraform validate, tflint, Checkov), checks that
 # output is deterministic, and smoke-tests generated projects on Windows and macOS.
 #
-# Pull requests run the core set, which includes the Django and Gin capability
-# probe targets. Pushes to main, the nightly schedule and manual runs with tier
+# A manual run with tier "core" runs the core set, which includes the Django and
+# Gin capability probe targets. Pushes to main, the nightly schedule and manual runs with tier
 # "extended" add the full-stack variants, the all-capability Django and Gin profiles (with
 # the Kafka and Elasticsearch probes) and the recommended-profile Compose runs.
 # None of these jobs is a required check.
 
 on:
-  pull_request:
-    branches: [main]
+  # Not on pull requests: 37 jobs per run. Pushes to main and the nightly run
+  # cover every merge; start it by hand (workflow_dispatch) for a risky change.
   push:
     branches: [main]
+    paths-ignore:
+      - "*.md"
+      - "docs/**"
+      - "cli/*.md"
+      - "plugin/**"
+      - "eval/**"
+      - "web/**"
   schedule:
     # Nightly: dependency ranges, images and advisories move without a commit here.
     - cron: "23 3 * * *"
