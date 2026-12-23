@@ -89,6 +89,25 @@ run("interactive prompts in a real terminal", { retry: 2 }, () => {
     expect(readdirSync(cwd)).toEqual([]);
   }, 60_000);
 
+  // Enter on the empty name, then another key, once crashed the builder with a
+  // TypeError (@clack/core's valueWithCursor on an undefined value); the crash
+  // depends on timing, so this guards the path and the step rail around it.
+  it("Enter on an empty project name is refused, and the next answer is taken", async () => {
+    const cwd = freshDirectory();
+    const session = praxis([], cwd);
+    await answer(session, ACTIVE("Project name"), KEYS.enter);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    session.write(KEYS.enter);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    session.write(`shop${KEYS.enter}`);
+    await answer(session, ACTIVE("What are you building\\?"), KEYS.ctrlC);
+    const code = await exitOf(session);
+    const output = session.output();
+    expect(code).toBe(130);
+    expect(output).not.toMatch(/TypeError/);
+    expect(output).toMatch(/Step 2 of \d+ · What you are building/);
+  }, 60_000);
+
   it("Ctrl-C while the project is being composed removes the staging folder and exits 130", async () => {
     const cwd = freshDirectory();
     // Holds the composer's final rename for a few seconds so the keystroke
@@ -305,9 +324,10 @@ fsp.rename = async (from, to) => {
     expect(output).toMatch(/Creating[\s\S]*Project\s+Full-stack, TypeScript/);
     expect(output).toMatch(/◇ {2}Generated \d+ files in fast-app {2}\d+\.\ds/);
     expect(output).toMatch(/fast-app is ready \(\d+\.\ds\)/);
-    // Next steps come after the frame, one command per line with no border.
-    expect(output).toMatch(/\nNext steps\n {2}cd fast-app\n/);
-    expect(output).toMatch(/\n {2}npm run dev\n/);
+    // The finish card comes after the frame, one command per line with no border.
+    expect(output).toMatch(/\n {2}Start it\n {4}cd fast-app\n/);
+    expect(output).toMatch(/\n {4}npm run dev\n/);
+    expect(output).toMatch(/\n {2}Next 3 commands\n {4}praxiflow /);
     expect(existsSync(path.join(cwd, "fast-app", "praxis.config.json"))).toBe(true);
   }, 60_000);
 

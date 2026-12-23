@@ -125,8 +125,10 @@ describe("published package contents", () => {
   // files and the end-to-end script, 21.44 MB alone) and phase 6 (a committed --json
   // schema for every command and praxiflow upgrade, 21.43 MB alone), 21.55 MB together,
   // keeping about 100 kB of headroom; then from 21,650,000 for foundation.design
-  // (6.8 MB unpacked, 28.42 MB in all), keeping about 100 kB of headroom.
-  const UNPACKED_BUDGET = 28_520_000;
+  // (6.8 MB unpacked, 28.42 MB in all), keeping about 100 kB of headroom; then from
+  // 28,520,000 when praxiflow view (the dashboard's page, server and data, about 70 kB)
+  // and the terminal theme, banner and finish card met: 28.53 MB, about 100 kB of headroom.
+  const UNPACKED_BUDGET = 28_630_000;
   // Raised from 1,050 for the Praxis 2.0 modules (server.express beside
   // backend.express until the resolver switches over, serverless.supabase,
   // serverless.convex), then from 1,250 for the Express overlays of the five

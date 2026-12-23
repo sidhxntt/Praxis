@@ -22,9 +22,20 @@ Every command takes `--help`. Every command that changes a project takes `--dry-
 | `praxiflow sync [--dry-run] [--force] [--json]` | [Regenerate the agent files](#praxiflow-sync) from `praxis.architecture.json` and the code |
 | `praxiflow explain <path> [--json]` | [Explain a path](#praxiflow-explain): layer, rules, imports, generator and docs |
 | `praxiflow status [--json]` | The status view, also as JSON |
+| `praxiflow view [--port <port>] [--no-open]` | [A read-only dashboard in the browser](#praxiflow-view): architecture map, health and verify, API routes and environment variable names. For people; agents use the JSON commands |
 | `praxiflow client <openapi> --out <dir>` | A typed TypeScript client from an OpenAPI file |
 | `praxiflow options`, `propose`, `schema`, `mcp` | Explore the questions, propose a configuration, print a JSON Schema, run the MCP server |
 | `praxiflow completion <bash\|zsh\|fish>` | [Shell completion](#praxiflow-completion) |
+
+### Terminal output
+
+A person at a terminal gets a styled view; everyone else gets plain text. The styling is off, with no ANSI codes and no animation, when stdout is not a terminal, `CI` is set (other than `false` or `0`), `NO_COLOR` is set, `TERM=dumb`, `FORCE_COLOR=0`, with `--json`, and in `praxiflow mcp`. The colour tokens and result marks live in one place, `cli/src/ui/theme.ts`, and meaning never rests on colour alone: every coloured mark is also a symbol (✓, ✗, !, ·) or a word (`ERROR`, `WARN`, `OK`, `FAILED`).
+
+- **Banner.** The builder and `praxiflow --help` open with the PRAXIS wordmark in the brand gradient (truecolor, 256 or 16 colours, as the terminal supports), the version, the tagline and one tip. The builder reveals it line by line in about 200 ms; any key skips the rest and goes to the first question. The wordmark is a committed string (`cli/src/ui/banner.ts`), not rendered at run time. Where styling is off, the builder prints its one plain line and `--help` prints the listing alone.
+- **Builder.** Above each question, a step rail: `Step 3 of 14 · Language and framework · next: Authentication`, counted over the questions the run will ask if each open one keeps its starting answer. Every choice has a one-line hint, and the plan is shown before anything is written.
+- **Creating.** Each step (generating, installing, `git init`) is one spinner line with its time, showing the latest line of the tool's output, and becomes a finished line with its duration.
+- **Finish card.** After a project is created at a terminal: a summary of the choices, the top of the project's tree, how to start it, the next three commands (`praxiflow`, `praxiflow verify`, `praxiflow add`), the MCP setup line (`claude mcp add praxiflow -- npx -y praxiflow@latest mcp`) and, after the builder, the same project as answer flags. Without a terminal the run ends with the plain `Next steps:` list.
+- **In a project.** `status`, `doctor` and `verify` use the same tokens: green for passed, yellow for warnings and notes, red for failures, bold headings, and each failure with its `file:line` and a one-line fix. Their plain text is snapshot-tested (`cli/tests/lifecycle/status.test.ts`, `cli/tests/lifecycle/doctorOutput.test.ts`, `cli/tests/verify/output.test.ts`).
 
 Every command's `--help` starts with examples, then the usage, what it does and its options. `praxiflow schema --output <command>` prints the JSON Schema of each command's `--json` output (`config`, `create`, `options`, `propose`, `add`, `add-<generator>`, `doctor`, `diff`, `upgrade`, `verify`, `sync`, `explain`, `status`); the schemas are committed in `cli/schema/` and carry their format version in their title. `cli/tests/cli/outputSchemas.test.ts` validates real outputs, failures included, against them.
 
@@ -167,7 +178,21 @@ Next
 - **Next** is the most urgent of: the writer's version, `doctor --fix` or `doctor`, `sync`, `upgrade --dry-run`, and otherwise `verify`.
 - **Can be added** names modules by their 2.0 IDs (`auth.jwt`, `capability.<id>`, `infra.kubernetes`, `infra.terraform.<cloud>`, `deployment.<target>`), which `praxiflow add` takes.
 
-The output is calm: colour only for meaning (green, yellow, red), no colour with `NO_COLOR`, `TERM=dumb` or when stdout is not a terminal, and no animation. Its rendered output is snapshot-tested in both modes (`cli/tests/lifecycle/status.test.ts`). `status` reads only and exits 0 whatever it finds; `doctor` is the check that fails. Outside a project, bare `praxiflow` starts the builder as before, and `praxiflow status` exits 2. `--json` prints the same facts (`praxiflow schema --output status`), with `ok` true when doctor found no error and no agent file is stale.
+The output is calm: colour only for meaning (green, yellow, red) and bold headings, no colour with `NO_COLOR`, `TERM=dumb`, in CI or when stdout is not a terminal, and no animation (see [Terminal output](#terminal-output)). Its rendered output is snapshot-tested in both modes (`cli/tests/lifecycle/status.test.ts`). `status` reads only and exits 0 whatever it finds; `doctor` is the check that fails. Outside a project, bare `praxiflow` starts the builder as before, and `praxiflow status` exits 2. `--json` prints the same facts (`praxiflow schema --output status`), with `ok` true when doctor found no error and no agent file is stale.
+
+## praxiflow view
+
+`praxiflow view` inside a project starts a read-only dashboard on `127.0.0.1`, prints its link and opens the browser (`--no-open` prints the link only; `--port <port>` chooses the port, a free one by default). Ctrl-C stops it (exit code 0). Outside a project it exits 2; a port already in use exits 3. It is for people: there is no `--json` and no MCP tool, because agents read the same facts from `status --json`, `doctor --architecture --json`, `explain --json` and `verify --json`.
+
+The page has three panels, drawn only from what those commands produce:
+
+- **Architecture:** the layers of `praxis.architecture.json` in columns, with an arrow from each layer to every layer it may import (dashed when only another feature's public entry is allowed), the feature modules inside their layer, and `doctor --architecture`'s findings in red with file, line, rule and fix. Choosing a layer, a feature or a finding shows what `praxiflow explain` says about it.
+- **Health:** `doctor --architecture` as a checklist: errors and warnings, files still as Praxis wrote them, files you edited and files today's templates write differently (from the fingerprints), and the remaining drift and known defects. **Run verify --fast** runs `praxiflow verify --fast` with the same engine and streams each step as it finishes (Server-Sent Events). It is the only action on the page.
+- **API and env:** every operation in the project's OpenAPI contract, grouped by its tag; the enabled capabilities; and the environment variables each module declares in `.env.example`, each marked set or missing in the `.env` beside it. Only names are read from `.env`; no value is ever read into a response.
+
+A serverless project (Convex, Supabase) shows its architecture record and doctor, and says that it has no OpenAPI routes to list. A frontend-only project shows doctor and says that it has no layers or API.
+
+Security: the server binds `127.0.0.1` only and every request needs the random per-session token from the printed link (the page then keeps it in an `HttpOnly`, `SameSite=Strict` cookie and removes it from the address bar). A request whose `Host` is not `127.0.0.1:<port>` is refused (DNS rebinding), as is any request with a foreign `Origin` or a cross-site `Sec-Fetch-Site`; `POST /api/verify` also requires the page's own `Origin`. The server serves no project file: its routes are `GET /`, `GET /api/data`, `GET /api/explain?path=<project path>` (absolute paths and `..` are refused) and `POST /api/verify`. The page is one self-contained document (inline CSS and JavaScript, a strict Content-Security-Policy, no external request) with light and dark themes, reduced-motion support and keyboard navigation. `view` writes nothing in the project. Tests: `cli/tests/view/view.test.ts`.
 
 ## praxiflow upgrade
 

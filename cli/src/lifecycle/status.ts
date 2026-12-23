@@ -1,5 +1,5 @@
 import path from "node:path";
-import pc from "picocolors";
+import { createTheme } from "../ui/theme";
 import { praxisVersion } from "../config/record";
 import { asConfigV4 } from "../config/resolver";
 import { STACK_DESCRIPTORS } from "../foundation";
@@ -215,11 +215,12 @@ const LABEL = 14;
 
 /** The status view people read. Calm: colour only for meaning, no animation. */
 export function formatStatus(report: StatusReport, options: StatusFormatOptions): string {
-  const colors = pc.createColors(options.color);
-  const good = (text: string) => colors.green(text);
-  const bad = (text: string) => colors.red(text);
-  const warn = (text: string) => colors.yellow(text);
+  const colors = createTheme(options.color);
+  const good = (text: string) => colors.ok(text);
+  const bad = (text: string) => colors.fail(text);
+  const warn = (text: string) => colors.warn(text);
   const dim = (text: string) => colors.dim(text);
+  const heading = (text: string) => colors.heading(text);
   const row = (label: string, value: string) => `  ${label.padEnd(LABEL)}${value}`;
   const list = (items: string[], empty: string, max = 6) =>
     items.length === 0 ? empty : items.length <= max ? items.join(", ") : `${items.slice(0, max).join(", ")} and ${items.length - max} more`;
@@ -231,7 +232,7 @@ export function formatStatus(report: StatusReport, options: StatusFormatOptions)
     : `Praxis ${project.runningVersion}`;
   lines.push(`${colors.bold(project.name)}  ${dim(`${options.location ?? project.root} · ${versions}`)}`);
 
-  lines.push("", "Architecture");
+  lines.push("", heading("Architecture"));
   lines.push(row("Backend", arch.backend
     ? `${arch.name} (${arch.kind})${arch.root ? `, in ${arch.root}/` : ""}`
     : "none"));
@@ -243,7 +244,7 @@ export function formatStatus(report: StatusReport, options: StatusFormatOptions)
   lines.push(row("Capabilities", list(arch.capabilities, "none", 8)));
   if (!arch.record) lines.push(row("Record", dim("no praxis.architecture.json (agent files as generated)")));
 
-  lines.push("", "Health");
+  lines.push("", heading("Health"));
   const doctor = report.doctor;
   if (doctor.errors === 0 && doctor.warnings === 0) {
     lines.push(`  ${good("✓")} doctor: no drift`);
@@ -269,15 +270,15 @@ export function formatStatus(report: StatusReport, options: StatusFormatOptions)
     ? `upgrade: Praxis ${report.upgrade.to} is newer than ${report.upgrade.from ?? "the unrecorded version"} (praxiflow upgrade)`
     : report.upgrade.command ? `version: ${report.upgrade.message}` : `version: up to date (${report.upgrade.to})`}`);
 
-  lines.push("", "Can be added");
+  lines.push("", heading("Can be added"));
   const others = report.addable.modules.filter((id) => !report.addable.capabilities.includes(id));
   lines.push(...wrappedRow("Modules", list(others, "none left", 8)));
   if (report.addable.capabilities.length) lines.push(...wrappedRow("Capabilities", list(report.addable.capabilities, "none left", 8)));
   // The usage without its optional flags; praxiflow add <generator> --help has the rest.
   report.addable.generators.forEach((generator, index) => lines.push(row(index === 0 ? "Feature code" : "", generator.replace(/ \[.*\]$/, ""))));
 
-  lines.push("", "Next");
-  lines.push(`  ${report.next.command}`);
+  lines.push("", heading("Next"));
+  lines.push(`  ${colors.command(report.next.command)}`);
   lines.push(`  ${dim(report.next.reason)}`);
   return lines.join("\n");
 }

@@ -335,8 +335,11 @@ describe("the interactive builder in runCreate", () => {
       // eslint-disable-next-line no-control-regex
       const text = out.join("").replace(/\u001b\[[0-9;]*m/g, "");
       expect(vi.mocked(p.outro).mock.calls[0][0]).toMatch(/^acme is ready \(\d+\.\ds\)\. Happy building/);
-      expect(text).toContain("Next steps\n  cd acme\n  pnpm install\n  pnpm run dev\n");
-      expect(text).toContain("Same project without questions\n  npx praxiflow acme --type frontend --language typescript");
+      // The finish card: how to start it, the next commands and the MCP line.
+      expect(text).toContain("Start it\n    cd acme\n    pnpm install\n    pnpm run dev\n");
+      expect(text).toContain("Next 3 commands\n    praxiflow ");
+      expect(text).toContain("claude mcp add praxiflow -- npx -y praxiflow@latest mcp");
+      expect(text).toContain("Same project without questions\n    npx praxiflow acme --type frontend --language typescript");
       expect(text).toContain("--deploy docker --pm pnpm --no-install --no-git");
       // No frame characters on the command lines, so they copy cleanly.
       expect(text).not.toMatch(/^[│|].*npx praxiflow/m);

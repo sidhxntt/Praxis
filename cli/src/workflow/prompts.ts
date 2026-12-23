@@ -395,7 +395,10 @@ class TextPromptWithFrame extends TextPrompt {
         return renderText({
           message: screen.message,
           value: (this.value as string | undefined) ?? "",
-          valueWithCursor: this.valueWithCursor,
+          // @clack/core 0.5's valueWithCursor reads value.length and throws while the value is
+          // still undefined (seen once at a real terminal: Enter on the empty name, then a key).
+          // renderText only shows it for a non-empty answer, so it is read only then.
+          valueWithCursor: this.value ? this.valueWithCursor : "",
           placeholder: screen.placeholder,
           error: this.error,
           state: this.state,

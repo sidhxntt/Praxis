@@ -258,7 +258,7 @@ export const SUBCOMMAND_FLAGS: Readonly<Record<(typeof SUBCOMMANDS)[number], rea
 
 /** Every command name, for "did you mean" when a project name looks like a mistyped one. */
 export const COMMAND_NAMES = [
-  "create", "help", ...SUBCOMMANDS, "add", "doctor", "diff", "upgrade", "client", "verify", "completion", "sync", "explain", "status",
+  "create", "help", ...SUBCOMMANDS, "add", "doctor", "diff", "upgrade", "client", "verify", "completion", "sync", "explain", "status", "view",
 ] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
@@ -280,6 +280,7 @@ export const COMMAND_SUMMARIES: Readonly<Record<CommandName, string>> = {
   sync: "Regenerate the agent files from praxis.architecture.json and the code",
   explain: "Explain a path: its layer, rules, imports and generator",
   status: "The project at a glance and the command to run next",
+  view: "Open a read-only dashboard of the project in the browser",
 };
 
 /**

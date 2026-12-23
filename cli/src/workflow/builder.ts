@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import type { Writable } from "node:stream";
 import pc from "picocolors";
+import { truncate as truncateText } from "../cli/text";
 import { CAPABILITY_DETAILS, CAPABILITY_GROUPS, CONSTRAINTS, OptionValue, questionFor, AnswerKey } from "../cli/catalog";
 import { recommendedCapabilities } from "../cli/answers";
 import {
@@ -746,8 +747,8 @@ export function describeAnswer(step: Step, answers: BuilderAnswers, context: Bui
 
 /** Where the builder shows its questions and the plan. */
 export interface BuilderIO {
-  /** Asks one question; throws PromptCancelledError when the person cancels. */
-  ask(screen: Screen, step: StepId | "action"): Promise<unknown>;
+  /** Asks one question; throws PromptCancelledError when the person cancels. `rail` places it among the questions. */
+  ask(screen: Screen, step: StepId | "action", rail?: StepRail): Promise<unknown>;
   /** A step that needs no answer (Database: PostgreSQL). */
   fixed(title: string, value: string): void;
   /** A note, such as why a question is asked again. */
@@ -756,6 +757,51 @@ export interface BuilderIO {
   show(title: string, lines: readonly string[]): void;
   /** Closes the frame when the run stops at the plan ("Nothing was written."). */
   cancel?(message: string): void;
+}
+
+/**
+ * Where a question stands among the questions of the whole run, projected by
+ * taking each question still to come at its starting answer. The total can
+ * change when an answer opens or closes questions.
+ */
+export interface StepRail {
+  /** 1-based position of this question. */
+  index: number;
+  total: number;
+  title: string;
+  /** The next question's title, if any. */
+  next?: string;
+}
+
+/** The questions that apply now, in order: what the rail counts. */
+export function stepRail(id: StepId, answers: BuilderAnswers, context: BuilderContext): StepRail | undefined {
+  const asked = projectedSteps(answers, context);
+  const position = asked.findIndex((step) => step.id === id);
+  if (position < 0) return undefined;
+  return { index: position + 1, total: asked.length, title: asked[position].title, next: asked[position + 1]?.title };
+}
+
+/** The questions the run asks if every open one keeps its starting answer. */
+function projectedSteps(answers: BuilderAnswers, context: BuilderContext): Step[] {
+  const projected: BuilderAnswers = { ...answers };
+  try {
+    for (let round = 0; round < STEPS.length; round += 1) {
+      const open = STEPS.find((step) => step.screen && step.applies(projected, context) && answerOf(projected, step.id) === undefined);
+      if (!open) break;
+      const screen = screenToAsk(open, projected, context);
+      const initial = screen.kind === "text" ? screen.initial ?? "" : screen.initial;
+      setAnswer(projected, open.id, initial ?? (screen.kind === "checklist" ? [] : ""));
+    }
+  } catch {
+    // A projection the screens cannot describe: count what applies now.
+    return STEPS.filter((step) => step.screen && step.applies(answers, context));
+  }
+  return STEPS.filter((step) => step.screen && step.applies(projected, context));
+}
+
+/** The rail as one line: "Step 3 of 9 · Architecture · next: Language and framework". */
+export function formatStepRail(rail: StepRail): string {
+  return `Step ${rail.index} of ${rail.total} · ${rail.title}${rail.next ? ` · next: ${rail.next}` : ""}`;
 }
 
 /** The person chose not to create the project at the plan screen. */
@@ -818,12 +864,13 @@ export async function runBuilder(
   const shown = new Set<StepId>();
 
   const seen = new Map<string, string>();
-  const askStep = async (step: Step) => {
+  const askStep = async (step: Step, withRail = false) => {
     const screen = screenToAsk(step, answers, context);
     if (screen.kind === "select" || screen.kind === "checklist") {
       for (const item of screen.choices) seen.set(`${step.id}:${item.value}`, item.label);
     }
-    const choice = await io.ask(screen, step.id);
+    const rail = withRail ? stepRail(step.id, answers, context) : undefined;
+    const choice = rail ? await io.ask(screen, step.id, rail) : await io.ask(screen, step.id);
     setAnswer(answers, step.id, step.fromChoice ? await step.fromChoice(choice, answers, context) : choice);
   };
 
@@ -860,7 +907,7 @@ export async function runBuilder(
         continue;
       }
       if (next.note) io.warn(next.note);
-      await askStep(next.step);
+      await askStep(next.step, true);
     }
   };
 
@@ -887,7 +934,8 @@ export function terminalIO(streams: PromptStreams = {}): BuilderIO {
   const output: Writable = streams.output ?? process.stdout;
   const width = streams.width ?? Math.min(process.stdout.columns || 80, 100);
   return {
-    async ask(screen) {
+    async ask(screen, _step, rail) {
+      if (rail) output.write(`${pc.gray(SYMBOLS.bar)}\n${pc.gray(SYMBOLS.bar)}  ${pc.dim(truncateText(formatStepRail(rail), width - 3))}\n`);
       try {
         return await ask(screen, streams);
       } catch (error) {

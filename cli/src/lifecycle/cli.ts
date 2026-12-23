@@ -5,6 +5,7 @@ import { findExecutable } from "../generator/environment";
 import { generateClient } from "./client/openapi";
 import { formatDiffReport, runDiff } from "./diff";
 import { formatDoctorReport, runDoctor } from "./doctor";
+import { decorationsAllowed } from "../ui/theme";
 import { displayModuleId, modulesAddableTo } from "./modules";
 import { loadProject, ProjectNotFoundError } from "./project";
 import { nearestValue } from "../config/suggest";
@@ -20,7 +21,7 @@ import { formatSyncReport, runSync } from "./sync";
 /** With --json, stdout carries only the JSON result; install output goes to stderr. */
 const runCommandToStderr = (command: string, args: string[], cwd: string) => runCommand(command, args, cwd, true);
 
-export const LIFECYCLE_COMMANDS = ["add", "doctor", "diff", "upgrade", "client", "sync", "explain", "status"] as const;
+export const LIFECYCLE_COMMANDS = ["add", "doctor", "diff", "upgrade", "client", "sync", "explain", "status", "view"] as const;
 export type LifecycleCommand = (typeof LIFECYCLE_COMMANDS)[number];
 
 export function isLifecycleCommand(value: string | undefined): value is LifecycleCommand {
@@ -198,6 +199,21 @@ export const SPECS: Record<LifecycleCommand, Spec> = {
     },
     positionals: { min: 0, max: 0 },
   },
+  view: {
+    usage: "praxiflow view [--project <dir>] [--port <port>] [--no-open]",
+    examples: [
+      "praxiflow view                         # open the dashboard in the browser",
+      "praxiflow view --no-open --port 4800   # print the link only",
+    ],
+    summary:
+      "A read-only dashboard of the project in the browser, for people (agents use the --json commands): the architecture map from praxis.architecture.json with doctor --architecture's findings, the doctor checklist from the fingerprints, the OpenAPI routes, and the environment variables each module needs, marked when .env does not set them (names only, never values). Its one action runs praxiflow verify --fast and streams each step. It serves on 127.0.0.1 only, behind a per-session token in the printed link, writes nothing in the project and stops on Ctrl-C.",
+    flags: {
+      "--project": { value: "dir", description: "The project folder (default: the current folder or the nearest one above it with praxis.config.json)" },
+      "--port": { value: "port", description: "Serve on this port (default: a free one)" },
+      "--no-open": { description: "Print the link without opening a browser" },
+    },
+    positionals: { min: 0, max: 0 },
+  },
 };
 
 export function formatLifecycleHelp(command: LifecycleCommand): string {
@@ -322,6 +338,13 @@ export async function runLifecycleCommand(
   }
   const flag = (name: string) => parsed.flags[name];
   const json = flag("--json") === true;
+  if (command === "view") {
+    const { runViewCommand } = await import("../view/command");
+    return runViewCommand(
+      { project: flag("--project") as string | undefined, port: flag("--port") as string | undefined, open: flag("--no-open") !== true },
+      { write: io.write, cwd: io.cwd, praxisVersion: io.praxisVersion, templatesRoot: io.templatesRoot },
+    );
+  }
   if (command === "sync" || command === "explain" || command === "status") {
     const projectFolder = flag("--project") as string | undefined;
     return runAgentFoundationCommand(command, parsed, io, projectFolder ? path.resolve(io.cwd ?? process.cwd(), projectFolder) : undefined);
@@ -337,7 +360,7 @@ export async function runLifecycleCommand(
 }
 
 /** add, doctor, diff, upgrade and client. */
-async function runProjectCommand(command: Exclude<LifecycleCommand, "sync" | "explain" | "status">, parsed: Parsed, io: LifecycleIo): Promise<number> {
+async function runProjectCommand(command: Exclude<LifecycleCommand, "sync" | "explain" | "status" | "view">, parsed: Parsed, io: LifecycleIo): Promise<number> {
   const flag = (name: string) => parsed.flags[name];
   const json = flag("--json") === true;
   const takesDir = command === "doctor" || command === "diff";
@@ -386,7 +409,7 @@ async function runProjectCommand(command: Exclude<LifecycleCommand, "sync" | "ex
       force: flag("--force") === true,
       architecture: flag("--architecture") === true,
     });
-    io.write(json ? JSON.stringify(report, null, 2) : formatDoctorReport(report));
+    io.write(json ? JSON.stringify(report, null, 2) : formatDoctorReport(report, { color: io.color ?? decorationsAllowed() }));
     return report.ok ? 0 : 1;
   }
   if (command === "diff") {
