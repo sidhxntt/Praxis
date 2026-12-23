@@ -85,9 +85,32 @@ Baselines are the original React hero built for `next-ts`, captured at a **froze
 
 A pixel differs when a channel is off by more than 40/255; a target passes when at most **1%** of pixels differ. Re-capturing one build is identical for 33 of the 36 baselines (slate desktop 0.12%, solene phone 0.01%, commons phone 1.3%); Hana's nine targets are 0.00%.
 
-## Pilot results (Hana)
+## Port results
 
-All nine targets build (`astro check` and `vue-tsc` included), match the baseline at 0.00% of pixels at both sizes, log no console error, have no serious or critical axe violation, stay inside LCP 4 s and CLS 0.1, and Next.js and Astro carry the headline in the server HTML.
+All 18 heroes ship for all nine targets. Each cell is the share of pixels that differ from the React baseline, desktop / phone, in percent (budget 1%), from `ui:hero verify` on the integration branch. Every target also builds (`astro check`, `vue-tsc` and the Angular compiler included), logs no console error or failed request, has no serious or critical axe violation, stays inside LCP 4 s and CLS 0.1 (worst: Furrow's desktop LCP about 3.0 s, Sayso's phone CLS 0.07), and on Next.js and Astro carries the headline in the server HTML.
+
+| Hero | next-ts | next-js | vite-ts | vite-js | vue-ts | vue-js | astro-ts | astro-js | angular-ts |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| alpina | 0.01 / 0.01 | 0.01 / 0.01 | 0.01 / 0.01 | 0.01 / 0.01 | 0.01 / 0.01 | 0.01 / 0.01 | 0.01 / 0.01 | 0.01 / 0.01 | 0.01 / 0.01 |
+| apogee | 0.00 / 0.01 | 0.00 / 0.01 | 0.00 / 0.01 | 0.00 / 0.01 | 0.00 / 0.01 | 0.00 / 0.01 | 0.00 / 0.01 | 0.00 / 0.01 | 0.00 / 0.01 |
+| commons | 0.84 / 0.59 | 0.84 / 0.59 | 0.84 / 0.59 | 0.84 / 0.59 | 0.84 / 0.59 | 0.84 / 0.59 | 0.84 / 0.59 | 0.84 / 0.59 | 0.84 / 0.59 |
+| farsight | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 |
+| furrow | 0.07 / 0.31 | 0.07 / 0.31 | 0.07 / 0.31 | 0.07 / 0.31 | 0.07 / 0.31 | 0.07 / 0.31 | 0.07 / 0.31 | 0.07 / 0.31 | 0.07 / 0.31 |
+| hana | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 |
+| juno | 0.14 / 0.33 | 0.14 / 0.33 | 0.14 / 0.33 | 0.14 / 0.33 | 0.14 / 0.33 | 0.14 / 0.33 | 0.14 / 0.33 | 0.14 / 0.33 | 0.14 / 0.33 |
+| leo | 0.00 / 0.01 | 0.01 / 0.01 | 0.01 / 0.00 | 0.00 / 0.00 | 0.00 / 0.01 | 0.00 / 0.01 | 0.00 / 0.01 | 0.01 / 0.00 | 0.00 / 0.01 |
+| limelight | 0.19 / 0.17 | 0.19 / 0.17 | 0.21 / 0.18 | 0.21 / 0.18 | 0.21 / 0.18 | 0.21 / 0.18 | 0.21 / 0.18 | 0.21 / 0.18 | 0.21 / 0.18 |
+| nocturne | 0.02 / 0.01 | 0.02 / 0.01 | 0.02 / 0.01 | 0.02 / 0.01 | 0.02 / 0.01 | 0.02 / 0.01 | 0.02 / 0.01 | 0.02 / 0.01 | 0.02 / 0.01 |
+| ora | 0.17 / 0.45 | 0.17 / 0.45 | 0.17 / 0.45 | 0.17 / 0.45 | 0.17 / 0.45 | 0.17 / 0.45 | 0.17 / 0.45 | 0.17 / 0.45 | 0.17 / 0.45 |
+| quanta | 0.14 / 0.29 | 0.16 / 0.29 | 0.16 / 0.27 | 0.16 / 0.27 | 0.14 / 0.27 | 0.16 / 0.29 | 0.14 / 0.29 | 0.16 / 0.29 | 0.16 / 0.27 |
+| ritaglio | 0.10 / 0.31 | 0.10 / 0.31 | 0.10 / 0.31 | 0.10 / 0.31 | 0.10 / 0.31 | 0.10 / 0.31 | 0.10 / 0.31 | 0.10 / 0.31 | 0.10 / 0.31 |
+| sayso | 0.01 / 0.02 | 0.01 / 0.02 | 0.01 / 0.02 | 0.01 / 0.02 | 0.01 / 0.02 | 0.01 / 0.02 | 0.01 / 0.02 | 0.01 / 0.02 | 0.01 / 0.02 |
+| slate | 0.00 / 0.00 | 0.00 / 0.00 | 0.17 / 0.24 | 0.17 / 0.24 | 0.17 / 0.24 | 0.17 / 0.24 | 0.17 / 0.24 | 0.17 / 0.24 | 0.17 / 0.24 |
+| solene | 0.00 / 0.00 | 0.00 / 0.01 | 0.00 / 0.01 | 0.00 / 0.07 | 0.00 / 0.01 | 0.00 / 0.01 | 0.00 / 0.01 | 0.00 / 0.01 | 0.00 / 0.00 |
+| sora | 0.02 / 0.07 | 0.02 / 0.07 | 0.02 / 0.07 | 0.02 / 0.07 | 0.02 / 0.07 | 0.02 / 0.07 | 0.02 / 0.07 | 0.02 / 0.07 | 0.02 / 0.07 |
+| vesper | 0.10 / 0.12 | 0.06 / 0.12 | 0.06 / 0.12 | 0.06 / 0.12 | 0.06 / 0.12 | 0.06 / 0.12 | 0.06 / 0.12 | 0.06 / 0.12 | 0.06 / 0.12 |
+
+The remaining differences are WebP compression and anti-aliasing at glyph and rotated edges (re-encoding Furrow's own capture as the baselines were encoded gives exactly its 0.07% / 0.31%), and Commons' timing boundary (see Pitfalls). The core's `render()` output was compared with React's `renderToStaticMarkup` of the original component for several heroes; the only differences are React 19's automatic `<link rel="preload" as="image">` and attribute-name case.
 
 ## Pitfalls
 
