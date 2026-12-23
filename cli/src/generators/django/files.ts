@@ -596,7 +596,7 @@ export function renderIntegrationTest(model: DjangoModel): string {
     "",
     "@pytest.fixture",
     "def user() -> Any:",
-    '    return get_user_model().objects.create_user(username="resource-test@example.com", password="pw-0123456789")',
+    '    return get_user_model().objects.create_user(username="resource-test@example.com", password="correct-horse-battery")',
     "",
     "",
     "@pytest.fixture",

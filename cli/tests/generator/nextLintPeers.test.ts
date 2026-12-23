@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 /*
- * frontend.next lints on ESLint 10 with packages whose eslint peer accepts
+ * frontend.next and frontend.vite lint on ESLint 10 with packages whose eslint peer accepts
  * it, so `npm ls` in a generated project reports no invalid peer, alone and
  * in a full-stack workspace beside an Express or Convex backend (which pin
  * ESLint 10 too, so npm installs one copy). eslint-config-next is not used:
@@ -27,11 +27,20 @@ function pins(module: string): Record<string, string> {
  * (@next/eslint-plugin-next declares none). Re-check when a pin changes.
  */
 const ESLINT_PEERS: Record<string, string> = {
+  // The ESLint 10 successors of eslint-plugin-react, -import and -jsx-a11y.
+  "@eslint-react/eslint-plugin@5.30.8": "*",
   "@eslint/js@10.0.1": "^10.0.0",
   "@next/eslint-plugin-next@16.5.2": "*",
+  "eslint-plugin-import-x@4.19.0": "^8.57.0 || ^9.0.0 || ^10.0.0",
+  "eslint-plugin-jsx-a11y-x@0.2.1": "^9.0.0 || ^10.0.0",
   "eslint-plugin-react-hooks@7.1.1": "^3.0.0 || ^4.0.0 || ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0-0 || ^9.0.0 || ^10.0.0",
+  "eslint-plugin-react-refresh@0.5.8": "^9 || ^10",
+  "typescript-eslint@8.75.0": "^8.57.0 || ^9.0.0 || ^10.0.0",
   "typescript-eslint@8.76.0": "^8.57.0 || ^9.0.0 || ^10.0.0",
 };
+
+/** The React lint packages both React frontends (Next.js and Vite) run. */
+const REACT_LINT = ["@eslint-react/eslint-plugin", "eslint-plugin-import-x", "eslint-plugin-jsx-a11y-x", "eslint-plugin-react-hooks"];
 
 /** Whether `version` (x.y.z) is inside an npm range made of ||-joined *, ^a, ^a.b.c or ^a.b.c-0 parts. */
 function satisfies(version: string, range: string): boolean {
@@ -57,11 +66,27 @@ describe("frontend.next lint dependencies", () => {
     expect(next["@next/eslint-plugin-next"]).toBe(next.next);
   });
 
-  it("pins lint packages whose eslint peer accepts the pinned ESLint", () => {
-    const lintPackages = Object.keys(next).filter((name) => /eslint/.test(name) && name !== "eslint");
-    expect(lintPackages.map((name) => `${name}@${next[name]}`).sort()).toEqual(Object.keys(ESLINT_PEERS).sort());
-    for (const [pinned, range] of Object.entries(ESLINT_PEERS)) {
-      expect(satisfies(next.eslint, range), `${pinned} accepts eslint ${range}`).toBe(true);
+  it.each(["frontend.next", "frontend.vite"])("%s pins lint packages whose eslint peer accepts its pinned ESLint", (module) => {
+    const packages = pins(module);
+    const lintPackages = Object.keys(packages).filter((name) => /eslint/.test(name) && name !== "eslint");
+    for (const name of lintPackages) {
+      const range = ESLINT_PEERS[`${name}@${packages[name]}`];
+      expect(range, `${name}@${packages[name]} has a recorded eslint peer range`).toBeDefined();
+      expect(satisfies(packages.eslint, range), `${name}@${packages[name]} accepts eslint ${packages.eslint}`).toBe(true);
+    }
+  });
+
+  it.each(["frontend.next", "frontend.vite"])("%s runs React, import and accessibility rules (eslint-config-next's set) on ESLint 10", (module) => {
+    const packages = pins(module);
+    for (const name of REACT_LINT) expect(packages, `${module} ${name}`).toHaveProperty(name);
+    for (const language of ["typescript", "javascript"]) {
+      const directory = path.join(templates, module, "files", language);
+      const config = readFileSync(path.join(directory, module === "frontend.next" ? "eslint.config.mjs" : "eslint.config.js"), "utf8");
+      for (const name of ["@eslint-react/eslint-plugin", "eslint-plugin-import-x", "eslint-plugin-jsx-a11y-x"]) {
+        expect(config, `${module} ${language} imports ${name}`).toContain(`from "${name}"`);
+      }
+      expect(config).toContain('"import-x/no-anonymous-default-export": "warn"');
+      expect(config).toContain('"jsx-a11y-x/alt-text"');
     }
   });
 

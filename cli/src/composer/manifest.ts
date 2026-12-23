@@ -68,7 +68,8 @@ export interface PackageContribution extends ManifestSelector {
    * Exact versions forced onto transitive dependencies, keyed by package name.
    * The composer writes them where the chosen package manager reads them, at
    * the install root: `overrides` for npm and Bun, `resolutions` for Yarn and
-   * `overrides` in pnpm-workspace.yaml for pnpm.
+   * `overrides` in pnpm-workspace.yaml for pnpm. A key is a package name or a
+   * `parent>child` selector, spelled for each package manager.
    */
   overrides?: Record<string, string>;
   /**

@@ -277,6 +277,39 @@ describe("Express, Django and Gin share one HTTP contract (spec 5.5)", () => {
     for (const stack of STACKS) expect(envKeys.get(stack), stack).toEqual(sorted([...SHARED_ENV, ...STACK_ENV[stack]]));
   });
 
+  it("bound the JWT lifetimes to the same ranges: access 60 s to 1 day, refresh 5 minutes to 90 days", async () => {
+    // An integer expression as the templates write it (`24 * 3_600`); nothing else is evaluated.
+    const evaluate = (expression: string) => expression.replace(/_/g, "").split("*").reduce((product, factor) => product * Number(factor.trim()), 1);
+    const express = code(await read("express", "src/config/index.ts"), "ts");
+    const django = code(await read("django", "config/settings/base.py"), "py");
+    const gin = code(await read("gin", "internal/config/auth.go"), "go");
+    const expressRange = (key: string) => {
+      const match = new RegExp(`${key}: withDefault\\(integer\\(([^,]+), ([^)]+)\\), ([^)]+)\\)`).exec(express);
+      if (!match) throw new Error(`Express ${key} did not match`);
+      return { fallback: evaluate(match[3]), min: evaluate(match[1]), max: evaluate(match[2]) };
+    };
+    const djangoRange = (key: string) => {
+      const match = new RegExp(`read_integer\\(os\\.environ, "${key}", ([^,]+), ([^,]+), ([^)]+)\\)`).exec(django);
+      if (!match) throw new Error(`Django ${key} did not match`);
+      return { fallback: evaluate(match[1]), min: evaluate(match[2]), max: evaluate(match[3]) };
+    };
+    const ginConstant = (name: string) => evaluate(one(gin, new RegExp(`\\b${name}\\s+= ([\\d_ *]+)\\n`), name));
+    const ginRange = (key: string) => {
+      const match = new RegExp(`r\\.integer\\("${key}", ([\\d_]+), (\\w+), (\\w+)\\)`).exec(gin);
+      if (!match) throw new Error(`Gin ${key} did not match`);
+      return { fallback: evaluate(match[1]), min: ginConstant(match[2]), max: ginConstant(match[3]) };
+    };
+    const expected = {
+      JWT_TTL_SECONDS: { fallback: 900, min: 60, max: 86_400 },
+      JWT_REFRESH_TTL_SECONDS: { fallback: 604_800, min: 300, max: 7_776_000 },
+    };
+    for (const [key, range] of Object.entries(expected)) {
+      expect(expressRange(key), `express ${key}`).toEqual(range);
+      expect(djangoRange(key), `django ${key}`).toEqual(range);
+      expect(ginRange(key), `gin ${key}`).toEqual(range);
+    }
+  });
+
   it("read every shared setting in Django's code, not only in .env.example", async () => {
     const sources = await Promise.all(["core/config.py", "config/settings/base.py", "config/gunicorn.py"].map((file) => read("django", file)));
     const source = sources.map((text) => code(text, "py")).join("\n");

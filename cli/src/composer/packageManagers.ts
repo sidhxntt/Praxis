@@ -24,14 +24,29 @@ export interface InstallPolicy {
 const PACKAGE_NAME = /^(@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/;
 const EXACT_VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 
-/** Rejects install-policy fields that are not plain package names with exact versions or booleans. */
+/**
+ * An override key: a plain package name (every copy of it), or `parent>child`
+ * (only the child as a dependency of parent). The scoped form is written in each
+ * package manager's own spelling (writeInstallPolicy). npm needs it in a workspace:
+ * a flat override of a package another package pins exactly installs the patched
+ * version, but `npm ls` then reports it invalid (ELSPROBLEMS) when the pinning
+ * package belongs to a workspace, while the nested form is reported as overridden.
+ */
+function overrideSelector(name: string): { parent?: string; child: string } | undefined {
+  const parts = name.split(">");
+  if (parts.length === 1 && PACKAGE_NAME.test(name)) return { child: name };
+  if (parts.length === 2 && parts.every((part) => PACKAGE_NAME.test(part))) return { parent: parts[0], child: parts[1] };
+  return undefined;
+}
+
+/** Rejects install-policy fields that are not package selectors with exact versions or booleans. */
 export function validateInstallPolicy(moduleId: string, contribution: PackageContribution): void {
   const { overrides, allowBuilds } = contribution;
   if (overrides !== undefined) {
     if (!isRecord(overrides)) throw new Error(`${moduleId}: "overrides" must be an object`);
     for (const [name, version] of Object.entries(overrides)) {
-      if (!PACKAGE_NAME.test(name)) {
-        throw new Error(`${moduleId}: override "${name}" is not a plain package name`);
+      if (!overrideSelector(name)) {
+        throw new Error(`${moduleId}: override "${name}" is not a plain package name or a parent>child selector`);
       }
       if (typeof version !== "string" || !EXACT_VERSION.test(version)) {
         throw new Error(`${moduleId}: override "${name}" must be an exact version, not ${JSON.stringify(version)}`);
@@ -114,11 +129,11 @@ function packageFields(
   const fields: Record<string, unknown> = {};
   const hasOverrides = Object.keys(policy.overrides).length > 0;
   if (packageManager === "yarn") {
-    if (hasOverrides) fields.resolutions = policy.overrides;
+    if (hasOverrides) fields.resolutions = spelledOverrides(policy.overrides, "yarn");
     // Yarn 1 runs every install script; it has no approval list to write.
     return fields;
   }
-  if (hasOverrides) fields.overrides = policy.overrides;
+  if (hasOverrides) fields.overrides = spelledOverrides(policy.overrides, packageManager);
   if (packageManager === "npm" && Object.keys(policy.allowBuilds).length > 0) {
     fields.allowScripts = policy.allowBuilds;
   }
@@ -127,6 +142,36 @@ function packageFields(
     if (trusted.length > 0) fields.trustedDependencies = trusted;
   }
   return fields;
+}
+
+/**
+ * The overrides in the spelling the package manager reads. A `parent>child` key is
+ * npm's nested object (`{ parent: { child } }`), Yarn 1's `**\/parent/child`
+ * resolution, and for Bun, which reads top-level overrides only, the flat child
+ * (two parents asking for different versions of it are a conflict). pnpm reads
+ * `parent>child` as it is (writePnpmWorkspace).
+ */
+function spelledOverrides(overrides: Record<string, string>, packageManager: "npm" | "yarn" | "bun"): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  for (const [name, version] of Object.entries(overrides)) {
+    const { parent, child } = overrideSelector(name)!;
+    if (parent === undefined) {
+      if (result[child] !== undefined && result[child] !== version) throw new Error(`install policy conflict: overrides.${child} is set twice`);
+      result[child] = version;
+    } else if (packageManager === "npm") {
+      const nested = (result[parent] ??= {}) as Record<string, string>;
+      if (typeof nested !== "object") throw new Error(`install policy conflict: overrides.${parent} is both a version and a scope`);
+      nested[child] = version;
+    } else if (packageManager === "yarn") {
+      result[`**/${parent}/${child}`] = version;
+    } else {
+      if (result[child] !== undefined && result[child] !== version) {
+        throw new Error(`install policy conflict: Bun reads one overrides.${child}, but two selectors set different versions`);
+      }
+      result[child] = version;
+    }
+  }
+  return sortRecord(result);
 }
 
 const PNPM_KEYS = ["allowBuilds", "onlyBuiltDependencies", "ignoredBuiltDependencies", "overrides"];

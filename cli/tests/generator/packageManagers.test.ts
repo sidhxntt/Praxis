@@ -46,8 +46,22 @@ async function exists(file: string): Promise<boolean> {
 const backend = (database: "postgres" | "mongo" | "none", auth: "self-hosted" | "clerk" | "none" = "none") =>
   ({ framework: "express", database, auth, cache: "none" }) as const;
 
-// Prisma 7 in server.express: effect is pinned past GHSA-7589-6fvf-x4pw.
-const PRISMA_OVERRIDES = { effect: "3.22.6", mysql2: "3.26.1" };
+// Prisma 7 in server.express: effect is pinned past GHSA-7589-6fvf-x4pw and mysql2 past
+// GHSA-f763-mv98-7rv9, each only where Prisma pins it, in each package manager's spelling.
+const PRISMA_OVERRIDES = { "@prisma/config": { effect: "3.22.6" }, prisma: { mysql2: "3.26.1" } };
+const PRISMA_OVERRIDES_FOR: Record<"npm" | "bun" | "yarn", Record<string, unknown>> = {
+  npm: PRISMA_OVERRIDES,
+  // Bun reads top-level overrides only.
+  bun: { effect: "3.22.6", mysql2: "3.26.1" },
+  yarn: { "**/@prisma/config/effect": "3.22.6", "**/prisma/mysql2": "3.26.1" },
+};
+
+/** Every version an overrides object holds, npm's nested scopes included. */
+function overrideVersions(record: Record<string, unknown>, prefix = ""): Array<[string, string]> {
+  return Object.entries(record).flatMap(([name, value]) => (typeof value === "string"
+    ? [[`${prefix}${name}`, value] as [string, string]]
+    : overrideVersions(value as Record<string, unknown>, `${prefix}${name}>`)));
+}
 const EXACT = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 
 describe("exact pins (F21)", () => {
@@ -102,7 +116,7 @@ describe("exact pins (F21)", () => {
     for (const file of ["package.json", "frontend/package.json", "backend/package.json"]) {
       const packageJson = await json(path.join(output, file));
       for (const field of ["dependencies", "devDependencies", "overrides"]) {
-        for (const [name, version] of Object.entries((packageJson[field] ?? {}) as Record<string, string>)) {
+        for (const [name, version] of overrideVersions((packageJson[field] ?? {}) as Record<string, unknown>)) {
           expect(version, `${file} ${name}`).toMatch(EXACT);
         }
       }
@@ -115,7 +129,7 @@ describe("exact pins (F21)", () => {
 });
 
 describe("Prisma advisories are overridden for every package manager", () => {
-  const cases: Array<{ packageManager: PackageManager; field: string }> = [
+  const cases: Array<{ packageManager: "npm" | "bun" | "yarn"; field: string }> = [
     { packageManager: "npm", field: "overrides" },
     { packageManager: "bun", field: "overrides" },
     { packageManager: "yarn", field: "resolutions" },
@@ -132,7 +146,7 @@ describe("Prisma advisories are overridden for every package manager", () => {
         packageManager,
       });
       const packageJson = await json(path.join(output, "package.json"));
-      expect(packageJson[field]).toEqual(PRISMA_OVERRIDES);
+      expect(packageJson[field]).toEqual(PRISMA_OVERRIDES_FOR[packageManager]);
       expect(await exists(path.join(output, "pnpm-workspace.yaml"))).toBe(false);
     }
   });
@@ -149,7 +163,7 @@ describe("Prisma advisories are overridden for every package manager", () => {
     });
     const workspace = await readFile(path.join(output, "pnpm-workspace.yaml"), "utf8");
     expect(workspace).toMatch(/^packages:\n {2}- frontend\n {2}- backend\n/);
-    expect(workspace).toContain('overrides:\n  "effect": "3.22.6"\n');
+    expect(workspace).toContain('overrides:\n  "@prisma/config>effect": "3.22.6"\n  "prisma>mysql2": "3.26.1"\n');
     for (const file of ["package.json", "backend/package.json"]) {
       const packageJson = await json(path.join(output, file));
       expect(packageJson.overrides, file).toBeUndefined();

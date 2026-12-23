@@ -117,7 +117,7 @@ Only `src/server.ts` reads the environment, through `loadConfig` in `src/config/
 
 ## Shutdown
 
-On SIGTERM or SIGINT the API stops accepting connections and reports not-ready, lets in-flight requests finish (up to `SHUTDOWN_DRAIN_TIMEOUT_MS`), stops workers, closes adapters in reverse start order (each within `SHUTDOWN_TASK_TIMEOUT_MS`) and exits 0. A second signal does not run it again.
+On SIGTERM or SIGINT the API stops accepting connections and reports not-ready, lets in-flight requests finish (up to `SHUTDOWN_DRAIN_TIMEOUT_MS`), stops workers, closes adapters in reverse start order (each within `SHUTDOWN_TASK_TIMEOUT_MS`) and exits 0. A second signal does not run it again. On Kubernetes the API container's preStop hook waits 5 seconds before the signal (the kubelet's sleep action: the distroless image has no shell), so the Service stops routing to the pod before it drains; the Deployment's 45-second termination grace period covers the wait, the drain and the adapters' stops.
 
 ## Database
 

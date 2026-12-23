@@ -36,7 +36,7 @@ With the jobs capabilities, `src/jobs/worker.ts` (`npm run worker`, `node dist/j
 
 ## Startup, readiness, and shutdown
 
-Adapters start in registration order before the port opens (a failure stops what started and exits 1) and stop in reverse after the last request drained. `/api/v1/health/ready` answers 503 before startup finishes, while shutting down and whenever a registered check (the database; Redis with `redis-cache`) fails; `/startup` answers 200 once the port is open. SIGTERM and SIGINT run one memoised shutdown: mark not-ready, close the server and drain (`SHUTDOWN_DRAIN_TIMEOUT_MS`), stop workers, stop adapters (each within `SHUTDOWN_TASK_TIMEOUT_MS`), exit 0 (1 when a step failed). A second signal does not run it again.
+Adapters start in registration order before the port opens (a failure stops what started and exits 1) and stop in reverse after the last request drained. `/api/v1/health/ready` answers 503 before startup finishes, while shutting down and whenever a registered check (the database; Redis with `redis-cache`) fails; `/startup` answers 200 once the port is open. SIGTERM and SIGINT run one memoised shutdown: mark not-ready, close the server and drain (`SHUTDOWN_DRAIN_TIMEOUT_MS`), stop workers, stop adapters (each within `SHUTDOWN_TASK_TIMEOUT_MS`), exit 0 (1 when a step failed). A second signal does not run it again. On Kubernetes the API container's preStop hook (the kubelet's `sleep` action, 5 seconds; the distroless image has no `sleep` binary) runs before the signal, while the endpoints drop the pod, inside the Deployment's 45-second termination grace period.
 
 ## Dependency wiring
 

@@ -85,12 +85,12 @@ Two more fields describe the install, not one package:
 ```json
 {
   "scope": "backend",
-  "overrides": { "effect": "3.22.6" },
+  "overrides": { "@prisma/config>effect": "3.22.6" },
   "allowBuilds": { "prisma": true, "@clerk/shared": false }
 }
 ```
 
-- `overrides` forces an exact version (plain package names only) onto a transitive dependency.
+- `overrides` forces an exact version onto a transitive dependency.
 - `allowBuilds` says which dependencies may run install scripts (`true`) or must not (`false`).
 
 The composer merges them from every selected contribution, whatever its scope, and writes them once at the install root (the workspace root of a fullstack project), where the chosen package manager reads them:
@@ -102,7 +102,7 @@ The composer merges them from every selected contribution, whatever its scope, a
 | Yarn 1 | `resolutions` in `package.json` | nothing: Yarn 1 runs every script |
 | Bun | `overrides` in `package.json` | `trustedDependencies` (the `true` entries) |
 
-Two modules that disagree on one entry are a conflict, as are a range, a nested selector such as `prisma>effect`, or a template that already writes one of these fields. pnpm 11 and later fail an install with `ERR_PNPM_IGNORED_BUILDS` for any dependency script `allowBuilds` does not cover, so a module that adds such a dependency must add its entry. The root README gets a "Dependencies" section that explains the pins, the lockfile and these fields for the chosen package manager.
+An override key is a plain package name (every copy of it) or a one-level `parent>child` selector (the child only as a dependency of that parent), which the composer spells for each package manager: npm's nested object (`{ "prisma": { "mysql2": "3.26.1" } }`), pnpm's `prisma>mysql2`, Yarn 1's `**/prisma/mysql2`, and for Bun, which reads top-level overrides only, the plain child name. `server.express` uses the scoped form (`@prisma/config>effect`, `prisma>mysql2`): a flat npm override of a package that a workspace package pins exactly installs the patched version, but `npm ls` then reports it invalid (`ELSPROBLEMS`) in a full-stack workspace. Two modules that disagree on one entry are a conflict, as are a range, a deeper selector such as `prisma>@prisma/config>effect`, two selectors Bun would read as one name with different versions, or a template that already writes one of these fields. pnpm 11 and later fail an install with `ERR_PNPM_IGNORED_BUILDS` for any dependency script `allowBuilds` does not cover, so a module that adds such a dependency must add its entry. The root README gets a "Dependencies" section that explains the pins, the lockfile and these fields for the chosen package manager.
 
 ## Environment contributions
 
