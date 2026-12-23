@@ -64,7 +64,7 @@ function requestedV4Bundles(map, config) {
   const cloud = v4Cloud(backend);
   if (cloud) ids.push(`infra-terraform-${cloud}`);
   if (backend) ids.push("agent-foundation");
-  if (frontend) ids.push("standard-ui");
+  if (frontend) ids.push("standard-ui", "design-kit");
   if (config.shape === "fullstack" && backend?.architecture === "server") ids.push("standard-fullstack");
   for (const deployment of new Set([...(backend?.deployment ?? []), ...(frontend?.deployment ?? [])])) {
     ids.push(deployment === "docker" ? "standard-docker" : "standard-deployment");
@@ -105,6 +105,7 @@ function selectedV4Sources(config) {
     if (cloud) sources.push("cli/templates/infra.terraform.shared", `cli/templates/infra.terraform.${cloud}`);
   }
   if (backend) sources.push("cli/templates/foundation.core");
+  if (frontend) sources.push("cli/templates/foundation.design");
   for (const deployment of new Set([...(backend?.deployment ?? []), ...(frontend?.deployment ?? [])])) {
     sources.push(`cli/templates/deployment.${deployment}`);
   }
@@ -162,7 +163,7 @@ function requestedBundles(map, input) {
     if (config.backend.auth !== "none") ids.push("standard-auth");
     if (config.backend.cache !== "none") ids.push("standard-cache");
   }
-  if (config.frontend) ids.push("standard-ui");
+  if (config.frontend) ids.push("standard-ui", "design-kit");
   if (config.projectType === "fullstack") ids.push("standard-fullstack");
   for (const deployment of config.deployment ?? []) {
     ids.push(deployment === "docker" ? "standard-docker" : "standard-deployment");
@@ -206,6 +207,7 @@ function selectedTemplateSources(input) {
     if (input.backend.cache !== "none") sources.push("cli/templates/cache.redis");
     sources.push("cli/templates/foundation.core");
   }
+  if (input.frontend) sources.push("cli/templates/foundation.design");
   for (const deployment of input.deployment ?? []) sources.push(`cli/templates/deployment.${deployment}`);
   return sources;
 }
