@@ -230,7 +230,9 @@ describe("Pro smaller points: local runs, secrets and module path", () => {
       expect(environment).toContain("OTEL_SERVICE_NAME=stack-api\n");
       for (const line of environment.trim().split("\n")) {
         const [name, value] = [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)];
-        if (/(PASSWORD|SECRET|SIGNING_KEY|TOKEN|DSN)$/.test(name)) expect(`${name}=${value}`).toBe(`${name}=`);
+        // Empty, or empty and quoted with what to set (`KEY="" # ...`), which a secret
+        // scanner does not join to the next line.
+        if (/(PASSWORD|SECRET|SIGNING_KEY|TOKEN|DSN)$/.test(name)) expect(`${name}=${value.replace(/^"" # .*$/, "")}`).toBe(`${name}=`);
         expect(value).not.toMatch(/:\/\/[^/\s]+:[^@\s]+@/);
       }
     },
