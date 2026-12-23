@@ -806,7 +806,7 @@
           "default": {
             "mode": "starter"
           },
-          "description": "Landing page: the plain starter, or one of the heroes (next and vite only).",
+          "description": "Landing page: the plain starter, or one of the heroes (each ships for the frameworks praxiflow options lists for it).",
           "anyOf": [
             {
               "type": "object",

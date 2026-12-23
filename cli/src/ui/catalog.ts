@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 export const UI_STYLE_IDS = [
   "alpina",
   "apogee",
@@ -21,11 +24,59 @@ export const UI_STYLE_IDS = [
 
 export type UiStyleId = (typeof UI_STYLE_IDS)[number];
 
-/** UI templates are React components, so they ship for the React frameworks only. */
-export const UI_TEMPLATE_FRAMEWORKS = ["next", "vite"] as const;
+/** Every frontend framework a hero can ship for, in the order Praxis lists frameworks. */
+export const HERO_FRAMEWORK_ORDER = ["next", "vite", "vue", "astro", "angular"] as const;
+export type HeroFramework = (typeof HERO_FRAMEWORK_ORDER)[number];
 
+const TEMPLATES_ROOT = path.resolve(__dirname, "../../templates");
+
+/**
+ * The frameworks one hero ships for. This is data in the hero's own folder:
+ * templates/ui.<id>/manifest.json has an overlay for each framework it
+ * supports (build-design.mjs writes them from "frameworks" in the hero's
+ * template.json), so a hero gains a framework without any change here.
+ */
+export function uiStyleFrameworks(style: UiStyleId, templatesRoot: string = TEMPLATES_ROOT): readonly HeroFramework[] {
+  const manifest = JSON.parse(readFileSync(path.join(templatesRoot, `ui.${style}`, "manifest.json"), "utf8")) as {
+    overlays?: Array<{ framework?: string }>;
+  };
+  const declared = new Set((manifest.overlays ?? []).map((overlay) => overlay.framework));
+  return HERO_FRAMEWORK_ORDER.filter((framework) => declared.has(framework));
+}
+
+/** Whether this hero ships for this framework. */
+export function supportsUiTemplate(style: string, framework: string | undefined): boolean {
+  const summary = UI_STYLES.find((item) => item.id === style);
+  return Boolean(summary && (summary.frameworks as readonly string[]).includes(framework ?? ""));
+}
+
+/** The heroes offered for a framework. */
+export function uiStylesFor(framework: string | undefined): readonly UiStyleSummary[] {
+  return UI_STYLES.filter((style) => supportsUiTemplate(style.id, framework));
+}
+
+/** The frameworks at least one hero ships for. */
+export function uiTemplateFrameworks(): readonly HeroFramework[] {
+  const union = new Set(UI_STYLES.flatMap((style) => style.frameworks));
+  return HERO_FRAMEWORK_ORDER.filter((framework) => union.has(framework));
+}
+
+/** Whether any hero ships for this framework. */
 export function supportsUiTemplates(framework: string | undefined): boolean {
-  return (UI_TEMPLATE_FRAMEWORKS as readonly string[]).includes(framework ?? "");
+  return (uiTemplateFrameworks() as readonly string[]).includes(framework ?? "");
+}
+
+/** ["next", "vite", "vue"] → "next, vite or vue". */
+export function frameworkList(frameworks: readonly string[]): string {
+  if (frameworks.length < 2) return frameworks.join("");
+  return `${frameworks.slice(0, -1).join(", ")} or ${frameworks[frameworks.length - 1]}`;
+}
+
+/** Why a hero cannot be used with a framework. */
+export function unsupportedUiTemplateMessage(style: string, framework: string | undefined): string {
+  const summary = UI_STYLES.find((item) => item.id === style);
+  const frameworks = summary ? frameworkList(summary.frameworks) : "no framework";
+  return `UI template "${style}" ships for ${frameworks}, not ${framework ?? "this frontend"}: choose one of those frameworks, or a hero that ships for ${framework}`;
 }
 
 export interface UiStyleSummary {
@@ -34,9 +85,11 @@ export interface UiStyleSummary {
   description: string;
   traits: readonly string[];
   theme: "light" | "dark" | "mixed";
+  /** The frameworks this hero ships for, from its manifest. */
+  frameworks: readonly HeroFramework[];
 }
 
-type StyleDetails = Omit<UiStyleSummary, "id">;
+type StyleDetails = Omit<UiStyleSummary, "id" | "frameworks">;
 
 const STYLE_DETAILS: Record<UiStyleId, StyleDetails> = {
   alpina: style("Alpina", "A night train crossing a stone viaduct at sunrise, alive like footage: the train runs car by car while mist and light move through the valley.", ["travel", "cinematic", "photographic"], "mixed"),
@@ -62,6 +115,7 @@ const STYLE_DETAILS: Record<UiStyleId, StyleDetails> = {
 export const UI_STYLES: readonly UiStyleSummary[] = UI_STYLE_IDS.map((id) => ({
   id,
   ...STYLE_DETAILS[id],
+  frameworks: uiStyleFrameworks(id),
 }));
 
 export function isUiStyleId(value: unknown): value is UiStyleId {

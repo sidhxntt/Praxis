@@ -26,6 +26,8 @@ interface CatalogValue {
   label: string;
   description: string;
   deprecated?: string;
+  /** A landing-page hero: the frameworks it ships for. */
+  frameworks?: string[];
 }
 
 interface CatalogQuestion {
@@ -508,7 +510,14 @@ export function questionnaireSteps(answers: Answers): Step[] {
       value !== "typescript" && framework && C.typescriptOnlyFrameworks.includes(framework)
         ? `${question("framework").values.find((item) => item.value === framework)?.label ?? framework} requires TypeScript.`
         : undefined));
-    if (framework && C.heroFrameworks.includes(framework)) steps.push(select("ui"));
+    if (framework && C.heroFrameworks.includes(framework)) {
+      steps.push(select("ui", (value) => {
+        const hero = question("ui").values.find((item) => item.value === value);
+        return hero?.frameworks && !hero.frameworks.includes(framework)
+          ? `${hero.label} ships for ${hero.frameworks.join(", ")}, not ${frameworkLabel(framework)}.`
+          : undefined;
+      }));
+    }
   }
 
   const ready = hasBackend(answers) ? backendKind(answers) !== "none" : true;

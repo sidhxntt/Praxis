@@ -15,6 +15,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { DEFAULT_FRAMEWORKS, heroTargetsFor } from "./hero-targets.mjs";
 
 const scriptRoot = path.dirname(fileURLToPath(import.meta.url));
 const cliRoot = path.resolve(scriptRoot, "../..");
@@ -29,28 +30,37 @@ export const FONT_BASE = "/fonts";
  */
 export const FONT_STORE = "ui.catalog/fonts";
 
-const HERO_TARGETS = [
-  { dir: "next-ts", framework: "next", language: "typescript" },
-  { dir: "next-js", framework: "next", language: "javascript" },
-  { dir: "vite-ts", framework: "vite", language: "typescript" },
-  { dir: "vite-js", framework: "vite", language: "javascript" },
-];
-
-/** A hero's manifest: its files for each React target, then each font family it uses. */
-export function heroManifest(id, fonts, registry) {
+/**
+ * A hero's manifest: its files for each target it ships for (and, for a hero
+ * built on a core, the core beside the wrapper), then each font family it uses.
+ * The overlays are the data the CLI reads to know which frameworks a hero
+ * ships for (uiStyleFrameworks in src/ui/catalog.ts).
+ */
+export function heroManifest(id, fonts, registry, { frameworks = DEFAULT_FRAMEWORKS, core = false } = {}) {
   const slugs = [...new Set(fonts.map((font) => registry[font.family].slug))];
   return {
     id: `ui.${id}`,
     overlays: [
       // replace: the hero's DESIGN.md takes the place of the starter's.
       { scope: "frontend", source: "files/shared", replace: true },
-      ...HERO_TARGETS.map((target) => ({
-        scope: "frontend",
-        source: `files/${target.dir}`,
-        framework: target.framework,
-        language: target.language,
-        replace: true,
-      })),
+      ...heroTargetsFor(frameworks).flatMap((target) => [
+        {
+          scope: "frontend",
+          source: `files/${target.dir}`,
+          framework: target.framework,
+          language: target.language,
+          replace: true,
+        },
+        ...(core
+          ? [{
+            scope: "frontend",
+            source: `files/core-${target.language === "typescript" ? "ts" : "js"}`,
+            target: target.components,
+            framework: target.framework,
+            language: target.language,
+          }]
+          : []),
+      ]),
       ...slugs.map((slug) => ({
         scope: "frontend",
         source: `../${FONT_STORE}/${slug}`,

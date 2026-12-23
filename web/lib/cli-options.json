@@ -234,92 +234,164 @@
         {
           "value": "alpina",
           "label": "Alpina",
-          "description": "A night train crossing a stone viaduct at sunrise, alive like footage: the train runs car by car while mist and light move through the valley. (mixed; travel, cinematic, photographic; next or vite only)"
+          "description": "A night train crossing a stone viaduct at sunrise, alive like footage: the train runs car by car while mist and light move through the valley. (mixed; travel, cinematic, photographic; next or vite)",
+          "frameworks": [
+            "next",
+            "vite"
+          ]
         },
         {
           "value": "apogee",
           "label": "Apogee",
-          "description": "A weekly letter about the night sky: one living photograph of a tidal flat at dusk with a ringed planet half-set behind the horizon. (dark; newsletter, cinematic, photographic; next or vite only)"
+          "description": "A weekly letter about the night sky: one living photograph of a tidal flat at dusk with a ringed planet half-set behind the horizon. (dark; newsletter, cinematic, photographic; next or vite)",
+          "frameworks": [
+            "next",
+            "vite"
+          ]
         },
         {
           "value": "commons",
           "label": "Commons",
-          "description": "A guide to a city's parks drawn as a lawn seen from above, a grainy flat illustration where the afternoon carries on by itself. (light; guide, illustrated, calm; next or vite only)"
+          "description": "A guide to a city's parks drawn as a lawn seen from above, a grainy flat illustration where the afternoon carries on by itself. (light; guide, illustrated, calm; next or vite)",
+          "frameworks": [
+            "next",
+            "vite"
+          ]
         },
         {
           "value": "farsight",
           "label": "Farsight",
-          "description": "A magazine of places seen from far away: seven aerial photographs turn on a ring in real 3D under a thin serif headline. (dark; editorial, photographic, 3d; next or vite only)"
+          "description": "A magazine of places seen from far away: seven aerial photographs turn on a ring in real 3D under a thin serif headline. (dark; editorial, photographic, 3d; next or vite)",
+          "frameworks": [
+            "next",
+            "vite"
+          ]
         },
         {
           "value": "furrow",
           "label": "Furrow",
-          "description": "Field intelligence for growers: a huge aerial photograph of fields with a survey grid, live sensors and a sweep of light across the farm. (light; agritech, data, photographic; next or vite only)"
+          "description": "Field intelligence for growers: a huge aerial photograph of fields with a survey grid, live sensors and a sweep of light across the farm. (light; agritech, data, photographic; next or vite)",
+          "frameworks": [
+            "next",
+            "vite"
+          ]
         },
         {
           "value": "hana",
           "label": "Hana",
-          "description": "A speaker and advisor's site: a calm portrait on mint paper behind a pane of reeded glass rendered as live refraction. (light; personal, editorial, portrait; next or vite only)"
+          "description": "A speaker and advisor's site: a calm portrait on mint paper behind a pane of reeded glass rendered as live refraction. (light; personal, editorial, portrait; next or vite)",
+          "frameworks": [
+            "next",
+            "vite"
+          ]
         },
         {
           "value": "juno",
           "label": "Juno",
-          "description": "A designer's portfolio as a page of her notebook, with polaroids and notes stuck on lined paper that visitors can pick up. (light; portfolio, playful, tactile; next or vite only)"
+          "description": "A designer's portfolio as a page of her notebook, with polaroids and notes stuck on lined paper that visitors can pick up. (light; portfolio, playful, tactile; next or vite)",
+          "frameworks": [
+            "next",
+            "vite"
+          ]
         },
         {
           "value": "leo",
           "label": "Leo",
-          "description": "A film photographer's portfolio: an enormous red greeting and a black-and-white cut-out who turns his head to follow the pointer. (light; portfolio, playful, photographic; next or vite only)"
+          "description": "A film photographer's portfolio: an enormous red greeting and a black-and-white cut-out who turns his head to follow the pointer. (light; portfolio, playful, photographic; next or vite)",
+          "frameworks": [
+            "next",
+            "vite"
+          ]
         },
         {
           "value": "limelight",
           "label": "Limelight",
-          "description": "A brand studio on a yellow halftone ground: a black silhouette before a giant word, with a moving light revealing the colour photograph. (light; agency, bold, colorful; next or vite only)"
+          "description": "A brand studio on a yellow halftone ground: a black silhouette before a giant word, with a moving light revealing the colour photograph. (light; agency, bold, colorful; next or vite)",
+          "frameworks": [
+            "next",
+            "vite"
+          ]
         },
         {
           "value": "nocturne",
           "label": "Nocturne",
-          "description": "A streaming service whose film is already playing: one picture fills the page and moves like a dolly shot under a floating interface. (dark; streaming, cinematic, photographic; next or vite only)"
+          "description": "A streaming service whose film is already playing: one picture fills the page and moves like a dolly shot under a floating interface. (dark; streaming, cinematic, photographic; next or vite)",
+          "frameworks": [
+            "next",
+            "vite"
+          ]
         },
         {
           "value": "ora",
           "label": "Ora",
-          "description": "An AI voice receptionist on electric blue, with a glossy glass ball drifting across the headline and bending the words like a real lens. (dark; ai, saas, bold; next or vite only)"
+          "description": "An AI voice receptionist on electric blue, with a glossy glass ball drifting across the headline and bending the words like a real lens. (dark; ai, saas, bold; next or vite)",
+          "frameworks": [
+            "next",
+            "vite"
+          ]
         },
         {
           "value": "quanta",
           "label": "Quanta",
-          "description": "A fast reasoning model launch: a ring of light made of thousands of particles orbits a live console, all drawn in code. (dark; ai, developer, technical; next or vite only)"
+          "description": "A fast reasoning model launch: a ring of light made of thousands of particles orbits a live console, all drawn in code. (dark; ai, developer, technical; next or vite)",
+          "frameworks": [
+            "next",
+            "vite"
+          ]
         },
         {
           "value": "ritaglio",
           "label": "Ritaglio",
-          "description": "A paper-cut animation studio on black: two huge words beside a cut-paper swimming pool whose pieces move in stop-motion and can be picked up. (dark; studio, illustrated, playful; next or vite only)"
+          "description": "A paper-cut animation studio on black: two huge words beside a cut-paper swimming pool whose pieces move in stop-motion and can be picked up. (dark; studio, illustrated, playful; next or vite)",
+          "frameworks": [
+            "next",
+            "vite"
+          ]
         },
         {
           "value": "sayso",
           "label": "Sayso",
-          "description": "A product that builds a small app from one spoken sentence: a red moulded device like a toy radio alone on warm paper. (light; ai, product, playful; next or vite only)"
+          "description": "A product that builds a small app from one spoken sentence: a red moulded device like a toy radio alone on warm paper. (light; ai, product, playful; next or vite)",
+          "frameworks": [
+            "next",
+            "vite"
+          ]
         },
         {
           "value": "slate",
           "label": "Slate",
-          "description": "An architecture studio showing one house, its name set huge across the sky behind the roofline with a script word in front. (mixed; architecture, editorial, photographic; next or vite only)"
+          "description": "An architecture studio showing one house, its name set huge across the sky behind the roofline with a script word in front. (mixed; architecture, editorial, photographic; next or vite)",
+          "frameworks": [
+            "next",
+            "vite"
+          ]
         },
         {
           "value": "solene",
           "label": "Solène",
-          "description": "A thermal bath house: one rounded, living photograph on a sage page, with a quiet statement and the name set large and thin along the bottom. (light; hospitality, calm, photographic; next or vite only)"
+          "description": "A thermal bath house: one rounded, living photograph on a sage page, with a quiet statement and the name set large and thin along the bottom. (light; hospitality, calm, photographic; next or vite)",
+          "frameworks": [
+            "next",
+            "vite"
+          ]
         },
         {
           "value": "sora",
           "label": "Sora",
-          "description": "A travel-money card floating over a 3D field of enamel tiles that swell red, hopping and flipping to pay while the receipt rolls through cities. (light; finance, 3d, bold; next or vite only)"
+          "description": "A travel-money card floating over a 3D field of enamel tiles that swell red, hopping and flipping to pay while the receipt rolls through cities. (light; finance, 3d, bold; next or vite)",
+          "frameworks": [
+            "next",
+            "vite"
+          ]
         },
         {
           "value": "vesper",
           "label": "Vesper",
-          "description": "A personal system that reads your day, shown as thirteen live tiles floating at three depths around a figure on a black stage. (mixed; product, data, 3d; next or vite only)"
+          "description": "A personal system that reads your day, shown as thirteen live tiles floating at three depths around a figure on a black stage. (mixed; product, data, 3d; next or vite)",
+          "frameworks": [
+            "next",
+            "vite"
+          ]
         }
       ]
     },
@@ -818,7 +890,7 @@
   ],
   "rules": [
     "Angular requires TypeScript.",
-    "Landing-page heroes (--ui <style>) require next or vite.",
+    "A landing-page hero (--ui <style>) ships for the frameworks it lists (questions.ui values[].frameworks); the others get the starter.",
     "Server backends are TypeScript (Express), Python (Django) or Go (Gin): --language sets the frontend's language only.",
     "PostgreSQL is the only server database. MongoDB and Memcached are no longer offered: for document-style data choose the serverless Convex backend, for caching the redis-cache capability.",
     "Vercel and Netlify host a frontend; Railway and Render host a server backend (Express, Django or Gin); Docker serves every side the project has. Railway needs Node parts for its project file (.railway/railway.ts), so a Django or Gin backend on its own takes Render or Docker.",

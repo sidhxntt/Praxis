@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { HERO_FRAMEWORK_ORDER, supportsUiTemplate, UI_STYLE_IDS } from "../../src/ui/catalog";
 import { UnsupportedValueError } from "../../src/config/suggest";
 import { parseConfigV4 } from "../../src/config/v4";
 import { validateConfig } from "../../src/config/schema";
@@ -189,11 +190,16 @@ describe("schema version 4", () => {
     expect(() => parseConfigV4(record({ packageManager: "yarn", packageManagerVersion: "4.1.0" }))).toThrow("is not Yarn 1");
   });
 
-  it("checks frontend rules: Angular is TypeScript, heroes need next or vite", () => {
+  it("checks frontend rules: Angular is TypeScript, a hero ships only for its own frameworks", () => {
     expect(() => parseConfigV4(record({ frontend: { framework: "angular", language: "javascript" } })))
       .toThrow("Angular templates require TypeScript");
-    expect(() => parseConfigV4(record({ frontend: { framework: "vue", ui: { mode: "template", style: "ora" } } })))
-      .toThrow("UI templates are React components and require next or vite");
+    for (const style of UI_STYLE_IDS) {
+      for (const framework of HERO_FRAMEWORK_ORDER) {
+        const parse = () => parseConfigV4(record({ frontend: { framework, ui: { mode: "template", style } } }));
+        if (supportsUiTemplate(style, framework)) expect(parse, `${style} on ${framework}`).not.toThrow();
+        else expect(parse, `${style} on ${framework}`).toThrow(`UI template "${style}" ships for `);
+      }
+    }
     expect(errorOf(() => parseConfigV4(record({ frontend: { framework: "next", ui: { mode: "template", style: "apple" } } }))).message)
       .toContain('"apple" was one of the 40 styles removed in schemaVersion 3. The nearest hero is "slate"');
   });
