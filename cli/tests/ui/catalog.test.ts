@@ -3,9 +3,11 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   isUiStyleId,
+  supportsUiTemplate,
   supportsUiTemplates,
   UI_STYLE_IDS,
   UI_STYLES,
+  uiStylesFor,
 } from "../../src/ui/catalog";
 
 describe("UI style catalog", () => {
@@ -41,12 +43,16 @@ describe("UI style catalog", () => {
     expect(isUiStyleId(null)).toBe(false);
   });
 
-  it("offers templates only to the React frameworks", () => {
-    expect(supportsUiTemplates("next")).toBe(true);
-    expect(supportsUiTemplates("vite")).toBe(true);
-    expect(supportsUiTemplates("vue")).toBe(false);
-    expect(supportsUiTemplates("astro")).toBe(false);
-    expect(supportsUiTemplates("angular")).toBe(false);
+  it("offers a framework the heroes whose manifests ship for it", () => {
+    // Every hero ships for the React frameworks; Hana, the first ported hero, for all five.
+    for (const style of UI_STYLES) expect(style.frameworks.slice(0, 2), style.id).toEqual(["next", "vite"]);
+    expect(UI_STYLES.find((style) => style.id === "hana")!.frameworks).toEqual(["next", "vite", "vue", "astro", "angular"]);
+    for (const framework of ["next", "vite", "vue", "astro", "angular"]) {
+      expect(supportsUiTemplates(framework)).toBe(true);
+      expect(uiStylesFor(framework).every((style) => supportsUiTemplate(style.id, framework))).toBe(true);
+    }
+    expect(uiStylesFor("next")).toHaveLength(UI_STYLE_IDS.length);
     expect(supportsUiTemplates(undefined)).toBe(false);
+    expect(supportsUiTemplate("hana", "svelte")).toBe(false);
   });
 });

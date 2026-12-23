@@ -22,7 +22,7 @@ import {
   pendingEntry,
   resolveTemplate,
 } from "../config/transition";
-import { supportsUiTemplates, UI_STYLES, uiStylesFor, UiStyleId } from "../ui/catalog";
+import { supportsUiTemplate, supportsUiTemplates, UI_STYLES, UiStyleId, unsupportedUiTemplateMessage } from "../ui/catalog";
 import {
   answersToConfig,
   BuilderAnswers,
@@ -106,7 +106,7 @@ interface Step {
   /** A step without a question: the fixed value it shows. */
   fixed?(answers: BuilderAnswers): string;
   /** The option an answer corresponds to, when they differ (a hero style is the "template" option). */
-  toChoice?(value: unknown): unknown;
+  toChoice?(value: unknown, answers: BuilderAnswers): unknown;
   /** Turns the chosen option into the answer (the "template" option opens the gallery). */
   fromChoice?(choice: unknown, answers: BuilderAnswers, context: BuilderContext): Promise<unknown>;
   /** The answer as text, when the screen's labels do not say it. */
@@ -558,10 +558,14 @@ export const STEPS: readonly Step[] = [
       message: "Design",
       choices: [
         { value: "starter", label: "Starter page", hint: "A plain Tailwind + shadcn/ui page to build on.", recommended: true },
-        { value: "template", label: "Landing-page hero", hint: `Choose one of ${uiStylesFor(answers.framework).length} heroes, in the browser gallery or here.` },
+        { value: "template", label: "Landing-page hero", hint: "Choose one in the browser gallery or here." },
+        // A hero chosen for another framework: shown disabled, so the question is asked again with the reason.
+        ...(heroElsewhere(answers)
+          ? [{ value: "elsewhere", label: `${UI_STYLES.find((style) => style.id === answers.design)?.label ?? answers.design} hero`, disabled: `${unsupportedUiTemplateMessage(String(answers.design), answers.framework)}.` }]
+          : []),
       ],
     }),
-    toChoice: (value) => (value === undefined || value === "starter" ? value : "template"),
+    toChoice: (value, answers) => (value === undefined || value === "starter" ? value : heroElsewhere(answers) ? "elsewhere" : "template"),
     fromChoice: async (choice, answers, context) => (choice === "template" ? context.chooseUiStyle(answers.framework ?? "") : "starter"),
     describe: (answers) =>
       answers.design && answers.design !== "starter"
@@ -659,6 +663,11 @@ function listText(labels: readonly string[]): string {
   return `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}`;
 }
 
+/** A hero answer that does not ship for the framework now chosen. */
+function heroElsewhere(answers: BuilderAnswers): boolean {
+  return typeof answers.design === "string" && answers.design !== "starter" && !supportsUiTemplate(answers.design, answers.framework);
+}
+
 /** Why the step's answer is no longer valid with the other answers, as a note; undefined when it is. */
 export function invalidReason(
   step: Step,
@@ -671,7 +680,7 @@ export function invalidReason(
   const value = answerOf(answers, step.id);
   if (value === undefined) return undefined;
   const screen = step.screen(answers, context);
-  const shown = step.toChoice ? step.toChoice(value) : value;
+  const shown = step.toChoice ? step.toChoice(value, answers) : value;
   switch (screen.kind) {
     case "text": {
       const problem = screen.validate(String(shown));
@@ -701,7 +710,7 @@ export function invalidReason(
 function screenToAsk(step: Step, answers: BuilderAnswers, context: BuilderContext): Screen {
   const screen = step.screen!(answers, context);
   const value = answerOf(answers, step.id);
-  const current = step.toChoice ? step.toChoice(value) : value;
+  const current = step.toChoice ? step.toChoice(value, answers) : value;
   switch (screen.kind) {
     case "select": {
       const enabled = screen.choices.filter((choice) => !choice.disabled);

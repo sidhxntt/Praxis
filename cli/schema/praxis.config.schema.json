@@ -897,11 +897,579 @@
             "properties": {
               "ui": {
                 "required": [
-                  "mode"
+                  "mode",
+                  "style"
                 ],
                 "properties": {
                   "mode": {
                     "const": "template"
+                  },
+                  "style": {
+                    "const": "alpina"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "framework": {
+                "enum": [
+                  "next",
+                  "vite"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "ui"
+            ],
+            "properties": {
+              "ui": {
+                "required": [
+                  "mode",
+                  "style"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "template"
+                  },
+                  "style": {
+                    "const": "apogee"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "framework": {
+                "enum": [
+                  "next",
+                  "vite"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "ui"
+            ],
+            "properties": {
+              "ui": {
+                "required": [
+                  "mode",
+                  "style"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "template"
+                  },
+                  "style": {
+                    "const": "commons"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "framework": {
+                "enum": [
+                  "next",
+                  "vite"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "ui"
+            ],
+            "properties": {
+              "ui": {
+                "required": [
+                  "mode",
+                  "style"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "template"
+                  },
+                  "style": {
+                    "const": "farsight"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "framework": {
+                "enum": [
+                  "next",
+                  "vite"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "ui"
+            ],
+            "properties": {
+              "ui": {
+                "required": [
+                  "mode",
+                  "style"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "template"
+                  },
+                  "style": {
+                    "const": "furrow"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "framework": {
+                "enum": [
+                  "next",
+                  "vite"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "ui"
+            ],
+            "properties": {
+              "ui": {
+                "required": [
+                  "mode",
+                  "style"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "template"
+                  },
+                  "style": {
+                    "const": "hana"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "framework": {
+                "enum": [
+                  "next",
+                  "vite",
+                  "vue",
+                  "astro",
+                  "angular"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "ui"
+            ],
+            "properties": {
+              "ui": {
+                "required": [
+                  "mode",
+                  "style"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "template"
+                  },
+                  "style": {
+                    "const": "juno"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "framework": {
+                "enum": [
+                  "next",
+                  "vite"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "ui"
+            ],
+            "properties": {
+              "ui": {
+                "required": [
+                  "mode",
+                  "style"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "template"
+                  },
+                  "style": {
+                    "const": "leo"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "framework": {
+                "enum": [
+                  "next",
+                  "vite"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "ui"
+            ],
+            "properties": {
+              "ui": {
+                "required": [
+                  "mode",
+                  "style"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "template"
+                  },
+                  "style": {
+                    "const": "limelight"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "framework": {
+                "enum": [
+                  "next",
+                  "vite"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "ui"
+            ],
+            "properties": {
+              "ui": {
+                "required": [
+                  "mode",
+                  "style"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "template"
+                  },
+                  "style": {
+                    "const": "nocturne"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "framework": {
+                "enum": [
+                  "next",
+                  "vite"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "ui"
+            ],
+            "properties": {
+              "ui": {
+                "required": [
+                  "mode",
+                  "style"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "template"
+                  },
+                  "style": {
+                    "const": "ora"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "framework": {
+                "enum": [
+                  "next",
+                  "vite"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "ui"
+            ],
+            "properties": {
+              "ui": {
+                "required": [
+                  "mode",
+                  "style"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "template"
+                  },
+                  "style": {
+                    "const": "quanta"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "framework": {
+                "enum": [
+                  "next",
+                  "vite"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "ui"
+            ],
+            "properties": {
+              "ui": {
+                "required": [
+                  "mode",
+                  "style"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "template"
+                  },
+                  "style": {
+                    "const": "ritaglio"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "framework": {
+                "enum": [
+                  "next",
+                  "vite"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "ui"
+            ],
+            "properties": {
+              "ui": {
+                "required": [
+                  "mode",
+                  "style"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "template"
+                  },
+                  "style": {
+                    "const": "sayso"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "framework": {
+                "enum": [
+                  "next",
+                  "vite"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "ui"
+            ],
+            "properties": {
+              "ui": {
+                "required": [
+                  "mode",
+                  "style"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "template"
+                  },
+                  "style": {
+                    "const": "slate"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "framework": {
+                "enum": [
+                  "next",
+                  "vite"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "ui"
+            ],
+            "properties": {
+              "ui": {
+                "required": [
+                  "mode",
+                  "style"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "template"
+                  },
+                  "style": {
+                    "const": "solene"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "framework": {
+                "enum": [
+                  "next",
+                  "vite"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "ui"
+            ],
+            "properties": {
+              "ui": {
+                "required": [
+                  "mode",
+                  "style"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "template"
+                  },
+                  "style": {
+                    "const": "sora"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "framework": {
+                "enum": [
+                  "next",
+                  "vite"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "ui"
+            ],
+            "properties": {
+              "ui": {
+                "required": [
+                  "mode",
+                  "style"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "template"
+                  },
+                  "style": {
+                    "const": "vesper"
                   }
                 }
               }

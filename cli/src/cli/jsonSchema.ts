@@ -19,7 +19,7 @@ import {
   SCHEMA_VERSION_4,
   SERVER_STACKS,
 } from "../config/v4";
-import { uiTemplateFrameworks } from "../ui/catalog";
+import { UI_STYLES } from "../ui/catalog";
 
 type Schema = Record<string, unknown>;
 
@@ -313,13 +313,16 @@ function restrictFrontend(frontend: Schema): void {
       if: { required: ["framework"], properties: { framework: { const: "angular" } } },
       then: { properties: { language: { const: "typescript" } } },
     },
-    // The frameworks any hero ships for. Which hero ships for which framework is
-    // data in each hero's manifest, checked by the validator (and listed in
-    // praxiflow options), so a hero gaining a framework does not change this schema.
-    {
-      if: { required: ["ui"], properties: { ui: { required: ["mode"], properties: { mode: { const: "template" } } } } },
-      then: { properties: { framework: { enum: [...uiTemplateFrameworks()] } } },
-    },
+    // One rule per hero: the frameworks it ships for, read from its manifest
+    // (uiStyleFrameworks). Each hero has its own block, so porting one hero
+    // changes only that block when the schema is regenerated.
+    ...UI_STYLES.map((style) => ({
+      if: {
+        required: ["ui"],
+        properties: { ui: { required: ["mode", "style"], properties: { mode: { const: "template" }, style: { const: style.id } } } },
+      },
+      then: { properties: { framework: { enum: [...style.frameworks] } } },
+    })),
   ];
 }
 
