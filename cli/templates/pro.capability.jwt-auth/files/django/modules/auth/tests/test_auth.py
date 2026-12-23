@@ -39,7 +39,9 @@ def test_a_forged_token_is_refused(client: Client) -> None:
 @pytest.mark.integration
 @pytest.mark.django_db
 def test_sign_in_rotate_and_revoke(client: Client) -> None:
-    get_user_model().objects.create_user(username="ada@example.com", email="ada@example.com", password="correct-horse-battery")
+    get_user_model().objects.create_user(
+        username="ada@example.com", email="ada@example.com", password="correct-horse-battery"
+    )
     pair = client.post(
         "/api/v1/auth/token",
         {"username": "ada@example.com", "password": "correct-horse-battery"},
