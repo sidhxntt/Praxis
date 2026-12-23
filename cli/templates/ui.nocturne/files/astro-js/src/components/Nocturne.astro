@@ -1,0 +1,29 @@
+---
+/*
+ * NOCTURNE · website hero, for Astro.
+ *
+ * The hero itself (markup, CSS, the loop, events, cleanup) is
+ * nocturne-core.ts beside this file, shared with every framework Praxis
+ * generates. The page is rendered on the server with the core's markup, so
+ * the HTML already carries the headline; the script below mounts the core on
+ * it in the browser. No UI framework runs on the page.
+ *
+ *   <Nocturne />
+ *   <Nocturne accent="#9fd4ff" pace={6} />
+ *
+ * Props: see nocturne-core.ts (brand, accent, pace, haze, salt, sisters,
+ * tide, north, sound). "Play film" dispatches a bubbling "nocturne:play"
+ * event whose detail is { title }.
+ */
+import { render } from "./nocturne-core";
+const props = Astro.props;
+---
+
+<div data-praxis-hero="nocturne" data-props={JSON.stringify(props)} set:html={render(props)} />
+
+<script>
+  import { mount } from "./nocturne-core";
+  for (const host of document.querySelectorAll("[data-praxis-hero=nocturne]")) {
+      mount(host, JSON.parse(host.getAttribute("data-props") ?? "{}"));
+  }
+</script>
