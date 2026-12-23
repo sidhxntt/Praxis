@@ -50,7 +50,10 @@ async function expectAddMatchesCreate(base: PraxisConfig, module: string, checkD
   return true;
 }
 
-describe("add matches create for every module", { timeout: 300_000 }, () => {
+// Each base composes every addable module twice and compares whole trees; a
+// project with a frontend also carries foundation.design's 410 kit files, so
+// the Next full-stack base needs more than 300 s when the whole suite runs.
+describe("add matches create for every module", { timeout: 600_000 }, () => {
   const flowBases: Array<[string, PraxisConfig]> = [
     ["TypeScript backend", flowConfig({ deployment: ["docker"] })],
     ["JavaScript backend with Mongo", flowConfig({
