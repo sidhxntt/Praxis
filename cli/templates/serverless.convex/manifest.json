@@ -34,9 +34,7 @@
         "vitest": "5.1.2"
       },
       "overrides": {
-        "@typescript-eslint/parser": "8.76.0",
-        "@typescript-eslint/types": "8.76.0",
-        "@typescript-eslint/utils": "8.76.0"
+        "@convex-dev/eslint-plugin>minimatch": "11.0.12"
       },
       "allowBuilds": { "esbuild": true, "fsevents": false }
     },
