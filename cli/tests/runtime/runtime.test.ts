@@ -20,6 +20,8 @@ import { DETERMINISM_CONFIGS } from "../../scripts/runtime/determinism.mjs";
 import { CORE_PROBE_CAPABILITIES, DJANGO_PROGRAMS, GO_PROGRAMS, PROBED_CAPABILITIES, probeOutput, probesFor } from "../../scripts/runtime/probes.mjs";
 // @ts-expect-error -- plain ESM scripts without type declarations
 import { SPEC_BY_CAPABILITY } from "../../scripts/runtime/capabilities/runner.mjs";
+// @ts-expect-error -- plain ESM scripts without type declarations
+import { externalContainer } from "../../scripts/runtime/services.mjs";
 
 type Target = { id: string; group: string; tier: string; kind: string; mode: string; config: Record<string, unknown> };
 
@@ -425,5 +427,36 @@ describe("the held request of the Django SIGTERM readiness check", () => {
     ].join("\r\n");
     expect(parseHttpResponse(chunked)).toEqual({ status: 503, text: '{"status":"unavailable"}', json: { status: "unavailable" } });
     expect(parseHttpResponse("").status).toBe(0);
+  });
+});
+
+describe("external services on GitHub Actions", () => {
+  it("hands the harness the Redis service container, which the redis-cache spec stops and starts", async () => {
+    // A spec that stops a service needs a container to stop; on GitHub Actions Redis is a service container.
+    const stopped = new Set<string>();
+    for (const spec of Object.values(SPEC_BY_CAPABILITY) as Array<{ probes: Array<{ kind: string; service?: string; action?: string }> }>) {
+      for (const probe of spec.probes) if (probe.kind === "service" && probe.action === "stop") stopped.add(probe.service!);
+    }
+    expect([...stopped]).toEqual(["redis"]);
+    const workflow = await readFile(path.resolve("../.github/workflows/generated-runtime.yml"), "utf8");
+    for (const service of stopped) {
+      expect(workflow).toContain(`PRAXIS_RUNTIME_${service.toUpperCase()}: localhost:`);
+      expect(workflow).toContain(`PRAXIS_RUNTIME_${service.toUpperCase()}_CONTAINER: \${{ job.services.${service}.id }}`);
+    }
+  });
+
+  it("reads the container id of an external service only when it is set", () => {
+    const previous = process.env.PRAXIS_RUNTIME_REDIS_CONTAINER;
+    try {
+      delete process.env.PRAXIS_RUNTIME_REDIS_CONTAINER;
+      expect(externalContainer("redis")).toBeUndefined();
+      process.env.PRAXIS_RUNTIME_REDIS_CONTAINER = " ";
+      expect(externalContainer("redis")).toBeUndefined();
+      process.env.PRAXIS_RUNTIME_REDIS_CONTAINER = "4f2a9c";
+      expect(externalContainer("redis")).toBe("4f2a9c");
+    } finally {
+      if (previous === undefined) delete process.env.PRAXIS_RUNTIME_REDIS_CONTAINER;
+      else process.env.PRAXIS_RUNTIME_REDIS_CONTAINER = previous;
+    }
   });
 });
