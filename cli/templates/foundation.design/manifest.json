@@ -1,0 +1,23 @@
+{
+  "id": "foundation.design",
+  "overlays": [
+    {
+      "scope": "root",
+      "source": "files/skills",
+      "target": ".claude/skills"
+    },
+    {
+      "scope": "root",
+      "source": "files/agents",
+      "target": "docs/agents"
+    }
+  ],
+  "patches": [
+    {
+      "scope": "frontend",
+      "file": "DESIGN.md",
+      "find": "\n## Overview\n",
+      "replace": "\n## Brand card\n\nThe decisions every page is built from. Fill it in before adding pages, keep each answer to a line, and change it here first when the brand changes. The front matter and the sections below hold the values (colours, type, radii, motion); this card says what each one is for. The `web-design` and `brand` skills in `.claude/skills/` read it before they design and write their decisions back here.\n\n| | This project |\n| --- | --- |\n| Name | {{projectName}} |\n| One line | _What it is and who it is for, in words a stranger gets in five seconds._ |\n| Audience | _The one person this is for, named specifically._ |\n| The one action | _What a visitor should do. One button label, used everywhere._ |\n| Three feel words | _Three words for how it should feel._ |\n| One hex | _The one owned colour (`#rrggbb`) and what it marks._ |\n| Photos | _Whose photos, of what, and where they come from (yours, generated, the product)._ |\n| Proof | _What makes a stranger believe it: numbers, names, quotes you may use._ |\n\n### Type faces and scale\n\n| Role | Face | Why | Levels |\n| --- | --- | --- | --- |\n| Display | _face_ | _one line_ | `display`, `headline-lg`, `headline-md` |\n| Body | _face_ | _one line_ | `body-lg`, `body-md` |\n| Labels | _face_ | _one line_ | `label-md`, `label-sm` |\n\nThe sizes, weights and line heights are the `typography` tokens in the front matter. Self-host every face, with its licence.\n\n### Colour tokens, each with one job\n\n| Token | Its one job |\n| --- | --- |\n| `primary` | _The one action and the one highlight per screen._ |\n| `background` / `foreground` | _The page and its text._ |\n| `muted` | _A quieter section ground and secondary text._ |\n| `border` | _Hairlines between things._ |\n| `ring` | _Keyboard focus._ |\n\nAdd a row for every colour token in the front matter. A token with two jobs is two tokens.\n\n### Radii\n\n| Token | Used for |\n| --- | --- |\n| _control_ | _Anything clickable._ |\n| _surface_ | _Anything that holds content._ |\n| _full_ | _Avatars, dots, round icon buttons._ |\n\n### Shadows\n\n| Level | Value | Used for |\n| --- | --- | --- |\n| _none_ | | _Default: separate with space or a hairline first._ |\n| _raised_ | _value_ | _Menus, popovers, dialogs._ |\n\nAt most two shadow levels; a shadow needs a light source that makes sense.\n\n### Motion cadence\n\n| Beat | Duration and easing | Used for |\n| --- | --- | --- |\n| Fast | _from the Motion section_ | _Hover, press, focus._ |\n| Medium | _from the Motion section_ | _Surfaces opening and closing._ |\n| Slow | _from the Motion section_ | _One entrance per section, once._ |\n\nNothing loops. Under `prefers-reduced-motion: reduce` nothing moves.\n\n### Photo direction\n\n- Subject: _what the photos show._\n- Light and colour: _for example soft daylight, warm, low contrast._\n- Crop: _how close, and where the subject sits on a phone and on a desktop._\n- Never: _what never appears (stock handshakes, fake screens, faces you have no rights to)._\n\n### Five things this project never does\n\n1. _..._\n2. _..._\n3. _..._\n4. _..._\n5. _..._\n\n## Overview\n"
+    }
+  ]
+}

@@ -1,0 +1,510 @@
+{
+  "worlds": {
+    "keys": {
+      "label": "Keys",
+      "character": "A soft felt upright in F major: round, close and warm, like a pianist resting on the keys.",
+      "key": "F major",
+      "moments": {
+        "tap": {
+          "files": [
+            "keys/tap-1.wav",
+            "keys/tap-2.wav",
+            "keys/tap-3.wav",
+            "keys/tap-4.wav"
+          ],
+          "durationMs": 190,
+          "peakDb": -3.21,
+          "lufs": -19.5
+        },
+        "toggle": {
+          "files": [
+            "keys/toggle-1.wav",
+            "keys/toggle-2.wav",
+            "keys/toggle-3.wav",
+            "keys/toggle-4.wav"
+          ],
+          "durationMs": 120,
+          "peakDb": -5.22,
+          "lufs": -20
+        },
+        "send": {
+          "files": [
+            "keys/send-1.wav",
+            "keys/send-2.wav",
+            "keys/send-3.wav",
+            "keys/send-4.wav"
+          ],
+          "durationMs": 380,
+          "peakDb": -4.46,
+          "lufs": -18
+        },
+        "success": {
+          "files": [
+            "keys/success-1.wav",
+            "keys/success-2.wav",
+            "keys/success-3.wav",
+            "keys/success-4.wav"
+          ],
+          "durationMs": 1061,
+          "peakDb": -2.99,
+          "lufs": -16
+        },
+        "error": {
+          "files": [
+            "keys/error-1.wav",
+            "keys/error-2.wav",
+            "keys/error-3.wav",
+            "keys/error-4.wav"
+          ],
+          "durationMs": 400,
+          "peakDb": -4.91,
+          "lufs": -18
+        },
+        "notify": {
+          "files": [
+            "keys/notify-1.wav",
+            "keys/notify-2.wav",
+            "keys/notify-3.wav",
+            "keys/notify-4.wav"
+          ],
+          "durationMs": 644,
+          "peakDb": -3.81,
+          "lufs": -16.5
+        },
+        "open": {
+          "files": [
+            "keys/open-1.wav",
+            "keys/open-2.wav",
+            "keys/open-3.wav",
+            "keys/open-4.wav"
+          ],
+          "durationMs": 470,
+          "peakDb": -7.38,
+          "lufs": -18.5
+        }
+      }
+    },
+    "bell": {
+      "label": "Bell",
+      "character": "Glockenspiel over a warm metal ring in C major: clear and bright on top, with a soft body underneath.",
+      "key": "C major",
+      "moments": {
+        "tap": {
+          "files": [
+            "bell/tap-1.wav",
+            "bell/tap-2.wav",
+            "bell/tap-3.wav",
+            "bell/tap-4.wav"
+          ],
+          "durationMs": 180,
+          "peakDb": -3.3,
+          "lufs": -19.6
+        },
+        "toggle": {
+          "files": [
+            "bell/toggle-1.wav",
+            "bell/toggle-2.wav",
+            "bell/toggle-3.wav",
+            "bell/toggle-4.wav"
+          ],
+          "durationMs": 110,
+          "peakDb": -6.59,
+          "lufs": -20
+        },
+        "send": {
+          "files": [
+            "bell/send-1.wav",
+            "bell/send-2.wav",
+            "bell/send-3.wav",
+            "bell/send-4.wav"
+          ],
+          "durationMs": 360,
+          "peakDb": -5.21,
+          "lufs": -18
+        },
+        "success": {
+          "files": [
+            "bell/success-1.wav",
+            "bell/success-2.wav",
+            "bell/success-3.wav",
+            "bell/success-4.wav"
+          ],
+          "durationMs": 1048,
+          "peakDb": -2.15,
+          "lufs": -16
+        },
+        "error": {
+          "files": [
+            "bell/error-1.wav",
+            "bell/error-2.wav",
+            "bell/error-3.wav",
+            "bell/error-4.wav"
+          ],
+          "durationMs": 420,
+          "peakDb": -3.47,
+          "lufs": -18
+        },
+        "notify": {
+          "files": [
+            "bell/notify-1.wav",
+            "bell/notify-2.wav",
+            "bell/notify-3.wav",
+            "bell/notify-4.wav"
+          ],
+          "durationMs": 650,
+          "peakDb": -3.42,
+          "lufs": -16.4
+        },
+        "open": {
+          "files": [
+            "bell/open-1.wav",
+            "bell/open-2.wav",
+            "bell/open-3.wav",
+            "bell/open-4.wav"
+          ],
+          "durationMs": 500,
+          "peakDb": -3.3,
+          "lufs": -18.5
+        }
+      }
+    },
+    "wood": {
+      "label": "Wood",
+      "character": "Log drums and claves in E-flat: dry, round knocks with a click on top, like tapping a good desk.",
+      "key": "E-flat major (the instruments’ own pitches)",
+      "moments": {
+        "tap": {
+          "files": [
+            "wood/tap-1.wav",
+            "wood/tap-2.wav",
+            "wood/tap-3.wav",
+            "wood/tap-4.wav"
+          ],
+          "durationMs": 160,
+          "peakDb": -4.22,
+          "lufs": -19.5
+        },
+        "toggle": {
+          "files": [
+            "wood/toggle-1.wav",
+            "wood/toggle-2.wav",
+            "wood/toggle-3.wav",
+            "wood/toggle-4.wav"
+          ],
+          "durationMs": 96,
+          "peakDb": -4.54,
+          "lufs": -20
+        },
+        "send": {
+          "files": [
+            "wood/send-1.wav",
+            "wood/send-2.wav",
+            "wood/send-3.wav",
+            "wood/send-4.wav"
+          ],
+          "durationMs": 319,
+          "peakDb": -3.3,
+          "lufs": -18
+        },
+        "success": {
+          "files": [
+            "wood/success-1.wav",
+            "wood/success-2.wav",
+            "wood/success-3.wav",
+            "wood/success-4.wav"
+          ],
+          "durationMs": 694,
+          "peakDb": -1.29,
+          "lufs": -16
+        },
+        "error": {
+          "files": [
+            "wood/error-1.wav",
+            "wood/error-2.wav",
+            "wood/error-3.wav",
+            "wood/error-4.wav"
+          ],
+          "durationMs": 348,
+          "peakDb": -3.18,
+          "lufs": -18.1
+        },
+        "notify": {
+          "files": [
+            "wood/notify-1.wav",
+            "wood/notify-2.wav",
+            "wood/notify-3.wav",
+            "wood/notify-4.wav"
+          ],
+          "durationMs": 544,
+          "peakDb": -1.3,
+          "lufs": -16.5
+        }
+      }
+    },
+    "marimba": {
+      "label": "Marimba",
+      "character": "A rosewood marimba in G major: woody, rounded and friendly, the most musical of the four.",
+      "key": "G major",
+      "moments": {
+        "tap": {
+          "files": [
+            "marimba/tap-1.wav",
+            "marimba/tap-2.wav",
+            "marimba/tap-3.wav",
+            "marimba/tap-4.wav"
+          ],
+          "durationMs": 190,
+          "peakDb": -7.82,
+          "lufs": -19.5
+        },
+        "toggle": {
+          "files": [
+            "marimba/toggle-1.wav",
+            "marimba/toggle-2.wav",
+            "marimba/toggle-3.wav",
+            "marimba/toggle-4.wav"
+          ],
+          "durationMs": 115,
+          "peakDb": -8.53,
+          "lufs": -20
+        },
+        "send": {
+          "files": [
+            "marimba/send-1.wav",
+            "marimba/send-2.wav",
+            "marimba/send-3.wav",
+            "marimba/send-4.wav"
+          ],
+          "durationMs": 350,
+          "peakDb": -6.25,
+          "lufs": -18
+        },
+        "success": {
+          "files": [
+            "marimba/success-1.wav",
+            "marimba/success-2.wav",
+            "marimba/success-3.wav",
+            "marimba/success-4.wav"
+          ],
+          "durationMs": 907,
+          "peakDb": -2.19,
+          "lufs": -15.9
+        },
+        "error": {
+          "files": [
+            "marimba/error-1.wav",
+            "marimba/error-2.wav",
+            "marimba/error-3.wav",
+            "marimba/error-4.wav"
+          ],
+          "durationMs": 420,
+          "peakDb": -7.31,
+          "lufs": -18
+        },
+        "notify": {
+          "files": [
+            "marimba/notify-1.wav",
+            "marimba/notify-2.wav",
+            "marimba/notify-3.wav",
+            "marimba/notify-4.wav"
+          ],
+          "durationMs": 600,
+          "peakDb": -4.55,
+          "lufs": -16.5
+        }
+      }
+    },
+    "ceramic": {
+      "label": "Ceramic",
+      "character": "Real struck ceramic, recorded by hand: dry knocks, a resonant tock, and a few rings that hang in the air. Not a melody.",
+      "key": "unpitched (recorded)",
+      "moments": {
+        "tap": {
+          "files": [
+            "ceramic/tap-1.wav",
+            "ceramic/tap-2.wav",
+            "ceramic/tap-3.wav",
+            "ceramic/tap-4.wav"
+          ],
+          "durationMs": 170,
+          "peakDb": -3.3,
+          "lufs": -18.9
+        },
+        "toggle": {
+          "files": [
+            "ceramic/toggle-1.wav",
+            "ceramic/toggle-2.wav",
+            "ceramic/toggle-3.wav",
+            "ceramic/toggle-4.wav"
+          ],
+          "durationMs": 103,
+          "peakDb": -4.18,
+          "lufs": -20
+        },
+        "send": {
+          "files": [
+            "ceramic/send-1.wav",
+            "ceramic/send-2.wav",
+            "ceramic/send-3.wav",
+            "ceramic/send-4.wav"
+          ],
+          "durationMs": 381,
+          "peakDb": -3.27,
+          "lufs": -18
+        },
+        "success": {
+          "files": [
+            "ceramic/success-1.wav",
+            "ceramic/success-2.wav",
+            "ceramic/success-3.wav",
+            "ceramic/success-4.wav"
+          ],
+          "durationMs": 889,
+          "peakDb": -5.39,
+          "lufs": -16
+        },
+        "error": {
+          "files": [
+            "ceramic/error-1.wav",
+            "ceramic/error-2.wav",
+            "ceramic/error-3.wav",
+            "ceramic/error-4.wav"
+          ],
+          "durationMs": 360,
+          "peakDb": -4.2,
+          "lufs": -18
+        },
+        "notify": {
+          "files": [
+            "ceramic/notify-1.wav",
+            "ceramic/notify-2.wav",
+            "ceramic/notify-3.wav",
+            "ceramic/notify-4.wav"
+          ],
+          "durationMs": 566,
+          "peakDb": -1.25,
+          "lufs": -16.6
+        },
+        "open": {
+          "files": [
+            "ceramic/open-1.wav",
+            "ceramic/open-2.wav",
+            "ceramic/open-3.wav",
+            "ceramic/open-4.wav"
+          ],
+          "durationMs": 220,
+          "peakDb": -3.16,
+          "lufs": -18.7
+        }
+      },
+      "library": {
+        "knock": {
+          "what": "a short, dull knuckle on ceramic",
+          "files": [
+            "ceramic/library/knock-1.wav",
+            "ceramic/library/knock-2.wav",
+            "ceramic/library/knock-3.wav",
+            "ceramic/library/knock-4.wav",
+            "ceramic/library/knock-5.wav",
+            "ceramic/library/knock-6.wav",
+            "ceramic/library/knock-7.wav",
+            "ceramic/library/knock-8.wav"
+          ]
+        },
+        "tock": {
+          "what": "a resonant, pitched low knock that rings for a beat",
+          "files": [
+            "ceramic/library/tock-1.wav",
+            "ceramic/library/tock-2.wav",
+            "ceramic/library/tock-3.wav",
+            "ceramic/library/tock-4.wav",
+            "ceramic/library/tock-5.wav",
+            "ceramic/library/tock-6.wav",
+            "ceramic/library/tock-7.wav"
+          ]
+        },
+        "thud": {
+          "what": "a low, damped knock with no ring",
+          "files": [
+            "ceramic/library/thud-1.wav",
+            "ceramic/library/thud-2.wav",
+            "ceramic/library/thud-3.wav",
+            "ceramic/library/thud-4.wav",
+            "ceramic/library/thud-5.wav"
+          ]
+        },
+        "drip": {
+          "what": "a quick knock that glides down, like a drop",
+          "files": [
+            "ceramic/library/drip-1.wav",
+            "ceramic/library/drip-2.wav"
+          ]
+        },
+        "pip": {
+          "what": "a tiny high ping",
+          "files": [
+            "ceramic/library/pip-1.wav"
+          ]
+        },
+        "halo": {
+          "what": "a long, bright ring that hangs in the air",
+          "files": [
+            "ceramic/library/halo-1.wav"
+          ]
+        },
+        "rim": {
+          "what": "a struck rim: a ring with stacked overtones",
+          "files": [
+            "ceramic/library/rim-1.wav"
+          ]
+        },
+        "glaze": {
+          "what": "a glassy, tonal ring",
+          "files": [
+            "ceramic/library/glaze-1.wav"
+          ]
+        },
+        "duet": {
+          "what": "two tones, the second higher",
+          "files": [
+            "ceramic/library/duet-1.wav"
+          ]
+        },
+        "flick": {
+          "what": "a short, airy two-tone flick",
+          "files": [
+            "ceramic/library/flick-1.wav"
+          ]
+        },
+        "slip": {
+          "what": "a knock that slides down in pitch",
+          "files": [
+            "ceramic/library/slip-1.wav"
+          ]
+        },
+        "clink": {
+          "what": "two quick taps, close together",
+          "files": [
+            "ceramic/library/clink-1.wav"
+          ]
+        },
+        "chip": {
+          "what": "a knock with a bright ring on top",
+          "files": [
+            "ceramic/library/chip-1.wav"
+          ]
+        },
+        "rasp": {
+          "what": "a short broadband scrape",
+          "files": [
+            "ceramic/library/rasp-1.wav"
+          ]
+        }
+      }
+    }
+  },
+  "source": "VSCO 2 Community Edition (CC0 1.0); ceramic: an original recording made for /sound (CC0 1.0)",
+  "license": "CC0 1.0",
+  "format": "WAV 48 kHz 16-bit mono (AAC .m4a copy alongside)",
+  "loudness": "lufs = BS.1770 K-weighted, gated, 100 ms blocks (short-sound variant of integrated LUFS)"
+}

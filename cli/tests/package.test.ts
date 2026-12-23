@@ -101,7 +101,14 @@ describe("published package contents", () => {
   // removed the whole is 13.75 MB packed, and the budget keeps about 50 kB of headroom. Raised
   // from 13,800,000 when phases 5 and 6 met there (the Django and Gin workspace and deploy
   // files, the command schemas and upgrade): 13.80 MB packed, about 50 kB of headroom.
-  const PACKED_BUDGET = 13_850_000;
+  // Raised from 13,850,000 for foundation.design, the design and agent kit every
+  // frontend gets (docs/design-kit.md), stored once: 410 files, about 4.9 MB packed
+  // (web-design 2.9 MB with its stand-in fonts and kit shots, ui-sound 2.3 MB of
+  // audio with the .wav takes left out, brand 0.8 MB, app-design 0.4 MB, the
+  // MIT threejs and web-motion skills and the agent guides 0.7 MB). 18.75 MB
+  // packed, about 50 kB of headroom. Most of it is temporary placeholder content
+  // (spec section 17): lower the budget again when it is replaced.
+  const PACKED_BUDGET = 18_800_000;
   // Raised from 19,000,000 for the Praxis 2.0 templates shipped beside the 1.x
   // ones (server.express, serverless.supabase, serverless.convex), then from
   // 19,500,000 when wave 2 met on feat/praxis-2: each slice fitted alone, but
@@ -117,16 +124,19 @@ describe("published package contents", () => {
   // full-stack across languages (phase 5: the Django and Gin workspace, CI, deploy
   // files and the end-to-end script, 21.44 MB alone) and phase 6 (a committed --json
   // schema for every command and praxiflow upgrade, 21.43 MB alone), 21.55 MB together,
-  // keeping about 100 kB of headroom.
-  const UNPACKED_BUDGET = 21_650_000;
+  // keeping about 100 kB of headroom; then from 21,650,000 for foundation.design
+  // (6.8 MB unpacked, 28.42 MB in all), keeping about 100 kB of headroom.
+  const UNPACKED_BUDGET = 28_520_000;
   // Raised from 1,050 for the Praxis 2.0 modules (server.express beside
   // backend.express until the resolver switches over, serverless.supabase,
   // serverless.convex), then from 1,250 for the Express overlays of the five
   // capability groups (1,321 files together), then from 1,400 when phases 3
   // and 4 met on feat/praxis-2 (1,557 files with pro.core, pro.django and
   // pro.gin removed), then from 1,580 when phases 5 and 6 met there (1,583 files:
-  // the Django and Gin workspace, CI and deploy files, and seven more command schemas).
-  const ENTRY_BUDGET = 1_600;
+  // the Django and Gin workspace, CI and deploy files, and seven more command schemas),
+  // then from 1,600 for foundation.design's 410 files (2,001 in all; 214 of them
+  // are the kit's fonts, images and sounds).
+  const ENTRY_BUDGET = 2_025;
 
   it("stays inside the package size budget", async () => {
     const report = await packReport();
