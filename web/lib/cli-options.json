@@ -381,10 +381,13 @@
         {
           "value": "sayso",
           "label": "Sayso",
-          "description": "A product that builds a small app from one spoken sentence: a red moulded device like a toy radio alone on warm paper. (light; ai, product, playful; next or vite)",
+          "description": "A product that builds a small app from one spoken sentence: a red moulded device like a toy radio alone on warm paper. (light; ai, product, playful; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
-            "vite"
+            "vite",
+            "vue",
+            "astro",
+            "angular"
           ]
         },
         {
