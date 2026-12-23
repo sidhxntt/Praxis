@@ -1024,7 +1024,10 @@
               "framework": {
                 "enum": [
                   "next",
-                  "vite"
+                  "vite",
+                  "vue",
+                  "astro",
+                  "angular"
                 ]
               }
             }
@@ -1165,7 +1168,10 @@
               "framework": {
                 "enum": [
                   "next",
-                  "vite"
+                  "vite",
+                  "vue",
+                  "astro",
+                  "angular"
                 ]
               }
             }
@@ -1234,7 +1240,10 @@
               "framework": {
                 "enum": [
                   "next",
-                  "vite"
+                  "vite",
+                  "vue",
+                  "astro",
+                  "angular"
                 ]
               }
             }
@@ -1447,7 +1456,10 @@
               "framework": {
                 "enum": [
                   "next",
-                  "vite"
+                  "vite",
+                  "vue",
+                  "astro",
+                  "angular"
                 ]
               }
             }
@@ -1480,7 +1492,10 @@
               "framework": {
                 "enum": [
                   "next",
-                  "vite"
+                  "vite",
+                  "vue",
+                  "astro",
+                  "angular"
                 ]
               }
             }

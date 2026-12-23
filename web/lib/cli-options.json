@@ -270,10 +270,13 @@
         {
           "value": "farsight",
           "label": "Farsight",
-          "description": "A magazine of places seen from far away: seven aerial photographs turn on a ring in real 3D under a thin serif headline. (dark; editorial, photographic, 3d; next or vite)",
+          "description": "A magazine of places seen from far away: seven aerial photographs turn on a ring in real 3D under a thin serif headline. (dark; editorial, photographic, 3d; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
-            "vite"
+            "vite",
+            "vue",
+            "astro",
+            "angular"
           ]
         },
         {
@@ -315,10 +318,13 @@
         {
           "value": "leo",
           "label": "Leo",
-          "description": "A film photographer's portfolio: an enormous red greeting and a black-and-white cut-out who turns his head to follow the pointer. (light; portfolio, playful, photographic; next or vite)",
+          "description": "A film photographer's portfolio: an enormous red greeting and a black-and-white cut-out who turns his head to follow the pointer. (light; portfolio, playful, photographic; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
-            "vite"
+            "vite",
+            "vue",
+            "astro",
+            "angular"
           ]
         },
         {
@@ -336,10 +342,13 @@
         {
           "value": "nocturne",
           "label": "Nocturne",
-          "description": "A streaming service whose film is already playing: one picture fills the page and moves like a dolly shot under a floating interface. (dark; streaming, cinematic, photographic; next or vite)",
+          "description": "A streaming service whose film is already playing: one picture fills the page and moves like a dolly shot under a floating interface. (dark; streaming, cinematic, photographic; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
-            "vite"
+            "vite",
+            "vue",
+            "astro",
+            "angular"
           ]
         },
         {
@@ -405,19 +414,25 @@
         {
           "value": "solene",
           "label": "Solène",
-          "description": "A thermal bath house: one rounded, living photograph on a sage page, with a quiet statement and the name set large and thin along the bottom. (light; hospitality, calm, photographic; next or vite)",
+          "description": "A thermal bath house: one rounded, living photograph on a sage page, with a quiet statement and the name set large and thin along the bottom. (light; hospitality, calm, photographic; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
-            "vite"
+            "vite",
+            "vue",
+            "astro",
+            "angular"
           ]
         },
         {
           "value": "sora",
           "label": "Sora",
-          "description": "A travel-money card floating over a 3D field of enamel tiles that swell red, hopping and flipping to pay while the receipt rolls through cities. (light; finance, 3d, bold; next or vite)",
+          "description": "A travel-money card floating over a 3D field of enamel tiles that swell red, hopping and flipping to pay while the receipt rolls through cities. (light; finance, 3d, bold; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
-            "vite"
+            "vite",
+            "vue",
+            "astro",
+            "angular"
           ]
         },
         {

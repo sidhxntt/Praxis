@@ -7,10 +7,10 @@
  * and hands it every input change.
  *
  *   <praxis-ora-call />
- *   <praxis-ora-call accent="#ff5a4e" [drift]="1.4" (cta)="onCta()" />
+ *   <praxis-ora-call accent="#ff5a4e" [drift]="1.4" (ctaPress)="onCta()" />
  *
  * Inputs: see ora-core.ts (brand, cta, ground, accent, drift, orb, sound);
- * "Hear it answer" emits (cta).
+ * "Hear it answer" emits (ctaPress); the name differs from the `cta` input.
  */
 import {
   AfterViewInit,
@@ -39,7 +39,7 @@ export class OraCall implements AfterViewInit, OnChanges, OnDestroy {
   @Input() orb?: string;
   @Input() sound?: boolean;
   // The main button's callback; named like the brief's onCta prop, without the "on".
-  @Output("cta") readonly ctaPressed = new EventEmitter<void>();
+  @Output() readonly ctaPress = new EventEmitter<void>();
 
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
   private hero?: Hero;
@@ -66,7 +66,7 @@ export class OraCall implements AfterViewInit, OnChanges, OnDestroy {
       drift: this.drift,
       orb: this.orb,
       sound: this.sound,
-      onCta: () => this.ctaPressed.emit(),
+      onCta: () => this.ctaPress.emit(),
     };
   }
 }

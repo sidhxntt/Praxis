@@ -105,7 +105,7 @@ describe("complete generated UI matrix", () => {
     } finally {
       await rm(root, { recursive: true, force: true });
     }
-  }, 120_000);
+  }, 300_000);
 });
 
 function frontendConfig(
