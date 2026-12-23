@@ -49,7 +49,11 @@ Read these before upgrading. Each one is described in full, with the old and new
 - `praxiflow upgrade` moves a project onto a newer Praxis's foundation, applying only fingerprint-exact changes and listing the rest for you.
 - Every one of these is an MCP tool (`praxiflow mcp`, 21 tools, checked by a parity test), and the Claude Code plugin's skill uses them.
 
-**A better CLI.** A builder with back navigation, a plan screen that shows the folder tree and why each module was added, and every choice the validator would refuse shown disabled with the reason; documented exit codes, with every configuration refusal a usage error (2); a JSON Schema of `praxis.config.json` that refuses what the CLI refuses (the two rules it cannot express are named in its `$comment`); a JSON Schema for every command's `--json` output (`praxiflow schema --output <command>`); help with examples on every command; and shell completion (`praxiflow completion bash|zsh|fish`).
+**A design and agent kit in every frontend project.** Every project with a frontend, alone or beside any backend, gets skills Claude Code loads from `.claude/skills/`: `web-design` (a full process for UI work with references, rendered starter kits and scripts that render a page at every width and scan it), `app-design`, `brand`, `swarm`, `ui-sound`, and the MIT `threejs` and `web-motion` skills. It also gets guides for working with coding agents in `docs/agents/` (briefing, context, commands, writing skills, swarms, autopilot, spending less, security, payments) and a brand card in `DESIGN.md`, with pointers in `AGENTS.md` and `CLAUDE.md`. See [Design and agent kit](design-kit.md).
+
+**`praxiflow view`.** A read-only dashboard on `127.0.0.1` with a session token: the architecture map with `doctor --architecture` findings, the project's health with a button that runs `verify --fast`, and the API routes with the environment variable names each module needs. It never shows a value from `.env` and writes nothing.
+
+**A better CLI.** At a terminal, a gradient Praxis banner, a step rail above each builder question and a finish card with the next commands; plain text for pipes, CI, `NO_COLOR`, `--json` and MCP. A builder with back navigation, a plan screen that shows the folder tree and why each module was added, and every choice the validator would refuse shown disabled with the reason; documented exit codes, with every configuration refusal a usage error (2); a JSON Schema of `praxis.config.json` that refuses what the CLI refuses (the two rules it cannot express are named in its `$comment`); a JSON Schema for every command's `--json` output (`praxiflow schema --output <command>`); help with examples on every command; and shell completion (`praxiflow completion bash|zsh|fish`).
 
 **The website's questionnaire** asks the builder's 2.0 questions and writes a `praxiflow` command with the 2.0 flags only, disabling with the reason what the CLI refuses; it reads `praxiflow options --json` as is.
 
@@ -79,6 +83,8 @@ Then move your code across, using `praxiflow add resource` for each feature and 
 - social sign-in beside Clerk, which includes it;
 - Railway and Render beside a serverless backend, and the capabilities a serverless platform manages itself (`praxiflow options` lists them per platform under `constraints.serverlessRefusals`; compliance-audit is one of them on Convex).
 
+**Design kit content is temporary.** Most of `foundation.design` is placeholder content copied from a third-party design toolkit during development. `npm run release:check-placeholders` fails while it is in the templates, and the publish workflow runs it, so 2.0.0 is not published until it is replaced with Praxis's own.
+
 The agent evaluation (`eval/`) is committed with its preregistration and calibration; its scored pilot has not run, so 2.0.0 makes no measured claim about agent outcomes.
 
 ## Owner checklist before publishing
@@ -92,3 +98,4 @@ The full pre-release checklist, in order, is in [`RELEASING.md`](../RELEASING.md
 - [ ] The website copy reviewed, and the story films checked for the retired product names they may show (`web/public/films/praxis-flow-story.mp4` plays on the product page).
 - [ ] Decide whether to run the evaluation pilot first; if it has run, replace the sentence above with its result.
 - [ ] Hero image licence (finding F15) still open: keep the NOTICE.
+- [ ] The design kit's placeholder content replaced and its licence settled; `npm run release:check-placeholders` passes, and the package size budget is lowered again.

@@ -169,6 +169,15 @@ install rather than skipping the check.
   `out` set to a new folder, then move each listed file there and run
   `verify` in the new project.
 - `diff` answers "what changed since generation".
+- For the user (not for you): `npx praxiflow view` opens a read-only
+  dashboard of the architecture, health and API in their browser. It has no
+  MCP tool; suggest it when they want to see the project rather than read it.
+- A project with a frontend carries a design and agent kit: skills in
+  `.claude/skills/` (`web-design` for any UI work, `app-design`, `brand`,
+  `swarm`, `ui-sound`, `threejs`, `web-motion`), guides in `docs/agents/`
+  and a brand card in the frontend's `DESIGN.md`. For UI work, read
+  `DESIGN.md` and follow `.claude/skills/web-design/SKILL.md`; if the
+  project uses a `ui.<style>` hero, that design is the starting point.
 - A Praxis server backend commits `openapi/openapi.yaml`. To call it from a
   TypeScript frontend, run `npx praxiflow client <api>/openapi/openapi.yaml
   --out frontend/src/api` (no MCP tool reads an OpenAPI file); `AGENTS.md`
