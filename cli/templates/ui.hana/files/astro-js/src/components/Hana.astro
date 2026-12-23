@@ -1,0 +1,28 @@
+---
+/*
+ * HANA · website hero, for Astro.
+ *
+ * The hero itself (markup, CSS, the WebGL glass, events, cleanup) is
+ * hana-core.ts beside this file, shared with every framework Praxis
+ * generates. The page is rendered on the server with the core's markup, so
+ * the HTML already carries the headline; the script below mounts the core on
+ * it in the browser. No UI framework runs on the page.
+ *
+ *   <Hana />
+ *   <Hana flutes={18} drift={1.4} cta="Book Hana" />
+ *
+ * Props: see hana-core.ts (name, cta, flutes, drift, backdrop, portrait,
+ * sound). "Book a talk" dispatches a bubbling "hana:book" event.
+ */
+import { render } from "./hana-core";
+const props = Astro.props;
+---
+
+<div data-praxis-hero="hana" data-props={JSON.stringify(props)} set:html={render(props)} />
+
+<script>
+  import { mount } from "./hana-core";
+  for (const host of document.querySelectorAll("[data-praxis-hero=hana]")) {
+      mount(host, JSON.parse(host.getAttribute("data-props") ?? "{}"));
+  }
+</script>

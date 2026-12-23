@@ -279,10 +279,13 @@
         {
           "value": "hana",
           "label": "Hana",
-          "description": "A speaker and advisor's site: a calm portrait on mint paper behind a pane of reeded glass rendered as live refraction. (light; personal, editorial, portrait; next or vite)",
+          "description": "A speaker and advisor's site: a calm portrait on mint paper behind a pane of reeded glass rendered as live refraction. (light; personal, editorial, portrait; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
-            "vite"
+            "vite",
+            "vue",
+            "astro",
+            "angular"
           ]
         },
         {
@@ -907,7 +910,10 @@
     ],
     "heroFrameworks": [
       "next",
-      "vite"
+      "vite",
+      "vue",
+      "astro",
+      "angular"
     ],
     "deployRequires": {
       "vercel": "frontend",
