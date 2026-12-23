@@ -227,10 +227,11 @@ describe("praxiflow doctor", () => {
     const project = await generate(flowConfig({ backend: { framework: "express", database: "postgres", auth: "self-hosted", cache: "none" } }));
     const manifestPath = path.join(project, "package.json");
     const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
-    expect(manifest.overrides).toEqual({ effect: "3.22.6", mysql2: "3.26.1" });
+    // Each patched version only where Prisma pins it (npm's nested overrides).
+    expect(manifest.overrides).toEqual({ "@prisma/config": { effect: "3.22.6" }, prisma: { mysql2: "3.26.1" } });
     expect(codes(await doctor(project))).not.toContain("known-defect");
     // As the build before the fix wrote it.
-    delete manifest.overrides.mysql2;
+    manifest.overrides = { effect: "3.22.6" };
     await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
     await withoutFingerprints(project, { praxisVersion: "1.4.6" });
     const report = await doctor(project);
