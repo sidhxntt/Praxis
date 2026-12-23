@@ -252,10 +252,13 @@
         {
           "value": "commons",
           "label": "Commons",
-          "description": "A guide to a city's parks drawn as a lawn seen from above, a grainy flat illustration where the afternoon carries on by itself. (light; guide, illustrated, calm; next or vite)",
+          "description": "A guide to a city's parks drawn as a lawn seen from above, a grainy flat illustration where the afternoon carries on by itself. (light; guide, illustrated, calm; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
-            "vite"
+            "vite",
+            "vue",
+            "astro",
+            "angular"
           ]
         },
         {
