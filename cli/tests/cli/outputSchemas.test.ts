@@ -59,6 +59,7 @@ describe("every command's --json output has a schema", () => {
     mcp: "speaks the MCP protocol on stdio",
     client: "writes a TypeScript file and prints one line",
     completion: "prints a shell script",
+    view: "serves a dashboard for people; it has no --json",
   };
 
   it("names a schema for every command, and every schema exists", () => {

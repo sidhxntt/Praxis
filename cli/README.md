@@ -107,6 +107,7 @@ praxiflow add migration add_order_status                           # an empty mi
 praxiflow verify --fast --json  # static checks and tests; without --fast also the runtime probes
 praxiflow explain src/modules/orders/service.ts   # layer, rules, imports, generator
 praxiflow sync                  # rewrite the agent files and enforcement from praxis.architecture.json
+praxiflow view                  # read-only dashboard in the browser: architecture map, health, API and env names
 praxiflow add sentry            # add a capability with the wiring create would write
 praxiflow doctor [--fix] [--architecture]          # drift, known defects, architecture rules
 praxiflow diff                  # what changed relative to a fresh foundation
