@@ -252,7 +252,8 @@ func TestPagination(t *testing.T) {
 
 func TestIdempotency(t *testing.T) {
 	f := newFixture(t, nil)
-	key := map[string]string{IdempotencyKeyHeader: "4a4bd3c2-6f0e-4c1e-9d55-3f0f1d2c9e10"}
+	// A readable key: a random-looking one matches gitleaks' generic API key rule.
+	key := map[string]string{IdempotencyKeyHeader: "create-thing-a"}
 	first := f.do(http.MethodPost, APIPrefix+"/things", `{"name":"a"}`, key)
 	require.Equal(t, http.StatusCreated, first.Code)
 	replay := f.do(http.MethodPost, APIPrefix+"/things", `{ "name" : "a" }`, key)

@@ -171,7 +171,8 @@ describe("server.gin capabilities on the layout", () => {
     expect(tokens).toContain("jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()})");
     expect(existsSync(path.join(project, "internal/http/auth.go"))).toBe(true);
     expect(await read(project, "db/migrations/000002_auth.up.sql")).toMatch(/CREATE TABLE/);
-    expect(await read(project, ".env.example")).toMatch(/^JWT_SIGNING_KEY=$/m);
+    // Quoted and commented, so a secret scanner does not join the empty value to the next line.
+    expect(await read(project, ".env.example")).toMatch(/^JWT_SIGNING_KEY="" # required in production/m);
   });
 
   it("keeps social sign-in on golang.org/x/oauth2 and roles on Casbin", async () => {

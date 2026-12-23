@@ -182,7 +182,7 @@
     {
       "scope": "backend",
       "keys": [
-        "JWT_SIGNING_KEY="
+        "JWT_SIGNING_KEY=\"\" # required in production: 32+ random characters; signs the API's tokens"
       ],
       "capability": "jwt-auth"
     },
