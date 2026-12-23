@@ -6,6 +6,7 @@
 - [[What Praxis is|Overview]]
 - [[Backend layout contract|Layout-Contract]]
 - [[Agent foundation|Agent-Foundation]]
+- [[Design and agent kit|Design-Kit]]
 - [[CLI commands and exit codes|CLI-Commands]]
 - [[Migration from 1.x|Migration-From-1x]]
 - [[Terminology|Terminology]]

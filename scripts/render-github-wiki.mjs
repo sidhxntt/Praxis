@@ -27,6 +27,7 @@ const pages = [
   ["manifest-system.md", "Manifest-System.md"],
   ["layout-contract.md", "Layout-Contract.md"],
   ["agent-foundation.md", "Agent-Foundation.md"],
+  ["design-kit.md", "Design-Kit.md"],
   ["project-shapes.md", "Project-Shapes.md"],
   ["server-backends.md", "Server-Backends.md"],
   ["migration-from-1x.md", "Migration-From-1x.md"],

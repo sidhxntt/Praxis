@@ -41,7 +41,8 @@ Written from the record and fingerprinted:
 
 - **`AGENTS.md`**: the commands, the rules CI enforces, the anchors, the generators to use for new code, how to change the foundation (`npx praxiflow@<version> …`) and the modules the project can still add.
 - **`ARCHITECTURE.md`**: the layers and their rules, the contracts, the request flow, startup and shutdown order. Serverless projects say plainly that the platform dictates the layout.
-- **`CLAUDE.md`**: one line pointing Claude Code at `AGENTS.md`.
+- **`CLAUDE.md`**: one line pointing Claude Code at `AGENTS.md`, and the verify command.
+- **Design and agent kit:** when the project has a frontend, `AGENTS.md` gains a "Design and agent workflow" section and `CLAUDE.md` a line pointing at the skills in `.claude/skills/`, `DESIGN.md` and `docs/agents/README.md` (`foundation.design`, [Design and agent kit](design-kit.md)).
 - **Folder notes** (`README.md`): what belongs in a folder, what does not and which generator writes there. Server stacks: `modules/`, `platform/`, `http/` (Django: `modules/`, `core/platform/`, `core/http/`). Supabase: `migrations/`, `functions/`, `functions/_shared/`. Convex: `convex/`, `convex/_shared/`.
 - **Decision records:** `docs/decisions/0001-architecture.md`, written at generation with the reasons from the plan screen, and a `template.md`. `praxiflow add` appends `docs/decisions/NNNN-add-<module>.md` when it changes the architecture; decision records are history and `sync` never rewrites them.
 

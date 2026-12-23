@@ -56,6 +56,7 @@ const SUMMARIES: Readonly<Record<string, string>> = {
   "infra.terraform.azure": "Terraform: managed cluster and database, Azure",
   "infra.terraform.gcp": "Terraform: managed cluster and database, GCP",
   "foundation.core": "Architecture record, agent files, checks",
+  "foundation.design": "Design skills, agent guides, brand card",
   "styling.tailwind-shadcn": "Tailwind CSS with shadcn/ui",
   "deployment.docker": "Production images for any host",
   "deployment.vercel": "Vercel configuration",
@@ -177,6 +178,9 @@ function buildTree(files: readonly string[]): Directory {
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
+/** Root folders shown as one line: the design kit's skills (foundation.design) are not the project's code. */
+const FOLDED_FOLDERS: ReadonlySet<string> = new Set([".claude"]);
+
 /**
  * The project's folders, three levels deep, each with how many files it
  * holds. A folder whose only content is one folder is shown as one path
@@ -197,7 +201,7 @@ export function renderTree(files: readonly string[], rootName: string, maxDepth 
       }
       const last = index === children.length - 1 && rootFiles.length === 0;
       rows.push([`${prefix}${last ? "└── " : "├── "}${label}`, plural(shown.total, "file")]);
-      if (depth < maxDepth) walk(shown, `${prefix}${last ? "    " : "│   "}`, depth + 1);
+      if (depth < maxDepth && !(depth === 1 && FOLDED_FOLDERS.has(child.name))) walk(shown, `${prefix}${last ? "    " : "│   "}`, depth + 1);
     });
     if (rootFiles.length) {
       const names = rootFiles.join(", ");

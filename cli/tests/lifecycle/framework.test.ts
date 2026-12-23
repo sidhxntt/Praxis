@@ -185,7 +185,10 @@ const frameworkConfig = (framework: string, language: "typescript" | "javascript
       backend: undefined,
     });
 
-describe("files each frontend framework rewrites, declared by its module", () => {
+// Each case generates a project, runs the framework's rewrites and doctor; with
+// foundation.design's kit in every frontend project a case can take more than
+// 30 s under the full suite's load (about 5 s alone). This file failed on that timeout before the kit too.
+describe("files each frontend framework rewrites, declared by its module", { timeout: 90_000 }, () => {
   it("lists every framework's rewrites in its own manifest", async () => {
     const declared: Record<string, string[]> = {};
     for (const framework of Object.keys(FRAMEWORK_OUTPUT)) {

@@ -72,8 +72,10 @@ Plan (dry run: nothing was written):
 
   Project tree
     site/                   <n> files
+    ├── .claude/skills/     <n> files
     ├── .github/            <n> files
     │   └── workflows/      <n> files
+    ├── docs/agents/        <n> files
     ├── src/                <n> files
     │   ├── components/ui/  <n> files
     │   ├── pages/          <n> files
@@ -85,15 +87,13 @@ Plan (dry run: nothing was written):
     foundation.core          AGENTS.md, ARCHITECTURE.md and CLAUDE.md
     frontend.astro           Astro app
     styling.tailwind-shadcn  Tailwind CSS with shadcn/ui
+    foundation.design        Design skills, agent guides, brand card
 
   Commands that will run
     npm install
     git init
 
 Next steps after a real run:
-  cd site
-  npm run dev
-
 …"
 `;
 
@@ -487,8 +487,10 @@ Plan (dry run: nothing was written):
 
   Project tree
     site/                   <n> files
+    ├── .claude/skills/     <n> files
     ├── .github/            <n> files
     │   └── workflows/      <n> files
+    ├── docs/agents/        <n> files
     ├── src/                <n> files
     │   ├── components/ui/  <n> files
     │   ├── pages/          <n> files
@@ -500,15 +502,13 @@ Plan (dry run: nothing was written):
     foundation.core          AGENTS.md, ARCHITECTURE.md and CLAUDE.md
     frontend.astro           Astro app
     styling.tailwind-shadcn  Tailwind CSS with shadcn/ui
+    foundation.design        Design skills, agent guides, brand card
 
   Commands that will run
     npm install
     git init
 
 Next steps after a real run:
-  cd site
-  npm run dev
-
 …"
 `;
 

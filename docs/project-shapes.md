@@ -12,10 +12,11 @@ Detailed runtime guides: [frontend](standard-frontend-architecture.md), [Express
 frontend.<framework>
 styling.tailwind-shadcn
 [ui.<style>]
+foundation.design
 deployment.<target>...
 ```
 
-The files are written at the project root. No backend, database, auth or capability module is selected. Vercel, Netlify and Docker can host it.
+The files are written at the project root. No backend, database, auth or capability module is selected. Vercel, Netlify and Docker can host it. `foundation.design` comes with every frontend, in every shape: skills in `.claude/skills/`, agent guides in `docs/agents/` and a brand card in `DESIGN.md` ([Design and agent kit](design-kit.md)).
 
 ### Backend
 
@@ -48,7 +49,7 @@ Server (Express, Django or Gin):
 
 ```text
 workspace.fullstack
-frontend.<framework>  styling.tailwind-shadcn  [ui.<style>]
+frontend.<framework>  styling.tailwind-shadcn  [ui.<style>]  foundation.design
 server.<stack>  database.postgres  [auth.*]  [capability.<id>...]
 infra.compose  [infra.kubernetes]  [infra.terraform.*]
 foundation.core

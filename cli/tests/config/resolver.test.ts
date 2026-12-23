@@ -16,7 +16,7 @@ function server(stack: "express" | "django" | "gin", backend: Record<string, unk
 }
 
 describe("resolveModuleIds", () => {
-  it("orders every family by the one rule: workspace, stack, database, auth, capabilities, infrastructure, foundation, frontend, deployment", () => {
+  it("orders every family by the one rule: workspace, stack, database, auth, capabilities, infrastructure, foundation, frontend, design kit, deployment", () => {
     expect(resolveModuleIds(quickConfig("acme"))).toEqual([
       "workspace.fullstack",
       "server.express",
@@ -26,6 +26,7 @@ describe("resolveModuleIds", () => {
       "foundation.core",
       "frontend.next",
       "styling.tailwind-shadcn",
+      "foundation.design",
     ]);
   });
 
@@ -77,6 +78,7 @@ describe("resolveModuleIds", () => {
       "frontend.vite",
       "styling.tailwind-shadcn",
       "ui.ora",
+      "foundation.design",
       "deployment.vercel",
     ]);
   });
@@ -99,7 +101,34 @@ describe("resolveModuleIds", () => {
 
   it("gives a frontend-only project no backend modules", () => {
     const view = { ...quickConfig("site"), projectType: "frontend" as const, backend: undefined };
-    expect(resolveModuleIds(view)).toEqual(["foundation.core", "frontend.next", "styling.tailwind-shadcn"]);
+    expect(resolveModuleIds(view)).toEqual(["foundation.core", "frontend.next", "styling.tailwind-shadcn", "foundation.design"]);
+  });
+
+  it("gives every project with a frontend the design kit, and a backend alone none", () => {
+    for (const framework of ["next", "vite", "vue", "astro", "angular"]) {
+      const frontendOnly = parseConfigV4({
+        schemaVersion: 4, name: "site", shape: "frontend", frontend: { framework }, packageManager: "npm",
+      });
+      expect(resolveModuleIds(frontendOnly), framework).toContain("foundation.design");
+    }
+    const convexPair = parseConfigV4({
+      schemaVersion: 4, name: "notes", shape: "fullstack",
+      backend: { architecture: "serverless", platform: "convex", auth: { provider: "platform" } },
+      frontend: { framework: "vue" }, packageManager: "npm",
+    });
+    expect(resolveModuleIds(convexPair)).toContain("foundation.design");
+    expect(resolveModuleIds(server("django", {}, { shape: "fullstack", frontend: { framework: "astro" }, packageManager: "npm" })))
+      .toContain("foundation.design");
+    for (const stack of ["express", "django", "gin"] as const) {
+      expect(resolveModuleIds(server(stack)), stack).not.toContain("foundation.design");
+    }
+    for (const platform of ["convex", "supabase"]) {
+      const alone = parseConfigV4({
+        schemaVersion: 4, name: "api", shape: "backend",
+        backend: { architecture: "serverless", platform, auth: { provider: "platform" } }, packageManager: "npm",
+      });
+      expect(resolveModuleIds(alone), platform).not.toContain("foundation.design");
+    }
   });
 });
 
@@ -115,6 +144,7 @@ describe("resolveModules (the template folders composed today)", () => {
       "auth.self-hosted",
       "infra.compose",
       "foundation.core",
+      "foundation.design",
     ]);
   });
 

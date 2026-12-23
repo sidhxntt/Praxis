@@ -11,7 +11,8 @@ const nextDirectives = {
 };
 
 export default defineConfig([
-  globalIgnores(["dist", "coverage"]),
+  // .claude/ holds the agent skills Praxis adds (foundation.design), not project code.
+  globalIgnores([".claude/**", "dist", "coverage"]),
   {
     files: ["**/*.{js,jsx}"],
     extends: [

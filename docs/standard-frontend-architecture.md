@@ -94,6 +94,10 @@ The generated CI builds with `node public-env.mjs example > .env.production.loca
 
 The single-page starters have no router: `src/main.*` renders the home page for `/` (and `/index.html`) and the not-found page for any other path, which the hosts and nginx send to `index.html`. Replace that check with the router's catch-all route when you add one. Heroes replace only the page (`app/page.*`, `src/App.*`) and its theme, so the error and not-found pages, which use the shared design tokens, stay. Each framework's tests render both pages (`test/pages.test.*`, Angular `src/app/pages.spec.ts`).
 
+## Design and agent kit
+
+Every frontend, in every shape, also gets `foundation.design`: skills in `.claude/skills/` at the repository root (`web-design` for UI work, `brand`, `app-design`, `ui-sound`, `web-motion`, `threejs`, `swarm`), agent guides in `docs/agents/`, and a `## Brand card` section in `DESIGN.md`. The frontend ESLint configs ignore `.claude/**`. See [Design and agent kit](design-kit.md).
+
 ## Integration
 
 In a fullstack workspace the root scripts coordinate independent frontend/backend packages. The frontend talks to the backend through an environment-defined HTTP boundary; it does not import backend source. Docker publishes the frontend and backend as separate services when selected.

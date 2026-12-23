@@ -14,7 +14,7 @@ Both `package.json` files carry the same version, so one release uses both tags 
 1. Checks out the tagged commit and sets up Node 22 with `registry-url: https://registry.npmjs.org`.
 2. `npm ci`, then installs Playwright's Chromium (the UI checks render the heroes).
 3. On a tag push, fails unless the tag is exactly `cli-v` followed by `cli/package.json`'s version. A tag for any other version stops here, before anything is published.
-4. `npm --workspace cli run check`: `ui:images`, `ui:verify`, `ui:gallery`, the Vitest suite and the build.
+4. `npm --workspace cli run check`: `ui:images`, `ui:verify`, `ui:gallery`, the Vitest suite and the build. Then `npm --workspace cli run release:check-placeholders` (see [Placeholder content](#placeholder-content-release-blocker)).
 5. `npm publish --access public --ignore-scripts` from `cli/`, authenticated by `NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}`. `--ignore-scripts` skips `prepublishOnly`, because step 4 already ran the same check.
 6. `gh release create cli-vX.Y.Z --generate-notes`.
 
@@ -45,6 +45,7 @@ During the 2.0 work (from 21 December 2026) every GitHub Actions workflow in the
 
 The 2.0.0 release also needs:
 
+- the placeholder content in `foundation.design` replaced (see [Placeholder content](#placeholder-content-release-blocker)): `npm run release:check-placeholders` must pass;
 - the `Unreleased — 2.0.0` heading in [`cli/CHANGELOG.md`](cli/CHANGELOG.md) renamed to `2.0.0` with the date (its development log can stay below the curated summary);
 - the release notes, drafted in [`docs/release-notes-2.0.0.md`](docs/release-notes-2.0.0.md), reviewed (their own checklist included) and used as the body of both GitHub Releases;
 - the website (`web/`) deployed from the release commit, since its copy and questionnaire describe 2.0;
@@ -58,6 +59,7 @@ The 2.0.0 release also needs:
 
    ```sh
    npm ci
+   npm run release:check-placeholders   # release blocker: fails while placeholder content ships
    npm run check:cli
    npm run docs:check
    npm run web:options:check
@@ -86,6 +88,18 @@ The 2.0.0 release also needs:
    npm view praxiflow@X.Y.Z version dist.tarball
    npx -y praxiflow@X.Y.Z --version
    ```
+
+## Placeholder content (release blocker)
+
+`foundation.design` (the design and agent kit every project with a frontend gets, [docs/design-kit.md](docs/design-kit.md)) ships content copied from the paid Construct toolkit as a **temporary placeholder**, by the owner's decision (spec section 17). It must be replaced with Praxis's own before any release. Every text file copied or derived from Construct carries a `construct-placeholder` comment; files that cannot carry one (fonts, images, audio, JSON) are listed in `cli/templates/foundation.design/construct-placeholder.json`. The MIT skills (`threejs`, `web-motion`) are not placeholders.
+
+`npm run release:check-placeholders` (`cli/scripts/release/check-placeholders.mjs`) exits 1 while any marker or that manifest exists under `cli/templates`. It runs:
+
+- in `cli`'s `prepublishOnly`, before `npm run check`, so a plain `npm publish` stops;
+- in `publish-cli.yml`, after the CLI check (that workflow publishes with `--ignore-scripts`);
+- in step 3 of the release checklist above.
+
+It is deliberately not part of `npm test`, `npm run check` or CI, which pass during development while the placeholder is in place. Do not remove it from those three places to make a release pass: replace the content, delete the markers and the manifest, and the guard passes on its own.
 
 ## Look-alike package names
 

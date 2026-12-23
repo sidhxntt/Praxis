@@ -80,7 +80,7 @@ The resolver calls validation again, so programmatic callers cannot bypass the b
 
 ## 4. Module resolution
 
-Resolution produces order, not a set. `praxis.config.json` records the 2.0 module IDs in the spec's order (workspace → stack → database → auth → capabilities → infrastructure → foundation → frontend → deployment); the composer applies the template folders that serve them, with the frontend right after the workspace because the stack patches files the frontend writes. For a full-stack example (template folders, in composition order):
+Resolution produces order, not a set. `praxis.config.json` records the 2.0 module IDs in the spec's order (workspace → stack → database → auth → capabilities → infrastructure → foundation → frontend → design kit → deployment); the composer applies the template folders that serve them, with the frontend right after the workspace because the stack patches files the frontend writes. For a full-stack example (template folders, in composition order):
 
 ```text
 base.workspace           (workspace.fullstack)
@@ -92,6 +92,7 @@ auth.self-hosted         (auth.jwt)
 cache.redis              (capability.redis-cache)
 infra.compose
 foundation.core
+foundation.design        (the design and agent kit every frontend gets)
 deployment.vercel
 deployment.docker
 ```

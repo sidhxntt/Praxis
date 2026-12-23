@@ -34,6 +34,7 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 - **Serverless backends:** Convex and Supabase, backend-only or full-stack with any of the five frontends, built from production patterns (database-enforced rate limits and idempotency, declared environments, secret preflight, ordered deploys, pgTAP or convex-test suites), with platform auth or Clerk.
 - **The production baseline on every backend**, and **all 29 capabilities on Express, Django and Gin** (the ones that apply on Convex and Supabase), each with a language-neutral behavioural spec. Compose, Kubernetes and Terraform come from one template per artefact for every server stack.
 - **The agent foundation:** `foundation.core` writes `praxis.architecture.json` and, from it, `AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, folder notes, `docs/decisions/0001-architecture.md` and the enforcement config (dependency-cruiser, import-linter, go-arch-lint, ESLint rules; SQL and RLS checks on Supabase).
+- **The design and agent kit:** every project with a frontend (frontend-only or beside any backend) gets `foundation.design`: seven skills in `.claude/skills/` (`web-design`, `app-design`, `brand`, `swarm`, `ui-sound`, and the MIT `threejs` and `web-motion`), agent guides in `docs/agents/`, a brand card in `DESIGN.md` and pointers in `AGENTS.md` and `CLAUDE.md`. Most of it is temporary placeholder content, replaced before release.
 - **Feature generators** on all five backends: `praxiflow add resource|endpoint|job|migration`, plus `add function|internal` on Convex and `add function|rpc` on Supabase, deterministic and never overwriting.
 - **New commands:** `praxiflow verify [--fast] [--json]`, `praxiflow doctor --architecture`, `praxiflow sync`, `praxiflow explain <path>`, `praxiflow status` (also `praxiflow` alone inside a project), `praxiflow completion bash|zsh|fish`, `praxiflow upgrade [--dry-run] [--out <dir>]` (applies fingerprint-exact changes, lists the rest), `praxiflow schema --output <command>` (a JSON Schema for every command's `--json` output), and `praxiflow add <capability>` on Express.
 - **MCP:** every command that reads or changes a project has a tool with the same inputs and output (`verify`, `sync`, `explain`, `status` and the generator tools join the 1.x set), checked by a parity test.
@@ -54,6 +55,18 @@ Refused by a compatibility rule, with exit code 2, the `--json` error code `inva
 ### Development log
 
 The sections below record every change in the order the 2.0 slices landed. Where a later entry differs from an earlier one (for example a capability first listed as "not available yet"), the later entry and the summary above describe this release.
+
+### Design and agent kit (foundation.design)
+
+- New module `foundation.design`, selected with every frontend (frontend-only and full-stack, every backend; never for a backend alone), recorded in `praxis.config.json` after the frontend modules. No question or flag. See `docs/design-kit.md`.
+- `.claude/skills/` at the repository root: `web-design` (Web Designer Pro with a Praxis section: `DESIGN.md` first, a selected `ui.<style>` hero is the starting kit, three directions only on a redesign; plus converted guides on landing pages, references, pricing, shipping, a design library, prompts and the skill stack, and five rules for motion on the web), `app-design`, `brand` (with its vendored paper.js and opentype.js and their MIT licences), `swarm`, `ui-sound` (the `.m4a` takes and the ceramic library; the `.wav` takes are left out), `threejs` (13 MIT topic guides behind one index) and `web-motion` (5 MIT motion guides behind one index).
+- `docs/agents/`: an index and guides on briefing, context, commands, writing skills, swarms, autopilot, spending less, security and payments.
+- `DESIGN.md` gains a `## Brand card` section before `## Overview`: name, one line, audience, the one action, three feel words, one hex, photos, proof; type faces and scale, colour tokens each with one job, radii, shadows, motion cadence, photo direction and five things the project never does.
+- `AGENTS.md` gains "Design and agent workflow" and `CLAUDE.md` a line pointing at the skills, `DESIGN.md` and `docs/agents/README.md`, from the architecture record (so `praxiflow sync` keeps them) and in frontend-only projects.
+- Frontend ESLint configs ignore `.claude/**`, so `eslint .` at a frontend project's root does not lint the skills' scripts.
+- The `web-design` and `app-design` scripts install `playwright-core` (pinned to 1.66.0) into the skill's own folder with `doctor.mjs --fix`; it is never a dependency of the project.
+- **Temporary content:** the `web-design`, `app-design`, `brand`, `swarm` and `ui-sound` skills and the converted guides are placeholder content copied from the Construct toolkit. Each text file carries a `construct-placeholder` marker, binaries and JSON are listed in `cli/templates/foundation.design/construct-placeholder.json`, and the new `npm run release:check-placeholders` (run by `prepublishOnly` and `publish-cli.yml`) fails until they are replaced.
+- The package grows by about 4.9 MB packed (410 files) to 18.75 MB; the budget test records why.
 
 ### Docs, site and release preparation (phase 6)
 

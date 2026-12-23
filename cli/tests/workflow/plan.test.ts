@@ -94,6 +94,7 @@ describe("the plan", () => {
       "foundation.core",
       "frontend.next",
       "styling.tailwind-shadcn",
+      "foundation.design",
       "deployment.docker",
     ]);
     expect(plan.modules.find((item) => item.id === "infra.compose")?.reason).toBe("on every server backend");
@@ -135,6 +136,7 @@ describe("the plan", () => {
       { id: "frontend.vite", summary: "Vite (React) app" },
       { id: "styling.tailwind-shadcn", summary: "Tailwind CSS with shadcn/ui" },
       { id: "ui.ora", summary: "Ora landing-page hero" },
+      { id: "foundation.design", summary: "Design skills, agent guides, brand card" },
       { id: "deployment.vercel", summary: "Vercel configuration" },
     ]);
     expect(plain(plan)).toMatchSnapshot("no terminal");

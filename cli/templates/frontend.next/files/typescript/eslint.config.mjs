@@ -9,7 +9,8 @@ import tseslint from "typescript-eslint";
 // typescript-eslint, on ESLint 10. eslint-config-next is not used: the React,
 // import and jsx-a11y plugins it brings do not accept ESLint 10 yet.
 export default defineConfig([
-  globalIgnores([".next/**", "out/**", "build/**", "coverage/**", "next-env.d.ts"]),
+  // .claude/ holds the agent skills Praxis adds (foundation.design), not project code.
+  globalIgnores([".claude/**", ".next/**", "out/**", "build/**", "coverage/**", "next-env.d.ts"]),
   {
     files: ["**/*.{js,jsx,mjs,ts,tsx,mts,cts}"],
     extends: [
