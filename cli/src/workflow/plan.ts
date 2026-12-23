@@ -56,6 +56,7 @@ const SUMMARIES: Readonly<Record<string, string>> = {
   "infra.terraform.azure": "Terraform: managed cluster and database, Azure",
   "infra.terraform.gcp": "Terraform: managed cluster and database, GCP",
   "foundation.core": "Architecture record, agent files, checks",
+  "foundation.design": "Design skills, agent guides, DESIGN.md brand card",
   "styling.tailwind-shadcn": "Tailwind CSS with shadcn/ui",
   "deployment.docker": "Production images for any host",
   "deployment.vercel": "Vercel configuration",

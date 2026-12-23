@@ -3,6 +3,7 @@
  * AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder notes and the decision
  * records. Every renderer is pure: the same record gives the same bytes.
  */
+import { designKitClaudeLines, designKitSection } from "../agentDocs/designKit";
 import { bullets, code, document, fence, list, table } from "../agentDocs/markdown";
 import {
   backendName,
@@ -225,6 +226,8 @@ export function renderAgentsMd(record: ArchitectureRecord, options: RenderOption
     bullets(enforcementLines(record)),
     "## Folder notes",
     notes.length ? `Each of these folders has a ${code("README.md")} saying what belongs there:\n\n${bullets(notes)}` : "This project has no folder notes.",
+    // foundation.design comes with every frontend (config/resolver.ts).
+    record.frontend !== null && designKitSection(record.frontend),
     "## Changing the architecture",
     bullets([
       `Change ${code(ARCHITECTURE_RECORD_FILE)} deliberately, then run ${code(`${praxis(record)} sync`)} to rewrite these files and the enforcement config.`,
@@ -294,6 +297,7 @@ export function renderClaudeMd(record: ArchitectureRecord): string {
   return document([
     "Read @AGENTS.md before changing this project: it has the commands, the generators and the layer rules CI enforces. ARCHITECTURE.md explains the layout.",
     `Before you finish, run ${code(record.commands.verify)} and fix every finding.`,
+    record.frontend !== null && designKitClaudeLines(record.frontend),
   ]);
 }
 

@@ -1,6 +1,7 @@
 import { CI_WORKFLOW, runScript } from "./commands";
 import { backendDirectory, frontendDirectory, RenderContext, stackLines } from "./context";
 import { RuleSection, STACK_RULES } from "./knowledge";
+import { DESIGN_KIT_PROBE, designKitSection } from "./designKit";
 import { bullets, code, document, fence, table } from "./markdown";
 import { joinPath } from "./project";
 import { modulesAddableTo } from "../lifecycle/modules";
@@ -21,11 +22,19 @@ export function renderAgents(context: RenderContext): string {
     "## Praxis anchors",
     anchors(context),
     supabase(context),
+    designKit(context),
     "## Changing the foundation",
     changingTheFoundation(context),
     "## Regenerating",
     regenerating(context),
   ]);
+}
+
+/** foundation.design's pointers, when the project has the kit (every project with a frontend). */
+function designKit(context: RenderContext): string | undefined {
+  const frontend = frontendDirectory(context.config);
+  if (frontend === undefined || !context.project.files.has(DESIGN_KIT_PROBE)) return undefined;
+  return designKitSection(frontend);
 }
 
 function commands(context: RenderContext): string {

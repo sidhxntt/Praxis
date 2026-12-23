@@ -242,8 +242,12 @@ describe.each(LEGACY_LABELS)("agent files for %s", (label) => {
 
   it("writes AGENTS.md, ARCHITECTURE.md and a one-line CLAUDE.md that imports AGENTS.md", () => {
     const claude = read(project(), "CLAUDE.md");
-    expect(claude.trimEnd().split("\n")).toHaveLength(1);
-    expect(claude).toContain("@AGENTS.md");
+    // A project with a frontend has the design kit (foundation.design): one more line points at it.
+    const kit = existsSync(path.join(project(), ".claude/skills/web-design/SKILL.md"));
+    const lines = claude.trimEnd().split("\n").filter(Boolean);
+    expect(lines).toHaveLength(kit ? 2 : 1);
+    expect(lines[0]).toContain("@AGENTS.md");
+    if (kit) expect(lines[1]).toContain(".claude/skills/web-design");
     expect(read(project(), "AGENTS.md")).toMatch(new RegExp(`^# AGENTS\\.md — ${config.name}\\n`));
     expect(read(project(), "ARCHITECTURE.md")).toMatch(new RegExp(`^# How ${config.name} is put together\\n`));
   });

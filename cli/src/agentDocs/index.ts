@@ -6,6 +6,7 @@ import { findAnchors } from "./anchors";
 import { renderArchitecture } from "./architecture";
 import { ciChecks, flowCommands, flowPackages, proCommands } from "./commands";
 import { frontendDirectory, RenderContext } from "./context";
+import { DESIGN_KIT_PROBE, designKitClaudeLines } from "./designKit";
 import { appendNextManagedBlocks, NEXT_AGENTS_MD, nextManagedBlocks } from "./frameworks";
 import { loadLibrary } from "./library";
 import { code, fence } from "./markdown";
@@ -38,7 +39,13 @@ export interface AgentDocs {
 /** Claude Code reads CLAUDE.md; the @ import pulls AGENTS.md in. */
 export const CLAUDE_MD = "Read @AGENTS.md before changing this project: it has the commands, the rules CI enforces and the map in ARCHITECTURE.md.\n";
 
-export const README_MARKER = "## Working on this project with agents";
+/** CLAUDE.md, with foundation.design's pointers when the project has the kit. */
+function claudeMd(config: PraxisConfig, designKit: boolean): string {
+  const frontend = frontendDirectory(config);
+  return designKit && frontend !== undefined ? `${CLAUDE_MD}\n${designKitClaudeLines(frontend)}\n` : CLAUDE_MD;
+}
+
+export const README_MARKER ="## Working on this project with agents";
 
 /**
  * Renders AGENTS.md, ARCHITECTURE.md and CLAUDE.md for the project in `root`
@@ -67,7 +74,7 @@ export async function renderAgentDocs(
     frameworkFiles: frameworkAgentFiles(config),
     "AGENTS.md": agents,
     "ARCHITECTURE.md": renderArchitecture(context),
-    "CLAUDE.md": CLAUDE_MD,
+    "CLAUDE.md": claudeMd(config, project.files.has(DESIGN_KIT_PROBE)),
     readmeSection: readmeSection(options.praxisVersion, config.name),
   };
 }

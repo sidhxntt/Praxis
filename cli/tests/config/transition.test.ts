@@ -53,6 +53,7 @@ const MODULE_IDS = [
   "frontend.angular",
   "styling.tailwind-shadcn",
   ...UI_STYLE_IDS.map((style) => `ui.${style}`),
+  "foundation.design",
   "deployment.vercel",
   "deployment.netlify",
   "deployment.railway",
@@ -280,7 +281,8 @@ describe("the transition from new module IDs to today's templates", () => {
       packageManager: "npm",
     });
     expect(resolveModules(fullstack)).toEqual([
-      "base.workspace", "frontend.next", "styling.tailwind-shadcn", "server.express", "infra.compose", "foundation.core", "deployment.vercel",
+      "base.workspace", "frontend.next", "styling.tailwind-shadcn", "server.express", "infra.compose", "foundation.core",
+      "foundation.design", "deployment.vercel",
     ]);
   });
 
@@ -302,7 +304,7 @@ describe("the transition from new module IDs to today's templates", () => {
       packageManager: "pnpm",
     });
     expect(resolveModules(supabase)).toEqual([
-      "frontend.vue", "styling.tailwind-shadcn", "serverless.supabase", "foundation.core", "deployment.netlify",
+      "frontend.vue", "styling.tailwind-shadcn", "serverless.supabase", "foundation.core", "foundation.design", "deployment.netlify",
     ]);
   });
 

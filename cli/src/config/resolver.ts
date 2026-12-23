@@ -9,14 +9,18 @@ import { DEPLOYMENT_TARGETS_V4, PraxisConfigV4 } from "./v4";
  * one ordering rule for every project:
  *
  *   workspace -> stack -> database -> auth -> capabilities (catalog order)
- *     -> infrastructure -> foundation -> frontend -> deployment
+ *     -> infrastructure -> foundation -> frontend -> design kit -> deployment
  *
  * IDs follow the 2.0 taxonomy: workspace.fullstack, server.express|django|gin,
  * serverless.convex|supabase, database.postgres, auth.jwt|clerk|supabase|
  * social|fine-grained, capability.<id>, infra.compose|kubernetes|
  * terraform.shared|terraform.<cloud>, foundation.core, frontend.<framework>,
- * styling.tailwind-shadcn, ui.<style>, deployment.<target>. foundation.core
- * comes after everything it describes, because it reads the resolved set.
+ * styling.tailwind-shadcn, ui.<style>, foundation.design, deployment.<target>.
+ * foundation.core comes after everything it describes, because it reads the
+ * resolved set. foundation.design (the design and agent kit: skills in
+ * .claude/skills, guides in docs/agents, DESIGN.md's brand card) comes with
+ * every frontend, after the frontend modules whose DESIGN.md it extends;
+ * backend-only projects have none.
  *
  * Accepts a version 4 record or an engine view; both are validated first.
  */
@@ -56,6 +60,7 @@ export function resolveModuleIds(config: PraxisConfigV4 | PraxisConfig): string[
   if (frontend) {
     modules.push(`frontend.${frontend.framework}`, `styling.${frontend.styling}`);
     if (frontend.ui.mode === "template") modules.push(`ui.${frontend.ui.style}`);
+    modules.push("foundation.design");
   }
   const targets = new Set<string>([
     ...(frontend?.deployment ?? []),

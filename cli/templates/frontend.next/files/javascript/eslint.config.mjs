@@ -8,7 +8,8 @@ import globals from "globals";
 // ESLint 10. eslint-config-next is not used: the React, import and jsx-a11y
 // plugins it brings do not accept ESLint 10 yet.
 export default defineConfig([
-  globalIgnores([".next/**", "out/**", "build/**", "coverage/**"]),
+  // .claude/ holds the agent skills Praxis adds (foundation.design), not project code.
+  globalIgnores([".claude/**", ".next/**", "out/**", "build/**", "coverage/**"]),
   {
     files: ["**/*.{js,jsx,mjs}"],
     extends: [js.configs.recommended, reactHooks.configs.flat.recommended, nextPlugin.configs["core-web-vitals"]],
