@@ -82,7 +82,7 @@ Every builder question has a flag; a run with any of them asks nothing, and the 
 | `--environments` | `dev`, `prod`, `preview` (serverless) |
 | `--language` | `typescript`, `javascript` (the frontend's) |
 | `--framework` | `next`, `vite`, `vue`, `astro`, `angular` |
-| `--ui` | `starter` or a hero id (Next.js and Vite) |
+| `--ui` | `starter` or a hero id (every frontend: Next.js, Vite, Vue, Astro, Angular) |
 | `--deploy` | comma-separated `vercel`, `netlify`, `railway`, `render`, `docker`, or `none` |
 | `--package-manager`, `--pm` | `npm`, `pnpm`, `yarn` (Yarn 1), `bun` |
 

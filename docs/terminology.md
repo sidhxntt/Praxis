@@ -26,7 +26,7 @@
 | **Architecture record** | `praxis.architecture.json`: the machine-readable description of the project's layers, rules, contracts, anchors, features, capabilities, commands and generators. The agent files and the enforcement config are written from it. |
 | **Agent files** | `AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, the folder notes and the decision records. `praxiflow sync` keeps them current. |
 | **Generator** | A `praxiflow add` subcommand that writes feature code the Praxis way: `resource`, `endpoint`, `job`, `migration`, and on serverless `function`, `internal` (Convex) and `rpc` (Supabase). |
-| **UI style** | One of the 18 landing-page heroes, each a `ui.<style>` module (`praxiflow options` lists them). Offered for Next.js and Vite only. |
+| **UI style** | One of the 18 landing-page heroes, each a `ui.<style>` module (`praxiflow options` lists them). Every hero ships for Next.js, Vite, Vue and Astro (TypeScript and JavaScript) and Angular (TypeScript). |
 | **Starter mode** | Framework-native Tailwind/shadcn scaffolding without a styled landing page; it ships the starter's `DESIGN.md` and `theme.css`. |
 | **Template mode** | A selected `ui.<style>` module that replaces the starter page and copies its design system (`DESIGN.md`, `theme.css`), pictures and self-hosted fonts. |
 | **Generated project** | A standalone output. It contains no runtime dependency on Praxis. |
