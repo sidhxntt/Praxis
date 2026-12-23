@@ -50,7 +50,8 @@
     "ui:verify": "node scripts/ui/verify-generated.mjs",
     "ui:matrix": "node scripts/ui/matrix.mjs",
     "check": "npm run ui:images && npm run ui:verify && npm run ui:gallery && npm run test && npm run build",
-    "prepublishOnly": "npm run check"
+    "release:check-placeholders": "node scripts/release/check-placeholders.mjs",
+    "prepublishOnly": "npm run release:check-placeholders && npm run check"
   },
   "files": [
     "dist/",

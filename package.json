@@ -22,6 +22,7 @@
     "web:options": "node scripts/export-cli-options.mjs",
     "web:options:check": "node scripts/export-cli-options.mjs --check",
     "check:web": "npm run web:options:check && npm run build:web",
-    "check": "npm run check:cli && npm run check:web"
+    "check": "npm run check:cli && npm run check:web",
+    "release:check-placeholders": "npm --workspace cli run release:check-placeholders"
   }
 }
