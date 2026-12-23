@@ -279,10 +279,13 @@
         {
           "value": "furrow",
           "label": "Furrow",
-          "description": "Field intelligence for growers: a huge aerial photograph of fields with a survey grid, live sensors and a sweep of light across the farm. (light; agritech, data, photographic; next or vite)",
+          "description": "Field intelligence for growers: a huge aerial photograph of fields with a survey grid, live sensors and a sweep of light across the farm. (light; agritech, data, photographic; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
-            "vite"
+            "vite",
+            "vue",
+            "astro",
+            "angular"
           ]
         },
         {

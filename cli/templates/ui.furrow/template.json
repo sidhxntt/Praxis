@@ -2,6 +2,13 @@
   "id": "furrow",
   "name": "Furrow",
   "component": "Furrow",
+  "frameworks": [
+    "next",
+    "vite",
+    "vue",
+    "astro",
+    "angular"
+  ],
   "description": "Field intelligence for growers: a huge aerial photograph of fields with a survey grid, live sensors and a sweep of light across the farm.",
   "traits": [
     "agritech",
