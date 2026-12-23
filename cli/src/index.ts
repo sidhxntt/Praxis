@@ -9,6 +9,13 @@ import { isInteractiveTerminal } from "./cli/terminal";
 import { isLifecycleCommand, runLifecycleCommand } from "./lifecycle/cli";
 import { findProjectRoot } from "./lifecycle/project";
 import { runCreate } from "./workflow/runCreate";
+import { terminalBanner } from "./ui/banner";
+import { praxisVersion } from "./config/record";
+
+/** The banner above praxiflow --help at a terminal (never in a pipe, CI or with NO_COLOR). */
+function helpBanner(): string | undefined {
+  return terminalBanner(praxisVersion(), "praxiflow propose \"<what you are building>\" suggests a configuration.")?.join("\n");
+}
 
 const args = process.argv.slice(2);
 
@@ -25,7 +32,7 @@ const run: Promise<void> = isLifecycleCommand(command)
   }).then((code) => {
     process.exitCode = code;
   })
-  : runCli(args, { create: runCreate });
+  : runCli(args, { create: runCreate, banner: helpBanner });
 
 // The prompt library can leave a terminal stdin in raw mode and referenced
 // after the last question, which keeps the process alive on some terminals

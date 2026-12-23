@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { createTheme } from "../ui/theme";
 import path from "node:path";
 import {
   PlannedContribution,
@@ -1425,7 +1426,14 @@ async function readText(root: string, file: string, decode = true): Promise<stri
   }
 }
 
-export function formatDoctorReport(report: DoctorReport): string {
+export interface DoctorFormatOptions {
+  /** ANSI colour for the severity labels and the verdict; the words stay the same without it. */
+  color?: boolean;
+}
+
+export function formatDoctorReport(report: DoctorReport, options: DoctorFormatOptions = {}): string {
+  const theme = createTheme(options.color ?? false);
+  const paint: Record<Severity, (text: string) => string> = { error: theme.fail, warning: theme.warn, info: theme.dim };
   // Outside a project there is no report to give, only where to run it.
   if (report.findings.length === 1 && report.findings[0].code === "config-missing") {
     return [
@@ -1456,8 +1464,8 @@ export function formatDoctorReport(report: DoctorReport): string {
       const where = finding.code === "architecture" && finding.file
         ? `${finding.file}${finding.line ? `:${finding.line}` : ""} `
         : "";
-      lines.push(`${label[severity]} [${finding.rule ?? finding.code}] ${where}${finding.message}`);
-      if (finding.fix) lines.push(`       fix: ${finding.fix}`);
+      lines.push(`${paint[severity](label[severity])} ${theme.dim(`[${finding.rule ?? finding.code}]`)} ${where ? theme.bold(where.trimEnd()) + " " : ""}${finding.message}`);
+      if (finding.fix) lines.push(`       ${theme.command("fix:")} ${finding.fix}`);
     }
   }
   if (report.findings.length > 0) lines.push("");
@@ -1476,7 +1484,7 @@ export function formatDoctorReport(report: DoctorReport): string {
   }
   const { errors, warnings, infos } = report.summary;
   lines.push(
-    `${report.ok ? "OK" : "FAILED"}: ${errors} error${errors === 1 ? "" : "s"}, ${warnings} warning${warnings === 1 ? "" : "s"}, ${infos} note${infos === 1 ? "" : "s"}.`,
+    `${report.ok ? theme.ok("OK") : theme.fail("FAILED")}: ${errors} error${errors === 1 ? "" : "s"}, ${warnings} warning${warnings === 1 ? "" : "s"}, ${infos} note${infos === 1 ? "" : "s"}.`,
   );
   return lines.join("\n");
 }

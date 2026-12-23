@@ -5,6 +5,7 @@ import { findExecutable } from "../generator/environment";
 import { generateClient } from "./client/openapi";
 import { formatDiffReport, runDiff } from "./diff";
 import { formatDoctorReport, runDoctor } from "./doctor";
+import { decorationsAllowed } from "../ui/theme";
 import { displayModuleId, modulesAddableTo } from "./modules";
 import { loadProject, ProjectNotFoundError } from "./project";
 import { nearestValue } from "../config/suggest";
@@ -386,7 +387,7 @@ async function runProjectCommand(command: Exclude<LifecycleCommand, "sync" | "ex
       force: flag("--force") === true,
       architecture: flag("--architecture") === true,
     });
-    io.write(json ? JSON.stringify(report, null, 2) : formatDoctorReport(report));
+    io.write(json ? JSON.stringify(report, null, 2) : formatDoctorReport(report, { color: io.color ?? decorationsAllowed() }));
     return report.ok ? 0 : 1;
   }
   if (command === "diff") {

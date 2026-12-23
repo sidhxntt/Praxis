@@ -107,24 +107,50 @@ Praxis: the architecture foundation for agentic development
 │
 └  shop is ready (<time>). Happy building ✨
 
-Next steps
-  cd shop
-  cp frontend/.env.example frontend/.env
-  cp backend/.env.example backend/.env
-  # in backend/.env, set DATABASE_URL=postgresql://app:app@localhost:5432/app
-  # in backend/.env, set JWT_SIGNING_KEY to 32+ random characters
-  npm install
-  # PostgreSQL for development, from docker-compose.yml (the API will not start without it):
-  docker compose up -d --wait postgres
-  cd backend && npm run migrate && cd ..
-  npm run dev
+  ✓ shop  shop/
 
-Learn more
-  shop/README.md    how to run, test and deploy it
-  shop/AGENTS.md    rules and commands for you and your coding agent
-  praxiflow add     modules you can add later
-  praxiflow doctor  check the project against praxis.config.json
-  Docs              https://github.com/sidhxntt/Praxis/wiki
+  Project   Full-stack, TypeScript
+  Frontend  Next.js, Tailwind + shadcn/ui, starter page
+  Backend   Express, PostgreSQL, JWT auth, no capabilities
+  Deploy    none
+  Packages  npm
+
+  Files
+    shop/
+    ├── backend/
+    ├── docs/
+    ├── e2e/
+    ├── frontend/
+    ├── AGENTS.md
+    ├── ARCHITECTURE.md
+    ├── CLAUDE.md
+    ├── README.md
+    └── and 13 more
+
+  Start it
+    cd shop
+    cp frontend/.env.example frontend/.env
+    cp backend/.env.example backend/.env
+    # in backend/.env, set DATABASE_URL=postgresql://app:app@localhost:5432/app
+    # in backend/.env, set JWT_SIGNING_KEY to 32+ random characters
+    npm install
+    # PostgreSQL for development, from docker-compose.yml (the API will not start without it):
+    docker compose up -d --wait postgres
+    cd backend && npm run migrate && cd ..
+    npm run dev
+
+  Next 3 commands
+    praxiflow         status: architecture, health, what can be added
+    praxiflow verify  the checks CI runs, with a fix for each problem
+    praxiflow add     modules and feature code, wired into the architecture
+
+  Use it from your agent
+    claude mcp add praxiflow -- npx -y praxiflow@latest mcp
+
+  Learn more
+    shop/README.md  how to run, test and deploy it
+    shop/AGENTS.md  rules and commands for you and your coding agent
+    Docs            https://github.com/sidhxntt/Praxis/wiki
 "
 `;
 

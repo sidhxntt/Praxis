@@ -1,0 +1,20 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`doctor's human output > plain: severity words, rule, file:line and a fix line (snapshot) 1`] = `
+"praxiflow doctor: /work/shop
+Modules: foundation.flow, server.express
+Written by Praxis 2.0.0; checked with 2.0.0, exact, from the recorded fingerprints.
+
+ERROR [env-outside-config] src/features/users/service.ts:12 process.env is read outside src/config.
+       fix: Read it through src/config/env.ts.
+ERROR [file-missing] src/platform/cache.ts is missing.
+       fix: Restore it, or pass --ignore src/platform/cache.ts.
+WARN  [agent-files-stale] AGENTS.md no longer matches praxis.architecture.json.
+       fix: praxiflow sync
+INFO  [file-edited] README.md was edited by hand.
+
+praxiflow doctor --fix would:
+  src/platform/cache.ts (template): writes the file as Praxis 2.0.0 does
+
+FAILED: 2 errors, 1 warning, 1 note."
+`;

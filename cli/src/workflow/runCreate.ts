@@ -23,6 +23,8 @@ import { configToCommand, describeConfig, finishCommand, humanNextSteps, learnMo
 import { findExecutable, findGitRoot } from "../generator/environment";
 import { interactiveReporter, plainReporter, Reporter } from "./reporter";
 import { showWelcome } from "./welcome";
+import { formatFinishCard } from "./finishCard";
+import { decorationsAllowed, unicodeSupported } from "../ui/theme";
 import { resolveUiStyle } from "../ui/resolveUi";
 import { applyAnswers, hasAnswers } from "../cli/answers";
 import { writeJson } from "../cli/output";
@@ -235,6 +237,15 @@ export function formatNextSteps(
   framed: boolean,
   showCommand = false,
 ): string {
+  // At a terminal: the finish card, in colour unless NO_COLOR asked for none.
+  if (framed) {
+    return formatFinishCard(config, destination, cwd, {
+      color: decorationsAllowed(),
+      showCommand,
+      width: terminalWidth(),
+      unicode: unicodeSupported(),
+    });
+  }
   const heading = (text: string) => (framed ? pc.bold(text) : `${text}:`);
   const learn = learnMore(config, destination, cwd);
   // After the builder, the answers as flags: the same project again, or in CI.

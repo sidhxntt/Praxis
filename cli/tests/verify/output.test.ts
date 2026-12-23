@@ -112,7 +112,8 @@ describe("verify's human output", () => {
     const run = await verify({ runner: failingRunner() });
     const text = formatHuman(run, { color: true, praxisVersion: praxisVersion() });
     // Every coloured span is a mark or a status: ✓, ✗, · or the problem and note counts.
-    const coloured = [...text.matchAll(/\u001b\[\d+m([^\u001b]*)\u001b\[\d+m/g)].map((match) => match[1]);
+    // (Headings and "Fix:" are bold, which is weight, not colour.)
+    const coloured = [...text.matchAll(/\u001b\[3\dm([^\u001b]*)\u001b\[\d+m/g)].map((match) => match[1]);
     expect(coloured.length).toBeGreaterThan(0);
     for (const span of coloured) expect(span).toMatch(/^(✓|✗|·|\d+ (problems?|notes?)|[✓✗] .+\.)$/);
     expect(useColor({ isTTY: true }, {})).toBe(true);

@@ -1,4 +1,4 @@
-import pc from "picocolors";
+import { createTheme, decorationsAllowed } from "../ui/theme";
 import { formatDuration } from "../cli/text";
 import { describeStack, VerifyProject } from "./project";
 import type { SkippedStep, VerifyListener, VerifyRun } from "./runner";
@@ -17,12 +17,9 @@ export interface HumanOptions {
   praxisVersion: string;
 }
 
-/** Colour only at a terminal that has not asked for none. */
+/** Colour only at a terminal that has not asked for none (and not in CI); see ui/theme. */
 export function useColor(stream: { isTTY?: boolean } = process.stdout, env: NodeJS.ProcessEnv = process.env): boolean {
-  if (!stream.isTTY) return false;
-  if (env.NO_COLOR !== undefined && env.NO_COLOR !== "") return false;
-  if (env.TERM === "dumb") return false;
-  return true;
+  return decorationsAllowed(stream, env);
 }
 
 export function formatJson(report: VerifyReport): string {
@@ -59,10 +56,10 @@ export interface HumanRenderer {
 }
 
 export function createHumanRenderer(write: (text: string) => void, options: HumanOptions): HumanRenderer {
-  const colors = pc.createColors(options.color);
-  const passed = (text: string) => colors.green(text);
-  const failed = (text: string) => colors.red(text);
-  const noted = (text: string) => colors.yellow(text);
+  const colors = createTheme(options.color);
+  const passed = (text: string) => colors.ok(text);
+  const failed = (text: string) => colors.fail(text);
+  const noted = (text: string) => colors.note(text);
 
   const stepLine = (mark: string, title: string, detail: string) =>
     `  ${mark} ${title.padEnd(TITLE_WIDTH)}${detail}`;
@@ -77,10 +74,10 @@ export function createHumanRenderer(write: (text: string) => void, options: Huma
     },
     listener: {
       phaseStarted(phase) {
-        write(`\n${PHASE_TITLES[phase]}`);
+        write(`\n${colors.heading(PHASE_TITLES[phase])}`);
       },
       phaseSkipped(phase, reason) {
-        write(`\n${PHASE_TITLES[phase]}\n  skipped: ${reason === "--fast" ? "--fast" : reason}`);
+        write(`\n${colors.heading(PHASE_TITLES[phase])}\n  skipped: ${reason === "--fast" ? "--fast" : reason}`);
       },
       stepFinished(step: VerifyStep, result: StepResult) {
         const duration = formatDuration(result.durationMs);
@@ -110,7 +107,7 @@ export function createHumanRenderer(write: (text: string) => void, options: Huma
         lines.push(`${plural(run.skipped.length, "step")} did not run because a step they need failed.`);
       }
       if (notes.length > 0) {
-        lines.push("", "Notes");
+        lines.push("", colors.heading("Notes"));
         for (const finding of notes) {
           const where = location(finding);
           lines.push(`  ${noted("·")} ${where ? `${where}  ` : ""}${indentRest(finding.message, "    ")}`);
@@ -118,14 +115,14 @@ export function createHumanRenderer(write: (text: string) => void, options: Huma
         }
       }
       if (problems.length > 0) {
-        lines.push("", "How to fix");
+        lines.push("", colors.heading("How to fix"));
         problems.forEach((finding, index) => {
           const number = `${index + 1}.`;
           const pad = " ".repeat(number.length + 3);
           const where = location(finding);
           lines.push(`  ${number} ${where ? `${where} ` : ""}(${finding.rule})`);
           lines.push(`${pad}${indentRest(finding.message, pad)}`);
-          lines.push(`${pad}Fix: ${indentRest(finding.fix, `${pad}     `)}`);
+          lines.push(`${pad}${colors.bold("Fix:")} ${indentRest(finding.fix, `${pad}     `)}`);
         });
       }
       write(lines.join("\n"));
