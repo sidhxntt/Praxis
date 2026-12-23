@@ -2,6 +2,13 @@
   "id": "vesper",
   "name": "Vesper",
   "component": "Vesper",
+  "frameworks": [
+    "next",
+    "vite",
+    "vue",
+    "astro",
+    "angular"
+  ],
   "description": "A personal system that reads your day, shown as thirteen live tiles floating at three depths around a figure on a black stage.",
   "traits": [
     "product",
