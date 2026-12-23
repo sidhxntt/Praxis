@@ -1,0 +1,29 @@
+---
+/*
+ * APOGEE · website hero, for Astro.
+ *
+ * The hero itself (markup, CSS, the planet, the moons, the self-play, events,
+ * cleanup) is apogee-core.ts beside this file, shared with every framework
+ * Praxis generates. The page is rendered on the server with the core's
+ * markup, so the HTML already carries the headline; the script below mounts
+ * the core on it in the browser. No UI framework runs on the page.
+ *
+ *   <Apogee />
+ *   <Apogee glow="#9fd8ff" turn={40} cta="SUBSCRIBE" />
+ *
+ * Props: see apogee-core.ts (brand, line1, line2, cta, readers, glow, turn,
+ * sky, flat, planet, ridge, stars, mistA, mistB, grain, sound). A sent email
+ * dispatches a bubbling "apogee:subscribe" event with the address as detail.
+ */
+import { render } from "./apogee-core";
+const props = Astro.props;
+---
+
+<div data-praxis-hero="apogee" data-props={JSON.stringify(props)} set:html={render(props)} />
+
+<script>
+  import { mount } from "./apogee-core";
+  for (const host of document.querySelectorAll("[data-praxis-hero=apogee]")) {
+      mount(host, JSON.parse(host.getAttribute("data-props") ?? "{}"));
+  }
+</script>

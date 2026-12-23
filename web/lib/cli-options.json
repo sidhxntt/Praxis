@@ -246,10 +246,13 @@
         {
           "value": "apogee",
           "label": "Apogee",
-          "description": "A weekly letter about the night sky: one living photograph of a tidal flat at dusk with a ringed planet half-set behind the horizon. (dark; newsletter, cinematic, photographic; next or vite)",
+          "description": "A weekly letter about the night sky: one living photograph of a tidal flat at dusk with a ringed planet half-set behind the horizon. (dark; newsletter, cinematic, photographic; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
-            "vite"
+            "vite",
+            "vue",
+            "astro",
+            "angular"
           ]
         },
         {
