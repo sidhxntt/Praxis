@@ -56,7 +56,7 @@ npx vitest run tests/ui/heroCore.test.ts tests/ui/design.test.ts tests/ui/compos
 1. **Imports and types.** Give `run()`'s functions types. The strictest compiler is Angular's: `dataset["n"]`, not `dataset.n`. Event listeners that read event fields need the event type: `stage.on<PointerEvent>(…)`.
 2. **`root`, never the document.** `document.getElementById`, `document.body`, `document.documentElement` and page-wide `querySelector` become `$`, `$$` and `root` (`ui:sync` refuses the rest). `document.createElement` and `document.fonts` are fine.
 3. **The stage for everything that outlives a call:** `stage.on`, `stage.frame` / `cancelFrame`, `stage.later`, `stage.idle`, `stage.loaded`, `stage.fontsReady`, `stage.picture` (instead of `new Image()` and `decode()`), `stage.json`, `stage.signal` (for your own `fetch`), `stage.cleanup` (observers, workers, `ImageBitmap`s, object URLs). After an `await`, stop if `stage.signal.aborted`. You never undo a class, a style or a text: `destroy` puts back a copy of the root taken before the page ran.
-4. **State classes** `fx`, `pin`, `past` live on the root (`&.fx .title`). The stage sets `fx`; delete the page's own line that does.
+4. **State classes** (`fx`, `pin`, `past`, and any other the page put on `<html>` or `<body>`: jovi's `js`, void's `arrive`) live on the root (`&.fx .title`). The stage sets `fx`; delete the page's own line that does. Nothing sets `js` for you: use plain rules, or `&.fx`.
 5. **Measure from the root.** `pageY(el)` is `stage.pageTop(el)`. The top of the page is `stage.pageTop(root)`, not `0`; "scrolled at all" is `root.getBoundingClientRect().top < 0`, not `scrollY > 0`; the end is the footer, not `scrollHeight`.
 6. **Fixed parts leave with the page.** Toggle `away` on the root when it is entirely off screen, and hide the navbar and overlays under `&.away`.
 7. **Links.** Look sections up in a table of stops and ignore any other `href`, read when pressed (the main button's link is a prop). Use `stage.visit(id)` instead of `history.pushState`.
@@ -96,7 +96,7 @@ A family that is missing: add it to `cli/scripts/ui/fonts.json` with its Fontsou
 
 ## Budgets
 
-`ui:sync` checks them: essentials 400 KB, desktop film (`film/`) 7 MB, phone film (`film-m/`) 2 MB, a desktop visit 10 MB without `film-hd/`. A file the core never mentions fails too. If a film is over, thin its frames or lower its quality in the media folder; do not raise a budget. `ui:hero` allows 1% of pixels to differ at each of the ten captures, LCP 4 s, CLS 0.1, and no serious accessibility violation.
+`ui:sync` checks them: essentials 400 KB, desktop film (`film/`) 7 MB, phone film (`film-m/`) 2 MB, a desktop visit 10 MB without `film-hd/`. A file the core never mentions fails too. If a film is over (sphere's 19 MB is), thin its frames or lower its quality in the media folder; do not raise a budget. `ui:hero` allows 1% of pixels to differ at each of the ten captures, LCP 4 s, CLS 0.1, and no serious accessibility violation.
 
 ## How the comparison works
 

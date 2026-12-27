@@ -10,7 +10,7 @@ import { checkHero, transpile, transpileAstro, transpileKit, transpileVue } from
 // @ts-expect-error The authoring scripts are plain ESM without type declarations.
 import { cssProblems, verifyTemplates } from "../../scripts/ui/verify-generated.mjs";
 // @ts-expect-error The authoring scripts are plain ESM without type declarations.
-import { scopeCss, scopeSelector } from "../../scripts/ui/scaffold.mjs";
+import { pageStates, scopeCss, scopeSelector } from "../../scripts/ui/scaffold.mjs";
 
 /*
  * The landing-page templates' folders (docs/hero-porting.md): the committed
@@ -57,8 +57,13 @@ describe("a template's CSS", () => {
     for (const [selector, scoped] of [
       [":root", "&"], ["body", "&"], ["html", "&"], [".hero", ".hero"], ["*::before", "*::before"],
       ["body:not(.past) .bar", "&:not(.past) .bar"], [".past .bar", "&.past .bar"], [".fx.pin .hero::after", "&.fx.pin .hero::after"],
-      ["html.fx .a", "&.fx .a"], [".fx body", "&.fx"], [".fx .past .a", "&.fx.past .a"], [".fxtra .a", ".fxtra .a"],
+      ["html.fx .a", "&.fx .a"], [".fx body", "&.fx"], [".fx .past .a", "&.fx.past .a"], [".fxtra .a", ".fxtra .a"], [".wall .past", ".wall .past"], [".js body:not(.past) .a", "&.js:not(.past) .a"],
     ]) expect(scopeSelector(selector), selector).toBe(scoped);
+  });
+
+  it("finds the state classes a page's own scripts set", () => {
+    expect(pageStates('root.classList.toggle("night", dark); document.body.classList.contains("past"); card.classList.add("seen")')).toEqual(["fx", "pin", "past", "js", "night"]);
+    expect(scopeSelector(".night .bar", ["night"])).toBe("&.night .bar");
   });
 
   it("scopes a whole stylesheet: names prefixed, fonts dropped, media queries kept", () => {

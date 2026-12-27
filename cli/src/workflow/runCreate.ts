@@ -152,11 +152,11 @@ export async function runCreate(
       stepStartedAt = Date.now();
       running = { step, remaining };
       if (!process.listeners("SIGINT").includes(interrupted)) process.on("SIGINT", interrupted);
-      reporter.start(`${STEP_LABELS[step.command === "git" ? "git" : "install"].running} (${commandText(step)})`);
+      reporter.start(`${STEP_LABELS[stepKind(step)].running} (${commandText(step)})`);
     },
     commandOutput: (line) => reporter.update?.(line),
     commandFinished(step) {
-      const label = STEP_LABELS[step.command === "git" ? "git" : "install"].done;
+      const label = STEP_LABELS[stepKind(step)].done;
       reporter.stop(`${label} (${commandText(step)})`, since(stepStartedAt));
     },
     // A failed command is reported in the catch below, once it is known
@@ -202,8 +202,14 @@ function stoppedByInterrupt(error: PostGenerateError): boolean {
 
 const STEP_LABELS = {
   install: { running: "Installing dependencies", done: "Installed dependencies" },
+  media: { running: "Downloading the landing page's film", done: "Checked the landing page's film" },
   git: { running: "Initializing a Git repository", done: "Initialized a Git repository" },
 } as const;
+
+function stepKind(step: ProjectCommand): keyof typeof STEP_LABELS {
+  if (step.command === "git") return "git";
+  return step.args[0] === "scripts/fetch-media.mjs" ? "media" : "install";
+}
 
 function commandText(step: ProjectCommand): string {
   return displayStep(step);

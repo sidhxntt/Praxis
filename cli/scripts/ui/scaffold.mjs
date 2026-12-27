@@ -17,8 +17,14 @@ import { fileURLToPath } from "node:url";
 import { fontFaceRules, loadFontRegistry } from "./design.mjs";
 import { coreFile, templatesRoot } from "./hero-targets.mjs";
 
-/** Classes the finished pages put on <html> or <body>; they move to the root element. */
-const PAGE_STATES = ["fx", "pin", "past"];
+/** Classes every finished page puts on <html> or <body>; they move to the root element. */
+const PAGE_STATES = ["fx", "pin", "past", "js"];
+
+/** Those, and the ones this page's scripts name in root.classList and document.body.classList. */
+export function pageStates(source) {
+  const calls = source.matchAll(/(?:\broot|document\.body|documentElement)\.classList\.\w+\(([^)]*)/g);
+  return [...new Set([...PAGE_STATES, ...[...calls].flatMap(([, list]) => [...list.matchAll(/"([\w-]+)"/g)].map((match) => match[1]))])];
+}
 
 /** [{ head, body }] of a stylesheet's (or block's) rules, and declarations as { declaration }. Comments stay with what follows. */
 function parse(css) {
@@ -71,11 +77,12 @@ export function scopeSelector(selector, states = PAGE_STATES) {
   if (new RegExp(`^\\.${state}(?![\\w-])`).test(scoped)) scoped = `&${scoped}`;
   // ".fx body" and "html.fx body.past .x": the page's elements are one root now.
   scoped = scoped.replace(/^(&\S*)\s+(?:html|body)(?![\w-])/, "$1");
-  return new RegExp(`^\\S+\\s+\\.${state}(?![\\w-])`).test(scoped) ? scoped.replace(new RegExp(`^(\\S+)\\s+(\\.${state}(?![\\w-]))`), "$1$2") : scoped;
+  // ".fx .past .a": two states of the same root. A page element may share a state's name, so only right after the root.
+  return scoped.replace(new RegExp(`^(&\\S*)\\s+(\\.${state}(?![\\w-]))`), "$1$2");
 }
 
 /** The page's stylesheet as { css: rules for inside the root block, globals: keyframes and properties }. */
-export function scopeCss(id, css) {
+export function scopeCss(id, css, states = PAGE_STATES) {
   const names = [...css.matchAll(/@keyframes\s+([\w-]+)/g)].map((match) => match[1]);
   const properties = [...css.matchAll(/@property\s+--([\w-]+)/g)].map((match) => match[1]);
   const globals = [];
@@ -102,7 +109,7 @@ export function scopeCss(id, css) {
     // The page's scrolling belongs to the site; the core scrolls by itself.
     const rules = /^(html|\.fx)/.test(selector) ? body.replace(/\s*scroll-behavior:[^;]+;/g, "") : body;
     if (!rules.trim()) return "";
-    return `${lead}${splitSelectors(selector).map((item) => scopeSelector(item)).join(", ")} {${rules}}`;
+    return `${lead}${splitSelectors(selector).map((item) => scopeSelector(item, states)).join(", ")} {${rules}}`;
   }).join("");
   return { css: rename(scope(css)), globals: globals.map(rename) };
 }
@@ -129,7 +136,7 @@ export async function scaffoldCore(id, folder) {
     [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].at(-1)?.[1] ?? "");
   const registry = await loadFontRegistry();
   const fonts = Object.entries(registry).filter(([, entry]) => entry.templates.includes(id)).map(([family]) => ({ family }));
-  const { css, globals } = scopeCss(id, html.match(/<style>([\s\S]*?)<\/style>/)[1]);
+  const { css, globals } = scopeCss(id, html.match(/<style>([\s\S]*?)<\/style>/)[1], pageStates(html + script));
   const body = html.match(/<body[^>]*>([\s\S]*?)<\/body>/)[1].replace(/<script[\s\S]*?<\/script>\s*/g, "").trim();
   return `/**
  * ${id.toUpperCase()} · landing page. TODO: what it shows, in two sentences.
