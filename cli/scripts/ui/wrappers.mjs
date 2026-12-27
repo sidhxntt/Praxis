@@ -43,7 +43,7 @@ export function wrapperFiles({ id, name, component }, props, frameworks) {
  * Props: see Props in ${id}-core.ts (${props.map((prop) => prop.name).join(", ")}).
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { mount, render, type Mounted, type Props } from "${core}";
 
 export default function ${component}(props: Props) {
@@ -52,7 +52,8 @@ export default function ${component}(props: Props) {
   // The markup is written once; later props reach the core through update().
   const [html] = useState(() => render(props));
 
-  useEffect(() => {
+  // Before the paint: a page drawn in the browser must not show its still layout first.
+  useLayoutEffect(() => {
     const mounted = mount(host.current!, props);
     page.current = mounted;
     return () => {
@@ -63,7 +64,7 @@ export default function ${component}(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     page.current?.update(props);
   });
 

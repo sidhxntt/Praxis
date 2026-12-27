@@ -11,7 +11,7 @@
  * Props: see Props in duck-core.ts (brand, cta, href, media, onAction).
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { mount, render, type Mounted, type Props } from "./duck-core";
 
 export default function Duck(props: Props) {
@@ -20,7 +20,8 @@ export default function Duck(props: Props) {
   // The markup is written once; later props reach the core through update().
   const [html] = useState(() => render(props));
 
-  useEffect(() => {
+  // Before the paint: a page drawn in the browser must not show its still layout first.
+  useLayoutEffect(() => {
     const mounted = mount(host.current!, props);
     page.current = mounted;
     return () => {
@@ -31,7 +32,7 @@ export default function Duck(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     page.current?.update(props);
   });
 

@@ -122,11 +122,16 @@ export function fontFiles(font, entry) {
     Object.keys(entry.subsets).map((subset) => `${entry.slug}-${subset}-${face.file}.woff2`));
 }
 
-/** One single-line @font-face rule per face and subset, like Google Fonts serves them. */
+/**
+ * One single-line @font-face rule per face and subset, like Google Fonts serves
+ * them: latin last. Both ranges hold the space and the last rule wins, so any
+ * other order takes every space from the latin-ext file, which costs a
+ * download and breaks the kerning around it.
+ */
 export function fontFaceRules(fonts, registry, base = FONT_BASE) {
   return fonts.flatMap((font) => {
     const entry = registry[font.family];
-    return selectedFaces(font, entry).flatMap((face) => Object.entries(entry.subsets).map(([subset, range]) => [
+    return selectedFaces(font, entry).flatMap((face) => latinLast(entry.subsets).map(([subset, range]) => [
       `@font-face{font-family:"${font.family}"`,
       `font-style:${face.style}`,
       `font-weight:${face.weight}`,
@@ -136,6 +141,10 @@ export function fontFaceRules(fonts, registry, base = FONT_BASE) {
       `unicode-range:${range}}`,
     ].join(";")));
   });
+}
+
+function latinLast(subsets) {
+  return Object.entries(subsets).sort(([a], [b]) => Number(a === "latin") - Number(b === "latin"));
 }
 
 export function licenceText(family, entry, packageLicence) {

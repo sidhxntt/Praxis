@@ -39,4 +39,39 @@ describe("landing-page templates as guests on a page", () => {
     expect(text).toContain("which media.lock.json does not list");
     expect(text).toMatch(/loads 0 of its film's \d+ files/);
   }, 180_000);
+
+  it("sees an empty film canvas that hides the stills when the film is not there", async () => {
+    // What duck once did: its canvas is opaque black until a frame is drawn, and it was shown before that.
+    const problems: string[] = await checkPage("duck", browser, {
+      viewports: [VIEWPORTS[0]],
+      patch: (code: string) => {
+        expect(code).toContain(".landed.filmed .pic #film");
+        return code.replace(".landed.filmed .pic #film", ".landed .pic #film");
+      },
+    });
+    expect(problems).toEqual(["duck desktop without its film: hides its stills behind an empty canvas (film)"]);
+  }, 180_000);
+
+  it("allows the template's own @property names, which are global", async () => {
+    const problems: string[] = await checkPage("omni", browser, {
+      viewports: [VIEWPORTS[0]],
+      patch: (code: string) => `${code}
+        const mount = Template.mount;
+        Template = { ...Template, mount(host, props) {
+          for (const name of ["--omni-test", "--other-test"]) try { CSS.registerProperty({ name, syntax: "<number>", inherits: true, initialValue: name === "--omni-test" ? "1" : "2" }); } catch { /* the second mount */ }
+          return mount(host, props);
+        } };`,
+    });
+    expect(problems.join("\n")).toContain("changes the look of the site around it");
+    const own: string[] = await checkPage("omni", browser, {
+      viewports: [VIEWPORTS[0]],
+      patch: (code: string) => `${code}
+        const render = Template.render;
+        Template = { ...Template, render(props) {
+          try { CSS.registerProperty({ name: "--omni-test", syntax: "<number>", inherits: true, initialValue: "1" }); } catch { /* registered */ }
+          return render(props);
+        } };`,
+    });
+    expect(own).toEqual([]);
+  }, 180_000);
 });

@@ -1,14 +1,17 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { UI_STYLE_IDS, uiStyleFrameworks } from "../../src/ui/catalog";
+// @ts-expect-error The authoring scripts are plain ESM without type declarations.
+import { compare, toBaseline } from "../../scripts/ui/hero.mjs";
 // @ts-expect-error The authoring scripts are plain ESM without type declarations.
 import { coreFile, heroTargetsFor, templateFrameworks } from "../../scripts/ui/hero-targets.mjs";
 // @ts-expect-error The authoring scripts are plain ESM without type declarations.
 import { checkHero, transpile, transpileAstro, transpileKit, transpileVue } from "../../scripts/ui/transpile-hero.mjs";
 // @ts-expect-error The authoring scripts are plain ESM without type declarations.
-import { cssProblems, verifyTemplates } from "../../scripts/ui/verify-generated.mjs";
+import { classProblems, cssProblems, fontProblems, verifyTemplates } from "../../scripts/ui/verify-generated.mjs";
 // @ts-expect-error The authoring scripts are plain ESM without type declarations.
 import { pageStates, scopeCss, scopeSelector } from "../../scripts/ui/scaffold.mjs";
 
@@ -87,6 +90,63 @@ describe("a template's CSS", () => {
     expect(refused('[data-template="page"] { body { margin: 0; } }')).toContain("html, body or :root");
     expect(refused('[data-template="page"] { .a { background: url(https://example.com/a.png); } }')).toContain("another server");
     expect(refused("")).toContain("const CSS");
+  });
+});
+
+describe("a template's class names", () => {
+  const core = (css: string, rest = "") => `\nconst CSS = \`${css}\`;\n${rest}`;
+
+  it("are refused when Tailwind has a utility of that name, wherever the core uses it", async () => {
+    const problems: string[] = await classProblems("page", core('[data-template="page"] { .grid { gap: 2px; } .plan .ring::after, &.hidden { top: .5em; } }',
+      '`<i class="card ${on ? "a" : ""} container"></i>`; node.classList.toggle("blur", on); node.className = "fixed note";'));
+    expect(problems).toHaveLength(6);
+    for (const name of ["grid", "ring", "hidden", "container", "blur", "fixed"]) expect(problems.join("\n")).toContain(`class "${name}" is a Tailwind utility`);
+  });
+
+  it("are accepted when they are the page's own", async () => {
+    expect(await classProblems("page", core('[data-template="page"] { .hero, .rings, .plan-grid { transition: opacity .3s; background: url("a.fixed"); } }', '`<i class="hero"></i>`;'))).toEqual([]);
+  });
+});
+
+describe("a template's fonts", () => {
+  const face = (subset: string) => `@font-face{font-family:"X";src:url("/fonts/x/x-${subset}-wght-normal.woff2") format("woff2");unicode-range:U+20}`;
+
+  it("take the space from the latin file: both ranges hold it and the last rule wins", async () => {
+    expect(fontProblems("page", `${face("latin-ext")}\n${face("latin")}`)).toEqual([]);
+    expect(fontProblems("page", `${face("latin")}\n${face("latin-ext")}`).join()).toContain("x-latin-wght-normal.woff2 must be declared after its latin-ext file");
+    for (const id of UI_STYLE_IDS) {
+      expect(fontProblems(id, await readFile(path.join(templates, `ui.${id}`, "files/next-ts/app/theme.css"), "utf8")), id).toEqual([]);
+    }
+  });
+});
+
+describe("a baseline", () => {
+  it("is stored so that its compression never counts as a difference", async () => {
+    // One-pixel red and cyan stripes: what lossy WebP, at half the colour resolution, turns grey.
+    const size = 64;
+    const pixels = Buffer.alloc(size * size * 3);
+    for (let index = 0; index < size * size; index += 1) pixels.set(index % 2 ? [255, 0, 0] : [0, 255, 255], index * 3);
+    const png = await sharp(pixels, { raw: { width: size, height: size, channels: 3 } }).png().toBuffer();
+    expect((await compare(png, await sharp(png).webp({ quality: 96 }).toBuffer())).ratio).toBeGreaterThan(0.01);
+    expect((await compare(png, await toBaseline(png))).ratio).toBeLessThanOrEqual(0.0002);
+  });
+
+  it.each(UI_STYLE_IDS)("%s: every stop is a whole pixel", async (id) => {
+    const stops: Record<string, Record<string, number>> = JSON.parse(await readFile(path.join(templates, `ui.${id}`, "baselines/stops.json"), "utf8"));
+    expect(Object.values(stops).flatMap(Object.values).filter((position) => !Number.isInteger(position))).toEqual([]);
+  });
+});
+
+describe("the wrappers", () => {
+  it("start the page in React before the browser paints it, so nobody sees the still layout jump", async () => {
+    for (const id of UI_STYLE_IDS) {
+      const { component } = JSON.parse(await readFile(path.join(templates, `ui.${id}`, "template.json"), "utf8"));
+      for (const file of [`next-ts/components/${component}.tsx`, `vite-ts/src/components/${component}.tsx`]) {
+        const wrapper = await readFile(path.join(templates, `ui.${id}`, "files", file), "utf8");
+        expect(wrapper, file).toContain("useLayoutEffect(() => {\n    const mounted = mount(");
+        expect(wrapper, file).not.toContain("useEffect(");
+      }
+    }
   });
 });
 

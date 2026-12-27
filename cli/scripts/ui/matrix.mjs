@@ -19,8 +19,9 @@
 // this repository.
 
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
-import { lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -127,7 +128,7 @@ export function heroTargets(style) {
 }
 
 /** Generates one project (a template, or the starter when style is undefined) for a target into root. */
-export async function generateOutput(target, style, root) {
+export async function generateOutput(target, style, root, templatesRoot = path.join(cliRoot, "templates")) {
   const { generateProject, validateConfig } = cliSource();
   const name = style ? `${target.id}-${style}` : `${target.id}-starter`;
   const config = validateConfig({
@@ -145,9 +146,28 @@ export async function generateOutput(target, style, root) {
     installDependencies: false,
     initializeGit: false,
   });
-  const output = await generateProject(config, { cwd: root, templatesRoot: path.join(cliRoot, "templates") });
+  const output = await generateProject(config, { cwd: root, templatesRoot });
   await readFile(path.join(output, target.entry));
   return { name, output };
+}
+
+/**
+ * What a target's build depends on: every file the project is generated with
+ * and its media, as one hash. A kept workspace is reused only while it is the
+ * same, so a changed core, wrapper, kit or film is never judged by an old build.
+ */
+export async function buildKey(target, style, templatesRoot = path.join(cliRoot, "templates")) {
+  const root = await mkdtemp(path.join(os.tmpdir(), "praxis-ui-key-"));
+  try {
+    const { output } = await generateOutput(target, style, root, templatesRoot);
+    const hash = createHash("sha256"); // media.lock.json, one of the files, has the media's own hashes
+    const files = (await readdir(output, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile())
+      .map((entry) => path.relative(output, path.join(entry.parentPath, entry.name))).sort();
+    for (const file of files) hash.update(`\0${file}\0`).update(await readFile(path.join(output, file)));
+    return hash.digest("hex");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 }
 
 /**

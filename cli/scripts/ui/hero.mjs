@@ -8,8 +8,8 @@
 //   node scripts/ui/hero.mjs compare A B     the share of pixels that differ between two pictures
 //
 // Options: --targets next-ts,vue-ts (default: every target the template's
-// manifest declares), --workspace DIR (reuse a workspace this script kept),
-// --keep, --report DIR (default: <tmp>/praxis-template-<id>).
+// manifest declares), --workspace DIR (reuse a workspace this script kept; a
+// target whose sources changed is built again), --keep, --report DIR (default: <tmp>/praxis-template-<id>).
 //
 // Baselines are the finished page (plain HTML, CSS and JavaScript) at five
 // scroll stops and two sizes, film loaded and settled (capture.mjs). They live
@@ -34,19 +34,19 @@ import sharp from "sharp";
 import { launchBrowser } from "./browser.mjs";
 import { captureStops, findStops, STOPS, VIEWPORTS } from "./capture.mjs";
 import { templatesRoot } from "./hero-targets.mjs";
-import { buildTarget, cliSource, command, heroTargets } from "./matrix.mjs";
+import { buildKey, buildTarget, cliSource, command, heroTargets } from "./matrix.mjs";
 
 const cliRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 export const baselineRoot = (id) => path.join(templatesRoot, `ui.${id}`, "baselines");
 
 /*
  * Visual diff threshold. A pixel differs when any channel is off by more than
- * PIXEL_TOLERANCE (of 255): that absorbs the WebP baseline's compression and
- * anti-aliasing at glyph and canvas edges. A moved glyph, a lost picture or a
+ * PIXEL_TOLERANCE (of 255): that absorbs anti-aliasing at glyph and canvas edges. A moved glyph, a lost picture or a
  * shifted layer costs several percent.
  */
 export const PIXEL_TOLERANCE = 40;
 export const MAX_DIFF_RATIO = 0.01;
+const MAX_STORED_RATIO = 0.0002;
 
 const LCP_BUDGET_MS = 4_000;
 const CLS_BUDGET = 0.1;
@@ -127,17 +127,32 @@ export async function writeBaselines(id, from) {
   }
 }
 
-/** The stored form of a baseline: near-lossless WebP, about a tenth of a PNG. */
-export function toBaseline(png) {
-  return sharp(png).webp({ quality: 88, effort: 6, smartSubsample: true }).toBuffer();
+/**
+ * The stored form of a capture: the smallest WebP that is itself still the
+ * capture. Lossy WebP halves the colour resolution, and on small coloured type
+ * that alone can use up the whole pixel budget, so it is kept only when at most
+ * MAX_STORED_RATIO of the pixels leave the tolerance; else near-lossless, else lossless.
+ */
+export async function toBaseline(png) {
+  for (const format of [{ quality: 96, smartSubsample: true }, { nearLossless: true, quality: 60 }]) {
+    const stored = await sharp(png).webp({ ...format, effort: 6 }).toBuffer();
+    if ((await compare(png, stored)).ratio <= MAX_STORED_RATIO) return stored;
+  }
+  return sharp(png).webp({ lossless: true, effort: 6 }).toBuffer();
 }
 
 /** Builds the template on each target, then diffs and checks every target at both sizes. */
 export async function verifyHero(hero, targets, root, { diff = true, checks = true, reuse = false, report } = {}) {
   for (const target of targets) {
     const project = path.join(root, target.id, `${target.id}-${hero}`);
-    if (reuse && existsSync(project)) continue;
+    const stamp = `${project}.build`;
+    const key = reuse ? await buildKey(target, hero) : undefined;
+    if (reuse && existsSync(project) && await readFile(stamp, "utf8").catch(() => "") === key) continue;
+    // What the build wrote here before, not the workspace's installed packages.
+    await rm(stamp, { force: true });
+    await rm(project, { recursive: true, force: true });
     await buildTarget(target, [hero], root, { log: (line) => console.log(`${target.id} ${line}`) });
+    if (key) await writeFile(stamp, key);
   }
   const stops = diff ? JSON.parse(await readFile(path.join(baselineRoot(hero), "stops.json"), "utf8")) : undefined;
   const browser = await launchBrowser();

@@ -42,7 +42,6 @@ const CSS = `
 @keyframes duck-header-in { from { transform: translateY(-80px); } }
 @keyframes duck-pop { from { scale: 0; } }
 @keyframes duck-drop { from { transform: translateY(-70vh) rotate(38deg) scale(1.5); } 62% { transform: translateY(0) rotate(-3deg) scale(1); } 74% { transform: scale(1.045, .955); } to { transform: none; } }
-@keyframes duck-wait { from { visibility: hidden; } }
 [data-template="duck"] {
   & {
     --pink: #e37da6; --hot: #e3308f; --pale: #f8c4de; --grey: #2a2a2a; --ink: #121212;
@@ -215,8 +214,6 @@ const CSS = `
     .p3 .gets { bottom: 214px; width: auto; } .drops img { left: min(var(--x), 85%); }
     .act { margin-top: 28px; } .act a { width: 100%; justify-content: space-between; } footer { padding: 24px 16px 92px; }
   }
-  /* Drawn in the browser, the hero would show its still composition for one frame and then jump: it waits for the core, a second at most. */
-  @media (scripting: enabled) and (prefers-reduced-motion: no-preference) { &:not(.fx, [data-ready]) .stage { animation: duck-wait 1s step-end; } }
   &.fx.pin .hero::after { content: ""; display: block; height: 280svh; }
   &.fx.pin .stage { position: sticky; top: var(--hero-top, 0px); }
   &.fx .win { top: var(--t0); bottom: var(--b0); background: none; will-change: clip-path; }

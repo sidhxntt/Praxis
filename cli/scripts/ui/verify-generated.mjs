@@ -3,12 +3,13 @@
 // files (manifest, pages, wrappers, theme.css, DESIGN.md, NOTICE) match what
 // build-design.mjs writes, its JavaScript is the transpile of its TypeScript,
 // its media lock and packaged stills match web/public/templates-media/ and stay
-// inside their weight budgets, its fonts are self-hosted, and its CSS cannot
-// reach the rest of a site. The rules for the CSS are in docs/hero-porting.md.
+// inside their weight budgets, its fonts are self-hosted, its CSS cannot
+// reach the rest of a site, and no class of its is a Tailwind utility. The rules for the CSS are in docs/hero-porting.md.
 //
 //   node scripts/ui/verify-generated.mjs          every template, the kit and the font store
 //   node scripts/ui/verify-generated.mjs omni     one template
 import { access, readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkDesign } from "./build-design.mjs";
@@ -59,10 +60,54 @@ export function cssProblems(id, css) {
   return problems;
 }
 
+/** The class names a core uses: in its CSS, its markup and its scripts. */
+function classNames(core) {
+  const names = new Set();
+  const css = (cssOf(core) ?? "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/url\([^)]*\)|"[^"]*"/g, "");
+  for (const [, name] of css.matchAll(/\.(-?[A-Za-z_][\w-]*)/g)) names.add(name);
+  const lists = [
+    ...[...core.matchAll(/\bclass="((?:\$\{[^}]*\}|[^"])*)"/g)].map((match) => match[1].replace(/\$\{[^}]*\}/g, " ")),
+    ...[...core.matchAll(/classList\.\w+\(([^)]*)\)|className\s*=\s*("[^"]*")/g)].flatMap((match) => [...(match[1] ?? match[2]).matchAll(/"([^"]*)"/g)].map((text) => text[1])),
+  ];
+  for (const name of lists.join(" ").split(/\s+/)) if (/^-?[A-Za-z_][\w-]*$/.test(name)) names.add(name);
+  return [...names];
+}
+
+let tailwind;
+/** The Tailwind a generated project runs, asked which of these names are its utilities. */
+async function utilities(names) {
+  tailwind ??= (async () => {
+    const { __unstable__loadDesignSystem: load } = await import("tailwindcss");
+    const root = path.dirname(createRequire(import.meta.url).resolve("tailwindcss/package.json"));
+    return load('@import "tailwindcss";', {
+      base: root,
+      loadStylesheet: async () => ({ path: root, base: root, content: await readFile(path.join(root, "index.css"), "utf8") }),
+    });
+  })();
+  const css = (await tailwind).candidatesToCss(names);
+  return names.filter((_, index) => css[index]);
+}
+
+/**
+ * A project's Tailwind reads the core as source, so a class of the page that
+ * is also a utility ("grid", "ring", "container") gets that utility's styles there.
+ */
+export async function classProblems(id, core) {
+  return (await utilities(classNames(core))).map((name) =>
+    `ui.${id}: class "${name}" is a Tailwind utility, which would style it in every project; rename it in the core with its CSS`);
+}
+
+/** A family's latin rule must come after its latin-ext rule: both ranges hold the space, and the last one wins. */
+export function fontProblems(id, css) {
+  const files = [...css.matchAll(/url\("[^"]*\/([^/"]+\.woff2)"\)/g)].map((match) => match[1]);
+  return files.filter((file, index) => file.includes("-latin-") && !file.includes("-latin-ext-") && files.indexOf(file.replace("-latin-", "-latin-ext-")) > index)
+    .map((file) => `ui.${id}: ${file} must be declared after its latin-ext file, or every space comes from that one`);
+}
+
 async function checkCore(id) {
   const core = await readFile(path.join(templatesRoot, `ui.${id}`, "files", "core-ts", coreFile(id)), "utf8");
   const manifest = JSON.parse(await readFile(path.join(templatesRoot, `ui.${id}`, "manifest.json"), "utf8"));
-  const problems = cssProblems(id, cssOf(core));
+  const problems = [...cssProblems(id, cssOf(core)), ...await classProblems(id, core), ...fontProblems(id, core)];
   for (const [, family, file] of core.matchAll(/url\("\/fonts\/([^/"]+)\/([^"]+)"\)/g)) {
     // /fonts/<family>/<file> comes from the shared store, through a font overlay in the manifest.
     if (!await access(path.join(templatesRoot, FONT_STORE, family, file)).then(() => true, () => false)) problems.push(`ui.${id} declares /fonts/${family}/${file}, which the font store does not have`);

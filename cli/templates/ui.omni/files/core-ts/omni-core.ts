@@ -34,10 +34,10 @@ export const DEFAULTS = {
 };
 
 const CSS = `
-@font-face{font-family:"Afacad";font-style:normal;font-weight:400 700;font-display:swap;src:url("/fonts/afacad/afacad-latin-wght-normal.woff2") format("woff2");unicode-range:U+D,U+20-7E,U+A0-AC,U+AE-FF,U+131,U+152-153,U+1FA-1FB,U+22A-22D,U+2C6,U+2DA,U+2DC,U+300-304,U+308-30A,U+323,U+1EA0-1EA1,U+1EA4-1EAD,U+1EB8-1EB9,U+1EBE-1EC7,U+1ECC-1ECD,U+1ED0-1ED9,U+2002,U+2009,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2032-2033,U+2039-203A,U+2044,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
 @font-face{font-family:"Afacad";font-style:normal;font-weight:400 700;font-display:swap;src:url("/fonts/afacad/afacad-latin-ext-wght-normal.woff2") format("woff2");unicode-range:U+D,U+20,U+A0,U+100-130,U+132-148,U+14A-151,U+154-17E,U+18F,U+192,U+1A0-1A1,U+1AF-1B0,U+1B7,U+1C4-1CC,U+1E4-1EB,U+1EE-1EF,U+1FA-21B,U+22A-22D,U+230-233,U+237,U+259,U+292,U+2C7,U+2DD,U+300-301,U+303-304,U+308-309,U+323,U+1E80-1E85,U+1E9E,U+1EF2-1EF9,U+2020,U+20A1,U+20A6,U+20A8-20AB,U+20AD-20AE,U+20B1-20B2,U+20B4-20B5,U+20B8-20BA,U+20BC-20BF,U+2113}
-@font-face{font-family:"Figtree";font-style:normal;font-weight:300 900;font-display:swap;src:url("/fonts/figtree/figtree-latin-wght-normal.woff2") format("woff2");unicode-range:U+D,U+20-7E,U+A0-AC,U+AE-FF,U+131,U+152-153,U+2C6,U+2DA,U+2DC,U+300-301,U+303-304,U+308,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2039-203A,U+2044,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
+@font-face{font-family:"Afacad";font-style:normal;font-weight:400 700;font-display:swap;src:url("/fonts/afacad/afacad-latin-wght-normal.woff2") format("woff2");unicode-range:U+D,U+20-7E,U+A0-AC,U+AE-FF,U+131,U+152-153,U+1FA-1FB,U+22A-22D,U+2C6,U+2DA,U+2DC,U+300-304,U+308-30A,U+323,U+1EA0-1EA1,U+1EA4-1EAD,U+1EB8-1EB9,U+1EBE-1EC7,U+1ECC-1ECD,U+1ED0-1ED9,U+2002,U+2009,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2032-2033,U+2039-203A,U+2044,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
 @font-face{font-family:"Figtree";font-style:normal;font-weight:300 900;font-display:swap;src:url("/fonts/figtree/figtree-latin-ext-wght-normal.woff2") format("woff2");unicode-range:U+D,U+20,U+A0,U+100-113,U+116-127,U+12A-12B,U+12E-130,U+132-137,U+139-13E,U+141-148,U+14A-14D,U+150-151,U+154-161,U+164-165,U+16A-17E,U+1CD-1CE,U+218-21B,U+237,U+2C7,U+2DD,U+300-301,U+303-304,U+308,U+1E80-1E85,U+1E9E,U+1EF2-1EF3,U+2020,U+20B9}
+@font-face{font-family:"Figtree";font-style:normal;font-weight:300 900;font-display:swap;src:url("/fonts/figtree/figtree-latin-wght-normal.woff2") format("woff2");unicode-range:U+D,U+20-7E,U+A0-AC,U+AE-FF,U+131,U+152-153,U+2C6,U+2DA,U+2DC,U+300-301,U+303-304,U+308,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2039-203A,U+2044,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
 @keyframes omni-focus-in { from { filter: blur(26px); opacity: 0; } to { filter: blur(0); } }
 @keyframes omni-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes omni-soft-in { from { opacity: 0; translate: 0 14px; } }
@@ -118,10 +118,10 @@ const CSS = `
 
   /* ---------- Features: pale cards on the middle blue, one small drawing each ---------- */
   .features { position: relative; min-height: 100svh; padding: clamp(100px, 9vw, 140px) var(--gutter) clamp(90px, 9vw, 140px); background: linear-gradient(165deg, #b9c6e4 0%, #93a7d8 55%, #7a92cf 100%); }
-  .grid { max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
-  .grid header { grid-column: 1 / 6; padding: 6px 24px 26px 0; }
-  .grid h2 { font-family: var(--display); font-weight: 500; font-size: clamp(46px, 5.8vw, 92px); line-height: .88; letter-spacing: -.035em; color: var(--night); text-wrap: balance; }
-  .grid header p { margin-top: 18px; max-width: 24em; font-size: 17px; color: #0b2766; }
+  .bento { max-width: 1280px; margin: 0 auto; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px; }
+  .bento header { grid-column: 1 / 6; padding: 6px 24px 26px 0; }
+  .bento h2 { font-family: var(--display); font-weight: 500; font-size: clamp(46px, 5.8vw, 92px); line-height: .88; letter-spacing: -.035em; color: var(--night); text-wrap: balance; }
+  .bento header p { margin-top: 18px; max-width: 24em; font-size: 17px; color: #0b2766; }
   .card { position: relative; overflow: hidden; border-radius: 30px; padding: 26px 28px; min-height: 268px; background: linear-gradient(180deg, #fff 0%, #f4f7fd 52%, #d9e4fb 100%); box-shadow: 0 1px 1px rgb(0 26 82 / .05), 0 30px 50px -34px rgb(0 26 82 / .55); }
   .card h3 { font-weight: 600; font-size: 17px; }
   .card p { font-size: 15.5px; line-height: 1.4; color: #2b4583; max-width: 19em; margin-top: 6px; }
@@ -176,7 +176,7 @@ const CSS = `
 
   /* ---------- Smaller screens ---------- */
   @media (max-width: 1000px) {
-    .grid header { grid-column: 1 / -1; } .c-acc { grid-column: 1 / -1; grid-row: auto; min-height: 420px; } .c-speed, .c-priv { grid-column: span 6; } .c-scale { grid-column: 1 / -1; order: 3; }
+    .bento header { grid-column: 1 / -1; } .c-acc { grid-column: 1 / -1; grid-row: auto; min-height: 420px; } .c-speed, .c-priv { grid-column: span 6; } .c-scale { grid-column: 1 / -1; order: 3; }
     .c-acc .art { width: min(74%, 480px); } .c-acc .pupil { width: min(25%, 162px); right: calc(min(74%, 480px) * .5 - min(12.5%, 81px) - 7%); }
   }
   @media (max-width: 700px) {
@@ -199,7 +199,7 @@ const CSS = `
 
     .about { grid-template-columns: 1fr; align-content: end; padding: 0 20px 110px; row-gap: 34px; }
     .globe { justify-self: start; width: 104vw; margin: -14vw 0 0 -26vw; }
-    .grid { gap: 12px; } .card, .c-acc { grid-column: 1 / -1 !important; min-height: 250px; } .c-acc { min-height: 410px; }
+    .bento { gap: 12px; } .card, .c-acc { grid-column: 1 / -1 !important; min-height: 250px; } .c-acc { min-height: 410px; }
     .c-acc .art { width: 88%; right: -16%; top: 56%; } .c-acc .pupil { width: 28%; right: 14%; top: 56%; }
     .c-acc .big { font-size: 64px; }
     .eyes { grid-template-columns: 1fr; gap: 14px; } .plan { display: grid; grid-template-columns: 132px 1fr; column-gap: 18px; align-items: center; text-align: left; }
@@ -332,7 +332,7 @@ export function render(props: Props = {}): string {
 
   <div class="inside">
     <section class="features" id="features" aria-labelledby="features-title">
-      <div class="grid">
+      <div class="bento">
         <header>
           <h2 id="features-title" class="focus">What it does with a look</h2>
           <p class="after">Point it at a photo, a live camera or ten years of archive. It works the same way each time.</p>

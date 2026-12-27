@@ -18,6 +18,11 @@ const STARTER_FRAMEWORKS = [
 const SPEC_ORDER = ["Overview", "Colors", "Typography", "Layout", "Shapes", "Motion", "Components", "Do's and Don'ts"];
 const CONTRAST_PAIRS = ["button-primary", "button-secondary", "button-outline", "card", "section-muted", "caption", "input"];
 
+/** Templates set in the visitor's system typeface on purpose (sphere: Neue Haas Grotesk, else Helvetica), with the names DESIGN.md may give. */
+const SYSTEM_FONTS: Record<string, string[]> = {
+  sphere: ["Neue Haas Grotesk Display Pro", "Neue Haas Grotesk Text Pro"],
+};
+
 type Tree = { [key: string]: Tree | string | number };
 
 /** Parses the YAML front matter the generator writes: nested maps of JSON scalars. */
@@ -115,8 +120,17 @@ describe("design reference", () => {
     }
     const tokens = frontMatter(markdown);
     const families = new Set(templateFonts(template, registry).map((font: { family: string }) => font.family));
-    for (const level of Object.values(tokens.typography as Record<string, Record<string, string>>)) {
-      if (typeof level.fontFamily === "string") expect(families, `${id} self-hosts ${level.fontFamily}`).toContain(level.fontFamily);
+    const used = new Set(Object.values(tokens.typography as Record<string, Record<string, string>>)
+      .map((level) => level.fontFamily).filter((family) => typeof family === "string"));
+    if (SYSTEM_FONTS[id]) {
+      // The page is set in the visitor's own typeface: nothing is self-hosted, and every role says so.
+      expect(families.size, `${id} self-hosts nothing`).toBe(0);
+      expect(core, `${id} declares no font file`).not.toContain("@font-face");
+      expect(Object.values(template.design.fonts.roles as Record<string, { family?: string }>).filter((role) => role.family), id).toEqual([]);
+      expect([...used].sort(), `${id} names only the system typefaces it is allowed`).toEqual(SYSTEM_FONTS[id]);
+    } else {
+      expect(families.size, `${id} self-hosts its fonts`).toBeGreaterThan(0);
+      for (const family of used) expect(families, `${id} self-hosts ${family}`).toContain(family);
     }
 
     const props: Array<{ name: string; type: string; default?: string; description: string }> = parseProps(core);
