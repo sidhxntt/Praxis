@@ -94,7 +94,7 @@ No test uses the network for media: builds, previews and tests read `web/public/
 
 ## Package size
 
-`package.test.ts` packs the CLI with `npm pack --dry-run --json` and fails when the tarball exceeds 12.65 MB packed, 21.25 MB unpacked or 2,005 files (the test says what they were measured from). The landing-page templates' films are not in it, only their stills. It also fails when any WOFF2 file ships twice or `dist/` contains `.map` or `.d.ts` files. Raise a budget deliberately, in review, never to make a change fit.
+`package.test.ts` packs the CLI with `npm pack --dry-run --json` and fails when the tarball exceeds 12.98 MB packed, 21.83 MB unpacked or 2,050 files (the test says what they were measured from). The landing-page templates' films are not in it, only their stills. It also fails when any WOFF2 file ships twice or `dist/` contains `.map` or `.d.ts` files. Raise a budget deliberately, in review, never to make a change fit.
 
 ## Generated runtime
 
