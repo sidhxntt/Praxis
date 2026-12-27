@@ -71,7 +71,6 @@
     "license": "OFL-1.1",
     "attribution": "Copyright 2022 The Inter Project Authors (https://github.com/rsms/inter-tight)",
     "templates": [
-      "turbo",
       "void"
     ],
     "faces": [

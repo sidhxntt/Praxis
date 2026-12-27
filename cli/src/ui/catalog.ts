@@ -11,7 +11,6 @@ export const TEMPLATE_IDS = [
   "oqo",
   "scan",
   "sphere",
-  "turbo",
   "void",
 ] as const;
 
