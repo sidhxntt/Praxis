@@ -2,7 +2,7 @@
 
 Praxis offers landing-page templates: whole pages (hero, About, Features, Pricing, footer) driven by scroll, each with a film made of WebP frames. Every template ships for every frontend: Next.js, Vite, Vue and Astro (JavaScript and TypeScript) and Angular (TypeScript), nine targets. A template is one framework-free TypeScript core with a thin generated wrapper per framework, so it looks and moves the same everywhere; [Porting a template](hero-porting.md) is the contract, and [Frontend architecture](standard-frontend-architecture.md#landing-page-templates) shows where the files land in a generated project.
 
-Ten ids exist (`TEMPLATE_IDS` in `cli/src/ui/catalog.ts`). The catalog lists the ones whose folder has a `manifest.json`, and reads their name, description, traits, theme and frameworks from it, so adding a template changes no list. Validation, `praxiflow add`, the builder, the gallery, the terminal selector, `praxiflow options` and the website's questionnaire all read that catalog. A configuration that names an earlier style fails with the list of current ones.
+Nine templates ship: duck, futura, j33, jovi, omni, oqo, scan, sphere and void (`TEMPLATE_IDS` in `cli/src/ui/catalog.ts`). The catalog lists the ones whose folder has a `manifest.json`, and reads their name, description, traits, theme and frameworks from it, so nothing else repeats them. Validation, `praxiflow add`, the builder, the gallery, the terminal selector, `praxiflow options` and the website's questionnaire all read that catalog. A configuration that names an earlier style fails with the list of current ones.
 
 ## Template modules
 
@@ -26,6 +26,7 @@ A template's film and pictures are 4 to 35 MB, more than the whole package, so t
 
 - **One copy in the repository**, `web/public/templates-media/<id>/`, where the website serves it.
 - **`media.lock.json`** lists every file with its size and SHA-256, and one `base` address on `raw.githubusercontent.com` that names a commit, so its meaning can never change. `ui:media -- pin` records the commit; until then `base` is `null` and `release:check-placeholders` blocks a release.
+- The address works for anyone while the repository is public and the commit is on it: until a new pin is pushed, or if GitHub refuses a request, the page keeps its stills and the script can be run again. `PRAXIS_MEDIA_BASE` names a mirror for a site that should not depend on GitHub.
 - **The essentials** (at most 400 KB: the stills the page needs to be complete) are in the package and in every generated project.
 
 ```mermaid
@@ -44,6 +45,8 @@ flowchart LR
 **The CLI's gallery** answers `/templates-media/<id>/<file>` from the packaged stills, then a per-user cache (`~/Library/Caches/praxis`, `$XDG_CACHE_HOME/praxis`, `%LOCALAPPDATA%\\praxis\\Cache`, or `PRAXIS_CACHE_DIR`), then the lock's address. It serves only files a lock names and never bytes that differ from it. The browser talks to `127.0.0.1` alone. Offline the preview runs on its stills and says so.
 
 `PRAXIS_MEDIA_BASE` (a folder or URL that holds `<id>/<file>`) replaces the address in both, for mirrors, development and the tests, which never use the network.
+
+**Reduced motion.** With `prefers-reduced-motion: reduce` a template asks for no film: nothing is pinned or driven by scroll, and the whole page is there at once on its stills. The same page is what a visitor sees without JavaScript, and `saveData` (a visitor who asked for less data) skips the film too.
 
 ## Previews
 
