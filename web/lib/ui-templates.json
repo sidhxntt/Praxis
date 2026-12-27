@@ -1,5 +1,69 @@
 [
   {
+    "id": "duck",
+    "label": "Fly Duck",
+    "description": "A creative studio with a sense of humour: a rubber duck takes a slide into a storm of pink confetti as you scroll, and the confetti tiles over the page and turns it black.",
+    "traits": [
+      "studio",
+      "agency",
+      "playful",
+      "loud"
+    ],
+    "theme": "dark",
+    "thumbnail": "/templates/previews/duck-thumbnail.webp",
+    "desktop": "/templates/previews/duck-desktop.webp",
+    "mobile": "/templates/previews/duck-mobile.webp",
+    "live": "/templates/live/duck/index.html"
+  },
+  {
+    "id": "futura",
+    "label": "Futura",
+    "description": "A forecasting product: a coil of thousands of small links ties itself into a knot as you scroll, then bends into a sales forecast you can drag through a quarter.",
+    "traits": [
+      "ai",
+      "data",
+      "precise",
+      "cinematic"
+    ],
+    "theme": "light",
+    "thumbnail": "/templates/previews/futura-thumbnail.webp",
+    "desktop": "/templates/previews/futura-desktop.webp",
+    "mobile": "/templates/previews/futura-mobile.webp",
+    "live": "/templates/live/futura/index.html"
+  },
+  {
+    "id": "j33",
+    "label": "J33",
+    "description": "A design studio: glossy red rings fall in below a hard horizon as you scroll, and the line climbs until red has taken the page.",
+    "traits": [
+      "studio",
+      "bold",
+      "red",
+      "cinematic"
+    ],
+    "theme": "light",
+    "thumbnail": "/templates/previews/j33-thumbnail.webp",
+    "desktop": "/templates/previews/j33-desktop.webp",
+    "mobile": "/templates/previews/j33-mobile.webp",
+    "live": "/templates/live/j33/index.html"
+  },
+  {
+    "id": "jovi",
+    "label": "Jovi Bot",
+    "description": "An AI support droid: a glossy robot head nods awake as you scroll, then one small card fills the page and is cut into its three instruments.",
+    "traits": [
+      "ai",
+      "support",
+      "playful",
+      "tactile"
+    ],
+    "theme": "light",
+    "thumbnail": "/templates/previews/jovi-thumbnail.webp",
+    "desktop": "/templates/previews/jovi-desktop.webp",
+    "mobile": "/templates/previews/jovi-mobile.webp",
+    "live": "/templates/live/jovi/index.html"
+  },
+  {
     "id": "omni",
     "label": "Omni Vision",
     "description": "An image-recognition product: a furry blue eye looks from word to word as you scroll, and a blink turns the page to its features.",
@@ -14,5 +78,69 @@
     "desktop": "/templates/previews/omni-desktop.webp",
     "mobile": "/templates/previews/omni-mobile.webp",
     "live": "/templates/live/omni/index.html"
+  },
+  {
+    "id": "oqo",
+    "label": "OQO",
+    "description": "A precision-medicine company: loose teal cells gather into one long capsule as you scroll, and a giant arrow pushes the page on to its features.",
+    "traits": [
+      "health",
+      "biotech",
+      "precise",
+      "cinematic"
+    ],
+    "theme": "light",
+    "thumbnail": "/templates/previews/oqo-thumbnail.webp",
+    "desktop": "/templates/previews/oqo-desktop.webp",
+    "mobile": "/templates/previews/oqo-mobile.webp",
+    "live": "/templates/live/oqo/index.html"
+  },
+  {
+    "id": "scan",
+    "label": "Gem Scan Pro",
+    "description": "A palm-sized gemstone scanner: a ring of green light grows out of it as you scroll, stones rise into the ring, and a band of the same glass scans the page into its read-out.",
+    "traits": [
+      "hardware",
+      "precision",
+      "product",
+      "cinematic"
+    ],
+    "theme": "light",
+    "thumbnail": "/templates/previews/scan-thumbnail.webp",
+    "desktop": "/templates/previews/scan-desktop.webp",
+    "mobile": "/templates/previews/scan-mobile.webp",
+    "live": "/templates/live/scan/index.html"
+  },
+  {
+    "id": "sphere",
+    "label": "Smart/Sphere",
+    "description": "A private club and forum: a furry teal sphere turns and splits open on a lit brain as you scroll, then a growing circle takes you inside it.",
+    "traits": [
+      "club",
+      "community",
+      "editorial",
+      "cinematic"
+    ],
+    "theme": "light",
+    "thumbnail": "/templates/previews/sphere-thumbnail.webp",
+    "desktop": "/templates/previews/sphere-desktop.webp",
+    "mobile": "/templates/previews/sphere-mobile.webp",
+    "live": "/templates/live/sphere/index.html"
+  },
+  {
+    "id": "void",
+    "label": "Void Security",
+    "description": "A computer-security product: a steel O with teeth swallows a chain of crosses as you drag a switch, and the light goes out between one section and the next.",
+    "traits": [
+      "security",
+      "dark",
+      "industrial",
+      "cinematic"
+    ],
+    "theme": "dark",
+    "thumbnail": "/templates/previews/void-thumbnail.webp",
+    "desktop": "/templates/previews/void-desktop.webp",
+    "mobile": "/templates/previews/void-mobile.webp",
+    "live": "/templates/live/void/index.html"
   }
 ]

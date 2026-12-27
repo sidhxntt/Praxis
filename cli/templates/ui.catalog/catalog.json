@@ -1,5 +1,145 @@
 [
   {
+    "id": "duck",
+    "label": "Fly Duck",
+    "description": "A creative studio with a sense of humour: a rubber duck takes a slide into a storm of pink confetti as you scroll, and the confetti tiles over the page and turns it black.",
+    "traits": [
+      "studio",
+      "agency",
+      "playful",
+      "loud"
+    ],
+    "theme": "dark",
+    "previews": {
+      "thumbnail": {
+        "path": "previews/duck-thumbnail.webp",
+        "width": 640,
+        "height": 400,
+        "sha256": "1988f41db8bd2ac40fae8396c2e8f06bfcbd188c671c2631a8cc097efe4f9da0",
+        "alt": "Fly Duck landing page preview"
+      },
+      "desktop": {
+        "path": "previews/duck-desktop.webp",
+        "width": 1440,
+        "height": 900,
+        "sha256": "eee82b7a1fa6fdd232eb6f017d05ac5a7c8cc4163e4cd5629f35ef2e73d18fc6",
+        "alt": "Fly Duck landing page preview"
+      },
+      "mobile": {
+        "path": "previews/duck-mobile.webp",
+        "width": 390,
+        "height": 844,
+        "sha256": "610261485d483c2909f44ed396e6c403ec50a2d5806550f8d57bd05b6d633d75",
+        "alt": "Fly Duck landing page preview"
+      }
+    }
+  },
+  {
+    "id": "futura",
+    "label": "Futura",
+    "description": "A forecasting product: a coil of thousands of small links ties itself into a knot as you scroll, then bends into a sales forecast you can drag through a quarter.",
+    "traits": [
+      "ai",
+      "data",
+      "precise",
+      "cinematic"
+    ],
+    "theme": "light",
+    "previews": {
+      "thumbnail": {
+        "path": "previews/futura-thumbnail.webp",
+        "width": 640,
+        "height": 400,
+        "sha256": "dd0cb746144747c9ee43cf09325f9631142736c3baeed37c06a28b33c7095f49",
+        "alt": "Futura landing page preview"
+      },
+      "desktop": {
+        "path": "previews/futura-desktop.webp",
+        "width": 1440,
+        "height": 900,
+        "sha256": "1d001d62f1c4c74e51e42b8a92fee190ea9ed09d9e7ec28240aaf8a8cf9438a8",
+        "alt": "Futura landing page preview"
+      },
+      "mobile": {
+        "path": "previews/futura-mobile.webp",
+        "width": 390,
+        "height": 844,
+        "sha256": "39f431d03c4d1dce501cdf0ac98cfbaa497f2ab67ef7ee194a978726c7a82e0c",
+        "alt": "Futura landing page preview"
+      }
+    }
+  },
+  {
+    "id": "j33",
+    "label": "J33",
+    "description": "A design studio: glossy red rings fall in below a hard horizon as you scroll, and the line climbs until red has taken the page.",
+    "traits": [
+      "studio",
+      "bold",
+      "red",
+      "cinematic"
+    ],
+    "theme": "light",
+    "previews": {
+      "thumbnail": {
+        "path": "previews/j33-thumbnail.webp",
+        "width": 640,
+        "height": 400,
+        "sha256": "d2431fd418336dfae699dd0faef3a537d59eba9ee5cc64d552553e1a3660cbd8",
+        "alt": "J33 landing page preview"
+      },
+      "desktop": {
+        "path": "previews/j33-desktop.webp",
+        "width": 1440,
+        "height": 900,
+        "sha256": "a76903d2711d230c30ccb3ce0dbd817b2331cee450684f7176356bf421763df3",
+        "alt": "J33 landing page preview"
+      },
+      "mobile": {
+        "path": "previews/j33-mobile.webp",
+        "width": 390,
+        "height": 844,
+        "sha256": "859532c2067cf96b00ba4e952f84a89d1d2cad17b644c7ad0ce2b45913b3b3a4",
+        "alt": "J33 landing page preview"
+      }
+    }
+  },
+  {
+    "id": "jovi",
+    "label": "Jovi Bot",
+    "description": "An AI support droid: a glossy robot head nods awake as you scroll, then one small card fills the page and is cut into its three instruments.",
+    "traits": [
+      "ai",
+      "support",
+      "playful",
+      "tactile"
+    ],
+    "theme": "light",
+    "previews": {
+      "thumbnail": {
+        "path": "previews/jovi-thumbnail.webp",
+        "width": 640,
+        "height": 400,
+        "sha256": "e6f53387a53653c31c011acdd612a23304ba3f89d5837ab6dd460ba6e35312cd",
+        "alt": "Jovi Bot landing page preview"
+      },
+      "desktop": {
+        "path": "previews/jovi-desktop.webp",
+        "width": 1440,
+        "height": 900,
+        "sha256": "562144c2662b9f1dccfb39fc27a6dbea3f6481e1fc5823349788f8c6c0a55698",
+        "alt": "Jovi Bot landing page preview"
+      },
+      "mobile": {
+        "path": "previews/jovi-mobile.webp",
+        "width": 390,
+        "height": 844,
+        "sha256": "5e2129eb2e4be7f665ad45a4ab1aaf6b5b7e897e1801ecdbcf30092bc0e72aaa",
+        "alt": "Jovi Bot landing page preview"
+      }
+    }
+  },
+  {
     "id": "omni",
     "label": "Omni Vision",
     "description": "An image-recognition product: a furry blue eye looks from word to word as you scroll, and a blink turns the page to its features.",
@@ -31,6 +171,146 @@
         "height": 844,
         "sha256": "17ca892536cdd492d27961f8746c5402c753ec26e8178633d38969aae258f850",
         "alt": "Omni Vision landing page preview"
+      }
+    }
+  },
+  {
+    "id": "oqo",
+    "label": "OQO",
+    "description": "A precision-medicine company: loose teal cells gather into one long capsule as you scroll, and a giant arrow pushes the page on to its features.",
+    "traits": [
+      "health",
+      "biotech",
+      "precise",
+      "cinematic"
+    ],
+    "theme": "light",
+    "previews": {
+      "thumbnail": {
+        "path": "previews/oqo-thumbnail.webp",
+        "width": 640,
+        "height": 400,
+        "sha256": "99684e9c7ddd9c1f7ba20e5a009abfb257d82f05a5aee2d3a365ea0b933772b3",
+        "alt": "OQO landing page preview"
+      },
+      "desktop": {
+        "path": "previews/oqo-desktop.webp",
+        "width": 1440,
+        "height": 900,
+        "sha256": "8d2df4e39ecdb74a80397b3a9fe5e047e425373a3b2ec0e33af599f8c2be34c5",
+        "alt": "OQO landing page preview"
+      },
+      "mobile": {
+        "path": "previews/oqo-mobile.webp",
+        "width": 390,
+        "height": 844,
+        "sha256": "469f5ba10b0b90d6446d0c47e56378cc1e88de0500353ce82c1a9e55c54229f8",
+        "alt": "OQO landing page preview"
+      }
+    }
+  },
+  {
+    "id": "scan",
+    "label": "Gem Scan Pro",
+    "description": "A palm-sized gemstone scanner: a ring of green light grows out of it as you scroll, stones rise into the ring, and a band of the same glass scans the page into its read-out.",
+    "traits": [
+      "hardware",
+      "precision",
+      "product",
+      "cinematic"
+    ],
+    "theme": "light",
+    "previews": {
+      "thumbnail": {
+        "path": "previews/scan-thumbnail.webp",
+        "width": 640,
+        "height": 400,
+        "sha256": "8f501c0bd1913ef58d5f00a8471498b9ee831b8b165e6a899777675545b0e61f",
+        "alt": "Gem Scan Pro landing page preview"
+      },
+      "desktop": {
+        "path": "previews/scan-desktop.webp",
+        "width": 1440,
+        "height": 900,
+        "sha256": "025eebe7011313d483271930838a0e2b49ba4456383f13e5e690341a2184573f",
+        "alt": "Gem Scan Pro landing page preview"
+      },
+      "mobile": {
+        "path": "previews/scan-mobile.webp",
+        "width": 390,
+        "height": 844,
+        "sha256": "20793bbdb75c3efaafb4fb5f86284d4d758f7b4ee7c8c34cc8803a359a068ace",
+        "alt": "Gem Scan Pro landing page preview"
+      }
+    }
+  },
+  {
+    "id": "sphere",
+    "label": "Smart/Sphere",
+    "description": "A private club and forum: a furry teal sphere turns and splits open on a lit brain as you scroll, then a growing circle takes you inside it.",
+    "traits": [
+      "club",
+      "community",
+      "editorial",
+      "cinematic"
+    ],
+    "theme": "light",
+    "previews": {
+      "thumbnail": {
+        "path": "previews/sphere-thumbnail.webp",
+        "width": 640,
+        "height": 400,
+        "sha256": "a8b8dac1f8caecd8ba45b19c3f346e237ee562c0ede41ceff6a58fc1519a3463",
+        "alt": "Smart/Sphere landing page preview"
+      },
+      "desktop": {
+        "path": "previews/sphere-desktop.webp",
+        "width": 1440,
+        "height": 900,
+        "sha256": "7a906a62817429dc09eddc1f5bdf32a3fdcdd6635543971d1f8f185840a632fb",
+        "alt": "Smart/Sphere landing page preview"
+      },
+      "mobile": {
+        "path": "previews/sphere-mobile.webp",
+        "width": 390,
+        "height": 844,
+        "sha256": "f97eaad800dcac28b65d4f6c7110059ef36630210dfe370d248cb5f55f2495cb",
+        "alt": "Smart/Sphere landing page preview"
+      }
+    }
+  },
+  {
+    "id": "void",
+    "label": "Void Security",
+    "description": "A computer-security product: a steel O with teeth swallows a chain of crosses as you drag a switch, and the light goes out between one section and the next.",
+    "traits": [
+      "security",
+      "dark",
+      "industrial",
+      "cinematic"
+    ],
+    "theme": "dark",
+    "previews": {
+      "thumbnail": {
+        "path": "previews/void-thumbnail.webp",
+        "width": 640,
+        "height": 400,
+        "sha256": "f5fc736b925dbad7c781ad1cf3689d8b13093058b5d16a16f52edf7cc8e23ba3",
+        "alt": "Void Security landing page preview"
+      },
+      "desktop": {
+        "path": "previews/void-desktop.webp",
+        "width": 1440,
+        "height": 900,
+        "sha256": "653f0eaee46c8f2404acefac9be4cdde5a19139292670a12e7a8f171b6a987c6",
+        "alt": "Void Security landing page preview"
+      },
+      "mobile": {
+        "path": "previews/void-mobile.webp",
+        "width": 390,
+        "height": 844,
+        "sha256": "99a5754c6a593041bede6ad585e66e86ce853c5a3f1fe5f083bf7759820b147d",
+        "alt": "Void Security landing page preview"
       }
     }
   }

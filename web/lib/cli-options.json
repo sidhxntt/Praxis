@@ -232,9 +232,105 @@
           "description": "A plain Tailwind + shadcn starter page."
         },
         {
+          "value": "duck",
+          "label": "Fly Duck",
+          "description": "A creative studio with a sense of humour: a rubber duck takes a slide into a storm of pink confetti as you scroll, and the confetti tiles over the page and turns it black. (dark; studio, agency, playful, loud; next, vite, vue, astro or angular)",
+          "frameworks": [
+            "next",
+            "vite",
+            "vue",
+            "astro",
+            "angular"
+          ]
+        },
+        {
+          "value": "futura",
+          "label": "Futura",
+          "description": "A forecasting product: a coil of thousands of small links ties itself into a knot as you scroll, then bends into a sales forecast you can drag through a quarter. (light; ai, data, precise, cinematic; next, vite, vue, astro or angular)",
+          "frameworks": [
+            "next",
+            "vite",
+            "vue",
+            "astro",
+            "angular"
+          ]
+        },
+        {
+          "value": "j33",
+          "label": "J33",
+          "description": "A design studio: glossy red rings fall in below a hard horizon as you scroll, and the line climbs until red has taken the page. (light; studio, bold, red, cinematic; next, vite, vue, astro or angular)",
+          "frameworks": [
+            "next",
+            "vite",
+            "vue",
+            "astro",
+            "angular"
+          ]
+        },
+        {
+          "value": "jovi",
+          "label": "Jovi Bot",
+          "description": "An AI support droid: a glossy robot head nods awake as you scroll, then one small card fills the page and is cut into its three instruments. (light; ai, support, playful, tactile; next, vite, vue, astro or angular)",
+          "frameworks": [
+            "next",
+            "vite",
+            "vue",
+            "astro",
+            "angular"
+          ]
+        },
+        {
           "value": "omni",
           "label": "Omni Vision",
           "description": "An image-recognition product: a furry blue eye looks from word to word as you scroll, and a blink turns the page to its features. (light; ai, vision, calm, cinematic; next, vite, vue, astro or angular)",
+          "frameworks": [
+            "next",
+            "vite",
+            "vue",
+            "astro",
+            "angular"
+          ]
+        },
+        {
+          "value": "oqo",
+          "label": "OQO",
+          "description": "A precision-medicine company: loose teal cells gather into one long capsule as you scroll, and a giant arrow pushes the page on to its features. (light; health, biotech, precise, cinematic; next, vite, vue, astro or angular)",
+          "frameworks": [
+            "next",
+            "vite",
+            "vue",
+            "astro",
+            "angular"
+          ]
+        },
+        {
+          "value": "scan",
+          "label": "Gem Scan Pro",
+          "description": "A palm-sized gemstone scanner: a ring of green light grows out of it as you scroll, stones rise into the ring, and a band of the same glass scans the page into its read-out. (light; hardware, precision, product, cinematic; next, vite, vue, astro or angular)",
+          "frameworks": [
+            "next",
+            "vite",
+            "vue",
+            "astro",
+            "angular"
+          ]
+        },
+        {
+          "value": "sphere",
+          "label": "Smart/Sphere",
+          "description": "A private club and forum: a furry teal sphere turns and splits open on a lit brain as you scroll, then a growing circle takes you inside it. (light; club, community, editorial, cinematic; next, vite, vue, astro or angular)",
+          "frameworks": [
+            "next",
+            "vite",
+            "vue",
+            "astro",
+            "angular"
+          ]
+        },
+        {
+          "value": "void",
+          "label": "Void Security",
+          "description": "A computer-security product: a steel O with teeth swallows a chain of crosses as you drag a switch, and the light goes out between one section and the next. (dark; security, dark, industrial, cinematic; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
             "vite",
