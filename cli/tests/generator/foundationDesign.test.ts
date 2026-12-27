@@ -130,11 +130,11 @@ describe("foundation.design", () => {
   });
 
   it("keeps a selected UI template's DESIGN.md and adds the brand card to it", async () => {
-    const project = await generate(frontendOnly("next", "alpina"));
+    const project = await generate(frontendOnly("next", "omni"));
     await expectKit(project, "");
     const design = await read(project, "DESIGN.md");
-    expect(design).toMatch(/^---\nversion: "alpha"\nname: "Alpina"\n/);
-    expect(design).toContain("## Hero reference");
+    expect(design).toMatch(/^---\nversion: "alpha"\nname: "Omni Vision"\n/);
+    expect(design).toContain("## Page reference");
   });
 
   it("puts the skills at the root and DESIGN.md in frontend/ beside a server backend", async () => {

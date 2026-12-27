@@ -88,7 +88,7 @@ export function testContext(overrides: Partial<BuilderContext> = {}): BuilderCon
     insideRepository: false,
     hasTool: () => true,
     unavailable: templateAvailability(),
-    chooseUiStyle: async () => "ora",
+    chooseUiStyle: async () => "omni",
     ...overrides,
   };
 }

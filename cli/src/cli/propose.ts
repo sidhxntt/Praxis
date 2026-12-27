@@ -190,28 +190,20 @@ const NOT_GENERATED: Array<[string[], string]> = [
 ];
 
 const STYLE_KEYWORDS: Record<UiStyleId, string[]> = {
-  alpina: ["travel", "train", "tour", "trip", "journey", "railway trip"],
-  apogee: ["newsletter", "astronomy", "space", "night sky", "stars", "science"],
-  commons: ["park", "parks", "city guide", "guide", "community", "local", "neighborhood"],
-  farsight: ["magazine", "editorial", "journal", "places", "geography"],
-  furrow: ["farm", "farming", "agriculture", "agritech", "growers", "crops", "sensors"],
-  hana: ["speaker", "coach", "consultant", "advisor", "personal site", "personal brand", "therapist"],
-  juno: ["designer", "portfolio", "illustrator", "notebook", "creative"],
-  leo: ["photographer", "photography", "photo", "film photographer"],
-  limelight: ["agency", "brand studio", "branding", "marketing agency"],
-  nocturne: ["streaming", "film", "movies", "video", "cinema", "tv"],
-  ora: ["receptionist", "voice", "call", "assistant", "chatbot"],
-  quanta: ["ai", "model", "developer", "developers", "api", "llm", "machine learning", "devtool"],
-  ritaglio: ["animation", "studio", "stop-motion", "paper"],
-  sayso: ["gadget", "device", "hardware", "toy", "product launch"],
-  slate: ["architecture", "architect", "interior", "real estate", "house"],
-  solene: ["spa", "hotel", "wellness", "retreat", "bath", "yoga", "hospitality", "resort"],
-  sora: ["finance", "fintech", "payments", "card", "bank", "money", "wallet", "crypto"],
-  vesper: ["productivity", "habit", "calendar", "personal system", "planner", "dashboard"],
+  duck: ["agency", "creative studio", "creative agency", "playful", "party", "event", "festival", "toy", "game", "kids"],
+  futura: ["analytics", "data", "prediction", "predictive", "forecast", "forecasting", "dashboard", "finance", "fintech", "insights"],
+  j33: ["portfolio", "designer", "design studio", "branding", "brand studio", "art", "artist", "illustrator", "gallery"],
+  jovi: ["chatbot", "assistant", "support", "receptionist", "robot", "bot", "voice", "customer service"],
+  omni: ["vision", "camera", "cameras", "image", "images", "photo", "photos", "photographer", "photography", "recognition", "ai", "machine learning"],
+  oqo: ["health", "healthcare", "medical", "medicine", "clinic", "biotech", "pharma", "wellness", "spa", "doctor", "patients"],
+  scan: ["hardware", "device", "gadget", "scanner", "sensor", "sensors", "jewellery", "jewelry", "product launch", "wearable"],
+  sphere: ["club", "community", "forum", "members", "membership", "newsletter", "magazine", "journal", "conference", "podcast"],
+  turbo: ["car", "cars", "automotive", "electric car", "vehicle", "racing", "motorcycle", "bike", "travel", "sport"],
+  void: ["security", "cybersecurity", "threat", "threats", "privacy", "firewall", "protection", "compliance", "infrastructure", "devtool"],
 };
 
-/** The hero whose keywords the description mentions most; ties go to the catalog order. */
-function pickHero(text: Text, framework: string): { style: UiStyleId; term: string } | undefined {
+/** The template whose keywords the description mentions most; ties go to the catalog order. */
+function pickTemplate(text: Text, framework: string): { style: UiStyleId; term: string } | undefined {
   let best: { style: UiStyleId; term: string; score: number } | undefined;
   for (const style of uiStylesFor(framework)) {
     const matched = text.allWanted(...STYLE_KEYWORDS[style.id]);
@@ -395,15 +387,15 @@ export function proposeConfig(description: string, options: { name?: string } = 
 
     let ui: Record<string, unknown> = { mode: "starter" };
     const wantsLanding = text.wants("landing page", "marketing site", "marketing", "portfolio", "homepage", "home page", "launch", "startup", "product page", "brand");
-    const hero = wantsLanding ? pickHero(text, framework) : undefined;
-    if (hero) {
-      ui = { mode: "template", style: hero.style };
-      const label = UI_STYLES.find((style) => style.id === hero.style)!.label;
-      explain("frontend.ui", ui, `A landing page about "${hero.term}" fits the ${label} hero; preview the others with the interactive builder or list them with praxiflow options.`);
+    const match = wantsLanding ? pickTemplate(text, framework) : undefined;
+    if (match) {
+      ui = { mode: "template", style: match.style };
+      const label = UI_STYLES.find((style) => style.id === match.style)!.label;
+      explain("frontend.ui", ui, `A landing page about "${match.term}" fits the ${label} template; preview the others with the interactive builder or list them with praxiflow options.`);
     } else if (wantsLanding && supportsUiTemplates(framework)) {
-      explain("frontend.ui", ui, "A plain starter page; nothing in the description matched one hero over another. Pick one with --ui <style> (praxiflow options lists them).");
+      explain("frontend.ui", ui, "A plain starter page; nothing in the description matched one landing-page template over another. Pick one with --ui <style> (praxiflow options lists them).");
     } else if (wantsLanding) {
-      explain("frontend.ui", ui, `No landing-page hero ships for ${framework} yet, so it gets the plain starter.`);
+      explain("frontend.ui", ui, `No landing-page template ships for ${framework} yet, so it gets the plain starter.`);
     } else {
       explain("frontend.ui", ui, "A plain Tailwind + shadcn starter to build your own screens on.");
     }
@@ -688,7 +680,7 @@ export function summarize(input: PraxisConfigV4 | PraxisConfig): string {
     parts.push(`a serverless ${PLATFORM_LABELS[backend.platform]} backend (${backend.auth.provider === "clerk" ? "Clerk" : `${PLATFORM_LABELS[backend.platform]} Auth`}, ${count} capabilit${count === 1 ? "y" : "ies"}, ${backend.environments.join(" + ")})`);
   }
   if (config.frontend) {
-    const ui = config.frontend.ui.mode === "template" ? ` with the ${config.frontend.ui.style} hero` : "";
+    const ui = config.frontend.ui.mode === "template" ? ` with the ${config.frontend.ui.style} template` : "";
     const label = { next: "Next.js", vite: "Vite (React)", vue: "Vue", astro: "Astro", angular: "Angular" }[config.frontend.framework];
     const article = /^[AEIOU]/.test(label) ? "an" : "a";
     const language = config.frontend.language === "typescript" ? "TypeScript" : "JavaScript";

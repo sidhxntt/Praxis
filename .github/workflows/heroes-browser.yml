@@ -1,6 +1,6 @@
-name: Heroes in a browser
+name: Landing pages in a browser
 
-# Builds every landing-page hero for next-ts and vite-ts, serves the production
+# Builds every landing-page template for next-ts and vite-ts, serves the production
 # build and opens it in Chromium at 1440x900 and 390x844: no console errors, no
 # serious or critical axe violations, LCP and CLS inside their budgets, and the
 # headline in the Next.js server-rendered HTML (cli/tests/ui/heroesBrowser.test.ts).
@@ -47,7 +47,7 @@ jobs:
       - run: npm ci
       - name: Install Chromium
         run: npm --workspace cli exec -- playwright install --with-deps chromium
-      - name: Build, serve and check every hero
+      - name: Build, serve and check every template
         env:
           PRAXIS_HERO_BROWSER: ${{ matrix.target }}
           PRAXIS_HERO_BROWSER_REPORT: ${{ github.workspace }}/heroes-browser-${{ matrix.target }}.json

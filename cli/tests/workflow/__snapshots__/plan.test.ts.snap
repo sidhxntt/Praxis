@@ -7,28 +7,29 @@ Plan (dry run: nothing was written):
   Package manager  pnpm 10.12.1 (pinned in package.json)
 
   Project tree
-    site/                              <n> files
-    ├── .claude/skills/                <n> files
-    ├── .github/                       <n> files
-    │   └── workflows/                 <n> files
-    ├── docs/agents/                   <n> files
-    ├── public/                        <n> files
-    │   ├── design/websites/ora-call/  <n> files
-    │   └── fonts/                     <n> files
-    │       ├── instrument-serif/      <n> files
-    │       └── inter-tight/           <n> files
-    ├── src/                           <n> files
-    │   ├── components/                <n> files
-    │   │   └── ui/                    <n> files
-    │   └── lib/                       <n> files
-    ├── test/                          <n> files
-    └── <n> files                       .env.example, .gitattributes, .gitignore, …
+    site/                          <n> files
+    ├── .claude/skills/            <n> files
+    ├── .github/                   <n> files
+    │   └── workflows/             <n> files
+    ├── docs/agents/               <n> files
+    ├── public/                    <n> files
+    │   ├── fonts/                 <n> files
+    │   │   ├── afacad/            <n> files
+    │   │   └── figtree/           <n> files
+    │   └── templates-media/omni/  <n> files
+    ├── scripts/                   <n> files
+    ├── src/                       <n> files
+    │   ├── components/            <n> files
+    │   │   └── ui/                <n> files
+    │   └── lib/                   <n> files
+    ├── test/                      <n> files
+    └── <n> files                   .env.example, .gitattributes, .gitignore, …
 
   Modules
     foundation.core          AGENTS.md, ARCHITECTURE.md and CLAUDE.md
     frontend.vite            Vite (React) app
     styling.tailwind-shadcn  Tailwind CSS with shadcn/ui
-    ui.ora                   Ora landing-page hero
+    ui.omni                  Omni Vision landing-page template
     foundation.design        Design skills, agent guides, brand card
     deployment.vercel        Vercel configuration
 

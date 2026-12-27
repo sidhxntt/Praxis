@@ -1,6 +1,6 @@
 # Builds the {{projectName}} frontend with {{packageManager}} and serves the
 # static output with nginx. The build copies public/ into dist/, so static
-# assets such as hero pictures are part of the image.
+# assets such as a landing page's pictures are part of the image.
 
 FROM node:22.24.0-alpine AS build
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0

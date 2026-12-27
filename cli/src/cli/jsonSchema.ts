@@ -313,8 +313,8 @@ function restrictFrontend(frontend: Schema): void {
       if: { required: ["framework"], properties: { framework: { const: "angular" } } },
       then: { properties: { language: { const: "typescript" } } },
     },
-    // One rule per hero: the frameworks it ships for, read from its manifest
-    // (uiStyleFrameworks). Each hero has its own block, so porting one hero
+    // One rule per landing-page template: the frameworks it ships for, read from its manifest
+    // (uiStyleFrameworks). Each has its own block, so porting one
     // changes only that block when the schema is regenerated.
     ...UI_STYLES.map((style) => ({
       if: {

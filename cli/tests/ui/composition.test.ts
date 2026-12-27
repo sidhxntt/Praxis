@@ -6,8 +6,6 @@ import { composeProject } from "../../src/composer/compose";
 import { resolveModules } from "../../src/config/resolver";
 import { LegacyPraxisConfig, quickConfig } from "../../src/config/schema";
 import { UI_STYLE_IDS } from "../../src/ui/catalog";
-// @ts-expect-error The authoring script is plain ESM without type declarations.
-import { parseBrief } from "../../scripts/ui/add-template.mjs";
 
 const roots: string[] = [];
 
@@ -27,71 +25,70 @@ async function scaffold(config: LegacyPraxisConfig): Promise<string> {
 }
 
 describe("selected UI composition", () => {
-  it("replaces a frontend-only starter with the hero exactly as its template ships it and its design system as DESIGN.md", async () => {
+  it("replaces a frontend-only starter with the template exactly as its folder ships it, with its core, kit, stills and design system", async () => {
     const config = quickConfig("stillform");
     config.projectType = "frontend";
     config.backend = undefined;
     config.deployment = [];
-    config.frontend!.ui = { mode: "template", style: "ora" };
+    config.frontend!.ui = { mode: "template", style: "omni" };
 
     const destination = await scaffold(config);
-    const brief = parseBrief(await readFile(path.resolve("templates/ui.ora/brief.txt"), "utf8"));
+    const read = (file: string) => readFile(path.join(destination, file), "utf8");
+    const template = (file: string) => readFile(path.resolve("templates", file), "utf8");
 
-    expect(await readFile(path.join(destination, "app/page.tsx"), "utf8"))
-      .toContain('import OraCall from "../components/OraCall";');
-    // The template's file (the brief's component, or its wrapper once the hero is built on a core; ui:verify checks which).
-    expect(await readFile(path.join(destination, "components/OraCall.tsx"), "utf8"))
-      .toBe(await readFile(path.resolve("templates/ui.ora/files/next-ts/components/OraCall.tsx"), "utf8"));
-    const design = await readFile(path.join(destination, "DESIGN.md"), "utf8");
-    expect(design).toMatch(/^---\nversion: "alpha"\nname: "Ora"\n/);
-    expect(design).toContain("\n# Ora · AI voice receptionist hero\n");
-    expect(design).toContain(brief.design.split("\n\n")[1].trim());
-    expect(design).toContain("## Customising the hero");
-    expect(design).toContain("## Hero reference");
-    expect(await readFile(path.join(destination, "app/theme.css"), "utf8")).toContain("--primary-foreground: #0846c4;");
-    expect(await readFile(path.join(destination, "app/globals.css"), "utf8")).toContain('@import "./theme.css";');
-    expect(await readFile(path.join(destination, "NOTICE"), "utf8")).toContain("LICENCE NOT CONFIRMED");
-    expect(await readFile(path.join(destination, "public/fonts/inter-tight/LICENSE.txt"), "utf8")).toContain("Open Font License");
-    expect(await readFile(path.join(destination, "README.md"), "utf8"))
-      .toContain("design specification, its tokens and its props are in `DESIGN.md`");
-    expect(await readFile(path.join(destination, "components/ui/button.tsx"), "utf8"))
-      .toContain("Button");
+    expect(await read("app/page.tsx")).toContain('import Omni from "../components/Omni";');
+    expect(await read("components/Omni.tsx")).toBe(await template("ui.omni/files/next-ts/components/Omni.tsx"));
+    expect(await read("components/omni-core.ts")).toBe(await template("ui.omni/files/core-ts/omni-core.ts"));
+    expect(await read("components/template-kit.ts")).toBe(await template("ui.catalog/kit/ts/template-kit.ts"));
+    expect(await read("media.lock.json")).toBe(await template("ui.omni/media.lock.json"));
+    expect(await read("scripts/fetch-media.mjs")).toBe(await template("ui.catalog/media/scripts/fetch-media.mjs"));
+    expect((await readFile(path.join(destination, "public/templates-media/omni/eye-start-800.webp"))).length).toBeGreaterThan(100_000);
+    const design = await read("DESIGN.md");
+    expect(design).toMatch(/^---\nversion: "alpha"\nname: "Omni Vision"\n/);
+    expect(design).toContain("\n# Omni Vision · landing page for image recognition\n");
+    expect(design).toContain("A single furry blue eye that looks around");
+    expect(design).toContain("## Customising the landing page");
+    expect(design).toContain("## Page reference");
+    expect(await read("app/theme.css")).toContain("--primary: #003593;");
+    expect(await read("app/globals.css")).toContain('@import "./theme.css";');
+    expect(await read("NOTICE")).toContain("made for Praxis from design sources its owner");
+    expect(await read("public/fonts/afacad/LICENSE.txt")).toContain("Open Font License");
+    expect(await read("README.md")).toContain("design specification, its tokens and its props are in `DESIGN.md`");
+    expect(await read("components/ui/button.tsx")).toContain("Button");
   });
 
-  it("gives JavaScript Vite projects the same hero without its types", async () => {
+  it("gives JavaScript Vite projects the same page without its types", async () => {
     const config = quickConfig("stillform-js");
     config.projectType = "frontend";
     config.language = "javascript";
     config.backend = undefined;
     config.deployment = [];
-    config.frontend = { framework: "vite", styling: "tailwind-shadcn", ui: { mode: "template", style: "sayso" } };
+    config.frontend = { framework: "vite", styling: "tailwind-shadcn", ui: { mode: "template", style: "omni" } };
 
     const destination = await scaffold(config);
+    const read = (file: string) => readFile(path.join(destination, file), "utf8");
 
-    expect(await readFile(path.join(destination, "src/App.jsx"), "utf8"))
-      .toContain('import Sayso from "./components/Sayso";');
-    expect(await readFile(path.join(destination, "src/components/Sayso.jsx"), "utf8"))
-      .toBe(await readFile(path.resolve("templates/ui.sayso/files/vite-js/src/components/Sayso.jsx"), "utf8"));
-    expect(await readFile(path.join(destination, "src/components/Sayso.jsx"), "utf8")).not.toMatch(/\bimport type\b|\btype [A-Z]\w* = /);
-    await expect(readFile(path.join(destination, "src/components/Sayso.tsx"), "utf8")).rejects.toThrow();
+    expect(await read("src/App.jsx")).toContain('import Omni from "./components/Omni";');
+    for (const file of ["Omni.jsx", "omni-core.js", "template-kit.js"]) {
+      expect(await read(`src/components/${file}`), file).not.toMatch(/\bimport type\b|\b(type|interface) [A-Z]\w*( = | \{)/);
+    }
+    await expect(read("src/components/Omni.tsx")).rejects.toThrow();
   });
 
   it("places the selected design inside frontend/ for fullstack projects", async () => {
     const config = quickConfig("stillform-stack");
     config.deployment = [];
-    config.frontend!.ui = { mode: "template", style: "ora" };
+    config.frontend!.ui = { mode: "template", style: "omni" };
 
     const destination = await scaffold(config);
 
-    expect(await readFile(path.join(destination, "frontend/DESIGN.md"), "utf8"))
-      .toContain("# Ora");
-    expect(await readFile(path.join(destination, "frontend/components/OraCall.tsx"), "utf8"))
-      .toContain("export default function OraCall");
-    await expect(readFile(path.join(destination, "DESIGN.md"), "utf8"))
-      .rejects.toThrow();
+    expect(await readFile(path.join(destination, "frontend/DESIGN.md"), "utf8")).toContain("# Omni Vision");
+    expect(await readFile(path.join(destination, "frontend/components/Omni.tsx"), "utf8")).toContain("export default function Omni");
+    expect(await readFile(path.join(destination, "frontend/media.lock.json"), "utf8")).toContain('"template": "omni"');
+    await expect(readFile(path.join(destination, "DESIGN.md"), "utf8")).rejects.toThrow();
   });
 
-  it.each(UI_STYLE_IDS)("ships exactly the %s hero's fonts, from the shared font store", async (style) => {
+  it.each(UI_STYLE_IDS)("ships exactly the %s template's fonts, from the shared font store", async (style) => {
     const config = quickConfig(`fonts-${style}`);
     config.projectType = "frontend";
     config.backend = undefined;
@@ -101,11 +98,11 @@ describe("selected UI composition", () => {
     const destination = await scaffold(config);
     const sources = [await readFile(path.join(destination, "app/theme.css"), "utf8")];
     for (const file of await readdir(path.join(destination, "components"))) {
-      if (file.endsWith(".tsx")) sources.push(await readFile(path.join(destination, "components", file), "utf8"));
+      if (/\.tsx?$/.test(file)) sources.push(await readFile(path.join(destination, "components", file), "utf8"));
     }
     const declared = new Set(sources.flatMap((source) =>
       [...source.matchAll(/url\("\/fonts\/([^"]+)"\)/g)].map((match) => match[1])));
-    expect(declared.size, style).toBeGreaterThan(0);
+    if (declared.size === 0) return; // a template set in system typefaces
 
     const shipped: string[] = [];
     for (const family of await readdir(path.join(destination, "public/fonts"))) {

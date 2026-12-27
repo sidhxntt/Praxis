@@ -26,7 +26,7 @@ interface CatalogValue {
   label: string;
   description: string;
   deprecated?: string;
-  /** A landing-page hero: the frameworks it ships for. */
+  /** A landing-page template: the frameworks it ships for. */
   frameworks?: string[];
 }
 
@@ -512,9 +512,9 @@ export function questionnaireSteps(answers: Answers): Step[] {
         : undefined));
     if (framework && C.heroFrameworks.includes(framework)) {
       steps.push(select("ui", (value) => {
-        const hero = question("ui").values.find((item) => item.value === value);
-        return hero?.frameworks && !hero.frameworks.includes(framework)
-          ? `${hero.label} ships for ${hero.frameworks.join(", ")}, not ${frameworkLabel(framework)}.`
+        const template = question("ui").values.find((item) => item.value === value);
+        return template?.frameworks && !template.frameworks.includes(framework)
+          ? `${template.label} ships for ${template.frameworks.join(", ")}, not ${frameworkLabel(framework)}.`
           : undefined;
       }));
     }

@@ -113,9 +113,8 @@ describe("proposeConfig", () => {
     expect(metrics.notes.join(" ")).toContain("platform-managed");
   });
 
-  it("picks a landing-page hero from the subject", () => {
-    expect(choice("a landing page for my AI voice receptionist startup", "frontend.ui")).toEqual({ mode: "template", style: "ora" });
-    expect(choice("a portfolio for a film photographer", "frontend.ui")).toEqual({ mode: "template", style: "leo" });
+  it("picks a landing-page template from the subject", () => {
+    expect(choice("a landing page for my image recognition product that watches cameras", "frontend.ui")).toEqual({ mode: "template", style: "omni" });
     expect(choice("a landing page for my vue app", "frontend.ui")).toEqual({ mode: "starter" });
   });
 

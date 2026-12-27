@@ -2,15 +2,16 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, IncomingMessage, ServerResponse } from "node:http";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { isUiStyleId, supportsUiTemplate, UI_STYLE_IDS, UI_STYLES, UiStyleId } from "./catalog";
+import { isUiStyleId, supportsUiTemplate, UI_STYLES, UiStyleId } from "./catalog";
+import { loadMediaLock, MediaUnavailableError, readMedia } from "./media";
 
 export interface GalleryOptions {
   galleryRoot?: string;
-  /** Where the ui.<id> template modules live (their pictures feed the live previews). */
+  /** Where the ui.<id> template modules live (their media feeds the live previews). */
   templatesRoot?: string;
   timeoutMs?: number;
   signal?: AbortSignal;
-  /** The project's frontend framework: the gallery lists, and accepts, only heroes that ship for it. */
+  /** The project's frontend framework: the gallery lists, and accepts, only templates that ship for it. */
   framework?: string;
 }
 
@@ -124,7 +125,7 @@ interface SessionContext {
   token: string;
   /** http://127.0.0.1:<port>; every request must be addressed to it. */
   origin: string;
-  /** Only heroes that ship for this framework are listed and accepted. */
+  /** Only templates that ship for this framework are listed and accepted. */
   framework?: string;
 }
 
@@ -198,24 +199,31 @@ async function handleRequest(
         return send(response, 404, "Not found");
       }
     }
-    const picture = pathname.match(/^\/design\/websites\/([a-z0-9-]+)\/([a-z0-9_-]+(?:\.[a-z0-9_-]+)*\.(webp|png|jpe?g|svg|avif))$/);
-    if (picture) {
-      const type = PICTURE_TYPES[picture[3] as keyof typeof PICTURE_TYPES];
-      for (const id of UI_STYLE_IDS) {
-        try {
-          const bytes = await readFile(path.join(
-            templatesRoot, `ui.${id}`, "files", "shared", "public", "design", "websites", picture[1], picture[2],
-          ));
-          response.setHeader("content-type", type);
-          response.setHeader("cache-control", "public, max-age=3600");
-          return send(response, 200, bytes);
-        } catch {
-          // not this template's picture
-        }
+    // A template's film and pictures: only files its media.lock.json names, verified against it.
+    const media = pathname.match(/^\/templates-media\/([a-z0-9-]+)\/([A-Za-z0-9@._/-]+)$/);
+    if (media && isUiStyleId(media[1])) {
+      const lock = await loadMediaLock(templatesRoot, media[1]);
+      const file = lock?.files.find((item) => item.path === media[2]);
+      const type = MEDIA_TYPES[path.extname(media[2])];
+      if (!lock || !file || !type) return send(response, 404, "Not found");
+      try {
+        const bytes = await readMedia(templatesRoot, lock, file);
+        response.setHeader("content-type", type);
+        response.setHeader("cache-control", "public, max-age=3600");
+        return send(response, 200, bytes);
+      } catch (error) {
+        if (!(error instanceof MediaUnavailableError)) throw error;
+        return send(response, 503, "This file needs an internet connection");
       }
-      return send(response, 404, "Not found");
     }
-    // The heroes' self-hosted fonts, from the store every hero copies its families from.
+    // Whether the film can be had: the preview dialog says so when it shows stills instead.
+    const status = pathname.match(/^\/media-status\/([a-z0-9-]+)\.json$/);
+    if (status && isUiStyleId(status[1])) {
+      response.setHeader("content-type", "application/json; charset=utf-8");
+      response.setHeader("cache-control", "no-store");
+      return send(response, 200, JSON.stringify({ film: await filmAvailable(templatesRoot, status[1]) }));
+    }
+    // The templates' self-hosted fonts, from the store every template copies its families from.
     const font = pathname.match(/^\/fonts\/([a-z0-9-]+)\/([a-z0-9-]+\.woff2)$/);
     if (font) {
       try {
@@ -317,17 +325,26 @@ async function readJsonBody(request: IncomingMessage): Promise<unknown> {
 }
 
 const GALLERY_CSP = "default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'";
-// The live previews render each hero exactly as it ships, with its self-hosted
+// The live previews render each template exactly as it ships, with its self-hosted
 // fonts served from /fonts/; nothing may leave the machine.
 const LIVE_CSP = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self'; connect-src 'self'; frame-ancestors 'self'";
-const PICTURE_TYPES = {
-  webp: "image/webp",
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  svg: "image/svg+xml",
-  avif: "image/avif",
-} as const;
+const MEDIA_TYPES: Readonly<Record<string, string>> = {
+  ".webp": "image/webp",
+  ".avif": "image/avif",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".svg": "image/svg+xml",
+  ".json": "application/json; charset=utf-8",
+  ".mp4": "video/mp4",
+};
+
+/** Tries the template's smallest file outside the package; a template without one has nothing to miss. */
+async function filmAvailable(templatesRoot: string, id: string): Promise<boolean> {
+  const lock = await loadMediaLock(templatesRoot, id);
+  const probe = lock?.files.filter((file) => !file.essential).sort((a, b) => a.size - b.size)[0];
+  if (!lock || !probe) return true;
+  return readMedia(templatesRoot, lock, probe).then(() => true, () => false);
+}
 
 function send(response: ServerResponse, status: number, body: string | Buffer, csp = GALLERY_CSP): void {
   response.statusCode = status;

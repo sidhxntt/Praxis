@@ -1,29 +1,45 @@
-// Where a hero's files go in each framework Praxis generates, and which
-// frameworks a hero ships for. Shared by build-design.mjs (manifest, theme.css,
-// DESIGN.md), transpile-hero.mjs, verify-generated.mjs, the previews and the
-// tests, so porting a hero to another framework never changes them.
+// Where a landing-page template's files go in each framework Praxis generates,
+// and which templates and frameworks there are. Shared by every script here and
+// the tests.
 //
-// A hero's folder, templates/ui.<id>/:
+// A template's folder, templates/ui.<id>/ (docs/hero-porting.md):
 //
-//   template.json        "frameworks": the frameworks it ships for (absent: next, vite)
-//   manifest.json        written by build-design.mjs from template.json
-//   files/shared/        DESIGN.md, NOTICE, public/ pictures
-//   files/core-ts/       <id>-core.ts: the framework-free hero (markup, CSS, scene, events)
-//   files/core-js/       <id>-core.js: transpiled from core-ts (transpile-hero.mjs)
-//   files/<target>/      the page and the thin wrapper for one framework and language;
-//                        *-js targets are transpiled from their *-ts twin
-//
-// A hero without files/core-ts/ is a React-only hero: its component is the
-// brief's own ```tsx block, byte for byte.
-import { existsSync } from "node:fs";
+//   template.json        name, component, description, traits, theme, frameworks, essentials, design
+//   design.md            the prose of its DESIGN.md (not in the npm package)
+//   baselines/           screenshots of the finished page, for ui:hero (not in the npm package)
+//   files/core-ts/       <id>-core.ts: the page itself, the only code written by hand
+//   everything else      written by the scripts: media.lock.json (media.mjs), manifest.json,
+//                        files/shared/ and the pages, wrappers and theme.css of each target
+//                        (build-design.mjs), the *-js folders (transpile-hero.mjs)
+import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const templatesRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../templates");
+/** The module every core imports (lifecycle, CSS reset, media), stored once and copied beside it. */
+export const KIT_ROOT = path.join(templatesRoot, "ui.catalog", "kit");
+export const KIT = "template-kit";
+
+/** Every template that has been started: its folder has a template.json. */
+export function templateIds() {
+  return readdirSync(templatesRoot)
+    .filter((name) => name.startsWith("ui.") && existsSync(path.join(templatesRoot, name, "template.json")))
+    .map((name) => name.slice(3))
+    .sort();
+}
+
+/** The templates named on a command line, or all of them. */
+export function namedTemplates(names) {
+  const all = templateIds();
+  for (const name of names) if (!all.includes(name)) throw new Error(`no template "${name}" (templates/ui.${name}/template.json); have ${all.join(", ")}`);
+  return names.length ? names : all;
+}
 
 export const FRAMEWORK_ORDER = ["next", "vite", "vue", "astro", "angular"];
-export const DEFAULT_FRAMEWORKS = ["next", "vite"];
 
 /**
- * Every target a hero can ship. `components` is where the wrapper and the
- * core go, `page` the file that renders the hero, `theme` the design tokens,
+ * Every target a template can ship. `components` is where the wrapper and the
+ * core go, `page` the file that renders the page, `theme` the design tokens,
  * `from` the TypeScript twin a JavaScript target is transpiled from.
  */
 export const HERO_TARGETS = [
@@ -43,9 +59,9 @@ export function kebab(name) {
   return name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
 }
 
-/** The frameworks a hero ships for, from its template.json, in framework order. */
+/** The frameworks a template ships for, from its template.json, in framework order. */
 export function templateFrameworks(template) {
-  const declared = template.frameworks ?? DEFAULT_FRAMEWORKS;
+  const declared = template.frameworks ?? FRAMEWORK_ORDER;
   for (const framework of declared) {
     if (!FRAMEWORK_ORDER.includes(framework)) throw new Error(`${template.id}: unknown framework "${framework}" in template.json`);
   }
@@ -57,31 +73,24 @@ export function heroTargetsFor(frameworks) {
   return HERO_TARGETS.filter((target) => frameworks.includes(target.framework));
 }
 
-/** Whether a hero is built on a framework-free core (files/core-ts/). */
-export function hasCore(heroRoot) {
-  return existsSync(path.join(heroRoot, "files", "core-ts"));
-}
-
-/** The core's file name for a hero id. */
+/** The core's file name for a template id. */
 export function coreFile(id, language = "typescript") {
   return `${id}-core.${language === "typescript" ? "ts" : "js"}`;
 }
 
 /**
- * A Vite plugin for building a hero straight from its template folder (the
- * gallery previews): the wrapper in files/vite-ts/src/components/ imports
- * ./<id>-core, which a generated project gets from files/core-ts/.
+ * A Vite plugin for building a template straight from its folder (the
+ * previews): the wrapper in files/vite-ts/src/components/ imports ./<id>-core
+ * and the core imports ./template-kit, which a generated project gets beside it.
  */
-export function heroCoreResolver(templatesRoot) {
+export function heroCoreResolver() {
   return {
-    name: "praxis-hero-core",
+    name: "praxis-template-core",
     resolveId(source, importer) {
-      const match = /^\.\/([a-z0-9-]+-core)$/.exec(source);
-      if (!match || !importer) return null;
-      const relative = path.relative(templatesRoot, importer).split(path.sep);
-      if (!relative[0]?.startsWith("ui.") || relative[1] !== "files") return null;
-      const candidate = path.join(templatesRoot, relative[0], "files", "core-ts", `${match[1]}.ts`);
-      return existsSync(candidate) ? candidate : null;
+      if (!importer || !path.relative(templatesRoot, importer).startsWith("ui.")) return null;
+      if (source === `./${KIT}`) return path.join(KIT_ROOT, "ts", `${KIT}.ts`);
+      const core = /^\.\/([a-z0-9-]+)-core$/.exec(source);
+      return core ? path.join(templatesRoot, `ui.${core[1]}`, "files", "core-ts", coreFile(core[1])) : null;
     },
   };
 }

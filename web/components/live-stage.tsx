@@ -12,9 +12,9 @@ export const DEVICES = {
 export type Device = keyof typeof DEVICES;
 
 /**
- * The hero itself, running in its own page at a real device size (1440×900 or
- * 390×844) and scaled down to fit whatever space it is given, so it lays out
- * exactly as it would on that screen.
+ * The landing page itself, film included, running in its own page at a real
+ * device size (1440×900 or 390×844) and scaled down to fit whatever space it is
+ * given, so it lays out and scrolls exactly as it would on that screen.
  */
 export function LiveStage({ template, device, className = "" }: { template: Template; device: Device; className?: string }) {
   const cellRef = useRef<HTMLDivElement>(null);

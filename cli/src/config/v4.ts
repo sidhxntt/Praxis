@@ -12,7 +12,7 @@ import {
   serverlessRefusal,
 } from "./capabilities";
 import { assertValidProjectName, nameTargetsFor } from "./name";
-import { nearestValue, REMOVED_UI_STYLES, unsupportedValue, UnsupportedValueError } from "./suggest";
+import { nearestValue, unsupportedUiStyle, unsupportedValue, UnsupportedValueError } from "./suggest";
 import { supportsUiTemplate, UI_STYLE_IDS, UiStyleId, unsupportedUiTemplateMessage } from "../ui/catalog";
 import { ConfigError } from "./errors";
 
@@ -189,7 +189,7 @@ const uiSchema = z
     z.strictObject({ mode: z.literal("template"), style: z.enum(UI_STYLE_IDS) }),
   ])
   .default({ mode: "starter" })
-  .describe("Landing page: the plain starter, or one of the heroes (each ships for the frameworks praxiflow options lists for it).");
+  .describe("Landing page: the plain starter, or a landing-page template (each ships for the frameworks praxiflow options lists for it).");
 
 export const frontendSchema = z
   .strictObject({
@@ -713,14 +713,7 @@ function issueError(issue: Issue, input: Record<string, unknown>): Error {
     case "invalid_value": {
       const values = issue.values.map((value) => String(value));
       if (where === "schemaVersion") return schemaVersionError(received);
-      if (where === "frontend.ui.style" && typeof received === "string" && REMOVED_UI_STYLES[received]) {
-        return new UnsupportedValueError(
-          `frontend UI style is unsupported: "${received}" was one of the 40 styles removed in schemaVersion 3. The nearest hero is "${REMOVED_UI_STYLES[received]}"`,
-          undefined,
-          UI_STYLE_IDS,
-          REMOVED_UI_STYLES[received],
-        );
-      }
+      if (where === "frontend.ui.style") return unsupportedUiStyle(received, UI_STYLE_IDS);
       if (where === "backend.database" && received === "mongo") {
         return new UnsupportedValueError(
           "backend.database \"mongo\" is no longer offered: PostgreSQL is the only server database. For document-style data, use the serverless Convex backend",

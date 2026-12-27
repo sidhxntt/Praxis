@@ -11,7 +11,7 @@ export default defineConfig([
   tseslint.configs.recommended,
   astro.configs.recommended,
   {
-    files: ["*.{js,mjs}"],
+    files: ["*.{js,mjs}", "scripts/**/*.{js,mjs}"],
     languageOptions: { globals: globals.node },
   },
   {

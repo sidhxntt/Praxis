@@ -93,17 +93,17 @@ describe("PraxisConfig", () => {
         config.frontend = {
           framework,
           styling: "tailwind-shadcn",
-          ui: { mode: "template", style: "ora" },
+          ui: { mode: "template", style: "omni" },
         };
         expect(validateConfig(config).frontend?.ui).toEqual({
           mode: "template",
-          style: "ora",
+          style: "omni",
         });
       }
     },
   );
 
-  // Each hero ships for the frameworks its manifest lists; a hero that does not
+  // Each template ships for the frameworks its manifest lists; one that does not
   // ship for a framework is refused there, and one that does is accepted.
   it.each(HERO_FRAMEWORK_ORDER.flatMap((framework) => UI_STYLE_IDS.map((style) => [framework, style] as const)))(
     "checks UI template support on %s for %s",
@@ -140,7 +140,7 @@ describe("PraxisConfig", () => {
     config.frontend = {
       framework: "next",
       styling: "tailwind-shadcn",
-      ui: { mode: "starter", style: "ora" },
+      ui: { mode: "starter", style: "omni" },
     };
     expect(() => validateConfig(config)).toThrow(
       'unknown starter UI configuration key "style"',

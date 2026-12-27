@@ -10,7 +10,7 @@ export interface ResolveUiDependencies {
   startGallery: (options: { signal?: AbortSignal; framework?: string }) => Promise<GallerySession>;
   openBrowser: (url: string) => Promise<boolean>;
   selectTerminal: (framework?: string) => Promise<UiStyleId>;
-  /** The project's frontend framework: only heroes that ship for it are offered. */
+  /** The project's frontend framework: only templates that ship for it are offered. */
   framework?: string;
   env: NodeJS.ProcessEnv | Record<string, string | undefined>;
   signal?: AbortSignal;

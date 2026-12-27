@@ -74,7 +74,7 @@ describe("add matches create for every module", { timeout: 600_000 }, () => {
     })],
   ];
   it.each(flowBases)("Flow: %s", async (_label, base) => {
-    const modules = addableModules(base).filter((module) => !module.startsWith("ui.") || module === "ui.sora");
+    const modules = addableModules(base).filter((module) => !module.startsWith("ui.") || module === "ui.omni");
     let applied = 0;
     for (const module of modules) if (await expectAddMatchesCreate(base, module)) applied += 1;
     expect(applied).toBeGreaterThanOrEqual(2);

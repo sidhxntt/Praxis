@@ -3,23 +3,6 @@
  * can act on: the nearest valid value and the full list.
  */
 
-/**
- * UI styles removed in schema version 3, mapped to the hero closest to each in
- * traits and theme. Configurations written by Praxis 1.4.x may still name them.
- */
-export const REMOVED_UI_STYLES: Readonly<Record<string, string>> = {
-  airbnb: "hana", airtable: "juno", apple: "slate", binance: "sora",
-  "bmw-m": "ora", bmw: "commons", bugatti: "apogee", cal: "commons",
-  claude: "hana", clay: "limelight", clickhouse: "ora", coinbase: "sora",
-  cursor: "quanta", "dell-1996": "juno", discord: "juno", elevenlabs: "apogee",
-  expo: "quanta", ferrari: "slate", figma: "limelight", framer: "ora",
-  hp: "hana", lamborghini: "apogee", lovable: "sayso", mastercard: "sora",
-  meta: "commons", mongodb: "furrow", notion: "hana", nvidia: "ora",
-  ollama: "commons", pinterest: "hana", playstation: "apogee", raycast: "apogee",
-  revolut: "sora", sentry: "commons", spacex: "apogee", supabase: "quanta",
-  tesla: "alpina", uber: "hana", vercel: "quanta", warp: "quanta",
-};
-
 export function editDistance(a: string, b: string): number {
   const previous = Array.from({ length: b.length + 1 }, (_, index) => index);
   for (let i = 1; i <= a.length; i += 1) {
@@ -103,4 +86,18 @@ export class UnsupportedValueError extends Error {
     this.name = "UnsupportedValueError";
     this.validValues = [...allowed];
   }
+}
+
+/**
+ * A landing-page template Praxis does not have. Praxis 2.0 replaced every
+ * earlier style, so an older configuration gets the whole list; a suggestion is
+ * made only for a one-letter slip, because the names are too short for more.
+ */
+export function unsupportedUiStyle(value: unknown, allowed: readonly string[]): UnsupportedValueError {
+  const nearest = typeof value === "string"
+    ? allowed.find((id) => editDistance(value.toLowerCase(), id) <= 1)
+    : undefined;
+  const error = unsupportedValue("frontend UI style is unsupported", value, allowed, nearest);
+  if (!nearest) error.message = error.message.replace(" Valid values:", " Praxis 2.0 replaced every earlier landing-page style. Valid values:");
+  return error;
 }

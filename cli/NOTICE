@@ -3,18 +3,14 @@ Copyright (c) 2026 Sid. The Praxis source code is released under the MIT License
 
 This package also contains third-party material that the MIT License does not cover.
 
-1. Hero pictures
+1. Landing-page artwork
 
-   Where:  templates/ui.*/files/shared/public/design/websites/
-           templates/ui.catalog/gallery/previews/ (screenshots of the heroes)
-   Source and credit: www.tobiadonadon.com
-
-   LICENCE NOT CONFIRMED. The terms under which these pictures may be
-   redistributed inside this MIT-licensed package, and used by the projects
-   Praxis generates (including commercial use), have not been confirmed. The
-   check with the owner is pending. Until it is settled, treat the pictures as
-   placeholders: they are credited here, not relicensed, and a generated
-   project that includes them receives a NOTICE saying the same.
+   Where:  templates/ui.*/files/shared/public/templates-media/ (the stills)
+           templates/ui.catalog/gallery/previews/ (screenshots of the pages)
+   The films and pictures of the landing-page templates were made for Praxis
+   from design sources its owner licensed. A generated project may use and
+   change them, including commercially, as part of its site; its own NOTICE
+   says so.
 
 2. Fonts
 

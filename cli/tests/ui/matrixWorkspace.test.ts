@@ -56,7 +56,7 @@ describe("ui:matrix shares one install without linking node_modules", () => {
   it("installs once in the workspace root and leaves generated projects without node_modules", async () => {
     const root = await scratch("praxis-matrix-");
     const outputs = [];
-    for (const style of [undefined, "alpina", "vesper"]) {
+    for (const style of [undefined, "omni"]) {
       const name = style ? `next-ts-${style}` : "next-ts-starter";
       const output = await generateProject(validateConfig({
         schemaVersion: 3, name, projectType: "frontend", language: "typescript",

@@ -65,7 +65,7 @@ describe("resolveModuleIds", () => {
       name: "notes",
       shape: "fullstack",
       backend: { architecture: "serverless", platform: "convex", auth: { provider: "clerk" }, capabilities: { requested: ["scheduled-jobs"] } },
-      frontend: { framework: "vite", ui: { mode: "template", style: "ora" }, deployment: ["vercel"] },
+      frontend: { framework: "vite", ui: { mode: "template", style: "omni" }, deployment: ["vercel"] },
       packageManager: "pnpm",
     });
     expect(resolveModuleIds(config)).toEqual([
@@ -77,7 +77,7 @@ describe("resolveModuleIds", () => {
       "foundation.core",
       "frontend.vite",
       "styling.tailwind-shadcn",
-      "ui.ora",
+      "ui.omni",
       "foundation.design",
       "deployment.vercel",
     ]);
@@ -157,8 +157,8 @@ describe("resolveModules (the template folders composed today)", () => {
 
   it("composes the selected hero after the frontend starter modules", () => {
     const config = quickConfig("acme");
-    config.frontend!.ui = { mode: "template", style: "ora" };
-    expect(resolveModules(config).slice(0, 4)).toEqual(["base.workspace", "frontend.next", "styling.tailwind-shadcn", "ui.ora"]);
+    config.frontend!.ui = { mode: "template", style: "omni" };
+    expect(resolveModules(config).slice(0, 4)).toEqual(["base.workspace", "frontend.next", "styling.tailwind-shadcn", "ui.omni"]);
   });
 
   it("serves Pro configurations in core, stack, capability and infrastructure order, as 1.x did", () => {

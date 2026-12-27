@@ -1,6 +1,6 @@
 # Praxis website
 
-The public site for Praxis, the architecture foundation for agentic development (`/`), and the live hero gallery (`/preview`). It is a Next.js app in the root npm workspace and is not part of the `praxiflow` package. Praxis is free and MIT-licensed.
+The public site for Praxis, the architecture foundation for agentic development (`/`), and the live template gallery (`/preview`). It is a Next.js app in the root npm workspace and is not part of the `praxiflow` package. Praxis is free and MIT-licensed.
 
 `/pro`, the 1.x page for the production backends, is a permanent redirect to the home page's questionnaire (`next.config.ts`), so old links keep working.
 
@@ -19,7 +19,7 @@ npm run build:web      # production build
 | `lib/site.ts` | Page title, description, keywords and the schema.org graph. |
 | `lib/cli-options.json` | Exactly the output of `praxiflow options --json` (schema version 4): every CLI question, value, default, rule, constraint and capability group. Generated, never edited by hand. |
 | `lib/questionnaire.ts` | The "Try the questionnaire" steps, built from `lib/cli-options.json` in the builder's order, and the `npx praxiflow ...` command they produce with the 2.0 flags. |
-| `lib/ui-templates.json`, `public/templates/` | The hero gallery, exported by `npm --workspace cli run ui:gallery`. |
+| `lib/ui-templates.json`, `public/templates/` | The landing-page gallery, exported by `npm --workspace cli run ui:gallery`. |
 
 ## Keeping the questionnaire in step with the CLI
 

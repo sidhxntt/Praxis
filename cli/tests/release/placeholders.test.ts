@@ -62,6 +62,13 @@ describe("release:check-placeholders", () => {
     expect(result.output).toContain("kit: 2 file(s) with a construct-placeholder marker, manifest kit/construct-placeholder.json");
   });
 
+  it("fails while a landing-page template's media names no commit to download from", async () => {
+    const root = await templates({ "ui.a/media.lock.json": '{"base":null}', "ui.b/media.lock.json": '{"base":"https://example.com/b/"}', "ui.catalog/x.md": "x" });
+    const result = await guard(root);
+    expect(result.code).toBe(1);
+    expect(result.output).toContain("the media of ui.a names no commit");
+  });
+
   it("blocks a release today: foundation.design ships placeholder content", async () => {
     const found: Array<{ file: string; kind: string }> = await findPlaceholders(path.resolve("templates"));
     expect(found.some((item) => item.kind === "manifest" && item.file === "foundation.design/construct-placeholder.json")).toBe(true);

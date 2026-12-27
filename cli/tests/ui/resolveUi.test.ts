@@ -15,7 +15,7 @@ function session(selection: Promise<UiStyleId>) {
 
 describe("resolveUiStyle", () => {
   it("returns a selection made in the visual gallery", async () => {
-    const gallery = session(Promise.resolve("ora"));
+    const gallery = session(Promise.resolve("omni"));
     const selectTerminal = vi.fn();
     await expect(resolveUiStyle({
       confirmGallery: vi.fn(async () => true),
@@ -23,7 +23,7 @@ describe("resolveUiStyle", () => {
       openBrowser: vi.fn(async () => true),
       selectTerminal,
       env: {},
-    })).resolves.toBe("ora");
+    })).resolves.toBe("omni");
     expect(selectTerminal).not.toHaveBeenCalled();
   });
 
@@ -84,7 +84,7 @@ describe("resolveUiStyle", () => {
       confirmGallery: vi.fn(async () => true),
       startGallery: vi.fn(async () => gallery),
       openBrowser: vi.fn(async () => true),
-      selectTerminal: vi.fn(async () => "juno"),
+      selectTerminal: vi.fn(async () => "omni"),
       env: {},
       log,
       waitForKey,
@@ -92,7 +92,7 @@ describe("resolveUiStyle", () => {
     await vi.waitFor(() => expect(waitForKey).toHaveBeenCalled());
     expect(log.mock.calls[0][0]).toContain("open in your browser: http://127.0.0.1:43210/");
     pressKey();
-    await expect(result).resolves.toBe("juno");
+    await expect(result).resolves.toBe("omni");
     expect(gallery.close).toHaveBeenCalledOnce();
   });
 
@@ -115,7 +115,7 @@ describe("resolveUiStyle", () => {
     let keySignal: AbortSignal | undefined;
     await expect(resolveUiStyle({
       confirmGallery: vi.fn(async () => true),
-      startGallery: vi.fn(async () => session(Promise.resolve("ora"))),
+      startGallery: vi.fn(async () => session(Promise.resolve("omni"))),
       openBrowser: vi.fn(async () => true),
       selectTerminal: vi.fn(),
       env: {},
@@ -123,7 +123,7 @@ describe("resolveUiStyle", () => {
         keySignal = signal;
         return new Promise(() => undefined);
       },
-    })).resolves.toBe("ora");
+    })).resolves.toBe("omni");
     expect(keySignal?.aborted).toBe(true);
   });
 

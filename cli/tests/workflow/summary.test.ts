@@ -45,14 +45,14 @@ describe("the plan shown before writing", () => {
   it("describes a Flow project in one row per choice", () => {
     const config = flow({
       projectType: "fullstack",
-      frontend: { framework: "vite", styling: "tailwind-shadcn", ui: { mode: "template", style: "ora" } },
+      frontend: { framework: "vite", styling: "tailwind-shadcn", ui: { mode: "template", style: "omni" } },
       backend: { framework: "express", database: "postgres", auth: "supabase", cache: "redis" },
       deployment: ["vercel", "docker"],
       packageManager: "pnpm",
     });
     expect(describeConfig(config)).toEqual([
       ["Project", "Full-stack, TypeScript"],
-      ["Frontend", "Vite (React), Tailwind + shadcn/ui, Ora landing page"],
+      ["Frontend", "Vite (React), Tailwind + shadcn/ui, Omni Vision landing page"],
       ["Backend", "Express, PostgreSQL, Supabase Auth, Redis caching"],
       ["Deploy", "Vercel, Docker"],
       ["Packages", "pnpm"],
@@ -85,7 +85,7 @@ describe("the plan shown before writing", () => {
 describe("the same project as answer flags", () => {
   const configs: Array<[string, PraxisConfig]> = [
     ["quick", flow()],
-    ["frontend with a hero", flow({ projectType: "frontend", backend: undefined, frontend: { framework: "next", styling: "tailwind-shadcn", ui: { mode: "template", style: "sayso" } } })],
+    ["frontend with a hero", flow({ projectType: "frontend", backend: undefined, frontend: { framework: "next", styling: "tailwind-shadcn", ui: { mode: "template", style: "omni" } } })],
     ["backend, no install or git", { ...flow({ projectType: "backend", frontend: undefined, language: "javascript", deployment: ["railway"], packageManager: "bun" }), installDependencies: false, initializeGit: false }],
     ["full-stack, every service", flow({ backend: { framework: "express", database: "postgres", auth: "clerk", cache: "redis" }, deployment: ["vercel", "render", "docker"], packageManager: "yarn" })],
     ["Pro with Terraform", pro(["jwt-auth", "terraform"], "aws")],

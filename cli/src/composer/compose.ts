@@ -370,7 +370,7 @@ function validateManifest(manifest: TemplateManifest): void {
 }
 
 /**
- * An overlay's source folder. It is read relative to its own module, and may
+ * An overlay's source folder (or single file). It is read relative to its own module, and may
  * reach a sibling folder in the templates tree (`../ui.catalog/fonts/inter-tight`)
  * so that files several modules ship, such as a font family, are stored once.
  * It never leaves the templates root.
@@ -425,6 +425,10 @@ async function copyOverlay(
   staging: string,
   replace: boolean,
 ): Promise<void> {
+  if ((await stat(source)).isFile()) {
+    await mkdir(destination, { recursive: true });
+    return copyFile(source, confinedPath(destination, path.basename(source), "overlay output"), config, staging, replace);
+  }
   const entries = await readdir(source, { withFileTypes: true });
   for (const entry of entries) {
     const sourcePath = path.join(source, entry.name);
@@ -694,6 +698,13 @@ async function applyPackages(
           records[field][key] = value;
           if (owner === undefined) owners.set(id, module);
         }
+      }
+    }
+
+    for (const { contribution } of items) {
+      for (const [name, prefix] of Object.entries(contribution.scriptPrefixes ?? {})) {
+        const script = records.scripts[name];
+        if (script !== undefined && !script.includes(prefix)) records.scripts[name] = `${prefix} && ${script}`;
       }
     }
 
@@ -1134,6 +1145,21 @@ async function listOverlayFiles(
   config: PraxisConfig,
 ): Promise<Array<{ path: string; contents: Buffer; executable: boolean }>> {
   const files: Array<{ path: string; contents: Buffer; executable: boolean }> = [];
+  const add = async (sourcePath: string, target: string): Promise<void> => {
+    const raw = await readFile(sourcePath);
+    files.push({
+      path: target,
+      contents: isBinaryContent(raw)
+        ? raw
+        : Buffer.from(replaceTokens(raw.toString("utf8"), config), "utf8"),
+      executable: ((await stat(sourcePath)).mode & 0o111) !== 0,
+    });
+  };
+  if ((await stat(source)).isFile()) {
+    const name = path.basename(source);
+    await add(source, prefix ? `${prefix}/${name}` : name);
+    return files;
+  }
   const walk = async (directory: string, relative: string): Promise<void> => {
     const entries = await readdir(directory, { withFileTypes: true });
     for (const entry of entries) {
@@ -1147,15 +1173,7 @@ async function listOverlayFiles(
         await walk(sourcePath, target);
         continue;
       }
-      if (!entry.isFile()) continue;
-      const raw = await readFile(sourcePath);
-      files.push({
-        path: target,
-        contents: isBinaryContent(raw)
-          ? raw
-          : Buffer.from(replaceTokens(raw.toString("utf8"), config), "utf8"),
-        executable: ((await stat(sourcePath)).mode & 0o111) !== 0,
-      });
+      if (entry.isFile()) await add(sourcePath, target);
     }
   };
   await walk(source, prefix);

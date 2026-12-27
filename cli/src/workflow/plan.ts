@@ -76,7 +76,7 @@ export function moduleSummary(id: string): string {
   }
   if (family === "ui") {
     const style = UI_STYLES.find((item) => item.id === rest);
-    return style ? `${style.label} landing-page hero` : id;
+    return style ? `${style.label} landing-page template` : id;
   }
   return id;
 }

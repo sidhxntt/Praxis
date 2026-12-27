@@ -15,8 +15,8 @@ describe("selectUiStyleInTerminal", () => {
   it("shows every style when the filter is left empty", async () => {
     // @clack/prompts resolves an empty text answer as undefined.
     vi.mocked(p.text).mockResolvedValue(undefined as never);
-    vi.mocked(p.select).mockResolvedValue("ora" as never);
-    await expect(selectUiStyleInTerminal()).resolves.toBe("ora");
+    vi.mocked(p.select).mockResolvedValue("omni" as never);
+    await expect(selectUiStyleInTerminal()).resolves.toBe("omni");
     expect(vi.mocked(p.select).mock.calls[0][0].options).toHaveLength(UI_STYLE_IDS.length);
   });
 });

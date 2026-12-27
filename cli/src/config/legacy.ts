@@ -14,7 +14,7 @@ import {
   unsupportedUiTemplateMessage,
 } from "../ui/catalog";
 import { assertValidProjectName, nameTargetsFor } from "./name";
-import { REMOVED_UI_STYLES, unsupportedValue } from "./suggest";
+import { unsupportedUiStyle, unsupportedValue } from "./suggest";
 import type { CloudProvider, Capability } from "./capabilities";
 import type { ServerlessBackend } from "./v4";
 import { ConfigError } from "./errors";
@@ -550,14 +550,7 @@ function validateFrontendUi(value: unknown): void {
   if (ui.mode === "template") {
     assertKnownKeys(ui, ["mode", "style"], "template UI");
     if (!isUiStyleId(ui.style)) {
-      const replacement =
-        typeof ui.style === "string" ? REMOVED_UI_STYLES[ui.style] : undefined;
-      if (replacement) {
-        throw new ConfigError(
-          `frontend UI style is unsupported: "${ui.style}" was one of the 40 styles removed in schemaVersion 3. The nearest hero is "${replacement}". Valid values: ${UI_STYLE_IDS.join(", ")}`,
-        );
-      }
-      throw unsupportedValue("frontend UI style is unsupported", ui.style, UI_STYLE_IDS);
+      throw unsupportedUiStyle(ui.style, UI_STYLE_IDS);
     }
     return;
   }

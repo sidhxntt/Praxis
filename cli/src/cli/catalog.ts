@@ -51,7 +51,7 @@ export interface OptionValue {
   description: string;
   /** Set on a 1.x spelling that is still accepted: what to use instead. */
   deprecated?: string;
-  /** On a landing-page hero (--ui): the frontend frameworks it ships for. */
+  /** On a landing-page template (--ui): the frontend frameworks it ships for. */
   frameworks?: readonly string[];
 }
 
@@ -452,7 +452,7 @@ export const QUESTIONS: readonly Question[] = [
 /** Combinations the validator rejects, in plain language. */
 export const RULES: readonly string[] = [
   "Angular requires TypeScript.",
-  "A landing-page hero (--ui <style>) ships for the frameworks it lists (questions.ui values[].frameworks); the others get the starter.",
+  "A landing-page template (--ui <style>) ships for the frameworks it lists (questions.ui values[].frameworks); the others get the starter.",
   "Server backends are TypeScript (Express), Python (Django) or Go (Gin): --language sets the frontend's language only.",
   "PostgreSQL is the only server database. MongoDB and Memcached are no longer offered: for document-style data choose the serverless Convex backend, for caching the redis-cache capability.",
   "Vercel and Netlify host a frontend; Railway and Render host a server backend (Express, Django or Gin); Docker serves every side the project has. Railway needs Node parts for its project file (.railway/railway.ts), so a Django or Gin backend on its own takes Render or Docker.",
@@ -550,7 +550,7 @@ export const CLUSTER_ONLY_RECOMMENDED: readonly Capability[] = [
 export const CONSTRAINTS = {
   /** Frameworks that require frontend.language "typescript". */
   typescriptOnlyFrameworks: ["angular"],
-  /** Frameworks at least one landing-page hero ships for (--ui <style>); each hero lists its own in questions.ui. */
+  /** Frameworks at least one landing-page template ships for (--ui <style>); each template lists its own in questions.ui. */
   heroFrameworks: uiTemplateFrameworks(),
   /** Deployment targets and the part of the project each one needs. */
   deployRequires: { vercel: "frontend", netlify: "frontend", railway: "backend", render: "backend" },

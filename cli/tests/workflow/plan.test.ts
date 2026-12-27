@@ -126,7 +126,7 @@ describe("the plan", () => {
       schemaVersion: 4,
       name: "site",
       shape: "frontend",
-      frontend: { framework: "vite", ui: { mode: "template", style: "ora" }, deployment: ["vercel"] },
+      frontend: { framework: "vite", ui: { mode: "template", style: "omni" }, deployment: ["vercel"] },
       packageManager: "pnpm",
       packageManagerVersion: "10.12.1",
     });
@@ -135,7 +135,7 @@ describe("the plan", () => {
       { id: "foundation.core", summary: "AGENTS.md, ARCHITECTURE.md and CLAUDE.md" },
       { id: "frontend.vite", summary: "Vite (React) app" },
       { id: "styling.tailwind-shadcn", summary: "Tailwind CSS with shadcn/ui" },
-      { id: "ui.ora", summary: "Ora landing-page hero" },
+      { id: "ui.omni", summary: "Omni Vision landing-page template" },
       { id: "foundation.design", summary: "Design skills, agent guides, brand card" },
       { id: "deployment.vercel", summary: "Vercel configuration" },
     ]);
@@ -180,7 +180,7 @@ describe("module summaries", () => {
       "database.postgres", "auth.jwt", "auth.clerk", "auth.supabase", "auth.social", "auth.fine-grained",
       "infra.compose", "infra.kubernetes", "infra.terraform.shared", "infra.terraform.azure", "foundation.core",
       "styling.tailwind-shadcn", "deployment.docker", "deployment.render", "capability.synthetic-monitoring",
-      "frontend.angular", "ui.limelight",
+      "frontend.angular", "ui.omni",
     ]) {
       expect(moduleSummary(id), id).not.toBe(id);
       expect(moduleSummary(id).length, id).toBeLessThanOrEqual(48);

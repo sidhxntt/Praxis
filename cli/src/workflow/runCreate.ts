@@ -47,7 +47,7 @@ export interface CreateDependencies {
   builderIO?: BuilderIO;
   /** The builder's plan lines; a dry composition by default. */
   planner?: Planner;
-  /** Overrides parts of the builder's context (tool lookup, availability, the hero picker). */
+  /** Overrides parts of the builder's context (tool lookup, availability, the template picker). */
   builderContext?: Partial<BuilderContext>;
 }
 

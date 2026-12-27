@@ -140,7 +140,7 @@ function buildOptionsSchema(): Schema {
       constraints: {
         type: "object",
         required: ["serverlessRefusals", "notAvailableYet", "recommendedCapabilities", "capabilityImplications"],
-        description: "The combination rules as data: hero and TypeScript-only frameworks, deploy targets and what each needs, capability implications, recommended capabilities, what each serverless platform refuses and why, and what this build cannot compose yet.",
+        description: "The combination rules as data: template and TypeScript-only frameworks, deploy targets and what each needs, capability implications, recommended capabilities, what each serverless platform refuses and why, and what this build cannot compose yet.",
       },
       capabilityGroups: {
         type: "array",

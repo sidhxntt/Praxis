@@ -77,7 +77,7 @@ const CASES: Record<string, PraxisConfig> = {
     packageManager: "yarn",
   }),
   "vite hero fullstack with docker (bun)": flow("fs-app", {
-    frontend: { framework: "vite", styling: "tailwind-shadcn", ui: { mode: "template", style: "nocturne" } },
+    frontend: { framework: "vite", styling: "tailwind-shadcn", ui: { mode: "template", style: "omni" } },
     backend: { framework: "express", database: "postgres", auth: "clerk", cache: "memcached" },
     deployment: ["docker", "render", "vercel"],
     packageManager: "bun",

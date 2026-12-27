@@ -160,7 +160,7 @@ components:
 
 # Praxis starter design system
 
-> The design system of this starter. The YAML front matter is the normative token set in the open DESIGN.md format (`version: alpha`); `src/styles/theme.css` holds the same tokens as CSS variables and a Tailwind v4 theme, imported by `src/styles/global.css`. Change a token in both places. No landing-page template was selected, so there is no hero reference here: this file is the whole specification.
+> The design system of this starter. The YAML front matter is the normative token set in the open DESIGN.md format (`version: alpha`); `src/styles/theme.css` holds the same tokens as CSS variables and a Tailwind v4 theme, imported by `src/styles/global.css`. Change a token in both places. No landing-page template was selected, so there is no page reference here: this file is the whole specification.
 
 ## Overview
 
@@ -174,7 +174,7 @@ A neutral foundation meant to be replaced by the product's own brand: near-black
 
 | Token | Value | CSS variable | Tailwind | Use |
 | --- | --- | --- | --- | --- |
-| `background` | `#ffffff` | `--background` | `bg-background` | Page background for every section after the hero. |
+| `background` | `#ffffff` | `--background` | `bg-background` | Page background for every page after the landing page. |
 | `foreground` | `#111827` | `--foreground` | `text-foreground` | Body text and headings on the background. |
 | `primary` | `#111827` | `--primary` | `bg-primary` | The one action colour: primary buttons, the selected state, key highlights. |
 | `primary-foreground` | `#ffffff` | `--primary-foreground` | `text-primary-foreground` | Text and icons on primary. |
