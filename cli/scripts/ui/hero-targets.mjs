@@ -54,7 +54,7 @@ export const HERO_TARGETS = [
   { dir: "angular-ts", framework: "angular", language: "typescript", components: "src/app/components", page: "src/app/app.ts", theme: "src/theme.css", wrapper: (name) => `${kebab(name)}.ts` },
 ];
 
-/** OraCall → ora-call (Angular file names). */
+/** VerdeS → verde-s (Angular file names). */
 export function kebab(name) {
   return name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
 }
