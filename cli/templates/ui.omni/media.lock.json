@@ -1,7 +1,7 @@
 {
   "version": 1,
   "template": "omni",
-  "base": null,
+  "base": "https://raw.githubusercontent.com/sidhxntt/Praxis/8f129450019c429ba76fd6c5e8198a09ecac13ff/web/public/templates-media/omni/",
   "files": [
     {"path":"ball-480.webp","size":23110,"sha256":"128795a0e50acdd3bec338db46c1b1eade31908dd0e7fbd4f636fed6510fc5eb","essential":true},
     {"path":"ball-soft.webp","size":544,"sha256":"e8201284e1125ab8bee4da08e33521c9f1cd731f60c66268482dbf47ba86ed65","essential":true},

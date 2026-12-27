@@ -1,7 +1,7 @@
 {
   "version": 1,
   "template": "futura",
-  "base": null,
+  "base": "https://raw.githubusercontent.com/sidhxntt/Praxis/8f129450019c429ba76fd6c5e8198a09ecac13ff/web/public/templates-media/futura/",
   "files": [
     {"path":"card.webp","size":23004,"sha256":"dd58efd71792f8c52596510e7490040b4976e25d4870b843eb77df11bf1e280b","essential":true},
     {"path":"film-m/012.webp","size":46270,"sha256":"129111fcc515cc82e6a84632bd9465e214f82c27906672c705b5ad0668956ba3"},

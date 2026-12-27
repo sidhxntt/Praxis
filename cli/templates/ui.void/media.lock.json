@@ -1,7 +1,7 @@
 {
   "version": 1,
   "template": "void",
-  "base": null,
+  "base": "https://raw.githubusercontent.com/sidhxntt/Praxis/8f129450019c429ba76fd6c5e8198a09ecac13ff/web/public/templates-media/void/",
   "files": [
     {"path":"cube-160.webp","size":11318,"sha256":"25b4898601061f9ca14e5660a1f2a851a03bd52657d4ae7b5778db214ebe07ea","essential":true},
     {"path":"cube.svg","size":57645,"sha256":"48e3d98fd9efed8f306d376a8d920c0750ebd18fbc2e707b294759c980d2b9de"},

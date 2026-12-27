@@ -1,7 +1,7 @@
 {
   "version": 1,
   "template": "oqo",
-  "base": null,
+  "base": "https://raw.githubusercontent.com/sidhxntt/Praxis/8f129450019c429ba76fd6c5e8198a09ecac13ff/web/public/templates-media/oqo/",
   "files": [
     {"path":"capsule-1380.webp","size":94320,"sha256":"2c253352bfaa8abf8be44703d4ab5b48543a6b249b8572a05272a2cf995a8630","essential":true},
     {"path":"capsule-tall-380.webp","size":62216,"sha256":"ffd088768ade72f9711ead4ddd12c2724dfae456fceb67051ec2f2db8a1cdf8c","essential":true},

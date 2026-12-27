@@ -1,7 +1,7 @@
 {
   "version": 1,
   "template": "jovi",
-  "base": null,
+  "base": "https://raw.githubusercontent.com/sidhxntt/Praxis/8f129450019c429ba76fd6c5e8198a09ecac13ff/web/public/templates-media/jovi/",
   "files": [
     {"path":"ball.webp","size":10920,"sha256":"dab1e12e8f6342f1de6547365015d8eb70dadf0895206f2b4eae8804c9ab73eb","essential":true},
     {"path":"droid-asleep-1600.webp","size":67522,"sha256":"edd1f3a9d09a25e4565045a0fa269d1836671357a1a8d97e061e9b457dd3f294","essential":true},

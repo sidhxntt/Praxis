@@ -1,7 +1,7 @@
 {
   "version": 1,
   "template": "scan",
-  "base": null,
+  "base": "https://raw.githubusercontent.com/sidhxntt/Praxis/8f129450019c429ba76fd6c5e8198a09ecac13ff/web/public/templates-media/scan/",
   "files": [
     {"path":"device-1000.webp","size":55260,"sha256":"3564c76cfc52929d614cd213b0c730a634e606481cb4000bfa1ed88913820f73"},
     {"path":"device-800.webp","size":29160,"sha256":"08186bf7b9c84b261ae83395a6ab72ce3c8fce0bfd6b71dde4d1ffee19d87688","essential":true},

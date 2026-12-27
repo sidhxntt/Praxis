@@ -1,7 +1,7 @@
 {
   "version": 1,
   "template": "j33",
-  "base": null,
+  "base": "https://raw.githubusercontent.com/sidhxntt/Praxis/8f129450019c429ba76fd6c5e8198a09ecac13ff/web/public/templates-media/j33/",
   "files": [
     {"path":"film-m/000.webp","size":20514,"sha256":"e936ffb9e6631307e83e7345c235e6f4ff468be0abe1092a3be0d141432c4960"},
     {"path":"film-m/002.webp","size":27794,"sha256":"858269398aa54ae372d3cb684e5be49c19255a2f6cfd52a616aa4e49bc2cbc42"},

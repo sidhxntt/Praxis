@@ -1,7 +1,7 @@
 {
   "version": 1,
   "template": "duck",
-  "base": null,
+  "base": "https://raw.githubusercontent.com/sidhxntt/Praxis/8f129450019c429ba76fd6c5e8198a09ecac13ff/web/public/templates-media/duck/",
   "files": [
     {"path":"confetti-1200.webp","size":66278,"sha256":"eb93532840142b84f2e0dd40bc595d5aa49d71f475994a32010142043dd42f71","essential":true},
     {"path":"confetti.webp","size":166986,"sha256":"52859367c1a5579af864f74daff355458137e3cac36ad6cc47ab02113500de44"},

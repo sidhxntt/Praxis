@@ -1,7 +1,7 @@
 {
   "version": 1,
   "template": "sphere",
-  "base": null,
+  "base": "https://raw.githubusercontent.com/sidhxntt/Praxis/8f129450019c429ba76fd6c5e8198a09ecac13ff/web/public/templates-media/sphere/",
   "files": [
     {"path":"backdrop.webp","size":7584,"sha256":"b182614ebb9dd4eaa49f260a652e3cdbe6aa1de9812bc45b014c8c67859ccd00","essential":true},
     {"path":"closed-880.webp","size":149790,"sha256":"8f4a570f071a615158de2be285b09f413ba94e55327b1f70d576e78dcdbb581b","essential":true},
