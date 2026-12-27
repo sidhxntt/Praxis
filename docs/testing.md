@@ -13,7 +13,7 @@ Praxis tests the generator at several boundaries because a passing TypeScript bu
 | Deploy files | `deployment.test.ts`, `packageManagerPin.test.ts`, `netlify.test.ts` | each deploy file uses the chosen package manager, its pinned release and the frozen install; every generated `netlify.toml` (each framework, language, package manager, standalone and full-stack) validates against Netlify's published schema (`fixtures/netlify.schema.json`, see `NOTICE`) and publishes the directory its framework builds to |
 | Django, Gin and capability generation | `pro*.test.ts` (named after the 1.x module family) | stacks, capabilities, Compose, Kubernetes, Terraform, runtime contracts; images and CI that install only from `pdm.lock` or `go.sum`, and `.checkov.yaml` per capability set (`proLockfilesCheckov.test.ts`); what the first push of generated Django and Gin CI to GitHub found: golangci-lint pinned, Trivy ignoring only unfixed findings, no pip in the Django runtime image, no unchecked `Close` in Go code, and `doctor --fix` for older projects (`proCiFirstPush.test.ts`) |
 | API contracts | `proOpenapi.test.ts`, `expressOpenapi.test.ts` | each backend's `openapi/openapi.yaml` describes exactly the routes its server registers; Express variants (TypeScript and JavaScript, standalone and full-stack, every route-adding module) validated against the OpenAPI 3.1 JSON Schema; `praxiflow client` output type-checks |
-| UI artifacts | `cli/tests/ui/` | catalog, every target a landing-page template ships for (`hero-targets.mjs`), each template's generated files, media lock, weight budgets and CSS scope (`heroCore.test.ts`), each template mounted, scrolled and destroyed on a foreign page (`templatePage.test.ts`), a project's media script, `.gitignore` and `doctor` (`fetchMedia.test.ts`), composition, design tokens and `DESIGN.md`, gallery server and browser, previews |
+| UI artifacts | `cli/tests/ui/` | catalog, every target a landing-page template ships for (`hero-targets.mjs`), each template's generated files, media lock, weight budgets, CSS scope and class names (`heroCore.test.ts`), each template mounted, scrolled and destroyed on a foreign page (`templatePage.test.ts`), a project's media script, `.gitignore` and `doctor` (`fetchMedia.test.ts`), composition, design tokens and `DESIGN.md`, gallery server and browser, previews |
 | Complete UI matrix | `uiMatrix.test.ts`, `ui:matrix` | every template plus the starter across all nine targets |
 | Frontend and Express safety net | `flowSafety.test.ts` | lint, test, CI and Dependabot files in every frontend and Express output; shadcn aliases; patched framework pins |
 | Frontend and Express output | `cli/scripts/flow/verify.mjs`, `flow-output.yml` | `npm audit` on every generated starter and backend; install, lint, test and build of each |
@@ -78,7 +78,7 @@ All projects of a target are generated side by side in one temporary workspace, 
 - fails on a console error or failed request, a serious or critical [axe](https://github.com/dequelabs/axe-core) violation (checked with reduced motion, where the whole page is visible and still), LCP over 4 s, CLS over 0.1, sideways scroll, a page without an `<h1>`, and on Next.js and Astro a server-rendered headline that differs from the hydrated one;
 - runs the project's own `lint` and `test`.
 
-`diff` and `check` do half of it each, `--targets vue-ts,astro-ts` narrows the targets, `--workspace DIR` builds once and repeats the checks, and `--report DIR` chooses where `report.json`, the screenshots and red-on-grey diff pictures go. [Porting a template](hero-porting.md) explains the baselines.
+`diff` and `check` do half of it each, `--targets vue-ts,astro-ts` narrows the targets, `--workspace DIR` builds once and repeats the checks (a target whose sources changed is built again), and `--report DIR` chooses where `report.json`, the screenshots and red-on-grey diff pictures go. [Porting a template](hero-porting.md) explains the baselines.
 
 `cli/tests/ui/heroesBrowser.test.ts` runs the same checks for every template on the targets you name, without the comparison; `heroes-browser.yml` runs it for `next-ts` and `vite-ts` on every pull request and is not a required check:
 
@@ -88,13 +88,13 @@ PRAXIS_HERO_BROWSER=next-ts,vite-ts npm --workspace cli exec -- vitest run tests
 
 `PRAXIS_HERO_BROWSER_STYLES=omni` narrows the templates and `PRAXIS_HERO_BROWSER_REPORT` sets the report path.
 
-`cli/tests/ui/templatePage.test.ts` (in the normal suite; `ui:page -- <id>`) mounts each core on a page that has its own header, footer and loud styles. It fails when the template changes anything outside its root, does not land its links, loads less than its whole film or a file its lock does not name, shows a broken picture when only the packaged stills are there, or leaves a listener, an animation frame or a change behind after `destroy`.
+`cli/tests/ui/templatePage.test.ts` (in the normal suite; `ui:page -- <id>`) mounts each core on a page that has its own header, footer and loud styles. It fails when the template changes anything outside its root, does not land its links, loads less than its whole film or a file its lock does not name, shows a broken picture or an empty canvas over its stills when only the packaged stills are there, or leaves a listener, an animation frame or a change behind after `destroy`.
 
 No test uses the network for media: builds, previews and tests read `web/public/templates-media/` through `PRAXIS_MEDIA_BASE`.
 
 ## Package size
 
-`package.test.ts` packs the CLI with `npm pack --dry-run --json` and fails when the tarball exceeds 19 MB packed, 28.9 MB unpacked or 2,360 files (each raise is explained in the test). The landing-page templates' films are not in it, only their stills. It also fails when any WOFF2 file ships twice or `dist/` contains `.map` or `.d.ts` files. Raise a budget deliberately, in review, never to make a change fit.
+`package.test.ts` packs the CLI with `npm pack --dry-run --json` and fails when the tarball exceeds 12.65 MB packed, 21.25 MB unpacked or 2,005 files (the test says what they were measured from). The landing-page templates' films are not in it, only their stills. It also fails when any WOFF2 file ships twice or `dist/` contains `.map` or `.d.ts` files. Raise a budget deliberately, in review, never to make a change fit.
 
 ## Generated runtime
 

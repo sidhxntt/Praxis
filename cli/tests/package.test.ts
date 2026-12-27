@@ -94,17 +94,17 @@ describe("published package contents", () => {
 
   // Every `npx praxiflow` downloads the whole tarball. The budgets were 19 MB packed,
   // 28.9 MB unpacked and 2,360 files with the 18 heroes, whose pictures were in the
-  // package. The landing-page templates' films are not (docs/ui-templates.md, "Media"):
-  // with the first of the ten the package is 7.83 MB packed, 14.34 MB unpacked and
-  // 1,612 files. One template adds at most about 0.75 MB packed (400 KB of stills,
-  // three screenshots, its live preview, its core twice and thin wrappers), 1 MB
-  // unpacked and 44 files, so nine more fit below. Lower all three to the measured
-  // size when the last one lands; never raise one to make a change fit.
+  // package. The landing-page templates' films are not (docs/ui-templates.md, "Media").
+  // Measured with nine templates: 12.55 MB packed, 21.14 MB unpacked, 1,998 files, and
+  // about 100 kB of headroom. One template adds 0.4 to 0.7 MB packed (at most 400 KB of
+  // stills, three screenshots, its live preview, its core twice and thin wrappers) and
+  // 44 files; set all three to the measured size when one is added or removed, and never
+  // raise one to make another change fit.
   // foundation.design is about 4.9 MB of it, most of it temporary placeholder content
   // (spec section 17): lower the budgets again when it is replaced.
-  const PACKED_BUDGET = 14_700_000;
-  const UNPACKED_BUDGET = 23_400_000;
-  const ENTRY_BUDGET = 2_010;
+  const PACKED_BUDGET = 12_650_000;
+  const UNPACKED_BUDGET = 21_250_000;
+  const ENTRY_BUDGET = 2_005;
 
   it("stays inside the package size budget", async () => {
     const report = await packReport();
