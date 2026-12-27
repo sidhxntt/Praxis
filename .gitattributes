@@ -3,6 +3,9 @@
 # rewrite every template file the CLI composes from.
 * text=auto eol=lf
 
+# The templates' media is checked byte for byte against media.lock.json.
+web/public/templates-media/** -text
+
 # Binary assets shipped in templates and the site.
 *.png binary
 *.jpg binary
