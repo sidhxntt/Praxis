@@ -280,6 +280,41 @@
     }
   },
   {
+    "id": "turbo",
+    "label": "Verde S",
+    "description": "A sports car launch: the camera walks round a green car, the visitor presses Start and follows it down a pale road, and it drives into the light that opens on its instruments.",
+    "traits": [
+      "automotive",
+      "product",
+      "bold",
+      "cinematic"
+    ],
+    "theme": "light",
+    "previews": {
+      "thumbnail": {
+        "path": "previews/turbo-thumbnail.webp",
+        "width": 640,
+        "height": 400,
+        "sha256": "e147a0070dd6a25c5b0313bd47485f8e65e8b8178bd953494d64c3a0b11125b6",
+        "alt": "Verde S landing page preview"
+      },
+      "desktop": {
+        "path": "previews/turbo-desktop.webp",
+        "width": 1440,
+        "height": 900,
+        "sha256": "69466221e904cab2ced8f30e34acc220092b9564ce3a03675d12f3becf025a30",
+        "alt": "Verde S landing page preview"
+      },
+      "mobile": {
+        "path": "previews/turbo-mobile.webp",
+        "width": 390,
+        "height": 844,
+        "sha256": "ec16d99cec52878c66c44f758fe4237a6ffd4a3e91d339dc6b6669dfe90f2847",
+        "alt": "Verde S landing page preview"
+      }
+    }
+  },
+  {
     "id": "void",
     "label": "Void Security",
     "description": "A computer-security product: a steel O with teeth swallows a chain of crosses as you drag a switch, and the light goes out between one section and the next.",

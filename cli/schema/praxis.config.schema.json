@@ -836,6 +836,7 @@
                     "oqo",
                     "scan",
                     "sphere",
+                    "turbo",
                     "void"
                   ]
                 }
@@ -1149,6 +1150,42 @@
                   },
                   "style": {
                     "const": "sphere"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "framework": {
+                "enum": [
+                  "next",
+                  "vite",
+                  "vue",
+                  "astro",
+                  "angular"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "ui"
+            ],
+            "properties": {
+              "ui": {
+                "required": [
+                  "mode",
+                  "style"
+                ],
+                "properties": {
+                  "mode": {
+                    "const": "template"
+                  },
+                  "style": {
+                    "const": "turbo"
                   }
                 }
               }

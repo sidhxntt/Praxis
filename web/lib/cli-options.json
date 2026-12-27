@@ -328,6 +328,18 @@
           ]
         },
         {
+          "value": "turbo",
+          "label": "Verde S",
+          "description": "A sports car launch: the camera walks round a green car, the visitor presses Start and follows it down a pale road, and it drives into the light that opens on its instruments. (light; automotive, product, bold, cinematic; next, vite, vue, astro or angular)",
+          "frameworks": [
+            "next",
+            "vite",
+            "vue",
+            "astro",
+            "angular"
+          ]
+        },
+        {
           "value": "void",
           "label": "Void Security",
           "description": "A computer-security product: a steel O with teeth swallows a chain of crosses as you drag a switch, and the light goes out between one section and the next. (dark; security, dark, industrial, cinematic; next, vite, vue, astro or angular)",
