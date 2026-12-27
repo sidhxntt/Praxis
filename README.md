@@ -4,7 +4,7 @@
 
 Coding agents are fast, but they pick a different architecture on every prompt and skip the operational work production needs. Praxis gives your project, and the people and agents working on it, one deliberate, documented, production-ready architecture, and keeps it enforced after day one. You choose the architecture once; agents build features inside it.
 
-Praxis is one CLI, published on npm as [`praxiflow`](https://www.npmjs.com/package/praxiflow). It writes ordinary framework code that your team owns (Express, Django, Gin, Convex or Supabase, with a Next.js, Vite React, Vue, Astro or Angular frontend), with no runtime dependency on Praxis. It is free and MIT-licensed; the hero pictures carry their own [NOTICE](NOTICE): their licence is not yet confirmed.
+Praxis is one CLI, published on npm as [`praxiflow`](https://www.npmjs.com/package/praxiflow). It writes ordinary framework code that your team owns (Express, Django, Gin, Convex or Supabase, with a Next.js, Vite React, Vue, Astro or Angular frontend), with no runtime dependency on Praxis. It is free and MIT-licensed; the landing-page artwork and fonts carry their own [NOTICE](NOTICE).
 
 ## Start here
 
@@ -50,7 +50,7 @@ cd cli && npm link
 | Layout | the [backend layout contract](docs/layout-contract.md): composition root, config, platform, http, modules, jobs, db | the platform's folders, with the same conventions |
 | Capabilities | all 29 on every stack | the ones that apply to the platform; the rest are refused with a reason |
 | Infrastructure | Docker Compose always; Kubernetes and Terraform for AWS, Azure or GCP when chosen | the platform deploys |
-| Frontend | Next.js, Vite React, Vue, Astro or Angular, 18 landing-page heroes on all five, deployed to Vercel, Netlify or Docker | the same, with the platform's client wired in, deployed to Vercel or Netlify |
+| Frontend | Next.js, Vite React, Vue, Astro or Angular, landing-page templates on all five, deployed to Vercel, Netlify or Docker | the same, with the platform's client wired in, deployed to Vercel or Netlify |
 
 Every backend gets the production baseline without asking: typed configuration with production guards, JSON logs with request IDs, one error envelope, `/api/v1/health/{live,ready,startup}`, security headers, a CORS allow-list, body and rate limits, a PostgreSQL-backed `Idempotency-Key`, advisory locks, graceful shutdown, migrations as their own step, a non-root image that installs only from the lockfile, and a CI with SHA-pinned actions, Gitleaks, the stack's lint, type check and tests, a dependency audit, SAST, Trivy, Checkov, an SBOM, the architecture check, `praxiflow doctor` and `praxiflow verify --fast`. See [Server backends](docs/server-backends.md), [Serverless architecture](docs/serverless-architecture.md) and the [capability matrix](docs/capability-architecture.md).
 

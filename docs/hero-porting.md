@@ -1,130 +1,127 @@
-# Porting a hero to every framework
+# Porting a landing-page template
 
-Each landing-page hero started as one React component. A ported hero is one framework-free TypeScript **core** plus thin **wrappers**, and ships for Next.js, Vite, Vue, Astro and Angular, in TypeScript and JavaScript (Angular is TypeScript only): nine targets. All 18 heroes are ported (results below). **Hana** (`cli/templates/ui.hana/`) was the pilot and is the worked example; copy it when a new hero is added.
+How one finished page from the owner's hero-lab (`hero-lab/<id>/`: plain HTML, CSS and JavaScript) becomes `ui.<id>`, a template that ships for Next.js, Vite, Vue, Astro and Angular. There are ten: duck, futura, j33, jovi, omni, oqo, scan, sphere, turbo and void. **Omni is ported and is the worked example**: [`cli/templates/ui.omni/`](../cli/templates/ui.omni/).
 
-**The look must not change.** Same CSS (byte for byte: `ui:verify` fails when the core's `const css` (or `CSS`) literal differs from the brief's), same pictures, same props and defaults, same timing. The headline and copy are in the server HTML on Next.js and Astro.
+You write one file of code, the core. Everything else is generated.
 
 ## The rule
 
-A porter edits **only `cli/templates/ui.<hero>/`**. Everything shared (scripts, tests, the CLI, the package budget, the baselines) is already in place and reads the hero's folder as data. Two generated files outside the folder change when your hero gains frameworks, and you regenerate them, never edit them: `web/lib/cli-options.json` (`npm run web:options`) and `cli/schema/praxis.config.schema.json` (`npm --workspace cli run schema`). Your hero's lines in each are its own block, so ports merge cleanly; on a conflict, regenerate.
+A porter edits **only these two folders**, and commits nothing:
 
-## The layout
+| Folder | What you write there | What the scripts write there |
+| --- | --- | --- |
+| `cli/templates/ui.<id>/` | `files/core-ts/<id>-core.ts`, `template.json`, `design.md` | everything else in it, `baselines/` included |
+| `web/public/templates-media/<id>/` | the page's film and pictures | |
 
-```text
-cli/templates/ui.<hero>/
-  template.json         + "frameworks": ["next", "vite", "vue", "astro", "angular"]
-  manifest.json         written by build-design.mjs from template.json (do not edit)
-  brief.txt             unchanged: the original React design, the design reference
-  files/shared/         unchanged (DESIGN.md is regenerated)
-  files/core-ts/<hero>-core.ts     the hero: markup, CSS, scene, events, cleanup
-  files/core-js/<hero>-core.js     transpiled (ui:transpile)
-  files/next-ts/   app/page.tsx, components/<Component>.tsx          React wrapper
-  files/vite-ts/   src/App.tsx, src/components/<Component>.tsx       same wrapper
-  files/vue-ts/    src/App.vue, src/components/<Component>.vue
-  files/astro-ts/  src/pages/index.astro, src/components/<Component>.astro
-  files/angular-ts/ src/app/app.ts, src/app/app.html, src/app/components/<kebab>.ts
-  files/{next,vite,vue,astro}-js/  transpiled from their -ts twin (ui:transpile)
-  files/*/…/theme.css   written by build-design.mjs (do not edit)
-```
+Several porters work in one checkout. Every command below that takes an `<id>` reads and writes only that template. **Do not run** `ui:sync -- --all`, `ui:previews`, `ui:gallery`, `ui:web`, `ui:media -- pin`, `web:options`, `schema`, `npm test` without a filter, or `build:web`: they write or judge files all templates share, and belong to the integration step. If something shared (the kit, a script, `fonts.json`) is wrong for your page, report it; do not edit it.
 
-The manifest copies the core next to the wrapper (`components/` on Next.js, `src/components/` on Vite, Vue and Astro, `src/app/components/` on Angular). `cli/scripts/ui/hero-targets.mjs` holds these paths.
+A template enters the CLI's catalog as soon as its folder has a `manifest.json` (the first `ui:sync`). No list anywhere needs your id.
 
-## The core contract (`<hero>-core.ts`)
-
-```ts
-export type Props = { /* exactly the React component's props */ };
-export type Hero = { update(props: Props): void; destroy(): void };
-export const DEFAULTS = { /* the React defaults, sound: false */ };
-export function render(props?: Props): string;            // the markup, as HTML; pure, runs on the server
-export function mount(host: HTMLElement, props?: Props): Hero;
-```
-
-- `render` returns the component's JSX as an HTML string, the `<style>{css}</style>` included, with text and attributes escaped. Match React's output: `aria-hidden="true"`, `stroke-width` for `strokeWidth`, the same element order.
-- `mount` hydrates the markup already in `host` (written by the server or a wrapper) or, when `host` is empty, writes it first. It then runs what the component's effects ran: the canvas or WebGL scene, the animation loop, observers, listeners, reduced motion and sound.
-- React state that only toggled classes or attributes (`live`, `booked`) becomes direct `classList` and `setAttribute` calls. Refs read by the loop become plain variables or a live `settings` object.
-- `update` applies new props: texts at once, numbers on the next frame, pictures by restarting the scene. `destroy` undoes everything, including the classes it added, so a React StrictMode remount works; it empties `host` only if `mount` filled it.
-- Callback props (`onBook`) are called and also fire a bubbling DOM event `<hero>:<name>` (`hana:book`) for Astro pages.
-- Element React re-created through `key` (a rolling number, a ping ring) is replaced with a new element, so its CSS animation replays exactly as before.
-- Keep the module free of side effects at load: no `window` or `document` outside functions.
-
-## The wrappers
-
-Copy Hana's and change the names and the props list. They are mechanical:
-
-- **React** (`next-ts`, `vite-ts`, the same file): `"use client"`, render `<div ref dangerouslySetInnerHTML={{ __html: html }} />` with `html` from `useState(() => render(props))` (written once), `mount` in a mount-only effect, `update(props)` in an effect without dependencies.
-- **Vue**: `v-html` with the markup computed once in `setup`, `mount` in `onMounted`, `watch` the props, `destroy` in `onBeforeUnmount`; callbacks become emits.
-- **Astro**: frontmatter renders `<div data-praxis-hero="<hero>" data-props={JSON.stringify(props)} set:html={render(props)} />`; a `<script>` imports `mount` and mounts every such element. No React on the page.
-- **Angular**: a standalone component with `template: ""` and `:host { display: block; }`, `@Input()` per prop, `@Output()` per callback (an output may not share an input's name: `onCta` beside a `cta` label input becomes `ctaPress`, as on most heroes; Furrow, Quanta and Vesper use `ctaClick`, Slate `action`, and Commons' search `searchSend`), `mount` in `ngAfterViewInit`, `update` in `ngOnChanges`, `destroy` in `ngOnDestroy`.
-- Pages: Vue `App.vue` and Next/Vite pages render only the hero; Astro's `index.astro` and Angular's `app.html` wrap it in `<main>` (the starters' tests look for it).
-
-## The commands (all take the hero's name)
+## Steps
 
 ```bash
 cd cli
-# 1. after editing template.json and the -ts files:
-node scripts/ui/transpile-hero.mjs <hero>          # writes core-js and every -js target
-node scripts/ui/build-design.mjs                   # manifest.json, theme.css, DESIGN.md
-node scripts/ui/verify-generated.mjs               # JS current, CSS identical to the brief
-npx vitest run tests/ui/heroCore.test.ts tests/generator/uiMatrix.test.ts tests/ui/design.test.ts tests/ui/composition.test.ts tests/config
-# 2. build all nine targets:
-npm run ui:matrix -- --hero <hero> --target all --install --build
-# 3. build, visual diff against the React baseline, and browser checks, in one run:
-npm run ui:hero -- verify <hero> --keep              # or: diff <hero> / check <hero>
-#    re-run without rebuilding:  npm run ui:hero -- verify <hero> --workspace <printed dir>
-#    one target:                 npm run ui:hero -- diff <hero> --targets vue-ts
-# 4. regenerate the generated files that list each hero's frameworks:
-cd .. && npm run build:cli && npm run web:options && npm run web:options:check
-npm --workspace cli run schema                     # the JSON Schema has one block per hero
+LAB=../../hero-lab                      # from the worktree; read-only
+
+# 1. Media: only what the page loads (not encode.sh, fonts, .png sources)
+mkdir -p ../web/public/templates-media/<id>
+cp -R $LAB/<id>/assets/film $LAB/<id>/assets/film-m $LAB/<id>/assets/*.webp ../web/public/templates-media/<id>/
+
+# 2. The core's first draft: CSS scoped, markup in render(), script in run()
+npm run ui:scaffold -- <id> --from $LAB/<id>
+#    … then finish it by hand (below), and write template.json and design.md
+
+# 3. Generate and check everything in your folder
+npm run ui:sync -- <id>
+
+# 4. The finished page's screenshots, once, when hero-lab/<id> is final
+npm run ui:hero -- baseline <id> --from $LAB/<id>
+
+# 5. Fast loops
+npm run ui:page -- <id>                              # a good guest on a page? about 20 s
+npm run ui:hero -- verify <id> --targets vite-ts     # one target, about 90 s
+npm run ui:preview -- <id>                           # look at it: the CLI gallery with your template
+
+# 6. Done when this passes: all nine targets, about 10 minutes
+npm run ui:hero -- verify <id>
+npx vitest run tests/ui/heroCore.test.ts tests/ui/design.test.ts tests/ui/composition.test.ts tests/ui/templatePage.test.ts -t <id>
 ```
 
-`ui:hero` prints a table and writes `report.json`, each target's screenshots and red-on-grey diff pictures to `<tmp>/praxis-hero-<hero>/` (`--report DIR` to choose). It exits non-zero on any problem.
+`verify` takes `--workspace DIR` to build once and repeat the checks (delete `DIR/<target>/<target>-<id>` to rebuild one), and prints where the screenshots and red-on-grey diff pictures are. Run one heavy build at a time.
 
-## The visual diff
+## Finish the core
 
-Baselines are the original React hero built for `next-ts`, captured at a **frozen frame**: the clock is paused while the page loads and the hero mounts, `Math.random` is seeded, the clock then runs 2.4 s (requestAnimationFrame every 16 ms) and every CSS animation and transition is paused at 2.4 s. Sizes 1440×900 and 390×844. They are in `cli/tests/ui/hero-baselines/<hero>/` (WebP, outside the npm package); `npm run ui:hero -- baseline <hero>` (or `--all`) regenerates them from the current React component, so **never regenerate a baseline after porting**.
+`ui:scaffold` already did the mechanical part. Go through this list; Omni shows each item.
 
-A pixel differs when a channel is off by more than 40/255; a target passes when at most **1%** of pixels differ. Re-capturing one build is identical for 33 of the 36 baselines (slate desktop 0.12%, solene phone 0.01%, commons phone 1.3%); Hana's nine targets are 0.00%.
+1. **Imports and types.** Give `run()`'s functions types. The strictest compiler is Angular's: `dataset["n"]`, not `dataset.n`. Event listeners that read event fields need the event type: `stage.on<PointerEvent>(…)`.
+2. **`root`, never the document.** `document.getElementById`, `document.body`, `document.documentElement` and page-wide `querySelector` become `$`, `$$` and `root` (`ui:sync` refuses the rest). `document.createElement` and `document.fonts` are fine.
+3. **The stage for everything that outlives a call:** `stage.on`, `stage.frame` / `cancelFrame`, `stage.later`, `stage.idle`, `stage.loaded`, `stage.fontsReady`, `stage.picture` (instead of `new Image()` and `decode()`), `stage.json`, `stage.signal` (for your own `fetch`), `stage.cleanup` (observers, workers, `ImageBitmap`s, object URLs). After an `await`, stop if `stage.signal.aborted`. You never undo a class, a style or a text: `destroy` puts back a copy of the root taken before the page ran.
+4. **State classes** `fx`, `pin`, `past` live on the root (`&.fx .title`). The stage sets `fx`; delete the page's own line that does.
+5. **Measure from the root.** `pageY(el)` is `stage.pageTop(el)`. The top of the page is `stage.pageTop(root)`, not `0`; "scrolled at all" is `root.getBoundingClientRect().top < 0`, not `scrollY > 0`; the end is the footer, not `scrollHeight`.
+6. **Fixed parts leave with the page.** Toggle `away` on the root when it is entirely off screen, and hide the navbar and overlays under `&.away`.
+7. **Links.** Look sections up in a table of stops and ignore any other `href`, read when pressed (the main button's link is a prop). Use `stage.visit(id)` instead of `history.pushState`.
+8. **Static markup.** What the script used to build once (Omni's dots) moves into `render()`, so the server sends it. `render()` must be pure: no `window`, no random, same output every time.
+9. **Stills, then sharp.** `srcset` cannot be used: without the downloaded media it picks a file that is not there. Write the small still, and let the stage swap it: `<img src="…/eye-800.webp" data-width="800" data-sharp="…/eye.webp">`, then call `stage.sharpen()` once. CSS backgrounds follow the same idea: the rule uses an essential file, and the core sets the sharp one after `stage.picture()` resolves.
+10. **Film.** A film that cannot be loaded, or `stage.saveData`, leaves the page complete: the first and last stills, all sections, all text. Never wait for it.
+11. **Props:** `brand`, `cta`, `href`, `media`, `onAction`, each with a comment (it becomes the table in DESIGN.md) and, except the callback, a default in `DEFAULTS`. Add one only if a site owner would ask for it; eight at most; strings, numbers and booleans only. Live text a prop controls is `<span data-slot="brand">`, written by `stage.setText`. Escape every prop in `render()` with `escapeHtml`. `onAction` gets the chosen plan where there is one, and `stage.emit("action", plan)` fires `<id>:action` for Astro pages.
+12. **`mount`** calls `openStage`, `apply()`, then, only if `stage.alive`, `run()`. In a test DOM nothing runs and the markup is the page.
+13. Delete every `TODO` and any code of the page the port does not use.
 
-## Port results
+### The CSS
 
-All 18 heroes ship for all nine targets. Each cell is the share of pixels that differ from the React baseline, desktop / phone, in percent (budget 1%), from `ui:hero verify` on the integration branch. Every target also builds (`astro check`, `vue-tsc` and the Angular compiler included), logs no console error or failed request, has no serious or critical axe violation, stays inside LCP 4 s and CLS 0.1 (worst: Furrow's desktop LCP about 3.0 s, Sayso's phone CLS 0.07), and on Next.js and Astro carries the headline in the server HTML.
+- One block, `[data-template="<id>"] { … }`, nested. Before it only `@font-face` (from the shared store), `@keyframes <id>-…` and `@property --<id>-…`; those names are global. `ui:sync` refuses anything else at the top level, and any `html`, `body` or `:root`.
+- `resetCss(id)` comes first. It takes the site's inherited text styles and Tailwind's preflight off the template, so the page's CSS works as it did alone.
+- What it cannot undo: preflight's `height: auto` on images. An `<img>` sized only by its `width` and `height` attributes needs a CSS height.
+- Values stay as they are. Do not tidy sizes, colours or timings while porting.
 
-| Hero | next-ts | next-js | vite-ts | vite-js | vue-ts | vue-js | astro-ts | astro-js | angular-ts |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| alpina | 0.01 / 0.01 | 0.01 / 0.01 | 0.01 / 0.01 | 0.01 / 0.01 | 0.01 / 0.01 | 0.01 / 0.01 | 0.01 / 0.01 | 0.01 / 0.01 | 0.01 / 0.01 |
-| apogee | 0.00 / 0.01 | 0.00 / 0.01 | 0.00 / 0.01 | 0.00 / 0.01 | 0.00 / 0.01 | 0.00 / 0.01 | 0.00 / 0.01 | 0.00 / 0.01 | 0.00 / 0.01 |
-| commons | 0.84 / 0.59 | 0.84 / 0.59 | 0.84 / 0.59 | 0.84 / 0.59 | 0.84 / 0.59 | 0.84 / 0.59 | 0.84 / 0.59 | 0.84 / 0.59 | 0.84 / 0.59 |
-| farsight | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 |
-| furrow | 0.07 / 0.31 | 0.07 / 0.31 | 0.07 / 0.31 | 0.07 / 0.31 | 0.07 / 0.31 | 0.07 / 0.31 | 0.07 / 0.31 | 0.07 / 0.31 | 0.07 / 0.31 |
-| hana | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 | 0.00 / 0.00 |
-| juno | 0.14 / 0.33 | 0.14 / 0.33 | 0.14 / 0.33 | 0.14 / 0.33 | 0.14 / 0.33 | 0.14 / 0.33 | 0.14 / 0.33 | 0.14 / 0.33 | 0.14 / 0.33 |
-| leo | 0.00 / 0.01 | 0.01 / 0.01 | 0.01 / 0.00 | 0.00 / 0.00 | 0.00 / 0.01 | 0.00 / 0.01 | 0.00 / 0.01 | 0.01 / 0.00 | 0.00 / 0.01 |
-| limelight | 0.19 / 0.17 | 0.19 / 0.17 | 0.21 / 0.18 | 0.21 / 0.18 | 0.21 / 0.18 | 0.21 / 0.18 | 0.21 / 0.18 | 0.21 / 0.18 | 0.21 / 0.18 |
-| nocturne | 0.02 / 0.01 | 0.02 / 0.01 | 0.02 / 0.01 | 0.02 / 0.01 | 0.02 / 0.01 | 0.02 / 0.01 | 0.02 / 0.01 | 0.02 / 0.01 | 0.02 / 0.01 |
-| ora | 0.17 / 0.45 | 0.17 / 0.45 | 0.17 / 0.45 | 0.17 / 0.45 | 0.17 / 0.45 | 0.17 / 0.45 | 0.17 / 0.45 | 0.17 / 0.45 | 0.17 / 0.45 |
-| quanta | 0.14 / 0.29 | 0.16 / 0.29 | 0.16 / 0.27 | 0.16 / 0.27 | 0.14 / 0.27 | 0.16 / 0.29 | 0.14 / 0.29 | 0.16 / 0.29 | 0.16 / 0.27 |
-| ritaglio | 0.10 / 0.31 | 0.10 / 0.31 | 0.10 / 0.31 | 0.10 / 0.31 | 0.10 / 0.31 | 0.10 / 0.31 | 0.10 / 0.31 | 0.10 / 0.31 | 0.10 / 0.31 |
-| sayso | 0.01 / 0.02 | 0.01 / 0.02 | 0.01 / 0.02 | 0.01 / 0.02 | 0.01 / 0.02 | 0.01 / 0.02 | 0.01 / 0.02 | 0.01 / 0.02 | 0.01 / 0.02 |
-| slate | 0.00 / 0.00 | 0.00 / 0.00 | 0.17 / 0.24 | 0.17 / 0.24 | 0.17 / 0.24 | 0.17 / 0.24 | 0.17 / 0.24 | 0.17 / 0.24 | 0.17 / 0.24 |
-| solene | 0.00 / 0.00 | 0.00 / 0.01 | 0.00 / 0.01 | 0.00 / 0.07 | 0.00 / 0.01 | 0.00 / 0.01 | 0.00 / 0.01 | 0.00 / 0.01 | 0.00 / 0.00 |
-| sora | 0.02 / 0.07 | 0.02 / 0.07 | 0.02 / 0.07 | 0.02 / 0.07 | 0.02 / 0.07 | 0.02 / 0.07 | 0.02 / 0.07 | 0.02 / 0.07 | 0.02 / 0.07 |
-| vesper | 0.10 / 0.12 | 0.06 / 0.12 | 0.06 / 0.12 | 0.06 / 0.12 | 0.06 / 0.12 | 0.06 / 0.12 | 0.06 / 0.12 | 0.06 / 0.12 | 0.06 / 0.12 |
+### template.json and design.md
 
-The remaining differences are WebP compression and anti-aliasing at glyph and rotated edges (re-encoding Furrow's own capture as the baselines were encoded gives exactly its 0.07% / 0.31%), and Commons' timing boundary (see Pitfalls). The core's `render()` output was compared with React's `renderToStaticMarkup` of the original component for several heroes; the only differences are React 19's automatic `<link rel="preload" as="image">` and attribute-name case.
+Copy Omni's and change every value. `component` is the PascalCase name of the wrappers. `essentials` lists the pictures that make the page complete without its film: the first and last still at 1x, SVGs, small textures; **400 KB in all**. Make a smaller copy of a picture that does not fit (Omni's `ball-480.webp`) and name the big one in `data-sharp`. `design` holds the tokens for the rest of the site, taken from the page; every colour pair must reach 4.5:1 (`design.test.ts`). `fonts.families` names what the page uses, all of it already in the store:
 
-## Pitfalls
+| Template | Families |
+| --- | --- |
+| duck | Raleway, Archivo (with widths) |
+| futura | Manrope |
+| j33 | Space Grotesk, Manrope |
+| jovi | Outfit |
+| omni | Afacad, Figtree |
+| oqo | Red Hat Display |
+| scan | Archivo (with widths) |
+| sphere | none: Neue Haas Grotesk or Helvetica from the visitor's system (`"families": []`, roles with only a `fallback`) |
+| turbo, void | Inter Tight |
 
-- **Vue props must be runtime declarations** (`defineProps({ name: { type: String, default: undefined } })`), not `defineProps<T>()`: the JavaScript twin is the transpile, and a type-only declaration would leave no props.
-- **The transpiler keeps every non-type import** in `.vue` and `.astro` files (their templates use imports the script does not). Write `import { mount, type Hero } from …`, so type-only names go.
-- **Angular's strict TypeScript** (`noPropertyAccessFromIndexSignature`) applies to the core: `dataset["cdMute"]`, `U["uRes"]!`, not `dataset.cdMute` or `U.uRes`.
-- **Test DOMs have no `matchMedia` or `requestAnimationFrame`**: the Angular starter test mounts the component in one. Treat their absence as reduced motion.
-- **`<app-root>` and custom elements are inline**: Angular's wrapper needs `:host { display: block; }`.
-- **Do not let a framework re-render the markup**: React writes `__html` once and Vue's `v-html` value never changes; text props reach the DOM through `update`.
-- **The JavaScript output style is the TypeScript printer's** (four-space indent, blank lines dropped), like every JavaScript hero before; it depends on the locked TypeScript version. Never edit a `-js` file by hand: `ui:transpile --check` and `heroCore.test.ts` fail.
-- **A frozen frame can sit on a timing boundary.** Commons' React original mounts at 0 or 1 ms of the frozen clock at random, and its scene at 2.4 s is exactly where a shuttlecock turns, so two captures of one build differed by 1.3% at 390×844. Its core advances the first frame by exactly 1/60 s, which makes the frame independent of the mount instant (desktop 0.84%, phone 0.59% against the baselines, which were taken on either side of that boundary).
-- **Under heavy machine load** an IntersectionObserver can fire late, so fewer frames run before the capture (Quanta's particles moved, 1.56% once); re-run the target on the same build before suspecting the port.
-- `add-template.mjs --sync` leaves a ported hero's files alone; the brief stays the design reference (DESIGN.md's props table is read from it), so the core's props must keep the brief's names and defaults.
+A family that is missing: add it to `cli/scripts/ui/fonts.json` with its Fontsource package, exact version and `templates`, run `node scripts/ui/fetch-fonts.mjs` (integration does this).
 
-## When you are done
+`design.md` starts with `# <Name> · <what it is for>`, then one paragraph (the Overview), then how the page is built. Write about the page, never about where the design came from.
 
-`template.json` lists the frameworks, `ui:transpile --check`, `ui:verify`, the tests above, `ui:matrix` and `ui:hero verify` pass, `web:options:check` passes, and the commit touches only `cli/templates/ui.<hero>/`, `web/lib/cli-options.json` and `cli/schema/praxis.config.schema.json`.
+## Budgets
+
+`ui:sync` checks them: essentials 400 KB, desktop film (`film/`) 7 MB, phone film (`film-m/`) 2 MB, a desktop visit 10 MB without `film-hd/`. A file the core never mentions fails too. If a film is over, thin its frames or lower its quality in the media folder; do not raise a budget. `ui:hero` allows 1% of pixels to differ at each of the ten captures, LCP 4 s, CLS 0.1, and no serious accessibility violation.
+
+## How the comparison works
+
+`baseline` opens the finished page and finds five stops: `hero-start` (the top), `hero-end` (the last pixel of `.hero`'s track), and where the links to `#about`, `#features` and `#pricing` land. It scrolls down through them, waits at each until two screenshots in a row are identical, and stores them with the scroll positions in `baselines/` (1440×900 and 390×844). A port is scrolled to the same positions, so a section that is a different height fails. Animations that never end are held at their first frame.
+
+Take the baseline from the finished page, never from the port. If hero-lab changes the page afterwards, take it again.
+
+## What is shared, and why
+
+`template-kit.ts` ([source](../cli/templates/ui.catalog/kit/ts/template-kit.ts)) is stored once and copied beside each core. It holds the lifecycle, the CSS reset, still-to-sharp pictures and escaping: the parts that are the same for every page, easy to get subtly wrong, and expensive to find when they are (a leaked listener, a StrictMode remount, a site's `body` style). It has no film, scroll or navigation code. Those look alike in the ten pages but are not: the films' manifests differ (names; frame, crop and width; two parts), duck keeps a moving window of decoded frames, void has an arrival and sharp paused frames. A shared engine would need a switch for each, and a change for one page could break nine. Each core keeps its page's own engine, close to the code that was approved.
+
+The wrappers and pages are generated by [`wrappers.mjs`](../cli/scripts/ui/wrappers.mjs) from the core's `Props`: a prop reaches all five frameworks by being declared there.
+
+## Pitfalls met with Omni
+
+- **Fonts:** Fontsource 6 cuts its Latin files differently from 5; the versions in `fonts.json` are byte for byte the ones the finished pages use.
+- **Lazy pictures never finish loading off screen.** Do not wait for `document.images`.
+- **A picture's `decode()` keeps running after a remount.** `stage.picture` cancels it.
+- **The first paint on a server-rendered page** would show the still page and then start over. `EARLY_MOTION`, first inside the root, sets `fx` before the paint. Leave it there.
+- **Flat text beside text:** a `data-slot` holds only text. Put the space between two slots outside both.
+- **`a !== b < c`** and expression statements such as `t ? x() : y()` pass in the page and fail a project's lint. `ui:hero` runs lint and tests in every target.
+- **Under a heavy load** (a film rendering beside it) a capture may be taken before the page settles. Repeat on the same `--workspace` before looking for a fault.
+
+## Integration (once, after the ports)
+
+1. `npm --workspace cli run ui:sync -- --all`, then `ui:previews` and `ui:gallery` (the gallery, the website's previews, fonts and `ui-templates.json`), then `npm run build:cli`, `npm run web:options` and `npm --workspace cli run schema`.
+2. Commit the media, then `npm --workspace cli run ui:media -- pin` writes that commit into every `media.lock.json` after checking that it holds exactly the locked files. Commit the locks. The commit must stay reachable on GitHub: merge without squashing, or pin again after the merge. `release:check-placeholders` fails while a lock has no address.
+3. Lower the budgets in `package.test.ts` to the measured size, and run everything in `CLAUDE.md`.
