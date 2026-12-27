@@ -2,7 +2,7 @@
 
 Praxis offers landing-page templates: whole pages (hero, About, Features, Pricing, footer) driven by scroll, each with a film made of WebP frames. Every template ships for every frontend: Next.js, Vite, Vue and Astro (JavaScript and TypeScript) and Angular (TypeScript), nine targets. A template is one framework-free TypeScript core with a thin generated wrapper per framework, so it looks and moves the same everywhere; [Porting a template](hero-porting.md) is the contract, and [Frontend architecture](standard-frontend-architecture.md#landing-page-templates) shows where the files land in a generated project.
 
-Nine templates ship: duck, futura, j33, jovi, omni, oqo, scan, sphere and void (`TEMPLATE_IDS` in `cli/src/ui/catalog.ts`). The catalog lists the ones whose folder has a `manifest.json`, and reads their name, description, traits, theme and frameworks from it, so nothing else repeats them. Validation, `praxiflow add`, the builder, the gallery, the terminal selector, `praxiflow options` and the website's questionnaire all read that catalog. A configuration that names an earlier style fails with the list of current ones.
+Ten templates ship: duck, futura, j33, jovi, omni, oqo, scan, sphere, turbo (shown as "Verde S") and void (`TEMPLATE_IDS` in `cli/src/ui/catalog.ts`). The catalog lists the ones whose folder has a `manifest.json`, and reads their name, description, traits, theme and frameworks from it, so nothing else repeats them. Validation, `praxiflow add`, the builder, the gallery, the terminal selector, `praxiflow options` and the website's questionnaire all read that catalog. A configuration that names an earlier style fails with the list of current ones.
 
 ## Template modules
 

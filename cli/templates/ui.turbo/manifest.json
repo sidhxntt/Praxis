@@ -1,0 +1,250 @@
+{
+  "id": "ui.turbo",
+  "template": {
+    "name": "Verde S",
+    "description": "A sports car launch: the camera walks round a green car, the visitor presses Start and follows it down a pale road, and it drives into the light that opens on its instruments.",
+    "traits": [
+      "automotive",
+      "product",
+      "bold",
+      "cinematic"
+    ],
+    "theme": "light"
+  },
+  "overlays": [
+    {
+      "scope": "frontend",
+      "source": "files/shared",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "media.lock.json"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/media"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/next-ts",
+      "framework": "next",
+      "language": "typescript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-ts",
+      "target": "components",
+      "framework": "next",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/ts",
+      "target": "components",
+      "framework": "next",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/next-js",
+      "framework": "next",
+      "language": "javascript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-js",
+      "target": "components",
+      "framework": "next",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/js",
+      "target": "components",
+      "framework": "next",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/vite-ts",
+      "framework": "vite",
+      "language": "typescript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-ts",
+      "target": "src/components",
+      "framework": "vite",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/ts",
+      "target": "src/components",
+      "framework": "vite",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/vite-js",
+      "framework": "vite",
+      "language": "javascript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-js",
+      "target": "src/components",
+      "framework": "vite",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/js",
+      "target": "src/components",
+      "framework": "vite",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/vue-ts",
+      "framework": "vue",
+      "language": "typescript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-ts",
+      "target": "src/components",
+      "framework": "vue",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/ts",
+      "target": "src/components",
+      "framework": "vue",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/vue-js",
+      "framework": "vue",
+      "language": "javascript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-js",
+      "target": "src/components",
+      "framework": "vue",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/js",
+      "target": "src/components",
+      "framework": "vue",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/astro-ts",
+      "framework": "astro",
+      "language": "typescript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-ts",
+      "target": "src/components",
+      "framework": "astro",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/ts",
+      "target": "src/components",
+      "framework": "astro",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/astro-js",
+      "framework": "astro",
+      "language": "javascript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-js",
+      "target": "src/components",
+      "framework": "astro",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/js",
+      "target": "src/components",
+      "framework": "astro",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/angular-ts",
+      "framework": "angular",
+      "language": "typescript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-ts",
+      "target": "src/app/components",
+      "framework": "angular",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/ts",
+      "target": "src/app/components",
+      "framework": "angular",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/fonts/inter-tight",
+      "target": "public/fonts/inter-tight"
+    }
+  ],
+  "patches": [
+    {
+      "scope": "frontend",
+      "file": ".gitignore",
+      "find": "# Deployment and editor state",
+      "replace": "# Landing page media, downloaded by scripts/fetch-media.mjs (media.lock.json)\n/public/templates-media/turbo/cutout.webp\n/public/templates-media/turbo/drive.webp\n/public/templates-media/turbo/film-m/\n/public/templates-media/turbo/film/\n/public/templates-media/turbo/line.webp\n/public/templates-media/turbo/profile.webp\n\n# Deployment and editor state"
+    }
+  ],
+  "packages": [
+    {
+      "scope": "frontend",
+      "scripts": {
+        "media": "node scripts/fetch-media.mjs"
+      },
+      "scriptPrefixes": {
+        "dev": "node scripts/fetch-media.mjs",
+        "build": "node scripts/fetch-media.mjs"
+      }
+    },
+    {
+      "scope": "frontend",
+      "framework": "angular",
+      "scriptPrefixes": {
+        "start": "node scripts/fetch-media.mjs"
+      }
+    }
+  ]
+}

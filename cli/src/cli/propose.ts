@@ -198,6 +198,7 @@ const STYLE_KEYWORDS: Record<UiStyleId, string[]> = {
   oqo: ["health", "healthcare", "medical", "medicine", "clinic", "biotech", "pharma", "wellness", "spa", "doctor", "patients"],
   scan: ["hardware", "device", "gadget", "scanner", "sensor", "sensors", "jewellery", "jewelry", "product launch", "wearable"],
   sphere: ["club", "community", "forum", "members", "membership", "newsletter", "magazine", "journal", "conference", "podcast"],
+  turbo: ["car", "cars", "automotive", "electric car", "vehicle", "racing", "motorcycle", "bike", "travel", "sport"],
   void: ["security", "cybersecurity", "threat", "threats", "privacy", "firewall", "protection", "compliance", "infrastructure", "devtool"],
 };
 
