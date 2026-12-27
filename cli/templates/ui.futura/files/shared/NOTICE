@@ -1,0 +1,15 @@
+NOTICE: material in this project that is not code
+
+The Futura landing page was added by Praxis (praxiflow). Praxis's own code is
+MIT licensed.
+
+Artwork: public/templates-media/futura/
+  The film and pictures were made for Praxis from design sources its owner
+  licensed. You may use and change them in this project, including
+  commercially, as part of the site.
+
+Fonts: public/fonts/
+  Manrope: OFL-1.1, from @fontsource-variable/manrope@6.0.0
+  The SIL Open Font License allows bundling and redistribution with any
+  software, including commercial software. Each family's licence is in its
+  folder (LICENSE.txt).

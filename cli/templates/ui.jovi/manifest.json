@@ -1,0 +1,250 @@
+{
+  "id": "ui.jovi",
+  "template": {
+    "name": "Jovi Bot",
+    "description": "An AI support droid: a glossy robot head nods awake as you scroll, then one small card fills the page and is cut into its three instruments.",
+    "traits": [
+      "ai",
+      "support",
+      "playful",
+      "tactile"
+    ],
+    "theme": "light"
+  },
+  "overlays": [
+    {
+      "scope": "frontend",
+      "source": "files/shared",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "media.lock.json"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/media"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/next-ts",
+      "framework": "next",
+      "language": "typescript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-ts",
+      "target": "components",
+      "framework": "next",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/ts",
+      "target": "components",
+      "framework": "next",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/next-js",
+      "framework": "next",
+      "language": "javascript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-js",
+      "target": "components",
+      "framework": "next",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/js",
+      "target": "components",
+      "framework": "next",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/vite-ts",
+      "framework": "vite",
+      "language": "typescript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-ts",
+      "target": "src/components",
+      "framework": "vite",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/ts",
+      "target": "src/components",
+      "framework": "vite",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/vite-js",
+      "framework": "vite",
+      "language": "javascript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-js",
+      "target": "src/components",
+      "framework": "vite",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/js",
+      "target": "src/components",
+      "framework": "vite",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/vue-ts",
+      "framework": "vue",
+      "language": "typescript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-ts",
+      "target": "src/components",
+      "framework": "vue",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/ts",
+      "target": "src/components",
+      "framework": "vue",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/vue-js",
+      "framework": "vue",
+      "language": "javascript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-js",
+      "target": "src/components",
+      "framework": "vue",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/js",
+      "target": "src/components",
+      "framework": "vue",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/astro-ts",
+      "framework": "astro",
+      "language": "typescript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-ts",
+      "target": "src/components",
+      "framework": "astro",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/ts",
+      "target": "src/components",
+      "framework": "astro",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/astro-js",
+      "framework": "astro",
+      "language": "javascript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-js",
+      "target": "src/components",
+      "framework": "astro",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/js",
+      "target": "src/components",
+      "framework": "astro",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/angular-ts",
+      "framework": "angular",
+      "language": "typescript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-ts",
+      "target": "src/app/components",
+      "framework": "angular",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/ts",
+      "target": "src/app/components",
+      "framework": "angular",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/fonts/outfit",
+      "target": "public/fonts/outfit"
+    }
+  ],
+  "patches": [
+    {
+      "scope": "frontend",
+      "file": ".gitignore",
+      "find": "# Deployment and editor state",
+      "replace": "# Landing page media, downloaded by scripts/fetch-media.mjs (media.lock.json)\n/public/templates-media/jovi/droid-asleep.webp\n/public/templates-media/jovi/droid-awake.webp\n/public/templates-media/jovi/film-m/\n/public/templates-media/jovi/film/\n/public/templates-media/jovi/glass.webp\n\n# Deployment and editor state"
+    }
+  ],
+  "packages": [
+    {
+      "scope": "frontend",
+      "scripts": {
+        "media": "node scripts/fetch-media.mjs"
+      },
+      "scriptPrefixes": {
+        "dev": "node scripts/fetch-media.mjs",
+        "build": "node scripts/fetch-media.mjs"
+      }
+    },
+    {
+      "scope": "frontend",
+      "framework": "angular",
+      "scriptPrefixes": {
+        "start": "node scripts/fetch-media.mjs"
+      }
+    }
+  ]
+}

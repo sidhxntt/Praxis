@@ -1,0 +1,66 @@
+{
+  "id": "j33",
+  "name": "J33",
+  "component": "J33",
+  "frameworks": ["next", "vite", "vue", "astro", "angular"],
+  "description": "A design studio: glossy red rings fall in below a hard horizon as you scroll, and the line climbs until red has taken the page.",
+  "traits": ["studio", "bold", "red", "cinematic"],
+  "theme": "light",
+  "essentials": ["heap.webp", "hoop.webp", "ring.webp", "rings-1600.webp", "rings-m.webp", "start-m.webp", "start.webp"],
+  "design": {
+    "overview": "flat, loud and exact. One deep red on pure white, split by hard horizontal lines; Space Grotesk set tight for statements, Manrope for reading, square corners, and no shadow, gradient or second colour.",
+    "colors": {
+      "background": "#ffffff",
+      "foreground": "#7d0000",
+      "primary": "#940000",
+      "primary-foreground": "#ffffff",
+      "secondary": "#f7e6e6",
+      "secondary-foreground": "#7d0000",
+      "muted": "#fbf3f3",
+      "muted-foreground": "#8a2b2b",
+      "card": "#ffffff",
+      "card-foreground": "#7d0000",
+      "border": "#940000",
+      "ring": "#940000"
+    },
+    "roles": {
+      "background": "Pure white, everything above the line.",
+      "foreground": "A slightly darker red for running text; there is no black or grey.",
+      "primary": "The red: headings, primary buttons, the selected row, whole sections below the line.",
+      "secondary": "The faintest wash of the red: secondary buttons and chips.",
+      "border": "Full-strength red. Lines are drawn 1.5px and never faded."
+    },
+    "colorNote": "One more colour belongs to the landing page: night `#190000`, the ground of its last chapter. It is not a token, so it does not spread.",
+    "fonts": {
+      "families": ["Space Grotesk", "Manrope"],
+      "roles": {
+        "display": { "family": "Space Grotesk", "fallback": "ui-sans-serif, system-ui, sans-serif" },
+        "body": { "family": "Manrope", "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif" },
+        "mono": { "fallback": "ui-monospace, SFMono-Regular, Menlo, monospace" }
+      }
+    },
+    "typography": {
+      "display": { "font": "display", "size": [44, 92], "weight": 600, "lineHeight": 1, "letterSpacing": "-0.045em", "use": "Page titles, one or two words." },
+      "headline-lg": { "font": "display", "size": [36, 64], "weight": 600, "lineHeight": 0.95, "letterSpacing": "-0.03em", "use": "Section headings." },
+      "headline-md": { "font": "display", "size": [28, 48], "weight": 600, "lineHeight": 1, "letterSpacing": "-0.035em", "use": "Prices, row and card titles." },
+      "body-lg": { "font": "body", "size": [16, 20], "weight": 500, "lineHeight": 1.5, "letterSpacing": "-0.01em", "use": "Lead paragraph." },
+      "body-md": { "font": "body", "size": 16, "weight": 500, "lineHeight": 1.45, "letterSpacing": "-0.01em", "use": "Running text." },
+      "label-md": { "font": "body", "size": [15, 17], "weight": 600, "lineHeight": 1.2, "letterSpacing": "-0.01em", "use": "Buttons and navigation." },
+      "label-sm": { "font": "body", "size": 15, "weight": 500, "lineHeight": 1.3, "letterSpacing": "-0.01em", "use": "Captions and units beside a number." }
+    },
+    "rounded": { "sm": 0, "control": 0, "surface": 0, "full": 9999 },
+    "motion": {
+      "state-change": { "duration": 200, "easing": "cubic-bezier(.65,0,.35,1)", "use": "Hover, press and focus feedback on controls." },
+      "surface-enter": { "duration": 550, "easing": "cubic-bezier(.16,1,.3,1)", "use": "A red block sliding to the chosen row, a bar coming down." },
+      "entrance": { "duration": 900, "easing": "cubic-bezier(.16,1,.3,1)", "use": "A heading widening into place once, from its left edge." }
+    },
+    "rules": [
+      "Choose with a full-width `primary` block behind the chosen row, its text in `primary-foreground`; never with a tick or a tint.",
+      "Separate rows and sections with a 1.5px `border` line across the whole width."
+    ],
+    "donts": [
+      "Don't round corners, cast shadows or fade a line.",
+      "Don't set small text on a picture; give it a flat ground."
+    ]
+  }
+}

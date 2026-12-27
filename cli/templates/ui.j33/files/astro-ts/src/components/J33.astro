@@ -1,0 +1,29 @@
+---
+/*
+ * J33 · landing page, for Astro.
+ *
+ * The page itself (markup, CSS, film, events, cleanup) is j33-core.ts beside
+ * this file, shared with every framework Praxis generates.
+ * The page is rendered on the server with the core's markup, so the HTML already
+ * carries its text; the script below mounts the core on it in the browser. No UI
+ * framework runs on the page.
+ *
+ * Props: see Props in j33-core.ts (brand, cta, href, media).
+ * onAction is a bubbling "j33:action" event instead.
+ */
+import { render, type Props as PageProps } from "./j33-core";
+
+type Props = Omit<PageProps, "onAction">;
+
+const props: Props = Astro.props;
+---
+
+<div data-praxis-template="j33" data-props={JSON.stringify(props)} set:html={render(props)} />
+
+<script>
+  import { mount } from "./j33-core";
+
+  for (const host of document.querySelectorAll<HTMLElement>("[data-praxis-template=j33]")) {
+    mount(host, JSON.parse(host.getAttribute("data-props") ?? "{}"));
+  }
+</script>

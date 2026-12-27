@@ -1,0 +1,25 @@
+---
+/*
+ * Void Security · landing page, for Astro.
+ *
+ * The page itself (markup, CSS, film, events, cleanup) is void-core.ts beside
+ * this file, shared with every framework Praxis generates.
+ * The page is rendered on the server with the core's markup, so the HTML already
+ * carries its text; the script below mounts the core on it in the browser. No UI
+ * framework runs on the page.
+ *
+ * Props: see Props in void-core.ts (brand, cta, href, media).
+ * onAction is a bubbling "void:action" event instead.
+ */
+import { render } from "./void-core";
+const props = Astro.props;
+---
+
+<div data-praxis-template="void" data-props={JSON.stringify(props)} set:html={render(props)} />
+
+<script>
+  import { mount } from "./void-core";
+  for (const host of document.querySelectorAll("[data-praxis-template=void]")) {
+      mount(host, JSON.parse(host.getAttribute("data-props") ?? "{}"));
+  }
+</script>

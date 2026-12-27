@@ -1,0 +1,186 @@
+{
+  "id": "void",
+  "name": "Void Security",
+  "component": "Void",
+  "frameworks": [
+    "next",
+    "vite",
+    "vue",
+    "astro",
+    "angular"
+  ],
+  "description": "A computer-security product: a steel O with teeth swallows a chain of crosses as you drag a switch, and the light goes out between one section and the next.",
+  "traits": [
+    "security",
+    "dark",
+    "industrial",
+    "cinematic"
+  ],
+  "theme": "dark",
+  "essentials": [
+    "cube-160.webp",
+    "end-1600.webp",
+    "end-m-720.webp",
+    "maw-550.webp",
+    "open-1600.webp",
+    "open-m-720.webp",
+    "p-dark-s.webp",
+    "p-face-s.webp",
+    "p-lime-s.webp",
+    "p-lit-s.webp",
+    "p-shade-s.webp",
+    "ring-lime-360.webp",
+    "ring-lit-360.webp",
+    "strip-420.webp",
+    "w-dark-s.webp",
+    "w-face-s.webp",
+    "w-lime-s.webp",
+    "w-lit-s.webp",
+    "w-shade-s.webp"
+  ],
+  "design": {
+    "overview": "heavy, dark and exact. Coal panels on near-black, brushed grey metal, one acid lime for whatever is switched on, tight Inter Tight headings, and controls that look and move like real switches.",
+    "colors": {
+      "background": "#0b0b0b",
+      "foreground": "#ffffff",
+      "primary": "#e7fb62",
+      "primary-foreground": "#121212",
+      "secondary": "#393939",
+      "secondary-foreground": "#ffffff",
+      "muted": "#1d1d1d",
+      "muted-foreground": "#b5b5b5",
+      "card": "#151515",
+      "card-foreground": "#ffffff",
+      "border": "#373737",
+      "ring": "#e7fb62"
+    },
+    "roles": {
+      "background": "Night, the dark the light has left, for every page.",
+      "primary": "Lime: the main button and whatever is on. Text on it is ink.",
+      "secondary": "The metal of a switch's knob: secondary buttons and chips.",
+      "border": "Hairlines and panel edges."
+    },
+    "colorNote": "Two more colours belong to the landing page: the lit wall `#bcbcbb`, the ground of its About and Pricing sections, and ink `#121212`, the text on it. Neither is a token, so neither spreads.",
+    "fonts": {
+      "families": [
+        "Inter Tight"
+      ],
+      "roles": {
+        "display": {
+          "family": "Inter Tight",
+          "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif"
+        },
+        "body": {
+          "family": "Inter Tight",
+          "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif"
+        },
+        "mono": {
+          "fallback": "ui-monospace, SFMono-Regular, Menlo, monospace"
+        }
+      }
+    },
+    "typography": {
+      "display": {
+        "font": "display",
+        "size": [
+          42,
+          88
+        ],
+        "weight": 600,
+        "lineHeight": 0.94,
+        "letterSpacing": "-0.045em",
+        "use": "Page titles, one short statement."
+      },
+      "headline-lg": {
+        "font": "display",
+        "size": [
+          42,
+          76
+        ],
+        "weight": 600,
+        "lineHeight": 0.94,
+        "letterSpacing": "-0.045em",
+        "use": "Section headings."
+      },
+      "headline-md": {
+        "font": "display",
+        "size": [
+          26,
+          36
+        ],
+        "weight": 600,
+        "lineHeight": 1,
+        "letterSpacing": "-0.045em",
+        "use": "Card and plan titles."
+      },
+      "body-lg": {
+        "font": "body",
+        "size": [
+          17,
+          21
+        ],
+        "weight": 500,
+        "lineHeight": 1.42,
+        "use": "Lead paragraph."
+      },
+      "body-md": {
+        "font": "body",
+        "size": 17,
+        "weight": 400,
+        "lineHeight": 1.4,
+        "use": "Running text."
+      },
+      "label-md": {
+        "font": "body",
+        "size": [
+          15,
+          19
+        ],
+        "weight": 600,
+        "lineHeight": 1.1,
+        "use": "Buttons and navigation."
+      },
+      "label-sm": {
+        "font": "body",
+        "size": [
+          14,
+          15
+        ],
+        "weight": 500,
+        "lineHeight": 1.3,
+        "use": "Captions, log lines and units beside a number."
+      }
+    },
+    "rounded": {
+      "sm": 6,
+      "control": 999,
+      "surface": 30,
+      "full": 9999
+    },
+    "motion": {
+      "state-change": {
+        "duration": 300,
+        "easing": "cubic-bezier(.65,0,.35,1)",
+        "use": "Colour and border feedback on controls."
+      },
+      "surface-enter": {
+        "duration": 550,
+        "easing": "cubic-bezier(.65,0,.35,1)",
+        "use": "A knob crossing its switch, or the light moving to another panel."
+      },
+      "entrance": {
+        "duration": 900,
+        "easing": "cubic-bezier(.16,1,.3,1)",
+        "use": "A heading sliding up from behind an edge, once."
+      }
+    },
+    "rules": [
+      "Lime means on: one lit thing per group, never decoration.",
+      "Depth is a hard shadow cut at an angle, or a sheen of two or three flat greys at 114 degrees; never a soft glow."
+    ],
+    "donts": [
+      "Don't fade a heading in; it slides from behind an edge.",
+      "Don't put white text on lime or on the lit wall."
+    ]
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "id": "oqo",
+  "name": "OQO",
+  "component": "Oqo",
+  "frameworks": ["next", "vite", "vue", "astro", "angular"],
+  "description": "A precision-medicine company: loose teal cells gather into one long capsule as you scroll, and a giant arrow pushes the page on to its features.",
+  "traits": ["health", "biotech", "precise", "cinematic"],
+  "theme": "light",
+  "essentials": ["capsule-1380.webp", "capsule-tall-380.webp", "cluster-920.webp", "glow.webp", "loose-400.webp", "pile-300.webp"],
+  "design": {
+    "overview": "clinical, exact and alive. Black type and one black arrow on plain laboratory greys, deep teal where something is lit from inside, and one shape, the capsule, for everything that can be chosen or measured.",
+    "colors": {
+      "background": "#ebebeb",
+      "foreground": "#000000",
+      "primary": "#000000",
+      "primary-foreground": "#ffffff",
+      "secondary": "#c0c2c4",
+      "secondary-foreground": "#000000",
+      "muted": "#d3d6d8",
+      "muted-foreground": "#3f4447",
+      "card": "#0a3f45",
+      "card-foreground": "#ffffff",
+      "border": "#c0c2c4",
+      "ring": "#000000"
+    },
+    "roles": {
+      "background": "Paper grey, the ground of the header and of pricing, for every page.",
+      "primary": "Black: primary buttons, the arrow, headings and the outline of the selected item.",
+      "secondary": "Bench grey, the hero's ground: secondary buttons and chips.",
+      "card": "Deep teal: panels and measurements, always with white text.",
+      "border": "Bench grey: hairlines and field edges."
+    },
+    "colorNote": "Two more colours belong to the landing page: teal `#14737a`, the light inside its capsules, and mist `#9fd6d6`, the pale capsule of a finished dose. Neither is a token, so neither spreads.",
+    "fonts": {
+      "families": ["Red Hat Display"],
+      "roles": {
+        "display": { "family": "Red Hat Display", "fallback": "ui-sans-serif, system-ui, sans-serif" },
+        "body": { "family": "Red Hat Display", "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif" },
+        "mono": { "fallback": "ui-monospace, SFMono-Regular, Menlo, monospace" }
+      }
+    },
+    "typography": {
+      "display": { "font": "display", "size": [42, 96], "weight": 700, "lineHeight": 0.96, "letterSpacing": "-0.035em", "use": "Page titles, one statement." },
+      "headline-lg": { "font": "display", "size": [36, 72], "weight": 600, "lineHeight": 1.16, "letterSpacing": "-0.03em", "use": "A sentence on a teal panel, and section headings." },
+      "headline-md": { "font": "display", "size": [22, 30], "weight": 700, "lineHeight": 1.1, "letterSpacing": "-0.02em", "use": "Capsule and plan titles." },
+      "body-lg": { "font": "body", "size": [17, 23], "weight": 500, "lineHeight": 1.3, "use": "Lead paragraph." },
+      "body-md": { "font": "body", "size": 17, "weight": 500, "lineHeight": 1.35, "letterSpacing": "0.008em", "use": "Running text." },
+      "label-md": { "font": "body", "size": [15, 19], "weight": 600, "lineHeight": 1.1, "use": "Buttons and navigation." },
+      "label-sm": { "font": "body", "size": [14, 15], "weight": 600, "lineHeight": 1.25, "use": "Captions and units beside a number." }
+    },
+    "rounded": { "sm": 8, "control": 999, "surface": 64, "full": 9999 },
+    "motion": {
+      "state-change": { "duration": 350, "easing": "cubic-bezier(.16,1,.3,1)", "use": "Hover, press and focus feedback: the arrow in a button moves 7px." },
+      "surface-enter": { "duration": 500, "easing": "cubic-bezier(.65,0,.35,1)", "use": "Something pushed into place from the left, in one straight line." },
+      "entrance": { "duration": 1300, "easing": "cubic-bezier(.65,0,.35,1)", "use": "A capsule drawn once round the word that matters." }
+    },
+    "rules": [
+      "A measurement is a full capsule: its title and one line at the top, one instrument in the middle, one large number at the bottom left.",
+      "The arrow always means onward. It points right on a wide screen and down on a phone."
+    ],
+    "donts": [
+      "Don't round a corner halfway: a shape is a full capsule or a large panel.",
+      "Don't put body text on the teal cells; keep it on a flat ground."
+    ]
+  }
+}
