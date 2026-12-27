@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -13,10 +13,10 @@ import {
 } from "../../src/ui/catalog";
 
 describe("UI style catalog", () => {
-  it("lists the templates that have a folder, out of the ten there will be", () => {
-    expect(TEMPLATE_IDS).toHaveLength(10);
-    expect([...UI_STYLE_IDS]).toEqual(TEMPLATE_IDS.filter((id) => existsSync(path.resolve("templates", `ui.${id}`, "manifest.json"))));
-    expect(UI_STYLE_IDS).toContain("omni");
+  it("ships every template it names, and names every template folder", () => {
+    const folders = readdirSync(path.resolve("templates")).filter((name) => name.startsWith("ui.") && existsSync(path.resolve("templates", name, "manifest.json")));
+    expect([...UI_STYLE_IDS]).toEqual([...TEMPLATE_IDS]);
+    expect(folders.map((name) => name.slice(3)).sort()).toEqual([...TEMPLATE_IDS]);
   });
 
   it("lists unique stable styles in a stable order", () => {
