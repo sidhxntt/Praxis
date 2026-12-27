@@ -5,13 +5,14 @@
 //
 //   node scripts/ui/media.mjs lock <id...|--all>    write the lock and copy the essentials
 //   node scripts/ui/media.mjs check <id...|--all>   verify both, and the weight budgets
-//   node scripts/ui/media.mjs pin [commit]          record the commit every lock downloads from
+//   node scripts/ui/media.mjs pin                   record the last media commit in every lock that has none
+//   node scripts/ui/media.mjs pin <commit>          record this commit in every lock (after a squash merge)
 //
 // The essentials ("essentials" in template.json: the stills the page needs to be
 // complete) are copied to files/shared/public/templates-media/<id>/, which is in the
-// npm package. `pin` is run once, at integration, after the media is committed: it
-// checks that the commit holds exactly the locked files (default: the last commit
-// that touched the media). Locking changed files drops the pin.
+// npm package. `pin` is run at integration, after the media is committed: it
+// checks that the commit holds exactly the locked files. A template whose media
+// did not change keeps its address; locking changed files drops it.
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
@@ -132,7 +133,12 @@ export async function checkMedia(id) {
 }
 
 /** Records the commit the files are downloaded from, after checking that it holds exactly them. */
-export async function pinLocks(commit, ids = templateIds()) {
+export async function pinLocks(commit, ids) {
+  if (!ids) {
+    ids = [];
+    for (const id of templateIds()) if (commit || !(await expectedLock(id)).base) ids.push(id);
+    if (!ids.length) return { hash: "", ids };
+  }
   const git = async (...args) => (await run("git", args, { cwd: repositoryRoot, encoding: "buffer", maxBuffer: 64 * 1024 * 1024 })).stdout;
   const hash = commit
     ? (await git("rev-parse", "--verify", `${commit}^{commit}`)).toString().trim()
@@ -158,7 +164,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const ids = rest.includes("--all") ? templateIds() : named;
   if (mode === "pin") {
     const { hash, ids: pinned } = await pinLocks(named[0]);
-    console.log(`${pinned.join(", ")}: media is downloaded from commit ${hash}. Push it before releasing.`);
+    console.log(pinned.length ? `${pinned.join(", ")}: media is downloaded from commit ${hash}. Push it before releasing.` : "Every lock already names a commit.");
   } else if ((mode === "lock" || mode === "check") && ids.length) {
     const problems = [];
     for (const id of ids) {
