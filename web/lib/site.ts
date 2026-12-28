@@ -11,7 +11,20 @@ export const AUTHOR = { name: "sidhxntt", url: "https://github.com/sidhxntt" };
 
 /** The documentation as an MCP server (app/mcp/route.ts), and how to connect it to Claude Code. */
 export const DOCS_MCP_URL = `${SITE_URL}/mcp`;
-export const DOCS_MCP_COMMAND = `claude mcp add --transport http praxis-docs ${DOCS_MCP_URL}`;
+/** How each kind of agent adds the docs server. Every agent is equal here: none is the default elsewhere. */
+export const DOCS_MCP_CLIENTS = [
+  { id: "claude", label: "Claude Code", text: `claude mcp add --transport http praxis-docs ${DOCS_MCP_URL}` },
+  { id: "codex", label: "Codex", text: `codex mcp add praxis-docs --url ${DOCS_MCP_URL}` },
+  {
+    id: "other",
+    label: "Other",
+    text: `{
+  "mcpServers": {
+    "praxis-docs": { "type": "http", "url": "${DOCS_MCP_URL}" }
+  }
+}`,
+  },
+] as const;
 
 export const seo = {
   praxis: {

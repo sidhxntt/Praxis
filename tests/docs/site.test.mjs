@@ -153,7 +153,7 @@ async function mcpRoute(t) {
     const code = outputText.replace(/from "([^"]+)"/g, (all, from) => (imports[from] ? `from ${imports[from]}` : all));
     await writeFile(path.join(folder, `${name}.mjs`), code);
   }
-  await writeFile(path.join(folder, "site.mjs"), `export const SITE_URL = "${SITE}"; export const DOCS_MCP_COMMAND = "connect";`);
+  await writeFile(path.join(folder, "site.mjs"), `export const SITE_URL = "${SITE}"; export const DOCS_MCP_URL = "connect";`);
   await writeFile(path.join(folder, "docs.json"), await read("web/lib/generated/docs.json"));
   return import(pathToFileURL(path.join(folder, "route.mjs")));
 }

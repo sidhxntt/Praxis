@@ -238,7 +238,9 @@ await writeFile(
 
 "praxis-docs" at ${SITE}/mcp (streamable HTTP, read-only, no login) has these pages as tools: search_docs(query), read_page(path) and list_pages().
 
-Claude Code: \`claude mcp add --transport http praxis-docs ${SITE}/mcp\`
+- Claude Code: \`claude mcp add --transport http praxis-docs ${SITE}/mcp\`
+- Codex: \`codex mcp add praxis-docs --url ${SITE}/mcp\`
+- Any other MCP client: add a streamable HTTP server with the URL ${SITE}/mcp
 ${index.join("\n")}
 `,
 );

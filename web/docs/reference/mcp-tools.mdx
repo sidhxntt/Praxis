@@ -14,23 +14,28 @@ Projects created with praxiflow 2.1.0 or newer list both in `.mcp.json`.
 
 ## Connect
 
-In Claude Code, add the documentation server:
+<Tabs items={["Claude Code","Codex"]}>
+<Tab value="Claude Code">
 
 ```bash
 claude mcp add --transport http praxis-docs https://praxissflow.netlify.app/mcp
-```
-
-Add the Praxis server:
-
-```bash
 claude mcp add praxiflow -- npx -y praxiflow@latest mcp
-```
-
-Check that both are connected:
-
-```bash
 claude mcp list
 ```
+
+</Tab>
+<Tab value="Codex">
+
+```bash
+codex mcp add praxis-docs --url https://praxissflow.netlify.app/mcp
+codex mcp add praxiflow -- npx -y praxiflow@latest mcp
+codex mcp list
+```
+
+</Tab>
+</Tabs>
+
+The last command shows whether both are there.
 
 For another MCP client, add the same two servers in its configuration. This is the form Claude Code reads from a project's `.mcp.json`:
 

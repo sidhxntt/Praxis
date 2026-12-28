@@ -4,7 +4,7 @@
  */
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { createDocsServer } from "@/lib/docs-mcp";
-import { DOCS_MCP_COMMAND } from "@/lib/site";
+import { DOCS_MCP_URL } from "@/lib/site";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -81,7 +81,7 @@ export async function POST(request: Request) {
 
 /** No sessions and no server-sent stream, so there is nothing to GET or DELETE. */
 function notAllowed() {
-  return refuse(405, -32000, `This is an MCP server. Connect with: ${DOCS_MCP_COMMAND}`, { Allow: "POST, OPTIONS" });
+  return refuse(405, -32000, `This is an MCP server (streamable HTTP). Add ${DOCS_MCP_URL} to your agent's MCP settings.`, { Allow: "POST, OPTIONS" });
 }
 
 export const GET = notAllowed;

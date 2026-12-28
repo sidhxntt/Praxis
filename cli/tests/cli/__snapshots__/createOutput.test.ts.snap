@@ -146,8 +146,13 @@ Praxis: the architecture foundation for agentic development
 
   Use it from your agent
     .mcp.json in the project has both MCP servers. To add them by hand, inside the project folder:
-    claude mcp add --transport http praxis-docs https://praxissflow.netlify.app/mcp
-    claude mcp add praxiflow -- npx -y praxiflow@latest mcp
+    Claude Code
+      claude mcp add --transport http praxis-docs https://praxissflow.netlify.app/mcp
+      claude mcp add praxiflow -- npx -y praxiflow@latest mcp
+    Codex
+      codex mcp add praxis-docs --url https://praxissflow.netlify.app/mcp
+      codex mcp add praxiflow -- npx -y praxiflow@latest mcp
+    Any other agent: add the two servers in .mcp.json to its MCP settings.
 
   First prompt for your agent
     Read AGENTS.md. Use the praxis-docs MCP server whenever you need to know how Praxis works. Run
@@ -278,8 +283,13 @@ Next steps:
   npm run dev
 
 Connect your agent (inside the project folder; .mcp.json already lists both):
+  # Claude Code
   claude mcp add --transport http praxis-docs https://praxissflow.netlify.app/mcp
   claude mcp add praxiflow -- npx -y praxiflow@latest mcp
+  # Codex
+  codex mcp add praxis-docs --url https://praxissflow.netlify.app/mcp
+  codex mcp add praxiflow -- npx -y praxiflow@latest mcp
+  # Any other agent: add the two servers in .mcp.json to its MCP settings.
 
 First prompt:
   Read AGENTS.md. Use the praxis-docs MCP server whenever you need to know how Praxis works. Run \`npx praxiflow status\` and tell me in a few lines what this project is and what the next command is. Then ask me what to build. Build features by following AGENTS.md (a frontend-only project has no praxiflow feature generators), and run \`npx praxiflow verify\` and fix every finding before you say you are done.

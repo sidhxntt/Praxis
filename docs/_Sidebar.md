@@ -10,6 +10,7 @@ Setup, stacks, deployment, reference and troubleshooting are on the site. This W
 - [[Use Praxis with your agent|Using-With-Agents]]
 - [[What Praxis is|Overview]]
 - [[CLI commands and exit codes|CLI-Commands]]
+- [[Limits and disclaimers|Limits-And-Disclaimers]]
 - [[Backend layout contract|Layout-Contract]]
 - [[Agent foundation|Agent-Foundation]]
 - [[Design and agent kit|Design-Kit]]
