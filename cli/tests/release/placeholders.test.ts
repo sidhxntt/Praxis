@@ -35,8 +35,8 @@ async function guard(root: string): Promise<{ code: number; output: string }> {
 }
 
 // The release guard (RELEASING.md, "Placeholder content"): publishing stops
-// while Construct placeholder content is in the templates. It is not part of
-// npm test; these tests check the guard itself, and that it sees today's kit.
+// while placeholder content is in the templates. It is not part of npm test;
+// these tests check the guard itself, and that nothing is marked today.
 describe("release:check-placeholders", () => {
   it("passes on templates without placeholder content", async () => {
     const root = await templates({ "frontend.next/files/README.md": "# Site\n", "ui.x/font.woff2": "\0binary" });
@@ -46,20 +46,20 @@ describe("release:check-placeholders", () => {
 
   it("fails on a marker in any file and on the manifest of unmarked files", async () => {
     const root = await templates({
-      "kit/files/a.md": "<!-- construct-placeholder: temporary content, replace before release -->\n# A\n",
-      "kit/files/b.mjs": "#!/usr/bin/env node\n// construct-placeholder: temporary content, replace before release\n",
-      "kit/construct-placeholder.json": "{\"files\":[]}\n",
+      "kit/files/a.md": "<!-- praxis-placeholder: temporary content, replace before release -->\n# A\n",
+      "kit/files/b.mjs": "#!/usr/bin/env node\n// praxis-placeholder: temporary content, replace before release\n",
+      "kit/praxis-placeholder.json": "{\"files\":[]}\n",
       "other/clean.md": "# Clean\n",
     });
     expect(await findPlaceholders(root)).toEqual([
-      { file: "kit/construct-placeholder.json", kind: "manifest" },
       { file: "kit/files/a.md", kind: "marker" },
       { file: "kit/files/b.mjs", kind: "marker" },
+      { file: "kit/praxis-placeholder.json", kind: "manifest" },
     ]);
     const result = await guard(root);
     expect(result.code).toBe(1);
     expect(result.output).toContain("Release blocked");
-    expect(result.output).toContain("kit: 2 file(s) with a construct-placeholder marker, manifest kit/construct-placeholder.json");
+    expect(result.output).toContain("kit: 2 file(s) with a praxis-placeholder marker, manifest kit/praxis-placeholder.json");
   });
 
   it("fails while a landing-page template's media names no commit to download from", async () => {
@@ -69,11 +69,8 @@ describe("release:check-placeholders", () => {
     expect(result.output).toContain("the media of ui.a names no commit");
   });
 
-  it("blocks a release today: foundation.design ships placeholder content", async () => {
-    const found: Array<{ file: string; kind: string }> = await findPlaceholders(path.resolve("templates"));
-    expect(found.some((item) => item.kind === "manifest" && item.file === "foundation.design/construct-placeholder.json")).toBe(true);
-    expect(found.filter((item) => item.kind === "marker").length).toBeGreaterThan(100);
-    expect(new Set(found.map((item) => item.file.split("/")[0]))).toEqual(new Set(["foundation.design"]));
+  it("lets a release through today: no template holds placeholder content", async () => {
+    expect(await findPlaceholders(path.resolve("templates"))).toEqual([]);
   });
 
   it("runs before publishing and stays out of npm test and npm run check", async () => {

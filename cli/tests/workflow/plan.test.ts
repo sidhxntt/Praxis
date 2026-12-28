@@ -136,7 +136,7 @@ describe("the plan", () => {
       { id: "frontend.vite", summary: "Vite (React) app" },
       { id: "styling.tailwind-shadcn", summary: "Tailwind CSS with shadcn/ui" },
       { id: "ui.omni", summary: "Omni Vision landing-page template" },
-      { id: "foundation.design", summary: "Design skills, agent guides, brand card" },
+      { id: "foundation.design", summary: "Design skills, agent guides, design decisions" },
       { id: "deployment.vercel", summary: "Vercel configuration" },
     ]);
     expect(plain(plan)).toMatchSnapshot("no terminal");

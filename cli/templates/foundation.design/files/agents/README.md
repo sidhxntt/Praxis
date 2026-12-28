@@ -1,33 +1,33 @@
-# Agent guides
+# Guides for working with agents
 
-Short guides for working on this project with Claude Code and other coding agents. `AGENTS.md` at the repository root has the project's own commands and rules; these guides are about how to work with an agent. Read the one the task needs.
+For a coding agent in this repository and the developer who directs it. Project commands and rules are in `AGENTS.md`; these guides cover the work around them. Open only the one the task needs.
 
-| Guide | Read when |
-|---|---|
-| [briefing.md](briefing.md) | Writing a task for an agent so it gets it right the first time |
-| [context.md](context.md) | Keeping the context window useful: CLAUDE.md, pointing at files, clearing |
-| [commands.md](commands.md) | The Claude Code commands worth knowing |
-| [writing-skills.md](writing-skills.md) | Writing or changing a skill in `.claude/skills/` |
-| [swarms.md](swarms.md) | Splitting work across several agents (the `swarm` skill runs it) |
-| [autopilot.md](autopilot.md) | Letting an agent run longer tasks on its own, safely |
-| [spend-less.md](spend-less.md) | Getting the same work for fewer tokens |
-| [security.md](security.md) | Before shipping: secrets, auth, data access, the checks to run |
-| [payments.md](payments.md) | Adding payments, checkout and webhooks |
+| Guide | Open it when |
+| --- | --- |
+| [tasks.md](tasks.md) | You are about to hand work to an agent, plan a large change, or review what came back |
+| [context.md](context.md) | A session is slow, expensive or forgetful, or you are editing `AGENTS.md` or `CLAUDE.md` |
+| [claude-code.md](claude-code.md) | You use Claude Code here and want permissions, hooks, plan mode or CI set up |
+| [skills.md](skills.md) | You are writing, changing or debugging a skill in `.claude/skills/` |
+| [parallel-work.md](parallel-work.md) | More than one agent, or an agent running without you |
+| [security.md](security.md) | A change touches login, data access, uploads, webhooks or secrets, and before every release |
+| [payments.md](payments.md) | You are adding or changing checkout, subscriptions, refunds or paid features |
 
-## Skills in this project
+## Skills
 
-Claude Code loads these from `.claude/skills/`:
+Claude Code finds these by itself. Other agents can open the `SKILL.md` files directly.
 
-| Skill | For |
-|---|---|
-| `web-design` | Any UI work: pages, sections, components, redesigns, landing pages, pricing pages |
-| `brand` | The identity: name, positioning, logo, colour and type, before or beside the site |
-| `app-design` | Native iPhone and Android app screens |
-| `ui-sound` | Interface sound and haptics |
-| `web-motion` | Easing, motion direction, animated charts and infographics |
-| `threejs` | three.js and React Three Fiber |
-| `swarm` | One goal run by a team of agents, verified blind |
+| Skill | Use it for | Origin |
+| --- | --- | --- |
+| [web-design](../../.claude/skills/web-design/SKILL.md) | Pages, sections, components and redesigns | Praxis |
+| [brand](../../.claude/skills/brand/SKILL.md) | Name, words, logo, colour and type | Praxis |
+| [web-motion](../../.claude/skills/web-motion/SKILL.md) | Easing, animation direction, animated charts | Open source, MIT |
+| [threejs](../../.claude/skills/threejs/SKILL.md) | 3D scenes with three.js | Open source, MIT |
 
-Design decisions (tokens, faces, colour jobs, motion, photo direction, the brand card) live in `DESIGN.md` at the frontend root.
+## Which file wins
 
-The guides above and the `web-design`, `app-design`, `brand`, `swarm` and `ui-sound` skills are temporary content that a later Praxis release replaces. `threejs` and `web-motion` are open-source skills under the MIT License; see the `LICENSE` file in each.
+1. The user's current request.
+2. `AGENTS.md`, and the checks it names. CI enforces them.
+3. `DESIGN.md` for anything visible.
+4. A skill, then these guides.
+
+If two of them conflict, follow the higher one and say so in your summary, so that someone can fix the lower one.

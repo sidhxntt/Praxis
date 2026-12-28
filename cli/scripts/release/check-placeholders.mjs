@@ -4,23 +4,21 @@
 //
 //   node scripts/release/check-placeholders.mjs [templates-dir]
 //
-// foundation.design ships content copied from the Construct toolkit as a
-// TEMPORARY placeholder (spec section 17). Every text file copied or derived
-// from it carries a "construct-placeholder" comment, and the files that
-// cannot carry one (fonts, images, audio, JSON) are listed in a
-// construct-placeholder.json manifest. This script exits 1 while any marker
-// or manifest exists under cli/templates, so `npm publish` (prepublishOnly)
-// and the release checklist in RELEASING.md stop until the content is
-// replaced. It is deliberately not part of `npm test` or `npm run check`:
-// both pass during development while the placeholder is in place. It also
-// fails while a landing-page template's media.lock.json names no commit to
-// download from (npm run ui:media -- pin).
+// Content that must not be published yet carries a "praxis-placeholder" comment,
+// and files that cannot carry one (fonts, images, audio, JSON) are listed in a
+// praxis-placeholder.json beside them. This script exits 1 while any marker or
+// manifest exists under cli/templates, so `npm publish` (prepublishOnly) and the
+// release checklist in RELEASING.md stop until it is replaced. Nothing is marked
+// today. It is deliberately not part of `npm test` or `npm run check`, which pass
+// during development while a placeholder is in place. It also fails while a
+// landing-page template's media.lock.json names no commit to download from
+// (npm run ui:media -- pin).
 
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const MARKER = "construct-placeholder";
+export const MARKER = "praxis-placeholder";
 export const MANIFEST = `${MARKER}.json`;
 
 /** Every placeholder marker and manifest under `root`, as POSIX paths relative to it. */
@@ -87,9 +85,9 @@ async function main() {
     return;
   }
   console.error(
-    `Release blocked: ${found.length} placeholder file(s) under ${root} hold temporary content copied from the Construct toolkit.\n`
+    `Release blocked: ${found.length} placeholder file(s) under ${root} hold temporary content.\n`
     + `${describe(found).join("\n")}\n`
-    + "Replace that content with Praxis's own (spec section 17, foundation.design) and delete the markers and the manifest before publishing.",
+    + "Replace that content with Praxis's own and delete the markers and the manifest before publishing.",
   );
   process.exitCode = 1;
 }

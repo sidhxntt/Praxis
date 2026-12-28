@@ -30,7 +30,7 @@ Plan (dry run: nothing was written):
     frontend.vite            Vite (React) app
     styling.tailwind-shadcn  Tailwind CSS with shadcn/ui
     ui.omni                  Omni Vision landing-page template
-    foundation.design        Design skills, agent guides, brand card
+    foundation.design        Design skills, agent guides, design decisions
     deployment.vercel        Vercel configuration
 
   Commands that will run
@@ -90,7 +90,7 @@ Plan (dry run: nothing was written):
     foundation.core          Architecture record, agent files, checks
     frontend.next            Next.js app
     styling.tailwind-shadcn  Tailwind CSS with shadcn/ui
-    foundation.design        Design skills, agent guides, brand card
+    foundation.design        Design skills, agent guides, design decisions
     deployment.docker        Production images for any host
 
   Commands that will run
@@ -151,7 +151,7 @@ exports[`the plan > full-stack Express: tree, modules, commands and the pinned p
 │    foundation.core          Architecture record, agent files, checks
 │    frontend.next            Next.js app
 │    styling.tailwind-shadcn  Tailwind CSS with shadcn/ui
-│    foundation.design        Design skills, agent guides, brand card
+│    foundation.design        Design skills, agent guides, design decisions
 │    deployment.docker        Production images for any host
 │
 │  Commands that will run

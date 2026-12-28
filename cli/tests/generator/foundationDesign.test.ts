@@ -15,10 +15,9 @@ import { runUpgrade } from "../../src/lifecycle/upgrade";
 
 const VERSION = "9.9.9";
 const TEMPLATE = path.resolve("templates/foundation.design");
-const SKILLS = ["app-design", "brand", "swarm", "threejs", "ui-sound", "web-design", "web-motion"];
+const SKILLS = ["brand", "threejs", "web-design", "web-motion"];
 const GUIDES = [
-  "README.md", "autopilot.md", "briefing.md", "commands.md", "context.md", "payments.md",
-  "security.md", "spend-less.md", "swarms.md", "writing-skills.md",
+  "README.md", "claude-code.md", "context.md", "parallel-work.md", "payments.md", "security.md", "skills.md", "tasks.md",
 ];
 const FRAMEWORKS = ["next", "vite", "vue", "astro", "angular"] as const;
 
@@ -67,7 +66,7 @@ async function expectKit(project: string, frontend: string): Promise<void> {
   }
   expect((await readdir(path.join(project, "docs/agents"))).sort()).toEqual(GUIDES);
 
-  // Every file, binary or text, is copied exactly: fonts, kit shots, audio, scripts.
+  // Every file, binary or text, is copied exactly: pictures, fonts and scripts.
   const template = await files(path.join(TEMPLATE, "files/skills"));
   expect(await files(path.join(project, ".claude/skills"))).toEqual(template);
   for (const file of template) {
@@ -80,12 +79,9 @@ async function expectKit(project: string, frontend: string): Promise<void> {
   const designPath = frontend ? `${frontend}/DESIGN.md` : "DESIGN.md";
   const design = await read(project, designPath);
   expect(design).toMatch(/^---\nversion: "alpha"\n/);
-  expect(design.indexOf("\n## Brand card\n")).toBeGreaterThan(0);
-  expect(design.indexOf("\n## Brand card\n")).toBeLessThan(design.indexOf("\n## Overview\n"));
-  for (const heading of [
-    "### Type faces and scale", "### Colour tokens, each with one job", "### Radii", "### Shadows",
-    "### Motion cadence", "### Photo direction", "### Five things this project never does",
-  ]) expect(design, heading).toContain(`\n${heading}\n`);
+  expect(design.indexOf("\n## Design decisions\n")).toBeGreaterThan(0);
+  expect(design.indexOf("\n## Design decisions\n")).toBeLessThan(design.indexOf("\n## Overview\n"));
+  for (const heading of ["### Product", "### Look", "### Decision log"]) expect(design, heading).toContain(`\n${heading}\n`);
   const name = JSON.parse(await read(project, "praxis.config.json")).name as string;
   expect(design).toContain(`| Name | ${name} |`);
   expect(design).not.toMatch(/\{\{[A-Za-z]+\}\}/);
@@ -94,7 +90,6 @@ async function expectKit(project: string, frontend: string): Promise<void> {
   expect(agents).toContain("## Design and agent workflow");
   expect(agents).toContain("`.claude/skills/web-design`");
   expect(agents).toContain("`.claude/skills/brand`");
-  expect(agents).toContain("`.claude/skills/swarm`");
   expect(agents).toContain("`docs/agents/README.md`");
   expect(agents).toContain(`\`${designPath}\``);
   const claude = await read(project, "CLAUDE.md");
@@ -105,11 +100,6 @@ async function expectKit(project: string, frontend: string): Promise<void> {
   const record = JSON.parse(await read(project, "praxis.config.json")) as { modules: string[] };
   expect(record.modules).toContain("foundation.design");
 
-  // The skills' own package.json never reaches the project's dependencies.
-  for (const manifest of ["package.json", ...(frontend ? [`${frontend}/package.json`] : [])]) {
-    if (!existsSync(path.join(project, manifest))) continue;
-    expect(await read(project, manifest), manifest).not.toContain("playwright-core");
-  }
 }
 
 async function expectExactDoctor(project: string): Promise<void> {
@@ -129,7 +119,7 @@ describe("foundation.design", () => {
     expect(await read(project, eslint!)).toContain('".claude/**"');
   });
 
-  it("keeps a selected UI template's DESIGN.md and adds the brand card to it", async () => {
+  it("keeps a selected UI template's DESIGN.md and adds the design decisions to it", async () => {
     const project = await generate(frontendOnly("next", "omni"));
     await expectKit(project, "");
     const design = await read(project, "DESIGN.md");
@@ -195,34 +185,24 @@ describe("foundation.design", () => {
     expect(report).toMatchObject({ ok: true, status: "up-to-date", applied: [], manual: [] });
   });
 
-  it("marks every file copied from Construct, and lists the ones that cannot carry a marker", async () => {
-    const manifest = JSON.parse(await readFile(path.join(TEMPLATE, "construct-placeholder.json"), "utf8")) as {
-      files: string[];
-      thirdPartyInsideConstructFolders: string[];
-    };
-    const listed = new Set([...manifest.files, ...manifest.thirdPartyInsideConstructFolders]);
-    const all = await files(path.join(TEMPLATE, "files"));
-    const construct = all.filter((file) => /^(skills\/(web-design|app-design|brand|swarm|ui-sound)\/|agents\/(?!README\.md$))/.test(file));
-    for (const file of construct) {
-      const raw = await readFile(path.join(TEMPLATE, "files", file));
-      if (listed.has(`files/${file}`)) continue;
-      const text = raw.toString("utf8");
-      const lines = text.split("\n");
-      // The marker is the first line, or follows the front matter of a SKILL.md or a script's #! line.
-      const at = text.startsWith("---\n") ? lines.indexOf("---", 1) + 1 : lines[0].startsWith("#!") ? 1 : 0;
-      expect(lines[at], file).toMatch(/construct-placeholder: temporary content, replace before release/);
-    }
-    for (const file of listed) expect(existsSync(path.join(TEMPLATE, file)), file).toBe(true);
-    // The MIT skills and Praxis's own files are not placeholders; their licences ship with them.
-    for (const file of all.filter((item) => /^skills\/(threejs|web-motion)\//.test(item) || item === "agents/README.md")) {
-      expect((await readFile(path.join(TEMPLATE, "files", file))).includes("construct-placeholder"), file).toBe(false);
-    }
+  it("ships the licence of each open-source skill, and links that lead somewhere", async () => {
     expect(await read(TEMPLATE, "files/skills/threejs/LICENSE")).toContain("MIT License");
     expect(await read(TEMPLATE, "files/skills/web-motion/LICENSE")).toContain("MIT License");
-    expect(await read(TEMPLATE, "files/skills/brand/scripts/vendor/paper-LICENSE.txt")).toMatch(/MIT|Permission is hereby granted/);
+    const broken: string[] = [];
+    // The MIT skills are kept as their authors wrote them.
+    for (const file of (await files(path.join(TEMPLATE, "files"))).filter((item) => item.endsWith(".md") && !/^skills\/(threejs|web-motion)\//.test(item))) {
+      // As a project has them: skills in .claude/skills, guides in docs/agents.
+      const home = file.replace(/^skills\//, ".claude/skills/").replace(/^agents\//, "docs/agents/");
+      for (const [, link] of (await read(TEMPLATE, `files/${file}`)).matchAll(/\]\((?!https?:|#|mailto:)([^)#\s]+)/g)) {
+        const target = path.posix.join(path.posix.dirname(home), link);
+        const source = target.replace(/^\.claude\/skills\//, "skills/").replace(/^docs\/agents\//, "agents/");
+        if (!existsSync(path.join(TEMPLATE, "files", source)) && !/^(AGENTS|CLAUDE|README)\.md$/.test(target)) broken.push(`${file}: ${link}`);
+      }
+    }
+    expect(broken).toEqual([]);
   });
 
-  it("ships no personal data, emails, keys or seller links", async () => {
+  it("ships no personal data, emails or keys", async () => {
     const offenders: string[] = [];
     for (const file of await files(path.join(TEMPLATE, "files"))) {
       if (/\.(woff2|webp|m4a|wav)$/.test(file) || file.includes("/vendor/")) continue;
@@ -231,16 +211,8 @@ describe("foundation.design", () => {
         if (!/@example\.(com|org)$/.test(email)) offenders.push(`${file}: ${email}`);
       }
       if (/\bsk-[A-Za-z0-9]{16,}|\bsk_live_[A-Za-z0-9]{8,}|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{20,}/.test(text)) offenders.push(`${file}: key`);
-      if (/tobia|donadon|gumroad|lemonsqueezy/i.test(text)) offenders.push(`${file}: seller`);
       if (/\{\{[A-Za-z]+\}\}/.test(text)) offenders.push(`${file}: template token`);
     }
     expect(offenders).toEqual([]);
-  });
-
-  it("keeps the playwright-core the scripts install pinned exactly, inside the skill", async () => {
-    for (const skill of ["web-design", "app-design"]) {
-      const manifest = JSON.parse(await read(TEMPLATE, `files/skills/${skill}/package.json`));
-      expect(manifest.dependencies["playwright-core"], skill).toMatch(/^\d+\.\d+\.\d+$/);
-    }
   });
 });
