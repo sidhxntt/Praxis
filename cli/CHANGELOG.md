@@ -13,6 +13,10 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 
 ### Fixed
 
+- A Django project with JWT auth and Kubernetes could not start in production: its manifests never passed `JWT_SIGNING_KEY`. The API, its migration step, the worker, the scheduler and the seed job now get it from `praxis-secrets`. A project created earlier needs the entry added by hand.
+- Next.js with Clerk lists `CLERK_SECRET_KEY` in `frontend/.env.example`, and the Compose file says where to set it.
+- The generated `k8s/README.md` names the `database-password` key the in-cluster PostgreSQL reads.
+- `praxiflow add` refuses `deployment.docker` on a serverless backend with no frontend, where it changed only the configuration.
 - `praxiflow propose`'s "Create it" command, the create summary and the builder's "Same project without questions" command kept only `redis-cache` of an Express backend's capabilities, and dropped social sign-in, fine-grained permissions, Kubernetes, Terraform and the cloud. All of them are now written out.
 - `praxiflow propose` told you to save the configuration as `praxis.config.json` and run `--config` in that folder, which `create` refuses. It now says `<name>.praxis.json`.
 - `praxiflow add job` without the capability it needs claimed `praxiflow add` could not add one; it now gives the `praxiflow add capability.<name>` command.

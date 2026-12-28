@@ -22,6 +22,16 @@ Praxis is a free, MIT-licensed command-line tool, published on npm as `praxiflow
 
 Your project is ordinary code that you own.
 
+## What Praxis does not write
+
+Praxis sets up how your app is built, not what your app does. It cannot know your product, so it writes none of your product's APIs, data or business rules.
+
+- **You get:** health checks, sign-in routes if you choose sign-in, and the structure new features go into.
+- **You and your agent write:** your endpoints, your tables and your rules. `praxiflow add resource` writes the files for one, as a starting point to change.
+- **You provide:** accounts and keys for outside services such as Clerk, Sentry or a cloud provider.
+
+<Callout type="warn">On Express, Django and Gin, the routes `add resource` writes are public until you protect them.</Callout>
+
 ## What you can build
 
 | Part | Choices |
