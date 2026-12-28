@@ -4,7 +4,7 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 
 ## 2.0.0 — 2026-12-28
 
-**Praxis 2.0: the architecture foundation for agentic development.** A major, breaking release. The two 1.x products, Praxis Flow (frontends, Express, full-stack) and Praxis Pro (the Django and Go production backends), are one product, Praxis; the npm package and the command stay `praxiflow`. Architecture is the first question (server or serverless), every backend is production-ready, and every generated backend carries a machine-readable architecture record with the agent files, generators, `verify` and enforcement built from it. Not yet published; the release notes for the owner are in [`docs/release-notes-2.0.0.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/release-notes-2.0.0.md).
+**Praxis 2.0: the architecture foundation for agentic development.** A major, breaking release. The two 1.x products, Praxis Flow (frontends, Express, full-stack) and Praxis Pro (the Django and Go production backends), are one product, Praxis; the npm package and the command stay `praxiflow`. Architecture is the first question (server or serverless), every backend is production-ready, and every generated backend carries a machine-readable architecture record with the agent files, generators, `verify` and enforcement built from it. Published to npm on 2026-12-28; the release notes are in [`docs/release-notes-2.0.0.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/release-notes-2.0.0.md).
 
 ### Breaking changes
 

@@ -12,8 +12,12 @@ interface TemplateManifest {
   env?: EnvironmentContribution[];
   patches?: PatchDefinition[];
   rewrites?: RewriteDefinition[];
+  template?: { name: string; description: string; traits: string[]; theme: "light" | "dark" | "mixed" };
+  status?: "staged";
 }
 ```
+
+`template` describes a landing-page template (below); a `status: "staged"` module ships but is not selected yet.
 
 See [`cli/src/composer/manifest.ts`](../cli/src/composer/manifest.ts) for the authoritative types and [`cli/src/composer/compose.ts`](../cli/src/composer/compose.ts) for semantics.
 
@@ -43,7 +47,7 @@ Selectors use AND semantics: every specified field must match. An omitted select
 | --- | --- | --- | --- | --- |
 | `root` | output root | output root | output root | output root |
 | `frontend` | output root | unselected | `frontend/` | `frontend/` |
-| `backend` | unselected | output root | `backend/` | output root (the platform folder sits at the root) |
+| `backend` | unselected | output root | `backend/` | `backend/` (no serverless module uses it: the platform folder sits at the root) |
 
 Scope keeps the same module portable between standalone and fullstack layouts. An unselected scope behaves like a selector that does not match: overlays, patches, package and environment contributions with that scope are skipped, so a backend-scoped overlay never writes into a frontend-only project. A scope other than `root`, `frontend` or `backend` fails when the manifest is loaded.
 
@@ -137,7 +141,7 @@ Anchors are deliberately preserved in replacement text when later capabilities m
 
 ## Framework rewrites
 
-A frontend framework writes some files by itself on install, `dev` or `build`. A frontend module declares them under `rewrites`, so `praxiflow doctor`, `diff` and `add` do not report the framework's work as drift and `add` keeps it:
+A framework writes some files by itself on install, `dev` or `build`. A module (the frontend ones, and `server.express`, `serverless.convex` and `serverless.supabase`) declares them under `rewrites`, so `praxiflow doctor`, `diff` and `add` do not report the framework's work as drift and `add` keeps it:
 
 ```json
 { "scope": "frontend", "path": "next-env.d.ts", "language": "typescript", "rule": "owned", "writtenBy": "next dev and next build" }

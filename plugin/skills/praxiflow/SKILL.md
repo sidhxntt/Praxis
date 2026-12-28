@@ -65,7 +65,7 @@ read its JSON output instead. Every command runs without a terminal:
 ```bash
 npx praxiflow propose "a booking site for my yoga studio where clients log in" --json
 npx praxiflow yoga-studio --type fullstack --stack express --auth jwt --dry-run --json
-npx praxiflow yoga-studio --type fullstack --stack express --auth jwt --no-install --json
+npx praxiflow yoga-studio --type fullstack --stack express --auth jwt --json
 cd yoga-studio && npx praxiflow add resource bookings --fields "startsAt:datetime,clientId:ref(users)" --json
 npx praxiflow verify --fast --json
 ```
@@ -102,8 +102,10 @@ is refused with the reason: say so to the user.
 Call `dry_run` and tell the user where the project goes and what it
 contains (the modules and a short description, not the whole file list
 unless asked). Then call `create_project` with the same arguments.
-Installing dependencies is off by default because it can take minutes; pass
-`install: true` only if the user wants it now. Show the returned
+Installing dependencies is off by default because it can take minutes, but the
+generators and `verify` need them (on Express, `add_resource` answers
+`missing_tools` without the project's Prisma CLI). If you will add features
+next, tell the user and pass `install: true`, or install before step 3. Show the returned
 `nextSteps` and explain each in one sentence.
 
 Read the new project's `AGENTS.md` and `praxis.architecture.json` before

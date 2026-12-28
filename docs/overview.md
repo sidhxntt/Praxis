@@ -24,7 +24,7 @@ praxiflow
 │    ├─ server
 │    │    ├─ Language + framework     TypeScript + Express │ Python + Django │ Go + Gin
 │    │    ├─ Database                 PostgreSQL (the only server database)
-│    │    ├─ Authentication           none │ JWT (built-in) │ Clerk │ Supabase Auth (Express) (+ social, + fine-grained)
+│    │    ├─ Authentication           none │ JWT (built-in) │ Clerk (Express) │ Supabase Auth (Express) (+ social, + fine-grained)
 │    │    ├─ Capabilities             grouped, the recommended set pre-ticked
 │    │    ├─ Infrastructure           Compose (always) │ + Kubernetes │ + Terraform → AWS │ Azure │ GCP
 │    │    └─ Deploy targets           Docker │ Railway │ Render (Railway beside a frontend for Django and Gin)
@@ -34,6 +34,7 @@ praxiflow
 │         ├─ Capabilities             only those that apply to the platform
 │         └─ Environments             dev + prod (+ preview)
 ├─ (frontend or full-stack) Frontend  Next.js │ Vite React │ Vue │ Astro │ Angular
+│    ├─ Language                      TypeScript │ JavaScript (Angular: TypeScript)
 │    ├─ Design                        starter │ a landing-page template (every frontend)
 │    └─ Deploy targets                Vercel │ Netlify │ Docker (not beside a serverless backend)
 ├─ Package manager (Node parts)       npm │ pnpm │ Yarn 1 │ Bun
@@ -56,8 +57,8 @@ Every generated project carries:
 - `praxis.config.json` (schema version 4): the choices, the Praxis version that wrote it and the resolved modules;
 - `praxis.fingerprints.json`: the SHA-256 of every file as Praxis wrote it, so `doctor` and `diff` tell your edits from template changes;
 - `praxis.architecture.json` (every backend): layers, rules, contracts, anchors, features, capabilities, commands and generators;
-- `AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, folder notes and `docs/decisions/0001-architecture.md`, written from the record;
-- the enforcement config for the stack and a CI that runs it with `praxiflow doctor` and `praxiflow verify --fast`.
+- `AGENTS.md`, `ARCHITECTURE.md` and `CLAUDE.md`, and with a backend, folder notes and `docs/decisions/0001-architecture.md`, written from the record;
+- with a backend, the enforcement config for the stack; and a CI that runs `praxiflow doctor` (on Express, Django and Gin, `praxiflow verify --fast` too).
 
 ## How a configuration becomes a project
 

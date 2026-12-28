@@ -65,7 +65,7 @@ Every generated backend carries:
 - **enforcement generated from it**: dependency-cruiser (Express), import-linter (Django), go-arch-lint (Gin), ESLint rules (Convex), SQL and RLS checks (Supabase), plus `praxiflow doctor --architecture`;
 - **feature generators**: `praxiflow add resource orders --fields "title:string,total:int"` writes the module, model, migration, OpenAPI entries, router registration and tests the Praxis way;
 - **one check for agents**: `praxiflow verify` runs the static checks, the tests and the runtime probes, and reports every finding with its file, line, rule and fix;
-- **MCP tools** for every command that reads or changes a project (`praxiflow mcp`), and a Claude Code plugin in [`plugin/`](plugin/README.md).
+- **MCP tools** for every command that reads or changes a project (`praxiflow mcp`), and a Claude Code plugin in [`plugin/`](plugin/README.md). See [Use Praxis with your agent](docs/using-with-agents.md).
 
 ```bash
 praxiflow                                        # status: architecture, drift, stale agent files, the next command

@@ -90,19 +90,19 @@ The implication graph and canonical order are in [`cli/src/config/capabilities.t
 
 ## Runtime behaviour worth knowing
 
-- **Migrations never run at web start.** Compose runs a one-shot `migrate` service from the API image that the API waits for (`service_completed_successfully`); Kubernetes runs the same command in an init container; Railway and Render run it as the pre-deploy command on Express.
-- **Health** is registered before every other middleware, so probes never depend on auth or services. `/ready` answers 503 while the database (or Redis, the queue, the search cluster, the bucket the capabilities add) is down, and during startup and shutdown.
+- **Migrations never run at web start.** Compose runs a one-shot `migrate` service from the API image that the API waits for (`service_completed_successfully`); Kubernetes runs the same command in an init container; Railway and Render run it as the pre-deploy command.
+- **Health** is registered before every other middleware, so probes never depend on auth or services. `/ready` answers 503 while a registered check fails, and during startup and shutdown: the database and Redis on every stack; on Express and Gin also the queue, the search cluster and the Kafka broker the capabilities add; on Express also the object-storage bucket.
 - **Containers** run as numeric non-root users and carry a `HEALTHCHECK` on the live probe (`node dist/server.js healthcheck`, `python -m config.healthcheck`, `/api healthcheck`), so the composition root stays the only reader of the environment.
 - **Images install from the lockfile.** Express uses the package manager's frozen install; Django `pdm install --check --frozen-lockfile --prod`; Go `GOFLAGS=-mod=readonly`. The install step after generation writes the lockfile.
 - **Local Compose** publishes every port on `127.0.0.1` only and creates the Kafka topic before the API starts (`kafka-init`). Nginx hides `/metrics` from public traffic.
-- **JWT** on all three stacks: register or token, login, `GET /api/v1/me`, `token/refresh` (single-use refresh tokens, rotation under concurrent requests decided by one statement) and `token/revoke`. Outside development, the API refuses to start without a 32-character `JWT_SIGNING_KEY`.
-- **Social sign-in** generates its own OAuth `state` and a PKCE challenge, sealed in an HttpOnly cookie with `SESSION_SECRET` (32 characters or more outside development).
+- **JWT** on all three stacks: register and login (on Django, `auth/token` is the login and there is no register endpoint), `GET /api/v1/me`, `token/refresh` (single-use refresh tokens; on Express and Gin, rotation under concurrent requests is decided by one statement) and `token/revoke`. In production, the API refuses to start without a 32-character `JWT_SIGNING_KEY`.
+- **Social sign-in** on Express and Gin (Django uses django-allauth) generates its own OAuth `state` and a PKCE challenge, sealed in an HttpOnly cookie with `SESSION_SECRET` (32 characters or more outside development).
 - **Realtime** rooms (`/ws/v1/rooms/{room}`) are public broadcast channels with an origin allow-list (`WEBSOCKET_ORIGINS`); add an authorization check before accepting the socket for private rooms.
-- **Feature flags** read `FEATURE_FLAGS` (`name=true,other=false`) into an OpenFeature in-memory provider on every stack.
+- **Feature flags** read `FEATURE_FLAGS` (`name=true,other=false`) into an OpenFeature in-memory provider on Express and Gin; Django uses django-waffle's database-managed flags.
 
 ## Generated CI and updates
 
-Every server backend ships `.github/workflows/ci.yml` (in a full-stack Express project, a path-filtered `backend.yml` beside the frontend's workflow) with actions pinned to commit SHAs:
+Every server backend ships `.github/workflows/ci.yml` (in a full-stack project, a path-filtered `backend.yml` beside the frontend's workflow) with actions pinned to commit SHAs:
 
 | Step | Express | Django | Gin |
 | --- | --- | --- | --- |

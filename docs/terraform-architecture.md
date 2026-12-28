@@ -1,6 +1,6 @@
 # Terraform architecture for AWS, Azure, and GCP
 
-Terraform is an optional infrastructure choice for every server backend (Express, Django, Gin). Its files are the same for every stack (`infra.terraform.shared` and one `infra.terraform.<cloud>`); in a full-stack Express workspace they sit in `backend/infra/terraform`. Selecting it requires an explicit cloud and implies Kubernetes, autoscaling, high availability, edge protection, database resilience, and cloud secrets. Edge protection, database resilience, and disaster recovery in turn imply Terraform, because their output is cloud infrastructure.
+Terraform is an optional infrastructure choice for every server backend (Express, Django, Gin). Its files are the same for every stack (`infra.terraform.shared` and one `infra.terraform.<cloud>`); in a full-stack workspace they sit in `backend/infra/terraform`. Selecting it requires an explicit cloud and implies Kubernetes, autoscaling, high availability, edge protection, database resilience, and cloud secrets. Edge protection, database resilience, and disaster recovery in turn imply Terraform, because their output is cloud infrastructure.
 
 ## Output model
 
@@ -45,7 +45,7 @@ Terraform must not silently create credentials, execute migrations, or deploy ap
 
 ## Capability coupling
 
-Conditional cache/storage/search files are selected from the resolved capability set. Cloud secrets connect Kubernetes secret references to the provider's secret service. Database resilience patches the managed PostgreSQL to zone-redundant operation with 35 days of point-in-time recovery. Disaster recovery adds `dr_region` (`dr_location` on Azure) and copies the database to it (replicated automated backups on AWS, geo-redundant backups on Azure, a cross-region read replica on GCP), replicates images on AWS (ECR replication) and Azure (registry geo-replication), and writes a restore runbook to `docs/disaster-recovery.md`. Application transaction and retry semantics remain framework code concerns.
+Conditional cache/storage/search files are selected from the resolved capability set. Cloud secrets connect Kubernetes secret references to the provider's secret service. Database resilience patches the managed PostgreSQL to zone-redundant operation with 35 days of point-in-time recovery (on GCP, 35 retained backups and 7 days of transaction logs for point-in-time recovery). Disaster recovery adds `dr_region` (`dr_location` on Azure) and copies the database to it (replicated automated backups on AWS, geo-redundant backups on Azure, a cross-region read replica on GCP), replicates images on AWS (ECR replication) and Azure (registry geo-replication), and writes a restore runbook to `docs/disaster-recovery.md`. Application transaction and retry semantics remain framework code concerns.
 
 ## Authoritative sources and tests
 

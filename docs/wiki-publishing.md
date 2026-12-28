@@ -42,6 +42,7 @@ Inspect at least `Home.md`, `_Sidebar.md`, `Code-Architecture.md`, and `Generate
 | `docs/manifest-system.md` | `Manifest-System` |
 | `docs/layout-contract.md` | `Layout-Contract` |
 | `docs/agent-foundation.md` | `Agent-Foundation` |
+| `docs/design-kit.md` | `Design-Kit` |
 | `docs/project-shapes.md` | `Project-Shapes` |
 | `docs/server-backends.md` | `Server-Backends` |
 | `docs/migration-from-1x.md` | `Migration-From-1x` |
@@ -58,9 +59,11 @@ Inspect at least `Home.md`, `_Sidebar.md`, `Code-Architecture.md`, and `Generate
 | `docs/terraform-architecture.md` | `Terraform-Architecture` |
 | `docs/serverless-architecture.md` | `Serverless-Architecture` |
 | `docs/extending-generated-projects.md` | `Extending-Generated-Projects` |
+| `docs/using-with-agents.md` | `Using-With-Agents` |
 | `docs/cli-commands.md` | `CLI-Commands` |
 | `docs/generated-backends.md` | `Generated-Backends` |
 | `docs/ui-templates.md` | `UI-Templates` |
+| `docs/hero-porting.md` | `Hero-Porting` |
 | `docs/testing.md` | `Testing` |
 | `docs/agent-evaluation.md` | `Agent-Evaluation` |
 | `docs/agent-guide.md` | `Agent-Guide` |
@@ -68,7 +71,7 @@ Inspect at least `Home.md`, `_Sidebar.md`, `Code-Architecture.md`, and `Generate
 | `docs/wiki-publishing.md` | `Wiki-Publishing` |
 | `docs/edge-case-status.md` | `Edge-Case-Status` |
 
-The list lives in `pages` in [`scripts/render-github-wiki.mjs`](../scripts/render-github-wiki.mjs). The renderer also manages `_Sidebar.md` and `_Footer.md`. It does not delete other Wiki files; obsolete unmanaged pages must be reviewed and removed deliberately. Retired pages stay managed as short "moved" stubs, so links to them keep working. `docs/release-notes-2.0.0.md` is a draft for the owner and is not published to the Wiki.
+The list lives in `pages` in [`scripts/render-github-wiki.mjs`](../scripts/render-github-wiki.mjs). The renderer also manages `_Sidebar.md` and `_Footer.md`. It does not delete other Wiki files; obsolete unmanaged pages must be reviewed and removed deliberately. Retired pages stay managed as short "moved" stubs, so links to them keep working. `docs/release-notes-2.0.0.md` is not published to the Wiki.
 
 ## Maintenance rules
 

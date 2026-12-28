@@ -33,7 +33,7 @@ flowchart LR
 | `commands` | `dev`, `test`, `lint`, `migrate`, `verify` and the rest, for this project's package manager (`cd backend && …` in a full-stack project) |
 | `generators`, `folderNotes`, `enforcement` | the generators this project can run; the folders that get a README note; the enforcement tool, its packages, its config file and its command |
 
-`praxiflow schema --output` and `cli/schema/` hold the JSON Schemas of every `--json` output; the record's own schema is in [`cli/src/foundation/`](../cli/src/foundation/).
+`praxiflow schema --output` prints the JSON Schema of every `--json` output (all but the generators' are also committed in `cli/schema/`); the record's own schema is in [`cli/src/foundation/`](../cli/src/foundation/).
 
 ## Agent files
 
@@ -72,7 +72,7 @@ One command an agent runs after every change, with one machine-readable result:
 2. **Tests:** unit, then integration against real services (a PostgreSQL and the services the capabilities use, in their own Compose project, removed afterwards; Supabase: a copy of `supabase/` on free ports; Convex: convex-test).
 3. **Runtime** (left out by `--fast`): `docker compose up --wait` in its own Compose project (server), or the platform's local stack (an anonymous Convex local backend; `supabase start` and `functions serve`), migrations and seed data, the health endpoints, the capability probes for the selected capabilities, then teardown whatever happened.
 
-`--json` prints `{ "ok", "steps": [{ "id", "ok", "durationMs", "findings": [{ "file", "line", "rule", "message", "fix", "severity" }] }] }`. Every finding says how to fix it. `verify` never touches the project's own running stack, `.env` files or deployments. The generated CI runs `npx praxiflow@<version> verify --fast`, pinned to the version that wrote the project.
+`--json` prints `{ "ok", "steps": [{ "id", "ok", "durationMs", "findings": [{ "file", "line", "rule", "message", "fix" }] }] }`. Every finding says how to fix it. `verify` never touches the project's own running stack, `.env` files or deployments. The generated CI of an Express, Django or Gin backend runs `npx praxiflow@<version> verify --fast`, pinned to the version that wrote the project; Convex and Supabase CI runs its checks as separate steps, then `praxiflow doctor`.
 
 ## Architecture enforcement
 
@@ -84,7 +84,7 @@ One command an agent runs after every change, with one machine-readable result:
 | Convex | ESLint (`eslint.architecture.mjs` and the Convex plugin 6.0.1) | the auth marker and validators on every function, the database only in `handler.ts`, no database in actions, no cross-feature imports |
 | Supabase | `doctor --architecture`, `supabase db lint`, pgTAP, the Deno checks | RLS on every table, `verify_jwt` and the verifier agree, no service-role key in frontend code, migration headers, current types |
 
-On top, `praxiflow doctor --architecture` (and so `verify` and CI) checks, without the project's dependencies: every route in OpenAPI and every OpenAPI operation served; every module has a public entry and a test; nothing reads the environment outside config; the anchors still exist; no file outside the declared layers (a warning). A violation fails with the rule, the file, the line and the fix.
+On top, `praxiflow doctor --architecture` (and so `verify`, and the CI of the server backends) checks, without the project's dependencies: every route in OpenAPI and every OpenAPI operation served; every module has a public entry and a test; nothing reads the environment outside config; the anchors still exist; no file outside the declared layers (a warning). A violation fails with the rule, the file, the line and the fix.
 
 ## Living agent context: `sync`, `explain`, `status`
 
@@ -102,7 +102,7 @@ On top, `praxiflow doctor --architecture` (and so `verify` and CI) checks, witho
 | A generated project | `status`, `verify`, `doctor`, `doctor_fix`, `diff`, `upgrade`, `sync`, `explain`, `add_module` |
 | Feature code | `add_resource`, `add_endpoint`, `add_function`, `add_internal`, `add_rpc`, `add_job`, `add_migration` |
 
-The Claude Code plugin in [`plugin/`](../plugin/README.md) wires the server and adds the `praxiflow` skill: propose a configuration, create the project, then for each feature use the generators, edit, run `verify`, and never hand-roll structure a generator covers.
+To set up your own agent, see [Use Praxis with your agent](using-with-agents.md). The Claude Code plugin in [`plugin/`](../plugin/README.md) wires the server and adds the `praxiflow` skill: propose a configuration, create the project, then for each feature use the generators, edit, run `verify`, and never hand-roll structure a generator covers.
 
 ## Team features
 

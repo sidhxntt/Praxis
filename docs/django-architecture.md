@@ -53,7 +53,7 @@ The composition root wires everything: settings choose the apps, the middleware 
 | config | `core/config.py` | nothing |
 | platform | `core/platform/**` | config |
 | http | `core/http/**` | config, platform |
-| tooling | `core/apps.py`, `core/migrations/**`, `core/management/**` | anything |
+| tooling | `core/__init__.py`, `core/apps.py`, `core/migrations/**`, `core/management/**`, `modules/__init__.py` | anything |
 | modules | `modules/*/**` | config, platform, http, other modules' `__init__.py` and `api.py` |
 | tests | `tests/**` | anything |
 
