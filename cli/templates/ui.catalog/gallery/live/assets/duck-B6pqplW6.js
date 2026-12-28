@@ -128,7 +128,7 @@ import{a as e,i as t,n,o as r,r as i,s as a,t as o}from"./jsx-runtime-p0B3CGWp.j
   .rain { display: none; }
   &.away .logo, &.away .talk, &.away .nav { transition: none; visibility: hidden; }
 
-  @media (max-width: 1240px) { .n2 { display: none; }
+  @media (max-width: 1399px) { .n2 { display: none; }
   } @media (max-width: 900px) and (min-width: 701px) { .n1 { display: none; }
   }
   /* Upright tablets: the stage is short, so the sections below size themselves by width with a floor. */

@@ -164,7 +164,7 @@ const CSS = `
   .rain { display: none; }
   &.away .logo, &.away .talk, &.away .nav { transition: none; visibility: hidden; }
 
-  @media (max-width: 1240px) { .n2 { display: none; }
+  @media (max-width: 1399px) { .n2 { display: none; }
   } @media (max-width: 900px) and (min-width: 701px) { .n1 { display: none; }
   }
   /* Upright tablets: the stage is short, so the sections below size themselves by width with a floor. */
