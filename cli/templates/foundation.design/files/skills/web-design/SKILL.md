@@ -67,9 +67,9 @@ Praxis generated this project with a design already in place. Work from it:
   decision that lasts (tokens, faces, colour jobs, radii, shadows, motion
   cadence, photo direction) there, not only in `DIRECTION.md`.
 - **A UI template is the starting kit.** When `praxis.config.json` selects a
-  `ui.<style>` hero (alpina, apogee, farsight, commons or another style in the
-  Praxis catalog), that design is the direction: build every new page and
-  section on its tokens, type and hero, and keep its `DESIGN.md` rules. Run
+  `ui.<style>` landing page (omni or another style in the Praxis catalog), that
+  design is the direction: build every new page and section on its tokens, type
+  and landing page, and keep its `DESIGN.md` rules. Run
   Step 2's three directions only when the user asks for a redesign; then
   follow [redesign.md](references/redesign.md) and keep the template's assets
   on the keep list unless the user drops them.

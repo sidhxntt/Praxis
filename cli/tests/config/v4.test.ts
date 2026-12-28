@@ -190,7 +190,7 @@ describe("schema version 4", () => {
     expect(() => parseConfigV4(record({ packageManager: "yarn", packageManagerVersion: "4.1.0" }))).toThrow("is not Yarn 1");
   });
 
-  it("checks frontend rules: Angular is TypeScript, a hero ships only for its own frameworks", () => {
+  it("checks frontend rules: Angular is TypeScript, a template ships only for its own frameworks", () => {
     expect(() => parseConfigV4(record({ frontend: { framework: "angular", language: "javascript" } })))
       .toThrow("Angular templates require TypeScript");
     for (const style of UI_STYLE_IDS) {
@@ -201,7 +201,7 @@ describe("schema version 4", () => {
       }
     }
     expect(errorOf(() => parseConfigV4(record({ frontend: { framework: "next", ui: { mode: "template", style: "apple" } } }))).message)
-      .toContain('"apple" was one of the 40 styles removed in schemaVersion 3. The nearest hero is "slate"');
+      .toContain('"apple". Praxis 2.0 replaced every earlier landing-page style. Valid values: ');
   });
 
   it("checks the project name for every place it is written", () => {

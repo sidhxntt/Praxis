@@ -96,7 +96,7 @@ export function stackLines(context: RenderContext): string[] {
   lines.push(`Project: ${kind}`);
   if (config.frontend) {
     const ui = config.frontend.ui?.mode === "template"
-      ? `the ${config.frontend.ui.style} landing-page hero`
+      ? `the ${config.frontend.ui.style} landing-page template`
       : "the starter UI";
     lines.push(`Frontend: ${FRAMEWORK_NAMES[config.frontend.framework]}, ${language}, Tailwind CSS and shadcn/ui, ${ui}`);
   }

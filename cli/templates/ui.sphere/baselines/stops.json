@@ -1,0 +1,16 @@
+{
+  "desktop": {
+    "hero-start": 0,
+    "hero-end": 1710,
+    "about": 2610,
+    "features": 3915,
+    "pricing": 4868
+  },
+  "phone": {
+    "hero-start": 0,
+    "hero-end": 1266,
+    "about": 2110,
+    "features": 3333,
+    "pricing": 5009
+  }
+}

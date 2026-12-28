@@ -1,0 +1,67 @@
+{
+  "id": "jovi",
+  "name": "Jovi Bot",
+  "component": "Jovi",
+  "frameworks": ["next", "vite", "vue", "astro", "angular"],
+  "description": "An AI support droid: a glossy robot head nods awake as you scroll, then one small card fills the page and is cut into its three instruments.",
+  "traits": ["ai", "support", "playful", "tactile"],
+  "theme": "light",
+  "essentials": ["ball.webp", "droid-asleep-1600.webp", "droid-awake-1600.webp", "eye-asleep.webp", "eye-awake.webp", "glass-988.webp"],
+  "design": {
+    "overview": "a well-made object on a grey table. Flat fog-grey ground, pale panels with large corners, black Outfit set tight and medium, and one hot orange that means \"awake\".",
+    "colors": {
+      "background": "#cbcbcb",
+      "foreground": "#000000",
+      "primary": "#d44413",
+      "primary-foreground": "#ffffff",
+      "secondary": "#000000",
+      "secondary-foreground": "#ffffff",
+      "muted": "#d9d9d9",
+      "muted-foreground": "#3d3d3d",
+      "card": "#eaeaea",
+      "card-foreground": "#000000",
+      "border": "#b4b4b4",
+      "ring": "#000000"
+    },
+    "roles": {
+      "background": "Fog, the flat grey the droid sits on, for every page.",
+      "primary": "Droid orange: the one main action on a screen, and nothing that merely decorates.",
+      "secondary": "The droid's black: small buttons, such as the questions a visitor can ask.",
+      "card": "The hanging panel's pale grey: cards, bars and tiles.",
+      "border": "Hairlines on a card; panels themselves have none."
+    },
+    "colorNote": "Two more colours belong to the landing page: night `#0b0b0b`, the ground its three instruments are bedded in, and the brighter orange `#e35111`, the fill of the mood tile, which only carries black text. Neither is a token, so neither spreads.",
+    "fonts": {
+      "families": ["Outfit"],
+      "roles": {
+        "display": { "family": "Outfit", "fallback": "ui-sans-serif, system-ui, sans-serif" },
+        "body": { "family": "Outfit", "fallback": "ui-sans-serif, system-ui, sans-serif" },
+        "mono": { "fallback": "ui-monospace, SFMono-Regular, Menlo, monospace" }
+      }
+    },
+    "typography": {
+      "display": { "font": "display", "size": [50, 90], "weight": 500, "lineHeight": 1, "letterSpacing": "-0.055em", "use": "Prices and page titles, a few characters." },
+      "headline-lg": { "font": "display", "size": [38, 84], "weight": 500, "lineHeight": 0.94, "letterSpacing": "-0.045em", "use": "Section headings." },
+      "headline-md": { "font": "display", "size": [18, 24], "weight": 500, "lineHeight": 1.1, "letterSpacing": "-0.035em", "use": "Tile and plan titles." },
+      "body-lg": { "font": "body", "size": [17, 22], "weight": 400, "lineHeight": 1.35, "letterSpacing": "-0.02em", "use": "Lead paragraph." },
+      "body-md": { "font": "body", "size": [16, 19], "weight": 400, "lineHeight": 1.3, "letterSpacing": "-0.02em", "use": "Running text." },
+      "label-md": { "font": "body", "size": [16, 20], "weight": 500, "lineHeight": 1.1, "letterSpacing": "-0.03em", "use": "Buttons and navigation." },
+      "label-sm": { "font": "body", "size": [14, 16], "weight": 400, "lineHeight": 1.3, "letterSpacing": "-0.02em", "use": "Captions, speakers and units beside a number." }
+    },
+    "rounded": { "sm": 8, "control": 14, "surface": 28, "full": 9999 },
+    "motion": {
+      "state-change": { "duration": 200, "easing": "cubic-bezier(.16,1,.3,1)", "use": "Hover, press and focus feedback on controls." },
+      "surface-enter": { "duration": 900, "easing": "cubic-bezier(.16,1,.3,1)", "use": "A heading or panel rising 26px into place, once." },
+      "entrance": { "duration": 1200, "easing": "cubic-bezier(.16,1,.3,1)", "use": "One large object arriving, once per page." }
+    },
+    "rules": [
+      "Orange marks what is on: one orange action per screen, and an orange light on whatever is active.",
+      "Panels are flat `card` with `rounded.surface` corners and 14px between them; only objects have shading.",
+      "Show a value as an object where you can (a ball's place, a bar's height) and print it beside the object."
+    ],
+    "donts": [
+      "Don't put white text on `#e35111`; white needs `primary`.",
+      "Don't outline a panel or lift it with a shadow to separate it from the ground."
+    ]
+  }
+}

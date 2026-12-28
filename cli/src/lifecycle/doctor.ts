@@ -25,6 +25,7 @@ import {
   serializeFingerprints,
   sha256,
 } from "./fingerprints";
+import { matchesLock, MediaLock } from "../ui/media";
 import { FrameworkRewrites, loadFrameworkRewrites } from "./framework";
 import { addableModules, addModuleToConfig } from "./modules";
 import {
@@ -55,6 +56,8 @@ export interface DoctorFinding {
     | "wiring-missing"
     | "dependency-missing"
     | "script-missing"
+    | "media-missing"
+    | "media-changed"
     | "env-missing"
     | "module-undeclared"
     | "version-newer"
@@ -390,6 +393,7 @@ async function diagnose(options: DoctorOptions): Promise<Diagnosis> {
     await checkWiring(project.root, plan, foundation.tree, missing, (file) => ignored(file) || rewrites.owns(file) || regenerated(file), findings);
     await checkPackages(project.root, plan, missing, ignored, findings);
     await checkEnvironment(project.root, plan, ignored, findings);
+    await checkMedia(project, plan, ignored, findings);
     await checkUndeclaredModules(project, plan, foundation.tree, templatesRoot, findings);
     if (fingerprints) {
       await sortByFingerprints(project, running, foundation.tree, fingerprints, rewrites, ignored, findings, agentFiles);
@@ -1209,6 +1213,70 @@ async function checkPackages(
         message: `${item.path} no longer has the "${name}" script from ${item.module}.`,
       });
     }
+    for (const [name, prefix] of Object.entries(item.contribution.scriptPrefixes ?? {})) {
+      const script = scripts[name];
+      if (typeof script !== "string" || script.includes(prefix)) continue;
+      findings.push({
+        severity: "warning",
+        code: "script-missing",
+        module: item.module,
+        file: item.path,
+        message: `The "${name}" script in ${item.path} no longer runs "${prefix}" first, which ${item.module} added.`,
+        fix: `Put "${prefix} && " back at the start of the script.`,
+      });
+    }
+  }
+}
+
+/**
+ * The landing-page template's film (media.lock.json). Its stills are committed
+ * and checked like any generated file; the rest is downloaded and git-ignored,
+ * so a missing one is only worth a note (a fresh clone, or no network yet),
+ * while one that does not match the lock is a problem.
+ */
+async function checkMedia(
+  project: LoadedProject,
+  plan: ProjectPlan,
+  ignored: (file: string) => boolean,
+  findings: DoctorFinding[],
+): Promise<void> {
+  const item = plan.contributions.find((entry) => entry.kind === "file" && path.posix.basename(entry.path) === "media.lock.json");
+  if (!item || ignored(item.path)) return;
+  let lock: MediaLock;
+  try {
+    lock = JSON.parse(await readText(project.root, item.path) ?? "") as MediaLock;
+  } catch {
+    return; // missing or edited: the file checks report it
+  }
+  const folder = path.posix.join(path.posix.dirname(item.path), "public", "templates-media", lock.template);
+  const downloads = lock.files.filter((file) => !file.essential);
+  const absent: string[] = [];
+  for (const file of downloads) {
+    const target = path.posix.join(folder, file.path);
+    if (ignored(target)) continue;
+    const bytes = await readFile(path.join(project.root, target)).catch(() => undefined);
+    if (!bytes) absent.push(file.path);
+    else if (!matchesLock(file, bytes)) {
+      findings.push({
+        severity: "warning",
+        code: "media-changed",
+        module: item.module,
+        file: target,
+        message: `${target} does not match ${item.path}, so the next dev or build downloads it again.`,
+        fix: "To use your own picture, put it in another folder and set the component's media prop.",
+      });
+    }
+  }
+  if (absent.length > 0) {
+    const directory = path.posix.dirname(item.path);
+    findings.push({
+      severity: "info",
+      code: "media-missing",
+      module: item.module,
+      file: folder,
+      message: `${absent.length} of the ${downloads.length} downloaded files of the landing page are not here, so it shows stills instead of its film.`,
+      fix: `${directory === "." ? "" : `cd ${directory} && `}node scripts/fetch-media.mjs (dev and build also run it).`,
+    });
   }
 }
 

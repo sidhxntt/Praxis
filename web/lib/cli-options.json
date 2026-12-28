@@ -232,9 +232,9 @@
           "description": "A plain Tailwind + shadcn starter page."
         },
         {
-          "value": "alpina",
-          "label": "Alpina",
-          "description": "A night train crossing a stone viaduct at sunrise, alive like footage: the train runs car by car while mist and light move through the valley. (mixed; travel, cinematic, photographic; next, vite, vue, astro or angular)",
+          "value": "duck",
+          "label": "Fly Duck",
+          "description": "A creative studio with a sense of humour: a rubber duck takes a slide into a storm of pink confetti as you scroll, and the confetti tiles over the page and turns it black. (dark; studio, agency, playful, loud; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
             "vite",
@@ -244,9 +244,9 @@
           ]
         },
         {
-          "value": "apogee",
-          "label": "Apogee",
-          "description": "A weekly letter about the night sky: one living photograph of a tidal flat at dusk with a ringed planet half-set behind the horizon. (dark; newsletter, cinematic, photographic; next, vite, vue, astro or angular)",
+          "value": "futura",
+          "label": "Futura",
+          "description": "A forecasting product: a coil of thousands of small links ties itself into a knot as you scroll, then bends into a sales forecast you can drag through a quarter. (light; ai, data, precise, cinematic; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
             "vite",
@@ -256,9 +256,9 @@
           ]
         },
         {
-          "value": "commons",
-          "label": "Commons",
-          "description": "A guide to a city's parks drawn as a lawn seen from above, a grainy flat illustration where the afternoon carries on by itself. (light; guide, illustrated, calm; next, vite, vue, astro or angular)",
+          "value": "j33",
+          "label": "J33",
+          "description": "A design studio: glossy red rings fall in below a hard horizon as you scroll, and the line climbs until red has taken the page. (light; studio, bold, red, cinematic; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
             "vite",
@@ -268,9 +268,9 @@
           ]
         },
         {
-          "value": "farsight",
-          "label": "Farsight",
-          "description": "A magazine of places seen from far away: seven aerial photographs turn on a ring in real 3D under a thin serif headline. (dark; editorial, photographic, 3d; next, vite, vue, astro or angular)",
+          "value": "jovi",
+          "label": "Jovi Bot",
+          "description": "An AI support droid: a glossy robot head nods awake as you scroll, then one small card fills the page and is cut into its three instruments. (light; ai, support, playful, tactile; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
             "vite",
@@ -280,9 +280,9 @@
           ]
         },
         {
-          "value": "furrow",
-          "label": "Furrow",
-          "description": "Field intelligence for growers: a huge aerial photograph of fields with a survey grid, live sensors and a sweep of light across the farm. (light; agritech, data, photographic; next, vite, vue, astro or angular)",
+          "value": "omni",
+          "label": "Omni Vision",
+          "description": "An image-recognition product: a furry blue eye looks from word to word as you scroll, and a blink turns the page to its features. (light; ai, vision, calm, cinematic; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
             "vite",
@@ -292,9 +292,9 @@
           ]
         },
         {
-          "value": "hana",
-          "label": "Hana",
-          "description": "A speaker and advisor's site: a calm portrait on mint paper behind a pane of reeded glass rendered as live refraction. (light; personal, editorial, portrait; next, vite, vue, astro or angular)",
+          "value": "oqo",
+          "label": "OQO",
+          "description": "A precision-medicine company: loose teal cells gather into one long capsule as you scroll, and a giant arrow pushes the page on to its features. (light; health, biotech, precise, cinematic; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
             "vite",
@@ -304,9 +304,9 @@
           ]
         },
         {
-          "value": "juno",
-          "label": "Juno",
-          "description": "A designer's portfolio as a page of her notebook, with polaroids and notes stuck on lined paper that visitors can pick up. (light; portfolio, playful, tactile; next, vite, vue, astro or angular)",
+          "value": "scan",
+          "label": "Gem Scan Pro",
+          "description": "A palm-sized gemstone scanner: a ring of green light grows out of it as you scroll, stones rise into the ring, and a band of the same glass scans the page into its read-out. (light; hardware, precision, product, cinematic; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
             "vite",
@@ -316,9 +316,9 @@
           ]
         },
         {
-          "value": "leo",
-          "label": "Leo",
-          "description": "A film photographer's portfolio: an enormous red greeting and a black-and-white cut-out who turns his head to follow the pointer. (light; portfolio, playful, photographic; next, vite, vue, astro or angular)",
+          "value": "sphere",
+          "label": "Smart/Sphere",
+          "description": "A private club and forum: a furry teal sphere turns and splits open on a lit brain as you scroll, then a growing circle takes you inside it. (light; club, community, editorial, cinematic; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
             "vite",
@@ -328,9 +328,9 @@
           ]
         },
         {
-          "value": "limelight",
-          "label": "Limelight",
-          "description": "A brand studio on a yellow halftone ground: a black silhouette before a giant word, with a moving light revealing the colour photograph. (light; agency, bold, colorful; next, vite, vue, astro or angular)",
+          "value": "turbo",
+          "label": "Verde S",
+          "description": "A sports car launch: the camera walks round a green car, the visitor presses Start and follows it down a pale road, and it drives into the light that opens on its instruments. (light; automotive, product, bold, cinematic; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
             "vite",
@@ -340,105 +340,9 @@
           ]
         },
         {
-          "value": "nocturne",
-          "label": "Nocturne",
-          "description": "A streaming service whose film is already playing: one picture fills the page and moves like a dolly shot under a floating interface. (dark; streaming, cinematic, photographic; next, vite, vue, astro or angular)",
-          "frameworks": [
-            "next",
-            "vite",
-            "vue",
-            "astro",
-            "angular"
-          ]
-        },
-        {
-          "value": "ora",
-          "label": "Ora",
-          "description": "An AI voice receptionist on electric blue, with a glossy glass ball drifting across the headline and bending the words like a real lens. (dark; ai, saas, bold; next, vite, vue, astro or angular)",
-          "frameworks": [
-            "next",
-            "vite",
-            "vue",
-            "astro",
-            "angular"
-          ]
-        },
-        {
-          "value": "quanta",
-          "label": "Quanta",
-          "description": "A fast reasoning model launch: a ring of light made of thousands of particles orbits a live console, all drawn in code. (dark; ai, developer, technical; next, vite, vue, astro or angular)",
-          "frameworks": [
-            "next",
-            "vite",
-            "vue",
-            "astro",
-            "angular"
-          ]
-        },
-        {
-          "value": "ritaglio",
-          "label": "Ritaglio",
-          "description": "A paper-cut animation studio on black: two huge words beside a cut-paper swimming pool whose pieces move in stop-motion and can be picked up. (dark; studio, illustrated, playful; next, vite, vue, astro or angular)",
-          "frameworks": [
-            "next",
-            "vite",
-            "vue",
-            "astro",
-            "angular"
-          ]
-        },
-        {
-          "value": "sayso",
-          "label": "Sayso",
-          "description": "A product that builds a small app from one spoken sentence: a red moulded device like a toy radio alone on warm paper. (light; ai, product, playful; next, vite, vue, astro or angular)",
-          "frameworks": [
-            "next",
-            "vite",
-            "vue",
-            "astro",
-            "angular"
-          ]
-        },
-        {
-          "value": "slate",
-          "label": "Slate",
-          "description": "An architecture studio showing one house, its name set huge across the sky behind the roofline with a script word in front. (mixed; architecture, editorial, photographic; next, vite, vue, astro or angular)",
-          "frameworks": [
-            "next",
-            "vite",
-            "vue",
-            "astro",
-            "angular"
-          ]
-        },
-        {
-          "value": "solene",
-          "label": "Solène",
-          "description": "A thermal bath house: one rounded, living photograph on a sage page, with a quiet statement and the name set large and thin along the bottom. (light; hospitality, calm, photographic; next, vite, vue, astro or angular)",
-          "frameworks": [
-            "next",
-            "vite",
-            "vue",
-            "astro",
-            "angular"
-          ]
-        },
-        {
-          "value": "sora",
-          "label": "Sora",
-          "description": "A travel-money card floating over a 3D field of enamel tiles that swell red, hopping and flipping to pay while the receipt rolls through cities. (light; finance, 3d, bold; next, vite, vue, astro or angular)",
-          "frameworks": [
-            "next",
-            "vite",
-            "vue",
-            "astro",
-            "angular"
-          ]
-        },
-        {
-          "value": "vesper",
-          "label": "Vesper",
-          "description": "A personal system that reads your day, shown as thirteen live tiles floating at three depths around a figure on a black stage. (mixed; product, data, 3d; next, vite, vue, astro or angular)",
+          "value": "void",
+          "label": "Void Security",
+          "description": "A computer-security product: a steel O with teeth swallows a chain of crosses as you drag a switch, and the light goes out between one section and the next. (dark; security, dark, industrial, cinematic; next, vite, vue, astro or angular)",
           "frameworks": [
             "next",
             "vite",
@@ -944,7 +848,7 @@
   ],
   "rules": [
     "Angular requires TypeScript.",
-    "A landing-page hero (--ui <style>) ships for the frameworks it lists (questions.ui values[].frameworks); the others get the starter.",
+    "A landing-page template (--ui <style>) ships for the frameworks it lists (questions.ui values[].frameworks); the others get the starter.",
     "Server backends are TypeScript (Express), Python (Django) or Go (Gin): --language sets the frontend's language only.",
     "PostgreSQL is the only server database. MongoDB and Memcached are no longer offered: for document-style data choose the serverless Convex backend, for caching the redis-cache capability.",
     "Vercel and Netlify host a frontend; Railway and Render host a server backend (Express, Django or Gin); Docker serves every side the project has. Railway needs Node parts for its project file (.railway/railway.ts), so a Django or Gin backend on its own takes Render or Docker.",

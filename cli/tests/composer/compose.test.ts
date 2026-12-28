@@ -91,6 +91,27 @@ describe("composeProject", () => {
     ).toBe("NEXT_PUBLIC_APP_URL=\n");
   });
 
+  it("copies a single-file overlay and puts script prefixes before other modules' scripts", async () => {
+    const root = await fixtureRoot();
+    await addModule(root, "app", { packages: [{ scope: "frontend", scripts: { dev: "next dev", build: "next build" } }] });
+    await addModule(root, "ui", {
+      overlays: [{ scope: "frontend", source: "lock.json" }, { scope: "frontend", source: "../ui/lock.json", target: "copy" }],
+      packages: [{ scope: "frontend", scriptPrefixes: { dev: "node fetch.mjs", build: "node fetch.mjs", absent: "node fetch.mjs" } }],
+    });
+    await writeFile(path.join(root, "templates/ui/lock.json"), '{"name":"{{projectName}}"}');
+    const destination = path.join(root, "output", "acme");
+    const options = { templatesRoot: path.join(root, "templates") };
+    const config = { ...quickConfig("acme"), deployment: [] };
+    await composeProject(config, ["ui", "app"], { ...options, destination });
+    for (const file of ["lock.json", "copy/lock.json"]) {
+      expect(await readFile(path.join(destination, "frontend", file), "utf8")).toBe('{"name":"acme"}');
+    }
+    expect(JSON.parse(await readFile(path.join(destination, "frontend/package.json"), "utf8")).scripts)
+      .toEqual({ dev: "node fetch.mjs && next dev", build: "node fetch.mjs && next build" });
+    const plan = await planProject(config, ["ui", "app"], options);
+    expect(plan.contributions.filter((item) => item.kind === "file").map((item) => item.path)).toEqual(["frontend/lock.json", "frontend/copy/lock.json"]);
+  });
+
   it("removes staging output when two modules write conflicting files", async () => {
     const root = await fixtureRoot();
     await addModule(
@@ -126,7 +147,7 @@ describe("composeProject", () => {
     );
     await addModule(
       root,
-      "ui.ora",
+      "ui.omni",
       { overlays: [{ scope: "frontend", source: "files/common", replace: true }] },
       { "src/App.tsx": "designed landing page" },
     );
@@ -136,7 +157,7 @@ describe("composeProject", () => {
     config.deployment = [];
     const destination = path.join(root, "output", "acme");
 
-    await composeProject(config, ["base", "ui.ora"], {
+    await composeProject(config, ["base", "ui.omni"], {
       templatesRoot: path.join(root, "templates"),
       destination,
     });
@@ -147,9 +168,9 @@ describe("composeProject", () => {
 
   it("copies pictures byte for byte", async () => {
     const root = await fixtureRoot();
-    await addModule(root, "ui.ora", { overlays: [{ scope: "frontend", source: "files/common" }] });
+    await addModule(root, "ui.omni", { overlays: [{ scope: "frontend", source: "files/common" }] });
     const picture = Buffer.from([0x52, 0x49, 0x46, 0x46, 0xff, 0xfe, 0x00, 0x80, 0xc3, 0x28]);
-    const source = path.join(root, "templates", "ui.ora", "files", "common", "public", "orb.webp");
+    const source = path.join(root, "templates", "ui.omni", "files", "common", "public", "orb.webp");
     await mkdir(path.dirname(source), { recursive: true });
     await writeFile(source, picture);
     const config = quickConfig("acme");
@@ -158,7 +179,7 @@ describe("composeProject", () => {
     config.deployment = [];
     const destination = path.join(root, "output", "acme");
 
-    await composeProject(config, ["ui.ora"], {
+    await composeProject(config, ["ui.omni"], {
       templatesRoot: path.join(root, "templates"),
       destination,
     });

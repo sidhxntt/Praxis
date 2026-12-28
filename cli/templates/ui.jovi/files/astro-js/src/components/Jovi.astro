@@ -1,0 +1,25 @@
+---
+/*
+ * Jovi Bot · landing page, for Astro.
+ *
+ * The page itself (markup, CSS, film, events, cleanup) is jovi-core.ts beside
+ * this file, shared with every framework Praxis generates.
+ * The page is rendered on the server with the core's markup, so the HTML already
+ * carries its text; the script below mounts the core on it in the browser. No UI
+ * framework runs on the page.
+ *
+ * Props: see Props in jovi-core.ts (brand, cta, href, media).
+ * onAction is a bubbling "jovi:action" event instead.
+ */
+import { render } from "./jovi-core";
+const props = Astro.props;
+---
+
+<div data-praxis-template="jovi" data-props={JSON.stringify(props)} set:html={render(props)} />
+
+<script>
+  import { mount } from "./jovi-core";
+  for (const host of document.querySelectorAll("[data-praxis-template=jovi]")) {
+      mount(host, JSON.parse(host.getAttribute("data-props") ?? "{}"));
+  }
+</script>

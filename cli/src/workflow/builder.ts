@@ -75,7 +75,7 @@ export interface BuilderContext {
   hasTool(name: string): boolean;
   /** Why a module cannot be composed on a backend in this build, or undefined. */
   unavailable(moduleId: string, backend: BackendKind): string | undefined;
-  /** Picks a landing-page hero that ships for the framework (the gallery, or the terminal list). */
+  /** Picks a landing-page template that ships for the framework (the gallery, or the terminal list). */
   chooseUiStyle(framework: string): Promise<UiStyleId>;
   /** --dry-run: the last question offers the dry run instead of creating. */
   dryRun?: boolean;
@@ -105,7 +105,7 @@ interface Step {
   screen?(answers: BuilderAnswers, context: BuilderContext): Screen;
   /** A step without a question: the fixed value it shows. */
   fixed?(answers: BuilderAnswers): string;
-  /** The option an answer corresponds to, when they differ (a hero style is the "template" option). */
+  /** The option an answer corresponds to, when they differ (a template's style is the "template" option). */
   toChoice?(value: unknown, answers: BuilderAnswers): unknown;
   /** Turns the chosen option into the answer (the "template" option opens the gallery). */
   fromChoice?(choice: unknown, answers: BuilderAnswers, context: BuilderContext): Promise<unknown>;
@@ -558,18 +558,18 @@ export const STEPS: readonly Step[] = [
       message: "Design",
       choices: [
         { value: "starter", label: "Starter page", hint: "A plain Tailwind + shadcn/ui page to build on.", recommended: true },
-        { value: "template", label: "Landing-page hero", hint: "Choose one in the browser gallery or here." },
-        // A hero chosen for another framework: shown disabled, so the question is asked again with the reason.
-        ...(heroElsewhere(answers)
-          ? [{ value: "elsewhere", label: `${UI_STYLES.find((style) => style.id === answers.design)?.label ?? answers.design} hero`, disabled: `${unsupportedUiTemplateMessage(String(answers.design), answers.framework)}.` }]
+        { value: "template", label: "Landing-page template", hint: "Choose one in the browser gallery or here." },
+        // A template chosen for another framework: shown disabled, so the question is asked again with the reason.
+        ...(templateElsewhere(answers)
+          ? [{ value: "elsewhere", label: `${UI_STYLES.find((style) => style.id === answers.design)?.label ?? answers.design} template`, disabled: `${unsupportedUiTemplateMessage(String(answers.design), answers.framework)}.` }]
           : []),
       ],
     }),
-    toChoice: (value, answers) => (value === undefined || value === "starter" ? value : heroElsewhere(answers) ? "elsewhere" : "template"),
+    toChoice: (value, answers) => (value === undefined || value === "starter" ? value : templateElsewhere(answers) ? "elsewhere" : "template"),
     fromChoice: async (choice, answers, context) => (choice === "template" ? context.chooseUiStyle(answers.framework ?? "") : "starter"),
     describe: (answers) =>
       answers.design && answers.design !== "starter"
-        ? `${UI_STYLES.find((style) => style.id === answers.design)?.label ?? answers.design} hero`
+        ? `${UI_STYLES.find((style) => style.id === answers.design)?.label ?? answers.design} template`
         : "Starter page",
   },
   {
@@ -663,8 +663,8 @@ function listText(labels: readonly string[]): string {
   return `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}`;
 }
 
-/** A hero answer that does not ship for the framework now chosen. */
-function heroElsewhere(answers: BuilderAnswers): boolean {
+/** A template answer that does not ship for the framework now chosen. */
+function templateElsewhere(answers: BuilderAnswers): boolean {
   return typeof answers.design === "string" && answers.design !== "starter" && !supportsUiTemplate(answers.design, answers.framework);
 }
 

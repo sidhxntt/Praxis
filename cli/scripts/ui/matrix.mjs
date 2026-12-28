@@ -2,14 +2,14 @@
 
 // Generates the starter and every UI template for one target and, with
 // --install --build, builds each of them. --hero <id> narrows the run to one
-// hero (no starter); --target all runs every target that hero ships for.
+// template (no starter); --target all runs every target it ships for.
 //
 //   node scripts/ui/matrix.mjs --target vite-ts --install --build
-//   node scripts/ui/matrix.mjs --hero hana --target all --install --build
+//   node scripts/ui/matrix.mjs --hero omni --target all --install --build
 //
-// A hero is generated only for the frameworks its manifest declares (see
-// uiStyleFrameworks in src/ui/catalog.ts), so a hero that gains a framework
-// joins that framework's matrix without a change here.
+// A template is generated only for the frameworks its manifest declares (see
+// uiStyleFrameworks in src/ui/catalog.ts). Builds take its media from
+// web/public/templates-media/ (PRAXIS_MEDIA_BASE), never from the network.
 //
 // Dependencies are installed once, in the workspace root that holds every
 // generated project, and each project finds them by normal upward module
@@ -19,14 +19,16 @@
 // this repository.
 
 import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
-import { lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { mediaRoot } from "./media.mjs";
 
 /**
- * Every frontend target. `entry` is the page the hero replaces; `dist` is the
+ * Every frontend target. `entry` is the page a template replaces; `dist` is the
  * static build output (Next.js is served by `next start` instead).
  */
 export const TARGETS = [
@@ -106,7 +108,7 @@ export async function installWorkspace(root, outputs, name, run = command) {
 }
 
 let loaded;
-/** The CLI's generator, validator and hero catalog, loaded from source through ts-node. */
+/** The CLI's generator, validator and template catalog, loaded from source through ts-node. */
 export function cliSource() {
   if (loaded) return loaded;
   const require = createRequire(import.meta.url);
@@ -119,14 +121,14 @@ export function cliSource() {
   return loaded;
 }
 
-/** The targets one hero ships for, from its manifest. */
+/** The targets one template ships for, from its manifest. */
 export function heroTargets(style) {
   const frameworks = cliSource().uiStyleFrameworks(style);
   return TARGETS.filter((target) => frameworks.includes(target.framework));
 }
 
-/** Generates one project (a hero, or the starter when style is undefined) for a target into root. */
-export async function generateOutput(target, style, root) {
+/** Generates one project (a template, or the starter when style is undefined) for a target into root. */
+export async function generateOutput(target, style, root, templatesRoot = path.join(cliRoot, "templates")) {
   const { generateProject, validateConfig } = cliSource();
   const name = style ? `${target.id}-${style}` : `${target.id}-starter`;
   const config = validateConfig({
@@ -144,9 +146,28 @@ export async function generateOutput(target, style, root) {
     installDependencies: false,
     initializeGit: false,
   });
-  const output = await generateProject(config, { cwd: root, templatesRoot: path.join(cliRoot, "templates") });
+  const output = await generateProject(config, { cwd: root, templatesRoot });
   await readFile(path.join(output, target.entry));
   return { name, output };
+}
+
+/**
+ * What a target's build depends on: every file the project is generated with
+ * and its media, as one hash. A kept workspace is reused only while it is the
+ * same, so a changed core, wrapper, kit or film is never judged by an old build.
+ */
+export async function buildKey(target, style, templatesRoot = path.join(cliRoot, "templates")) {
+  const root = await mkdtemp(path.join(os.tmpdir(), "praxis-ui-key-"));
+  try {
+    const { output } = await generateOutput(target, style, root, templatesRoot);
+    const hash = createHash("sha256"); // media.lock.json, one of the files, has the media's own hashes
+    const files = (await readdir(output, { recursive: true, withFileTypes: true })).filter((entry) => entry.isFile())
+      .map((entry) => path.relative(output, path.join(entry.parentPath, entry.name))).sort();
+    for (const file of files) hash.update(`\0${file}\0`).update(await readFile(path.join(output, file)));
+    return hash.digest("hex");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 }
 
 /**
@@ -172,7 +193,7 @@ export async function buildTarget(target, styles, root, { install = true, build 
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   const { UI_STYLE_IDS, supportsUiTemplate } = cliSource();
-  if (options.hero && !UI_STYLE_IDS.includes(options.hero)) usage(`unknown hero "${options.hero}"`);
+  if (options.hero && !UI_STYLE_IDS.includes(options.hero)) usage(`unknown template "${options.hero}"`);
   const targets = resolveTargets(options);
   const root = await mkdtemp(path.join(os.tmpdir(), `praxis-ui-${options.hero ?? targets[0].id}-`));
   let complete = false;
@@ -247,7 +268,12 @@ function usage(message) {
 
 export function command(executable, args, cwd) {
   return new Promise((resolve, reject) => {
-    const child = spawn(executable, args, { cwd, stdio: "inherit", shell: process.platform === "win32" });
+    const child = spawn(executable, args, {
+      cwd,
+      stdio: "inherit",
+      shell: process.platform === "win32",
+      env: { PRAXIS_MEDIA_BASE: mediaRoot, ...process.env },
+    });
     child.once("error", reject);
     child.once("close", (code) => code === 0
       ? resolve()

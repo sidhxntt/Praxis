@@ -24,7 +24,7 @@ describe("praxiflow doctor", () => {
     })],
     ["Flow hero frontend", flowConfig({
       projectType: "frontend",
-      frontend: { framework: "vite", styling: "tailwind-shadcn", ui: { mode: "template", style: "sora" } },
+      frontend: { framework: "vite", styling: "tailwind-shadcn", ui: { mode: "template", style: "omni" } },
       backend: undefined,
       deployment: ["docker"],
     })],

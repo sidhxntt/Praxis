@@ -209,7 +209,7 @@ export function moduleSummary(id: string): string {
   };
   if (exact[id]) return exact[id];
   if (id.startsWith("frontend.")) return `${FRAMEWORK_NAMES[id.slice(9)] ?? id.slice(9)} application: entry point, pages, test, lint and CI`;
-  if (id.startsWith("ui.")) return `The ${id.slice(3)} landing-page hero, its DESIGN.md and theme tokens`;
+  if (id.startsWith("ui.")) return `The ${id.slice(3)} landing-page template, its DESIGN.md and theme tokens`;
   if (id.startsWith("pro.capability.")) return `The ${id.slice(15)} capability`;
   return id;
 }

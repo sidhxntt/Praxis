@@ -12,7 +12,9 @@
 // or manifest exists under cli/templates, so `npm publish` (prepublishOnly)
 // and the release checklist in RELEASING.md stop until the content is
 // replaced. It is deliberately not part of `npm test` or `npm run check`:
-// both pass during development while the placeholder is in place.
+// both pass during development while the placeholder is in place. It also
+// fails while a landing-page template's media.lock.json names no commit to
+// download from (npm run ui:media -- pin).
 
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -61,8 +63,24 @@ export function describe(found) {
     `- ${template}: ${entry.markers} file(s) with a ${MARKER} marker${entry.manifests.length ? `, manifest ${entry.manifests.join(", ")}` : ""}`);
 }
 
+/** Landing-page templates whose media has no address yet, so nobody could download their film. */
+export async function findUnpinnedMedia(root) {
+  const unpinned = [];
+  for (const name of (await readdir(root)).sort()) {
+    if (!name.startsWith("ui.")) continue;
+    const lock = await readFile(path.join(root, name, "media.lock.json"), "utf8").then(JSON.parse, () => undefined);
+    if (lock && !lock.base) unpinned.push(name);
+  }
+  return unpinned;
+}
+
 async function main() {
   const root = path.resolve(process.argv[2] ?? path.join(path.dirname(fileURLToPath(import.meta.url)), "../../templates"));
+  const unpinned = await findUnpinnedMedia(root);
+  if (unpinned.length > 0) {
+    console.error(`Release blocked: the media of ${unpinned.join(", ")} names no commit to download from. Commit it, then run: npm --workspace cli run ui:media -- pin`);
+    process.exitCode = 1;
+  }
   const found = await findPlaceholders(root);
   if (found.length === 0) {
     console.log(`No ${MARKER} content in ${root}.`);

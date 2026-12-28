@@ -1,25 +1,27 @@
 #!/usr/bin/env node
-// One hero on every target it ships for: build, look, behave.
+// One landing-page template on every target it ships for: build, look, behave.
 //
-//   node scripts/ui/hero.mjs baseline <hero...|--all>   write the React (next-ts) baselines
-//   node scripts/ui/hero.mjs verify <hero>              build every target, diff, browser checks
-//   node scripts/ui/hero.mjs diff <hero>                build every target, visual diff only
-//   node scripts/ui/hero.mjs check <hero>               build every target, browser checks only
+//   node scripts/ui/hero.mjs baseline <id> --from FOLDER|URL   screenshots of the finished page
+//   node scripts/ui/hero.mjs verify <id>     build every target; visual diff, browser checks, lint and tests
+//   node scripts/ui/hero.mjs diff <id>       build every target, visual diff only
+//   node scripts/ui/hero.mjs check <id>      build every target, browser checks, lint and tests only
+//   node scripts/ui/hero.mjs compare A B     the share of pixels that differ between two pictures
 //
-// Options: --targets next-ts,vue-ts (default: every target the hero's manifest
-// declares), --workspace DIR (reuse a workspace this script kept), --keep,
-// --report DIR (default: <tmp>/praxis-hero-<hero>).
+// Options: --targets next-ts,vue-ts (default: every target the template's
+// manifest declares), --workspace DIR (reuse a workspace this script kept; a
+// target whose sources changed is built again), --keep, --report DIR (default: <tmp>/praxis-template-<id>).
 //
-// Baselines are the hero's original React component built for next-ts and
-// captured at a frozen frame (see captureFrozen) at 1440×900 and 390×844.
-// They live in cli/tests/ui/hero-baselines/<hero>/, outside the npm package.
-// A target passes the visual diff when at most MAX_DIFF_RATIO of its pixels
-// differ from the baseline by more than PIXEL_TOLERANCE on any channel.
+// Baselines are the finished page (plain HTML, CSS and JavaScript) at five
+// scroll stops and two sizes, film loaded and settled (capture.mjs). They live
+// in templates/ui.<id>/baselines/, outside the npm package, with the stops'
+// scroll positions, so a port whose sections moved fails too. A target passes
+// when at most MAX_DIFF_RATIO of the pixels of every stop differ from the
+// baseline by more than PIXEL_TOLERANCE on any channel.
 //
 // Browser checks, per target and size: no console error or failed request, no
-// serious or critical axe violation, LCP ≤ 4 s, CLS ≤ 0.1, an <h1>, and, where
-// the page is server-rendered (next, astro), the same headline in the HTML the
-// server sends.
+// serious or critical axe violation, LCP ≤ 4 s, CLS ≤ 0.1, no sideways scroll,
+// an <h1>, and, where the page is server-rendered (next, astro), the same
+// headline in the HTML the server sends. The project's own lint and tests run too.
 import { spawn } from "node:child_process";
 import { createReadStream, existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
@@ -28,42 +30,23 @@ import { createServer as createNetServer } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright";
 import sharp from "sharp";
-import { buildTarget, cliSource, heroTargets, TARGETS } from "./matrix.mjs";
+import { launchBrowser } from "./browser.mjs";
+import { captureStops, findStops, STOPS, VIEWPORTS } from "./capture.mjs";
+import { templatesRoot } from "./hero-targets.mjs";
+import { buildKey, buildTarget, cliSource, command, heroTargets } from "./matrix.mjs";
 
 const cliRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-export const BASELINE_ROOT = path.join(cliRoot, "tests", "ui", "hero-baselines");
-export const BASELINE_TARGET = "next-ts";
-
-export const VIEWPORTS = [
-  { name: "desktop", width: 1440, height: 900 },
-  { name: "phone", width: 390, height: 844 },
-];
-
-/*
- * The frozen frame. The page loads with the clock paused at FROZEN_AT, so the
- * hero mounts at the same instant on every framework; once the pictures and
- * fonts are in, the clock runs for RUN_MS (requestAnimationFrame fires every
- * 16 ms), and every CSS animation and transition is then paused at
- * CSS_TIME_MS. Math.random is seeded. Same build, same frame, every time.
- */
-const FROZEN_AT = new Date("2026-01-01T12:00:00.000Z");
-const RUN_MS = 2_400;
-const CSS_TIME_MS = 2_400;
+export const baselineRoot = (id) => path.join(templatesRoot, `ui.${id}`, "baselines");
 
 /*
  * Visual diff threshold. A pixel differs when any channel is off by more than
- * PIXEL_TOLERANCE (of 255): that absorbs the WebP baseline's compression and
- * anti-aliasing at glyph and canvas edges. A target passes when no more than
- * MAX_DIFF_RATIO of its pixels differ. Re-capturing one build is identical
- * for 33 of the 36 baselines (slate desktop 0.12%, solene phone 0.01%,
- * commons phone 1.3%: see docs/hero-porting.md) and the Hana pilot is 0.00%
- * on all nine targets, while a moved glyph, a lost texture or a shifted layer
- * costs several percent.
+ * PIXEL_TOLERANCE (of 255): that absorbs anti-aliasing at glyph and canvas edges. A moved glyph, a lost picture or a
+ * shifted layer costs several percent.
  */
 export const PIXEL_TOLERANCE = 40;
 export const MAX_DIFF_RATIO = 0.01;
+const MAX_STORED_RATIO = 0.0002;
 
 const LCP_BUDGET_MS = 4_000;
 const CLS_BUDGET = 0.1;
@@ -82,28 +65,25 @@ async function main() {
   }
   const options = parseArgs(rest);
   if (!["baseline", "verify", "diff", "check"].includes(mode)) usage(`unknown mode "${mode ?? ""}"`);
+  const [id, ...others] = options.heroes;
+  if (!id || others.length) usage(`${mode} takes one template`);
+  if (mode === "baseline") {
+    if (!options.from) usage("baseline needs --from: the finished page's folder or address");
+    await writeBaselines(id, options.from);
+    return;
+  }
   const { UI_STYLE_IDS } = cliSource();
-  const heroes = options.all ? [...UI_STYLE_IDS] : options.heroes;
-  if (heroes.length === 0) usage("name a hero");
-  for (const hero of heroes) if (!UI_STYLE_IDS.includes(hero)) usage(`unknown hero "${hero}"`);
-  if (mode !== "baseline" && heroes.length !== 1) usage(`${mode} takes one hero`);
-
-  const root = options.workspace ?? await mkdtemp(path.join(os.tmpdir(), `praxis-hero-${mode === "baseline" ? "baseline" : heroes[0]}-`));
+  if (!UI_STYLE_IDS.includes(id)) usage(`unknown template "${id}"`);
+  const root = options.workspace ?? await mkdtemp(path.join(os.tmpdir(), `praxis-template-${id}-`));
   let ok = false;
   try {
-    if (mode === "baseline") {
-      await writeBaselines(heroes, root, options);
-      ok = true;
-      return;
-    }
-    const hero = heroes[0];
-    const supported = heroTargets(hero);
+    const supported = heroTargets(id);
     const targets = options.targets
-      ? options.targets.map((id) => supported.find((target) => target.id === id) ?? usage(`${hero} does not ship for ${id}`))
+      ? options.targets.map((name) => supported.find((target) => target.id === name) ?? usage(`${id} does not ship for ${name}`))
       : supported;
-    const report = options.report ?? path.join(os.tmpdir(), `praxis-hero-${hero}`);
+    const report = options.report ?? path.join(os.tmpdir(), `praxis-template-${id}`);
     await mkdir(report, { recursive: true });
-    const results = await verifyHero(hero, targets, root, {
+    const results = await verifyHero(id, targets, root, {
       diff: mode !== "check",
       checks: mode !== "diff",
       reuse: Boolean(options.workspace),
@@ -113,61 +93,78 @@ async function main() {
     printResults(results);
     const problems = results.flatMap((result) => result.problems.map((problem) => `${result.target} ${result.viewport}: ${problem}`));
     if (problems.length) {
-      console.error(`\n${problems.length} problem(s):\n${problems.join("\n")}`);
+      console.error(`\n${problems.length} problem(s):\n${problems.join("\n")}\nReport: ${report}`);
       process.exitCode = 1;
     } else {
-      console.log(`\n${hero}: ${targets.length} targets pass${mode !== "check" ? ` the visual diff (≤ ${MAX_DIFF_RATIO * 100}% of pixels)` : ""}${mode !== "diff" ? " and the browser checks" : ""}. Report: ${report}`);
+      console.log(`\n${id}: ${targets.length} targets pass${mode !== "check" ? ` the visual diff (≤ ${MAX_DIFF_RATIO * 100}% of pixels at every stop)` : ""}${mode !== "diff" ? ", the browser checks, lint and tests" : ""}. Report: ${report}`);
+      ok = true;
     }
-    ok = true;
   } finally {
     if (!options.workspace && ok && !options.keep) await rm(root, { recursive: true, force: true });
-    else console.error(`Hero workspace: ${root}`);
+    else console.error(`Workspace: ${root}`);
   }
 }
 
-/** Builds next-ts for the heroes and writes their baselines at both sizes. */
-export async function writeBaselines(heroes, root, { workspace } = {}) {
-  const target = TARGETS.find(({ id }) => id === BASELINE_TARGET);
-  if (!workspace || !existsSync(path.join(root, target.id))) {
-    await buildTarget(target, heroes, root, { log: (line) => console.log(`${target.id} ${line}`) });
-  }
-  const browser = await chromium.launch({ headless: true });
+/** Captures the finished page at both sizes. `from` is its folder, or the address it is served on. */
+export async function writeBaselines(id, from) {
+  const served = /^https?:/.test(from) ? { url: from, close: async () => {} } : await serveFolder(path.resolve(from));
+  const browser = await launchBrowser();
+  const folder = baselineRoot(id);
+  await mkdir(folder, { recursive: true });
+  const positions = {};
   try {
-    for (const hero of heroes) {
-      const served = await serve(target, path.join(root, target.id, `${target.id}-${hero}`));
-      try {
-        await mkdir(path.join(BASELINE_ROOT, hero), { recursive: true });
-        for (const viewport of VIEWPORTS) {
-          const png = await captureFrozen(browser, served.url, viewport);
-          const file = path.join(BASELINE_ROOT, hero, `${viewport.name}.webp`);
-          await writeFile(file, await toBaseline(png));
-          console.log(`baseline ${path.relative(cliRoot, file)}`);
-        }
-      } finally {
-        await served.close();
-      }
+    for (const viewport of VIEWPORTS) {
+      const stops = await findStops(browser, served.url, viewport);
+      positions[viewport.name] = stops;
+      const shots = await captureStops(browser, served.url, viewport, stops);
+      for (const stop of STOPS) await writeFile(path.join(folder, `${viewport.name}-${stop}.webp`), await toBaseline(shots[stop]));
+      console.log(`${id} ${viewport.name}: ${STOPS.map((stop) => `${stop} ${stops[stop]}`).join(", ")}`);
     }
+    await writeFile(path.join(folder, "stops.json"), `${JSON.stringify(positions, null, 2)}\n`);
   } finally {
     await browser.close();
+    await served.close();
   }
 }
 
-/** The stored form of a baseline: near-lossless WebP, about a tenth of a PNG. */
-export function toBaseline(png) {
-  return sharp(png).webp({ quality: 90, effort: 6, smartSubsample: true }).toBuffer();
+/**
+ * The stored form of a capture: the smallest WebP that is itself still the
+ * capture. Lossy WebP halves the colour resolution, and on small coloured type
+ * that alone can use up the whole pixel budget, so it is kept only when at most
+ * MAX_STORED_RATIO of the pixels leave the tolerance; else near-lossless, else lossless.
+ */
+export async function toBaseline(png) {
+  for (const format of [{ quality: 96, smartSubsample: true }, { nearLossless: true, quality: 60 }]) {
+    const stored = await sharp(png).webp({ ...format, effort: 6 }).toBuffer();
+    if ((await compare(png, stored)).ratio <= MAX_STORED_RATIO) return stored;
+  }
+  return sharp(png).webp({ lossless: true, effort: 6 }).toBuffer();
 }
 
-/** Builds the hero on each target, then diffs and checks every target at both sizes. */
+/** Builds the template on each target, then diffs and checks every target at both sizes. */
 export async function verifyHero(hero, targets, root, { diff = true, checks = true, reuse = false, report } = {}) {
   for (const target of targets) {
     const project = path.join(root, target.id, `${target.id}-${hero}`);
-    if (reuse && existsSync(project)) continue;
+    const stamp = `${project}.build`;
+    const key = reuse ? await buildKey(target, hero) : undefined;
+    if (reuse && existsSync(project) && await readFile(stamp, "utf8").catch(() => "") === key) continue;
+    // What the build wrote here before, not the workspace's installed packages.
+    await rm(stamp, { force: true });
+    await rm(project, { recursive: true, force: true });
     await buildTarget(target, [hero], root, { log: (line) => console.log(`${target.id} ${line}`) });
+    if (key) await writeFile(stamp, key);
   }
-  const browser = await chromium.launch({ headless: true });
+  const stops = diff ? JSON.parse(await readFile(path.join(baselineRoot(hero), "stops.json"), "utf8")) : undefined;
+  const browser = await launchBrowser();
   const results = [];
   try {
     for (const target of targets) {
+      const quality = [];
+      if (checks) {
+        for (const script of ["lint", "test"]) {
+          await command("npm", ["run", script], path.join(root, target.id, `${target.id}-${hero}`)).catch(() => quality.push(`npm run ${script} failed (see its output above)`));
+        }
+      }
       const served = await serve(target, path.join(root, target.id, `${target.id}-${hero}`));
       try {
         const serverHeadline = checks && SERVER_RENDERED.has(target.framework)
@@ -175,20 +172,19 @@ export async function verifyHero(hero, targets, root, { diff = true, checks = tr
           : undefined;
         for (const viewport of VIEWPORTS) {
           const result = { target: target.id, viewport: viewport.name, problems: [] };
+          result.problems.push(...quality.splice(0));
           if (diff) {
-            const png = await captureFrozen(browser, served.url, viewport);
-            const baseline = path.join(BASELINE_ROOT, hero, `${viewport.name}.webp`);
-            if (!existsSync(baseline)) {
-              result.problems.push(`no baseline at ${path.relative(cliRoot, baseline)}`);
-            } else {
-              const comparison = await compare(png, await readFile(baseline));
-              result.diffRatio = comparison.ratio;
+            result.diff = {};
+            const shots = await captureStops(browser, served.url, viewport, stops[viewport.name]);
+            for (const stop of STOPS) {
+              const comparison = await compare(shots[stop], await readFile(path.join(baselineRoot(hero), `${viewport.name}-${stop}.webp`)));
+              result.diff[stop] = comparison.ratio;
               if (report) {
-                await writeFile(path.join(report, `${target.id}-${viewport.name}.png`), png);
-                await writeFile(path.join(report, `${target.id}-${viewport.name}-diff.png`), comparison.image);
+                await writeFile(path.join(report, `${target.id}-${viewport.name}-${stop}.png`), shots[stop]);
+                await writeFile(path.join(report, `${target.id}-${viewport.name}-${stop}-diff.png`), comparison.image);
               }
               if (comparison.ratio > MAX_DIFF_RATIO) {
-                result.problems.push(`differs from the React baseline in ${(comparison.ratio * 100).toFixed(2)}% of pixels (budget ${MAX_DIFF_RATIO * 100}%)`);
+                result.problems.push(`${stop} differs from the finished page in ${(comparison.ratio * 100).toFixed(2)}% of pixels (budget ${MAX_DIFF_RATIO * 100}%)`);
               }
             }
           }
@@ -202,6 +198,7 @@ export async function verifyHero(hero, targets, root, { diff = true, checks = tr
             if (measured.lcp === null) result.problems.push("no largest-contentful-paint entry");
             else if (measured.lcp > LCP_BUDGET_MS) result.problems.push(`LCP ${Math.round(measured.lcp)} ms > ${LCP_BUDGET_MS} ms`);
             if (measured.cls > CLS_BUDGET) result.problems.push(`CLS ${measured.cls.toFixed(3)} > ${CLS_BUDGET}`);
+            if (measured.sideways > 0) result.problems.push(`the page scrolls sideways by ${measured.sideways} px`);
             if (!measured.headline) result.problems.push("the page has no <h1> headline");
             if (serverHeadline !== undefined) {
               result.serverHeadline = serverHeadline;
@@ -220,48 +217,6 @@ export async function verifyHero(hero, targets, root, { diff = true, checks = tr
     await browser.close();
   }
   return results;
-}
-
-/**
- * A screenshot at the frozen frame: clock paused while the page loads and the
- * hero mounts, run for RUN_MS once pictures and fonts are in, every CSS
- * animation and transition paused at CSS_TIME_MS. Returns a PNG.
- */
-export async function captureFrozen(browser, url, viewport) {
-  const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height }, deviceScaleFactor: 1 });
-  const page = await context.newPage();
-  try {
-    // Math.random from a fixed seed, so particles and jitter land the same way each time.
-    await page.addInitScript(() => {
-      let seed = 0x9e3779b9;
-      Math.random = () => {
-        seed = (seed + 0x6d2b79f5) | 0;
-        let value = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-        value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
-        return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
-      };
-    });
-    await page.clock.install({ time: FROZEN_AT });
-    await page.clock.pauseAt(new Date(FROZEN_AT.getTime() + 1_000));
-    await page.goto(url, { waitUntil: "load" });
-    await page.waitForLoadState("networkidle");
-    await page.evaluate(() => document.fonts.ready.then(() => undefined));
-    // Pictures the page started loading are decoded before time moves.
-    await page.evaluate(() => Promise.all([...document.images].map((image) => image.decode().catch(() => undefined))));
-    await page.waitForTimeout(500);
-    await page.clock.runFor(RUN_MS);
-    await page.waitForLoadState("networkidle");
-    await page.evaluate((time) => {
-      for (const animation of document.getAnimations()) {
-        animation.pause();
-        animation.currentTime = time;
-      }
-    }, CSS_TIME_MS);
-    await page.waitForTimeout(300);
-    return await page.screenshot({ type: "png", caret: "hide" });
-  } finally {
-    await context.close();
-  }
 }
 
 /**
@@ -295,8 +250,8 @@ export async function compare(png, baselineBytes) {
 
 /**
  * Opens the page at one size: a cold load for LCP, CLS, console errors and the
- * headline, a reload for warm CLS, and axe in a reduced-motion context so each
- * hero is judged at rest rather than mid-fade.
+ * headline, a reload for warm CLS, and axe in a reduced-motion context, where
+ * the page is complete and still, so every section is judged at once.
  */
 export async function measure(browser, url, viewport) {
   const context = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height } });
@@ -321,10 +276,11 @@ export async function measure(browser, url, viewport) {
     await page.waitForTimeout(SETTLE_MS);
     const cold = await vitals();
     const headline = await headlineOf(page);
+    const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     await page.reload({ waitUntil: "load" });
     await page.waitForTimeout(SETTLE_MS);
     const warm = await vitals();
-    return { lcp: cold.lcp, cls: cold.cls, warmCls: warm.cls, consoleErrors, headline, violations: await axe(browser, url, viewport) };
+    return { lcp: cold.lcp, cls: cold.cls, warmCls: warm.cls, consoleErrors, headline, sideways, violations: await axe(browser, url, viewport) };
   } finally {
     await context.close();
   }
@@ -358,7 +314,7 @@ export async function renderedWithoutJavaScript(browser, url) {
   }
 }
 
-/** The first <h1>'s text, or its aria-label when it is drawn (Juno draws its name in pixels). */
+/** The first <h1>'s text, or its aria-label when it is drawn. */
 async function headlineOf(page) {
   const h1 = page.locator("h1").first();
   if (await h1.count() === 0) return "";
@@ -389,22 +345,33 @@ export async function serve(target, project) {
     await waitForServer(url, server, () => log);
     return { url, close: () => stop(server) };
   }
-  const root = path.join(project, target.dist);
+  return serveFolder(path.join(project, target.dist), port);
+}
+
+/** Serves a folder of static files; unknown paths get index.html, except media, which must be there. */
+export async function serveFolder(root, port) {
   const server = createHttpServer(async (request, response) => {
-    const pathname = decodeURIComponent(new URL(request.url ?? "/", url).pathname);
+    const pathname = decodeURIComponent(new URL(request.url ?? "/", "http://127.0.0.1").pathname);
     let file = path.join(root, pathname);
     if (!file.startsWith(root)) { response.writeHead(403).end(); return; }
     try {
       if ((await stat(file)).isDirectory()) file = path.join(file, "index.html");
       await stat(file);
     } catch {
+      if (/\.(webp|json|svg|woff2)$/.test(pathname)) { response.writeHead(404).end(); return; }
       file = path.join(root, "index.html");
     }
     response.writeHead(200, { "content-type": MIME[path.extname(file)] ?? "application/octet-stream" });
     createReadStream(file).pipe(response);
   });
-  await new Promise((resolve) => server.listen(port, "127.0.0.1", resolve));
-  return { url, close: () => new Promise((resolve) => server.close(resolve)) };
+  await new Promise((resolve) => server.listen(port ?? 0, "127.0.0.1", resolve));
+  return {
+    url: `http://127.0.0.1:${server.address().port}/`,
+    close: () => new Promise((resolve) => {
+      server.close(resolve);
+      server.closeAllConnections();
+    }),
+  };
 }
 
 const MIME = {
@@ -464,7 +431,7 @@ function printResults(results) {
   console.table(results.map((result) => ({
     target: result.target,
     viewport: result.viewport,
-    diff: result.diffRatio === undefined ? "" : `${(result.diffRatio * 100).toFixed(2)}%`,
+    ...Object.fromEntries(Object.entries(result.diff ?? {}).map(([stop, ratio]) => [stop, `${(ratio * 100).toFixed(2)}%`])),
     lcp: result.lcp == null ? "" : Math.round(result.lcp),
     cls: result.cls === undefined ? "" : Number(result.cls.toFixed(4)),
     errors: result.consoleErrors?.length ?? "",
@@ -474,15 +441,14 @@ function printResults(results) {
 }
 
 function parseArgs(args) {
-  const options = { heroes: [], all: false, keep: false };
+  const options = { heroes: [], keep: false };
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
-    if (argument === "--all") options.all = true;
-    else if (argument === "--keep") options.keep = true;
-    else if (["--targets", "--workspace", "--report"].includes(argument)) {
+    if (argument === "--keep") options.keep = true;
+    else if (["--targets", "--workspace", "--report", "--from"].includes(argument)) {
       const value = args[++index];
       if (!value) usage(`${argument} requires a value`);
-      options[argument.slice(2)] = argument === "--targets" ? value.split(",").map((item) => item.trim()).filter(Boolean) : path.resolve(value);
+      options[argument.slice(2)] = argument === "--targets" ? value.split(",").map((item) => item.trim()).filter(Boolean) : argument === "--from" ? value : path.resolve(value);
     } else if (argument.startsWith("--")) usage(`unknown option "${argument}"`);
     else options.heroes.push(argument);
   }
@@ -490,7 +456,7 @@ function parseArgs(args) {
 }
 
 function usage(message) {
-  process.stderr.write(`${message}\nUsage: node scripts/ui/hero.mjs (baseline <hero...|--all> | verify <hero> | diff <hero> | check <hero>) [--targets a,b] [--workspace DIR] [--keep] [--report DIR]\n`);
+  process.stderr.write(`${message}\nUsage: node scripts/ui/hero.mjs (baseline <id> --from FOLDER|URL | verify <id> | diff <id> | check <id> | compare A B) [--targets a,b] [--workspace DIR] [--keep] [--report DIR]\n`);
   process.exit(2);
 }
 

@@ -24,7 +24,7 @@ const require = createRequire(import.meta.url);
 export const DETERMINISM_CONFIGS = {
   "flow-fullstack": {
     projectType: "fullstack", language: "typescript", packageManager: "npm",
-    frontend: { framework: "next", styling: "tailwind-shadcn", ui: { mode: "template", style: "alpina" } },
+    frontend: { framework: "next", styling: "tailwind-shadcn", ui: { mode: "template", style: "omni" } },
     backend: { framework: "express", database: "postgres", auth: "self-hosted", cache: "redis" },
     deployment: ["docker", "vercel", "render"],
   },
@@ -42,9 +42,9 @@ export const DETERMINISM_CONFIGS = {
     backend: { framework: "express", database: "mongo", auth: "none", cache: "none" },
     deployment: ["docker", "railway"],
   },
-  "flow-vite-hero": {
+  "flow-vite-template": {
     projectType: "frontend", language: "javascript", packageManager: "pnpm",
-    frontend: { framework: "vite", styling: "tailwind-shadcn", ui: { mode: "template", style: "nocturne" } },
+    frontend: { framework: "vite", styling: "tailwind-shadcn", ui: { mode: "template", style: "omni" } },
     deployment: ["docker"],
   },
   "flow-backend-mongo": {
@@ -69,7 +69,7 @@ export const DETERMINISM_CONFIGS = {
   "serverless-supabase-next": {
     shape: "fullstack", packageManager: "npm",
     backend: { architecture: "serverless", platform: "supabase", auth: { provider: "platform" } },
-    frontend: { framework: "next", ui: { mode: "template", style: "alpina" }, deployment: ["vercel"] },
+    frontend: { framework: "next", ui: { mode: "template", style: "omni" }, deployment: ["vercel"] },
   },
   "serverless-convex-backend": {
     shape: "backend", packageManager: "bun",

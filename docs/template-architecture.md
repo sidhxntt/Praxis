@@ -38,7 +38,7 @@ Serverless projects follow the same conventions (contracts, typed config, one er
 
 ## Frontends and full-stack
 
-- [Frontend architecture](standard-frontend-architecture.md): Next.js, Vite React, Vue, Astro and Angular, the production baseline, heroes
+- [Frontend architecture](standard-frontend-architecture.md): Next.js, Vite React, Vue, Astro and Angular, the production baseline, landing-page templates
 - [Full-stack workspace architecture](fullstack-architecture.md)
 
 ## Working safely

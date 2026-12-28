@@ -1,0 +1,64 @@
+{
+  "id": "omni",
+  "name": "Omni Vision",
+  "component": "Omni",
+  "frameworks": ["next", "vite", "vue", "astro", "angular"],
+  "description": "An image-recognition product: a furry blue eye looks from word to word as you scroll, and a blink turns the page to its features.",
+  "traits": ["ai", "vision", "calm", "cinematic"],
+  "theme": "light",
+  "essentials": ["ball-480.webp", "ball-soft.webp", "eye-end-800.webp", "eye-start-800.webp", "iris.webp"],
+  "design": {
+    "overview": "watchful, clean and a little strange. Royal blue on near-white, large Afacad statements, Figtree for reading, pale cards with 30px corners and one small drawing each, and a single spark of yellow.",
+    "colors": {
+      "background": "#f8f9fd",
+      "foreground": "#17387d",
+      "primary": "#003593",
+      "primary-foreground": "#ffffff",
+      "secondary": "#d9e4fb",
+      "secondary-foreground": "#001a52",
+      "muted": "#eef2fa",
+      "muted-foreground": "#2b4583",
+      "card": "#ffffff",
+      "card-foreground": "#003593",
+      "border": "#cdd7ea",
+      "ring": "#003593"
+    },
+    "roles": {
+      "background": "Ice, the bright side of the hero's beam, for every page.",
+      "primary": "Royal blue: primary buttons, the selected state, headings that must be seen first.",
+      "secondary": "Pale blue, the foot of a card: secondary buttons and chips.",
+      "border": "Haze: hairlines and card edges."
+    },
+    "colorNote": "Two more colours belong to the landing page: night `#001a52`, the deep ground of its pricing section, and the spark `#ffd000`, used once per screen for the one thing that was found. Neither is a token, so neither spreads.",
+    "fonts": {
+      "families": ["Afacad", "Figtree"],
+      "roles": {
+        "display": { "family": "Afacad", "fallback": "ui-sans-serif, system-ui, sans-serif" },
+        "body": { "family": "Figtree", "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif" },
+        "mono": { "fallback": "ui-monospace, SFMono-Regular, Menlo, monospace" }
+      }
+    },
+    "typography": {
+      "display": { "font": "display", "size": [46, 112], "weight": 500, "lineHeight": 0.88, "letterSpacing": "-0.035em", "use": "Page titles, one statement." },
+      "headline-lg": { "font": "display", "size": [46, 92], "weight": 500, "lineHeight": 0.9, "letterSpacing": "-0.035em", "use": "Section headings." },
+      "headline-md": { "font": "display", "size": [30, 34], "weight": 500, "lineHeight": 1, "letterSpacing": "-0.02em", "use": "Card and plan titles." },
+      "body-lg": { "font": "body", "size": [17, 21], "weight": 400, "lineHeight": 1.45, "use": "Lead paragraph." },
+      "body-md": { "font": "body", "size": 17, "weight": 400, "lineHeight": 1.45, "use": "Running text." },
+      "label-md": { "font": "body", "size": [15, 17], "weight": 600, "lineHeight": 1.1, "use": "Buttons and navigation." },
+      "label-sm": { "font": "body", "size": [14, 15], "weight": 500, "lineHeight": 1.3, "use": "Captions and units beside a number." }
+    },
+    "rounded": { "sm": 6, "control": 999, "surface": 30, "full": 9999 },
+    "motion": {
+      "state-change": { "duration": 300, "easing": "cubic-bezier(.16,1,.3,1)", "use": "Hover, press and focus feedback on controls." },
+      "surface-enter": { "duration": 600, "easing": "cubic-bezier(.16,1,.3,1)", "use": "Cards and panels rising into place, 80ms apart." },
+      "entrance": { "duration": 900, "easing": "cubic-bezier(.16,1,.3,1)", "use": "A heading coming into focus once." }
+    },
+    "rules": [
+      "Each card carries one small line drawing in `primary`; only one drawing on a page may use the yellow spark.",
+      "Big numbers are `type-display` in `primary` with their unit beside them in `type-label-sm`."
+    ],
+    "donts": [
+      "Don't animate blur on anything larger than a short heading, and only once."
+    ]
+  }
+}

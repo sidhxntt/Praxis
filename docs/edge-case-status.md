@@ -67,7 +67,7 @@ The edge-case analysis of 20 December 2026 tested `main` at `84185bd` and the pu
 | F12 | High | Builder fails without a terminal | Closed | #92, #105 | Non-TTY usage (#92); flags for every question, `--json`, `--dry-run`, `schema`, `mcp`, plugin (#105) |
 | F13 | High | `PORT=` in `.env.example` gives port 0 | Closed | #90 | |
 | F14 | High | Names valid for npm but not for Compose, Kubernetes, Terraform | Closed | #92 | |
-| F15 | High | Hero pictures from a third-party site with no licence | Partly closed | #93 | `NOTICE` files credit the source and flag the licence as unconfirmed. **Owner:** confirm the terms with the picture source, or replace the pictures |
+| F15 | High | Hero pictures from a third-party site with no licence | Closed | 2.0 | The heroes and their pictures are gone. The landing-page templates that replace them use artwork made for Praxis from design sources the owner licensed; `NOTICE` says so. **Owner:** one picture of that library remains on the website's home page (`web/public/images/praxis-orb.webp`, not in the package) |
 | F16 | Medium | Self-hosted auth has no verification, rate limit or startup check | Closed | #90, #100 | Clerk answers 401 for malformed tokens (#100) |
 | F17 | Medium | Full-stack output has no link between the apps | Closed | #90 | Angular keeps the API URL as a constant in `src/app/api.ts` |
 | F18 | Medium | shadcn aliases do not resolve; duplicate component tree | Closed | #95 | |
@@ -274,7 +274,7 @@ The failing first pushes were Go [50748215819](https://github.com/sidhxntt/praxi
 | F1 Prisma | Closed (#90) |
 | F2 `CONN_MAX_AGE` | Closed (#94) |
 | F3 `.gitignore` | Closed (#91) |
-| F15 hero licence | **Owner** |
+| F15 hero licence | Closed: the pictures were replaced |
 | F6 keep the project on failure | Closed (#92) |
 | F5 Node 20 | Closed (#92) |
 | F13 `PORT` | Closed (#90) |
@@ -319,7 +319,7 @@ The failing first pushes were Go [50748215819](https://github.com/sidhxntt/praxi
 
 Done since this list was first written: 1.4.5 published from `main`, the look-alike names claimed, the live Clerk and Supabase tests (with the fix in #131), and Dependabot #109 merged. Left:
 
-- **F15 picture licence.** Confirm the terms with www.tobiadonadon.com for redistribution in an MIT npm package and for use in generated projects (including commercial use), or replace the pictures. Until then the `NOTICE` files say the licence is unconfirmed.
+- **F15 picture licence.** Closed in 2.0 by replacing the pictures. What is left is the ball on the website's home page (`web/public/images/praxis-orb.webp`), which came from the same library and is not in the package: settle its terms or replace it.
 - **Load the plugin in a live Claude Code session.** `/plugin marketplace add sidhxntt/Praxis`, `/plugin install praxiflow@praxis`, then create a project and run `add_module`, `doctor` and `diff` through it. The plugin manifest tests and the scripted MCP client tests pass, and 1.4.5 is on npm, but no live session has run the plugin against it.
 - **Confirm `NPM_TOKEN` on the next release.** The tag workflow for 1.4.5 was refused by npm and the version was published by hand ([`RELEASING.md`](../RELEASING.md)); the secret has been updated since, and the next `cli-v` tag shows whether npm accepts it.
 - **Secret-scan history.** gitleaks over the full history also reported a `password:` in a `filebeat.yml` from commit `dd5210b` (May 2025). Check whether it was ever a real credential, rotate it if so, and add its fingerprint to `.gitleaksignore` if accepted. The placeholder Clerk keys in `cli/scripts/runtime/verify.mjs` are already accepted there.

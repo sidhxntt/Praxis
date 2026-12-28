@@ -5,7 +5,7 @@ import "./drawer.css";
 
 export const metadata: Metadata = {
   title: "Choose a Praxis landing page",
-  description: "Browse and select one of the animated Praxis landing-page heroes.",
+  description: "Browse and select one of Praxis's landing-page templates.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

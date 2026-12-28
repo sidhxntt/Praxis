@@ -143,8 +143,8 @@ describe("praxiflow mcp", () => {
   });
 
   it("propose_config explains each choice", async () => {
-    const { data } = await client.call("propose_config", { description: "a landing page for my AI voice receptionist startup" });
-    expect(data.config).toMatchObject({ schemaVersion: 4, shape: "frontend", frontend: { ui: { mode: "template", style: "ora" } } });
+    const { data } = await client.call("propose_config", { description: "a landing page for my image recognition product that watches cameras" });
+    expect(data.config).toMatchObject({ schemaVersion: 4, shape: "frontend", frontend: { ui: { mode: "template", style: "omni" } } });
     expect(data.explanations.length).toBeGreaterThan(4);
     expect(data.nextStep).toContain("dry_run");
   });

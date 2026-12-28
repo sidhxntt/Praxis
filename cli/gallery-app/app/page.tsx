@@ -15,7 +15,7 @@ type Style = {
 };
 
 const REPO = "https://github.com/sidhxntt/Praxis";
-const FRAMEWORKS = ["Next.js", "Vite (React)", "TypeScript", "JavaScript"];
+const FRAMEWORKS = ["Next.js", "Vite (React)", "Vue", "Astro", "Angular", "TypeScript", "JavaScript"];
 
 function ArrowIcon() {
   return <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M14 7l5 5-5 5" /></svg>;
@@ -39,11 +39,12 @@ const DEVICES = {
 } as const;
 type Device = keyof typeof DEVICES;
 
-/** The hero itself, running in its own page at a real device size, scaled to fit the stage. */
+/** The template itself, running in its own page at a real device size and scaled to fit the stage; it scrolls with its film. */
 function LivePreview({ style, device }: { style: Style; device: Device }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 0, h: 0 });
   const [loaded, setLoaded] = useState(false);
+  const [film, setFilm] = useState(true);
   useEffect(() => {
     const el = stageRef.current;
     if (!el) return;
@@ -51,7 +52,18 @@ function LivePreview({ style, device }: { style: Style; device: Device }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  useEffect(() => setLoaded(false), [style.id]);
+  // A page picks its film and layout for the size it opens at, so each size is its own visit.
+  useEffect(() => setLoaded(false), [style.id, device]);
+  useEffect(() => {
+    const request = new AbortController();
+    setFilm(true);
+    // The film is downloaded on demand; without a connection the page runs on its stills.
+    fetch(`/media-status/${style.id}.json`, { signal: request.signal })
+      .then((response) => response.json())
+      .then((status: { film: boolean }) => setFilm(status.film))
+      .catch(() => undefined);
+    return () => request.abort();
+  }, [style.id]);
   const d = DEVICES[device];
   // Desktop fills the 16:10 stage edge to edge; the phone sits whole inside it.
   const fit = device === "desktop" ? Math.max : Math.min;
@@ -61,7 +73,7 @@ function LivePreview({ style, device }: { style: Style; device: Device }) {
     {scale > 0 && <div className="live-device" style={{ width: d.w * scale, height: d.h * scale }}>
       {!loaded && <img className="live-poster" src={`/${poster.path}`} alt="" aria-hidden="true" />}
       <iframe
-        key={style.id}
+        key={`${style.id}-${device}`}
         id="preview-frame"
         className="live-frame"
         src={`/live/${style.id}/`}
@@ -70,14 +82,8 @@ function LivePreview({ style, device }: { style: Style; device: Device }) {
         style={{ width: d.w, height: d.h, transform: `scale(${scale})` }}
       />
     </div>}
+    {!film && <p className="live-offline" role="status">Showing stills: the film needs an internet connection.</p>}
   </div>;
-}
-
-/** "Apple inspired" → "Apple" + italic "inspired", same text content. */
-function StyleTitle({ label }: { label: string }) {
-  const m = /^(.*) (inspired)$/.exec(label);
-  if (!m) return <>{label}</>;
-  return <>{m[1]} <em>{m[2]}</em></>;
 }
 
 export default function GalleryPage() {
@@ -160,7 +166,7 @@ export default function GalleryPage() {
       brand="Praxis"
       line1="Choose a direction,"
       line2="then make it yours."
-      lede="Preview each animated landing-page hero, then send your choice straight back to the waiting Praxis CLI."
+      lede="Scroll through each landing page, film included, then send your choice straight back to the waiting Praxis CLI."
       cta="Browse directions"
       demo={false}
       onCta={browse}
@@ -172,8 +178,8 @@ export default function GalleryPage() {
         { label: "Praxis", href: REPO },
       ]}
       navCta={{ label: "View on GitHub", href: REPO }}
-      stat={[styles.length ? String(styles.length) : "", "animated heroes · fully offline"]}
-      meta="Next.js · Vite (React)"
+      stat={[styles.length ? String(styles.length) : "", styles.length === 1 ? "landing page" : "landing pages"]}
+      meta="Next.js · Vite · Vue · Astro · Angular"
       grain={grain.src}
       sound={false}
       ball={false}
@@ -181,7 +187,7 @@ export default function GalleryPage() {
 
     <section id="frameworks" className="frameworks" aria-label="Framework compatibility">
       <div className="compatibility">
-        <p><strong>Built for React.</strong> Each hero is one self-contained React component, shipped as written for Next.js and Vite in TypeScript or JavaScript. Vue, Astro and Angular projects start from the plain starter.</p>
+        <p><strong>The same page on every framework.</strong> Each template is one framework-free page with a thin wrapper for Next.js, Vite, Vue, Astro and Angular, in TypeScript or JavaScript (Angular in TypeScript).</p>
         <ul aria-label="Supported frameworks">{FRAMEWORKS.map((f) => <li key={f}>{f}</li>)}</ul>
       </div>
     </section>
@@ -190,7 +196,7 @@ export default function GalleryPage() {
       <section className="gallery-actions" aria-label="Gallery controls">
         <div>
           <p className="eyebrow">Landing page library</p>
-          <h2 className="display">Explore every <em>hero.</em></h2>
+          <h2 className="display">Explore every <em>page.</em></h2>
         </div>
         <div className="gallery-action-buttons">
           <p id="count" aria-live="polite">{visible.length} of {styles.length} styles</p>
@@ -201,7 +207,7 @@ export default function GalleryPage() {
       <section id="gallery" className="gallery" aria-label="Landing-page styles">
         {visible.map((style) => <button key={style.id} type="button" className="card" onClick={() => openPreview(style)}>
           <span className="swatch-wrap"><img className="swatch" src={`/${style.previews.thumbnail.path}`} alt={style.previews.thumbnail.alt} loading="lazy" width="640" height="400" /><span className="preview-hint">View full preview <ArrowIcon /></span></span>
-          <span className="card-copy"><span className="card-heading"><h2><StyleTitle label={style.label} /></h2><span className="theme-dot" data-theme={style.theme} title={`${style.theme} theme`} aria-hidden="true" /></span><p>{style.description}</p><span className="card-traits">{style.traits.map((t) => <span className="tag" key={t}>{t}</span>)}</span></span>
+          <span className="card-copy"><span className="card-heading"><h2>{style.label}</h2><span className="theme-dot" data-theme={style.theme} title={`${style.theme} theme`} aria-hidden="true" /></span><p>{style.description}</p><span className="card-traits">{style.traits.map((t) => <span className="tag" key={t}>{t}</span>)}</span></span>
         </button>)}
       </section>
       {visible.length === 0 && <p id="empty" className="empty">No directions match those filters. <button type="button" onClick={clearFilters}>Clear them</button> and explore them all.</p>}
@@ -209,7 +215,7 @@ export default function GalleryPage() {
 
     <footer className="gallery-foot">
       <span><span className="dot" aria-hidden="true" />Praxis</span>
-      <span>Nothing leaves your machine. Pick a direction and the CLI carries on.</span>
+      <span>Nothing about your project leaves your machine. Pick a direction and the CLI carries on.</span>
     </footer>
 
     <div className="filter-drawer" data-open={filtersOpen} aria-hidden={!filtersOpen}>
@@ -244,13 +250,13 @@ export default function GalleryPage() {
         <aside className="preview-copy">
           <div className="preview-copy-main">
             <span className="eyebrow" id="preview-theme">{active.theme} direction</span>
-            <h2 id="preview-title" className="display"><StyleTitle label={active.label} /></h2>
+            <h2 id="preview-title" className="display">{active.label}</h2>
             <p id="preview-description" className="preview-description">{active.description}</p>
             <div id="preview-traits" className="traits" aria-label="Template traits">{active.traits.map((item) => <span className="tag" key={item}>{item}</span>)}</div>
             <dl id="preview-details" className="preview-details">
-              <div><dt>Frameworks</dt><dd>Next.js, Vite (React)</dd></div>
+              <div><dt>Frameworks</dt><dd>Next.js, Vite, Vue, Astro, Angular</dd></div>
               <div><dt>Responsive</dt><dd>Desktop and mobile layouts included</dd></div>
-              <div><dt>Handoff</dt><dd>One React component, its pictures, and its design brief in DESIGN.md</dd></div>
+              <div><dt>Handoff</dt><dd>One component, its film and stills, and its design system in DESIGN.md</dd></div>
             </dl>
           </div>
           <div className="selection-panel">

@@ -10,7 +10,7 @@ flowchart TD
     Styling[styling.tailwind-shadcn] --> Tokens[theme.css tokens, global styles and UI primitives]
     Styling --> StarterDesign[starter DESIGN.md]
     UI[optional ui style] --> Page[landing page source]
-    UI --> Design[hero DESIGN.md and theme.css]
+    UI --> Design[template DESIGN.md and theme.css]
 ```
 
 Frontend-only outputs write at the repository root. Fullstack outputs write under `frontend/` through manifest scope mapping. Frontend modules do not own backend clients, databases, authentication servers, or caches.
@@ -51,7 +51,7 @@ Framework versions are pinned exactly. The [output audit workflow](../.github/wo
 
 ## Production baseline
 
-Every frontend gets the same small baseline (spec 9.2), with or without a backend and with a landing-page hero.
+Every frontend gets the same small baseline (spec 9.2), with or without a backend and with a landing-page template.
 
 **Public settings are checked when the frontend builds.** `public-env.mjs`, beside the frontend's `package.json`, reads the keys `.env.example` lists. Each one is required, except the frontend's own `NEXT_PUBLIC_APP_URL`, `VITE_APP_URL` or `PUBLIC_APP_URL`, and a key ending in `_URL` must be an http(s) URL. A missing, blank or malformed value stops the build with one error that names every such key:
 
@@ -92,19 +92,19 @@ The generated CI builds with `node public-env.mjs example > .env.production.loca
 | Astro | `src/pages/500.astro` | `src/pages/404.astro` (built to `dist/404.html`) |
 | Angular | `src/app/error-handler.ts`, the app's `ErrorHandler`: it logs and replaces the page with a message | `src/app/not-found.ts` |
 
-The single-page starters have no router: `src/main.*` renders the home page for `/` (and `/index.html`) and the not-found page for any other path, which the hosts and nginx send to `index.html`. Replace that check with the router's catch-all route when you add one. Heroes replace only the page (`app/page.*`, `src/App.*`) and its theme, so the error and not-found pages, which use the shared design tokens, stay. Each framework's tests render both pages (`test/pages.test.*`, Angular `src/app/pages.spec.ts`).
+The single-page starters have no router: `src/main.*` renders the home page for `/` (and `/index.html`) and the not-found page for any other path, which the hosts and nginx send to `index.html`. Replace that check with the router's catch-all route when you add one. Templates replace only the page (`app/page.*`, `src/App.*`) and its theme, so the error and not-found pages, which use the shared design tokens, stay. Each framework's tests render both pages (`test/pages.test.*`, Angular `src/app/pages.spec.ts`).
 
-## Landing-page heroes
+## Landing-page templates
 
-A hero (`ui.<id>`, 18 of them) ships for every frontend: Next.js, Vite, Vue and Astro in TypeScript and JavaScript, and Angular in TypeScript. Each is one framework-free TypeScript **core** plus one thin **wrapper** per framework; [Porting a hero](hero-porting.md) has the contract and [UI templates](ui-templates.md) the module layout.
+A template (`ui.<id>`) is a whole landing page that ships for every frontend: Next.js, Vite, Vue and Astro in TypeScript and JavaScript, and Angular in TypeScript. Each is one framework-free TypeScript **core** plus one thin **wrapper** per framework; [Porting a template](hero-porting.md) has the contract and [UI templates](ui-templates.md) the module layout, the media and the previews.
 
-- The **core** (`<id>-core.ts`, or `<id>-core.js` in a JavaScript project) holds the whole hero: the markup (`render(props)` returns it as HTML and runs on the server), the CSS, the canvas or WebGL scene, the animation loop, pointer and keyboard handling, reduced motion, sound and cleanup. `mount(element, props)` hydrates the markup already in `element` (or writes it) and returns `{ update(props), destroy() }`. It imports nothing, and the generated project does not depend on Praxis.
-- The **wrapper** only hands props to the core and its callbacks back to the framework. React (Next.js and Vite share one file) writes `render(props)` once and mounts in an effect; Next.js renders it on the server. Vue writes it with `v-html` and mounts in `onMounted`. Astro renders it in the frontmatter and mounts from a small `<script>`, so the page carries no React. Angular is a standalone component, selector `praxis-<id>` (`praxis-ora-call` for Ora), mounting in `ngAfterViewInit`.
-- **Callbacks:** a callback prop (`onCta`, `onBook`) is called and also fires a bubbling DOM event `<id>:<name>` (`alpina:book`), which is how an Astro page listens. Vue emits the name without `on` (`cta`). An Angular output whose name is already an input (most heroes have a `cta` label input) is renamed: `ctaPress` on most heroes, `ctaClick` on Furrow, Quanta and Vesper, `action` on Slate and `searchSend` for Commons' search.
-- **The look does not change between frameworks:** the CSS is the hero's original, byte for byte, with the same pictures, props, defaults and timing, and the headline and copy are in the server HTML on Next.js and Astro.
-- A JavaScript project gets the JavaScript the TypeScript transpiles to, committed in the template (`ui:transpile`), never a hand-written copy.
+- The **core** (`<id>-core.ts`) holds the page: the markup (`render(props)` returns it as HTML and runs on the server), the CSS, the film and the scroll. `mount(element, props)` hydrates the markup already in `element` (or writes it) and returns `{ update(props), destroy() }`. It imports only `template-kit.ts` beside it, which starts and stops it, and the project does not depend on Praxis.
+- The **wrapper** only hands props to the core and its callbacks back to the framework. React (Next.js and Vite share one file) writes `render(props)` once and mounts in a layout effect, before the browser paints. Vue writes it with `v-html` and mounts in `onMounted`. Astro renders it in the frontmatter and mounts from a small `<script>`, so the page carries no React. Angular is a standalone component, selector `praxis-<component>`, mounting in `ngAfterViewInit`.
+- **Props:** `brand`, `cta`, `href`, `media` and `onAction` on every template, listed with their defaults in `DESIGN.md`. `onAction` is Vue's `action` event, Angular's `(action)` output, and a bubbling `<id>:action` DOM event, which is how an Astro page listens.
+- **It keeps to itself.** Its CSS is one block under `[data-template="<id>"]`, nothing styles `html` or `body`, and `destroy` leaves nothing behind.
+- **Media:** `media.lock.json` lists the film; `scripts/fetch-media.mjs`, which `dev` and `build` run first, downloads it into `public/templates-media/<id>/`. The stills are committed, so the page is complete without it.
 
-Where the files land, for a hero whose component is `<Component>` (the root in a frontend-only project, `frontend/` in a full-stack one):
+Where the files land, for a template whose component is `<Component>` (the root in a frontend-only project, `frontend/` in a full-stack one):
 
 | Framework | Page | Wrapper | Core | Tokens |
 | --- | --- | --- | --- | --- |
@@ -114,7 +114,7 @@ Where the files land, for a hero whose component is `<Component>` (the root in a
 | Astro | `src/pages/index.astro` | `src/components/<Component>.astro` | `src/components/<id>-core.ts` | `src/styles/theme.css` |
 | Angular | `src/app/app.ts`, `src/app/app.html` | `src/app/components/<component-kebab>.ts` | `src/app/components/<id>-core.ts` | `src/theme.css` |
 
-JavaScript targets use `.jsx` and `.js` in place of `.tsx` and `.ts` (Vue and Astro keep `.vue` and `.astro`). Every framework also gets the hero's `DESIGN.md`, its pictures in `public/design/websites/<id>/` and its self-hosted fonts in `public/fonts/<family>/`. Astro's page and Angular's `app.html` wrap the hero in `<main>`. The paths are data in [`cli/scripts/ui/hero-targets.mjs`](../cli/scripts/ui/hero-targets.mjs), which writes each hero's `manifest.json`.
+JavaScript targets use `.jsx` and `.js` in place of `.tsx` and `.ts` (Vue and Astro keep `.vue` and `.astro`). `template-kit` sits beside each core. Every framework also gets the template's `DESIGN.md`, `media.lock.json`, `scripts/fetch-media.mjs`, its stills in `public/templates-media/<id>/` and its self-hosted fonts in `public/fonts/<family>/`. The page brings its own `<header>`, `<main>` and `<footer>`. The paths are data in [`cli/scripts/ui/hero-targets.mjs`](../cli/scripts/ui/hero-targets.mjs), which `build-design.mjs` reads to write each template's files.
 
 ## Design and agent kit
 

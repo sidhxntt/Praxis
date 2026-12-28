@@ -1,0 +1,64 @@
+{
+  "id": "turbo",
+  "name": "Verde S",
+  "component": "Turbo",
+  "frameworks": ["next", "vite", "vue", "astro", "angular"],
+  "description": "A sports car launch: the camera walks round a green car, the visitor presses Start and follows it down a pale road, and it drives into the light that opens on its instruments.",
+  "traits": ["automotive", "product", "bold", "cinematic"],
+  "theme": "light",
+  "essentials": ["cutout-1100.webp", "drive-1600.webp", "gloss.webp", "line-1600.webp", "profile-1600.webp", "tail.webp"],
+  "design": {
+    "overview": "fast, dry and exact. Deep racing green on pale grey panels, one tight grotesque from huge posters to small readings, full pills for controls, soft instrument-like panels, and yellow only for what is being read in the dark.",
+    "colors": {
+      "background": "#f3f3f3",
+      "foreground": "#07130e",
+      "primary": "#0c3b26",
+      "primary-foreground": "#ffffff",
+      "secondary": "#e6fdef",
+      "secondary-foreground": "#0b2e1f",
+      "muted": "#e4ebe7",
+      "muted-foreground": "#43534b",
+      "card": "#ffffff",
+      "card-foreground": "#07130e",
+      "border": "#c9d2cc",
+      "ring": "#0f6b3f"
+    },
+    "roles": {
+      "background": "Panel grey, the material of the dashboard and the pricing section, for every page.",
+      "primary": "Racing green: primary buttons, the selected state, the section in view.",
+      "secondary": "Mint, the light on the horizon: secondary buttons and chips.",
+      "border": "Hairlines above a row of figures, and card edges."
+    },
+    "colorNote": "Two more colours belong to the landing page: night `#050c09`, the ground of the instrument cluster, and signal yellow `#fffd7f`, which is only for needles and readings on that dark ground. Neither is a token, and yellow never appears on a light one.",
+    "fonts": {
+      "families": ["Inter Tight"],
+      "roles": {
+        "display": { "family": "Inter Tight", "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif" },
+        "body": { "family": "Inter Tight", "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif" },
+        "mono": { "fallback": "ui-monospace, SFMono-Regular, Menlo, monospace" }
+      }
+    },
+    "typography": {
+      "display": { "font": "display", "size": [76, 184], "weight": 600, "lineHeight": 0.82, "letterSpacing": "-0.075em", "use": "A name as a poster, one or two words." },
+      "headline-lg": { "font": "display", "size": [38, 68], "weight": 500, "lineHeight": 0.98, "letterSpacing": "-0.055em", "use": "Page titles and section headings." },
+      "headline-md": { "font": "display", "size": [22, 30], "weight": 500, "lineHeight": 1.15, "letterSpacing": "-0.05em", "use": "Card titles and figures in a table." },
+      "body-lg": { "font": "body", "size": [17, 19], "weight": 400, "lineHeight": 1.42, "letterSpacing": "-0.02em", "use": "Lead paragraph." },
+      "body-md": { "font": "body", "size": 17, "weight": 400, "lineHeight": 1.4, "letterSpacing": "-0.015em", "use": "Running text." },
+      "label-md": { "font": "body", "size": [15, 18], "weight": 500, "lineHeight": 1.3, "letterSpacing": "-0.03em", "use": "Buttons and navigation." },
+      "label-sm": { "font": "body", "size": 14, "weight": 400, "lineHeight": 1.4, "letterSpacing": "-0.01em", "use": "The name above a figure, and captions." }
+    },
+    "rounded": { "sm": 8, "control": 999, "surface": 30, "full": 9999 },
+    "motion": {
+      "state-change": { "duration": 200, "easing": "cubic-bezier(.16,1,.3,1)", "use": "Hover, press and focus feedback on controls." },
+      "surface-enter": { "duration": 500, "easing": "cubic-bezier(.16,1,.3,1)", "use": "A panel or a set of figures replacing another." },
+      "entrance": { "duration": 1000, "easing": "cubic-bezier(.16,1,.3,1)", "use": "The page's title rising 14px into place, once." }
+    },
+    "rules": [
+      "Figures are `type-headline-md` with tabular numbers and their name above in `type-label-sm`, in one row under a hairline.",
+      "A reading moves once, when it is reached: a needle sweeps, a bar fills, a line draws. Then it stays still."
+    ],
+    "donts": [
+      "Don't use yellow for buttons, links or text on light grounds; it is the needle's colour."
+    ]
+  }
+}

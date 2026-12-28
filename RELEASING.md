@@ -12,9 +12,9 @@ Both `package.json` files carry the same version, so one release uses both tags 
 ## What `publish-cli.yml` does
 
 1. Checks out the tagged commit and sets up Node 22 with `registry-url: https://registry.npmjs.org`.
-2. `npm ci`, then installs Playwright's Chromium (the UI checks render the heroes).
+2. `npm ci`, then installs Playwright's Chromium (the UI checks render the landing-page templates).
 3. On a tag push, fails unless the tag is exactly `cli-v` followed by `cli/package.json`'s version. A tag for any other version stops here, before anything is published.
-4. `npm --workspace cli run check`: `ui:images`, `ui:verify`, `ui:gallery`, the Vitest suite and the build. Then `npm --workspace cli run release:check-placeholders` (see [Placeholder content](#placeholder-content-release-blocker)).
+4. `npm --workspace cli run check`: `ui:verify`, `ui:gallery`, the Vitest suite and the build. Then `npm --workspace cli run release:check-placeholders` (see [Placeholder content](#placeholder-content-release-blocker)).
 5. `npm publish --access public --ignore-scripts` from `cli/`, authenticated by `NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}`. `--ignore-scripts` skips `prepublishOnly`, because step 4 already ran the same check.
 6. `gh release create cli-vX.Y.Z --generate-notes`.
 

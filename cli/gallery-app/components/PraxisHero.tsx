@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * PRAXIS · website hero (adapted from the Ora hero)
+ * PRAXIS · the first screen of Praxis's own pages
  *
  * The first screen of Praxis. One saturated brand colour (Praxis blue by
  * default), the headline in white in the middle, and a glossy glass ball in
@@ -317,7 +317,7 @@ export default function PraxisHero({
   shade = "#99a8db",
   halo = "#dbeafe",
   drift = 1,
-  orb = "/design/websites/ora-call/orb.webp",
+  orb = "",
   sound = true,
   onCta,
   demo = true,

@@ -1,11 +1,11 @@
-import { mkdir, mkdtemp, readFile, rm, symlink } from "node:fs/promises";
+import { appendFile, cp, mkdir, mkdtemp, readFile, rm, symlink } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { validateConfig } from "../../src/config/schema";
 import { generateProject } from "../../src/generator/generate";
 // @ts-expect-error The authoring scripts are plain ESM without type declarations.
-import { assertHoisted, hoistedManifest, installWorkspace } from "../../scripts/ui/matrix.mjs";
+import { assertHoisted, buildKey, hoistedManifest, installWorkspace, TARGETS } from "../../scripts/ui/matrix.mjs";
 
 const roots: string[] = [];
 afterEach(async () => Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))));
@@ -56,7 +56,7 @@ describe("ui:matrix shares one install without linking node_modules", () => {
   it("installs once in the workspace root and leaves generated projects without node_modules", async () => {
     const root = await scratch("praxis-matrix-");
     const outputs = [];
-    for (const style of [undefined, "alpina", "vesper"]) {
+    for (const style of [undefined, "omni"]) {
       const name = style ? `next-ts-${style}` : "next-ts-starter";
       const output = await generateProject(validateConfig({
         schemaVersion: 3, name, projectType: "frontend", language: "typescript",
@@ -77,4 +77,14 @@ describe("ui:matrix shares one install without linking node_modules", () => {
       await expect(assertHoisted(output)).resolves.toBeUndefined();
     }
   });
+
+  it("rebuilds a kept workspace's project when its core changed, and only then", async () => {
+    const templates = path.join(await scratch("praxis-matrix-templates-"), "templates");
+    await cp(path.resolve("templates"), templates, { recursive: true });
+    const target = TARGETS.find((item: { id: string }) => item.id === "vite-ts");
+    const before = await buildKey(target, "omni", templates);
+    expect(await buildKey(target, "omni", templates)).toBe(before);
+    await appendFile(path.join(templates, "ui.omni/files/core-ts/omni-core.ts"), "\n// changed\n");
+    expect(await buildKey(target, "omni", templates)).not.toBe(before);
+  }, 60_000);
 });

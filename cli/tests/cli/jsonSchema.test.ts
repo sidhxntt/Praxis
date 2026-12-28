@@ -84,7 +84,7 @@ describe("praxis.config.json JSON Schema (schema version 4)", () => {
     for (const shape of ["fullstack", "frontend", "backend"]) {
       for (const language of ["typescript", "javascript"]) {
         for (const framework of shape === "backend" ? [undefined] : ["next", "vue", "angular"]) {
-          for (const ui of shape === "backend" ? [undefined] : [{ mode: "starter" }, { mode: "template", style: "quanta" }]) {
+          for (const ui of shape === "backend" ? [undefined] : [{ mode: "starter" }, { mode: "template", style: "omni" }]) {
             for (const auth of shape === "frontend" ? [undefined] : [
               { provider: "none" }, { provider: "jwt", fineGrained: true }, { provider: "clerk", social: true }, { provider: "supabase" },
             ]) {

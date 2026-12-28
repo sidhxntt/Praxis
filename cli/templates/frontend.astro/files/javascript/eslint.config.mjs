@@ -15,7 +15,7 @@ export default defineConfig([
     languageOptions: { parserOptions: { parser: tseslint.parser } },
   },
   {
-    files: ["*.{js,mjs}"],
+    files: ["*.{js,mjs}", "scripts/**/*.{js,mjs}"],
     languageOptions: { globals: globals.node },
   },
   {

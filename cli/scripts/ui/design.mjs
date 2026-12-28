@@ -4,10 +4,11 @@
 // self-hosted fonts.
 //
 // Sources:
-// - templates/ui.<id>/template.json "design": a hero's tokens and rules;
+// - templates/ui.<id>/template.json "design": a template's tokens and rules;
+// - templates/ui.<id>/design.md: how its page is built, in prose;
+// - its core's Props type and DEFAULTS: the table of props;
 // - scripts/ui/starter-design.json: the plain starter's tokens;
-// - scripts/ui/fonts.json: which @fontsource package each family comes from;
-// - each hero's brief (its prose and component) for the reference and the props.
+// - scripts/ui/fonts.json: which @fontsource package each family comes from.
 //
 // `node scripts/ui/build-design.mjs` writes every output; `npm run ui:verify`
 // fails when one is missing or stale.
@@ -15,57 +16,81 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { DEFAULT_FRAMEWORKS, heroTargetsFor } from "./hero-targets.mjs";
+import { heroTargetsFor } from "./hero-targets.mjs";
 
 const scriptRoot = path.dirname(fileURLToPath(import.meta.url));
-const cliRoot = path.resolve(scriptRoot, "../..");
-export const templatesRoot = path.join(cliRoot, "templates");
 
 export const FONT_BASE = "/fonts";
 /**
- * Where the heroes' font families are stored, once each, relative to
- * templates/. Several heroes share a family (Inter Tight ships with nine), so
- * a hero's manifest copies the families it uses from here into the project's
- * public/fonts/ instead of carrying its own copy.
+ * Where the templates' font families are stored, once each, relative to
+ * templates/. Several templates share a family, so a template's manifest copies
+ * the families it uses from here into the project's public/fonts/ instead of
+ * carrying its own copy.
  */
 export const FONT_STORE = "ui.catalog/fonts";
 
+/** The command a project runs before dev and build so its film is there. */
+export const FETCH_MEDIA = "node scripts/fetch-media.mjs";
+
 /**
- * A hero's manifest: its files for each target it ships for (and, for a hero
- * built on a core, the core beside the wrapper), then each font family it uses.
- * The overlays are the data the CLI reads to know which frameworks a hero
+ * What of a template's media a project ignores in Git: everything the lock
+ * lists except the essentials. A folder without essentials is one line.
+ */
+export function ignoredMedia(lock) {
+  const downloads = lock.files.filter((file) => !file.essential).map((file) => file.path);
+  const kept = lock.files.filter((file) => file.essential).map((file) => file.path);
+  const lines = new Set(downloads.map((file) => {
+    const folder = file.includes("/") ? `${file.split("/")[0]}/` : "";
+    return folder && !kept.some((name) => name.startsWith(folder)) ? folder : file;
+  }));
+  return [...lines].sort().map((entry) => `/public/templates-media/${lock.template}/${entry}`);
+}
+
+/** The line of every frontend's .gitignore that the media block goes above. */
+const GITIGNORE_ANCHOR = "# Deployment and editor state";
+
+/**
+ * A template's manifest: what the catalog shows, its files for each target it
+ * ships for with the core and the kit beside the wrapper, its media lock and
+ * the script that reads it, then each font family it uses. The framework
+ * overlays are the data the CLI reads to know which frameworks a template
  * ships for (uiStyleFrameworks in src/ui/catalog.ts).
  */
-export function heroManifest(id, fonts, registry, { frameworks = DEFAULT_FRAMEWORKS, core = false } = {}) {
+export function heroManifest(template, { fonts, registry, frameworks, lock }) {
   const slugs = [...new Set(fonts.map((font) => registry[font.family].slug))];
+  const { id, name, description, traits, theme } = template;
   return {
     id: `ui.${id}`,
+    template: { name, description, traits, theme },
     overlays: [
-      // replace: the hero's DESIGN.md takes the place of the starter's.
       { scope: "frontend", source: "files/shared", replace: true },
-      ...heroTargetsFor(frameworks).flatMap((target) => [
-        {
-          scope: "frontend",
-          source: `files/${target.dir}`,
-          framework: target.framework,
-          language: target.language,
-          replace: true,
-        },
-        ...(core
-          ? [{
-            scope: "frontend",
-            source: `files/core-${target.language === "typescript" ? "ts" : "js"}`,
-            target: target.components,
-            framework: target.framework,
-            language: target.language,
-          }]
-          : []),
-      ]),
+      { scope: "frontend", source: "media.lock.json" },
+      { scope: "frontend", source: "../ui.catalog/media" },
+      ...heroTargetsFor(frameworks).flatMap((target) => {
+        const selector = { framework: target.framework, language: target.language };
+        const language = target.language === "typescript" ? "ts" : "js";
+        return [
+          { scope: "frontend", source: `files/${target.dir}`, ...selector, replace: true },
+          { scope: "frontend", source: `files/core-${language}`, target: target.components, ...selector },
+          { scope: "frontend", source: `../ui.catalog/kit/${language}`, target: target.components, ...selector },
+        ];
+      }),
       ...slugs.map((slug) => ({
         scope: "frontend",
         source: `../${FONT_STORE}/${slug}`,
         target: `public${FONT_BASE}/${slug}`,
       })),
+    ],
+    patches: [{
+      scope: "frontend",
+      file: ".gitignore",
+      find: GITIGNORE_ANCHOR,
+      replace: `# Landing page media, downloaded by scripts/fetch-media.mjs (media.lock.json)\n${ignoredMedia(lock).join("\n")}\n\n${GITIGNORE_ANCHOR}`,
+    }],
+    packages: [
+      { scope: "frontend", scripts: { media: FETCH_MEDIA }, scriptPrefixes: { dev: FETCH_MEDIA, build: FETCH_MEDIA } },
+      // Angular's own name for its development server.
+      { scope: "frontend", framework: "angular", scriptPrefixes: { start: FETCH_MEDIA } },
     ],
   };
 }
@@ -97,11 +122,16 @@ export function fontFiles(font, entry) {
     Object.keys(entry.subsets).map((subset) => `${entry.slug}-${subset}-${face.file}.woff2`));
 }
 
-/** One single-line @font-face rule per face and subset, like Google Fonts serves them. */
+/**
+ * One single-line @font-face rule per face and subset, like Google Fonts serves
+ * them: latin last. Both ranges hold the space and the last rule wins, so any
+ * other order takes every space from the latin-ext file, which costs a
+ * download and breaks the kerning around it.
+ */
 export function fontFaceRules(fonts, registry, base = FONT_BASE) {
   return fonts.flatMap((font) => {
     const entry = registry[font.family];
-    return selectedFaces(font, entry).flatMap((face) => Object.entries(entry.subsets).map(([subset, range]) => [
+    return selectedFaces(font, entry).flatMap((face) => latinLast(entry.subsets).map(([subset, range]) => [
       `@font-face{font-family:"${font.family}"`,
       `font-style:${face.style}`,
       `font-weight:${face.weight}`,
@@ -111,6 +141,10 @@ export function fontFaceRules(fonts, registry, base = FONT_BASE) {
       `unicode-range:${range}}`,
     ].join(";")));
   });
+}
+
+function latinLast(subsets) {
+  return Object.entries(subsets).sort(([a], [b]) => Number(a === "latin") - Number(b === "latin"));
 }
 
 export function licenceText(family, entry, packageLicence) {
@@ -126,7 +160,7 @@ const COLOR_ORDER = [
 ];
 
 const COLOR_ROLES = {
-  background: "Page background for every section after the hero.",
+  background: "Page background for every page after the landing page.",
   foreground: "Body text and headings on the background.",
   primary: "The one action colour: primary buttons, the selected state, key highlights.",
   "primary-foreground": "Text and icons on primary.",
@@ -315,84 +349,35 @@ export function themeCss({ title, design, registry, fonts = [] }) {
 
 /* ------------------------------------------------------------------ props */
 
-/** Reads a hero's props: types from `type Props`, defaults from the component's
- * parameter, descriptions from the "Props" block of its header comment. */
-export function parseProps(source, fileName = "Hero.tsx") {
-  const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const types = new Map();
+/** Reads a core's props: types and descriptions (the comment on each) from
+ * `export type Props`, defaults from `export const DEFAULTS`. */
+export function parseProps(source, fileName = "core.ts") {
+  const file = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const props = [];
   const defaults = new Map();
   for (const statement of file.statements) {
     if (ts.isTypeAliasDeclaration(statement) && statement.name.text === "Props" && ts.isTypeLiteralNode(statement.type)) {
       for (const member of statement.type.members) {
         if (!ts.isPropertySignature(member) || !member.name) continue;
-        types.set(member.name.getText(file), member.type ? compact(member.type.getText(file)) : "unknown");
+        const comment = ts.getJSDocCommentsAndTags(member).map((item) => ts.getTextOfJSDocComment(item.comment) ?? "").join(" ");
+        props.push({ name: member.name.getText(file), type: member.type ? compact(member.type.getText(file)) : "unknown", description: compact(comment) });
       }
     }
-    const isDefault = ts.isFunctionDeclaration(statement)
-      && statement.modifiers?.some((item) => item.kind === ts.SyntaxKind.DefaultKeyword);
-    if (isDefault) {
-      const parameter = statement.parameters[0];
-      if (parameter && ts.isObjectBindingPattern(parameter.name)) {
-        for (const element of parameter.name.elements) {
-          const name = (element.propertyName ?? element.name).getText(file);
-          if (element.initializer) defaults.set(name, compact(element.initializer.getText(file)));
-        }
+    if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        if (declaration.name.getText(file) !== "DEFAULTS") continue;
+        let value = declaration.initializer;
+        while (value && (ts.isAsExpression(value) || ts.isSatisfiesExpression(value))) value = value.expression;
+        if (!value || !ts.isObjectLiteralExpression(value)) continue;
+        for (const item of value.properties) if (ts.isPropertyAssignment(item)) defaults.set(item.name.getText(file), compact(item.initializer.getText(file)));
       }
     }
   }
-  const descriptions = commentDescriptions(source);
-  return [...types].map(([name, type]) => {
-    const value = defaults.get(name);
-    let description = descriptions.get(name) ?? "";
-    if (value && description.endsWith(value)) description = description.slice(0, -value.length).trim();
-    // A default written in the comment's last column ("…/a.webp", "…/b.webp").
-    description = description.replace(/\s*(?:"[^"]*[/…][^"]*"(?:,\s*)?)+$/, "").trim();
-    return { name, type, default: value, description };
-  });
+  return props.map(({ name, type, description }) => ({ name, type, default: defaults.get(name), description }));
 }
 
 function compact(text) {
   return text.replace(/\s+/g, " ").trim();
-}
-
-function commentDescriptions(source) {
-  const result = new Map();
-  const header = source.match(/\/\*\*[\s\S]*?\*\//)?.[0] ?? "";
-  const lines = header.split("\n").map((line) => line.replace(/^\s*\*\s?/, ""));
-  const start = lines.findIndex((line) => line.trim() === "Props");
-  if (start < 0) return result;
-  let indent;
-  let pending = [];
-  let last = [];
-  for (const raw of lines.slice(start + 1)) {
-    if (!raw.trim()) break;
-    const lead = raw.length - raw.trimStart().length;
-    indent ??= lead;
-    if (lead > indent) {
-      for (const name of last) result.set(name, `${result.get(name)} ${raw.trim()}`.trim());
-      continue;
-    }
-    const columns = raw.trim().split(/\s{2,}/);
-    const names = columns[0].split(",").map((name) => name.trim()).filter(Boolean);
-    if (columns.length === 1 && columns[0].trim().endsWith(",")) {
-      pending.push(...names);
-      continue;
-    }
-    const all = [...pending, ...names];
-    pending = [];
-    const description = (columns[1] ?? "").trim();
-    for (const name of all) result.set(name, description);
-    last = all;
-  }
-  return result;
-}
-
-/** The usage examples in a hero's header comment (`<Hero ... />` lines). */
-export function usageExamples(source, component) {
-  const header = source.match(/\/\*\*[\s\S]*?\*\//)?.[0] ?? "";
-  return header.split("\n")
-    .map((line) => line.replace(/^\s*\*\s?/, "").trim())
-    .filter((line) => line.startsWith(`<${component}`));
 }
 
 /* ------------------------------------------------------------------ DESIGN.md */
@@ -431,12 +416,12 @@ function familyList(design, registry) {
     .map((font) => (typeof font === "string" ? font : font.family))
     .filter((family) => !Object.values(design.fonts.roles).some((role) => role.family === family));
   if (extra.length) {
-    roles.push(`- **Used inside the hero only:** ${extra.map((family) => `${family} (\`public${FONT_BASE}/${registry[family].slug}/\`)`).join(", ")}. Reuse them only the way the hero does.`);
+    roles.push(`- **Used inside the landing page only:** ${extra.map((family) => `${family} (\`public${FONT_BASE}/${registry[family].slug}/\`)`).join(", ")}. Reuse them only the way it does.`);
   }
   return roles.join("\n");
 }
 
-export function designMarkdown({ template, design, registry, prose = "", props = [], usage = [], paths }) {
+export function designMarkdown({ template, design, registry, prose = "", props = [], paths }) {
   const tokens = tokenTree(template, design);
   const isHero = Boolean(paths.component);
   const space = spacing(design);
@@ -448,8 +433,8 @@ export function designMarkdown({ template, design, registry, prose = "", props =
   out.push("---", toYaml(tokens), "---", "");
   out.push(`# ${title}`, "");
   out.push(isHero
-    ? `> The design system of the ${template.name} hero, carried to every page of the site. The YAML front matter is the normative token set in the open DESIGN.md format (\`version: alpha\`); ${paths.theme} holds the same tokens as CSS variables and a Tailwind v4 theme, imported by ${paths.globals}. Change a token in both places.`
-    : `> The design system of this starter. The YAML front matter is the normative token set in the open DESIGN.md format (\`version: alpha\`); ${paths.theme} holds the same tokens as CSS variables and a Tailwind v4 theme, imported by ${paths.globals}. Change a token in both places. No landing-page template was selected, so there is no hero reference here: this file is the whole specification.`);
+    ? `> The design system of the ${template.name} landing page, carried to every page of the site. The YAML front matter is the normative token set in the open DESIGN.md format (\`version: alpha\`); ${paths.theme} holds the same tokens as CSS variables and a Tailwind v4 theme, imported by ${paths.globals}. Change a token in both places.`
+    : `> The design system of this starter. The YAML front matter is the normative token set in the open DESIGN.md format (\`version: alpha\`); ${paths.theme} holds the same tokens as CSS variables and a Tailwind v4 theme, imported by ${paths.globals}. Change a token in both places. No landing-page template was selected, so there is no page reference here: this file is the whole specification.`);
   out.push("");
 
   out.push("## Overview", "", intro, "");
@@ -458,7 +443,7 @@ export function designMarkdown({ template, design, registry, prose = "", props =
     out.push("- Styling: Tailwind CSS with shadcn/ui-compatible primitives");
     out.push(`- Tokens: ${paths.theme}, imported by ${paths.globals}`, "");
   }
-  if (isHero) out.push(`The hero is the first screen: ${paths.component}. Everything after it is built from the tokens below, so a second page reads as the same site: ${design.overview}`, "");
+  if (isHero) out.push(`The home page is one component: ${paths.component}. Every other page is built from the tokens below, so the second page reads as the same site: ${design.overview}`, "");
 
   out.push("## Colors", "");
   if (design.colorNote) out.push(design.colorNote, "");
@@ -491,7 +476,7 @@ export function designMarkdown({ template, design, registry, prose = "", props =
   out.push(table(["Token", "Duration", "Easing", "Tailwind", "Use"], Object.entries(design.motion).map(([name, item]) => [
     `\`${name}\``, `${item.duration}ms`, `\`${item.easing}\``, `\`duration-(--duration-${name}) ease-${name}\``, item.use ?? "",
   ])), "");
-  out.push(`\`animate-entrance\` lifts a block into place once, with the \`entrance\` timing. Use it as \`motion-safe:animate-entrance\`, animate only \`transform\` and \`opacity\`, and never loop. Under \`prefers-reduced-motion: reduce\` nothing moves: the theme turns \`animate-entrance\` off${isHero ? " and the hero shows its finished frame" : ""}.${isHero ? " Sound is off unless the hero's `sound` prop is set." : ""}`, "");
+  out.push(`\`animate-entrance\` lifts a block into place once, with the \`entrance\` timing. Use it as \`motion-safe:animate-entrance\`, animate only \`transform\` and \`opacity\`, and never loop. Under \`prefers-reduced-motion: reduce\` nothing moves: the theme turns \`animate-entrance\` off${isHero ? " and the landing page is complete and still" : ""}.`, "");
 
   out.push("## Components", "");
   out.push(`The front matter's \`components\` entries are the contract. The starter's ${paths.button} already follows it: \`bg-primary text-primary-foreground rounded-control\`, with \`variant="outline"\` and \`variant="ghost"\` for quieter actions.`, "");
@@ -507,7 +492,7 @@ export function designMarkdown({ template, design, registry, prose = "", props =
   out.push("## Building the rest of the site", "");
   const rules = [
     isHero
-      ? `Keep the hero as the first screen and change its words through its props (below), not by editing the component's internals.`
+      ? `Keep the landing page as the home page. Its props (below) cover the brand, the main action and the media folder; its other texts are plain HTML in the core's \`render\` function.`
       : "Start each page with a clear `type-display` or `type-headline-lg` heading, one line of `type-body-lg`, and one primary button.",
     "Section headings use `type-headline-lg`, sub-headings `type-headline-md`, running text `type-body-md` at most 68 characters wide (`max-w-prose`).",
     "Use only the colour tokens. `primary` is for actions and the one highlight per screen, never for large backgrounds.",
@@ -520,17 +505,13 @@ export function designMarkdown({ template, design, registry, prose = "", props =
   out.push("");
 
   if (isHero) {
-    out.push("## Customising the hero", "");
-    out.push(`${paths.component} takes these props. Pass them where the page renders it (${paths.page}). ${paths.pictures ? "Pictures live in `public/design/websites/` (see `NOTICE`: their licence is not yet confirmed); fonts" : "It draws everything in code; its fonts live"} in \`public${FONT_BASE}/\`.`, "");
+    out.push("## Customising the landing page", "");
+    out.push(`Pass these props where the page renders it (${paths.page}).`, "");
     out.push(table(["Prop", "Type", "Default", "What it changes"], props.map((prop) => [
       code(prop.name), code(prop.type), prop.default === undefined ? "—" : code(prop.default), prop.description,
     ])), "");
-    if (usage.length) out.push("```tsx", ...usage, "```", "");
-    const names = new Set(props.map((prop) => prop.name));
-    if (names.has("sound")) out.push("`sound` is off by default. Turn it on only if the site owner wants interface sounds; even then the hero stays silent until the visitor interacts, and always when `<html data-cd-mute=\"1\">`.", "");
-    if (!["title", "headline", "line", "line1", "statement", "word", "words"].some((name) => names.has(name))) {
-      out.push("Text that is not a prop, such as the headline, is written in the component's JSX; change it there and keep the line breaks and lengths close to the original so the composition holds.", "");
-    }
+    out.push(`Headlines, sections, prices and other texts are written in \`render\` in ${paths.core}; keep line breaks and lengths close to the original so the composition holds. The prices, people and numbers in it are placeholders: replace them before you publish.`, "");
+    out.push(`**Media.** \`media.lock.json\` lists the film and pictures with their checksums, and \`node scripts/fetch-media.mjs\` (which \`dev\` and \`build\` run first) downloads them into \`public/templates-media/${template.id}/\`. They are ignored by Git; the stills the page needs without them are committed. To use your own pictures, put a folder with the same file names under \`public/\` and pass it as \`media\`. Fonts live in \`public${FONT_BASE}/\`. \`NOTICE\` says where both come from.`, "");
   }
 
   out.push("## Do's and Don'ts", "");
@@ -544,6 +525,6 @@ export function designMarkdown({ template, design, registry, prose = "", props =
   for (const rule of dos) out.push(`- ${rule}`);
   out.push("");
 
-  if (isHero && rest) out.push("## Hero reference", "", `The full brief of the ${template.name} hero: how its first screen is built, layer by layer.`, "", demote(rest), "");
+  if (isHero && rest) out.push("## Page reference", "", `How the ${template.name} landing page is built, section by section.`, "", demote(rest), "");
   return `${out.join("\n").replace(/\n{3,}/g, "\n\n").trimEnd()}\n`;
 }

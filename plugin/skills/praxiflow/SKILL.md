@@ -177,7 +177,7 @@ install rather than skipping the check.
   `swarm`, `ui-sound`, `threejs`, `web-motion`), guides in `docs/agents/`
   and a brand card in the frontend's `DESIGN.md`. For UI work, read
   `DESIGN.md` and follow `.claude/skills/web-design/SKILL.md`; if the
-  project uses a `ui.<style>` hero, that design is the starting point.
+  project uses a `ui.<style>` landing page, that design is the starting point.
 - A Praxis server backend commits `openapi/openapi.yaml`. To call it from a
   TypeScript frontend, run `npx praxiflow client <api>/openapi/openapi.yaml
   --out frontend/src/api` (no MCP tool reads an OpenAPI file); `AGENTS.md`

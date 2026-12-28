@@ -1,5 +1,7 @@
 import { mkdtemp, writeFile, mkdir, rm } from "node:fs/promises";
-import { request as httpRequest } from "node:http";
+import { createHash } from "node:crypto";
+import { createServer, request as httpRequest } from "node:http";
+import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -54,53 +56,47 @@ describe("loopback UI gallery", () => {
       timeoutMs: 2_000,
     });
     expect(await post(session, "not-a-style")).toMatchObject({ status: 400 });
-    expect(await post(session, "ora")).toMatchObject({ status: 204 });
-    expect(await session.selection).toBe("ora");
+    expect(await post(session, "omni")).toMatchObject({ status: 204 });
+    expect(await session.selection).toBe("omni");
     await expect(fetch(session.url)).rejects.toThrow();
   });
 
   it("serves only catalog-declared preview filenames", async () => {
     const session = await startGallery({ timeoutMs: 2_000 });
-    const preview = await fetch(`${base(session)}previews/ora-thumbnail.webp`);
+    const preview = await fetch(`${base(session)}previews/omni-thumbnail.webp`);
     expect(preview.status).toBe(200);
     expect(preview.headers.get("content-type")).toBe("image/webp");
     expect((await preview.arrayBuffer()).byteLength).toBeGreaterThan(1_000);
     expect(await fetch(`${base(session)}previews/not-a-style-thumbnail.webp`))
       .toMatchObject({ status: 404 });
-    expect(await fetch(`${base(session)}previews/ora-secret.webp`))
+    expect(await fetch(`${base(session)}previews/omni-secret.webp`))
       .toMatchObject({ status: 404 });
     await session.close();
     await expect(session.selection).rejects.toThrow("closed");
   });
 
-  it("serves live previews, their scripts and template pictures, and nothing else", async () => {
+  it("serves live previews, their scripts and fonts, and nothing else", async () => {
     const root = await galleryRoot();
     const templates = await mkdtemp(path.join(os.tmpdir(), "praxis-gallery-templates-"));
     roots.push(templates);
-    await mkdir(path.join(root, "live", "ora"), { recursive: true });
+    await mkdir(path.join(root, "live", "omni"), { recursive: true });
     await mkdir(path.join(root, "live", "assets"), { recursive: true });
-    await writeFile(path.join(root, "live", "ora", "index.html"), "<!doctype html><title>Ora live</title>");
-    await writeFile(path.join(root, "live", "assets", "ora-abc.js"), "void 1;");
-    const pictures = path.join(templates, "ui.ora", "files", "shared", "public", "design", "websites", "ora-call");
-    await mkdir(pictures, { recursive: true });
-    await writeFile(path.join(pictures, "orb.webp"), Buffer.from([1, 2, 3]));
+    await writeFile(path.join(root, "live", "omni", "index.html"), "<!doctype html><title>Omni live</title>");
+    await writeFile(path.join(root, "live", "assets", "omni-abc.js"), "void 1;");
     const fonts = path.join(templates, "ui.catalog", "fonts", "inter-tight");
     await mkdir(fonts, { recursive: true });
     await writeFile(path.join(fonts, "inter-tight-latin-wght-normal.woff2"), Buffer.from([4, 5, 6]));
     await writeFile(path.join(fonts, "LICENSE.txt"), "licence");
     const session = await startGallery({ galleryRoot: root, templatesRoot: templates, timeoutMs: 2_000 });
 
-    const page = await fetch(`${base(session)}live/ora/`);
+    const page = await fetch(`${base(session)}live/omni/`);
     expect(page.status).toBe(200);
-    expect(await page.text()).toContain("Ora live");
+    expect(await page.text()).toContain("Omni live");
     expect(page.headers.get("content-security-policy")).toContain("font-src 'self' data:;");
     expect(page.headers.get("content-security-policy")).not.toMatch(/googleapis|gstatic/);
     expect(page.headers.get("content-security-policy")).toContain("frame-ancestors 'self'");
     expect((await fetch(session.url)).headers.get("content-security-policy")).not.toContain("googleapis");
-    expect(await (await fetch(`${base(session)}live/assets/ora-abc.js`)).text()).toBe("void 1;");
-    const picture = await fetch(`${base(session)}design/websites/ora-call/orb.webp`);
-    expect(picture.headers.get("content-type")).toBe("image/webp");
-    expect(Buffer.from(await picture.arrayBuffer())).toEqual(Buffer.from([1, 2, 3]));
+    expect(await (await fetch(`${base(session)}live/assets/omni-abc.js`)).text()).toBe("void 1;");
     const font = await fetch(`${base(session)}fonts/inter-tight/inter-tight-latin-wght-normal.woff2`);
     expect(font.headers.get("content-type")).toBe("font/woff2");
     expect(Buffer.from(await font.arrayBuffer())).toEqual(Buffer.from([4, 5, 6]));
@@ -110,16 +106,85 @@ describe("loopback UI gallery", () => {
       "fonts/inter-tight/missing.woff2",
       "fonts/inter-tight/..%2f..%2fmanifest.woff2",
       "live/not-a-style/",
-      "live/ora/secret.html",
+      "live/omni/secret.html",
       "live/assets/x.html",
-      "design/websites/ora-call/missing.webp",
-      "design/websites/ora-call/%2e%2e%2f%2e%2e%2fmanifest.json",
-      "design/websites/ora-call/..%2fmanifest.json",
     ]) {
       expect((await fetch(`${base(session)}${blocked}`)).status, blocked).toBe(404);
     }
     await session.close();
     await expect(session.selection).rejects.toThrow("closed");
+  });
+
+  describe("the templates' media", () => {
+    const bytes = { still: Buffer.from("the still"), film: Buffer.from("one frame of film") };
+    const entry = (file: string, contents: Buffer) => ({ path: file, size: contents.length, sha256: createHash("sha256").update(contents).digest("hex") });
+    const environment = { ...process.env };
+    let cache: string;
+    let source: string;
+
+    async function mediaSession(base: string | null = null) {
+      const templates = await mkdtemp(path.join(os.tmpdir(), "praxis-gallery-media-"));
+      roots.push(templates);
+      cache = path.join(templates, "cache");
+      source = path.join(templates, "source");
+      process.env.PRAXIS_CACHE_DIR = cache;
+      delete process.env.PRAXIS_MEDIA_BASE;
+      const essentials = path.join(templates, "ui.omni/files/shared/public/templates-media/omni");
+      await mkdir(essentials, { recursive: true });
+      await mkdir(path.join(source, "omni/film"), { recursive: true });
+      await writeFile(path.join(essentials, "still.webp"), bytes.still);
+      await writeFile(path.join(source, "omni/film/000.webp"), bytes.film);
+      await writeFile(path.join(source, "omni/secret.webp"), "not in the lock");
+      await writeFile(path.join(templates, "ui.omni/media.lock.json"), JSON.stringify({
+        version: 1, template: "omni", base,
+        files: [{ ...entry("still.webp", bytes.still), essential: true }, entry("film/000.webp", bytes.film)],
+      }));
+      return startGallery({ galleryRoot: await galleryRoot(), templatesRoot: templates, timeoutMs: 5_000 });
+    }
+    afterEach(() => { process.env = { ...environment }; });
+
+    it("serves the packaged stills, and says when the film cannot be had", async () => {
+      const session = await mediaSession();
+      const still = await fetch(`${base(session)}templates-media/omni/still.webp`);
+      expect(still.headers.get("content-type")).toBe("image/webp");
+      expect(Buffer.from(await still.arrayBuffer())).toEqual(bytes.still);
+      expect((await fetch(`${base(session)}templates-media/omni/film/000.webp`)).status).toBe(503);
+      expect(await (await fetch(`${base(session)}media-status/omni.json`)).json()).toEqual({ film: false });
+      await session.close();
+      await expect(session.selection).rejects.toThrow("closed");
+    });
+
+    it("reads PRAXIS_MEDIA_BASE, serves only what the lock names, and never bytes that differ from it", async () => {
+      const session = await mediaSession();
+      process.env.PRAXIS_MEDIA_BASE = source;
+      expect(Buffer.from(await (await fetch(`${base(session)}templates-media/omni/film/000.webp`)).arrayBuffer())).toEqual(bytes.film);
+      expect(await (await fetch(`${base(session)}media-status/omni.json`)).json()).toEqual({ film: true });
+      for (const blocked of ["omni/secret.webp", "omni/film/001.webp", "omni/film/..%2fsecret.webp", "omni/%2e%2e/secret.webp", "not-a-style/still.webp"]) {
+        expect((await fetch(`${base(session)}templates-media/${blocked}`)).status, blocked).toBe(404);
+      }
+      await writeFile(path.join(source, "omni/film/000.webp"), "one frame of FILM");
+      expect((await fetch(`${base(session)}templates-media/omni/film/000.webp`)).status).toBe(503);
+      await session.close();
+      await expect(session.selection).rejects.toThrow("closed");
+    });
+
+    it("downloads from the lock's address once, then answers from the per-user cache", async () => {
+      let requests = 0;
+      const remote = createServer((_request, response) => { requests += 1; response.end(bytes.film); });
+      await new Promise<void>((resolve) => remote.listen(0, "127.0.0.1", resolve));
+      const session = await mediaSession(`http://127.0.0.1:${(remote.address() as AddressInfo).port}/omni/`);
+      const get = async () => Buffer.from(await (await fetch(`${base(session)}templates-media/omni/film/000.webp`)).arrayBuffer());
+      expect(await Promise.all([get(), get(), get()])).toEqual([bytes.film, bytes.film, bytes.film]);
+      expect(requests).toBe(1);
+      await new Promise((resolve) => remote.close(resolve));
+      expect(await get()).toEqual(bytes.film);
+      // A damaged cache entry is not served; without the network that is the end of it.
+      const { sha256 } = entry("", bytes.film);
+      await writeFile(path.join(cache, "templates-media", sha256.slice(0, 2), sha256), "damaged");
+      expect((await fetch(`${base(session)}templates-media/omni/film/000.webp`)).status).toBe(503);
+      await session.close();
+      await expect(session.selection).rejects.toThrow("closed");
+    });
   });
 
   it("rejects duplicate concurrent selection attempts", async () => {
@@ -128,11 +193,11 @@ describe("loopback UI gallery", () => {
       timeoutMs: 2_000,
     });
     const responses = await Promise.all([
-      post(session, "ora"),
-      post(session, "sayso"),
+      post(session, "omni"),
+      post(session, "omni"),
     ]);
     expect(responses.map((response) => response.status).sort()).toEqual([204, 409]);
-    expect(["ora", "sayso"]).toContain(await session.selection);
+    expect(await session.selection).toBe("omni");
   });
 
   it("times out and closes the listener", async () => {
@@ -164,7 +229,7 @@ describe("loopback UI gallery", () => {
     const url = new URL(session.url);
     expect(url.searchParams.get("session")).toMatch(/^[A-Za-z0-9_-]{32}$/);
     const select = `${base(session)}select`;
-    const body = JSON.stringify({ id: "ora" });
+    const body = JSON.stringify({ id: "omni" });
 
     // No token at all: what any other page or process would send.
     expect((await fetch(select, {
@@ -214,7 +279,7 @@ describe("loopback UI gallery", () => {
       body,
     });
     expect(accepted.status).toBe(204);
-    expect(await session.selection).toBe("ora");
+    expect(await session.selection).toBe("omni");
   });
 });
 

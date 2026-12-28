@@ -1,5 +1,4 @@
-import { existsSync } from "node:fs";
-import { access, readFile, readdir } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { UI_STYLE_IDS } from "../../src/ui/catalog";
@@ -7,8 +6,6 @@ import { UI_STYLE_IDS } from "../../src/ui/catalog";
 import { checkDesign } from "../../scripts/ui/build-design.mjs";
 // @ts-expect-error The authoring scripts are plain ESM without type declarations.
 import { fluid, loadFontRegistry, parseProps, templateFonts } from "../../scripts/ui/design.mjs";
-// @ts-expect-error The authoring scripts are plain ESM without type declarations.
-import { parseBrief } from "../../scripts/ui/add-template.mjs";
 
 const templates = path.resolve("templates");
 const STARTER_FRAMEWORKS = [
@@ -20,6 +17,11 @@ const STARTER_FRAMEWORKS = [
 ] as const;
 const SPEC_ORDER = ["Overview", "Colors", "Typography", "Layout", "Shapes", "Motion", "Components", "Do's and Don'ts"];
 const CONTRAST_PAIRS = ["button-primary", "button-secondary", "button-outline", "card", "section-muted", "caption", "input"];
+
+/** Templates set in the visitor's system typeface on purpose (sphere: Neue Haas Grotesk, else Helvetica), with the names DESIGN.md may give. */
+const SYSTEM_FONTS: Record<string, string[]> = {
+  sphere: ["Neue Haas Grotesk Display Pro", "Neue Haas Grotesk Text Pro"],
+};
 
 type Tree = { [key: string]: Tree | string | number };
 
@@ -106,10 +108,10 @@ describe("design reference", () => {
     expect(await checkDesign()).toEqual([]);
   });
 
-  it.each(UI_STYLE_IDS)("gives the %s hero a design system page two can be built from", async (id) => {
+  it.each(UI_STYLE_IDS)("gives the %s template a design system page two can be built from", async (id) => {
     const root = path.join(templates, `ui.${id}`);
     const markdown = await readFile(path.join(root, "files/shared/DESIGN.md"), "utf8");
-    const brief = parseBrief(await readFile(path.join(root, "brief.txt"), "utf8"));
+    const core = await readFile(path.join(root, "files/core-ts", `${id}-core.ts`), "utf8");
     const template = JSON.parse(await readFile(path.join(root, "template.json"), "utf8"));
     const registry = await loadFontRegistry();
 
@@ -118,15 +120,28 @@ describe("design reference", () => {
     }
     const tokens = frontMatter(markdown);
     const families = new Set(templateFonts(template, registry).map((font: { family: string }) => font.family));
-    for (const level of Object.values(tokens.typography as Record<string, Record<string, string>>)) {
-      if (typeof level.fontFamily === "string") expect(families, `${id} self-hosts ${level.fontFamily}`).toContain(level.fontFamily);
+    const used = new Set(Object.values(tokens.typography as Record<string, Record<string, string>>)
+      .map((level) => level.fontFamily).filter((family) => typeof family === "string"));
+    if (SYSTEM_FONTS[id]) {
+      // The page is set in the visitor's own typeface: nothing is self-hosted, and every role says so.
+      expect(families.size, `${id} self-hosts nothing`).toBe(0);
+      expect(core, `${id} declares no font file`).not.toContain("@font-face");
+      expect(Object.values(template.design.fonts.roles as Record<string, { family?: string }>).filter((role) => role.family), id).toEqual([]);
+      expect([...used].sort(), `${id} names only the system typefaces it is allowed`).toEqual(SYSTEM_FONTS[id]);
+    } else {
+      expect(families.size, `${id} self-hosts its fonts`).toBeGreaterThan(0);
+      for (const family of used) expect(families, `${id} self-hosts ${family}`).toContain(family);
     }
 
-    const props: Array<{ name: string; default?: string }> = parseProps(brief.source, `${brief.component}.tsx`);
-    expect(props.length, id).toBeGreaterThan(2);
-    const table = markdown.slice(markdown.indexOf("## Customising the hero"));
-    for (const prop of props) expect(table, `${id} documents ${prop.name}`).toContain(`| \`${prop.name}\` |`);
-    expect(props.find((prop) => prop.name === "sound")?.default, `${id} sound default`).toBe("false");
+    const props: Array<{ name: string; type: string; default?: string; description: string }> = parseProps(core);
+    expect(props.map((prop) => prop.name), id).toEqual(expect.arrayContaining(["brand", "cta", "href", "media", "onAction"]));
+    expect(props.length, `${id}: few and useful props`).toBeLessThanOrEqual(8);
+    expect(props.find((prop) => prop.name === "media")?.default).toBe(`"/templates-media/${id}"`);
+    const table = markdown.slice(markdown.indexOf("## Customising the landing page"));
+    for (const prop of props) {
+      expect(prop.description, `${id} describes ${prop.name}`).not.toBe("");
+      expect(table, `${id} documents ${prop.name}`).toContain(`| \`${prop.name}\` |`);
+    }
   });
 
   it.each(STARTER_FRAMEWORKS)("gives the %s starter a real minimal specification", async (framework, themePath) => {
@@ -134,40 +149,8 @@ describe("design reference", () => {
     const markdown = await readFile(path.join(root, "DESIGN.md"), "utf8");
     const tokens = expectSystem(markdown, await readFile(path.join(root, themePath), "utf8"), framework);
     expect(markdown).toContain(`Framework: \`${framework}\``);
-    expect(markdown).not.toMatch(/Customising the hero|Hero reference|Define the product palette/);
+    expect(markdown).not.toMatch(/Customising the landing page|Page reference|Define the product palette/);
     expect(Object.keys(tokens.spacing as Tree)).toEqual(expect.arrayContaining(["xs", "sm", "md", "lg", "xl", "gutter", "section"]));
-  });
-
-  it("ships every hero with sound off, self-hosted fonts and no font CDN", async () => {
-    const offenders: string[] = [];
-    for (const id of UI_STYLE_IDS) {
-      const root = path.join(templates, `ui.${id}`, "files");
-      // A hero built on a core keeps its CSS, fonts and defaults there; the wrappers only mount it.
-      const dirs = existsSync(path.join(root, "core-ts"))
-        ? ["core-ts", "core-js"]
-        : ["next-ts/components", "next-js/components", "vite-ts/src/components", "vite-js/src/components"];
-      for (const dir of dirs) {
-        for (const file of await readdir(path.join(root, dir))) {
-          const source = await readFile(path.join(root, dir, file), "utf8");
-          if (/fonts\.(googleapis|gstatic)\.com/.test(source)) offenders.push(`${dir}/${file} uses Google Fonts`);
-          if (/\bsound(?: =|:) true\b/.test(source) || !/\bsound(?: =|:) false\b/.test(source)) offenders.push(`${dir}/${file} sound default`);
-          for (const [, url] of source.matchAll(/url\("(\/fonts\/[^"]+)"\)/g)) {
-            // /fonts/<family>/<file>: stored once in ui.catalog/fonts and copied by a manifest overlay.
-            const [, family, font] = url.split("/").filter(Boolean);
-            try { await access(path.join(templates, "ui.catalog/fonts", family, font)); } catch { offenders.push(`${id} misses ${url}`); }
-            const manifest = JSON.parse(await readFile(path.join(templates, `ui.${id}`, "manifest.json"), "utf8")) as {
-              overlays: Array<{ source: string; target?: string }>;
-            };
-            if (!manifest.overlays.some((overlay) =>
-              overlay.source === `../ui.catalog/fonts/${family}` && overlay.target === `public/fonts/${family}`)) {
-              offenders.push(`${id} does not copy the ${family} font`);
-            }
-          }
-          if (!source.includes('url("/fonts/')) offenders.push(`${dir}/${file} declares no self-hosted font`);
-        }
-      }
-    }
-    expect(offenders).toEqual([]);
   });
 
   it("builds gallery previews and the gallery page without a font CDN", async () => {
@@ -180,40 +163,29 @@ describe("design reference", () => {
     }
   });
 
-  it("credits the picture source and flags the unconfirmed licence wherever hero pictures ship", async () => {
-    for (const id of UI_STYLE_IDS) {
-      const template = JSON.parse(await readFile(path.join(templates, `ui.${id}`, "template.json"), "utf8"));
-      if (!template.images.length) continue;
-      const notice = await readFile(path.join(templates, `ui.${id}`, "files/shared/NOTICE"), "utf8");
-      expect(notice, id).toContain("www.tobiadonadon.com");
-      expect(notice, id).toContain("LICENCE NOT CONFIRMED");
-    }
-    for (const file of [path.resolve("NOTICE"), path.resolve("../NOTICE")]) {
-      const notice = await readFile(file, "utf8");
-      expect(notice).toContain("www.tobiadonadon.com");
-      expect(notice).toContain("LICENCE NOT CONFIRMED");
+  it("says where the artwork and the fonts come from wherever they ship", async () => {
+    for (const file of [path.resolve("NOTICE"), path.resolve("../NOTICE"), ...UI_STYLE_IDS.map((id) => path.join(templates, `ui.${id}`, "files/shared/NOTICE"))]) {
+      const notice = (await readFile(file, "utf8")).replace(/\s+/g, " ");
+      expect(notice, file).toContain("made for Praxis from design sources its owner licensed");
+      expect(notice, file).not.toMatch(/not confirmed|pending/i);
     }
   });
 
-  it("reads a hero's props: types, defaults and the descriptions in its header", () => {
-    const source = `/**
- * Props
- *   brand    the wordmark                  "Acme"
- *   a, b,
- *   c        three pictures
- *   sound    a tick on press,
- *            only after a click            false
- */
-type Props = { brand?: string; a?: string; b?: string; c?: string; sound?: boolean; onGo?: () => void };
-export default function Hero({ brand = "Acme", a = "/a.webp", sound = false, onGo }: Props) { return null; }
+  it("reads a core's props: types, defaults and the comment on each", () => {
+    const source = `export type Props = {
+  /** The brand name,
+   *  wherever it is text. */
+  brand?: string;
+  count?: number;
+  /** Called with the plan. */
+  onAction?: (plan: string) => void;
+};
+export const DEFAULTS = { brand: "Acme", count: 3 } as const;
 `;
     expect(parseProps(source)).toEqual([
-      { name: "brand", type: "string", default: '"Acme"', description: "the wordmark" },
-      { name: "a", type: "string", default: '"/a.webp"', description: "three pictures" },
-      { name: "b", type: "string", default: undefined, description: "three pictures" },
-      { name: "c", type: "string", default: undefined, description: "three pictures" },
-      { name: "sound", type: "boolean", default: "false", description: "a tick on press, only after a click" },
-      { name: "onGo", type: "() => void", default: undefined, description: "" },
+      { name: "brand", type: "string", default: '"Acme"', description: "The brand name, wherever it is text." },
+      { name: "count", type: "number", default: "3", description: "" },
+      { name: "onAction", type: "(plan: string) => void", default: undefined, description: "Called with the plan." },
     ]);
   });
 

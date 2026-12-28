@@ -321,7 +321,7 @@ const REPRESENTATIVE: Array<[name: string, picks: Answers]> = [
   ["the recommended path", {}],
   ["full-stack Django with Next.js, JWT, Kubernetes and three targets", {
     type: "fullstack", architecture: "server", stack: "django", auth: "jwt", authOptions: ["social", "fine-grained"],
-    infrastructure: "kubernetes", framework: "next", ui: "alpina", deploy: ["render", "docker", "vercel"],
+    infrastructure: "kubernetes", framework: "next", ui: "omni", deploy: ["render", "docker", "vercel"],
   }],
   ["full-stack Gin with Vite on Terraform (GCP) and Railway", {
     type: "fullstack", architecture: "server", stack: "gin", auth: "none", authOptions: [], infrastructure: "terraform",

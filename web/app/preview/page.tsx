@@ -5,7 +5,7 @@ import { products } from "@/lib/products";
 import templates from "@/lib/ui-templates.json";
 
 const title = "UI templates, live — Praxis";
-const description = `Play with all ${templates.length} animated landing-page heroes that ship with Praxis, live on desktop or phone, before you generate a Next.js, Vite, Vue, Astro or Angular project with one: ${templates.map((t) => t.label).join(", ")}.`;
+const description = `Scroll through ${templates.length === 1 ? "the landing page that ships" : `all ${templates.length} landing pages that ship`} with Praxis, film included, live on desktop or phone, before you generate a Next.js, Vite, Vue, Astro or Angular project with one: ${templates.map((t) => t.label).join(", ")}.`;
 
 export const metadata: Metadata = {
   title: { absolute: title },

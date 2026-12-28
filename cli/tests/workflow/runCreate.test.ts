@@ -30,7 +30,7 @@ vi.mock("../../src/generator/generate", async (importOriginal) => ({
   generateProject: vi.fn(async () => "/tmp/acme"),
 }));
 vi.mock("../../src/ui/resolveUi", () => ({
-  resolveUiStyle: vi.fn(async () => "ora"),
+  resolveUiStyle: vi.fn(async () => "omni"),
 }));
 
 beforeEach(() => {
@@ -274,12 +274,12 @@ describe("the interactive builder in runCreate", () => {
         cwd: root,
         builderIO: io,
         planner,
-        builderContext: { chooseUiStyle: async () => "ora", hasTool: () => true },
+        builderContext: { chooseUiStyle: async () => "omni", hasTool: () => true },
       });
       expect(vi.mocked(generateProject).mock.calls.at(-1)?.[0]).toMatchObject({
         name: "acme",
         projectType: "frontend",
-        frontend: { framework: "vite", ui: { mode: "template", style: "ora" } },
+        frontend: { framework: "vite", ui: { mode: "template", style: "omni" } },
         deployment: ["docker"],
         packageManager: "npm",
       });

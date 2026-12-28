@@ -36,4 +36,4 @@ await cp(path.join(outputRoot, "_next"), path.join(targetRoot, "_next"), { recur
 const live = await buildLivePreviews();
 console.log(`Next.js gallery export and ${live.length} live previews are current.`);
 const web = await exportToWeb();
-if (web) console.log(`Website templates updated (${web.templates} templates, ${web.pictures} pictures).`);
+if (web) console.log(`Website templates updated (${web.templates} templates).`);

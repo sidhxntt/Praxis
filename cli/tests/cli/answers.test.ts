@@ -1,3 +1,4 @@
+import { UI_STYLE_IDS } from "../../src/ui/catalog";
 import { describe, expect, it, vi } from "vitest";
 import { parseCommand } from "../../src/cli/command";
 import { applyAnswers, applyAnswersWithNotices, expandCapabilities, InvalidFlagValueError } from "../../src/cli/answers";
@@ -44,7 +45,7 @@ describe("answer flags", () => {
   it("parses every flag into answers and switches to the no-prompt mode", () => {
     const command = parseCommand([
       "shop", "--type", "fullstack", "--architecture", "server", "--stack", "express", "--language=js", "--framework",
-      "vite", "--styling", "tailwind-shadcn", "--ui", "quanta", "--database", "postgresql", "--auth", "clerk",
+      "vite", "--styling", "tailwind-shadcn", "--ui", "omni", "--database", "postgresql", "--auth", "clerk",
       "--capabilities", "redis-cache", "--deploy", "docker,vercel", "--pm", "pnpm",
     ]);
     expect(command).toMatchObject({
@@ -58,7 +59,7 @@ describe("answer flags", () => {
         language: "javascript",
         framework: "vite",
         styling: "tailwind-shadcn",
-        ui: "quanta",
+        ui: "omni",
         database: "postgres",
         auth: "clerk",
         capabilities: ["redis-cache"],
@@ -105,7 +106,7 @@ describe("answer flags", () => {
     [["--platform", "firebase"], "Valid values: convex, supabase"],
     [["--deploy", "heroku"], "Valid values: vercel, netlify, railway, render, docker, none"],
     [["--capabilities", "jwt,kafka"], "Valid values: jwt-auth"],
-    [["--ui", "apple"], "Valid values: starter, alpina"],
+    [["--ui", "apple"], `Valid values: starter, ${UI_STYLE_IDS[0]}`],
     [["--cloud", "digitalocean"], "Valid values: aws, azure, gcp"],
   ])("rejects an unsupported value with the valid values: %j", (args, message) => {
     let error: unknown;

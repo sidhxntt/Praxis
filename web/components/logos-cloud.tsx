@@ -53,7 +53,7 @@ export function StackStrip({ product }: { product: ProductKey }) {
     ["Vue", IconBrandVue, "Frontend"],
     ["Astro", IconBrandAstro, "Frontend"],
     ["Angular", IconBrandAngular, "Frontend"],
-    ["UI heroes", IconPalette, "Design"],
+    ["Landing pages", IconPalette, "Design"],
     ["Redis", IconStack2, "Data"],
     ["Kafka", IconTopologyStar3, "Events"],
     ["OpenTelemetry", IconActivityHeartbeat, "Observe"],

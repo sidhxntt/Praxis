@@ -806,7 +806,7 @@
           "default": {
             "mode": "starter"
           },
-          "description": "Landing page: the plain starter, or one of the heroes (each ships for the frameworks praxiflow options lists for it).",
+          "description": "Landing page: the plain starter, or a landing-page template (each ships for the frameworks praxiflow options lists for it).",
           "anyOf": [
             {
               "type": "object",
@@ -828,24 +828,16 @@
                 "style": {
                   "type": "string",
                   "enum": [
-                    "alpina",
-                    "apogee",
-                    "commons",
-                    "farsight",
-                    "furrow",
-                    "hana",
-                    "juno",
-                    "leo",
-                    "limelight",
-                    "nocturne",
-                    "ora",
-                    "quanta",
-                    "ritaglio",
-                    "sayso",
-                    "slate",
-                    "solene",
-                    "sora",
-                    "vesper"
+                    "duck",
+                    "futura",
+                    "j33",
+                    "jovi",
+                    "omni",
+                    "oqo",
+                    "scan",
+                    "sphere",
+                    "turbo",
+                    "void"
                   ]
                 }
               },
@@ -905,7 +897,7 @@
                     "const": "template"
                   },
                   "style": {
-                    "const": "alpina"
+                    "const": "duck"
                   }
                 }
               }
@@ -941,7 +933,7 @@
                     "const": "template"
                   },
                   "style": {
-                    "const": "apogee"
+                    "const": "futura"
                   }
                 }
               }
@@ -977,7 +969,7 @@
                     "const": "template"
                   },
                   "style": {
-                    "const": "commons"
+                    "const": "j33"
                   }
                 }
               }
@@ -1013,7 +1005,7 @@
                     "const": "template"
                   },
                   "style": {
-                    "const": "farsight"
+                    "const": "jovi"
                   }
                 }
               }
@@ -1049,7 +1041,7 @@
                     "const": "template"
                   },
                   "style": {
-                    "const": "furrow"
+                    "const": "omni"
                   }
                 }
               }
@@ -1085,7 +1077,7 @@
                     "const": "template"
                   },
                   "style": {
-                    "const": "hana"
+                    "const": "oqo"
                   }
                 }
               }
@@ -1121,7 +1113,7 @@
                     "const": "template"
                   },
                   "style": {
-                    "const": "juno"
+                    "const": "scan"
                   }
                 }
               }
@@ -1157,7 +1149,7 @@
                     "const": "template"
                   },
                   "style": {
-                    "const": "leo"
+                    "const": "sphere"
                   }
                 }
               }
@@ -1193,7 +1185,7 @@
                     "const": "template"
                   },
                   "style": {
-                    "const": "limelight"
+                    "const": "turbo"
                   }
                 }
               }
@@ -1229,295 +1221,7 @@
                     "const": "template"
                   },
                   "style": {
-                    "const": "nocturne"
-                  }
-                }
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "framework": {
-                "enum": [
-                  "next",
-                  "vite",
-                  "vue",
-                  "astro",
-                  "angular"
-                ]
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "required": [
-              "ui"
-            ],
-            "properties": {
-              "ui": {
-                "required": [
-                  "mode",
-                  "style"
-                ],
-                "properties": {
-                  "mode": {
-                    "const": "template"
-                  },
-                  "style": {
-                    "const": "ora"
-                  }
-                }
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "framework": {
-                "enum": [
-                  "next",
-                  "vite",
-                  "vue",
-                  "astro",
-                  "angular"
-                ]
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "required": [
-              "ui"
-            ],
-            "properties": {
-              "ui": {
-                "required": [
-                  "mode",
-                  "style"
-                ],
-                "properties": {
-                  "mode": {
-                    "const": "template"
-                  },
-                  "style": {
-                    "const": "quanta"
-                  }
-                }
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "framework": {
-                "enum": [
-                  "next",
-                  "vite",
-                  "vue",
-                  "astro",
-                  "angular"
-                ]
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "required": [
-              "ui"
-            ],
-            "properties": {
-              "ui": {
-                "required": [
-                  "mode",
-                  "style"
-                ],
-                "properties": {
-                  "mode": {
-                    "const": "template"
-                  },
-                  "style": {
-                    "const": "ritaglio"
-                  }
-                }
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "framework": {
-                "enum": [
-                  "next",
-                  "vite",
-                  "vue",
-                  "astro",
-                  "angular"
-                ]
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "required": [
-              "ui"
-            ],
-            "properties": {
-              "ui": {
-                "required": [
-                  "mode",
-                  "style"
-                ],
-                "properties": {
-                  "mode": {
-                    "const": "template"
-                  },
-                  "style": {
-                    "const": "sayso"
-                  }
-                }
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "framework": {
-                "enum": [
-                  "next",
-                  "vite",
-                  "vue",
-                  "astro",
-                  "angular"
-                ]
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "required": [
-              "ui"
-            ],
-            "properties": {
-              "ui": {
-                "required": [
-                  "mode",
-                  "style"
-                ],
-                "properties": {
-                  "mode": {
-                    "const": "template"
-                  },
-                  "style": {
-                    "const": "slate"
-                  }
-                }
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "framework": {
-                "enum": [
-                  "next",
-                  "vite",
-                  "vue",
-                  "astro",
-                  "angular"
-                ]
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "required": [
-              "ui"
-            ],
-            "properties": {
-              "ui": {
-                "required": [
-                  "mode",
-                  "style"
-                ],
-                "properties": {
-                  "mode": {
-                    "const": "template"
-                  },
-                  "style": {
-                    "const": "solene"
-                  }
-                }
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "framework": {
-                "enum": [
-                  "next",
-                  "vite",
-                  "vue",
-                  "astro",
-                  "angular"
-                ]
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "required": [
-              "ui"
-            ],
-            "properties": {
-              "ui": {
-                "required": [
-                  "mode",
-                  "style"
-                ],
-                "properties": {
-                  "mode": {
-                    "const": "template"
-                  },
-                  "style": {
-                    "const": "sora"
-                  }
-                }
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "framework": {
-                "enum": [
-                  "next",
-                  "vite",
-                  "vue",
-                  "astro",
-                  "angular"
-                ]
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "required": [
-              "ui"
-            ],
-            "properties": {
-              "ui": {
-                "required": [
-                  "mode",
-                  "style"
-                ],
-                "properties": {
-                  "mode": {
-                    "const": "template"
-                  },
-                  "style": {
-                    "const": "vesper"
+                    "const": "void"
                   }
                 }
               }

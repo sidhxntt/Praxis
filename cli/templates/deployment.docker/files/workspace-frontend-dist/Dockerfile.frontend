@@ -1,6 +1,6 @@
 # Builds the {{projectName}} frontend with {{packageManager}} and serves the
 # static output with nginx. The build copies public/ into dist/, so static
-# assets such as hero pictures are part of the image.
+# assets such as a landing page's pictures are part of the image.
 #
 # The build context is the repository root (see docker-compose.yml): the
 # workspace's lockfile and install policy live there, so the image installs

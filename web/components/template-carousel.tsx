@@ -27,7 +27,7 @@ const ICONS = {
   phone: "M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2",
 };
 
-/** /preview: every landing-page hero, running live, one at a time. */
+/** /preview: every landing-page template, running live, one at a time. */
 export function TemplateCarousel() {
   // Rendered on the client only (it reads the address), so window is safe below.
   const params = useSearchParams();
@@ -38,7 +38,7 @@ export function TemplateCarousel() {
   const gridRef = useRef<HTMLDialogElement>(null);
   const current = templates[index];
 
-  // Keep the address shareable and the filmstrip centred on the current hero.
+  // Keep the address shareable and the filmstrip centred on the current template.
   useEffect(() => {
     const url = new URL(window.location.href);
     url.searchParams.set("t", current.id);
@@ -136,7 +136,7 @@ export function TemplateCarousel() {
         <div className="cv-side">
           <div className="cv-use">
             <CopyCommand command="npx praxiflow" className="pill-white whitespace-nowrap !py-2.5 !text-[13.5px]" />
-            <p>Pick <b>Next.js</b> or <b>Vite (React)</b>, say yes to a template, then choose <b>{current.label}</b>.</p>
+            <p>Pick any frontend, say yes to a template, then choose <b>{current.label}</b>. Scroll the preview: its film is part of it.</p>
           </div>
           <div className="cv-strip-wrap">
             <ol ref={stripRef} className="cv-strip" aria-label="All templates">

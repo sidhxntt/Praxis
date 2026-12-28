@@ -208,7 +208,7 @@ exports[`builder screens at a terminal > Clerk on Supabase: social sign-in, fine
 ◆  Design
 │  ● Starter page (recommended)
 │      A plain Tailwind + shadcn/ui page to build on.
-│  ○ Landing-page hero
+│  ○ Landing-page template
 │      Choose one in the browser gallery or here.
 └
 
@@ -564,7 +564,7 @@ exports[`builder screens at a terminal > a frontend: Angular rules out JavaScrip
 ◆  Design
 │  ● Starter page (recommended)
 │      A plain Tailwind + shadcn/ui page to build on.
-│  ○ Landing-page hero
+│  ○ Landing-page template
 │      Choose one in the browser gallery or here.
 └
 
@@ -1112,7 +1112,7 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 ◆  Design
 │  ● Starter page (recommended)
 │      A plain Tailwind + shadcn/ui page to build on.
-│  ○ Landing-page hero
+│  ○ Landing-page template
 │      Choose one in the browser gallery or here.
 └
 
@@ -1393,7 +1393,7 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 ◆  Design
 │  ● Starter page (recommended)
 │      A plain Tailwind + shadcn/ui page to build on.
-│  ○ Landing-page hero
+│  ○ Landing-page template
 │      Choose one in the browser gallery or here.
 └
 
@@ -1691,7 +1691,7 @@ exports[`builder screens at a terminal > the serverless path (once the platforms
 ◆  Design
 │  ● Starter page (recommended)
 │      A plain Tailwind + shadcn/ui page to build on.
-│  ○ Landing-page hero
+│  ○ Landing-page template
 │      Choose one in the browser gallery or here.
 └
 

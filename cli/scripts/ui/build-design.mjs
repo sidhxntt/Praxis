@@ -1,22 +1,22 @@
 #!/usr/bin/env node
-// Writes the design reference of every frontend Praxis generates:
+// Writes what every frontend Praxis generates is designed from:
 //
-// - each hero (templates/ui.<id>): manifest.json (its files and the font
-//   families it copies from templates/ui.catalog/fonts/), files/shared/DESIGN.md,
-//   and theme.css for Next.js (app/theme.css) and Vite (src/theme.css), from
-//   the tokens in its template.json, its brief's prose and its component's props;
+// - each landing-page template (templates/ui.<id>): manifest.json (its files,
+//   fonts, media lock and scripts), files/shared/DESIGN.md and NOTICE, and for
+//   each framework theme.css, the page and the wrapper around its core;
 // - the plain starter (templates/styling.tailwind-shadcn): DESIGN.md and
 //   theme.css for each of the five frameworks, from scripts/ui/starter-design.json.
 //
-// The fonts themselves come from fetch-fonts.mjs. `npm run ui:verify` checks
-// that every file here is current.
+// It reads template.json, design.md, media.lock.json (media.mjs writes it) and
+// the core's Props. The fonts come from fetch-fonts.mjs. `npm run ui:verify`
+// checks that every file here is current.
 //
-//   node scripts/ui/build-design.mjs
-import { access, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+//   node scripts/ui/build-design.mjs            everything
+//   node scripts/ui/build-design.mjs omni       one template, nothing else
+import { access, mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseBrief } from "./brief.mjs";
-import { coreFile, hasCore, heroTargetsFor, templateFrameworks } from "./hero-targets.mjs";
+import { coreFile, heroTargetsFor, KIT, namedTemplates, templateFrameworks, templateIds, templatesRoot } from "./hero-targets.mjs";
 import {
   designMarkdown,
   FONT_STORE,
@@ -25,10 +25,9 @@ import {
   loadFontRegistry,
   parseProps,
   templateFonts,
-  templatesRoot,
   themeCss,
-  usageExamples,
 } from "./design.mjs";
+import { wrapperFiles } from "./wrappers.mjs";
 
 const scriptRoot = path.dirname(fileURLToPath(import.meta.url));
 
@@ -40,14 +39,15 @@ const STARTERS = [
   { dir: "angular", name: "Angular", theme: "src/theme.css", globals: "src/styles.css", button: "`src/app/components/ui/button.ts`" },
 ];
 
-/** Every generated design file, as { path relative to templates/: contents }. */
-export async function designOutputs() {
+/**
+ * Every generated design file, as { path relative to templates/: contents }.
+ * With template ids, only theirs.
+ */
+export async function designOutputs(ids = []) {
   const registry = await loadFontRegistry();
   const outputs = {};
-  for (const name of (await readdir(templatesRoot)).sort()) {
-    if (!name.startsWith("ui.") || name === "ui.catalog") continue;
-    Object.assign(outputs, await heroOutputs(name, registry));
-  }
+  for (const id of namedTemplates(ids)) Object.assign(outputs, await templateOutputs(id, registry));
+  if (ids.length) return outputs;
   const starter = JSON.parse(await readFile(path.join(scriptRoot, "starter-design.json"), "utf8"));
   for (const target of STARTERS) {
     const template = { name: starter.name, description: starter.description };
@@ -64,107 +64,99 @@ export async function designOutputs() {
   return outputs;
 }
 
-async function heroOutputs(name, registry) {
+async function templateOutputs(id, registry) {
+  const name = `ui.${id}`;
   const root = path.join(templatesRoot, name);
   const template = JSON.parse(await readFile(path.join(root, "template.json"), "utf8"));
   if (!template.design) throw new Error(`${name}/template.json has no "design" tokens`);
-  const brief = parseBrief(await readFile(path.join(root, "brief.txt"), "utf8"));
+  const lock = JSON.parse(await readFile(path.join(root, "media.lock.json"), "utf8").catch(() => {
+    throw new Error(`${name}/media.lock.json is missing (run node scripts/ui/media.mjs lock ${id})`);
+  }));
+  const core = await readFile(path.join(root, "files", "core-ts", coreFile(id)), "utf8");
+  const props = parseProps(core, coreFile(id));
   const fonts = templateFonts(template, registry);
   const frameworks = templateFrameworks(template);
-  const core = hasCore(root);
-  const targets = heroTargetsFor(frameworks);
   const outputs = {};
-  outputs[path.join(name, "manifest.json")] = `${JSON.stringify(heroManifest(name.slice(3), fonts, registry, { frameworks, core }), null, 2)}\n`;
+  outputs[path.join(name, "manifest.json")] = `${JSON.stringify(heroManifest(template, { fonts, registry, frameworks, lock }), null, 2)}\n`;
   const theme = themeCss({ title: template.name, design: template.design, registry, fonts });
-  for (const target of targets) outputs[path.join(name, "files", target.dir, target.theme)] = theme;
-  if (template.images.length) outputs[path.join(name, "files", "shared", "NOTICE")] = heroNotice(template, fonts, registry);
-  const component = brief.component;
+  for (const target of heroTargetsFor(frameworks)) outputs[path.join(name, "files", target.dir, target.theme)] = theme;
+  for (const [file, contents] of Object.entries(wrapperFiles(template, props, frameworks))) outputs[path.join(name, "files", file)] = contents;
+  outputs[path.join(name, "files", "shared", "NOTICE")] = templateNotice(template, fonts, registry);
   outputs[path.join(name, "files", "shared", "DESIGN.md")] = designMarkdown({
     template,
     design: template.design,
     registry,
-    prose: brief.design,
-    props: parseProps(brief.source, `${component}.tsx`),
-    usage: usageExamples(brief.source, component),
-    paths: core ? corePaths(name.slice(3), component, frameworks, template.images.length > 0) : {
-      component: `\`components/${component}.tsx\` (\`src/components/\` in Vite, \`.jsx\` in JavaScript)`,
-      page: "`app/page.tsx` in Next.js, `src/App.tsx` in Vite",
-      theme: "`app/theme.css` (Next.js) or `src/theme.css` (Vite)",
-      globals: "`app/globals.css` or `src/index.css`",
-      button: "`components/ui/button.tsx`",
-      pictures: template.images.length > 0,
-    },
+    prose: await readFile(path.join(root, "design.md"), "utf8"),
+    props,
+    paths: pagePaths(id, template.component, frameworks),
   });
   return outputs;
 }
 
-/**
- * DESIGN.md's file references for a hero built on a core, for each framework
- * it ships for: the wrapper, the page that renders it, the tokens.
- */
-function corePaths(id, component, frameworks, pictures) {
+/** DESIGN.md's file references, for each framework: the wrapper, the page that renders it, the tokens. */
+function pagePaths(id, component, frameworks) {
   const names = { next: "Next.js", vite: "Vite", vue: "Vue", astro: "Astro", angular: "Angular" };
   const targets = heroTargetsFor(frameworks).filter((target) => target.language === "typescript");
   const each = (pick) => targets.map((target) => `${pick(target)} in ${names[target.framework]}`).join(", ");
   const starter = (framework) => STARTERS.find((item) => item.dir === framework);
   return {
-    component: `${each((target) => `\`${target.components}/${target.wrapper(component)}\``)} (\`.jsx\` in JavaScript; each a thin wrapper around \`${coreFile(id)}\` beside it, \`.js\` in JavaScript, which holds the markup, the CSS and the scene)`,
+    component: `${each((target) => `\`${target.components}/${target.wrapper(component)}\``)} (\`.jsx\` in JavaScript; each a thin wrapper around \`${coreFile(id)}\` beside it, \`.js\` in JavaScript, which holds the markup, the CSS and the film, with \`${KIT}\` for starting and stopping it)`,
+    core: `\`${coreFile(id)}\` (\`.js\` in JavaScript)`,
     page: each((target) => `\`${target.page}\``),
     theme: [...new Set(targets.map((target) => `\`${target.theme}\``))].join(" or "),
     globals: [...new Set(frameworks.map((framework) => `\`${starter(framework).globals}\``))].join(" or "),
     button: frameworks.map((framework) => `${starter(framework).button} in ${names[framework]}`).join(", "),
-    pictures,
   };
 }
 
-/** The NOTICE a project with this hero's pictures receives: where the pictures
- * come from, and that their licence is not yet confirmed. */
-export function heroNotice(template, fonts, registry) {
-  const hosts = [...new Set(template.images.map((image) => new URL(image.url).host))];
-  return `NOTICE: third-party material in this project
+/** The NOTICE a project with this template receives: where its artwork and fonts come from. */
+export function templateNotice(template, fonts, registry) {
+  return `NOTICE: material in this project that is not code
 
-The ${template.name} landing-page hero was added by Praxis (praxiflow). Praxis's own
-code is MIT licensed; the material below is not covered by that licence.
+The ${template.name} landing page was added by Praxis (praxiflow). Praxis's own code is
+MIT licensed.
 
-Pictures: public/design/websites/
-  Source and credit: ${hosts.join(", ")}
-${template.images.map((image) => `    ${image.path}`).join("\n")}
-
-  LICENCE NOT CONFIRMED. The terms under which these pictures may be
-  redistributed with Praxis and used in your project, including commercial
-  use, have not been confirmed; the check with the owner is pending. Treat
-  them as placeholders and replace them with pictures you have the rights to
-  before you publish this site.
-
+Artwork: public/templates-media/${template.id}/
+  The film and pictures were made for Praxis from design sources its owner
+  licensed. You may use and change them in this project, including
+  commercially, as part of the site.
+${fonts.length ? `
 Fonts: public/fonts/
 ${fonts.map((font) => `  ${font.family}: ${registry[font.family].license}, from ${registry[font.family].package}@${registry[font.family].version}`).join("\n")}
   The SIL Open Font License allows bundling and redistribution with any
   software, including commercial software. Each family's licence is in its
   folder (LICENSE.txt).
-`;
+` : ""}`;
 }
 
 /**
  * The font store's expected contents, as { family folder relative to
- * templates/: file names }. A family folder holds exactly the files its heroes
- * use; two heroes that want different styles of one family would ship each
- * other's files, so that is reported rather than merged.
+ * templates/: file names }. A family folder holds exactly the files its
+ * templates use; two templates that want different styles of one family would
+ * ship each other's files, so that is reported rather than merged.
+ * fonts.json's "templates" names the templates a family is stored for before
+ * they are ported.
  */
 export async function requiredFontFolders() {
   const registry = await loadFontRegistry();
   const folders = new Map();
-  for (const name of (await readdir(templatesRoot)).sort()) {
-    if (!name.startsWith("ui.") || name === "ui.catalog") continue;
-    const template = JSON.parse(await readFile(path.join(templatesRoot, name, "template.json"), "utf8"));
-    for (const font of templateFonts(template, registry)) {
-      const dir = path.join(FONT_STORE, registry[font.family].slug);
-      const files = [...fontFiles(font, registry[font.family]), "LICENSE.txt"].sort();
-      const seen = folders.get(dir);
-      if (seen && seen.files.join() !== files.join()) {
-        throw new Error(`${name} and ${seen.hero} use different styles of ${font.family}; give both the same "styles"`);
-      }
-      folders.set(dir, { hero: name, files });
+  const need = (owner, font) => {
+    const dir = path.join(FONT_STORE, registry[font.family].slug);
+    const files = [...fontFiles(font, registry[font.family]), "LICENSE.txt"].sort();
+    const seen = folders.get(dir);
+    if (seen && seen.files.join() !== files.join()) {
+      throw new Error(`${owner} and ${seen.owner} use different styles of ${font.family}; give both the same "styles"`);
     }
+    folders.set(dir, { owner, files });
+  };
+  const ported = templateIds();
+  for (const id of ported) {
+    const template = JSON.parse(await readFile(path.join(templatesRoot, `ui.${id}`, "template.json"), "utf8"));
+    for (const font of templateFonts(template, registry)) need(id, font);
+  }
+  for (const [family, entry] of Object.entries(registry)) {
+    const waiting = entry.templates.find((id) => !ported.includes(id));
+    if (waiting) need(waiting, { family });
   }
   return Object.fromEntries([...folders].map(([dir, { files }]) => [dir, files]));
 }
@@ -175,52 +167,44 @@ export async function requiredFontFiles() {
     .flatMap(([dir, files]) => files.map((file) => path.join(dir, file)));
 }
 
-/** Problems with the generated design files: stale or missing outputs, missing, unused or duplicated fonts. */
-export async function checkDesign() {
+/** Stale or missing outputs, and missing, unused or duplicated fonts. With template ids, only theirs. */
+export async function checkDesign(ids = []) {
   const problems = [];
-  for (const [relative, expected] of Object.entries(await designOutputs())) {
-    let actual;
-    try { actual = await readFile(path.join(templatesRoot, relative), "utf8"); } catch { actual = undefined; }
+  for (const [relative, expected] of Object.entries(await designOutputs(ids))) {
+    const actual = await readFile(path.join(templatesRoot, relative), "utf8").catch(() => undefined);
     if (actual !== expected) problems.push(`${relative} is ${actual === undefined ? "missing" : "stale"} (run node scripts/ui/build-design.mjs)`);
   }
+  // Fonts live once in the store; a copy inside a template would ship twice.
+  for (const id of namedTemplates(ids)) {
+    const copy = path.join(`ui.${id}`, "files", "shared", "public", "fonts");
+    if (await access(path.join(templatesRoot, copy)).then(() => true, () => false)) problems.push(`${copy} duplicates ${FONT_STORE}; the manifest copies fonts from there`);
+  }
+  if (ids.length) return problems;
   const folders = await requiredFontFolders();
   for (const [dir, files] of Object.entries(folders)) {
-    let present = [];
-    try { present = (await readdir(path.join(templatesRoot, dir))).sort(); } catch { /* missing */ }
-    for (const file of files) {
-      if (!present.includes(file)) problems.push(`${path.join(dir, file)} is missing (run node scripts/ui/fetch-fonts.mjs)`);
-    }
-    for (const file of present) {
-      if (!files.includes(file)) problems.push(`${path.join(dir, file)} is not used by any hero; delete it`);
-    }
+    const present = await readdir(path.join(templatesRoot, dir)).catch(() => []);
+    for (const file of files) if (!present.includes(file)) problems.push(`${path.join(dir, file)} is missing (run node scripts/ui/fetch-fonts.mjs)`);
+    for (const file of present) if (!files.includes(file)) problems.push(`${path.join(dir, file)} is not used by any template; delete it`);
   }
   for (const family of await readdir(path.join(templatesRoot, FONT_STORE)).catch(() => [])) {
-    if (!(path.join(FONT_STORE, family) in folders)) problems.push(`${path.join(FONT_STORE, family)} is not used by any hero; delete it`);
-  }
-  // Fonts live once in the store; a copy inside a hero would ship twice.
-  for (const name of (await readdir(templatesRoot)).sort()) {
-    if (!name.startsWith("ui.") || name === "ui.catalog") continue;
-    const copy = path.join(name, "files", "shared", "public", "fonts");
-    try {
-      await access(path.join(templatesRoot, copy));
-      problems.push(`${copy} duplicates ${FONT_STORE}; the manifest copies fonts from there`);
-    } catch {
-      // expected: no per-hero copy
-    }
+    if (!(path.join(FONT_STORE, family) in folders)) problems.push(`${path.join(FONT_STORE, family)} is not used by any template; delete it`);
   }
   return problems;
 }
 
-export async function writeDesign() {
-  const outputs = await designOutputs();
+/** Writes the files that changed, each in one step, so another command never reads half a manifest. */
+export async function writeDesign(ids = []) {
+  const outputs = await designOutputs(ids);
   for (const [relative, contents] of Object.entries(outputs)) {
     const file = path.join(templatesRoot, relative);
+    if (await readFile(file, "utf8").catch(() => undefined) === contents) continue;
     await mkdir(path.dirname(file), { recursive: true });
-    await writeFile(file, contents);
+    await writeFile(`${file}.tmp`, contents);
+    await rename(`${file}.tmp`, file);
   }
   return Object.keys(outputs).length;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  console.log(`${await writeDesign()} design files written.`);
+  console.log(`${await writeDesign(process.argv.slice(2))} design files are current.`);
 }

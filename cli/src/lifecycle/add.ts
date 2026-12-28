@@ -21,7 +21,7 @@ import {
 } from "../foundation";
 import { findExecutable, TOOL_HINTS } from "../generator/environment";
 import { generationDate, recordedDecisions } from "../generator/foundation";
-import { installCommand } from "../generator/generate";
+import { installCommand, mediaCommands } from "../generator/generate";
 import { withStagingCleanup } from "../generator/staging";
 import {
   FINGERPRINTS_FILE,
@@ -357,6 +357,10 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
         const run = options.runCommand ?? runCommand;
         try {
           await run(command.command, command.args, project.root);
+          // A landing-page template added to the project brings its film (ui.<id>).
+          if (addedModules.some((id) => id.startsWith("ui."))) {
+            for (const step of mediaCommands(next)) await run(step.command, step.args, path.join(project.root, step.cwd ?? "."));
+          }
         } catch (error) {
           throw new AddInstallError(result, error instanceof Error ? error.message : String(error));
         }

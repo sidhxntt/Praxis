@@ -104,7 +104,7 @@ describe("builder screens at a terminal", () => {
         ["frontendDeploy", ["vercel", "docker"]],
         ["packageManager", "pnpm"],
       ],
-      testContext({ chooseUiStyle: async () => "nocturne" }),
+      testContext({ chooseUiStyle: async () => "omni" }),
     )).toMatchSnapshot();
   });
 

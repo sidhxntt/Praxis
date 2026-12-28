@@ -36,7 +36,7 @@ export interface BuilderAnswers {
   backendDeploy?: DeploymentTargetV4[];
   framework?: FrontendFrameworkV4;
   language?: FrontendLanguage;
-  /** "starter", or the landing-page hero chosen in the gallery. */
+  /** "starter", or the landing-page template chosen in the gallery. */
   design?: "starter" | UiStyleId;
   frontendDeploy?: DeploymentTargetV4[];
   packageManager?: PackageManagerV4;

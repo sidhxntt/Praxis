@@ -241,10 +241,10 @@ describe("the builder state machine", () => {
 
   it("a hero opens the picker, and the plan's change menu shows it", async () => {
     const io = scriptedIO([["shape", "frontend"], ["design", "template"]]);
-    const { answers } = await runBuilder({ name: "site" }, testContext({ chooseUiStyle: async () => "vesper" }), io, planner);
-    expect(answers.design).toBe("vesper");
+    const { answers } = await runBuilder({ name: "site" }, testContext({ chooseUiStyle: async () => "omni" }), io, planner);
+    expect(answers.design).toBe("omni");
     const action = io.screens.at(-1)!.screen;
-    expect(action.kind === "select" && action.choices.find((choice) => choice.value === "change:design")).toMatchObject({ hint: "Vesper hero" });
+    expect(action.kind === "select" && action.choices.find((choice) => choice.value === "change:design")).toMatchObject({ hint: "Omni Vision template" });
   });
 
   it("stops at the plan when the person says no", async () => {

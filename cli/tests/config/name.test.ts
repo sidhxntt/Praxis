@@ -7,7 +7,7 @@ import {
 } from "../../src/config/name";
 import { quickConfig, validateConfig } from "../../src/config/schema";
 import { resolveProCapabilities } from "../../src/config/pro";
-import { nearestValue, REMOVED_UI_STYLES } from "../../src/config/suggest";
+import { nearestValue, unsupportedUiStyle } from "../../src/config/suggest";
 import { UI_STYLE_IDS } from "../../src/ui/catalog";
 
 function pro(name: string, requested: string[], cloud?: string) {
@@ -94,12 +94,11 @@ describe("unsupported value messages", () => {
     expect(() => validateConfig(config)).toThrow('Did you mean "pnpm"?');
   });
 
-  it("maps every removed 1.4.x style to a hero that exists", () => {
-    expect(Object.keys(REMOVED_UI_STYLES)).toHaveLength(40);
-    for (const replacement of Object.values(REMOVED_UI_STYLES)) {
-      expect(UI_STYLE_IDS).toContain(replacement);
-    }
-    expect(nearestValue("nocturn", UI_STYLE_IDS)).toBe("nocturne");
+  it("answers an earlier landing-page style with every template there is, and no guess", () => {
+    const message = unsupportedUiStyle("apple", UI_STYLE_IDS).message;
+    expect(message).toBe(`frontend UI style is unsupported: "apple". Praxis 2.0 replaced every earlier landing-page style. Valid values: ${UI_STYLE_IDS.join(", ")}`);
+    expect(unsupportedUiStyle("omny", UI_STYLE_IDS)).toMatchObject({ suggestion: "omni" });
+    expect(unsupportedUiStyle("omega", UI_STYLE_IDS).suggestion).toBeUndefined();
   });
 
   it("accepts schemaVersion 3 records and rejects versions from a newer Praxis", () => {

@@ -34,7 +34,7 @@ praxiflow
 │         ├─ Capabilities             only those that apply to the platform
 │         └─ Environments             dev + prod (+ preview)
 ├─ (frontend or full-stack) Frontend  Next.js │ Vite React │ Vue │ Astro │ Angular
-│    ├─ Design                        starter │ one of 18 heroes (every frontend)
+│    ├─ Design                        starter │ a landing-page template (every frontend)
 │    └─ Deploy targets                Vercel │ Netlify │ Docker (not beside a serverless backend)
 ├─ Package manager (Node parts)       npm │ pnpm │ Yarn 1 │ Bun
 ├─ Plan: folder tree, modules, why each was added, commands that will run
@@ -88,12 +88,12 @@ Praxis is:
 - a source generator and a catalog of maintained, tested modules;
 - an architecture record, generators and checks that keep a project on its architecture;
 - an MCP server and a Claude Code plugin for agents;
-- an offline gallery of 18 landing-page heroes.
+- a local gallery of landing-page templates, running live with their films.
 
 Praxis is not:
 
 - a hosted application builder, control plane or runtime framework;
-- a dashboard or form generator (the heroes are landing pages);
+- a dashboard or form generator (the templates are landing pages);
 - a claim that every capability suits every project without review;
 - a replacement for your own threat model, capacity planning, restore drills or security review.
 

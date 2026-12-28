@@ -46,7 +46,7 @@ describe("loadConfigFile", () => {
     expect((await readConfigFile(file, "1.5.0")).notes[0]).toContain("npx praxiflow@1.4.2");
   });
 
-  it("names the nearest hero for a style removed in schemaVersion 3", async () => {
+  it("lists the templates for a landing-page style of an earlier version", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "praxis-config-"));
     roots.push(root);
     const file = path.join(root, "praxis.config.json");
@@ -54,7 +54,7 @@ describe("loadConfigFile", () => {
     legacy.frontend!.ui = { mode: "template", style: "apple" as never };
     await writeFile(file, JSON.stringify(legacy));
     await expect(loadConfigFile(file)).rejects.toThrow(
-      /frontend UI style is unsupported: "apple" was one of the 40 styles removed in schemaVersion 3\. The nearest hero is "slate"/,
+      /frontend UI style is unsupported: "apple"\. Praxis 2\.0 replaced every earlier landing-page style\. Valid values: .*\bomni\b/,
     );
   });
 

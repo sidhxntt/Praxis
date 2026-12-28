@@ -18,7 +18,7 @@ interface HeroTarget {
   wrapper: (component: string) => string;
 }
 
-/** The targets a hero ships for, from its manifest (see src/ui/catalog.ts). */
+/** The targets a template ships for, from its manifest (see src/ui/catalog.ts). */
 function targetsOf(style: (typeof UI_STYLE_IDS)[number]): HeroTarget[] {
   const frameworks: readonly string[] = uiStyleFrameworks(style);
   return (HERO_TARGETS as HeroTarget[]).filter((target) => frameworks.includes(target.framework));
@@ -63,9 +63,9 @@ describe("complete generated UI matrix", () => {
           ), { cwd: root });
           const template = JSON.parse(
             await readFile(path.resolve("templates", `ui.${styleId}`, "template.json"), "utf8"),
-          ) as { component: string; images: Array<{ path: string }> };
+          ) as { component: string };
           const entry = await readFile(path.join(output, adapter.page), "utf8");
-          expect(entry, `${styleId}:${adapter.dir} renders its hero`)
+          expect(entry, `${styleId}:${adapter.dir} renders its template`)
             .toMatch(adapter.framework === "angular" ? new RegExp(`\\b${template.component}\\b`) : new RegExp(`<${template.component}[ />]`));
           const component = await readFile(path.join(output, adapter.components, adapter.wrapper(template.component)), "utf8");
           if (adapter.framework === "next" || adapter.framework === "vite") {
@@ -99,7 +99,7 @@ describe("complete generated UI matrix", () => {
         await expect(readFile(path.join(starter, adapter.entry), "utf8")).resolves.toBeTruthy();
         expect(await readFile(path.join(starter, "DESIGN.md"), "utf8"))
           .toContain(`Framework: \`${adapter.framework}\``);
-        await expect(readdir(path.join(starter, "public/design"))).rejects.toThrow();
+        await expect(readdir(path.join(starter, "public/templates-media"))).rejects.toThrow();
         await rm(starter, { recursive: true });
       }
     } finally {

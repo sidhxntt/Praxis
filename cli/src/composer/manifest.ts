@@ -49,7 +49,7 @@ export const PRO_STACK_ALIASES: Readonly<Record<"python-django" | "go-gin", Serv
 export interface OverlayDefinition extends ManifestSelector {
   scope: OutputScope;
   /**
-   * Folder copied into the scope, relative to the module. It may name a folder
+   * Folder (or single file) copied into the scope, relative to the module. It may name a folder
    * elsewhere in the templates tree (`../ui.catalog/fonts/inter-tight`) so that
    * files several modules ship are stored once; it never leaves the templates root.
    */
@@ -64,6 +64,14 @@ export interface PackageContribution extends ManifestSelector {
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
   scripts?: Record<string, string>;
+  /**
+   * Commands that run before scripts other modules write, keyed by script name:
+   * `{ "build": "node scripts/fetch-media.mjs" }` turns the framework's
+   * `next build` into `node scripts/fetch-media.mjs && next build`. Written into the
+   * script itself because pre and post hooks do not run on every package manager
+   * (pnpm and Yarn 2 and later skip them). A name the package.json lacks is ignored.
+   */
+  scriptPrefixes?: Record<string, string>;
   /**
    * Exact versions forced onto transitive dependencies, keyed by package name.
    * The composer writes them where the chosen package manager reads them, at
@@ -127,6 +135,8 @@ export interface TemplateManifest {
   env?: EnvironmentContribution[];
   patches?: PatchDefinition[];
   rewrites?: RewriteDefinition[];
+  /** On a landing-page template (ui.<id>): what the gallery and the selectors show (src/ui/catalog.ts). */
+  template?: { name: string; description: string; traits: string[]; theme: "light" | "dark" | "mixed" };
   /**
    * "staged": the template ships and is tested on its own, but the resolver
    * does not select it yet; config/transition.ts keeps serving the module from

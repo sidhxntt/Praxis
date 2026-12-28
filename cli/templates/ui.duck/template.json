@@ -1,0 +1,66 @@
+{
+  "id": "duck",
+  "name": "Fly Duck",
+  "component": "Duck",
+  "frameworks": ["next", "vite", "vue", "astro", "angular"],
+  "description": "A creative studio with a sense of humour: a rubber duck takes a slide into a storm of pink confetti as you scroll, and the confetti tiles over the page and turns it black.",
+  "traits": ["studio", "agency", "playful", "loud"],
+  "theme": "dark",
+  "essentials": ["confetti-1200.webp", "duck-fly.webp", "duck-sit.webp", "end-m.webp", "end.webp", "start-m.webp", "start.webp", "trick-1.webp", "trick-2.webp", "trick-3.webp", "trick-4.webp", "trick-5.webp", "trick-6.webp"],
+  "design": {
+    "overview": "loud, dry and very pink. A black page with square corners, one candy pink for the thing to press, extra-wide black capitals for the few words that shout, and Raleway for everything said in a normal voice.",
+    "colors": {
+      "background": "#000000",
+      "foreground": "#ffffff",
+      "primary": "#e37da6",
+      "primary-foreground": "#121212",
+      "secondary": "#2a2a2a",
+      "secondary-foreground": "#ffffff",
+      "muted": "#1c1c1c",
+      "muted-foreground": "#cfcfcf",
+      "card": "#141414",
+      "card-foreground": "#ffffff",
+      "border": "#3a3a3a",
+      "ring": "#ffffff"
+    },
+    "roles": {
+      "background": "Black, the ground of the hero and the list, for every page.",
+      "primary": "Duck pink: primary buttons and the chosen row, always with ink text.",
+      "secondary": "The menu's grey block: secondary buttons and chips.",
+      "border": "Hairlines between the rows of a list."
+    },
+    "colorNote": "Three more colours belong to the landing page: hot `#e3308f`, the top panel of the price pile, pale `#f8c4de`, the panel under it, and blush `#ffeef7`, the ground they lie on. None is a token, so none spreads.",
+    "fonts": {
+      "families": ["Archivo", "Raleway"],
+      "roles": {
+        "display": { "family": "Archivo", "fallback": "\"Arial Black\", ui-sans-serif, system-ui, sans-serif" },
+        "body": { "family": "Raleway", "fallback": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif" },
+        "mono": { "fallback": "ui-monospace, SFMono-Regular, Menlo, monospace" }
+      }
+    },
+    "typography": {
+      "display": { "font": "display", "size": [44, 165], "weight": 900, "lineHeight": 0.9, "letterSpacing": "-0.035em", "use": "Page titles in capitals, three or four words." },
+      "headline-lg": { "font": "display", "size": [42, 104], "weight": 900, "lineHeight": 0.9, "letterSpacing": "-0.035em", "use": "Section headings in capitals, and prices." },
+      "headline-md": { "font": "body", "size": [26, 58], "weight": 600, "lineHeight": 1, "letterSpacing": "-0.035em", "use": "The names in a list, and a plan's one sentence." },
+      "body-lg": { "font": "body", "size": [17, 25], "weight": 600, "lineHeight": 1.28, "letterSpacing": "-0.02em", "use": "Lead paragraph." },
+      "body-md": { "font": "body", "size": [15, 20], "weight": 500, "lineHeight": 1.4, "letterSpacing": "-0.02em", "use": "Running text." },
+      "label-md": { "font": "body", "size": [16, 20], "weight": 500, "lineHeight": 1, "letterSpacing": "-0.02em", "use": "Buttons and navigation." },
+      "label-sm": { "font": "body", "size": [14, 17], "weight": 500, "lineHeight": 1.3, "letterSpacing": "-0.02em", "use": "Captions and times at the end of a row." }
+    },
+    "rounded": { "sm": 0, "control": 0, "surface": 0, "full": 9999 },
+    "motion": {
+      "state-change": { "duration": 400, "easing": "cubic-bezier(.16,1,.3,1)", "use": "A row filling with pink from its middle; hover and press feedback." },
+      "surface-enter": { "duration": 700, "easing": "cubic-bezier(.16,1,.3,1)", "use": "Rows and panels rising into place, 55ms apart." },
+      "entrance": { "duration": 620, "easing": "cubic-bezier(.16,1,.3,1)", "use": "A picture dropped onto the page: it lands, squashes a little and settles." }
+    },
+    "rules": [
+      "Set the display face at its full width (`font-stretch: 125%`) and in capitals; never use it for more than five words.",
+      "Numbers in Raleway use lining, tabular figures (`font-variant-numeric: lining-nums tabular-nums`).",
+      "Buttons, rows and panels are square blocks of flat colour; a choice is shown by filling the block with `primary`."
+    ],
+    "donts": [
+      "Don't put white text on `primary`; pink always carries ink.",
+      "Don't round a corner; ovals are for confetti and for the mark behind the current section."
+    ]
+  }
+}

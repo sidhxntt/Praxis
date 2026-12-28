@@ -345,10 +345,10 @@ describe("public settings beside a backend", () => {
   });
 });
 
-describe("landing-page heroes keep the baseline", () => {
+describe("landing-page templates keep the baseline", () => {
   it.each([
-    { framework: "next" as const, style: "ora", page: "app/page.tsx", keep: ["app/error.tsx", "app/not-found.tsx", "app/global-error.tsx", "public-env.mjs"] },
-    { framework: "vite" as const, style: "commons", page: "src/App.tsx", keep: ["src/ErrorBoundary.tsx", "src/NotFound.tsx", "src/main.tsx", "public-env.mjs"] },
+    { framework: "next" as const, style: "omni", page: "app/page.tsx", keep: ["app/error.tsx", "app/not-found.tsx", "app/global-error.tsx", "public-env.mjs"] },
+    { framework: "vite" as const, style: "omni", page: "src/App.tsx", keep: ["src/ErrorBoundary.tsx", "src/NotFound.tsx", "src/main.tsx", "public-env.mjs"] },
   ])("$framework with $style", async ({ framework, style, page, keep }) => {
     const project = await generate(frontendOnly(framework, "typescript", {
       frontend: { framework, styling: "tailwind-shadcn", ui: { mode: "template", style } },

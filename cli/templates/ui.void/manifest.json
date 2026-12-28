@@ -1,0 +1,250 @@
+{
+  "id": "ui.void",
+  "template": {
+    "name": "Void Security",
+    "description": "A computer-security product: a steel O with teeth swallows a chain of crosses as you drag a switch, and the light goes out between one section and the next.",
+    "traits": [
+      "security",
+      "dark",
+      "industrial",
+      "cinematic"
+    ],
+    "theme": "dark"
+  },
+  "overlays": [
+    {
+      "scope": "frontend",
+      "source": "files/shared",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "media.lock.json"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/media"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/next-ts",
+      "framework": "next",
+      "language": "typescript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-ts",
+      "target": "components",
+      "framework": "next",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/ts",
+      "target": "components",
+      "framework": "next",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/next-js",
+      "framework": "next",
+      "language": "javascript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-js",
+      "target": "components",
+      "framework": "next",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/js",
+      "target": "components",
+      "framework": "next",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/vite-ts",
+      "framework": "vite",
+      "language": "typescript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-ts",
+      "target": "src/components",
+      "framework": "vite",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/ts",
+      "target": "src/components",
+      "framework": "vite",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/vite-js",
+      "framework": "vite",
+      "language": "javascript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-js",
+      "target": "src/components",
+      "framework": "vite",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/js",
+      "target": "src/components",
+      "framework": "vite",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/vue-ts",
+      "framework": "vue",
+      "language": "typescript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-ts",
+      "target": "src/components",
+      "framework": "vue",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/ts",
+      "target": "src/components",
+      "framework": "vue",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/vue-js",
+      "framework": "vue",
+      "language": "javascript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-js",
+      "target": "src/components",
+      "framework": "vue",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/js",
+      "target": "src/components",
+      "framework": "vue",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/astro-ts",
+      "framework": "astro",
+      "language": "typescript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-ts",
+      "target": "src/components",
+      "framework": "astro",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/ts",
+      "target": "src/components",
+      "framework": "astro",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/astro-js",
+      "framework": "astro",
+      "language": "javascript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-js",
+      "target": "src/components",
+      "framework": "astro",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/js",
+      "target": "src/components",
+      "framework": "astro",
+      "language": "javascript"
+    },
+    {
+      "scope": "frontend",
+      "source": "files/angular-ts",
+      "framework": "angular",
+      "language": "typescript",
+      "replace": true
+    },
+    {
+      "scope": "frontend",
+      "source": "files/core-ts",
+      "target": "src/app/components",
+      "framework": "angular",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/kit/ts",
+      "target": "src/app/components",
+      "framework": "angular",
+      "language": "typescript"
+    },
+    {
+      "scope": "frontend",
+      "source": "../ui.catalog/fonts/inter-tight",
+      "target": "public/fonts/inter-tight"
+    }
+  ],
+  "patches": [
+    {
+      "scope": "frontend",
+      "file": ".gitignore",
+      "find": "# Deployment and editor state",
+      "replace": "# Landing page media, downloaded by scripts/fetch-media.mjs (media.lock.json)\n/public/templates-media/void/cube.svg\n/public/templates-media/void/end-3200.webp\n/public/templates-media/void/end-m-1440.webp\n/public/templates-media/void/film-hd-m/\n/public/templates-media/void/film-hd/\n/public/templates-media/void/film-m/\n/public/templates-media/void/film/\n/public/templates-media/void/maw.webp\n/public/templates-media/void/open-3200.webp\n/public/templates-media/void/open-m-1440.webp\n/public/templates-media/void/p-dark.webp\n/public/templates-media/void/p-face.webp\n/public/templates-media/void/p-lime.webp\n/public/templates-media/void/p-lit.webp\n/public/templates-media/void/p-shade.webp\n/public/templates-media/void/ring-lime.webp\n/public/templates-media/void/ring-lit.webp\n/public/templates-media/void/strip.webp\n/public/templates-media/void/w-dark.webp\n/public/templates-media/void/w-face.webp\n/public/templates-media/void/w-lime.webp\n/public/templates-media/void/w-lit.webp\n/public/templates-media/void/w-shade.webp\n\n# Deployment and editor state"
+    }
+  ],
+  "packages": [
+    {
+      "scope": "frontend",
+      "scripts": {
+        "media": "node scripts/fetch-media.mjs"
+      },
+      "scriptPrefixes": {
+        "dev": "node scripts/fetch-media.mjs",
+        "build": "node scripts/fetch-media.mjs"
+      }
+    },
+    {
+      "scope": "frontend",
+      "framework": "angular",
+      "scriptPrefixes": {
+        "start": "node scripts/fetch-media.mjs"
+      }
+    }
+  ]
+}

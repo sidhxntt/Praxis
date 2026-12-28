@@ -97,5 +97,5 @@ The full pre-release checklist, in order, is in [`RELEASING.md`](../RELEASING.md
 - [ ] A fresh project of each stack (Express, Django, Gin, Convex, Supabase) and one full-stack project passed its own CI on a first push to GitHub.
 - [ ] The website copy reviewed, and the story films checked for the retired product names they may show (`web/public/films/praxis-flow-story.mp4` plays on the product page).
 - [ ] Decide whether to run the evaluation pilot first; if it has run, replace the sentence above with its result.
-- [ ] Hero image licence (finding F15) still open: keep the NOTICE.
+- [ ] Pin the landing-page media: `npm --workspace cli run ui:media -- pin`, and check that the commit is on GitHub.
 - [ ] The design kit's placeholder content replaced and its licence settled; `npm run release:check-placeholders` passes, and the package size budget is lowered again.

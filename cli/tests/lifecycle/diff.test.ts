@@ -11,7 +11,7 @@ describe("praxiflow diff", () => {
     for (const config of [
       flowConfig({
         projectType: "fullstack",
-        frontend: { framework: "next", styling: "tailwind-shadcn", ui: { mode: "template", style: "sora" } },
+        frontend: { framework: "next", styling: "tailwind-shadcn", ui: { mode: "template", style: "omni" } },
         backend: { framework: "express", database: "postgres", auth: "self-hosted", cache: "redis" },
         deployment: ["docker"],
       }),

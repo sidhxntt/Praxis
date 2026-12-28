@@ -12,7 +12,7 @@ import { writeSupabaseTypes } from "./supabaseTypes";
 import { writeConvexGenerated } from "../generators/convex/codegen";
 import { writeFingerprints } from "../lifecycle/fingerprints";
 import { LegacyPraxisConfig, PackageManager, PraxisConfig, validateConfig } from "../config/schema";
-import { nodeSide, ProPraxisConfig } from "../config/legacy";
+import { isFullstackView, nodeSide, ProPraxisConfig } from "../config/legacy";
 import { DEFAULT_PACKAGE_MANAGER_VERSIONS, usableToolVersion } from "../composer/packageManagers";
 import { findExecutable, findGitRoot, readToolVersion, TOOL_HINTS, unsupportedYarn } from "./environment";
 import { SignalTarget, withStagingCleanup } from "./staging";
@@ -336,6 +336,28 @@ export class MissingToolsError extends Error {
  * backend/ with its own tool).
  */
 export function installCommands(config: PraxisConfig): ProjectCommand[] {
+  return [...dependencyCommands(config), ...mediaCommands(config)];
+}
+
+/**
+ * A project with a landing-page template downloads the template's film once its
+ * dependencies are in. The script is the project's own, needs only Node, and
+ * exits 0 without a network: the page then shows its stills, and the next `dev`
+ * or `build` tries again.
+ */
+export function mediaCommands(config: PraxisConfig): ProjectCommand[] {
+  const node = nodeSide(config);
+  if (node?.frontend?.ui?.mode !== "template") return [];
+  return [{
+    command: "node",
+    args: ["scripts/fetch-media.mjs"],
+    purpose: "to download the landing page's film",
+    skipFlag: "--no-install",
+    ...(isFullstackView(config) ? { cwd: "frontend" } : {}),
+  }];
+}
+
+function dependencyCommands(config: PraxisConfig): ProjectCommand[] {
   const node = nodeSide(config);
   if (config.projectType !== "pro-backend" || !node) return [installCommand(config)];
   const backend = backendInstall(config);

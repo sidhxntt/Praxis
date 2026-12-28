@@ -1,37 +1,40 @@
 #!/usr/bin/env node
-// Builds the gallery's live previews: one small page per UI template at
-// templates/ui.catalog/gallery/live/<id>/index.html that renders the hero
-// exactly as a generated project ships it (the vite-ts component, unchanged),
-// with React shared between them in live/assets/. The CLI's gallery server
-// serves these pages in the preview dialog, and the pictures (/design/websites/)
-// and self-hosted fonts (/fonts/) straight from each template's public/ folder.
+// Builds the live previews: one small page per landing-page template that
+// renders it exactly as a generated project ships it (the vite-ts component,
+// unchanged), with React shared between them in assets/. The CLI's gallery
+// server serves templates/ui.catalog/gallery/live/ in its preview dialog, with
+// the media under /templates-media/ and the fonts under /fonts/; the website
+// has its own copy (export-web.mjs).
+//
+//   node scripts/ui/build-live.mjs                    the gallery's previews
+//   node scripts/ui/build-live.mjs omni --out DIR     one template, somewhere else
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "vite";
-import { heroCoreResolver } from "./hero-targets.mjs";
+import { heroCoreResolver, namedTemplates, templatesRoot } from "./hero-targets.mjs";
 
 const cliRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const templatesRoot = path.join(cliRoot, "templates");
 const galleryLive = path.join(templatesRoot, "ui.catalog", "gallery", "live");
 
-/** base: the URL the pages are served under; outDir: where they are written. */
-export async function buildLivePreviews({ base = "/live/", outDir = galleryLive } = {}) {
-  const workRoot = path.join(cliRoot, "node_modules", ".cache", `praxis-ui-live-${base.replace(/\W+/g, "-")}`);
-  const ids = await discoverStyles();
-  await rm(workRoot, { recursive: true, force: true });
+/** ids: the templates (default: all); base: the URL the pages are served under; outDir: where they are written. */
+export async function buildLivePreviews({ ids = [], base = "/live/", outDir = galleryLive } = {}) {
+  const workRoot = path.join(cliRoot, "node_modules", ".cache", `praxis-ui-live-${process.pid}-${base.replace(/\W+/g, "-")}`);
+  const names = namedTemplates(ids);
   const input = {};
-  for (const id of ids) {
-    const template = JSON.parse(await readFile(path.join(templatesRoot, `ui.${id}`, "template.json"), "utf8"));
-    const component = path.join(templatesRoot, `ui.${id}`, "files", "vite-ts", "src", "components", `${template.component}.tsx`);
-    const dir = path.join(workRoot, id);
-    await mkdir(dir, { recursive: true });
-    await writeFile(path.join(dir, "index.html"), `<!doctype html>
+  try {
+    for (const id of names) {
+      const template = JSON.parse(await readFile(path.join(templatesRoot, `ui.${id}`, "template.json"), "utf8"));
+      const component = path.join(templatesRoot, `ui.${id}`, "files", "vite-ts", "src", "components", `${template.component}.tsx`);
+      const dir = path.join(workRoot, id);
+      await mkdir(dir, { recursive: true });
+      await writeFile(path.join(dir, "index.html"), `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${template.name} · live preview</title>
+<link rel="icon" href="data:,">
 <style>html,body{margin:0}</style>
 </head>
 <body>
@@ -40,46 +43,48 @@ export async function buildLivePreviews({ base = "/live/", outDir = galleryLive 
 </body>
 </html>
 `);
-    await writeFile(path.join(dir, "main.tsx"), `import { StrictMode } from "react";
+      await writeFile(path.join(dir, "main.tsx"), `import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import Hero from ${JSON.stringify(component)};
+import Page from ${JSON.stringify(component)};
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <Hero />
+    <Page />
   </StrictMode>,
 );
 `);
-    input[id] = path.join(dir, "index.html");
+      input[id] = path.join(dir, "index.html");
+    }
+    await build({
+      root: workRoot,
+      base,
+      configFile: false,
+      logLevel: "error",
+      publicDir: false,
+      plugins: [heroCoreResolver()],
+      resolve: { dedupe: ["react", "react-dom"] },
+      oxc: { jsx: { runtime: "automatic" } },
+      build: {
+        outDir,
+        emptyOutDir: true,
+        modulePreload: { polyfill: false },
+        rollupOptions: { input },
+      },
+    });
+  } finally {
+    await rm(workRoot, { recursive: true, force: true });
   }
-  await build({
-    root: workRoot,
-    base,
-    configFile: false,
-    logLevel: "error",
-    publicDir: false,
-    plugins: [heroCoreResolver(templatesRoot)],
-    resolve: { dedupe: ["react", "react-dom"] },
-    oxc: { jsx: { runtime: "automatic" } },
-    build: {
-      outDir,
-      emptyOutDir: true,
-      modulePreload: { polyfill: false },
-      rollupOptions: { input },
-    },
-  });
-  await rm(workRoot, { recursive: true, force: true });
-  return ids;
-}
-
-async function discoverStyles() {
-  const source = await readFile(path.join(cliRoot, "src/ui/catalog.ts"), "utf8");
-  const block = source.match(/UI_STYLE_IDS\s*=\s*\[([\s\S]*?)\]\s*as const/)?.[1];
-  if (!block) throw new Error("could not read UI_STYLE_IDS from src/ui/catalog.ts");
-  return [...block.matchAll(/"([a-z0-9-]+)"/g)].map((match) => match[1]);
+  return names;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const ids = await buildLivePreviews();
-  console.log(`Built ${ids.length} live previews.`);
+  const args = process.argv.slice(2);
+  const out = args.includes("--out") ? path.resolve(args[args.indexOf("--out") + 1]) : undefined;
+  const ids = args.filter((argument, index) => !argument.startsWith("--") && args[index - 1] !== "--out");
+  if (ids.length && !out) {
+    console.error("The gallery holds every template; to build some of them, pass --out DIR.");
+    process.exit(2);
+  }
+  const built = await buildLivePreviews({ ids, ...(out ? { outDir: out } : {}) });
+  console.log(`Built ${built.length} live preview${built.length === 1 ? "" : "s"}.`);
 }

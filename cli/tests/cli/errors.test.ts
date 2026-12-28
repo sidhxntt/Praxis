@@ -33,7 +33,7 @@ const cases: Array<[string, Record<string, unknown>, string[]]> = [
   ["frontend.framework", withValue(flow, ["frontend", "framework"], "svelte"), ["next", "angular"]],
   ["frontend.styling", withValue(flow, ["frontend", "styling"], "bootstrap"), ["tailwind-shadcn"]],
   ["frontend.ui.mode", withValue(flow, ["frontend", "ui"], { mode: "hero" }), ["starter", "template"]],
-  ["frontend.ui.style", withValue(flow, ["frontend", "ui"], { mode: "template", style: "neon" }), ["quanta", "vesper"]],
+  ["frontend.ui.style", withValue(flow, ["frontend", "ui"], { mode: "template", style: "neon" }), ["omni"]],
   ["backend.framework", withValue(flow, ["backend", "framework"], "fastify"), ["express"]],
   ["backend.database", withValue(flow, ["backend", "database"], "sqlite"), ["postgres", "mongo", "none"]],
   ["backend.auth", withValue(flow, ["backend", "auth"], "auth0"), ["self-hosted", "clerk", "supabase", "none"]],

@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Writes a hero's JavaScript files from its TypeScript ones, deterministically:
+// Writes a landing-page template's JavaScript files from its TypeScript ones,
+// deterministically (and the kit every core imports, with --kit or --all):
 //
 //   files/core-ts/   → files/core-js/    .ts → .js
 //   files/next-ts/   → files/next-js/    .tsx → .jsx, .ts → .js
@@ -11,20 +12,17 @@
 // check, ESNext, JSX preserved, comments kept). Other files are copied, except
 // theme.css, which build-design.mjs writes. The output is committed; --check
 // fails when it differs from what is committed (cli/tests/ui/heroCore.test.ts
-// runs the same check for every hero).
+// runs the same check for every template).
 //
-//   node scripts/ui/transpile-hero.mjs hana
-//   node scripts/ui/transpile-hero.mjs hana --check
+//   node scripts/ui/transpile-hero.mjs omni
+//   node scripts/ui/transpile-hero.mjs omni --check
 //   node scripts/ui/transpile-hero.mjs --all --check
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { hasCore, HERO_TARGETS } from "./hero-targets.mjs";
-
-const cliRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-export const templatesRoot = path.join(cliRoot, "templates");
+import { HERO_TARGETS, KIT, KIT_ROOT, namedTemplates, templatesRoot } from "./hero-targets.mjs";
 
 /** Files a JavaScript target never takes from its TypeScript twin. */
 const OWNED_ELSEWHERE = new Set(["theme.css"]);
@@ -89,23 +87,17 @@ async function walk(root, relative = "") {
   return files.sort();
 }
 
-/** The pairs [TypeScript folder, JavaScript folder] a hero has, relative to its files/. */
+/** The pairs [TypeScript folder, JavaScript folder] a template has, relative to its files/. */
 export function pairsOf(heroRoot) {
-  const pairs = [];
-  if (hasCore(heroRoot)) pairs.push(["core-ts", "core-js"]);
+  const pairs = [["core-ts", "core-js"]];
   for (const target of HERO_TARGETS) {
     if (target.from && existsSync(path.join(heroRoot, "files", target.from))) pairs.push([target.from, target.dir]);
   }
   return pairs;
 }
 
-/**
- * Every JavaScript file a hero built on a core should have, as
- * { path relative to the hero folder: contents }. A hero without a core
- * returns {} (its JavaScript comes from its brief, see verify-generated.mjs).
- */
+/** Every JavaScript file a template should have, as { path relative to its folder: contents }. */
 export async function expectedJavaScript(heroRoot) {
-  if (!hasCore(heroRoot)) return {};
   const outputs = {};
   for (const [from, to] of pairsOf(heroRoot)) {
     const source = path.join(heroRoot, "files", from);
@@ -122,7 +114,6 @@ export async function expectedJavaScript(heroRoot) {
 /** Differences between the committed JavaScript and a fresh transpile, as messages. */
 export async function checkHero(heroRoot) {
   const problems = [];
-  if (!hasCore(heroRoot)) return problems;
   const expected = await expectedJavaScript(heroRoot);
   const name = path.basename(heroRoot);
   for (const [relative, contents] of Object.entries(expected)) {
@@ -143,7 +134,7 @@ export async function checkHero(heroRoot) {
   return problems;
 }
 
-/** Writes a hero's JavaScript files and removes ones without a TypeScript source. */
+/** Writes a template's JavaScript files and removes ones without a TypeScript source. */
 export async function writeHero(heroRoot) {
   const expected = await expectedJavaScript(heroRoot);
   for (const [, to] of pairsOf(heroRoot)) {
@@ -163,24 +154,30 @@ export async function writeHero(heroRoot) {
   return Object.keys(expected).length;
 }
 
+/** The kit's JavaScript: written, or (check) compared. */
+export async function transpileKit({ check = false } = {}) {
+  const [, contents] = javascriptFile(`${KIT}.ts`, await readFile(path.join(KIT_ROOT, "ts", `${KIT}.ts`), "utf8"));
+  const file = path.join(KIT_ROOT, "js", `${KIT}.js`);
+  if (check) return await readFile(file, "utf8").catch(() => "") === contents ? [] : [`ui.catalog/kit/js/${KIT}.js is stale (run node scripts/ui/transpile-hero.mjs --kit)`];
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, contents);
+  return [];
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const check = args.includes("--check");
   const all = args.includes("--all");
-  const names = all
-    ? (await readdir(templatesRoot)).filter((name) => name.startsWith("ui.") && name !== "ui.catalog").map((name) => name.slice(3))
-    : args.filter((arg) => !arg.startsWith("--"));
-  if (names.length === 0) {
-    console.error("Usage: node scripts/ui/transpile-hero.mjs (<hero>... | --all) [--check]");
+  const ids = args.filter((arg) => !arg.startsWith("--"));
+  if (ids.length === 0 && !all && !args.includes("--kit")) {
+    console.error("Usage: node scripts/ui/transpile-hero.mjs (<template>... | --kit | --all) [--check]");
     process.exit(2);
   }
-  const problems = [];
-  for (const name of names) {
-    const heroRoot = path.join(templatesRoot, `ui.${name}`);
-    if (!existsSync(heroRoot)) throw new Error(`no hero "${name}" in templates/`);
-    if (check) problems.push(...await checkHero(heroRoot));
-    else if (hasCore(heroRoot)) console.log(`${name}: ${await writeHero(heroRoot)} JavaScript files written.`);
-    else console.log(`${name}: no files/core-ts/, nothing to transpile.`);
+  const problems = all || args.includes("--kit") ? await transpileKit({ check }) : [];
+  for (const id of all ? namedTemplates([]) : ids.length ? namedTemplates(ids) : []) {
+    const root = path.join(templatesRoot, `ui.${id}`);
+    if (check) problems.push(...await checkHero(root));
+    else console.log(`${id}: ${await writeHero(root)} JavaScript files written.`);
   }
   if (problems.length) {
     console.error(problems.join("\n"));

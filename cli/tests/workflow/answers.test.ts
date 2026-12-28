@@ -13,7 +13,7 @@ describe("builder answers to configuration", () => {
       backendDeploy: ["docker"],
       framework: "vue",
       language: "javascript",
-      design: "ora",
+      design: "omni",
       frontendDeploy: ["netlify"],
       packageManager: "pnpm",
     })).toEqual({

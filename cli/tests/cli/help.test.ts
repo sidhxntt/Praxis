@@ -19,7 +19,7 @@ describe("formatHelp", () => {
     expect(help).toContain("Vue");
     expect(help).toContain("Astro");
     expect(help).toContain("Angular (TypeScript only)");
-    expect(help).toContain("landing-page heroes");
+    expect(help).toContain("landing-page templates");
     expect(help).toContain("local visual gallery");
     expect(help).toContain("terminal fallback");
     expect(help).toContain("DESIGN.md");

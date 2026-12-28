@@ -32,6 +32,7 @@ describe("published package contents", () => {
 
     for (const id of UI_STYLE_IDS) {
       expect(files, `${id} manifest`).toContain(`templates/ui.${id}/manifest.json`);
+      expect(files, `${id} media lock`).toContain(`templates/ui.${id}/media.lock.json`);
       expect(files, `${id} design guide`).toContain(`templates/ui.${id}/files/shared/DESIGN.md`);
       expect(files.some((file) => file.startsWith(`templates/ui.${id}/files/next-ts/`)), id)
         .toBe(true);
@@ -58,7 +59,9 @@ describe("published package contents", () => {
     expect(files.filter((file) => file.startsWith("templates/ui.catalog/gallery/previews/")))
       .toHaveLength(UI_STYLE_IDS.length * 3);
     expect(files.some((file) => file.startsWith("templates/designs/"))).toBe(false);
-    expect(files.some((file) => /templates\/ui\.[^/]+\/(brief\.txt|template\.json)$/.test(file))).toBe(false);
+    // Authoring sources, and the films: one template's film is larger than this whole package.
+    expect(files.filter((file) => /templates\/ui\.[^/]+\/(design\.md|template\.json|baselines\/)/.test(file))).toEqual([]);
+    expect(files.filter((file) => /templates-media\/.*\/(film|frames)/.test(file))).toEqual([]);
     expect(files.some((file) => file.startsWith("tests/"))).toBe(false);
     expect(files.some((file) => file.startsWith("scripts/"))).toBe(false);
   }, 30_000);
@@ -89,68 +92,19 @@ describe("published package contents", () => {
     expect(files.get("templates/server.django/files/common/manage.py")?.mode).toBe(0o755);
   }, 30_000);
 
-  // Every `npx praxiflow` downloads the whole tarball. It was 14.8 MB packed
-  // (20.3 MB unpacked, 1,144 files) with nine copies of Inter Tight and the
-  // compiler's source maps and type declarations; the budget keeps it near
-  // the 12.9 MB it is now. Raise it deliberately, in review, never to make a
-  // change fit.
-  // Raised from 13,500,000 when phases 3 and 4 met on feat/praxis-2: server.django and
-  // server.gin with their generators and the capabilities' Django and Gin overlays, and the
-  // Supabase and Convex generators, verify steps and capability overlays. Each slice raised it
-  // on its own branch (to 13.55, 13.6, 13.6 and 13.65 MB); with pro.core, pro.django and pro.gin
-  // removed the whole is 13.75 MB packed, and the budget keeps about 50 kB of headroom. Raised
-  // from 13,800,000 when phases 5 and 6 met there (the Django and Gin workspace and deploy
-  // files, the command schemas and upgrade): 13.80 MB packed, about 50 kB of headroom.
-  // Raised from 13,850,000 for foundation.design, the design and agent kit every
-  // frontend gets (docs/design-kit.md), stored once: 410 files, about 4.9 MB packed
-  // (web-design 2.9 MB with its stand-in fonts and kit shots, ui-sound 2.3 MB of
-  // audio with the .wav takes left out, brand 0.8 MB, app-design 0.4 MB, the
-  // MIT threejs and web-motion skills and the agent guides 0.7 MB). 18.75 MB
-  // packed, about 50 kB of headroom. Most of it is temporary placeholder content
-  // (spec section 17): lower the budget again when it is replaced. Raised once from
-  // 18,800,000 for the heroes on every framework (docs/hero-porting.md): the Hana pilot
-  // packs to 18.79 MB with all of its nine targets; each hero ported after it trades its
-  // four React components for one core (TS and JS) plus thin wrappers and five more
-  // theme.css copies, about +8 kB packed at worst, so 17 more heroes fit with room to spare
-  // and no porter has to touch this file.
-  const PACKED_BUDGET = 19_000_000;
-  // Raised from 19,000,000 for the Praxis 2.0 templates shipped beside the 1.x
-  // ones (server.express, serverless.supabase, serverless.convex), then from
-  // 19,500,000 when wave 2 met on feat/praxis-2: each slice fitted alone, but
-  // the generators, verify, sync/explain/status (with three --json schemas in
-  // schema/) and the state-machine builder together are 19.56 MB of code and
-  // no assets; then from 19,750,000 when the five Express capability groups
-  // (auth, jobs, integrations, observability, operations) met there: their
-  // Express overlays and tests in the pro.capability.* folders are 20.08 MB
-  // together; then from 20,250,000 when phases 3 and 4 met there (server.django,
-  // server.gin, the Supabase and Convex generators and every stack's capability
-  // overlays, with the Express gaps and frontend baseline slices): 21.31 MB with the
-  // 1.x Pro templates removed, about 100 kB of headroom; then from 21,400,000 for
-  // full-stack across languages (phase 5: the Django and Gin workspace, CI, deploy
-  // files and the end-to-end script, 21.44 MB alone) and phase 6 (a committed --json
-  // schema for every command and praxiflow upgrade, 21.43 MB alone), 21.55 MB together,
-  // keeping about 100 kB of headroom; then from 21,650,000 for foundation.design
-  // (6.8 MB unpacked, 28.42 MB in all), keeping about 100 kB of headroom; then from
-  // 28,520,000 when praxiflow view (the dashboard's page, server and data, about 70 kB)
-  // and the terminal theme, banner and finish card met: 28.53 MB, about 100 kB of headroom;
-  // then from 28,630,000, once, for the heroes on every framework: the Hana pilot
-  // (nine targets) left the whole at 28.53 MB, because its core (33 kB in TS and in JS)
-  // replaced four 30 kB React components; vue, astro and angular add 44 kB of wrappers,
-  // pages and theme.css. Allowing +15 kB for each of the 17 heroes still to port.
-  const UNPACKED_BUDGET = 28_900_000;
-  // Raised from 1,050 for the Praxis 2.0 modules (server.express beside
-  // backend.express until the resolver switches over, serverless.supabase,
-  // serverless.convex), then from 1,250 for the Express overlays of the five
-  // capability groups (1,321 files together), then from 1,400 when phases 3
-  // and 4 met on feat/praxis-2 (1,557 files with pro.core, pro.django and
-  // pro.gin removed), then from 1,580 when phases 5 and 6 met there (1,583 files:
-  // the Django and Gin workspace, CI and deploy files, and seven more command schemas),
-  // then from 1,600 for foundation.design's 410 files (2,001 in all; 214 of them
-  // are the kit's fonts, images and sounds), then from 2,025, once, for the heroes on
-  // every framework: a hero on all nine targets adds 18 files (core-ts, core-js, and
-  // page, wrapper and theme.css for vue, astro and angular); Hana took it to 2,028, and
-  // 17 more heroes add 306.
-  const ENTRY_BUDGET = 2_360;
+  // Every `npx praxiflow` downloads the whole tarball. The budgets were 19 MB packed,
+  // 28.9 MB unpacked and 2,360 files with the 18 heroes, whose pictures were in the
+  // package. The landing-page templates' films are not (docs/ui-templates.md, "Media").
+  // Measured with ten templates: 12.89 MB packed, 21.73 MB unpacked, 2,043 files, and
+  // about 100 kB of headroom. One template adds 0.3 to 0.7 MB packed (at most 400 KB of
+  // stills, three screenshots, its live preview, its core twice and thin wrappers) and
+  // 44 files; set all three to the measured size when one is added or removed, and never
+  // raise one to make another change fit.
+  // foundation.design is about 4.9 MB of it, most of it temporary placeholder content
+  // (spec section 17): lower the budgets again when it is replaced.
+  const PACKED_BUDGET = 12_980_000;
+  const UNPACKED_BUDGET = 21_830_000;
+  const ENTRY_BUDGET = 2_050;
 
   it("stays inside the package size budget", async () => {
     const report = await packReport();

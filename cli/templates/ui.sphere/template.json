@@ -1,0 +1,64 @@
+{
+  "id": "sphere",
+  "name": "Smart/Sphere",
+  "component": "Sphere",
+  "frameworks": ["next", "vite", "vue", "astro", "angular"],
+  "description": "A private club and forum: a furry teal sphere turns and splits open on a lit brain as you scroll, then a growing circle takes you inside it.",
+  "traits": ["club", "community", "editorial", "cinematic"],
+  "theme": "light",
+  "essentials": ["backdrop.webp", "closed-880.webp", "open-880.webp"],
+  "design": {
+    "overview": "quiet, confident and a little surreal. Deep teal and mint on warm paper, tight Helvetica at poster sizes, glass pills, and dark cards that seem lit from inside.",
+    "colors": {
+      "background": "#e2e3dc",
+      "foreground": "#071a19",
+      "primary": "#005957",
+      "primary-foreground": "#ffffff",
+      "secondary": "#bad4ca",
+      "secondary-foreground": "#071a19",
+      "muted": "#d5dad2",
+      "muted-foreground": "#2f514e",
+      "card": "#eef0ea",
+      "card-foreground": "#071a19",
+      "border": "#c0cbc2",
+      "ring": "#005957"
+    },
+    "roles": {
+      "background": "Paper, the ground of the hero and of About, for every page.",
+      "primary": "Teal: primary buttons, the selected state, large words.",
+      "secondary": "Mint: secondary buttons, chips and the current item of a navigation pill.",
+      "border": "Hairlines and card edges."
+    },
+    "colorNote": "Two darker grounds belong to the landing page: deep `#003533` under Features and night `#071a19` under Pricing. On them headings are mint or white. Neither is a token, so neither spreads.",
+    "fonts": {
+      "families": [],
+      "roles": {
+        "display": { "fallback": "Neue Haas Grotesk Display Pro, Neue Haas Grotesk Display, \"Helvetica Neue\", Helvetica, Arial, sans-serif" },
+        "body": { "fallback": "Neue Haas Grotesk Text Pro, \"Helvetica Neue\", Helvetica, Arial, sans-serif" },
+        "mono": { "fallback": "ui-monospace, SFMono-Regular, Menlo, monospace" }
+      }
+    },
+    "typography": {
+      "display": { "font": "display", "size": [40, 84], "weight": 500, "lineHeight": 0.9, "letterSpacing": "-0.045em", "use": "Page titles and section headings, a few words." },
+      "headline-lg": { "font": "display", "size": [34, 52], "weight": 500, "lineHeight": 1, "letterSpacing": "-0.035em", "use": "Big numbers and the one short answer on a card." },
+      "headline-md": { "font": "display", "size": [20, 22], "weight": 500, "lineHeight": 1.1, "letterSpacing": "-0.015em", "use": "Card and plan titles." },
+      "body-lg": { "font": "body", "size": [19, 24], "weight": 500, "lineHeight": 1.35, "letterSpacing": "-0.012em", "use": "Lead paragraph, centred, at most 34em wide." },
+      "body-md": { "font": "body", "size": [17, 18], "weight": 500, "lineHeight": 1.4, "letterSpacing": "-0.01em", "use": "Running text." },
+      "label-md": { "font": "body", "size": 16, "weight": 500, "lineHeight": 1.1, "letterSpacing": "-0.01em", "use": "Buttons and navigation." },
+      "label-sm": { "font": "body", "size": [14, 15], "weight": 500, "lineHeight": 1.3, "use": "Captions and units under a number." }
+    },
+    "rounded": { "sm": 6, "control": 999, "surface": 46, "full": 9999 },
+    "motion": {
+      "state-change": { "duration": 300, "easing": "cubic-bezier(.16,1,.3,1)", "use": "Hover, press and focus feedback on controls." },
+      "surface-enter": { "duration": 600, "easing": "cubic-bezier(.16,1,.3,1)", "use": "Cards rising into place, 70ms apart." },
+      "travel": { "duration": 550, "easing": "cubic-bezier(.16,1,.3,1)", "use": "One highlight moving from the old choice to the new one." }
+    },
+    "rules": [
+      "A group of choices has one highlight that travels between them; it is never switched off in one place and on in another.",
+      "Numbers use tabular figures and sit close under their label."
+    ],
+    "donts": [
+      "Don't put body text on glass: glass is for navigation and one button."
+    ]
+  }
+}

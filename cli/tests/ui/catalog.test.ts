@@ -1,16 +1,24 @@
 import { readFile } from "node:fs/promises";
+import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   isUiStyleId,
   supportsUiTemplate,
   supportsUiTemplates,
+  TEMPLATE_IDS,
   UI_STYLE_IDS,
   UI_STYLES,
   uiStylesFor,
 } from "../../src/ui/catalog";
 
 describe("UI style catalog", () => {
+  it("ships every template it names, and names every template folder", () => {
+    const folders = readdirSync(path.resolve("templates")).filter((name) => name.startsWith("ui.") && existsSync(path.resolve("templates", name, "manifest.json")));
+    expect([...UI_STYLE_IDS]).toEqual([...TEMPLATE_IDS]);
+    expect(folders.map((name) => name.slice(3)).sort()).toEqual([...TEMPLATE_IDS]);
+  });
+
   it("lists unique stable styles in a stable order", () => {
     expect(UI_STYLE_IDS.length).toBeGreaterThan(0);
     expect(new Set(UI_STYLE_IDS).size).toBe(UI_STYLE_IDS.length);
@@ -37,22 +45,20 @@ describe("UI style catalog", () => {
   });
 
   it("recognizes only catalog style IDs", () => {
-    expect(isUiStyleId("ora")).toBe(true);
+    expect(isUiStyleId("omni")).toBe(true);
     expect(isUiStyleId("apple")).toBe(false);
     expect(isUiStyleId("not-a-style")).toBe(false);
     expect(isUiStyleId(null)).toBe(false);
   });
 
-  it("offers a framework the heroes whose manifests ship for it", () => {
-    // Every hero ships for the React frameworks; Hana, the first ported hero, for all five.
-    for (const style of UI_STYLES) expect(style.frameworks.slice(0, 2), style.id).toEqual(["next", "vite"]);
-    expect(UI_STYLES.find((style) => style.id === "hana")!.frameworks).toEqual(["next", "vite", "vue", "astro", "angular"]);
+  it("offers a framework the templates whose manifests ship for it", () => {
+    for (const style of UI_STYLES) expect(style.frameworks, style.id).toEqual(["next", "vite", "vue", "astro", "angular"]);
     for (const framework of ["next", "vite", "vue", "astro", "angular"]) {
       expect(supportsUiTemplates(framework)).toBe(true);
       expect(uiStylesFor(framework).every((style) => supportsUiTemplate(style.id, framework))).toBe(true);
     }
     expect(uiStylesFor("next")).toHaveLength(UI_STYLE_IDS.length);
     expect(supportsUiTemplates(undefined)).toBe(false);
-    expect(supportsUiTemplate("hana", "svelte")).toBe(false);
+    expect(supportsUiTemplate("omni", "svelte")).toBe(false);
   });
 });

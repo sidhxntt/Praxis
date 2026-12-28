@@ -55,7 +55,7 @@ function generate(r: () => number): Raw {
     config.frontend = {
       framework: pick(["next", "vite", "vue", "astro", "angular"]),
       language: r() < 0.8 ? "typescript" : "javascript",
-      ui: r() < 0.75 ? { mode: "starter" } : { mode: "template", style: "quanta" },
+      ui: r() < 0.75 ? { mode: "starter" } : { mode: "template", style: "omni" },
       deployment: some(TARGETS, 0.2),
     };
   }
