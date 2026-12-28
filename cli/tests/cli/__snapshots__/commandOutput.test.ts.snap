@@ -72,7 +72,10 @@ Plan (dry run: nothing was written):
 
   Project tree
     site/                   <n> files
+    ├── .agents/            <n> files
     ├── .claude/skills/     <n> files
+    ├── .codex/             <n> files
+    ├── .cursor/            <n> files
     ├── .github/            <n> files
     │   └── workflows/      <n> files
     ├── docs/agents/        <n> files
@@ -91,9 +94,6 @@ Plan (dry run: nothing was written):
 
   Commands that will run
     npm install
-    git init
-
-Next steps after a real run:
 …"
 `;
 
@@ -518,7 +518,10 @@ Plan (dry run: nothing was written):
 
   Project tree
     site/                   <n> files
+    ├── .agents/            <n> files
     ├── .claude/skills/     <n> files
+    ├── .codex/             <n> files
+    ├── .cursor/            <n> files
     ├── .github/            <n> files
     │   └── workflows/      <n> files
     ├── docs/agents/        <n> files
@@ -537,9 +540,6 @@ Plan (dry run: nothing was written):
 
   Commands that will run
     npm install
-    git init
-
-Next steps after a real run:
 …"
 `;
 

@@ -3,6 +3,7 @@ import defaultMdxComponents from "fumadocs-ui/mdx";
 import { Step, Steps } from "fumadocs-ui/components/steps";
 import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 import { Mermaid } from "./mermaid";
+import { ThenPaste } from "./paste-next";
 
 /**
  * Inline code that does not split a flag or a path in the middle on a narrow
@@ -30,4 +31,4 @@ function Code({ children, ...props }: ComponentProps<"code">) {
  * Everything a page in web/docs/ may use without importing it. A new component
  * also needs its Markdown form in scripts/docs-content.mjs.
  */
-export const mdxComponents = { ...defaultMdxComponents, code: Code, Steps, Step, Tabs, Tab, Mermaid };
+export const mdxComponents = { ...defaultMdxComponents, code: Code, Steps, Step, Tabs, Tab, Mermaid, ThenPaste };

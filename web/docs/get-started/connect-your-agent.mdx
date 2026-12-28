@@ -1,9 +1,108 @@
 ---
 title: Connect your agent
-description: Set up Claude Desktop, Claude Code, Codex, Antigravity, Cursor or any MCP client to read these docs and run Praxis, or use the CLI with JSON output.
+description: Add the praxis connector to Claude Desktop, Claude Code, Codex, Antigravity or any MCP client, set up the two servers yourself, or use the CLI with JSON output.
 ---
 
-Connect your coding agent to two MCP servers. You can use either one alone.
+## The praxis connector
+
+Add one connector, named `praxis`. It is a remote MCP server at `https://praxissflow.netlify.app/praxis/mcp`: streamable HTTP, read-only, no login.
+
+It takes you from an idea to a project inside your agent:
+
+1. It writes a PRD with you and waits for your approval.
+2. It asks: Praxis recommended, or manual?
+3. It asks the CLI's questions, and shows the templates with preview links.
+4. It shows the plan and waits for your confirmation.
+5. It gives the exact `npx praxiflow` command, and saves the PRD as `docs/PRD.md` in the project.
+
+It also has the docs tools: `search_docs`, `read_page` and `list_pages`. Claude Code, Codex and Antigravity can run the command for you. A plain Claude Desktop chat does everything up to the plan, then hands you the command and the PRD.
+
+<Tabs items={["Claude Desktop", "Claude Code", "Codex", "Antigravity", "Other agents"]}>
+<Tab value="Claude Desktop">
+
+Open Settings, Connectors, Add, then Add custom connector. Enter this address, name it `praxis` and choose No sign-in. On Team and Enterprise plans an owner adds it.
+
+<ThenPaste>
+
+```text
+https://praxissflow.netlify.app/praxis/mcp
+```
+
+</ThenPaste>
+
+</Tab>
+<Tab value="Claude Code">
+
+<ThenPaste>
+
+```bash
+claude mcp add --transport http praxis https://praxissflow.netlify.app/praxis/mcp
+```
+
+</ThenPaste>
+
+It is added for the current folder. To have it in every project, add `--scope user` right after `claude mcp add`. Check it with `claude mcp list`.
+
+</Tab>
+<Tab value="Codex">
+
+<ThenPaste>
+
+```bash
+codex mcp add praxis --url https://praxissflow.netlify.app/praxis/mcp
+```
+
+</ThenPaste>
+
+Check it with `codex mcp list`.
+
+</Tab>
+<Tab value="Antigravity">
+
+Open `~/.gemini/config/mcp_config.json` and add the server. Antigravity names a remote server's address `serverUrl`:
+
+<ThenPaste>
+
+```json
+{
+  "mcpServers": {
+    "praxis": {
+      "serverUrl": "https://praxissflow.netlify.app/praxis/mcp"
+    }
+  }
+}
+```
+
+</ThenPaste>
+
+</Tab>
+<Tab value="Other agents">
+
+Add a remote, streamable HTTP server with no authentication. Many clients accept this shape; check your client's documentation for the file and key names.
+
+<ThenPaste>
+
+```json
+{
+  "mcpServers": {
+    "praxis": {
+      "type": "http",
+      "url": "https://praxissflow.netlify.app/praxis/mcp"
+    }
+  }
+}
+```
+
+</ThenPaste>
+
+</Tab>
+</Tabs>
+
+Then tell your agent your idea, or paste [your first prompt](/docs/get-started/first-prompt).
+
+## Set up the two servers yourself
+
+The connector above is all you need to start. To work on a project with a server on your machine, connect your coding agent to two MCP servers. You can use either one alone.
 
 | Server | What the agent can do | How it runs |
 | --- | --- | --- |
@@ -18,15 +117,19 @@ From praxiflow 2.2.1, every new project contains a `.mcp.json` file with both se
 claude mcp list
 ```
 
-The file runs the `praxiflow` server at the Praxis version that created the project, so it matches the project. The commands below use the latest version instead.
+From praxiflow 2.3.0, the same two servers are also in `.cursor/mcp.json` (Cursor), `.agents/mcp_config.json` (Antigravity) and `.codex/config.toml` (Codex, which reads it once you trust the project).
+
+These files run the `praxiflow` server at the Praxis version that created the project, so it matches the project. The commands below use the latest version instead.
 
 Both should show as connected. Inside a session, `/mcp` shows the same. A server marked as pending approval needs you to start `claude` in the project folder and approve it.
 
-Codex does not read `.mcp.json`: add the two servers with the [Codex](#codex) commands. Other clients may or may not read it.
+Codex does not read `.mcp.json`: in a project made before 2.3.0, add the two servers with the [Codex](#codex) commands. Other clients may or may not read it.
 
 ## Claude Code
 
 Use these in an older project or in any other folder.
+
+<ThenPaste>
 
 Add the docs server:
 
@@ -40,11 +143,15 @@ Add the Praxis server:
 claude mcp add praxiflow -- npx -y praxiflow@latest mcp
 ```
 
+</ThenPaste>
+
 Each command confirms that the server was added, for the current project only. To have it in every project, add `--scope user` right after `claude mcp add`.
 
 ## The Claude Code plugin
 
 The plugin adds the `praxiflow` server and a skill that teaches Claude the whole flow. Use it instead of the second command above.
+
+<ThenPaste>
 
 In a Claude Code session, add the marketplace:
 
@@ -58,9 +165,13 @@ Then install the plugin:
 /plugin install praxiflow@praxis
 ```
 
+</ThenPaste>
+
 Restart the session. To read the docs through MCP too, add `praxis-docs` as shown above.
 
 ## Codex
+
+<ThenPaste>
 
 Add the docs server:
 
@@ -74,6 +185,8 @@ Add the Praxis server:
 codex mcp add praxiflow -- npx -y praxiflow@latest mcp
 ```
 
+</ThenPaste>
+
 Codex adds both for all your projects. Check them:
 
 ```bash
@@ -83,6 +196,8 @@ codex mcp list
 ## Cursor
 
 Create `.cursor/mcp.json` in your project, or `~/.cursor/mcp.json` for all projects:
+
+<ThenPaste>
 
 ```json
 {
@@ -99,6 +214,8 @@ Create `.cursor/mcp.json` in your project, or `~/.cursor/mcp.json` for all proje
 }
 ```
 
+</ThenPaste>
+
 Then open **Customize** in the sidebar and check that both servers are on. Connection errors appear in the Output panel under **MCP Logs**.
 
 ## Claude Desktop
@@ -106,6 +223,8 @@ Then open **Customize** in the sidebar and check that both servers are on. Conne
 Add the docs server as a custom connector: open Settings, Connectors, Add, then Add custom connector. Enter `https://praxissflow.netlify.app/mcp`, name it `praxis-docs` and choose No sign-in. On Team and Enterprise plans an owner adds it.
 
 Add the Praxis server in the config file: open the Claude menu, Settings, Developer, Edit Config, then add this and restart Claude Desktop:
+
+<ThenPaste>
 
 ```json
 {
@@ -118,9 +237,13 @@ Add the Praxis server in the config file: open the Claude menu, Settings, Develo
 }
 ```
 
+</ThenPaste>
+
 ## Antigravity
 
 Open `~/.gemini/config/mcp_config.json` and add both servers. Antigravity names a remote server's address `serverUrl`:
+
+<ThenPaste>
 
 ```json
 {
@@ -136,6 +259,8 @@ Open `~/.gemini/config/mcp_config.json` and add both servers. Antigravity names 
 }
 ```
 
+</ThenPaste>
+
 ## Any MCP client
 
 Your client needs two entries:
@@ -144,6 +269,8 @@ Your client needs two entries:
 - `praxiflow`: a local stdio server, command `npx`, arguments `-y praxiflow@latest mcp`.
 
 Many clients accept this shape. The file name and the key names differ, so check your client's documentation.
+
+<ThenPaste>
 
 ```json
 {
@@ -159,6 +286,8 @@ Many clients accept this shape. The file name and the key names differ, so check
   }
 }
 ```
+
+</ThenPaste>
 
 ## What the tools do
 

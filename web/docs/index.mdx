@@ -13,6 +13,17 @@ Praxis is a free, source-available command-line tool, published on npm as `praxi
   <Card title="Connect your agent" href="/docs/get-started/connect-your-agent">Claude Code, Codex, Cursor, any MCP client, or the CLI with JSON output.</Card>
 </Cards>
 
+## Ways to connect to Praxis
+
+**Two main ways:**
+
+1. **With your agent:** add the `praxis` connector (new), `https://praxissflow.netlify.app/praxis/mcp`, read-only with no login, and describe your idea. It takes you through a PRD and your approval, the CLI's questions and the plan, then gives the `npx praxiflow` command and has the PRD saved as `docs/PRD.md`. A plain Claude Desktop chat hands you the command and the PRD instead of running it.
+2. **By hand:** run `npx praxiflow` in a terminal. See the [quickstart](/docs/get-started/quickstart).
+
+**Other ways:** the [`praxis-docs` connector](/docs/reference/mcp-tools), the [`praxiflow` MCP server](/docs/reference/mcp-tools), the [Claude Code plugin](/docs/get-started/connect-your-agent) and the `.mcp.json` in new projects.
+
+The `praxis` connector starts projects; the `praxiflow` MCP server works on them.
+
 ## What you get
 
 - **A project that runs.** A backend, a web frontend, or both, with tests and CI.

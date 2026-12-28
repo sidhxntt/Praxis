@@ -18,6 +18,8 @@ import { foundationErrorDocument, lifecycleErrorDocument } from "../lifecycle/er
 import { runExplain } from "../lifecycle/explain";
 import { runStatus } from "../lifecycle/status";
 import { runSync } from "../lifecycle/sync";
+import { viewProjectRoot } from "../view/data";
+import { startViewServer, ViewSession } from "../view/server";
 
 /**
  * `praxiflow mcp`: an MCP server on stdio so an AI agent can drive Praxis.
@@ -29,7 +31,8 @@ export const SERVER_INSTRUCTIONS = `Praxis is the architecture foundation for ag
 Typical flow: propose_config with the user's own words, show the user the summary and each explanation, adjust with answers if they disagree, then dry_run, then create_project. Then, for each feature, use the generators (add_resource, add_endpoint, add_job, add_migration; on Convex add_function and add_internal; on Supabase add_function and add_rpc) instead of hand-writing the structure they cover, edit the generated code, and run verify.
 list_options lists every question and value; validate_config checks a configuration and lists valid values for anything wrong.
 Every configuration can be given as "config" (praxis.config.json shape, may "extends" a team preset), as "answers" (one value per builder question), or both (answers win).
-Nothing is written except by create_project (which never overwrites an existing folder), add_module, the feature generators (add_resource, add_endpoint, add_function, add_internal, add_job, add_migration, and on Supabase add_rpc), doctor_fix, sync and upgrade.
+Nothing is written except by create_project (which never overwrites an existing folder), add_module, the feature generators (add_resource, add_endpoint, add_function, add_internal, add_job, add_migration, and on Supabase add_rpc), doctor_fix, sync, upgrade and client.
+view starts the read-only dashboard of a project and returns its URL for the user to open; client writes a typed TypeScript client from an OpenAPI file.
 After day one, on a project Praxis generated (pass its folder as "project"): status gives the project at a glance and the next command, doctor checks it against praxis.config.json, diff shows what changed since generation, upgrade moves the project onto this Praxis version's foundation (dryRun first), add_module adds a module (dryRun first; the project's AGENTS.md lists the modules it accepts), and doctor_fix applies the known fixes doctor lists under "fixes" (show them to the user first).
 On a project with praxis.architecture.json: explain says what a path is (layer, rules, what it may import, the generator to use) before you add or move code, and sync regenerates AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder notes and the enforcement config after you add or remove a feature folder (it never overwrites a file the user edited unless force).
 After every change to a generated project, run verify (fast first, then the full run before you finish) and fix each finding it returns: each names the file, line, rule and fix.`;
@@ -116,6 +119,9 @@ function failure(error: unknown) {
 function lifecycleFailure(error: unknown) {
   return result(lifecycleErrorDocument(error), true);
 }
+
+/** Stops the dashboards the view tool started; they live as long as the connection. */
+const closeDashboards = new WeakMap<McpServer, () => Promise<void>>();
 
 export function createMcpServer(): McpServer {
   const server = new McpServer(
@@ -416,6 +422,8 @@ export function createMcpServer(): McpServer {
   );
 
   registerGeneratorTools(server, projectInput, projectDirectory);
+  registerViewTool(server, projectInput, projectDirectory);
+  registerClientTool(server, projectInput, projectDirectory);
 
   server.registerTool(
     "status",
@@ -653,6 +661,88 @@ function registerGeneratorTools(
   );
 }
 
+/** `praxiflow view` as a tool: one dashboard per project, served in this process. */
+function registerViewTool(
+  server: McpServer,
+  projectInput: { project: z.ZodOptional<z.ZodString> },
+  projectDirectory: (project: string | undefined) => string,
+): void {
+  // The promise is stored before it resolves, so two calls at once start one server.
+  const sessions = new Map<string, Promise<ViewSession>>();
+  const close = async () => {
+    const running = [...sessions.values()];
+    sessions.clear();
+    await Promise.allSettled(running.map(async (session) => (await session).close()));
+  };
+  closeDashboards.set(server, close);
+  server.server.onclose = () => void close();
+
+  server.registerTool(
+    "view",
+    {
+      title: "Open the project dashboard",
+      description:
+        "praxiflow view: starts the read-only dashboard of a generated project on 127.0.0.1 and returns its URL at once; give the URL to the user to open. It keeps serving while this MCP server runs, and calling it again for the same project returns the same dashboard. The URL carries a session token: give it to the user only. Writes nothing in the project.",
+      inputSchema: {
+        ...projectInput,
+        port: z.number().int().min(0).max(65535).optional().describe("Port to serve on; a free one by default. Ignored when the project's dashboard is already running."),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args: { project?: string; port?: number }) => {
+      try {
+        const root = viewProjectRoot(projectDirectory(args.project));
+        let session = sessions.get(root);
+        const alreadyRunning = session !== undefined;
+        if (!session) {
+          session = startViewServer({ root, port: args.port, praxisVersion: praxisVersion() });
+          sessions.set(root, session);
+          session.catch(() => sessions.delete(root));
+        }
+        const { url, port } = await session;
+        return result({ ok: true, url, port, project: root, alreadyRunning });
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "EADDRINUSE") {
+          return failure(Object.assign(new Error(`Port ${args.port} is in use. Choose another, or leave port out for a free one.`), { exitCode: 3, name: "EnvironmentError" }));
+        }
+        return failure(error);
+      }
+    },
+  );
+}
+
+/** `praxiflow client <openapi> --out <dir>` as a tool. */
+function registerClientTool(
+  server: McpServer,
+  projectInput: { project: z.ZodOptional<z.ZodString> },
+  projectDirectory: (project: string | undefined) => string,
+): void {
+  server.registerTool(
+    "client",
+    {
+      title: "Generate a typed API client",
+      description:
+        "praxiflow client <openapi> --out <dir>: writes a typed TypeScript client (<out>/index.ts, needing only fetch) from an OpenAPI 3.0 or 3.1 file, such as the openapi/openapi.yaml of a Praxis server backend. Reads only the local file. It never overwrites a file it did not generate unless force is true.",
+      inputSchema: {
+        ...projectInput,
+        openapi: z.string().min(1).describe("The OpenAPI file (.json, .yaml or .yml), relative to project or absolute."),
+        out: z.string().min(1).describe("Folder to write index.ts into, relative to project or absolute."),
+        force: z.boolean().optional().describe("Overwrite an index.ts that praxiflow client did not write. Default false; ask the user first."),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args: { project?: string; openapi: string; out: string; force?: boolean }) => {
+      try {
+        const { generateClient } = await import("../lifecycle/client/openapi");
+        const written = await generateClient({ input: args.openapi, outDir: args.out, cwd: projectDirectory(args.project), force: args.force ?? false });
+        return result({ ok: true, ...written });
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
+}
+
 export async function startMcpServer(): Promise<void> {
   const server = createMcpServer();
   const transport = new StdioServerTransport();
@@ -662,4 +752,6 @@ export async function startMcpServer(): Promise<void> {
     server.server.onclose = () => resolve();
     process.stdin.once("end", () => resolve());
   });
+  // A dashboard still listening would keep the process alive.
+  await closeDashboards.get(server)?.();
 }

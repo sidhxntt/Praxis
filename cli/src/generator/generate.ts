@@ -237,7 +237,7 @@ export function cachedToolVersion(name: string, cwd: string): string | undefined
 
 /**
  * The last step inside the composer's staging folder: .checkov.yaml for Pro
- * projects, .mcp.json, the agent files (which describe the CI step that reads it), then
+ * projects, .mcp.json and the other agents' MCP files, the agent files (which describe the CI step that reads it), then
  * the fingerprint of every file (praxis.fingerprints.json, its digest in
  * praxis.config.json). Create, dry runs and the foundations add, doctor and
  * diff compose all finish the same way, so their trees match.

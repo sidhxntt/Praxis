@@ -16,6 +16,28 @@ Praxis is one CLI, published on npm as [`praxiflow`](https://www.npmjs.com/packa
 - [Release guide](RELEASING.md) and [changelog](cli/CHANGELOG.md).
 - [Edge-case status](docs/edge-case-status.md): the 1.x edge-case findings and the pull requests that closed them.
 
+## Ways to connect to Praxis
+
+**Two main ways:**
+
+1. **With your agent: the `praxis` connector** (new), hosted at `https://praxissflow.netlify.app/praxis/mcp` (streamable HTTP, read-only, no login). Add it to your agent and describe your idea. The agent writes a PRD first and waits for your approval, asks "Praxis recommended or manual?", asks the CLI's questions, shows the template choices with preview links, then the plan. After you confirm, it gives the exact `npx praxiflow ...` command and saves the PRD as `docs/PRD.md` in the project. Claude Code, Codex and Antigravity can run the command; a plain Claude Desktop chat does everything up to the plan and hands you the command and the PRD.
+
+   ```bash
+   claude mcp add --transport http praxis https://praxissflow.netlify.app/praxis/mcp   # Claude Code
+   codex mcp add praxis --url https://praxissflow.netlify.app/praxis/mcp               # Codex
+   ```
+
+2. **By hand: `npx praxiflow`.** The builder asks the questions in your terminal ([Install and run](#install-and-run)).
+
+**Other ways:**
+
+- **`praxis-docs` connector** (`https://praxissflow.netlify.app/mcp`): the documentation only, read-only, no login.
+- **`praxiflow` MCP server** (`npx -y praxiflow@latest mcp`): the CLI's commands as tools on your machine.
+- **Claude Code plugin** ([`plugin/`](plugin/README.md)): the `praxiflow` skill and MCP server wiring.
+- **`.mcp.json` in new projects:** every new project already registers `praxis-docs` and `praxiflow`.
+
+The `praxis` connector starts projects; the `praxiflow` MCP server works on them. Setup for each agent: [Connect your agent](https://praxissflow.netlify.app/docs/get-started/connect-your-agent).
+
 ## Install and run
 
 The CLI needs Node.js 20 or newer. The JavaScript projects it writes need Node.js 22.12 or newer (Astro 22.23.4, Angular 22.22.3), the minimum of their pinned frameworks and Vitest. Django projects need `pdm` and Gin projects `go` to install; serverless projects use the Convex or Supabase CLI pinned in the project. Praxis checks for every tool it will run before writing anything.
@@ -114,9 +136,9 @@ Every project records its choices in `praxis.config.json` (schema version 4):
 
 ```json
 {
-  "$schema": "https://unpkg.com/praxiflow@2.2.1/schema/praxis.config.schema.json",
+  "$schema": "https://unpkg.com/praxiflow@2.3.0/schema/praxis.config.schema.json",
   "schemaVersion": 4,
-  "praxisVersion": "2.2.1",
+  "praxisVersion": "2.3.0",
   "name": "shop",
   "shape": "fullstack",
   "backend": {

@@ -154,6 +154,8 @@ function component(node, context, items, siblings, index) {
     }
     case "Step":
       return blocks(inner());
+    case "ThenPaste": // the swap to the first prompt is the site's; Markdown keeps the commands
+      return blocks(inner());
     case "Tab": {
       const position = siblings.slice(0, index).filter((sibling) => sibling.name === "Tab").length;
       const label = attribute(node, "value") ?? items?.[position] ?? `Option ${position + 1}`;
@@ -233,6 +235,10 @@ await writeFile(
   `# Praxis
 
 > Praxis (npm: praxiflow) is a free, source-available CLI that gives a project and its coding agents one production-ready architecture and keeps it enforced.
+
+## Start a project from an idea
+
+Add the "praxis" connector at ${SITE}/praxis/mcp (streamable HTTP, read-only, no login). It takes you from an idea to a project: PRD, approval, the builder's questions, template choice, plan and the create command, and it reads these docs.
 
 ## Docs MCP server
 

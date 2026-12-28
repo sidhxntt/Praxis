@@ -1,6 +1,14 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
-import { AGENT_SETUPS, DOCS_MCP_SETUP, firstPrompt, MCP_CONFIG_FILE, MCP_SETUP, OTHER_AGENTS_SETUP } from "../agentDocs/agentSetup";
+import {
+  AGENT_SETUPS,
+  DOCS_MCP_SETUP,
+  FIRST_PROMPT_BODY,
+  MCP_CONFIG_FILE,
+  MCP_SETUP,
+  OTHER_AGENTS_SETUP,
+  otherAgentConfigs,
+} from "../agentDocs/agentSetup";
 import { columns, displayPath, wrapWords } from "../cli/text";
 import { PraxisConfig } from "../config/schema";
 import { createTheme } from "../ui/theme";
@@ -51,12 +59,6 @@ export interface FinishCardOptions {
   unicode?: boolean;
 }
 
-/** The prompt wrapped to `width`, keeping each `command` in backticks on one line. */
-function wrapPrompt(prompt: string, width: number): string[] {
-  const joined = prompt.replace(/`[^`]*`/g, (span) => span.replace(/ /g, "\u0001"));
-  return wrapWords(joined, width).map((line) => line.replace(/\u0001/g, " "));
-}
-
 export function formatFinishCard(
   config: PraxisConfig,
   destination: string,
@@ -99,7 +101,7 @@ export function formatFinishCard(
   }
 
   lines.push(...section("Use it from your agent"));
-  const note = `${MCP_CONFIG_FILE} in the project has both MCP servers. To add them by hand, inside the project folder:`;
+  const note = `${MCP_CONFIG_FILE} in the project has both MCP servers, and so do ${otherAgentConfigs()}. To add them by hand, inside the project folder:`;
   lines.push(...wrapWords(note, Math.min(width, 100) - 4).map((line) => `    ${theme.dim(line)}`));
   for (const { agent, commands } of AGENT_SETUPS) {
     lines.push(`    ${theme.dim(agent)}`);
@@ -110,7 +112,8 @@ export function formatFinishCard(
   lines.push(...wrapWords(OTHER_AGENTS_SETUP, Math.min(width, 100) - 4).map((line) => `    ${theme.dim(line)}`));
 
   lines.push(...section("First prompt for your agent"));
-  lines.push(...wrapPrompt(firstPrompt(config), Math.min(width, 100) - 4).map((line) => `    ${line}`));
+  // Not indented or wrapped here, so a selection copies the prompt exactly; the terminal wraps it.
+  lines.push(...FIRST_PROMPT_BODY.split("\n"));
 
   const reading = learnMore(config, destination, cwd).filter(([label]) => !label.startsWith("praxiflow "));
   lines.push(...section("Learn more"));

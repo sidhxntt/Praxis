@@ -222,7 +222,7 @@ A relative path is taken from the current folder, and the project is the one tha
 `praxiflow` alone inside a project, or `praxiflow status`, prints one screen:
 
 ```text
-api  . · Praxis 2.2.1
+api  . · Praxis 2.3.0
 
 Architecture
   Backend       TypeScript + Express (server)
@@ -233,7 +233,7 @@ Architecture
 Health
   ✓ doctor: no drift
   ✗ agent files: 2 stale: praxis.architecture.json, AGENTS.md
-  ✓ version: up to date (2.2.1)
+  ✓ version: up to date (2.3.0)
 
 Can be added
   Modules       auth.jwt, auth.clerk, auth.supabase, auth.social,
@@ -261,7 +261,7 @@ The output is calm: colour only for meaning (green, yellow, red) and bold headin
 
 ## praxiflow view
 
-`praxiflow view` inside a project starts a read-only dashboard on `127.0.0.1`, prints its link and opens the browser (`--no-open` prints the link only; `--port <port>` chooses the port, a free one by default). Ctrl-C stops it (exit code 0). Outside a project it exits 2; a port already in use exits 3. It is for people: there is no `--json` and no MCP tool, because agents read the same facts from `status --json`, `doctor --architecture --json`, `explain --json` and `verify --json`.
+`praxiflow view` inside a project starts a read-only dashboard on `127.0.0.1`, prints its link and opens the browser (`--no-open` prints the link only; `--port <port>` chooses the port, a free one by default). Ctrl-C stops it (exit code 0). Outside a project it exits 2; a port already in use exits 3. It is for people: there is no `--json`, because agents read the same facts from `status --json`, `doctor --architecture --json`, `explain --json` and `verify --json`. The `view` MCP tool starts the same dashboard without opening a browser and returns its URL, for the agent to give the user.
 
 The page has three panels, drawn only from what those commands produce:
 
@@ -323,6 +323,8 @@ The scripts complete commands, options and their values (answer values, clouds, 
 | `sync` | `sync` | `project`, `dryRun`, `force` |
 | `explain <path>` | `explain` | `project`, `path` (relative to `project`) |
 | `status` | `status` | `project` |
+| `view` | `view` | `project`, `port` (returns the dashboard's URL; it keeps serving while the MCP server runs) |
+| `client <openapi> --out <dir>` | `client` | `project`, `openapi`, `out`, `force` |
 | `verify` | `verify` | `project`, `fast` |
 | `add resource <name>` | `add_resource` | `project`, `name`, `fields`, `dryRun` |
 | `add endpoint <module> <METHOD> <path>` | `add_endpoint` | `project`, `module`, `method`, `path`, `dryRun` |
@@ -332,4 +334,4 @@ The scripts complete commands, options and their values (answer values, clouds, 
 | `add internal <feature> <name>` | `add_internal` | `project`, `feature`, `name`, `dryRun` |
 | `add rpc <name>` | `add_rpc` | `project`, `name`, `role`, `dryRun` |
 
-Before a project exists, `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` serve the builder. The parity test checks each command's flags against its tool's inputs (`--json` is how the CLI asks for the document every tool returns, `--exit-code` is the tool's `changed`, and `install` stands for `--no-install`, off by default for agents because installs take minutes), and compares the CLI's `--json` output with the tool's for `doctor`, `diff`, `add_module`, `upgrade`, `sync`, `explain` and `status`. `client` reads an OpenAPI file rather than a project and has no tool. The Claude Code plugin's skill (`plugin/skills/praxiflow/SKILL.md`) teaches the flow: propose, create, the generators for every feature, edit, verify.
+Before a project exists, `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` serve the builder. The parity test checks each command's flags against its tool's inputs (`--json` is how the CLI asks for the document every tool returns, `--exit-code` is the tool's `changed`, and `install` stands for `--no-install`, off by default for agents because installs take minutes), and compares the CLI's `--json` output with the tool's for `doctor`, `diff`, `add_module`, `upgrade`, `sync`, `explain` and `status`. The Claude Code plugin's skill (`plugin/skills/praxiflow/SKILL.md`) teaches the flow: propose, create, the generators for every feature, edit, verify.

@@ -2,7 +2,13 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { MCP_CONFIG_FILE, renderMcpConfig } from "../../src/agentDocs/agentSetup";
+import {
+  ANTIGRAVITY_CONFIG_FILE,
+  CODEX_CONFIG_FILE,
+  CURSOR_CONFIG_FILE,
+  MCP_CONFIG_FILE,
+  renderMcpConfig,
+} from "../../src/agentDocs/agentSetup";
 import { praxisVersion } from "../../src/config/record";
 import { PraxisConfig, quickConfig, validateConfig } from "../../src/config/schema";
 import { generateProject } from "../../src/generator/generate";
@@ -90,6 +96,10 @@ describe(".mcp.json in a generated project", () => {
       await rm(path.join(root, MCP_CONFIG_FILE));
       const prints = JSON.parse(await read(root, FINGERPRINTS_FILE)) as { files: Record<string, string> };
       delete prints.files[MCP_CONFIG_FILE];
+      for (const file of [CURSOR_CONFIG_FILE, ANTIGRAVITY_CONFIG_FILE, CODEX_CONFIG_FILE]) {
+        await rm(path.join(root, file));
+        delete prints.files[file];
+      }
       const text = `${JSON.stringify(prints, null, 2)}\n`;
       await writeFile(path.join(root, FINGERPRINTS_FILE), text);
       const record = JSON.parse(await read(root, "praxis.config.json")) as Record<string, unknown>;

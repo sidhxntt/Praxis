@@ -8,7 +8,10 @@ Plan (dry run: nothing was written):
 
   Project tree
     site/                          <n> files
+    ├── .agents/                   <n> files
     ├── .claude/skills/            <n> files
+    ├── .codex/                    <n> files
+    ├── .cursor/                   <n> files
     ├── .github/                   <n> files
     │   └── workflows/             <n> files
     ├── docs/agents/               <n> files
@@ -46,7 +49,10 @@ Plan (dry run: nothing was written):
 
   Project tree
     shop/                     <n> files
+    ├── .agents/              <n> files
     ├── .claude/skills/       <n> files
+    ├── .codex/               <n> files
+    ├── .cursor/              <n> files
     ├── .github/              <n> files
     │   └── workflows/        <n> files
     ├── backend/              <n> files
@@ -107,7 +113,10 @@ exports[`the plan > full-stack Express: tree, modules, commands and the pinned p
 │
 │  Project tree
 │    shop/                     <n> files
+│    ├── .agents/              <n> files
 │    ├── .claude/skills/       <n> files
+│    ├── .codex/               <n> files
+│    ├── .cursor/              <n> files
 │    ├── .github/              <n> files
 │    │   └── workflows/        <n> files
 │    ├── backend/              <n> files
@@ -168,6 +177,9 @@ Plan (dry run: nothing was written):
 
   Project tree
     orders/                   <n> files
+    ├── .agents/              <n> files
+    ├── .codex/               <n> files
+    ├── .cursor/              <n> files
     ├── .github/              <n> files
     │   └── workflows/        <n> files
     ├── cmd/                  <n> files
@@ -236,6 +248,9 @@ exports[`the plan > modules nobody asked for say what needs them > terminal 1`] 
 │
 │  Project tree
 │    orders/                   <n> files
+│    ├── .agents/              <n> files
+│    ├── .codex/               <n> files
+│    ├── .cursor/              <n> files
 │    ├── .github/              <n> files
 │    │   └── workflows/        <n> files
 │    ├── cmd/                  <n> files

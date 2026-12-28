@@ -36,8 +36,10 @@ exports[`the finish card > plain: summary, short tree, how to start, the next th
     praxiflow add     modules and feature code, wired into the architecture
 
   Use it from your agent
-    .mcp.json in the project has both MCP servers. To add them by hand, inside
-    the project folder:
+    .mcp.json in the project has both MCP servers, and so do .cursor/mcp.json
+    (Cursor), .agents/mcp_config.json (Antigravity) and .codex/config.toml
+    (Codex, in a project you trust). To add them by hand, inside the project
+    folder:
     Claude Code
       claude mcp add --transport http praxis-docs \\
         https://praxissflow.netlify.app/mcp
@@ -48,12 +50,13 @@ exports[`the finish card > plain: summary, short tree, how to start, the next th
     Any other agent: add the two servers in .mcp.json to its MCP settings.
 
   First prompt for your agent
-    Read AGENTS.md. Use the praxis-docs MCP server whenever you need to know how
-    Praxis works. Before you promise anything, read its limits and disclaimers
-    page. Run \`npx praxiflow status\` and tell me in a few lines what this
-    project is and what the next command is. Then ask me what to build. Add
-    features with the praxiflow generators, and run \`npx praxiflow verify\` and
-    fix every finding before you say you are done.
+You are working in a project created by Praxis.
+1. Learn it. Read AGENTS.md, ARCHITECTURE.md, README.md, praxis.config.json, and praxis.architecture.json and docs/PRD.md if they exist. If the praxiflow and praxis-docs MCP servers are not connected, tell me how to connect them. Use praxis-docs for how Praxis works and what it can't do.
+2. Brief me. Run \`npx praxiflow status\`, then show what was created: the stack, folders, features, sign-in and deploy targets, and which parts are ready and which are still empty.
+3. Set it up. Do the README's setup steps: dependencies, settings files, database and migrations. Ask me for any key or account you need. Never invent one.
+4. Check it. Run \`npx praxiflow doctor\` and \`npx praxiflow verify --fast\`, plus the frontend's own lint, tests and build if there is one, and fix what fails. Start the app, tell me where to open it, and offer \`npx praxiflow view\`.
+5. Get going. Give me a short list of what to do next, in order. If there is a PRD, propose the first feature from it. If not, ask me what to build. Wait for my go-ahead.
+While building, add features with \`npx praxiflow add\` and run \`npx praxiflow explain\` before adding or moving files, where the project supports them, and run verify before you say anything is done.
 
   Learn more
     shop/README.md  how to run, test and deploy it

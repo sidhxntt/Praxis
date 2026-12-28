@@ -1,4 +1,4 @@
-import { DOCS_MCP_NAME, MCP_CONFIG_FILE, mentionsMcpConfig } from "./agentSetup";
+import { DOCS_MCP_NAME, MCP_CONFIG_FILE, mentionsAgentConfigs, mentionsMcpConfig, otherAgentConfigs } from "./agentSetup";
 import { CI_WORKFLOW, runScript } from "./commands";
 import { backendDirectory, frontendDirectory, RenderContext, stackLines } from "./context";
 import { RuleSection, STACK_RULES } from "./knowledge";
@@ -310,7 +310,7 @@ function changingTheFoundation(context: RenderContext): string {
     [
       code(`npx -y praxiflow@${context.praxisVersion} mcp`),
       mentionsMcpConfig(context.praxisVersion)
-        ? `To let a coding agent do the same through MCP instead of the shell: ${code(MCP_CONFIG_FILE)} already registers this command as the ${code("praxiflow")} server, beside ${code(DOCS_MCP_NAME)} (the Praxis documentation, read-only). Call add_module, doctor and diff with this folder as project.`
+        ? `To let a coding agent do the same through MCP instead of the shell: ${code(MCP_CONFIG_FILE)} already registers this command as the ${code("praxiflow")} server, beside ${code(DOCS_MCP_NAME)} (the Praxis documentation, read-only).${mentionsAgentConfigs(context.praxisVersion) ? ` ${otherAgentConfigs(code)} register the same two.` : ""} Call add_module, doctor and diff with this folder as project.`
         : "To let a coding agent do the same through MCP instead of the shell: register this command as a stdio MCP server, then call add_module, doctor and diff with this folder as project.",
     ],
   ];

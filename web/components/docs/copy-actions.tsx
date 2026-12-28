@@ -18,8 +18,20 @@ async function copyFile(url: string) {
   ]);
 }
 
-/** Copies `text`, or the file at `url`. */
-export function CopyButton({ url, text, label, className = "" }: { url?: string; text?: string; label: string; className?: string }) {
+/** Copies `text`, or the file at `url`; `onCopied` runs once it is on the clipboard. */
+export function CopyButton({
+  url,
+  text,
+  label,
+  className = "",
+  onCopied,
+}: {
+  url?: string;
+  text?: string;
+  label: string;
+  className?: string;
+  onCopied?: () => void;
+}) {
   const [state, setState] = useState<"idle" | "busy" | "copied" | "failed">("idle");
   return (
     <button
@@ -30,7 +42,10 @@ export function CopyButton({ url, text, label, className = "" }: { url?: string;
         setState("busy");
         void (async () => (text === undefined ? copyFile(url!) : navigator.clipboard.writeText(text)))()
           .then(
-            () => setState("copied"),
+            () => {
+              setState("copied");
+              onCopied?.();
+            },
             () => setState("failed"),
           )
           .finally(() => window.setTimeout(() => setState("idle"), 2000));

@@ -2,7 +2,7 @@ import * as p from "@clack/prompts";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import pc from "picocolors";
-import { AGENT_SETUPS, firstPrompt, MCP_CONFIG_FILE, OTHER_AGENTS_SETUP } from "../agentDocs/agentSetup";
+import { AGENT_SETUPS, FIRST_PROMPT_BODY, MCP_CONFIG_FILE, OTHER_AGENTS_SETUP, otherAgentConfigs } from "../agentDocs/agentSetup";
 import { commandSuggestion, CreateCommand } from "../cli/command";
 import { RunContext } from "../cli/run";
 import { readConfigFile } from "../config/load";
@@ -267,11 +267,12 @@ export function formatNextSteps(
     "",
     heading(`Connect your agent (inside the project folder; ${MCP_CONFIG_FILE} already lists both)`),
     ...AGENT_SETUPS.flatMap(({ agent, commands }) => [`  # ${agent}`, ...commands.map((command) => `  ${command}`)]),
+    `  # ${otherAgentConfigs()} list them too.`,
     `  # ${OTHER_AGENTS_SETUP}`,
     "",
     heading("First prompt"),
-    // One line, so it copies as one line.
-    `  ${firstPrompt(config)}`,
+    // Not indented, so a selection copies it exactly.
+    ...FIRST_PROMPT_BODY.split("\n"),
     "",
     heading("Learn more"),
     ...columns(learn).map((line) => `  ${line}`),

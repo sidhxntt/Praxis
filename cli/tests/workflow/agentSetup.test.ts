@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   DOCS_MCP_SETUP,
-  firstPrompt,
+  FIRST_PROMPT_BODY,
   MCP_SETUP,
   mentionsMcpConfig,
   renderMcpConfig,
@@ -9,14 +9,6 @@ import {
 import { quickConfig, validateConfig } from "../../src/config/schema";
 import { formatFinishCard } from "../../src/workflow/finishCard";
 import { formatNextSteps } from "../../src/workflow/runCreate";
-
-/** The prompt for every project with a backend; the website quotes it too. */
-const PROMPT =
-  "Read AGENTS.md. Use the praxis-docs MCP server whenever you need to know how Praxis works. " +
-  "Before you promise anything, read its limits and disclaimers page. " +
-  "Run `npx praxiflow status` and tell me in a few lines what this project is and what the next command is. " +
-  "Then ask me what to build. Add features with the praxiflow generators, " +
-  "and run `npx praxiflow verify` and fix every finding before you say you are done.";
 
 const frontendOnly = validateConfig({ ...quickConfig("site"), projectType: "frontend", backend: undefined });
 const serverless = (platform: "convex" | "supabase") =>
@@ -47,28 +39,18 @@ describe(".mcp.json", () => {
 });
 
 describe("the first prompt", () => {
-  it("is the same for every project with a backend, serverless included: status, the generators and verify work there", () => {
-    for (const config of [quickConfig("shop"), serverless("convex"), serverless("supabase"), gin]) {
-      expect(firstPrompt(config)).toBe(PROMPT);
+  it("is on the finish card and in the plain next steps for every project, with the connect commands", () => {
+    for (const config of [frontendOnly, quickConfig("shop"), serverless("convex"), serverless("supabase"), gin]) {
+      const card = formatFinishCard(config, "/work/site", "/work", { color: false, width: 80, entries: [] });
+      const joined = card.replace(/\\\n/g, "").replace(/\s+/g, " ");
+      // Unindented and unwrapped, so it copies exactly.
+      expect(card).toContain(`\n${FIRST_PROMPT_BODY}\n`);
+      expect(joined).toContain(DOCS_MCP_SETUP);
+      expect(joined).toContain(MCP_SETUP);
+
+      const plain = formatNextSteps(config, "/work/shop", "/work", false);
+      expect(plain).toContain(`\n${FIRST_PROMPT_BODY}\n`);
+      for (const line of [DOCS_MCP_SETUP, MCP_SETUP]) expect(plain.split("\n")).toContain(`  ${line}`);
     }
-  });
-
-  it("asks a frontend-only project for no generator, which it does not have", () => {
-    expect(firstPrompt(frontendOnly)).toBe(PROMPT.replace(
-      "Add features with the praxiflow generators,",
-      "Build features by following AGENTS.md (a frontend-only project has no praxiflow feature generators),",
-    ));
-  });
-
-  it("is on the finish card and in the plain next steps, with the connect commands", () => {
-    const card = formatFinishCard(frontendOnly, "/work/site", "/work", { color: false, width: 80, entries: [] });
-    const joined = card.replace(/\\\n/g, "").replace(/\s+/g, " ");
-    expect(joined).toContain(firstPrompt(frontendOnly));
-    expect(joined).toContain(DOCS_MCP_SETUP);
-    expect(joined).toContain(MCP_SETUP);
-
-    const plain = formatNextSteps(quickConfig("shop"), "/work/shop", "/work", false).split("\n");
-    // Each on a line of its own, so it copies as one.
-    for (const line of [PROMPT, DOCS_MCP_SETUP, MCP_SETUP]) expect(plain).toContain(`  ${line}`);
   });
 });
