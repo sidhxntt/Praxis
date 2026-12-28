@@ -80,7 +80,7 @@ All projects of a target are generated side by side in one temporary workspace, 
 
 `diff` and `check` do half of it each, `--targets vue-ts,astro-ts` narrows the targets, `--workspace DIR` builds once and repeats the checks (a target whose sources changed is built again), and `--report DIR` chooses where `report.json`, the screenshots and red-on-grey diff pictures go. [Porting a template](hero-porting.md) explains the baselines.
 
-`cli/tests/ui/heroesBrowser.test.ts` runs the same checks for every template on the targets you name, without the comparison; `heroes-browser.yml` runs it for `next-ts` and `vite-ts` on every pull request and is not a required check:
+`cli/tests/ui/heroesBrowser.test.ts` runs the same checks for every template on the targets you name, without the comparison; `heroes-browser.yml` runs it for `next-ts` and `vite-ts` on every pull request that changes more than documentation, `plugin/`, `eval/` or `web/`, and is not a required check:
 
 ```bash
 PRAXIS_HERO_BROWSER=next-ts,vite-ts npm --workspace cli exec -- vitest run tests/ui/heroesBrowser.test.ts
@@ -94,7 +94,7 @@ No test uses the network for media: builds, previews and tests read `web/public/
 
 ## Package size
 
-`package.test.ts` packs the CLI with `npm pack --dry-run --json` and fails when the tarball exceeds 12.98 MB packed, 21.83 MB unpacked or 2,050 files (the test says what they were measured from). The landing-page templates' films are not in it, only their stills. It also fails when any WOFF2 file ships twice or `dist/` contains `.map` or `.d.ts` files. Raise a budget deliberately, in review, never to make a change fit.
+`package.test.ts` packs the CLI with `npm pack --dry-run --json` and fails when the tarball exceeds 8.26 MB packed, 15.71 MB unpacked or 1,720 files (the test says what they were measured from). The landing-page templates' films are not in it, only their stills. It also fails when any WOFF2 file ships twice or `dist/` contains `.map` or `.d.ts` files. Raise a budget deliberately, in review, never to make a change fit.
 
 ## Generated runtime
 
@@ -136,7 +136,7 @@ What each spec proves, in short:
 | `load-testing` | a short smoke run of the project's load-test service (k6 on Gin and Express, Locust on Django) exits 0 |
 | infrastructure | the manifests or Terraform the capability adds are there with the settings it promises, and pass kubeconform or `terraform validate` (Kubernetes and Terraform also Checkov and tflint) |
 
-Pull requests run the host specs that need no Kafka or Elasticsearch in the `pro-*-capabilities` targets; pushes to `main` and the nightly run add the all-capability targets (Kafka and search) and the `compose-pro-*-operations` and `compose-express-operations` targets (the compose specs; only the API and the services those specs name are started; the Express target carries the compose-spec capabilities Express composes, `EXPRESS_COMPOSE_CAPABILITIES` in `targets.mjs`). The harness prints a table of every spec it ran, with the stack, target, result and passed, failed and pending probes, and writes it under `capabilities` in `--json`. `node cli/scripts/runtime/capabilities/runner.mjs --status` lists, per capability and stack, whether this build generates it or why it is pending. To reproduce one spec on a small machine, narrow the capabilities of a Django or Gin target or of the Express operations target:
+The `core` tier runs the host specs that need no Kafka or Elasticsearch in the `pro-*-capabilities` targets; pushes to `main` and the nightly run, which use the `extended` tier, add the all-capability targets (Kafka and search) and the `compose-pro-*-operations` and `compose-express-operations` targets (the compose specs; only the API and the services those specs name are started; the Express target carries the compose-spec capabilities Express composes, `EXPRESS_COMPOSE_CAPABILITIES` in `targets.mjs`). The harness prints a table of every spec it ran, with the stack, target, result and passed, failed and pending probes, and writes it under `capabilities` in `--json`. `node cli/scripts/runtime/capabilities/runner.mjs --status` lists, per capability and stack, whether this build generates it or why it is pending. To reproduce one spec on a small machine, narrow the capabilities of a Django or Gin target or of the Express operations target:
 
 ```bash
 node cli/scripts/runtime/verify.mjs --target pro-go-all --capabilities kafka
@@ -148,7 +148,7 @@ node cli/scripts/runtime/verify.mjs --target compose-express-operations --capabi
 node cli/scripts/runtime/infra.mjs --specs --stack gin --cloud aws      # the static specs
 ```
 
-Express capabilities have Express targets: `flow-express-auth-capabilities` (JWT, social sign-in and fine-grained permissions, on every pull request), `flow-express-social` (social sign-in without JWT) and `flow-express-fine-grained`, and `compose-flow-express-auth`, which runs the same host specs against the project's own Compose stack in production mode (a target's `hostSpecsInCompose`), with SQL probes against its PostgreSQL service.
+Express capabilities have Express targets: `flow-express-auth-capabilities` (JWT, social sign-in and fine-grained permissions, in the `core` tier), `flow-express-social` (social sign-in without JWT) and `flow-express-fine-grained`, and `compose-flow-express-auth`, which runs the same host specs against the project's own Compose stack in production mode (a target's `hostSpecsInCompose`), with SQL probes against its PostgreSQL service.
 
 `compose-express-all` generates one Express project with all 29 capabilities (JWT with social sign-in and fine-grained permissions, Kubernetes and Terraform on AWS), brings up its whole Compose stack and runs every host spec Compose can serve (all but sentry, whose fake receiver is a harness service, and compliance-audit, whose probe reads the API's log on the host) and every compose spec against it.
 
@@ -165,7 +165,7 @@ node cli/scripts/runtime/verify.mjs --target flow-express-ts-postgres,pro-go-min
 node cli/scripts/runtime/verify.mjs --tier core --mode compose
 ```
 
-`generated-runtime.yml` does not run on pull requests (it is 37 jobs). Pushes to `main` that change more than documentation, a nightly schedule and manual runs run the `extended` tier, one job per group; `gh workflow run generated-runtime.yml --ref <branch> -f tier=core` runs the smaller `core` tier on a branch before merging a risky change. The `extended` tier adds to the core set the other full-stack frameworks, the all-capability Django and Gin profiles, the pnpm workspace Compose run and the recommended-profile Compose runs. The same workflow validates infrastructure, checks determinism and smoke-tests a frontend starter and two Express backends (install, test, build) on Windows and macOS. None of its jobs is a required check. `flow-output.yml` and `heroes-browser.yml` skip pull requests and pushes that change only Markdown, `docs/`, `plugin/`, `eval/` or `web/`; the required checks (`ci.yml`, `ui-matrix.yml`) run on every pull request.
+`generated-runtime.yml` does not run on pull requests (an `extended` run is 63 jobs). Pushes to `main` that change more than documentation, a nightly schedule and manual runs run the `extended` tier, one job per group; `gh workflow run generated-runtime.yml --ref <branch> -f tier=core` runs the smaller `core` tier on a branch before merging a risky change. The `extended` tier adds to the core set the other full-stack frameworks, the all-capability Django and Gin profiles, the pnpm workspace Compose run and the recommended-profile Compose runs. The same workflow validates infrastructure, checks determinism and smoke-tests a frontend starter and two Express backends (install, test, build) on Windows and macOS. None of its jobs is a required check. `flow-output.yml` and `heroes-browser.yml` skip pull requests and pushes that change only Markdown, `docs/`, `plugin/`, `eval/` or `web/`; the required checks (`ci.yml`, `ui-matrix.yml`) run on every pull request.
 
 ## Generated infrastructure and determinism
 

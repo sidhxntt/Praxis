@@ -4,6 +4,7 @@
 
 - [[Home|Home]]
 - [[What Praxis is|Overview]]
+- [[Use Praxis with your agent|Using-With-Agents]]
 - [[Backend layout contract|Layout-Contract]]
 - [[Agent foundation|Agent-Foundation]]
 - [[Design and agent kit|Design-Kit]]

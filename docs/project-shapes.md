@@ -38,7 +38,7 @@ Serverless (Convex or Supabase):
 
 ```text
 serverless.<platform>
-[auth.clerk]
+[auth.clerk] [auth.social] [auth.fine-grained]
 [capability.<id>...]      (only those that apply to the platform)
 foundation.core
 ```
@@ -51,10 +51,11 @@ Server (Express, Django or Gin):
 
 ```text
 workspace.fullstack
-frontend.<framework>  styling.tailwind-shadcn  [ui.<style>]  foundation.design
+frontend.<framework>  styling.tailwind-shadcn  [ui.<style>]
 server.<stack>  database.postgres  [auth.*]  [capability.<id>...]
 infra.compose  [infra.kubernetes]  [infra.terraform.*]
 foundation.core
+foundation.design
 deployment.<target>...
 ```
 
@@ -66,7 +67,7 @@ Django and Gin pair with every frontend the same way as Express: `workspace.full
 
 ## Backend composition
 
-Each stack module supplies the layout and its production baseline: the composition root, typed config, platform adapters (PostgreSQL among them), the HTTP layer with health probes under `/api/v1`, the OpenAPI contract, the image, Compose and CI. Auth and capability modules layer behaviour on at the anchors, and `foundation.core` writes the architecture record and the agent files last:
+Each stack module supplies the layout and its production baseline: the composition root, typed config, platform adapters (PostgreSQL among them), the HTTP layer with health probes under `/api/v1`, the OpenAPI contract, the image and CI (`infra.compose` adds Compose). Auth and capability modules layer behaviour on at the anchors, and `foundation.core` writes the architecture record and the agent files last:
 
 ```mermaid
 flowchart TD
@@ -97,7 +98,7 @@ Deployment targets are independent modules and may be combined when compatible:
 - `deployment.render` writes a `render.yaml` Blueprint. It adds a managed database (private network only), `DATABASE_URL` from its connection string and `migrate` as `preDeployCommand`, a Key Value instance, a worker and a scheduler when the capabilities need them; the other backend variables are `sync: false`, so Render asks for them when the Blueprint is created. Render runs `preDeployCommand` only on paid instance types, and the Blueprint sets no `plan`, so Render proposes paid ones; with `plan: free` its validator rejects `preDeployCommand`. For the free type, add `plan: free`, remove `preDeployCommand` and run the command the comment names from a shell after each schema change.
 - Railway and Render host every server stack: Express from the workspace root, Django from its production image and Gin with native Go builds, each with its own migration command before a deploy goes live ([Full-stack architecture](fullstack-architecture.md#deployment) has the table). Railway for a Django or Gin backend on its own is refused with the reason: choose Render or Docker, or a full-stack project.
 - `vercel.json`, `netlify.toml`, `.railway/railway.ts`, `render.yaml` and the Dockerfiles run the package manager chosen for the project, not a hard-coded `npm`, and install from the lockfile: `vercel.json`'s `installCommand` and `render.yaml`'s `buildCommand` use the same frozen install as CI and Docker, Railpack installs pnpm, Yarn and Bun with a frozen lockfile and is told to use `npm ci` for npm (`RAILPACK_NODE_NPM_INSTALL`). Railpack and Vercel read `packageManager`: a full-stack pnpm project deployed to Vercel and Railway on 21 December 2026 installed with the pinned pnpm 12.29.0 on both, with no extra setting, and on Render the same kind of project built from the repository root with `pnpm install --frozen-lockfile --filter ./backend` on pnpm 12.29.0 and answered `/health`. Yarn was not deployed to Vercel; if a Vercel build does not use the pinned Yarn release, set `ENABLE_EXPERIMENTAL_COREPACK=1` in the project's environment variables (without Corepack, Vercel picks npm by Node.js version). On Render, npm is the one bundled with the service's Node.js version, pnpm 10 and later switch themselves to the pinned release, Yarn is Render's preinstalled 1.x, and `BUN_VERSION` pins Bun. With npm's `engine-strict`, an npm of another major on a platform stops the install with a message naming the required major. A Bun project's root `preinstall` script does the same for a Bun of another major than `engines.bun` (Bun itself ignores `packageManager` and `engines`); `render.yaml`'s `BUN_VERSION` installs the pinned release, and a filtered `bun install --filter`, as a full-stack `render.yaml` runs, skips the root script.
-- `deployment.docker` adds the frontend's image and Compose service; the backend image is the stack's own `Dockerfile`, and the Compose file comes from `infra.compose`. In a full-stack server project Docker is one choice for both sides. Beside a serverless backend it is not available yet in this build.
+- `deployment.docker` adds the frontend's image and Compose service to a frontend-only project; in a full-stack server project `infra.compose` already adds them. The backend image is the stack's own `Dockerfile`, and the Compose file comes from `infra.compose`. In a full-stack server project Docker is one choice for both sides. Beside a serverless backend it is not available yet in this build.
 
 Deployment modules consume the same configuration selectors as application modules; they do not rediscover the project by scanning files.
 

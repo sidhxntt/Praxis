@@ -1,6 +1,6 @@
 # Docker Compose architecture
 
-Docker Compose is the local production-shape topology. Every server backend (Express, Django, Gin) has it from one language-neutral template, `infra.compose`, composed after the stack and capability modules; the Docker deploy target adds the frontend image in a full-stack project, and a frontend-only project receives its own Compose file when Docker is selected.
+Docker Compose is the local production-shape topology. Every server backend (Express, Django, Gin) has it from one language-neutral template, `infra.compose`, composed after the stack and capability modules; it adds the frontend image in a full-stack project, and a frontend-only project receives its own Compose file when Docker is selected.
 
 ```mermaid
 flowchart TD
@@ -41,7 +41,7 @@ The Compose file is for local development. Published ports bind to `127.0.0.1`; 
 
 ## Django and Gin topology
 
-The Django and Gin rows start from `postgres:17.12-alpine` and name the Compose project after the project. Capability overlays add only required services and commands: Redis before jobs, workers before scheduled/email work, and selected search/storage/telemetry services (object storage runs Versity Gateway on `localhost:7070`; Kafka gets its topic from `kafka-init` before the API starts). Health-conditioned dependencies model readiness; `depends_on` alone is not treated as application readiness. Django's API container runs `migrate` before Gunicorn; Go's waits for a one-shot golang-migrate `migrate` service. The Go API's health check runs `/api healthcheck`, which follows the port in `HTTP_ADDRESS`. Every published port binds to `127.0.0.1`, and the fixed `app`/`app` credentials are labelled as local-development only.
+The Django and Gin rows start from `postgres:17.12-alpine` and name the Compose project after the project. Capability overlays add only required services and commands: Redis before jobs, workers before scheduled/email work, and selected search/storage/telemetry services (object storage runs Versity Gateway on `localhost:7070`; Kafka gets its topic from `kafka-init` before the API starts). Health-conditioned dependencies model readiness; `depends_on` alone is not treated as application readiness. Django's and Go's API containers each wait for a one-shot `migrate` service (`manage.py migrate`, and the image's `/migrate` binary). The Go API's health check runs `/api healthcheck`, which follows the port in `PORT` (or its alias `HTTP_ADDRESS`). Every published port binds to `127.0.0.1`, and the fixed `app`/`app` credentials are labelled as local-development only.
 
 ## Ownership boundaries
 

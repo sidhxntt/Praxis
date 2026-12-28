@@ -42,10 +42,11 @@
 | `cli/src/composer/manifest.ts` | Manifest type system |
 | `cli/src/composer/compose.ts` | Atomic overlays, patches, packages, env, and token replacement |
 | `cli/src/generator/generate.ts` | Resolve, compose, optionally install and initialize Git |
-| `cli/src/lifecycle/` | `add`, `doctor` (and `doctor --fix`, `--architecture`), `diff`, `sync`, `explain`, `status` and `client` for existing projects; `fingerprints.ts` (the per-file record that keeps them exact across versions) and `framework.ts` (the rules for files frameworks rewrite, which each frontend manifest lists under `rewrites`) ([After day one](extending-generated-projects.md#after-day-one-add-doctor-diff-and-client)) |
+| `cli/src/lifecycle/` | `add`, `doctor` (and `doctor --fix`, `--architecture`), `diff`, `upgrade`, `sync`, `explain`, `status` and `client` for existing projects; `fingerprints.ts` (the per-file record that keeps them exact across versions) and `framework.ts` (the rules for files frameworks rewrite, which each frontend manifest lists under `rewrites`) ([After day one](extending-generated-projects.md#after-day-one-add-doctor-diff-and-client)) |
 | `cli/module-changelog.json` | Known defects in already-generated modules, read by `praxiflow doctor`, with the repairs `doctor --fix` applies |
 | `cli/src/agentDocs/` | The 1.x agent-file renderer, kept for frontend-only projects and the anchors documentation; backends get their agent files from `cli/src/foundation/` |
 | `cli/src/ui/` | UI catalog, gallery server, browser/terminal selection |
+| `cli/src/view/` | `praxiflow view`: the read-only project dashboard on 127.0.0.1 |
 | `cli/templates/` | Bundled manifest modules and generated UI artifacts |
 | `cli/scripts/ui/` | Authoring/generation pipeline for the landing-page templates |
 | `cli/scripts/runtime/` | Runtime harness: generate, install, start and probe; the capability specs; infrastructure validation; determinism |

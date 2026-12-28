@@ -123,6 +123,8 @@ At a terminal the builder opens with the Praxis banner, shows a step rail above 
 
 ## MCP server and Claude Code plugin
 
+Setup for Claude Code, other MCP clients and the plain CLI: [Use Praxis with your agent](https://github.com/sidhxntt/Praxis/wiki/Using-With-Agents).
+
 `praxiflow mcp` starts an MCP server on stdio: `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` for new projects; `status`, `verify`, `doctor`, `doctor_fix`, `diff`, `upgrade`, `sync`, `explain`, `add_module` and the generators (`add_resource`, `add_endpoint`, `add_function`, `add_internal`, `add_rpc`, `add_job`, `add_migration`) for a project Praxis generated. The [Claude Code plugin](https://github.com/sidhxntt/Praxis/tree/main/plugin) wires it up with a skill:
 
 ```text

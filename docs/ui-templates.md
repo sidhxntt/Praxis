@@ -22,7 +22,7 @@ Three things are stored once in `cli/templates/ui.catalog/` and copied by each m
 
 ## Media
 
-A template's film and pictures are 4 to 35 MB, more than the whole package, so they are kept apart from the code:
+A template's film and pictures are 5 to 30 MB, more than the whole package, so they are kept apart from the code:
 
 - **One copy in the repository**, `web/public/templates-media/<id>/`, where the website serves it.
 - **`media.lock.json`** lists every file with its size and SHA-256, and one `base` address on `raw.githubusercontent.com` that names a commit, so its meaning can never change. `ui:media -- pin` records the commit; until then `base` is `null` and `release:check-placeholders` blocks a release.

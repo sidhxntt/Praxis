@@ -312,7 +312,7 @@ export default function PraxisHero({
   speaker = "praxis",
   result = "Resolved 11 modules, composed them in staging, then wrote my-app/. Nothing partial.",
   links = DEFAULT_LINKS,
-  navCta = { label: "Agent Wiki", href: "https://github.com/sidhxntt/Praxis/wiki/Agent-Guide" },
+  navCta = { label: "Agent Wiki", href: "https://github.com/sidhxntt/Praxis/wiki/Using-With-Agents" },
   stat = ["5", "backends, one layout contract"],
   meta = "Express · Django · Gin · Convex · Supabase",
   ground = "#2563eb",

@@ -320,8 +320,8 @@ The failing first pushes were Go [50748215819](https://github.com/sidhxntt/praxi
 Done since this list was first written: 1.4.5 published from `main`, the look-alike names claimed, the live Clerk and Supabase tests (with the fix in #131), and Dependabot #109 merged. Left:
 
 - **F15 picture licence.** Closed in 2.0 by replacing the pictures. What is left is the ball on the website's home page (`web/public/images/praxis-orb.webp`), which came from the same library and is not in the package: settle its terms or replace it.
-- **Load the plugin in a live Claude Code session.** `/plugin marketplace add sidhxntt/Praxis`, `/plugin install praxiflow@praxis`, then create a project and run `add_module`, `doctor` and `diff` through it. The plugin manifest tests and the scripted MCP client tests pass, and 1.4.5 is on npm, but no live session has run the plugin against it.
-- **Confirm `NPM_TOKEN` on the next release.** The tag workflow for 1.4.5 was refused by npm and the version was published by hand ([`RELEASING.md`](../RELEASING.md)); the secret has been updated since, and the next `cli-v` tag shows whether npm accepts it.
+- **Load the plugin in a live Claude Code session.** Closed on 28 December 2026. `claude plugin validate`, `claude plugin marketplace add sidhxntt/Praxis` and `claude plugin install praxiflow@praxis` passed, and the server connected. A headless session loading `./plugin` with `--plugin-dir`, against published praxiflow 2.0.0, proposed and created a full-stack Express project, then ran `add_resource`, `verify` (fast), `add_module`, `doctor` and `diff` through it.
+- **`NPM_TOKEN`.** Closed. The tag workflow for 1.4.5 was refused by npm and the version was published by hand ([`RELEASING.md`](../RELEASING.md)); the `cli-v2.0.0` tag workflow published 2.0.0 with the updated secret on 28 December 2026.
 - **Secret-scan history.** gitleaks over the full history also reported a `password:` in a `filebeat.yml` from commit `dd5210b` (May 2025). Check whether it was ever a real credential, rotate it if so, and add its fingerprint to `.gitleaksignore` if accepted. The placeholder Clerk keys in `cli/scripts/runtime/verify.mjs` are already accepted there.
 
 ## Real deploys and first pushes (21 December 2026)
@@ -341,8 +341,8 @@ Generated projects were deployed to the real platforms, pushed to GitHub, and te
 
 ## Still open in the code
 
-- **Render's free instance type.** The generated `render.yaml` sets no `plan`, so Render proposes paid instance types when the Blueprint is created; with `plan: free` Render's validator rejects `preDeployCommand`, which runs only on paid instances. The file's comment says so and names the command to run by hand (`db:deploy`, or `db:push` for MongoDB) on the free type. Using the free type means editing the file: add `plan: free` and remove `preDeployCommand` (#132).
-- **Package weight.** Partly closed (#113): the gallery previews (2.8 MB, read by the gallery at run time), each hero's core in TypeScript and JavaScript with its thin wrappers (one copy of the hero instead of four React copies) and the MCP SDK's dependencies are still in the package.
+- **Render's free instance type.** The generated `render.yaml` sets no `plan`, so Render proposes paid instance types when the Blueprint is created; with `plan: free` Render's validator rejects `preDeployCommand`, which runs only on paid instances. The file's comment says so and names the migration command to run by hand on the free type (the backend's `migrate` script on Express, `python manage.py migrate` on Django, `./bin/migrate` on Gin). Using the free type means editing the file: add `plan: free` and remove `preDeployCommand` (#132).
+- **Package weight.** Partly closed (#113): the gallery previews (1.4 MB, read by the gallery at run time) and each landing-page template's core in TypeScript and JavaScript with its thin wrappers are still in the package, and the MCP SDK is still a dependency.
 
 ## Not verified live
 

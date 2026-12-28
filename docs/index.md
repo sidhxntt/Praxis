@@ -32,6 +32,7 @@ Architecture is the first question: **server** (TypeScript + Express, Python + D
 | See the rules every backend follows | [Backend layout contract](layout-contract.md) |
 | Pick a backend | [Server backends](server-backends.md), [Serverless architecture](serverless-architecture.md), [Backend comparison](generated-backends.md) |
 | Pick capabilities | [Capabilities per stack and platform](capability-architecture.md) |
+| Set up your coding agent to build with Praxis | [Use Praxis with your agent](using-with-agents.md) |
 | Work in a generated project with an agent | [Agent foundation](agent-foundation.md), [CLI commands and exit codes](cli-commands.md), [Extension guide](extending-generated-projects.md) |
 | Move a project from Praxis 1.x | [Migration from 1.x](migration-from-1x.md) |
 | Check the claim that agents do better on Praxis | [Agent evaluation](agent-evaluation.md) |

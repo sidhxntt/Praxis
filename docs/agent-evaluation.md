@@ -53,7 +53,7 @@ by Praxis's own rules would prove nothing.
 |---|---|
 | Correctness | the task's hidden black-box HTTP tests |
 | Production readiness | the ten probes of [the phase 1 grader](https://github.com/sidhxntt/Praxis/blob/main/docs/superpowers/results/phase-1-probes.md): the image builds and starts, migrations apply, readiness answers 503 with the database stopped, SIGTERM drains an in-flight request, no secrets, a modern password KDF, CI runs, JSON logs, security headers, a body limit |
-| Security | Semgrep, Trivy, Gitleaks and `npm audit`, each pinned by digest |
+| Security | Semgrep, Trivy and Gitleaks, each pinned by digest, and `npm audit` |
 | Consistency | similarity of folder layout, file set and dependencies across the repeats of one task |
 | Drift | after a sequence: findings under a neutral layering rule set, and whether earlier steps' tests still pass |
 | Cost | tokens, turns, tool calls and wall-clock time, from the transcript |
@@ -92,7 +92,7 @@ as a repository secret: either a Claude subscription token
 Locally, with Docker and Node.js 22 or later:
 
 ```bash
-cd eval && npm ci && cd grader && npm ci && npm test   # the grader, including the isolation test
+(cd eval && npm ci && cd grader && npm ci && npm test)  # the grader, including the isolation test
 node eval/runner/bin/tasks.mjs --check                 # the task set
 node eval/runner/bin/calibrate.mjs --arms a --port 41800
 node eval/runner/bin/build-image.mjs                   # the agent's container
