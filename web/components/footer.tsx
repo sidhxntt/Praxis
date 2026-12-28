@@ -30,7 +30,10 @@ export function Footer({ product }: { product: ProductKey }) {
     },
     {
       title: "Legal",
-      links: [{ title: "MIT License", href: "https://github.com/sidhxntt/Praxis/blob/main/LICENSE.txt" }],
+      links: [
+        { title: "PolyForm Shield 1.0.0", href: "https://github.com/sidhxntt/Praxis/blob/main/LICENSE.txt" },
+        { title: "Output and template terms", href: "https://github.com/sidhxntt/Praxis/blob/main/NOTICE" },
+      ],
     },
   ];
 
@@ -69,7 +72,7 @@ export function Footer({ product }: { product: ProductKey }) {
           {content.name}
         </p>
         <div className="mt-8 flex flex-col justify-between gap-2 border-t border-white/10 pt-6 text-[12.5px] sm:flex-row">
-          <span>MIT licensed · Generated code is yours.</span>
+          <span>Source-available · Generated code is yours.</span>
           <span className="font-mono">{content.command}</span>
         </div>
       </div>

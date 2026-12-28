@@ -15,6 +15,7 @@ Pick one of the ways below, preview the result if you like, then create it. The 
 | Docker with the Compose plugin | To run a server or Supabase backend, and to verify it |
 | `pdm` | Django backends |
 | `go` | Gin backends |
+| Deno | To verify a Supabase project |
 
 ## Answer questions
 
@@ -89,7 +90,7 @@ To create it, save the printed configuration as `plan.json` and run:
 npx praxiflow --config plan.json
 ```
 
-Use the saved configuration rather than the one-line command that `propose` also prints, which can leave out capabilities. Do not name the file `praxis.config.json` in the folder you run from: Praxis treats that folder as an existing project.
+Prefer the saved configuration to the one-line command that `propose` also prints: the file holds every choice exactly. Do not name the file `praxis.config.json` in the folder you run from: Praxis treats that folder as an existing project.
 
 ## Start from a configuration file
 
@@ -133,9 +134,11 @@ my-app/
   praxis.fingerprints.json  what Praxis wrote, to tell your edits apart
 ```
 
-From praxiflow 2.1.0, every new project also contains `.mcp.json`, and the screen after creation shows your [first prompt](/docs/get-started/first-prompt) and the command to connect your agent.
+From praxiflow 2.2.0, every new project also contains `.mcp.json`, and the screen after creation shows your [first prompt](/docs/get-started/first-prompt) and the command to connect your agent.
 
-Commit everything, including the three `praxis.*.json` files. A frontend-only project has no `praxis.architecture.json`.
+`git init` commits nothing. Make the first commit yourself and include everything, with the three `praxis.*.json` files. A frontend-only project has no `praxis.architecture.json`.
+
+The project is yours: use it for anything, including commercial and client work. A landing-page template may be used and changed in your own or a client's website, but not sold or shared as a template or kit, or added to another template library or generator. See [Licence](/docs/help/licence).
 
 The CLI prints the steps to run your project when it finishes. Each stack page explains them: [Express](/docs/stacks/express), [Django](/docs/stacks/django), [Gin](/docs/stacks/gin), [Convex](/docs/stacks/convex), [Supabase](/docs/stacks/supabase), [Frontends](/docs/stacks/frontends).
 
@@ -176,4 +179,5 @@ The project accepts only the major version of the package manager it was created
 ## Next
 
 - [Add features](/docs/build/add-features)
+- [Guardrails for your agent](/docs/build/guardrails)
 - [Landing-page templates](/docs/stacks/templates)

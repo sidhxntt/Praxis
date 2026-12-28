@@ -1,8 +1,12 @@
 # Express backend architecture
 
-Praxis 2.0 generates Express as `server.express`: the reference implementation of the backend layout contract (spec section 5). It is TypeScript only, always has PostgreSQL through Prisma, and ships the full production baseline from the first commit: typed configuration, structured logs, request IDs, an error envelope, health probes, rate limits, idempotent retries, advisory locks, graceful shutdown, a hardened image, Compose and CI with security scanners. `foundation.core` adds the architecture record and the agent files written from it.
+Praxis generates Express as `server.express`: the reference implementation of the [backend layout contract](layout-contract.md). It is TypeScript only, always has PostgreSQL through Prisma, and ships the full production baseline from the first commit: typed configuration, structured logs, request IDs, an error envelope, health probes, rate limits, idempotent retries, advisory locks, graceful shutdown, a hardened image, Compose and CI with security scanners. `foundation.core` adds the architecture record and the agent files written from it.
 
 Django and Gin follow the same contract ([Backend layout contract](layout-contract.md)). Express projects that Praxis 1.x wrote (with `src/lib/`) are not restructured in place; see [1.x projects](#1x-projects).
+
+## Before you start
+
+You need Node.js 24 and Docker (for PostgreSQL and `docker compose`). Praxis writes the architecture and its plumbing, not your product: the business rules, data model and screens are yours to write. The checks below report mistakes; nothing in the project blocks an edit or a command. Accounts, secrets and deployment are in [What is left for you](server-backends.md#what-is-left-for-you).
 
 ## Generated directory map
 

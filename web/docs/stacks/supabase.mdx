@@ -32,6 +32,7 @@ Choose capabilities now. A serverless project cannot add them later. Pass them a
 
 ```text
 my-app/
+├── .github/             CI workflow, with a deploy job for main
 ├── supabase/
 │   ├── config.toml      local stack and function settings
 │   ├── migrations/      SQL, applied in order
@@ -44,6 +45,20 @@ my-app/
 ├── AGENTS.md            rules and commands for coding agents
 └── .mcp.json            MCP servers for coding agents
 ```
+
+It starts with a foundation migration and two Edge Functions, `health` and `webhook_example`.
+
+## Capabilities you can choose
+
+`social-auth`, `fine-grained-auth`, `background-jobs`, `scheduled-jobs`, `email-tasks`, `object-storage`, `search`, `realtime`, `feature-flags`, `seed-data`, `sentry`, `synthetic-monitoring` and `load-testing`. None is on by default. `recommended` is refused on a serverless backend. With `--auth clerk`, `search`, `realtime`, `object-storage` and `fine-grained-auth` are not available.
+
+## What it does not include
+
+- Your product. There are no business tables until you add them.
+- Sign-in screens.
+- A hosted Supabase project, a deployment or any secrets.
+- Payments.
+- Anything that blocks you or your agent. No hooks or forbidden commands are installed. `praxiflow verify` and CI find mistakes after they are made.
 
 ## Run it
 
@@ -95,7 +110,7 @@ Start the local stack first, because the generators rebuild `types/database.ts` 
 npx praxiflow add resource orders --fields "title:text,price:float"
 ```
 
-This writes a migration for the `orders` table with row-level security (each user reaches only their own rows) and a pgTAP test. Field types are `string`, `text`, `int`, `float`, `boolean`, `datetime`, `uuid` and `ref(table)`.
+This writes a migration for the `orders` table with row-level security (each user reaches only their own rows) and a pgTAP test. Field types are `string`, `text`, `int`, `float`, `boolean`, `datetime`, `uuid` and `ref(table)`. Add `?` after a type to make the field optional (`notes:text?`). A `ref` field name ends in `Id` (`ownerId:ref(users)`). `id`, `createdAt` and `updatedAt` are added for you.
 
 Apply it:
 
@@ -115,7 +130,7 @@ Then check the project:
 npx praxiflow verify
 ```
 
-It exits with code 0 when every check passes. It needs Docker.
+It exits with code 0 when every check passes. It needs Docker, also with `--fast`.
 
 Other generators:
 
@@ -150,7 +165,9 @@ A full-stack project includes a configured client. You build the sign-in screens
 </Tab>
 <Tab value="Clerk">
 
-Create the project with `--auth clerk`. A frontend, if you add one, must be Next.js or Vite. Set `CLERK_DOMAIN` (your Clerk Frontend API domain) in `supabase/.env` and `supabase/.env.development.local`. Supabase sign-up is turned off, so Clerk is the only way in. On Next.js, add `CLERK_SECRET_KEY` to `frontend/.env`.
+Create the project with `--auth clerk`. A frontend, if you add one, must be Next.js or Vite. Set `CLERK_DOMAIN` (your Clerk Frontend API domain) in `supabase/.env` and `supabase/.env.development.local`. Sign-up is turned off in the local configuration. On Next.js, add `CLERK_SECRET_KEY` to `frontend/.env`.
+
+For the hosted project, activate the Supabase integration in Clerk, add Clerk under Third-party Auth in Supabase, and turn off sign-up and every Supabase Auth provider there. Otherwise people can sign up without Clerk. Policies compare `auth.jwt() ->> 'sub'`, not `auth.uid()`.
 
 </Tab>
 </Tabs>
@@ -210,7 +227,15 @@ Secrets are set, then migrations are pushed, then functions are deployed.
 </Step>
 </Steps>
 
-To deploy from GitHub Actions on `main`, add the secrets listed in `docs/operations/manual-setup.md` in your project. That file also covers Auth URLs, email sending and webhooks in the Supabase dashboard.
+To deploy from GitHub Actions on `main`, add the repository secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF` and `SUPABASE_FUNCTION_SECRETS`, as `docs/operations/manual-setup.md` in your project describes. That file also covers Auth URLs, email sending and webhooks in the Supabase dashboard.
+
+## What you still do
+
+1. Add your tables and write their rules; check each row-level security policy.
+2. Build the sign-in screens.
+3. Create and link the hosted project, and set its secrets.
+4. Configure the dashboard: site and redirect URLs, providers, a real email sender, webhooks and backups.
+5. Schedule `public.purge_expired_operational_rows()` to delete expired rate-limit and idempotency rows. `docs/operations/manual-setup.md` shows how.
 
 ## Limits
 

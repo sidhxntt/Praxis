@@ -24,9 +24,9 @@ You will create a Next.js frontend and an Express API with PostgreSQL and email 
 npx praxiflow my-app --quick
 ```
 
-It asks nothing, writes `my-app/`, installs the dependencies and runs `git init`. It ends by saying the project is ready and listing the next commands. If npm first asks to install `praxiflow`, answer `y`.
+It asks nothing, writes `my-app/`, installs the dependencies and runs `git init`. It commits nothing, so make the first commit yourself before you or your agent change anything. It ends by saying the project is ready and listing the next commands. If npm first asks to install `praxiflow`, answer `y`.
 
-From praxiflow 2.1.0, that screen also shows your [first prompt](/docs/get-started/first-prompt) and the command that connects your agent.
+From praxiflow 2.2.0, that screen also shows your [first prompt](/docs/get-started/first-prompt) and the command that connects your agent.
 
 </Step>
 <Step>
@@ -152,6 +152,12 @@ npx praxiflow verify --fast
 
 It runs the static checks and the tests, and ends with `All 14 steps passed.`
 
+In this project, `verify` does not run the frontend's lint or tests. Run them too:
+
+```bash
+cd frontend && npm run lint && npm run test && cd ..
+```
+
 </Step>
 </Steps>
 
@@ -163,5 +169,6 @@ Generated server routes do not check who is calling. Anyone who can reach the AP
 
 - [Give your agent its first prompt](/docs/get-started/first-prompt)
 - [Add more features](/docs/build/add-features)
+- [Guardrails for your agent](/docs/build/guardrails)
 - [Choose a different stack](/docs/build/create-a-project)
 - [How the Express backend is laid out](/docs/stacks/express)

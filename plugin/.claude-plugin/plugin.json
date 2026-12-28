@@ -9,7 +9,7 @@
   },
   "homepage": "https://github.com/sidhxntt/Praxis#readme",
   "repository": "https://github.com/sidhxntt/Praxis",
-  "license": "MIT",
+  "license": "PolyForm-Shield-1.0.0",
   "keywords": ["scaffolding", "project-generator", "nextjs", "express", "django", "golang", "mcp"],
   "network": {
     "hosts": ["registry.npmjs.org", "praxissflow.netlify.app"]

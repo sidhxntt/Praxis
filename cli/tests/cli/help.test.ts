@@ -25,7 +25,7 @@ describe("formatHelp", () => {
     expect(help).toContain("DESIGN.md");
     expect(help).toContain("AGENTS.md, ARCHITECTURE.md and CLAUDE.md");
     expect(help).toContain("the project is kept");
-    expect(help).toContain("Free and MIT-licensed");
+    expect(help).toContain("source-available, under PolyForm Shield 1.0.0");
   });
 
   it("names the capabilities that add Kubernetes or Terraform, from the implication graph", () => {

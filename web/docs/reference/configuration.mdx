@@ -67,7 +67,7 @@ Do not call your own file `praxis.config.json`. Praxis will not create a project
 
 ## Editing a generated project's file
 
-Editing `praxis.config.json` does not change the code. To add something, use [`praxiflow add`](/docs/build/modules-and-upgrades). To change the stack or framework, regenerate into a new folder with `--out`.
+Editing `praxis.config.json` does not change the code. To add something, use [`praxiflow add`](/docs/build/modules-and-upgrades). To change the stack or framework, or to add a capability or auth to a Convex or Supabase backend, create a new project from the edited configuration with `--out` and move your code.
 
 The file is plain JSON, without comments, and an unknown key is an error. For editor completion, save the schema:
 
@@ -120,7 +120,7 @@ npx praxiflow schema > praxis.config.schema.json
 | `capabilities.resolved` | capability names | Computed. Leave it out. |
 | `infrastructure.kubernetes` | `true`, `false` | `false` |
 | `infrastructure.terraform` | `aws`, `azure`, `gcp`, `null` | `null` |
-| `deployment` | `docker`, `railway`, `render` | `[]`. Railway beside a Django or Gin backend needs a frontend. |
+| `deployment` | `docker`, `railway`, `render` | `[]`. Railway for a Django or Gin backend needs a frontend in the project. |
 
 ## Serverless backend fields
 

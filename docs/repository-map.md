@@ -11,6 +11,7 @@
 | `scripts/` | Documentation tooling, the website options export (`export-cli-options.mjs`) and the owner-run `register-lookalike-names.sh` | Repository only |
 | `.github/workflows/` | CI, UI matrix, landing-page templates in a browser, frontend and Express output audit (`flow-output.yml`), the agent evaluation (`eval.yml`, manual only), generated-project runtime and infrastructure, secret scan, npm publish (`publish-cli.yml`), releases, Wiki publication | GitHub Actions |
 | `package.json` | Private npm workspace and shared commands | Not published |
+| `LICENSE.txt`, `NOTICE` | The [licence](licence.md) and the notices for artwork, fonts and third-party skills | — |
 
 ## CLI source map
 

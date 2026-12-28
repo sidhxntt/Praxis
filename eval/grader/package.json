@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Black-box production-readiness grader for the Praxis evaluation. It contains no Praxis code and never runs Praxis's own checks.",
-  "license": "MIT",
+  "license": "SEE LICENSE IN ../../LICENSE.txt",
   "type": "module",
   "bin": {
     "praxis-grade": "bin/grade.mjs"

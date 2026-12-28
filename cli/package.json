@@ -1,6 +1,6 @@
 {
   "name": "praxiflow",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Praxis: the architecture foundation for agentic development. Production-ready projects whose architecture stays enforced.",
   "repository": {
     "type": "git",
@@ -33,7 +33,7 @@
   "bin": {
     "praxiflow": "dist/index.js"
   },
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE.txt",
   "scripts": {
     "dev": "ts-node ./src/index.ts",
     "prod": "node ./dist/index.js",

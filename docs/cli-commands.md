@@ -1,6 +1,6 @@
 # CLI commands
 
-`praxiflow` is the control surface for people and coding agents: it creates projects, and inside a generated project it checks, explains and maintains the architecture. This page lists every command (spec 11.1 of the 2.0 design), the exit codes scripts branch on, and the commands that keep a project's agent files current: `verify`, `sync`, `explain`, `status` and `completion`.
+`praxiflow` is the control surface for people and coding agents: it creates projects, and inside a generated project it checks, explains and maintains the architecture. This page lists every command, the exit codes scripts branch on, and the commands that keep a project's agent files current: `verify`, `sync`, `explain`, `status` and `completion`.
 
 Every command takes `--help`. Every command that changes a project takes `--dry-run` (for `doctor --fix`, plain `doctor` lists what it would change), and every command with a result except `client` and `view` takes `--json`, which prints exactly one JSON document, a failure included.
 
@@ -91,7 +91,7 @@ Each answer flag answers one builder question. A list takes commas, or the flag 
 
 `--backend`, `--cache`, `--type pro`, `--stack python-django|go-gin` and `--auth self-hosted` are [1.x spellings](migration-from-1x.md), still accepted with a notice.
 
-After a run, the "no capabilities" line in the summary, and the command offered to repeat the run, leave out most Express capabilities. `praxis.config.json` records them all: repeat a project with `--config`.
+`praxis.config.json` records every choice: repeat a project with `--config`.
 
 ## praxiflow options
 
@@ -111,7 +111,7 @@ praxiflow propose "a Supabase backend for a todo app" --name todos --json
 
 It turns a description into a configuration with a reason for each choice, and notes what Praxis does not generate. The rules are keyword rules on your machine: no network, no model, and the same words give the same answer. `--name` sets the project name.
 
-It creates nothing. Save the printed configuration (the `config` field with `--json`) under a name such as `plan.json`, check it, then run `praxiflow --config plan.json`. Do not use the printed `praxiflow ...` command when the proposal has capabilities (it can leave some out), and do not save the file as `praxis.config.json` in the folder you run from (Praxis refuses to create a project there).
+It creates nothing. Save the printed configuration (the `config` field with `--json`) under a name such as `plan.json`, check it, then run `praxiflow --config plan.json`. The printed `npx praxiflow ...` command creates the same project without a file. Do not save the file as `praxis.config.json` in the folder you run from (Praxis refuses to create a project there).
 
 ## praxiflow schema
 
@@ -139,8 +139,6 @@ Scripts and agents branch on these; they are part of the public contract (`cli/s
 | 4 | Composition error: a conflict or a missing anchor, including a `praxiflow add` conflict, or a destination that already exists; nothing was written |
 | 5 | A step after generation failed (install, `git init`), including the install after `praxiflow add`: the project (or the added module) is kept and the finishing command is printed |
 | 130 | Interrupted (Ctrl-C); staging was removed. SIGTERM exits 143 and SIGHUP 129, as shells expect |
-
-Before 2.0, a `praxiflow add` conflict and a failed install after `add` exited 1, and a project command outside a project exited 1. They are now 4, 5 and 2. Before 2.0.0 was released, some compatibility refusals (Clerk on an unsupported framework or beside social sign-in on Convex or Supabase, the Clerk-on-Supabase capability refusals, a capability a platform manages itself) exited 1 with code `error`; every configuration refusal now exits 2 with code `invalid_config` (or `invalid_value` for a value outside the list, `not_available` for a module Praxis does not compose).
 
 With `--json`, a failure is printed as `{ "ok": false, "error": { "code", "message" } }` on stdout, a usage mistake included. Creating a project uses `usage`, `invalid_value` (with `flag`, `validValues` and a `suggestion`), `invalid_config` (every combination the validator refuses), `not_available` (a combination Praxis does not compose, listed by `praxiflow options` under `constraints.notAvailableYet`), `destination_exists`, `missing_tools` and `setup_failed`; an error it cannot classify is `error`. `sync`, `explain` and `status` use the codes `project_not_found`, `no_architecture_record`, `invalid_architecture_record` and `usage`; `add`, `doctor`, `diff` and `upgrade` use `project_not_found`, `usage`, `project_newer`, `add_conflict` (with `module` and `problems`), `install_failed` (with `result`) and `destination_exists`. The MCP tools return the same documents.
 
@@ -224,7 +222,7 @@ A relative path is taken from the current folder, and the project is the one tha
 `praxiflow` alone inside a project, or `praxiflow status`, prints one screen:
 
 ```text
-api  . · Praxis 2.1.0
+api  . · Praxis 2.2.0
 
 Architecture
   Backend       TypeScript + Express (server)
@@ -235,7 +233,7 @@ Architecture
 Health
   ✓ doctor: no drift
   ✗ agent files: 2 stale: praxis.architecture.json, AGENTS.md
-  ✓ version: up to date (2.1.0)
+  ✓ version: up to date (2.2.0)
 
 Can be added
   Modules       auth.jwt, auth.clerk, auth.supabase, auth.social,

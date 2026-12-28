@@ -313,7 +313,7 @@ The failing first pushes were Go [50748215819](https://github.com/sidhxntt/praxi
 | Praxis's own Vitest suite | Run in every pull request; 1,329 tests in 85 files pass (one file skipped) on `main` after #133, in the site and docs pass (947 in 73 files at the first final pass) | all |
 | Interactive prompts under a real terminal | Closed: PTY tests on macOS and Linux | #105 |
 | Reddit first-hand; other competitors | Not addressed: research, not code | |
-| "Praxis Pro" reads as a paid tier | Closed: the owner kept the name; the site, READMEs, docs and `--help` say it is free and MIT-licensed | #108 |
+| "Praxis Pro" reads as a paid tier | Closed: the owner kept the name; the site, READMEs, docs and `--help` say it is free (the licence has since changed, see [Licence](licence.md)) | #108 |
 
 ## Owner actions
 

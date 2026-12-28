@@ -14,7 +14,9 @@ This page shows how to add a hosting configuration and deploy with it.
 | Railway | Server backend and PostgreSQL | `.railway/railway.ts` |
 | Render | Server backend, PostgreSQL and workers | `render.yaml` |
 
-Convex and Supabase backends deploy with their own platform. See [Convex](/docs/stacks/convex) or [Supabase](/docs/stacks/supabase).
+Convex and Supabase backends deploy with their own platform. See [Convex](/docs/stacks/convex) or [Supabase](/docs/stacks/supabase). `--deploy railway` or `render` is refused for them.
+
+Praxis writes the configuration file only. You create the host account, connect the repository, enter secrets, pay for the service and set up your domain.
 
 ## Add the configuration
 
@@ -84,7 +86,7 @@ In Render, create a new **Blueprint** from your repository. It reads `render.yam
 </Step>
 <Step>
 
-Enter the values Render asks for, such as `CORS_ORIGIN`, `JWT_SIGNING_KEY` and, for Django, `ALLOWED_HOSTS`. The database connection is filled in for you.
+Enter the values Render asks for, such as `CORS_ORIGIN`, `JWT_SIGNING_KEY` and, for Django, `ALLOWED_HOSTS`. The database connection is filled in for you, and so is Redis when your project uses it. With OpenTelemetry, Express and Gin also need `OTEL_EXPORTER_OTLP_ENDPOINT`: the API does not start in production without it.
 
 </Step>
 <Step>
@@ -127,7 +129,7 @@ It shows what would be created and changes nothing.
 railway config apply
 ```
 
-This creates the API service and PostgreSQL. Variables such as `JWT_SIGNING_KEY` and `CORS_ORIGIN` keep the values you enter in the Railway dashboard, so set them there before the first deploy.
+This creates the API service and PostgreSQL, plus Redis and a worker when your project uses them. Variables such as `JWT_SIGNING_KEY` and `CORS_ORIGIN` keep the values you enter in the Railway dashboard, so set them there before the first deploy. For Express, also set `NODE_ENV=production`, which the file leaves to you. With OpenTelemetry, Express and Gin need `OTEL_EXPORTER_OTLP_ENDPOINT`.
 
 </Step>
 </Steps>

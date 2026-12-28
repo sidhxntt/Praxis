@@ -3,8 +3,8 @@
 Praxis claims that coding agents build better production software inside a
 generated project than on a bare folder or a popular starter. The evaluation is
 how that claim is tested, and how it would be falsified. It lives in
-[`eval/`](https://github.com/sidhxntt/Praxis/tree/main/eval) and is phase 7 of
-the 2.0 redesign.
+[`eval/`](https://github.com/sidhxntt/Praxis/tree/main/eval).
+**It has not been run yet, so there is no measured result to quote.**
 
 Everything here is scoped to **Express**, the stack the redesign rebuilt first,
 and to **Claude Code** as the agent. The claims the report may make are scoped

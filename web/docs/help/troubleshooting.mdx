@@ -70,6 +70,9 @@ These exit with code 2 and write nothing.
 | `auth.clerk (on django) is not available yet in this build` | On Django and Gin use `--auth jwt` or `--auth none`. |
 | `deployment.docker (on convex) is not available yet in this build` | Deploy the frontend with `vercel` or `netlify`. |
 | `Clerk on Convex is wired through ConvexProviderWithClerk` | Use `--framework next` or `vite`, or `--auth platform`. |
+| `Clerk on Supabase needs a frontend` | Use `--framework next` or `vite`, or `--auth platform`. |
+| `search keys its documents to Supabase Auth users` (also `realtime`, `object-storage`) | Drop the capability, or use `--auth platform`. |
+| `--deploy render hosts a server backend` (also `railway`) | A serverless backend deploys with its platform. Remove the target. |
 | `--package-manager applies to the Node parts of a project` | A Django or Gin backend on its own takes no package manager. |
 | `project name "My_App" cannot be used` | Use the name the message suggests. |
 
@@ -207,13 +210,23 @@ npx praxiflow add
 praxiflow add job needs the background-jobs capability
 ```
 
-Add it, then run the generator again:
+With `--schedule` (and always on Supabase) the capability is `scheduled-jobs`.
+
+On Express, Django and Gin, add it, then run the generator again:
 
 ```bash
 npx praxiflow add background-jobs
 ```
 
-With `--schedule` (and always on Supabase) add `scheduled-jobs` instead. The message may say that `add` cannot add a capability; it can.
+On Convex and Supabase, `add` cannot add a capability. Create a new project with it (`--capabilities background-jobs` or `scheduled-jobs`, or the same configuration with the capability added and `--out`), then move your code.
+
+## A module is not offered on Convex or Supabase
+
+```text
+Unknown module "sentry" for this backend project.
+```
+
+`not available for this backend project in this build` means the same. Capabilities and sign-in on a serverless project are chosen when it is created; `add` offers only frontend hosts and landing page templates, and needs a frontend for them.
 
 ## The module does not exist
 
@@ -233,7 +246,7 @@ npx praxiflow add resource todos
 The job generator wires into ... (@praxis:exports), which is not there.
 ```
 
-`add job` and `add endpoint` write at `@praxis:` comments that `add resource` puts in a module. If you removed one, restore it; `npx praxiflow diff` shows the original. A module written by hand, or `auth`, may not have them: write the code by hand there.
+`add job` and `add endpoint` write at `@praxis:` comments that `add resource` puts in a module. If you removed one, restore it; `npx praxiflow diff` shows the original. A module written by hand, `auth`, or a starter `example` module may not have them: write the code by hand there, or use a module that `add resource` wrote. The message can also start `The endpoint generator wires into`.
 
 ## The resource generator needs Prisma
 
@@ -246,6 +259,14 @@ Install the project's dependencies, then run it again:
 ```bash
 npm install
 ```
+
+## The Prisma client was not regenerated
+
+```text
+The resource was written, but regenerating the Prisma client failed
+```
+
+Express. The files are kept (exit code 5). Fix the reported cause and run the command the message prints.
 
 ## Database types were not regenerated
 
@@ -273,7 +294,7 @@ Choose another name, or remove what is there first.
 praxiflow verify did not run: required tools are missing from PATH
 ```
 
-Install the listed tools, and start Docker if the message says it is not running. Without Docker, a server project can run the fast checks against your own database:
+Install the listed tools, and start Docker if the message says it is not running. Without Docker, an Express, Django or Gin project can run the fast checks against your own database:
 
 ```bash
 PRAXIS_VERIFY_DATABASE_URL=postgresql://app:app@localhost:5432/app_test npx praxiflow verify --fast

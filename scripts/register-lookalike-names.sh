@@ -79,11 +79,11 @@ for name in "${NAMES[@]}"; do
   "name": "${name}",
   "version": "${VERSION}",
   "description": "Redirect to ${TARGET}, the Praxis project generator. Use: npx ${TARGET}",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE.txt",
   "repository": { "type": "git", "url": "git+${REPOSITORY}.git" },
   "homepage": "${REPOSITORY}#readme",
   "bin": { "${name}": "index.js" },
-  "files": ["index.js", "README.md"],
+  "files": ["index.js", "README.md", "LICENSE.txt"],
   "engines": { "node": ">=20" },
   "dependencies": { "${TARGET}": "${TARGET_RANGE}" }
 }
@@ -103,6 +103,7 @@ if (result.error) {
 process.exit(result.status === null ? 1 : result.status);
 JS
   chmod 755 "${dir}/index.js"
+  cp "$(dirname "$0")/../LICENSE.txt" "${dir}/LICENSE.txt"
 
   cat > "${dir}/README.md" <<MD
 # ${name}

@@ -3,13 +3,17 @@ title: Capabilities
 description: Every optional feature you can add to a backend, what it adds and where it is available.
 ---
 
-Capabilities are the optional parts of a backend. Choose them when you create a project, or add one later with `praxiflow add capability.<name>`. All of them are available on Express, Django and Gin. On Convex and Supabase, "No" means the platform already does it or it does not apply.
+Capabilities are the optional parts of a backend. Choose them when you create a project. On Express, Django and Gin you can also add one later with `praxiflow add capability.<name>`. On Convex and Supabase you cannot: choose them at creation.
+
+All of them are available on Express, Django and Gin. In the Convex and Supabase columns, "No" means Praxis refuses it there, because the platform already does it or it does not apply. With Clerk on Supabase, `search`, `realtime`, `object-storage` and `fine-grained-auth` are also refused.
+
+This list is complete. Praxis has no capability for payments or billing, SMS, push notifications, product analytics or AI features.
 
 ```bash
 npx praxiflow api --type backend --stack express --capabilities background-jobs,email-tasks
 ```
 
-Some capabilities bring others with them: `scheduled-jobs` and `email-tasks` add `background-jobs`, which adds `redis-cache`. `--capabilities recommended` chooses `redis-cache`, `background-jobs`, `sentry`, `prometheus`, `opentelemetry`, `nginx`, and `none` chooses nothing.
+Some capabilities bring others with them: `scheduled-jobs` and `email-tasks` add `background-jobs`; on a server backend `background-jobs` and `realtime` add `redis-cache`, and `synthetic-monitoring` adds `prometheus`. `--capabilities recommended` chooses `redis-cache`, `background-jobs`, `sentry`, `prometheus`, `opentelemetry` and `nginx` (plus `autoscaling`, `high-availability` and `cloud-secrets` when you also list `kubernetes` or `terraform` there), and `none` chooses nothing.
 
 ## Authentication and access
 
@@ -71,5 +75,5 @@ Some capabilities bring others with them: `scheduled-jobs` and `email-tasks` add
 ## Next
 
 <Cards>
-  <Card title="Limits and disclaimers" href="/docs/help/limits">What Praxis does not do, and what is not available.</Card>
+  <Card title="What Praxis can and cannot do" href="/docs/help/limits">Read it before you promise a feature.</Card>
 </Cards>

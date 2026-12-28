@@ -1,12 +1,17 @@
-NOTICE: material in this project that is not code
+NOTICE: what you may do with this project
 
-The Void Security landing page was added by Praxis (praxiflow). Praxis's own code is
-MIT licensed.
+The code Praxis (praxiflow) generated in this project is yours. Use it for
+anything, including commercial and client work. Nobody owes Praxis anything for
+it. The landing page below has one limit, and the fonts keep their own licence.
+
+Landing page: Void Security
+  You may use and change its code and artwork in your own website or a
+  client's website. You may not sell or share them as templates or kits, or
+  add them to another template library or generator.
 
 Artwork: public/templates-media/void/
   The film and pictures were made for Praxis from design sources its owner
-  licensed. You may use and change them in this project, including
-  commercially, as part of the site.
+  licensed.
 
 Fonts: public/fonts/
   Inter Tight: OFL-1.1, from @fontsource-variable/inter-tight@6.0.1

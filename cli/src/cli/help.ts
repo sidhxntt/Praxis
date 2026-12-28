@@ -161,7 +161,9 @@ Every project:
   AGENTS.md, ARCHITECTURE.md and CLAUDE.md tell coding agents how it is built;
   praxis.architecture.json is the record verify and doctor enforce.
   If installing dependencies or git init fails, the project is kept and the
-  command to finish is printed. Free and MIT-licensed, like the rest of Praxis.
+  command to finish is printed. What Praxis generates is yours; a landing-page
+  template has one limit, in the project's NOTICE. Praxis itself is free and
+  source-available, under PolyForm Shield 1.0.0.
 
 Exit codes:
 ${table(EXIT_CODE_ROWS, 8)}

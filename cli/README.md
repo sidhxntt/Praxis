@@ -4,7 +4,7 @@
 
 Praxis (`praxiflow` on npm) generates production-ready projects and keeps their architecture enforced. You choose the architecture once, server (TypeScript + Express, Python + Django/DRF, Go + Gin, each with PostgreSQL) or serverless (Convex, Supabase), with a Next.js, Vite React, Vue, Astro or Angular frontend if you want one. Every backend gets the full production baseline and a machine-readable architecture record that drives its agent files, feature generators, `verify` and the enforcement in its CI. Coding agents then build features inside that architecture instead of inventing a new one on every prompt.
 
-The output is ordinary framework code that your team owns, with no runtime dependency on Praxis. Praxis is free and MIT-licensed. The hero pictures carry a `NOTICE`: their licence is not yet confirmed.
+The output is ordinary framework code that your team owns, with no runtime dependency on Praxis. Praxis is free and source-available under the PolyForm Shield License 1.0.0 (`LICENSE.txt`): any use is allowed except providing a product that competes with Praxis. What it generates is yours, for anything, including commercial and client work. The landing-page templates may be used and changed in your own or a client's website, but not sold or shared as templates or kits, or added to another template library or generator (`NOTICE`). Praxis writes the architecture, not your product; it installs no hooks and blocks no commands, and its checks catch mistakes. Versions up to and including 2.0.0 stay under the MIT licence.
 
 ## Install
 

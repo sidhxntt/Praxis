@@ -23,6 +23,10 @@ There is no thin variant: every stack has the same layers, health probes, error 
 
 Clerk and Supabase Auth on Django and Gin are not available yet in this build: the CLI stops before writing anything, with exit code 2, the `--json` error code `not_available` and the reason, and `praxiflow options` lists them under `constraints.notAvailableYet`. Railway for a Django or Gin backend on its own is refused by a compatibility rule (exit code 2, `--json` code `usage`): Praxis writes the Railway project as code that the `railway` npm package runs, and such a project has no Node parts; choose Render or Docker, or a full-stack project.
 
+## What Praxis does not do
+
+It writes the architecture of a backend, not your product. It creates no accounts, sets no production secrets and deploys nothing. Its rules are enforced by lint, tests, `doctor`, `verify` and CI, which report mistakes; there are no hooks and no blocked commands.
+
 ## Resolution model
 
 ```mermaid
@@ -116,7 +120,16 @@ Every server backend ships `.github/workflows/ci.yml` (in a full-stack project, 
 
 `.github/dependabot.yml` asks for weekly updates of the package ecosystem, GitHub Actions and Docker. `.checkov.yaml` lists the Checkov findings Praxis accepts in the files it generated, each with its reason, from [`cli/src/generator/checkov-accepted.json`](../cli/src/generator/checkov-accepted.json), the same list the runtime harness reads. golangci-lint is pinned in the workflow so a new release cannot fail an untouched project; Trivy ignores findings with no fixed version, and fails on every finding that has one.
 
-## Honest boundary
+## What is left for you
+
+- Write the business rules, data model and authorization for your features.
+- Run the first install and commit the lockfile (`package-lock.json` or its equivalent, `pdm.lock`, `go.sum`): CI and the images install only from it.
+- Set the secrets and service addresses `.env.example` names, locally and in production. The ones left blank there (such as `JWT_SIGNING_KEY`) have no default in production.
+- Choose a database password, host and domain with TLS, and provide the managed services your capabilities need (Redis, SMTP, S3 storage, Elasticsearch, Kafka, Sentry).
+- Push to your own GitHub repository and turn on branch protection if a failing check should stop a merge. A repository owned by an organisation also needs a `GITLEAKS_LICENSE` secret passed to the Gitleaks step ([gitleaks-action](https://github.com/gitleaks/gitleaks-action)).
+- Connect the deploy target (Docker host, Railway or Render) in your own account.
+
+## Production readiness
 
 A server backend from Praxis is a strong starting repository with executable operational wiring. It cannot prove that an application is production-ready for a particular organization. You still own secret provisioning, cloud account policy, data classification, capacity planning, restore drills, penetration testing and dependency maintenance.
 

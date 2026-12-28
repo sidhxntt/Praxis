@@ -4,6 +4,8 @@ Praxis offers landing-page templates: whole pages (hero, About, Features, Pricin
 
 Ten templates ship: duck, futura, j33, jovi, omni, oqo, scan, sphere, turbo (shown as "Verde S") and void (`TEMPLATE_IDS` in `cli/src/ui/catalog.ts`). The catalog lists the ones whose folder has a `manifest.json`, and reads their name, description, traits, theme and frameworks from it, so nothing else repeats them. Validation, `praxiflow add`, the builder, the gallery, the terminal selector, `praxiflow options` and the website's questionnaire all read that catalog. A configuration that names an earlier style fails with the list of current ones.
 
+A template is a landing page only: one page with sample text and artwork, not a whole site, and no backend behind its buttons or pricing. Replace the text, links and `onAction` handling with your own. A project has at most one. Choose it at creation with `--ui <name>`, or add it later with `praxiflow add ui.<name>` to a frontend-only, Express full-stack or serverless full-stack project (not to a Django or Gin one).
+
 ## Template modules
 
 Every template lives in `cli/templates/ui.<id>/`:
@@ -64,9 +66,14 @@ Starter projects (no template) get the same two files from `styling.tailwind-sha
 
 `node cli/scripts/ui/build-design.mjs` writes every `DESIGN.md`, `theme.css`, template `NOTICE`, `manifest.json`, page and wrapper; `node cli/scripts/ui/fetch-fonts.mjs` downloads the pinned font packages from npm and copies the font files and licences into the font store. `ui:verify` fails when any of them is stale or missing, when the store holds a family or file no template uses (`"templates"` in `fonts.json` names the ones still to be ported), or when a template carries its own copy of a font.
 
-## Artwork and fonts
+## Licence and terms
 
-The films and pictures were made for Praxis from design sources its owner licensed; each generated project's `NOTICE` says so and what may be done with them. Fonts keep their own licence (SIL Open Font License), stored beside each family.
+- **The landing-page templates** (their code and artwork) may be used and changed in your own website or a client's website. They may not be sold or shared as templates or kits, or added to another template library or generator. This holds wherever you got them.
+- **The rest of a generated project** is yours: use it for anything, including commercial and client work. Nobody owes Praxis anything for it.
+- **Fonts** keep their own licence (SIL Open Font License 1.1), stored beside each family.
+- **Praxis itself** is source-available under the [PolyForm Shield License 1.0.0](https://polyformproject.org/licenses/shield/1.0.0): any use is allowed except providing a product that competes with Praxis. Versions up to and including 2.0.0 stay under the MIT License for anyone who has them.
+
+The films and pictures were made for Praxis from design sources its owner licensed. A project generated with a template has a `NOTICE` that states these terms.
 
 ## Runtime selection
 

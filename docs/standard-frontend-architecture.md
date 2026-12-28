@@ -2,6 +2,8 @@
 
 Frontend modules generate framework-native applications for Next.js, Vite/React, Vue, Astro, or Angular. Tailwind and shadcn/ui are always the styling system. The styling module ships a starter `DESIGN.md` and `theme.css` (design tokens as CSS variables and a Tailwind theme); a selected landing-page style adds native source and replaces both with the hero's own. See [UI templates](ui-templates.md#design-reference).
 
+You need Node.js 24. A frontend-only project has no backend, database or sign-in; a capability cannot be added to it. `praxiflow add` offers it `deployment.vercel`, `deployment.netlify`, `deployment.docker` and the landing-page templates (`ui.<name>`) not already present. The feature generators (`add resource` and the rest), `explain` and `sync` need a backend; `doctor`, `diff`, `add`, `upgrade` and `verify` work. There is no router in the Vite and Vue starters. The pages are a starter: your screens, content, domain and hosting account are yours to provide.
+
 ## Ownership
 
 ```mermaid
@@ -51,7 +53,7 @@ Framework versions are pinned exactly. The [output audit workflow](../.github/wo
 
 ## Production baseline
 
-Every frontend gets the same small baseline (spec 9.2), with or without a backend and with a landing-page template.
+Every frontend gets the same small baseline, with or without a backend and with a landing-page template.
 
 **Public settings are checked when the frontend builds.** `public-env.mjs`, beside the frontend's `package.json`, reads the keys `.env.example` lists. Each one is required, except the frontend's own `NEXT_PUBLIC_APP_URL`, `VITE_APP_URL` or `PUBLIC_APP_URL`, and a key ending in `_URL` must be an http(s) URL. A missing, blank or malformed value stops the build with one error that names every such key:
 

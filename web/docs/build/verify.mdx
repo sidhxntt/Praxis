@@ -31,11 +31,19 @@ It does the same, then starts the app, applies migrations, calls its health endp
 
 Each stack runs the checks that apply to it. A frontend-only project has no runtime phase.
 
+## What it does not check
+
+- **Frontend.** In a full-stack project with Express, Django, Gin or Supabase, `verify` runs no frontend lint or tests. No project's `verify --fast` builds the frontend. See [Check the frontend yourself](/docs/build/guardrails#check-the-frontend-yourself).
+- **Secrets.** It does not scan for them.
+- **Auth on your routes, or business logic.** A public route with passing tests passes.
+
+See [Guardrails for your agent](/docs/build/guardrails) for the rest.
+
 ## What you need
 
 - Installed dependencies.
 - Docker running, for a server backend or Supabase. The `--fast` run needs it too, for the test database.
-- The stack's tools: `pdm` for Django, `go` for Gin.
+- The stack's tools: `pdm` for Django, `go` for Gin, Deno for Supabase.
 
 To test against your own PostgreSQL instead of one in Docker, set `PRAXIS_VERIFY_DATABASE_URL`. Use a database that you can afford to change, because `verify` migrates it.
 
@@ -116,6 +124,7 @@ A finding in a step that passed is a note. It does not fail the run.
 | 1 | A step found problems |
 | 2 | Usage error, for example outside a project |
 | 3 | A required tool is missing or Docker is not running |
+| 130 | Interrupted with Ctrl-C |
 
 ## If something goes wrong
 
@@ -143,10 +152,11 @@ Run the install command the finding gives, for example `npm install`, and commit
 | `npx praxiflow doctor --architecture` | Also check the layer and API rules |
 | `npx praxiflow view` | See the architecture and health in your browser |
 
-The generated CI workflow also checks your project on each push.
+The generated CI workflows also check your project on each pull request and each push to `main`. The CI for Convex and Supabase does not run `praxiflow verify`, and no generated CI runs the running-stack checks of the full `verify`.
 
 ## Next
 
+- [Guardrails for your agent](/docs/build/guardrails)
 - [Add features](/docs/build/add-features)
 - [Keep the project healthy](/docs/build/modules-and-upgrades)
 - [Troubleshooting](/docs/help/troubleshooting)
