@@ -9,7 +9,9 @@ work with `verify`. It adds:
 
 - the `praxiflow` MCP server (`npx -y praxiflow@latest mcp`), with the
   tools `list_options`, `validate_config`, `propose_config`, `dry_run` and
-  `create_project` for new projects; the generators `add_resource`,
+  `create_project` for new projects; `choose_template` and `template_choice`
+  to pick a landing-page template in the local gallery (a chat without a
+  terminal uses the [website's previews](https://praxissflow.netlify.app/preview)); the generators `add_resource`,
   `add_endpoint`, `add_job`, `add_migration`, `add_function`,
   `add_internal` and `add_rpc`; and `verify`, `explain`, `status`, `sync`,
   `add_module`, `doctor`, `doctor_fix`, `diff`, `upgrade` and `view` for a
@@ -40,7 +42,7 @@ claude --plugin-dir ./plugin
 ```
 
 The `praxiflow` server needs Node.js 20 or newer. Its tools above are those of
-praxiflow 2.3.0; `npx -y praxiflow@latest mcp` runs the latest release from
+praxiflow 2.5.0; `npx -y praxiflow@latest mcp` runs the latest release from
 npm. Check the plugin with `claude plugin validate ./plugin`.
 
 ## Without the plugin

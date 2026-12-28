@@ -136,6 +136,75 @@ export function mentionsAgentConfigs(version: string): boolean {
   return fromVersion(version, 2, 3);
 }
 
+/** The "How to work here" section is written from 2.5.0, so sync leaves older projects' files as they are. */
+export function mentionsHowToWork(version: string): boolean {
+  return fromVersion(version, 2, 5);
+}
+
+const PRD_LINE =
+  "**Read first:** `docs/PRD.md`, if it exists. It is the product requirements the person approved: build what it says, and ask before building something it does not.";
+
+/** What an agent does by default in a project with a backend: habits, not locks. */
+export function howToWork(version: string): string {
+  const praxis = `npx praxiflow@${version}`;
+  return [
+    "## How to work here",
+    PRD_LINE,
+    "**Run these by default, without being asked:**",
+    [
+      `1. When you start: \`${praxis} status\` (what the project is and what to do next).`,
+      `2. After each change: \`${praxis} doctor --architecture\` (layer rules and drift; about a second).`,
+      `3. When a feature is done: \`${praxis} verify --fast\`. Fix every finding before you say it is done; if it still fails after two tries, tell the person. It needs Docker for the database tests.`,
+    ].join("\n"),
+    "**Run these only when there is a reason:**",
+    [
+      `- \`${praxis} verify\` (the full run, minutes): before a release or deploy, or after changing the database, Docker or sign-in.`,
+      `- \`${praxis} explain <path>\`: before you create or move a file and are not sure where it goes.`,
+      `- \`${praxis} sync\`: after adding or removing a feature folder by hand, or when \`status\` says the agent files are out of date.`,
+      `- \`${praxis} doctor --fix\` and \`${praxis} upgrade\`: they change files, so show the preview and ask first.`,
+      `- \`${praxis} diff\`, \`view\` and \`templates\`: when the person asks what changed, to see the project, or to change its design.`,
+    ].join("\n"),
+    "Add structure with a generator (below), then edit the code it writes. Never hand-roll what a generator covers.",
+  ].join("\n\n");
+}
+
+/** The same for a frontend-only project, which has no architecture record. */
+export function howToWorkFrontend(version: string): string | false {
+  if (!mentionsHowToWork(version)) return false;
+  return [
+    "## How to work here",
+    PRD_LINE.replace(/`/g, ""),
+    "**Run these by default, without being asked:**",
+    [
+      "1. After each change: `npm run lint`.",
+      "2. When a feature is done: the checks under \"Before you finish a change\". Fix every failure before you say it is done; if it still fails after two tries, tell the person.",
+    ].join("\n"),
+    "**Run these only when there is a reason:**",
+    [
+      `- \`npx praxiflow@${version} doctor\`: after a refactor or a dependency change.`,
+      `- \`npx praxiflow@${version} doctor --fix\` and \`upgrade\`: they change files, so show the preview and ask first.`,
+      `- \`npx praxiflow@${version} view\` and \`templates\`: when the person asks to see the project or change its design.`,
+    ].join("\n"),
+  ].join("\n\n");
+}
+
+/** "Changing the landing page": praxiflow templates is new in 2.5.0, so older projects' files stay as they are. */
+export function templateChangeSection(version: string, frontend: string): string | false {
+  if (!fromVersion(version, 2, 5)) return false;
+  const folder = frontend ? `\`${frontend}/\`` : "the project";
+  return [
+    "## Changing the landing page",
+    "Praxis does not swap the template of an existing project: you do, by copying from a temporary project.",
+    [
+      `1. Run \`npx praxiflow@${version} templates --framework <this project's framework> --out <a new temporary folder>\` (add \`--language javascript\` for JavaScript). The person picks a template or the starter page in their browser; the command lists the files to copy.`,
+      `2. Copy those files into ${folder}: the home page, its components, its public pictures and fonts, the media lock and its fetch script, theme.css, DESIGN.md and NOTICE. Add to package.json the scripts and dependencies the new page needs, and to .gitignore its new lines, keeping every line already there.`,
+      "3. Never overwrite a file the person edited without showing them the difference and asking. Copy the project's own Design decisions section into the new DESIGN.md, and keep site.json and the SEO files.",
+      "4. Keep the earlier template's component and pictures: praxis.config.json still records it, so doctor reports them if they are gone.",
+      `5. If the new page is a template, run the media script its package.json adds. Then run \`npx praxiflow@${version} verify\` and delete the temporary folder.`,
+    ].join("\n"),
+  ].join("\n\n");
+}
+
 /** The sentence about the other three files, for the agent files and the screens. */
 export function otherAgentConfigs(quote: (file: string) => string = (file) => file): string {
   return `${quote(CURSOR_CONFIG_FILE)} (Cursor), ${quote(ANTIGRAVITY_CONFIG_FILE)} (Antigravity) and ${quote(CODEX_CONFIG_FILE)} (Codex, in a project you trust)`;

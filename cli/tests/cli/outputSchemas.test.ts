@@ -50,6 +50,7 @@ describe("every command's --json output has a schema", () => {
     sync: ["sync"],
     explain: ["explain"],
     status: ["status"],
+    templates: ["templates"],
     // Prints a JSON Schema already; --json changes nothing.
     schema: ["config"],
   };

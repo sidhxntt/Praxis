@@ -5,6 +5,19 @@ description: Check your project with one command and fix each finding it reports
 
 `praxiflow verify` checks your project and tells you what to fix. Run it inside the project after every change.
 
+## What your agent runs by default
+
+A new project's `AGENTS.md` asks the agent to do this without being told. Nothing forces it.
+
+| When | Command |
+| --- | --- |
+| It starts | `npx praxiflow status` |
+| After each change | `npx praxiflow doctor --architecture` |
+| A feature is done | `npx praxiflow verify --fast` |
+| Before a release or deploy | `npx praxiflow verify` |
+
+It asks you before `doctor --fix` or `upgrade`, which change files. It also reads `docs/PRD.md` first, if the project has one. A frontend-only project runs its own lint, tests and build instead.
+
 ## Check while you work
 
 ```bash

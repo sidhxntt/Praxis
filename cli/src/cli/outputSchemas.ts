@@ -13,7 +13,7 @@
 
 type Schema = Record<string, unknown>;
 
-export const COMMAND_SCHEMA_OUTPUTS = ["create", "options", "propose", "add", "doctor", "diff", "upgrade"] as const;
+export const COMMAND_SCHEMA_OUTPUTS = ["create", "options", "propose", "add", "doctor", "diff", "upgrade", "templates"] as const;
 export type CommandSchemaOutput = (typeof COMMAND_SCHEMA_OUTPUTS)[number];
 
 /** Format versions of the outputs above; upgrade's is its schemaVersion field (lifecycle/upgrade.ts). */
@@ -25,6 +25,7 @@ const FORMAT_VERSION: Readonly<Record<CommandSchemaOutput, number>> = {
   doctor: 1,
   diff: 1,
   upgrade: 1,
+  templates: 1,
 };
 
 const strings: Schema = { type: "array", items: { type: "string" } };
@@ -404,6 +405,30 @@ function buildUpgradeSchema(): Schema {
   );
 }
 
+function buildTemplatesSchema(): Schema {
+  const report: Schema = {
+    type: "object",
+    required: ["ok"],
+    additionalProperties: false,
+    properties: {
+      ok: { const: true },
+      id: { type: "string", description: "The picked template's id, or starter." },
+      framework: { type: "string", description: "With --framework or --out." },
+      language: { type: "string", description: "With --framework or --out." },
+      out: { type: "string", description: "With --out: the folder holding the frontend-only project." },
+      files: { ...strings, description: "With --out: the files in it to copy into an existing frontend, relative and sorted." },
+      status: { enum: ["waiting", "picked"], description: "MCP template_choice only; id is absent while waiting." },
+      url: { type: "string", description: "MCP template_choice while waiting: the gallery's address." },
+    },
+  };
+  return wrap(
+    "templates",
+    "The one JSON document praxiflow templates --json prints (and the MCP tool template_choice returns, with status).",
+    report,
+    "usage, invalid_value, invalid_config, destination_exists (--out holds files) or error (nothing was picked in time).",
+  );
+}
+
 export function buildCommandSchema(name: CommandSchemaOutput): Schema {
   switch (name) {
     case "create":
@@ -420,6 +445,8 @@ export function buildCommandSchema(name: CommandSchemaOutput): Schema {
       return buildDiffSchema();
     case "upgrade":
       return buildUpgradeSchema();
+    case "templates":
+      return buildTemplatesSchema();
   }
 }
 

@@ -14,7 +14,7 @@ What keeps an agent on track, and where that stops: [Guardrails for coding agent
 
 **Two main ways:**
 
-1. **With your agent: the `praxis` connector**, hosted at `https://praxissflow.netlify.app/praxis/mcp` (streamable HTTP, read-only, no login). It takes a person from an idea to a project inside the agent: a PRD first, their approval, "Praxis recommended or manual?", the CLI's questions, the template choice with preview links, the plan and a confirmation, then the exact `npx praxiflow ...` command and the PRD saved as `docs/PRD.md`. It also has the documentation tools (`search_docs`, `read_page`, `list_pages`). Claude Code, Codex and Antigravity can run the command; a plain Claude Desktop chat does everything up to the plan and hands the person the command and the PRD.
+1. **With your agent: the `praxis` connector**, hosted at `https://praxissflow.netlify.app/praxis/mcp` (streamable HTTP, read-only, no login). It takes a person from an idea to a project inside the agent: a PRD first, their approval, "Praxis recommended or manual?", the CLI's questions, the template choice (see [Template previews](#template-previews)), the plan and a confirmation, then the exact `npx praxiflow ...` command and the PRD saved as `docs/PRD.md`. It also has the documentation tools (`search_docs`, `read_page`, `list_pages`). Claude Code, Codex and Antigravity can run the command; a plain Claude Desktop chat does everything up to the plan and hands the person the command and the PRD.
 2. **By hand: `npx praxiflow`.** The builder asks the questions in a terminal.
 
 **Other ways:**
@@ -25,6 +25,15 @@ What keeps an agent on track, and where that stops: [Guardrails for coding agent
 - **`.mcp.json` in new projects**, which registers `praxis-docs` and `praxiflow`.
 
 The `praxis` connector starts projects; the `praxiflow` MCP server works on them.
+
+## Template previews
+
+| Agent | How the person sees the templates |
+| --- | --- |
+| With a terminal (Claude Code, Codex, Antigravity) | The local gallery: the `choose_template` and `template_choice` tools, or `npx praxiflow templates --framework <framework> --json` |
+| A chat without a terminal (Claude Desktop) | The website's preview links |
+
+Praxis has no command that swaps the template of an existing project. The agent makes a throwaway project with `npx praxiflow templates --framework <the project's> --out <temporary folder>` and copies the new page from it, without overwriting an edited file unasked, then runs `npx praxiflow verify` and deletes the folder. The files for each framework are in [Change the template of a project](https://praxissflow.netlify.app/docs/stacks/templates#change-the-template-of-a-project).
 
 ## In short
 

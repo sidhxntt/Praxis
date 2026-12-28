@@ -22,7 +22,7 @@ The flow is always the same:
 
 ## Tools
 
-The plugin's MCP server (`praxiflow`) gives you twenty-three tools. Each one
+The plugin's MCP server (`praxiflow`) gives you twenty-five tools. Each one
 takes the same inputs and returns the same JSON document as the CLI command
 it names, with `--json` (`praxiflow schema --output <command>` prints the
 JSON Schema of each).
@@ -34,6 +34,8 @@ JSON Schema of each).
 | `validate_config` | | Check a configuration; an invalid one comes back with the valid values |
 | `dry_run` | `praxiflow --dry-run` | See the destination, modules and every file that would be written; writes nothing |
 | `create_project` | `praxiflow create` | Write the project. Never writes into an existing folder |
+| `choose_template` | `praxiflow templates` | Open the local template gallery in the person's browser; returns its `url` and an `id` at once |
+| `template_choice` | `praxiflow templates` | For that `id`: `waiting`, or the picked template (or `starter`); with `out`, also write a frontend-only project with it into an empty folder and list the files to copy |
 | `add_resource` | `praxiflow add resource` | Write a feature: on Express, Django or Gin the module folder (routes, service, repository, schemas, errors, tests), its model and migration, the OpenAPI paths and the router registration; on Convex the table and indexes in `schema.ts`, `<name>/{queries,mutations,internal,handler}.ts` and `handler.test.ts`; on Supabase a table migration with row level security, a pgTAP suite and the regenerated types. `fields` such as `title:string,price:int,ownerId:ref(users)` |
 | `add_endpoint` | `praxiflow add endpoint` | Express, Django and Gin: add one route (handler, service function, schemas, OpenAPI operation, test) to a module `add_resource` wrote |
 | `add_job` | `praxiflow add job` | Add a background job to a module; needs the background-jobs capability (scheduled-jobs with `schedule`; on Convex a `crons.ts` entry; on Supabase a `pg_cron` schedule, no module) |
@@ -98,6 +100,27 @@ exact value) and call `validate_config` with the proposed `config` plus your
 `answers`. An invalid configuration names the field and lists the valid
 values; fix it rather than guessing. A capability a platform manages itself
 is refused with the reason: say so to the user.
+
+## The landing page
+
+For a project with a frontend, let the person pick. You have a terminal, so
+use the local gallery: `choose_template`, give them the `url`, then
+`template_choice` once they have picked (`npx praxiflow templates` does the
+same). A chat without a terminal, such as Claude Desktop, shows the website's
+preview links instead: <https://praxissflow.netlify.app/preview>.
+
+To change the template of an existing project, do it yourself; Praxis does
+not. Call `choose_template` with the project's framework (and language), then
+`template_choice` with `out` set to a new temporary folder. Copy the files it
+lists (home page, components, public pictures and fonts, the media lock and
+fetch script, `theme.css`, `DESIGN.md`, `NOTICE`) into the frontend, add the
+`package.json` scripts the page needs, and add its new `.gitignore` lines
+while keeping every line already there. Never overwrite a file the person
+edited without showing them and asking. Copy the project's own "Design
+decisions" section into the new `DESIGN.md`, and keep `site.json`, the SEO
+files and the earlier template's files (`doctor` reports them if they are
+gone). Run the frontend's `media` script for a template, call `verify`, and
+delete the folder.
 
 ## 2. Create
 
@@ -174,8 +197,8 @@ install rather than skipping the check.
   `verify` in the new project.
 - `diff` answers "what changed since generation".
 - For the user (not for you): `npx praxiflow view` opens a read-only
-  dashboard of the architecture, health and API in their browser. It has no
-  MCP tool; suggest it when they want to see the project rather than read it.
+  dashboard of the architecture, health and API in their browser. The `view` tool
+  starts it; suggest it when they want to see the project rather than read it.
 - A project with a frontend carries a design and agent kit: skills in
   `.claude/skills/` (`web-design` for any UI work, `brand`, `threejs`,
   `web-motion`), guides in `docs/agents/` and a design decisions section

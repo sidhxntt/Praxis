@@ -20,7 +20,7 @@ Praxis is one CLI, published on npm as [`praxiflow`](https://www.npmjs.com/packa
 
 **Two main ways:**
 
-1. **With your agent: the `praxis` connector** (new), hosted at `https://praxissflow.netlify.app/praxis/mcp` (streamable HTTP, read-only, no login). Add it to your agent and describe your idea. The agent writes a PRD first and waits for your approval, asks "Praxis recommended or manual?", asks the CLI's questions, shows the template choices with preview links, then the plan. After you confirm, it gives the exact `npx praxiflow ...` command and saves the PRD as `docs/PRD.md` in the project. Claude Code, Codex and Antigravity can run the command; a plain Claude Desktop chat does everything up to the plan and hands you the command and the PRD.
+1. **With your agent: the `praxis` connector** (new), hosted at `https://praxissflow.netlify.app/praxis/mcp` (streamable HTTP, read-only, no login). Add it to your agent and describe your idea. The agent writes a PRD first and waits for your approval, asks "Praxis recommended or manual?", asks the CLI's questions, then has you pick the landing page ([which previews you get](#landing-page-templates)), then shows the plan. After you confirm, it gives the exact `npx praxiflow ...` command and saves the PRD as `docs/PRD.md` in the project. Claude Code, Codex and Antigravity can run the command; a plain Claude Desktop chat does everything up to the plan and hands you the command and the PRD.
 
    ```bash
    claude mcp add --transport http praxis https://praxissflow.netlify.app/praxis/mcp   # Claude Code
@@ -62,6 +62,14 @@ npm ci
 npm run build:cli
 cd cli && npm link
 ```
+
+### Landing-page templates
+
+```bash
+npx praxiflow templates          # the local gallery: every template and the starter page; waits for your pick
+```
+
+`--framework` limits the list, and `--out <dir>` writes a frontend-only project with your pick into an empty folder. An agent with a terminal (Claude Code, Codex, Antigravity) shows you this gallery, with the command or the `choose_template` and `template_choice` MCP tools; a chat without one (Claude Desktop) gives you the [website's preview links](https://praxissflow.netlify.app/preview). Praxis has no command that swaps the template of an existing project: your agent does it, as [Change the template of a project](https://praxissflow.netlify.app/docs/stacks/templates#change-the-template-of-a-project) describes.
 
 ## Architecture first
 
@@ -112,6 +120,7 @@ praxiflow diff                                   # what changed since generation
 praxiflow upgrade --dry-run                      # what a newer Praxis would change; a 1.x layout lists what moves where
 praxiflow client openapi/openapi.yaml --out ../frontend/lib/api-client   # a typed TypeScript client
 praxiflow view                                   # read-only dashboard in the browser
+praxiflow templates                              # the landing-page templates in a local gallery
 ```
 
 Run `praxiflow view` inside a project for a read-only dashboard on `127.0.0.1`: the architecture map with any `doctor --architecture` findings, the project's health with a button that runs `verify --fast`, and the API routes with the environment variable names each module needs (never their values).
@@ -139,7 +148,7 @@ praxiflow notes --type fullstack --architecture serverless --platform convex --f
 praxiflow propose "a booking site for my yoga studio where clients log in"
 ```
 
-`--json` prints one machine-readable result or error, and `--dry-run` prints the plan without writing anything. `praxiflow mcp` runs the MCP server: `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` for new projects, and `status`, `verify`, `doctor`, `doctor_fix`, `diff`, `upgrade`, `sync`, `explain`, `add_module` and the generator tools for a project Praxis generated.
+`--json` prints one machine-readable result or error, and `--dry-run` prints the plan without writing anything. `praxiflow mcp` runs the MCP server: `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` for new projects, `choose_template` and `template_choice` for the template gallery, and `status`, `verify`, `doctor`, `doctor_fix`, `diff`, `upgrade`, `sync`, `explain`, `add_module` and the generator tools for a project Praxis generated.
 
 ## Configuration files
 
@@ -147,9 +156,9 @@ Every project records its choices in `praxis.config.json` (schema version 4):
 
 ```json
 {
-  "$schema": "https://unpkg.com/praxiflow@2.4.0/schema/praxis.config.schema.json",
+  "$schema": "https://unpkg.com/praxiflow@2.5.0/schema/praxis.config.schema.json",
   "schemaVersion": 4,
-  "praxisVersion": "2.4.0",
+  "praxisVersion": "2.5.0",
   "name": "shop",
   "shape": "fullstack",
   "backend": {

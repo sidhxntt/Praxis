@@ -1,0 +1,112 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$comment": "praxiflow templates output format version 1",
+  "title": "praxiflow templates --json output (format version 1)",
+  "description": "The one JSON document praxiflow templates --json prints (and the MCP tool template_choice returns, with status). Print this schema with: praxiflow schema --output templates",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "ok"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ok": {
+          "const": true
+        },
+        "id": {
+          "type": "string",
+          "description": "The picked template's id, or starter."
+        },
+        "framework": {
+          "type": "string",
+          "description": "With --framework or --out."
+        },
+        "language": {
+          "type": "string",
+          "description": "With --framework or --out."
+        },
+        "out": {
+          "type": "string",
+          "description": "With --out: the folder holding the frontend-only project."
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "With --out: the files in it to copy into an existing frontend, relative and sorted."
+        },
+        "status": {
+          "enum": [
+            "waiting",
+            "picked"
+          ],
+          "description": "MCP template_choice only; id is absent while waiting."
+        },
+        "url": {
+          "type": "string",
+          "description": "MCP template_choice while waiting: the gallery's address."
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "ok",
+        "error"
+      ],
+      "properties": {
+        "ok": {
+          "const": false
+        },
+        "error": {
+          "type": "object",
+          "required": [
+            "code",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "description": "usage, invalid_value, invalid_config, destination_exists (--out holds files) or error (nothing was picked in time)."
+            },
+            "message": {
+              "type": "string"
+            },
+            "flag": {
+              "type": "string"
+            },
+            "value": {},
+            "suggestion": {
+              "type": "string"
+            },
+            "validValues": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "destination": {
+              "type": "string"
+            },
+            "module": {
+              "type": "string"
+            },
+            "problems": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "result": {
+          "type": "object",
+          "description": "install_failed: the add result; the module was added."
+        }
+      },
+      "description": "Printed instead when the command cannot run. The exit code follows spec 11.5: 2 usage (usage, invalid_value, invalid_config, not_available, project_not_found, project_newer), 3 missing_tools, 4 a conflict (destination_exists, add_conflict), 5 a post-generation step (setup_failed, install_failed)."
+    }
+  ]
+}

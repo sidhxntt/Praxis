@@ -50,10 +50,10 @@ exports[`command output at a terminal > 'completion' 'success': praxiflow [ 'com
 # Load it in this shell:  praxiflow completion fish | source
 # Load it in every shell: praxiflow completion fish > ~/.config/fish/completions/praxiflow.fish
 complete -c praxiflow -f
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view' -a create -d 'Create a project (same as praxiflow <name>)'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view' -a help -d 'Show help'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view' -a schema -d 'Print a JSON Schema (praxis.config.json, or --output verify|add-<generator>)'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view' -a mcp -d 'Start the MCP server on stdio, for AI agents'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates' -a create -d 'Create a project (same as praxiflow <name>)'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates' -a help -d 'Show help'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates' -a schema -d 'Print a JSON Schema (praxis.config.json, or --output verify|add-<generator>)'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates' -a mcp -d 'Start the MCP server on stdio, for AI agents'
 …"
 `;
 
@@ -190,6 +190,7 @@ Create a project:
 Explore and plan:
   praxiflow options [--json]              Every question, value and rule
   praxiflow propose "<description>"       A configuration for a description
+  praxiflow templates [--out <dir>]       Pick a template in the browser
   praxiflow schema                        JSON Schema of praxis.config.json
   praxiflow schema --output verify        JSON Schema of verify --json
   praxiflow schema --output <command>     … of any command's --json output
@@ -199,7 +200,6 @@ Explore and plan:
 
 Inside a generated project (each has --help):
   praxiflow                               Status and the command to run next
-  praxiflow view                          Read-only dashboard in the browser
 …"
 `;
 
@@ -307,7 +307,7 @@ Or save this configuration as todo.praxis.json, then run npx praxiflow --config 
 
 exports[`command output at a terminal > 'schema' 'failure': praxiflow [ 'schema', '--output', 'upgrad' ] 1`] = `
 "│
-■  praxiflow schema has no output "upgrad". Did you mean "upgrade"? Choose one of: config, create, options, propose, add, doctor, diff, upgrade, verify, add-resource, add-endpoint, add-function, add-internal, add-job, add-migration, add-rpc, sync, explain, status.
+■  praxiflow schema has no output "upgrad". Did you mean "upgrade"? Choose one of: config, create, options, propose, add, doctor, diff, upgrade, verify, add-resource, add-endpoint, add-function, add-internal, add-job, add-migration, add-rpc, sync, explain, status, templates.
 "
 `;
 
@@ -372,6 +372,38 @@ exports[`command output at a terminal > 'sync' 'failure': praxiflow [ 'sync' ] 1
 exports[`command output at a terminal > 'sync' 'success': praxiflow [ 'sync', '--dry-run' ] 1`] = `
 "Features: none (unchanged)
 Every agent file is up to date with praxis.architecture.json. Nothing to write.
+"
+`;
+
+exports[`command output at a terminal > 'templates' 'failure': praxiflow [ Array(3) ] 1`] = `
+"│
+■  --framework value is unsupported: "svelte". Valid values: next, vite, vue, astro, angular
+"
+`;
+
+exports[`command output at a terminal > 'templates' 'success': praxiflow [ 'templates', '--help' ] 1`] = `
+"Examples:
+  praxiflow templates                              # pick one, print its id
+  praxiflow templates --framework vite --out /tmp/pick --json
+
+Usage:
+  praxiflow templates [--framework <name>] [--out <dir>] [--language <name>] [--timeout <seconds>] [--json]
+
+Open the local template gallery and wait for a person to pick a landing-page
+template, or the starter page. With --out, also write a frontend-only project
+with the pick into that empty folder and list the files to copy into an
+existing project (Praxis does not change one itself).
+
+Options:
+  --framework <name>      List the templates of one framework: next, vite, vue,
+                          astro or angular (--out writes next without it)
+  --out <dir>             Write a frontend-only project with the pick into this
+                          empty folder (no install, no git)
+  --language <language>   The language --out writes: typescript (default) or
+                          javascript
+  --timeout <seconds>     How long to wait for the pick (default 600)
+  --json                  One JSON document; the gallery address goes to stderr
+  -h, --help              Show this help
 "
 `;
 
@@ -496,10 +528,10 @@ exports[`command output without a terminal > 'completion' 'success': praxiflow [
 # Load it in this shell:  praxiflow completion fish | source
 # Load it in every shell: praxiflow completion fish > ~/.config/fish/completions/praxiflow.fish
 complete -c praxiflow -f
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view' -a create -d 'Create a project (same as praxiflow <name>)'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view' -a help -d 'Show help'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view' -a schema -d 'Print a JSON Schema (praxis.config.json, or --output verify|add-<generator>)'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view' -a mcp -d 'Start the MCP server on stdio, for AI agents'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates' -a create -d 'Create a project (same as praxiflow <name>)'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates' -a help -d 'Show help'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates' -a schema -d 'Print a JSON Schema (praxis.config.json, or --output verify|add-<generator>)'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates' -a mcp -d 'Start the MCP server on stdio, for AI agents'
 …"
 `;
 
@@ -639,6 +671,7 @@ Create a project:
 Explore and plan:
   praxiflow options [--json]              Every question, value and rule
   praxiflow propose "<description>"       A configuration for a description
+  praxiflow templates [--out <dir>]       Pick a template in the browser
   praxiflow schema                        JSON Schema of praxis.config.json
   praxiflow schema --output verify        JSON Schema of verify --json
   praxiflow schema --output <command>     … of any command's --json output
@@ -648,7 +681,6 @@ Explore and plan:
 
 Inside a generated project (each has --help):
   praxiflow                               Status and the command to run next
-  praxiflow view                          Read-only dashboard in the browser
 …"
 `;
 
@@ -756,7 +788,7 @@ Or save this configuration as todo.praxis.json, then run npx praxiflow --config 
 
 exports[`command output without a terminal > 'schema' 'failure': praxiflow [ 'schema', '--output', 'upgrad' ] 1`] = `
 "[stderr]
-Error: praxiflow schema has no output "upgrad". Did you mean "upgrade"? Choose one of: config, create, options, propose, add, doctor, diff, upgrade, verify, add-resource, add-endpoint, add-function, add-internal, add-job, add-migration, add-rpc, sync, explain, status.
+Error: praxiflow schema has no output "upgrad". Did you mean "upgrade"? Choose one of: config, create, options, propose, add, doctor, diff, upgrade, verify, add-resource, add-endpoint, add-function, add-internal, add-job, add-migration, add-rpc, sync, explain, status, templates.
 "
 `;
 
@@ -823,6 +855,38 @@ Error: No praxis.config.json found in <workspace>/outside or the folders above i
 exports[`command output without a terminal > 'sync' 'success': praxiflow [ 'sync', '--dry-run' ] 1`] = `
 "Features: none (unchanged)
 Every agent file is up to date with praxis.architecture.json. Nothing to write.
+"
+`;
+
+exports[`command output without a terminal > 'templates' 'failure': praxiflow [ Array(3) ] 1`] = `
+"[stderr]
+Error: --framework value is unsupported: "svelte". Valid values: next, vite, vue, astro, angular
+"
+`;
+
+exports[`command output without a terminal > 'templates' 'success': praxiflow [ 'templates', '--help' ] 1`] = `
+"Examples:
+  praxiflow templates                              # pick one, print its id
+  praxiflow templates --framework vite --out /tmp/pick --json
+
+Usage:
+  praxiflow templates [--framework <name>] [--out <dir>] [--language <name>] [--timeout <seconds>] [--json]
+
+Open the local template gallery and wait for a person to pick a landing-page
+template, or the starter page. With --out, also write a frontend-only project
+with the pick into that empty folder and list the files to copy into an
+existing project (Praxis does not change one itself).
+
+Options:
+  --framework <name>      List the templates of one framework: next, vite, vue,
+                          astro or angular (--out writes next without it)
+  --out <dir>             Write a frontend-only project with the pick into this
+                          empty folder (no install, no git)
+  --language <language>   The language --out writes: typescript (default) or
+                          javascript
+  --timeout <seconds>     How long to wait for the pick (default 600)
+  --json                  One JSON document; the gallery address goes to stderr
+  -h, --help              Show this help
 "
 `;
 

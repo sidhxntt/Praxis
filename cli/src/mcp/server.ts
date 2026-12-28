@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -7,7 +8,12 @@ import { AnswerFlags, parseAnswer } from "../cli/answers";
 import { allowedValues, AnswerKey, optionsCatalog, QUESTIONS } from "../cli/catalog";
 import { buildConfigSchema } from "../cli/jsonSchema";
 import { errorDocument } from "../cli/output";
-import { createProject, planProject, prepareConfig } from "../cli/project";
+import { checkTemplateRequest, createProject, planProject, prepareConfig, templateResult } from "../cli/project";
+import { TEMPLATE_WAIT_SECONDS } from "../cli/command";
+import { UsageError } from "../cli/terminal";
+import { FRONTEND_FRAMEWORKS_V4, FRONTEND_LANGUAGES, FrontendFrameworkV4, FrontendLanguage } from "../config/v4";
+import { GalleryChoice, GallerySession, startGallery } from "../ui/gallery";
+import { openBrowser } from "../ui/openBrowser";
 import { proposeConfig, summarize } from "../cli/propose";
 import { findExecutable } from "../generator/environment";
 import { addModule, runCommand } from "../lifecycle/add";
@@ -31,7 +37,8 @@ export const SERVER_INSTRUCTIONS = `Praxis is the architecture foundation for ag
 Typical flow: propose_config with the user's own words, show the user the summary and each explanation, adjust with answers if they disagree, then dry_run, then create_project. Then, for each feature, use the generators (add_resource, add_endpoint, add_job, add_migration; on Convex add_function and add_internal; on Supabase add_function and add_rpc) instead of hand-writing the structure they cover, edit the generated code, and run verify.
 list_options lists every question and value; validate_config checks a configuration and lists valid values for anything wrong.
 Every configuration can be given as "config" (praxis.config.json shape, may "extends" a team preset), as "answers" (one value per builder question), or both (answers win).
-Nothing is written except by create_project (which never overwrites an existing folder), add_module, the feature generators (add_resource, add_endpoint, add_function, add_internal, add_job, add_migration, and on Supabase add_rpc), doctor_fix, sync, upgrade and client.
+Nothing is written except by create_project (which never overwrites an existing folder), add_module, the feature generators (add_resource, add_endpoint, add_function, add_internal, add_job, add_migration, and on Supabase add_rpc), doctor_fix, sync, upgrade, client and template_choice with out.
+To let the person pick a landing page: choose_template opens the local gallery, then template_choice returns the pick. A chat without a terminal shows the website's preview links (https://praxissflow.netlify.app/preview) instead. To change the template of an existing project, call template_choice with out set to a new temporary folder and copy the files it lists, never over a file the person edited without asking (add to .gitignore rather than replace it, carry the Design decisions section into the new DESIGN.md, keep site.json and the SEO files), then verify and delete the folder.
 view starts the read-only dashboard of a project and returns its URL for the user to open; client writes a typed TypeScript client from an OpenAPI file.
 After day one, on a project Praxis generated (pass its folder as "project"): status gives the project at a glance and the next command, doctor checks it against praxis.config.json, diff shows what changed since generation, upgrade moves the project onto this Praxis version's foundation (dryRun first), add_module adds a module (dryRun first; the project's AGENTS.md lists the modules it accepts), and doctor_fix applies the known fixes doctor lists under "fixes" (show them to the user first).
 On a project with praxis.architecture.json: explain says what a path is (layer, rules, what it may import, the generator to use) before you add or move code, and sync regenerates AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder notes and the enforcement config after you add or remove a feature folder (it never overwrites a file the user edited unless force).
@@ -424,6 +431,7 @@ export function createMcpServer(): McpServer {
   registerGeneratorTools(server, projectInput, projectDirectory);
   registerViewTool(server, projectInput, projectDirectory);
   registerClientTool(server, projectInput, projectDirectory);
+  registerTemplateTools(server);
 
   server.registerTool(
     "status",
@@ -736,6 +744,85 @@ function registerClientTool(
         const { generateClient } = await import("../lifecycle/client/openapi");
         const written = await generateClient({ input: args.openapi, outDir: args.out, cwd: projectDirectory(args.project), force: args.force ?? false });
         return result({ ok: true, ...written });
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
+}
+
+/** `praxiflow templates` as two tools, so no call waits while the person browses. */
+function registerTemplateTools(server: McpServer): void {
+  interface Pick {
+    gallery: GallerySession<GalleryChoice>;
+    framework?: FrontendFrameworkV4;
+    language?: FrontendLanguage;
+    seconds: number;
+    choice?: GalleryChoice;
+    ended?: boolean;
+  }
+  const picks = new Map<string, Pick>();
+  // Galleries still open close with the connection, as the dashboards do.
+  const closePrevious = closeDashboards.get(server);
+  const close = async () => {
+    const open = [...picks.values()];
+    picks.clear();
+    await Promise.allSettled([closePrevious?.(), ...open.map((pick) => pick.gallery.close())]);
+  };
+  closeDashboards.set(server, close);
+  server.server.onclose = () => void close();
+
+  server.registerTool(
+    "choose_template",
+    {
+      title: "Let the person pick a landing-page template",
+      description:
+        "praxiflow templates, first half: starts the template gallery on 127.0.0.1, opens it in the person's browser and returns at once with url (give it to them too; it carries a session token) and id. When they have picked, call template_choice with that id. Without a terminal or a browser on this machine (a chat app), show the previews at https://praxissflow.netlify.app/preview instead.",
+      inputSchema: {
+        framework: z.enum(FRONTEND_FRAMEWORKS_V4).optional().describe("List the templates of this framework; a project written later uses it (next without it)."),
+        language: z.enum(FRONTEND_LANGUAGES).optional().describe("The language a project written later uses. Default typescript."),
+        timeout: z.number().int().min(1).max(86_400).optional().describe(`Seconds the gallery waits for a pick. Default ${TEMPLATE_WAIT_SECONDS}.`),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    async (args: { framework?: FrontendFrameworkV4; language?: FrontendLanguage; timeout?: number }) => {
+      try {
+        await checkTemplateRequest(args);
+        const seconds = args.timeout ?? TEMPLATE_WAIT_SECONDS;
+        const gallery = await startGallery({ framework: args.framework, starter: true, timeoutMs: seconds * 1000 });
+        const pick: Pick = { gallery, framework: args.framework, language: args.language, seconds };
+        gallery.selection.then((choice) => { pick.choice = choice; }, () => { pick.ended = true; });
+        const id = randomBytes(6).toString("hex");
+        picks.set(id, pick);
+        return result({ ok: true, id, url: gallery.url, opened: await openBrowser(gallery.url) });
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "template_choice",
+    {
+      title: "Get the picked template",
+      description:
+        "praxiflow templates, second half: for the id choose_template returned, { status: \"waiting\" } while the person is still choosing (call again later), or { status: \"picked\", id } where this id is the template's id or starter. With out, also writes a frontend-only project with the pick into that new or empty folder (no install, no git) and returns files, the ones to copy into an existing frontend.",
+      inputSchema: {
+        id: z.string().min(1).describe("The id choose_template returned."),
+        out: z.string().min(1).optional().describe("A new or empty folder to write the picked frontend into; relative paths resolve against the server's working directory."),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args: { id: string; out?: string }) => {
+      try {
+        const pick = picks.get(args.id);
+        if (!pick) throw new UsageError(`No template gallery "${args.id}" is open. Call choose_template first.`);
+        if (pick.choice === undefined) {
+          if (pick.ended) throw new Error(`No template was picked within ${pick.seconds} seconds. Call choose_template again.`);
+          return result({ ok: true, status: "waiting", url: pick.gallery.url });
+        }
+        const out = args.out === undefined ? undefined : path.resolve(process.cwd(), args.out);
+        return result({ status: "picked", ...(await templateResult(pick.choice, pick, out)) });
       } catch (error) {
         return failure(error);
       }

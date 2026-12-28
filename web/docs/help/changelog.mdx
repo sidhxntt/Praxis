@@ -9,6 +9,14 @@ See what is new in each release, and the steps to take if you are coming from an
 npx praxiflow@latest --version
 ```
 
+## 2.5.0
+
+- **See the templates on your machine.** `npx praxiflow templates` opens the local gallery and waits for your pick, the plain starter page included. With `--out <dir>` it writes a frontend-only project with your pick into an empty folder. See [the command](/docs/reference/cli#see-the-templates).
+- **Two MCP tools, `choose_template` and `template_choice`**, so an agent with a terminal can show you the gallery and wait while you browse.
+- **Which previews you get.** With an agent that has a terminal (Claude Code, Codex, Antigravity), the `praxis` connector now uses the local gallery; a chat without one (Claude Desktop) keeps the website's preview links.
+- **Changing a template** is something your agent does, not a Praxis command: see [Change the template of a project](/docs/stacks/templates#change-the-template-of-a-project).
+- **A new dashboard design** for `praxiflow view`: the project at a glance, then tabs for architecture, health, and API and environment, in light or dark.
+
 ## 2.4.0
 
 - **SEO and AI search in every generated site.** All five frameworks, the starter page and every landing-page template, with or without a backend: page title and meta description, canonical URL, Open Graph and Twitter card tags, `robots.txt`, `sitemap.xml`, `llms.txt` and schema.org JSON-LD, made from your project's name and a description.

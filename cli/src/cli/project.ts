@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { cp, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { composeProject } from "../composer/compose";
@@ -7,6 +7,9 @@ import { completePartialConfig } from "../config/load";
 import { resolvePresetObject } from "../config/preset";
 import { toConfigRecord, praxisVersion } from "../config/record";
 import { resolveModuleIds, resolveModules } from "../config/resolver";
+import type { FrontendFrameworkV4, FrontendLanguage } from "../config/v4";
+import type { GalleryChoice } from "../ui/gallery";
+import { uiStylesFor } from "../ui/catalog";
 import { PraxisConfig, validateConfig } from "../config/schema";
 import { findExecutable, findGitRoot, TOOL_HINTS, unsupportedYarn } from "../generator/environment";
 import {
@@ -286,4 +289,91 @@ function runChild(
       else reject(new Error(`${command} exited with code ${code}`));
     });
   });
+}
+
+/*
+ * praxiflow templates, and the MCP tools choose_template and template_choice.
+ */
+
+export interface TemplateRequest {
+  framework?: FrontendFrameworkV4;
+  language?: FrontendLanguage;
+}
+
+export interface TemplateResult {
+  ok: true;
+  /** A template id, or "starter". */
+  id: GalleryChoice;
+  framework?: string;
+  language?: string;
+  out?: string;
+  /** The files of the project in out that the pick is made of. */
+  files?: string[];
+}
+
+/** Praxis's records and agent files describe the temporary project, so they are never copied. */
+const NOT_COPIED = new Set(["praxis.config.json", "praxis.fingerprints.json", "AGENTS.md", "ARCHITECTURE.md", "CLAUDE.md", "README.md"]);
+
+async function templateConfig(request: TemplateRequest, id: GalleryChoice): Promise<PraxisConfig> {
+  const { config } = await prepareConfig({
+    schemaVersion: 4,
+    name: "praxis-template",
+    shape: "frontend",
+    packageManager: "npm",
+    frontend: {
+      framework: request.framework ?? "next",
+      language: request.language ?? "typescript",
+      ui: id === "starter" ? { mode: "starter" } : { mode: "template", style: id },
+    },
+  });
+  return config;
+}
+
+async function assertEmptyFolder(folder: string): Promise<void> {
+  const entries = await readdir(folder).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  });
+  if (entries.length) throw new Error(`${folder} already exists and is not empty. Give a new or empty folder.`);
+}
+
+/** Run before the gallery opens, so a refused choice is reported at once. */
+export async function checkTemplateRequest(request: TemplateRequest, out?: string): Promise<void> {
+  await templateConfig(request, "starter");
+  if (out !== undefined) await assertEmptyFolder(out);
+}
+
+/**
+ * The pick and, with a folder, a frontend-only project with it (no install, no
+ * git). Its files to copy are those a template changes over the starter page,
+ * or for the starter, those the starter changes over a template.
+ */
+export async function templateResult(id: GalleryChoice, request: TemplateRequest, out?: string): Promise<TemplateResult> {
+  const framework = request.framework ?? "next";
+  const picked: TemplateResult = {
+    ok: true,
+    id,
+    ...(request.framework || out !== undefined ? { framework, language: request.language ?? "typescript" } : {}),
+  };
+  if (out === undefined) return picked;
+  await assertEmptyFolder(out);
+  const scratch = await mkdtemp(path.join(os.tmpdir(), "praxis-template-"));
+  try {
+    const generate = async (folder: string, choice: GalleryChoice) => generateProject(
+      { ...(await templateConfig(request, choice)), installDependencies: false, initializeGit: false },
+      { cwd: scratch, outDir: path.join(scratch, folder) },
+    );
+    const chosen = await generate("chosen", id);
+    const other = await generate("other", id === "starter" ? uiStylesFor(framework)[0].id : "starter");
+    const files: string[] = [];
+    for (const file of await listFiles(chosen)) {
+      if (NOT_COPIED.has(file)) continue;
+      const theirs = await readFile(path.join(other, file)).catch(() => undefined);
+      if (!theirs?.equals(await readFile(path.join(chosen, file)))) files.push(file);
+    }
+    await cp(chosen, out, { recursive: true });
+    return { ...picked, out, files };
+  } finally {
+    await rm(scratch, { recursive: true, force: true });
+  }
 }

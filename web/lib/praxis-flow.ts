@@ -155,7 +155,7 @@ function checkAnswers(given: Answers): { answers: Answers; problems: string[] } 
   return { answers, problems };
 }
 
-/** The templates that ship for the framework, each with a live preview, plus the starter. */
+/** The templates that ship for the framework, plus the starter: in the local gallery, or with website previews. */
 function templateStage(answers: Answers, receipt: string, problem?: string): string {
   const framework = String(answers.framework);
   const step = questionnaireSteps(answers).find((item) => item.id === TEMPLATE_STEP)!;
@@ -172,7 +172,16 @@ function templateStage(answers: Answers, receipt: string, problem?: string): str
 ${problem ? `\n${problem}\n` : ""}
 templateReceipt: ${receipt}
 
-Show the person ALL ${rows.length} options below, every one with its preview link. Do not shorten the list, filter it or pick for them. You may say which suits the PRD, after the full list. Wait for their choice.
+The person picks the landing page; never pick for them. There are ${rows.length} options, the starter page among them. You may say which suits the PRD, after they have seen them all. How they see them depends on you:
+
+## If you can run commands on the person's computer (Claude Code, Codex, Antigravity and similar)
+Use Praxis's local gallery, which runs on their computer. Do not send them the website preview links.
+- With the praxiflow MCP server connected: call choose_template for the framework "${framework}". It opens the browser and returns at once with the address and an id. Give the person the address, then call template_choice with that id. While it says "waiting", ask them to tell you when they have chosen and call it again.
+- Otherwise run: npx praxiflow templates --framework ${framework} --json
+  It prints the gallery address first, then waits up to 10 minutes for the pick and prints the picked id. Run it in the background, or with a timeout that long, so you can give the person the address while it waits.
+
+## If you cannot (a chat without a terminal, such as Claude Desktop)
+Show the person ALL ${rows.length} options below, every one with its preview link. Do not shorten the list, filter it or pick for them. Wait for their choice.
 
 ${rows.join("\n")}
 
@@ -208,7 +217,7 @@ function planStage(input: FlowInput, name: string, answers: Answers, receipt: st
     `Project: **${name}** (a new folder ./${name}; Praxis never writes into an existing folder)\n${rows.join("\n")}`,
   ];
   const template = templates.find((item) => item.id === answers[TEMPLATE_STEP]);
-  if (template) parts.push(`Landing page preview: ${SITE_URL}/preview?t=${template.id}`);
+  if (template) parts.push(`Landing page preview (give this link only if you have no terminal for the local gallery): ${SITE_URL}/preview?t=${template.id}`);
   if (hasBackend(answers)) {
     const added = impliedBy(chosenCapabilities(answers), isServerless(answers) ? String(answers.platform) : undefined);
     parts.push(

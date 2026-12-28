@@ -1,4 +1,5 @@
-import { commandSuggestion, CreateCommand, parseCommand, wantsJson } from "./command";
+import path from "node:path";
+import { commandSuggestion, CreateCommand, parseCommand, TemplatesCommand, wantsJson } from "./command";
 import { formatCommandHelp, formatHelp, formatNonInteractiveUsage } from "./help";
 import { isInteractiveTerminal, UsageError } from "./terminal";
 import { praxisVersion } from "../config/record";
@@ -114,6 +115,9 @@ async function dispatch(
       }
       return;
     }
+    case "templates":
+      await runTemplates(command, write, dependencies.warn ?? ((message: string) => process.stderr.write(`${message}\n`)));
+      return;
     case "mcp": {
       const start = dependencies.mcp ?? (async () => (await import("../mcp/server")).startMcpServer());
       await start();
@@ -141,6 +145,45 @@ async function dispatch(
   const warn = dependencies.warn ?? ((message: string) => process.stderr.write(`${message}\n`));
   for (const notice of command.notices ?? []) warn(`praxiflow: ${notice}`);
   await dependencies.create(command, { interactive });
+}
+
+/** praxiflow templates: open the gallery, wait for a pick, and with --out write it as a project to copy from. */
+async function runTemplates(
+  command: TemplatesCommand,
+  write: (message: string) => void,
+  warn: (message: string) => void,
+): Promise<void> {
+  const [{ checkTemplateRequest, templateResult }, { startGallery }, { openBrowser }] = await Promise.all([
+    import("./project"),
+    import("../ui/gallery"),
+    import("../ui/openBrowser"),
+  ]);
+  const out = command.outDir === undefined ? undefined : path.resolve(command.outDir);
+  await checkTemplateRequest(command, out);
+  // With --json, stdout holds only the result.
+  const say = command.json ? warn : write;
+  const gallery = await startGallery({ framework: command.framework, starter: true, timeoutMs: command.timeoutSeconds * 1000 });
+  say(`Template gallery: ${gallery.url}`);
+  const picking = gallery.selection.catch(() => undefined);
+  const opened = await openBrowser(gallery.url);
+  say(`${opened ? "It is open in your browser" : "Open that address in a browser"}. Waiting up to ${command.timeoutSeconds} seconds for a pick (Ctrl-C to stop).`);
+  const id = await picking;
+  if (id === undefined) {
+    throw new Error(`No template was picked within ${command.timeoutSeconds} seconds. Run praxiflow templates again; --timeout <seconds> waits longer.`);
+  }
+  const result = await templateResult(id, command, out);
+  if (command.json) {
+    writeJson(result, write);
+    return;
+  }
+  write(
+    [
+      `Picked: ${result.id}`,
+      ...(result.files
+        ? [`Written to ${result.out} (frontend only; nothing installed, no git).`, "Files to copy:", ...result.files.map((file) => `  ${file}`)]
+        : []),
+    ].join("\n"),
+  );
 }
 
 function formatOptionsText(): string {

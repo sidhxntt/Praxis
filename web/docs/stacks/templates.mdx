@@ -3,11 +3,11 @@ title: Templates
 description: Start a frontend from one of ten animated landing pages and make it yours.
 ---
 
-This page shows the landing-page templates, how to create a project with one, and where to change it.
+This page shows the landing-page templates, how to see them, how to create a project with one, how to edit it, and how to change to another.
 
 ## Choose a template
 
-[Preview them all live](https://praxissflow.netlify.app/preview) before you decide.
+See them all live before you decide, [in the local gallery](#see-them-on-your-machine) or [on the website](https://praxissflow.netlify.app/preview).
 
 | `--ui` value | Template | Theme | Built as a page for |
 | --- | --- | --- | --- |
@@ -24,6 +24,21 @@ This page shows the landing-page templates, how to create a project with one, an
 | `void` | [Void Security](https://praxissflow.netlify.app/preview?t=void) | Dark | A security product |
 
 Every template works with Next.js, Vite, Vue, Astro and Angular. These ten and the plain starter are the only choices.
+
+## See them on your machine
+
+```bash
+npx praxiflow templates
+```
+
+It opens the local gallery, the one the builder uses: it prints the gallery's address, then waits up to 10 minutes for you to pick a template or the starter page. With `--out <dir>` it also writes a frontend-only project with your pick into that new or empty folder. See [the flags](/docs/reference/cli#see-the-templates).
+
+Your agent shows you the templates in one of two ways:
+
+| Your agent | What you see |
+| --- | --- |
+| Has a terminal (Claude Code, Codex, Antigravity) | The local gallery, with `npx praxiflow templates` or the [`choose_template` and `template_choice` tools](/docs/reference/mcp-tools#praxis-server-templates) |
+| A chat without a terminal (Claude Desktop) | The preview links on the website |
 
 ## What a template includes and does not include
 
@@ -43,7 +58,7 @@ The template is the home page, with the same [SEO and AI-search basics](/docs/st
 
 ## Add one to an existing frontend
 
-A frontend can use one template. Preview the changes first:
+A frontend can use one template. To swap one it already has, see [Change the template of a project](#change-the-template-of-a-project). Preview the changes first:
 
 ```bash
 npx praxiflow add ui.duck --dry-run
@@ -73,6 +88,82 @@ The `brand` prop does not change words that are drawn:
 | Void Security | VOID in the film and the wordmark in the navigation bar |
 
 To change them, edit the outlines in the template's `render` function. Words inside the film or pictures cannot be edited.
+
+## Change the template of a project
+
+Praxis has no command that swaps a template. Your agent does it, or you do, by copying the new page from a throwaway project. Ask, for example, "change my landing page to another template".
+
+For a frontend that has no template yet and whose home page you have not edited, [`praxiflow add`](#add-one-to-an-existing-frontend) is enough.
+
+<Steps>
+<Step>
+
+### Commit your work
+
+You can then review the change, and undo it.
+
+</Step>
+<Step>
+
+### Pick the new template
+
+Use your project's framework, and add `--language javascript` for a JavaScript frontend. Give `--out` a new or empty folder outside your project.
+
+```bash
+npx praxiflow templates --framework next --out ../new-look
+```
+
+</Step>
+<Step>
+
+### Copy the files into your frontend
+
+The command lists the files to copy. Merge `package.json` and `.gitignore` into yours instead of replacing them.
+
+Your frontend is the project folder, or `frontend/` in a full-stack project. `<Name>` is the template's component (`Duck`, `Futura`) and `<id>` its `--ui` value (`duck`, `futura`). The names are for TypeScript; a JavaScript frontend has `.jsx` and `.js` in their place.
+
+| Framework | Home page | Components | Theme |
+| --- | --- | --- | --- |
+| Next.js | `app/page.tsx` | In `components/`: `<Name>.tsx`, `<id>-core.ts`, `template-kit.ts` | `app/theme.css` |
+| Vite | `src/App.tsx` | In `src/components/`: `<Name>.tsx`, `<id>-core.ts`, `template-kit.ts` | `src/theme.css` |
+| Vue | `src/App.vue` | In `src/components/`: `<Name>.vue`, `<id>-core.ts`, `template-kit.ts` | `src/theme.css` |
+| Astro | `src/pages/index.astro` | In `src/components/`: `<Name>.astro`, `<id>-core.ts`, `template-kit.ts` | `src/styles/theme.css` |
+| Angular | `src/app/app.ts`, `src/app/app.html` | In `src/app/components/`: `<id>.ts`, `<id>-core.ts`, `template-kit.ts` | `src/theme.css` |
+
+On every framework, also take:
+
+- `DESIGN.md`. Keep your own "Design decisions" section: copy it into the new file.
+- `media.lock.json` and `scripts/fetch-media.mjs`.
+- The pictures in `public/templates-media/<id>/` and the fonts in `public/fonts/` (Smart/Sphere brings no fonts).
+- `NOTICE`, the licence terms of the new template.
+- The template's "Landing page media" lines in `.gitignore`.
+- In `package.json`, the `media` script, and `node scripts/fetch-media.mjs && ` in front of `dev` and `build` (and of `start` on Angular). A template adds no dependencies.
+
+</Step>
+<Step>
+
+### Keep what is yours
+
+Do not overwrite a file you have edited without reading the difference first; an agent must show it to you and ask. `npx praxiflow diff --stat` lists the files you changed. Keep your `site.json` and the other SEO files. Set the `brand`, `cta` and `href` props again on the new page.
+
+</Step>
+<Step>
+
+### Verify and clean up
+
+```bash
+npm run media
+npx praxiflow verify
+```
+
+Run `npm run media` in the frontend (the starter page has none). Then delete the temporary folder.
+
+</Step>
+</Steps>
+
+<Callout type="warn">
+`praxis.config.json` still records the first template your project had, so leave that template's component and pictures where they are. If you delete them, `doctor` and `verify` report them as missing. `doctor` also lists the files you copied as your own changes.
+</Callout>
 
 ## Film and images
 
