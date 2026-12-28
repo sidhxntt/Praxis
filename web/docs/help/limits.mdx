@@ -12,6 +12,7 @@ Praxis writes the architecture of a project, not your product. If you are a codi
 | Create a backend | TypeScript with Express, Python with Django, or Go with Gin, each with PostgreSQL. Or serverless: Convex or Supabase |
 | Create a frontend | Next.js, Vite (React), Vue, Astro or Angular, alone or with any of the backends |
 | Landing page | A plain starter, or one of the [templates](/docs/stacks/templates) |
+| Search and AI search | In every generated site: a title and meta description, a canonical URL, Open Graph and Twitter card tags, `robots.txt`, `sitemap.xml`, `llms.txt` and schema.org JSON-LD. See [SEO and AI search](/docs/stacks/frontends#seo-and-ai-search) |
 | Sign-in | On server backends: your own JWT accounts (all three), Clerk or Supabase Auth (Express only). On serverless: the platform's auth or Clerk |
 | Optional features | The [capabilities](/docs/reference/capabilities): cache, jobs, email, storage, search, realtime, monitoring and more |
 | Infrastructure files | Docker Compose, Kubernetes manifests, Terraform for AWS, Azure or Google Cloud |
@@ -31,6 +32,7 @@ Praxis writes the architecture of a project, not your product. If you are a codi
 - With Clerk, a Next.js or Vite frontend is wired to Clerk, and Next.js also gets a protected example page with Clerk's sign-in button. With Express, a Vue, Astro or Angular frontend gets no Clerk code.
 - It has no feature for payments or billing, SMS, push notifications, product analytics or AI features.
 - A landing page template is a marketing page with example content. Replace its words and claims with your own.
+- It promises no search ranking and no AI citation. What a site ships for search and AI search is the technical basics, made from the project's name and a description. The content is yours, and Praxis does not submit your site to search engines.
 - It does not make mobile or desktop apps.
 
 ### Existing projects and later changes

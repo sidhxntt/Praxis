@@ -2,6 +2,8 @@
   "id": "frontend.angular",
   "overlays": [
     { "scope": "frontend", "source": "files/common" },
+    { "scope": "frontend", "source": "../frontend.next/files/site" },
+    { "scope": "frontend", "source": "../frontend.vite/files/seo" },
     { "scope": "frontend", "source": "files/typescript", "language": "typescript" },
     { "scope": "root", "source": "files/ci", "projectType": "frontend" },
     { "scope": "root", "source": "files/ci", "architecture": "serverless" }
@@ -31,7 +33,7 @@
     },
     "scripts": {
       "dev": "ng serve",
-      "build": "ng build",
+      "build": "ng build && node seo.mjs dist/app/browser",
       "start": "ng serve",
       "lint": "eslint .",
       "test": "ng test --watch=false"
@@ -44,6 +46,7 @@
       "msgpackr-extract": true
     }
   }],
+  "env": [{ "scope": "frontend", "keys": ["PUBLIC_APP_URL"] }],
   "rewrites": [
     { "scope": "frontend", "path": ".angular/", "rule": "owned", "writtenBy": "ng build and ng serve (the build cache)" }
   ]

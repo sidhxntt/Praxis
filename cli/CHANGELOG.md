@@ -2,6 +2,15 @@
 
 User-visible changes to the `praxiflow` package. Pull request numbers refer to [github.com/sidhxntt/Praxis](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr). [`docs/edge-case-status.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/edge-case-status.md) maps each fix to the edge-case finding (F1 to F30) it closes.
 
+## 2.4.0 — 2026-12-28
+
+- **Every generated site ships SEO and AI-search (AEO) basics**, on Next.js, Vite React, Vue, Astro and Angular, with the starter page or a landing page, alone or with a backend: page title and meta description, canonical URL, Open Graph and Twitter card tags, schema.org JSON-LD, `robots.txt`, `sitemap.xml` and `llms.txt`.
+- The name, the description and the public pages are in the frontend's `site.json`. The public address is one setting in the frontend's `.env` (`NEXT_PUBLIC_APP_URL`, `VITE_APP_URL` or `PUBLIC_APP_URL`), with the local address as the default; Astro and Angular projects now list `PUBLIC_APP_URL` in `.env.example`. Private and utility pages, such as the status page, are not in the sitemap.
+- Vite, Vue and Angular pages have the tags, the JSON-LD and a short `noscript` summary in the served HTML, so readers that run no JavaScript see them. Vite and Vue add them in a plugin (`seo.mjs`); Angular's `build` script runs `seo.mjs` on the build output.
+- `AGENTS.md` and the frontend README say how to keep these in step when adding pages.
+
+These are the technical basics: no ranking or citation is promised. A project made with an earlier version is not changed.
+
 ## 2.3.0 — 2026-12-28
 
 - **Two more MCP tools.** `view` starts the read-only dashboard of a project and returns its URL; it keeps serving while the MCP server runs, one dashboard per project. `client` is `praxiflow client <openapi> --out <dir>`.

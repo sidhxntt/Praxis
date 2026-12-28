@@ -38,7 +38,7 @@ The same information can be supplied in, or saved as, `praxis.config.json`:
 ```json
 {
   "schemaVersion": 4,
-  "praxisVersion": "2.3.0",
+  "praxisVersion": "2.4.0",
   "name": "my-app",
   "shape": "fullstack",
   "backend": {
@@ -113,5 +113,7 @@ If anything fails—such as a missing patch anchor or an undeclared file conflic
 The generated repository is a normal standalone project. Praxis is not a runtime dependency. After composition, Praxis installs dependencies and runs `git init` unless `--no-install` or `--no-git` is given (or the folder is already inside a Git repository); these are post-generation steps and do not fetch template code from Git. If one of them fails, the project is kept and the CLI prints the command to finish.
 
 Keeping the effective `praxis.config.json` in the generated repository makes the result inspectable and reproducible: it records which user choices and resolved capabilities produced the project.
+
+A project with a frontend also carries SEO and AI-search basics made from its name and a description: page title and meta description, canonical URL, Open Graph and Twitter card tags, `robots.txt`, `sitemap.xml`, `llms.txt` and schema.org JSON-LD. The public site address is one setting in the frontend's `.env`.
 
 The project also gets `praxis.architecture.json`, the machine-readable description of its layers, rules and commands, and the files written from it: `AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, folder notes, a decision record and the stack's enforcement config. Inside the project, `praxiflow add resource` writes new features the Praxis way, `praxiflow verify` checks a change, `praxiflow sync` keeps the agent files current, `doctor`, `diff` and `client` keep working after day one, and `praxiflow upgrade` moves the project onto a newer Praxis's foundation without touching the files you changed. See [Agent foundation](docs/agent-foundation.md).

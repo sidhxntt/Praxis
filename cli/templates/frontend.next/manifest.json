@@ -3,6 +3,8 @@
   "overlays": [
     { "scope": "frontend", "source": "files/common" },
     { "scope": "frontend", "source": "files/public-env" },
+    { "scope": "frontend", "source": "files/site" },
+    { "scope": "frontend", "source": "files/seo-routes" },
     { "scope": "frontend", "source": "files/typescript", "language": "typescript" },
     { "scope": "frontend", "source": "files/javascript", "language": "javascript" },
     { "scope": "root", "source": "files/ci", "projectType": "frontend" },

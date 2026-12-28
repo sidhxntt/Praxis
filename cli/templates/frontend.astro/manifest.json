@@ -3,6 +3,8 @@
   "overlays": [
     { "scope": "frontend", "source": "files/common" },
     { "scope": "frontend", "source": "../frontend.next/files/public-env" },
+    { "scope": "frontend", "source": "../frontend.next/files/site" },
+    { "scope": "frontend", "source": "../frontend.vite/files/seo" },
     { "scope": "frontend", "source": "files/javascript", "language": "javascript" },
     { "scope": "frontend", "source": "files/typescript", "language": "typescript" },
     { "scope": "root", "source": "files/ci", "projectType": "frontend" },
@@ -39,6 +41,7 @@
       "scripts": { "build": "astro check && astro build" }
     }
   ],
+  "env": [{ "scope": "frontend", "keys": ["PUBLIC_APP_URL"] }],
   "rewrites": [
     { "scope": "frontend", "path": ".astro/", "rule": "owned", "writtenBy": "astro dev, astro build and astro check (generated types, dev server state and log)" }
   ]

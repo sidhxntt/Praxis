@@ -96,6 +96,19 @@ The generated CI builds with `node public-env.mjs example > .env.production.loca
 
 The single-page starters have no router: `src/main.*` renders the home page for `/` (and `/index.html`) and the not-found page for any other path, which the hosts and nginx send to `index.html`. Replace that check with the router's catch-all route when you add one. Templates replace only the page (`app/page.*`, `src/App.*`) and its theme, so the error and not-found pages, which use the shared design tokens, stay. Each framework's tests render both pages (`test/pages.test.*`, Angular `src/app/pages.spec.ts`).
 
+## SEO and AI search
+
+Every generated site ships a title, meta description, canonical URL, Open Graph and Twitter tags, `robots.txt`, `sitemap.xml`, `llms.txt` and schema.org JSON-LD. The text comes from `site.json` (`name`, `description`, `pages`), in `frontend/` of a full-stack project and at the root of a frontend-only one. The public address is one environment variable with a localhost default: `NEXT_PUBLIC_APP_URL` (Next.js), `VITE_APP_URL` (Vite React, Vue), `PUBLIC_APP_URL` (Astro, Angular).
+
+| Framework | How it is made |
+| --- | --- |
+| Next.js | layout metadata and JSON-LD, `app/robots.js`, `app/sitemap.js`, `app/llms.txt/route.js` |
+| Astro | `src/components/Seo.astro` and `src/pages/[file].js` |
+| Vite React, Vue | `seo.mjs`, a Vite plugin |
+| Angular | `seo.mjs`, run after `ng build`; `ng serve` does not show the output |
+
+Vite, Vue and Angular render in the browser, so the tags, JSON-LD and a `<noscript>` summary are written into the served HTML. Status and other utility pages are not in the sitemap. No ranking or citation is promised.
+
 ## Landing-page templates
 
 A template (`ui.<id>`) is a whole landing page that ships for every frontend: Next.js, Vite, Vue and Astro in TypeScript and JavaScript, and Angular in TypeScript. Each is one framework-free TypeScript **core** plus one thin **wrapper** per framework; [Porting a template](hero-porting.md) has the contract and [UI templates](ui-templates.md) the module layout, the media and the previews.

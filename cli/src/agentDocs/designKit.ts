@@ -27,6 +27,7 @@ export function designKitSection(frontend: string): string {
     `Praxis added a design and agent kit. Skills live in ${code(`${DESIGN_KIT_SKILLS}/`)}, where Claude Code loads them; other agents can read the same SKILL.md files.`,
     bullets([
       `UI work (pages, sections, components, redesigns): follow ${code(`${DESIGN_KIT_SKILLS}/web-design`)}. It starts from ${code(design)}.`,
+      `Adding a page: keep its title, description, the sitemap and llms.txt in step. The public pages are listed in ${code(frontend ? `${frontend}/site.json` : "site.json")}, where the project has it; leave private and utility pages out.`,
       `Design decisions go in ${code(design)}: the product, its look, the colour, type and motion tokens, and the decision log. Change it in the same change as the UI.`,
       `Brand identity (name, words, logo, colour, type): ${code(`${DESIGN_KIT_SKILLS}/brand`)}.`,
       `Motion craft and 3D: ${code("web-motion")} and ${code("threejs")}, also in ${code(`${DESIGN_KIT_SKILLS}/`)}.`,

@@ -54,6 +54,7 @@ Production readiness is not a question. Pressing Enter through every question gi
 
 Every generated project carries:
 
+- with a frontend, the [SEO and AI-search basics](standard-frontend-architecture.md#seo-and-ai-search) of the site;
 - `praxis.config.json` (schema version 4): the choices, the Praxis version that wrote it and the resolved modules;
 - `praxis.fingerprints.json`: the SHA-256 of every file as Praxis wrote it, so `doctor` and `diff` tell your edits from template changes;
 - `praxis.architecture.json` (every backend): layers, rules, contracts, anchors, features, capabilities, commands and generators;

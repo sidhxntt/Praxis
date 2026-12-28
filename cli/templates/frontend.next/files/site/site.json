@@ -1,0 +1,5 @@
+{
+  "name": "{{projectName}}",
+  "description": "The official website of {{projectName}}.",
+  "pages": [{ "path": "/", "title": "Home" }]
+}

@@ -205,7 +205,7 @@ describe("Docker deployment output", () => {
     expect(compose).not.toContain("@praxis:build-args");
     // Nothing secret is a build arg: only the browser-visible prefixes.
     expect(compose).not.toContain("CLERK_SECRET_KEY");
-    // An Angular frontend reads no .env, so its image takes no build args.
+    // An Angular build reads one public setting, the site's address (seo.mjs).
     const angular = await generate({
       name: "docker-angular-args",
       projectType: "frontend",
@@ -213,8 +213,10 @@ describe("Docker deployment output", () => {
       frontend: { framework: "angular", styling: "tailwind-shadcn" },
       deployment: ["docker"],
     });
-    expect(await readFile(path.join(angular, "docker-compose.yml"), "utf8")).not.toMatch(/args:|@praxis/);
-    expect(await readFile(path.join(angular, "Dockerfile.frontend"), "utf8")).not.toMatch(/\bARG\b|@praxis/);
+    expect(await readFile(path.join(angular, "docker-compose.yml"), "utf8")).toContain("      args:\n        - PUBLIC_APP_URL\n");
+    const angularDockerfile = await readFile(path.join(angular, "Dockerfile.frontend"), "utf8");
+    expect(angularDockerfile).toContain("ARG PUBLIC_APP_URL\n");
+    expect(angularDockerfile).not.toContain("@praxis");
   });
 
   it.runIf(dockerAvailable())("produces compose files that docker compose accepts", async () => {

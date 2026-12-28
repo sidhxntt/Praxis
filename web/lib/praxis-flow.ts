@@ -34,6 +34,10 @@ import templates from "./ui-templates.json";
 
 export const PRD_LIMITS = { min: 800, max: 40_000, headings: 4 } as const;
 
+/** What every site Praxis generates ships, said in the plan so nobody has to ask for it or promise more. */
+const SEO_BASICS = `## SEO and AI search (every site)
+The site ships the technical basics, made from the project's name and a description: page title and meta description, canonical URL, Open Graph and Twitter card tags, robots.txt, sitemap.xml, llms.txt and schema.org JSON-LD. Vite, Vue and Angular also put them in the served HTML with a short noscript summary. The public site address is one setting in the frontend's .env (localhost until changed). No ranking or AI citation is promised, and the content is the person's.`;
+
 export interface FlowInput {
   prd?: string;
   prdApproved?: boolean;
@@ -217,6 +221,7 @@ function planStage(input: FlowInput, name: string, answers: Answers, receipt: st
       ].join("\n"),
     );
   }
+  if (answers.framework !== undefined) parts.push(SEO_BASICS);
   parts.push(
     "Before asking for confirmation, compare the PRD with the lists below and tell the person which PRD features Praxis does not generate: those are written afterwards, in the project.",
     limitsSection("What Praxis cannot do"),
