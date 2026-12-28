@@ -68,7 +68,9 @@ export function startPty(
     "trap 'true' INT TERM HUP",
     `stty cols ${options.cols ?? 120} rows ${options.rows ?? 40} 2>/dev/null`,
     command.map(shellQuote).join(" "),
-    "printf '\\n__PRAXIS_PTY_EXIT_%s__\\n' \"$?\"",
+    "praxis_code=$?",
+    "printf '\\n__PRAXIS_PTY_EXIT_%s__\\n' \"$praxis_code\"",
+    "exit \"$praxis_code\"",
   ].join("; ");
   const scriptCommand = process.platform === "darwin"
     ? `script -q /dev/null sh -c ${shellQuote(inner)}`
@@ -121,6 +123,11 @@ export function startPty(
   };
   child.stdout.on("data", onData("stdout"));
   child.stderr.on("data", onData("stderr"));
+  // Linux script can exit without passing on its last output, the marker
+  // included. The keys pipe's reader still holds our pipes then, so "close"
+  // would never come: end it, and "close" reports script's exit code instead,
+  // which is the program's.
+  child.on("exit", closeWriter);
   child.on("close", (code) => {
     closeWriter();
     rmSync(directory, { recursive: true, force: true });
