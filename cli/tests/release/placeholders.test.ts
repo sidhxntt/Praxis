@@ -80,6 +80,9 @@ describe("release:check-placeholders", () => {
     expect(cli.scripts.test).not.toContain("placeholders");
     expect(cli.scripts.check).not.toContain("placeholders");
     const workflow = await readFile(path.resolve("../.github/workflows/publish-cli.yml"), "utf8");
+    // Built before it is checked: the package tests read dist/.
+    expect(workflow.indexOf("npm run build:cli")).toBeGreaterThan(-1);
+    expect(workflow.indexOf("npm run build:cli")).toBeLessThan(workflow.indexOf("npm --workspace cli run check"));
     expect(workflow.indexOf("release:check-placeholders")).toBeGreaterThan(-1);
     expect(workflow.indexOf("release:check-placeholders")).toBeLessThan(workflow.indexOf("npm publish"));
     expect(await readFile(path.resolve("../RELEASING.md"), "utf8")).toContain("npm run release:check-placeholders");
