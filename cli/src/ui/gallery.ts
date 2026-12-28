@@ -73,6 +73,9 @@ export async function startGallery(options: GalleryOptions = {}): Promise<Galler
   const closeServer = (): Promise<void> => new Promise((resolve, reject) => {
     if (!server.listening) return resolve();
     server.close((error) => error ? reject(error) : resolve());
+    // close() waits for requests still in flight (a preview loading in the tab),
+    // which would leave the terminal waiting after a style was chosen.
+    server.closeAllConnections();
   });
   const finish = async (error?: Error, id?: UiStyleId): Promise<void> => {
     if (settled) return;

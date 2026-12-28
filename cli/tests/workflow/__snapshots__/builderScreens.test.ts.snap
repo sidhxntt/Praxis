@@ -5,7 +5,7 @@ exports[`builder screens at a terminal > Clerk on Supabase: social sign-in, fine
 [shape: as drawn]
 │
 ◆  What are you building?
-│  ● Full-stack (recommended)
+│  ● Full-stack
 │      A web frontend and a backend in one repository.
 │  ○ Backend only
 │      An API with no frontend.
@@ -21,7 +21,7 @@ exports[`builder screens at a terminal > Clerk on Supabase: social sign-in, fine
 [architecture: as drawn]
 │
 ◆  Architecture
-│  ● Server (recommended)
+│  ● Server
 │      An API you run: Express, Django or Gin, with PostgreSQL and Docker
 │      Compose.
 │  ○ Serverless
@@ -36,7 +36,7 @@ exports[`builder screens at a terminal > Clerk on Supabase: social sign-in, fine
 [platform: as drawn]
 │
 ◆  Serverless platform
-│  ● Convex (recommended)
+│  ● Convex
 │      A reactive TypeScript backend with its own document database, functions
 │      and scheduler.
 │  ○ Supabase
@@ -52,7 +52,7 @@ exports[`builder screens at a terminal > Clerk on Supabase: social sign-in, fine
 [auth: as drawn]
 │
 ◆  Authentication
-│  ● Supabase Auth (recommended)
+│  ● Supabase Auth
 │      Sign-in from the platform itself (Supabase Auth).
 │  ○ Clerk
 │      Hosted sign-in from Clerk; needs a Clerk account.
@@ -165,7 +165,7 @@ exports[`builder screens at a terminal > Clerk on Supabase: social sign-in, fine
 [framework: as drawn]
 │
 ◆  Frontend framework
-│  ● Next.js (recommended)
+│  ● Next.js
 │      React with routing and server rendering; the widest-used choice.
 │  ○ Vite (React)
 │      A fast single-page React app.
@@ -191,7 +191,7 @@ exports[`builder screens at a terminal > Clerk on Supabase: social sign-in, fine
 [language: as drawn]
 │
 ◆  Frontend language
-│  ● TypeScript (recommended)
+│  ● TypeScript
 │      Typed JavaScript; catches mistakes before the code runs. Required by
 │      Angular.
 │  ○ JavaScript
@@ -206,9 +206,9 @@ exports[`builder screens at a terminal > Clerk on Supabase: social sign-in, fine
 [design: as drawn]
 │
 ◆  Design
-│  ● Starter page (recommended)
+│  ● Starter page
 │      A plain Tailwind + shadcn/ui page to build on.
-│  ○ Landing-page template
+│  ○ Landing-page template (recommended)
 │      Choose one in the browser gallery or here.
 └
 
@@ -239,7 +239,7 @@ exports[`builder screens at a terminal > Clerk on Supabase: social sign-in, fine
 [packageManager: as drawn]
 │
 ◆  Package manager
-│  ● npm (recommended)
+│  ● npm
 │      Ships with Node.js.
 │  ○ pnpm
 │      Fast and disk-efficient.
@@ -262,7 +262,7 @@ exports[`builder screens at a terminal > Clerk on Supabase: social sign-in, fine
 [action: as drawn]
 │
 ◆  Create this project?
-│  ● Yes, create it (recommended)
+│  ● Yes, create it
 │  ○ Change: Project name  notes
 │  ○ Change: What you are building  Full-stack
 │  ○ Change: Architecture  Serverless
@@ -291,7 +291,7 @@ exports[`builder screens at a terminal > a Django backend with Terraform, a name
 [shape: as drawn]
 │
 ◆  What are you building?
-│  ● Full-stack (recommended)
+│  ● Full-stack
 │      A web frontend and a backend in one repository.
 │  ○ Backend only
 │      An API with no frontend.
@@ -307,7 +307,7 @@ exports[`builder screens at a terminal > a Django backend with Terraform, a name
 [architecture: as drawn]
 │
 ◆  Architecture
-│  ● Server (recommended)
+│  ● Server
 │      An API you run: Express, Django or Gin, with PostgreSQL and Docker
 │      Compose.
 │  ○ Serverless
@@ -322,7 +322,7 @@ exports[`builder screens at a terminal > a Django backend with Terraform, a name
 [stack: as drawn]
 │
 ◆  Language and framework
-│  ● TypeScript + Express (recommended)
+│  ● TypeScript + Express
 │      A Node.js API in TypeScript; the reference layout.
 │  ○ Python + Django/DRF
 │      Django REST Framework; quick to build with and widely known.
@@ -361,7 +361,7 @@ exports[`builder screens at a terminal > a Django backend with Terraform, a name
 ◆  Authentication
 │  ○ None
 │      No sign-in.
-│  ● JWT (built-in) (recommended)
+│  ● JWT (built-in)
 │      Email and password accounts in your database, with JWT tokens.
 │  – Clerk
 │      Not available yet: Praxis 2.0 composes Clerk on Express, Convex and
@@ -393,9 +393,9 @@ exports[`builder screens at a terminal > a Django backend with Terraform, a name
 │
 ◆  Capabilities (space to select, enter to confirm)
 │  Application services
-│  ◼ Redis caching (recommended)
+│  ◼ Redis caching
 │      A Redis cache for hot reads and rate limits
-│  ◼ Background jobs (recommended)
+│  ◼ Background jobs
 │  ◻ Scheduled jobs
 │  ◻ Asynchronous email
 │  ◻ Object storage
@@ -405,15 +405,15 @@ exports[`builder screens at a terminal > a Django backend with Terraform, a name
 │  ◻ Feature flags
 │  ◻ Development seed data
 │  Observability and operations
-│  ◼ Sentry error monitoring (recommended)
-│  ◼ Prometheus metrics (recommended)
-│  ◼ OpenTelemetry tracing (recommended)
+│  ◼ Sentry error monitoring
+│  ◼ Prometheus metrics
+│  ◼ OpenTelemetry tracing
 │  ◻ ELK log aggregation
 │  ◻ Synthetic uptime checks
 │  ◻ Load testing
 │  ◻ Compliance audit controls
 │  Deployment and reliability
-│  ◼ Nginx reverse proxy (recommended)
+│  ◼ Nginx reverse proxy
 │  ◻ Autoscaling
 │  ◻ High availability
 │  ◻ Cloud secrets
@@ -430,7 +430,7 @@ exports[`builder screens at a terminal > a Django backend with Terraform, a name
 [infrastructure: as drawn]
 │
 ◆  Infrastructure
-│  ● Docker Compose (recommended)
+│  ● Docker Compose
 │      Compose only; every server project has it.
 │  ○ + Kubernetes
 │      Kubernetes manifests too (capability kubernetes).
@@ -463,7 +463,7 @@ exports[`builder screens at a terminal > a Django backend with Terraform, a name
 [backendDeploy: as drawn]
 │
 ◆  Backend deploy targets (space to select, enter to confirm)
-│  ◼ Docker (recommended)
+│  ◼ Docker
 │      A production image and Compose file for any host.
 │  – Railway ¹
 │  ◻ Render
@@ -485,7 +485,7 @@ exports[`builder screens at a terminal > a Django backend with Terraform, a name
 [action: as drawn]
 │
 ◆  Create this project?
-│  ● Yes, create it (recommended)
+│  ● Yes, create it
 │  ○ Change: Project name  orders-api
 │  ○ Change: What you are building  Backend only
 │  ○ Change: Architecture  Server
@@ -511,7 +511,7 @@ exports[`builder screens at a terminal > a frontend: Angular rules out JavaScrip
 [shape: as drawn]
 │
 ◆  What are you building?
-│  ● Full-stack (recommended)
+│  ● Full-stack
 │      A web frontend and a backend in one repository.
 │  ○ Backend only
 │      An API with no frontend.
@@ -527,7 +527,7 @@ exports[`builder screens at a terminal > a frontend: Angular rules out JavaScrip
 [framework: as drawn]
 │
 ◆  Frontend framework
-│  ● Next.js (recommended)
+│  ● Next.js
 │      React with routing and server rendering; the widest-used choice.
 │  ○ Vite (React)
 │      A fast single-page React app.
@@ -547,7 +547,7 @@ exports[`builder screens at a terminal > a frontend: Angular rules out JavaScrip
 [language: as drawn]
 │
 ◆  Frontend language
-│  ● TypeScript (recommended)
+│  ● TypeScript
 │      Typed JavaScript; catches mistakes before the code runs. Required by
 │      Angular.
 │  – JavaScript
@@ -562,9 +562,9 @@ exports[`builder screens at a terminal > a frontend: Angular rules out JavaScrip
 [design: as drawn]
 │
 ◆  Design
-│  ● Starter page (recommended)
+│  ● Starter page
 │      A plain Tailwind + shadcn/ui page to build on.
-│  ○ Landing-page template
+│  ○ Landing-page template (recommended)
 │      Choose one in the browser gallery or here.
 └
 
@@ -579,7 +579,7 @@ exports[`builder screens at a terminal > a frontend: Angular rules out JavaScrip
 │  ◻ Vercel
 │      Vercel project configuration.
 │  ◻ Netlify
-│  ◼ Docker (recommended)
+│  ◼ Docker
 └
 
 [frontendDeploy: answered]
@@ -590,7 +590,7 @@ exports[`builder screens at a terminal > a frontend: Angular rules out JavaScrip
 [packageManager: as drawn]
 │
 ◆  Package manager
-│  ● npm (recommended)
+│  ● npm
 │      Ships with Node.js.
 │  ○ pnpm
 │      Fast and disk-efficient.
@@ -613,7 +613,7 @@ exports[`builder screens at a terminal > a frontend: Angular rules out JavaScrip
 [action: as drawn]
 │
 ◆  Create this project?
-│  ● Yes, create it (recommended)
+│  ● Yes, create it
 │  ○ Change: Project name  site
 │  ○ Change: What you are building  Frontend only
 │  ○ Change: Frontend framework  Angular
@@ -632,7 +632,7 @@ exports[`builder screens at a terminal > a frontend: Angular rules out JavaScrip
 [framework: as drawn]
 │
 ◆  Frontend framework
-│  ○ Next.js (recommended)
+│  ○ Next.js
 │      React with routing and server rendering; the widest-used choice.
 │  ○ Vite (React)
 │      A fast single-page React app.
@@ -657,7 +657,7 @@ exports[`builder screens at a terminal > a frontend: Angular rules out JavaScrip
 [action: as drawn]
 │
 ◆  Create this project?
-│  ● Yes, create it (recommended)
+│  ● Yes, create it
 │  ○ Change: Project name  site
 │  ○ Change: What you are building  Frontend only
 │  ○ Change: Frontend framework  Vite (React)
@@ -680,7 +680,7 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 [shape: as drawn]
 │
 ◆  What are you building?
-│  ● Full-stack (recommended)
+│  ● Full-stack
 │      A web frontend and a backend in one repository.
 │  ○ Backend only
 │      An API with no frontend.
@@ -696,7 +696,7 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 [architecture: as drawn]
 │
 ◆  Architecture
-│  ● Server (recommended)
+│  ● Server
 │      An API you run: Express, Django or Gin, with PostgreSQL and Docker
 │      Compose.
 │  ○ Serverless
@@ -711,7 +711,7 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 [stack: as drawn]
 │
 ◆  Language and framework
-│  ● TypeScript + Express (recommended)
+│  ● TypeScript + Express
 │      A Node.js API in TypeScript; the reference layout.
 │  ○ Python + Django/DRF
 │      Django REST Framework; quick to build with and widely known.
@@ -734,7 +734,7 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 ◆  Authentication
 │  ○ None
 │      No sign-in.
-│  ● JWT (built-in) (recommended)
+│  ● JWT (built-in)
 │      Email and password accounts in your database, with JWT tokens.
 │  ○ Clerk
 │      Hosted sign-in from Clerk; needs a Clerk account.
@@ -764,9 +764,9 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 │
 ◆  Capabilities (space to select, enter to confirm)
 │  Application services
-│  ◼ Redis caching (recommended)
+│  ◼ Redis caching
 │      A Redis cache for hot reads and rate limits
-│  ◼ Background jobs (recommended)
+│  ◼ Background jobs
 │  ◻ Scheduled jobs
 │  ◻ Asynchronous email
 │  ◻ Object storage
@@ -776,15 +776,15 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 │  ◻ Feature flags
 │  ◻ Development seed data
 │  Observability and operations
-│  ◼ Sentry error monitoring (recommended)
-│  ◼ Prometheus metrics (recommended)
-│  ◼ OpenTelemetry tracing (recommended)
+│  ◼ Sentry error monitoring
+│  ◼ Prometheus metrics
+│  ◼ OpenTelemetry tracing
 │  ◻ ELK log aggregation
 │  ◻ Synthetic uptime checks
 │  ◻ Load testing
 │  ◻ Compliance audit controls
 │  Deployment and reliability
-│  ◼ Nginx reverse proxy (recommended)
+│  ◼ Nginx reverse proxy
 │  ◻ Autoscaling
 │  ◻ High availability
 │  ◻ Cloud secrets
@@ -801,7 +801,7 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 [infrastructure: as drawn]
 │
 ◆  Infrastructure
-│  ● Docker Compose (recommended)
+│  ● Docker Compose
 │      Compose only; every server project has it.
 │  ○ + Kubernetes
 │      Kubernetes manifests too (capability kubernetes).
@@ -818,7 +818,7 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 [backendDeploy: as drawn]
 │
 ◆  Backend deploy targets (space to select, enter to confirm)
-│  ◼ Docker (recommended)
+│  ◼ Docker
 │      A production image and Compose file for any host.
 │  ◻ Railway
 │  ◻ Render
@@ -832,7 +832,7 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 [packageManager: as drawn]
 │
 ◆  Package manager
-│  ● npm (recommended)
+│  ● npm
 │      Ships with Node.js.
 │  ○ pnpm
 │      Fast and disk-efficient.
@@ -855,7 +855,7 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 [action: as drawn]
 │
 ◆  Create this project?
-│  ● Yes, create it (recommended)
+│  ● Yes, create it
 │  ○ Change: Project name  api
 │  ○ Change: What you are building  Backend only
 │  ○ Change: Architecture  Server
@@ -877,7 +877,7 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 [stack: as drawn]
 │
 ◆  Language and framework
-│  ● TypeScript + Express (recommended)
+│  ● TypeScript + Express
 │      A Node.js API in TypeScript; the reference layout.
 │  ○ Python + Django/DRF
 │      Django REST Framework; quick to build with and widely known.
@@ -898,7 +898,7 @@ exports[`builder screens at a terminal > back navigation from the plan: Express 
 [action: as drawn]
 │
 ◆  Create this project?
-│  ● Yes, create it (recommended)
+│  ● Yes, create it
 │  ○ Change: Project name  api
 │  ○ Change: What you are building  Backend only
 │  ○ Change: Architecture  Server
@@ -923,7 +923,7 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 [shape: as drawn]
 │
 ◆  What are you building?
-│  ● Full-stack (recommended)
+│  ● Full-stack
 │      A web frontend and a backend in one repository.
 │  ○ Backend only
 │      An API with no frontend.
@@ -939,7 +939,7 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 [architecture: as drawn]
 │
 ◆  Architecture
-│  ● Server (recommended)
+│  ● Server
 │      An API you run: Express, Django or Gin, with PostgreSQL and Docker
 │      Compose.
 │  ○ Serverless
@@ -954,7 +954,7 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 [stack: as drawn]
 │
 ◆  Language and framework
-│  ● TypeScript + Express (recommended)
+│  ● TypeScript + Express
 │      A Node.js API in TypeScript; the reference layout.
 │  ○ Python + Django/DRF
 │      Django REST Framework; quick to build with and widely known.
@@ -977,7 +977,7 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 ◆  Authentication
 │  ○ None
 │      No sign-in.
-│  ● JWT (built-in) (recommended)
+│  ● JWT (built-in)
 │      Email and password accounts in your database, with JWT tokens.
 │  ○ Clerk
 │      Hosted sign-in from Clerk; needs a Clerk account.
@@ -1007,9 +1007,9 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 │
 ◆  Capabilities (space to select, enter to confirm)
 │  Application services
-│  ◼ Redis caching (recommended)
+│  ◼ Redis caching
 │      A Redis cache for hot reads and rate limits
-│  ◼ Background jobs (recommended)
+│  ◼ Background jobs
 │  ◻ Scheduled jobs
 │  ◻ Asynchronous email
 │  ◻ Object storage
@@ -1019,15 +1019,15 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 │  ◻ Feature flags
 │  ◻ Development seed data
 │  Observability and operations
-│  ◼ Sentry error monitoring (recommended)
-│  ◼ Prometheus metrics (recommended)
-│  ◼ OpenTelemetry tracing (recommended)
+│  ◼ Sentry error monitoring
+│  ◼ Prometheus metrics
+│  ◼ OpenTelemetry tracing
 │  ◻ ELK log aggregation
 │  ◻ Synthetic uptime checks
 │  ◻ Load testing
 │  ◻ Compliance audit controls
 │  Deployment and reliability
-│  ◼ Nginx reverse proxy (recommended)
+│  ◼ Nginx reverse proxy
 │  ◻ Autoscaling
 │  ◻ High availability
 │  ◻ Cloud secrets
@@ -1044,7 +1044,7 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 [infrastructure: as drawn]
 │
 ◆  Infrastructure
-│  ● Docker Compose (recommended)
+│  ● Docker Compose
 │      Compose only; every server project has it.
 │  ○ + Kubernetes
 │      Kubernetes manifests too (capability kubernetes).
@@ -1061,7 +1061,7 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 [backendDeploy: as drawn]
 │
 ◆  Backend deploy targets (space to select, enter to confirm)
-│  ◼ Docker (recommended)
+│  ◼ Docker
 │      A production image and Compose file for any host.
 │  ◻ Railway
 │  ◻ Render
@@ -1075,7 +1075,7 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 [framework: as drawn]
 │
 ◆  Frontend framework
-│  ● Next.js (recommended)
+│  ● Next.js
 │      React with routing and server rendering; the widest-used choice.
 │  ○ Vite (React)
 │      A fast single-page React app.
@@ -1095,7 +1095,7 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 [language: as drawn]
 │
 ◆  Frontend language
-│  ● TypeScript (recommended)
+│  ● TypeScript
 │      Typed JavaScript; catches mistakes before the code runs. Required by
 │      Angular.
 │  ○ JavaScript
@@ -1110,9 +1110,9 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 [design: as drawn]
 │
 ◆  Design
-│  ● Starter page (recommended)
+│  ● Starter page
 │      A plain Tailwind + shadcn/ui page to build on.
-│  ○ Landing-page template
+│  ○ Landing-page template (recommended)
 │      Choose one in the browser gallery or here.
 └
 
@@ -1140,7 +1140,7 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 [packageManager: as drawn]
 │
 ◆  Package manager
-│  ● npm (recommended)
+│  ● npm
 │      Ships with Node.js.
 │  ○ pnpm
 │      Fast and disk-efficient.
@@ -1163,7 +1163,7 @@ exports[`builder screens at a terminal > full-stack Express without Docker: the 
 [action: as drawn]
 │
 ◆  Create this project?
-│  ● Yes, create it (recommended)
+│  ● Yes, create it
 │  ○ Change: Project name  shop
 │  ○ Change: What you are building  Full-stack
 │  ○ Change: Architecture  Server
@@ -1204,7 +1204,7 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 [shape: as drawn]
 │
 ◆  What are you building?
-│  ● Full-stack (recommended)
+│  ● Full-stack
 │      A web frontend and a backend in one repository.
 │  ○ Backend only
 │      An API with no frontend.
@@ -1220,7 +1220,7 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 [architecture: as drawn]
 │
 ◆  Architecture
-│  ● Server (recommended)
+│  ● Server
 │      An API you run: Express, Django or Gin, with PostgreSQL and Docker
 │      Compose.
 │  ○ Serverless
@@ -1235,7 +1235,7 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 [stack: as drawn]
 │
 ◆  Language and framework
-│  ● TypeScript + Express (recommended)
+│  ● TypeScript + Express
 │      A Node.js API in TypeScript; the reference layout.
 │  ○ Python + Django/DRF
 │      Django REST Framework; quick to build with and widely known.
@@ -1258,7 +1258,7 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 ◆  Authentication
 │  ○ None
 │      No sign-in.
-│  ● JWT (built-in) (recommended)
+│  ● JWT (built-in)
 │      Email and password accounts in your database, with JWT tokens.
 │  ○ Clerk
 │      Hosted sign-in from Clerk; needs a Clerk account.
@@ -1288,9 +1288,9 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 │
 ◆  Capabilities (space to select, enter to confirm)
 │  Application services
-│  ◼ Redis caching (recommended)
+│  ◼ Redis caching
 │      A Redis cache for hot reads and rate limits
-│  ◼ Background jobs (recommended)
+│  ◼ Background jobs
 │  ◻ Scheduled jobs
 │  ◻ Asynchronous email
 │  ◻ Object storage
@@ -1300,15 +1300,15 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 │  ◻ Feature flags
 │  ◻ Development seed data
 │  Observability and operations
-│  ◼ Sentry error monitoring (recommended)
-│  ◼ Prometheus metrics (recommended)
-│  ◼ OpenTelemetry tracing (recommended)
+│  ◼ Sentry error monitoring
+│  ◼ Prometheus metrics
+│  ◼ OpenTelemetry tracing
 │  ◻ ELK log aggregation
 │  ◻ Synthetic uptime checks
 │  ◻ Load testing
 │  ◻ Compliance audit controls
 │  Deployment and reliability
-│  ◼ Nginx reverse proxy (recommended)
+│  ◼ Nginx reverse proxy
 │  ◻ Autoscaling
 │  ◻ High availability
 │  ◻ Cloud secrets
@@ -1325,7 +1325,7 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 [infrastructure: as drawn]
 │
 ◆  Infrastructure
-│  ● Docker Compose (recommended)
+│  ● Docker Compose
 │      Compose only; every server project has it.
 │  ○ + Kubernetes
 │      Kubernetes manifests too (capability kubernetes).
@@ -1342,7 +1342,7 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 [backendDeploy: as drawn]
 │
 ◆  Backend deploy targets (space to select, enter to confirm)
-│  ◼ Docker (recommended)
+│  ◼ Docker
 │      A production image and Compose file for any host.
 │  ◻ Railway
 │  ◻ Render
@@ -1356,7 +1356,7 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 [framework: as drawn]
 │
 ◆  Frontend framework
-│  ● Next.js (recommended)
+│  ● Next.js
 │      React with routing and server rendering; the widest-used choice.
 │  ○ Vite (React)
 │      A fast single-page React app.
@@ -1376,7 +1376,7 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 [language: as drawn]
 │
 ◆  Frontend language
-│  ● TypeScript (recommended)
+│  ● TypeScript
 │      Typed JavaScript; catches mistakes before the code runs. Required by
 │      Angular.
 │  ○ JavaScript
@@ -1391,9 +1391,9 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 [design: as drawn]
 │
 ◆  Design
-│  ● Starter page (recommended)
+│  ● Starter page
 │      A plain Tailwind + shadcn/ui page to build on.
-│  ○ Landing-page template
+│  ○ Landing-page template (recommended)
 │      Choose one in the browser gallery or here.
 └
 
@@ -1419,7 +1419,7 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 [packageManager: as drawn]
 │
 ◆  Package manager
-│  ● npm (recommended)
+│  ● npm
 │      Ships with Node.js.
 │  ○ pnpm
 │      Fast and disk-efficient.
@@ -1465,7 +1465,7 @@ exports[`builder screens at a terminal > the recommended path: full-stack Expres
 [action: as drawn]
 │
 ◆  Create this project?
-│  ● Yes, create it (recommended)
+│  ● Yes, create it
 │  ○ Change: Project name  shop
 │  ○ Change: What you are building  Full-stack
 │  ○ Change: Architecture  Server
@@ -1497,7 +1497,7 @@ exports[`builder screens at a terminal > the serverless path (once the platforms
 [shape: as drawn]
 │
 ◆  What are you building?
-│  ● Full-stack (recommended)
+│  ● Full-stack
 │      A web frontend and a backend in one repository.
 │  ○ Backend only
 │      An API with no frontend.
@@ -1513,7 +1513,7 @@ exports[`builder screens at a terminal > the serverless path (once the platforms
 [architecture: as drawn]
 │
 ◆  Architecture
-│  ● Server (recommended)
+│  ● Server
 │      An API you run: Express, Django or Gin, with PostgreSQL and Docker
 │      Compose.
 │  ○ Serverless
@@ -1528,7 +1528,7 @@ exports[`builder screens at a terminal > the serverless path (once the platforms
 [platform: as drawn]
 │
 ◆  Serverless platform
-│  ● Convex (recommended)
+│  ● Convex
 │      A reactive TypeScript backend with its own document database, functions
 │      and scheduler.
 │  ○ Supabase
@@ -1544,7 +1544,7 @@ exports[`builder screens at a terminal > the serverless path (once the platforms
 [auth: as drawn]
 │
 ◆  Authentication
-│  ● Convex Auth (recommended)
+│  ● Convex Auth
 │      Sign-in from the platform itself (Convex Auth).
 │  ○ Clerk
 │      Hosted sign-in from Clerk; needs a Clerk account.
@@ -1651,7 +1651,7 @@ exports[`builder screens at a terminal > the serverless path (once the platforms
 [framework: as drawn]
 │
 ◆  Frontend framework
-│  ● Next.js (recommended)
+│  ● Next.js
 │      React with routing and server rendering; the widest-used choice.
 │  ○ Vite (React)
 │      A fast single-page React app.
@@ -1674,7 +1674,7 @@ exports[`builder screens at a terminal > the serverless path (once the platforms
 [language: as drawn]
 │
 ◆  Frontend language
-│  ● TypeScript (recommended)
+│  ● TypeScript
 │      Typed JavaScript; catches mistakes before the code runs. Required by
 │      Angular.
 │  ○ JavaScript
@@ -1689,9 +1689,9 @@ exports[`builder screens at a terminal > the serverless path (once the platforms
 [design: as drawn]
 │
 ◆  Design
-│  ● Starter page (recommended)
+│  ● Starter page
 │      A plain Tailwind + shadcn/ui page to build on.
-│  ○ Landing-page template
+│  ○ Landing-page template (recommended)
 │      Choose one in the browser gallery or here.
 └
 
@@ -1706,7 +1706,7 @@ exports[`builder screens at a terminal > the serverless path (once the platforms
 │  ◻ Vercel
 │      Vercel project configuration.
 │  ◻ Netlify
-│  ◼ Docker (recommended)
+│  ◼ Docker
 └
 
 [frontendDeploy: answered]
@@ -1717,7 +1717,7 @@ exports[`builder screens at a terminal > the serverless path (once the platforms
 [packageManager: as drawn]
 │
 ◆  Package manager
-│  ● npm (recommended)
+│  ● npm
 │      Ships with Node.js.
 │  ○ pnpm
 │      Fast and disk-efficient.
@@ -1740,7 +1740,7 @@ exports[`builder screens at a terminal > the serverless path (once the platforms
 [action: as drawn]
 │
 ◆  Create this project?
-│  ● Yes, create it (recommended)
+│  ● Yes, create it
 │  ○ Change: Project name  notes
 │  ○ Change: What you are building  Full-stack
 │  ○ Change: Architecture  Serverless

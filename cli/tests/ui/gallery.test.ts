@@ -1,7 +1,7 @@
 import { mkdtemp, writeFile, mkdir, rm } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { createServer, request as httpRequest } from "node:http";
-import type { AddressInfo } from "node:net";
+import { connect, type AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -60,6 +60,21 @@ describe("loopback UI gallery", () => {
     expect(await session.selection).toBe("omni");
     await expect(fetch(session.url)).rejects.toThrow();
   });
+
+  it("returns the selection at once while the browser still holds a connection open", async () => {
+    const session = await startGallery({ galleryRoot: await galleryRoot(), timeoutMs: 2_000 });
+    // A request that never finishes, as a preview still loading in the tab would be.
+    const busy = connect(Number(new URL(session.url).port), "127.0.0.1");
+    busy.on("error", () => undefined);
+    await new Promise((resolve) => busy.once("connect", resolve));
+    await new Promise((resolve) => busy.write("GET / HTTP/1.1\r\n", resolve));
+    try {
+      expect(await post(session, "omni")).toMatchObject({ status: 204 });
+      expect(await session.selection).toBe("omni");
+    } finally {
+      busy.destroy();
+    }
+  }, 5_000);
 
   it("serves only catalog-declared preview filenames", async () => {
     const session = await startGallery({ timeoutMs: 2_000 });
