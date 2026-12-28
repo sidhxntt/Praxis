@@ -2,7 +2,9 @@
 
 User-visible changes to the `praxiflow` package. Pull request numbers refer to [github.com/sidhxntt/Praxis](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr). [`docs/edge-case-status.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/edge-case-status.md) maps each fix to the edge-case finding (F1 to F30) it closes.
 
-## 2.5.0 — 2026-12-28
+## 2.5.1 — 2026-12-28
+
+2.5.0 was tagged and never published to npm; this is the first release with the changes below.
 
 - **`praxiflow templates`** opens the local template gallery and waits for you to pick a landing-page template or the starter page. `--framework` limits the list, `--out <dir>` also writes a frontend-only project with the pick into an empty folder (no install, no git) and lists the files to copy, and `--json` prints one result (`praxiflow schema --output templates`).
 - **Two more MCP tools**, `choose_template` and `template_choice`: the first opens the gallery and returns at once, the second returns the pick, so an agent does not time out while you browse.

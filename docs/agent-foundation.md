@@ -108,7 +108,7 @@ To set up your own agent, see [Use Praxis with your agent](using-with-agents.md)
 
 ## How an agent works by default
 
-From 2.5.0 the `AGENTS.md` of a new project opens with "How to work here". It is guidance, not a lock. The agent reads `docs/PRD.md` if there is one; runs `status` when it starts, `doctor --architecture` after each change and `verify --fast` when a feature is done; and runs the full `verify`, `sync`, `doctor --fix`, `upgrade`, `view` and `templates` only when there is a reason, asking first before anything that changes files. A frontend-only project runs its lint, tests and build instead. Older projects get it with `praxiflow upgrade` or `sync`.
+From 2.5.1 the `AGENTS.md` of a new project opens with "How to work here". It is guidance, not a lock. The agent reads `docs/PRD.md` if there is one; runs `status` when it starts, `doctor --architecture` after each change and `verify --fast` when a feature is done; and runs the full `verify`, `sync`, `doctor --fix`, `upgrade`, `view` and `templates` only when there is a reason, asking first before anything that changes files. A frontend-only project runs its lint, tests and build instead. Older projects get it with `praxiflow upgrade` or `sync`.
 
 ## Team features
 

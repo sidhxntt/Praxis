@@ -384,7 +384,7 @@ exports[`command output at a terminal > 'templates' 'failure': praxiflow [ Array
 exports[`command output at a terminal > 'templates' 'success': praxiflow [ 'templates', '--help' ] 1`] = `
 "Examples:
   praxiflow templates                              # pick one, print its id
-  praxiflow templates --framework vite --out /tmp/pick --json
+  praxiflow templates --framework vite --out ../picked --json
 
 Usage:
   praxiflow templates [--framework <name>] [--out <dir>] [--language <name>] [--timeout <seconds>] [--json]
@@ -867,7 +867,7 @@ Error: --framework value is unsupported: "svelte". Valid values: next, vite, vue
 exports[`command output without a terminal > 'templates' 'success': praxiflow [ 'templates', '--help' ] 1`] = `
 "Examples:
   praxiflow templates                              # pick one, print its id
-  praxiflow templates --framework vite --out /tmp/pick --json
+  praxiflow templates --framework vite --out ../picked --json
 
 Usage:
   praxiflow templates [--framework <name>] [--out <dir>] [--language <name>] [--timeout <seconds>] [--json]
