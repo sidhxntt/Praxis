@@ -87,7 +87,7 @@ Plan (dry run: nothing was written):
     foundation.core          AGENTS.md, ARCHITECTURE.md and CLAUDE.md
     frontend.astro           Astro app
     styling.tailwind-shadcn  Tailwind CSS with shadcn/ui
-    foundation.design        Design skills, agent guides, brand card
+    foundation.design        Design skills, agent guides, design decisions
 
   Commands that will run
     npm install
@@ -533,7 +533,7 @@ Plan (dry run: nothing was written):
     foundation.core          AGENTS.md, ARCHITECTURE.md and CLAUDE.md
     frontend.astro           Astro app
     styling.tailwind-shadcn  Tailwind CSS with shadcn/ui
-    foundation.design        Design skills, agent guides, brand card
+    foundation.design        Design skills, agent guides, design decisions
 
   Commands that will run
     npm install

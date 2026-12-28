@@ -45,7 +45,7 @@ During the 2.0 work (from 21 December 2026) every GitHub Actions workflow in the
 
 The 2.0.0 release also needs:
 
-- the placeholder content in `foundation.design` replaced (see [Placeholder content](#placeholder-content-release-blocker)): `npm run release:check-placeholders` must pass;
+- no placeholder content in the templates (see [Placeholder content](#placeholder-content-release-blocker)): `npm run release:check-placeholders` must pass;
 - the `Unreleased — 2.0.0` heading in [`cli/CHANGELOG.md`](cli/CHANGELOG.md) renamed to `2.0.0` with the date (its development log can stay below the curated summary);
 - the release notes, drafted in [`docs/release-notes-2.0.0.md`](docs/release-notes-2.0.0.md), reviewed (their own checklist included) and used as the body of both GitHub Releases;
 - the website (`web/`) deployed from the release commit, since its copy and questionnaire describe 2.0;
@@ -91,15 +91,15 @@ The 2.0.0 release also needs:
 
 ## Placeholder content (release blocker)
 
-`foundation.design` (the design and agent kit every project with a frontend gets, [docs/design-kit.md](docs/design-kit.md)) ships content copied from the paid Construct toolkit as a **temporary placeholder**, by the owner's decision (spec section 17). It must be replaced with Praxis's own before any release. Every text file copied or derived from Construct carries a `construct-placeholder` comment; files that cannot carry one (fonts, images, audio, JSON) are listed in `cli/templates/foundation.design/construct-placeholder.json`. The MIT skills (`threejs`, `web-motion`) are not placeholders.
+Nothing in the templates is a placeholder today. Content that must not be published yet carries a `praxis-placeholder` comment; files that cannot carry one (fonts, images, audio, JSON) are listed in a `praxis-placeholder.json` beside them.
 
-`npm run release:check-placeholders` (`cli/scripts/release/check-placeholders.mjs`) exits 1 while any marker or that manifest exists under `cli/templates`. It runs:
+`npm run release:check-placeholders` (`cli/scripts/release/check-placeholders.mjs`) exits 1 while any marker or manifest exists under `cli/templates`. It runs:
 
 - in `cli`'s `prepublishOnly`, before `npm run check`, so a plain `npm publish` stops;
 - in `publish-cli.yml`, after the CLI check (that workflow publishes with `--ignore-scripts`);
 - in step 3 of the release checklist above.
 
-It is deliberately not part of `npm test`, `npm run check` or CI, which pass during development while the placeholder is in place. Do not remove it from those three places to make a release pass: replace the content, delete the markers and the manifest, and the guard passes on its own.
+It is deliberately not part of `npm test`, `npm run check` or CI, which pass during development while a placeholder is in place. Do not remove it from those three places to make a release pass: replace the content, delete the markers and the manifest, and the guard passes on its own.
 
 ## Look-alike package names
 

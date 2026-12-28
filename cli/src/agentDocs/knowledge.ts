@@ -156,7 +156,7 @@ export const PATH_PURPOSES: Readonly<Record<string, string>> = {
   "docs": "Documentation",
   "docs/operations.md": "Operations runbook",
   "docs/agents": "Guides for working with coding agents (index: README.md)",
-  ".claude": "Claude Code skills: web-design, brand, app-design, ui-sound, web-motion, threejs, swarm",
+  ".claude": "Claude Code skills: web-design, brand, web-motion, threejs",
   "ops": "Configuration for supporting services",
   "k8s": "Kubernetes manifests",
   "infra": "Infrastructure as code",
@@ -183,7 +183,7 @@ export function moduleSummary(id: string): string {
   const exact: Record<string, string> = {
     "base.workspace": "Workspace root: package boundaries and root scripts",
     "styling.tailwind-shadcn": "Tailwind CSS, shadcn/ui primitives, theme tokens and the starter DESIGN.md",
-    "foundation.design": "Design and agent kit: skills in .claude/skills, agent guides in docs/agents, the brand card in DESIGN.md",
+    "foundation.design": "Design and agent kit: skills in .claude/skills, agent guides in docs/agents, design decisions in DESIGN.md",
     "backend.express": "Express API: server entry point, environment and shutdown helpers, health route, smoke test, lint and CI",
     "database.postgres": "PostgreSQL through Prisma: schema, client lifecycle, migrations",
     "database.mongo": "MongoDB through Prisma: schema and client lifecycle (schema pushed with db:push)",

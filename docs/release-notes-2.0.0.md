@@ -49,7 +49,7 @@ Read these before upgrading. Each one is described in full, with the old and new
 - `praxiflow upgrade` moves a project onto a newer Praxis's foundation, applying only fingerprint-exact changes and listing the rest for you.
 - Every one of these is an MCP tool (`praxiflow mcp`, 21 tools, checked by a parity test), and the Claude Code plugin's skill uses them.
 
-**A design and agent kit in every frontend project.** Every project with a frontend, alone or beside any backend, gets skills Claude Code loads from `.claude/skills/`: `web-design` (a full process for UI work with references, rendered starter kits and scripts that render a page at every width and scan it), `app-design`, `brand`, `swarm`, `ui-sound`, and the MIT `threejs` and `web-motion` skills. It also gets guides for working with coding agents in `docs/agents/` (briefing, context, commands, writing skills, swarms, autopilot, spending less, security, payments) and a brand card in `DESIGN.md`, with pointers in `AGENTS.md` and `CLAUDE.md`. See [Design and agent kit](design-kit.md).
+**A design and agent kit in every frontend project.** Every project with a frontend, alone or beside any backend, gets skills Claude Code loads from `.claude/skills/`: `web-design` (how to do UI work in the project, with references and a script that looks at a page at three widths), `brand`, and the MIT `threejs` and `web-motion` skills. It also gets guides for working with coding agents in `docs/agents/` (writing tasks, context, Claude Code, skills, parallel work, security, payments) and a design decisions section in `DESIGN.md`, with pointers in `AGENTS.md` and `CLAUDE.md`. See [Design and agent kit](design-kit.md).
 
 **`praxiflow view`.** A read-only dashboard on `127.0.0.1` with a session token: the architecture map with `doctor --architecture` findings, the project's health with a button that runs `verify --fast`, and the API routes with the environment variable names each module needs. It never shows a value from `.env` and writes nothing.
 
@@ -82,8 +82,6 @@ Then move your code across, using `praxiflow add resource` for each feature and 
 - Clerk on Convex or Supabase with a Vue, Astro or Angular frontend (Next.js and Vite have it), and Clerk on Supabase with search, realtime, object-storage or fine-grained-auth, whose policies key rows to Supabase Auth users;
 - social sign-in beside Clerk, which includes it;
 - Railway and Render beside a serverless backend, and the capabilities a serverless platform manages itself (`praxiflow options` lists them per platform under `constraints.serverlessRefusals`; compliance-audit is one of them on Convex).
-
-**Design kit content is temporary.** Most of `foundation.design` is placeholder content copied from a third-party design toolkit during development. `npm run release:check-placeholders` fails while it is in the templates, and the publish workflow runs it, so 2.0.0 is not published until it is replaced with Praxis's own.
 
 The agent evaluation (`eval/`) is committed with its preregistration and calibration; its scored pilot has not run, so 2.0.0 makes no measured claim about agent outcomes.
 

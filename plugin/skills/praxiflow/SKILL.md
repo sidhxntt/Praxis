@@ -173,9 +173,9 @@ install rather than skipping the check.
   dashboard of the architecture, health and API in their browser. It has no
   MCP tool; suggest it when they want to see the project rather than read it.
 - A project with a frontend carries a design and agent kit: skills in
-  `.claude/skills/` (`web-design` for any UI work, `app-design`, `brand`,
-  `swarm`, `ui-sound`, `threejs`, `web-motion`), guides in `docs/agents/`
-  and a brand card in the frontend's `DESIGN.md`. For UI work, read
+  `.claude/skills/` (`web-design` for any UI work, `brand`, `threejs`,
+  `web-motion`), guides in `docs/agents/` and a design decisions section
+  in the frontend's `DESIGN.md`. For UI work, read
   `DESIGN.md` and follow `.claude/skills/web-design/SKILL.md`; if the
   project uses a `ui.<style>` landing page, that design is the starting point.
 - A Praxis server backend commits `openapi/openapi.yaml`. To call it from a

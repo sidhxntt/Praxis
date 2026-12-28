@@ -1,10 +1,10 @@
 # Ten landing-page templates replace the eighteen heroes
 
-Status: approved by the owner on 2026-12-28 ("remove the current construct templates and wire these 10 ones, and remember to show live preview of these templates as it was already happening for construct ones").
+Status: approved by the owner on 2026-12-28 ("remove the current [...] templates and wire these 10 ones, and remember to show live preview of these templates as it was already happening for construct ones").
 
 ## What changes
 
-- The 18 `ui.*` heroes that came from the Construct library are removed, with their pictures, briefs, fonts nobody else uses, baselines, previews, website exports and every mention.
+- The 18 `ui.*` heroes that came from a third-party library are removed, with their pictures, briefs, fonts nobody else uses, baselines, previews, website exports and every mention.
 - Ten new templates take their place: `sphere`, `omni`, `void`, `jovi`, `futura`, `scan`, `duck`, `oqo`, `j33`, `turbo` (shown as "Verde S").
 - They ship for all five frontends (Next.js, Vite, Vue, Astro, Angular; nine targets), for frontend-only and full-stack projects, exactly as today.
 - The live previews stay in all three places: the CLI gallery's preview dialog, its full-size link, and the website (`/preview` and the template carousel). A preview is the real template, running, scrollable, with its film.

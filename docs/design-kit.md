@@ -1,31 +1,27 @@
 # Design and agent kit
 
-Every project with a frontend (a frontend alone, or a frontend beside any server or serverless backend) gets a design and agent-workflow kit as ordinary files in the repository: skills Claude Code loads from `.claude/skills/`, guides for working with coding agents in `docs/agents/`, and a brand card in the frontend's `DESIGN.md`. The module is `foundation.design`; a backend alone gets none of it.
+Every project with a frontend (a frontend alone, or a frontend beside any server or serverless backend) gets a design and agent-workflow kit as ordinary files in the repository: skills Claude Code loads from `.claude/skills/`, guides for working with coding agents in `docs/agents/`, and a design decisions section in the frontend's `DESIGN.md`. The module is `foundation.design`; a backend alone gets none of it.
 
-> **Temporary content.** Most of the kit is copied, close to verbatim, from the paid Construct toolkit as a placeholder the owner chose to ship during 2.0 development. It is replaced with Praxis's own before release, and a release guard refuses to publish while it is there ([Placeholder content](#placeholder-content-and-the-release-guard)). The `threejs` and `web-motion` skills are open source (MIT) and stay.
+The kit is Praxis's own writing, except `threejs` and `web-motion`, two open-source skills under the MIT License.
 
 ## What a project gets
 
 ```text
 .claude/skills/                at the repository root, where Claude Code loads skills
-  web-design/                  UI work: process, references, rendered kits, scripts, stand-in fonts
-  app-design/                  native iPhone and Android app screens
-  brand/                       brand identity: positioning, logo, colour, type (vendored paper.js and opentype.js, MIT)
-  swarm/                       one goal run by a team of agents, verified blind
-  ui-sound/                    interface sound and haptics (CC0 sounds)
+  web-design/                  how to do UI work here: SKILL.md, references/, scripts/look.mjs
+  brand/                       name, words, mark, colour and type: SKILL.md, references/
   threejs/                     three.js and React Three Fiber (MIT, 13 topic folders)
   web-motion/                  easing, motion direction, animated charts and infographics (MIT, 5 guides)
-docs/agents/                   README.md index; briefing, context, commands, writing skills,
-                               swarms, autopilot, spend less, security, payments
+docs/agents/                   README.md index; tasks, context, claude-code, skills,
+                               parallel-work, security, payments
 DESIGN.md                      frontend root: frontend/DESIGN.md beside a backend
 ```
 
-- **Skills** sit at the repository root in every shape, also in a full-stack workspace, because Claude Code loads `.claude/skills/` from where it is started. Each is a folder with a `SKILL.md`. `threejs` and `web-motion` are each one skill whose `SKILL.md` routes to the original skills, kept unchanged as subfolders with their `LICENSE`.
-- **`web-design`** carries a short "In this Praxis project" section: `DESIGN.md` comes first, and when the configuration selects a `ui.<style>` template that design is the starting kit; its "three directions" exploration runs only when a redesign is asked for. Its references add the converted guides `landing-page.md`, `references.md`, `pricing.md`, `ship.md`, `design-library.md`, `prompt-book.md`, `skill-stack.md` and `web-designer-basics.md`, and `motion.md` ends with five rules for motion on the web.
-- **Scripts stay in the skill.** `web-design` and `app-design` render pages with `playwright-core`, which their `doctor.mjs --fix` installs into the skill's own folder (`package.json` there pins it exactly). It never becomes a dependency of the generated project.
-- **`ui-sound`** ships the `.m4a` takes of its five sound worlds and the ceramic library (2.3 MB); the `.wav` takes of the seven moments (5.3 MB) are left out to keep the package small. Its `SKILL.md` says how to convert when a `.wav` is needed.
-- **`DESIGN.md`** gains a `## Brand card` section before `## Overview`, filled with the project name and placeholders: name, one line, audience, the one action, three feel words, one hex, photos and proof; then type faces and scale, colour tokens each with one job, radii, shadows, motion cadence, photo direction and five things this project never does. The tokens stay in the front matter and the existing sections, written by `styling.tailwind-shadcn` or the selected `ui.<style>`.
-- **Agent files** point at the kit. `AGENTS.md` gains a "Design and agent workflow" section (UI work uses `web-design`, brand work `brand`, multi-agent work `swarm`, the guides index `docs/agents/README.md`, design decisions in `DESIGN.md`), and `CLAUDE.md` one line with the same pointers. Both renderers write it: the architecture record's (`foundation.core`, from `praxis.architecture.json`'s `frontend`, so `praxiflow sync` keeps it) and the frontend-only one (when the project has `.claude/skills/web-design/SKILL.md`).
+- **Skills** sit at the repository root in every shape, also in a full-stack workspace, because Claude Code loads `.claude/skills/` from where it is started. Each is a folder with a `SKILL.md`; long detail is in `references/`, read when a task needs it. `threejs` and `web-motion` are each one skill whose `SKILL.md` routes to the original skills, kept unchanged as subfolders with their `LICENSE`.
+- **`web-design`** starts from `DESIGN.md`. When the project was generated with a landing page (`ui.<style>`), that page's look is kept. Its rules come from building Praxis's ten landing pages and from public standards, which it links.
+- **`scripts/look.mjs`** opens a page at three widths, saves screenshots and reports faults. It uses the project's own Playwright, installs nothing, and says what to install when Playwright is missing.
+- **`DESIGN.md`** gains a `## Design decisions` section before `## Overview`: the product, its look and a dated decision log, with the project's name filled in. The tokens stay in the front matter and the existing sections, written by `styling.tailwind-shadcn` or the selected `ui.<style>`.
+- **Agent files** point at the kit. `AGENTS.md` gains a "Design and agent workflow" section and `CLAUDE.md` one line with the same pointers. Both renderers write it: the architecture record's (`foundation.core`, from `praxis.architecture.json`'s `frontend`, so `praxiflow sync` keeps it) and the frontend-only one (when the project has `.claude/skills/web-design/SKILL.md`).
 
 ## How it is composed
 
@@ -35,25 +31,17 @@ The manifest has two root-scope overlays and one patch:
 
 | Entry | Effect |
 | --- | --- |
-| overlay `files/skills` → `.claude/skills` | the seven skills; the template stores them without the leading dot, so Claude Code does not load them while working on Praxis itself |
+| overlay `files/skills` → `.claude/skills` | the four skills; the template stores them without the leading dot, so Claude Code does not load them while working on Praxis itself |
 | overlay `files/agents` → `docs/agents` | the agent guides |
-| patch `DESIGN.md` (frontend scope) | inserts the brand card before `## Overview`, with `{{projectName}}` filled in |
+| patch `DESIGN.md` (frontend scope) | inserts the design decisions before `## Overview`, with `{{projectName}}` filled in |
 
-The composer copies binary files (fonts, images, audio) byte for byte: a file is text only when it is valid UTF-8 without a NUL byte in its first 8,000 bytes, and only text has its tokens replaced. Fingerprints hash the bytes, so `doctor` stays exact and `determinism.mjs` covers the kit. The template is stored once; npm packs it once.
+The composer copies binary files byte for byte: a file is text only when it is valid UTF-8 without a NUL byte in its first 8,000 bytes, and only text has its tokens replaced. Fingerprints hash the bytes, so `doctor` stays exact and `determinism.mjs` covers the kit.
 
-## Placeholder content and the release guard
+## Changing the kit
 
-Every text file copied or derived from Construct (the `web-design`, `app-design`, `brand`, `swarm` and `ui-sound` skills, and every guide converted from its PDFs) carries a marker as its first line, or right after a `SKILL.md`'s front matter or a script's `#!` line:
-
-| File type | Marker |
-| --- | --- |
-| Markdown, HTML | `<!-- construct-placeholder: temporary content, replace before release -->` |
-| JavaScript, TypeScript, Swift | `// construct-placeholder: ...` |
-| CSS | `/* construct-placeholder: ... */` |
-
-Files that cannot carry a marker (fonts, images, audio, JSON) are listed in `cli/templates/foundation.design/construct-placeholder.json`, which is not copied into projects. Third-party files inside those folders (the vendored paper.js and opentype.js, their licences, the Selawik font licence) are listed separately and not marked.
-
-`npm run release:check-placeholders` fails while any marker or that manifest exists under `cli/templates`. It runs in `cli`'s `prepublishOnly`, in `publish-cli.yml` and in the [release checklist](../RELEASING.md#placeholder-content-release-blocker); it is not part of `npm test`, which passes while the placeholder is in place. Personal data, emails and links to the seller's pages were removed from the copied content; the kit's demo pages use example names and `example.com` addresses.
+- Write it yourself, or add only what a licence allows Praxis to republish, with that licence beside it. A purchase or a membership is not such a licence unless its terms say so.
+- Keep it short: an agent pays for every line it loads. State facts that change (prices, model names, flags) by linking to the official page.
+- Mark anything that must not be published yet `praxis-placeholder`. `npm run release:check-placeholders` then fails; it runs in `cli`'s `prepublishOnly`, in `publish-cli.yml` and in the [release checklist](../RELEASING.md#placeholder-content-release-blocker).
 
 ## Authoritative sources
 
