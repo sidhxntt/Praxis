@@ -9,13 +9,15 @@
 #   scripts/register-lookalike-names.sh --dry-run   # build and `npm publish --dry-run` only
 #   scripts/register-lookalike-names.sh             # publish, then deprecate each name
 #
-# Names that already exist on npm are skipped. Nothing in CI runs this script.
+# A name of ours that lacks VERSION gets it published; one that has it, or that
+# someone else owns, is left alone. Raise VERSION whenever TARGET_RANGE changes.
+# Nothing in CI runs this script.
 set -euo pipefail
 
 NAMES=(praxisflow praxis-flow praxissflow)
 TARGET="praxiflow"
-TARGET_RANGE="^1.4.4"
-VERSION="1.0.0"
+TARGET_RANGE=">=2.0.0"
+VERSION="1.0.1"
 REPOSITORY="https://github.com/sidhxntt/Praxis"
 DEPRECATION="This name only redirects to ${TARGET}. Run: npx ${TARGET}"
 
@@ -53,15 +55,20 @@ trap 'rm -rf "$workdir"' EXIT
 
 for name in "${NAMES[@]}"; do
   if npm view "$name" name >/dev/null 2>&1; then
-    if [ "$dry_run" -eq 0 ] && [ "$(npm owner ls "$name" 2>/dev/null | cut -d' ' -f1 | grep -cx "$owner")" -eq 1 ] \
-      && [ -z "$(npm view "${name}@${VERSION}" deprecated 2>/dev/null)" ]; then
-      # Ours from an earlier run that stopped before deprecating it.
-      echo "deprecate ${name}@${VERSION}"
-      npm deprecate "${name}@${VERSION}" "$DEPRECATION"
+    if [ "$dry_run" -eq 0 ] && ! npm owner ls "$name" 2>/dev/null | cut -d' ' -f1 | grep -qx "$owner"; then
+      echo "skip  ${name}: on npm and not ours (check who owns it: npm owner ls ${name})"
       continue
     fi
-    echo "skip  ${name}: already on npm (check who owns it: npm owner ls ${name})"
-    continue
+    if [ -n "$(npm view "${name}@${VERSION}" version 2>/dev/null)" ]; then
+      if [ "$dry_run" -eq 0 ] && [ -z "$(npm view "${name}@${VERSION}" deprecated 2>/dev/null)" ]; then
+        # From an earlier run that stopped before deprecating it.
+        echo "deprecate ${name}@${VERSION}"
+        npm deprecate "${name}@${VERSION}" "$DEPRECATION"
+      else
+        echo "skip  ${name}: ${VERSION} is already on npm"
+      fi
+      continue
+    fi
   fi
 
   dir="${workdir}/${name}"
