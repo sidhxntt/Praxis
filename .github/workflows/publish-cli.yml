@@ -33,6 +33,9 @@ jobs:
         run: |
           package_version="$(node -p "require('./package.json').version")"
           test "cli-v${package_version}" = "$GITHUB_REF_NAME"
+      # The tests read the built package (dist/), which a fresh checkout has not.
+      - name: Build CLI
+        run: npm run build:cli
       - name: Verify CLI
         run: npm --workspace cli run check
       # publish runs with --ignore-scripts, so prepublishOnly's guard runs here:
