@@ -105,15 +105,13 @@ It is deliberately not part of `npm test`, `npm run check` or CI, which pass dur
 
 The product is Praxis, the package is `praxiflow` and the site is `praxissflow.netlify.app`. The names `praxisflow`, `praxis-flow` and `praxissflow` were unregistered on npm, so anyone could publish code under them for people who type a near spelling into `npx`.
 
-[`scripts/register-lookalike-names.sh`](scripts/register-lookalike-names.sh) claims them. Each one is a tiny package that depends on `praxiflow` (`TARGET_RANGE`, `^1.4.4` today) and forwards its arguments to it, with a note naming the real package; after publishing, the script deprecates it so every install shows "Run: npx praxiflow". Names that already exist on npm are skipped.
+[`scripts/register-lookalike-names.sh`](scripts/register-lookalike-names.sh) claims them. Each one is a tiny package that depends on `praxiflow` (`TARGET_RANGE`, `>=2.0.0`) and forwards its arguments to it, with a note naming the real package; after publishing, the script deprecates it so every install shows "Run: npx praxiflow". A name someone else owns, or that already has the script's `VERSION`, is left alone.
 
 npm itself refuses a new name that is too similar to an existing package (`E403 … Package name too similar to existing package`). Once `praxisflow` existed, npm refused `praxis-flow` for that reason, and it refuses it to every publisher, so the script reports such a name as safe and moves on. A rerun also deprecates a name it published earlier but did not deprecate.
 
-Status: the script ran on 21 December 2026. `praxisflow@1.0.0` and `praxissflow@1.0.0` are on npm and deprecated with "This name only redirects to praxiflow. Run: npx praxiflow"; npm refused `praxis-flow` as too similar, so nobody can publish it. Run the script again only to claim a new look-alike name added to it.
+Status: `praxisflow@1.0.0` and `praxissflow@1.0.0` (21 December 2026) are on npm, deprecated with "This name only redirects to praxiflow. Run: npx praxiflow", and forward to `praxiflow@^1.4.4`, which never resolves 2.x. npm refused `praxis-flow` as too similar, so nobody can publish it. Version `1.0.1` forwards to 2.x; publishing it is the owner's step, so run the script again.
 
-For 2.0: the redirect packages forward to `praxiflow@^1.4.4`, which never resolves 2.x. Every install already prints "Run: npx praxiflow", so this is not urgent; to make the redirects run 2.x, raise `TARGET_RANGE` (for example to `>=1.4.4`) and publish a new version of each redirect package by hand. That is an owner decision and an npm publish, so no agent does it.
-
-Run it once, by hand, as the owner (it is not part of any workflow):
+Run it by hand, as the owner (it is not part of any workflow):
 
 ```sh
 npm login                                    # the account that owns praxiflow
