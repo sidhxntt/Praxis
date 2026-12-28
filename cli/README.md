@@ -55,7 +55,7 @@ The builder asks one question at a time, architecture first: server (language an
 │    git init
 │
 ◆  Create this project?
-│  ● Yes, create it (recommended)
+│  ● Yes, create it
 │  ○ Change: Project name  my-shop
 │  ○ Change: Language and framework  TypeScript + Express
 │  …

@@ -2,6 +2,11 @@
 
 User-visible changes to the `praxiflow` package. Pull request numbers refer to [github.com/sidhxntt/Praxis](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr). [`docs/edge-case-status.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/edge-case-status.md) maps each fix to the edge-case finding (F1 to F30) it closes.
 
+## Unreleased
+
+- The interactive builder shows "(recommended)" only next to the landing-page template. The answers it starts on are unchanged.
+- Choosing a style in the template gallery returns to the terminal at once, instead of waiting while the browser still has a preview loading.
+
 ## 2.0.0 — 2026-12-28
 
 **Praxis 2.0: the architecture foundation for agentic development.** A major, breaking release. The two 1.x products, Praxis Flow (frontends, Express, full-stack) and Praxis Pro (the Django and Go production backends), are one product, Praxis; the npm package and the command stay `praxiflow`. Architecture is the first question (server or serverless), every backend is production-ready, and every generated backend carries a machine-readable architecture record with the agent files, generators, `verify` and enforcement built from it. Published to npm on 2026-12-28; the release notes are in [`docs/release-notes-2.0.0.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/release-notes-2.0.0.md).
