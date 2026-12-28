@@ -257,6 +257,13 @@ describe("infra.kubernetes on Express", () => {
     expect(deployment).not.toContain(auth === "none" ? "JWT_SIGNING_KEY" : "- name: JWT_SIGNING_KEY");
   });
 
+  it("passes the JWT signing key to every Django workload that loads the settings", async () => {
+    const project = await generate("django", { kubernetes: true, auth: "jwt", requested: ["background-jobs", "scheduled-jobs", "seed-data"] });
+    for (const file of ["k8s/base/deployment.yaml", "k8s/base/worker.yaml", "k8s/base/scheduler.yaml", "k8s/tools/seed-job.yaml"]) {
+      expect(await read(project, file), file).toContain("JWT_SIGNING_KEY");
+    }
+  });
+
   it("realises the Kubernetes capabilities and Redis on Express", async () => {
     const project = await generate("express", { kubernetes: true, requested: ["redis-cache", "autoscaling", "high-availability", "cloud-secrets"] });
     const base = files(path.join(project, "k8s/base"));

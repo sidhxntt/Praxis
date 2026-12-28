@@ -69,7 +69,7 @@ For Express or Gin:
 kubectl create secret generic praxis-secrets -n shop-api --from-literal=database-url='postgresql://app:PASSWORD@postgres:5432/app' --from-literal=database-password='PASSWORD' --from-literal=jwt-signing-key="$(openssl rand -hex 32)"
 ```
 
-`database-password` sets the in-cluster database's password; use the same one inside `database-url`. For Django, pass `django-secret-key` in place of `jwt-signing-key`.
+`database-password` sets the in-cluster database's password; use the same one inside `database-url`. Django also needs `--from-literal=django-secret-key="$(openssl rand -hex 32)"`.
 
 With Clerk, add `clerk-publishable-key` and `clerk-secret-key`. With Supabase auth, add `supabase-url` and `supabase-service-role-key`. These two replace `jwt-signing-key`.
 
@@ -98,22 +98,9 @@ It ends with `successfully rolled out`.
 </Step>
 </Steps>
 
-## Django needs its token key added
+## Django host name
 
-With JWT sign-in on Django, the manifests do not pass `JWT_SIGNING_KEY`, and the API refuses to start:
-
-```text
-JWT_SIGNING_KEY is required in production
-```
-
-Add `jwt-signing-key` to the secret. Then add this entry to the `env` list of the `migrate` init container and the API container in `k8s/base/deployment.yaml`, and of the worker in `k8s/base/worker.yaml`:
-
-```yaml
-- name: JWT_SIGNING_KEY
-  valueFrom: { secretKeyRef: { name: praxis-secrets, key: jwt-signing-key } }
-```
-
-On Django, also add your public host name to `ALLOWED_HOSTS` in `k8s/base/configmap.yaml`.
+On Django, add your public host name to `ALLOWED_HOSTS` in `k8s/base/configmap.yaml`.
 
 ## Before production
 

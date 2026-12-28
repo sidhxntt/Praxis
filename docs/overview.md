@@ -84,6 +84,8 @@ Inside a generated project, `praxiflow` alone prints the status view: the archit
 
 ## Product boundaries
 
+Praxis writes the architecture, not the product. It cannot know what an application does, so it writes none of its business APIs, data model or rules: a new backend has health probes, sign-in routes when sign-in is chosen, and the structure features go into. `praxiflow add resource` writes a feature's files as a starting point; on Express, Django and Gin its routes are public until protected. Accounts and keys for outside services (Clerk, Sentry, cloud providers) are the user's.
+
 Praxis is:
 
 - a source generator and a catalog of maintained, tested modules;

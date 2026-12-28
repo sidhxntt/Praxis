@@ -74,7 +74,7 @@ If a port is taken, set `POSTGRES_PORT`, `REDIS_PORT` or (Express) `API_PORT` be
 
 ### Next.js with Clerk
 
-The Compose file passes the publishable key to the web app but not the secret key. Add `CLERK_SECRET_KEY` to the `environment` of the `frontend` service.
+Set `CLERK_SECRET_KEY` in `frontend/.env`. The `frontend` service reads that file when it runs.
 
 ## Stop the stack
 

@@ -18,6 +18,11 @@ npx praxiflow@latest --version
 - New documentation site at `https://praxissflow.netlify.app/docs`.
 - New documentation MCP server at `https://praxissflow.netlify.app/mcp`, read-only with no login. See [MCP tools](/docs/reference/mcp-tools).
 
+**Fixed in new projects.**
+
+- Django with sign-in can start on Kubernetes: the manifests now pass the token signing key.
+- Next.js with Clerk: the example settings file lists the secret key.
+
 **Fixes**
 
 - The interactive builder shows "(recommended)" only next to a landing page template. The preselected answers are unchanged.
