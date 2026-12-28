@@ -32,6 +32,7 @@
  * visitor interacts, when `sound` is false, and when <html data-cd-mute="1">.
  */
 
+import { ConnectDialog } from "./connect-dialog";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 
 type Link = { label: string; href: string };
@@ -307,7 +308,7 @@ export default function PraxisHero({
   line1 = "One architecture,",
   line2 = "enforced over time.",
   lede = "The architecture foundation for agentic development. Choose server or serverless once; Praxis writes a production-ready project and keeps it on its architecture.",
-  cta = "Watch it compose",
+  cta = "Connect your agent",
   busy = "Resolving…",
   done = "Composed",
   command = "npm i -g praxiflow",
@@ -360,6 +361,7 @@ export default function PraxisHero({
   const [state, setState] = useState<CallState>("idle");
   const [said, setSaid] = useState("");
   const [copied, setCopied] = useState(false);
+  const [connecting, setConnecting] = useState(false);
   const timers = useRef<number[]>([]);
   const blip = useBlip(sound);
 
@@ -367,7 +369,11 @@ export default function PraxisHero({
 
   const call = useCallback(() => {
     onCta?.();
-    if (!demo || state !== "idle") return;
+    // Once the composing has played (or with it off), the ways to connect an agent.
+    if (!demo || state !== "idle") {
+      if (!demo || state === "live") setConnecting(true);
+      return;
+    }
     timers.current.forEach((t) => window.clearTimeout(t));
     timers.current = [];
     setState("ring");
@@ -387,6 +393,7 @@ export default function PraxisHero({
         );
       }, 1550),
     );
+    timers.current.push(window.setTimeout(() => setConnecting(true), 1550 + words.length * 85 + 600));
     // Demo reset so the next visitor can try (remove to keep the result line).
     timers.current.push(
       window.setTimeout(() => {
@@ -711,6 +718,7 @@ export default function PraxisHero({
     ));
 
   return (
+    <>
     <section
       ref={rootRef}
       className={`pxh${live ? " pxh-live" : ""}${ball ? "" : " pxh-noball"}`}
@@ -794,6 +802,8 @@ export default function PraxisHero({
         <span className="pxh-meta">{meta}</span>
       </footer>
     </section>
+      <ConnectDialog open={connecting} onClose={() => setConnecting(false)} />
+    </>
   );
 }
 
