@@ -2,7 +2,13 @@
 //
 // A service is "external" when PRAXIS_RUNTIME_<NAME>=host:port is set (for
 // example a GitHub Actions service container); otherwise it is started here
-// with `docker run` on a free loopback port and removed afterwards. Every
+// with `docker run` on a free loopback port and removed afterwards. An external
+// service that is a disposable container can also be named with
+// PRAXIS_RUNTIME_<NAME>_CONTAINER=<id> (the workflow passes job.services.<name>.id):
+// the harness may then stop and start it for the specs that check behaviour
+// while it is down, and resets it per target where the service keeps state
+// (Redis is flushed), so every target starts as clean as a container of its own.
+// Without the id an external service is never stopped or reset. Every
 // PostgreSQL service uses the credentials app/app and the database app, the
 // same values the generated Compose files use.
 
@@ -59,6 +65,12 @@ export function runtimeLabel(label = "praxis-runtime") {
 }
 
 /** PRAXIS_RUNTIME_<NAME>[_<EXTRA>]=host:port, for a service that is already running. */
+/** PRAXIS_RUNTIME_<NAME>_CONTAINER: the container behind an external service, which the harness may stop, start and reset. */
+export function externalContainer(name) {
+  const value = process.env[`PRAXIS_RUNTIME_${name.toUpperCase()}_CONTAINER`]?.trim();
+  return value || undefined;
+}
+
 export function externalAddress(name, extra) {
   const variable = `PRAXIS_RUNTIME_${name.toUpperCase()}${extra ? `_${extra.toUpperCase()}` : ""}`;
   const value = process.env[variable];
@@ -99,6 +111,12 @@ const definitions = {
   redis: {
     containerPort: 6379,
     ready: (container) => async () => (await capture("docker", ["exec", container, "redis-cli", "ping"])).output.includes("PONG"),
+    // A shared container keeps the previous target's keys: rate-limit counters
+    // (the next target's register calls answered 429), queues and cache entries.
+    reset: async (container) => {
+      const result = await capture("docker", ["exec", container, "redis-cli", "FLUSHALL"]);
+      if (!result.output.includes("OK")) throw new Error(`redis-cli FLUSHALL in ${container} failed\n${result.output}`);
+    },
   },
   memcached: {
     containerPort: 11211,
@@ -156,13 +174,30 @@ export async function startServices(names, { label = "praxis-runtime" } = {}) {
   const started = [];
   const addresses = {};
   const containers = {};
+  // Adopted containers a spec stopped and did not start again: stop() starts them,
+  // so the next target in the same job does not find its service down.
+  const adoptedDown = new Set();
   const control = async (name, action) => {
     const container = containers[name];
-    if (!container) throw new Error(`${name} was not started by the harness (PRAXIS_RUNTIME_${name.toUpperCase()} is set), so it cannot be ${action === "stop" ? "stopped" : "started"}`);
+    if (!container) {
+      throw new Error(
+        `${name} was not started by the harness (PRAXIS_RUNTIME_${name.toUpperCase()} is set), so it cannot be ${action === "stop" ? "stopped" : "started"}; ` +
+        `set PRAXIS_RUNTIME_${name.toUpperCase()}_CONTAINER to its container id if the harness may stop it`,
+      );
+    }
     await run("docker", [action, container], { quiet: true, timeout: 120_000 });
+    if (!started.includes(container)) {
+      if (action === "stop") adoptedDown.add(name);
+      else adoptedDown.delete(name);
+    }
     if (action === "start") await until(name, definitions[name].ready(container, addresses[name]), definitions[name].readyTimeout);
   };
   const stop = async () => {
+    for (const name of adoptedDown) {
+      const result = await capture("docker", ["start", containers[name]], { timeout: 120_000 });
+      if (result.code !== 0) process.stderr.write(`could not start ${containers[name]} (${name}) again\n${result.output}\n`);
+    }
+    adoptedDown.clear();
     for (const container of started.reverse()) {
       const result = await capture("docker", ["rm", "-f", "-v", container], { timeout: 300_000 });
       if (result.code !== 0) process.stderr.write(`could not remove ${container}; remove it with: docker rm -f -v ${container}\n${result.output}\n`);
@@ -182,6 +217,15 @@ export async function startServices(names, { label = "praxis-runtime" } = {}) {
         addresses[name] = external;
         if (name === "mongo") throw new Error("mongo must be started by the harness: it needs a replica set");
         await until(`${name} at ${external.host}:${external.port}`, () => tcpOpen(external.host, external.port));
+        const container = externalContainer(name);
+        if (container) {
+          // Adopted, not started: control() may stop and start it, stop() leaves it.
+          containers[name] = container;
+          if (definition.reset) {
+            await definition.reset(container);
+            log(`service ${name}: container ${container} reset for this target`);
+          }
+        }
         continue;
       }
       const port = await freePort();
