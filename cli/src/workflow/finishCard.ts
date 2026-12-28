@@ -1,6 +1,6 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
-import { DOCS_MCP_SETUP, firstPrompt, MCP_CONFIG_FILE, MCP_SETUP } from "../agentDocs/agentSetup";
+import { AGENT_SETUPS, DOCS_MCP_SETUP, firstPrompt, MCP_CONFIG_FILE, MCP_SETUP, OTHER_AGENTS_SETUP } from "../agentDocs/agentSetup";
 import { columns, displayPath, wrapWords } from "../cli/text";
 import { PraxisConfig } from "../config/schema";
 import { createTheme } from "../ui/theme";
@@ -101,9 +101,13 @@ export function formatFinishCard(
   lines.push(...section("Use it from your agent"));
   const note = `${MCP_CONFIG_FILE} in the project has both MCP servers. To add them by hand, inside the project folder:`;
   lines.push(...wrapWords(note, Math.min(width, 100) - 4).map((line) => `    ${theme.dim(line)}`));
-  for (const command of [DOCS_MCP_SETUP, MCP_SETUP]) {
-    lines.push(...wrapCommand(command, Math.min(width, 100) - 4).map((line) => `    ${theme.command(line)}`));
+  for (const { agent, commands } of AGENT_SETUPS) {
+    lines.push(`    ${theme.dim(agent)}`);
+    for (const command of commands) {
+      lines.push(...wrapCommand(command, Math.min(width, 100) - 6).map((line) => `      ${theme.command(line)}`));
+    }
   }
+  lines.push(...wrapWords(OTHER_AGENTS_SETUP, Math.min(width, 100) - 4).map((line) => `    ${theme.dim(line)}`));
 
   lines.push(...section("First prompt for your agent"));
   lines.push(...wrapPrompt(firstPrompt(config), Math.min(width, 100) - 4).map((line) => `    ${line}`));

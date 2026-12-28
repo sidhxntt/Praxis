@@ -1,4 +1,4 @@
 {
   "title": "Reference",
-  "pages": ["cli", "configuration", "mcp-tools", "exit-codes"]
+  "pages": ["cli", "configuration", "capabilities", "mcp-tools", "exit-codes"]
 }

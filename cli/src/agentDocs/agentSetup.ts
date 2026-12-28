@@ -17,6 +17,21 @@ export const DOCS_MCP_URL = "https://praxissflow.netlify.app/mcp";
 export const DOCS_MCP_SETUP = `claude mcp add --transport http ${DOCS_MCP_NAME} ${DOCS_MCP_URL}`;
 export const MCP_SETUP = "claude mcp add praxiflow -- npx -y praxiflow@latest mcp";
 
+/** The same two servers for each agent with a command for it. */
+export const AGENT_SETUPS: ReadonlyArray<{ agent: string; commands: readonly string[] }> = [
+  { agent: "Claude Code", commands: [DOCS_MCP_SETUP, MCP_SETUP] },
+  {
+    agent: "Codex",
+    commands: [
+      `codex mcp add ${DOCS_MCP_NAME} --url ${DOCS_MCP_URL}`,
+      "codex mcp add praxiflow -- npx -y praxiflow@latest mcp",
+    ],
+  },
+];
+
+/** For an agent without a command of its own. */
+export const OTHER_AGENTS_SETUP = `Any other agent: add the two servers in ${MCP_CONFIG_FILE} to its MCP settings.`;
+
 /**
  * .mcp.json for a project `version` of Praxis writes: the documentation server
  * and this CLI's own server, pinned to that version. Formatted as Prettier

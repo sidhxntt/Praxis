@@ -61,6 +61,7 @@ Inspect at least `Home.md`, `_Sidebar.md`, `Code-Architecture.md`, and `Generate
 | `docs/extending-generated-projects.md` | `Extending-Generated-Projects` |
 | `docs/using-with-agents.md` | `Using-With-Agents` |
 | `docs/cli-commands.md` | `CLI-Commands` |
+| `docs/limits-and-disclaimers.md` | `Limits-And-Disclaimers` |
 | `docs/generated-backends.md` | `Generated-Backends` |
 | `docs/ui-templates.md` | `UI-Templates` |
 | `docs/hero-porting.md` | `Hero-Porting` |

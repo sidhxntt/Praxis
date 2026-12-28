@@ -7,7 +7,7 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 ### New
 
 - **Your agent is set up with the project.** Every new project, a frontend-only one included, has a `.mcp.json` with two MCP servers: `praxis-docs`, the Praxis documentation at `https://praxissflow.netlify.app/mcp` (read-only, no login), and `praxiflow` (`npx -y praxiflow@<the generating version> mcp`). `AGENTS.md` mentions both. The file is fingerprinted: `praxiflow upgrade` creates it on an older project and moves its version while it is as Praxis wrote it, and never overwrites one you edited or wrote yourself. `doctor` warns when it is deleted.
-- **The screen after creation says what to do with your agent:** the finish card and the plain "Next steps" output show the commands that add both servers by hand and a first prompt to paste. A frontend-only project has no feature generators, so its prompt says to build by following `AGENTS.md`.
+- **The screen after creation says what to do with your agent:** the finish card and the plain "Next steps" output show the commands that add both servers to Claude Code or Codex, how any other agent adds them, and a first prompt to paste. A frontend-only project has no feature generators, so its prompt says to build by following `AGENTS.md`.
 - The Claude Code plugin (0.2.0) adds the `praxis-docs` server next to `praxiflow`.
 - The "Docs" link on the screen after creation and in `praxiflow --help` points to `https://praxissflow.netlify.app/docs`.
 

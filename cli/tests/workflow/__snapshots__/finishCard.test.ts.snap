@@ -38,9 +38,14 @@ exports[`the finish card > plain: summary, short tree, how to start, the next th
   Use it from your agent
     .mcp.json in the project has both MCP servers. To add them by hand, inside
     the project folder:
-    claude mcp add --transport http praxis-docs \\
-      https://praxissflow.netlify.app/mcp
-    claude mcp add praxiflow -- npx -y praxiflow@latest mcp
+    Claude Code
+      claude mcp add --transport http praxis-docs \\
+        https://praxissflow.netlify.app/mcp
+      claude mcp add praxiflow -- npx -y praxiflow@latest mcp
+    Codex
+      codex mcp add praxis-docs --url https://praxissflow.netlify.app/mcp
+      codex mcp add praxiflow -- npx -y praxiflow@latest mcp
+    Any other agent: add the two servers in .mcp.json to its MCP settings.
 
   First prompt for your agent
     Read AGENTS.md. Use the praxis-docs MCP server whenever you need to know how

@@ -1,6 +1,6 @@
 ---
 title: Connect your agent
-description: Set up Claude Code, Cursor or any MCP client to read these docs and run Praxis, or use the CLI with JSON output.
+description: Set up Claude Code, Codex, Cursor or any MCP client to read these docs and run Praxis, or use the CLI with JSON output.
 ---
 
 Connect your coding agent to two MCP servers. You can use either one alone.
@@ -19,6 +19,8 @@ claude mcp list
 ```
 
 Both should show as connected. Inside a session, `/mcp` shows the same. A server marked as pending approval needs you to start `claude` in the project folder and approve it.
+
+Codex does not read `.mcp.json`: add the two servers with the [Codex](#codex) commands. Other clients may or may not read it.
 
 ## Claude Code
 
@@ -55,6 +57,26 @@ Then install the plugin:
 ```
 
 Restart the session. To read the docs through MCP too, add `praxis-docs` as shown above.
+
+## Codex
+
+Add the docs server:
+
+```bash
+codex mcp add praxis-docs --url https://praxissflow.netlify.app/mcp
+```
+
+Add the Praxis server:
+
+```bash
+codex mcp add praxiflow -- npx -y praxiflow@latest mcp
+```
+
+Codex adds both for all your projects. Check them:
+
+```bash
+codex mcp list
+```
 
 ## Cursor
 

@@ -47,6 +47,7 @@ const pages = [
   ["extending-generated-projects.md", "Extending-Generated-Projects.md"],
   ["using-with-agents.md", "Using-With-Agents.md"],
   ["cli-commands.md", "CLI-Commands.md"],
+  ["limits-and-disclaimers.md", "Limits-And-Disclaimers.md"],
   ["generated-backends.md", "Generated-Backends.md"],
   ["ui-templates.md", "UI-Templates.md"],
   ["hero-porting.md", "Hero-Porting.md"],
