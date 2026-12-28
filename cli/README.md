@@ -134,6 +134,7 @@ praxiflow verify --fast --json  # static checks and tests; without --fast also t
 praxiflow explain src/modules/orders/service.ts   # layer, rules, imports, generator
 praxiflow sync                  # rewrite the agent files and enforcement from praxis.architecture.json
 praxiflow view                  # read-only dashboard in the browser: architecture map, health, API and env names
+praxiflow templates             # the landing-page templates in a local gallery (works outside a project too)
 praxiflow add sentry            # add a capability with the wiring create would write
 praxiflow doctor [--fix] [--architecture]          # drift, known defects, architecture rules
 praxiflow diff                  # what changed relative to a fresh foundation
@@ -147,11 +148,20 @@ Every project with a frontend also gets a design and agent kit: skills in `.clau
 
 At a terminal the builder opens with the Praxis banner, shows a step rail above each question and ends with a card of next commands; piped output, CI, `NO_COLOR`, `--json` and the MCP server get plain text.
 
+## Landing-page templates
+
+```bash
+npx praxiflow templates                                    # pick a template or the starter page in a local gallery
+npx praxiflow templates --framework next --out ../new-look # and write a frontend-only project with it
+```
+
+An agent with a terminal (Claude Code, Codex, Antigravity) uses this gallery, with the command or the `choose_template` and `template_choice` MCP tools; a chat without one (Claude Desktop) uses the [website's preview links](https://praxissflow.netlify.app/preview). To change the template of an existing project, your agent copies the new page from such a folder: [Change the template of a project](https://praxissflow.netlify.app/docs/stacks/templates#change-the-template-of-a-project).
+
 ## MCP server and Claude Code plugin
 
 Setup for Claude Code, other MCP clients and the plain CLI: [Use Praxis with your agent](https://github.com/sidhxntt/Praxis/wiki/Using-With-Agents).
 
-`praxiflow mcp` starts an MCP server on stdio: `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` for new projects; `status`, `verify`, `doctor`, `doctor_fix`, `diff`, `upgrade`, `sync`, `explain`, `add_module` and the generators (`add_resource`, `add_endpoint`, `add_function`, `add_internal`, `add_rpc`, `add_job`, `add_migration`) for a project Praxis generated. The [Claude Code plugin](https://github.com/sidhxntt/Praxis/tree/main/plugin) wires it up with a skill:
+`praxiflow mcp` starts an MCP server on stdio: `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` for new projects; `choose_template` and `template_choice` for the template gallery; `status`, `verify`, `doctor`, `doctor_fix`, `diff`, `upgrade`, `sync`, `explain`, `add_module` and the generators (`add_resource`, `add_endpoint`, `add_function`, `add_internal`, `add_rpc`, `add_job`, `add_migration`) for a project Praxis generated. The [Claude Code plugin](https://github.com/sidhxntt/Praxis/tree/main/plugin) wires it up with a skill:
 
 ```text
 /plugin marketplace add sidhxntt/Praxis

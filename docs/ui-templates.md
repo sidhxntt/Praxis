@@ -84,6 +84,10 @@ After framework selection, a project is asked whether to use a landing-page temp
 
 The style manifest first copies `files/shared` (with `replace: true`, so the template's `DESIGN.md` replaces the starter's), then uses a framework/language-selected overlay with `replace: true` to replace the starter page.
 
+`praxiflow templates` opens the same gallery outside the builder, and `choose_template` and `template_choice` do it over MCP ([CLI commands](cli-commands.md#praxiflow-templates)). An agent with a terminal uses it; a chat without one uses the website's preview links.
+
+A project keeps the template it was given: `praxiflow add` adds one to a frontend that has none, and no command swaps it. To change it, an agent copies the new page from a project written by `praxiflow templates --out`: [Change the template of a project](https://praxissflow.netlify.app/docs/stacks/templates#change-the-template-of-a-project) lists the files for each framework. The first template stays in `praxis.config.json`, so its files must stay too, or `doctor` and `verify` report them missing.
+
 ## Gallery boundary
 
 The gallery is bundled; only the templates' films come from the network, on demand:

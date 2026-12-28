@@ -11,7 +11,7 @@ It takes you from an idea to a project inside your agent:
 
 1. It writes a PRD with you and waits for your approval.
 2. It asks: Praxis recommended, or manual?
-3. It asks the CLI's questions, and shows the templates with preview links.
+3. It asks the CLI's questions, and you pick the landing page: in a gallery on your machine if the agent has a terminal, or from preview links on the website if it does not.
 4. It shows the plan and waits for your confirmation.
 5. It gives the exact `npx praxiflow` command, and saves the PRD as `docs/PRD.md` in the project.
 
@@ -293,7 +293,7 @@ Many clients accept this shape. The file name and the key names differ, so check
 
 `praxis-docs` has `search_docs(query)`, `read_page(path)` and `list_pages()`.
 
-`praxiflow` has tools to propose, check and create a project, to generate features, and to run `verify`, `status`, `explain` and the other project commands. See [MCP tools](/docs/reference/mcp-tools).
+`praxiflow` has tools to propose, check and create a project, to show you the landing-page templates, to generate features, and to run `verify`, `status`, `explain` and the other project commands. See [MCP tools](/docs/reference/mcp-tools).
 
 <Callout type="info">
 `create_project` does not install dependencies unless the agent passes `install: true`. Generators and `verify` need them, so ask for the install, or run it before the first feature.

@@ -3,7 +3,7 @@
  * AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder notes and the decision
  * records. Every renderer is pure: the same record gives the same bytes.
  */
-import { DOCS_MCP_NAME, MCP_CONFIG_FILE, mentionsAgentConfigs, mentionsMcpConfig, otherAgentConfigs } from "../agentDocs/agentSetup";
+import { DOCS_MCP_NAME, MCP_CONFIG_FILE, howToWork, mentionsAgentConfigs, mentionsHowToWork, mentionsMcpConfig, otherAgentConfigs, templateChangeSection } from "../agentDocs/agentSetup";
 import { designKitClaudeLines, designKitSection } from "../agentDocs/designKit";
 import { bullets, code, document, fence, list, table } from "../agentDocs/markdown";
 import {
@@ -200,8 +200,9 @@ export function renderAgentsMd(record: ArchitectureRecord, options: RenderOption
   return document([
     title("AGENTS.md", options),
     `Instructions for coding agents (and people) working in this repository. Praxis ${record.praxisVersion} wrote this file from ${code(ARCHITECTURE_RECORD_FILE)}, the machine-readable architecture record. ${code(`${praxis(record)} sync`)} rewrites it when the record changes and leaves it alone once you edit it by hand (${code(`${praxis(record)} sync --force`)} rewrites it anyway). ${code("ARCHITECTURE.md")} explains the layout.`,
-    "## Before you finish",
-    bullets([
+    mentionsHowToWork(record.praxisVersion) && howToWork(record.praxisVersion),
+    !mentionsHowToWork(record.praxisVersion) && "## Before you finish",
+    !mentionsHowToWork(record.praxisVersion) && bullets([
       `Run ${code(record.commands.verify)} and fix every finding; each one names the rule, the file, the line and the fix.`,
       "Add structure with a generator (below), then edit the code it writes. Never hand-roll what a generator covers.",
       `Unsure where a file goes or what it may import? Run ${code(`${praxis(record)} explain <path>`)} (add ${code("--json")} for a machine-readable answer).`,
@@ -232,6 +233,7 @@ export function renderAgentsMd(record: ArchitectureRecord, options: RenderOption
     notes.length ? `Each of these folders has a ${code("README.md")} saying what belongs there:\n\n${bullets(notes)}` : "This project has no folder notes.",
     // foundation.design comes with every frontend (config/resolver.ts).
     record.frontend !== null && designKitSection(record.frontend),
+    record.frontend !== null && templateChangeSection(record.praxisVersion, record.frontend),
     "## Changing the architecture",
     bullets([
       `Change ${code(ARCHITECTURE_RECORD_FILE)} deliberately, then run ${code(`${praxis(record)} sync`)} to rewrite these files and the enforcement config.`,
@@ -300,7 +302,9 @@ export function renderArchitectureMd(record: ArchitectureRecord, options: Render
 export function renderClaudeMd(record: ArchitectureRecord): string {
   return document([
     "Read @AGENTS.md before changing this project: it has the commands, the generators and the layer rules CI enforces. ARCHITECTURE.md explains the layout.",
-    `Before you finish, run ${code(record.commands.verify)} and fix every finding.`,
+    mentionsHowToWork(record.praxisVersion)
+      ? `Follow "How to work here" in AGENTS.md by default: read docs/PRD.md if it exists, and run ${code(`${record.commands.verify} --fast`)} when a feature is done.`
+      : `Before you finish, run ${code(record.commands.verify)} and fix every finding.`,
     record.frontend !== null && designKitClaudeLines(record.frontend),
   ]);
 }

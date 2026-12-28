@@ -131,6 +131,9 @@ const CASES: Case[] = [
   // view serves until Ctrl-C, so its success case is its help.
   { command: "view", outcome: "success", args: ["view", "--help"], where: "project", code: 0 },
   { command: "view", outcome: "failure", args: ["view", "--no-open"], where: "outside", code: 2 },
+  // templates waits for a person, so its success case is its help.
+  { command: "templates", outcome: "success", args: ["templates", "--help"], where: "outside", code: 0 },
+  { command: "templates", outcome: "failure", args: ["templates", "--framework", "svelte"], where: "outside", code: 2 },
 ];
 
 const folder = (where: Where) => (where === "project" ? project : where === "outside" ? outside : workspace);

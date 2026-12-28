@@ -23,6 +23,7 @@ Agents and scripts: add `--json` to get one JSON document, errors included. `cli
 | --- | --- | --- |
 | `praxiflow` | Outside a project: the interactive builder. Inside one: the status view | Anywhere |
 | `praxiflow [name]`, `praxiflow create [name]` | Create a project | Outside a project |
+| `praxiflow templates` | See the landing-page templates in the local gallery and pick one | Anywhere |
 | `praxiflow options` | List every question, value and rule | Anywhere |
 | `praxiflow propose "<description>"` | Suggest a configuration for a description | Anywhere |
 | `praxiflow schema` | Print a JSON Schema | Anywhere |
@@ -111,6 +112,28 @@ Three 1.x flags are still accepted and print a deprecation notice:
 
 The 1.x values `--stack python-django`, `--stack go-gin` and `--auth self-hosted` also still work; use `django`, `gin` and `jwt`.
 
+## See the templates
+
+```bash
+praxiflow templates [--framework <next|vite|vue|astro|angular>] [--out <dir>] [--language <typescript|javascript>] [--timeout <seconds>] [--json]
+```
+
+Opens the local template gallery, the one the builder uses, and waits for you to pick a template or the starter page. It prints the gallery's address first and opens it in your browser.
+
+| Flag | What it does |
+| --- | --- |
+| `--framework <framework>` | List only what ships for this frontend. `--out` writes Next.js without it. |
+| `--out <dir>` | Write a frontend-only project with your pick into this new or empty folder, and list the files to copy from it. Nothing is installed and `git init` is not run. |
+| `--language <language>` | The language `--out` writes: `typescript` (default) or `javascript`. |
+| `--timeout <seconds>` | How long to wait, in seconds. Default: 600 (10 minutes). |
+| `--json` | Print one result with the picked `id` and, with `--out`, the folder (`out`) and `files`. The gallery's address goes to standard error. |
+
+```bash
+npx praxiflow templates --framework next
+```
+
+To put the pick into a project you already have, see [Change the template of a project](/docs/stacks/templates#change-the-template-of-a-project).
+
 ## List the choices
 
 ```bash
@@ -148,7 +171,7 @@ Result: a summary, the reasons, a `praxiflow` command that creates the project, 
 praxiflow schema [--output <name>]
 ```
 
-Without `--output` it prints the schema of `praxis.config.json`. With `--output` it prints the schema of a command's `--json` report: `create`, `options`, `propose`, `add`, `doctor`, `diff`, `upgrade`, `verify`, `sync`, `explain`, `status`, `add-resource`, `add-endpoint`, `add-function`, `add-internal`, `add-job`, `add-migration` or `add-rpc`. `--output config` is the default.
+Without `--output` it prints the schema of `praxis.config.json`. With `--output` it prints the schema of a command's `--json` report: `create`, `options`, `propose`, `add`, `doctor`, `diff`, `upgrade`, `verify`, `sync`, `explain`, `status`, `templates`, `add-resource`, `add-endpoint`, `add-function`, `add-internal`, `add-job`, `add-migration` or `add-rpc`. `--output config` is the default.
 
 ```bash
 npx praxiflow schema --output verify
@@ -482,7 +505,7 @@ npx praxiflow status
 praxiflow view [--project <dir>] [--port <port>] [--no-open]
 ```
 
-Starts a read-only dashboard on `127.0.0.1`: the architecture map, health and API routes. Press Ctrl-C to stop it.
+Starts a read-only dashboard on `127.0.0.1`. It opens with four figures (health, architecture findings, edited files and missing environment variables), then three tabs: the architecture map, health with a button that runs `verify --fast`, and the API routes with the environment variable names. It follows your system's light or dark theme and has a switch for it. Press Ctrl-C to stop it.
 
 | Flag | What it does |
 | --- | --- |

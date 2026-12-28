@@ -2,6 +2,15 @@
 
 User-visible changes to the `praxiflow` package. Pull request numbers refer to [github.com/sidhxntt/Praxis](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr). [`docs/edge-case-status.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/edge-case-status.md) maps each fix to the edge-case finding (F1 to F30) it closes.
 
+## 2.5.0 — 2026-12-28
+
+- **`praxiflow templates`** opens the local template gallery and waits for you to pick a landing-page template or the starter page. `--framework` limits the list, `--out <dir>` also writes a frontend-only project with the pick into an empty folder (no install, no git) and lists the files to copy, and `--json` prints one result (`praxiflow schema --output templates`).
+- **Two more MCP tools**, `choose_template` and `template_choice`: the first opens the gallery and returns at once, the second returns the pick, so an agent does not time out while you browse.
+- **Changing the template of a project** is your agent's job: Praxis does not do it. `AGENTS.md` of a new project with a frontend says how, without overwriting what you edited.
+- **`praxiflow view` has a new design.**
+
+- `AGENTS.md` of a new project opens with "How to work here": read `docs/PRD.md`, what to run by default (`status`, `doctor --architecture`, `verify --fast`) and what to run only for a reason. Nothing is forced.
+
 ## 2.4.0 — 2026-12-28
 
 - **Every generated site ships SEO and AI-search (AEO) basics**, on Next.js, Vite React, Vue, Astro and Angular, with the starter page or a landing page, alone or with a backend: page title and meta description, canonical URL, Open Graph and Twitter card tags, schema.org JSON-LD, `robots.txt`, `sitemap.xml` and `llms.txt`.

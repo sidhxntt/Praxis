@@ -8,6 +8,7 @@ import {
   OPTIONS,
   SCHEMA_OUTPUTS,
   SUBCOMMAND_FLAGS,
+  TEMPLATES_FLAGS,
 } from "./command";
 import { cloudProviders } from "../config/pro";
 import { LIFECYCLE_COMMANDS, SPECS } from "../lifecycle/cli";
@@ -120,6 +121,22 @@ export function completionModel(): CompletionModel {
         return { name, description, flags: createFlags };
       case "help":
         return { name, description, flags: [] };
+      case "templates":
+        return {
+          name,
+          description,
+          flags: [
+            ...Object.entries(TEMPLATES_FLAGS).map(([flag, definition]): CompletionFlag => ({
+              names: [flag],
+              description: definition.description,
+              // The same values as the create flag of that name.
+              ...(definition.value
+                ? { value: createFlags.find((item) => item.names.includes(flag))?.value ?? { kind: valueKind(definition.value) } }
+                : {}),
+            })),
+            HELP_FLAG,
+          ],
+        };
       case "verify":
         return {
           name,

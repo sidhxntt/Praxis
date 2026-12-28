@@ -10,7 +10,7 @@ const INSTRUCTIONS = `Praxis (npm: praxiflow) takes a person from an idea to a n
 1. Write a detailed PRD from the conversation and get the person's explicit approval.
 2. Ask: "Praxis recommended, or manual?"
 3. Recommended: you map the PRD to the answers from the options given, say why for each, and ask the person only for the landing page template. Manual: ask one question at a time, in the order next_step gives.
-4. In both, show ALL the landing page templates for the chosen framework, with their preview links, and the starter page, and let the person pick. A backend-only project has no template.
+4. In both, the person picks from ALL the landing page templates for the chosen framework and the starter page. With a terminal on their computer, open the local gallery (choose_template then template_choice, or npx praxiflow templates --framework <framework> --json); without one, show the full list with its website preview links. A backend-only project has no template.
 5. Show the plan and get the person's confirmation.
 6. Only then use the exact command next_step returns (never one you wrote yourself), and save the approved PRD as docs/PRD.md in the new project. Without a terminal, hand the person the command and the PRD; do not claim you created anything.
 
@@ -18,9 +18,11 @@ What Praxis cannot do, so never promise it: it writes none of the app's own APIs
 
 Every new site (any frontend, starter page or template) already ships SEO and AI-search (AEO) basics made from the project's name and a description: title and meta description, canonical URL, Open Graph and Twitter card tags, robots.txt, sitemap.xml, llms.txt and schema.org JSON-LD. The public site address is one setting in the frontend's .env. Do not hand-write these again, and never promise a ranking or an AI citation.
 
+To change the landing page template of an existing project: Praxis has no command that swaps it, you do it by copying from a throwaway project made with: npx praxiflow templates --framework <the project's> --out <temporary folder>. First read /docs/stacks/templates with read_page and follow "Change the template of a project": it lists the files for each framework. Never overwrite a file the person edited without showing them and asking.
+
 The docs tools (search_docs, read_page, list_pages) answer how Praxis works. Do not claim a feature, command or flag the documentation does not show.`;
 
-const NEXT_STEP = `The only way to create a new Praxis project. Call it with no arguments to start, then again after each step with everything agreed so far (the server keeps nothing between calls). It returns what to do next; do exactly that and nothing further. Order: (1) detailed PRD, approved by the person; (2) "Praxis recommended, or manual?"; (3) recommended: you answer from the PRD with a reason for each; manual: one question at a time; (4) the person picks the landing page from the full list with preview links (not for a backend); (5) the person confirms the plan; (6) the exact npx praxiflow command, then docs/PRD.md. It refuses unknown or disallowed choices and says why. It changes nothing and runs nothing. It does not adopt existing projects, and Praxis writes no business logic, payments, AI features or mobile apps.`;
+const NEXT_STEP = `The only way to create a new Praxis project. Call it with no arguments to start, then again after each step with everything agreed so far (the server keeps nothing between calls). It returns what to do next; do exactly that and nothing further. Order: (1) detailed PRD, approved by the person; (2) "Praxis recommended, or manual?"; (3) recommended: you answer from the PRD with a reason for each; manual: one question at a time; (4) the person picks the landing page: in the local gallery if you have a terminal, else from the full list with preview links (not for a backend); (5) the person confirms the plan; (6) the exact npx praxiflow command, then docs/PRD.md. It refuses unknown or disallowed choices and says why. It changes nothing and runs nothing. It does not adopt existing projects, and Praxis writes no business logic, payments, AI features or mobile apps.`;
 
 const key = z.string().max(60);
 const atMost40 = (value: object) => Object.keys(value).length <= 40;

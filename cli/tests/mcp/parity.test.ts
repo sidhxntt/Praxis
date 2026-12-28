@@ -28,6 +28,7 @@ const PARITY: Readonly<Record<string, readonly string[]>> = {
   upgrade: ["upgrade"],
   client: ["client"],
   view: ["view"],
+  templates: ["choose_template", "template_choice"],
 };
 
 /** Commands that do not work on a project, and why. */

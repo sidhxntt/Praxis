@@ -106,6 +106,10 @@ On top, `praxiflow doctor --architecture` (and so `verify`, and the CI of the se
 
 To set up your own agent, see [Use Praxis with your agent](using-with-agents.md). The Claude Code plugin in [`plugin/`](../plugin/README.md) wires the server and adds the `praxiflow` skill: propose a configuration, create the project, then for each feature use the generators, edit, run `verify`, and never hand-roll structure a generator covers.
 
+## How an agent works by default
+
+From 2.5.0 the `AGENTS.md` of a new project opens with "How to work here". It is guidance, not a lock. The agent reads `docs/PRD.md` if there is one; runs `status` when it starts, `doctor --architecture` after each change and `verify --fast` when a feature is done; and runs the full `verify`, `sync`, `doctor --fix`, `upgrade`, `view` and `templates` only when there is a reason, asking first before anything that changes files. A frontend-only project runs its lint, tests and build instead. Older projects get it with `praxiflow upgrade` or `sync`.
+
 ## Team features
 
 - **Presets:** a configuration file may `extend` a team file, so a team pins stack, capabilities and conventions once: `{ "extends": "../team.praxis.json", "name": "orders" }`.

@@ -1,5 +1,5 @@
 import { PRO_CAPABILITY_IMPLICATIONS, proCapabilities, ProCapability } from "../config/pro";
-import { OPTIONS } from "./command";
+import { OPTIONS, TEMPLATES_FLAGS } from "./command";
 import { praxisVersion } from "../config/record";
 import { wrapWords } from "./text";
 import { EXIT_CODES, ExitCodeName } from "./exitCodes";
@@ -91,6 +91,7 @@ Explore and plan:
 ${table([
     ["praxiflow options [--json]", "Every question, value and rule"],
     ["praxiflow propose \"<description>\"", "A configuration for a description"],
+    ["praxiflow templates [--out <dir>]", "Pick a template in the browser"],
     ["praxiflow schema", "JSON Schema of praxis.config.json"],
     ["praxiflow schema --output verify", "JSON Schema of verify --json"],
     ["praxiflow schema --output <command>", "… of any command's --json output"],
@@ -175,7 +176,7 @@ Docs: https://praxissflow.netlify.app/docs`;
 }
 
 /** Help for the commands the main parser handles; each starts with examples (spec 11.2). */
-const COMMAND_HELP: Readonly<Record<"create" | "options" | "propose" | "schema" | "mcp", { examples: string[]; usage: string; summary: string; options: Array<[string, string]> }>> = {
+const COMMAND_HELP: Readonly<Record<"create" | "options" | "propose" | "schema" | "mcp" | "templates", { examples: string[]; usage: string; summary: string; options: Array<[string, string]> }>> = {
   create: {
     examples: [
       "praxiflow create                       # the builder (also praxiflow alone)",
@@ -214,13 +215,22 @@ const COMMAND_HELP: Readonly<Record<"create" | "options" | "propose" | "schema" 
     examples: ["praxiflow schema                       # praxis.config.json", "praxiflow schema --output upgrade      # upgrade --json"],
     usage: "praxiflow schema [--output <name>]",
     summary: "Print a JSON Schema (draft-07): of praxis.config.json, or with --output of a command's --json output. Each output schema carries its format version in its title.",
-    options: [["--output <name>", "config, create, options, propose, add, doctor, diff, upgrade, verify, add-<generator>, sync, explain or status"]],
+    options: [["--output <name>", "config, create, options, propose, add, doctor, diff, upgrade, verify, add-<generator>, sync, explain, status or templates"]],
   },
   mcp: {
     examples: ["praxiflow mcp", "npx -y praxiflow@latest mcp   # as an MCP client starts it"],
     usage: "praxiflow mcp",
     summary: "Start the MCP server on stdio, for AI agents. Every command that reads or changes a project has a tool with the same inputs and the same JSON output; list_options, propose_config, validate_config, dry_run and create_project create new projects.",
     options: [],
+  },
+  templates: {
+    examples: [
+      "praxiflow templates                              # pick one, print its id",
+      "praxiflow templates --framework vite --out /tmp/pick --json",
+    ],
+    usage: "praxiflow templates [--framework <name>] [--out <dir>] [--language <name>] [--timeout <seconds>] [--json]",
+    summary: "Open the local template gallery and wait for a person to pick a landing-page template, or the starter page. With --out, also write a frontend-only project with the pick into that empty folder and list the files to copy into an existing project (Praxis does not change one itself).",
+    options: Object.entries(TEMPLATES_FLAGS).map(([flag, option]) => [option.value ? `${flag} <${option.value}>` : flag, option.description]),
   },
 };
 

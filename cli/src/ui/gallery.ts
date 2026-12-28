@@ -13,12 +13,17 @@ export interface GalleryOptions {
   signal?: AbortSignal;
   /** The project's frontend framework: the gallery lists, and accepts, only templates that ship for it. */
   framework?: string;
+  /** Also offer the plain starter page, as a button on the gallery (praxiflow templates). */
+  starter?: boolean;
 }
 
-export interface GallerySession {
+/** A template, or the plain starter page when the gallery offers it. */
+export type GalleryChoice = UiStyleId | "starter";
+
+export interface GallerySession<Choice extends GalleryChoice = UiStyleId> {
   /** Includes the per-session token; opening it lets that browser select a style. */
   url: string;
-  selection: Promise<UiStyleId>;
+  selection: Promise<Choice>;
   close(): Promise<void>;
 }
 
@@ -36,7 +41,9 @@ const NEXT_ASSET_TYPES = new Map([
   [".svg", "image/svg+xml"],
 ] as const);
 
-export async function startGallery(options: GalleryOptions = {}): Promise<GallerySession> {
+export function startGallery(options: GalleryOptions & { starter: true }): Promise<GallerySession<GalleryChoice>>;
+export function startGallery(options?: GalleryOptions): Promise<GallerySession>;
+export async function startGallery(options: GalleryOptions = {}): Promise<GallerySession<any>> {
   const root = path.resolve(
     options.galleryRoot ?? path.resolve(__dirname, "../../templates/ui.catalog/gallery"),
   );
@@ -49,16 +56,16 @@ export async function startGallery(options: GalleryOptions = {}): Promise<Galler
   let origin = "";
   let selected = false;
   let settled = false;
-  let resolveSelection!: (id: UiStyleId) => void;
+  let resolveSelection!: (id: GalleryChoice) => void;
   let rejectSelection!: (error: Error) => void;
-  const selection = new Promise<UiStyleId>((resolve, reject) => {
+  const selection = new Promise<GalleryChoice>((resolve, reject) => {
     resolveSelection = resolve;
     rejectSelection = reject;
   });
 
   const server = createServer(async (request, response) => {
     try {
-      await handleRequest(request, response, { root, templatesRoot, token, origin, framework: options.framework }, () => selected, (id) => {
+      await handleRequest(request, response, { root, templatesRoot, token, origin, framework: options.framework, starter: options.starter }, () => selected, (id) => {
         selected = true;
         response.once("finish", () => {
           setTimeout(() => void finish(undefined, id), 20);
@@ -77,7 +84,7 @@ export async function startGallery(options: GalleryOptions = {}): Promise<Galler
     // which would leave the terminal waiting after a style was chosen.
     server.closeAllConnections();
   });
-  const finish = async (error?: Error, id?: UiStyleId): Promise<void> => {
+  const finish = async (error?: Error, id?: GalleryChoice): Promise<void> => {
     if (settled) return;
     settled = true;
     clearTimeout(timer);
@@ -130,6 +137,7 @@ interface SessionContext {
   origin: string;
   /** Only templates that ship for this framework are listed and accepted. */
   framework?: string;
+  starter?: boolean;
 }
 
 async function handleRequest(
@@ -137,7 +145,7 @@ async function handleRequest(
   response: ServerResponse,
   context: SessionContext,
   hasSelection: () => boolean,
-  select: (id: UiStyleId) => void,
+  select: (id: GalleryChoice) => void,
 ): Promise<void> {
   const { root, templatesRoot, token } = context;
   // DNS rebinding: a page on another name that resolves to 127.0.0.1 would
@@ -259,7 +267,8 @@ async function handleRequest(
         `${cookieName}=${token}; Path=/; HttpOnly; SameSite=Strict`,
       );
     }
-    return send(response, 200, await readFile(path.join(root, filename)));
+    const page = await readFile(path.join(root, filename));
+    return send(response, 200, context.starter ? page.toString("utf8").replace("</body>", `${STARTER_BUTTON}</body>`) : page);
   }
   if (request.method === "POST" && pathname === "/select") {
     const requestOrigin = request.headers.origin;
@@ -276,13 +285,13 @@ async function handleRequest(
     }
     if (hasSelection()) return send(response, 409, "A style has already been selected");
     const body = await readJsonBody(request);
-    if (!body || typeof body !== "object" || !isUiStyleId((body as { id?: unknown }).id)) {
-      return send(response, 400, "Invalid UI style");
-    }
-    if (context.framework !== undefined && !supportsUiTemplate((body as { id: UiStyleId }).id, context.framework)) {
+    const id = body && typeof body === "object" ? (body as { id?: unknown }).id : undefined;
+    const starter = context.starter === true && id === "starter";
+    if (!starter && !isUiStyleId(id)) return send(response, 400, "Invalid UI style");
+    if (!starter && context.framework !== undefined && !supportsUiTemplate(id as UiStyleId, context.framework)) {
       return send(response, 400, "This UI style does not ship for the project's framework");
     }
-    select((body as { id: UiStyleId }).id);
+    select(id as GalleryChoice);
     return send(response, 204, "");
   }
   if (request.method !== "GET" && request.method !== "POST") {
@@ -327,6 +336,8 @@ async function readJsonBody(request: IncomingMessage): Promise<unknown> {
   }
 }
 
+// The starter page has no preview, so it is a button over the built gallery rather than a card.
+const STARTER_BUTTON = `<script>addEventListener("load",()=>{const b=document.createElement("button");b.type="button";b.id="praxis-starter";b.textContent="Use the plain starter page";b.style.cssText="position:fixed;left:16px;bottom:16px;z-index:40;padding:12px 18px;border-radius:999px;border:1px solid #fff;background:#111;color:#fff;font:500 14px system-ui,sans-serif;cursor:pointer";b.onclick=async()=>{b.disabled=true;let ok=false;try{ok=(await fetch("/select",{method:"POST",headers:{"content-type":"application/json"},body:'{"id":"starter"}'})).ok}catch{}b.textContent=ok?"Starter page selected. You can close this tab.":"Praxis is no longer waiting"};document.body.appendChild(b)})</script>`;
 const GALLERY_CSP = "default-src 'self'; img-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self'";
 // The live previews render each template exactly as it ships, with its self-hosted
 // fonts served from /fonts/; nothing may leave the machine.

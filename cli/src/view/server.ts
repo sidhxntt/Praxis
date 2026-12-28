@@ -1,8 +1,10 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
+import { readdir, readFile } from "node:fs/promises";
 import { createServer, IncomingMessage, ServerResponse } from "node:http";
 import { AddressInfo } from "node:net";
 import path from "node:path";
 import { runExplain } from "../lifecycle/explain";
+import { defaultTemplatesRoot } from "../lifecycle/project";
 import { loadVerifyProject } from "../verify/project";
 import { runVerify } from "../verify/runner";
 import type { VerifyOptions } from "../verify/runner";
@@ -18,7 +20,8 @@ import { renderViewPage } from "./page";
  * step as a Server-Sent Event.
  *
  * Routes: GET / (the page), GET /api/data (everything the page draws),
- * GET /api/explain?path=<project path> (praxiflow explain), POST /api/verify.
+ * GET /api/explain?path=<project path> (praxiflow explain), POST /api/verify,
+ * and GET /fonts/<name> for the two typefaces the package already ships.
  */
 
 export interface ViewServerOptions {
@@ -52,6 +55,24 @@ const PAGE_CSP = [
   "form-action 'none'",
   "frame-ancestors 'none'",
 ].join("; ");
+
+/** The page's typefaces: a fixed list of files inside the package's UI catalog. */
+const FONTS: Record<string, { folder: string; prefix: string }> = {
+  "/fonts/inter-tight.woff2": { folder: "fonts/inter-tight", prefix: "inter-tight-latin-wght-normal." },
+  // Instrument Serif ships once, inside the built gallery, under a hashed name.
+  "/fonts/instrument-serif-italic.woff2": { folder: "gallery/_next/static/media", prefix: "instrument-serif-latin-400-italic." },
+};
+
+/** A font's bytes, or null when this package does not carry it (the page then uses a system face). */
+async function readFont(font: { folder: string; prefix: string }, templatesRoot: string): Promise<Buffer | null> {
+  const folder = path.join(templatesRoot, "ui.catalog", ...font.folder.split("/"));
+  try {
+    const file = (await readdir(folder)).find((name) => name.startsWith(font.prefix) && name.endsWith(".woff2"));
+    return file ? await readFile(path.join(folder, file)) : null;
+  } catch {
+    return null;
+  }
+}
 
 export async function startViewServer(options: ViewServerOptions): Promise<ViewSession> {
   const token = randomBytes(24).toString("base64url");
@@ -132,6 +153,10 @@ async function handle(request: IncomingMessage, response: ServerResponse, contex
     // The URL carries the token once; the cookie keeps it for this browser only.
     if (fromQuery) response.setHeader("set-cookie", `${context.cookie}=${context.token}; Path=/; HttpOnly; SameSite=Strict`);
     return send(response, 200, "text/html; charset=utf-8", renderViewPage(), PAGE_CSP);
+  }
+  if (request.method === "GET" && Object.prototype.hasOwnProperty.call(FONTS, url.pathname)) {
+    const font = await readFont(FONTS[url.pathname], context.options.templatesRoot ?? defaultTemplatesRoot());
+    if (font) return send(response, 200, "font/woff2", font);
   }
   if (request.method === "GET" && url.pathname === "/api/data") {
     const data = await (context.options.data ?? (() => assembleViewData({
@@ -245,7 +270,7 @@ function setSecurityHeaders(response: ServerResponse, csp = "default-src 'none';
   response.setHeader("cross-origin-resource-policy", "same-origin");
 }
 
-function send(response: ServerResponse, status: number, type: string, body: string, csp?: string): void {
+function send(response: ServerResponse, status: number, type: string, body: string | Buffer, csp?: string): void {
   response.statusCode = status;
   setSecurityHeaders(response, csp);
   response.setHeader("content-type", type);

@@ -4,6 +4,7 @@ exports[`agent files for angular frontend > keeps the document outline stable 1`
 {
   "agents": [
     "# AGENTS.md — ng-app",
+    "## How to work here",
     "## Stack",
     "## Commands",
     "### Set up",
@@ -14,6 +15,7 @@ exports[`agent files for angular frontend > keeps the document outline stable 1`
     "### Standard frontend",
     "## Praxis anchors",
     "## Design and agent workflow",
+    "## Changing the landing page",
     "## Changing the foundation",
     "### Modules you can add",
     "## Regenerating",
@@ -35,6 +37,7 @@ exports[`agent files for vue frontend (pnpm) > keeps the document outline stable
 {
   "agents": [
     "# AGENTS.md — vue-app",
+    "## How to work here",
     "## Stack",
     "## Commands",
     "### Set up",
@@ -45,6 +48,7 @@ exports[`agent files for vue frontend (pnpm) > keeps the document outline stable
     "### Standard frontend",
     "## Praxis anchors",
     "## Design and agent workflow",
+    "## Changing the landing page",
     "## Changing the foundation",
     "### Modules you can add",
     "## Regenerating",

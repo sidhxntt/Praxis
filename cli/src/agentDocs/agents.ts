@@ -1,4 +1,4 @@
-import { DOCS_MCP_NAME, MCP_CONFIG_FILE, mentionsAgentConfigs, mentionsMcpConfig, otherAgentConfigs } from "./agentSetup";
+import { DOCS_MCP_NAME, MCP_CONFIG_FILE, howToWorkFrontend, mentionsAgentConfigs, mentionsMcpConfig, otherAgentConfigs, templateChangeSection } from "./agentSetup";
 import { CI_WORKFLOW, runScript } from "./commands";
 import { backendDirectory, frontendDirectory, RenderContext, stackLines } from "./context";
 import { RuleSection, STACK_RULES } from "./knowledge";
@@ -12,6 +12,7 @@ export function renderAgents(context: RenderContext): string {
   return document([
     `# AGENTS.md — ${config.name}`,
     `Instructions for coding agents (and people) working in this repository. ${code("ARCHITECTURE.md")} explains how the project is put together; this file says how to work in it. Praxis ${context.praxisVersion} generated both from ${code("praxis.config.json")} and does not update them afterwards: when you change a command, the layout or a rule, update this file in the same change.`,
+    howToWorkFrontend(context.praxisVersion),
     "## Stack",
     bullets(stackLines(context)),
     "## Commands",
@@ -24,6 +25,7 @@ export function renderAgents(context: RenderContext): string {
     anchors(context),
     supabase(context),
     designKit(context),
+    templateChange(context),
     "## Changing the foundation",
     changingTheFoundation(context),
     "## Regenerating",
@@ -36,6 +38,11 @@ function designKit(context: RenderContext): string | undefined {
   const frontend = frontendDirectory(context.config);
   if (frontend === undefined || !context.project.files.has(DESIGN_KIT_PROBE)) return undefined;
   return designKitSection(frontend);
+}
+
+function templateChange(context: RenderContext): string | false {
+  const frontend = frontendDirectory(context.config);
+  return frontend !== undefined && templateChangeSection(context.praxisVersion, frontend);
 }
 
 function commands(context: RenderContext): string {

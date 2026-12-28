@@ -4,6 +4,7 @@ import { editDistance, nearestValue } from "../config/suggest";
 import { UsageError } from "./terminal";
 import { parseVerifyArgs, VerifyCommand } from "../verify/cliSpec";
 import type { HelpTopic } from "./help";
+import type { FrontendFrameworkV4, FrontendLanguage } from "../config/v4";
 
 /**
  * quick: recommended defaults. custom: the interactive builder. config: a
@@ -54,6 +55,7 @@ export const SCHEMA_OUTPUTS = [
   "sync",
   "explain",
   "status",
+  "templates",
 ] as const;
 export type SchemaOutput = (typeof SCHEMA_OUTPUTS)[number];
 
@@ -69,8 +71,30 @@ export type ParsedCommand =
   | { kind: "options"; json: boolean }
   | { kind: "propose"; description: string; name?: string; json: boolean }
   | { kind: "completion"; shell?: CompletionShell; help: boolean }
+  | TemplatesCommand
   | VerifyCommand
   | CreateCommand;
+
+export interface TemplatesCommand {
+  kind: "templates";
+  framework?: FrontendFrameworkV4;
+  language?: FrontendLanguage;
+  /** --out: write a frontend-only project with the picked template into this empty folder. */
+  outDir?: string;
+  timeoutSeconds: number;
+  json: boolean;
+}
+
+export const TEMPLATE_WAIT_SECONDS = 600;
+
+/** The options of praxiflow templates: its parser, help and completion read these. */
+export const TEMPLATES_FLAGS: Readonly<Record<string, { value?: string; description: string }>> = {
+  "--framework": { value: "name", description: "List the templates of one framework: next, vite, vue, astro or angular (--out writes next without it)" },
+  "--out": { value: "dir", description: "Write a frontend-only project with the pick into this empty folder (no install, no git)" },
+  "--language": { value: "language", description: "The language --out writes: typescript (default) or javascript" },
+  "--timeout": { value: "seconds", description: `How long to wait for the pick (default ${TEMPLATE_WAIT_SECONDS})` },
+  "--json": { description: "One JSON document; the gallery address goes to stderr" },
+};
 
 /**
  * One entry per option. Adding a flag means adding a row here; help text is
@@ -259,6 +283,7 @@ export const SUBCOMMAND_FLAGS: Readonly<Record<(typeof SUBCOMMANDS)[number], rea
 /** Every command name, for "did you mean" when a project name looks like a mistyped one. */
 export const COMMAND_NAMES = [
   "create", "help", ...SUBCOMMANDS, "add", "doctor", "diff", "upgrade", "client", "verify", "completion", "sync", "explain", "status", "view",
+  "templates",
 ] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
@@ -281,6 +306,7 @@ export const COMMAND_SUMMARIES: Readonly<Record<CommandName, string>> = {
   explain: "Explain a path: its layer, rules, imports and generator",
   status: "The project at a glance and the command to run next",
   view: "Open a read-only dashboard of the project in the browser",
+  templates: "Pick a landing-page template in the browser",
 };
 
 /**
@@ -324,6 +350,7 @@ export function parseCommand(args: string[]): ParsedCommand {
   // Commands with options of their own.
   if (args[0] === "verify") return parseVerifyArgs(args.slice(1));
   if (args[0] === "completion") return parseCompletionArgs(args.slice(1));
+  if (args[0] === "templates") return parseTemplatesArgs(args.slice(1));
   if (args[0] === "schema" && args.slice(1).some((arg) => arg === "--output" || arg.startsWith("--output="))) {
     return parseSchemaArgs(args.slice(1));
   }
@@ -468,6 +495,34 @@ function parseSubcommand(
 
 function isHelpFlag(argument: string): boolean {
   return argument === "-h" || argument === "--help";
+}
+
+function parseTemplatesArgs(args: readonly string[]): ParsedCommand {
+  if (args.some(isHelpFlag)) return { kind: "help", topic: "templates" };
+  const command: TemplatesCommand = { kind: "templates", timeoutSeconds: TEMPLATE_WAIT_SECONDS, json: false };
+  for (let index = 0; index < args.length; index += 1) {
+    const [name, ...rest] = args[index].split("=");
+    const option = TEMPLATES_FLAGS[name];
+    if (!option || (!option.value && rest.length)) {
+      throw new UsageError(`praxiflow templates takes only ${Object.keys(TEMPLATES_FLAGS).join(", ")}, not "${args[index]}".`);
+    }
+    if (!option.value) {
+      command.json = true;
+      continue;
+    }
+    const value = rest.length ? rest.join("=") : args[++index];
+    if (!value || value.startsWith("-")) throw new UsageError(`${name} requires ${option.value === "dir" ? "a folder path" : "a value"}`);
+    if (name === "--framework") command.framework = parseAnswer("framework", value) as FrontendFrameworkV4;
+    else if (name === "--language") command.language = parseAnswer("language", value) as FrontendLanguage;
+    else if (name === "--out") command.outDir = value;
+    else {
+      command.timeoutSeconds = Number(value);
+      if (!Number.isInteger(command.timeoutSeconds) || command.timeoutSeconds < 1 || command.timeoutSeconds > 86_400) {
+        throw new UsageError(`--timeout takes whole seconds from 1 to 86400, not "${value}".`);
+      }
+    }
+  }
+  return command;
 }
 
 export const COMPLETION_USAGE = "praxiflow completion <bash|zsh|fish>";
