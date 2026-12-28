@@ -28,7 +28,7 @@ It also adds [Kubernetes manifests](/docs/deploy/kubernetes). You get `infra/ter
 Two things need your attention:
 
 - **Edge protection is not connected.** The web application firewall resources are created, but you attach them to your own load balancer or ingress.
-- **The budget may not alert you.** On AWS the budget has no notification; add one. On Azure it emails `budget_contact_email` at 80 percent. On Google Cloud it is created only when you set `billing_account_id`, with thresholds at 80 and 100 percent.
+- **Budget alerts.** On AWS the budget emails `budget_contact_email` at 80 and 100 percent. On Azure it emails `budget_contact_email` at 80 percent. On Google Cloud it is created only when you set `billing_account_id`, with thresholds at 80 and 100 percent.
 
 ## Before you start
 
@@ -98,7 +98,7 @@ Pass values with `-var` or a `.tfvars` file.
 
 | Cloud | Variables |
 | --- | --- |
-| AWS | `region` (`us-east-1`), `environment`, `monthly_budget_usd`, `database_instance_class` |
+| AWS | `region` (`us-east-1`), `environment`, `monthly_budget_usd`, `database_instance_class`, `budget_contact_email` (required) |
 | Azure | `location` (`eastus2`), `environment`, `monthly_budget_usd`, `budget_contact_email` (required) |
 | Google Cloud | `project_id` (set yours), `region` (`us-central1`), `environment`, `billing_account_id`, `monthly_budget_usd` |
 
@@ -107,9 +107,17 @@ Pass values with `-var` or a `.tfvars` file.
 ## Deploy the application
 
 1. Push your images to the registry Terraform created.
-2. Put `database-url` and your other secrets in the cloud secret store. The included `k8s/base/external-secret.yaml` turns them into the `praxis-secrets` Kubernetes secret, so install the External Secrets Operator and create a `ClusterSecretStore` named `praxis-cloud-secrets`.
+2. Put `database-url` and your other secrets in one secret in the cloud secret store, as a JSON object such as `{"database-url": "..."}`. The included `k8s/base/external-secret.yaml` turns its properties into the `praxis-secrets` Kubernetes secret, so install the External Secrets Operator and create a `ClusterSecretStore` named `praxis-cloud-secrets`. Its identity needs permission to read the secret; Terraform does not create that identity or grant it.
 
-   Check the `key` in that file. It names `shop-api/production`, which is not the name of the secret Terraform creates (`shop-api/application` on AWS, `shop-api-application` on Google Cloud). Either create a secret with the name in the file or change `key` to the secret you fill. Google Cloud and Azure do not allow `/` in secret names, so change it there.
+   For a project named `shop-api` in the `production` environment the manifest reads:
+
+   | Cloud | Secret name | Who creates it |
+   | --- | --- | --- |
+   | AWS | `shop-api-production/application` | Terraform, without a value |
+   | Azure | `shop-api-production-application` | You, in the Key Vault. The vault has public network access off and Terraform creates no private endpoint, so add one first. |
+   | Google Cloud | `shop-api-production-application` | Terraform, without a value |
+
+   With `environment` set to `staging` the names say `staging`: change `key` in your staging overlay.
 3. In your own Kustomize overlay, leave out the in-cluster PostgreSQL.
 4. Follow [Kubernetes](/docs/deploy/kubernetes) to apply the manifests.
 

@@ -34,3 +34,12 @@ variable "kubernetes_version" {
   type    = string
   default = "1.35"
 }
+
+variable "budget_contact_email" {
+  type        = string
+  description = "Email address for AWS budget alerts"
+  validation {
+    condition     = can(regex("^[^@]+@[^@]+\\.[^@]+$", var.budget_contact_email))
+    error_message = "budget_contact_email must be a valid email address."
+  }
+}

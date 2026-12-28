@@ -573,6 +573,43 @@
           }
         ]
       }
+    ],
+    "infra.kubernetes": [
+      {
+        "id": "external-secret-name",
+        "severity": "high",
+        "affectedThrough": "2.2.0",
+        "summary": "k8s/base/external-secret.yaml reads the secret <name>/production, which the generated Terraform does not create, so praxis-secrets is never filled.",
+        "fix": "In k8s/base/external-secret.yaml set key to <name>-production/application with Terraform on AWS, or <name>-production-application on Azure and Google Cloud. On Azure create that secret in the Key Vault.",
+        "detect": [
+          {
+            "scope": "backend",
+            "file": "k8s/base/external-secret.yaml",
+            "pattern": "key:\\s*[^\\s/]+/production[\"']?\\s*(\\r?\\n|$)"
+          },
+          {
+            "scope": "backend",
+            "file": "infra/terraform/main.tf",
+            "pattern": "resource\\s+\"(aws_secretsmanager_secret|google_secret_manager_secret|azurerm_key_vault)\""
+          }
+        ]
+      }
+    ],
+    "infra.terraform.aws": [
+      {
+        "id": "budget-notification",
+        "severity": "medium",
+        "affectedThrough": "2.2.0",
+        "summary": "The AWS budget in infra/terraform/main.tf has no notification, so it never alerts.",
+        "fix": "Add a notification block with subscriber_email_addresses to aws_budgets_budget.monthly, then review and apply the plan.",
+        "detect": [
+          {
+            "scope": "backend",
+            "file": "infra/terraform/main.tf",
+            "pattern": "resource\\s+\"aws_budgets_budget\"\\s+\"monthly\"\\s*\\{(?:(?!\\r?\\n\\})(?!notification)[\\s\\S])*\\r?\\n\\}"
+          }
+        ]
+      }
     ]
   }
 }

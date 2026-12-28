@@ -40,6 +40,14 @@
   "patches": [
     {
       "scope": "backend",
+      "file": "k8s/base/external-secret.yaml",
+      "find": "key: {{projectName}}-production-application",
+      "replace": "key: {{projectName}}-production/application",
+      "cloud": "aws",
+      "capability": "cloud-secrets"
+    },
+    {
+      "scope": "backend",
       "file": "infra/terraform/main.tf",
       "find": "  multi_az                     = false\n  backup_retention_period      = 7\n",
       "replace": "  multi_az                     = true\n  backup_retention_period      = 35\n",

@@ -5,3 +5,6 @@ output "database_fqdn" {
 }
 output "registry_url" { value = azurerm_container_registry.this.login_server }
 output "key_vault_id" { value = azurerm_key_vault.this.id }
+# The Key Vault secret k8s/base/external-secret.yaml reads. Create it yourself: a secret
+# Terraform managed would copy its values into the state.
+output "application_secret_name" { value = "${local.name}-application" }
