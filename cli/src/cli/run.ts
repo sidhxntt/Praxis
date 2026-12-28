@@ -105,7 +105,9 @@ async function dispatch(
             "Create it:",
             ...wrapCommand(configToCommand(validateConfig(proposal.config)), 78).map((line) => `  ${line}`),
             "",
-            "Or save this configuration as praxis.config.json, then run praxiflow --config praxis.config.json:",
+            // Not praxis.config.json: a folder holding that file is a project,
+            // and create refuses to nest another one inside it.
+            `Or save this configuration as ${proposal.config.name}.praxis.json, then run npx praxiflow --config ${proposal.config.name}.praxis.json:`,
             JSON.stringify(proposal.config, null, 2),
           ].join("\n"),
         );

@@ -22,6 +22,11 @@ export function alignKeys(rows: Array<[string, string]>, indent: string): string
   return rows.map(([key, value]) => `${indent}${`${key}:`.padEnd(width)} ${value},`);
 }
 
+/** A composite literal; an empty one is `{}` on the opening line, as gofmt wants it. */
+function composite(open: string, rows: string[], close: string): string[] {
+  return rows.length ? [`${open}{`, ...rows, close] : [`${open}{${close.trimStart()}`];
+}
+
 function imports(groups: string[][]): string {
   const nonEmpty = groups.map((group) => [...new Set(group)].sort()).filter((group) => group.length);
   if (!nonEmpty.length) return "";
@@ -663,9 +668,7 @@ export function renderUnitTest(model: GoResource): string {
     "}",
     "",
     `func valid${M}(variant int) map[string]any {`,
-    "\treturn map[string]any{",
-    ...createBody(model),
-    "\t}",
+    ...composite("\treturn map[string]any", createBody(model), "\t}"),
     "}",
     "",
     `func TestCreateGetListUpdateAndDelete${M}(t *testing.T) {`,
@@ -796,9 +799,7 @@ export function renderIntegrationTest(model: GoResource): string {
     "\t_ = refs",
     "",
     "\tstore := NewRepository(pool)",
-    `\tcreated, err := store.Create(ctx, ${M}Values{`,
-    ...values,
-    "\t})",
+    ...composite(`\tcreated, err := store.Create(ctx, ${M}Values`, values, "\t})"),
     "\tif err != nil {",
     "\t\tt.Fatal(err)",
     "\t}",

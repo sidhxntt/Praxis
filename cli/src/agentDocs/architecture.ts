@@ -1,4 +1,5 @@
 import path from "node:path";
+import { MCP_CONFIG_FILE, mentionsMcpConfig } from "./agentSetup";
 import {
   backendDirectory,
   expressServer,
@@ -56,6 +57,8 @@ function directoryMap(context: RenderContext): string {
   }
   const rows = [...entries]
     .filter((entry) => entry !== ".github" || project.directories.has(".github"))
+    // The map of an older project must not change under a newer CLI: add would call it edited.
+    .filter((entry) => entry !== MCP_CONFIG_FILE || mentionsMcpConfig(context.praxisVersion))
     .sort((a, b) => a.localeCompare(b))
     .map((entry) => {
       const isDirectory = project.directories.has(entry);

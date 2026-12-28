@@ -139,7 +139,7 @@ export function addableModules(config: PraxisConfig): string[] {
   }
   // Railway and Render host server backends; a serverless platform deploys its own.
   const deployments = config.serverless
-    ? DEPLOYMENTS.filter((value) => value !== "railway" && value !== "render")
+    ? DEPLOYMENTS.filter((value) => value !== "railway" && value !== "render" && !(value === "docker" && !config.frontend))
     : DEPLOYMENTS;
   modules.push(...deployments.map((value) => `deployment.${value}`));
   if (config.frontend) {
@@ -247,6 +247,13 @@ function normalizeModuleId(config: PraxisConfig, requested: string): string {
   if (!requested) throw new AddUsageError("praxiflow add needs a module, for example: praxiflow add cache.redis");
   const known = addableModules(config);
   if (known.includes(requested)) return requested;
+  // A backend-only serverless project has nothing to put in an image; create refuses --deploy docker there too.
+  if ((requested === "deployment.docker" || requested === "docker") && config.projectType !== "pro-backend" && config.serverless && !config.frontend) {
+    if (config.deployment?.includes("docker")) return "deployment.docker";
+    throw new AddUsageError(
+      "deployment.docker needs a frontend or a server backend: this project is a serverless backend only, which its platform hosts.",
+    );
+  }
   if (isExpressBackend(config) && requested === "infra.terraform") {
     // The cloud comes from --cloud; addToExpress asks for it when it is missing.
     return requested;

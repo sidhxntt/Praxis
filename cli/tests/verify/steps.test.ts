@@ -73,6 +73,19 @@ describe("which command each check runs", () => {
     });
   });
 
+  // Plain tsc reports errors that are not there on a fresh Astro or Angular starter.
+  it("type-checks Astro with astro check and Angular with its app and spec configs", () => {
+    const frontend = { schemaVersion: 4, name: "site", shape: "frontend", frontend: { framework: "astro" }, packageManager: "npm" };
+    const astro = fakeProject({ config: frontend, files: { "tsconfig.json": "{}", "astro.config.mjs": "" } });
+    expect(resolveCommand(loadVerifyProject(astro), "typecheck")?.spec).toMatchObject({
+      command: "npx --no-install astro check", shell: true, cwd: astro, display: "npx astro check",
+    });
+    const angular = fakeProject({ config: frontend, files: { "tsconfig.json": "{}", "angular.json": "{}", "tsconfig.app.json": "{}", "tsconfig.spec.json": "{}" } });
+    expect(resolveCommand(loadVerifyProject(angular), "typecheck")?.spec.command).toBe(
+      "npx --no-install tsc --noEmit -p tsconfig.app.json && npx --no-install tsc --noEmit -p tsconfig.spec.json",
+    );
+  });
+
   it("runs the commands Django's and Gin's CI run", () => {
     const django = loadVerifyProject(fakeProject({ config: djangoConfig, packageJson: false, files: { "pyproject.toml": "[tool.importlinter]\nroot_package = \"api\"\n" } }));
     expect(["format", "lint", "typecheck", "architecture", "test"].map((purpose) => resolveCommand(django, purpose as never)?.spec.display)).toEqual([

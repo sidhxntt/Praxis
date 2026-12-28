@@ -2,8 +2,23 @@
 
 User-visible changes to the `praxiflow` package. Pull request numbers refer to [github.com/sidhxntt/Praxis](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr). [`docs/edge-case-status.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/edge-case-status.md) maps each fix to the edge-case finding (F1 to F30) it closes.
 
-## Unreleased
+## 2.1.0 — 2026-12-28
 
+### New
+
+- **Your agent is set up with the project.** Every new project, a frontend-only one included, has a `.mcp.json` with two MCP servers: `praxis-docs`, the Praxis documentation at `https://praxissflow.netlify.app/mcp` (read-only, no login), and `praxiflow` (`npx -y praxiflow@<the generating version> mcp`). `AGENTS.md` mentions both. The file is fingerprinted: `praxiflow upgrade` creates it on an older project and moves its version while it is as Praxis wrote it, and never overwrites one you edited or wrote yourself. `doctor` warns when it is deleted.
+- **The screen after creation says what to do with your agent:** the finish card and the plain "Next steps" output show the commands that add both servers by hand and a first prompt to paste. A frontend-only project has no feature generators, so its prompt says to build by following `AGENTS.md`.
+- The Claude Code plugin (0.2.0) adds the `praxis-docs` server next to `praxiflow`.
+- The "Docs" link on the screen after creation and in `praxiflow --help` points to `https://praxissflow.netlify.app/docs`.
+
+### Fixed
+
+- `praxiflow propose`'s "Create it" command, the create summary and the builder's "Same project without questions" command kept only `redis-cache` of an Express backend's capabilities, and dropped social sign-in, fine-grained permissions, Kubernetes, Terraform and the cloud. All of them are now written out.
+- `praxiflow propose` told you to save the configuration as `praxis.config.json` and run `--config` in that folder, which `create` refuses. It now says `<name>.praxis.json`.
+- `praxiflow add job` without the capability it needs claimed `praxiflow add` could not add one; it now gives the `praxiflow add capability.<name>` command.
+- `praxiflow verify` failed its type check on a new frontend-only Astro or Angular project with errors that were not there. Astro is checked with `astro check`, Angular with `tsconfig.app.json` and `tsconfig.spec.json`.
+- `praxiflow add resource` on Gin, for a resource with no required field, wrote tests that failed `verify`'s format check.
+- `praxiflow add resource` on Django wrote code that failed `verify`'s type check for a resource with no required field, and defined the same view class twice for a name with no separate plural (`feedback`, `equipment`).
 - The interactive builder shows "(recommended)" only next to the landing-page template. The answers it starts on are unchanged.
 - Choosing a style in the template gallery returns to the terminal at once, instead of waiting while the browser still has a preview loading.
 

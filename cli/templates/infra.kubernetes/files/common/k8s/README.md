@@ -13,6 +13,10 @@ values. Before deployment, create that Secret through your approved secret-deliv
 {{kubernetesSecretsNote}} Selected integrations can additionally require Sentry, object-storage, or other
 capability keys documented in `.env.example`.
 
+The same Secret also needs `database-password`: the in-cluster PostgreSQL in
+`base/postgres.yaml` sets it as the password of its `app` user, so a `database-url` that points
+at it (host `postgres`, database `app`) carries the same password.
+
 When Cloud Secrets is selected, install the External Secrets Operator and configure the
 `praxis-cloud-secrets` `ClusterSecretStore` for the selected cloud. The generated
 `ExternalSecret` then materializes `praxis-secrets`; do not also create it manually.

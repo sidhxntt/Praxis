@@ -1,19 +1,20 @@
 import { readdirSync } from "node:fs";
 import path from "node:path";
-import { columns, displayPath } from "../cli/text";
+import { DOCS_MCP_SETUP, firstPrompt, MCP_CONFIG_FILE, MCP_SETUP } from "../agentDocs/agentSetup";
+import { columns, displayPath, wrapWords } from "../cli/text";
 import { PraxisConfig } from "../config/schema";
 import { createTheme } from "../ui/theme";
 import { configToCommand, describeConfig, humanNextSteps, learnMore, wrapCommand } from "./summary";
 
 /**
  * The card printed at a terminal once a project is created: what it is, the
- * top of its tree, the steps to run it, the next three praxiflow commands and
- * the MCP setup line. Colour is optional; without it the card is plain text
+ * top of its tree, the steps to run it, the next three praxiflow commands, the
+ * MCP setup commands and the first prompt for a coding agent. Colour is optional; without it the card is plain text
  * with the same layout (the snapshot in tests/workflow/finishCard.test.ts).
  * Runs without a terminal keep the plain "Next steps:" text.
  */
 
-export const MCP_SETUP = "claude mcp add praxiflow -- npx -y praxiflow@latest mcp";
+export { DOCS_MCP_SETUP, MCP_SETUP };
 
 /** The three commands to reach for next, run inside the project. */
 export const NEXT_COMMANDS: ReadonlyArray<readonly [string, string]> = [
@@ -48,6 +49,12 @@ export interface FinishCardOptions {
   /** The top-level entries; read from the destination by default. */
   entries?: readonly string[];
   unicode?: boolean;
+}
+
+/** The prompt wrapped to `width`, keeping each `command` in backticks on one line. */
+function wrapPrompt(prompt: string, width: number): string[] {
+  const joined = prompt.replace(/`[^`]*`/g, (span) => span.replace(/ /g, "\u0001"));
+  return wrapWords(joined, width).map((line) => line.replace(/\u0001/g, " "));
 }
 
 export function formatFinishCard(
@@ -92,7 +99,14 @@ export function formatFinishCard(
   }
 
   lines.push(...section("Use it from your agent"));
-  lines.push(`    ${theme.command(MCP_SETUP)}`);
+  const note = `${MCP_CONFIG_FILE} in the project has both MCP servers. To add them by hand, inside the project folder:`;
+  lines.push(...wrapWords(note, Math.min(width, 100) - 4).map((line) => `    ${theme.dim(line)}`));
+  for (const command of [DOCS_MCP_SETUP, MCP_SETUP]) {
+    lines.push(...wrapCommand(command, Math.min(width, 100) - 4).map((line) => `    ${theme.command(line)}`));
+  }
+
+  lines.push(...section("First prompt for your agent"));
+  lines.push(...wrapPrompt(firstPrompt(config), Math.min(width, 100) - 4).map((line) => `    ${line}`));
 
   const reading = learnMore(config, destination, cwd).filter(([label]) => !label.startsWith("praxiflow "));
   lines.push(...section("Learn more"));

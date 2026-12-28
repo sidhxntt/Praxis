@@ -117,6 +117,20 @@ describe("add resource on Django", () => {
   });
 });
 
+describe("a Django resource the type checker accepts", () => {
+  it("annotates the empty body of a resource with no required field, and names two views for a name with no plural", async () => {
+    const project = await djangoProject();
+    await generateResource("feedback", { cwd: project, python: stubPython() });
+    // mypy: "Need type annotation for body".
+    expect(await read(project, "modules/feedback/tests/test_feedback_api.py")).toContain("    body: dict[str, Any] = {}\n");
+    const views = await read(project, "modules/feedback/views.py");
+    expect([...views.matchAll(/^class (\w+)\(APIView\):/gm)].map((match) => match[1])).toEqual(["FeedbackListView", "FeedbackView"]);
+    const urls = await read(project, "modules/feedback/urls.py");
+    expect(urls).toContain('path("api/v1/feedback", views.FeedbackListView.as_view(), name="feedback")');
+    expect(urls).toContain('path("api/v1/feedback/<uuid:id>", views.FeedbackView.as_view(), name="feedback-item")');
+  }, 60_000);
+});
+
 describe("references, endpoints, jobs and migrations on Django", () => {
   let project: string;
   const python = stubPython();

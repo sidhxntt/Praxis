@@ -111,7 +111,7 @@
       "framework": "next",
       "file": "docker-compose.yml",
       "find": "    ports:\n      - \"127.0.0.1:3000:3000\"\n",
-      "replace": "    environment:\n      # Server-side requests (the /status page) reach the API inside this network;\n      # the browser still uses NEXT_PUBLIC_API_URL.\n      API_INTERNAL_URL: http://api:{{backendPort}}\n    ports:\n      - \"127.0.0.1:3000:3000\"\n"
+      "replace": "{{composeFrontendEnvFile}}    environment:\n      # Server-side requests (the /status page) reach the API inside this network;\n      # the browser still uses NEXT_PUBLIC_API_URL.\n      API_INTERNAL_URL: http://api:{{backendPort}}\n    ports:\n      - \"127.0.0.1:3000:3000\"\n"
     },
     {
       "scope": "root",
