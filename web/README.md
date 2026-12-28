@@ -12,9 +12,18 @@ npm run build:web      # production build
 
 ## Documentation
 
-`/docs` is built with [Fumadocs](https://fumadocs.dev) from the repository's `docs/` folder, which stays the only source (the GitHub Wiki is rendered from it too). `scripts/docs-content.mjs` runs before `dev` and `build`; restart `dev` after editing a page. The navigation is `docs/_Sidebar.md`, and the script fails when a page is missing from it.
+`/docs` is the documentation for people who use Praxis, built with [Fumadocs](https://fumadocs.dev) from the MDX pages in `web/docs/`. That folder is the site's source; the repository's `docs/` folder is for people who change Praxis (and feeds the GitHub Wiki), not the site.
 
-For agents it also writes `/llms.txt` (index), `/llms-use.txt` (everything about building with Praxis), `/llms-full.txt` (everything) and each page as Markdown at `/docs/<page>.md`. They are static files: there is no documentation server or MCP server to run. Search runs in the browser from an index built with the site.
+- **Order.** `docs/meta.json` holds the sidebar's headings and each folder's `meta.json` its pages. A page missing from them fails the build.
+- **Components.** A page may use `<Callout type>`, `<Steps>`/`<Step>`, `<Tabs items>`/`<Tab value>`, `<Cards>`/`<Card title href>` and `mermaid` code blocks, without imports. A new component is registered in `components/docs/mdx.tsx` and given a Markdown form in `scripts/docs-content.mjs`, which refuses one it does not know.
+- **For agents.** `scripts/docs-content.mjs` runs before `dev` and `build` and writes, all gitignored: each page as plain Markdown at `/docs/<path>.md` ("View as Markdown"), the index at `/llms.txt`, and `lib/generated/docs.json`. Restart `dev` after editing a page to refresh them.
+- **MCP server.** `/mcp` (`app/mcp/route.ts`, `lib/docs-mcp.ts`, `lib/docs-search.ts`) is a stateless, read-only streamable HTTP server without a login, with the tools `search_docs`, `read_page` and `list_pages`. `lib/generated/docs.json` is bundled into the function, so it reads no files when deployed. Connect with `claude mcp add --transport http praxis-docs https://praxissflow.netlify.app/mcp`.
+
+`npm run docs:test` (`tests/docs/site.test.mjs`) fails when a page is missing from the navigation, an internal `/docs` link points nowhere, a CLI command or answer flag is missing from `docs/reference/cli.mdx`, or a generated `.md` still contains JSX.
+
+## Light and dark
+
+The whole site follows the system's preference until the visitor uses the toggle, which is then remembered (`components/theme.tsx`, `next-themes`). Every dark rule in `app/globals.css` is under `.dark`; components use `bg-surface`, `text-ink` and `rgba(var(--line), …)` rather than fixed white and navy, so one set of classes serves both.
 
 ## Where the copy comes from
 

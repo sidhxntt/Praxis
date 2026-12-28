@@ -1,0 +1,208 @@
+---
+title: Django
+description: Create, run and extend a Django REST Framework API with PostgreSQL.
+---
+
+This page takes you from nothing to a running Django REST Framework API, then shows how to add features and protect them.
+
+## When to choose it
+
+- You or your team work in Python.
+- You want Django's ecosystem and a fast way to build data-heavy APIs.
+
+Use [Express](/docs/stacks/express) for TypeScript or [Gin](/docs/stacks/gin) for Go.
+
+## Before you start
+
+You need Node.js 20 or later (to run `praxiflow`), Python 3.12 to 3.14, [PDM](https://pdm-project.org) and Docker.
+
+## Create the project
+
+```bash
+npx praxiflow@latest shop-api --type backend --stack django
+```
+
+Praxis writes `shop-api/`, runs `pdm install` and initialises git. By default you get sign-in with JWT, Redis caching, background jobs (Celery), Sentry, Prometheus, OpenTelemetry and nginx. Add `--capabilities none --auth none` for the core API only.
+
+## What you get
+
+```text
+shop-api/
+├── config/              settings, URLs, ASGI and startup wiring
+├── core/                configuration, database adapters, HTTP middleware
+├── modules/             one Django app per feature (auth, example)
+├── openapi/openapi.yaml the API contract, generated from your views
+├── tests/               health, contract and integration tests
+├── pyproject.toml       dependencies and the pdm run commands
+├── docker-compose.yml   the local stack
+├── Dockerfile
+├── docs/operations.md   production runbook
+├── AGENTS.md            rules and commands for coding agents
+└── .mcp.json            MCP servers for coding agents
+```
+
+In a full-stack project the API is in `backend/`.
+
+## Run it
+
+<Steps>
+<Step>
+
+### Start PostgreSQL and Redis
+
+```bash
+docker compose up -d --wait postgres redis
+```
+
+Both containers report healthy. Development settings connect to them without any configuration.
+
+</Step>
+<Step>
+
+### Create the tables
+
+```bash
+pdm run migrate
+```
+
+Django lists each migration with `OK`.
+
+</Step>
+<Step>
+
+### Start the API
+
+```bash
+pdm run dev
+```
+
+The development server listens on `http://localhost:8000`.
+
+</Step>
+<Step>
+
+### Check that it answers
+
+```bash
+curl http://localhost:8000/api/v1/health/ready
+```
+
+You get `{"status":"ready"}`.
+
+</Step>
+</Steps>
+
+With background jobs, run the worker in a second terminal with `pdm run celery -A config worker --loglevel INFO`.
+
+<Callout type="info">
+A backend-only Django project does not load `.env` by itself. To use one, copy `.env.example` to `.env`, fill it in, and run `set -a; . ./.env; set +a` in the shell before you start the API. In a full-stack project, `npm run dev` at the root loads `backend/.env` for you.
+</Callout>
+
+## Add a feature
+
+Install dependencies first (`pdm install`) if you created the project with `--no-install`.
+
+```bash
+npx praxiflow add resource orders --fields "title:string,price:int"
+```
+
+This writes an app in `modules/orders` with model, migration, serializers, views, services and tests, registers it, updates `openapi/openapi.yaml` and serves five routes under `/api/v1/orders`. Field types are `string`, `text`, `int`, `float`, `boolean`, `datetime`, `uuid` and `ref(table)`.
+
+Apply the migration:
+
+```bash
+pdm run migrate
+```
+
+Write your business rules in `modules/orders/services.py`. After you change a view or serializer, regenerate the contract:
+
+```bash
+pdm run schema
+```
+
+Then check the project:
+
+```bash
+npx praxiflow verify
+```
+
+It exits with code 0 when every check passes. It needs Docker running.
+
+Other generators:
+
+| To add | Command |
+| --- | --- |
+| One route in a feature | `npx praxiflow add endpoint orders GET /orders/summary` |
+| A background job (needs background jobs) | `npx praxiflow add job orders send-receipt` |
+| An empty migration | `npx praxiflow add migration add_status` |
+| Another capability | `npx praxiflow add capability.scheduled-jobs` |
+
+## How sign-in works
+
+Accounts are Django users. Tokens are JWTs: access tokens last 15 minutes, refresh tokens 7 days and work once.
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| POST | `/api/v1/auth/token` | Takes `username` and `password`, returns `access` and `refresh` |
+| POST | `/api/v1/auth/token/refresh` | Returns a new pair |
+| POST | `/api/v1/auth/token/revoke` | Signs out |
+| GET | `/api/v1/me` | The signed-in user, with `Authorization: Bearer TOKEN` |
+
+There is no sign-up endpoint. Create your first user from the command line:
+
+```bash
+pdm run python manage.py createsuperuser
+```
+
+Django asks for a username, email and password.
+
+Social sign-in and roles are available with `--auth-options social,fine-grained`. Clerk and Supabase auth are not available on Django.
+
+### Protect the routes you generate
+
+<Callout type="warn">
+Routes written by `add resource` are public. Anyone can call them until you add a permission class.
+</Callout>
+
+In `modules/orders/views.py`, add the import:
+
+```python
+from rest_framework.permissions import IsAuthenticated
+```
+
+Then add this line inside both `OrdersView` and `OrderView`:
+
+```python
+permission_classes = [IsAuthenticated]
+```
+
+A request without a valid token now gets `401`. If generated tests for the resource start failing with 401, make them sign in first.
+
+## Environment variables
+
+`.env.example` lists every variable. In development, blank values use safe local defaults. In production (`DJANGO_SETTINGS_MODULE=config.settings.production`) the API refuses to start and names each missing or unsafe value.
+
+| Variable | Purpose |
+| --- | --- |
+| `DJANGO_SECRET_KEY` | Django's signing secret |
+| `JWT_SIGNING_KEY` | Signs tokens. 32 or more random characters |
+| `ALLOWED_HOSTS` | Host names the API answers to |
+| `DATABASE_URL` | PostgreSQL connection string |
+| `REDIS_URL` | With caching or background jobs |
+| `CORS_ORIGIN` | Browser origins allowed to call the API |
+
+## Limits
+
+- PostgreSQL is the only database.
+- Server backends offer no hosted sign-in (Clerk, Supabase) on Django.
+- Migrations never run when the web process starts.
+- Dependabot updates `pyproject.toml` but not `pdm.lock`. Run `pdm lock` on those branches.
+- A backend-only Django project cannot use Railway. Choose [Render or Docker](/docs/deploy/hosting) when you create it.
+
+## Next
+
+<Cards>
+<Card title="Add features" href="/docs/build/add-features">Generators across every stack.</Card>
+<Card title="Docker" href="/docs/deploy/docker">Run the whole stack in containers.</Card>
+<Card title="Kubernetes" href="/docs/deploy/kubernetes">Django needs one extra edit there.</Card>
+</Cards>

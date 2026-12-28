@@ -21,7 +21,7 @@ export function HowItWorks({ product }: { product: ProductKey }) {
             <li key={name} className="relative flex gap-4 md:flex-col md:gap-5">
               <span
                 className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold ${
-                  i === pipeline.length - 1 ? "bg-brand text-white" : "bg-white text-brand shadow-[inset_0_0_0_1px_rgba(11,22,48,0.1)]"
+                  i === pipeline.length - 1 ? "bg-brand text-white" : "bg-surface text-brand shadow-[inset_0_0_0_1px_rgba(var(--line),0.1)]"
                 }`}
               >
                 {i + 1}
@@ -36,7 +36,7 @@ export function HowItWorks({ product }: { product: ProductKey }) {
 
         <div className="mt-16 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {content.proofCards.map(([title, description]) => (
-            <article key={title} className="rounded-[24px] bg-white p-6 shadow-[inset_0_0_0_1px_rgba(11,22,48,0.07)]">
+            <article key={title} className="rounded-[24px] bg-surface p-6 shadow-[inset_0_0_0_1px_rgba(var(--line),0.07)]">
               <h3 className="font-serif text-[30px] italic leading-none text-brand">{title}</h3>
               <p className="mt-4 text-[15px] leading-[1.55] text-ink/65">{description}</p>
             </article>

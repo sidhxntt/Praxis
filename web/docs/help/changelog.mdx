@@ -1,0 +1,102 @@
+---
+title: Changelog
+description: What changed in each praxiflow release and what you need to do.
+---
+
+See what is new in each release, and the steps to take if you are coming from an older one. To use the latest version:
+
+```bash
+npx praxiflow@latest --version
+```
+
+## 2.1.0
+
+**Your agent is set up from the start.**
+
+- Every new project contains `.mcp.json` with two MCP servers: `praxiflow`, which runs Praxis, and `praxis-docs`, which reads the documentation.
+- The screen after creation shows the first prompt to give your agent and the command to connect it.
+- New documentation site at `https://praxissflow.netlify.app/docs`.
+- New documentation MCP server at `https://praxissflow.netlify.app/mcp`, read-only with no login. See [MCP tools](/docs/reference/mcp-tools).
+
+**Fixes**
+
+- The interactive builder shows "(recommended)" only next to a landing page template. The preselected answers are unchanged.
+- Choosing a style in the template gallery returns you to the terminal at once.
+- `praxiflow propose` prints the full create command, with every capability, and the summary after creation lists them all.
+
+For a project made with an earlier version, [connect your agent](/docs/get-started/connect-your-agent) by hand.
+
+## 2.0.0
+
+Released 2026-12-28. **A major release with breaking changes.**
+
+### New
+
+- **One product.** Frontends, backends and full-stack projects, with architecture as the first question: a server you run (TypeScript + Express, Python + Django, Go + Gin, each with PostgreSQL) or serverless (Convex, Supabase).
+- **Any frontend with any backend:** Next.js, Vite, Vue, Astro and Angular.
+- **A production baseline** on every backend, and optional capabilities such as caching, background jobs, search and monitoring.
+- **Architecture your agent can follow:** `praxis.architecture.json`, `AGENTS.md`, `ARCHITECTURE.md` and `CLAUDE.md` in every backend project.
+- **Feature generators:** `praxiflow add resource`, `endpoint`, `function`, `internal`, `job`, `migration` and `rpc`.
+- **New commands:** `verify`, `sync`, `explain`, `status`, `upgrade`, `view`, `completion` and `doctor --architecture`.
+- **New landing page templates** that play as you scroll, on every frontend. See [Templates](/docs/stacks/templates).
+- **A design and agent kit** in every project with a frontend.
+- **MCP tools** for every command that reads or changes a project.
+
+### What you must change if you come from 1.x
+
+| 1.x | 2.0 |
+| --- | --- |
+| `--type pro` | `--type backend --architecture server --stack django` or `gin` |
+| `--stack python-django`, `go-gin` | `--stack django`, `gin` |
+| `--auth self-hosted` | `--auth jwt` |
+| `--backend express` | `--stack express` |
+| `--cache redis` | `--capabilities redis-cache` |
+| JavaScript backend | TypeScript (JavaScript frontends stay) |
+| MongoDB, Memcached | PostgreSQL and the `redis-cache` capability, or Convex for documents |
+| Earlier landing page styles | A current template; an old name is refused with the list |
+
+Also note:
+
+- Server backends have a new folder layout, with routes under `/api/v1`.
+- Express: `JWT_SECRET` is now `JWT_SIGNING_KEY`, `CACHE_URL` is now `REDIS_URL`, and existing sign-in tokens are refused, so users sign in again.
+- Django: `DATABASE_URL` replaces the `DATABASE_*` variables and `CORS_ORIGIN` replaces `CORS_ALLOWED_ORIGINS`.
+- Exit codes are now distinct. See [Exit codes](/docs/reference/exit-codes).
+
+### Move a 1.x project
+
+<Steps>
+<Step>
+
+In the old project, see what would change. Nothing is written.
+
+```bash
+npx praxiflow@latest upgrade --dry-run
+```
+
+</Step>
+<Step>
+
+A project with the old server layout is not restructured in place. Generate a 2.0 project from the same configuration next to it:
+
+```bash
+npx praxiflow@latest upgrade --out ../my-app-2
+```
+
+Result: a new project, with no install and no `git init`. The old project is unchanged.
+
+</Step>
+<Step>
+
+Move your code across. Use `praxiflow add resource` for each feature, then run `praxiflow verify`.
+
+</Step>
+</Steps>
+
+A frontend-only project upgrades in place with `upgrade`.
+
+## Next
+
+<Cards>
+  <Card title="Modules and upgrades" href="/docs/build/modules-and-upgrades">Keep an existing project current.</Card>
+  <Card title="Connect your agent" href="/docs/get-started/connect-your-agent">Add the two MCP servers.</Card>
+</Cards>

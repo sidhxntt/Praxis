@@ -69,7 +69,7 @@ export function StackStrip({ product }: { product: ProductKey }) {
   ] as const;
 
   return (
-    <section aria-label="Supported stack" className="border-b border-ink/[0.07] bg-white">
+    <section aria-label="Supported stack" className="border-b border-ink/[0.07] bg-surface">
       <div className="mx-auto max-w-[1200px] px-5 py-14 md:px-11">
         <p className="mx-auto max-w-[520px] text-center text-[15px] leading-[1.5] text-ink/60">{content.stackLine}</p>
         <ul className="mt-9 grid grid-cols-2 overflow-hidden rounded-[22px] border border-ink/[0.08] sm:grid-cols-4 lg:grid-cols-6">

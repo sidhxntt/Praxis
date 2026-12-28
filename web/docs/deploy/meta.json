@@ -1,0 +1,4 @@
+{
+  "title": "Deploy",
+  "pages": ["docker", "hosting", "kubernetes", "terraform"]
+}

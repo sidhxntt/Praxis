@@ -58,7 +58,7 @@ praxiflow shop --type fullstack --framework vite --pm pnpm --dry-run
 | Option | What it does |
 | --- | --- |
 | `--quick` | Full-stack Next.js and Express, TypeScript, PostgreSQL, JWT, npm, no capabilities, no deployment files. Answer flags override single answers. |
-| `--config <file>` | Read a [configuration or preset](configuration.md). Answer flags and the name override it. |
+| `--config <file>` | Read a [configuration or preset](https://praxissflow.netlify.app/docs/reference/configuration). Answer flags and the name override it. |
 | `--custom` | The builder, which is the default at a terminal. It cannot be combined with answer flags. |
 | `--out <dir>` | Write to this new folder instead of `./<name>`. |
 | `--no-install` | Do not install dependencies or download template media. |
@@ -78,11 +78,11 @@ Each answer flag answers one builder question. A list takes commas, or the flag 
 | `--framework` | `next`, `vite`, `vue`, `astro`, `angular` | `next` |
 | `--language` | `typescript`, `javascript` (the frontend's) | `typescript` |
 | `--styling` | `tailwind-shadcn` | `tailwind-shadcn` |
-| `--ui` | `starter` or a [template](configuration.md#landing-page-templates) | `starter` |
+| `--ui` | `starter` or a [template](https://praxissflow.netlify.app/docs/reference/configuration#landing-page-templates) | `starter` |
 | `--database` | `postgres` | `postgres` |
 | `--auth` | `none`, `jwt`, `clerk`, `supabase` (server); `platform`, `clerk` (serverless) | `jwt`, or `platform` |
 | `--auth-options` | `social`, `fine-grained`, `none` | `none` |
-| `--capabilities` | [capability names](configuration.md#capabilities), `recommended`, `none` | the recommended set on Django and Gin; none elsewhere |
+| `--capabilities` | [capability names](https://praxissflow.netlify.app/docs/reference/configuration#capabilities), `recommended`, `none` | the recommended set on Django and Gin; none elsewhere |
 | `--infrastructure` | `compose`, `kubernetes`, `terraform` | `compose` |
 | `--cloud` | `aws`, `azure`, `gcp` | required with Terraform, refused without |
 | `--environments` | `dev`, `prod`, `preview` | `dev,prod` |

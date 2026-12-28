@@ -1,0 +1,155 @@
+---
+title: Frontends
+description: Choose Next.js, Vite, Vue, Astro or Angular, alone or with a backend.
+---
+
+This page helps you pick a web framework, run it, and connect it to a backend.
+
+## Choose a framework
+
+| Framework | Flag | Choose it for | Dev server port |
+| --- | --- | --- | --- |
+| Next.js | `next` (default) | React with routing and server rendering | 3000 |
+| Vite | `vite` | A single-page React app | 5173 |
+| Vue | `vue` | A single-page Vue 3 app | 5173 |
+| Astro | `astro` | Content sites such as blogs and docs | 4321 |
+| Angular | `angular` | Angular, TypeScript only | 4200 |
+
+Every frontend uses Tailwind CSS and shadcn-style components. All but Angular can use JavaScript with `--language javascript` (server backends stay in their own language).
+
+## Create the project
+
+<Tabs items={["Frontend only", "With an API", "With Convex or Supabase"]}>
+<Tab value="Frontend only">
+
+```bash
+npx praxiflow@latest my-site --type frontend --framework astro
+```
+
+</Tab>
+<Tab value="With an API">
+
+```bash
+npx praxiflow@latest shop --type fullstack --framework next --stack express
+```
+
+`--stack` also takes `django` or `gin`.
+
+</Tab>
+<Tab value="With Convex or Supabase">
+
+```bash
+npx praxiflow@latest shop --type fullstack --framework vite --architecture serverless --platform supabase
+```
+
+`--platform` also takes `convex`.
+
+</Tab>
+</Tabs>
+
+You need Node.js 24 with npm 11. To start from a designed landing page, add `--ui` with a [template](/docs/stacks/templates).
+
+## What you get
+
+A frontend-only project has the app at the root. A full-stack project looks like this:
+
+```text
+shop/
+├── frontend/            the web app, with DESIGN.md
+├── backend/             the API (Convex and Supabase use convex/ or supabase/)
+├── docker-compose.yml   server backends only
+├── package.json         one npm run dev for both
+├── AGENTS.md            rules and commands for coding agents
+└── .mcp.json            MCP servers for coding agents
+```
+
+Every frontend also gets design skills for coding agents in `.claude/skills` and a `DESIGN.md` that records colours, type and motion.
+
+## Run it
+
+<Tabs items={["Frontend only", "Full stack"]}>
+<Tab value="Frontend only">
+
+```bash
+npm run dev
+```
+
+Open the port from the table above. If the project has a `.env.example`, copy it to `.env` first.
+
+</Tab>
+<Tab value="Full stack">
+
+Copy the environment files, start the database and apply migrations as described for your backend: [Express](/docs/stacks/express), [Django](/docs/stacks/django), [Gin](/docs/stacks/gin), [Convex](/docs/stacks/convex) or [Supabase](/docs/stacks/supabase). The screen printed after creation lists the exact commands. Then run at the root:
+
+```bash
+npm run dev
+```
+
+The backend and the web app start side by side.
+
+</Tab>
+</Tabs>
+
+## Add a feature
+
+A frontend-only project has no generators. Add pages and components by hand, following `AGENTS.md`, then run `npm run lint`, `npm run test` and `npm run build`.
+
+In a full-stack project, the generators write the backend part. With a server backend, regenerate the typed API client after the API changes:
+
+```bash
+npm run api:client
+```
+
+A client typed from `backend/openapi/openapi.yaml` is written into the frontend. On Django, run `npm run api:schema` first.
+
+## How sign-in works
+
+The backend decides which sign-in is available. What the web app already has wired depends on the framework.
+
+| Backend and auth | Next.js and Vite | Vue, Astro and Angular |
+| --- | --- | --- |
+| Server backend with `jwt` | No sign-in screens; call the API's auth endpoints | Same |
+| Express with Clerk or Supabase | Provider or client wired; you add sign-in controls | You add the sign-in code |
+| Supabase platform auth | Configured client; you build the screens | Same |
+| Convex platform auth | Configured client; you connect your provider | Same |
+| Clerk with Convex or Supabase | Wired | Not available |
+
+With Supabase on Express, Next.js and Vite also include a protected example to copy from.
+
+## Environment variables
+
+| Framework | API address |
+| --- | --- |
+| Next.js | `NEXT_PUBLIC_API_URL` |
+| Vite and Vue | `VITE_API_URL` |
+| Astro | `PUBLIC_API_URL` |
+| Angular | Edit `API_URL` in `src/app/api.ts` |
+
+The defaults point at your local backend (Express 4000, Django 8000, Gin 8080). These variables exist only with a server backend. Convex and Supabase use their own URL and key names, listed in `frontend/.env.example`.
+
+Also set `CORS_ORIGIN` on a server backend to the address of your web app.
+
+<Callout type="warn">
+Values with a public prefix are copied into the browser bundle. Never put a secret in one.
+</Callout>
+
+## The build stops on a missing setting
+
+```text
+The build needs a public setting that is missing or invalid:
+```
+
+Set the named variable where the build runs: your `.env` file, the Docker build arguments or your host's settings. `.env.example` lists every variable the build needs; the ones ending in `APP_URL` are optional.
+
+## Limits
+
+- A frontend-only project has no backend, sign-in or generators.
+- A full-stack project has one frontend and one backend.
+- Angular requires TypeScript.
+
+## Next
+
+<Cards>
+<Card title="Templates" href="/docs/stacks/templates">Start from a designed landing page.</Card>
+<Card title="Hosting" href="/docs/deploy/hosting">Deploy to Vercel or Netlify.</Card>
+</Cards>

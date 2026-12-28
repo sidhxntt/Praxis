@@ -7,9 +7,9 @@ export function Footer({ product }: { product: ProductKey }) {
     {
       title: "Documentation",
       links: [
-        { title: "Getting started", href: "/docs/getting-started" },
-        { title: "Use with your agent", href: "/docs/using-with-agents" },
-        { title: "CLI commands", href: "/docs/cli-commands" },
+        { title: "Quickstart", href: "/docs/get-started/quickstart" },
+        { title: "Connect your agent", href: "/docs/get-started/connect-your-agent" },
+        { title: "CLI reference", href: "/docs/reference/cli" },
       ],
     },
     {
@@ -23,8 +23,8 @@ export function Footer({ product }: { product: ProductKey }) {
     {
       title: "Praxis",
       links: [
-        { title: "Backends", href: "/docs/server-backends" },
-        { title: "Upgrading from 1.x", href: "/docs/migration-from-1x" },
+        { title: "Stacks", href: "/docs/stacks/express" },
+        { title: "Modules and upgrades", href: "/docs/build/modules-and-upgrades" },
         { title: "FAQ", href: "#faqs" },
       ],
     },

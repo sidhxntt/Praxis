@@ -4,7 +4,9 @@
 
 The output is ordinary framework code (Express, Django, Gin, Convex or Supabase, with a Next.js, Vite React, Vue, Astro or Angular frontend) that your team owns. Praxis is not a runtime dependency of generated applications: delete it and the project still builds, runs and deploys.
 
-Markdown in `docs/` is the source of truth for the [documentation site](https://praxissflow.netlify.app/docs) and the [Praxis GitHub Wiki](https://github.com/sidhxntt/Praxis/wiki).
+**[User documentation](https://praxissflow.netlify.app/docs):** how to install Praxis, create and grow a project, deploy it and fix errors. Its source is [`web/docs/`](../web/docs/).
+
+Markdown in `docs/` explains how Praxis and its templates work, and is the source of truth for the [Praxis GitHub Wiki](https://github.com/sidhxntt/Praxis/wiki).
 
 ## The mental model
 
@@ -32,7 +34,7 @@ Architecture is the first question: **server** (TypeScript + Express, Python + D
 | See the rules every backend follows | [Backend layout contract](layout-contract.md) |
 | Pick a backend | [Server backends](server-backends.md), [Serverless architecture](serverless-architecture.md), [Backend comparison](generated-backends.md) |
 | Pick capabilities | [Capabilities per stack and platform](capability-architecture.md) |
-| Create your first project | [Getting started](getting-started.md) |
+| Create your first project | [Quickstart](https://praxissflow.netlify.app/docs/get-started/quickstart) |
 | Set up your coding agent to build with Praxis | [Use Praxis with your agent](using-with-agents.md) |
 | Work in a generated project with an agent | [Agent foundation](agent-foundation.md), [CLI commands and exit codes](cli-commands.md), [Extension guide](extending-generated-projects.md) |
 | Move a project from Praxis 1.x | [Migration from 1.x](migration-from-1x.md) |

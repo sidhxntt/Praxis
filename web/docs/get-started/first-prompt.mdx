@@ -1,0 +1,110 @@
+---
+title: Your first prompt
+description: The exact text to give your coding agent in a new Praxis project, and what the agent does with it.
+---
+
+Open your project folder in your coding agent and paste the prompt below. From praxiflow 2.1.0, the screen shown after you create a project prints it too.
+
+## The prompt
+
+```text
+Read AGENTS.md. Use the praxis-docs MCP server whenever you need to know how Praxis works. Run `npx praxiflow status` and tell me in a few lines what this project is and what the next command is. Then ask me what to build. Add features with the praxiflow generators, and run `npx praxiflow verify` and fix every finding before you say you are done.
+```
+
+It uses the `praxis-docs` server, which lets the agent search and read these pages. Projects created with praxiflow 2.1.0 or newer already list it in `.mcp.json`. Otherwise, [connect it first](/docs/get-started/connect-your-agent).
+
+## What the agent does
+
+<Steps>
+<Step>
+
+### Reads the project rules
+
+`AGENTS.md` tells it the stack, the folders, what each may import, the generators and the commands.
+
+</Step>
+<Step>
+
+### Looks up what it does not know
+
+It searches the docs through `praxis-docs` instead of guessing how Praxis behaves.
+
+</Step>
+<Step>
+
+### Checks the project
+
+```bash
+npx praxiflow status
+```
+
+It reads the output and tells you in a few lines what the project is and what to run next. For a new quickstart project the output includes:
+
+```text
+Architecture
+  Backend       TypeScript + Express (server), in backend/
+  Frontend      next (typescript)
+  Features      auth
+
+Next
+  praxiflow verify
+```
+
+</Step>
+<Step>
+
+### Asks what to build
+
+Answer in your own words. Say who uses it, what it stores and who may see what. For example:
+
+```text
+A booking page for my yoga studio. Customers pick a class and book a place. Only signed-in customers can see their own bookings.
+```
+
+</Step>
+<Step>
+
+### Builds with the generators
+
+For each new feature it runs a `npx praxiflow add` command, then writes your business logic in the files that command created. See [Add features](/docs/build/add-features).
+
+</Step>
+<Step>
+
+### Verifies before it finishes
+
+```bash
+npx praxiflow verify
+```
+
+It fixes each finding and runs the command again until every step passes. See [Verify](/docs/build/verify).
+
+</Step>
+</Steps>
+
+<Callout type="warn">
+Ask who may call each new route. On Express, Django and Gin the generated routes are public until your agent adds an auth check.
+</Callout>
+
+A frontend-only project has no generators. The agent builds pages in the framework's own way and still runs `verify`.
+
+## If your agent has no MCP
+
+Use this version. It points the agent at the same pages as plain text.
+
+```text
+Read AGENTS.md. Read https://praxissflow.netlify.app/llms.txt and the pages it lists whenever you need to know how Praxis works. Run `npx praxiflow status` and tell me in a few lines what this project is and what the next command is. Then ask me what to build. Add features with the praxiflow generators, and run `npx praxiflow verify` and fix every finding before you say you are done.
+```
+
+## If you have no project yet
+
+With the [praxiflow MCP server connected](/docs/get-started/connect-your-agent), your agent can create one:
+
+```text
+Use the praxiflow MCP server to propose a project for this idea: a booking page for my yoga studio. Explain each choice, show me a dry run, and after I agree create it with dependencies installed.
+```
+
+## Next
+
+- [Connect your agent](/docs/get-started/connect-your-agent)
+- [Add features](/docs/build/add-features)

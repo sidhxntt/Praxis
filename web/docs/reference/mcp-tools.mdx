@@ -1,0 +1,126 @@
+---
+title: MCP tools
+description: The two Praxis MCP servers, how to connect them, and every tool with its inputs.
+---
+
+Praxis gives your coding agent two MCP servers. One reads the documentation, the other runs Praxis.
+
+| Server name | What it does | Runs |
+| --- | --- | --- |
+| `praxis-docs` | Searches and reads these docs. Read-only, no login. | Hosted, streamable HTTP at `https://praxissflow.netlify.app/mcp` |
+| `praxiflow` | Creates projects and works inside them. Same operations as the CLI. | On your machine, over stdio |
+
+Projects created with praxiflow 2.1.0 or newer list both in `.mcp.json`.
+
+## Connect
+
+In Claude Code, add the documentation server:
+
+```bash
+claude mcp add --transport http praxis-docs https://praxissflow.netlify.app/mcp
+```
+
+Add the Praxis server:
+
+```bash
+claude mcp add praxiflow -- npx -y praxiflow@latest mcp
+```
+
+Check that both are connected:
+
+```bash
+claude mcp list
+```
+
+For another MCP client, add the same two servers in its configuration. This is the form Claude Code reads from a project's `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "praxis-docs": { "type": "http", "url": "https://praxissflow.netlify.app/mcp" },
+    "praxiflow": { "command": "npx", "args": ["-y", "praxiflow@latest", "mcp"] }
+  }
+}
+```
+
+The Praxis server needs Node.js 20 or newer. See [Connect your agent](/docs/get-started/connect-your-agent).
+
+## Documentation server tools
+
+| Tool | Inputs | What it does |
+| --- | --- | --- |
+| `search_docs` | `query` | Finds pages that match a question or term. |
+| `read_page` | `path` | Returns one page as Markdown, for example `/docs/reference/cli`. |
+| `list_pages` | none | Lists every page with its path, title and description. |
+
+## Praxis server: new projects
+
+`?` marks an optional input.
+
+| Tool | Inputs | What it does |
+| --- | --- | --- |
+| `list_options` | none | Every builder question, value and rule, and the configuration schema. |
+| `propose_config` | `description`, `name?` | A configuration from a plain description, with a reason for each choice. |
+| `validate_config` | `config?`, `answers?`, `name?`, `directory?`, `outDir?` | Checks a configuration. Returns it completed, or the valid values. |
+| `dry_run` | `config?`, `answers?`, `name?`, `directory?`, `outDir?` | Every file and command a real run would produce. Writes nothing. |
+| `create_project` | the same, plus `install?` (default `false`), `git?` (default `true`) | Writes the project. Never writes into an existing folder. |
+
+Give `config` (the shape of [`praxis.config.json`](/docs/reference/configuration)), `answers` (one value per builder question, as `list_options` names them), or both. Answers win.
+
+<Callout type="warn">
+`create_project` does not install dependencies unless you pass `install: true`. Install them before you use a generator or `verify`.
+</Callout>
+
+## Praxis server: feature code
+
+Every tool also takes `project?` (the project folder, default: the server's working directory) and `dryRun?`.
+
+| Tool | Inputs | Stacks |
+| --- | --- | --- |
+| `add_resource` | `name`, `fields?` | All |
+| `add_endpoint` | `module`, `method` (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`), `path` | Express, Django, Gin |
+| `add_function` | `name`, `auth` (`user`, `webhook`, `hook`, `public`, `operator`), `feature?`, `kind?` (`query`, `mutation`, `action`, `http`) | Convex (`feature` required, no `hook`), Supabase (no `feature`) |
+| `add_internal` | `feature`, `name` | Convex |
+| `add_job` | `name`, `module?`, `schedule?`, `function?` | Express, Django, Gin, Convex (`module` required); Supabase (`schedule` required) |
+| `add_migration` | `name` | All |
+| `add_rpc` | `name`, `role` (`authenticated`, `service_role`) | Supabase |
+
+`fields` is `name:type` pairs, for example `title:string,price:int,ownerId:ref(users)`. See [Add features](/docs/build/add-features).
+
+## Praxis server: existing projects
+
+Every tool also takes `project?`.
+
+| Tool | Inputs | Writes | What it does |
+| --- | --- | --- | --- |
+| `status` | none | no | The architecture, health and the next command. |
+| `explain` | `path` (relative to `project`) | no | The layer, rules, allowed imports and generator for a path. |
+| `verify` | `fast?` | no project files | Static checks, tests and the running stack. Returns `{ ok, steps }`. |
+| `doctor` | `strict?`, `ignore?`, `architecture?` | no | Checks the project against its configuration. |
+| `doctor_fix` | `force?`, `strict?`, `ignore?`, `architecture?` | yes | Applies the fixes `doctor` lists. |
+| `diff` | `stat?` | no | What changed since generation. |
+| `sync` | `dryRun?`, `force?` | yes | Regenerates the agent files. |
+| `add_module` | `module`, `cloud?`, `dryRun?`, `install?` (default `false`) | yes | Adds a module or capability. |
+| `upgrade` | `dryRun?`, `out?` | yes | Applies this version's template changes to unedited files. |
+
+`verify` runs the project's scripts and, unless `fast` is `true`, starts Docker containers and removes them afterwards.
+
+## Results and errors
+
+Each Praxis tool returns the same JSON as the matching command with `--json`. A failed `verify` or `doctor` is a normal result with `ok: false`. A refusal is `{ "ok": false, "error": { "code", "message" } }`; see [error codes](/docs/reference/exit-codes).
+
+## The order to call them
+
+1. `propose_config`, then show the user the summary and reasons.
+2. `dry_run`, then `create_project` with `install: true`.
+3. A generator for each feature, then edit the code it wrote.
+4. `verify` with `fast: true`, then a full `verify`. Fix every finding until `ok` is `true`.
+
+Ask the user before `doctor_fix`, and before passing `force` to any tool.
+
+## Next
+
+<Cards>
+  <Card title="First prompt" href="/docs/get-started/first-prompt">What to tell your agent first.</Card>
+  <Card title="Verify" href="/docs/build/verify">What the checks cover.</Card>
+</Cards>

@@ -1,0 +1,81 @@
+---
+title: Exit codes
+description: What each praxiflow exit code means, what to do about it, and the error codes in JSON output.
+---
+
+Scripts and agents can branch on the exit code of any `praxiflow` command. Each code has one meaning.
+
+## Codes
+
+| Code | Meaning | Was anything written? | What to do |
+| --- | --- | --- | --- |
+| `0` | Success | As asked | Continue. |
+| `1` | The command ran and found problems: `verify` or `doctor` findings, failing tests, `diff --exit-code` with changes | No change to your code | Fix each finding, then run it again. |
+| `2` | Usage error: unknown command, flag or value, a refused combination, or a project command outside a project | No | Change the command. The message lists valid values. |
+| `3` | A required tool is missing, Docker is not running, or the `view` port is in use | No | Install or start the tool, or choose another port. |
+| `4` | Conflict: the folder exists, a file a generator would write exists, or an `@praxis:` comment is missing | No | Pick another name or folder, or restore the comment. |
+| `5` | A step after writing failed: install, `git init`, or regenerating database code | Yes, the files are kept | Run the command the message prints. Do not create the project again. |
+| `130` | Interrupted with Ctrl-C | Unfinished generation is removed | Run it again. |
+
+If the process is terminated by a signal while generating, it exits `143` (SIGTERM) or `129` (SIGHUP).
+
+`status` exits `0` even when the project has problems. `doctor` outside a project reports `config-missing` and exits `1`; other project commands exit `2` there.
+
+## Read the code in a shell
+
+```bash
+npx praxiflow verify --fast; echo "exit $?"
+```
+
+Result: the report, then `exit 0` or `exit 1`.
+
+## Error codes in JSON
+
+With `--json`, a failure prints one document on stdout:
+
+```json
+{
+  "ok": false,
+  "error": {
+    "code": "invalid_value",
+    "message": "--type value is unsupported: \"banana\". Valid values: fullstack, backend, frontend",
+    "flag": "--type",
+    "value": "banana",
+    "validValues": ["fullstack", "backend", "frontend"]
+  }
+}
+```
+
+Branch on `error.code`. The MCP tools return the same documents.
+
+| `error.code` | Exit code | Meaning |
+| --- | --- | --- |
+| `usage` | 2 | The command was written wrongly. |
+| `invalid_value` | 2 | A value outside the list. Read `validValues`. |
+| `invalid_config` | 2 | A configuration or combination Praxis refuses. |
+| `not_available` | 2 | A combination this version cannot create yet. |
+| `project_not_found` | 2 | No `praxis.config.json` here or above. |
+| `no_architecture_record` | 2 | `sync` or `explain` in a project without `praxis.architecture.json`. |
+| `invalid_architecture_record` | 1 | `praxis.architecture.json` is not valid. |
+| `capability_missing` | 2 | A generator needs a capability. Add it with `praxiflow add`. |
+| `project_newer` | 2 | A newer Praxis wrote the project. Use that version. |
+| `missing_tools` | 3 | A tool is not installed. |
+| `destination_exists` | 4 | The folder already exists. |
+| `conflict`, `missing_anchor` | 4 | A generator wrote nothing. |
+| `add_conflict` | 4 | `praxiflow add` wrote nothing. Read `problems`. |
+| `setup_failed`, `install_failed` | 5 | The files are kept; finish the install. |
+| `cancelled` | 130 | You cancelled. |
+| `error` | varies | Anything else. Read `message`. |
+
+`verify --json` does not use this shape for findings: it prints `{ "ok", "steps" }`. To get the schema of any report:
+
+```bash
+npx praxiflow schema --output verify
+```
+
+## Next
+
+<Cards>
+  <Card title="Troubleshooting" href="/docs/help/troubleshooting">Messages and fixes.</Card>
+  <Card title="CLI" href="/docs/reference/cli">Every command and flag.</Card>
+</Cards>

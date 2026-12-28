@@ -1,0 +1,170 @@
+---
+title: Modules and upgrades
+description: Add capabilities to an existing project, check it for drift, and move it to a newer Praxis.
+---
+
+After day one you can add modules, check that the project is still healthy and upgrade it. Run these commands inside the project. Commit your work first, so that you can review each change.
+
+## Add a module
+
+<Steps>
+<Step>
+
+### See what you can add
+
+```bash
+npx praxiflow add
+```
+
+It lists the modules this project accepts.
+
+</Step>
+<Step>
+
+### Preview the change
+
+```bash
+npx praxiflow add background-jobs --dry-run
+```
+
+It lists the files that would change and writes nothing.
+
+</Step>
+<Step>
+
+### Add it
+
+```bash
+npx praxiflow add background-jobs
+```
+
+It changes the files, installs the dependencies and prints next steps, such as environment variables to set or an install command to run.
+
+</Step>
+<Step>
+
+### Verify
+
+```bash
+npx praxiflow verify
+```
+
+</Step>
+</Steps>
+
+Files you have not edited get the new version. In files you have edited, Praxis inserts the new lines at its `@praxis:` comments, so keep those comments. If a change cannot be made safely, nothing is written. A change to the architecture also adds a record in `docs/decisions/`, where you can note why.
+
+## What each project can add
+
+| Project | You can add |
+| --- | --- |
+| Express | Auth options, capabilities, Kubernetes, Terraform, deployment targets, and a landing-page template when there is a frontend |
+| Django, Gin | Social sign-in, fine-grained permissions, capabilities, Kubernetes, Terraform |
+| Convex or Supabase with a frontend | Vercel or Netlify, and a landing-page template. Capabilities are chosen only at creation |
+| Frontend only | Vercel, Netlify or Docker, and a landing-page template |
+
+Terraform, and capabilities that need it, also need `--cloud aws`, `azure` or `gcp`.
+
+## Replacing a choice
+
+`add` only adds. It does not remove or swap a module, for example one sign-in provider for another:
+
+```text
+This project already uses auth.self-hosted. praxiflow add only adds modules; replacing auth.self-hosted with auth.clerk means removing code, which it does not do.
+```
+
+To change such a choice, create a new project with it and move your code across. `auth.self-hosted` is the built-in email and password sign-in.
+
+## Check for drift
+
+```bash
+npx praxiflow doctor
+```
+
+It compares the project with its configuration. It reports missing files, removed `@praxis:` comments, out-of-date agent files and known defects. Your own edits are listed as a note, not an error. It exits with 1 when it finds an error.
+
+To apply the known fixes to files you have not edited:
+
+```bash
+npx praxiflow doctor --fix
+```
+
+To see what you changed since the project was generated:
+
+```bash
+npx praxiflow diff --stat
+```
+
+It lists each changed file with line counts. Leave out `--stat` to see the changes themselves.
+
+### Agent files are out of date
+
+```text
+ERROR [agent-files-stale]
+```
+
+You added or removed a feature folder by hand. Update the files:
+
+```bash
+npx praxiflow sync
+```
+
+It rewrites `AGENTS.md` and the other generated files that need it. Files you edited are left alone.
+
+## Upgrade to a newer Praxis
+
+<Steps>
+<Step>
+
+### Preview the upgrade
+
+```bash
+npx praxiflow@latest upgrade --dry-run
+```
+
+It lists what would be applied and what you need to review. It writes nothing.
+
+</Step>
+<Step>
+
+### Apply it
+
+```bash
+npx praxiflow@latest upgrade
+```
+
+Files still as Praxis wrote them take the new version, and new files are added. Files you edited or deleted are listed for you and left as they are. A record of the upgrade is added to `docs/decisions/`.
+
+</Step>
+<Step>
+
+### Review and verify
+
+```bash
+npx praxiflow@latest verify
+```
+
+Read the list from the upgrade and copy over the changes you want. `npx praxiflow@latest diff` shows them.
+
+</Step>
+</Steps>
+
+<Callout type="info">
+If the upgrade says the project has no valid fingerprints, run `npx praxiflow@latest doctor --fix` first, then upgrade. Keep `praxis.fingerprints.json` committed and do not edit it.
+</Callout>
+
+## Projects made with Praxis 1.x
+
+A 1.x backend with the old folder layout is not changed in place. `upgrade` lists where each of your files goes. Generate a new project next to the old one:
+
+```bash
+npx praxiflow@latest upgrade --out ../my-app-2
+```
+
+The old project is not touched and nothing is installed. Move your code into the new folder, using the [generators](/docs/build/add-features) for each feature, then run `verify` there.
+
+## Next
+
+- [Verify](/docs/build/verify)
+- [Changelog](/docs/help/changelog)
+- [Deploy](/docs/deploy/hosting)

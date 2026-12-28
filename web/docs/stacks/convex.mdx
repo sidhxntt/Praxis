@@ -1,0 +1,206 @@
+---
+title: Convex
+description: Create, run and deploy a Convex backend with an enforced layout.
+---
+
+This page takes you from nothing to a running Convex backend, then shows how to add features, handle sign-in and deploy.
+
+## When to choose it
+
+- You do not want to run servers or a database.
+- You want queries that update the screen when data changes.
+- You are happy with Convex's document database.
+
+Use [Supabase](/docs/stacks/supabase) if you want SQL and row-level security.
+
+## Before you start
+
+You need Node.js 24 with npm 11 (generated projects refuse to install with another npm major). You can develop without a Convex account.
+
+## Create the project
+
+```bash
+npx praxiflow@latest my-app --type backend --architecture serverless --platform convex
+```
+
+Praxis writes `my-app/` and installs dependencies. For a web app in the same repository, use `--type fullstack` with `--framework`. See [Frontends](/docs/stacks/frontends).
+
+<Callout type="warn">
+Choose capabilities now. A serverless project cannot add them later. Pass them as `--capabilities`, for example `--capabilities background-jobs,scheduled-jobs`.
+</Callout>
+
+## What you get
+
+```text
+my-app/
+├── convex/
+│   ├── schema.ts        tables and indexes
+│   ├── notes/           example feature: queries, mutations, handler, test
+│   ├── _shared/         auth, errors, rate limits
+│   ├── http.ts          HTTP routes
+│   └── crons.ts         scheduled functions
+├── scripts/             deploy and secret checks
+├── tests/               shared test suites
+├── docs/operations/     setup that code cannot do for you
+├── .env.example         every variable, with comments
+├── AGENTS.md            rules and commands for coding agents
+└── .mcp.json            MCP servers for coding agents
+```
+
+## Run it
+
+<Steps>
+<Step>
+
+### Create your development values
+
+```bash
+cp .env.example .env.development.local
+```
+
+Fill in the variables listed under [Environment variables](#environment-variables).
+
+</Step>
+<Step>
+
+### Start Convex
+
+```bash
+npm run dev
+```
+
+`convex dev` creates or selects your development deployment. Without an account it runs a backend on your machine at `http://127.0.0.1:3210`, with HTTP routes on port 3211. The first push names any required variable that is not set yet.
+
+</Step>
+<Step>
+
+### Push the variables
+
+In a second terminal:
+
+```bash
+npm run env:push:dev
+```
+
+The values are set on the deployment and `npm run dev` pushes your functions.
+
+</Step>
+</Steps>
+
+In a full-stack project, also copy `frontend/.env.example` to `frontend/.env`. `npm run dev` at the root then starts Convex and the web app together.
+
+## Add a feature
+
+```bash
+npx praxiflow add resource orders --fields "title:string,price:float"
+```
+
+This adds the `orders` table to `convex/schema.ts` and writes queries, mutations, a handler and tests. Each user sees only their own rows. Field types are `string`, `text`, `int`, `float`, `boolean`, `datetime`, `uuid` and `ref(table)`.
+
+Put business rules in `convex/orders/handler.ts`, the only file that reads or writes the database. Then check the project:
+
+```bash
+npx praxiflow verify
+```
+
+It exits with code 0 when every check passes.
+
+Other generators work on a feature that already exists:
+
+| To add | Command |
+| --- | --- |
+| A query for signed-in users | `npx praxiflow add function orders summary --auth user --kind query` |
+| A webhook route | `npx praxiflow add function orders paid --auth webhook` |
+| A function clients cannot call | `npx praxiflow add internal orders recount` |
+| A data migration stub | `npx praxiflow add migration backfill_totals` |
+| A scheduled job (needs `scheduled-jobs`) | `npx praxiflow add job orders cleanup --schedule "0 3 * * *"` |
+
+A new webhook route gets its own secret. Set it with `npx convex env set` before the provider calls it.
+
+## How sign-in works
+
+Convex checks the token each client sends. Every public function starts with `requireUser(ctx)`, and the lint rules fail a function that does not say who may call it.
+
+<Tabs items={["Your own provider", "Clerk"]}>
+<Tab value="Your own provider">
+
+This is the default. Point `AUTH_ISSUER_URL` and `AUTH_APPLICATION_ID` at any OIDC provider that issues JWTs. The project has no sign-in screens; your frontend gets the token from the provider and passes it to the Convex client.
+
+</Tab>
+<Tab value="Clerk">
+
+Create the project with `--auth clerk`. The frontend must be Next.js or Vite. Then:
+
+1. In the Clerk dashboard, create a JWT template named `convex`.
+2. Set `AUTH_ISSUER_URL` to your Clerk Frontend API URL and `AUTH_APPLICATION_ID` to `convex`.
+3. Put the publishable key in `frontend/.env`. On Next.js, also add `CLERK_SECRET_KEY` there.
+
+</Tab>
+</Tabs>
+
+## Environment variables
+
+Convex functions do not read `.env` files. Each deployment holds its own values, which `npm run env:push:dev` or `npm run env:push:prod` sends from your local files.
+
+| Variable | Purpose |
+| --- | --- |
+| `AUTH_ISSUER_URL` | Token issuer Convex trusts |
+| `AUTH_APPLICATION_ID` | Token audience |
+| `RATE_LIMIT_SECRET` | 32 or more characters. Generate with `openssl rand -hex 32` |
+| `WEBHOOK_SECRET` | Secret for the example webhook |
+| `CORS_ALLOWED_ORIGINS` | Optional browser origins for HTTP routes |
+
+## Deploy
+
+<Steps>
+<Step>
+
+### Set production values
+
+```bash
+npm run env:push:prod
+```
+
+This sends `.env.production.local`, which you create from `.env.example`, to production.
+
+</Step>
+<Step>
+
+### Rehearse
+
+```bash
+npm run deploy:check
+```
+
+It checks your login, variable names, types and bundle, and changes nothing.
+
+</Step>
+<Step>
+
+### Deploy
+
+```bash
+npm run deploy
+```
+
+Schema and functions are pushed to production.
+
+</Step>
+</Steps>
+
+The included GitHub Actions workflow deploys on `main` once you add the `CONVEX_DEPLOY_KEY` secret. `docs/operations/manual-setup.md` in your project lists the rest.
+
+## Limits
+
+- Redis, Kafka, Prometheus, OpenTelemetry, ELK, nginx, Kubernetes, the compliance audit log and the built-in JWT provider are not offered; Convex covers that ground or has no equivalent here.
+- Terraform and Docker files are not generated.
+- The frontend deploys separately, to [Vercel or Netlify](/docs/deploy/hosting).
+- Clerk needs a Next.js or Vite frontend.
+
+## Next
+
+<Cards>
+<Card title="Verify your project" href="/docs/build/verify">What the checks cover.</Card>
+<Card title="Frontends" href="/docs/stacks/frontends">Add a web app.</Card>
+<Card title="Hosting" href="/docs/deploy/hosting">Deploy the frontend.</Card>
+</Cards>

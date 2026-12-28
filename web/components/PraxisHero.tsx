@@ -82,6 +82,8 @@ type Props = {
   softwareGL?: boolean;
   /** false: no glass ball (and no WebGL scene); the headline sits centred on the ground with its pool of light. */
   ball?: boolean;
+  /** Extra control in the navigation, before its button (the theme toggle). */
+  navExtra?: ReactNode;
   /** Extra layers placed inside the hero (above the stage, below the nav), e.g. a film thumbnail. */
   children?: ReactNode;
 };
@@ -332,6 +334,7 @@ export default function PraxisHero({
   grain = GRAIN,
   softwareGL = true,
   ball = true,
+  navExtra,
   children,
 }: Props) {
   const rootRef = useRef<HTMLElement | null>(null);
@@ -624,6 +627,8 @@ export default function PraxisHero({
       if (running || !visible || document.hidden) return;
       running = true;
       last = 0;
+      // A redraw from kick() may be pending: left alone it would start a second loop.
+      if (raf) cancelAnimationFrame(raf);
       raf = requestAnimationFrame(frame);
     };
     const stop = () => {
@@ -637,6 +642,22 @@ export default function PraxisHero({
         if (!raf) raf = requestAnimationFrame(frame);
       }
     }
+
+    /* A theme may set the scene's colours from CSS (--pxh-ground, --pxh-shade,
+       --pxh-halo on the root): read them now and when <html> changes class. */
+    const recolour = () => {
+      const style = getComputedStyle(root);
+      const read = (name: string, ref: { current: [number, number, number] }, fallback: string) => {
+        ref.current = hex3(style.getPropertyValue(name).trim() || fallback);
+      };
+      read("--pxh-ground", groundRef, ground);
+      read("--pxh-shade", shadeRef, shade);
+      read("--pxh-halo", haloRef, halo);
+      kick();
+    };
+    const themes = new MutationObserver(recolour);
+    themes.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    recolour();
 
     const ro = new ResizeObserver(measure);
     ro.observe(root);
@@ -660,6 +681,7 @@ export default function PraxisHero({
       stop();
       ro.disconnect();
       io.disconnect();
+      themes.disconnect();
       document.removeEventListener("visibilitychange", onVis);
       document.fonts?.removeEventListener?.("loadingdone", onFonts);
       gl.deleteTexture(texText);
@@ -667,7 +689,7 @@ export default function PraxisHero({
       gl.deleteBuffer(buf);
       gl.deleteProgram(prog);
     };
-  }, [ball, orb, softwareGL]);
+  }, [ball, orb, softwareGL, ground, shade, halo]);
 
   const onMove = (e: RPointerEvent<HTMLElement>) => {
     const el = rootRef.current;
@@ -714,6 +736,7 @@ export default function PraxisHero({
             </a>
           ))}
         </nav>
+        {navExtra}
         <a className="pxh-try" href={navCta.href}>
           {navCta.label}
         </a>

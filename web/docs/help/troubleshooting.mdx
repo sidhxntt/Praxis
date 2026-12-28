@@ -1,0 +1,337 @@
+---
+title: Troubleshooting
+description: Find your symptom or error message and fix it.
+---
+
+Find the symptom, compare the message and apply the fix. Paths and names below are examples.
+
+## Start here
+
+Inside a project, these describe most problems:
+
+```bash
+npx praxiflow status
+```
+
+```bash
+npx praxiflow doctor
+```
+
+```bash
+npx praxiflow verify
+```
+
+The [exit code](/docs/reference/exit-codes) tells the kind of failure.
+
+## The builder will not start
+
+```text
+The interactive builder needs a terminal, and none is attached.
+```
+
+You are in an agent, CI or a pipe, or `CI` or `TERM=dumb` is set. Give a name with `--quick`, answer flags or `--config`:
+
+```bash
+npx praxiflow my-app --quick
+```
+
+## A flag is not recognised
+
+```text
+Unknown option "--stak". Did you mean "--stack"? Run "praxiflow help" for usage.
+```
+
+Correct the flag. `npx praxiflow --help` lists them all.
+
+## A value is not accepted
+
+```text
+--type value is unsupported: "banana". Valid values: fullstack, backend, frontend
+```
+
+Use one of the listed values. To see them for every question:
+
+```bash
+npx praxiflow options
+```
+
+## A combination is refused
+
+These exit with code 2 and write nothing.
+
+| Message starts with | Fix |
+| --- | --- |
+| `Angular templates require TypeScript` | Use `--language typescript`. |
+| `vercel requires a frontend project` | `vercel` and `netlify` host a frontend. Change `--deploy` or use `--type fullstack`. |
+| `--deploy railway needs Node beside a Django backend` | Use `render` or `docker`, or make it full-stack. |
+| `Terraform needs a cloud` | Add `--cloud aws`, `azure` or `gcp`. |
+| `Clerk includes social sign-in` | Drop `--auth-options social` and enable the providers in Clerk. |
+| `redis-cache is platform-managed on a serverless backend` | Drop the capability; the platform provides it. |
+| `auth.clerk (on django) is not available yet in this build` | On Django and Gin use `--auth jwt` or `--auth none`. |
+| `deployment.docker (on convex) is not available yet in this build` | Deploy the frontend with `vercel` or `netlify`. |
+| `Clerk on Convex is wired through ConvexProviderWithClerk` | Use `--framework next` or `vite`, or `--auth platform`. |
+| `--package-manager applies to the Node parts of a project` | A Django or Gin backend on its own takes no package manager. |
+| `project name "My_App" cannot be used` | Use the name the message suggests. |
+
+## The folder already exists
+
+```text
+A folder named shop already exists here. Choose another name, or pass --out <folder>.
+```
+
+Praxis never writes into an existing folder. Choose another name or pass `--out`.
+
+## The new project would be nested
+
+```text
+This folder is already a Praxis project (it has praxis.config.json), so a new project would be nested inside it.
+```
+
+Run from the parent folder, or pass `--out`. This also happens if you saved your own configuration as `praxis.config.json` in the current folder. Rename it, for example to `shop.json`.
+
+## The configuration file does not load
+
+```text
+Unable to load configuration <file>: ...
+```
+
+The rest of the message is the cause:
+
+| Cause | Fix |
+| --- | --- |
+| `cannot read <path>: file not found` | Check the path. `extends` paths are relative to the file that names them. |
+| `is not valid JSON` | Fix the syntax. No comments, no trailing commas. |
+| `unknown backend configuration key "cache"` | Use one of the keys the message lists. |
+| `packageManager is required` | Add `"packageManager"`. |
+| `jwt-auth is chosen through the authentication question` | Set `backend.auth.provider` instead. |
+
+See [Configuration](/docs/reference/configuration).
+
+## A tool is missing
+
+```text
+Nothing was generated because required tools are missing from PATH
+```
+
+Install the listed tools (`go`, `pdm`, `git` or your package manager), or create now and run that step later with the flag the message gives (`--no-install` or `--no-git`).
+
+## The wrong Yarn is installed
+
+```text
+Praxis projects use Yarn 1 (classic), but "yarn --version" reports 4.x
+```
+
+Install Yarn 1 with `npm install --global yarn@1`, choose another package manager with `--pm`, or pass `--no-install`.
+
+## The install failed after creation
+
+```text
+The project was generated and kept in my-app. To finish setting it up, run:
+```
+
+Fix what the install tool reported, then run the printed command. Do not create the project again.
+
+## npm refuses to install
+
+```text
+EBADENGINE
+```
+
+An npm project pins its npm major version in `package.json` under `engines.npm`, and npm enforces it. Install with that major version of npm.
+
+## The page shows stills, not the film
+
+```text
+Landing page media: N of M files not downloaded (...)
+```
+
+The template's film was not downloaded. `doctor` reports the same as `media-missing`. With a network, run this in the frontend folder (`frontend/` in a full-stack project):
+
+```bash
+npm run media
+```
+
+`npm run dev` also checks and downloads it first.
+
+## The gallery does not open in a browser
+
+```text
+Could not open a browser. Open this address yourself: ...
+```
+
+Open the printed address, or press Enter in the terminal to choose there.
+
+## A command cannot find the project
+
+```text
+No praxis.config.json found in <folder> or the folders above it.
+```
+
+Run the command inside the generated project, or pass `--project <dir>`.
+
+## There is no architecture record
+
+```text
+<folder> has no praxis.architecture.json.
+```
+
+`sync` and `explain` need a project with a backend. Check a frontend-only or 1.x project with `doctor`.
+
+## A newer version wrote the project
+
+```text
+... was written by Praxis 9.0.0, newer than this Praxis
+```
+
+Use that version or a later one:
+
+```bash
+npx praxiflow@latest status
+```
+
+## A module name is unknown
+
+```text
+Unknown module "x" for this fullstack project.
+```
+
+List what this project can take:
+
+```bash
+npx praxiflow add
+```
+
+## A job needs a capability
+
+```text
+praxiflow add job needs the background-jobs capability
+```
+
+Add it, then run the generator again:
+
+```bash
+npx praxiflow add background-jobs
+```
+
+With `--schedule` (and always on Supabase) add `scheduled-jobs` instead. The message may say that `add` cannot add a capability; it can.
+
+## The module does not exist
+
+```text
+There is no module todos in backend/src/modules
+```
+
+Create it first:
+
+```bash
+npx praxiflow add resource todos
+```
+
+## A generator cannot find its comment
+
+```text
+The job generator wires into ... (@praxis:exports), which is not there.
+```
+
+`add job` and `add endpoint` write at `@praxis:` comments that `add resource` puts in a module. If you removed one, restore it; `npx praxiflow diff` shows the original. A module written by hand, or `auth`, may not have them: write the code by hand there.
+
+## The resource generator needs Prisma
+
+```text
+The resource generator writes its migration with the project's Prisma CLI ... which is not installed
+```
+
+Install the project's dependencies, then run it again:
+
+```bash
+npm install
+```
+
+## Database types were not regenerated
+
+```text
+The resource was written, but regenerating types/database.ts failed
+```
+
+Supabase. The files are kept (exit code 5). Start Docker and the local stack with `npm run dev`, then run:
+
+```bash
+npm run types
+```
+
+## A generator refuses to write
+
+```text
+... already exists, so nothing was written (generators never overwrite).
+```
+
+Choose another name, or remove what is there first.
+
+## Verify cannot start
+
+```text
+praxiflow verify did not run: required tools are missing from PATH
+```
+
+Install the listed tools, and start Docker if the message says it is not running. Without Docker, a server project can run the fast checks against your own database:
+
+```bash
+PRAXIS_VERIFY_DATABASE_URL=postgresql://app:app@localhost:5432/app_test npx praxiflow verify --fast
+```
+
+<Callout type="warn">
+Use a database you can lose. The tests write to it.
+</Callout>
+
+## Most verify steps are skipped
+
+```text
+verify/dependencies-missing
+```
+
+Dependencies are not installed. Run the install command the finding names, then commit the lockfile.
+
+## Doctor says a file is missing
+
+```text
+ERROR [file-missing] backend/src/platform/database.ts from server.express is missing.
+```
+
+Restore the file; `npx praxiflow diff` shows what it held. If you removed it on purpose, pass `--ignore <pattern>`.
+
+## Agent files are out of date
+
+```text
+agent-files-stale
+```
+
+The feature folders and the agent files disagree. Regenerate them:
+
+```bash
+npx praxiflow sync
+```
+
+A note called `agent-files-edited` means you edited one yourself. `sync --force` overwrites your edits.
+
+## An upgrade is offered
+
+```text
+upgrade-available
+```
+
+Your Praxis writes some files differently from the version that made the project (`version-older` means the same). Preview the change:
+
+```bash
+npx praxiflow upgrade --dry-run
+```
+
+## Still stuck
+
+Open an issue at `https://github.com/sidhxntt/Praxis/issues` with the command, the whole message and the output of `npx praxiflow --version`. Remove secrets first.
+
+## Next
+
+<Cards>
+  <Card title="Verify" href="/docs/build/verify">What each check does.</Card>
+  <Card title="Exit codes" href="/docs/reference/exit-codes">What the number means.</Card>
+</Cards>

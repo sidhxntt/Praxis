@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DocsBody, DocsPage, DocsTitle } from "fumadocs-ui/layouts/docs/page";
-import defaultMdxComponents from "fumadocs-ui/mdx";
-import { AgentPanel } from "@/components/docs/agent-panel";
+import { ConnectPanel } from "@/components/docs/connect-mcp";
 import { PageActions } from "@/components/docs/copy-actions";
-import { Mermaid } from "@/components/docs/mermaid";
+import { mdxComponents } from "@/components/docs/mdx";
 import { source } from "@/lib/source";
 
 type Props = { params: Promise<{ slug?: string[] }> };
@@ -19,9 +18,9 @@ export default async function Page({ params }: Props) {
     <DocsPage toc={page.data.toc}>
       <DocsTitle className="docs-title">{page.data.title}</DocsTitle>
       <PageActions markdownUrl={`/docs/${home ? "index" : page.slugs.join("/")}.md`} />
-      {home && <AgentPanel />}
+      {home && <ConnectPanel />}
       <DocsBody>
-        <Body components={{ ...defaultMdxComponents, Mermaid }} />
+        <Body components={mdxComponents} />
       </DocsBody>
     </DocsPage>
   );

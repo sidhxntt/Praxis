@@ -8,7 +8,7 @@ export function FrequentlyAskedQuestions({ product }: { product: ProductKey }) {
   const [open, setOpen] = useState<number | null>(0);
   const content = products[product];
   return (
-    <section id="faqs" className="scroll-mt-24 border-t border-ink/[0.07] bg-white">
+    <section id="faqs" className="scroll-mt-24 border-t border-ink/[0.07] bg-surface">
       <div className="mx-auto grid max-w-[1200px] gap-12 px-5 py-24 md:px-11 md:py-32 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
         <div className="lg:sticky lg:top-28 lg:self-start">
           <p className="eyebrow">FAQ</p>

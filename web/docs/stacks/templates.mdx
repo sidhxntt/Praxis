@@ -1,0 +1,81 @@
+---
+title: Templates
+description: Start a frontend from one of ten animated landing pages and make it yours.
+---
+
+This page shows the landing-page templates, how to create a project with one, and where to change it.
+
+## Choose a template
+
+[Preview them all live](https://praxissflow.netlify.app/preview) before you decide.
+
+| `--ui` value | Template | Theme | Built as a page for |
+| --- | --- | --- | --- |
+| `starter` | Plain starter (default) | Light | Any project |
+| `duck` | [Fly Duck](https://praxissflow.netlify.app/preview?t=duck) | Dark | A playful creative studio |
+| `futura` | [Futura](https://praxissflow.netlify.app/preview?t=futura) | Light | A forecasting product |
+| `j33` | [J33](https://praxissflow.netlify.app/preview?t=j33) | Light | A design studio |
+| `jovi` | [Jovi Bot](https://praxissflow.netlify.app/preview?t=jovi) | Light | An AI support product |
+| `omni` | [Omni Vision](https://praxissflow.netlify.app/preview?t=omni) | Light | Image recognition |
+| `oqo` | [OQO](https://praxissflow.netlify.app/preview?t=oqo) | Light | Health and biotech |
+| `scan` | [Gem Scan Pro](https://praxissflow.netlify.app/preview?t=scan) | Light | A hardware product |
+| `sphere` | [Smart/Sphere](https://praxissflow.netlify.app/preview?t=sphere) | Light | A club or community |
+| `turbo` | [Verde S](https://praxissflow.netlify.app/preview?t=turbo) | Light | A car or product launch |
+| `void` | [Void Security](https://praxissflow.netlify.app/preview?t=void) | Dark | A security product |
+
+Every template works with Next.js, Vite, Vue, Astro and Angular.
+
+## Create a project with one
+
+```bash
+npx praxiflow@latest my-site --type frontend --framework next --ui duck
+```
+
+The template is the home page. `--ui` also works with `--type fullstack`. If you run `npx praxiflow@latest` with no flags, you can pick a template from a visual gallery.
+
+## Add one to an existing frontend
+
+Preview the changes first:
+
+```bash
+npx praxiflow add ui.duck --dry-run
+```
+
+It lists the files that would change and writes nothing. Run it again without `--dry-run` to apply.
+
+## Make it yours
+
+The template's `DESIGN.md` (in `frontend/` for full-stack projects) is the guide: colours, fonts, motion, and the page's structure.
+
+- Pass the `brand`, `cta` and `href` props where the page renders the template to set the name, button label and button link. That place is `app/page.tsx` in Next.js, `src/App.tsx` in Vite, `src/App.vue` in Vue, `src/pages/index.astro` in Astro and `src/app/app.ts` in Angular.
+- Edit the other words in the template's component files.
+- Change colours and type in the theme file, and record the decision in `DESIGN.md`.
+
+## Film and images
+
+The template's film and sharp pictures are downloaded when you first run `npm run dev` or `npm run build`, and each file is checked before use. To fetch them yourself:
+
+```bash
+npm run media
+```
+
+It downloads only what is missing. In a full-stack project, run it in `frontend/`.
+
+### The page shows still pictures instead of the film
+
+```text
+Landing page media: N of M files not downloaded
+```
+
+The download failed, usually because there is no network. The page works with stills. Run `npm run media` again when you are online. To use a mirror or a local folder, set `PRAXIS_MEDIA_BASE` to its address.
+
+## Licence
+
+`NOTICE` in your project records the terms: you may use and change the template's artwork in your project, including commercially, as part of the site. Fonts are under the SIL Open Font License.
+
+## Next
+
+<Cards>
+<Card title="Frontends" href="/docs/stacks/frontends">Run and connect your web app.</Card>
+<Card title="Hosting" href="/docs/deploy/hosting">Put the site online.</Card>
+</Cards>

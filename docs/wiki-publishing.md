@@ -59,10 +59,7 @@ Inspect at least `Home.md`, `_Sidebar.md`, `Code-Architecture.md`, and `Generate
 | `docs/terraform-architecture.md` | `Terraform-Architecture` |
 | `docs/serverless-architecture.md` | `Serverless-Architecture` |
 | `docs/extending-generated-projects.md` | `Extending-Generated-Projects` |
-| `docs/getting-started.md` | `Getting-Started` |
 | `docs/using-with-agents.md` | `Using-With-Agents` |
-| `docs/configuration.md` | `Configuration` |
-| `docs/troubleshooting.md` | `Troubleshooting` |
 | `docs/cli-commands.md` | `CLI-Commands` |
 | `docs/generated-backends.md` | `Generated-Backends` |
 | `docs/ui-templates.md` | `UI-Templates` |

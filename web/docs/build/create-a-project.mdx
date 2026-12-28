@@ -1,0 +1,179 @@
+---
+title: Create a project
+description: Choose a stack with questions, flags, a description or a configuration file, preview it, and create it.
+---
+
+Pick one of the ways below, preview the result if you like, then create it. The [Quickstart](/docs/get-started/quickstart) walks through one project from start to finish.
+
+## Before you start
+
+| You need | When |
+| --- | --- |
+| Node.js 20 or newer | Always, for the CLI |
+| Node.js 22.12 or newer | For projects with JavaScript or TypeScript. Angular needs 22.22.3 and Astro 22.23.4 |
+| Git | Always, unless you pass `--no-git` |
+| Docker with the Compose plugin | To run a server or Supabase backend, and to verify it |
+| `pdm` | Django backends |
+| `go` | Gin backends |
+
+## Answer questions
+
+```bash
+npx praxiflow
+```
+
+The builder asks one question at a time, shows the plan and asks before it writes anything. It starts with a recommended set of capabilities already ticked. Choosing a landing-page template can open a local preview gallery in your browser.
+
+## Use the recommended stack
+
+```bash
+npx praxiflow my-app --quick
+```
+
+You get Next.js and Express in TypeScript, PostgreSQL, email and password accounts and npm, with no extra capabilities and no deployment files. Flags override single choices.
+
+## Choose with flags
+
+A backend in Django:
+
+```bash
+npx praxiflow api --type backend --stack django
+```
+
+A Vite frontend with a Supabase backend:
+
+```bash
+npx praxiflow shop --architecture serverless --platform supabase --framework vite
+```
+
+A website with a landing-page template:
+
+```bash
+npx praxiflow site --type frontend --framework astro --ui omni
+```
+
+Each command creates a folder with that name. The main flags:
+
+| Flag | Values |
+| --- | --- |
+| `--type` | `fullstack` (default), `backend`, `frontend` |
+| `--architecture` | `server` (default), `serverless` |
+| `--stack` | `express` (default), `django`, `gin` |
+| `--platform` | `convex` (default), `supabase` |
+| `--framework` | `next` (default), `vite`, `vue`, `astro`, `angular` |
+| `--auth` | `none`, `jwt`, `clerk`, `supabase`, `platform` |
+| `--capabilities` | names such as `background-jobs`, or `recommended`, `none` |
+| `--deploy` | `vercel`, `netlify`, `railway`, `render`, `docker`, `none` |
+
+Django and Gin include the recommended capabilities unless you pass `--capabilities none`. Not every value works with every stack. An unsupported choice stops with the reason. To see every question, value and rule:
+
+```bash
+npx praxiflow options
+```
+
+<Callout type="warn">
+On Convex and Supabase, choose capabilities now. You cannot add them after the project exists.
+</Callout>
+
+## Start from a description
+
+```bash
+npx praxiflow propose "a booking site for my yoga studio where clients log in"
+```
+
+It prints a configuration, a reason for each choice and notes on what it does not generate. It writes nothing.
+
+To create it, save the printed configuration as `plan.json` and run:
+
+```bash
+npx praxiflow --config plan.json
+```
+
+Use the saved configuration rather than the one-line command that `propose` also prints, which can leave out capabilities. Do not name the file `praxis.config.json` in the folder you run from: Praxis treats that folder as an existing project.
+
+## Start from a configuration file
+
+```bash
+npx praxiflow --config plan.json
+```
+
+A file can build on a shared team file with `"extends": "../team.praxis.json"`. See [Configuration](/docs/reference/configuration).
+
+## Preview first
+
+```bash
+npx praxiflow my-app --quick --dry-run
+```
+
+It prints the folder tree, the modules and the commands it would run, and writes nothing. `--dry-run` works with flags, `--quick` and `--config`.
+
+## Other options
+
+| Option | Effect |
+| --- | --- |
+| `--out <dir>` | Write to this new folder |
+| `--no-install` | Skip installing dependencies |
+| `--no-git` | Skip `git init` |
+| `--pm <name>` | `npm` (default), `pnpm`, `yarn` (1.x only) or `bun` |
+
+## What you get
+
+A full-stack Express project looks like this:
+
+```text
+my-app/
+  frontend/                 the web app
+  backend/                  the API
+  docker-compose.yml        the database and the whole stack
+  .github/workflows/        CI
+  AGENTS.md, CLAUDE.md      rules for coding agents
+  ARCHITECTURE.md           the layout, explained
+  praxis.architecture.json  the rules that verify enforces
+  praxis.config.json        your choices
+  praxis.fingerprints.json  what Praxis wrote, to tell your edits apart
+```
+
+From praxiflow 2.1.0, every new project also contains `.mcp.json`, and the screen after creation shows your [first prompt](/docs/get-started/first-prompt) and the command to connect your agent.
+
+Commit everything, including the three `praxis.*.json` files. A frontend-only project has no `praxis.architecture.json`.
+
+The CLI prints the steps to run your project when it finishes. Each stack page explains them: [Express](/docs/stacks/express), [Django](/docs/stacks/django), [Gin](/docs/stacks/gin), [Convex](/docs/stacks/convex), [Supabase](/docs/stacks/supabase), [Frontends](/docs/stacks/frontends).
+
+## If something goes wrong
+
+### The builder will not start
+
+```text
+The interactive builder needs a terminal, and none is attached.
+```
+
+You are in a script or an agent. Pass a name with `--quick`, flags, or `--config`.
+
+### The folder is taken
+
+```text
+A folder named my-app already exists here. Choose another name, or pass --out <folder>.
+```
+
+Praxis never writes into an existing folder.
+
+### The name is refused
+
+```text
+name must be a safe directory name
+```
+
+Use lowercase letters, digits and hyphens. The message suggests a valid name.
+
+### A later install fails with an engine error
+
+```text
+npm error code EBADENGINE
+```
+
+The project accepts only the major version of the package manager it was created with. Install the version named in `packageManager` in `package.json`, and check that your Node.js is new enough.
+
+## Next
+
+- [Add features](/docs/build/add-features)
+- [Landing-page templates](/docs/stacks/templates)
