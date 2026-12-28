@@ -41,8 +41,8 @@ export function SiteNav({ product }: { product: ProductKey }) {
             </a>
           ))}
         </nav>
-        <a href={p.wiki} tabIndex={shown ? 0 : -1} className="pill pill-brand !px-[18px] !py-[9px] !text-[13.5px]">
-          Agent Wiki
+        <a href={p.docs} tabIndex={shown ? 0 : -1} className="pill pill-brand !px-[18px] !py-[9px] !text-[13.5px]">
+          Docs
         </a>
       </header>
     </div>

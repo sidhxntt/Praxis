@@ -3,12 +3,15 @@
 ## Praxis
 
 - [[Home|Home]]
-- [[What Praxis is|Overview]]
+- [[Getting started|Getting-Started]]
 - [[Use Praxis with your agent|Using-With-Agents]]
+- [[What Praxis is|Overview]]
+- [[CLI commands and exit codes|CLI-Commands]]
+- [[Configuration|Configuration]]
+- [[Troubleshooting|Troubleshooting]]
 - [[Backend layout contract|Layout-Contract]]
 - [[Agent foundation|Agent-Foundation]]
 - [[Design and agent kit|Design-Kit]]
-- [[CLI commands and exit codes|CLI-Commands]]
 - [[Migration from 1.x|Migration-From-1x]]
 - [[Terminology|Terminology]]
 - [[Edge-case status|Edge-Case-Status]]

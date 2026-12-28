@@ -21,14 +21,13 @@ const listOf = (ids: string[]) => {
 export const INFRASTRUCTURE_NOTE = `${listOf(directlyAdding("kubernetes"))} add Kubernetes. ${listOf(directlyAdding("terraform"))} add Terraform, which also adds Kubernetes and needs AWS, Azure or GCP.`;
 
 export const TAGLINE = "The architecture foundation for agentic development.";
-const WIKI = "https://github.com/sidhxntt/Praxis/wiki/Using-With-Agents";
 
 export const products = {
   praxis: {
     name: "Praxis",
     tagline: TAGLINE,
     command: "npx praxiflow",
-    wiki: WIKI,
+    docs: "/docs",
     colors: { brand: "#2563eb", soft: "#bfdbfe", ink: "#1d4ed8", deep: "#172554", shade: "#99a8db", halo: "#dbeafe", paper: "#f3f7ff" },
     hero: {
       line1: "One architecture,",

@@ -3,16 +3,21 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "ACEBUILDER_TAGGER_ENABLED=true next dev",
-    "build": "next build",
+    "dev": "node scripts/docs-content.mjs && ACEBUILDER_TAGGER_ENABLED=true next dev",
+    "build": "node scripts/docs-content.mjs && next build",
     "start": "next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "content": "node scripts/docs-content.mjs"
   },
   "dependencies": {
     "@acebuilder/component-tagger": "^0.1.11",
     "@tabler/icons-react": "^3.59.0",
     "clsx": "^2.1.1",
     "dotted-map": "^2.2.3",
+    "fumadocs-core": "17.0.7",
+    "fumadocs-mdx": "16.1.7",
+    "fumadocs-ui": "17.0.7",
+    "mermaid": "13.0.0",
     "motion": "^12.42.2",
     "next": "^16.5.3",
     "react": "19.3.1",

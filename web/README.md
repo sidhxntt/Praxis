@@ -1,6 +1,6 @@
 # Praxis website
 
-The public site for Praxis, the architecture foundation for agentic development (`/`), and the live template gallery (`/preview`). It is a Next.js app in the root npm workspace and is not part of the `praxiflow` package. Praxis is free and MIT-licensed.
+The public site for Praxis, the architecture foundation for agentic development (`/`), the documentation (`/docs`) and the live template gallery (`/preview`). It is a Next.js app in the root npm workspace and is not part of the `praxiflow` package. Praxis is free and MIT-licensed.
 
 `/pro`, the 1.x page for the production backends, is a permanent redirect to the home page's questionnaire (`next.config.ts`), so old links keep working.
 
@@ -9,6 +9,12 @@ npm ci                 # at the repository root
 npm run dev:web        # http://localhost:3000
 npm run build:web      # production build
 ```
+
+## Documentation
+
+`/docs` is built with [Fumadocs](https://fumadocs.dev) from the repository's `docs/` folder, which stays the only source (the GitHub Wiki is rendered from it too). `scripts/docs-content.mjs` runs before `dev` and `build`; restart `dev` after editing a page. The navigation is `docs/_Sidebar.md`, and the script fails when a page is missing from it.
+
+For agents it also writes `/llms.txt` (index), `/llms-use.txt` (everything about building with Praxis), `/llms-full.txt` (everything) and each page as Markdown at `/docs/<page>.md`. They are static files: there is no documentation server or MCP server to run. Search runs in the browser from an index built with the site.
 
 ## Where the copy comes from
 

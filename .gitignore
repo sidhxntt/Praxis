@@ -10,3 +10,8 @@
 .impeccable/
 /resume/
 *.tsbuildinfo
+# Documentation site: generated from docs/ by web/scripts/docs-content.mjs
+/web/.source/
+/web/content/docs/
+/web/public/docs/
+/web/public/llms*.txt

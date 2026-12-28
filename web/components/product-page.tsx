@@ -49,7 +49,7 @@ export function ProductPage({ product }: { product: ProductKey }) {
         meta={p.hero.meta}
         command={p.command}
         links={navLinks()}
-        navCta={{ label: "Agent Wiki", href: p.wiki }}
+        navCta={{ label: "Docs", href: p.docs }}
         ground={c.brand}
         accent={c.soft}
         ink={c.ink}

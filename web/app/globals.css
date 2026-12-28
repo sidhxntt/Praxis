@@ -1,5 +1,7 @@
 @import url("https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap");
 @import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
 
 /* Brand colours are set on .site (see components/product-page.tsx). */
 :root {
@@ -9,6 +11,35 @@
   --brand-deep: #172554;
   --paper: #f3f7ff;
   --ink: #0b1630;
+}
+
+/*
+ * The documentation's stylesheet sets a border and background colour on every
+ * element. Outside /docs they keep the values the site already had; inside, the
+ * documentation takes the site's blue and white.
+ */
+:root {
+  --color-fd-border: currentColor;
+  --color-fd-background: var(--paper);
+  --color-fd-foreground: var(--ink);
+}
+:root:has(.docs-root) {
+  --color-fd-background: #fff;
+  --color-fd-foreground: var(--ink);
+  --color-fd-muted: var(--paper);
+  --color-fd-muted-foreground: color-mix(in srgb, var(--ink) 64%, transparent);
+  --color-fd-popover: #fff;
+  --color-fd-popover-foreground: var(--ink);
+  --color-fd-card: var(--paper);
+  --color-fd-card-foreground: var(--ink);
+  --color-fd-border: color-mix(in srgb, var(--ink) 10%, transparent);
+  --color-fd-primary: var(--brand);
+  --color-fd-primary-foreground: #fff;
+  --color-fd-secondary: var(--paper);
+  --color-fd-secondary-foreground: var(--ink);
+  --color-fd-accent: color-mix(in srgb, var(--brand) 9%, #fff);
+  --color-fd-accent-foreground: var(--brand-ink);
+  --color-fd-ring: var(--brand);
 }
 
 @theme inline {
@@ -291,3 +322,13 @@ html {
   .live-loading { animation: none; }
   .live-frame, .cv-strip img, .cv-grid-list img, .cv-arrow { transition: none; }
 }
+
+/* Documentation (/docs): the site's type and colour on the Fumadocs layout. */
+body:has(.docs-root) { background: #fff; }
+.docs-root #nd-sidebar { background: var(--paper); }
+.docs-root .docs-title { font-size: clamp(30px, 4vw, 44px); font-weight: 500; letter-spacing: -0.045em; line-height: 1.05; }
+.docs-root .prose h2, .docs-root .prose h3, .docs-root .prose h4 { font-weight: 500; letter-spacing: -0.03em; }
+.docs-root .prose :is(p, li, td) a { color: var(--brand-ink); text-decoration-color: color-mix(in srgb, var(--brand) 40%, transparent); }
+.docs-root .prose :not(pre) > code { color: var(--brand-deep); background: var(--paper); border-color: color-mix(in srgb, var(--brand) 16%, transparent); overflow-wrap: anywhere; }
+.docs-mermaid { overflow-x: auto; margin: 1.5rem 0; padding: 1.25rem; border-radius: 20px; background: var(--paper); }
+.docs-mermaid svg { display: block; margin: 0 auto; height: auto; }

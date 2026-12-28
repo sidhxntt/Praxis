@@ -4,7 +4,7 @@
 
 The output is ordinary framework code (Express, Django, Gin, Convex or Supabase, with a Next.js, Vite React, Vue, Astro or Angular frontend) that your team owns. Praxis is not a runtime dependency of generated applications: delete it and the project still builds, runs and deploys.
 
-Markdown in `docs/` is the source of truth for the [Praxis GitHub Wiki](https://github.com/sidhxntt/Praxis/wiki).
+Markdown in `docs/` is the source of truth for the [documentation site](https://praxissflow.netlify.app/docs) and the [Praxis GitHub Wiki](https://github.com/sidhxntt/Praxis/wiki).
 
 ## The mental model
 
@@ -32,6 +32,7 @@ Architecture is the first question: **server** (TypeScript + Express, Python + D
 | See the rules every backend follows | [Backend layout contract](layout-contract.md) |
 | Pick a backend | [Server backends](server-backends.md), [Serverless architecture](serverless-architecture.md), [Backend comparison](generated-backends.md) |
 | Pick capabilities | [Capabilities per stack and platform](capability-architecture.md) |
+| Create your first project | [Getting started](getting-started.md) |
 | Set up your coding agent to build with Praxis | [Use Praxis with your agent](using-with-agents.md) |
 | Work in a generated project with an agent | [Agent foundation](agent-foundation.md), [CLI commands and exit codes](cli-commands.md), [Extension guide](extending-generated-projects.md) |
 | Move a project from Praxis 1.x | [Migration from 1.x](migration-from-1x.md) |
@@ -39,13 +40,13 @@ Architecture is the first question: **server** (TypeScript + Express, Python + D
 
 ## Two documentation domains
 
-### [Praxis Core Internals](core-internals.md)
+### Praxis Core Internals
 
-Read this when changing Praxis itself. It covers the repository, the CLI, schema version 4, the resolver, capability closure, manifests, the composer, the foundation library, the UI authoring pipeline, tests and Wiki publication.
+Read the [core overview](core-internals.md) when changing Praxis itself. It covers the repository, the CLI, schema version 4, the resolver, capability closure, manifests, the composer, the foundation library, the UI authoring pipeline, tests and Wiki publication.
 
-### [Praxis Template Architecture](template-architecture.md)
+### Praxis Template Architecture
 
-Read this when working in or changing generated applications. It covers the project shapes, the five backends on the layout contract, the frontends, capability wiring, Docker Compose, Kubernetes and Terraform.
+Read the [template overview](template-architecture.md) when working in or changing generated applications. It covers the project shapes, the five backends on the layout contract, the frontends, capability wiring, Docker Compose, Kubernetes and Terraform.
 
 The boundary matters: Core explains **how Praxis decides and writes**; Templates explain **how the written application runs**.
 
