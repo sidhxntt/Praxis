@@ -1,0 +1,138 @@
+---
+title: Kubernetes
+description: Deploy a server backend to a cluster with the generated Kustomize manifests.
+---
+
+This page takes a server backend (Express, Django or Gin) from source to a running deployment on your cluster.
+
+## Get the manifests
+
+Choose Kubernetes when you create the project:
+
+```bash
+npx praxiflow@latest shop-api --type backend --stack express --infrastructure kubernetes
+```
+
+Or add it to an existing project:
+
+```bash
+npx praxiflow add infra.kubernetes
+```
+
+You get `k8s/base/` with the API, its services, a migration step that runs before the API starts, an in-cluster PostgreSQL and whatever your capabilities need. The namespace is your project name. Convex and Supabase backends do not use Kubernetes.
+
+You need `kubectl`, a cluster and a container registry. The examples use the project name `shop-api`.
+
+## Deploy
+
+<Steps>
+<Step>
+
+### Build and push the images
+
+Replace `your-org` with your registry account.
+
+```bash
+docker build -t ghcr.io/your-org/shop-api:v1 .
+```
+
+```bash
+docker push ghcr.io/your-org/shop-api:v1
+```
+
+Express also needs a migration image. Build it with `--target migrate`, name it `shop-api-migrate` and push it. Django and Gin use one image.
+
+</Step>
+<Step>
+
+### Point the manifests at your images
+
+In `k8s/base/kustomization.yaml`, set `newName` and `newTag` under `images`.
+
+</Step>
+<Step>
+
+### Create the namespace
+
+```bash
+kubectl create namespace shop-api
+```
+
+</Step>
+<Step>
+
+### Create the secret
+
+For Express or Gin:
+
+```bash
+kubectl create secret generic praxis-secrets -n shop-api --from-literal=database-url='postgresql://app:PASSWORD@postgres:5432/app' --from-literal=database-password='PASSWORD' --from-literal=jwt-signing-key="$(openssl rand -hex 32)"
+```
+
+`database-password` sets the in-cluster database's password; use the same one inside `database-url`. For Django, pass `django-secret-key` in place of `jwt-signing-key`.
+
+With Clerk, add `clerk-publishable-key` and `clerk-secret-key`. With Supabase auth, add `supabase-url` and `supabase-service-role-key`. These two replace `jwt-signing-key`.
+
+</Step>
+<Step>
+
+### Review and apply
+
+```bash
+kubectl apply --server-side -k k8s/base
+```
+
+The resources are reported as applied. To read them first, run `kubectl kustomize k8s/base`.
+
+</Step>
+<Step>
+
+### Wait for the API
+
+```bash
+kubectl rollout status deployment/api -n shop-api
+```
+
+It ends with `successfully rolled out`.
+
+</Step>
+</Steps>
+
+## Django needs its token key added
+
+With JWT sign-in on Django, the manifests do not pass `JWT_SIGNING_KEY`, and the API refuses to start:
+
+```text
+JWT_SIGNING_KEY is required in production
+```
+
+Add `jwt-signing-key` to the secret. Then add this entry to the `env` list of the `migrate` init container and the API container in `k8s/base/deployment.yaml`, and of the worker in `k8s/base/worker.yaml`:
+
+```yaml
+- name: JWT_SIGNING_KEY
+  valueFrom: { secretKeyRef: { name: praxis-secrets, key: jwt-signing-key } }
+```
+
+On Django, also add your public host name to `ALLOWED_HOSTS` in `k8s/base/configmap.yaml`.
+
+## Before production
+
+- Add your own Ingress or load balancer. None is generated. The API's Service is `api` on port 80.
+- Use a managed database: point `database-url` at it and leave `postgres.yaml` out in your own overlay.
+- Use immutable image digests rather than tags.
+- Only the API has a network policy. Allow the outbound traffic your services need.
+
+## Roll back
+
+```bash
+kubectl rollout undo deployment/api -n shop-api
+```
+
+Roll back only if the previous release works with the current database schema.
+
+## Next
+
+<Cards>
+<Card title="Terraform" href="/docs/deploy/terraform">Create the cluster and database.</Card>
+<Card title="Docker" href="/docs/deploy/docker">Image details.</Card>
+</Cards>

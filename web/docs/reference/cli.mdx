@@ -1,0 +1,515 @@
+---
+title: CLI
+description: Every praxiflow command and flag, with usage and an example for each.
+---
+
+Find any `praxiflow` command or flag here. You need Node.js 20 or newer. Run the CLI with `npx praxiflow`, or install it with `npm install --global praxiflow` and drop the `npx`.
+
+Every command takes `-h` or `--help`, which prints examples, usage and options:
+
+```bash
+npx praxiflow doctor --help
+```
+
+`npx praxiflow --version` (or `-v`) prints the version. `npx praxiflow help` prints the full command list.
+
+<Callout type="info">
+Agents and scripts: add `--json` to get one JSON document, errors included. `client`, `view`, `completion` and `mcp` have no JSON report. Then branch on the [exit code](/docs/reference/exit-codes).
+</Callout>
+
+## All commands
+
+| Command | What it does | Where to run it |
+| --- | --- | --- |
+| `praxiflow` | Outside a project: the interactive builder. Inside one: the status view | Anywhere |
+| `praxiflow [name]`, `praxiflow create [name]` | Create a project | Outside a project |
+| `praxiflow options` | List every question, value and rule | Anywhere |
+| `praxiflow propose "<description>"` | Suggest a configuration for a description | Anywhere |
+| `praxiflow schema` | Print a JSON Schema | Anywhere |
+| `praxiflow mcp` | Start the MCP server | Started by your agent |
+| `praxiflow completion <shell>` | Print a shell completion script | Anywhere |
+| `praxiflow add <module>` | Add a module or capability | In a project |
+| `praxiflow add resource`, `endpoint`, `function`, `internal`, `job`, `migration`, `rpc` | Generate feature code | In a project |
+| `praxiflow verify` | Run static checks, tests and the running stack | In a project |
+| `praxiflow doctor` | Check the project against its configuration | In a project |
+| `praxiflow diff` | Show what changed since generation | In a project |
+| `praxiflow upgrade` | Move a project to this Praxis version | In a project |
+| `praxiflow sync` | Regenerate the agent files | In a project |
+| `praxiflow explain <path>` | Say what a path is in the architecture | In a project |
+| `praxiflow status` | The project at a glance | In a project |
+| `praxiflow view` | A read-only dashboard in the browser | In a project |
+| `praxiflow client <openapi>` | Generate a typed API client | Anywhere |
+
+A project command finds the project from the current folder or a folder above it. Pass `--project <dir>` to name it.
+
+## Create a project
+
+```bash
+praxiflow [project-name] [--quick | --config <file> | answer flags] [--out <dir>] [--no-install] [--no-git] [--dry-run] [--json]
+```
+
+`praxiflow create` is the same command. With no flags at a terminal it opens the builder. With `--quick`, `--config` or any answer flag it asks nothing. Without a terminal (agents, CI, pipes) you must use one of those three, with a project name.
+
+```bash
+npx praxiflow my-app --quick
+```
+
+Result: a `my-app/` folder with a full-stack Next.js and Express project, PostgreSQL and JWT auth, dependencies installed, and the next steps printed.
+
+See the plan without writing anything:
+
+```bash
+npx praxiflow shop --type fullstack --framework vite --pm pnpm --dry-run
+```
+
+### Modes and run options
+
+| Flag | What it does |
+| --- | --- |
+| `--custom` | Use the interactive builder (the default at a terminal). Cannot be combined with answer flags. |
+| `--quick` | Recommended defaults. Answer flags override single answers. |
+| `--config <file>` | Read a [configuration or team preset](/docs/reference/configuration). `--config=<file>` also works. |
+| `--out <dir>` | Write to this new folder instead of `./<name>`. |
+| `--no-install` | Do not install dependencies or download template media. |
+| `--no-git` | Do not run `git init`. It is skipped anyway inside a Git repository. |
+| `--dry-run` | Print the folder tree, modules and commands. Write nothing. |
+| `--json` | Print one JSON document. |
+
+Use only one of `--custom`, `--quick` and `--config`.
+
+### Answer flags
+
+Each flag answers one builder question. For a list, separate values with commas or repeat the flag.
+
+| Flag | Values | When left out |
+| --- | --- | --- |
+| `--type` | `fullstack`, `backend`, `frontend` | `fullstack` |
+| `--architecture` | `server`, `serverless` | `server` |
+| `--stack` | `express`, `django`, `gin` | `express` |
+| `--platform` | `convex`, `supabase` | `convex` |
+| `--framework` | `next`, `vite`, `vue`, `astro`, `angular` | `next` |
+| `--language` | `typescript`, `javascript` (the frontend's) | `typescript` |
+| `--styling` | `tailwind-shadcn` | `tailwind-shadcn` |
+| `--ui` | `starter`, `duck`, `futura`, `j33`, `jovi`, `omni`, `oqo`, `scan`, `sphere`, `turbo`, `void` | `starter` |
+| `--database` | `postgres` | `postgres` |
+| `--auth` | Server: `none`, `jwt`, `clerk`, `supabase`. Serverless: `platform`, `clerk` | `jwt` on a server, `platform` on serverless |
+| `--auth-options` | `social`, `fine-grained`, `none` | `none` |
+| `--capabilities` | [Capability names](/docs/reference/configuration), `recommended`, `none` | The recommended set on Django and Gin, none elsewhere |
+| `--infrastructure` | `compose`, `kubernetes`, `terraform` | `compose` |
+| `--cloud` | `aws`, `azure`, `gcp` | Required with Terraform, refused without it |
+| `--environments` | `dev`, `prod`, `preview` (serverless) | `dev,prod` |
+| `--deploy` | `vercel`, `netlify`, `railway`, `render`, `docker`, `none` | `none` |
+| `--package-manager`, `--pm` | `npm`, `pnpm`, `yarn` (Yarn 1), `bun` | `npm` |
+
+Three 1.x flags are still accepted and print a deprecation notice:
+
+| Old | Use instead |
+| --- | --- |
+| `--type pro` | `--type backend --architecture server --stack django` or `gin` |
+| `--backend express` | `--stack express` |
+| `--cache redis` | `--capabilities redis-cache` |
+
+The 1.x values `--stack python-django`, `--stack go-gin` and `--auth self-hosted` also still work; use `django`, `gin` and `jwt`.
+
+## List the choices
+
+```bash
+praxiflow options [--json]
+```
+
+Lists every question, its flag, values, defaults and rules. `--json` also gives the reason for each combination Praxis refuses.
+
+```bash
+npx praxiflow options
+```
+
+## Propose a configuration
+
+```bash
+praxiflow propose "<description>" [--name <name>] [--json]
+```
+
+Turns a description into a configuration, with a reason for each choice. It runs on your machine with fixed keyword rules (no network, no model) and creates nothing.
+
+| Flag | What it does |
+| --- | --- |
+| `--name <name>` | The project name. Default: the name in the description, else `my-app`. |
+| `--json` | One JSON document, with the configuration in `config`. |
+
+```bash
+npx praxiflow propose "a booking site for my yoga studio where clients log in"
+```
+
+Result: a summary, the reasons, a `praxiflow` command that creates the project, and the same choices as JSON.
+
+## Print a JSON Schema
+
+```bash
+praxiflow schema [--output <name>]
+```
+
+Without `--output` it prints the schema of `praxis.config.json`. With `--output` it prints the schema of a command's `--json` report: `create`, `options`, `propose`, `add`, `doctor`, `diff`, `upgrade`, `verify`, `sync`, `explain`, `status`, `add-resource`, `add-endpoint`, `add-function`, `add-internal`, `add-job`, `add-migration` or `add-rpc`. `--output config` is the default.
+
+```bash
+npx praxiflow schema --output verify
+```
+
+## Start the MCP server
+
+```bash
+praxiflow mcp
+```
+
+Serves Praxis to coding agents over stdio. Your MCP client starts it; you do not type it. It takes no options. See [MCP tools](/docs/reference/mcp-tools).
+
+```bash
+claude mcp add praxiflow -- npx -y praxiflow@latest mcp
+```
+
+## Set up shell completion
+
+```bash
+praxiflow completion <bash|zsh|fish>
+```
+
+Prints a script that completes commands, options and values. It completes the `praxiflow` command, so install the CLI globally first. For the current zsh shell (after `compinit`):
+
+```bash
+source <(praxiflow completion zsh)
+```
+
+In bash use `source <(praxiflow completion bash)`; in fish, `praxiflow completion fish | source`.
+
+## Add a module
+
+```bash
+praxiflow add <module> [--project <dir>] [--cloud <aws|azure|gcp>] [--dry-run] [--no-install] [--json]
+```
+
+Applies one module to an existing project, as if you had chosen it at creation: a capability (`sentry`, `redis-cache`), auth, infrastructure, a deployment target or a landing page template (`ui.duck`). Files you edited get only the wiring, at the `@praxis:` comments. A conflict stops the command before anything is written.
+
+| Flag | What it does |
+| --- | --- |
+| `--project <dir>` | The project folder. |
+| `--cloud <cloud>` | The Terraform cloud, when the module needs one. |
+| `--dry-run` | List what would change. Write nothing. |
+| `--no-install` | Skip the install command afterwards. |
+| `--json` | One JSON report. |
+
+List what the project can take:
+
+```bash
+npx praxiflow add
+```
+
+Preview, then add:
+
+```bash
+npx praxiflow add redis-cache --dry-run
+```
+
+```bash
+npx praxiflow add redis-cache
+```
+
+Result: the changed files are listed, with next steps such as variables to set in `.env`.
+
+## Generate a resource
+
+```bash
+praxiflow add resource <name> [--fields "<name:type,...>"] [--project <dir>] [--dry-run] [--json]
+```
+
+A resource is a feature with its data: on Express, Django and Gin, a module with list, create, get, update and delete routes under `/api/v1/<name>`, its migration, tests and API description; on Convex, a feature folder; on Supabase, a table with row level security and a test.
+
+| Flag | What it does |
+| --- | --- |
+| `--fields <fields>` | Columns as `name:type`, comma-separated. Put `?` after the type for optional. |
+| `--project <dir>` | The project folder. |
+| `--dry-run` | List the files. Write nothing. |
+| `--json` | One JSON report. |
+
+Field types: `string` (1 to 255 characters), `text` (up to 10000), `int`, `float`, `boolean`, `datetime`, `uuid`, and `ref(<resource>)`, whose field name ends in `Id`.
+
+```bash
+npx praxiflow add resource orders --fields "title:string,price:int,ownerId:ref(users)"
+```
+
+Install the project's dependencies first. On Supabase, Docker must be running so the database types can be regenerated.
+
+## Add an endpoint
+
+```bash
+praxiflow add endpoint <module> <METHOD> <path> [--project <dir>] [--dry-run] [--json]
+```
+
+Express, Django and Gin. Adds one route to a module that `add resource` wrote, with its schemas, API description and a test. `METHOD` is `GET`, `POST`, `PUT`, `PATCH` or `DELETE`. The path is under `/api/v1`, with parameters as `{id}` or `:id`. Takes `--project`, `--dry-run` and `--json`.
+
+```bash
+npx praxiflow add endpoint orders POST "/orders/{id}/cancel"
+```
+
+## Add a function
+
+```bash
+praxiflow add function <feature> <name> --auth <user|webhook|public|operator> [--kind <query|mutation|action|http>]
+praxiflow add function <name> --auth <user|webhook|hook|public|operator>
+```
+
+The first form is for Convex, the second for a Supabase Edge Function.
+
+| Flag | What it does |
+| --- | --- |
+| `--auth <mode>` | Required. Who may call it: a signed-in `user`, a `webhook` with a shared secret, a Supabase Auth `hook` (Supabase only), anyone with a rate limit (`public`), or an `operator`. |
+| `--kind <kind>` | Convex only. `query`, `mutation` (default) or `action` with `--auth user`; `http` for the other modes. |
+| `--project <dir>` | The project folder. |
+| `--dry-run` | List the files. Write nothing. |
+| `--json` | One JSON report. |
+
+```bash
+npx praxiflow add function notes archive --auth user
+```
+
+```bash
+npx praxiflow add function orders_webhook --auth webhook
+```
+
+## Add an internal function
+
+```bash
+praxiflow add internal <feature> <name> [--project <dir>] [--dry-run] [--json]
+```
+
+Convex only. Adds an internal mutation that the server (actions, crons, the scheduler) can call and browsers cannot, with a test.
+
+```bash
+npx praxiflow add internal notes recount
+```
+
+## Add a background job
+
+```bash
+praxiflow add job <module> <name> [--schedule "<cron>"]
+praxiflow add job <name> --schedule "<cron>" [--function <name>]
+```
+
+The first form is for Express, Django, Gin and Convex (`<module>` is a feature that `add resource` wrote). The second is for Supabase, where the schedule is required.
+
+| Flag | What it does |
+| --- | --- |
+| `--schedule <cron>` | Five-field cron expression, for example `"17 3 * * *"`. |
+| `--function <name>` | Supabase only: call this Edge Function on the schedule. |
+| `--project <dir>` | The project folder. |
+| `--dry-run` | List the files. Write nothing. |
+| `--json` | One JSON report. |
+
+```bash
+npx praxiflow add job orders send-receipts
+```
+
+Express, Django and Gin need the `background-jobs` capability, and `scheduled-jobs` with `--schedule`. Supabase needs `scheduled-jobs`. Add a missing one with `npx praxiflow add scheduled-jobs`. On Convex, a schedule at minute 0 is refused; pick another minute.
+
+## Add a migration
+
+```bash
+praxiflow add migration <name> [--project <dir>] [--dry-run] [--json]
+```
+
+On Express, Django, Gin and Supabase it writes an empty migration for you to fill in. On Convex it writes the files of a data migration.
+
+```bash
+npx praxiflow add migration add_order_status
+```
+
+## Add a database function
+
+```bash
+praxiflow add rpc <name> --role <authenticated|service_role> [--project <dir>] [--dry-run] [--json]
+```
+
+Supabase only. Writes a `security definer` Postgres function granted to one role, with a privilege test, and regenerates the database types (needs Docker). `--role` is required.
+
+```bash
+npx praxiflow add rpc close_order --role authenticated
+```
+
+Generators never overwrite a file. If the target exists, they write nothing and exit with code 4.
+
+## Verify a project
+
+```bash
+praxiflow verify [--fast] [--json] [--project <dir>]
+```
+
+Runs static checks, unit and integration tests, then starts the stack and checks its health. See [Verify](/docs/build/verify).
+
+| Flag | What it does |
+| --- | --- |
+| `--fast` | Leave out the running-stack phase. |
+| `--json` | Print `{ ok, steps }`; each finding has `file`, `line`, `rule`, `message` and `fix`. |
+| `--project <dir>` | The project folder. |
+
+```bash
+npx praxiflow verify --fast
+```
+
+Result: a list of steps marked passed, failed or skipped, then how to fix each finding. The full run needs Docker.
+
+## Check for drift
+
+```bash
+praxiflow doctor [dir] [--architecture] [--json] [--strict] [--ignore <pattern>]... [--fix [--force]]
+```
+
+Checks the project against `praxis.config.json`: missing files, broken `@praxis:` comments, missing dependencies and variables, stale agent files and known defects.
+
+| Flag | What it does |
+| --- | --- |
+| `[dir]`, `--project <dir>` | The project folder. |
+| `--architecture` | Also check your code against the architecture rules. |
+| `--json` | One JSON report. |
+| `--strict` | Fail on warnings as well as errors. |
+| `--ignore <pattern>` | Skip files you removed on purpose (gitignore syntax, repeatable). |
+| `--fix` | Apply known fixes to files you have not edited, and add new template files. |
+| `--force` | With `--fix`, also change files you edited. |
+
+```bash
+npx praxiflow doctor
+```
+
+Result: `OK: 0 errors, 0 warnings, 0 notes.` on a healthy project.
+
+## See what changed
+
+```bash
+praxiflow diff [dir] [--stat] [--json] [--exit-code]
+```
+
+Compares the project with a freshly generated copy of its configuration. It never prints `.env` files.
+
+| Flag | What it does |
+| --- | --- |
+| `[dir]`, `--project <dir>` | The project folder. |
+| `--stat` | File names and line counts only. |
+| `--json` | One JSON report. |
+| `--exit-code` | Exit 1 when there are changes. |
+
+```bash
+npx praxiflow diff --stat
+```
+
+## Upgrade a project
+
+```bash
+praxiflow upgrade [--project <dir>] [--dry-run] [--out <dir>] [--json]
+```
+
+Applies this Praxis version's template changes to files you have not edited, and lists the rest for you to review. It never deletes a file.
+
+| Flag | What it does |
+| --- | --- |
+| `--project <dir>` | The project folder. |
+| `--dry-run` | List what would change. Write nothing. |
+| `--out <dir>` | 1.x server projects only: generate a 2.0 project from the same configuration into this new folder. |
+| `--json` | One JSON report. |
+
+```bash
+npx praxiflow@latest upgrade --dry-run
+```
+
+See [Modules and upgrades](/docs/build/modules-and-upgrades).
+
+## Regenerate the agent files
+
+```bash
+praxiflow sync [--project <dir>] [--dry-run] [--force] [--json]
+```
+
+Rewrites `AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, the folder notes and the architecture rules from `praxis.architecture.json` and your feature folders. Files you edited are left alone. Projects with a backend only.
+
+| Flag | What it does |
+| --- | --- |
+| `--project <dir>` | The project folder. |
+| `--dry-run` | List what would change. Write nothing. |
+| `--force` | Also rewrite agent files you edited. |
+| `--json` | One JSON report. |
+
+```bash
+npx praxiflow sync
+```
+
+## Explain a path
+
+```bash
+praxiflow explain <path> [--project <dir>] [--json]
+```
+
+Says which layer a file or folder is in, its rules, what it may import and which generator writes code there. The path need not exist yet. Projects with a backend only.
+
+| Flag | What it does |
+| --- | --- |
+| `--project <dir>` | The project folder. Default: the one that contains the path. |
+| `--json` | One JSON report. |
+
+```bash
+npx praxiflow explain backend/src/modules/orders/repository.ts
+```
+
+A relative path starts at the current folder. In a full-stack server project the backend paths start with `backend/`.
+
+## See the project status
+
+```bash
+praxiflow status [--project <dir>] [--json]
+```
+
+Shows the architecture, health, what you can add and the next command to run. `praxiflow` alone inside a project prints the same. It only reads, and exits 0 whatever it finds.
+
+```bash
+npx praxiflow status
+```
+
+## Open the dashboard
+
+```bash
+praxiflow view [--project <dir>] [--port <port>] [--no-open]
+```
+
+Starts a read-only dashboard on `127.0.0.1`: the architecture map, health and API routes. Press Ctrl-C to stop it.
+
+| Flag | What it does |
+| --- | --- |
+| `--project <dir>` | The project folder. |
+| `--port <port>` | The port. Default: a free one. |
+| `--no-open` | Print the link without opening a browser. |
+
+```bash
+npx praxiflow view --no-open
+```
+
+Result: a `http://127.0.0.1:...` link that carries a session token. Do not share it.
+
+## Generate an API client
+
+```bash
+praxiflow client <openapi.json|openapi.yaml> --out <dir> [--force]
+```
+
+Writes a typed TypeScript client, `index.ts`, from an OpenAPI 3.0 or 3.1 file. It needs only `fetch`.
+
+| Flag | What it does |
+| --- | --- |
+| `--out <dir>` | Required. The folder for `index.ts`. |
+| `--force` | Overwrite an `index.ts` that Praxis did not generate. |
+
+```bash
+npx praxiflow client backend/openapi/openapi.yaml --out frontend/lib/api
+```
+
+## Next
+
+<Cards>
+  <Card title="Configuration" href="/docs/reference/configuration">Every field of praxis.config.json.</Card>
+  <Card title="Exit codes" href="/docs/reference/exit-codes">What scripts and agents branch on.</Card>
+  <Card title="Troubleshooting" href="/docs/help/troubleshooting">Symptoms and fixes.</Card>
+</Cards>

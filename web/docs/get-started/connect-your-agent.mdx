@@ -1,0 +1,151 @@
+---
+title: Connect your agent
+description: Set up Claude Code, Cursor or any MCP client to read these docs and run Praxis, or use the CLI with JSON output.
+---
+
+Connect your coding agent to two MCP servers. You can use either one alone.
+
+| Server | What the agent can do | How it runs |
+| --- | --- | --- |
+| `praxis-docs` | Search and read these docs | Hosted at `https://praxissflow.netlify.app/mcp`, read-only, no login |
+| `praxiflow` | Create projects, generate features, verify | On your machine with `npx`, needs Node.js 20 or newer |
+
+## Projects that are already set up
+
+From praxiflow 2.1.0, every new project contains a `.mcp.json` file with both servers. Open the project folder in Claude Code and approve them when it asks. Then check them:
+
+```bash
+claude mcp list
+```
+
+Both should show as connected. Inside a session, `/mcp` shows the same. A server marked as pending approval needs you to start `claude` in the project folder and approve it.
+
+## Claude Code
+
+Use these in an older project or in any other folder.
+
+Add the docs server:
+
+```bash
+claude mcp add --transport http praxis-docs https://praxissflow.netlify.app/mcp
+```
+
+Add the Praxis server:
+
+```bash
+claude mcp add praxiflow -- npx -y praxiflow@latest mcp
+```
+
+Each command confirms that the server was added, for the current project only. To have it in every project, add `--scope user` right after `claude mcp add`.
+
+## The Claude Code plugin
+
+The plugin adds the `praxiflow` server and a skill that teaches Claude the whole flow. Use it instead of the second command above.
+
+In a Claude Code session, add the marketplace:
+
+```text
+/plugin marketplace add sidhxntt/Praxis
+```
+
+Then install the plugin:
+
+```text
+/plugin install praxiflow@praxis
+```
+
+Restart the session. To read the docs through MCP too, add `praxis-docs` as shown above.
+
+## Cursor
+
+Create `.cursor/mcp.json` in your project, or `~/.cursor/mcp.json` for all projects:
+
+```json
+{
+  "mcpServers": {
+    "praxis-docs": {
+      "url": "https://praxissflow.netlify.app/mcp"
+    },
+    "praxiflow": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "praxiflow@latest", "mcp"]
+    }
+  }
+}
+```
+
+Then open **Customize** in the sidebar and check that both servers are on. Connection errors appear in the Output panel under **MCP Logs**.
+
+## Any MCP client
+
+Your client needs two entries:
+
+- `praxis-docs`: a remote server, streamable HTTP, URL `https://praxissflow.netlify.app/mcp`, no authentication.
+- `praxiflow`: a local stdio server, command `npx`, arguments `-y praxiflow@latest mcp`.
+
+Many clients accept this shape. The file name and the key names differ, so check your client's documentation.
+
+```json
+{
+  "mcpServers": {
+    "praxis-docs": {
+      "type": "http",
+      "url": "https://praxissflow.netlify.app/mcp"
+    },
+    "praxiflow": {
+      "command": "npx",
+      "args": ["-y", "praxiflow@latest", "mcp"]
+    }
+  }
+}
+```
+
+## What the tools do
+
+`praxis-docs` has `search_docs(query)`, `read_page(path)` and `list_pages()`.
+
+`praxiflow` has tools to propose, check and create a project, to generate features, and to run `verify`, `status`, `explain` and the other project commands. See [MCP tools](/docs/reference/mcp-tools).
+
+<Callout type="info">
+`create_project` does not install dependencies unless the agent passes `install: true`. Generators and `verify` need them, so ask for the install, or run it before the first feature.
+</Callout>
+
+## Without MCP
+
+An agent that can run a terminal can use the CLI. With `--json`, a command prints one JSON document, errors included.
+
+Propose a configuration from a description:
+
+```bash
+npx -y praxiflow propose "a booking site for my yoga studio where clients log in" --json
+```
+
+The result has `config`, `explanations`, `notes` and `summary`. Nothing is written.
+
+Preview a project:
+
+```bash
+npx -y praxiflow my-app --quick --dry-run --json
+```
+
+The result lists the destination and configuration. Run it again without `--dry-run` to create the project.
+
+Inside the project, check the work:
+
+```bash
+npx -y praxiflow verify --fast --json
+```
+
+The result is `ok` and a list of `steps`, each with its `findings`.
+
+<Callout type="warn">
+An agent must not run `npx praxiflow` with no arguments outside a project. That starts the interactive builder, which needs a person at a terminal.
+</Callout>
+
+Branch on the [exit code](/docs/reference/exit-codes). The agent can read these docs as plain text: [llms.txt](https://praxissflow.netlify.app/llms.txt) lists the pages, and adding `.md` to a page address returns its Markdown.
+
+## Next
+
+- [Your first prompt](/docs/get-started/first-prompt)
+- [CLI reference](/docs/reference/cli)

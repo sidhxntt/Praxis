@@ -1,14 +1,18 @@
 <!-- Rendered by GitHub Wiki as persistent navigation. -->
 
+## [User documentation](https://praxissflow.netlify.app/docs)
+
+Setup, stacks, deployment, reference and troubleshooting are on the site. This Wiki explains the internals.
+
 ## Praxis
 
 - [[Home|Home]]
-- [[What Praxis is|Overview]]
 - [[Use Praxis with your agent|Using-With-Agents]]
+- [[What Praxis is|Overview]]
+- [[CLI commands and exit codes|CLI-Commands]]
 - [[Backend layout contract|Layout-Contract]]
 - [[Agent foundation|Agent-Foundation]]
 - [[Design and agent kit|Design-Kit]]
-- [[CLI commands and exit codes|CLI-Commands]]
 - [[Migration from 1.x|Migration-From-1x]]
 - [[Terminology|Terminology]]
 - [[Edge-case status|Edge-Case-Status]]

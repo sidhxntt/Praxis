@@ -1,0 +1,17 @@
+{
+  "pages": [
+    "---Get started---",
+    "index",
+    "...get-started",
+    "---Build---",
+    "...build",
+    "---Stacks---",
+    "...stacks",
+    "---Deploy---",
+    "...deploy",
+    "---Reference---",
+    "...reference",
+    "---Help---",
+    "...help"
+  ]
+}

@@ -1,6 +1,6 @@
 # Praxis website
 
-The public site for Praxis, the architecture foundation for agentic development (`/`), and the live template gallery (`/preview`). It is a Next.js app in the root npm workspace and is not part of the `praxiflow` package. Praxis is free and MIT-licensed.
+The public site for Praxis, the architecture foundation for agentic development (`/`), the documentation (`/docs`) and the live template gallery (`/preview`). It is a Next.js app in the root npm workspace and is not part of the `praxiflow` package. Praxis is free and MIT-licensed.
 
 `/pro`, the 1.x page for the production backends, is a permanent redirect to the home page's questionnaire (`next.config.ts`), so old links keep working.
 
@@ -9,6 +9,21 @@ npm ci                 # at the repository root
 npm run dev:web        # http://localhost:3000
 npm run build:web      # production build
 ```
+
+## Documentation
+
+`/docs` is the documentation for people who use Praxis, built with [Fumadocs](https://fumadocs.dev) from the MDX pages in `web/docs/`. That folder is the site's source; the repository's `docs/` folder is for people who change Praxis (and feeds the GitHub Wiki), not the site.
+
+- **Order.** `docs/meta.json` holds the sidebar's headings and each folder's `meta.json` its pages. A page missing from them fails the build.
+- **Components.** A page may use `<Callout type>`, `<Steps>`/`<Step>`, `<Tabs items>`/`<Tab value>`, `<Cards>`/`<Card title href>` and `mermaid` code blocks, without imports. A new component is registered in `components/docs/mdx.tsx` and given a Markdown form in `scripts/docs-content.mjs`, which refuses one it does not know.
+- **For agents.** `scripts/docs-content.mjs` runs before `dev` and `build` and writes, all gitignored: each page as plain Markdown at `/docs/<path>.md` ("View as Markdown"), the index at `/llms.txt`, and `lib/generated/docs.json`. Restart `dev` after editing a page to refresh them.
+- **MCP server.** `/mcp` (`app/mcp/route.ts`, `lib/docs-mcp.ts`, `lib/docs-search.ts`) is a stateless, read-only streamable HTTP server without a login, with the tools `search_docs`, `read_page` and `list_pages`. `lib/generated/docs.json` is bundled into the function, so it reads no files when deployed. Connect with `claude mcp add --transport http praxis-docs https://praxissflow.netlify.app/mcp`.
+
+`npm run docs:test` (`tests/docs/site.test.mjs`) fails when a page is missing from the navigation, an internal `/docs` link points nowhere, a CLI command or answer flag is missing from `docs/reference/cli.mdx`, or a generated `.md` still contains JSX.
+
+## Light and dark
+
+The whole site follows the system's preference until the visitor uses the toggle, which is then remembered (`components/theme.tsx`, `next-themes`). Every dark rule in `app/globals.css` is under `.dark`; components use `bg-surface`, `text-ink` and `rgba(var(--line), …)` rather than fixed white and navy, so one set of classes serves both.
 
 ## Where the copy comes from
 

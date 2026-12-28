@@ -1,0 +1,227 @@
+---
+title: Add features
+description: Use the generators to add data, routes, functions, jobs and migrations to your backend.
+---
+
+A generator writes the files for a feature in the places your architecture expects. You then write the business logic in them. Run these commands inside your project, with its dependencies installed.
+
+Every generator accepts `--dry-run`, which lists the files and writes nothing. It never overwrites a file.
+
+Generators work on projects with a backend. A frontend-only project has none.
+
+Find your backend: [Express, Django and Gin](#express-django-and-gin), [Convex](#convex) or [Supabase](#supabase).
+
+## Express, Django and Gin
+
+### Add a resource
+
+```bash
+npx praxiflow add resource tasks --fields "title:string,done:boolean"
+```
+
+You get a `tasks` module with tests, a database model and migration, the API description, and routes to list, create, read, update and delete under `/api/v1/tasks`.
+
+Then apply the migration with the command the output prints:
+
+| Stack | Command |
+| --- | --- |
+| Express, full-stack project | `cd backend && npm run migrate` |
+| Express, backend project | `npm run migrate` |
+| Django | `pdm run migrate` |
+| Gin | `go run ./cmd/migrate` |
+
+<Callout type="warn">
+These routes are public. Add an auth check before you expose them.
+</Callout>
+
+### Add one route
+
+```bash
+npx praxiflow add endpoint tasks GET /tasks/summary
+```
+
+It adds the route, a service function, request and response shapes, the API description and a test. The path is relative to `/api/v1`, so this one is `/api/v1/tasks/summary`. It works on modules that a resource generator created.
+
+### Add a background job
+
+```bash
+npx praxiflow add job tasks remind
+```
+
+It adds the task, registers it with the worker and writes a test. It needs the `background-jobs` capability. For a schedule, add `--schedule "0 3 * * *"`, which needs `scheduled-jobs`.
+
+### Add an empty migration
+
+```bash
+npx praxiflow add migration add_task_index
+```
+
+It creates a migration for you to fill in.
+
+## Convex
+
+### Add a Convex resource
+
+```bash
+npx praxiflow add resource tasks --fields "title:string,done:boolean"
+```
+
+You get a table in `convex/schema.ts`, queries and mutations in `convex/tasks/` that only let users reach their own rows, and tests. Push the change to your development backend:
+
+```bash
+npx convex dev
+```
+
+### Add a Convex function
+
+```bash
+npx praxiflow add function tasks archive --auth user
+```
+
+`--auth` says who may call it: `user`, `webhook`, `public` or `operator`. For `user`, `--kind` picks `query`, `mutation` (default) or `action`. The other three create an HTTP route that checks its caller first.
+
+### Add an internal function
+
+```bash
+npx praxiflow add internal tasks recount
+```
+
+It adds a mutation that the server can run and no client can call.
+
+### Add a Convex job or migration
+
+```bash
+npx praxiflow add job tasks remind
+```
+
+Jobs need the `background-jobs` capability. A job with `--schedule` needs `scheduled-jobs`, and its minute cannot be `0`: use a schedule such as `"17 3 * * *"`.
+
+```bash
+npx praxiflow add migration add_task_status
+```
+
+It writes a migration function that does a dry run by default.
+
+## Supabase
+
+### Add a Supabase table
+
+```bash
+npx praxiflow add resource tasks --fields "title:string,done:boolean"
+```
+
+You get a migration for a table with row level security, so users reach only their own rows, plus database tests. It also regenerates `types/database.ts`, which needs Docker. If that step fails, your files are kept: start the stack with `npm run dev`, then run `npm run types`.
+
+### Add an Edge Function
+
+```bash
+npx praxiflow add function send_digest --auth operator
+```
+
+`--auth` says who may call it: `user`, `webhook`, `hook`, `public` or `operator`. You get the function, its handler, a test and its settings in `supabase/config.toml`.
+
+### Add a database function
+
+```bash
+npx praxiflow add rpc close_task --role authenticated
+```
+
+It writes a `security definer` function with a permission test. `--role` is `authenticated` or `service_role`.
+
+### Add a Supabase job or migration
+
+```bash
+npx praxiflow add job purge_stale --schedule "0 3 * * *"
+```
+
+It creates a scheduled database job and needs the `scheduled-jobs` capability.
+
+```bash
+npx praxiflow add migration add_task_status
+```
+
+It creates an empty migration with a header to fill in.
+
+## Field types
+
+Pass `--fields` as `name:type` pairs separated by commas. Add `?` after a type to make the field optional.
+
+| Type | Holds |
+| --- | --- |
+| `string` | Short text, 1 to 255 characters |
+| `text` | Long text, up to 10000 characters |
+| `int` | A 32-bit whole number |
+| `float` | A decimal number |
+| `boolean` | True or false |
+| `datetime` | A date and time |
+| `uuid` | A UUID |
+| `ref(users)` | The id of a row in another resource. The field name ends in `Id`, as in `ownerId:ref(users)` |
+
+Create a resource before another one refers to it.
+
+## After you generate
+
+<Steps>
+<Step>
+
+### Write the logic
+
+The command prints which file to edit. On a server backend, keep the API description in `openapi/openapi.yaml` in step with your routes.
+
+</Step>
+<Step>
+
+### Find where other code belongs
+
+```bash
+npx praxiflow explain backend/src/modules/tasks/repository.ts
+```
+
+It prints the layer of a path, what it may import and which generator writes there. The file does not need to exist yet. Use a path from your own project.
+
+</Step>
+<Step>
+
+### Verify
+
+```bash
+npx praxiflow verify --fast
+```
+
+See [Verify](/docs/build/verify).
+
+</Step>
+</Steps>
+
+If you create or delete a feature folder by hand, run `npx praxiflow sync` to update the agent files.
+
+## If something goes wrong
+
+### The feature already exists
+
+```text
+already exists, so nothing was written (generators never overwrite)
+```
+
+Edit the existing files, or add to the feature with a route or function generator.
+
+### A job needs a capability
+
+```text
+praxiflow add job needs the background-jobs capability
+```
+
+On Express, Django and Gin, add it with `npx praxiflow add background-jobs` (or `scheduled-jobs`), then run the generator again. On Convex and Supabase, capabilities are chosen only when the project is [created](/docs/build/create-a-project).
+
+### Dependencies are missing
+
+```text
+which is not installed in
+```
+
+Install the project's dependencies, for example with `npm install`, then run the generator again. Nothing was written.
+
+## Next
+
+- [Verify your work](/docs/build/verify)
+- [Add a capability](/docs/build/modules-and-upgrades)

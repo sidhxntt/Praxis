@@ -1,0 +1,137 @@
+---
+title: Docker
+description: Run a Praxis project in containers and build the images you deploy.
+---
+
+This page shows how to run the whole stack with Docker Compose and how to build production images.
+
+## What is included
+
+| Project | Docker files |
+| --- | --- |
+| Server backend (Express, Django, Gin) | Always: `Dockerfile` and `docker-compose.yml` |
+| Full stack with a server backend | Always: Compose also runs the web app |
+| Frontend only | Only when you create it with `--deploy docker` |
+| Convex or Supabase | None |
+
+## Run the stack
+
+<Steps>
+<Step>
+
+### Install dependencies first
+
+Images build only from a committed lockfile. Project creation normally writes it. If you used `--no-install`, run the one for your stack: `npm install` (Express and frontends), `pdm install` (Django) or `go mod tidy` (Gin).
+
+</Step>
+<Step>
+
+### Set the secrets
+
+An Express stack runs in production mode inside Compose, so required secrets must be real. Copy `.env.example` to `.env` (in a full-stack project, `backend/.env.example` to `backend/.env`) and set `JWT_SIGNING_KEY` to 32 or more random characters, or your auth provider's keys. Django and Gin use development settings in Compose and start without this.
+
+A full-stack web app with Clerk or Supabase also needs its public keys at build time. Export them in your shell, or put them in a `.env` file at the repository root.
+
+</Step>
+<Step>
+
+### Build and start
+
+```bash
+docker compose up --build --wait
+```
+
+The command returns when the services are healthy. Migrations run once in their own container before the API starts.
+
+</Step>
+<Step>
+
+### Check the API
+
+```bash
+curl http://localhost:4000/api/v1/health/ready
+```
+
+You get a success response. Use port 8000 for Django and 8080 for Gin.
+
+</Step>
+</Steps>
+
+## Ports
+
+All ports are published on `127.0.0.1` only.
+
+| Service | Port | When present |
+| --- | --- | --- |
+| Express, Django, Gin API | 4000, 8000, 8080 | Server backend |
+| Web app | 3000 | Full stack or frontend |
+| PostgreSQL | 5432 | Server backend |
+| Redis | 6379 | Caching or background jobs |
+| nginx | 80 | `nginx` capability |
+| Prometheus | 9090 | `prometheus` capability |
+
+If a port is taken, set `POSTGRES_PORT`, `REDIS_PORT` or (Express) `API_PORT` before the command.
+
+### Next.js with Clerk
+
+The Compose file passes the publishable key to the web app but not the secret key. Add `CLERK_SECRET_KEY` to the `environment` of the `frontend` service.
+
+## Stop the stack
+
+```bash
+docker compose down
+```
+
+Your database volume is kept. Add `--volumes` to delete it.
+
+<Callout type="warn">
+`docker-compose.yml` is for your machine. Its database password is fixed. Do not deploy it.
+</Callout>
+
+## Build production images
+
+<Tabs items={["Express", "Django and Gin"]}>
+<Tab value="Express">
+
+Express has a separate migration image.
+
+```bash
+docker build -t shop-api .
+```
+
+```bash
+docker build --target migrate -t shop-api-migrate .
+```
+
+Run the migration image with `DATABASE_URL` set before you start a new release. In a full-stack project, run both from the root and add `-f backend/Dockerfile`.
+
+</Tab>
+<Tab value="Django and Gin">
+
+One image serves the API and runs migrations.
+
+```bash
+docker build -t shop-api .
+```
+
+Migrate with `python manage.py migrate --noinput` (Django) or the `/migrate` program (Gin) from the same image. In a full-stack project, build from `backend/`.
+
+</Tab>
+</Tabs>
+
+## A lockfile is missing
+
+For an npm project the build stops with:
+
+```text
+package-lock.json is missing: run "npm install" and commit it. The image installs exactly what the lockfile pins.
+```
+
+Run the install command for your stack, commit the lockfile and build again.
+
+## Next
+
+<Cards>
+<Card title="Hosting" href="/docs/deploy/hosting">Deploy without managing servers.</Card>
+<Card title="Kubernetes" href="/docs/deploy/kubernetes">Run your images in a cluster.</Card>
+</Cards>

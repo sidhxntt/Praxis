@@ -1,0 +1,165 @@
+---
+title: Quickstart
+description: Create a full-stack app, run it on your machine, add a feature and verify it.
+---
+
+You will create a Next.js frontend and an Express API with PostgreSQL and email and password accounts, run both, add a `todos` feature and check the result.
+
+## Before you start
+
+| You need | Why |
+| --- | --- |
+| Node.js 22.12 or newer | The CLI runs on Node.js 20, but the project it writes needs 22.12 or newer |
+| Git | The new project becomes a Git repository |
+| Docker with the Compose plugin, running | PostgreSQL and the tests |
+
+## Create and run the app
+
+<Steps>
+<Step>
+
+### Create the project
+
+```bash
+npx praxiflow my-app --quick
+```
+
+It asks nothing, writes `my-app/`, installs the dependencies and runs `git init`. It ends by saying the project is ready and listing the next commands. If npm first asks to install `praxiflow`, answer `y`.
+
+From praxiflow 2.1.0, that screen also shows your [first prompt](/docs/get-started/first-prompt) and the command that connects your agent.
+
+</Step>
+<Step>
+
+### Create the settings files
+
+Go into the project:
+
+```bash
+cd my-app
+```
+
+Copy the frontend settings:
+
+```bash
+cp frontend/.env.example frontend/.env
+```
+
+Copy the backend settings:
+
+```bash
+cp backend/.env.example backend/.env
+```
+
+Make a signing key for the accounts. This prints 64 random characters:
+
+```bash
+openssl rand -hex 32
+```
+
+In `backend/.env`, change these two lines and put your key in the second:
+
+```text
+DATABASE_URL=postgresql://app:app@localhost:5432/app
+JWT_SIGNING_KEY=paste-your-64-characters-here
+```
+
+</Step>
+<Step>
+
+### Start the database
+
+```bash
+docker compose up -d --wait postgres
+```
+
+Docker reports the container as `Healthy`.
+
+</Step>
+<Step>
+
+### Create the tables
+
+```bash
+cd backend && npm run migrate && cd ..
+```
+
+It ends with `All migrations have been successfully applied.`
+
+</Step>
+<Step>
+
+### Start the app
+
+```bash
+npm run dev
+```
+
+The frontend is on http://localhost:3000 and the API on http://localhost:4000. The page http://localhost:3000/status shows that they reach each other. Ctrl-C stops both.
+
+</Step>
+</Steps>
+
+<Callout type="info">
+If port 5432 is already in use, start the database with `POSTGRES_PORT=5433 docker compose up -d --wait postgres` and use `5433` in `DATABASE_URL`.
+</Callout>
+
+## Add your first feature
+
+Keep the app running and open a second terminal in `my-app/`.
+
+<Steps>
+<Step>
+
+### Generate the feature
+
+```bash
+npx praxiflow add resource todos --fields "title:string,done:boolean"
+```
+
+It lists what it wrote: a module in `backend/src/modules/todos/`, a database migration, tests, and routes to list, create, read, update and delete under `/api/v1/todos`.
+
+</Step>
+<Step>
+
+### Apply the migration
+
+```bash
+cd backend && npm run migrate && cd ..
+```
+
+</Step>
+<Step>
+
+### Call the new route
+
+```bash
+curl -X POST http://localhost:4000/api/v1/todos -H 'content-type: application/json' -d '{"title":"first","done":false}'
+```
+
+It returns the new todo as JSON, with an `id` and timestamps.
+
+</Step>
+<Step>
+
+### Verify the project
+
+```bash
+npx praxiflow verify --fast
+```
+
+It runs the static checks and the tests, and ends with `All 14 steps passed.`
+
+</Step>
+</Steps>
+
+<Callout type="warn">
+Generated server routes do not check who is calling. Anyone who can reach the API can read and change todos. Add an auth check before you deploy.
+</Callout>
+
+## Next
+
+- [Give your agent its first prompt](/docs/get-started/first-prompt)
+- [Add more features](/docs/build/add-features)
+- [Choose a different stack](/docs/build/create-a-project)
+- [How the Express backend is laid out](/docs/stacks/express)

@@ -47,7 +47,7 @@ export function Features({ product }: { product: ProductKey }) {
           {content.features.map(([title, description, chips], i) => (
             <article
               key={title}
-              className="flex flex-col rounded-[28px] bg-white p-7 shadow-[0_1px_0_rgba(11,22,48,0.04),inset_0_0_0_1px_rgba(11,22,48,0.07)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-24px_rgba(11,22,48,0.35),inset_0_0_0_1px_rgba(11,22,48,0.07)]"
+              className="flex flex-col rounded-[28px] bg-surface p-7 shadow-[0_1px_0_rgba(11,22,48,0.04),inset_0_0_0_1px_rgba(var(--line),0.07)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_18px_40px_-24px_rgba(11,22,48,0.35),inset_0_0_0_1px_rgba(var(--line),0.07)]"
             >
               <span className="font-serif text-[34px] italic leading-none text-brand">{String(i + 1).padStart(2, "0")}</span>
               <h3 className="mt-6 text-[22px] font-medium leading-[1.15] tracking-[-0.03em]">{title}</h3>
