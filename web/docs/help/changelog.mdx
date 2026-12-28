@@ -9,7 +9,7 @@ See what is new in each release, and the steps to take if you are coming from an
 npx praxiflow@latest --version
 ```
 
-## 2.2.0
+## 2.2.1
 
 **Your agent is set up from the start.**
 
@@ -24,6 +24,8 @@ npx praxiflow@latest --version
 
 **Fixed in new projects.**
 
+- With cloud secrets, Kubernetes now reads the secret names Terraform creates.
+- The AWS budget alert now emails the `budget_contact_email` you set.
 - Django with sign-in can start on Kubernetes: the manifests now pass the token signing key.
 - Next.js with Clerk: the example settings file lists the secret key.
 

@@ -38,7 +38,7 @@ The same information can be supplied in, or saved as, `praxis.config.json`:
 ```json
 {
   "schemaVersion": 4,
-  "praxisVersion": "2.2.0",
+  "praxisVersion": "2.2.1",
   "name": "my-app",
   "shape": "fullstack",
   "backend": {

@@ -67,7 +67,7 @@ These stop before anything is written, with the reason:
 
 ## Licence and warranty
 
-From version 2.2.0 Praxis is licensed under PolyForm Shield 1.0.0: any use is allowed except providing a product that competes with Praxis. Versions up to and including 2.0.0 stay MIT for anyone who has them. The projects you generate are yours. The landing-page templates may not be resold or shared as templates, or added to another template library or generator. Praxis is provided as is, without warranty. See [Licence](licence.md).
+From version 2.2.1 Praxis is licensed under PolyForm Shield 1.0.0: any use is allowed except providing a product that competes with Praxis. Versions up to and including 2.0.0 stay MIT for anyone who has them. The projects you generate are yours. The landing-page templates may not be resold or shared as templates, or added to another template library or generator. Praxis is provided as is, without warranty. See [Licence](licence.md).
 
 ## Coding agents
 
