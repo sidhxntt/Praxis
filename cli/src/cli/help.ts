@@ -226,7 +226,7 @@ const COMMAND_HELP: Readonly<Record<"create" | "options" | "propose" | "schema" 
   templates: {
     examples: [
       "praxiflow templates                              # pick one, print its id",
-      "praxiflow templates --framework vite --out /tmp/pick --json",
+      "praxiflow templates --framework vite --out ../picked --json",
     ],
     usage: "praxiflow templates [--framework <name>] [--out <dir>] [--language <name>] [--timeout <seconds>] [--json]",
     summary: "Open the local template gallery and wait for a person to pick a landing-page template, or the starter page. With --out, also write a frontend-only project with the pick into that empty folder and list the files to copy into an existing project (Praxis does not change one itself).",

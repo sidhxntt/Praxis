@@ -98,7 +98,7 @@ For agents with a terminal, on the person's computer. A chat without a terminal 
 | `choose_template` | `framework?`, `language?`, `timeout?` (seconds, default 600) | Starts the local template gallery, opens the browser and returns at once with its `url` and an `id`. |
 | `template_choice` | `id` (from `choose_template`), `out?` | Returns `status: "waiting"` while the person has not chosen, then `status: "picked"` with the template's `id` or `starter`. With `out`, a new or empty folder, it also writes a frontend-only project with the pick there and lists the `files` to copy. |
 
-The two calls are separate so that the agent does not time out while the person browses. Both are new in praxiflow 2.5.0. To put the pick into an existing project, see [Change the template of a project](/docs/stacks/templates#change-the-template-of-a-project).
+The two calls are separate so that the agent does not time out while the person browses. Both are new in praxiflow 2.5.1. To put the pick into an existing project, see [Change the template of a project](/docs/stacks/templates#change-the-template-of-a-project).
 
 ## Praxis server: feature code
 
