@@ -3,42 +3,32 @@ title: Your first prompt
 description: The exact text to give your coding agent in a new Praxis project, and what the agent does with it.
 ---
 
-Open your project folder in your coding agent and paste the prompt below. From praxiflow 2.2.1, the screen shown after you create a project prints it too.
+Open your project folder in your coding agent and paste the prompt below. From praxiflow 2.3.0, the screen shown after you create a project prints it too, without the first paragraph, which is for a folder with no project yet.
 
 ## The prompt
 
 ```text
-Read AGENTS.md. Use the praxis-docs MCP server whenever you need to know how Praxis works. Before you promise anything, read its limits and disclaimers page. Run `npx praxiflow status` and tell me in a few lines what this project is and what the next command is. Then ask me what to build. Add features with the praxiflow generators, and run `npx praxiflow verify` and fix every finding before you say you are done.
+If this folder has no Praxis project yet, help me create one first: talk through my idea, write a detailed PRD, wait for my approval, then set it up with Praxis. Then carry on below.
+
+You are working in a project created by Praxis.
+1. Learn it. Read AGENTS.md, ARCHITECTURE.md, README.md, praxis.config.json, and praxis.architecture.json and docs/PRD.md if they exist. If the praxiflow and praxis-docs MCP servers are not connected, tell me how to connect them. Use praxis-docs for how Praxis works and what it can't do.
+2. Brief me. Run `npx praxiflow status`, then show what was created: the stack, folders, features, sign-in and deploy targets, and which parts are ready and which are still empty.
+3. Set it up. Do the README's setup steps: dependencies, settings files, database and migrations. Ask me for any key or account you need. Never invent one.
+4. Check it. Run `npx praxiflow doctor` and `npx praxiflow verify --fast`, plus the frontend's own lint, tests and build if there is one, and fix what fails. Start the app, tell me where to open it, and offer `npx praxiflow view`.
+5. Get going. Give me a short list of what to do next, in order. If there is a PRD, propose the first feature from it. If not, ask me what to build. Wait for my go-ahead.
+While building, add features with `npx praxiflow add` and run `npx praxiflow explain` before adding or moving files, where the project supports them, and run verify before you say anything is done.
 ```
 
-It uses the `praxis-docs` server, which lets the agent search and read these pages. Projects created with praxiflow 2.2.1 or newer already list it in `.mcp.json`. Otherwise, [connect it first](/docs/get-started/connect-your-agent).
+It uses two MCP servers: `praxiflow` for the project and `praxis-docs` for these pages. If they are not connected, the agent tells you how, or see [Connect your agent](/docs/get-started/connect-your-agent).
 
-## What the agent does
+## What you get back
 
 <Steps>
 <Step>
 
-### Reads the project rules
+### A brief on your project
 
-`AGENTS.md` tells it the stack, the folders, what each may import, the generators and the commands.
-
-</Step>
-<Step>
-
-### Looks up what it does not know
-
-It searches the docs through `praxis-docs` instead of guessing how Praxis behaves.
-
-</Step>
-<Step>
-
-### Checks the project
-
-```bash
-npx praxiflow status
-```
-
-It reads the output and tells you in a few lines what the project is and what to run next. For a new quickstart project the output includes:
+The agent reads `AGENTS.md`, `ARCHITECTURE.md`, the README and the Praxis files, and your PRD if there is one. It runs `npx praxiflow status`, then shows what was created: the stack, folders, features, sign-in and deploy targets, and which parts are ready and which are still empty. For a new quickstart project the status output includes:
 
 ```text
 Architecture
@@ -53,33 +43,36 @@ Next
 </Step>
 <Step>
 
-### Asks what to build
+### A project that is set up
 
-Answer in your own words. Say who uses it, what it stores and who may see what. For example:
+It does the README's setup steps: dependencies, settings files, database and migrations. It asks you for any key or account it needs, and never invents one.
+
+</Step>
+<Step>
+
+### Checked, and running
+
+It runs `npx praxiflow doctor` and `npx praxiflow verify --fast`, plus the frontend's own lint, tests and build if there is one, and fixes what fails. It starts the app, tells you where to open it, and offers `npx praxiflow view`. See [Verify](/docs/build/verify).
+
+</Step>
+<Step>
+
+### What to do next
+
+You get a short list, in order. If there is a PRD, it proposes the first feature from it. If not, it asks what to build. Say who uses it, what it stores and who may see what. For example:
 
 ```text
 A booking page for my yoga studio. Customers pick a class and book a place. Only signed-in customers can see their own bookings.
 ```
 
-</Step>
-<Step>
-
-### Builds with the generators
-
-For each new feature it runs a `npx praxiflow add` command, then writes your business logic in the files that command created. See [Add features](/docs/build/add-features).
+It waits for your go-ahead.
 
 </Step>
 <Step>
 
-### Verifies before it finishes
+### Features built the Praxis way
 
-```bash
-npx praxiflow verify
-```
-
-It fixes each finding and runs the command again until every step passes. See [Verify](/docs/build/verify).
-
-In most full-stack projects `verify` does not cover all of the frontend. Ask the agent to run the frontend's `lint`, `test` and `build` as well.
+While building, it adds features with `npx praxiflow add` and runs `npx praxiflow explain` before adding or moving files, where the project supports them, and runs verify before it says anything is done. See [Add features](/docs/build/add-features).
 
 </Step>
 </Steps>
@@ -100,7 +93,9 @@ Read AGENTS.md. Read https://praxissflow.netlify.app/llms.txt and the pages it l
 
 ## If you have no project yet
 
-With the [praxiflow MCP server connected](/docs/get-started/connect-your-agent), your agent can create one:
+The first paragraph of the prompt covers this: your agent talks through your idea, writes a detailed PRD, waits for your approval, then sets the project up with Praxis. The [praxis connector](/docs/get-started/connect-your-agent) walks it through those steps.
+
+With the `praxiflow` server connected, you can also ask for a project directly:
 
 ```text
 Use the praxiflow MCP server to propose a project for this idea: a booking page for my yoga studio. Explain each choice, show me a dry run, and after I agree create it with dependencies installed.

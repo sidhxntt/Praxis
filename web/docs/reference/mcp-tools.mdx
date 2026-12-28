@@ -1,6 +1,6 @@
 ---
 title: MCP tools
-description: The two Praxis MCP servers, how to connect them, and every tool with its inputs.
+description: The Praxis MCP servers, how to connect them, and every tool with its inputs.
 ---
 
 Praxis gives your coding agent two MCP servers. One reads the documentation, the other runs Praxis.
@@ -13,6 +13,15 @@ Praxis gives your coding agent two MCP servers. One reads the documentation, the
 Projects created with praxiflow 2.2.1 or newer list both in `.mcp.json`, with the `praxiflow` server pinned to the version that made the project.
 
 Agents: read [What Praxis can and cannot do](/docs/help/limits) before you promise a feature. The servers do not restrict what an agent does outside their tools.
+
+## The praxis connector
+
+To start a project from an idea, add one hosted server instead: `praxis`, streamable HTTP at `https://praxissflow.netlify.app/praxis/mcp`, read-only with no login. See [Connect your agent](/docs/get-started/connect-your-agent).
+
+| Tool | What it does |
+| --- | --- |
+| `next_step` | Takes you from an idea to a project one step at a time: the PRD and your approval, recommended or manual, the questions, the template, the plan, then the `npx praxiflow` command. |
+| `search_docs`, `read_page`, `list_pages` | The documentation tools below. |
 
 ## Connect
 
@@ -109,10 +118,12 @@ Every tool also takes `project?`.
 | `sync` | `dryRun?`, `force?` | yes | Regenerates the agent files. |
 | `add_module` | `module`, `cloud?`, `dryRun?`, `install?` (default `false`) | yes | Adds a module or capability. On Convex and Supabase only frontend hosts and templates. |
 | `upgrade` | `dryRun?`, `out?` | yes | Applies this version's template changes to unedited files. |
+| `view` | `port?` | no | Starts the read-only dashboard and returns its URL. It runs while the MCP server does, one per project. |
+| `client` | `openapi`, `out`, `force?` | yes | Writes a typed TypeScript client, `<out>/index.ts`, from an OpenAPI file. |
 
 `verify` runs the project's scripts. It starts containers in Docker for the test database and, unless `fast` is `true`, for the running stack, and removes them afterwards.
 
-There is no tool for `view`, `client`, `schema` or `completion`: use the [CLI](/docs/reference/cli). No tool removes a module or deletes a project.
+`view` and `client` are new in praxiflow 2.3.0. There is no tool for `schema` or `completion`: use the [CLI](/docs/reference/cli). No tool removes a module or deletes a project.
 
 ## Results and errors
 

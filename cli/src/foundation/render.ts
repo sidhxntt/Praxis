@@ -3,7 +3,7 @@
  * AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder notes and the decision
  * records. Every renderer is pure: the same record gives the same bytes.
  */
-import { DOCS_MCP_NAME, MCP_CONFIG_FILE, mentionsMcpConfig } from "../agentDocs/agentSetup";
+import { DOCS_MCP_NAME, MCP_CONFIG_FILE, mentionsAgentConfigs, mentionsMcpConfig, otherAgentConfigs } from "../agentDocs/agentSetup";
 import { designKitClaudeLines, designKitSection } from "../agentDocs/designKit";
 import { bullets, code, document, fence, list, table } from "../agentDocs/markdown";
 import {
@@ -215,6 +215,7 @@ export function renderAgentsMd(record: ArchitectureRecord, options: RenderOption
     generatorsTable(record),
     mentionsMcpConfig(record.praxisVersion) && "## MCP servers",
     mentionsMcpConfig(record.praxisVersion) && `${code(MCP_CONFIG_FILE)} registers two servers for your agent: ${code(DOCS_MCP_NAME)} (the Praxis documentation, read-only) and ${code("praxiflow")} (the commands in this file as tools, pinned to Praxis ${record.praxisVersion}).`,
+    mentionsAgentConfigs(record.praxisVersion) && `${otherAgentConfigs(code)} register the same two.`,
     "## Layers",
     [backendFolderNote(record), layersTable(record), `A file belongs to the first layer whose paths match it. Details for each layer: ${code("ARCHITECTURE.md")}.`]
       .filter(Boolean)

@@ -1,8 +1,37 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { CopyButton } from "./docs/copy-actions";
+import { PasteNext } from "./docs/paste-next";
 import { AGENT_CONNECTIONS } from "@/lib/connect";
+
+/** One thing to copy. An MCP command or configuration (`mcp`) then gives way to the first prompt. */
+function CopyBox({ code, mcp }: { code: string; mcp?: boolean }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="mt-2 rounded-2xl bg-paper p-3">
+      {copied ? (
+        <PasteNext
+          onBack={() => setCopied(false)}
+          className="text-[13px] text-ink"
+          promptClass="max-h-44 text-[12px] text-ink/85"
+          button="pill-brand !px-3.5 !py-1.5 !text-[12.5px]"
+        />
+      ) : (
+        <>
+          <pre className="whitespace-pre-wrap break-all font-mono text-[12px] leading-[1.6] text-ink/85">{code}</pre>
+          <CopyButton
+            text={code}
+            label="Copy"
+            className="pill-brand mt-2.5 !px-3.5 !py-1.5 !text-[12.5px]"
+            onCopied={mcp ? () => setCopied(true) : undefined}
+          />
+        </>
+      )}
+    </div>
+  );
+}
 
 /** How to connect Praxis to an agent: one tab per app, each with what to copy. */
 export function ConnectDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -33,8 +62,8 @@ export function ConnectDialog({ open, onClose }: { open: boolean; onClose: () =>
             Connect Praxis <span className="font-serif text-[36px] font-normal italic text-brand-soft">to your agent.</span>
           </h2>
           <p className="relative mt-3 max-w-[470px] text-[14px] leading-[1.5] text-white/90">
-            Your agent gets two servers: <b className="font-semibold">praxiflow</b> builds and checks projects, and{" "}
-            <b className="font-semibold">praxis-docs</b> reads the documentation.
+            Add one connector, <b className="font-semibold">praxis</b>. Your agent takes you from an idea to a project: the PRD
+            first, then the plan and the command that builds it.
           </p>
           <button
             type="button"
@@ -69,17 +98,22 @@ export function ConnectDialog({ open, onClose }: { open: boolean; onClose: () =>
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-[14px] leading-[1.55] text-ink/80">{step.text}</p>
-                  {step.code && (
-                    <div className="mt-2 rounded-2xl bg-paper p-3">
-                      <pre className="whitespace-pre-wrap break-all font-mono text-[12px] leading-[1.6] text-ink/85">{step.code}</pre>
-                      <CopyButton text={step.code} label="Copy" className="pill-brand mt-2.5 !px-3.5 !py-1.5 !text-[12.5px]" />
-                    </div>
-                  )}
+                  {step.code && <CopyBox code={step.code} mcp={step.mcp} />}
                 </div>
               </li>
             ))}
           </ol>
           <p className="mt-5 text-[13px] leading-[1.5] text-ink/60">
+            Rather run the two servers, praxiflow and praxis-docs, yourself?{" "}
+            <Link
+              href="/docs/get-started/connect-your-agent#set-up-the-two-servers-yourself"
+              className="font-medium text-brand-ink underline underline-offset-4"
+            >
+              Manual setup
+            </Link>
+            .
+          </p>
+          <p className="mt-2 text-[13px] leading-[1.5] text-ink/60">
             More help:{" "}
             <a href="/docs/get-started/connect-your-agent" className="font-medium text-brand-ink underline underline-offset-4">
               Connect your agent

@@ -22,7 +22,7 @@ The flow is always the same:
 
 ## Tools
 
-The plugin's MCP server (`praxiflow`) gives you twenty-one tools. Each one
+The plugin's MCP server (`praxiflow`) gives you twenty-three tools. Each one
 takes the same inputs and returns the same JSON document as the CLI command
 it names, with `--json` (`praxiflow schema --output <command>` prints the
 JSON Schema of each).
@@ -41,6 +41,8 @@ JSON Schema of each).
 | `add_function` | `praxiflow add function` | Convex: a query, mutation or action with `auth` user (calls `requireUser` first), or an HTTP route for webhook, public or operator that verifies its caller first. Supabase (no `feature`): an Edge Function with the verifier for `auth` user, webhook, hook, public or operator |
 | `add_internal` | `praxiflow add internal` | Convex: an internal mutation (the privileged surface for actions, crons and `npx convex run`) and a test that no client can call it |
 | `add_rpc` | `praxiflow add rpc` | Supabase: a security definer function with a fixed search_path, the revoke and grant for `role` and its pgTAP privilege test |
+| `client` | `praxiflow client` | Write a typed TypeScript client (`<out>/index.ts`) from an OpenAPI file; give `openapi` and `out` |
+| `view` | `praxiflow view` | Start the project's read-only dashboard and get its URL for the user to open; one per project, served while the MCP server runs |
 | `explain` | `praxiflow explain` | Before you add or move code: what a path is, its layer, rules, `mayImport`, `importedBy`, the generator to use and the docs to read |
 | `verify` | `praxiflow verify` | Check the project the way its CI does: format, lint, type check, the architecture check, the OpenAPI contract, `doctor`, unit and integration tests and, unless `fast`, the running stack and its capability probes. Every finding has `file`, `line`, `rule`, `message` and `fix` |
 | `status` | `praxiflow status` | The project at a glance: architecture, drift, stale agent files, what can be added, an available upgrade, and `next`, the command to run next |

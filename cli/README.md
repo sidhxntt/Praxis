@@ -6,6 +6,17 @@ Praxis (`praxiflow` on npm) generates production-ready projects and keeps their 
 
 The output is ordinary framework code that your team owns, with no runtime dependency on Praxis. Praxis is free and source-available under the PolyForm Shield License 1.0.0 (`LICENSE.txt`): any use is allowed except providing a product that competes with Praxis. What it generates is yours, for anything, including commercial and client work. The landing-page templates may be used and changed in your own or a client's website, but not sold or shared as templates or kits, or added to another template library or generator (`NOTICE`). Praxis writes the architecture, not your product; it installs no hooks and blocks no commands, and its checks catch mistakes. Versions up to and including 2.0.0 stay under the MIT licence.
 
+## Ways to connect to Praxis
+
+**Two main ways:**
+
+1. **With your agent:** add the `praxis` connector (new), `https://praxissflow.netlify.app/praxis/mcp` (streamable HTTP, read-only, no login), and describe your idea. It takes you through a PRD and your approval, the CLI's questions and the plan, then gives the `npx praxiflow ...` command and has the PRD saved as `docs/PRD.md`. A plain Claude Desktop chat cannot run the command, so it hands you the command and the PRD.
+2. **By hand:** `npx praxiflow` ([Install](#install)).
+
+**Other ways:** the `praxis-docs` connector (documentation only), the `praxiflow` MCP server, the Claude Code plugin, and the `.mcp.json` in new projects ([Your coding agent](#your-coding-agent)).
+
+The `praxis` connector starts projects; the `praxiflow` MCP server works on them.
+
 ## Install
 
 The CLI needs Node.js 20 or newer. The JavaScript projects it writes need Node.js 22.12 or newer (Astro 22.23.4, Angular 22.22.3) because of their pinned frameworks and Vitest; Django projects need `pdm` and Gin projects `go`. Praxis is public on npm and needs no registry configuration:
@@ -98,14 +109,14 @@ A configuration file may extend others, so a team file sets the stack once and e
 
 ## Your coding agent
 
-Every new project has a `.mcp.json` with two MCP servers: `praxis-docs`, the Praxis documentation (read-only, no login), and `praxiflow`, this CLI pinned to the version that generated the project. To add them by hand, run inside the project folder:
+Every new project has a `.mcp.json` with two MCP servers: `praxis-docs`, the Praxis documentation (read-only, no login), and `praxiflow`, this CLI pinned to the version that generated the project. The same two are in `.cursor/mcp.json` (Cursor), `.agents/mcp_config.json` (Antigravity) and `.codex/config.toml` (Codex, which reads it once you trust the project). Its `view` and `client` tools open the dashboard and write a typed API client. To add the servers by hand, run inside the project folder:
 
 ```bash
 claude mcp add --transport http praxis-docs https://praxissflow.netlify.app/mcp
 claude mcp add praxiflow -- npx -y praxiflow@latest mcp
 ```
 
-The screen after creation also prints a first prompt that has the agent read `AGENTS.md`, run `praxiflow status`, ask what to build and finish with `praxiflow verify`.
+The screen after creation also prints a first prompt that has the agent learn the project, brief you, set it up, check it with `praxiflow doctor` and `praxiflow verify --fast`, and propose what to do next.
 
 ## Inside a generated project
 

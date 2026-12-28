@@ -1,6 +1,6 @@
 {
   "name": "praxiflow",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "description": "Praxis: the architecture foundation for agentic development. Production-ready projects whose architecture stays enforced.",
   "repository": {
     "type": "git",

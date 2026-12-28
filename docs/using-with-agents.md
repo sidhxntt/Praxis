@@ -10,6 +10,22 @@ The full instructions are on the documentation site:
 
 What keeps an agent on track, and where that stops: [Guardrails for coding agents](guardrails.md).
 
+## Ways to connect to Praxis
+
+**Two main ways:**
+
+1. **With your agent: the `praxis` connector**, hosted at `https://praxissflow.netlify.app/praxis/mcp` (streamable HTTP, read-only, no login). It takes a person from an idea to a project inside the agent: a PRD first, their approval, "Praxis recommended or manual?", the CLI's questions, the template choice with preview links, the plan and a confirmation, then the exact `npx praxiflow ...` command and the PRD saved as `docs/PRD.md`. It also has the documentation tools (`search_docs`, `read_page`, `list_pages`). Claude Code, Codex and Antigravity can run the command; a plain Claude Desktop chat does everything up to the plan and hands the person the command and the PRD.
+2. **By hand: `npx praxiflow`.** The builder asks the questions in a terminal.
+
+**Other ways:**
+
+- **`praxis-docs` connector** (`https://praxissflow.netlify.app/mcp`): the documentation only.
+- **`praxiflow` MCP server** (`npx -y praxiflow@latest mcp`): the CLI's commands as tools on your machine.
+- **Claude Code plugin** (below).
+- **`.mcp.json` in new projects**, which registers `praxis-docs` and `praxiflow`.
+
+The `praxis` connector starts projects; the `praxiflow` MCP server works on them.
+
 ## In short
 
 You need Node.js 20 or newer.

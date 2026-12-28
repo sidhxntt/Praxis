@@ -12,8 +12,8 @@ work with `verify`. It adds:
   `create_project` for new projects; the generators `add_resource`,
   `add_endpoint`, `add_job`, `add_migration`, `add_function`,
   `add_internal` and `add_rpc`; and `verify`, `explain`, `status`, `sync`,
-  `add_module`, `doctor`, `doctor_fix`, `diff` and `upgrade` for a project
-  Praxis generated. Each tool takes the same inputs and returns the same
+  `add_module`, `doctor`, `doctor_fix`, `diff`, `upgrade` and `view` for a
+  project Praxis generated; and `client` for an OpenAPI file. Each tool takes the same inputs and returns the same
   JSON as the CLI command it names;
 - the `praxis-docs` MCP server (`https://praxissflow.netlify.app/mcp`): the
   Praxis documentation, read-only and without a login, with the tools
@@ -40,7 +40,7 @@ claude --plugin-dir ./plugin
 ```
 
 The `praxiflow` server needs Node.js 20 or newer. Its tools above are those of
-praxiflow 2.2.1; `npx -y praxiflow@latest mcp` runs the latest release from
+praxiflow 2.3.0; `npx -y praxiflow@latest mcp` runs the latest release from
 npm. Check the plugin with `claude plugin validate ./plugin`.
 
 ## Without the plugin

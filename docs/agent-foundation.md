@@ -100,8 +100,9 @@ On top, `praxiflow doctor --architecture` (and so `verify`, and the CI of the se
 | For | Tools |
 | --- | --- |
 | New projects | `list_options`, `validate_config`, `propose_config`, `dry_run`, `create_project` |
-| A generated project | `status`, `verify`, `doctor`, `doctor_fix`, `diff`, `upgrade`, `sync`, `explain`, `add_module` |
+| A generated project | `status`, `verify`, `doctor`, `doctor_fix`, `diff`, `upgrade`, `sync`, `explain`, `add_module`, `view` |
 | Feature code | `add_resource`, `add_endpoint`, `add_function`, `add_internal`, `add_rpc`, `add_job`, `add_migration` |
+| An OpenAPI file | `client` |
 
 To set up your own agent, see [Use Praxis with your agent](using-with-agents.md). The Claude Code plugin in [`plugin/`](../plugin/README.md) wires the server and adds the `praxiflow` skill: propose a configuration, create the project, then for each feature use the generators, edit, run `verify`, and never hand-roll structure a generator covers.
 

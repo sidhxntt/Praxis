@@ -2,6 +2,14 @@
 
 User-visible changes to the `praxiflow` package. Pull request numbers refer to [github.com/sidhxntt/Praxis](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr). [`docs/edge-case-status.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/edge-case-status.md) maps each fix to the edge-case finding (F1 to F30) it closes.
 
+## 2.3.0 — 2026-12-28
+
+- **Two more MCP tools.** `view` starts the read-only dashboard of a project and returns its URL; it keeps serving while the MCP server runs, one dashboard per project. `client` is `praxiflow client <openapi> --out <dir>`.
+- **More agents are set up with the project.** Beside `.mcp.json`, a new project has the same two servers in `.cursor/mcp.json` (Cursor), `.agents/mcp_config.json` (Antigravity) and `.codex/config.toml` (Codex, which reads it once you trust the project). They are treated as `.mcp.json` is: fingerprinted, created by `praxiflow upgrade` on an older project, checked by `doctor`, and never overwritten once you edit them.
+- **A new first prompt.** The screen after creation prints the same prompt for every project: learn the project, brief you, set it up, check it, then propose what to do next.
+
+Alongside this release, the website adds the hosted `praxis` connector (`https://praxissflow.netlify.app/praxis/mcp`), which takes an idea to a project inside any agent.
+
 ## 2.2.1 — 2026-12-28
 
 2.1.0 and 2.2.0 were tagged and never published to npm; this is the first release with the changes below.
