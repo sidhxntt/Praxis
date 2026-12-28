@@ -19,6 +19,30 @@ terraform plan -out=tfplan
 terraform show -json tfplan > tfplan.json
 ```
 
+## Application secret
+
+`k8s/base/external-secret.yaml` reads one secret, a JSON object whose properties become the keys
+of `praxis-secrets`:
+
+| Cloud | Secret name (`production`) | Created by Terraform | Grant the External Secrets identity |
+| --- | --- | --- | --- |
+| AWS | `{{projectName}}-production/application` | Yes, without a value (`application_secret_arn`) | `secretsmanager:GetSecretValue` and `DescribeSecret` on it, `kms:Decrypt` on its key |
+| Azure | `{{projectName}}-production-application` | No (`application_secret_name`): create it in the Key Vault | `Key Vault Secrets User` |
+| Google Cloud | `{{projectName}}-production-application` | Yes, without a value (`application_secret_id`) | `roles/secretmanager.secretAccessor` on it |
+
+Terraform does not create that identity, its permission or the `praxis-cloud-secrets`
+`ClusterSecretStore`: set them up with the External Secrets Operator. On Azure the Key Vault has
+public network access off and no private endpoint is created, so add one before the cluster or
+you can reach it. With `environment = "staging"`, the names say `staging`: change `key` in your
+staging overlay.
+
+## Budget alerts
+
+On AWS and Azure the monthly budget emails `budget_contact_email` (required): AWS at 80 and 100
+percent of actual cost, Azure at 80 percent. On Google Cloud the budget exists only when you set
+`billing_account_id`, with thresholds at 80 and 100 percent sent to the billing account's
+administrators.
+
 Use workload identity from CI rather than static cloud keys. Review every plan, require approval
 for production, scan with TFLint and Checkov, and apply immutable image digests separately through
 the generated Kubernetes overlay. Database and cluster resources carry deletion safeguards;
@@ -27,7 +51,7 @@ removal requires an explicit reviewed lifecycle change.
 Rollback application releases through Kubernetes image digests, not by blindly reverting applied
 infrastructure. For infrastructure rollback, review a new plan and protect stateful resources from
 replacement. Track NAT, managed database, Kubernetes nodes, log retention, backups, and cross-region
-transfer as the primary cost controls; configure budget alerts before the first production apply.
+transfer as the primary cost controls; check the budget alerts above before the first production apply.
 
 The local `k8s/base` topology contains PostgreSQL and selected stateful services for a standalone
 cluster. In cloud environments, point application secrets and configuration at the managed

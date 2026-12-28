@@ -2,6 +2,13 @@
 
 User-visible changes to the `praxiflow` package. Pull request numbers refer to [github.com/sidhxntt/Praxis](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr). [`docs/edge-case-status.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/edge-case-status.md) maps each fix to the edge-case finding (F1 to F30) it closes.
 
+## Unreleased
+
+### Fixed
+
+- With cloud secrets, the Kubernetes `ExternalSecret` read `<name>/production`, which Terraform does not create; it now reads `<name>-production/application` on AWS and `<name>-production-application` elsewhere (on Azure you create that secret yourself).
+- The AWS Terraform budget never alerted: it now emails the new required `budget_contact_email` variable at 80 and 100 percent.
+
 ## 2.2.0 — 2026-12-28
 
 2.1.0 was tagged and never published to npm; this is the first release with the changes below.

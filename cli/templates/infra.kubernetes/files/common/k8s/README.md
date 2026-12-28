@@ -21,6 +21,13 @@ When Cloud Secrets is selected, install the External Secrets Operator and config
 `praxis-cloud-secrets` `ClusterSecretStore` for the selected cloud. The generated
 `ExternalSecret` then materializes `praxis-secrets`; do not also create it manually.
 
+The `ExternalSecret` reads one secret from that store, named by `key` in
+`base/external-secret.yaml`. Its value is a JSON object with one property for each key above,
+for example `{"database-url": "..."}`. With Terraform the name matches its `production`
+environment (see `infra/terraform/README.md`). Without Terraform, create the secret under that
+name, or change `key` to the secret you have; the name has no `/`, so AWS, Azure and Google
+Cloud accept it. Give the store's identity permission to read that secret only.
+
 Images default to `ghcr.io/your-org/{{projectName}}:latest`. Replace this through a Kustomize
 overlay or `kustomize edit set image`; immutable digests are recommended for production.
 

@@ -45,7 +45,7 @@ Terraform must not silently create credentials, execute migrations, or deploy ap
 
 ## What is left for you
 
-Praxis never runs Terraform and needs no cloud account to generate it. You provide the account and credentials, the remote state storage and lock, budget alerts, and the review of every plan before you apply it. The files are a starting point, checked with `validate`, tflint and Checkov but not applied to a real cloud. Serverless projects have no Terraform output.
+Praxis never runs Terraform and needs no cloud account to generate it. You provide the account and credentials, the remote state storage and lock, the address for budget alerts (`budget_contact_email` on AWS and Azure), and the review of every plan before you apply it. The files are a starting point, checked with `validate`, tflint and Checkov but not applied to a real cloud. Serverless projects have no Terraform output.
 
 ## Capability coupling
 

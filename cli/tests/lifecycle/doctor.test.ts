@@ -181,9 +181,24 @@ describe("praxiflow doctor", () => {
     }
     for (const entries of Object.values(changelog.modules)) {
       // 1.4.4 is the last published release; 1.4.5 entries cover projects from main before their fix,
-      // 1.4.6 ones defects every 1.x release wrote.
-      for (const entry of entries) expect(["1.4.4", "1.4.5", "1.4.6"]).toContain(entry.affectedThrough);
+      // 1.4.6 ones defects every 1.x release wrote, 2.2.0 ones those 2.x releases wrote too.
+      for (const entry of entries) expect(["1.4.4", "1.4.5", "1.4.6", "2.2.0"]).toContain(entry.affectedThrough);
     }
+  });
+
+  it("finds the secret name Terraform does not create and the budget that never alerts in a 2.2.0 project", async () => {
+    const project = await generate(proConfig("go-gin", ["terraform"], "aws"));
+    const defects = async () => (await doctor(project)).findings.filter((item) => item.code === "known-defect").map((item) => item.module);
+    expect(await defects()).toEqual([]);
+    const manifestPath = path.join(project, "k8s/base/external-secret.yaml");
+    await writeFile(manifestPath, (await readFile(manifestPath, "utf8")).replace(/key: \S+-production\/application/, "key: orders/production"));
+    const mainPath = path.join(project, "infra/terraform/main.tf");
+    await writeFile(mainPath, (await readFile(mainPath, "utf8")).replace(/(time_unit {4}= "MONTHLY"\n)( {2}notification \{[^}]*\}\n)+/, "$1"));
+    await withoutFingerprints(project, { praxisVersion: "2.2.0" });
+    expect(await defects()).toEqual(expect.arrayContaining(["infra.kubernetes", "infra.terraform.aws"]));
+    // Without Terraform the secret is the reader's own to name.
+    await rm(path.join(project, "infra"), { recursive: true });
+    expect(await defects()).toEqual([]);
   });
 
   it.each(["python-django", "go-gin"] as const)("finds and fixes the Node 20 gitleaks pin a %s project from 1.4.6 carries", async (stack) => {

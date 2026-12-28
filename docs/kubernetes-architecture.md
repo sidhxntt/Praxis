@@ -14,7 +14,7 @@ The base includes namespace, service account, API Service/Deployment, ConfigMap,
 - Redis, search, object storage (Versity Gateway as a StatefulSet), Prometheus, OpenTelemetry, ELK, and synthetic monitoring (a blackbox exporter) add their services/configuration;
 - autoscaling adds an HPA;
 - high availability adds extra replicas with zone spread and a PodDisruptionBudget;
-- cloud secrets adds an ExternalSecret contract;
+- cloud secrets adds an ExternalSecret contract that reads one secret, `<name>-production-application` (`<name>-production/application` with Terraform on AWS), matching the Terraform names;
 - Nginx adds traffic-facing resources.
 
 ```mermaid

@@ -341,3 +341,52 @@ describe("the Express engine view carries the infrastructure", () => {
     expect(view).toMatchObject({ projectType: "pro-backend", pro: { resolvedCapabilities: resolveProCapabilities(["kubernetes"]) } });
   });
 });
+
+describe("the cloud secret and budget the manifests and Terraform share", () => {
+  const manifestKey = async (backend: string) => {
+    const secret = parseYaml(await read(backend, "k8s/base/external-secret.yaml")) as { spec: { dataFrom: Array<{ extract: { key: string } }> } };
+    return secret.spec.dataFrom[0].extract.key;
+  };
+  // Where each cloud's Terraform names the application secret.
+  const declared = {
+    aws: ["main.tf", /resource "aws_secretsmanager_secret" "application" \{\s*name\s*=\s*"([^"]+)"/],
+    azure: ["outputs.tf", /output "application_secret_name" \{ value = "([^"]+)" \}/],
+    gcp: ["main.tf", /resource "google_secret_manager_secret" "application" \{\s*secret_id\s*=\s*"([^"]+)"/],
+  } as const;
+
+  it.each([
+    ["express", "backend", "aws", "orders-production/application"],
+    ["gin", "backend", "azure", "orders-production-application"],
+    ["django", "backend", "gcp", "orders-production-application"],
+    ["express", "fullstack", "aws", "orders-production/application"],
+  ] as const)("has the %s (%s) ExternalSecret read the secret %s Terraform names", async (stack, shape, cloud, name) => {
+    const project = await generate(stack, { shape, terraform: cloud });
+    const backend = shape === "fullstack" ? path.join(project, "backend") : project;
+    const terraform = (file: string) => read(backend, path.join("infra/terraform", file));
+    const [file, pattern] = declared[cloud];
+    const local = (await terraform("main.tf")).match(/^ {2}name\s+=\s+"([^"]+)"$/m)![1];
+    const environment = (await terraform("variables.tf")).match(/variable "environment" \{[^}]*?default\s*=\s*"([^"]+)"/)![1];
+    const resolved = (await terraform(file)).match(pattern)![1].replace("${local.name}", local).replace("${var.environment}", environment);
+    expect(resolved).toBe(name);
+    expect(await manifestKey(backend)).toBe(name);
+    expect(await terraform("README.md")).toContain(`\`${name}\``);
+  });
+
+  it("reads a name every cloud's store accepts without Terraform, and documents it", async () => {
+    const project = await generate("express", { kubernetes: true, requested: ["cloud-secrets"] });
+    expect(existsSync(path.join(project, "infra"))).toBe(false);
+    expect(await manifestKey(project)).toBe("orders-production-application");
+    expect(await read(project, "k8s/README.md")).toContain("named by `key` in\n`base/external-secret.yaml`");
+  });
+
+  it.each(["aws", "azure"] as const)("emails the %s budget alerts to a required budget_contact_email", async (cloud) => {
+    const project = await generate("express", { terraform: cloud });
+    const main = await read(project, "infra/terraform/main.tf");
+    const budget = main.slice(main.indexOf(cloud === "aws" ? 'resource "aws_budgets_budget"' : 'resource "azurerm_consumption_budget_resource_group"'));
+    expect(budget.match(/notification \{/g)).toHaveLength(cloud === "aws" ? 2 : 1);
+    expect(budget).toContain("[var.budget_contact_email]");
+    const variable = (await read(project, "infra/terraform/variables.tf")).split('variable "budget_contact_email"')[1];
+    expect(variable).toContain("validation {");
+    expect(variable).not.toContain("default");
+  });
+});
