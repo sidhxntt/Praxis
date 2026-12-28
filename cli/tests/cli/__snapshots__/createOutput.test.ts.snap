@@ -55,7 +55,7 @@ Praxis: the architecture foundation for agentic development
 │    foundation.core          Architecture record, agent files, checks
 │    frontend.next            Next.js app
 │    styling.tailwind-shadcn  Tailwind CSS with shadcn/ui
-│    foundation.design        Design skills, agent guides, brand card
+│    foundation.design        Design skills, agent guides, design decisions
 │
 │  Commands that will run
 │    npm install
@@ -216,7 +216,7 @@ Plan (dry run: nothing was written):
     foundation.core          Architecture record, agent files, checks
     frontend.next            Next.js app
     styling.tailwind-shadcn  Tailwind CSS with shadcn/ui
-    foundation.design        Design skills, agent guides, brand card
+    foundation.design        Design skills, agent guides, design decisions
 
   Commands that will run
     npm install

@@ -2,4 +2,4 @@ Read @AGENTS.md before changing this project: it has the commands, the generator
 
 Before you finish, run `npx praxiflow@2.0.0 verify` and fix every finding.
 
-UI work uses the web-design skill (.claude/skills/web-design), brand work the brand skill and multi-agent work the swarm skill. Design decisions go in frontend/DESIGN.md. The agent guides are indexed in docs/agents/README.md.
+UI work uses the web-design skill (.claude/skills/web-design) and brand work the brand skill. Design decisions go in frontend/DESIGN.md. The agent guides are indexed in docs/agents/README.md.

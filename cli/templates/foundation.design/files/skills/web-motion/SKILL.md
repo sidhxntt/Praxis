@@ -15,7 +15,7 @@ Five guides, each in its own folder. Read the one the task needs (its `SKILL.md`
 | [chart-animation](chart-animation/SKILL.md) | Numbers into motion: bar chart races, animated charts from a CSV |
 | [animated-infographic](animated-infographic/SKILL.md) | Sequenced reveals of icons, stats and labels |
 
-For motion inside a page designed with `web-design`, its `references/motion.md` (with the five rules for motion on the web) and `references/motion-craft.md` come first; these guides go deeper on timing and craft. Some guides mention sibling skills of their original collection (for example `soundtrack`) that are not installed here; skip those steps.
+For motion inside a page, read `references/motion.md` of the `web-design` skill first: it says what should move and when. These guides go deeper on timing and craft. Some guides mention sibling skills of their original collection (for example `soundtrack`) that are not installed here; skip those steps.
 
 ## Credit
 

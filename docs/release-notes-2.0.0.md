@@ -1,6 +1,6 @@
-# Release notes: praxiflow 2.0.0 (draft)
+# Release notes: praxiflow 2.0.0
 
-> **Draft for the owner.** Not published, not tagged. Review it with the checklist at the end, adjust the wording, then use it as the body of the `cli-v2.0.0` and `v2.0.0` GitHub Releases ([`RELEASING.md`](../RELEASING.md)). The complete list of changes is the 2.0.0 section of [`cli/CHANGELOG.md`](../cli/CHANGELOG.md).
+> Published to npm on 28 December 2026 (tags `v2.0.0` and `cli-v2.0.0`). The complete list of changes is the 2.0.0 section of [`cli/CHANGELOG.md`](../cli/CHANGELOG.md).
 
 ## Praxis 2.0: the architecture foundation for agentic development
 
@@ -25,7 +25,7 @@ Read these before upgrading. Each one is described in full, with the old and new
 - **Exit codes follow one table** (0 success, 1 problems found, 2 usage error, 3 a missing tool, 4 a composition error, 5 a failed step after generation, 130 interrupted). Each of these exited 1 in 1.x: a missing tool is now 3; a composition conflict, a missing anchor, an `add` conflict and an existing destination folder are 4; a failed install or `git init` after create or `add` is 5; an invalid configuration file and a project command run outside a project are 2. Every configuration Praxis refuses exits 2; with `--json` a compatibility refusal has the code `invalid_config` (a value outside the list `invalid_value`, a module Praxis does not compose `not_available`).
 - **Clerk is Clerk Core 3.** Next.js frontends pin `@clerk/nextjs` 7.15.3 (1.x had Core 2), with a `proxy.ts` running `clerkMiddleware()` and `<Show when="signed-in">` replacing `<SignedIn>` and `<SignedOut>`, which Core 3 removes. Vite frontends use `@clerk/react` 6.22.4, which replaces the deprecated `@clerk/clerk-react`, beside Express, Supabase and Convex.
 - **`--json` failures of `add`, `doctor`, `diff` and `upgrade`** are one JSON document on stdout, a usage mistake included (they were a line on stderr). `add --json` gains `ok` and `nextSteps`, `diff --json` gains `ok` and `changed`.
-- **Removed template folders:** `backend.express`, `database.mongo`, `cache.memcached`, `pro.core`, `pro.django`, `pro.gin`, `pro.compose`, `pro.kubernetes` and `pro.terraform.*`. Their IDs stay readable as aliases, so `doctor`, `diff` and `add` keep working on 1.x projects.
+- **Removed template folders:** `backend.express`, `database.postgres`, `database.mongo`, `cache.memcached`, `pro.core`, `pro.django`, `pro.gin`, `pro.compose`, `pro.kubernetes` and `pro.terraform.*`. Their IDs stay readable as aliases, so `doctor`, `diff` and `add` keep working on 1.x projects.
 
 ## What's new
 
@@ -49,7 +49,7 @@ Read these before upgrading. Each one is described in full, with the old and new
 - `praxiflow upgrade` moves a project onto a newer Praxis's foundation, applying only fingerprint-exact changes and listing the rest for you.
 - Every one of these is an MCP tool (`praxiflow mcp`, 21 tools, checked by a parity test), and the Claude Code plugin's skill uses them.
 
-**A design and agent kit in every frontend project.** Every project with a frontend, alone or beside any backend, gets skills Claude Code loads from `.claude/skills/`: `web-design` (a full process for UI work with references, rendered starter kits and scripts that render a page at every width and scan it), `app-design`, `brand`, `swarm`, `ui-sound`, and the MIT `threejs` and `web-motion` skills. It also gets guides for working with coding agents in `docs/agents/` (briefing, context, commands, writing skills, swarms, autopilot, spending less, security, payments) and a brand card in `DESIGN.md`, with pointers in `AGENTS.md` and `CLAUDE.md`. See [Design and agent kit](design-kit.md).
+**A design and agent kit in every frontend project.** Every project with a frontend, alone or beside any backend, gets skills Claude Code loads from `.claude/skills/`: `web-design` (how to do UI work in the project, with references and a script that looks at a page at three widths), `brand`, and the MIT `threejs` and `web-motion` skills. It also gets guides for working with coding agents in `docs/agents/` (writing tasks, context, Claude Code, skills, parallel work, security, payments) and a design decisions section in `DESIGN.md`, with pointers in `AGENTS.md` and `CLAUDE.md`. See [Design and agent kit](design-kit.md).
 
 **`praxiflow view`.** A read-only dashboard on `127.0.0.1` with a session token: the architecture map with `doctor --architecture` findings, the project's health with a button that runs `verify --fast`, and the API routes with the environment variable names each module needs. It never shows a value from `.env` and writes nothing.
 
@@ -83,19 +83,4 @@ Then move your code across, using `praxiflow add resource` for each feature and 
 - social sign-in beside Clerk, which includes it;
 - Railway and Render beside a serverless backend, and the capabilities a serverless platform manages itself (`praxiflow options` lists them per platform under `constraints.serverlessRefusals`; compliance-audit is one of them on Convex).
 
-**Design kit content is temporary.** Most of `foundation.design` is placeholder content copied from a third-party design toolkit during development. `npm run release:check-placeholders` fails while it is in the templates, and the publish workflow runs it, so 2.0.0 is not published until it is replaced with Praxis's own.
-
 The agent evaluation (`eval/`) is committed with its preregistration and calibration; its scored pilot has not run, so 2.0.0 makes no measured claim about agent outcomes.
-
-## Owner checklist before publishing
-
-The full pre-release checklist, in order, is in [`RELEASING.md`](../RELEASING.md#before-the-20-release-the-owners-checklist). For these notes:
-
-- [ ] Both `package.json` versions are 2.0.0 and `package-lock.json` matches (`npm ci` succeeds).
-- [ ] Every 2.0 slice is merged into `feat/praxis-2`, and `feat/praxis-2` into `main`; the two lists under "Known limitations" still match `praxiflow options --json` (`constraints.notAvailableYet`, `constraints.serverlessRefusals`) and the refusals in `cli/src/config/v4.ts`.
-- [ ] GitHub Actions re-enabled and `main`'s required checks restored; CI green on the release commit, the runtime harness and the full-stack pairs included.
-- [ ] A fresh project of each stack (Express, Django, Gin, Convex, Supabase) and one full-stack project passed its own CI on a first push to GitHub.
-- [ ] The website copy reviewed, and the story films checked for the retired product names they may show (`web/public/films/praxis-flow-story.mp4` plays on the product page).
-- [ ] Decide whether to run the evaluation pilot first; if it has run, replace the sentence above with its result.
-- [ ] Pin the landing-page media: `npm --workspace cli run ui:media -- pin`, and check that the commit is on GitHub.
-- [ ] The design kit's placeholder content replaced and its licence settled; `npm run release:check-placeholders` passes, and the package size budget is lowered again.

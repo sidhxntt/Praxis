@@ -174,6 +174,13 @@ jobs:
       - run: npm ci
       - run: npm run build:cli
       - name: Generate, install, build, start and test
+        env:
+          # The Redis service container's id (the job context is not available
+          # in job-level env): the redis-cache spec stops and starts Redis to
+          # check readiness follows it, and the harness flushes it before each
+          # target so one target's rate-limit counters and queues never reach
+          # the next (services.mjs). A local run gets a fresh container per target.
+          PRAXIS_RUNTIME_REDIS_CONTAINER: ${{ job.services.redis.id }}
         run: >-
           node cli/scripts/runtime/verify.mjs --target ${{ matrix.targets }}
           --out "$RUNNER_TEMP/runtime" --json "$RUNNER_TEMP/runtime/results.json"

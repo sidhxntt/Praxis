@@ -2,7 +2,7 @@
 
 `praxiflow` is the control surface for people and coding agents: it creates projects, and inside a generated project it checks, explains and maintains the architecture. This page lists every command (spec 11.1 of the 2.0 design), the exit codes scripts branch on, and the commands that keep a project's agent files current: `verify`, `sync`, `explain`, `status` and `completion`.
 
-Every command takes `--help`. Every command that changes a project takes `--dry-run` (for `doctor --fix`, plain `doctor` lists what it would change), and every command with a result takes `--json`, which prints exactly one JSON document, a failure included.
+Every command takes `--help`. Every command that changes a project takes `--dry-run` (for `doctor --fix`, plain `doctor` lists what it would change), and every command with a result except `client` and `view` takes `--json`, which prints exactly one JSON document, a failure included.
 
 ## Commands
 
@@ -32,12 +32,12 @@ Every command takes `--help`. Every command that changes a project takes `--dry-
 A person at a terminal gets a styled view; everyone else gets plain text. The styling is off, with no ANSI codes and no animation, when stdout is not a terminal, `CI` is set (other than `false` or `0`), `NO_COLOR` is set, `TERM=dumb`, `FORCE_COLOR=0`, with `--json`, and in `praxiflow mcp`. The colour tokens and result marks live in one place, `cli/src/ui/theme.ts`, and meaning never rests on colour alone: every coloured mark is also a symbol (✓, ✗, !, ·) or a word (`ERROR`, `WARN`, `OK`, `FAILED`).
 
 - **Banner.** The builder and `praxiflow --help` open with the PRAXIS wordmark in the brand gradient (truecolor, 256 or 16 colours, as the terminal supports), the version, the tagline and one tip. The builder reveals it line by line in about 200 ms; any key skips the rest and goes to the first question. The wordmark is a committed string (`cli/src/ui/banner.ts`), not rendered at run time. Where styling is off, the builder prints its one plain line and `--help` prints the listing alone.
-- **Builder.** Above each question, a step rail: `Step 3 of 14 · Language and framework · next: Authentication`, counted over the questions the run will ask if each open one keeps its starting answer. Every choice has a one-line hint, and the plan is shown before anything is written.
+- **Builder.** Above each question, a step rail: `Step 4 of 16 · Language and framework · next: Authentication`, counted over the questions the run will ask if each open one keeps its starting answer. Every choice has a one-line hint, and the plan is shown before anything is written.
 - **Creating.** Each step (generating, installing, `git init`) is one spinner line with its time, showing the latest line of the tool's output, and becomes a finished line with its duration.
 - **Finish card.** After a project is created at a terminal: a summary of the choices, the top of the project's tree, how to start it, the next three commands (`praxiflow`, `praxiflow verify`, `praxiflow add`), the MCP setup line (`claude mcp add praxiflow -- npx -y praxiflow@latest mcp`) and, after the builder, the same project as answer flags. Without a terminal the run ends with the plain `Next steps:` list.
 - **In a project.** `status`, `doctor` and `verify` use the same tokens: green for passed, yellow for warnings and notes, red for failures, bold headings, and each failure with its `file:line` and a one-line fix. Their plain text is snapshot-tested (`cli/tests/lifecycle/status.test.ts`, `cli/tests/lifecycle/doctorOutput.test.ts`, `cli/tests/verify/output.test.ts`).
 
-Every command's `--help` starts with examples, then the usage, what it does and its options. `praxiflow schema --output <command>` prints the JSON Schema of each command's `--json` output (`config`, `create`, `options`, `propose`, `add`, `add-<generator>`, `doctor`, `diff`, `upgrade`, `verify`, `sync`, `explain`, `status`); the schemas are committed in `cli/schema/` and carry their format version in their title. `cli/tests/cli/outputSchemas.test.ts` validates real outputs, failures included, against them.
+Every command's `--help` starts with examples, then the usage, what it does and its options. `praxiflow schema --output <command>` prints the JSON Schema of each command's `--json` output (`config`, `create`, `options`, `propose`, `add`, `add-<generator>`, `doctor`, `diff`, `upgrade`, `verify`, `sync`, `explain`, `status`); they carry their format version in their title, and all but the generators' (`add-<generator>`) are committed in `cli/schema/`. `cli/tests/cli/outputSchemas.test.ts` validates real outputs, failures included, against them.
 
 `praxiflow schema` alone prints the JSON Schema of `praxis.config.json` (`cli/schema/praxis.config.schema.json`). It refuses every combination the CLI refuses, including what this build cannot compose yet (Clerk beside Vue on Supabase, Clerk on Django, a frontend Docker image beside a serverless backend, a project name a target cannot use), with two exceptions its `$comment` names: `backend.capabilities.resolved` must equal the computed closure in catalog order, and a team preset is checked after it is merged with the files it extends. `cli/tests/cli/jsonSchemaAgreement.test.ts` compares the CLI's verdict with the schema's on 6,000 generated configurations and keeps a witness for each exception.
 
@@ -73,9 +73,9 @@ praxiflow verify --fast         # static checks and tests only
 praxiflow verify --fast --json  # one JSON document for an agent
 ```
 
-1. **Static:** dependencies, the architecture record, format, lint, type check, the architecture check, the OpenAPI contract and `praxiflow doctor`.
+1. **Static:** dependencies, the architecture record, format, lint, type check, the architecture check, the OpenAPI contract, `praxiflow doctor` and `doctor --architecture`.
 2. **Tests:** unit, then integration against real services.
-3. **Runtime** (left out by `--fast`): `docker compose up --wait` in its own Compose project (`praxis-verify-<name>`), migrations and seed data when the record names them, the health endpoints, then `down --volumes`, whatever happened.
+3. **Runtime** (left out by `--fast`): `docker compose up --wait` in its own Compose project (`praxis-verify-<name>`), migrations and seed data when the record names them, the health endpoints and capability probes, then `down --volumes`, whatever happened. Serverless backends run the platform's local stack instead.
 
 Each check's command comes from `praxis.architecture.json` (`commands.<purpose>`), then a `package.json` script, then the stack's CI default. The runtime phase runs only when every static and test step passed. Required tools are checked before any step runs (exit 3).
 
@@ -95,7 +95,7 @@ praxiflow sync --force       # also rewrite agent files you edited
 praxiflow sync --json        # the report as JSON (praxiflow schema --output sync)
 ```
 
-It is safe to run at any time. A file you edited (or deleted) since Praxis wrote it is left alone, with action `skip`, unless `--force`: the fingerprints in `praxis.fingerprints.json` tell the two apart, and without them a file counts as Praxis's while it equals what the record gave before the sync. Files it writes get new fingerprints (and `praxis.config.json` the new digest), so `doctor` and `diff` stay exact. Running it twice changes nothing the second time, and the determinism check (`cli/scripts/runtime/determinism.mjs`) syncs every Express configuration in both of its runs.
+It is safe to run at any time. A file you edited (or deleted) since Praxis wrote it is left alone, with action `skip`, unless `--force`: the fingerprints in `praxis.fingerprints.json` tell the two apart, and without them a file counts as Praxis's while it equals what the record gave before the sync. Files it writes get new fingerprints (and `praxis.config.json` the new digest), so `doctor` and `diff` stay exact. Running it twice changes nothing the second time, and the determinism check (`cli/scripts/runtime/determinism.mjs`) syncs every configuration with an architecture record in both of its runs.
 
 Changing the architecture itself means editing `praxis.architecture.json` (a layer's paths, a command), running `sync`, and adding a decision record in `docs/decisions/`. Decision records are history: `sync` never rewrites them.
 

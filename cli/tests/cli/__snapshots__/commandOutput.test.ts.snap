@@ -68,7 +68,7 @@ exports[`command output at a terminal > 'create' 'success': praxiflow [ 'create'
 
 Plan (dry run: nothing was written):
   Folder           site/
-  Package manager  npm 11.17.0 (pinned in package.json)
+  Package manager  npm <version> (pinned in package.json)
 
   Project tree
     site/                   <n> files
@@ -87,7 +87,7 @@ Plan (dry run: nothing was written):
     foundation.core          AGENTS.md, ARCHITECTURE.md and CLAUDE.md
     frontend.astro           Astro app
     styling.tailwind-shadcn  Tailwind CSS with shadcn/ui
-    foundation.design        Design skills, agent guides, brand card
+    foundation.design        Design skills, agent guides, design decisions
 
   Commands that will run
     npm install
@@ -514,7 +514,7 @@ exports[`command output without a terminal > 'create' 'success': praxiflow [ 'cr
 
 Plan (dry run: nothing was written):
   Folder           site/
-  Package manager  npm 11.17.0 (pinned in package.json)
+  Package manager  npm <version> (pinned in package.json)
 
   Project tree
     site/                   <n> files
@@ -533,7 +533,7 @@ Plan (dry run: nothing was written):
     foundation.core          AGENTS.md, ARCHITECTURE.md and CLAUDE.md
     frontend.astro           Astro app
     styling.tailwind-shadcn  Tailwind CSS with shadcn/ui
-    foundation.design        Design skills, agent guides, brand card
+    foundation.design        Design skills, agent guides, design decisions
 
   Commands that will run
     npm install

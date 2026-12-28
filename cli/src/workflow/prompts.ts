@@ -22,6 +22,8 @@ export interface Choice {
   disabled?: string;
   /** The option the builder recommends; Enter keeps it. */
   recommended?: boolean;
+  /** Shows "(recommended)" after the label. Only the landing-page template does. */
+  tagged?: boolean;
   /** Checklists: always selected; shown ticked and cannot be unticked. */
   locked?: boolean;
   /** Checklists: the heading the option is listed under. */
@@ -98,7 +100,7 @@ function header(state: FrameState, message: string): string {
 const RECOMMENDED = "recommended";
 
 function labelText(choice: Choice): string {
-  return choice.recommended ? `${choice.label} ${pc.dim(`(${RECOMMENDED})`)}` : choice.label;
+  return choice.tagged ? `${choice.label} ${pc.dim(`(${RECOMMENDED})`)}` : choice.label;
 }
 
 /** Lines of `text` wrapped to the room left after `indent` characters of gutter. */
@@ -114,7 +116,7 @@ function wrapped(text: string, width: number, indent: number): string[] {
 function inlineHint(choice: Choice, width: number): string {
   const hint = choice.hint ?? "";
   // "│  " + symbol + " " + label (+ " (recommended)") + "  " before the hint.
-  const used = 3 + 2 + choice.label.length + (choice.recommended ? RECOMMENDED.length + 3 : 0) + 2;
+  const used = 3 + 2 + choice.label.length + (choice.tagged ? RECOMMENDED.length + 3 : 0) + 2;
   const room = Math.max(10, width - used - 1);
   return hint.length <= room ? hint : `${hint.slice(0, room - 1).trimEnd()}…`;
 }

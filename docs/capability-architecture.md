@@ -65,7 +65,7 @@ The builder pre-ticks the recommended set: redis-cache, background jobs, Sentry,
 
 ## Composition rule
 
-A capability module (`capability.<id>`; its template folder is `cli/templates/pro.capability.<id>`) holds one set of overlays per stack and platform, plus shared files, packages, environment keys and patches. Selectors apply to every contribution. Patch anchors kept in replacement text let later capabilities extend the same entry point deterministically. Compose, Kubernetes and Terraform are shared templates parameterised by stack ([`cli/src/composer/infrastructure.ts`](../cli/src/composer/infrastructure.ts)).
+A capability module (`capability.<id>`; its template folder is `cli/templates/pro.capability.<id>`, except `cache.redis` for redis-cache on Express) holds one set of overlays per stack and platform, plus shared files, packages, environment keys and patches. Selectors apply to every contribution. Patch anchors kept in replacement text let later capabilities extend the same entry point deterministically. Compose, Kubernetes and Terraform are shared templates parameterised by stack ([`cli/src/composer/infrastructure.ts`](../cli/src/composer/infrastructure.ts)).
 
 ## Runtime rule
 
@@ -73,8 +73,8 @@ An enabled capability must be executable, not merely documented: its adapter is 
 
 ## Authoritative sources and tests
 
-- Capability list, implications and closure: [`cli/src/config/capabilities.ts`](../cli/src/config/capabilities.ts)
-- Validation and serverless refusals: [`cli/src/config/v4.ts`](../cli/src/config/v4.ts), [`cli/src/cli/catalog.ts`](../cli/src/cli/catalog.ts)
+- Capability list, implications, closure and serverless refusals: [`cli/src/config/capabilities.ts`](../cli/src/config/capabilities.ts)
+- Validation and `praxiflow options`: [`cli/src/config/v4.ts`](../cli/src/config/v4.ts), [`cli/src/cli/catalog.ts`](../cli/src/cli/catalog.ts)
 - Modules: [`cli/templates/pro.capability.jwt-auth/`](../cli/templates/pro.capability.jwt-auth/) and the other `pro.capability.*` folders
 - Specs: [`cli/scripts/runtime/capabilities/`](../cli/scripts/runtime/capabilities/README.md)
 - Contracts: [`cli/tests/generator/proCapabilities.test.ts`](../cli/tests/generator/proCapabilities.test.ts), [`proMatrix.test.ts`](../cli/tests/generator/proMatrix.test.ts)

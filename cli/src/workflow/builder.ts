@@ -558,7 +558,7 @@ export const STEPS: readonly Step[] = [
       message: "Design",
       choices: [
         { value: "starter", label: "Starter page", hint: "A plain Tailwind + shadcn/ui page to build on.", recommended: true },
-        { value: "template", label: "Landing-page template", hint: "Choose one in the browser gallery or here." },
+        { value: "template", label: "Landing-page template", hint: "Choose one in the browser gallery or here.", tagged: true },
         // A template chosen for another framework: shown disabled, so the question is asked again with the reason.
         ...(templateElsewhere(answers)
           ? [{ value: "elsewhere", label: `${UI_STYLES.find((style) => style.id === answers.design)?.label ?? answers.design} template`, disabled: `${unsupportedUiTemplateMessage(String(answers.design), answers.framework)}.` }]

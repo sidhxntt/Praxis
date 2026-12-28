@@ -65,7 +65,7 @@ read its JSON output instead. Every command runs without a terminal:
 ```bash
 npx praxiflow propose "a booking site for my yoga studio where clients log in" --json
 npx praxiflow yoga-studio --type fullstack --stack express --auth jwt --dry-run --json
-npx praxiflow yoga-studio --type fullstack --stack express --auth jwt --no-install --json
+npx praxiflow yoga-studio --type fullstack --stack express --auth jwt --json
 cd yoga-studio && npx praxiflow add resource bookings --fields "startsAt:datetime,clientId:ref(users)" --json
 npx praxiflow verify --fast --json
 ```
@@ -102,8 +102,10 @@ is refused with the reason: say so to the user.
 Call `dry_run` and tell the user where the project goes and what it
 contains (the modules and a short description, not the whole file list
 unless asked). Then call `create_project` with the same arguments.
-Installing dependencies is off by default because it can take minutes; pass
-`install: true` only if the user wants it now. Show the returned
+Installing dependencies is off by default because it can take minutes, but the
+generators and `verify` need them (on Express, `add_resource` answers
+`missing_tools` without the project's Prisma CLI). If you will add features
+next, tell the user and pass `install: true`, or install before step 3. Show the returned
 `nextSteps` and explain each in one sentence.
 
 Read the new project's `AGENTS.md` and `praxis.architecture.json` before
@@ -173,9 +175,9 @@ install rather than skipping the check.
   dashboard of the architecture, health and API in their browser. It has no
   MCP tool; suggest it when they want to see the project rather than read it.
 - A project with a frontend carries a design and agent kit: skills in
-  `.claude/skills/` (`web-design` for any UI work, `app-design`, `brand`,
-  `swarm`, `ui-sound`, `threejs`, `web-motion`), guides in `docs/agents/`
-  and a brand card in the frontend's `DESIGN.md`. For UI work, read
+  `.claude/skills/` (`web-design` for any UI work, `brand`, `threejs`,
+  `web-motion`), guides in `docs/agents/` and a design decisions section
+  in the frontend's `DESIGN.md`. For UI work, read
   `DESIGN.md` and follow `.claude/skills/web-design/SKILL.md`; if the
   project uses a `ui.<style>` landing page, that design is the starting point.
 - A Praxis server backend commits `openapi/openapi.yaml`. To call it from a

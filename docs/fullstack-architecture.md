@@ -68,7 +68,7 @@ Generation writes the frontend's typed client with `praxiflow client backend/ope
 
 ## CI
 
-One workflow, `ci.yml`, runs on every push:
+One workflow, `ci.yml`, runs on every pull request and every push to `main`:
 
 - `check` (Express) or `frontend` (Django, Gin): the frozen install, lint, test and build, with the public settings from `.env.example`, then `praxiflow doctor`;
 - `api-client`: regenerates the client and fails when `git status` shows a difference;

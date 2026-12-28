@@ -1,5 +1,7 @@
 # Praxis plugin for Claude Code
 
+Other agents and setups: [Use Praxis with your agent](../docs/using-with-agents.md).
+
 This plugin lets Claude build with Praxis, the architecture foundation for
 agentic development: propose and create a production-ready project from a
 plain description, add every feature through the generators, and check the

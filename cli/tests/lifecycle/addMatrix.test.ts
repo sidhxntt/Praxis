@@ -51,7 +51,7 @@ async function expectAddMatchesCreate(base: PraxisConfig, module: string, checkD
 }
 
 // Each base composes every addable module twice and compares whole trees; a
-// project with a frontend also carries foundation.design's 410 kit files, so
+// project with a frontend also carries foundation.design's kit files, so
 // the Next full-stack base needs more than 300 s when the whole suite runs.
 describe("add matches create for every module", { timeout: 600_000 }, () => {
   const flowBases: Array<[string, PraxisConfig]> = [

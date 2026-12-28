@@ -15,10 +15,10 @@ Before any template change, follow the bootstrap sequence in `docs/template-agen
 
 - 2.0 is merged into `main`, which is protected: every change goes through a pull request and must pass the required checks. Build each change on its own branch, keep it small, and include its tests.
 - Never publish to npm, create tags, push releases or handle secrets.
-- `cli/templates/foundation.design` (the design and agent kit every frontend project gets, `docs/design-kit.md`) holds temporary placeholder content copied from a third-party design toolkit, marked `construct-placeholder`. Keep the markers; `npm run release:check-placeholders` must fail until the content is replaced with Praxis's own.
+- `cli/templates/foundation.design` (the design and agent kit every frontend project gets, `docs/design-kit.md`) is Praxis's own writing plus two MIT skills. Never add third-party text, code or images to it without a licence that allows republishing. Mark anything temporary `praxis-placeholder`; `npm run release:check-placeholders` then blocks a release.
 - Keep exact version pins, lockfile-only installs, SHA-pinned actions, fingerprints, determinism and `doctor` exactness.
 - GitHub Actions run on every pull request. Still verify locally with the commands below and report the output before opening one.
-- User-visible changes go in `cli/CHANGELOG.md` under "Unreleased — 2.0.0"; architecture changes update `docs/`.
+- User-visible changes go in `cli/CHANGELOG.md` under an "Unreleased" heading; architecture changes update `docs/`.
 
 ## Verification commands
 

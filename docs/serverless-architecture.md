@@ -160,7 +160,7 @@ Yarn or Bun workspace. There is no `backend/` folder and no Compose file: the
 platform's own local stack (`npx convex dev`, `supabase start`) replaces it.
 The serverless template writes the full-stack root itself (`package.json`
 with the `frontend` workspace, `README.md`, `.gitignore`,
-`pnpm-workspace.yaml`); `base.workspace` serves Express only.
+`pnpm-workspace.yaml`); `base.workspace` serves the server stacks only.
 
 ### Root commands
 

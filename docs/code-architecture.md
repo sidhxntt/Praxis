@@ -13,7 +13,7 @@ flowchart TD
     Workflow --> UI[ui/resolveUi.ts]
     Workflow --> Generator[generator/generate.ts]
     Generator --> Resolver[config/resolver.ts]
-    Resolver --> Schema
+    Resolver --> Normalize[config/normalize.ts]
     Resolver --> Caps[config/capabilities.ts]
     Resolver --> Transition[config/transition.ts]
     Generator --> Composer[composer/compose.ts]
@@ -28,7 +28,7 @@ Lower layers do not import the interactive workflow. The composer knows how to a
 
 ### `ParsedCommand`
 
-Defined in [`cli/src/cli/command.ts`](../cli/src/cli/command.ts), this discriminated union separates help, version, `schema`, `options`, `propose`, `mcp` and create behavior. Create commands carry mode (`custom`, `quick`, `config`, or `flags` when answer flags are given), optional project/config paths, the answer flags, dependency-install and Git intent, and the `json` and `dryRun` switches.
+Defined in [`cli/src/cli/command.ts`](../cli/src/cli/command.ts), this discriminated union separates help, version, `schema`, `options`, `propose`, `completion`, `mcp`, `verify` and create behavior (the other commands run inside a project, such as `add` and `doctor`, are parsed in [`cli/src/lifecycle/cli.ts`](../cli/src/lifecycle/cli.ts)). Create commands carry mode (`custom`, `quick`, `config`, or `flags` when answer flags are given), optional project/config paths, the answer flags, dependency-install and Git intent, and the `json` and `dryRun` switches.
 
 ### `PraxisConfig`
 
@@ -70,7 +70,7 @@ Each extends the same optional selector vocabulary. This keeps conditional behav
 | Function | Input | Output / effect |
 | --- | --- | --- |
 | `parseCommand` | argv | `ParsedCommand` |
-| `runCli` | `ParsedCommand` | Routes help/create |
+| `runCli` | argv | Parses and routes the command; with `--json`, prints errors as one document |
 | `runCreate` | create command | Coordinates prompts, the plan and its confirmation, step progress, next steps |
 | `answersToRecord`, `answersToConfig` | builder answers | A version 4 record; its engine view |
 | `applyAnswers` | answer flags, a base | The flags laid over the defaults, with deprecation notices |

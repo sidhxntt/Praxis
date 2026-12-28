@@ -50,7 +50,7 @@ flowchart TD
     Repos --> PG[(PostgreSQL)]
     API --> MW[core/http middleware: request id, limits, idempotency, auth]
     Celery[optional Celery worker] --> Tasks[task modules]
-    Tasks --> Domain
+    Tasks --> Services
     Beat[optional Celery beat] --> Tasks
     Celery --> Redis[(Redis broker/cache)]
     Compose[Docker Compose] --> API
@@ -76,7 +76,7 @@ Example request path with JWT and fine-grained authorization:
 ```mermaid
 flowchart TD
     Main[cmd/api main] --> Config[configuration]
-    Main --> DB[database pool/migrations]
+    Main --> DB[database pool]
     Main --> Router[Gin router]
     Router --> Middleware[middleware chain]
     Middleware --> Handlers[HTTP handlers]

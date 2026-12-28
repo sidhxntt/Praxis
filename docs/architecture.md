@@ -55,7 +55,7 @@ sequenceDiagram
 | Manifest model | Describe conditional contributions | Execute arbitrary code from manifests |
 | Composer | Apply selected declarations safely | Decide product policy |
 | Post-generation | Install dependencies and initialize Git unless skipped | Change the validated selection |
-| Lifecycle (`add`, `doctor`, `diff`, `client`) | Apply one more module to an existing project, compare it with its record, regenerate to compare | Replace or remove modules, or change the project type |
+| Lifecycle (`add`, `doctor`, `diff`, `upgrade`, `sync`, `explain`, `status`, `view`, `client`) | Apply one more module or feature to an existing project, compare it with its record, move it to a newer foundation | Replace or remove modules, or change the project type |
 | UI tooling | Author and verify generated UI modules/previews | Run in generated applications |
 
 ## Trust and safety boundaries
@@ -64,7 +64,7 @@ sequenceDiagram
 - Module identifiers must match a restricted pattern, and resolved paths are confined to their module or output root.
 - Manifests are bundled, trusted product data; they are declarative and cannot invoke shell commands.
 - Generation uses a sibling staging directory. Any composition error removes staging and leaves the destination absent.
-- Existing destinations are rejected; creating a project never merges into or overwrites an application directory. The only command that changes an existing project is `praxiflow add`, run inside it, which applies one module with the composer's rules and rolls back on failure.
+- Existing destinations are rejected; creating a project never merges into or overwrites an application directory. An existing project is changed only by commands run on it: `praxiflow add` (one module, with the composer's rules, or feature code), `doctor --fix`, `sync` and `upgrade`, which all stage their writes and roll back on failure.
 - Package installation and Git initialization happen only after source composition, by default, and are skipped with `--no-install` and `--no-git`. The tools are checked before composing, and a failed install or `git init` keeps the composed project and prints the command to finish.
 - The local UI gallery binds to `127.0.0.1`, serves bundled assets from an allowlist, accepts a selection only with its per-session token and a matching `Origin`, and falls back to terminal selection.
 
@@ -74,7 +74,7 @@ After generation, the output owns its runtime:
 
 ```mermaid
 flowchart LR
-    Praxis[Praxis CLI] -- writes, then add, doctor and diff on request --> Repo[Generated repository]
+    Praxis[Praxis CLI] -- writes, then add, doctor, diff and upgrade on request --> Repo[Generated repository]
     Repo --> PM[Chosen package/tool manager]
     Repo --> Runtime[Framework runtime]
     Repo --> Infra[Optional Docker/Kubernetes/Terraform]

@@ -118,7 +118,7 @@ JavaScript targets use `.jsx` and `.js` in place of `.tsx` and `.ts` (Vue and As
 
 ## Design and agent kit
 
-Every frontend, in every shape, also gets `foundation.design`: skills in `.claude/skills/` at the repository root (`web-design` for UI work, `brand`, `app-design`, `ui-sound`, `web-motion`, `threejs`, `swarm`), agent guides in `docs/agents/`, and a `## Brand card` section in `DESIGN.md`. The frontend ESLint configs ignore `.claude/**`. See [Design and agent kit](design-kit.md).
+Every frontend, in every shape, also gets `foundation.design`: skills in `.claude/skills/` at the repository root (`web-design` for UI work, `brand`, `web-motion`, `threejs`), agent guides in `docs/agents/`, and a `## Design decisions` section in `DESIGN.md`. The frontend ESLint configs ignore `.claude/**`. See [Design and agent kit](design-kit.md).
 
 ## Integration
 

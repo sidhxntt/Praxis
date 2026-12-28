@@ -18,7 +18,7 @@ import { DEPLOYMENT_TARGETS_V4, PraxisConfigV4 } from "./v4";
  * styling.tailwind-shadcn, ui.<style>, foundation.design, deployment.<target>.
  * foundation.core comes after everything it describes, because it reads the
  * resolved set. foundation.design (the design and agent kit: skills in
- * .claude/skills, guides in docs/agents, DESIGN.md's brand card) comes with
+ * .claude/skills, guides in docs/agents, DESIGN.md's design decisions) comes with
  * every frontend, after the frontend modules whose DESIGN.md it extends;
  * backend-only projects have none.
  *

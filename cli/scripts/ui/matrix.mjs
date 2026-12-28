@@ -267,12 +267,15 @@ function usage(message) {
 }
 
 export function command(executable, args, cwd) {
+  // Under vitest NODE_ENV is "test", and Vite would then bundle React's development
+  // build, whose StrictMode mounts twice and cancels the first film request.
+  const { NODE_ENV: _ours, ...env } = process.env;
   return new Promise((resolve, reject) => {
     const child = spawn(executable, args, {
       cwd,
       stdio: "inherit",
       shell: process.platform === "win32",
-      env: { PRAXIS_MEDIA_BASE: mediaRoot, ...process.env },
+      env: { PRAXIS_MEDIA_BASE: mediaRoot, ...env },
     });
     child.once("error", reject);
     child.once("close", (code) => code === 0

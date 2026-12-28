@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
-import { closeSync, constants, mkdtempSync, openSync, rmSync, writeSync } from "node:fs";
+import { closeSync, constants, existsSync, mkdtempSync, openSync, readFileSync, rmSync, writeSync } from "node:fs";
 import os from "node:os";
 import { StringDecoder } from "node:string_decoder";
 import path from "node:path";
@@ -61,6 +61,7 @@ export function startPty(
   const directory = mkdtempSync(path.join(os.tmpdir(), "praxis-pty-"));
   const fifo = path.join(directory, "keys");
   spawnSync("mkfifo", [fifo]);
+  const status = path.join(directory, "status");
   // The inner shell survives Ctrl-C (a trap with a command is reset to the
   // default for the program it starts) and prints the program's exit code,
   // because macOS script keeps running until its stdin closes.
@@ -68,7 +69,12 @@ export function startPty(
     "trap 'true' INT TERM HUP",
     `stty cols ${options.cols ?? 120} rows ${options.rows ?? 40} 2>/dev/null`,
     command.map(shellQuote).join(" "),
-    "printf '\\n__PRAXIS_PTY_EXIT_%s__\\n' \"$?\"",
+    "praxis_code=$?",
+    // Also on disk: newer util-linux script can drop its last output, the
+    // marker included, and then keeps waiting for input.
+    `echo "$praxis_code" > ${shellQuote(status)}`,
+    "printf '\\n__PRAXIS_PTY_EXIT_%s__\\n' \"$praxis_code\"",
+    "exit \"$praxis_code\"",
   ].join("; ");
   const scriptCommand = process.platform === "darwin"
     ? `script -q /dev/null sh -c ${shellQuote(inner)}`
@@ -121,7 +127,22 @@ export function startPty(
   };
   child.stdout.on("data", onData("stdout"));
   child.stderr.on("data", onData("stderr"));
+  // The program is done once its status is on disk. Its marker normally follows
+  // at once; if it does not, end the terminal and report the status.
+  const watch = setInterval(() => {
+    if (!existsSync(status)) return;
+    const code = Number(readFileSync(status, "utf8").trim() || Number.NaN);
+    if (!Number.isInteger(code)) return;
+    clearInterval(watch);
+    setTimeout(() => {
+      closeWriter();
+      child.kill("SIGKILL");
+      resolveExit(code);
+    }, 1_000).unref();
+  }, 50);
+  watch.unref();
   child.on("close", (code) => {
+    clearInterval(watch);
     closeWriter();
     rmSync(directory, { recursive: true, force: true });
     resolveExit(code);
