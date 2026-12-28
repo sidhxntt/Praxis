@@ -1,0 +1,120 @@
+---
+title: Terraform
+description: Create a managed Kubernetes cluster and PostgreSQL on AWS, Azure or Google Cloud.
+---
+
+This page shows how to get the Terraform for a server backend and apply it to your cloud account.
+
+<Callout type="warn">
+Applying this creates paid resources: a cluster, a managed database, networking and more. Read the plan before you apply it.
+</Callout>
+
+## Get the files
+
+Choose Terraform and a cloud (`aws`, `azure` or `gcp`) when you create the project:
+
+```bash
+npx praxiflow@latest shop-api --type backend --stack express --infrastructure terraform --cloud aws
+```
+
+Or add it to an existing project:
+
+```bash
+npx praxiflow add infra.terraform.aws
+```
+
+It also adds [Kubernetes manifests](/docs/deploy/kubernetes). You get `infra/terraform/` with the cluster, managed PostgreSQL, container registry, secret storage, edge protection and a budget alert, plus a cache if your project uses Redis. Convex and Supabase backends do not use Terraform.
+
+## Before you start
+
+You need Terraform 1.15 or later, credentials for your cloud, and storage for remote state that you create yourself (an S3 bucket, an Azure storage container or a Google Cloud Storage bucket).
+
+## Apply
+
+Run these in `infra/terraform/`.
+
+<Steps>
+<Step>
+
+### Describe your state storage
+
+Edit `backend.example.hcl` with your bucket or storage account.
+
+</Step>
+<Step>
+
+### Initialise
+
+```bash
+terraform init -backend-config=backend.example.hcl
+```
+
+It ends with `Terraform has been successfully initialized!`.
+
+</Step>
+<Step>
+
+### Validate
+
+```bash
+terraform validate
+```
+
+It reports that the configuration is valid.
+
+</Step>
+<Step>
+
+### Plan
+
+```bash
+terraform plan -out=tfplan
+```
+
+Review every resource listed.
+
+</Step>
+<Step>
+
+### Apply the reviewed plan
+
+```bash
+terraform apply tfplan
+```
+
+Terraform prints the cluster name, database endpoint and registry address.
+
+</Step>
+</Steps>
+
+## Settings to check
+
+Pass values with `-var` or a `.tfvars` file.
+
+| Cloud | Variables |
+| --- | --- |
+| AWS | `region` (`us-east-1`), `environment`, `monthly_budget_usd`, `database_instance_class` |
+| Azure | `location` (`eastus2`), `environment`, `monthly_budget_usd`, `budget_contact_email` (required) |
+| Google Cloud | `project_id` (set yours), `region` (`us-central1`), `environment`, `billing_account_id`, `monthly_budget_usd` |
+
+`environment` is `production` or `staging`. The budget alert defaults to 500 US dollars a month.
+
+## Deploy the application
+
+1. Push your images to the registry Terraform created.
+2. Put `database-url` and your other secrets in the cloud secret store. The included External Secrets manifest turns them into the `praxis-secrets` Kubernetes secret, so install the External Secrets Operator and create a `ClusterSecretStore` named `praxis-cloud-secrets`.
+3. In your own Kustomize overlay, leave out the in-cluster PostgreSQL.
+4. Follow [Kubernetes](/docs/deploy/kubernetes) to apply the manifests.
+
+## Limits
+
+- No pipeline applies Terraform for you. Run it yourself or add an approval-gated job.
+- Database and cluster resources have deletion safeguards. Removing them takes a deliberate change.
+- Disaster recovery to a second region is added only with `--capabilities disaster-recovery`.
+
+## Next
+
+<Cards>
+<Card title="Kubernetes" href="/docs/deploy/kubernetes">Deploy onto the new cluster.</Card>
+<Card title="Modules and upgrades" href="/docs/build/modules-and-upgrades">Add more to the project.</Card>
+</Cards>

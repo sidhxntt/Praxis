@@ -9,6 +9,10 @@ export const REPO_URL = "https://github.com/sidhxntt/Praxis";
 export const NPM_URL = "https://www.npmjs.com/package/praxiflow";
 export const AUTHOR = { name: "sidhxntt", url: "https://github.com/sidhxntt" };
 
+/** The documentation as an MCP server (app/mcp/route.ts), and how to connect it to Claude Code. */
+export const DOCS_MCP_URL = `${SITE_URL}/mcp`;
+export const DOCS_MCP_COMMAND = `claude mcp add --transport http praxis-docs ${DOCS_MCP_URL}`;
+
 export const seo = {
   praxis: {
     path: "/",

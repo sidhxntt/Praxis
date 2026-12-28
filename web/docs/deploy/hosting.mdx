@@ -1,0 +1,140 @@
+---
+title: Hosting
+description: Deploy a Praxis project to Vercel, Netlify, Railway or Render.
+---
+
+This page shows how to add a hosting configuration and deploy with it.
+
+## Choose a host
+
+| Host | Deploys | File written |
+| --- | --- | --- |
+| Vercel | Frontend | `vercel.json` |
+| Netlify | Frontend | `netlify.toml` |
+| Railway | Server backend and PostgreSQL | `.railway/railway.ts` |
+| Render | Server backend, PostgreSQL and workers | `render.yaml` |
+
+Convex and Supabase backends deploy with their own platform. See [Convex](/docs/stacks/convex) or [Supabase](/docs/stacks/supabase).
+
+## Add the configuration
+
+Choose hosts when you create the project:
+
+```bash
+npx praxiflow@latest shop --type fullstack --framework next --stack express --deploy vercel,render
+```
+
+Or add one later, from the project folder:
+
+```bash
+npx praxiflow add deployment.vercel
+```
+
+Add `--dry-run` to preview. A Django or Gin project without a frontend cannot add hosts later, so pass `--deploy` when you create it. Railway also needs Node in the project, so it works with Express or a full-stack project.
+
+Before you deploy, commit your lockfile and push to GitHub.
+
+## Vercel
+
+<Steps>
+<Step>
+
+Import the repository in Vercel. In a full-stack project, set **Root Directory** to `frontend`.
+
+</Step>
+<Step>
+
+Add every variable from the frontend's `.env.example` to the project's environment variables. The build stops and names any required one that is missing. On Next.js with Clerk, also add `CLERK_SECRET_KEY`.
+
+</Step>
+<Step>
+
+Deploy. Then add the site's address to `CORS_ORIGIN` on your backend.
+
+</Step>
+</Steps>
+
+## Netlify
+
+<Steps>
+<Step>
+
+Import the repository in Netlify. `netlify.toml` already sets the base directory, build command and output.
+
+</Step>
+<Step>
+
+Add the variables from the frontend's `.env.example` in the site settings.
+
+</Step>
+<Step>
+
+Deploy. Then add the site's address to `CORS_ORIGIN` on your backend.
+
+</Step>
+</Steps>
+
+## Render
+
+<Steps>
+<Step>
+
+In Render, create a new **Blueprint** from your repository. It reads `render.yaml`.
+
+</Step>
+<Step>
+
+Enter the values Render asks for, such as `CORS_ORIGIN`, `JWT_SIGNING_KEY` and, for Django, `ALLOWED_HOSTS`. The database connection is filled in for you.
+
+</Step>
+<Step>
+
+Apply the Blueprint. When the API is healthy, check it at `/api/v1/health/ready`.
+
+</Step>
+</Steps>
+
+<Callout type="info">
+Render runs the pre-deploy migration step only on paid instance types, and background workers need a paid type too. On a free service, run migrations from its shell after each schema change.
+</Callout>
+
+## Railway
+
+You need the Railway CLI. Run these from the repository root.
+
+<Steps>
+<Step>
+
+```bash
+railway link
+```
+
+Select or create the Railway project.
+
+</Step>
+<Step>
+
+```bash
+railway config plan
+```
+
+It shows what would be created and changes nothing.
+
+</Step>
+<Step>
+
+```bash
+railway config apply
+```
+
+This creates the API service and PostgreSQL. Variables such as `JWT_SIGNING_KEY` and `CORS_ORIGIN` keep the values you enter in the Railway dashboard, so set them there before the first deploy.
+
+</Step>
+</Steps>
+
+## Next
+
+<Cards>
+<Card title="Docker" href="/docs/deploy/docker">Host the images anywhere.</Card>
+<Card title="Verify your project" href="/docs/build/verify">Check it before you deploy.</Card>
+</Cards>

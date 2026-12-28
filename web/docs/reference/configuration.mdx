@@ -1,0 +1,256 @@
+---
+title: Configuration
+description: Every field of praxis.config.json, how team presets work, and the environment variables the CLI reads.
+---
+
+`praxis.config.json` records the choices a project was created from. You can also write a configuration by hand and create a project from it, or share part of one with your team.
+
+## Create a project from a file
+
+<Steps>
+<Step>
+
+Save this as `shop.json`:
+
+```json
+{
+  "schemaVersion": 4,
+  "name": "shop",
+  "shape": "fullstack",
+  "backend": {
+    "architecture": "server",
+    "stack": "express",
+    "auth": { "provider": "jwt" },
+    "capabilities": { "requested": ["background-jobs", "sentry"] },
+    "deployment": ["docker"]
+  },
+  "frontend": {
+    "framework": "next",
+    "deployment": ["docker"]
+  },
+  "packageManager": "npm"
+}
+```
+
+</Step>
+<Step>
+
+Check the plan. Nothing is written.
+
+```bash
+npx praxiflow --config shop.json --dry-run
+```
+
+</Step>
+<Step>
+
+Create it:
+
+```bash
+npx praxiflow --config shop.json
+```
+
+Result: a new `shop/` folder. It must not exist before.
+
+</Step>
+</Steps>
+
+A project name on the command line, or an [answer flag](/docs/reference/cli), overrides what the file says. To regenerate an existing project's configuration into a new folder:
+
+```bash
+npx praxiflow --config my-app/praxis.config.json --out my-app-2
+```
+
+<Callout type="warn">
+Do not call your own file `praxis.config.json`. Praxis will not create a project inside a folder that has a file with that name.
+</Callout>
+
+## Editing a generated project's file
+
+Editing `praxis.config.json` does not change the code. To add something, use [`praxiflow add`](/docs/build/modules-and-upgrades). To change the stack or framework, regenerate into a new folder with `--out`.
+
+The file is plain JSON, without comments, and an unknown key is an error. For editor completion, save the schema:
+
+```bash
+npx praxiflow schema > praxis.config.schema.json
+```
+
+## A serverless example
+
+```json
+{
+  "schemaVersion": 4,
+  "name": "notes",
+  "shape": "backend",
+  "backend": {
+    "architecture": "serverless",
+    "platform": "supabase",
+    "auth": { "provider": "platform" }
+  },
+  "packageManager": "npm"
+}
+```
+
+## Top-level fields
+
+| Field | Values | Notes |
+| --- | --- | --- |
+| `schemaVersion` | `4` | A file with `shape` may leave it out. |
+| `name` | text | Required, unless given on the command line. |
+| `shape` | `fullstack`, `backend`, `frontend` | Required. |
+| `backend` | object | Required for `fullstack` and `backend`. Not allowed for `frontend`. |
+| `frontend` | object | Required for `fullstack` and `frontend`. Not allowed for `backend`. |
+| `packageManager` | `npm`, `pnpm`, `yarn`, `bun` | Required with a frontend, an Express backend or a serverless backend. Not allowed for a Django or Gin backend on its own. `yarn` means Yarn 1. |
+| `packageManagerVersion` | exact version, such as `11.6.2` | Optional. |
+| `extends` | a path or list of paths | [Team presets](#share-settings-with-a-team). |
+| `$schema` | URL | For editors. |
+| `praxisVersion`, `modules`, `fingerprints` | | Written by Praxis. Leave them alone. |
+
+## Server backend fields
+
+| Field | Values | Default |
+| --- | --- | --- |
+| `architecture` | `server` | required |
+| `stack` | `express` (TypeScript), `django` (Python), `gin` (Go) | required |
+| `database` | `postgres` | `postgres` |
+| `auth.provider` | `none`, `jwt`, `clerk`, `supabase` | required. `clerk` and `supabase` work with Express only. |
+| `auth.social` | `true`, `false` | `false`. With `jwt` or `none`. Clerk and Supabase Auth already include social sign-in. |
+| `auth.fineGrained` | `true`, `false` | `false`. Needs `jwt`. |
+| `capabilities.requested` | [capability names](#capabilities) | `[]` |
+| `capabilities.resolved` | capability names | Computed. Leave it out. |
+| `infrastructure.kubernetes` | `true`, `false` | `false` |
+| `infrastructure.terraform` | `aws`, `azure`, `gcp`, `null` | `null` |
+| `deployment` | `docker`, `railway`, `render` | `[]`. Railway beside a Django or Gin backend needs a frontend. |
+
+## Serverless backend fields
+
+| Field | Values | Default |
+| --- | --- | --- |
+| `architecture` | `serverless` | required |
+| `platform` | `convex`, `supabase` | required |
+| `auth.provider` | `platform` (the platform's own auth), `clerk` | required |
+| `auth.social` | `true`, `false` | `false`. With `platform` only. |
+| `auth.fineGrained` | `true`, `false` | `false`. Not with Clerk on Supabase. |
+| `capabilities.requested` | [capability names](#capabilities) | `[]` |
+| `environments` | `dev`, `prod`, `preview` | `["dev", "prod"]`. `dev` and `prod` are both required. |
+
+With Clerk, the frontend must be Next.js or Vite, or there is no frontend. With Clerk on Supabase, `search`, `realtime` and `object-storage` are not available.
+
+## Frontend fields
+
+| Field | Values | Default |
+| --- | --- | --- |
+| `framework` | `next`, `vite` (React), `vue`, `astro`, `angular` | required |
+| `language` | `typescript`, `javascript` | `typescript`. Angular is TypeScript only. |
+| `styling` | `tailwind-shadcn` | `tailwind-shadcn` |
+| `ui` | `{ "mode": "starter" }` or `{ "mode": "template", "style": "<id>" }` | starter |
+| `deployment` | `vercel`, `netlify`, `docker` | `[]`. No frontend Docker image beside a serverless backend. |
+
+## Landing page templates
+
+Use a template ID in `frontend.ui.style` or with `--ui`. Each works on all five frameworks.
+
+| ID | Theme | A page for |
+| --- | --- | --- |
+| `duck` | dark | a creative studio with a sense of humour |
+| `futura` | light | a forecasting product |
+| `j33` | light | a design studio |
+| `jovi` | light | an AI support product |
+| `omni` | light | an image-recognition product |
+| `oqo` | light | a precision-medicine company |
+| `scan` | light | a hand-held hardware product |
+| `sphere` | light | a private club and forum |
+| `turbo` | light | a sports car launch |
+| `void` | dark | a computer-security product |
+
+`starter` is a plain Tailwind and shadcn/ui page. See [Templates](/docs/stacks/templates).
+
+## Capabilities
+
+List these in `capabilities.requested`, or pass them to `--capabilities`:
+
+`redis-cache`, `background-jobs`, `scheduled-jobs`, `email-tasks`, `object-storage`, `search`, `realtime`, `kafka`, `feature-flags`, `seed-data`, `sentry`, `prometheus`, `opentelemetry`, `elk`, `synthetic-monitoring`, `load-testing`, `compliance-audit`, `nginx`, `autoscaling`, `high-availability`, `edge-protection`, `database-resilience`, `disaster-recovery`, `cloud-secrets`
+
+Five more are chosen through other fields. Listing them in `requested` is an error:
+
+| Capability | Set this instead |
+| --- | --- |
+| `jwt-auth` | `auth.provider` |
+| `social-auth` | `auth.social` |
+| `fine-grained-auth` | `auth.fineGrained` |
+| `kubernetes`, `terraform` | `infrastructure` |
+
+Some capabilities bring others. `email-tasks` adds `background-jobs`, which adds `redis-cache` on a server backend. `autoscaling`, `high-availability` and `cloud-secrets` add Kubernetes. `edge-protection`, `database-resilience` and `disaster-recovery` add Terraform, so `infrastructure.terraform` must name a cloud.
+
+A serverless platform refuses what it manages itself. To see each refusal with its reason:
+
+```bash
+npx praxiflow options --json
+```
+
+Look under `constraints.serverlessRefusals`.
+
+## Project names
+
+| When the project has | The name must |
+| --- | --- |
+| anything | use letters, digits, `.`, `-`, `_`, and start with a letter or digit |
+| a frontend, Express or serverless backend | be lowercase |
+| a Django or Gin backend | be lowercase, without dots (Django: also end with a letter or digit) |
+| Kubernetes or Terraform | use only lowercase letters, digits and `-`, start with a letter, end with a letter or digit, and be at most 40 characters |
+
+A name such as `my-app` satisfies every rule.
+
+## Share settings with a team
+
+A file may name base files in `extends`. The bases are read first and the file is laid over them. Objects merge key by key; any other value, lists included, is replaced. Paths are relative to the file that names them.
+
+A team file, `team.praxis.json`:
+
+```json
+{
+  "shape": "backend",
+  "backend": { "architecture": "server", "stack": "gin", "auth": { "provider": "jwt" } }
+}
+```
+
+One service's file, `orders.praxis.json`:
+
+```json
+{ "extends": "team.praxis.json", "name": "orders" }
+```
+
+```bash
+npx praxiflow --config orders.praxis.json
+```
+
+A preset with no name takes it from the command:
+
+```bash
+npx praxiflow billing --config team.praxis.json
+```
+
+## Older files
+
+Files of schema versions 1 to 3 (Praxis 1.x) are still read and converted, with a note for anything that changed. A version above 4 is refused.
+
+## CLI environment variables
+
+These change how `praxiflow` behaves. Your application's variables are in its `.env.example` files.
+
+| Variable | Effect |
+| --- | --- |
+| `CI` | Any value but `false` or `0`: no questions, no styling. With `CI=true`, `verify` runs integration tests against `DATABASE_URL`. |
+| `PRAXIS_VERIFY_DATABASE_URL` | A PostgreSQL database `verify` may use instead of starting one. The tests write to it. |
+| `DATABASE_URL` | Used by `verify` only when `CI=true`. |
+| `PRAXIS_CACHE_DIR` | Where downloaded template media is cached. |
+| `PRAXIS_MEDIA_BASE` | A folder or URL mirror for template media, holding `<template>/<file>`. |
+| `SOURCE_DATE_EPOCH` | Seconds since 1970, used for dates in decision records and migration names, for reproducible output. |
+| `NO_COLOR`, `FORCE_COLOR=0`, `TERM=dumb` | Plain output. `TERM=dumb` also means no questions. |
+
+## Next
+
+<Cards>
+  <Card title="Create a project" href="/docs/build/create-a-project">The builder and its flags.</Card>
+  <Card title="CLI" href="/docs/reference/cli">Every command and flag.</Card>
+</Cards>

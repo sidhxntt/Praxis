@@ -1,0 +1,227 @@
+---
+title: Supabase
+description: Create, run and deploy a Supabase backend with migrations, row-level security and Edge Functions.
+---
+
+This page takes you from nothing to a local Supabase stack, then shows how to add tables and functions, handle sign-in and deploy.
+
+## When to choose it
+
+- You want PostgreSQL with row-level security and no server to run.
+- You want hosted sign-in, storage and realtime from one platform.
+
+Use [Convex](/docs/stacks/convex) if you prefer to write everything in TypeScript.
+
+## Before you start
+
+You need Node.js 24 with npm 11 (generated projects refuse to install with another npm major) and Docker running. You need a Supabase account only to deploy.
+
+## Create the project
+
+```bash
+npx praxiflow@latest my-app --type backend --architecture serverless --platform supabase
+```
+
+Praxis writes `my-app/` and installs dependencies, including the Supabase CLI. For a web app in the same repository, use `--type fullstack` with `--framework`. See [Frontends](/docs/stacks/frontends).
+
+<Callout type="warn">
+Choose capabilities now. A serverless project cannot add them later. Pass them as `--capabilities`, for example `--capabilities scheduled-jobs,object-storage`.
+</Callout>
+
+## What you get
+
+```text
+my-app/
+├── supabase/
+│   ├── config.toml      local stack and function settings
+│   ├── migrations/      SQL, applied in order
+│   ├── functions/       Edge Functions (Deno) and _shared helpers
+│   ├── tests/           pgTAP database tests
+│   └── .env.example     function secrets, with comments
+├── types/database.ts    types generated from your schema
+├── scripts/             deploy and secret checks
+├── docs/operations/     setup that code cannot do for you
+├── AGENTS.md            rules and commands for coding agents
+└── .mcp.json            MCP servers for coding agents
+```
+
+## Run it
+
+<Steps>
+<Step>
+
+### Create your development secrets
+
+```bash
+cp supabase/.env.example supabase/.env.development.local
+```
+
+Set `RATE_LIMIT_HASH_SECRET` and `WEBHOOK_EXAMPLE_SECRET`, each with the output of `openssl rand -hex 32`.
+
+</Step>
+<Step>
+
+### Start the local stack
+
+```bash
+npm run dev
+```
+
+Docker downloads the images the first time. The API is at `http://127.0.0.1:54321`, Studio at `http://127.0.0.1:54323`, and captured emails at `http://127.0.0.1:54324`. Edge Functions are served and reload on change.
+
+</Step>
+<Step>
+
+### Connect the web app
+
+In a full-stack project, copy `frontend/.env.example` to `frontend/.env`, then read your local keys:
+
+```bash
+npx supabase status
+```
+
+Copy the publishable key into `frontend/.env`. Restart `npm run dev`.
+
+</Step>
+</Steps>
+
+Stop the stack with `npx supabase stop`.
+
+## Add a feature
+
+Start the local stack first, because the generators rebuild `types/database.ts` from it.
+
+```bash
+npx praxiflow add resource orders --fields "title:text,price:float"
+```
+
+This writes a migration for the `orders` table with row-level security (each user reaches only their own rows) and a pgTAP test. Field types are `string`, `text`, `int`, `float`, `boolean`, `datetime`, `uuid` and `ref(table)`.
+
+Apply it:
+
+```bash
+npx supabase migration up
+```
+
+Refresh the types:
+
+```bash
+npm run types
+```
+
+Then check the project:
+
+```bash
+npx praxiflow verify
+```
+
+It exits with code 0 when every check passes. It needs Docker.
+
+Other generators:
+
+| To add | Command |
+| --- | --- |
+| An Edge Function | `npx praxiflow add function send_receipt --auth user` |
+| A database function callable by signed-in users | `npx praxiflow add rpc close_order --role authenticated` |
+| A scheduled job (needs `scheduled-jobs`) | `npx praxiflow add job purge_stale --schedule "0 3 * * *"` |
+| An empty migration | `npx praxiflow add migration add_status` |
+
+`--auth` accepts `user`, `webhook`, `hook`, `public` or `operator`. Names use lowercase letters, digits and underscores.
+
+### Types could not be regenerated
+
+The generator keeps its files and prints an error that starts like this:
+
+```text
+The resource was written, but regenerating types/database.ts failed
+```
+
+Start the stack with `npm run dev`, then run `npm run types`.
+
+## How sign-in works
+
+<Tabs items={["Supabase Auth", "Clerk"]}>
+<Tab value="Supabase Auth">
+
+This is the default. Users sign in with Supabase Auth, and the database applies row-level security to their token. Locally, new accounts must confirm their email (read it at port 54324), and passwords need 8 or more characters with lower case, upper case and digits.
+
+A full-stack project includes a configured client. You build the sign-in screens.
+
+</Tab>
+<Tab value="Clerk">
+
+Create the project with `--auth clerk`. A frontend, if you add one, must be Next.js or Vite. Set `CLERK_DOMAIN` (your Clerk Frontend API domain) in `supabase/.env` and `supabase/.env.development.local`. Supabase sign-up is turned off, so Clerk is the only way in. On Next.js, add `CLERK_SECRET_KEY` to `frontend/.env`.
+
+</Tab>
+</Tabs>
+
+## Environment variables
+
+| Variable | Purpose |
+| --- | --- |
+| `RATE_LIMIT_HASH_SECRET` | 32 or more characters, different per environment |
+| `WEBHOOK_EXAMPLE_SECRET` | Callers of the example webhook send it in `x-webhook-secret` |
+| `ALLOWED_ORIGINS` | Browser origins allowed to call your functions. Empty allows none; `*` is refused |
+
+Supabase provides `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` to every function. Never put the service role key in frontend code.
+
+## Deploy
+
+<Steps>
+<Step>
+
+### Link your hosted project
+
+```bash
+npx supabase link --project-ref YOUR_PROJECT_REF
+```
+
+Run `npx supabase login` first if asked.
+
+</Step>
+<Step>
+
+### Add production secrets
+
+Copy `supabase/.env.example` to `supabase/.env.production.local`, fill it in, and export `SUPABASE_DB_PASSWORD` in your shell.
+
+</Step>
+<Step>
+
+### Rehearse
+
+```bash
+npm run deploy:check
+```
+
+It lists pending migrations and missing secrets and changes nothing.
+
+</Step>
+<Step>
+
+### Deploy
+
+```bash
+npm run deploy
+```
+
+Secrets are set, then migrations are pushed, then functions are deployed.
+
+</Step>
+</Steps>
+
+To deploy from GitHub Actions on `main`, add the secrets listed in `docs/operations/manual-setup.md` in your project. That file also covers Auth URLs, email sending and webhooks in the Supabase dashboard.
+
+## Limits
+
+- Redis, Kafka, Prometheus, OpenTelemetry, ELK, nginx, Kubernetes and the built-in JWT provider are not offered.
+- Terraform and Docker files are not generated.
+- The frontend deploys separately, to [Vercel or Netlify](/docs/deploy/hosting).
+
+## Next
+
+<Cards>
+<Card title="Verify your project" href="/docs/build/verify">What the checks cover.</Card>
+<Card title="Frontends" href="/docs/stacks/frontends">Add a web app.</Card>
+<Card title="Hosting" href="/docs/deploy/hosting">Deploy the frontend.</Card>
+</Cards>

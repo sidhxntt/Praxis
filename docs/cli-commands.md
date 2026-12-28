@@ -16,15 +16,15 @@ Every command takes `--help`. Every command that changes a project takes `--dry-
 | `praxiflow add resource\|function\|internal\|job\|migration …` | Convex: a feature, a function, an internal function, a job, a migration |
 | `praxiflow add resource\|function\|rpc\|job\|migration …` | Supabase: a table with RLS, an Edge Function, a security definer RPC, a `pg_cron` job, a migration |
 | `praxiflow verify [--fast] [--json]` | [Check the project](#praxiflow-verify): static checks, tests and runtime |
-| `praxiflow doctor [--fix] [--json]` | Drift from `praxis.config.json`, known defects, and [stale agent files](#stale-agent-files) |
-| `praxiflow diff` | What changed relative to a freshly composed foundation |
+| `praxiflow doctor [--fix] [--json]` | [Drift from `praxis.config.json`](extending-generated-projects.md#praxiflow-doctor), known defects, and [stale agent files](#stale-agent-files) |
+| `praxiflow diff` | [What changed](extending-generated-projects.md#praxiflow-diff) relative to a freshly composed foundation |
 | `praxiflow upgrade [--dry-run] [--out <dir>] [--json]` | [Move the project onto this version's foundation](#praxiflow-upgrade): applies fingerprint-exact changes, lists the rest; on a 1.x project, generates the 2.0 project into a new folder ([Migration from 1.x](migration-from-1x.md)) |
 | `praxiflow sync [--dry-run] [--force] [--json]` | [Regenerate the agent files](#praxiflow-sync) from `praxis.architecture.json` and the code |
 | `praxiflow explain <path> [--json]` | [Explain a path](#praxiflow-explain): layer, rules, imports, generator and docs |
 | `praxiflow status [--json]` | The status view, also as JSON |
 | `praxiflow view [--port <port>] [--no-open]` | [A read-only dashboard in the browser](#praxiflow-view): architecture map, health and verify, API routes and environment variable names. For people; agents use the JSON commands |
-| `praxiflow client <openapi> --out <dir>` | A typed TypeScript client from an OpenAPI file |
-| `praxiflow options`, `propose`, `schema`, `mcp` | Explore the questions, propose a configuration, print a JSON Schema, run the MCP server |
+| `praxiflow client <openapi> --out <dir>` | [A typed TypeScript client](extending-generated-projects.md#praxiflow-client) from an OpenAPI file |
+| `praxiflow options`, `propose`, `schema`, `mcp` | [Explore the questions](#praxiflow-options), [propose a configuration](#praxiflow-propose), [print a JSON Schema](#praxiflow-schema), [run the MCP server](#praxiflow-mcp) |
 | `praxiflow completion <bash\|zsh\|fish>` | [Shell completion](#praxiflow-completion) |
 
 ### Terminal output
@@ -45,6 +45,87 @@ The 1.x flags still work with a one-line deprecation notice on stderr: `--type p
 
 The feature generators work on all five backends. A generator a project cannot run (for example `add job` without background-jobs, or `add endpoint` on a serverless platform) exits 2 with the command to use instead; the record's `generators` lists the ones a project has.
 
+## Creating a project
+
+`praxiflow [name]` and `praxiflow create [name]` are the same command. With no flags at a terminal it opens the builder. With `--quick`, answer flags or `--config` it asks nothing.
+
+```bash
+praxiflow my-app --quick
+praxiflow api --type backend --stack gin --auth jwt --capabilities recommended
+praxiflow shop --type fullstack --framework vite --pm pnpm --dry-run
+```
+
+| Option | What it does |
+| --- | --- |
+| `--quick` | Full-stack Next.js and Express, TypeScript, PostgreSQL, JWT, npm, no capabilities, no deployment files. Answer flags override single answers. |
+| `--config <file>` | Read a [configuration or preset](https://praxissflow.netlify.app/docs/reference/configuration). Answer flags and the name override it. |
+| `--custom` | The builder, which is the default at a terminal. It cannot be combined with answer flags. |
+| `--out <dir>` | Write to this new folder instead of `./<name>`. |
+| `--no-install` | Do not install dependencies or download template media. |
+| `--no-git` | Do not run `git init`. It is skipped anyway inside a Git repository. |
+| `--dry-run` | Print the plan (folder tree, modules, commands) and write nothing. |
+| `--json` | One JSON document: the result, or the error. |
+| `-h, --help`, `-v, --version` | Help, or the version. |
+
+Each answer flag answers one builder question. A list takes commas, or the flag repeated.
+
+| Flag | Values | When left out |
+| --- | --- | --- |
+| `--type` | `fullstack`, `backend`, `frontend` | `fullstack` |
+| `--architecture` | `server`, `serverless` | `server` |
+| `--stack` | `express`, `django`, `gin` | `express` |
+| `--platform` | `convex`, `supabase` | `convex` |
+| `--framework` | `next`, `vite`, `vue`, `astro`, `angular` | `next` |
+| `--language` | `typescript`, `javascript` (the frontend's) | `typescript` |
+| `--styling` | `tailwind-shadcn` | `tailwind-shadcn` |
+| `--ui` | `starter` or a [template](https://praxissflow.netlify.app/docs/reference/configuration#landing-page-templates) | `starter` |
+| `--database` | `postgres` | `postgres` |
+| `--auth` | `none`, `jwt`, `clerk`, `supabase` (server); `platform`, `clerk` (serverless) | `jwt`, or `platform` |
+| `--auth-options` | `social`, `fine-grained`, `none` | `none` |
+| `--capabilities` | [capability names](https://praxissflow.netlify.app/docs/reference/configuration#capabilities), `recommended`, `none` | the recommended set on Django and Gin; none elsewhere |
+| `--infrastructure` | `compose`, `kubernetes`, `terraform` | `compose` |
+| `--cloud` | `aws`, `azure`, `gcp` | required with Terraform, refused without |
+| `--environments` | `dev`, `prod`, `preview` | `dev,prod` |
+| `--deploy` | `vercel`, `netlify`, `railway`, `render`, `docker`, `none` | `none` |
+| `--package-manager`, `--pm` | `npm`, `pnpm`, `yarn`, `bun` | `npm` |
+
+`--backend`, `--cache`, `--type pro`, `--stack python-django|go-gin` and `--auth self-hosted` are [1.x spellings](migration-from-1x.md), still accepted with a notice.
+
+After a run, the "no capabilities" line in the summary, and the command offered to repeat the run, leave out most Express capabilities. `praxis.config.json` records them all: repeat a project with `--config`.
+
+## praxiflow options
+
+```bash
+praxiflow options          # every question, its flag, values, default and rules
+praxiflow options --json   # the same, with the reasons for each refusal
+```
+
+The answer to "what can I choose?". It reads nothing and writes nothing. `--json` adds `constraints`, which holds the capabilities each serverless platform refuses and the combinations this version cannot create yet.
+
+## praxiflow propose
+
+```bash
+praxiflow propose "a booking site for my yoga studio where clients log in"
+praxiflow propose "a Supabase backend for a todo app" --name todos --json
+```
+
+It turns a description into a configuration with a reason for each choice, and notes what Praxis does not generate. The rules are keyword rules on your machine: no network, no model, and the same words give the same answer. `--name` sets the project name.
+
+It creates nothing. Save the printed configuration (the `config` field with `--json`) under a name such as `plan.json`, check it, then run `praxiflow --config plan.json`. Do not use the printed `praxiflow ...` command when the proposal has capabilities (it can leave some out), and do not save the file as `praxis.config.json` in the folder you run from (Praxis refuses to create a project there).
+
+## praxiflow schema
+
+```bash
+praxiflow schema                   # JSON Schema of praxis.config.json
+praxiflow schema --output verify   # JSON Schema of verify --json
+```
+
+Prints a draft-07 JSON Schema. `--output` takes `config`, `create`, `options`, `propose`, `add`, `doctor`, `diff`, `upgrade`, `verify`, `sync`, `explain`, `status`, or `add-resource`, `add-endpoint`, `add-function`, `add-internal`, `add-job`, `add-migration`, `add-rpc`. Use it to validate what your script reads.
+
+## praxiflow mcp
+
+Starts the MCP server on stdio. It is meant to be started by an MCP client, not typed: see [Use Praxis with your agent](using-with-agents.md) for the setup and [MCP tools](#mcp-tools) for the inputs. It takes no options.
+
 ## Exit codes
 
 Scripts and agents branch on these; they are part of the public contract (`cli/src/cli/exitCodes.ts`).
@@ -53,7 +134,7 @@ Scripts and agents branch on these; they are part of the public contract (`cli/s
 | --- | --- |
 | 0 | Success |
 | 1 | The command ran and found problems: `verify` or `doctor` findings, failing tests, an invalid `praxis.architecture.json` |
-| 2 | Usage error: an unknown command, option or value; a configuration Praxis refuses (any combination rule, such as Clerk beside Vue on Convex, social sign-in beside Clerk on a platform, or a capability Clerk on Supabase does not offer) or cannot compose; a missing required flag without a terminal; a project command run outside a project (`No praxis.config.json found`); `sync` or `explain` in a project without `praxis.architecture.json`; `explain` with a path outside the project |
+| 2 | Usage error: an unknown command, option or value; a configuration Praxis refuses (any combination rule, such as Clerk beside Vue on Convex, social sign-in beside Clerk on a platform, or a capability Clerk on Supabase does not offer) or cannot compose; a missing required flag without a terminal; a project command run outside a project (`No praxis.config.json found`; `doctor` is the exception, reporting `config-missing` with exit 1); `sync` or `explain` in a project without `praxis.architecture.json`; `explain` with a path outside the project |
 | 3 | Environment error: a tool the command needs (`docker`, `pdm`, `go`, `deno`, `supabase`) is missing; nothing was written |
 | 4 | Composition error: a conflict or a missing anchor, including a `praxiflow add` conflict, or a destination that already exists; nothing was written |
 | 5 | A step after generation failed (install, `git init`), including the install after `praxiflow add`: the project (or the added module) is kept and the finishing command is printed |

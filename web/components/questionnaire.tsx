@@ -104,7 +104,7 @@ export function Questionnaire({ product }: { product: ProductKey }) {
   const scroll = step.id === "ui" || step.multiple;
 
   return (
-    <section id="try" className="scroll-mt-24 border-y border-ink/[0.07] bg-white">
+    <section id="try" className="scroll-mt-24 border-y border-ink/[0.07] bg-surface">
       <div className="mx-auto grid max-w-[1200px] gap-12 px-5 py-24 md:px-11 md:py-32 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
         <div className="lg:sticky lg:top-28 lg:self-start">
           <p className="eyebrow">{content.previewTitle}</p>
@@ -117,8 +117,8 @@ export function Questionnaire({ product }: { product: ProductKey }) {
           </p>
         </div>
 
-        <div className="min-w-0 overflow-hidden rounded-[28px] bg-paper shadow-[inset_0_0_0_1px_rgba(11,22,48,0.07)]">
-          <div className="flex items-center gap-3 border-b border-ink/[0.07] bg-white/70 px-5 py-4 text-[14px]">
+        <div className="min-w-0 overflow-hidden rounded-[28px] bg-paper shadow-[inset_0_0_0_1px_rgba(var(--line),0.07)]">
+          <div className="flex items-center gap-3 border-b border-ink/[0.07] bg-surface/70 px-5 py-4 text-[14px]">
             {stepIndex > 0 && (
               <button
                 type="button"
@@ -162,10 +162,10 @@ export function Questionnaire({ product }: { product: ProductKey }) {
                       aria-disabled={choice.disabled ? true : undefined}
                       className={`group flex min-h-[88px] items-start gap-3.5 rounded-[18px] p-4 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
                         choice.disabled
-                          ? "cursor-not-allowed bg-white/50 shadow-[inset_0_0_0_1px_rgba(11,22,48,0.05)]"
+                          ? "cursor-not-allowed bg-surface/50 shadow-[inset_0_0_0_1px_rgba(var(--line),0.05)]"
                           : isOn
-                            ? "bg-white shadow-[inset_0_0_0_1.5px_var(--brand)]"
-                            : "bg-white shadow-[inset_0_0_0_1px_rgba(11,22,48,0.07)] hover:-translate-y-px hover:shadow-[0_12px_24px_-18px_rgba(11,22,48,0.4),inset_0_0_0_1px_rgba(11,22,48,0.12)]"
+                            ? "bg-surface shadow-[inset_0_0_0_1.5px_var(--brand)]"
+                            : "bg-surface shadow-[inset_0_0_0_1px_rgba(var(--line),0.07)] hover:-translate-y-px hover:shadow-[0_12px_24px_-18px_rgba(11,22,48,0.4),inset_0_0_0_1px_rgba(var(--line),0.12)]"
                       }`}
                     >
                       <span
@@ -193,7 +193,7 @@ export function Questionnaire({ product }: { product: ProductKey }) {
                   );
                 })}
                 {step.multiple && (
-                  <div className="sticky bottom-0 col-span-full mt-1 flex flex-col gap-2 rounded-[18px] bg-white/95 p-3 shadow-[inset_0_0_0_1px_rgba(11,22,48,0.07)] backdrop-blur">
+                  <div className="sticky bottom-0 col-span-full mt-1 flex flex-col gap-2 rounded-[18px] bg-surface/95 p-3 shadow-[inset_0_0_0_1px_rgba(var(--line),0.07)] backdrop-blur">
                     {capabilityStep && added.length > 0 && (
                       <p className="pl-1 text-[12.5px] leading-[1.45] text-ink/60">
                         Also added:{" "}
@@ -215,7 +215,7 @@ export function Questionnaire({ product }: { product: ProductKey }) {
               <div>
                 <dl className="grid gap-2 sm:grid-cols-2">
                   {steps.map((item) => (
-                    <div key={item.id} className="flex items-start gap-3 rounded-[16px] bg-white p-3.5 shadow-[inset_0_0_0_1px_rgba(11,22,48,0.07)]">
+                    <div key={item.id} className="flex items-start gap-3 rounded-[16px] bg-surface p-3.5 shadow-[inset_0_0_0_1px_rgba(var(--line),0.07)]">
                       <IconCheck size={16} className="mt-0.5 shrink-0 text-brand" />
                       <div className="min-w-0">
                         <dt className="text-[11px] font-medium text-ink/45">{item.question}</dt>
@@ -225,7 +225,7 @@ export function Questionnaire({ product }: { product: ProductKey }) {
                   ))}
                 </dl>
                 {backend && (
-                  <div className="mt-3 rounded-[16px] bg-white p-4 text-[13.5px] leading-[1.5] text-ink/65 shadow-[inset_0_0_0_1px_rgba(11,22,48,0.07)]">
+                  <div className="mt-3 rounded-[16px] bg-surface p-4 text-[13.5px] leading-[1.5] text-ink/65 shadow-[inset_0_0_0_1px_rgba(var(--line),0.07)]">
                     <p>
                       <span className="font-medium text-ink">Resolved capabilities: </span>
                       {resolvedCapabilities(answers).map(capabilityLabel).join(", ") || "none (the production baseline only)"}

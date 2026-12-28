@@ -1,0 +1,212 @@
+---
+title: Express
+description: Create, run and extend a TypeScript and Express API with PostgreSQL.
+---
+
+This page takes you from nothing to a running Express 5 API in TypeScript, with PostgreSQL through Prisma, then shows how to add features and protect them.
+
+## When to choose it
+
+- You want an API in TypeScript that you run yourself.
+- You want one language across the backend and the frontend.
+- You want a small core. Express starts with no optional capabilities; you add them when you need them.
+
+Use [Django](/docs/stacks/django) for Python, [Gin](/docs/stacks/gin) for Go, or [Convex](/docs/stacks/convex) or [Supabase](/docs/stacks/supabase) if you do not want to run a server.
+
+## Before you start
+
+You need Node.js 24 with npm 11 (generated projects refuse to install with another npm major) and Docker for the local database.
+
+## Create the project
+
+```bash
+npx praxiflow@latest shop-api --type backend --stack express
+```
+
+Praxis writes `shop-api/`, installs dependencies and initialises git. Email and password sign-in (`--auth jwt`) is on by default.
+
+- Add `--capabilities recommended` for Redis caching, background jobs, Sentry, Prometheus, OpenTelemetry and nginx.
+- Add `--auth clerk`, `--auth supabase` or `--auth none` to change sign-in.
+- To add a web app in the same repository, use `--type fullstack` with `--framework`. See [Frontends](/docs/stacks/frontends).
+
+## What you get
+
+```text
+shop-api/
+├── src/
+│   ├── server.ts        startup and wiring
+│   ├── config/          validated environment settings
+│   ├── platform/        database, logger and other adapters
+│   ├── http/            middleware, errors, health probes, router
+│   └── modules/         one folder per feature (auth, example)
+├── prisma/              schema.prisma and migrations
+├── openapi/openapi.yaml the API contract
+├── test/                unit, contract and integration tests
+├── docker-compose.yml   local PostgreSQL and the API
+├── Dockerfile
+├── AGENTS.md            rules and commands for coding agents
+└── .mcp.json            MCP servers for coding agents
+```
+
+In a full-stack project the API is in `backend/` and the web app in `frontend/`.
+
+## Run it
+
+These steps are for a backend-only project with the default sign-in.
+
+<Steps>
+<Step>
+
+### Create the environment file
+
+```bash
+cp .env.example .env
+```
+
+In `.env`, set `DATABASE_URL=postgresql://app:app@localhost:5432/app` and set `JWT_SIGNING_KEY` to 32 or more random characters.
+
+</Step>
+<Step>
+
+### Start PostgreSQL
+
+```bash
+docker compose up -d --wait postgres
+```
+
+Docker reports the `postgres` container as healthy. If you selected Redis caching or background jobs, run `docker compose up -d --wait postgres redis` instead.
+
+</Step>
+<Step>
+
+### Create the tables
+
+```bash
+npm run migrate
+```
+
+The output ends with `All migrations have been successfully applied.`
+
+</Step>
+<Step>
+
+### Start the API
+
+```bash
+npm run dev
+```
+
+The log shows `listening` on port 4000 and the server restarts when you save a file.
+
+</Step>
+<Step>
+
+### Check that it answers
+
+```bash
+curl http://localhost:4000/api/v1/health/ready
+```
+
+You get `{"status":"ready"}`.
+
+</Step>
+</Steps>
+
+With background jobs, start the worker in a second terminal with `npm run dev:worker`.
+
+## Add a feature
+
+```bash
+npx praxiflow add resource orders --fields "title:string,price:int"
+```
+
+This writes a module in `src/modules/orders`, a Prisma model, a migration, tests, the OpenAPI entries and five routes under `/api/v1/orders`. Dependencies must be installed first. Field types are `string`, `text`, `int`, `float`, `boolean`, `datetime`, `uuid` and `ref(table)`.
+
+Then apply the migration:
+
+```bash
+npm run migrate
+```
+
+Write your business rules in `src/modules/orders/service.ts`, then check the project:
+
+```bash
+npx praxiflow verify
+```
+
+It exits with code 0 when every check passes. It needs Docker running.
+
+Other generators:
+
+| To add | Command |
+| --- | --- |
+| One route in a feature | `npx praxiflow add endpoint orders GET /orders/summary` |
+| A background job (needs background jobs) | `npx praxiflow add job orders send-receipt` |
+| An empty migration | `npx praxiflow add migration add_status` |
+| A capability such as background jobs | `npx praxiflow add capability.background-jobs` |
+
+Run `npx praxiflow add` on its own to list the modules the project accepts.
+
+## How sign-in works
+
+With the default `jwt` auth, accounts live in your database.
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| POST | `/api/v1/auth/register` | Creates an account from `email` and `password` (8 or more characters) and returns tokens |
+| POST | `/api/v1/auth/login` | Returns `token` (access) and `refresh` |
+| POST | `/api/v1/auth/token/refresh` | Trades a refresh token for a new pair; each works once |
+| POST | `/api/v1/auth/token/revoke` | Signs out |
+| GET | `/api/v1/me` | The signed-in user, with `Authorization: Bearer TOKEN` |
+
+With `clerk` or `supabase`, your frontend signs users in and sends their token in the same header. The API verifies it and serves `/api/v1/me`.
+
+### Protect the routes you generate
+
+<Callout type="warn">
+Routes written by `add resource` are public. Anyone can call them until you add a sign-in check.
+</Callout>
+
+In `src/http/router.ts`, import the check:
+
+```ts
+import { requireAuth } from "./middleware/auth.js";
+```
+
+Then add this line above `router.use(createOrdersRouter(deps));`:
+
+```ts
+router.use("/orders", requireAuth(deps.config.auth));
+```
+
+A request without a valid token now gets `401`. The generated tests for the resource call these routes without a token, so update the ones that fail. The check confirms who the caller is; limiting each user to their own rows is logic you write in the service.
+
+## Environment variables
+
+`.env.example` lists every variable. The API stops at startup and names any that is missing or invalid.
+
+| Variable | When you need it |
+| --- | --- |
+| `DATABASE_URL` | Always |
+| `JWT_SIGNING_KEY` | With `jwt` auth. 32 or more random characters in production |
+| `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | With Clerk |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | With Supabase auth |
+| `REDIS_URL` | With Redis caching or background jobs |
+| `CORS_ORIGIN` | When a browser app on another origin calls the API |
+| `TRUSTED_PROXIES` | When a proxy or load balancer sits in front of the API |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | In production with OpenTelemetry |
+
+## Limits
+
+- PostgreSQL is the only database.
+- Migrations never run when the API starts. Run them as a separate step when you deploy.
+- Without Redis, rate-limit counters are kept per instance.
+- In production the API refuses `*` in `CORS_ORIGIN`, debug logging, short secrets and example placeholder values.
+
+## Next
+
+<Cards>
+<Card title="Add features" href="/docs/build/add-features">Generators across every stack.</Card>
+<Card title="Docker" href="/docs/deploy/docker">Run the whole stack in containers.</Card>
+<Card title="Hosting" href="/docs/deploy/hosting">Deploy to Railway or Render.</Card>
+</Cards>

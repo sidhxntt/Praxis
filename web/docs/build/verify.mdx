@@ -1,0 +1,152 @@
+---
+title: Verify
+description: Check your project with one command and fix each finding it reports.
+---
+
+`praxiflow verify` checks your project and tells you what to fix. Run it inside the project after every change.
+
+## Check while you work
+
+```bash
+npx praxiflow verify --fast
+```
+
+It runs the static checks and the tests, and ends with `All 14 steps passed.` or a list of problems. The number of steps depends on your stack.
+
+## Check before you finish
+
+```bash
+npx praxiflow verify
+```
+
+It does the same, then starts the app, applies migrations, calls its health endpoints, tests its capabilities and shuts it down again. It uses its own containers and ports and removes them afterwards. It takes a few minutes.
+
+## What it checks
+
+| Phase | Checks |
+| --- | --- |
+| Static | Dependencies, formatting, lint, types, architecture rules, the API description, and `doctor` |
+| Tests | Unit tests, then integration tests against real services |
+| Runtime | Start, migrate, health and capability checks. Skipped with `--fast` |
+
+Each stack runs the checks that apply to it. A frontend-only project has no runtime phase.
+
+## What you need
+
+- Installed dependencies.
+- Docker running, for a server backend or Supabase. The `--fast` run needs it too, for the test database.
+- The stack's tools: `pdm` for Django, `go` for Gin.
+
+To test against your own PostgreSQL instead of one in Docker, set `PRAXIS_VERIFY_DATABASE_URL`. Use a database that you can afford to change, because `verify` migrates it.
+
+## Fix a finding
+
+Each finding names the file, line, rule and fix. For example, reading an environment variable in a service:
+
+```text
+How to fix
+  1. backend/src/modules/todos/service.ts:70 (architecture/env-outside-config)
+     backend/src/modules/todos/service.ts reads the environment; only src/config/**, src/server.ts may.
+     Fix: Add the value to the typed config, read it there, and pass it in (as a function argument or through the composition root).
+```
+
+<Steps>
+<Step>
+
+### Open the file at that line
+
+The path is relative to the project folder.
+
+</Step>
+<Step>
+
+### Apply the fix
+
+Change your code to follow the rule. To learn what a file may import, run `npx praxiflow explain` with its path.
+
+</Step>
+<Step>
+
+### Run it again
+
+```bash
+npx praxiflow verify --fast
+```
+
+Repeat until every step passes. A step that needs a failed step is skipped, so new findings can appear after a fix.
+
+</Step>
+</Steps>
+
+## Read the result from a script or agent
+
+```bash
+npx praxiflow verify --fast --json
+```
+
+It prints one document:
+
+```json
+{
+  "ok": false,
+  "steps": [
+    {
+      "id": "static.lint",
+      "ok": false,
+      "durationMs": 897,
+      "findings": [
+        {
+          "file": "backend/src/modules/todos/service.ts",
+          "line": 70,
+          "rule": "eslint/no-restricted-properties",
+          "message": "'process.env' is restricted from being used. ...",
+          "fix": "Fix the lint error at backend/src/modules/todos/service.ts:70, then run: cd backend && npm run lint"
+        }
+      ]
+    }
+  ]
+}
+```
+
+A finding in a step that passed is a note. It does not fail the run.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | Every step passed |
+| 1 | A step found problems |
+| 2 | Usage error, for example outside a project |
+| 3 | A required tool is missing or Docker is not running |
+
+## If something goes wrong
+
+### Docker is not running
+
+```text
+praxiflow verify did not run: required tools are missing or not running
+```
+
+Start Docker, or install the tool the message names, and run it again.
+
+### Dependencies are not installed
+
+```text
+The project's dependencies are not installed (there is no node_modules folder), so its scripts cannot run.
+```
+
+Run the install command the finding gives, for example `npm install`, and commit the lockfile.
+
+## Other ways to check
+
+| Command | Use it to |
+| --- | --- |
+| `npx praxiflow doctor` | Check quickly that the project matches its configuration |
+| `npx praxiflow doctor --architecture` | Also check the layer and API rules |
+| `npx praxiflow view` | See the architecture and health in your browser |
+
+The generated CI workflow also checks your project on each push.
+
+## Next
+
+- [Add features](/docs/build/add-features)
+- [Keep the project healthy](/docs/build/modules-and-upgrades)
+- [Troubleshooting](/docs/help/troubleshooting)

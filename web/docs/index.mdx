@@ -1,0 +1,67 @@
+---
+title: Praxis documentation
+description: Praxis creates a production-ready project and keeps its architecture enforced while you and your coding agent build on it.
+---
+
+Praxis is a free, MIT-licensed command-line tool, published on npm as `praxiflow`. You answer a few questions, it writes a working project, and it then helps you add features and check that the project still follows its own architecture. These pages are for you and for your coding agent.
+
+## Start here
+
+<Cards>
+  <Card title="Quickstart" href="/docs/get-started/quickstart">From an empty folder to a running app with its first feature.</Card>
+  <Card title="Your first prompt" href="/docs/get-started/first-prompt">The exact text to give your coding agent, and what it does with it.</Card>
+  <Card title="Connect your agent" href="/docs/get-started/connect-your-agent">Claude Code, Cursor, other MCP clients, or the CLI with JSON output.</Card>
+</Cards>
+
+## What you get
+
+- **A project that runs.** A backend, a web frontend, or both, with tests and CI.
+- **Rules your agent can read.** `AGENTS.md` and `CLAUDE.md` say where code goes and which commands to use.
+- **Generators.** One command writes the files for a new feature in the right places.
+- **One check.** `npx praxiflow verify` reports each problem with its file, line, rule and fix.
+
+Your project is ordinary code that you own.
+
+## What you can build
+
+| Part | Choices |
+| --- | --- |
+| Server backend | TypeScript with Express, Python with Django, or Go with Gin, each with PostgreSQL |
+| Serverless backend | Convex or Supabase |
+| Web frontend | Next.js, Vite (React), Vue, Astro or Angular, with an optional landing-page template |
+
+A project can be a frontend, a backend, or both together.
+
+## How you work with it
+
+```mermaid
+flowchart TD
+  Create[Create the project] --> Generate[Generate a feature]
+  Generate --> Edit[Write the logic]
+  Edit --> Verify[Verify]
+  Verify -->|findings to fix| Edit
+  Verify -->|all passed| Generate
+```
+
+## Build
+
+<Cards>
+  <Card title="Create a project" href="/docs/build/create-a-project">Choose a stack with questions, flags, a description or a file.</Card>
+  <Card title="Add features" href="/docs/build/add-features">Generate resources, routes, jobs and migrations.</Card>
+  <Card title="Verify" href="/docs/build/verify">Check your work and fix what it finds.</Card>
+  <Card title="Modules and upgrades" href="/docs/build/modules-and-upgrades">Add capabilities later and move to a newer Praxis.</Card>
+</Cards>
+
+## Stacks, deployment and reference
+
+<Cards>
+  <Card title="Express" href="/docs/stacks/express">TypeScript and PostgreSQL.</Card>
+  <Card title="Django" href="/docs/stacks/django">Python and PostgreSQL.</Card>
+  <Card title="Gin" href="/docs/stacks/gin">Go and PostgreSQL.</Card>
+  <Card title="Convex" href="/docs/stacks/convex">A serverless TypeScript backend.</Card>
+  <Card title="Supabase" href="/docs/stacks/supabase">Postgres with row level security and Edge Functions.</Card>
+  <Card title="Frontends" href="/docs/stacks/frontends">The five web frameworks.</Card>
+  <Card title="Deploy" href="/docs/deploy/hosting">Hosting, Docker, Kubernetes and Terraform.</Card>
+  <Card title="CLI reference" href="/docs/reference/cli">Every command and flag.</Card>
+  <Card title="Troubleshooting" href="/docs/help/troubleshooting">Fix an error.</Card>
+</Cards>

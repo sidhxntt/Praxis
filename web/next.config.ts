@@ -2,8 +2,11 @@ import type { NextConfig } from "next";
 import path from "node:path";
 
 import componentTagger from "@acebuilder/component-tagger";
+import { createMDX } from "fumadocs-mdx/next";
 
 const withTagger = componentTagger();
+// Compiles the documentation pages that lib/source.ts collects.
+const withMDX = createMDX({ macro: { include: ["lib/source.ts"] } });
 
 const nextConfig: NextConfig = {
   turbopack: {
@@ -31,4 +34,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default withTagger(nextConfig);
+export default withTagger(withMDX(nextConfig));

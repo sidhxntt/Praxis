@@ -1,5 +1,7 @@
 @import url("https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap");
 @import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
 
 /* Brand colours are set on .site (see components/product-page.tsx). */
 :root {
@@ -9,6 +11,39 @@
   --brand-deep: #172554;
   --paper: #f3f7ff;
   --ink: #0b1630;
+  /* Cards and white sections. */
+  --surface: #fff;
+  /* Hairlines and quiet text, as rgba(var(--line), alpha). */
+  --line: 11, 22, 48;
+}
+
+/*
+ * The documentation's stylesheet sets a border and background colour on every
+ * element. Outside /docs they keep the values the site already had; inside, the
+ * documentation takes the site's blue and white.
+ */
+:root {
+  --color-fd-border: currentColor;
+  --color-fd-background: var(--paper);
+  --color-fd-foreground: var(--ink);
+}
+:root:has(.docs-root) {
+  --color-fd-background: #fff;
+  --color-fd-foreground: var(--ink);
+  --color-fd-muted: var(--paper);
+  --color-fd-muted-foreground: color-mix(in srgb, var(--ink) 64%, transparent);
+  --color-fd-popover: #fff;
+  --color-fd-popover-foreground: var(--ink);
+  --color-fd-card: var(--paper);
+  --color-fd-card-foreground: var(--ink);
+  --color-fd-border: color-mix(in srgb, var(--ink) 10%, transparent);
+  --color-fd-primary: var(--brand);
+  --color-fd-primary-foreground: #fff;
+  --color-fd-secondary: var(--paper);
+  --color-fd-secondary-foreground: var(--ink);
+  --color-fd-accent: color-mix(in srgb, var(--brand) 9%, #fff);
+  --color-fd-accent-foreground: var(--brand-ink);
+  --color-fd-ring: var(--brand);
 }
 
 @theme inline {
@@ -18,6 +53,7 @@
   --color-brand-deep: var(--brand-deep);
   --color-paper: var(--paper);
   --color-ink: var(--ink);
+  --color-surface: var(--surface);
   --font-sans: "Inter Tight", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
@@ -138,7 +174,7 @@ html {
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent);
   }
   .pill-line:hover {
-    background: #fff;
+    background: var(--surface);
   }
   .on-brand .pill:focus-visible {
     outline-color: var(--brand-soft);
@@ -182,14 +218,14 @@ html {
 .cv-brand-back { width: 15px; height: 15px; opacity: .45; transition: transform .2s, opacity .2s; }
 .cv-brand:hover .cv-brand-back { opacity: 1; transform: translateX(-2px); }
 .cv-dot { width: 13px; height: 13px; border-radius: 50%; background: var(--brand); }
-.cv-crumb { color: rgba(11,22,48,.25); }
-.cv-section { font-size: 14px; font-weight: 500; color: rgba(11,22,48,.6); }
+.cv-crumb { color: rgba(var(--line),.25); }
+.cv-section { font-size: 14px; font-weight: 500; color: rgba(var(--line),.6); }
 .cv-spacer { flex: 1; }
 .cv-seg { display: flex; padding: 3px; border-radius: 999px; background: var(--paper); }
-.cv-seg button { display: flex; align-items: center; gap: 6px; padding: 7px 12px; border: 0; border-radius: 999px; background: transparent; color: rgba(11,22,48,.55); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; transition: color .2s, background .2s; }
+.cv-seg button { display: flex; align-items: center; gap: 6px; padding: 7px 12px; border: 0; border-radius: 999px; background: transparent; color: rgba(var(--line),.55); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; transition: color .2s, background .2s; }
 .cv-seg button:hover { color: var(--ink); }
-.cv-seg button[aria-pressed="true"] { background: #fff; color: var(--brand-ink); box-shadow: 0 1px 3px rgba(11,22,48,.14); }
-.cv-ghost { display: inline-flex; align-items: center; gap: 7px; padding: 9px 14px; border: 0; border-radius: 999px; background: transparent; color: rgba(11,22,48,.7); font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer; transition: background .2s, color .2s; }
+.cv-seg button[aria-pressed="true"] { background: var(--surface); color: var(--brand-ink); box-shadow: 0 1px 3px rgba(11,22,48,.14); }
+.cv-ghost { display: inline-flex; align-items: center; gap: 7px; padding: 9px 14px; border: 0; border-radius: 999px; background: transparent; color: rgba(var(--line),.7); font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer; transition: background .2s, color .2s; }
 .cv-ghost:hover { background: var(--paper); color: var(--ink); }
 .cv-primary { background: var(--brand); color: #fff; }
 .cv-primary:hover { background: var(--brand-ink); color: #fff; }
@@ -232,24 +268,24 @@ html {
 .cv-keys kbd:first-child { margin-left: 0; }
 
 /* All templates: a searchable grid over the carousel. */
-.cv-grid { width: min(1080px, calc(100% - 32px)); max-height: calc(100dvh - 48px); margin: auto; padding: 0; border: 0; border-radius: 26px; background: #fff; color: var(--ink); overflow: hidden; box-shadow: 0 40px 120px -30px rgba(11,22,48,.6); }
+.cv-grid { width: min(1080px, calc(100% - 32px)); max-height: calc(100dvh - 48px); margin: auto; padding: 0; border: 0; border-radius: 26px; background: var(--surface); color: var(--ink); overflow: hidden; box-shadow: 0 40px 120px -30px rgba(11,22,48,.6); }
 .cv-grid[open] { display: flex; flex-direction: column; }
 .cv-grid::backdrop { background: rgba(11,22,48,.4); backdrop-filter: blur(6px); }
-.cv-grid-head { display: flex; align-items: center; gap: 14px; padding: 18px 18px 14px 26px; border-bottom: 1px solid rgba(11,22,48,.08); }
+.cv-grid-head { display: flex; align-items: center; gap: 14px; padding: 18px 18px 14px 26px; border-bottom: 1px solid rgba(var(--line),.08); }
 .cv-grid-head h2 { margin: 0; font-size: 20px; font-weight: 500; letter-spacing: -.02em; white-space: nowrap; }
-.cv-grid-head h2 span { margin-left: 6px; color: rgba(11,22,48,.45); font-size: 13px; font-weight: 500; letter-spacing: 0; }
-.cv-search { display: flex; flex: 1; align-items: center; gap: 8px; max-width: 420px; margin-left: auto; padding: 0 14px; border-radius: 999px; background: var(--paper); color: rgba(11,22,48,.5); }
+.cv-grid-head h2 span { margin-left: 6px; color: rgba(var(--line),.45); font-size: 13px; font-weight: 500; letter-spacing: 0; }
+.cv-search { display: flex; flex: 1; align-items: center; gap: 8px; max-width: 420px; margin-left: auto; padding: 0 14px; border-radius: 999px; background: var(--paper); color: rgba(var(--line),.5); }
 .cv-search input { flex: 1; min-width: 0; height: 40px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 14px; outline: none; }
 .cv-close { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: var(--paper); color: var(--ink); cursor: pointer; }
 .cv-close:hover { background: var(--brand); color: #fff; }
 .cv-grid-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; margin: 0; padding: 20px 26px 26px; overflow: auto; list-style: none; }
 .cv-grid-list button { display: block; width: 100%; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
-.cv-grid-list img { display: block; width: 100%; aspect-ratio: 16 / 10; height: auto; border-radius: 14px; object-fit: cover; box-shadow: inset 0 0 0 1px rgba(11,22,48,.08); transition: transform .25s, box-shadow .2s; }
+.cv-grid-list img { display: block; width: 100%; aspect-ratio: 16 / 10; height: auto; border-radius: 14px; object-fit: cover; box-shadow: inset 0 0 0 1px rgba(var(--line),.08); transition: transform .25s, box-shadow .2s; }
 .cv-grid-list button:hover img { transform: translateY(-2px); box-shadow: 0 16px 30px -18px rgba(11,22,48,.5); }
 .cv-grid-list button[aria-current="true"] img { box-shadow: 0 0 0 2px var(--brand), 0 16px 30px -18px rgba(11,22,48,.5); }
 .cv-grid-name { display: block; margin-top: 10px; font-size: 16px; font-weight: 500; letter-spacing: -.02em; }
-.cv-grid-traits { display: block; margin-top: 2px; color: rgba(11,22,48,.5); font-size: 12.5px; }
-.cv-empty { grid-column: 1 / -1; padding: 40px 0; color: rgba(11,22,48,.55); text-align: center; }
+.cv-grid-traits { display: block; margin-top: 2px; color: rgba(var(--line),.5); font-size: 12.5px; }
+.cv-empty { grid-column: 1 / -1; padding: 40px 0; color: rgba(var(--line),.55); text-align: center; }
 
 .cv button:focus-visible, .cv a:focus-visible, .cv-grid button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .cv-bar button:focus-visible, .cv-bar a:focus-visible, .cv-grid button:focus-visible { outline-color: var(--brand); }
@@ -291,3 +327,94 @@ html {
   .live-loading { animation: none; }
   .live-frame, .cv-strip img, .cv-grid-list img, .cv-arrow { transition: none; }
 }
+
+/* Documentation (/docs): the site's type and colour on the Fumadocs layout. */
+body:has(.docs-root) { background: #fff; }
+.docs-root #nd-sidebar { background: var(--paper); }
+/* The current page's name on its tinted pill, and code colours, need more contrast than the defaults give. */
+.docs-root :is(#nd-sidebar, #nd-sidebar-mobile) { --color-fd-primary: var(--brand-ink); }
+:root:not(.dark) .docs-root figure.shiki { background: #fff; }
+.docs-root .docs-title { font-size: clamp(30px, 4vw, 44px); font-weight: 500; letter-spacing: -0.045em; line-height: 1.05; }
+.docs-root .prose h2, .docs-root .prose h3, .docs-root .prose h4 { font-weight: 500; letter-spacing: -0.03em; }
+.docs-root .prose :is(p, li, td) a { color: var(--brand-ink); text-decoration-color: color-mix(in srgb, var(--brand) 40%, transparent); }
+.docs-root .prose :not(pre) > code { color: var(--brand-deep); background: var(--paper); border-color: color-mix(in srgb, var(--brand) 16%, transparent); overflow-wrap: anywhere; }
+.docs-root .prose :is(td, th) code { overflow-wrap: normal; }
+.docs-mermaid { overflow-x: auto; margin: 1.5rem 0; padding: 1.25rem; border-radius: 20px; background: var(--paper); }
+.docs-mermaid svg { display: block; margin: 0 auto; height: auto; }
+
+/* The theme toggle: one button, the moon in the light and the sun in the dark. */
+.theme-toggle { display: inline-grid; flex: none; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: inherit; cursor: pointer; transition: background .2s; }
+.theme-toggle:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.theme-toggle:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.theme-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.theme-toggle .theme-sun, .dark .theme-toggle .theme-moon { display: none; }
+.dark .theme-toggle .theme-sun { display: block; }
+.pxh-nav .theme-toggle { margin-right: -18px; }
+@container (max-width: 640px) {
+  .pxh-nav .theme-toggle { margin-right: -22px; }
+}
+
+/*
+ * Dark: a deep navy version of the site's blue, never black. Everything here is
+ * under .dark, so it cannot change the light theme.
+ */
+:root.dark {
+  color-scheme: dark;
+  --paper: #0a1330;
+  --surface: #111d42;
+  --ink: #e7edfb;
+  --line: 200, 216, 255;
+  --brand-ink: #a9c5ff;
+  --brand-deep: #060d26;
+  /* The brand blue as text, light enough to read on navy. */
+  --brand-text: #8db2ff;
+}
+/* .site sets its colours inline, so only !important reaches them. */
+.dark .site {
+  --paper: #0a1330 !important;
+  --brand-ink: #a9c5ff !important;
+  --brand-deep: #060d26 !important;
+}
+.dark ::selection { background: #2b4fb0; color: #fff; }
+.dark .text-brand, .dark .hover\:text-brand:hover, .dark .group:hover .group-hover\:text-brand, .dark .display em { color: var(--brand-text); }
+.dark .on-brand .display em { color: var(--brand-soft); }
+.dark .on-brand.bg-brand { background-color: #163383; }
+.dark .pill-brand:hover, .dark .cv-primary:hover { background: #1d4ed8; }
+/* The quietest labels are too faint on navy. */
+.dark :is(.text-ink\/40, .text-ink\/45, .text-ink\/50):not(:hover, .group:hover *) { color: color-mix(in srgb, var(--ink) 64%, transparent); }
+.dark .pill-white { color: #1d4ed8; }
+.dark .pxh { --pxh-ground: #132c73 !important; --pxh-halo: #4a74d8; --pxh-shade: #7c8dc4; }
+
+.dark .cv { background:
+    radial-gradient(60% 55% at 50% 40%, color-mix(in srgb, #fff 10%, #163383), transparent 70%),
+    linear-gradient(180deg, #132c73 0%, #132c73 60%, #1b3a8e 110%); }
+.dark .cv-bar { background: rgba(10,19,48,.84); box-shadow: 0 12px 34px -16px rgba(2,6,23,.6), inset 0 0 0 1px rgba(var(--line),.14); }
+.dark .cv-seg button[aria-pressed="true"] { background: #243873; color: #fff; }
+.dark .cv-arrow { background: rgba(10,19,48,.86); color: #cfe0ff; }
+.dark .cv-arrow:hover { background: #111d42; }
+.dark .cv-grid { box-shadow: 0 40px 120px -30px rgba(2,6,23,.8), 0 0 0 1px rgba(var(--line),.14); }
+.dark :is(.cv-grid-traits, .cv-grid-head h2 span) { color: rgba(var(--line),.65); }
+
+:root.dark:has(.docs-root) {
+  --color-fd-background: #0a1330;
+  --color-fd-muted: #111d42;
+  --color-fd-muted-foreground: color-mix(in srgb, var(--ink) 68%, transparent);
+  --color-fd-popover: #111d42;
+  --color-fd-card: #101b3d;
+  --color-fd-border: color-mix(in srgb, var(--ink) 14%, transparent);
+  --color-fd-primary: #8db2ff;
+  --color-fd-primary-foreground: #0a1330;
+  --color-fd-secondary: #16244f;
+  --color-fd-accent: #1a2b60;
+  --color-fd-accent-foreground: #cfe0ff;
+  --color-fd-ring: #8db2ff;
+}
+.dark body:has(.docs-root) { background: var(--color-fd-background); }
+.dark .docs-root #nd-sidebar {
+  background: #081029;
+  --color-fd-muted: #16244f;
+  --color-fd-secondary: #16244f;
+  --color-fd-muted-foreground: color-mix(in srgb, var(--ink) 72%, transparent);
+}
+.dark .docs-root .prose :not(pre) > code { color: #cfe0ff; background: #16244f; }
+.dark .docs-mermaid { background: #111d42; }

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ThemeToggle } from "./theme";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import templates from "@/lib/ui-templates.json";
@@ -101,10 +102,11 @@ export function TemplateCarousel() {
             <Icon d={ICONS.open} />
             Full size
           </a>
-          <button type="button" className="cv-ghost cv-primary" onClick={() => gridRef.current?.showModal()}>
+          <button type="button" className="cv-ghost cv-primary" aria-label={`All ${templates.length} templates`} onClick={() => gridRef.current?.showModal()}>
             <Icon d={ICONS.grid} />
             <span className="cv-hide-sm">All {templates.length}</span>
           </button>
+          <ThemeToggle />
         </nav>
       </header>
 
@@ -135,7 +137,7 @@ export function TemplateCarousel() {
 
         <div className="cv-side">
           <div className="cv-use">
-            <CopyCommand command="npx praxiflow" className="pill-white whitespace-nowrap !py-2.5 !text-[13.5px]" />
+            <CopyCommand command="npm i -g praxiflow" className="pill-white whitespace-nowrap !py-2.5 !text-[13.5px]" />
             <p>Pick any frontend, say yes to a template, then choose <b>{current.label}</b>. Scroll the preview: its film is part of it.</p>
           </div>
           <div className="cv-strip-wrap">

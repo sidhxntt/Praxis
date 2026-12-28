@@ -1,6 +1,5 @@
 import { products, type ProductKey } from "@/lib/products";
 
-const DOCS = "https://github.com/sidhxntt/Praxis/blob/main/docs";
 
 export function Footer({ product }: { product: ProductKey }) {
   const content = products[product];
@@ -8,24 +7,24 @@ export function Footer({ product }: { product: ProductKey }) {
     {
       title: "Documentation",
       links: [
-        { title: "Overview", href: "https://github.com/sidhxntt/Praxis#readme" },
-        { title: "Layout contract", href: `${DOCS}/layout-contract.md` },
-        { title: "Agent foundation", href: `${DOCS}/agent-foundation.md` },
+        { title: "Quickstart", href: "/docs/get-started/quickstart" },
+        { title: "Connect your agent", href: "/docs/get-started/connect-your-agent" },
+        { title: "CLI reference", href: "/docs/reference/cli" },
       ],
     },
     {
       title: "Resources",
       links: [
         { title: "GitHub", href: "https://github.com/sidhxntt/Praxis" },
-        { title: "Agent Wiki", href: content.wiki },
+        { title: "Docs for agents", href: "/llms.txt" },
         { title: "UI templates", href: "/preview" },
       ],
     },
     {
       title: "Praxis",
       links: [
-        { title: "Backends", href: `${DOCS}/server-backends.md` },
-        { title: "Upgrading from 1.x", href: `${DOCS}/migration-from-1x.md` },
+        { title: "Stacks", href: "/docs/stacks/express" },
+        { title: "Modules and upgrades", href: "/docs/build/modules-and-upgrades" },
         { title: "FAQ", href: "#faqs" },
       ],
     },

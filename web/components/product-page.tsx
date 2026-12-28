@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import PraxisHero from "./PraxisHero";
 import { HeroFilm } from "./hero-film";
 import { SiteNav } from "./navbar";
+import { ThemeToggle } from "./theme";
 import { StackStrip } from "./logos-cloud";
 import { Features } from "./features";
 import { Questionnaire } from "./questionnaire";
@@ -49,13 +50,14 @@ export function ProductPage({ product }: { product: ProductKey }) {
         meta={p.hero.meta}
         command={p.command}
         links={navLinks()}
-        navCta={{ label: "Agent Wiki", href: p.wiki }}
+        navCta={{ label: "Docs", href: p.docs }}
         ground={c.brand}
         accent={c.soft}
         ink={c.ink}
         deep={c.deep}
         shade={c.shade}
         halo={c.halo}
+        navExtra={<ThemeToggle />}
       >
         <HeroFilm src={p.film.src} poster={p.film.poster} title={p.film.title} duration={p.film.duration} />
       </PraxisHero>
