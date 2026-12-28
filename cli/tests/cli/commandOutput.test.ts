@@ -49,6 +49,7 @@ function stable(text: string): string {
     .split(workspace).join("<workspace>")
     .split(realpathSync(os.tmpdir())).join("<tmp>")
     .replace(/\b\d+ ms\b/g, "<n> ms")
+    .replace(/\b(npm|pnpm|yarn|bun) \d+\.\d+\.\d+ \(pinned/g, "$1 <version> (pinned")
     .replace(/\n{3,}/g, "\n\n");
 }
 
