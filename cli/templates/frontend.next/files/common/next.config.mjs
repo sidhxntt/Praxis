@@ -17,6 +17,9 @@ const securityHeaders = [
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
+  // The public address for the page tags, robots.txt, sitemap.xml and llms.txt:
+  // NEXT_PUBLIC_APP_URL in .env, without a trailing slash.
+  env: { SITE_URL: (process.env.NEXT_PUBLIC_APP_URL?.trim() || "http://localhost:3000").replace(/\/+$/, "") },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

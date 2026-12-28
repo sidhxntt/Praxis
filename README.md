@@ -78,6 +78,17 @@ Every backend gets the production baseline without asking: typed configuration w
 
 Every frontend pairs with every backend in a full-stack project: a server stack sits in `backend/` beside `frontend/`, with the frontend's typed client committed, Compose running both and an end-to-end script; a serverless platform's folder sits beside `frontend/`. Not available yet in this build: Clerk and Supabase Auth on Django and Gin (they have JWT or no auth), and a Docker image of the frontend beside a serverless backend. `praxiflow options` lists these, and the combinations a compatibility rule refuses, each with the reason.
 
+### SEO and AI search in every site
+
+Every generated site, on all five frameworks, with the starter page or a landing-page template, alone or beside a backend, ships the technical basics of SEO and AI search (AEO), made from the project's name and a description:
+
+- a page title and meta description, a canonical URL, and Open Graph and Twitter card tags;
+- `robots.txt`, `sitemap.xml` and `llms.txt`;
+- schema.org JSON-LD for the site;
+- on Vite, Vue and Angular, which render in the browser, the tags, the JSON-LD and a short `<noscript>` summary in the served HTML, so crawlers that run no JavaScript still see them.
+
+The public site address is one setting in the frontend's `.env`, with a localhost default: set it before you publish. Private and utility pages, such as status pages, are left out of the sitemap. No ranking or citation is promised: the content is yours.
+
 ## The agent foundation
 
 Every generated backend carries:
@@ -136,9 +147,9 @@ Every project records its choices in `praxis.config.json` (schema version 4):
 
 ```json
 {
-  "$schema": "https://unpkg.com/praxiflow@2.3.0/schema/praxis.config.schema.json",
+  "$schema": "https://unpkg.com/praxiflow@2.4.0/schema/praxis.config.schema.json",
   "schemaVersion": 4,
-  "praxisVersion": "2.3.0",
+  "praxisVersion": "2.4.0",
   "name": "shop",
   "shape": "fullstack",
   "backend": {

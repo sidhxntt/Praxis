@@ -153,6 +153,7 @@ const props: Props = Astro.props;
 </script>
 `;
       files[`${target.dir}/${target.page}`] = `---
+import Seo from "../components/Seo.astro";
 import ${component} from "../components/${component}.astro";
 import "../styles/global.css";
 ---
@@ -162,7 +163,7 @@ import "../styles/global.css";
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="A Praxis project" />
+    <Seo />
     <title>{{projectName}}</title>
   </head>
   <body>

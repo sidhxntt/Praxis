@@ -117,6 +117,7 @@ Each of these folders has a `README.md` saying what belongs there:
 Praxis added a design and agent kit. Skills live in `.claude/skills/`, where Claude Code loads them; other agents can read the same SKILL.md files.
 
 - UI work (pages, sections, components, redesigns): follow `.claude/skills/web-design`. It starts from `frontend/DESIGN.md`.
+- Adding a page: keep its title, description, the sitemap and llms.txt in step. The public pages are listed in `frontend/site.json`, where the project has it; leave private and utility pages out.
 - Design decisions go in `frontend/DESIGN.md`: the product, its look, the colour, type and motion tokens, and the decision log. Change it in the same change as the UI.
 - Brand identity (name, words, logo, colour, type): `.claude/skills/brand`.
 - Motion craft and 3D: `web-motion` and `threejs`, also in `.claude/skills/`.

@@ -1,0 +1,26 @@
+---
+// The tags search engines, link previews and AI assistants read, from site.json
+// and PUBLIC_APP_URL in .env. Put <Seo /> in the <head> of every public page.
+import site from "../../site.json";
+import { jsonLd, LOCAL_URL, siteUrl } from "../../seo.mjs";
+
+interface Props {
+  description?: string;
+}
+
+const { description = site.description } = Astro.props;
+const url = siteUrl(import.meta.env.PUBLIC_APP_URL, LOCAL_URL.astro);
+const canonical = new URL(Astro.url.pathname, `${url}/`).href;
+---
+
+<meta name="description" content={description} />
+<link rel="canonical" href={canonical} />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content={site.name} />
+<meta property="og:title" content={site.name} />
+<meta property="og:description" content={description} />
+<meta property="og:url" content={canonical} />
+<meta name="twitter:card" content="summary" />
+<meta name="twitter:title" content={site.name} />
+<meta name="twitter:description" content={description} />
+<script is:inline type="application/ld+json" set:html={jsonLd(site, url)} />

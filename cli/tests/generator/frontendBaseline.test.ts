@@ -177,8 +177,8 @@ function pages(framework: FrontendFramework, language: Language): string[] {
 /** The config file that runs the check, and what it must contain. */
 const CHECKED_BY: Record<Exclude<FrontendFramework, "angular">, { file: string; contains: string[] }> = {
   next: { file: "next.config.mjs", contains: ["PHASE_PRODUCTION_BUILD", 'await import("./public-env.mjs")', "assertPublicEnv(process.env)"] },
-  vite: { file: "vite.config.js", contains: ['import { publicEnv } from "./public-env.mjs";', "plugins: [publicEnv(), react(), tailwindcss()],"] },
-  vue: { file: "vite.config.mjs", contains: ['import { publicEnv } from "./public-env.mjs";', "plugins: [publicEnv(), vue(), tailwindcss()],"] },
+  vite: { file: "vite.config.js", contains: ['import { publicEnv } from "./public-env.mjs";', "plugins: [publicEnv(), seo(), react(), tailwindcss()],"] },
+  vue: { file: "vite.config.mjs", contains: ['import { publicEnv } from "./public-env.mjs";', "plugins: [publicEnv(), seo(), vue(), tailwindcss()],"] },
   astro: { file: "astro.config.mjs", contains: ['import { publicEnv } from "./public-env.mjs";', "plugins: [publicEnv(), tailwindcss()]"] },
 };
 

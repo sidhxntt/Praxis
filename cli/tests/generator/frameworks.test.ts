@@ -30,7 +30,7 @@ const targets: Array<{
   { framework: "vue", language: "typescript", entry: "src/App.vue", build: "vue-tsc -b && vite build", primitive: "src/components/ui/Button.vue" },
   { framework: "astro", language: "javascript", entry: "src/pages/index.astro", build: "astro build", primitive: "src/components/ui/Button.astro" },
   { framework: "astro", language: "typescript", entry: "src/pages/index.astro", build: "astro check && astro build", primitive: "src/components/ui/Button.astro" },
-  { framework: "angular", language: "typescript", entry: "src/app/app.ts", build: "ng build", primitive: "src/app/components/ui/button.ts" },
+  { framework: "angular", language: "typescript", entry: "src/app/app.ts", build: "ng build && node seo.mjs dist/app/browser", primitive: "src/app/components/ui/button.ts" },
 ];
 
 describe("frontend framework starters", () => {

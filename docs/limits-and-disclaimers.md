@@ -15,6 +15,7 @@ What Praxis does not do, the known gaps, what is not available and what stays yo
 - Web frontends and web backends only: no mobile or desktop apps.
 - No payments or billing.
 - The templates are landing pages, not dashboards or admin panels.
+- Sites ship SEO and AI-search basics only ([Frontend architecture](standard-frontend-architecture.md#seo-and-ai-search)): no ranking or citation is promised, nothing is submitted to a search engine, and the content, further pages and their sitemap entries are yours.
 - CI is GitHub Actions only.
 - `praxiflow add` only adds modules. Removing or replacing one, or changing the project type, means generating a new project.
 - A frontend-only project has no architecture record, feature generators, `explain` or `sync`. It has agent files, `verify` and `doctor`.

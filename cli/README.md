@@ -107,6 +107,10 @@ A configuration file may extend others, so a team file sets the stack once and e
 { "extends": "../team.praxis.json", "name": "orders" }
 ```
 
+### SEO and AI search in every site
+
+Every project with a frontend ships the basics of SEO and AI search (AEO), made from the project's name and a description: page title and meta description, canonical URL, Open Graph and Twitter card tags, `robots.txt`, `sitemap.xml`, `llms.txt` and schema.org JSON-LD. On Vite, Vue and Angular they are in the served HTML with a short `<noscript>` summary, for crawlers that run no JavaScript. The public site address is one setting in the frontend's `.env` (localhost by default). No ranking or citation is promised: the content is yours.
+
 ## Your coding agent
 
 Every new project has a `.mcp.json` with two MCP servers: `praxis-docs`, the Praxis documentation (read-only, no login), and `praxiflow`, this CLI pinned to the version that generated the project. The same two are in `.cursor/mcp.json` (Cursor), `.agents/mcp_config.json` (Antigravity) and `.codex/config.toml` (Codex, which reads it once you trust the project). Its `view` and `client` tools open the dashboard and write a typed API client. To add the servers by hand, run inside the project folder:

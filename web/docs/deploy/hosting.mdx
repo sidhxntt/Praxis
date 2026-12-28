@@ -18,6 +18,10 @@ Convex and Supabase backends deploy with their own platform. See [Convex](/docs/
 
 Praxis writes the configuration file only. You create the host account, connect the repository, enter secrets, pay for the service and set up your domain.
 
+## Set your site's address
+
+Before you publish a frontend, set its public address in the host's environment variables: `NEXT_PUBLIC_APP_URL` (Next.js), `VITE_APP_URL` (Vite, Vue) or `PUBLIC_APP_URL` (Astro, Angular). The canonical URL, sitemap and social tags use it. See [SEO and AI search](/docs/stacks/frontends#seo-and-ai-search).
+
 ## Add the configuration
 
 Choose hosts when you create the project:

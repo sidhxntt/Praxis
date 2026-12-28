@@ -41,6 +41,7 @@ Praxis: the architecture foundation for agentic development
 │    ├── e2e/                  <n> files
 │    ├── frontend/             <n> files
 │    │   ├── app/              <n> files
+│    │   │   ├── llms.txt/     <n> files
 │    │   │   └── status/       <n> files
 │    │   ├── components/ui/    <n> files
 │    │   ├── lib/              <n> files
@@ -222,6 +223,7 @@ Plan (dry run: nothing was written):
     ├── e2e/                  <n> files
     ├── frontend/             <n> files
     │   ├── app/              <n> files
+    │   │   ├── llms.txt/     <n> files
     │   │   └── status/       <n> files
     │   ├── components/ui/    <n> files
     │   ├── lib/              <n> files

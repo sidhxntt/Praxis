@@ -65,6 +65,31 @@ shop/
 
 Every frontend also gets design skills for coding agents in `.claude/skills` and a `DESIGN.md` that records colours, type and motion.
 
+## SEO and AI search
+
+Every generated site, with the starter page or a template, ships the technical basics:
+
+- page title, meta description and canonical URL;
+- Open Graph and Twitter card tags;
+- `robots.txt`, `sitemap.xml` and `llms.txt`;
+- schema.org JSON-LD for the site.
+
+Edit `site.json` in the frontend folder to change the name, the description and the list of pages. Add each new page to `pages`, so it appears in the sitemap.
+
+Set your site's public address before you publish. Until you do, it is `localhost`.
+
+| Framework | Setting in `.env` |
+| --- | --- |
+| Next.js | `NEXT_PUBLIC_APP_URL` |
+| Vite React and Vue | `VITE_APP_URL` |
+| Astro and Angular | `PUBLIC_APP_URL` |
+
+Next.js and Astro send finished pages to search engines. Vite, Vue and Angular draw the page in the browser, so their HTML carries the tags and a short summary only. On Angular the tags and files appear in the built site, not in `ng serve`.
+
+<Callout type="info">
+These are the basics. Ranking and being quoted by AI tools depend on your content, and Praxis promises neither.
+</Callout>
+
 ## What it does not include
 
 - Your pages, content and product logic. You get a starter page or a [template](/docs/stacks/templates).

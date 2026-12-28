@@ -75,8 +75,8 @@
   }, {
     "scope": "frontend",
     "file": "vite.config.js",
-    "find": "plugins: [publicEnv(), react()],",
-    "replace": "plugins: [publicEnv(), react(), tailwindcss()],",
+    "find": "plugins: [publicEnv(), seo(), react()],",
+    "replace": "plugins: [publicEnv(), seo(), react(), tailwindcss()],",
     "framework": "vite"
   }, {
     "scope": "frontend",

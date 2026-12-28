@@ -16,7 +16,7 @@ foundation.design
 deployment.<target>...
 ```
 
-The files are written at the project root. No backend, database, auth or capability module is selected. Vercel, Netlify and Docker can host it. `foundation.design` comes with every frontend, in every shape: skills in `.claude/skills/`, agent guides in `docs/agents/` and a design decisions section in `DESIGN.md` ([Design and agent kit](design-kit.md)).
+The files are written at the project root. No backend, database, auth or capability module is selected. Vercel, Netlify and Docker can host it. Every frontend, in every shape, also ships the [SEO and AI-search basics](standard-frontend-architecture.md#seo-and-ai-search). `foundation.design` comes with every frontend, in every shape: skills in `.claude/skills/`, agent guides in `docs/agents/` and a design decisions section in `DESIGN.md` ([Design and agent kit](design-kit.md)).
 
 `[ui.<style>]` is an optional landing-page template. Every one ships for every frontend (Next.js, Vite, Vue and Astro in TypeScript or JavaScript, Angular in TypeScript), in every shape that has a frontend: frontend-only at the root, and full-stack in `frontend/` beside a server backend or a Convex or Supabase platform folder. The template's page replaces the starter's, and its core and wrapper land in the framework's components folder ([where each file lands](standard-frontend-architecture.md#landing-page-templates)). Without one the frontend gets the plain starter page.
 

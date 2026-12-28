@@ -4,7 +4,7 @@ Praxis offers landing-page templates: whole pages (hero, About, Features, Pricin
 
 Ten templates ship: duck, futura, j33, jovi, omni, oqo, scan, sphere, turbo (shown as "Verde S") and void (`TEMPLATE_IDS` in `cli/src/ui/catalog.ts`). The catalog lists the ones whose folder has a `manifest.json`, and reads their name, description, traits, theme and frameworks from it, so nothing else repeats them. Validation, `praxiflow add`, the builder, the gallery, the terminal selector, `praxiflow options` and the website's questionnaire all read that catalog. A configuration that names an earlier style fails with the list of current ones.
 
-A template is a landing page only: one page with sample text and artwork, not a whole site, and no backend behind its buttons or pricing. Replace the text, links and `onAction` handling with your own. A project has at most one. Choose it at creation with `--ui <name>`, or add it later with `praxiflow add ui.<name>` to a frontend-only, Express full-stack or serverless full-stack project (not to a Django or Gin one).
+A template is a landing page only: one page with sample text and artwork, not a whole site, and no backend behind its buttons or pricing. Replace the text, links and `onAction` handling with your own. A site with a template carries the same [SEO and AI-search basics](standard-frontend-architecture.md#seo-and-ai-search) as the starter. A project has at most one. Choose it at creation with `--ui <name>`, or add it later with `praxiflow add ui.<name>` to a frontend-only, Express full-stack or serverless full-stack project (not to a Django or Gin one).
 
 ## Template modules
 

@@ -71,20 +71,21 @@ Plan (dry run: nothing was written):
   Package manager  npm <version> (pinned in package.json)
 
   Project tree
-    site/                   <n> files
-    ├── .agents/            <n> files
-    ├── .claude/skills/     <n> files
-    ├── .codex/             <n> files
-    ├── .cursor/            <n> files
-    ├── .github/            <n> files
-    │   └── workflows/      <n> files
-    ├── docs/agents/        <n> files
-    ├── src/                <n> files
-    │   ├── components/ui/  <n> files
-    │   ├── pages/          <n> files
-    │   └── styles/         <n> files
-    ├── test/               <n> files
-    └── <n> files            .gitattributes, .gitignore, .mcp.json, .npmrc, AGENTS.md, …
+    site/                <n> files
+    ├── .agents/         <n> files
+    ├── .claude/skills/  <n> files
+    ├── .codex/          <n> files
+    ├── .cursor/         <n> files
+    ├── .github/         <n> files
+    │   └── workflows/   <n> files
+    ├── docs/agents/     <n> files
+    ├── src/             <n> files
+    │   ├── components/  <n> files
+    │   │   └── ui/      <n> files
+    │   ├── pages/       <n> files
+    │   └── styles/      <n> files
+    ├── test/            <n> files
+    └── <n> files         .env.example, .gitattributes, .gitignore, .mcp.json, .npmrc, …
 
   Modules
     foundation.core          AGENTS.md, ARCHITECTURE.md and CLAUDE.md
@@ -93,7 +94,6 @@ Plan (dry run: nothing was written):
     foundation.design        Design skills, agent guides, design decisions
 
   Commands that will run
-    npm install
 …"
 `;
 
@@ -517,20 +517,21 @@ Plan (dry run: nothing was written):
   Package manager  npm <version> (pinned in package.json)
 
   Project tree
-    site/                   <n> files
-    ├── .agents/            <n> files
-    ├── .claude/skills/     <n> files
-    ├── .codex/             <n> files
-    ├── .cursor/            <n> files
-    ├── .github/            <n> files
-    │   └── workflows/      <n> files
-    ├── docs/agents/        <n> files
-    ├── src/                <n> files
-    │   ├── components/ui/  <n> files
-    │   ├── pages/          <n> files
-    │   └── styles/         <n> files
-    ├── test/               <n> files
-    └── <n> files            .gitattributes, .gitignore, .mcp.json, …
+    site/                <n> files
+    ├── .agents/         <n> files
+    ├── .claude/skills/  <n> files
+    ├── .codex/          <n> files
+    ├── .cursor/         <n> files
+    ├── .github/         <n> files
+    │   └── workflows/   <n> files
+    ├── docs/agents/     <n> files
+    ├── src/             <n> files
+    │   ├── components/  <n> files
+    │   │   └── ui/      <n> files
+    │   ├── pages/       <n> files
+    │   └── styles/      <n> files
+    ├── test/            <n> files
+    └── <n> files         .env.example, .gitattributes, .gitignore, …
 
   Modules
     foundation.core          AGENTS.md, ARCHITECTURE.md and CLAUDE.md
@@ -539,7 +540,6 @@ Plan (dry run: nothing was written):
     foundation.design        Design skills, agent guides, design decisions
 
   Commands that will run
-    npm install
 …"
 `;
 
