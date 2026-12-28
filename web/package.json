@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@acebuilder/component-tagger": "^0.1.11",
-    "@tabler/icons-react": "^3.59.0",
+    "@tabler/icons-react": "^3.62.0",
     "clsx": "^2.1.1",
     "dotted-map": "^2.2.3",
     "motion": "^12.42.2",
