@@ -33,12 +33,13 @@ Praxis writes `shop-api/`, installs dependencies and initialises git. Email and 
 
 ```text
 shop-api/
+├── .github/             CI workflow and Dependabot
 ├── src/
 │   ├── server.ts        startup and wiring
 │   ├── config/          validated environment settings
 │   ├── platform/        database, logger and other adapters
 │   ├── http/            middleware, errors, health probes, router
-│   └── modules/         one folder per feature (auth, example)
+│   └── modules/         one folder per feature (auth to start with)
 ├── prisma/              schema.prisma and migrations
 ├── openapi/openapi.yaml the API contract
 ├── test/                unit, contract and integration tests
@@ -49,6 +50,14 @@ shop-api/
 ```
 
 In a full-stack project the API is in `backend/` and the web app in `frontend/`.
+
+## What it does not include
+
+- Your product. There are no business models, pages or rules, only the sign-in feature.
+- Password reset, email verification, sign-in screens and an admin area.
+- Payments, file uploads or email sending. File uploads and email come with the `object-storage` and `email-tasks` capabilities; payments are yours to write.
+- A deployment. Praxis writes files; it does not create cloud accounts, push images or release anything.
+- Anything that blocks you or your agent. No hooks or forbidden commands are installed. `praxiflow verify` and CI find mistakes after they are made.
 
 ## Run it
 
@@ -120,7 +129,7 @@ With background jobs, start the worker in a second terminal with `npm run dev:wo
 npx praxiflow add resource orders --fields "title:string,price:int"
 ```
 
-This writes a module in `src/modules/orders`, a Prisma model, a migration, tests, the OpenAPI entries and five routes under `/api/v1/orders`. Dependencies must be installed first. Field types are `string`, `text`, `int`, `float`, `boolean`, `datetime`, `uuid` and `ref(table)`.
+This writes a module in `src/modules/orders`, a Prisma model, a migration, tests, the OpenAPI entries and five routes under `/api/v1/orders`. Dependencies must be installed first. Field types are `string`, `text`, `int`, `float`, `boolean`, `datetime`, `uuid` and `ref(table)`. Add `?` after a type to make the field optional (`notes:text?`). A `ref` field name ends in `Id` (`ownerId:ref(users)`). `id`, `createdAt` and `updatedAt` are added for you.
 
 Then apply the migration:
 
@@ -134,14 +143,15 @@ Write your business rules in `src/modules/orders/service.ts`, then check the pro
 npx praxiflow verify
 ```
 
-It exits with code 0 when every check passes. It needs Docker running.
+It exits with code 0 when every check passes. The full run needs Docker running. `--fast` skips the runtime checks, but its integration tests still use PostgreSQL in Docker.
 
 Other generators:
 
 | To add | Command |
 | --- | --- |
 | One route in a feature | `npx praxiflow add endpoint orders GET /orders/summary` |
-| A background job (needs background jobs) | `npx praxiflow add job orders send-receipt` |
+| A background job (needs `background-jobs`) | `npx praxiflow add job orders send-receipt` |
+| A scheduled job (needs `scheduled-jobs`) | `npx praxiflow add job orders nightly --schedule "0 3 * * *"` |
 | An empty migration | `npx praxiflow add migration add_status` |
 | A capability such as background jobs | `npx praxiflow add capability.background-jobs` |
 
@@ -179,7 +189,7 @@ Then add this line above `router.use(createOrdersRouter(deps));`:
 router.use("/orders", requireAuth(deps.config.auth));
 ```
 
-A request without a valid token now gets `401`. The generated tests for the resource call these routes without a token, so update the ones that fail. The check confirms who the caller is; limiting each user to their own rows is logic you write in the service.
+A request without a valid token now gets `401`. If generated tests call these routes without a token and fail, make them sign in first. The check confirms who the caller is; limiting each user to their own rows is logic you write in the service. With `--auth none` there is no `requireAuth` to import.
 
 ## Environment variables
 
@@ -195,6 +205,13 @@ A request without a valid token now gets `401`. The generated tests for the reso
 | `CORS_ORIGIN` | When a browser app on another origin calls the API |
 | `TRUSTED_PROXIES` | When a proxy or load balancer sits in front of the API |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | In production with OpenTelemetry |
+
+## What you still do
+
+1. Write your business rules and decide who may call each route.
+2. Set real values for every required variable where the API runs.
+3. Apply migrations as part of each release.
+4. Pick a host or cluster and deploy: see [Hosting](/docs/deploy/hosting), [Docker](/docs/deploy/docker), [Kubernetes](/docs/deploy/kubernetes) and [Terraform](/docs/deploy/terraform).
 
 ## Limits
 

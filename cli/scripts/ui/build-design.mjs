@@ -109,17 +109,22 @@ function pagePaths(id, component, frameworks) {
   };
 }
 
-/** The NOTICE a project with this template receives: where its artwork and fonts come from. */
+/** The NOTICE a project with this template receives: whose the code is, the template terms, where its artwork and fonts come from. */
 export function templateNotice(template, fonts, registry) {
-  return `NOTICE: material in this project that is not code
+  return `NOTICE: what you may do with this project
 
-The ${template.name} landing page was added by Praxis (praxiflow). Praxis's own code is
-MIT licensed.
+The code Praxis (praxiflow) generated in this project is yours. Use it for
+anything, including commercial and client work. Nobody owes Praxis anything for
+it. The landing page below has one limit, and the fonts keep their own licence.
+
+Landing page: ${template.name}
+  You may use and change its code and artwork in your own website or a
+  client's website. You may not sell or share them as templates or kits, or
+  add them to another template library or generator.
 
 Artwork: public/templates-media/${template.id}/
   The film and pictures were made for Praxis from design sources its owner
-  licensed. You may use and change them in this project, including
-  commercially, as part of the site.
+  licensed.
 ${fonts.length ? `
 Fonts: public/fonts/
 ${fonts.map((font) => `  ${font.family}: ${registry[font.family].license}, from ${registry[font.family].package}@${registry[font.family].version}`).join("\n")}

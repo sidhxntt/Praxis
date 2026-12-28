@@ -1,6 +1,6 @@
 # Praxis website
 
-The public site for Praxis, the architecture foundation for agentic development (`/`), the documentation (`/docs`) and the live template gallery (`/preview`). It is a Next.js app in the root npm workspace and is not part of the `praxiflow` package. Praxis is free and MIT-licensed.
+The public site for Praxis, the architecture foundation for agentic development (`/`), the documentation (`/docs`) and the live template gallery (`/preview`). It is a Next.js app in the root npm workspace and is not part of the `praxiflow` package. Praxis is free and source-available under the PolyForm Shield License 1.0.0 (`../LICENSE.txt`).
 
 `/pro`, the 1.x page for the production backends, is a permanent redirect to the home page's questionnaire (`next.config.ts`), so old links keep working.
 

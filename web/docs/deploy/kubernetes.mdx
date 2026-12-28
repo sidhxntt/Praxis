@@ -21,7 +21,9 @@ npx praxiflow add infra.kubernetes
 
 You get `k8s/base/` with the API, its services, a migration step that runs before the API starts, an in-cluster PostgreSQL and whatever your capabilities need. The namespace is your project name. Convex and Supabase backends do not use Kubernetes.
 
-You need `kubectl`, a cluster and a container registry. The examples use the project name `shop-api`.
+In a full-stack project the manifests are in `backend/k8s/base/` and cover the backend only; deploy the web app separately. Paths below are for a backend-only project. For full stack, run the commands from `backend/`, except the Express image build: run it from the root with `-f backend/Dockerfile`.
+
+You need `kubectl`, a cluster and a container registry. Praxis does not create them, build or push images, or apply anything; the generated CI does not deploy. The examples use the project name `shop-api`.
 
 ## Deploy
 
@@ -71,7 +73,20 @@ kubectl create secret generic praxis-secrets -n shop-api --from-literal=database
 
 `database-password` sets the in-cluster database's password; use the same one inside `database-url`. Django also needs `--from-literal=django-secret-key="$(openssl rand -hex 32)"`.
 
-With Clerk, add `clerk-publishable-key` and `clerk-secret-key`. With Supabase auth, add `supabase-url` and `supabase-service-role-key`. These two replace `jwt-signing-key`.
+With Clerk, add `clerk-publishable-key` and `clerk-secret-key` instead of `jwt-signing-key`. With Supabase auth, add `supabase-url` and `supabase-service-role-key` instead.
+
+Capabilities need more keys:
+
+| Capability | Keys |
+| --- | --- |
+| `email-tasks` | `email-from`, `smtp-host`, `smtp-port`, `smtp-username`, `smtp-password` |
+| `object-storage` | `s3-access-key`, `s3-secret-key` |
+| `kafka` | `kafka-brokers`, and optionally `kafka-username` and `kafka-password` |
+| `social-auth` | `session-secret` (Express), and optionally the `oauth-google-*` and `oauth-github-*` keys |
+
+Search `k8s/base/` for `secretKeyRef` to see every key your project reads.
+
+If your project has `k8s/base/external-secret.yaml` (Terraform or `cloud-secrets`), do not create this secret by hand. Follow [Terraform](/docs/deploy/terraform#deploy-the-application) instead. The apply step fails on a cluster without the External Secrets Operator.
 
 </Step>
 <Step>
@@ -98,9 +113,9 @@ It ends with `successfully rolled out`.
 </Step>
 </Steps>
 
-## Django host name
+## Set your host names
 
-On Django, add your public host name to `ALLOWED_HOSTS` in `k8s/base/configmap.yaml`.
+On Django, add your public host name to `ALLOWED_HOSTS` in `k8s/base/configmap.yaml`. If a browser app calls the API, add `CORS_ORIGIN` with its address to the same file.
 
 ## Before production
 

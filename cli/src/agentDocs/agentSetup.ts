@@ -70,6 +70,7 @@ export function mentionsMcpConfig(version: string): boolean {
 
 const PROMPT_START =
   `Read AGENTS.md. Use the ${DOCS_MCP_NAME} MCP server whenever you need to know how Praxis works. ` +
+  "Before you promise anything, read its limits and disclaimers page. " +
   "Run `npx praxiflow status` and tell me in a few lines what this project is and what the next command is. Then ask me what to build.";
 const PROMPT_END = "run `npx praxiflow verify` and fix every finding before you say you are done.";
 

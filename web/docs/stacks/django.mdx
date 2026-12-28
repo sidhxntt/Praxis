@@ -14,7 +14,7 @@ Use [Express](/docs/stacks/express) for TypeScript or [Gin](/docs/stacks/gin) fo
 
 ## Before you start
 
-You need Node.js 20 or later (to run `praxiflow`), Python 3.12 to 3.14, [PDM](https://pdm-project.org) and Docker.
+You need Node.js 20 or later (to run `praxiflow`), Python 3.12 to 3.14, [PDM](https://pdm-project.org) and Docker. A full-stack project also needs Node.js 24 with npm 11.
 
 ## Create the project
 
@@ -28,9 +28,10 @@ Praxis writes `shop-api/`, runs `pdm install` and initialises git. By default yo
 
 ```text
 shop-api/
+├── .github/             CI workflow and Dependabot
 ├── config/              settings, URLs, ASGI and startup wiring
 ├── core/                configuration, database adapters, HTTP middleware
-├── modules/             one Django app per feature (auth, example)
+├── modules/             one Django app per feature (auth, and an example background job)
 ├── openapi/openapi.yaml the API contract, generated from your views
 ├── tests/               health, contract and integration tests
 ├── pyproject.toml       dependencies and the pdm run commands
@@ -42,6 +43,15 @@ shop-api/
 ```
 
 In a full-stack project the API is in `backend/`.
+
+## What it does not include
+
+- Your product. There are no business models or rules.
+- The Django admin site, a sign-up endpoint, password reset or email verification.
+- Clerk or Supabase sign-in.
+- Payments. File uploads and email sending come with the `object-storage` and `email-tasks` capabilities.
+- A deployment. Praxis writes files; it does not create cloud accounts or release anything.
+- Anything that blocks you or your agent. No hooks or forbidden commands are installed. `praxiflow verify` and CI find mistakes after they are made.
 
 ## Run it
 
@@ -106,7 +116,13 @@ Install dependencies first (`pdm install`) if you created the project with `--no
 npx praxiflow add resource orders --fields "title:string,price:int"
 ```
 
-This writes an app in `modules/orders` with model, migration, serializers, views, services and tests, registers it, updates `openapi/openapi.yaml` and serves five routes under `/api/v1/orders`. Field types are `string`, `text`, `int`, `float`, `boolean`, `datetime`, `uuid` and `ref(table)`.
+This writes an app in `modules/orders` with model, migration, serializers, views, services and tests, registers it, updates `openapi/openapi.yaml` and serves five routes under `/api/v1/orders`. Field types are `string`, `text`, `int`, `float`, `boolean`, `datetime`, `uuid` and `ref(table)`. Add `?` after a type to make the field optional (`notes:text?`). A `ref` field name ends in `Id` (`ownerId:ref(users)`). `id`, `createdAt` and `updatedAt` are added for you.
+
+If the dependencies are not installed, the files are still written and the command ends with an error that says formatting or the OpenAPI update failed. Finish with:
+
+```bash
+pdm install && pdm run ruff format . && pdm run schema
+```
 
 Apply the migration:
 
@@ -126,14 +142,15 @@ Then check the project:
 npx praxiflow verify
 ```
 
-It exits with code 0 when every check passes. It needs Docker running.
+It exits with code 0 when every check passes. The full run needs Docker running. `--fast` skips the runtime checks, but its integration tests still use PostgreSQL in Docker.
 
 Other generators:
 
 | To add | Command |
 | --- | --- |
 | One route in a feature | `npx praxiflow add endpoint orders GET /orders/summary` |
-| A background job (needs background jobs) | `npx praxiflow add job orders send-receipt` |
+| A background job (needs `background-jobs`) | `npx praxiflow add job orders send-receipt` |
+| A scheduled job (needs `scheduled-jobs`) | `npx praxiflow add job orders nightly --schedule "0 3 * * *"` |
 | An empty migration | `npx praxiflow add migration add_status` |
 | Another capability | `npx praxiflow add capability.scheduled-jobs` |
 
@@ -176,7 +193,7 @@ Then add this line inside both `OrdersView` and `OrderView`:
 permission_classes = [IsAuthenticated]
 ```
 
-A request without a valid token now gets `401`. If generated tests for the resource start failing with 401, make them sign in first.
+A request without a valid token now gets `401`. If generated tests for the resource start failing with 401, make them sign in first. This only checks that the caller is signed in; limiting each user to their own rows is logic you write.
 
 ## Environment variables
 
@@ -184,12 +201,23 @@ A request without a valid token now gets `401`. If generated tests for the resou
 
 | Variable | Purpose |
 | --- | --- |
-| `DJANGO_SECRET_KEY` | Django's signing secret |
+| `DJANGO_SECRET_KEY` | Django's signing secret. 50 or more characters in production |
 | `JWT_SIGNING_KEY` | Signs tokens. 32 or more random characters |
 | `ALLOWED_HOSTS` | Host names the API answers to |
 | `DATABASE_URL` | PostgreSQL connection string |
 | `REDIS_URL` | With caching or background jobs |
 | `CORS_ORIGIN` | Browser origins allowed to call the API |
+| `TRUSTED_PROXIES` | Proxies in front of the API |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Where traces go. Empty sends none |
+
+`python manage.py` uses the development settings unless `DJANGO_SETTINGS_MODULE` is set, so set it when you run management commands in production.
+
+## What you still do
+
+1. Write your business rules and decide who may call each route.
+2. Create users, or build your own sign-up endpoint.
+3. Set real values for every required variable where the API runs.
+4. Apply migrations as part of each release, and deploy. See [Docker](/docs/deploy/docker) and [Hosting](/docs/deploy/hosting).
 
 ## Limits
 

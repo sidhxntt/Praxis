@@ -1,6 +1,6 @@
 # How generated backend code ties together
 
-This page traces runtime relationships inside generated outputs, for the three server stacks and the two serverless platforms. All five follow the conventions of the [backend layout contract](layout-contract.md); Praxis itself is not present at runtime.
+This page traces runtime relationships inside generated outputs, for the three server stacks and the two serverless platforms. All five follow the conventions of the [backend layout contract](layout-contract.md); Praxis itself is not present at runtime: the running app does not depend on it. The generated CI and `verify` scripts call the pinned `npx praxiflow@<version>`.
 
 For stack-specific directory maps, dependency wiring, lifecycle, capability integration, and extension points, use the canonical [Express](express-architecture.md), [Django/DRF](django-architecture.md), [Go/Gin](gin-architecture.md) and [serverless](serverless-architecture.md) architecture pages.
 
@@ -118,7 +118,7 @@ Compose is developer/local production-shape wiring. Kubernetes expresses workloa
 
 ## Finding the exact generated file
 
-1. Read the output's `ARCHITECTURE.md`. On every backend Praxis 2.0 writes (Express, Django, Gin, Convex, Supabase) it is written from `praxis.architecture.json` (layers, rules, contracts, anchors); in a frontend-only project it lists what each composed module contributed. `praxis.config.json` records the choices and, in `modules`, the resolved module list.
+1. Read the output's `ARCHITECTURE.md`. On every backend (Express, Django, Gin, Convex, Supabase) it is written from `praxis.architecture.json` (layers, rules, contracts, anchors); in a frontend-only project it lists what each composed module contributed. `praxis.config.json` records the choices and, in `modules`, the resolved module list.
 2. To check that list against today's templates, reproduce `resolveModules(config)` using [`cli/src/config/resolver.ts`](../cli/src/config/resolver.ts), or run `praxiflow doctor` inside the project.
 3. For each selected module, inspect matching entries in its `manifest.json`.
 4. Follow the overlay `source` and output `scope`.

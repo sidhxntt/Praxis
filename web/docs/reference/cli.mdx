@@ -3,7 +3,7 @@ title: CLI
 description: Every praxiflow command and flag, with usage and an example for each.
 ---
 
-Find any `praxiflow` command or flag here. You need Node.js 20 or newer. Run the CLI with `npx praxiflow`, or install it with `npm install --global praxiflow` and drop the `npx`.
+Find any `praxiflow` command or flag here. You need Node.js 20 or newer. Run the CLI with `npx praxiflow`, or install it with `npm install --global praxiflow` and drop the `npx`. There is no command to remove a module, change a project's stack or adopt a project Praxis did not generate; see [What Praxis can and cannot do](/docs/help/limits).
 
 Every command takes `-h` or `--help`, which prints examples, usage and options:
 
@@ -191,6 +191,8 @@ praxiflow add <module> [--project <dir>] [--cloud <aws|azure|gcp>] [--dry-run] [
 
 Applies one module to an existing project, as if you had chosen it at creation: a capability (`sentry`, `redis-cache`), auth, infrastructure, a deployment target or a landing page template (`ui.duck`). Files you edited get only the wiring, at the `@praxis:` comments. A conflict stops the command before anything is written.
 
+What you can add depends on the project. Capabilities, auth and infrastructure can be added to Express, Django and Gin backends. On a Convex or Supabase project, `add` offers only Vercel, Netlify and templates, and only with a frontend: capabilities and auth are chosen at creation. Run `praxiflow add` with no module to see the list.
+
 | Flag | What it does |
 | --- | --- |
 | `--project <dir>` | The project folder. |
@@ -240,13 +242,15 @@ npx praxiflow add resource orders --fields "title:string,price:int,ownerId:ref(u
 
 Install the project's dependencies first. On Supabase, Docker must be running so the database types can be regenerated.
 
+Who may call what it writes: on Express, Django and Gin the new routes are **public** until you protect them. On Convex the public functions require a signed-in user. On Supabase the table has row level security with owner policies.
+
 ## Add an endpoint
 
 ```bash
 praxiflow add endpoint <module> <METHOD> <path> [--project <dir>] [--dry-run] [--json]
 ```
 
-Express, Django and Gin. Adds one route to a module that `add resource` wrote, with its schemas, API description and a test. `METHOD` is `GET`, `POST`, `PUT`, `PATCH` or `DELETE`. The path is under `/api/v1`, with parameters as `{id}` or `:id`. Takes `--project`, `--dry-run` and `--json`.
+Express, Django and Gin. Adds one route to a module that `add resource` wrote (not `auth` or a starter `example` module), with its schemas, API description and a test. `METHOD` is `GET`, `POST`, `PUT`, `PATCH` or `DELETE`. The path is under `/api/v1`, with parameters as `{id}` or `:id`. Takes `--project`, `--dry-run` and `--json`.
 
 ```bash
 npx praxiflow add endpoint orders POST "/orders/{id}/cancel"
@@ -310,7 +314,7 @@ The first form is for Express, Django, Gin and Convex (`<module>` is a feature t
 npx praxiflow add job orders send-receipts
 ```
 
-Express, Django and Gin need the `background-jobs` capability, and `scheduled-jobs` with `--schedule`. Supabase needs `scheduled-jobs`. Add a missing one with `npx praxiflow add scheduled-jobs`. On Convex, a schedule at minute 0 is refused; pick another minute.
+Express, Django, Gin and Convex need the `background-jobs` capability, or `scheduled-jobs` with `--schedule`. Supabase needs `scheduled-jobs`. On Express, Django and Gin, add a missing one with `npx praxiflow add scheduled-jobs`. On Convex and Supabase it cannot be added later, so create the project with it. On Convex, a schedule at minute 0 is refused; pick another minute.
 
 ## Add a migration
 
@@ -344,7 +348,7 @@ Generators never overwrite a file. If the target exists, they write nothing and 
 praxiflow verify [--fast] [--json] [--project <dir>]
 ```
 
-Runs static checks, unit and integration tests, then starts the stack and checks its health. See [Verify](/docs/build/verify).
+Runs static checks, unit and integration tests, then starts the stack and checks its health. A frontend-only project has no running-stack phase. See [Verify](/docs/build/verify).
 
 | Flag | What it does |
 | --- | --- |
@@ -356,7 +360,7 @@ Runs static checks, unit and integration tests, then starts the stack and checks
 npx praxiflow verify --fast
 ```
 
-Result: a list of steps marked passed, failed or skipped, then how to fix each finding. The full run needs Docker.
+Result: a list of steps marked passed, failed or skipped, then how to fix each finding. The full run needs Docker. With `--fast`, a server backend still needs a database: Docker, or your own in `PRAXIS_VERIFY_DATABASE_URL`.
 
 ## Check for drift
 

@@ -61,7 +61,9 @@ Inspect at least `Home.md`, `_Sidebar.md`, `Code-Architecture.md`, and `Generate
 | `docs/extending-generated-projects.md` | `Extending-Generated-Projects` |
 | `docs/using-with-agents.md` | `Using-With-Agents` |
 | `docs/cli-commands.md` | `CLI-Commands` |
+| `docs/guardrails.md` | `Guardrails` |
 | `docs/limits-and-disclaimers.md` | `Limits-And-Disclaimers` |
+| `docs/licence.md` | `Licence` |
 | `docs/generated-backends.md` | `Generated-Backends` |
 | `docs/ui-templates.md` | `UI-Templates` |
 | `docs/hero-porting.md` | `Hero-Porting` |
@@ -80,5 +82,5 @@ The list lives in `pages` in [`scripts/render-github-wiki.mjs`](../scripts/rende
 - Keep source links repository-relative so they work on GitHub and can be validated locally.
 - Mark future direction explicitly and never mix it into current architecture diagrams.
 - Do not include credentials, private deployment data, or raw incident logs.
-- Update the page map, sidebar, renderer, and link tests together when adding a page.
+- Update the page map, sidebar, renderer, the file list in `.github/workflows/wiki.yml`, and link tests together when adding a page.
 

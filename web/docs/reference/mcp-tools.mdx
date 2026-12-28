@@ -10,7 +10,9 @@ Praxis gives your coding agent two MCP servers. One reads the documentation, the
 | `praxis-docs` | Searches and reads these docs. Read-only, no login. | Hosted, streamable HTTP at `https://praxissflow.netlify.app/mcp` |
 | `praxiflow` | Creates projects and works inside them. Same operations as the CLI. | On your machine, over stdio |
 
-Projects created with praxiflow 2.1.0 or newer list both in `.mcp.json`.
+Projects created with praxiflow 2.2.0 or newer list both in `.mcp.json`, with the `praxiflow` server pinned to the version that made the project.
+
+Agents: read [What Praxis can and cannot do](/docs/help/limits) before you promise a feature. The servers do not restrict what an agent does outside their tools.
 
 ## Connect
 
@@ -86,11 +88,11 @@ Every tool also takes `project?` (the project folder, default: the server's work
 | `add_endpoint` | `module`, `method` (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`), `path` | Express, Django, Gin |
 | `add_function` | `name`, `auth` (`user`, `webhook`, `hook`, `public`, `operator`), `feature?`, `kind?` (`query`, `mutation`, `action`, `http`) | Convex (`feature` required, no `hook`), Supabase (no `feature`) |
 | `add_internal` | `feature`, `name` | Convex |
-| `add_job` | `name`, `module?`, `schedule?`, `function?` | Express, Django, Gin, Convex (`module` required); Supabase (`schedule` required) |
+| `add_job` | `name`, `module?`, `schedule?`, `function?` | Express, Django, Gin, Convex (`module` required); Supabase (`schedule` required). Needs the `background-jobs` or `scheduled-jobs` capability |
 | `add_migration` | `name` | All |
 | `add_rpc` | `name`, `role` (`authenticated`, `service_role`) | Supabase |
 
-`fields` is `name:type` pairs, for example `title:string,price:int,ownerId:ref(users)`. See [Add features](/docs/build/add-features).
+`fields` is `name:type` pairs, for example `title:string,price:int,ownerId:ref(users)`. Install the project's dependencies before you generate. On Express, Django and Gin the routes `add_resource` writes are public until you protect them. See [Add features](/docs/build/add-features).
 
 ## Praxis server: existing projects
 
@@ -105,21 +107,24 @@ Every tool also takes `project?`.
 | `doctor_fix` | `force?`, `strict?`, `ignore?`, `architecture?` | yes | Applies the fixes `doctor` lists. |
 | `diff` | `stat?` | no | What changed since generation. |
 | `sync` | `dryRun?`, `force?` | yes | Regenerates the agent files. |
-| `add_module` | `module`, `cloud?`, `dryRun?`, `install?` (default `false`) | yes | Adds a module or capability. |
+| `add_module` | `module`, `cloud?`, `dryRun?`, `install?` (default `false`) | yes | Adds a module or capability. On Convex and Supabase only frontend hosts and templates. |
 | `upgrade` | `dryRun?`, `out?` | yes | Applies this version's template changes to unedited files. |
 
-`verify` runs the project's scripts and, unless `fast` is `true`, starts Docker containers and removes them afterwards.
+`verify` runs the project's scripts. It starts containers in Docker for the test database and, unless `fast` is `true`, for the running stack, and removes them afterwards.
+
+There is no tool for `view`, `client`, `schema` or `completion`: use the [CLI](/docs/reference/cli). No tool removes a module or deletes a project.
 
 ## Results and errors
 
-Each Praxis tool returns the same JSON as the matching command with `--json`. A failed `verify` or `doctor` is a normal result with `ok: false`. A refusal is `{ "ok": false, "error": { "code", "message" } }`; see [error codes](/docs/reference/exit-codes).
+Each Praxis tool returns the same JSON as the matching command with `--json`. A failed `verify` or `doctor` is a normal result with `ok: false`. A refusal is `{ "ok": false, "error": { "code", "message" } }`; see [error codes](/docs/reference/exit-codes). `validate_config` answers with `valid: true` or `valid: false`.
 
 ## The order to call them
 
 1. `propose_config`, then show the user the summary and reasons.
 2. `dry_run`, then `create_project` with `install: true`.
-3. A generator for each feature, then edit the code it wrote.
-4. `verify` with `fast: true`, then a full `verify`. Fix every finding until `ok` is `true`.
+3. In an existing project, `status` first, and `explain` before you add or move a file.
+4. A generator for each feature, then edit the code it wrote.
+5. `verify` with `fast: true`, then a full `verify`. Fix every finding until `ok` is `true`.
 
 Ask the user before `doctor_fix`, and before passing `force` to any tool.
 

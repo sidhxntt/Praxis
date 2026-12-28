@@ -11,8 +11,8 @@ This page shows how to run the whole stack with Docker Compose and how to build 
 | --- | --- |
 | Server backend (Express, Django, Gin) | Always: `Dockerfile` and `docker-compose.yml` |
 | Full stack with a server backend | Always: Compose also runs the web app |
-| Frontend only | Only when you create it with `--deploy docker` |
-| Convex or Supabase | None |
+| Frontend only | With `--deploy docker`, or `npx praxiflow add deployment.docker` later |
+| Convex or Supabase, with or without a frontend | None. `--deploy docker` is refused |
 
 ## Run the stack
 
@@ -69,8 +69,14 @@ All ports are published on `127.0.0.1` only.
 | Redis | 6379 | Caching or background jobs |
 | nginx | 80 | `nginx` capability |
 | Prometheus | 9090 | `prometheus` capability |
+| OpenTelemetry collector | 4317, 4318, 13133 | `opentelemetry` capability |
+| Elasticsearch | 9200 | `search` capability |
+| Object storage | 7070 | `object-storage` capability |
+| Mail catcher (Mailpit) | 1025, 8025 | `email-tasks` capability |
+| Kafka (Redpanda) | 19092, 19644 | `kafka` capability |
+| Kibana | 5601 | `elk` capability |
 
-If a port is taken, set `POSTGRES_PORT`, `REDIS_PORT` or (Express) `API_PORT` before the command.
+If a port is taken, set `POSTGRES_PORT`, `REDIS_PORT`, `S3_PORT` or (Express) `API_PORT` before the command. The other ports are fixed in `docker-compose.yml`.
 
 ### Next.js with Clerk
 
@@ -116,8 +122,24 @@ docker build -t shop-api .
 
 Migrate with `python manage.py migrate --noinput` (Django) or the `/migrate` program (Gin) from the same image. In a full-stack project, build from `backend/`.
 
+When you run these images in production, set the environment yourself. For Django, set `DJANGO_SETTINGS_MODULE=config.settings.production` when you migrate; the web server already uses it. For Gin, set `APP_ENV=production` for the API, the worker and migrations, or it runs with development defaults.
+
 </Tab>
 </Tabs>
+
+### Frontend image
+
+A project with Docker files for the frontend has `Dockerfile.frontend`. Public variables are fixed at build time, so pass them as build arguments. In a full-stack project, run this from the root:
+
+```bash
+docker build -f frontend/Dockerfile.frontend --build-arg NEXT_PUBLIC_API_URL=https://api.example.com -t shop-web .
+```
+
+In a frontend-only project, the file is `Dockerfile.frontend` at the root. Use the variable names your framework lists in `.env.example`.
+
+## What you still do
+
+Praxis does not push images, run them on a server or set up HTTPS, a domain or database backups.
 
 ## A lockfile is missing
 

@@ -65,6 +65,13 @@ shop/
 
 Every frontend also gets design skills for coding agents in `.claude/skills` and a `DESIGN.md` that records colours, type and motion.
 
+## What it does not include
+
+- Your pages, content and product logic. You get a starter page or a [template](/docs/stacks/templates).
+- Sign-in screens, forms that save data, a CMS or payments.
+- A backend, unless you create a full-stack project.
+- A domain, hosting account or deployment.
+
 ## Run it
 
 <Tabs items={["Frontend only", "Full stack"]}>
@@ -92,7 +99,7 @@ The backend and the web app start side by side.
 
 ## Add a feature
 
-A frontend-only project has no generators. Add pages and components by hand, following `AGENTS.md`, then run `npm run lint`, `npm run test` and `npm run build`.
+A frontend-only project has no generators. Add pages and components by hand, following `AGENTS.md`, then run `npx praxiflow verify` (lint, type check, tests and `doctor`; there are no architecture rules to check) and `npm run build`. You can still add a host or a template with `npx praxiflow add` (`deployment.vercel`, `deployment.netlify`, `deployment.docker` or `ui.<name>`).
 
 In a full-stack project, the generators write the backend part. With a server backend, regenerate the typed API client after the API changes:
 
@@ -100,7 +107,7 @@ In a full-stack project, the generators write the backend part. With a server ba
 npm run api:client
 ```
 
-A client typed from `backend/openapi/openapi.yaml` is written into the frontend. On Django, run `npm run api:schema` first.
+A client typed from `backend/openapi/openapi.yaml` is written to `frontend/lib/api-client` (Next.js) or `frontend/src/api` (Vite). On Django, run `npm run api:schema` first.
 
 ## How sign-in works
 
@@ -114,7 +121,7 @@ The backend decides which sign-in is available. What the web app already has wir
 | Convex platform auth | Configured client; you connect your provider | Same |
 | Clerk with Convex or Supabase | Wired | Not available |
 
-With Supabase on Express, Next.js and Vite also include a protected example to copy from.
+With Supabase on Express, Next.js and Vite also include a protected example to copy from. Django and Gin offer no Clerk or Supabase sign-in.
 
 ## Environment variables
 
@@ -140,6 +147,13 @@ The build needs a public setting that is missing or invalid:
 ```
 
 Set the named variable where the build runs: your `.env` file, the Docker build arguments or your host's settings. `.env.example` lists every variable the build needs; the ones ending in `APP_URL` are optional.
+
+## What you still do
+
+1. Replace the starter or template content with your own.
+2. Build sign-in screens if your app needs them.
+3. Set the public variables where the site is built, and `CORS_ORIGIN` on your backend.
+4. Deploy. See [Hosting](/docs/deploy/hosting) or [Docker](/docs/deploy/docker).
 
 ## Limits
 

@@ -2,6 +2,10 @@
 
 Capabilities express operational outcomes, independent of stack: "background jobs", not "BullMQ or Celery". There are 29. Every one is available on all three server stacks (Express, Django, Gin); on a serverless platform the CLI offers only those that apply, and refuses the rest with a one-line reason. The closure (`resolveCapabilities`) expands prerequisites and returns canonical order; then each capability module's overlays are selected by `stack` or `platform`.
 
+A capability is wiring, not a finished feature: the adapter, its service, its configuration and a test. It creates no account and holds no key. For Sentry, email, object storage, search or Kafka in production you provide the service and its credentials (the names are in `.env.example`), and you write the code that uses it.
+
+On a server stack, `praxiflow add <capability>` adds one later. On Convex and Supabase, choose capabilities when you create the project: `praxiflow add` does not add them there.
+
 ## Requested versus resolved
 
 ```mermaid

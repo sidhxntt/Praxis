@@ -12,11 +12,13 @@ Connect your coding agent to two MCP servers. You can use either one alone.
 
 ## Projects that are already set up
 
-From praxiflow 2.1.0, every new project contains a `.mcp.json` file with both servers. Open the project folder in Claude Code and approve them when it asks. Then check them:
+From praxiflow 2.2.0, every new project contains a `.mcp.json` file with both servers. Open the project folder in Claude Code and approve them when it asks. Then check them:
 
 ```bash
 claude mcp list
 ```
+
+The file runs the `praxiflow` server at the Praxis version that created the project, so it matches the project. The commands below use the latest version instead.
 
 Both should show as connected. Inside a session, `/mcp` shows the same. A server marked as pending approval needs you to start `claude` in the project folder and approve it.
 

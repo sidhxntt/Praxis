@@ -1,0 +1,156 @@
+---
+title: Guardrails for your agent
+description: What a generated project does to keep a coding agent on track, and what it does not stop.
+---
+
+A generated project tells your agent how to work and catches many of its mistakes. It prevents nothing by force: Praxis installs no Git hooks, blocks no commands and locks no files. A check works only when someone runs it, or when your repository requires it before a merge.
+
+## What the project gives you
+
+| Guardrail | What it does | Projects |
+| --- | --- | --- |
+| Agent files | Say where code goes and which commands to use | All |
+| Architecture record and rules | Fail when code breaks the backend's layout | With a backend |
+| Generators | Write a feature's files in the right places | With a backend |
+| `verify` | One command for the checks and tests | All |
+| Fingerprints | Tell your changes apart from what Praxis wrote | All |
+| CI | Checks pull requests and pushes to `main` on GitHub | All |
+| Secret scan | Runs Gitleaks in CI | With a backend |
+
+### Agent files
+
+- `AGENTS.md` and `CLAUDE.md`: the stack, the commands and the rules.
+- `ARCHITECTURE.md`: the layout, explained. Backend projects also have a `README.md` in key folders.
+- `.mcp.json`: the `praxis-docs` and `praxiflow` [MCP servers](/docs/get-started/connect-your-agent).
+- `.claude/skills/`: design, brand, motion and 3D skills, in projects with a frontend.
+
+These are instructions. An agent can ignore them.
+
+### Architecture record and rules
+
+A project with a backend has `praxis.architecture.json`, which lists the layers and what each may import. Some of the rules:
+
+| Backend | Examples of what fails |
+| --- | --- |
+| Express, Django, Gin | An import the layer rules forbid, an environment variable read outside the config, a feature with no test, a removed `@praxis:` comment |
+| Express | Database code outside a feature's `repository.ts` |
+| Convex | A public function with no `@praxis:auth` marker or no validators, database code outside `handler.ts` |
+| Supabase | A table without row level security, a function that skips sign-in checks without saying why, the service-role key in frontend code |
+
+Ask where code belongs before writing it:
+
+```bash
+npx praxiflow explain backend/src/modules/todos/service.ts
+```
+
+A source file outside every layer is only a warning.
+
+### Generators
+
+`npx praxiflow add resource` and the other [generators](/docs/build/add-features) write code, tests and contract entries where the rules expect them. They never overwrite a feature. Nothing forces an agent to use them.
+
+### Verify
+
+```bash
+npx praxiflow verify
+```
+
+Each finding names the file, line, rule and fix. See [Verify](/docs/build/verify) for what runs.
+
+### Fingerprints
+
+`praxis.fingerprints.json` records every file as Praxis wrote it. `npx praxiflow diff` shows what changed since then, and `npx praxiflow doctor` reports missing generated files. An edited file is a note, not an error, so fingerprints do not protect a file from changes.
+
+### CI and secret scan
+
+The project has GitHub Actions workflows that install from the lockfile and run the checks. On Express, Django and Gin they include `verify --fast`. Praxis does not set up branch protection: until you require these checks, a failing run does not block a merge.
+
+| Project | When the secret scan runs |
+| --- | --- |
+| Backend only | Every pull request and push to `main` |
+| Full-stack with Convex or Supabase | Every pull request and push to `main` |
+| Full-stack with Express | Only when `backend/`, the root `package.json`, the lockfile or the backend workflow change |
+| Full-stack with Django or Gin | Only when `backend/` or the backend workflow changes |
+| Frontend only | Never: there is no secret scan |
+
+## What it does not stop
+
+In a generated Express project with a Next.js frontend, `verify --fast` still passed every step after each of these:
+
+- A secret key written into the backend code. `verify` does not scan for secrets.
+- A feature's tests replaced with an empty test, and its integration test deleted.
+- A frontend file that reads a backend environment variable. The frontend has no layer rules.
+- A frontend type error, lint error and failing test. See the next section.
+- A file placed outside every layer. It is reported as a warning.
+- A dependency's exact version changed to a range in `package.json`.
+- A rule relaxed by editing `praxis.architecture.json` and running `npx praxiflow sync`.
+
+Also:
+
+- **Routes are public.** On Express, Django and Gin, generated routes have no auth check, and `verify` does not ask for one.
+- **Checks can be changed.** An agent can edit the CI workflows, the tests, the lint settings or the architecture record. Deleting a generated workflow is a `doctor` error; editing one is only a note.
+- **Commands are not limited.** Nothing stops a force push, a dropped database, a deployment or `terraform apply`. Set those permissions in your agent and in your accounts.
+- **Correctness is not proven.** Passing checks do not show that the business logic is right or secure.
+
+## Check the frontend yourself
+
+What `verify` runs for a frontend depends on the project:
+
+| Project | `verify` runs for the frontend |
+| --- | --- |
+| Frontend only | Lint and tests, not the build |
+| Full-stack with Express, Django or Gin | No lint or tests. The full `verify` (without `--fast`) builds the frontend image |
+| Full-stack with Convex | Lint and tests, not the build |
+| Full-stack with Supabase | No lint, tests or build |
+
+Before a change is done, run these in the frontend's folder: `frontend/` in a full-stack project, the project root in a frontend-only one.
+
+```bash
+npm run lint && npm run test && npm run build
+```
+
+The build needs the frontend's `.env` file. With another package manager, use it instead of `npm`. The generated CI also runs all three.
+
+## What to do
+
+<Steps>
+<Step>
+
+### Commit right after you create the project
+
+The new project is a Git repository with no commits. A first commit lets you review everything your agent changes.
+
+</Step>
+<Step>
+
+### Protect your main branch
+
+Require a pull request and the CI checks.
+
+</Step>
+<Step>
+
+### Read the changes to the checks
+
+Look closely at changes to tests, `.github/workflows/`, `praxis.architecture.json` and lint settings.
+
+</Step>
+<Step>
+
+### Review new routes and secrets
+
+Ask who may call each new route, and keep secrets in `.env` files that Git ignores.
+
+</Step>
+</Steps>
+
+You can also give your agent this:
+
+```text
+Do not change tests, CI workflows, lint settings or praxis.architecture.json to make a check pass. If a rule seems wrong, ask me. In a full-stack project, also run the frontend's lint, test and build before you say you are done.
+```
+
+## Next
+
+- [Verify](/docs/build/verify)
+- [What Praxis can and cannot do](/docs/help/limits)

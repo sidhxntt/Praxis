@@ -12,7 +12,7 @@ export function createDocsServer() {
     { name: "praxis-docs", version: "1.0.0" },
     {
       instructions:
-        "The documentation of Praxis (npm: praxiflow), the CLI that creates projects and keeps their architecture enforced. Search it with search_docs, then read the whole page with read_page before acting on it.",
+        "The documentation of Praxis (npm: praxiflow), the CLI that creates projects and keeps their architecture enforced. Search it with search_docs, then read the whole page with read_page before acting on it. Before you promise or describe a feature, read /docs/help/limits: it lists what Praxis can and cannot do. Do not claim a feature, command or flag that the documentation does not show.",
     },
   );
 
@@ -20,7 +20,7 @@ export function createDocsServer() {
     "search_docs",
     {
       title: "Search the Praxis docs",
-      description: `Search the Praxis (praxiflow) documentation. Returns the best ${LIMITS.results} matching sections with their page paths. Use it to find out how Praxis works: creating projects, generators, verify, stacks, deployment, CLI and configuration.`,
+      description: `Search the Praxis (praxiflow) documentation. Returns the best ${LIMITS.results} matching sections with their page paths. Use it to find out how Praxis works: creating projects, generators, verify, stacks, deployment, CLI and configuration. Before promising a feature, read /docs/help/limits.`,
       inputSchema: { query: z.string().trim().min(1).max(200).describe("What to look for, for example: add a resource") },
       annotations,
     },
@@ -39,7 +39,7 @@ export function createDocsServer() {
     "read_page",
     {
       title: "Read a Praxis docs page",
-      description: "Read one documentation page as Markdown. The path is one that search_docs or list_pages gave, for example /docs/reference/cli.",
+      description: "Read one documentation page as Markdown. The path is one that search_docs or list_pages gave, for example /docs/reference/cli. Read /docs/help/limits before promising a feature.",
       inputSchema: { path: z.string().trim().min(1).max(200).describe("Page path, for example /docs/get-started/quickstart") },
       annotations,
     },
@@ -56,7 +56,7 @@ export function createDocsServer() {
 
   server.registerTool(
     "list_pages",
-    { title: "List the Praxis docs pages", description: "Every documentation page: its path, title and what it is about.", annotations },
+    { title: "List the Praxis docs pages", description: "Every documentation page: its path, title and what it is about. Read /docs/help/limits before promising a feature.", annotations },
     async () => {
       let section = "";
       const lines = pages.flatMap((page) => {

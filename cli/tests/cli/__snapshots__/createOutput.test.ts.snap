@@ -155,10 +155,11 @@ Praxis: the architecture foundation for agentic development
     Any other agent: add the two servers in .mcp.json to its MCP settings.
 
   First prompt for your agent
-    Read AGENTS.md. Use the praxis-docs MCP server whenever you need to know how Praxis works. Run
-    \`npx praxiflow status\` and tell me in a few lines what this project is and what the next command
-    is. Then ask me what to build. Add features with the praxiflow generators, and run
-    \`npx praxiflow verify\` and fix every finding before you say you are done.
+    Read AGENTS.md. Use the praxis-docs MCP server whenever you need to know how Praxis works.
+    Before you promise anything, read its limits and disclaimers page. Run \`npx praxiflow status\`
+    and tell me in a few lines what this project is and what the next command is. Then ask me what
+    to build. Add features with the praxiflow generators, and run \`npx praxiflow verify\` and fix
+    every finding before you say you are done.
 
   Learn more
     shop/README.md  how to run, test and deploy it
@@ -292,7 +293,7 @@ Connect your agent (inside the project folder; .mcp.json already lists both):
   # Any other agent: add the two servers in .mcp.json to its MCP settings.
 
 First prompt:
-  Read AGENTS.md. Use the praxis-docs MCP server whenever you need to know how Praxis works. Run \`npx praxiflow status\` and tell me in a few lines what this project is and what the next command is. Then ask me what to build. Build features by following AGENTS.md (a frontend-only project has no praxiflow feature generators), and run \`npx praxiflow verify\` and fix every finding before you say you are done.
+  Read AGENTS.md. Use the praxis-docs MCP server whenever you need to know how Praxis works. Before you promise anything, read its limits and disclaimers page. Run \`npx praxiflow status\` and tell me in a few lines what this project is and what the next command is. Then ask me what to build. Build features by following AGENTS.md (a frontend-only project has no praxiflow feature generators), and run \`npx praxiflow verify\` and fix every finding before you say you are done.
 
 Learn more:
   site/README.md    how to run, test and deploy it

@@ -42,7 +42,7 @@ praxiflow
 └─ Confirm → compose → install → git → next steps
 ```
 
-Production readiness is not a question. Pressing Enter through every question gives a full-stack Next.js and Express project with PostgreSQL, JWT, the recommended capabilities, Docker Compose, Docker and npm. Every question also has a flag (`--architecture`, `--stack`, `--platform`, `--auth`, `--capabilities`, `--infrastructure`, ...), so agents and CI create projects without a terminal; `praxiflow options` lists them all.
+Production readiness is not a question. Pressing Enter through every question gives a full-stack Next.js and Express project with PostgreSQL, JWT, the recommended capabilities, Docker Compose, Docker and npm (`--quick` is leaner: no capabilities and no deploy target). Every question also has a flag (`--architecture`, `--stack`, `--platform`, `--auth`, `--capabilities`, `--infrastructure`, ...), so agents and CI create projects without a terminal; `praxiflow options` lists them all.
 
 ## What Praxis generates
 
@@ -99,6 +99,8 @@ Praxis is not:
 - a dashboard or form generator (the templates are landing pages);
 - a claim that every capability suits every project without review;
 - a replacement for your own threat model, capacity planning, restore drills or security review.
+
+What keeps a coding agent inside the architecture, and where that stops, is in [Guardrails for coding agents](guardrails.md). Praxis is source-available under [PolyForm Shield 1.0.0](licence.md); the projects it generates are yours.
 
 ## Authoritative sources
 

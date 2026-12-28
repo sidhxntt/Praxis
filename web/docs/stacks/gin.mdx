@@ -14,7 +14,7 @@ Use [Express](/docs/stacks/express) for TypeScript or [Django](/docs/stacks/djan
 
 ## Before you start
 
-You need Node.js 20 or later (to run `praxiflow`), Go 1.27 and Docker.
+You need Node.js 20 or later (to run `praxiflow`), Go 1.27 and Docker. A full-stack project also needs Node.js 24 with npm 11.
 
 ## Create the project
 
@@ -28,12 +28,13 @@ Praxis writes `shop-api/`, runs `go mod tidy` and initialises git. By default yo
 
 ```text
 shop-api/
+├── .github/             CI workflow and Dependabot
 ├── cmd/                 api, migrate and worker programs
 ├── internal/
 │   ├── config/          validated environment settings
 │   ├── platform/        database, cache, logger and other adapters
 │   ├── http/            middleware, errors, health probes
-│   └── modules/         one package per feature (auth, example)
+│   └── modules/         one package per feature (auth, and an example)
 ├── db/migrations/       SQL migrations
 ├── openapi/openapi.yaml the API contract
 ├── Makefile             test, lint and migrate shortcuts
@@ -44,6 +45,15 @@ shop-api/
 ```
 
 In a full-stack project the API is in `backend/`.
+
+## What it does not include
+
+- Your product. There are no business models or rules.
+- Password reset, email verification, sign-in screens or an admin area.
+- Clerk or Supabase sign-in.
+- Payments. File uploads and email sending come with the `object-storage` and `email-tasks` capabilities.
+- A deployment. Praxis writes files; it does not create cloud accounts or release anything.
+- Anything that blocks you or your agent. No hooks or forbidden commands are installed. `praxiflow verify` and CI find mistakes after they are made.
 
 ## Run it
 
@@ -106,7 +116,7 @@ The API reads the process environment and does not load `.env` by itself. To use
 npx praxiflow add resource orders --fields "title:string,price:int"
 ```
 
-This writes a package in `internal/modules/orders` with handler, service, repository and tests, a migration, the OpenAPI entries and five routes under `/api/v1/orders`. Field types are `string`, `text`, `int`, `float`, `boolean`, `datetime`, `uuid` and `ref(table)`.
+This writes a package in `internal/modules/orders` with handler, service, repository and tests, a migration, the OpenAPI entries and five routes under `/api/v1/orders`. Field types are `string`, `text`, `int`, `float`, `boolean`, `datetime`, `uuid` and `ref(table)`. Add `?` after a type to make the field optional (`notes:text?`). A `ref` field name ends in `Id` (`ownerId:ref(users)`). `id`, `createdAt` and `updatedAt` are added for you.
 
 Apply the migration:
 
@@ -120,14 +130,15 @@ Write your business rules in `internal/modules/orders/service.go`, then check th
 npx praxiflow verify
 ```
 
-It exits with code 0 when every check passes. It needs Docker running.
+It exits with code 0 when every check passes. The full run needs Docker running. `--fast` skips the runtime checks, but its integration tests still use PostgreSQL in Docker.
 
 Other generators:
 
 | To add | Command |
 | --- | --- |
 | One route in a feature | `npx praxiflow add endpoint orders GET /orders/summary` |
-| A background job (needs background jobs) | `npx praxiflow add job orders send-receipt` |
+| A background job (needs `background-jobs`) | `npx praxiflow add job orders send-receipt` |
+| A scheduled job (needs `scheduled-jobs`) | `npx praxiflow add job orders nightly --schedule "0 3 * * *"` |
 | An empty migration | `npx praxiflow add migration add_status` |
 | Another capability | `npx praxiflow add capability.scheduled-jobs` |
 
@@ -137,7 +148,7 @@ Accounts live in your database. Access and refresh tokens are JWTs, and a refres
 
 | Method | Path | What it does |
 | --- | --- | --- |
-| POST | `/api/v1/auth/register` | Creates an account and returns tokens |
+| POST | `/api/v1/auth/register` | Creates an account from `email` and `password` (8 or more characters) and returns tokens |
 | POST | `/api/v1/auth/login` | Returns `token` and `refresh` |
 | POST | `/api/v1/auth/token/refresh` | Returns a new pair |
 | POST | `/api/v1/auth/token/revoke` | Signs out |
@@ -157,11 +168,11 @@ In `cmd/api/routes.go`, find the `orders.Register` line and give it a protected 
 orders.Register(api.Group("", httpx.RequireAuth(authentication)), orders.NewService(orders.NewRepository(deps.DB)))
 ```
 
-A request without a valid bearer token now gets `401`.
+A request without a valid bearer token now gets `401`. This only checks that the caller is signed in; limiting each user to their own rows is logic you write. With `--auth none` there is no `RequireAuth`.
 
 ## Environment variables
 
-`.env.example` lists every variable. Blank values use local development defaults. With `APP_ENV=production` the API refuses a missing database URL, short secrets, example placeholders, `*` CORS and debug logging.
+`.env.example` lists every variable. Blank values use local development defaults. With `APP_ENV=production` the API refuses a missing database URL, short secrets, example placeholders, `*` CORS and debug logging. The production image does not set `APP_ENV`, so set it yourself.
 
 | Variable | Purpose |
 | --- | --- |
@@ -172,6 +183,7 @@ A request without a valid bearer token now gets `401`.
 | `CORS_ORIGIN` | Browser origins allowed to call the API |
 | `PORT` | Listen port, 8080 by default |
 | `TRUSTED_PROXIES` | Proxies in front of the API |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Required in production with OpenTelemetry, which is on by default |
 
 ## Rename the Go module
 
@@ -182,6 +194,12 @@ make module MODULE=github.com/your-org/shop-api
 ```
 
 Every import is rewritten and the project builds.
+
+## What you still do
+
+1. Write your business rules and decide who may call each route.
+2. Set real values for every required variable where the API runs, including `APP_ENV=production`.
+3. Apply migrations as part of each release, and deploy. See [Docker](/docs/deploy/docker) and [Hosting](/docs/deploy/hosting).
 
 ## Limits
 

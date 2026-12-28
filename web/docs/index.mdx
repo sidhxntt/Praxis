@@ -3,7 +3,7 @@ title: Praxis documentation
 description: Praxis creates a production-ready project and keeps its architecture enforced while you and your coding agent build on it.
 ---
 
-Praxis is a free, MIT-licensed command-line tool, published on npm as `praxiflow`. You answer a few questions, it writes a working project, and it then helps you add features and check that the project still follows its own architecture. These pages are for you and for your coding agent.
+Praxis is a free, source-available command-line tool, published on npm as `praxiflow`. You answer a few questions, it writes a working project, and it then helps you add features and check that the project still follows its own architecture. These pages are for you and for your coding agent.
 
 ## Start here
 
@@ -18,9 +18,9 @@ Praxis is a free, MIT-licensed command-line tool, published on npm as `praxiflow
 - **A project that runs.** A backend, a web frontend, or both, with tests and CI.
 - **Rules your agent can read.** `AGENTS.md` and `CLAUDE.md` say where code goes and which commands to use.
 - **Generators.** One command writes the files for a new feature in the right places.
-- **One check.** `npx praxiflow verify` reports each problem with its file, line, rule and fix.
+- **One check.** `npx praxiflow verify` reports each problem with its file, line, rule and fix. In most full-stack projects you [check the frontend yourself](/docs/build/guardrails#check-the-frontend-yourself) too.
 
-Your project is ordinary code that you own.
+Your project is ordinary code that you own. Use it for anything, including commercial and client work: you owe Praxis nothing for it.
 
 ## Everything it does
 
@@ -31,7 +31,11 @@ Your project is ordinary code that you own.
 - **Deploy:** [Docker](/docs/deploy/docker), [hosting](/docs/deploy/hosting), [Kubernetes](/docs/deploy/kubernetes) and [Terraform](/docs/deploy/terraform).
 - **Agents:** [MCP servers](/docs/reference/mcp-tools), a [first prompt](/docs/get-started/first-prompt) and agent files in every project.
 
-Read the [limits and disclaimers](/docs/help/limits) before you ship.
+Read the [limits and disclaimers](/docs/help/limits) before you ship, and know what the [guardrails](/docs/build/guardrails) do and do not stop. Praxis prevents nothing by force: it installs no hooks and blocks no commands. Its checks catch mistakes.
+
+## Licence
+
+Praxis is under the [PolyForm Shield License 1.0.0](/docs/help/licence): you may use it for anything except providing a product that competes with Praxis. The landing-page templates have one more limit: use them in your own or a client's website, but do not sell or share them as templates or kits.
 
 ## What Praxis does not write
 
@@ -70,6 +74,7 @@ flowchart TD
   <Card title="Create a project" href="/docs/build/create-a-project">Choose a stack with questions, flags, a description or a file.</Card>
   <Card title="Add features" href="/docs/build/add-features">Generate resources, routes, jobs and migrations.</Card>
   <Card title="Verify" href="/docs/build/verify">Check your work and fix what it finds.</Card>
+  <Card title="Guardrails for your agent" href="/docs/build/guardrails">What the checks catch, and what they do not stop.</Card>
   <Card title="Modules and upgrades" href="/docs/build/modules-and-upgrades">Add capabilities later and move to a newer Praxis.</Card>
 </Cards>
 

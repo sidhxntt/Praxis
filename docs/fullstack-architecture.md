@@ -1,6 +1,6 @@
 # Full-stack architecture
 
-A full-stack project pairs any of the five frontends (Next.js, Vite React, Vue, Astro, Angular) with any backend: a server stack (Express, Django or Gin) in `backend/`, or a serverless platform (Convex, Supabase) whose folder sits at the root (spec section 8).
+A full-stack project pairs any of the five frontends (Next.js, Vite React, Vue, Astro, Angular) with any backend: a server stack (Express, Django or Gin) in `backend/`, or a serverless platform (Convex, Supabase) whose folder sits at the root.
 
 ```text
 my-app/
@@ -32,6 +32,8 @@ flowchart LR
 
 The two sides never import each other's source. The HTTP contract (`backend/openapi/openapi.yaml`) and environment configuration are the boundary.
 
+You need Node.js 24 for every full-stack project, plus PDM and Python for Django, Go for Gin, and Docker for the server stacks and Supabase. Praxis writes the two sides and the link between them, not your screens or business logic.
+
 ## Root commands
 
 The root `package.json` defines the same commands for every backend language. Express keeps its npm workspace (`workspaces: ["frontend", "backend"]`); Django and Gin are not npm workspaces (`workspaces: ["frontend"]`), so their scripts call `pdm` or `go` in `backend/`. The package-manager question applies to the Node parts only.
@@ -60,7 +62,7 @@ The root `package.json` defines the same commands for every backend language. Ex
 | Example call | `lib/api.*` (Next.js), `src/lib/api.*` (Vite, Vue, Astro), `src/app/api.ts` (Angular): `apiFetch` and `getHealth()` | Next.js also gets an `/status` page that renders the backend health |
 | Typed client | `frontend/lib/api-client/index.ts` (Next.js) or `frontend/src/api/index.ts` | written from the contract at generation |
 
-The helpers are the same on every server stack, because the health paths and the error envelope are (spec 5.5); only the stack name and port differ. A backend-only project gets an empty `CORS_ORIGIN`.
+The helpers are the same on every server stack, because the health paths and the error envelope are; only the stack name and port differ. A backend-only project gets an empty `CORS_ORIGIN`.
 
 ## The typed client and its staleness check
 
@@ -74,7 +76,7 @@ One workflow, `ci.yml`, runs on every pull request and every push to `main`:
 - `api-client`: regenerates the client and fails when `git status` shows a difference;
 - `e2e`: writes throwaway values for the secrets `backend/.env.example` leaves blank, starts the stack with `docker compose up --build --wait`, runs `e2e/api.e2e.mts`, prints the service logs on failure and takes the stack down.
 
-`backend.yml` runs the stack's own checks (spec 5.4: format, lint, types, architecture, tests against PostgreSQL, the migration and schema checks, the audit, Trivy, Checkov and the SBOM) with `working-directory: backend`, and only when `backend/` or the workflow changes. On Convex and Supabase, `ci.yml` builds the frontend and `convex.yml` or `supabase.yml` runs the platform's checks.
+`backend.yml` runs the stack's own checks (format, lint, types, architecture, tests against PostgreSQL, the migration and schema checks, the audit, Trivy, Checkov and the SBOM) with `working-directory: backend`, and only when `backend/` or the workflow changes. On Convex and Supabase, `ci.yml` builds the frontend and `convex.yml` or `supabase.yml` runs the platform's checks.
 
 ## End-to-end check
 

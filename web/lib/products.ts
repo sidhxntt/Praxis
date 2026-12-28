@@ -66,7 +66,7 @@ export const products = {
       ["Ownership preserved", "Generated source is ordinary framework code with no runtime dependency on Praxis. Your team owns it, audits it and evolves it."],
     ],
     ctaTitle: ["Give your agents", "an architecture."],
-    ctaDescription: "Start the guided builder, or commit a configuration for repeatable generation. Praxis is free and MIT-licensed.",
+    ctaDescription: "Start the guided builder, or commit a configuration for repeatable generation. Praxis is free and source-available; what it generates is yours.",
   },
 } as const;
 

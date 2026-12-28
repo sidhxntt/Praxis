@@ -38,6 +38,8 @@ Architecture is the first question: **server** (TypeScript + Express, Python + D
 | Set up your coding agent to build with Praxis | [Use Praxis with your agent](using-with-agents.md) |
 | Work in a generated project with an agent | [Agent foundation](agent-foundation.md), [CLI commands and exit codes](cli-commands.md), [Extension guide](extending-generated-projects.md) |
 | Move a project from Praxis 1.x | [Migration from 1.x](migration-from-1x.md) |
+| Know what stops an agent going wrong | [Guardrails for coding agents](guardrails.md) |
+| Know what Praxis does not do, and the licence | [Limits and disclaimers](limits-and-disclaimers.md), [Licence](licence.md) |
 | Check the claim that agents do better on Praxis | [Agent evaluation](agent-evaluation.md) |
 
 ## Two documentation domains
@@ -63,7 +65,7 @@ The boundary matters: Core explains **how Praxis decides and writes**; Templates
 | Local run | `docker compose up --wait` | `npx convex dev`, `supabase start` |
 | Infrastructure | Compose always; Kubernetes and Terraform (AWS, Azure, GCP) when chosen | the platform deploys |
 | Agent foundation | `praxis.architecture.json`, agent files, generators, `verify`, enforcement, `sync`, `explain`, `status`, MCP | the same |
-| Licence and price | MIT, free | MIT, free |
+| Licence and price | [PolyForm Shield 1.0.0](licence.md), free | the same |
 
 ## Choose your path
 

@@ -32,7 +32,7 @@ export const seo = {
     title: "Praxis — The architecture foundation for agentic development",
     shortTitle: "Praxis",
     description:
-      "Praxis is a free, open-source CLI (praxiflow) that gives a project and its coding agents one production-ready architecture and keeps it enforced: Express, Django or Gin with PostgreSQL, or Convex and Supabase, with Next.js, Vite React, Vue, Astro or Angular frontends, an architecture record, feature generators, verify and MCP tools.",
+      "Praxis is a free, source-available CLI (praxiflow) that gives a project and its coding agents one production-ready architecture and keeps it enforced: Express, Django or Gin with PostgreSQL, or Convex and Supabase, with Next.js, Vite React, Vue, Astro or Angular frontends, an architecture record, feature generators, verify and MCP tools.",
     keywords: [
       "architecture for AI coding agents",
       "agentic development",
@@ -118,7 +118,7 @@ export function structuredData(product: ProductKey) {
         softwareRequirements: "Node.js >= 20",
         installUrl: NPM_URL,
         downloadUrl: NPM_URL,
-        license: "https://opensource.org/licenses/MIT",
+        license: "https://polyformproject.org/licenses/shield/1.0.0",
         isAccessibleForFree: true,
         offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
         author: { "@id": `${SITE_URL}/#author` },
@@ -132,7 +132,7 @@ export function structuredData(product: ProductKey) {
         codeRepository: REPO_URL,
         programmingLanguage: "TypeScript",
         runtimePlatform: "Node.js",
-        license: "https://opensource.org/licenses/MIT",
+        license: "https://polyformproject.org/licenses/shield/1.0.0",
         targetProduct: { "@id": `${url}#software` },
       },
       {

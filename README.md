@@ -4,7 +4,7 @@
 
 Coding agents are fast, but they pick a different architecture on every prompt and skip the operational work production needs. Praxis gives your project, and the people and agents working on it, one deliberate, documented, production-ready architecture, and keeps it enforced after day one. You choose the architecture once; agents build features inside it.
 
-Praxis is one CLI, published on npm as [`praxiflow`](https://www.npmjs.com/package/praxiflow). It writes ordinary framework code that your team owns (Express, Django, Gin, Convex or Supabase, with a Next.js, Vite React, Vue, Astro or Angular frontend), with no runtime dependency on Praxis. It is free and MIT-licensed; the landing-page artwork and fonts carry their own [NOTICE](NOTICE).
+Praxis is one CLI, published on npm as [`praxiflow`](https://www.npmjs.com/package/praxiflow). It writes ordinary framework code that your team owns (Express, Django, Gin, Convex or Supabase, with a Next.js, Vite React, Vue, Astro or Angular frontend), with no runtime dependency on Praxis. It is free and source-available under the [PolyForm Shield License 1.0.0](LICENSE.txt): any use is allowed except providing a product that competes with Praxis. What it generates is yours, for anything, including commercial and client work. The landing-page templates, the fonts and two bundled skills have their own terms, in [NOTICE](NOTICE). Praxis writes the architecture, not your product; it installs no hooks and blocks no commands, and its checks catch mistakes. Versions up to and including 2.0.0 stay under the MIT licence.
 
 ## Start here
 
@@ -114,9 +114,9 @@ Every project records its choices in `praxis.config.json` (schema version 4):
 
 ```json
 {
-  "$schema": "https://unpkg.com/praxiflow@2.1.0/schema/praxis.config.schema.json",
+  "$schema": "https://unpkg.com/praxiflow@2.2.0/schema/praxis.config.schema.json",
   "schemaVersion": 4,
-  "praxisVersion": "2.1.0",
+  "praxisVersion": "2.2.0",
   "name": "shop",
   "shape": "fullstack",
   "backend": {

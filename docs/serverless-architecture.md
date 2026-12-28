@@ -1,13 +1,41 @@
 # Serverless architecture
 
-Praxis 2.0 offers two serverless platforms: Convex (`serverless.convex`) and
+Praxis offers two serverless platforms: Convex (`serverless.convex`) and
 Supabase (`serverless.supabase`). Both follow the same conventions as the
 server stacks (contracts, typed config, one error envelope, tests, environments,
 CI, agent files, enforcement) but not the same folders, because each platform
-dictates its own layout. The full contract is
-`docs/superpowers/specs/2026-12-21-serverless-reference-patterns.md`; Convex
-mirrors the Supabase template one-to-one, keeping each rule and changing only
-the mechanism.
+dictates its own layout. Convex mirrors the Supabase template one-to-one,
+keeping each rule and changing only the mechanism.
+
+## Before you start and limits
+
+- You need Node.js 24; for Supabase also Docker (the local stack, `verify` and
+  type generation run on it). The Supabase CLI and Deno are pinned dev
+  dependencies.
+- Capabilities are chosen when the project is created. `praxiflow add` cannot
+  add one to a serverless project: on a full-stack project it adds
+  `deployment.vercel`, `deployment.netlify` or a landing-page template, and on
+  a backend-only one nothing.
+- There is no Kubernetes, Terraform, Docker Compose, Railway or Render output,
+  and no Docker image of the frontend.
+- Praxis writes the architecture, not your product. Its rules run in lint,
+  tests, `verify` and CI; they report mistakes and block no edit or command.
+
+## What is left for you
+
+Follow the project's `docs/operations/manual-setup.md`. In outline:
+
+- Create the Convex or Supabase project (and the Clerk application, if chosen)
+  in your own accounts. Praxis creates no accounts and deploys nothing.
+- Set the environment variables named in `.env.example` on each deployment.
+- Add the CI secrets. Convex: `CONVEX_DEPLOY_KEY` (without it the deploy is
+  skipped with a notice); a full-stack project also reads the repository
+  variables `CONVEX_URL` and `CLERK_PUBLISHABLE_KEY`. Supabase:
+  `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF` and
+  `SUPABASE_FUNCTION_SECRETS`; until all four exist, the deploy job on `main`
+  fails and names the missing ones.
+- A repository owned by a GitHub organisation also needs a `GITLEAKS_LICENSE`
+  secret passed to the Gitleaks step ([gitleaks-action](https://github.com/gitleaks/gitleaks-action)).
 
 ## Convex directory map
 

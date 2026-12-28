@@ -1,6 +1,6 @@
 # Kubernetes architecture
 
-Kubernetes output (`infra.kubernetes`) is chosen for any server backend (Express, Django, Gin) or implied by Terraform, autoscaling, high availability and cloud secrets. It expresses workload-level deployment concerns for the chosen stack and resolved capabilities, from one set of manifests whose stack differences are parameters (`cli/src/composer/infrastructure.ts`, spec 7.4): the container port, the user the image runs as, the migrate init container, the API's `praxis-secrets` values, the probe headers, resources, and the worker, scheduler and seed commands. The probe paths, `/api/v1/health/{live,ready,startup}`, are the same on every stack. The Django and Gin parameters reproduce their 1.x manifests byte for byte. In a full-stack workspace the manifests are in `backend/k8s`, beside the code the backend CI scans.
+Kubernetes output (`infra.kubernetes`) is chosen for any server backend (Express, Django, Gin) or implied by Terraform, autoscaling, high availability and cloud secrets. It expresses workload-level deployment concerns for the chosen stack and resolved capabilities, from one set of manifests whose stack differences are parameters (`cli/src/composer/infrastructure.ts`): the container port, the user the image runs as, the migrate init container, the API's `praxis-secrets` values, the probe headers, resources, and the worker, scheduler and seed commands. The probe paths, `/api/v1/health/{live,ready,startup}`, are the same on every stack. In a full-stack workspace the manifests are in `backend/k8s`, beside the code the backend CI scans.
 
 ## Base resources
 
@@ -34,6 +34,19 @@ flowchart LR
 ## Probes and shutdown
 
 Liveness detects a stuck process; readiness prevents traffic before dependencies are usable. Termination grace and application signal handling must agree so requests drain before clients/pools close. Workers and schedulers serve no HTTP probes; the worker has its own termination grace period (60 seconds against the API's 45), and the scheduler keeps the Kubernetes default.
+
+## What is left for you
+
+Praxis writes manifests and applies none of them.
+
+- Push your images and replace the placeholders (`ghcr.io/your-org/<name>`), preferably with digests.
+- Create the `praxis-secrets` Secret (with cloud secrets: install the External Secrets Operator and configure the `praxis-cloud-secrets` store). Praxis never writes secret values.
+- Add your own Ingress or load balancer, domain and TLS certificate: none is generated.
+- Only the API has a network policy. Add egress rules for your managed services, and policies for other workloads.
+- The in-cluster PostgreSQL suits a standalone cluster. In a cloud, point the app at the managed database and leave the local stateful services out in your own overlay.
+- Check resource requests, limits and replica counts against measured load.
+
+The generated `k8s/README.md` has the commands. Serverless projects have no Kubernetes output.
 
 ## Cloud relationship
 

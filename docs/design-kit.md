@@ -2,7 +2,9 @@
 
 Every project with a frontend (a frontend alone, or a frontend beside any server or serverless backend) gets a design and agent-workflow kit as ordinary files in the repository: skills Claude Code loads from `.claude/skills/`, guides for working with coding agents in `docs/agents/`, and a design decisions section in the frontend's `DESIGN.md`. The module is `foundation.design`; a backend alone gets none of it.
 
-The kit is Praxis's own writing, except `threejs` and `web-motion`, two open-source skills under the MIT License.
+The kit is Praxis's own writing, except `threejs` and `web-motion`, two third-party skills under the MIT License, which keep that licence. The rest of what lands in your project is yours to use for anything, including commercial and client work, and you owe Praxis nothing for it.
+
+The kit is guidance that an agent reads. It runs nothing by itself, installs no hook and blocks no command, and it does not guarantee a good design.
 
 ## What a project gets
 

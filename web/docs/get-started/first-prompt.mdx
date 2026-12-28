@@ -3,15 +3,15 @@ title: Your first prompt
 description: The exact text to give your coding agent in a new Praxis project, and what the agent does with it.
 ---
 
-Open your project folder in your coding agent and paste the prompt below. From praxiflow 2.1.0, the screen shown after you create a project prints it too.
+Open your project folder in your coding agent and paste the prompt below. From praxiflow 2.2.0, the screen shown after you create a project prints it too.
 
 ## The prompt
 
 ```text
-Read AGENTS.md. Use the praxis-docs MCP server whenever you need to know how Praxis works. Run `npx praxiflow status` and tell me in a few lines what this project is and what the next command is. Then ask me what to build. Add features with the praxiflow generators, and run `npx praxiflow verify` and fix every finding before you say you are done.
+Read AGENTS.md. Use the praxis-docs MCP server whenever you need to know how Praxis works. Before you promise anything, read its limits and disclaimers page. Run `npx praxiflow status` and tell me in a few lines what this project is and what the next command is. Then ask me what to build. Add features with the praxiflow generators, and run `npx praxiflow verify` and fix every finding before you say you are done.
 ```
 
-It uses the `praxis-docs` server, which lets the agent search and read these pages. Projects created with praxiflow 2.1.0 or newer already list it in `.mcp.json`. Otherwise, [connect it first](/docs/get-started/connect-your-agent).
+It uses the `praxis-docs` server, which lets the agent search and read these pages. Projects created with praxiflow 2.2.0 or newer already list it in `.mcp.json`. Otherwise, [connect it first](/docs/get-started/connect-your-agent).
 
 ## What the agent does
 
@@ -79,6 +79,8 @@ npx praxiflow verify
 
 It fixes each finding and runs the command again until every step passes. See [Verify](/docs/build/verify).
 
+In most full-stack projects `verify` does not cover all of the frontend. Ask the agent to run the frontend's `lint`, `test` and `build` as well.
+
 </Step>
 </Steps>
 
@@ -93,7 +95,7 @@ A frontend-only project has no generators. The agent builds pages in the framewo
 Use this version. It points the agent at the same pages as plain text.
 
 ```text
-Read AGENTS.md. Read https://praxissflow.netlify.app/llms.txt and the pages it lists whenever you need to know how Praxis works. Run `npx praxiflow status` and tell me in a few lines what this project is and what the next command is. Then ask me what to build. Add features with the praxiflow generators, and run `npx praxiflow verify` and fix every finding before you say you are done.
+Read AGENTS.md. Read https://praxissflow.netlify.app/llms.txt and the pages it lists whenever you need to know how Praxis works. Before you promise anything, read the limits and disclaimers page. Run `npx praxiflow status` and tell me in a few lines what this project is and what the next command is. Then ask me what to build. Add features with the praxiflow generators, and run `npx praxiflow verify` and fix every finding before you say you are done.
 ```
 
 ## If you have no project yet
@@ -108,3 +110,4 @@ Use the praxiflow MCP server to propose a project for this idea: a booking page 
 
 - [Connect your agent](/docs/get-started/connect-your-agent)
 - [Add features](/docs/build/add-features)
+- [Guardrails for your agent](/docs/build/guardrails)

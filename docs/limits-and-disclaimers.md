@@ -8,18 +8,34 @@ What Praxis does not do, the known gaps, what is not available and what stays yo
 - **It does not host or run anything.** You deploy, and you pay your providers.
 - **It does not create accounts or keys.** Clerk, Supabase, Convex, Sentry, cloud and email accounts are yours to set up.
 - **It is not needed at run time.** The project is ordinary code that you own.
+- **It does not control your coding agent.** It installs no hooks and blocks no commands. Its checks catch mistakes when they are run. See [Guardrails for coding agents](guardrails.md).
+
+## What it generates, and no more
+
+- Web frontends and web backends only: no mobile or desktop apps.
+- No payments or billing.
+- The templates are landing pages, not dashboards or admin panels.
+- CI is GitHub Actions only.
+- `praxiflow add` only adds modules. Removing or replacing one, or changing the project type, means generating a new project.
+- A frontend-only project has no architecture record, feature generators, `explain` or `sync`. It has agent files, `verify` and `doctor`.
+- In a full-stack project the layer rules and generators cover the backend, not the frontend.
 
 ## Security
 
 - On Express, Django and Gin, the routes `add resource` writes are **public** until you protect them.
 - `.env.example` values are placeholders. Set your own secrets and never commit them.
 - `verify` checks that the project follows its architecture and that its own tests pass. It does not prove your business logic is correct or secure. Review code before you ship it, including code your agent wrote.
+- CI blocks a merge only if you protect `main` and require the checks.
+- The CI of a Convex or Supabase project deploys to production on a push to `main` once its deploy secrets are set.
 - Review the generated Kubernetes and Terraform before you apply them. They create real resources that cost money, and they have not been run against your account.
 
 ## Known gaps
 
+- In a full-stack project with Express, Django or Gin, `verify` does not run the frontend's lint or tests. Run them in `frontend/` yourself. The secret scan there runs only when the backend changes.
 - The readiness check does not cover object storage on Django and Gin, or the queue, search and Kafka on Django.
-- The CI generated for Convex and Supabase does not run `praxiflow verify`. Run it yourself.
+- The CI generated for Convex, Supabase and frontend-only projects does not run `praxiflow verify`. Run it yourself.
+- The frontend-only CI has no secret scan.
+- The `doctor` and `verify` CI steps pass with a notice while the Praxis version that wrote the project is not on npm.
 - On Google Cloud, Terraform keeps 7 days of point-in-time recovery, not the 35 days its README states.
 - The generated Kubernetes files have no Ingress or load balancer, and only the API has a network policy.
 
@@ -40,7 +56,8 @@ These stop before anything is written, with the reason:
 
 - Node.js 20 or newer for the CLI. Generated JavaScript projects need Node.js 22.12 or newer.
 - Python with PDM for Django, Go for Gin.
-- Docker for local databases and the full `verify` run.
+- Docker for local databases, integration tests and the full `verify` run. A missing tool exits 3 and writes nothing.
+- The interactive builder needs a terminal. Without one, pass answer flags, `--quick` or `--config`.
 - npm, pnpm, Yarn 1 or Bun.
 
 ## Upgrading
@@ -50,7 +67,7 @@ These stop before anything is written, with the reason:
 
 ## Licence and warranty
 
-Praxis is free and MIT licensed, provided as is, without warranty. The code it generates is yours. Outside services and libraries have their own terms.
+From version 2.2.0 Praxis is licensed under PolyForm Shield 1.0.0: any use is allowed except providing a product that competes with Praxis. Versions up to and including 2.0.0 stay MIT for anyone who has them. The projects you generate are yours. The landing-page templates may not be resold or shared as templates, or added to another template library or generator. Praxis is provided as is, without warranty. See [Licence](licence.md).
 
 ## Coding agents
 

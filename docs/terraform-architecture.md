@@ -43,6 +43,10 @@ Exact resources and variables are authoritative in the generated `.tf` files; th
 
 Terraform must not silently create credentials, execute migrations, or deploy application manifests. State, IAM policy, cost controls, backup/restore drills, and production review remain operator responsibilities.
 
+## What is left for you
+
+Praxis never runs Terraform and needs no cloud account to generate it. You provide the account and credentials, the remote state storage and lock, budget alerts, and the review of every plan before you apply it. The files are a starting point, checked with `validate`, tflint and Checkov but not applied to a real cloud. Serverless projects have no Terraform output.
+
 ## Capability coupling
 
 Conditional cache/storage/search files are selected from the resolved capability set. Cloud secrets connect Kubernetes secret references to the provider's secret service. Database resilience patches the managed PostgreSQL to zone-redundant operation with 35 days of point-in-time recovery (on GCP, 35 retained backups and 7 days of transaction logs for point-in-time recovery). Disaster recovery adds `dr_region` (`dr_location` on Azure) and copies the database to it (replicated automated backups on AWS, geo-redundant backups on Azure, a cross-region read replica on GCP), replicates images on AWS (ECR replication) and Azure (registry geo-replication), and writes a restore runbook to `docs/disaster-recovery.md`. Application transaction and retry semantics remain framework code concerns.

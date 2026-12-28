@@ -23,7 +23,15 @@ This page shows the landing-page templates, how to create a project with one, an
 | `turbo` | [Verde S](https://praxissflow.netlify.app/preview?t=turbo) | Light | A car or product launch |
 | `void` | [Void Security](https://praxissflow.netlify.app/preview?t=void) | Dark | A security product |
 
-Every template works with Next.js, Vite, Vue, Astro and Angular.
+Every template works with Next.js, Vite, Vue, Astro and Angular. These ten and the plain starter are the only choices.
+
+## What a template includes and does not include
+
+A template is one animated home page, with its fonts, pictures, film and a `DESIGN.md`. It is not a product:
+
+- There are no other pages, forms that send data, sign-up, checkout or content system.
+- The words, prices, people and numbers on the page are placeholders. Replace them before you publish.
+- Some large words and logos are drawings, not text (see below).
 
 ## Create a project with one
 
@@ -35,13 +43,15 @@ The template is the home page. `--ui` also works with `--type fullstack`. If you
 
 ## Add one to an existing frontend
 
-Preview the changes first:
+A frontend can use one template. Preview the changes first:
 
 ```bash
 npx praxiflow add ui.duck --dry-run
 ```
 
 It lists the files that would change and writes nothing. Run it again without `--dry-run` to apply.
+
+If you have already edited the home page, the command stops with a `file conflict` error and changes nothing.
 
 ## Make it yours
 
@@ -50,10 +60,23 @@ The template's `DESIGN.md` (in `frontend/` for full-stack projects) is the guide
 - Pass the `brand`, `cta` and `href` props where the page renders the template to set the name, button label and button link. That place is `app/page.tsx` in Next.js, `src/App.tsx` in Vite, `src/App.vue` in Vue, `src/pages/index.astro` in Astro and `src/app/app.ts` in Angular.
 - Edit the other words in the template's component files.
 - Change colours and type in the theme file, and record the decision in `DESIGN.md`.
+- The main button points at a section of the page until you pass `href`.
+
+The `brand` prop does not change words that are drawn:
+
+| Template | Drawn words and marks |
+| --- | --- |
+| Fly Duck | The big FLY, DUCK, QUACK and TRICKS and the plans' names |
+| J33 | The giant letters of the hero and its headline |
+| Jovi Bot | The logo, the two giant words and the figure 95 |
+| Verde S | The wordmark and the three version names |
+| Void Security | VOID in the film and the wordmark in the navigation bar |
+
+To change them, edit the outlines in the template's `render` function. Words inside the film or pictures cannot be edited.
 
 ## Film and images
 
-The template's film and sharp pictures are downloaded when you first run `npm run dev` or `npm run build`, and each file is checked before use. To fetch them yourself:
+The template's film and sharp pictures are downloaded from the Praxis repository on GitHub when you first run `npm run dev` or `npm run build`, and each file is checked before use. To fetch them yourself:
 
 ```bash
 npm run media
@@ -71,7 +94,7 @@ The download failed, usually because there is no network. The page works with st
 
 ## Licence
 
-`NOTICE` in your project records the terms: you may use and change the template's artwork in your project, including commercially, as part of the site. Fonts are under the SIL Open Font License.
+Your project is yours, including for commercial and client work, and you owe Praxis nothing for it. You may use and change a template's code and artwork in your own website or a client's website. You may not sell or share them as templates or kits, or add them to another template library or generator. The fonts are under the SIL Open Font License 1.1. `NOTICE` in your project records these terms.
 
 ## Next
 

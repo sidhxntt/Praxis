@@ -1,16 +1,46 @@
 praxiflow (Praxis)
-Copyright (c) 2026 Sid. The Praxis source code is released under the MIT License (LICENSE.txt).
+Required Notice: Copyright (c) 2026 Sid. (https://github.com/sidhxntt/Praxis)
 
-This package also contains third-party material that the MIT License does not cover.
+The Praxis source code is licensed under the PolyForm Shield License 1.0.0
+(LICENSE.txt, https://polyformproject.org/licenses/shield/1.0.0): any use is
+allowed except providing a product that competes with Praxis. Praxis is
+source-available. Versions up to and including 2.0.0 stay under the MIT License
+for anyone who has them.
+
+Sections A and B below are not part of the PolyForm text. They are additional
+terms from the licensor.
+
+A. Output exception: what Praxis generates is yours
+
+   The files Praxis writes into your project, including what they copy from its
+   templates, are yours. Use them for anything, including commercial and client
+   work. Nobody owes Praxis anything for them. The PolyForm Shield License does
+   not apply to them. Two things differ: the landing-page templates have the
+   terms in section B, and third-party material such as the fonts and
+   bundled skills keeps its own licence.
+
+B. Landing-page templates
+
+   You may use and change the landing-page templates (their code and artwork)
+   in your own website or a client's website. You may not sell or share them as
+   templates or kits, or add them to another template library or generator.
+   This holds wherever you got them; where it differs from the PolyForm Shield
+   License for these files, this section applies.
+
+What Praxis does and does not do: it writes the architecture of a project, not
+your product. It prevents nothing by force (it installs no hooks and blocks no
+commands); its checks catch mistakes.
+
+Where each part comes from, and what covers it, is listed below. Third-party
+material keeps its own licence.
 
 1. Landing-page artwork
 
    Where:  templates/ui.*/files/shared/public/templates-media/ (the stills)
            templates/ui.catalog/gallery/previews/ (screenshots of the pages)
    The films and pictures of the landing-page templates were made for Praxis
-   from design sources its owner licensed. A generated project may use and
-   change them, including commercially, as part of its site; its own NOTICE
-   says so.
+   from design sources its owner licensed. Section B above applies to them; a
+   generated project's own NOTICE repeats it.
 
 2. Fonts
 
@@ -20,3 +50,11 @@ This package also contains third-party material that the MIT License does not co
            @fontsource-variable on npm).
    Licence: SIL Open Font License 1.1. Each family's licence and copyright line
            is in LICENSE.txt beside its files.
+
+3. Two agent skills
+
+   Where:  templates/foundation.design/files/skills/threejs/ and
+           templates/foundation.design/files/skills/web-motion/ (copied into a
+           generated project's .claude/skills/)
+   Licence: MIT License. Each folder's LICENSE file has the text and the
+           copyright line.

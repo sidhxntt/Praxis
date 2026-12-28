@@ -1,6 +1,10 @@
 # Go and Gin architecture
 
-The Gin stack (`server.gin`) follows the backend layout contract of Praxis 2.0 (spec section 5) in Go's idiom: one composition root, typed configuration, platform adapters with an ordered lifecycle, an HTTP layer with the production baseline, and feature modules. Express is the reference implementation; Gin expresses the same layers, rules, anchors and contracts with structs, interfaces, constructors and explicit wiring. There is no container and no plugin discovery.
+The Gin stack (`server.gin`) follows the [backend layout contract](layout-contract.md) in Go's idiom: one composition root, typed configuration, platform adapters with an ordered lifecycle, an HTTP layer with the production baseline, and feature modules. Express is the reference implementation; Gin expresses the same layers, rules, anchors and contracts with structs, interfaces, constructors and explicit wiring. There is no container and no plugin discovery.
+
+## Before you start
+
+You need Go 1.27 and Docker; a full-stack project also needs Node.js 24. Commit `go.sum` (`make deps` writes it): CI refuses to run without it. `make module MODULE=github.com/your-org/name` renames the Go module to your own path. Gin has no Clerk or Supabase Auth in this build, and `praxiflow add` offers it no deployment target or landing-page template after creation, so choose those when you create the project. Praxis writes the architecture, not your product; its checks report mistakes and block nothing. See [What is left for you](server-backends.md#what-is-left-for-you).
 
 ## Generated directory map
 

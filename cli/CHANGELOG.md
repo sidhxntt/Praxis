@@ -2,7 +2,17 @@
 
 User-visible changes to the `praxiflow` package. Pull request numbers refer to [github.com/sidhxntt/Praxis](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr). [`docs/edge-case-status.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/edge-case-status.md) maps each fix to the edge-case finding (F1 to F30) it closes.
 
-## 2.1.0 — 2026-12-28
+## 2.2.0 — 2026-12-28
+
+2.1.0 was tagged and never published to npm; this is the first release with the changes below.
+
+### Licence
+
+- From this release Praxis is licensed under the [PolyForm Shield License 1.0.0](https://polyformproject.org/licenses/shield/1.0.0): any use is allowed except providing a product that competes with Praxis. It is source-available. Versions up to and including 2.0.0 stay under MIT for anyone who has them.
+- What Praxis generates is yours: use it for anything, including commercial and client work. Nobody owes Praxis anything for it.
+- The landing-page templates (their code and artwork) may be used and changed in your own or a client's website. They may not be sold or shared as templates or kits, or added to another template library or generator. A project with a landing page says so in its `NOTICE`.
+- Fonts (SIL OFL 1.1) and the two bundled third-party skills (MIT) keep their own licences.
+- The first prompt for your agent now asks it to read the limits and disclaimers page before it promises anything.
 
 ### New
 

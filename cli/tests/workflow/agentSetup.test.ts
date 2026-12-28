@@ -13,6 +13,7 @@ import { formatNextSteps } from "../../src/workflow/runCreate";
 /** The prompt for every project with a backend; the website quotes it too. */
 const PROMPT =
   "Read AGENTS.md. Use the praxis-docs MCP server whenever you need to know how Praxis works. " +
+  "Before you promise anything, read its limits and disclaimers page. " +
   "Run `npx praxiflow status` and tell me in a few lines what this project is and what the next command is. " +
   "Then ask me what to build. Add features with the praxiflow generators, " +
   "and run `npx praxiflow verify` and fix every finding before you say you are done.";

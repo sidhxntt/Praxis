@@ -232,7 +232,7 @@ await writeFile(
   join(web, "public", "llms.txt"),
   `# Praxis
 
-> Praxis (npm: praxiflow) is a free, open-source CLI that gives a project and its coding agents one production-ready architecture and keeps it enforced.
+> Praxis (npm: praxiflow) is a free, source-available CLI that gives a project and its coding agents one production-ready architecture and keeps it enforced.
 
 ## Docs MCP server
 

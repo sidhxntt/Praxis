@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Task set, arm setup, runner and report aggregator for the Praxis agent evaluation (spec section 12). The grader is a separate package (eval/grader) that holds no Praxis code.",
-  "license": "MIT",
+  "license": "SEE LICENSE IN ../LICENSE.txt",
   "type": "module",
   "scripts": {
     "test": "node --test \"runner/test/**/*.test.mjs\" \"report/test/**/*.test.mjs\"",
