@@ -586,7 +586,7 @@ export function infrastructureTokens(config: PraxisConfig): TokenSource {
     composeApiEnvironment: () => lines(6, row.compose.apiEnvironment),
     // Next.js with Clerk has a server-only secret: the frontend service reads its .env, as the API reads its own.
     composeFrontendEnvFile: () => (fullstack && config.projectType !== "pro-backend" && config.backend?.auth === "clerk" && config.frontend?.framework === "next"
-      ? "    # proxy.ts reads CLERK_SECRET_KEY when the server runs: set it in frontend/.env.\n"
+      ? "    # proxy.ts reads the Clerk secret key when the server runs: set it in frontend/.env.\n"
         + "    env_file:\n      - path: ./frontend/.env\n        required: false\n"
       : ""),
     composeApiPorts: () => (row.compose.portVariable
