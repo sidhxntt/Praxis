@@ -122,11 +122,40 @@ function expressContract(project: VerifyProject): ResolvedCommand | undefined {
   };
 }
 
+/**
+ * Astro and Angular starters, where `tsc -p tsconfig.json` reports errors that
+ * are not there: it cannot resolve .astro imports, and Angular's base config
+ * leaves the test globals to tsconfig.spec.json. Astro checks with
+ * `astro check` (as its build does), Angular with the app and spec configs.
+ */
+function frameworkTypecheck(project: VerifyProject): ResolvedCommand | undefined {
+  const directory = project.root;
+  const has = (file: string) => existsSync(path.join(directory, file));
+  if (!has("tsconfig.json")) return undefined;
+  const command = (line: string, display = line): ResolvedCommand => ({
+    spec: { command: line, args: [], cwd: directory, shell: true, display },
+    requires: [tool("npx", "to run the TypeScript compiler")],
+    source: "default",
+    needsDependencies: true,
+  });
+  if (["astro.config.mjs", "astro.config.ts", "astro.config.js"].some(has)) {
+    return command("npx --no-install astro check", "npx astro check");
+  }
+  if (!has("angular.json") || !has("tsconfig.app.json")) return undefined;
+  const configs = ["tsconfig.app.json", "tsconfig.spec.json"].filter(has);
+  return command(
+    configs.map((config) => `npx --no-install tsc --noEmit -p ${config}`).join(" && "),
+    configs.map((config) => `npx tsc --noEmit -p ${config}`).join(" && "),
+  );
+}
+
 function nodeDefault(project: VerifyProject, purpose: Purpose): ResolvedCommand | undefined {
   const backend = project.backend;
   if (purpose === "contract" && backend?.architecture === "server" && backend.stack === "express") return expressContract(project);
   // TypeScript projects without a typecheck script (Praxis 1.x Express type-checks in "build").
   if (purpose !== "typecheck") return undefined;
+  const framework = frameworkTypecheck(project);
+  if (framework) return framework;
   for (const directory of [project.root, project.backendDir]) {
     if (!existsSync(path.join(directory, "tsconfig.json"))) continue;
     const tsc = localBinary(project, directory, "tsc");

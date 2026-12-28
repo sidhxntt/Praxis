@@ -81,7 +81,7 @@ Plan (dry run: nothing was written):
     │   ├── pages/          <n> files
     │   └── styles/         <n> files
     ├── test/               <n> files
-    └── <n> files            .gitattributes, .gitignore, .npmrc, AGENTS.md, ARCHITECTURE.md, …
+    └── <n> files            .gitattributes, .gitignore, .mcp.json, .npmrc, AGENTS.md, …
 
   Modules
     foundation.core          AGENTS.md, ARCHITECTURE.md and CLAUDE.md
@@ -290,7 +290,7 @@ Create it:
     --auth-options none --capabilities none --environments dev,prod \\
     --deploy none --pm npm
 
-Or save this configuration as praxis.config.json, then run praxiflow --config praxis.config.json:
+Or save this configuration as todo.praxis.json, then run npx praxiflow --config todo.praxis.json:
 {
   "schemaVersion": 4,
   "name": "todo",
@@ -527,7 +527,7 @@ Plan (dry run: nothing was written):
     │   ├── pages/          <n> files
     │   └── styles/         <n> files
     ├── test/               <n> files
-    └── <n> files            .gitattributes, .gitignore, .npmrc, …
+    └── <n> files            .gitattributes, .gitignore, .mcp.json, …
 
   Modules
     foundation.core          AGENTS.md, ARCHITECTURE.md and CLAUDE.md
@@ -739,7 +739,7 @@ Create it:
     --auth-options none --capabilities none --environments dev,prod \\
     --deploy none --pm npm
 
-Or save this configuration as praxis.config.json, then run praxiflow --config praxis.config.json:
+Or save this configuration as todo.praxis.json, then run npx praxiflow --config todo.praxis.json:
 {
   "schemaVersion": 4,
   "name": "todo",

@@ -346,7 +346,7 @@ describe("add job", () => {
     expect([error.code, error.exitCode]).toEqual(["capability_missing", 2]);
     expect(error.message).toContain("needs the background-jobs capability");
     expect(error.message).toContain("praxis.architecture.json lists: no capabilities");
-    expect(error.message).toContain("Generate the project with --capabilities background-jobs");
+    expect(error.message).toContain("Add it with: praxiflow add capability.background-jobs --dry-run");
     const scheduled = await refusal(generateJob("orders", "close-stale", { cwd: project, schedule: "0 3 * * *" }));
     expect(scheduled.message).toContain("needs the scheduled-jobs capability");
     expect(await snapshot(project)).toEqual(before);

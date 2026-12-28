@@ -302,6 +302,8 @@ export const STACK_INFRASTRUCTURE: Readonly<Record<ServerStack, StackInfrastruct
     jobs: {
       useDatabase: true,
       appConfig: true,
+      // They load the same Django settings as the API, which production refuses without its secrets.
+      apiSecrets: true,
       // The image's HEALTHCHECK probes the API's port, which the worker and the scheduler do not
       // serve, so Compose turns it off for them (a Celery ping does not fit the 3 s probe timeout).
       worker: {
@@ -449,6 +451,16 @@ function expressSecrets(config: PraxisConfig): SecretValue[] {
 }
 
 /**
+ * The Django praxis-secrets values: the settings the API, the migrations, the
+ * worker, the scheduler and the seed all load, so each needs the signing key
+ * JWT auth reads (production refuses to start without it).
+ */
+function djangoSecrets(config: PraxisConfig): SecretValue[] {
+  const jwt = selectionContext(config).capabilities.includes("jwt-auth");
+  return [...DJANGO_SECRETS, ...(jwt ? [{ name: "JWT_SIGNING_KEY", key: secretKey("JWT_SIGNING_KEY") }] : [])];
+}
+
+/**
  * The Gin API's praxis-secrets values: the database, then the signing keys its
  * capabilities read (internal/config refuses them under 32 characters in production).
  */
@@ -521,7 +533,7 @@ export function infrastructureTokens(config: PraxisConfig): TokenSource {
   const healthcheck = (process: ProcessStart) => (process.healthcheck
     ? `    healthcheck:\n      test: ${list(process.healthcheck)}\n      interval: 10s\n      timeout: 3s\n      retries: 5\n      start_period: 20s\n`
     : "");
-  const secrets = () => (stack === "express" ? expressSecrets(config) : stack === "gin" ? ginSecrets(config) : row.kubernetes.databaseSecrets);
+  const secrets = () => (stack === "express" ? expressSecrets(config) : stack === "gin" ? ginSecrets(config) : djangoSecrets(config));
   // Every server stack now runs its migrations in a one-shot migrate service the API waits for.
   const databaseReady = () => "      migrate:\n        condition: service_completed_successfully\n";
   // Express builds from the workspace root, where the lockfile and install policy
@@ -572,6 +584,11 @@ export function infrastructureTokens(config: PraxisConfig): TokenSource {
       ? `    env_file:\n      - path: ./${fullstack ? "backend/" : ""}.env\n        required: false\n`
       : ""),
     composeApiEnvironment: () => lines(6, row.compose.apiEnvironment),
+    // Next.js with Clerk has a server-only secret: the frontend service reads its .env, as the API reads its own.
+    composeFrontendEnvFile: () => (fullstack && config.projectType !== "pro-backend" && config.backend?.auth === "clerk" && config.frontend?.framework === "next"
+      ? "    # proxy.ts reads CLERK_SECRET_KEY when the server runs: set it in frontend/.env.\n"
+        + "    env_file:\n      - path: ./frontend/.env\n        required: false\n"
+      : ""),
     composeApiPorts: () => (row.compose.portVariable
       ? `      # Set ${row.compose.portVariable} if ${row.port} is taken.\n      - "127.0.0.1:\${${row.compose.portVariable}:-${row.port}}:${row.port}"\n`
       : `      - "127.0.0.1:${row.port}:${row.port}"\n`),
@@ -643,7 +660,10 @@ export function infrastructureTokens(config: PraxisConfig): TokenSource {
       ? `  - name: ${migrations.image}\n    newName: ghcr.io/your-org/{{projectName}}-migrate\n    newTag: latest\n`
       : ""),
     kubernetesSecretsNote: () => {
-      if (row.kubernetes.secretsNote.length > 0) return row.kubernetes.secretsNote.join("\n");
+      if (row.kubernetes.secretsNote.length > 0) {
+        const jwt = secrets().some(({ key }) => key === "jwt-signing-key");
+        return [...row.kubernetes.secretsNote, ...(jwt ? ["JWT authentication also needs `jwt-signing-key` (32 or more random characters)."] : [])].join("\n");
+      }
       const keys = secrets().map(({ key }) => `\`${key}\``);
       const named = keys.length === 1 ? keys[0] : `${keys.slice(0, -1).join(", ")} and ${keys[keys.length - 1]}`;
       return `The ${stack === "express" ? "Express" : stack === "gin" ? "Gin" : stack} API requires ${named}.`;
@@ -663,7 +683,8 @@ export function infrastructureTokens(config: PraxisConfig): TokenSource {
     kubernetesSchedulerLimits: () => job("scheduler").resources.limits,
     kubernetesSeedCommand: () => list(job("seed").entrypoint ?? job("seed").command ?? []),
     kubernetesSeedSecrets: () => compactSecrets([
-      ...row.kubernetes.databaseSecrets,
+      // The Django seed runs under the production settings, as the API does.
+      ...(stack === "django" ? secrets() : row.kubernetes.databaseSecrets),
       ...seedSecrets(config, stack, (job("seed") as { secrets: readonly string[] }).secrets).map((name) => ({ name, key: secretKey(name) })),
     ]),
     kubernetesSeedRequests: () => job("seed").resources.requests,

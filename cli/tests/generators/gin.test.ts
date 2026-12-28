@@ -86,6 +86,17 @@ describe("add resource on Gin", () => {
     expect(checkOpenApiRoutes(await record(project), files)).toEqual([]);
   });
 
+  it.each([undefined, "note:string?,n:int?"])("writes tests gofmt accepts when no field is required (%s)", async (fields) => {
+    const project = await generate(proConfig("go-gin", []));
+    await generateResource("orders", { cwd: project, fields, now: NOW });
+    for (const file of ["orders_test.go", "orders_integration_test.go"]) {
+      // gofmt keeps an empty composite literal on one line.
+      expect(await read(project, `internal/modules/orders/${file}`), file).not.toMatch(/\{\n\s*\}\)?\n/);
+    }
+    expect(await read(project, "internal/modules/orders/orders_test.go")).toContain("\treturn map[string]any{}\n");
+    expect(await read(project, "internal/modules/orders/orders_integration_test.go")).toContain("store.Create(ctx, OrderValues{})\n");
+  });
+
   it("adds endpoints and migrations, and refuses a route Gin would refuse at startup", async () => {
     const project = await generate(proConfig("go-gin", []));
     await generateResource("orders", { cwd: project, fields: "title:string", now: NOW });

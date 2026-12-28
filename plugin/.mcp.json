@@ -3,6 +3,10 @@
     "praxiflow": {
       "command": "npx",
       "args": ["-y", "praxiflow@latest", "mcp"]
+    },
+    "praxis-docs": {
+      "type": "http",
+      "url": "https://praxissflow.netlify.app/mcp"
     }
   }
 }

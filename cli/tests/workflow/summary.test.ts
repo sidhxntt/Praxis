@@ -2,6 +2,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { applyAnswers } from "../../src/cli/answers";
 import { CreateCommand, parseCommand } from "../../src/cli/command";
+import { proposeConfig } from "../../src/cli/propose";
 import { resolveProCapabilities } from "../../src/config/pro";
 import { PraxisConfig, quickConfig, validateConfig } from "../../src/config/schema";
 import {
@@ -103,6 +104,49 @@ describe("the same project as answer flags", () => {
     expect(strip(fromArguments(configToArguments(config)))).toEqual(
       strip({ ...config, installDependencies: config.installDependencies ?? true, initializeGit: config.initializeGit ?? true }),
     );
+  });
+
+  // Express backends with more than Redis once lost everything but redis-cache here.
+  const express = (backend: Record<string, unknown>): PraxisConfig => validateConfig({
+    schemaVersion: 4, name: "shop", shape: "backend", packageManager: "npm",
+    backend: { architecture: "server", stack: "express", database: "postgres", auth: { provider: "jwt" }, ...backend },
+  });
+  const beyondRedis: Array<[string, Record<string, unknown>]> = [
+    ["capabilities", { capabilities: { requested: ["background-jobs", "sentry"] } }],
+    ["social sign-in and permissions", { auth: { provider: "jwt", social: true, fineGrained: true } }],
+    ["social sign-in without accounts", { auth: { provider: "none", social: true } }],
+    ["Kubernetes", { capabilities: { requested: ["autoscaling"] }, infrastructure: { kubernetes: true, terraform: null } }],
+    ["Terraform", { infrastructure: { kubernetes: false, terraform: "gcp" } }],
+    ["Kubernetes and Terraform", { infrastructure: { kubernetes: true, terraform: "azure" } }],
+    ["a capability that needs Terraform", { capabilities: { requested: ["edge-protection"] }, infrastructure: { kubernetes: false, terraform: "aws" } }],
+  ];
+
+  it.each(beyondRedis)("keeps an Express backend's %s", (_name, backend) => {
+    const config = express(backend);
+    const rebuilt = fromArguments(configToArguments(config));
+    expect(rebuilt).toEqual({ ...config, installDependencies: true, initializeGit: true });
+  });
+
+  it.each([
+    "an api with background jobs, sentry and google login on kubernetes",
+    "a booking site for my yoga studio where clients log in",
+    "a django api with roles, file uploads and search on google cloud with terraform",
+    "a go api with login and realtime chat",
+    "a convex app with a next.js frontend and scheduled emails",
+  ])("builds what propose proposed: %s", (description) => {
+    const config = validateConfig(proposeConfig(description).config);
+    expect(fromArguments(configToArguments(config))).toEqual({ ...config, installDependencies: true, initializeGit: true });
+  });
+
+  it("lists an Express backend's capabilities in the create summary", () => {
+    const rows = describeConfig(express({
+      auth: { provider: "jwt", social: true },
+      capabilities: { requested: ["background-jobs", "sentry"] },
+      infrastructure: { kubernetes: false, terraform: "gcp" },
+    }));
+    expect(rows).toContainEqual(["Backend", "Express, PostgreSQL, JWT auth, social sign-in"]);
+    expect(rows).toContainEqual(["Capabilities", expect.stringMatching(/^background-jobs, sentry, terraform \(adds redis-cache, .*kubernetes.*\)$/)]);
+    expect(rows).toContainEqual(["Cloud", "GCP"]);
   });
 
   it("quotes nothing it does not need to, and wraps into shell lines that keep each flag with its value", () => {

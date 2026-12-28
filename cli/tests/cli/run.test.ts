@@ -70,10 +70,14 @@ describe("runCli", () => {
     await runCli(["propose", "a booking site for my yoga studio"], { create: vi.fn(), write });
     const text = String(write.mock.calls[0][0]);
     expect(text).toContain("Create it:\n  npx praxiflow yoga-studio --type fullstack");
-    expect(text.indexOf("Create it:")).toBeLessThan(text.indexOf("Or save this configuration as praxis.config.json"));
+    // Not praxis.config.json: create refuses to nest a project in a folder that holds one.
+    expect(text).toContain("Or save this configuration as yoga-studio.praxis.json, then run npx praxiflow --config yoga-studio.praxis.json:");
+    expect(text.indexOf("Create it:")).toBeLessThan(text.indexOf("Or save this configuration"));
     for (const line of text.split("\n").filter((item) => item.startsWith("  npx") || item.startsWith("    --"))) {
-      expect(line.length).toBeLessThanOrEqual(80);
+      // A long --capabilities list is one shell word, so its line may be longer.
+      if (!line.startsWith("    --capabilities ")) expect(line.length).toBeLessThanOrEqual(80);
     }
+    expect(text).toContain("--capabilities redis-cache,background-jobs,sentry,prometheus,opentelemetry,nginx");
   });
 
   it("requires a name for --quick without a terminal", async () => {

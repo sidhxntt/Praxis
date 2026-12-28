@@ -1,7 +1,7 @@
 {
   "name": "praxiflow",
   "displayName": "Praxis",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Create new web and backend projects with Praxis from a plain description: propose a validated stack, explain each choice, preview the files, then generate. Later, add a module to a generated project, check it with doctor and see what changed with diff.",
   "author": {
     "name": "Praxis",
@@ -12,6 +12,6 @@
   "license": "MIT",
   "keywords": ["scaffolding", "project-generator", "nextjs", "express", "django", "golang", "mcp"],
   "network": {
-    "hosts": ["registry.npmjs.org"]
+    "hosts": ["registry.npmjs.org", "praxissflow.netlify.app"]
   }
 }

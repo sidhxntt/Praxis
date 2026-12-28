@@ -3,6 +3,7 @@ import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { describe, expect, it } from "vitest";
+import { DOCS_MCP_NAME, DOCS_MCP_URL } from "../../src/agentDocs/agentSetup";
 import { createMcpServer } from "../../src/mcp/server";
 
 const repositoryRoot = path.resolve(__dirname, "../../..");
@@ -29,9 +30,16 @@ describe("Claude Code plugin", () => {
     ]);
   });
 
-  it("wires the praxiflow mcp command", () => {
+  it("wires the praxiflow mcp command and the documentation server", () => {
     const config = readJson(path.join(pluginRoot, ".mcp.json"));
-    expect(config.mcpServers.praxiflow).toEqual({ command: "npx", args: ["-y", "praxiflow@latest", "mcp"] });
+    expect(config.mcpServers).toEqual({
+      praxiflow: { command: "npx", args: ["-y", "praxiflow@latest", "mcp"] },
+      // The same server a generated project's .mcp.json names.
+      [DOCS_MCP_NAME]: { type: "http", url: DOCS_MCP_URL },
+    });
+    const manifest = readJson(path.join(pluginRoot, ".claude-plugin", "plugin.json"));
+    expect(manifest.network.hosts).toContain(new URL(DOCS_MCP_URL).host);
+    expect(readFileSync(path.join(pluginRoot, "README.md"), "utf8")).toContain(DOCS_MCP_URL);
   });
 
   it("has a skill with frontmatter that names every tool the server offers", async () => {

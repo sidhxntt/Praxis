@@ -73,7 +73,7 @@ praxiflow verify --fast         # static checks and tests only
 praxiflow verify --fast --json  # one JSON document for an agent
 ```
 
-1. **Static:** dependencies, the architecture record, format, lint, type check, the architecture check, the OpenAPI contract, `praxiflow doctor` and `doctor --architecture`.
+1. **Static:** dependencies, the architecture record, format, lint, type check (a frontend-only Astro project uses `astro check`, an Angular one `tsc` with `tsconfig.app.json` and `tsconfig.spec.json`), the architecture check, the OpenAPI contract, `praxiflow doctor` and `doctor --architecture`.
 2. **Tests:** unit, then integration against real services.
 3. **Runtime** (left out by `--fast`): `docker compose up --wait` in its own Compose project (`praxis-verify-<name>`), migrations and seed data when the record names them, the health endpoints and capability probes, then `down --volumes`, whatever happened. Serverless backends run the platform's local stack instead.
 
@@ -143,7 +143,7 @@ A relative path is taken from the current folder, and the project is the one tha
 `praxiflow` alone inside a project, or `praxiflow status`, prints one screen:
 
 ```text
-api  . · Praxis 2.0.0
+api  . · Praxis 2.1.0
 
 Architecture
   Backend       TypeScript + Express (server)
@@ -154,7 +154,7 @@ Architecture
 Health
   ✓ doctor: no drift
   ✗ agent files: 2 stale: praxis.architecture.json, AGENTS.md
-  ✓ version: up to date (2.0.0)
+  ✓ version: up to date (2.1.0)
 
 Can be added
   Modules       auth.jwt, auth.clerk, auth.supabase, auth.social,

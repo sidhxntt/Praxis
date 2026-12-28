@@ -15,6 +15,9 @@ work with `verify`. It adds:
   `add_module`, `doctor`, `doctor_fix`, `diff` and `upgrade` for a project
   Praxis generated. Each tool takes the same inputs and returns the same
   JSON as the CLI command it names;
+- the `praxis-docs` MCP server (`https://praxissflow.netlify.app/mcp`): the
+  Praxis documentation, read-only and without a login, with the tools
+  `search_docs`, `read_page` and `list_pages`;
 - the `praxiflow` skill, which teaches Claude the flow: propose a
   configuration and explain each choice, create the project, use the
   generators for every feature, edit the generated code, and run `verify`
@@ -36,18 +39,19 @@ Or load it from a checkout while developing:
 claude --plugin-dir ./plugin
 ```
 
-The MCP server needs Node.js 20 or newer. The tools above are those of
-praxiflow 2.0.0; `npx -y praxiflow@latest mcp` runs the latest release from
+The `praxiflow` server needs Node.js 20 or newer. Its tools above are those of
+praxiflow 2.1.0; `npx -y praxiflow@latest mcp` runs the latest release from
 npm. Check the plugin with `claude plugin validate ./plugin`.
 
 ## Without the plugin
 
-Any MCP client can run the server directly:
+Any MCP client can use the two servers directly:
 
 ```json
 {
   "mcpServers": {
-    "praxiflow": { "command": "npx", "args": ["-y", "praxiflow@latest", "mcp"] }
+    "praxiflow": { "command": "npx", "args": ["-y", "praxiflow@latest", "mcp"] },
+    "praxis-docs": { "type": "http", "url": "https://praxissflow.netlify.app/mcp" }
   }
 }
 ```

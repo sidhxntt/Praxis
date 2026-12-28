@@ -169,7 +169,7 @@ ${table(EXIT_CODE_ROWS, 8)}
 Help forms:
   praxiflow help, praxiflow --help, praxiflow -h; praxiflow <command> --help
 
-Docs: https://github.com/sidhxntt/Praxis/wiki`;
+Docs: https://praxissflow.netlify.app/docs`;
 }
 
 /** Help for the commands the main parser handles; each starts with examples (spec 11.2). */
@@ -205,7 +205,7 @@ const COMMAND_HELP: Readonly<Record<"create" | "options" | "propose" | "schema" 
       'praxiflow propose "a Supabase backend for a todo app" --name todos --json',
     ],
     usage: 'praxiflow propose "<description>" [--name <name>] [--json]',
-    summary: "Propose a schema version 4 configuration for a plain-language description, with a one-line reason for each choice and notes on what Praxis does not generate. Deterministic rules, no network. Save the configuration as praxis.config.json and create it with praxiflow --config praxis.config.json, or run the create command it prints.",
+    summary: "Propose a schema version 4 configuration for a plain-language description, with a one-line reason for each choice and notes on what Praxis does not generate. Deterministic rules, no network. Run the create command it prints, or save the configuration as <name>.praxis.json (not praxis.config.json, which marks a folder as a project) and create it with praxiflow --config <name>.praxis.json.",
     options: [["--name <name>", "The project name (default: the one the description gives, else my-app)"], ["--json", "One JSON document (praxiflow schema --output propose)"]],
   },
   schema: {

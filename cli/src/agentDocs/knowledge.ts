@@ -89,6 +89,7 @@ export const PATH_PURPOSES: Readonly<Record<string, string>> = {
   "AGENTS.md": "Instructions for coding agents: commands, enforced rules, anchors",
   "ARCHITECTURE.md": "How the project is put together",
   "CLAUDE.md": "Points Claude Code at AGENTS.md",
+  ".mcp.json": "MCP servers for a coding agent: praxis-docs and praxiflow",
   "README.md": "Setup and run steps",
   "DESIGN.md": "Design reference: tokens, type, components",
   "praxis.config.json": "The Praxis intent record: choices, Praxis version, resolved modules",

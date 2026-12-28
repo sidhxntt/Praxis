@@ -2,6 +2,7 @@ import * as p from "@clack/prompts";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import pc from "picocolors";
+import { DOCS_MCP_SETUP, firstPrompt, MCP_CONFIG_FILE, MCP_SETUP } from "../agentDocs/agentSetup";
 import { commandSuggestion, CreateCommand } from "../cli/command";
 import { RunContext } from "../cli/run";
 import { readConfigFile } from "../config/load";
@@ -263,6 +264,14 @@ export function formatNextSteps(
     ...(framed ? [] : [""]),
     heading("Next steps"),
     ...humanNextSteps(config, destination, cwd).map((step) => `  ${step.startsWith("#") && framed ? pc.dim(step) : step}`),
+    "",
+    heading(`Connect your agent (inside the project folder; ${MCP_CONFIG_FILE} already lists both)`),
+    `  ${DOCS_MCP_SETUP}`,
+    `  ${MCP_SETUP}`,
+    "",
+    heading("First prompt"),
+    // One line, so it copies as one line.
+    `  ${firstPrompt(config)}`,
     "",
     heading("Learn more"),
     ...columns(learn).map((line) => `  ${line}`),

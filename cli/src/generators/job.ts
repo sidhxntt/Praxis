@@ -55,7 +55,7 @@ export async function generateJob(module: string, name: string, options: JobOpti
       "capability_missing",
       `praxiflow add job${schedule ? " --schedule" : ""} needs the ${capability} capability, which writes the ${schedule ? "scheduler" : "worker"} the job is registered with, and this project does not have it ` +
         `(praxis.architecture.json lists: ${capabilities.length ? capabilities.join(", ") : "no capabilities"}). ` +
-        `Generate the project with --capabilities ${capability} (it brings the ${schedule ? "worker and the scheduler" : "worker"}); praxiflow add does not add a capability to an existing project yet. Nothing was written.`,
+        `Add it with: praxiflow add capability.${capability} --dry-run, then without --dry-run (it brings the ${schedule ? "worker and the scheduler" : "worker"}), and run this again. Nothing was written.`,
     );
   }
   if (isDjango(project)) return generateDjangoJob(project, module, name, schedule, options);

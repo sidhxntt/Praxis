@@ -187,6 +187,7 @@
       "stack": "express",
       "framework": "next",
       "keys": [
+        "CLERK_SECRET_KEY=\"\" # required: the secret key from the Clerk dashboard; server only (proxy.ts reads it when the app runs)",
         "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"
       ]
     },
@@ -203,6 +204,7 @@
       "platform": "convex",
       "framework": "next",
       "keys": [
+        "CLERK_SECRET_KEY=\"\" # required: the secret key from the Clerk dashboard; server only (proxy.ts reads it when the app runs)",
         "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"
       ]
     },
@@ -219,6 +221,7 @@
       "platform": "supabase",
       "framework": "next",
       "keys": [
+        "CLERK_SECRET_KEY=\"\" # required: the secret key from the Clerk dashboard; server only (proxy.ts reads it when the app runs)",
         "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY"
       ]
     },

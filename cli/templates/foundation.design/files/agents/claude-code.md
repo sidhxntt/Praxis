@@ -115,4 +115,4 @@ For GitHub there is an official action. Give its job the least `permissions` it 
 
 ## Praxis inside Claude Code
 
-Claude can run every `praxiflow` command in the shell. The same operations exist as tools through `claude mcp add praxiflow -- npx -y praxiflow@<version> mcp`, with the version from `AGENTS.md`. Add the server if you want structured results; the commands alone are enough.
+Claude can run every `praxiflow` command in the shell. The same operations exist as tools through the `praxiflow` server, which `.mcp.json` registers beside `praxis-docs` (the Praxis documentation, read-only); Claude Code asks you to approve them. In a project without that file, run `claude mcp add praxiflow -- npx -y praxiflow@<version> mcp`, with the version from `AGENTS.md`. Use the tools if you want structured results; the commands alone are enough.

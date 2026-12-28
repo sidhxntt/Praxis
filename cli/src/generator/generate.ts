@@ -5,6 +5,7 @@ import { composeProject } from "../composer/compose";
 import { resolveModules } from "../config/resolver";
 import { praxisVersion, toConfigRecord } from "../config/record";
 import { writeAgentDocs } from "../agentDocs";
+import { writeMcpConfig } from "../agentDocs/agentSetup";
 import { writeApiClient } from "./apiClient";
 import { writeCheckovConfig } from "./checkov";
 import { composesFoundation, writeFoundation } from "./foundation";
@@ -236,7 +237,7 @@ export function cachedToolVersion(name: string, cwd: string): string | undefined
 
 /**
  * The last step inside the composer's staging folder: .checkov.yaml for Pro
- * projects, the agent files (which describe the CI step that reads it), then
+ * projects, .mcp.json, the agent files (which describe the CI step that reads it), then
  * the fingerprint of every file (praxis.fingerprints.json, its digest in
  * praxis.config.json). Create, dry runs and the foundations add, doctor and
  * diff compose all finish the same way, so their trees match.
@@ -264,6 +265,7 @@ export async function finishStaging(
   // foundation.core: the architecture record and the agent files, folder notes,
   // decision record and enforcement config written from it. Projects without it
   // (frontend-only projects in this build) get the 1.x agent files.
+  await writeMcpConfig(staging, options.praxisVersion);
   if (composesFoundation(options.modules)) await writeFoundation(staging, config, options);
   else await writeAgentDocs(staging, config, options);
   await writeFingerprints(staging, options.praxisVersion);

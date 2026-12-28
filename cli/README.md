@@ -96,6 +96,17 @@ A configuration file may extend others, so a team file sets the stack once and e
 { "extends": "../team.praxis.json", "name": "orders" }
 ```
 
+## Your coding agent
+
+Every new project has a `.mcp.json` with two MCP servers: `praxis-docs`, the Praxis documentation (read-only, no login), and `praxiflow`, this CLI pinned to the version that generated the project. To add them by hand, run inside the project folder:
+
+```bash
+claude mcp add --transport http praxis-docs https://praxissflow.netlify.app/mcp
+claude mcp add praxiflow -- npx -y praxiflow@latest mcp
+```
+
+The screen after creation also prints a first prompt that has the agent read `AGENTS.md`, run `praxiflow status`, ask what to build and finish with `praxiflow verify`.
+
 ## Inside a generated project
 
 ```bash

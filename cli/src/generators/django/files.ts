@@ -387,6 +387,11 @@ export function renderServices(model: DjangoModel): string {
   ].join("\n");
 }
 
+/** The list view's class. A name with no separate plural (feedback) would give both views one. */
+function collectionView(names: DjangoModel["names"]): string {
+  return names.pluralPascal === names.model ? `${names.model}ListView` : `${names.pluralPascal}View`;
+}
+
 export function renderViews(model: DjangoModel): string {
   const { names } = model;
   const Model = names.model;
@@ -414,7 +419,7 @@ export function renderViews(model: DjangoModel): string {
     "]",
     "",
     "",
-    `class ${names.pluralPascal}View(APIView):`,
+    `class ${collectionView(names)}(APIView):`,
     `    @extend_schema(operation_id="list${names.pluralPascal}", tags=["${tag}"], parameters=PAGE_PARAMETERS, responses={200: serializers.${Model}Page})`,
     "    def get(self, request: Request) -> Response:",
     `        page = services.list_${plural}(parse_page_request(request.query_params))`,
@@ -466,7 +471,7 @@ export function renderUrls(model: DjangoModel): string {
     "urlpatterns = [",
     "    # Fixed paths (praxiflow add endpoint) come first, so they are matched before <id>.",
     "    # @praxis:routes",
-    `    path("api/v1/${names.segment}", views.${names.pluralPascal}View.as_view(), name="${names.segment}"),`,
+    `    path("api/v1/${names.segment}", views.${collectionView(names)}.as_view(), name="${names.segment}"),`,
     `    path("api/v1/${names.segment}/<uuid:id>", views.${names.model}View.as_view(), name="${names.segment}-item"),`,
     "]",
     "",
@@ -610,7 +615,8 @@ export function renderIntegrationTest(model: DjangoModel): string {
     ...skip,
     "def test_create_read_page_update_delete(api: APIClient, user: Any) -> None:",
     ...setup,
-    `    body = {${body.join(", ")}}`,
+    // mypy cannot infer the type of an empty dict.
+    body.length ? `    body = {${body.join(", ")}}` : "    body: dict[str, Any] = {}",
     `    first = api.post("${url}", body, format="json")`,
     "    assert first.status_code == 201, first.content",
     `    second = api.post("${url}", body, format="json")`,

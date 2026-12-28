@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { AnswerKey, questionFor } from "../cli/catalog";
 import { shellArgument } from "../cli/text";
+import { Capability, resolveCapabilities } from "../config/capabilities";
 import { LegacyPraxisConfig, PraxisConfig } from "../config/schema";
 import type { ProjectCommand } from "../generator/generate";
 import { flowSteps } from "./runCreate";
@@ -14,7 +15,7 @@ import { proNextSteps } from "./proNextSteps";
  * them. The --json document is built elsewhere and does not use these.
  */
 
-export const DOCS_URL = "https://github.com/sidhxntt/Praxis/wiki";
+export const DOCS_URL = "https://praxissflow.netlify.app/docs";
 
 function label(key: AnswerKey, value: string): string {
   return questionFor(key).values.find((item) => item.value === value)?.label ?? value;
@@ -70,15 +71,27 @@ export function describeConfig(config: PraxisConfig): Array<[string, string]> {
     rows.push(["Frontend", `${label("framework", config.frontend.framework)}, Tailwind + shadcn/ui, ${ui}`]);
   }
   if (config.backend) {
-    const { database, auth, cache } = config.backend;
+    const { database, auth, cache, server } = config.backend;
+    const options = [
+      ...(server?.auth?.social ? ["social sign-in"] : []),
+      ...(server?.auth?.fineGrained ? ["fine-grained permissions"] : []),
+    ];
     const parts = [
       "Express",
       database === "none" ? "no database" : label("database", database),
       auth === "none" ? "no auth" : auth === "self-hosted" ? "JWT auth" : /auth$/i.test(label("auth", auth)) ? label("auth", auth) : `${label("auth", auth)} auth`,
-      // In 2.0 Redis is the redis-cache capability.
-      cache === "none" ? "no capabilities" : "Redis caching",
+      ...options,
+      // In 2.0 Redis is the redis-cache capability. A backend with more than
+      // that (the server view) gets its own Capabilities row.
+      ...(server ? [] : [cache === "none" ? "no capabilities" : "Redis caching"]),
     ];
     rows.push(["Backend", parts.join(", ")]);
+    if (server) {
+      const { requested, adds } = expressCapabilities(config.backend);
+      const list = requested.length ? requested.join(", ") : "none";
+      rows.push(["Capabilities", adds.length ? `${list} (adds ${adds.join(", ")})` : list]);
+      if (server.infrastructure.terraform) rows.push(["Cloud", label("cloud", server.infrastructure.terraform)]);
+    }
   }
   if (config.serverless) {
     const { platform, auth, capabilities, environments } = config.serverless;
@@ -96,6 +109,28 @@ export function describeConfig(config: PraxisConfig): Array<[string, string]> {
   ]);
   rows.push(["Packages", label("packageManager", config.packageManager)]);
   return rows;
+}
+
+/**
+ * What an Express backend asked for (capabilities, then the infrastructure
+ * chosen outright) and what those bring with them. Authentication is named in
+ * the Backend row, so its capabilities are in neither list.
+ */
+function expressCapabilities(backend: NonNullable<LegacyPraxisConfig["backend"]>): { requested: Capability[]; adds: Capability[] } {
+  const { server, cache, auth } = backend;
+  const requested = [...(server?.requested ?? (cache === "redis" ? ["redis-cache" as const] : []))];
+  const { kubernetes, terraform } = server?.infrastructure ?? { kubernetes: false, terraform: null };
+  if (kubernetes) requested.push("kubernetes");
+  if (terraform) requested.push("terraform");
+  const signIn: Capability[] = [
+    ...(auth === "self-hosted" ? ["jwt-auth" as const] : []),
+    ...(server?.auth?.social ? ["social-auth" as const] : []),
+    ...(server?.auth?.fineGrained ? ["fine-grained-auth" as const] : []),
+  ];
+  const unique = [...new Set(requested)];
+  const adds = resolveCapabilities([...signIn, ...unique])
+    .filter((capability) => !unique.includes(capability) && !signIn.includes(capability));
+  return { requested: unique, adds };
 }
 
 /**
@@ -126,10 +161,21 @@ export function configToArguments(config: PraxisConfig): string[] {
       args.push("--ui", ui?.mode === "template" ? ui.style : "starter");
     }
     if (config.backend) {
+      const { server, cache } = config.backend;
+      const options = [...(server?.auth?.social ? ["social"] : []), ...(server?.auth?.fineGrained ? ["fine-grained"] : [])];
+      const { kubernetes, terraform } = server?.infrastructure ?? { kubernetes: false, terraform: null };
+      // --infrastructure names one; a project with both lists them as capabilities.
+      const capabilities: Capability[] = [...new Set<Capability>([
+        ...(server?.requested ?? (cache === "redis" ? ["redis-cache" as const] : [])),
+        ...(kubernetes && terraform ? ["kubernetes" as const, "terraform" as const] : []),
+      ])];
       args.push(
         "--database", config.backend.database,
         "--auth", config.backend.auth === "self-hosted" ? "jwt" : config.backend.auth,
-        "--capabilities", config.backend.cache === "redis" ? "redis-cache" : "none",
+        ...(options.length ? ["--auth-options", options.join(",")] : []),
+        "--capabilities", capabilities.length ? capabilities.join(",") : "none",
+        ...(kubernetes !== Boolean(terraform) ? ["--infrastructure", terraform ? "terraform" : "kubernetes"] : []),
+        ...(terraform ? ["--cloud", terraform] : []),
       );
     }
     if (config.serverless) {
