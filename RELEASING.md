@@ -46,7 +46,7 @@ During the 2.0 work (from 21 December 2026) every GitHub Actions workflow in the
 The 2.0.0 release also needs:
 
 - no placeholder content in the templates (see [Placeholder content](#placeholder-content-release-blocker)): `npm run release:check-placeholders` must pass;
-- the `Unreleased — 2.0.0` heading in [`cli/CHANGELOG.md`](cli/CHANGELOG.md) renamed to `2.0.0` with the date (its development log can stay below the curated summary);
+- the version's heading in [`cli/CHANGELOG.md`](cli/CHANGELOG.md) dated (`2.0.0 — 2026-12-28`; its development log can stay below the curated summary);
 - the release notes, drafted in [`docs/release-notes-2.0.0.md`](docs/release-notes-2.0.0.md), reviewed (their own checklist included) and used as the body of both GitHub Releases;
 - the website (`web/`) deployed from the release commit, since its copy and questionnaire describe 2.0;
 - the look-alike names checked: `scripts/register-lookalike-names.sh` pins `praxiflow` at `^1.4.4`, which never resolves 2.x, so `praxisflow` and `praxissflow` keep installing 1.x until the script's range is raised and the redirect packages are republished (see below).

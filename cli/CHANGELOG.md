@@ -2,7 +2,7 @@
 
 User-visible changes to the `praxiflow` package. Pull request numbers refer to [github.com/sidhxntt/Praxis](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr). [`docs/edge-case-status.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/edge-case-status.md) maps each fix to the edge-case finding (F1 to F30) it closes.
 
-## Unreleased — 2.0.0
+## 2.0.0 — 2026-12-28
 
 **Praxis 2.0: the architecture foundation for agentic development.** A major, breaking release. The two 1.x products, Praxis Flow (frontends, Express, full-stack) and Praxis Pro (the Django and Go production backends), are one product, Praxis; the npm package and the command stay `praxiflow`. Architecture is the first question (server or serverless), every backend is production-ready, and every generated backend carries a machine-readable architecture record with the agent files, generators, `verify` and enforcement built from it. Not yet published; the release notes for the owner are in [`docs/release-notes-2.0.0.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/release-notes-2.0.0.md).
 
@@ -71,7 +71,7 @@ The sections below record every change in the order the 2.0 slices landed. Where
 - `docs/agents/`: an index and guides on writing tasks, context, Claude Code, skills, parallel work, security and payments.
 - `DESIGN.md` gains a `## Design decisions` section before `## Overview`: the product, its look and a dated decision log.
 - `AGENTS.md` gains "Design and agent workflow" and `CLAUDE.md` a line pointing at the skills, `DESIGN.md` and `docs/agents/README.md`, from the architecture record (so `praxiflow sync` keeps them) and in frontend-only projects.
-- Frontend ESLint configs ignore `.claude/**`, so `eslint .` at a frontend project's root does not lint the skills' scripts.
+- Frontend ESLint configs ignore `.claude/**`, so `eslint .` at a frontend project's root does not lint the skills' scripts. So does the Convex backend's root `eslint.config.mjs`: in a Convex full-stack project the skills sit at the project root, where `lint:convex` runs `eslint .`, and `npm run lint` (and `praxiflow verify`) failed with 460+ findings in `.claude/skills/*/scripts/`.
 - The kit is Praxis's own writing. An earlier development version held third-party placeholder content, now removed (`web-design`, `app-design`, `brand`, `swarm`, `ui-sound` and the converted guides). `npm run release:check-placeholders` (run by `prepublishOnly` and `publish-cli.yml`) still blocks a release while anything is marked `praxis-placeholder`.
 - The kit is text and one script, so the package is 8.2 MB packed (1,711 files), down from 12.9 MB with the placeholder content.
 
