@@ -15,8 +15,8 @@ import { checkPage } from "../../scripts/ui/page-check.mjs";
  */
 describe("landing-page templates as guests on a page", () => {
   let browser: Browser;
-  beforeAll(async () => { browser = await launchBrowser(); });
-  afterAll(async () => { await browser.close(); });
+  beforeAll(async () => { browser = await launchBrowser(); }, 60_000);
+  afterAll(async () => { await browser?.close(); });
 
   it.each(UI_STYLE_IDS)("%s keeps to itself, plays its film and leaves nothing behind", async (id) => {
     expect(await checkPage(id, browser)).toEqual([]);

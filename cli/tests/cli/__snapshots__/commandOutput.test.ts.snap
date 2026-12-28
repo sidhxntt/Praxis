@@ -68,7 +68,7 @@ exports[`command output at a terminal > 'create' 'success': praxiflow [ 'create'
 
 Plan (dry run: nothing was written):
   Folder           site/
-  Package manager  npm 11.17.0 (pinned in package.json)
+  Package manager  npm <version> (pinned in package.json)
 
   Project tree
     site/                   <n> files
@@ -514,7 +514,7 @@ exports[`command output without a terminal > 'create' 'success': praxiflow [ 'cr
 
 Plan (dry run: nothing was written):
   Folder           site/
-  Package manager  npm 11.17.0 (pinned in package.json)
+  Package manager  npm <version> (pinned in package.json)
 
   Project tree
     site/                   <n> files
