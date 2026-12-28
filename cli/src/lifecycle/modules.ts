@@ -248,8 +248,8 @@ function normalizeModuleId(config: PraxisConfig, requested: string): string {
   const known = addableModules(config);
   if (known.includes(requested)) return requested;
   // A backend-only serverless project has nothing to put in an image; create refuses --deploy docker there too.
-  if ((requested === "deployment.docker" || requested === "docker") && config.serverless && !config.frontend) {
-    if (config.deployment.includes("docker")) return "deployment.docker";
+  if ((requested === "deployment.docker" || requested === "docker") && config.projectType !== "pro-backend" && config.serverless && !config.frontend) {
+    if (config.deployment?.includes("docker")) return "deployment.docker";
     throw new AddUsageError(
       "deployment.docker needs a frontend or a server backend: this project is a serverless backend only, which its platform hosts.",
     );
