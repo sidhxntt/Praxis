@@ -26,7 +26,7 @@ export const products = {
   praxis: {
     name: "Praxis",
     tagline: TAGLINE,
-    command: "npx praxiflow",
+    command: "npm i -g praxiflow",
     docs: "/docs",
     colors: { brand: "#2563eb", soft: "#bfdbfe", ink: "#1d4ed8", deep: "#172554", shade: "#99a8db", halo: "#dbeafe", paper: "#f3f7ff" },
     hero: {

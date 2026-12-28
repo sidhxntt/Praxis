@@ -308,7 +308,7 @@ export default function PraxisHero({
   cta = "Watch it compose",
   busy = "Resolving…",
   done = "Composed",
-  command = "npx praxiflow",
+  command = "npm i -g praxiflow",
   speaker = "praxis",
   result = "Resolved 11 modules, composed them in staging, then wrote my-app/. Nothing partial.",
   links = DEFAULT_LINKS,

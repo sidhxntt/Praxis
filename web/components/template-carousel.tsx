@@ -135,7 +135,7 @@ export function TemplateCarousel() {
 
         <div className="cv-side">
           <div className="cv-use">
-            <CopyCommand command="npx praxiflow" className="pill-white whitespace-nowrap !py-2.5 !text-[13.5px]" />
+            <CopyCommand command="npm i -g praxiflow" className="pill-white whitespace-nowrap !py-2.5 !text-[13.5px]" />
             <p>Pick any frontend, say yes to a template, then choose <b>{current.label}</b>. Scroll the preview: its film is part of it.</p>
           </div>
           <div className="cv-strip-wrap">
