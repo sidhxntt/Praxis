@@ -157,6 +157,16 @@ resource "aws_eks_node_group" "this" {
   ]
 }
 
+# EKS ignores network policies until its network plug-in is told to enforce them. It installs a copy
+# of the plug-in with every cluster, which this add-on takes over.
+resource "aws_eks_addon" "vpc_cni" {
+  cluster_name                = aws_eks_cluster.this.name
+  addon_name                  = "vpc-cni"
+  configuration_values        = jsonencode({ enableNetworkPolicy = "true" })
+  resolve_conflicts_on_create = "OVERWRITE"
+  depends_on                  = [aws_eks_node_group.this]
+}
+
 # The VPC's default security group allows nothing; every workload uses its own group.
 resource "aws_default_security_group" "default" {
   vpc_id = aws_vpc.this.id

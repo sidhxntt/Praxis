@@ -275,3 +275,35 @@ describe("the first apply on AWS", () => {
     expect(await terraformOf(await generate("aws", ["redis-cache"]))).not.toContain("auth_token_update_strategy");
   });
 });
+
+describe("the API's network policy on AWS", () => {
+  it("is enforced by the VPC CNI add-on", async () => {
+    const addon = block(await terraformOf(await generate("aws")), 'resource "aws_eks_addon" "vpc_cni"');
+    expect(addon).toContain('"vpc-cni"');
+    expect(addon).toContain('jsonencode({ enableNetworkPolicy = "true" })');
+    // EKS puts its own copy in every new cluster; without this the add-on fails on the conflict.
+    expect(addon).toContain('resolve_conflicts_on_create = "OVERWRITE"');
+  });
+
+  it("lets the API reach the subnets that hold PostgreSQL and Redis", async () => {
+    const project = await generate("aws", ["redis-cache"]);
+    const terraform = await terraformOf(project);
+    expect(block(terraform, 'resource "aws_subnet" "private"')).toContain("cidrsubnet(aws_vpc.this.cidr_block, 8, count.index + 10)");
+    expect(block(terraform, 'resource "aws_vpc" "this"')).toContain('"10.0.0.0/16"');
+    const policy = await readFile(path.join(project, "k8s/base/network-policy.yaml"), "utf8");
+    const egress = policy.slice(policy.indexOf("  egress:"));
+    for (const allowed of ["cidr: 10.0.10.0/24", "cidr: 10.0.11.0/24", "port: 5432", "port: 6379", "port: 53"]) expect(egress).toContain(allowed);
+  });
+
+  it("can open every in-cluster Service: headless, or selecting on the label the policy allows", async () => {
+    // EKS opens a cluster IP for a podSelector rule only when the Service selects on all of its labels.
+    const project = await generate("aws", ["redis-cache", "object-storage", "search", "opentelemetry"]);
+    for (const name of ["postgres", "redis", "elasticsearch", "object-storage", "otel-collector"]) {
+      const text = await readFile(path.join(project, `k8s/base/${name}.yaml`), "utf8");
+      const service = text.split(/^---$/m).find((part) => /^kind: Service$/m.test(part))!;
+      expect(service, name).toMatch(/clusterIP: None|selector: \{[^}]*app\.kubernetes\.io\/part-of: platform-api/);
+      // The other EKS rule: a Service's port is its container port.
+      expect(service, name).not.toContain("targetPort");
+    }
+  });
+});

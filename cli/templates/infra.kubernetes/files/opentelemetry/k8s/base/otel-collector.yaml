@@ -26,7 +26,8 @@ kind: Service
 metadata:
   name: otel-collector
 spec:
-  selector: { app.kubernetes.io/name: otel-collector }
+  # Both labels: on EKS, a network policy that allows part-of opens this Service only if it selects on it.
+  selector: { app.kubernetes.io/name: otel-collector, app.kubernetes.io/part-of: {{projectName}} }
   ports:
     - { name: otlp-grpc, port: 4317 }
     - { name: otlp-http, port: 4318 }

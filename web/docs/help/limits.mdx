@@ -96,7 +96,7 @@ An agent can still delete a test, edit `praxis.architecture.json` or change the 
 - The CI generated for Convex and Supabase does not run `praxiflow verify`. Run it yourself.
 - No generated CI runs the running-stack checks of `verify`. Run the full `verify` yourself.
 - Terraform has never been applied to a real cloud account. Reading it found parts that will likely stop a first apply: on Azure, the container registry, Redis and storage are closed to the network with no private endpoint, and the cluster has no Microsoft Entra sign-in although local accounts are off.
-- Without Terraform, the generated Kubernetes files have no Ingress or load balancer. With Terraform, the API stays private until you [make it public](/docs/deploy/terraform#make-the-api-public). Only the API has a network policy. On AWS it has no effect until you turn network policies on in the cluster's VPC CNI add-on.
+- Without Terraform, the generated Kubernetes files have no Ingress or load balancer. With Terraform, the API stays private until you [make it public](/docs/deploy/terraform#make-the-api-public). Only the API has a network policy.
 
 ## What you need
 

@@ -85,6 +85,13 @@
       "replace": "        accessModes: [\"ReadWriteOnce\"]\n        storageClassName: {{projectName}}-search\n",
       "cloud": "aws",
       "capability": "search"
+    },
+    {
+      "scope": "backend",
+      "file": "k8s/base/network-policy.yaml",
+      "find": "  egress:\n",
+      "replace": "  egress:\n    # PostgreSQL and Redis, in the private subnets of infra/terraform/main.tf.\n    - to:\n        - ipBlock: { cidr: 10.0.10.0/24 }\n        - ipBlock: { cidr: 10.0.11.0/24 }\n      ports:\n        - port: 5432\n          protocol: TCP\n        - port: 6379\n          protocol: TCP\n",
+      "cloud": "aws"
     }
   ]
 }

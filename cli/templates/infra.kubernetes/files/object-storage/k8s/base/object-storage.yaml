@@ -5,7 +5,8 @@ kind: Service
 metadata:
   name: object-storage
 spec:
-  selector: { app.kubernetes.io/name: object-storage }
+  # Both labels: on EKS, a network policy that allows part-of opens this Service only if it selects on it.
+  selector: { app.kubernetes.io/name: object-storage, app.kubernetes.io/part-of: {{projectName}} }
   ports:
     - { name: s3, port: 7070 }
 ---
