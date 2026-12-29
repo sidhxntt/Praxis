@@ -80,7 +80,7 @@ Capabilities need more keys:
 | Capability | Keys |
 | --- | --- |
 | `email-tasks` | `email-from`, `smtp-host`, `smtp-port`, `smtp-username`, `smtp-password` |
-| `object-storage` | `s3-access-key`, `s3-secret-key` |
+| `object-storage` | `s3-access-key`, `s3-secret-key` (not for an S3 bucket [Terraform](/docs/deploy/terraform) creates: the API signs in with a role) |
 | `kafka` | `kafka-brokers`, and optionally `kafka-username` and `kafka-password` |
 | `social-auth` | `session-secret` (Express), and optionally the `oauth-google-*` and `oauth-github-*` keys |
 

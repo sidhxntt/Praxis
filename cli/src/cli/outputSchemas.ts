@@ -346,7 +346,7 @@ function buildUpgradeSchema(): Schema {
     required: ["path", "reason", "message"],
     properties: {
       path: relativePath,
-      reason: { enum: ["edited", "deleted", "added-by-project", "unknown-origin", "removed-by-template"] },
+      reason: { enum: ["edited", "deleted", "added-by-project", "unknown-origin", "removed-by-template", "infrastructure"] },
       message: { type: "string" },
     },
   };

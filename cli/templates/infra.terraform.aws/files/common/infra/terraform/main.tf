@@ -94,15 +94,18 @@ resource "aws_iam_role_policy_attachment" "eks" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonEKSClusterPolicy"
 }
 
+# The Kubernetes API answers inside the network, where the nodes use it, and the ranges in
+# cluster_api_allowed_cidrs. Terraform itself calls only AWS's API, so it needs no way in.
 resource "aws_eks_cluster" "this" {
+  #checkov:skip=CKV_AWS_39:Off unless cluster_api_allowed_cidrs names ranges, and then only those are admitted; Checkov cannot evaluate the expression.
   name     = local.name
   role_arn = aws_iam_role.eks.arn
   version  = var.kubernetes_version
   vpc_config {
     subnet_ids              = aws_subnet.private[*].id
     endpoint_private_access = true
-    endpoint_public_access  = true
-    public_access_cidrs     = ["0.0.0.0/0"]
+    endpoint_public_access  = length(var.cluster_api_allowed_cidrs) > 0
+    public_access_cidrs     = length(var.cluster_api_allowed_cidrs) > 0 ? var.cluster_api_allowed_cidrs : null
   }
   access_config { authentication_mode = "API_AND_CONFIG_MAP" }
   encryption_config {
@@ -137,14 +140,42 @@ resource "aws_eks_node_group" "this" {
   node_group_name = "application"
   node_role_arn   = aws_iam_role.nodes.arn
   subnet_ids      = aws_subnet.private[*].id
-  instance_types  = ["m7g.large"]
+  # x86, like the images CI builds on GitHub's runners. For Graviton (arm64) nodes, build the images
+  # for linux/arm64 and set ami_type to AL2023_ARM_64_STANDARD.
+  instance_types = ["m6i.large"]
+  ami_type       = "AL2023_x86_64_STANDARD"
   scaling_config {
     desired_size = 3
     min_size     = 3
     max_size     = 10
   }
   update_config { max_unavailable_percentage = 25 }
-  depends_on = [aws_iam_role_policy_attachment.nodes]
+  # A private node pulls its images through the NAT gateways before it can join.
+  depends_on = [
+    aws_iam_role_policy_attachment.nodes,
+    aws_route.private,
+    aws_route.public,
+    aws_route_table_association.private,
+    aws_route_table_association.public,
+  ]
+}
+
+# EKS ignores network policies until its network plug-in is told to enforce them. It installs a copy
+# of the plug-in with every cluster, which this add-on takes over.
+resource "aws_eks_addon" "vpc_cni" {
+  cluster_name                = aws_eks_cluster.this.name
+  addon_name                  = "vpc-cni"
+  configuration_values        = jsonencode({ enableNetworkPolicy = "true" })
+  resolve_conflicts_on_create = "OVERWRITE"
+  depends_on                  = [aws_eks_node_group.this]
+}
+
+# EKS Pod Identity: gives a pod the IAM role tied to its service account, without keys and without
+# widening what the nodes may do.
+resource "aws_eks_addon" "pod_identity" {
+  cluster_name = aws_eks_cluster.this.name
+  addon_name   = "eks-pod-identity-agent"
+  depends_on   = [aws_eks_node_group.this]
 }
 
 # The VPC's default security group allows nothing; every workload uses its own group.
@@ -170,9 +201,10 @@ resource "aws_db_subnet_group" "this" {
   subnet_ids = aws_subnet.private[*].id
 }
 resource "aws_db_instance" "this" {
-  identifier                   = local.name
-  engine                       = "postgres"
-  engine_version               = "17.6"
+  identifier = local.name
+  engine     = "postgres"
+  # RDS picks the minor version and updates it. A fixed one stops working when AWS retires it.
+  engine_version               = "17"
   instance_class               = var.database_instance_class
   allocated_storage            = 50
   max_allocated_storage        = 500

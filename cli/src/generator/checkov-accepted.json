@@ -149,14 +149,6 @@
       "scope": "gcp",
       "reason": "Artifact Registry uses Google-managed encryption."
     },
-    "CKV_AWS_38": {
-      "scope": "aws",
-      "reason": "The EKS API endpoint is public so CI can deploy; restrict public_access_cidrs to your runners and offices."
-    },
-    "CKV_AWS_39": {
-      "scope": "aws",
-      "reason": "The EKS API endpoint is public so CI can deploy; restrict public_access_cidrs to your runners and offices."
-    },
     "CKV_AZURE_6": {
       "scope": "azure",
       "reason": "The AKS API endpoint is public so CI can deploy; set authorized IP ranges for your runners and offices."
@@ -164,10 +156,6 @@
     "CKV_AZURE_115": {
       "scope": "azure",
       "reason": "A private AKS cluster needs a jump host or private runners."
-    },
-    "CKV2_AZURE_33": {
-      "scope": "azure",
-      "reason": "Private endpoints need private DNS zones that the landing zone owns; public network access is disabled."
     },
     "CKV2_AZURE_57": {
       "scope": "azure",
@@ -326,6 +314,13 @@
       ],
       "reason": "Workers, the scheduler and the log forwarder receive no Service traffic, so readiness does not apply."
     },
+    "CKV_AZURE_139": {
+      "scope": "azure",
+      "resources": [
+        "this"
+      ],
+      "reason": "Off unless registry_allowed_cidrs names ranges, and then the registry still denies every other address; Checkov cannot evaluate the expression."
+    },
     "CKV_AZURE_189": {
       "scope": "azure",
       "resources": [
@@ -333,33 +328,12 @@
       ],
       "reason": "Off unless key_vault_allowed_cidrs names ranges, and then the vault still denies every other address; Checkov cannot evaluate the expression."
     },
-    "CKV_AZURE_206": {
-      "scope": "azure",
+    "CKV_AWS_39": {
+      "scope": "aws",
       "resources": [
-        "cache"
+        "this"
       ],
-      "reason": "The Redis persistence account keeps zone-redundant (ZRS) copies; geo-replication is a cost decision."
-    },
-    "CKV2_AZURE_38": {
-      "scope": "azure",
-      "resources": [
-        "cache"
-      ],
-      "reason": "The Redis persistence account is rewritten by Redis; soft delete would keep every snapshot."
-    },
-    "CKV2_AZURE_40": {
-      "scope": "azure",
-      "resources": [
-        "cache"
-      ],
-      "reason": "Azure Cache for Redis persistence authenticates to its storage account with a shared key."
-    },
-    "CKV2_AZURE_41": {
-      "scope": "azure",
-      "resources": [
-        "cache"
-      ],
-      "reason": "Azure Cache for Redis persistence authenticates to its storage account with a shared key."
+      "reason": "Off unless cluster_api_allowed_cidrs names ranges, and then only those are admitted; Checkov cannot evaluate the expression."
     },
     "CKV_AWS_91": {
       "scope": "aws",

@@ -69,6 +69,77 @@
       "replace": "        # The public load balancer's requests arrive through the nodes (their subnets in\n        # infra/terraform/main.tf). An ingress controller of your own is not behind the firewall.\n        - ipBlock: { cidr: 10.0.10.0/24 }\n        - ipBlock: { cidr: 10.0.11.0/24 }\n",
       "cloud": "aws",
       "capability": "edge-protection"
+    },
+    {
+      "scope": "backend",
+      "file": "k8s/base/elasticsearch.yaml",
+      "find": "apiVersion: v1\nkind: Service\nmetadata:\n  name: elasticsearch\n",
+      "replace": "# Encrypted EBS volumes, from the driver infra/terraform/search.tf installs. EKS has no default class.\napiVersion: storage.k8s.io/v1\nkind: StorageClass\nmetadata:\n  name: {{projectName}}-search\nprovisioner: ebs.csi.aws.com\nparameters:\n  type: gp3\n  encrypted: \"true\"\nvolumeBindingMode: WaitForFirstConsumer\nallowVolumeExpansion: true\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: elasticsearch\n",
+      "cloud": "aws",
+      "capability": "search"
+    },
+    {
+      "scope": "backend",
+      "file": "k8s/base/elasticsearch.yaml",
+      "find": "        accessModes: [\"ReadWriteOnce\"]\n",
+      "replace": "        accessModes: [\"ReadWriteOnce\"]\n        storageClassName: {{projectName}}-search\n",
+      "cloud": "aws",
+      "capability": "search"
+    },
+    {
+      "scope": "backend",
+      "file": "k8s/base/network-policy.yaml",
+      "find": "  egress:\n",
+      "replace": "  egress:\n    # PostgreSQL and Redis, in the private subnets of infra/terraform/main.tf.\n    - to:\n        - ipBlock: { cidr: 10.0.10.0/24 }\n        - ipBlock: { cidr: 10.0.11.0/24 }\n      ports:\n        - port: 5432\n          protocol: TCP\n        - port: 6379\n          protocol: TCP\n",
+      "cloud": "aws"
+    },
+    {
+      "scope": "backend",
+      "file": "infra/terraform/README.md",
+      "find": "## Edge protection\n",
+      "replace": "## Object storage\n\n`k8s/base` runs an S3-compatible store in the cluster. To use the S3 bucket Terraform created, point\nthe API at it in your overlay and leave that store out:\n\n```yaml\n# k8s/overlays/production/kustomization.yaml\nresources: [../../base]\npatches:\n  - target: { kind: ConfigMap, name: app-config }\n    patch: |-\n      - { op: remove, path: /data/S3_ENDPOINT }\n      - { op: replace, path: /data/S3_REGION, value: \"<region>\" }\n      - { op: replace, path: /data/S3_BUCKET, value: \"<terraform output -raw storage_bucket>\" }\n  - patch: |-\n      { apiVersion: v1, kind: Service, metadata: { name: object-storage }, $patch: delete }\n  - patch: |-\n      { apiVersion: apps/v1, kind: StatefulSet, metadata: { name: object-storage }, $patch: delete }\n```\n\nLeave `s3-access-key` and `s3-secret-key` out of the application secret. Without them the API signs in\nwith the role Terraform tied to its service account (EKS Pod Identity), which may use this bucket only.\n\n## Edge protection\n",
+      "cloud": "aws",
+      "capability": "object-storage"
+    },
+    {
+      "scope": "backend",
+      "file": "k8s/base/network-policy.yaml",
+      "find": "  egress:\n",
+      "replace": "  egress:\n    # The EKS Pod Identity agent on the pod's own node, which hands out the role for S3.\n    - to:\n        - ipBlock: { cidr: 169.254.170.23/32 }\n      ports:\n        - port: 80\n          protocol: TCP\n    # Object storage: HTTPS to addresses outside the network. The bucket's own addresses change, so\n    # this also admits other HTTPS services.\n    - to:\n        - ipBlock:\n            cidr: 0.0.0.0/0\n            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16]\n      ports:\n        - port: 443\n          protocol: TCP\n",
+      "cloud": "aws",
+      "capability": "object-storage"
+    },
+    {
+      "scope": "backend",
+      "file": "k8s/base/deployment.yaml",
+      "find": "key: s3-access-key } }",
+      "replace": "key: s3-access-key, optional: true } }",
+      "cloud": "aws",
+      "capability": "object-storage"
+    },
+    {
+      "scope": "backend",
+      "file": "k8s/base/deployment.yaml",
+      "find": "key: s3-secret-key } }",
+      "replace": "key: s3-secret-key, optional: true } }",
+      "cloud": "aws",
+      "capability": "object-storage"
+    },
+    {
+      "scope": "backend",
+      "file": "infra/terraform/main.tf",
+      "find": "  name = \"{{projectName}}-${var.environment}\"\n",
+      "replace": "  name = \"{{projectName}}-${var.environment}${var.recovery ? \"-rec\" : \"\"}\"\n",
+      "cloud": "aws",
+      "capability": "disaster-recovery"
+    },
+    {
+      "scope": "backend",
+      "file": "infra/terraform/main.tf",
+      "find": "  apply_immediately            = false\n  lifecycle { prevent_destroy = true }\n",
+      "replace": "  apply_immediately            = false\n  # A recovery deployment starts from the replicated backup instead of empty.\n  dynamic \"restore_to_point_in_time\" {\n    for_each = var.recovery_backup_arn == \"\" ? [] : [var.recovery_backup_arn]\n    content {\n      source_db_instance_automated_backups_arn = restore_to_point_in_time.value\n      use_latest_restorable_time               = true\n    }\n  }\n  lifecycle {\n    prevent_destroy = true\n    # A restored database keeps the backup's key, and later applies must not restore it again.\n    ignore_changes = [kms_key_id, restore_to_point_in_time]\n  }\n",
+      "cloud": "aws",
+      "capability": "disaster-recovery"
     }
   ]
 }

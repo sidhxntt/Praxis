@@ -48,17 +48,11 @@ resource "azurerm_subnet" "edge_origin" {
   virtual_network_name = azurerm_virtual_network.this.name
   address_prefixes     = ["10.10.19.0/28"]
 }
-# AKS creates the internal load balancer: its identity joins the address and the nodes to it.
+# AKS creates the internal load balancer: its identity joins the address to this subnet, and the
+# nodes to it with its role on their own subnet (cluster_nodes in main.tf).
 resource "azurerm_role_assignment" "edge_origin" {
   count                = local.edge
   scope                = azurerm_subnet.edge_origin[0].id
-  role_definition_name = "Network Contributor"
-  principal_id         = azurerm_kubernetes_cluster.this.identity[0].principal_id
-  principal_type       = "ServicePrincipal"
-}
-resource "azurerm_role_assignment" "edge_nodes" {
-  count                = local.edge
-  scope                = azurerm_subnet.aks.id
   role_definition_name = "Network Contributor"
   principal_id         = azurerm_kubernetes_cluster.this.identity[0].principal_id
   principal_type       = "ServicePrincipal"

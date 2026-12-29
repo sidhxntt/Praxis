@@ -398,6 +398,9 @@ praxiflow upgrade --out ../shop-2    # a 1.x layout: a 2.0 project in a new fold
 | of unknown origin (a `null` fingerprint) | differs | lists it (`unknown-origin`) |
 | the project's own, at a path the templates now write | differs | lists it (`added-by-project`) |
 | fingerprinted | no longer written | lists it (`removed-by-template`); upgrade never deletes a file |
+| infrastructure of a project with Terraform, as Praxis wrote it or new | differs | lists it (`infrastructure`) |
+
+The last row covers `infra/terraform/`, `k8s/`, `docs/disaster-recovery.md` and `.checkov.yaml` when the project has Terraform. Praxis cannot know whether that Terraform is applied, and a renamed or changed resource in a new version would make the next `terraform apply` replace a live one. The manifests go with it because they share names, addresses and network ranges. A project that was never applied can take all of them from a fresh copy (`praxiflow --config praxis.config.json --out <new folder>`).
 
 Files that hold secrets (`.env`), lockfiles and later decision records are never touched. `praxis.config.json` is rewritten for the new version (schema version 4, today's modules, fields Praxis does not write kept), the fingerprints follow the files it wrote, and a decision record (`docs/decisions/NNNN-upgrade-to-praxis-<version>.md`) lists what was applied and what was left. Running it again changes nothing. A project without valid fingerprints is not changed: `praxiflow doctor --fix` records them first. A project written by a newer Praxis is refused (exit 2, `project_newer`).
 

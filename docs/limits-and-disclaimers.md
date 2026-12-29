@@ -38,8 +38,8 @@ What Praxis does not do, the known gaps, what is not available and what stays yo
 - The CI generated for Convex, Supabase and frontend-only projects does not run `praxiflow verify`. Run it yourself.
 - The frontend-only CI has no secret scan.
 - The `doctor` and `verify` CI steps pass with a notice while the Praxis version that wrote the project is not on npm.
-- Terraform has never been applied to a real cloud account. Reading it found parts that will likely stop a first apply: on Azure, the container registry, Redis and storage are closed to the network with no private endpoint, and the cluster has no Microsoft Entra sign-in although local accounts are off; on Google Cloud, Cloud SQL and Redis lack private services access and the private nodes have no Cloud NAT; with the search capability, Terraform needs a running cluster at plan time.
-- On Google Cloud, Terraform keeps 7 days of point-in-time recovery, not the 35 days its README states.
+- Terraform has never been applied to a real cloud account. It is checked with `terraform validate`, tflint, Checkov and plans made without a cloud, so expect to fix things on a first apply.
+- On Azure, the generated storage code works with the S3-compatible store that `k8s/base` runs in the cluster. It does not work with the storage account Terraform creates, which is Azure Blob Storage: the code speaks S3.
 - Without Terraform, the generated Kubernetes files have no Ingress or load balancer. With Terraform, the API stays private until you turn [edge protection](terraform-architecture.md#edge-protection) on. Only the API has a network policy.
 
 ## Not available

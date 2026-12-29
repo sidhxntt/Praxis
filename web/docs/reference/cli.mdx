@@ -506,7 +506,7 @@ npx praxiflow diff --stat
 praxiflow upgrade [--project <dir>] [--dry-run] [--out <dir>] [--json]
 ```
 
-Applies this Praxis version's template changes to files you have not edited, and lists the rest for you to review. It never deletes a file.
+Applies this Praxis version's template changes to files you have not edited, and lists the rest for you to review. It never deletes a file. In a project with Terraform it never changes the Terraform or Kubernetes files, because they may describe a running cloud: it lists them.
 
 | Flag | What it does |
 | --- | --- |

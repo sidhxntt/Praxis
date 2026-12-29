@@ -47,7 +47,6 @@ mock_provider "aws" {
 mock_provider "aws" {
   alias = "dr"
 }
-mock_provider "kubernetes" {}
 
 variables {
   budget_contact_email = "ops@example.com"
@@ -63,6 +62,46 @@ run "nothing_is_public_by_default" {
 
   # The warning that says edge protection is off, on every plan.
   expect_failures = [check.edge_protection]
+}
+
+run "the_kubernetes_api_is_private_by_default" {
+  command = plan
+
+  assert {
+    condition     = aws_eks_cluster.this.vpc_config[0].endpoint_public_access == false
+    error_message = "With no allowed range, the Kubernetes API must stay closed to the internet."
+  }
+  assert {
+    condition     = aws_eks_cluster.this.vpc_config[0].endpoint_private_access
+    error_message = "The nodes join through the private endpoint."
+  }
+
+  expect_failures = [check.edge_protection]
+}
+
+run "the_kubernetes_api_opens_to_named_ranges_only" {
+  command = plan
+
+  variables {
+    cluster_api_allowed_cidrs = ["203.0.113.7/32"]
+  }
+
+  assert {
+    condition     = aws_eks_cluster.this.vpc_config[0].endpoint_public_access && aws_eks_cluster.this.vpc_config[0].public_access_cidrs == toset(["203.0.113.7/32"])
+    error_message = "A named range must be admitted, and nothing else."
+  }
+
+  expect_failures = [check.edge_protection]
+}
+
+run "the_kubernetes_api_refuses_the_whole_internet" {
+  command = plan
+
+  variables {
+    cluster_api_allowed_cidrs = ["0.0.0.0/0"]
+  }
+
+  expect_failures = [var.cluster_api_allowed_cidrs, check.edge_protection]
 }
 
 run "the_only_way_in_is_behind_the_firewall" {

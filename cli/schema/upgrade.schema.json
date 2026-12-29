@@ -119,7 +119,8 @@
                   "deleted",
                   "added-by-project",
                   "unknown-origin",
-                  "removed-by-template"
+                  "removed-by-template",
+                  "infrastructure"
                 ]
               },
               "message": {

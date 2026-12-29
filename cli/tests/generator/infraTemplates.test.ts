@@ -508,6 +508,22 @@ describe("edge protection", () => {
     expect(await read(project, "k8s/README.md")).toContain("ingress from the public\nload balancer");
   });
 
+  it("lets the API reach the subnets of the Azure database and private endpoints", async () => {
+    const project = await generate("express", { terraform: "azure" });
+    const policy = parseYaml(await read(project, "k8s/base/network-policy.yaml")) as {
+      spec: { egress: Array<{ to: Array<{ ipBlock?: { cidr: string } }>; ports?: Array<{ port: number }> }> };
+    };
+    const rule = policy.spec.egress.find((item) => item.to.some((to) => to.ipBlock))!;
+    expect(rule.ports!.map((item) => item.port)).toEqual([5432, 10000, 443]);
+    // 10.10.16.0/23 is exactly these two.
+    expect(rule.to).toEqual([{ ipBlock: { cidr: "10.10.16.0/23" } }]);
+    const main = await read(project, "infra/terraform/main.tf");
+    for (const [name, prefix] of [["database", "10.10.16.0/24"], ["private_endpoints", "10.10.17.0/24"]]) {
+      expect(main).toMatch(new RegExp(`resource "azurerm_subnet" "${name}" \\{[^}]*address_prefixes += \\["${prefix.replaceAll(".", "\\.")}"\\]`));
+    }
+    expect(await read(project, "k8s/README.md")).toContain("the database, Redis and storage Terraform creates");
+  });
+
   it("changes nothing in a project with Kubernetes alone", async () => {
     const project = await generate("express", { kubernetes: true });
     expect(await read(project, "k8s/base/service.yaml")).not.toContain("api-edge");

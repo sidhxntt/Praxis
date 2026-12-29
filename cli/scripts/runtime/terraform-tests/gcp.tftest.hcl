@@ -15,9 +15,11 @@ mock_provider "google" {
     }
   }
 }
+mock_provider "google" {
+  alias = "billing"
+}
 mock_provider "google-beta" {}
 mock_provider "random" {}
-mock_provider "kubernetes" {}
 
 run "secret_key_matches_its_replica" {
   command = plan
@@ -52,6 +54,66 @@ run "secret_key_matches_its_replica" {
 
   # The warning that says edge protection is off, on every plan.
   expect_failures = [check.edge_protection]
+}
+
+run "private_nodes_reach_out_and_nobody_reaches_in" {
+  command = plan
+
+  assert {
+    condition     = google_compute_router_nat.this.source_subnetwork_ip_ranges_to_nat == "ALL_SUBNETWORKS_ALL_IP_RANGES"
+    error_message = "Nodes and pods without a public address need Cloud NAT to pull images and call other services."
+  }
+  assert {
+    condition     = google_compute_global_address.private_services.purpose == "VPC_PEERING" && google_service_networking_connection.private_services.service == "servicenetworking.googleapis.com" && contains(google_service_networking_connection.private_services.reserved_peering_ranges, google_compute_global_address.private_services.name)
+    error_message = "Cloud SQL and Redis need private services access for their private addresses."
+  }
+  assert {
+    condition     = [for block in google_container_cluster.this.master_authorized_networks_config[0].cidr_blocks : block.cidr_block] == ["10.0.0.0/8"]
+    error_message = "With no allowed range, the Kubernetes API must answer the network only."
+  }
+  assert {
+    condition     = google_container_cluster.this.network_policy[0].enabled && google_container_cluster.this.addons_config[0].network_policy_config[0].disabled == false
+    error_message = "Network policies need the add-on as well as the setting."
+  }
+  assert {
+    condition     = google_project_iam_member.nodes.role == "roles/container.defaultNodeServiceAccount" && google_artifact_registry_repository_iam_member.nodes.role == "roles/artifactregistry.reader"
+    error_message = "The nodes need these two roles and no others."
+  }
+  assert {
+    condition     = google_container_node_pool.application.initial_node_count == 1
+    error_message = "node_count and the autoscaler would undo each other."
+  }
+  assert {
+    condition     = google_sql_database_instance.this.settings[0].edition == "ENTERPRISE" && startswith(google_sql_database_instance.this.settings[0].tier, "db-custom-")
+    error_message = "A db-custom machine type exists in the Enterprise edition only, and PostgreSQL 17 defaults to the other one."
+  }
+
+  expect_failures = [check.edge_protection]
+}
+
+run "the_kubernetes_api_opens_to_named_ranges_only" {
+  command = plan
+
+  variables {
+    cluster_api_allowed_cidrs = ["203.0.113.7/32"]
+  }
+
+  assert {
+    condition     = toset([for block in google_container_cluster.this.master_authorized_networks_config[0].cidr_blocks : block.cidr_block]) == toset(["10.0.0.0/8", "203.0.113.7/32"])
+    error_message = "A named range must be added to the network, and nothing else."
+  }
+
+  expect_failures = [check.edge_protection]
+}
+
+run "the_kubernetes_api_refuses_the_whole_internet" {
+  command = plan
+
+  variables {
+    cluster_api_allowed_cidrs = ["0.0.0.0/0"]
+  }
+
+  expect_failures = [var.cluster_api_allowed_cidrs, check.edge_protection]
 }
 
 run "the_edge_has_the_names_the_ingress_uses" {
