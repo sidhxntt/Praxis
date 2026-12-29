@@ -2,6 +2,7 @@ import { ChangeSet, hasAnchor, insertAtAnchor } from "./changes";
 import { componentNames, insertOperation, operationIds, pathItems, pathShape, requireComponents } from "./express/openapi";
 import { camelCase, checkFeatureName, kebabCase, pascalCase } from "./names";
 import { loadGeneratorProject } from "./project";
+import { DEFAULT_API_PREFIX } from "../foundation/types";
 import { ginEndpoint } from "./gin";
 import { alreadyExists, finish, GeneratorOptions, importPath, layerFolder, wireAt } from "./shared";
 import { isSupabaseProject } from "./supabase/project";
@@ -20,22 +21,22 @@ export interface EndpointRoute {
 
 /**
  * Parses "/orders/{id}/cancel", "/orders/:id/cancel" or
- * "/api/v1/orders/{id}/cancel" (the /api/v1 prefix is optional).
+ * "/api/v1/orders/{id}/cancel" (the project's API prefix is optional).
  */
-export function parseEndpoint(method: string, routePath: string): EndpointRoute {
+export function parseEndpoint(method: string, routePath: string, prefix: string = DEFAULT_API_PREFIX): EndpointRoute {
   const upper = method.toUpperCase();
   if (!(ENDPOINT_METHODS as readonly string[]).includes(upper)) {
     throw new GeneratorError("usage", `"${method}" is not an HTTP method the endpoint generator writes. Use one of ${ENDPOINT_METHODS.join(", ")}.`);
   }
   let trimmed = routePath.trim();
   if (!trimmed.startsWith("/")) trimmed = `/${trimmed}`;
-  trimmed = trimmed.replace(/^\/api\/v1(?=\/|$)/, "");
+  if (prefix && (trimmed === prefix || trimmed.startsWith(`${prefix}/`))) trimmed = trimmed.slice(prefix.length) || "/";
   if (trimmed.length > 1 && trimmed.endsWith("/")) {
     throw new GeneratorError("usage", `"${routePath}" ends with a slash; API paths never do (they match exactly). Use ${routePath.replace(/\/+$/, "")}.`);
   }
   const parts = trimmed.split("/").slice(1);
   if (parts.length === 0 || parts[0] === "") {
-    throw new GeneratorError("usage", `"${routePath}" has no path under /api/v1. Give one such as /orders/{id}/cancel.`);
+    throw new GeneratorError("usage", `"${routePath}" has no path under ${prefix || "/"}. Give one such as /orders/{id}/cancel.`);
   }
   const params = new Set<string>();
   const segments = parts.map((part): string | { param: string } => {
@@ -91,7 +92,7 @@ export async function generateEndpoint(module: string, method: string, routePath
   const project = await loadGeneratorProject(options.cwd ?? process.cwd(), "endpoint");
   if (isDjango(project)) return generateDjangoEndpoint(project, module, method, routePath, options);
   const feature = checkFeatureName(module, "module");
-  const route = parseEndpoint(method, routePath);
+  const route = parseEndpoint(method, routePath, project.apiPrefix);
   if (project.record.architecture === "server" && project.record.stack === "gin") return ginEndpoint(project, feature, route, options);
   if (!project.features.includes(feature)) {
     throw new GeneratorError(
@@ -99,7 +100,7 @@ export async function generateEndpoint(module: string, method: string, routePath
       `There is no module ${feature} in ${project.path(project.modulesRoot)}${project.features.length ? ` (modules: ${project.features.join(", ")})` : ""}. Create it with: praxiflow add resource ${feature}`,
     );
   }
-  const changes = new ChangeSet(project.root);
+  const changes = new ChangeSet(project.root, project.served);
   const moduleDir = `${project.modulesRoot}/${feature}`;
   const file = (name: string) => project.path(`${moduleDir}/${name}`);
   const op = operationName(route);
@@ -108,6 +109,9 @@ export async function generateEndpoint(module: string, method: string, routePath
   const body = WITH_BODY.has(route.method);
   const apiPath = openapiPath(route);
   const display = `${route.method} ${apiPath}`;
+  // The text above is written for "/api/v1" and adapted as it is inserted; these are the project's own.
+  const servedPath = project.served(apiPath);
+  const servedRoute = `${route.method} ${servedPath}`;
 
   // The module must have the anchors the resource generator writes.
   const routesFile = file("routes.ts");
@@ -131,25 +135,25 @@ export async function generateEndpoint(module: string, method: string, routePath
   const document = await changes.require(openapiFile, "the endpoint generator adds its operation there");
   requireComponents(document, openapiFile, ["parameters/IdempotencyKey", "responses/BadRequest", "responses/Conflict", "responses/ValidationFailed", "responses/RateLimited", "responses/InternalError"]);
   const items = pathItems(document);
-  const same = items.find((item) => pathShape(item.path) === pathShape(apiPath));
-  if (same && same.path !== apiPath) {
+  const same = items.find((item) => pathShape(item.path) === pathShape(servedPath));
+  if (same && same.path !== servedPath) {
     throw new GeneratorError(
       "conflict",
-      `${openapiFile} has ${same.path}, which Express matches like ${apiPath}. Use the same parameter names (${same.path}). Nothing was written.`,
+      `${openapiFile} has ${same.path}, which Express matches like ${servedPath}. Use the same parameter names (${same.path}). Nothing was written.`,
     );
   }
   if (same?.methods.includes(route.method.toLowerCase())) {
-    throw alreadyExists(`${display} in ${openapiFile}`, "Edit the existing route, or choose another method or path.");
+    throw alreadyExists(`${servedRoute} in ${openapiFile}`, "Edit the existing route, or choose another method or path.");
   }
   if (operationIds(document).has(op)) throw alreadyExists(`operationId ${op} in ${openapiFile}`, "Choose another path.");
   const components = componentNames(document);
   for (const schema of [`${Op}Request`, `${Op}Response`]) {
     if (components.has(`schemas/${schema}`)) throw alreadyExists(`components/schemas/${schema} in ${openapiFile}`, "Choose another path.");
   }
-  const operation = renderOperation(route, op, Op, feature, params, body, !same?.pathParameters);
+  const operation = renderOperation(route, op, Op, feature, params, body, !same?.pathParameters).map(project.served);
   let openapi = same
     ? insertOperation(document, same, operation.map((line) => `    ${line}`))
-    : insertAtAnchor(document, "openapi-paths", [`  ${apiPath}:`, ...operation.map((line) => `    ${line}`)].join("\n"), openapiFile);
+    : insertAtAnchor(document, "openapi-paths", [`  ${servedPath}:`, ...operation.map((line) => `    ${line}`)].join("\n"), openapiFile);
   openapi = insertAtAnchor(openapi, "openapi-schemas", renderSchemaComponents(Op, body).map((line) => `    ${line}`).join("\n"), openapiFile);
   await changes.update(openapiFile, openapi);
 
@@ -212,7 +216,7 @@ export async function generateEndpoint(module: string, method: string, routePath
 
   return finish("endpoint", project, changes, options, {
     module: feature,
-    summary: { routes: [display] },
+    summary: { routes: [servedRoute] },
     notes: [],
     nextSteps: [
       `Write the endpoint's logic in ${serviceFile} (${op}), its request and response in ${schemasFile} and ${openapiFile}, and its test in ${testFile}.`,

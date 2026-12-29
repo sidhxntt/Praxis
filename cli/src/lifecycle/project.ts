@@ -2,14 +2,18 @@ import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { composeProject } from "../composer/compose";
+import { isUtf8 } from "node:buffer";
+import { composeProject, ProjectPlan } from "../composer/compose";
 import { readConfigFile } from "../config/load";
 import { praxisVersion, toConfigRecord } from "../config/record";
 import { finishStaging } from "../generator/generate";
-import { recordedDecisionDate, recordedFeatures } from "../generator/foundation";
+import { recordedApiShape, recordedDecisionDate, recordedFeatures } from "../generator/foundation";
+import { apiPrefixOf, withApiPrefix } from "../foundation/model";
+import { DEFAULT_API_PREFIX } from "../foundation/types";
 import { resolveModules } from "../config/resolver";
 import { PraxisConfig } from "../config/schema";
-import { readTree, Tree } from "./tree";
+import { isProvenanceFile } from "./fingerprints";
+import { createPathMatcher, readTree, Tree } from "./tree";
 
 export const CONFIG_FILE = "praxis.config.json";
 
@@ -26,6 +30,8 @@ export interface LoadedProject {
   /** The Praxis version that wrote the project, when the record says. */
   writtenBy?: string;
   notes: string[];
+  /** Whether the exclude list in praxis.config.json covers a project path: a foundation file every command leaves alone. */
+  excluded: (file: string) => boolean;
 }
 
 /**
@@ -79,6 +85,7 @@ export async function loadProject(
     config,
     record,
     writtenBy: typeof record.praxisVersion === "string" ? record.praxisVersion : undefined,
+    excluded: createPathMatcher(Array.isArray(record.exclude) ? record.exclude as string[] : []),
     notes: notes.filter((note) => !note.startsWith("This configuration was written by Praxis")),
   };
 }
@@ -86,9 +93,39 @@ export async function loadProject(
 export interface Foundation {
   /** The composed project folder. */
   directory: string;
+  /** Its files, with the API under the project's own prefix. */
   tree: Tree;
   modules: string[];
+  /** The prefix the tree serves the API under; planned contributions need the same (servedPlan). */
+  apiPrefix: string;
   dispose(): Promise<void>;
+}
+
+/** The foundation's text files with "/api/v1" as the project's prefix. The same tree for a generated project. */
+function servedTree(tree: Tree, prefix: string): Tree {
+  if (prefix === DEFAULT_API_PREFIX) return tree;
+  return new Map([...tree].map(([file, value]) => {
+    // Decision records are the project's own text, composed as it has them.
+    if (isProvenanceFile(file) || file.startsWith("docs/decisions/") || !isUtf8(value.contents)) return [file, value];
+    const text = value.contents.toString("utf8");
+    const served = withApiPrefix(text, prefix);
+    return [file, served === text ? value : { ...value, contents: Buffer.from(served) }];
+  }));
+}
+
+/** A plan's contributions with "/api/v1" as the project's prefix, so what a module wires in matches the served tree. */
+export function servedPlan(plan: ProjectPlan, prefix: string): ProjectPlan {
+  if (prefix === DEFAULT_API_PREFIX) return plan;
+  const served = (text: string) => withApiPrefix(text, prefix);
+  return {
+    ...plan,
+    contributions: plan.contributions.map((item) => {
+      if (item.kind === "file") return isUtf8(item.contents) ? { ...item, contents: Buffer.from(served(item.contents.toString("utf8"))) } : item;
+      if (item.kind === "env") return { ...item, lines: item.lines.map(served) };
+      if (item.kind !== "patch") return item;
+      return { ...item, replacement: served(item.replacement), definition: { ...item.definition, find: served(item.definition.find), replace: served(item.definition.replace) } };
+    }),
+  };
 }
 
 /**
@@ -117,6 +154,7 @@ export async function composeFoundation(
     const version = options.recordVersion ?? praxisVersion();
     const decisionDate = options.projectRoot ? await recordedDecisionDate(options.projectRoot) : undefined;
     const features = options.projectRoot ? await recordedFeatures(options.projectRoot) : undefined;
+    const apiPrefix = apiPrefixOf(options.projectRoot ? await recordedApiShape(options.projectRoot) : undefined);
     await composeProject(config, modules, {
       templatesRoot,
       destination: directory,
@@ -134,8 +172,9 @@ export async function composeFoundation(
     });
     return {
       directory,
-      tree: await readTree(directory),
+      tree: servedTree(await readTree(directory), apiPrefix),
       modules,
+      apiPrefix,
       dispose: () => rm(parent, { recursive: true, force: true }),
     };
   } catch (error) {

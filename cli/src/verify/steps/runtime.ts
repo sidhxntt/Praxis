@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { apiPrefixOf, withApiPrefix } from "../../foundation/model";
 import { resolveCommand } from "../commands";
 import {
   composeCommand,
@@ -44,7 +45,7 @@ export { composeFile, composeProjectName, publishedPort } from "../compose";
  * tear everything down, whatever happened before.
  */
 
-/** The health endpoints every server stack serves (spec 5.5). */
+/** The health endpoints every server stack serves (spec 5.5), under the project's API prefix. */
 export const DEFAULT_HEALTH_PATHS = ["/api/v1/health/live", "/api/v1/health/ready", "/api/v1/health/startup"];
 export const DEFAULT_API_SERVICE = "api";
 export const DEFAULT_API_PORT = 8080;
@@ -66,7 +67,7 @@ export function runtimeTarget(context: VerifyContext, run?: ComposeRun): { servi
   const runtime = context.project.record?.runtime;
   const service = runtime?.service ?? DEFAULT_API_SERVICE;
   const port = runtime?.port ?? targetPorts(run?.config.services?.[service])[0] ?? DEFAULT_API_PORT;
-  return { service, port, healthPaths: runtime?.healthPaths ?? DEFAULT_HEALTH_PATHS };
+  return { service, port, healthPaths: runtime?.healthPaths ?? DEFAULT_HEALTH_PATHS.map((item) => withApiPrefix(item, apiPrefixOf(context.project.record))) };
 }
 
 const ok = (): StepOutcome => ({ ok: true, findings: [] });

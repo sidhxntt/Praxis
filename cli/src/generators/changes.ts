@@ -11,7 +11,8 @@ import { GeneratorChange, GeneratorError } from "./types";
 export class ChangeSet {
   private readonly files = new Map<string, { before: string | undefined; after: string }>();
 
-  constructor(readonly root: string) {}
+  /** `rendered` adapts what the generators write to the project (its API prefix); what the project has is never passed through it. */
+  constructor(readonly root: string, readonly rendered: (text: string) => string = (text) => text) {}
 
   /** Project-root-relative POSIX path to an absolute one. */
   absolute(file: string): string {
@@ -37,7 +38,7 @@ export class ChangeSet {
     if (this.files.has(file) || (await readText(this.absolute(file))) !== undefined) {
       throw new GeneratorError("conflict", `${file} already exists, and generators never overwrite a file. Nothing was written.`);
     }
-    this.files.set(file, { before: undefined, after: contents });
+    this.files.set(file, { before: undefined, after: this.rendered(contents) });
   }
 
   /** A changed file (read it with `read` first). */

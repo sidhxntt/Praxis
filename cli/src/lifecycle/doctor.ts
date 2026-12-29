@@ -35,6 +35,7 @@ import {
   defaultTemplatesRoot,
   findProjectRoot,
   notAProject,
+  servedPlan,
   Foundation,
   loadProject,
   LoadedProject,
@@ -67,6 +68,7 @@ export interface DoctorFinding {
     | "known-defect"
     | "foundation-changed"
     | "files-edited"
+    | "files-excluded"
     | "file-edited"
     | "upgrade-available"
     | "template-changed"
@@ -333,9 +335,20 @@ async function diagnose(options: DoctorOptions): Promise<Diagnosis> {
     projectRoot: project.root,
   });
   try {
-    const plan = await planProject(project.config, foundation.modules, { templatesRoot });
+    const plan = servedPlan(await planProject(project.config, foundation.modules, { templatesRoot }), foundation.apiPrefix);
     const rewrites = await loadFrameworkRewrites(project.config, templatesRoot, foundation.modules);
-    const ignored = createPathMatcher(options.ignore ?? []);
+    // Left out for this run (--ignore), or for good (the exclude list in praxis.config.json).
+    const skipped = createPathMatcher(options.ignore ?? []);
+    const ignored = (file: string) => skipped(file) || project.excluded(file);
+    const excluded = [...foundation.tree.keys()].filter((file) => !isProvenanceFile(file) && project.excluded(file));
+    if (excluded.length > 0) {
+      findings.push({
+        severity: "info",
+        code: "files-excluded",
+        file: CONFIG_FILE,
+        message: `The exclude list in ${CONFIG_FILE} covers ${excluded.length} foundation file${excluded.length === 1 ? "" : "s"}, which Praxis does not check or write: ${excluded.slice(0, 8).join(", ")}${excluded.length > 8 ? ` and ${excluded.length - 8} more` : ""}.`,
+      });
+    }
     const owners = fileOwners(plan);
     const origin = expressLayout1x ? "praxis" : await projectOrigin(project, foundation.modules, foundation.tree, owners, ignored, fingerprints);
     if (typeof origin === "object") {
@@ -827,6 +840,7 @@ async function planFixes(
       const prefix = scopePrefix(step.scope, project.config);
       if (prefix === undefined) continue;
       const file = prefix ? `${prefix}/${step.file}` : step.file;
+      if (project.excluded(file)) continue;
       const ours = await current(file);
       const base = { id: entry.id, module, file, action: step.action };
       if (!ours) {
@@ -1507,6 +1521,8 @@ async function detect(project: LoadedProject, entry: ChangelogEntry): Promise<"p
     const prefix = scopePrefix(detection.scope, project.config);
     if (prefix === undefined) return "absent";
     const file = prefix ? `${prefix}/${detection.file}` : detection.file;
+    // A file the project keeps as its own is the project's to fix.
+    if (project.excluded(file)) return "absent";
     const text = await readText(project.root, file);
     if (text === undefined || !new RegExp(detection.pattern).test(text)) return "absent";
   }

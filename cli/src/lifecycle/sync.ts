@@ -218,6 +218,10 @@ export async function planSync(project: LoadedProject, options: { force?: boolea
       entry.reason = `Already what ${ARCHITECTURE_RECORD_FILE} gives.`;
       continue;
     }
+    if (project.excluded(file.path)) {
+      entry.reason = `The exclude list in ${CONFIG_FILE} covers it, so sync leaves it as it is.`;
+      continue;
+    }
     const state = editState(file.path, ours, previous.get(file.path), recorded);
     if (state === "edited" || state === "deleted") {
       const what = state === "deleted" ? "was deleted" : "was edited";
@@ -245,6 +249,7 @@ export async function planSync(project: LoadedProject, options: { force?: boolea
     insideProject(project.root, file.path, `${file.path} (from ${ARCHITECTURE_RECORD_FILE})`);
     const ours = await readProjectFile(project.root, file.path);
     if (!ours) continue;
+    if (project.excluded(file.path)) continue;
     const text = ours.contents.toString("utf8");
     const current = readTomlSection(text, file.section!);
     const entry: SyncFile = { path: file.path, kind: "enforcement", action: "unchanged", forced: false, reason: "" };

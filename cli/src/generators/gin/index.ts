@@ -101,7 +101,7 @@ function openapiModel(model: GoResource): ResourceModel {
 
 export async function ginResource(project: GeneratorProject, feature: string, specs: FieldSpec[], options: GeneratorOptions): Promise<GeneratorResult> {
   const names = resourceNames(feature);
-  const changes = new ChangeSet(project.root);
+  const changes = new ChangeSet(project.root, project.served);
   const notes: string[] = [];
   const moduleDir = `${project.modulesRoot}/${feature}`;
   if (project.features.includes(feature)) {
@@ -144,7 +144,7 @@ export async function ginResource(project: GeneratorProject, feature: string, sp
   const openapiFile = project.path(project.openapi);
   const document = await changes.require(openapiFile, "the resource generator adds its paths there");
   requireComponents(document, openapiFile);
-  const collection = `/api/v1/${names.segment}`;
+  const collection = `${project.apiPrefix}/${names.segment}`;
   const taken = pathItems(document).find((item) => pathShape(item.path) === collection || pathShape(item.path) === `${collection}/{}`);
   if (taken) throw alreadyExists(`The path ${taken.path} in ${openapiFile}`, "Choose another resource name.");
   checkParameterNames(document, `${collection}/{id}`, openapiFile);
@@ -155,7 +155,7 @@ export async function ginResource(project: GeneratorProject, feature: string, sp
   const ids = operationIds(document);
   const takenId = [`list${names.pluralPascal}`, `create${M}`, `get${M}`, `update${M}`, `delete${M}`].find((id) => ids.has(id));
   if (takenId) throw alreadyExists(`operationId ${takenId} in ${openapiFile}`, "Choose another resource name.");
-  let openapi = insertAtAnchor(document, "openapi-paths", resourcePaths(openapiModel(model)), openapiFile);
+  let openapi = insertAtAnchor(document, "openapi-paths", project.served(resourcePaths(openapiModel(model))), openapiFile);
   openapi = insertAtAnchor(openapi, "openapi-schemas", resourceSchemas(openapiModel(model)), openapiFile);
   await changes.update(openapiFile, openapi);
 
@@ -229,7 +229,7 @@ export async function ginEndpoint(project: GeneratorProject, feature: string, ro
       `There is no module ${feature} in ${project.path(project.modulesRoot)}${project.features.length ? ` (modules: ${project.features.join(", ")})` : ""}. Create it with: praxiflow add resource ${feature}`,
     );
   }
-  const changes = new ChangeSet(project.root);
+  const changes = new ChangeSet(project.root, project.served);
   const moduleDir = `${project.modulesRoot}/${feature}`;
   const file = (name: string) => project.path(`${moduleDir}/${name}`);
   const op = operationName(route);
@@ -238,6 +238,9 @@ export async function ginEndpoint(project: GeneratorProject, feature: string, ro
   const body = WITH_BODY.has(route.method);
   const apiPath = openapiPath(route);
   const display = `${route.method} ${apiPath}`;
+  // The text above is written for "/api/v1" and adapted as it is inserted; these are the project's own.
+  const servedPath = project.served(apiPath);
+  const servedRoute = `${route.method} ${servedPath}`;
 
   const targets: Array<[string, string]> = [[file("module.go"), "endpoints"], [file("handler.go"), "handlers"], [file("service.go"), "service"], [file("dto.go"), "dto"]];
   const missing: string[] = [];
@@ -256,14 +259,14 @@ export async function ginEndpoint(project: GeneratorProject, feature: string, ro
   const openapiFile = project.path(project.openapi);
   const document = await changes.require(openapiFile, "the endpoint generator adds its operation there");
   requireComponents(document, openapiFile, ["parameters/IdempotencyKey", "responses/BadRequest", "responses/Conflict", "responses/ValidationFailed", "responses/RateLimited", "responses/InternalError"]);
-  const same = pathItems(document).find((item) => pathShape(item.path) === pathShape(apiPath));
-  if (same && same.path !== apiPath) {
-    throw new GeneratorError("conflict", `${openapiFile} has ${same.path}, which Gin matches like ${apiPath}. Use the same parameter names (${same.path}). Nothing was written.`);
+  const same = pathItems(document).find((item) => pathShape(item.path) === pathShape(servedPath));
+  if (same && same.path !== servedPath) {
+    throw new GeneratorError("conflict", `${openapiFile} has ${same.path}, which Gin matches like ${servedPath}. Use the same parameter names (${same.path}). Nothing was written.`);
   }
   if (same?.methods.includes(route.method.toLowerCase())) {
-    throw alreadyExists(`${display} in ${openapiFile}`, "Edit the existing route, or choose another method or path.");
+    throw alreadyExists(`${servedRoute} in ${openapiFile}`, "Edit the existing route, or choose another method or path.");
   }
-  checkParameterNames(document, apiPath, openapiFile);
+  checkParameterNames(document, servedPath, openapiFile);
   if (operationIds(document).has(op)) throw alreadyExists(`operationId ${op} in ${openapiFile}`, "Choose another path.");
   const components = componentNames(document);
   for (const schema of [`${Op}Request`, `${Op}Response`]) {
@@ -271,10 +274,10 @@ export async function ginEndpoint(project: GeneratorProject, feature: string, ro
   }
   const dto = (await changes.read(file("dto.go")))!;
   if (new RegExp(`\\btype ${Op}(Request|Result)\\b`).test(dto)) throw alreadyExists(`${Op} in ${file("dto.go")}`, "Choose another path.");
-  const operation = renderOperation(route, op, Op, feature, params, body, !same?.pathParameters);
+  const operation = renderOperation(route, op, Op, feature, params, body, !same?.pathParameters).map(project.served);
   let openapi = same
     ? insertOperation(document, same, operation.map((line) => `    ${line}`))
-    : insertAtAnchor(document, "openapi-paths", [`  ${apiPath}:`, ...operation.map((line) => `    ${line}`)].join("\n"), openapiFile);
+    : insertAtAnchor(document, "openapi-paths", [`  ${servedPath}:`, ...operation.map((line) => `    ${line}`)].join("\n"), openapiFile);
   openapi = insertAtAnchor(openapi, "openapi-schemas", renderSchemaComponents(Op, body).map((line) => `    ${line}`).join("\n"), openapiFile);
   await changes.update(openapiFile, openapi);
 
@@ -352,7 +355,7 @@ export async function ginEndpoint(project: GeneratorProject, feature: string, ro
 
   return finish("endpoint", project, changes, options, {
     module: feature,
-    summary: { routes: [display] },
+    summary: { routes: [servedRoute] },
     notes: [],
     nextSteps: [
       `Write the endpoint's logic in ${file("service.go")} (${Op}), its request and response in ${file("dto.go")} and ${openapiFile}, and its test in ${testFile}.`,
@@ -362,7 +365,7 @@ export async function ginEndpoint(project: GeneratorProject, feature: string, ro
 }
 
 export async function ginJob(project: GeneratorProject, feature: string, job: string, schedule: string | undefined, options: GeneratorOptions): Promise<GeneratorResult> {
-  const changes = new ChangeSet(project.root);
+  const changes = new ChangeSet(project.root, project.served);
   const module = await goModule(project, changes);
   const moduleDir = `${project.modulesRoot}/${feature}`;
   const jobsFile = project.path(`${moduleDir}/jobs.go`);
@@ -484,7 +487,7 @@ export async function ginJob(project: GeneratorProject, feature: string, job: st
 }
 
 export async function ginMigration(project: GeneratorProject, migration: string, options: GeneratorOptions): Promise<GeneratorResult> {
-  const changes = new ChangeSet(project.root);
+  const changes = new ChangeSet(project.root, project.served);
   const existing = await migrations(project, changes);
   const reused = existing.names.find((name) => name.replace(/^\d+_/, "") === migration);
   if (reused) throw alreadyExists(`${existing.dir}/${reused}.up.sql`, "A migration name is used once; choose another name for a new migration.");

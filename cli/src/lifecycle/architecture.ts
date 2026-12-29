@@ -8,7 +8,7 @@ import {
   parseArchitectureRecord,
   runArchitectureChecks,
 } from "../foundation";
-import { backendRelative, featureForPath, projectPath } from "../foundation/model";
+import { apiPrefixOf, backendRelative, featureForPath, projectPath } from "../foundation/model";
 import { matchesAnyGlob } from "../foundation/glob";
 import { parseYaml } from "./client/yaml";
 
@@ -27,6 +27,7 @@ export const ROUTE_RULES = {
   undocumented: "openapi-route-undocumented",
   unserved: "openapi-route-unserved",
   moduleNotMounted: "module-not-mounted",
+  prefixMismatch: "api-prefix-mismatch",
 } as const;
 
 export interface ArchitectureCheck {
@@ -193,16 +194,18 @@ function routeCalls(file: string, source: string): Route[] {
   return routes;
 }
 
-/** The API prefix the composition root mounts the API router under (src/app.ts). */
-function apiPrefix(record: ArchitectureRecord, files: ReadonlyMap<string, string>): string {
+const recordedPrefix = (record: ArchitectureRecord): string => apiPrefixOf(record.architecture === "server" ? record : undefined);
+
+/** The API prefix the composition root mounts the API router under (src/app.ts), with its line; the record's when it cannot be read. */
+function mountedPrefix(record: ArchitectureRecord, files: ReadonlyMap<string, string>): { prefix: string; line?: number } {
   const source = files.get(projectPath(record, "src/app.ts"));
   if (source) {
     const code = stripComments(source);
     const mount = /\.use\(\s*([^,()]+?)\s*,\s*createApiRouter\s*\(/.exec(code);
     const resolved = mount ? resolvePath(mount[1], code) : undefined;
-    if (resolved !== undefined) return resolved;
+    if (resolved !== undefined) return { prefix: resolved === "/" ? "" : resolved, line: lineAt(code, mount!.index) };
   }
-  return "/api/v1";
+  return { prefix: recordedPrefix(record) };
 }
 
 interface Mounts {
@@ -234,7 +237,7 @@ function featureMounts(record: ArchitectureRecord, files: ReadonlyMap<string, st
 
 /** Every route the Express app serves, from the sources (health and other http routes, then mounted modules). */
 export function expressRoutes(record: ArchitectureRecord, files: ReadonlyMap<string, string>): { routes: Route[]; unmounted: Map<string, Route[]> } {
-  const prefix = apiPrefix(record, files);
+  const { prefix } = mountedPrefix(record, files);
   const { byFeature } = featureMounts(record, files);
   const routes: Route[] = [];
   const unmounted = new Map<string, Route[]>();
@@ -354,7 +357,7 @@ function ginOpenApiPath(ginPath: string): string {
 /**
  * Every route the Gin API serves, from the sources: the probes and capability
  * routes the http layer registers on the engine (at the root), and each module's
- * routes, under /api/v1 when cmd/api/routes.go mounts it with Register(api, ...)
+ * routes, under the API prefix when cmd/api/routes.go mounts it with Register(api, ...)
  * and at the root with Register(engine, ...). A module with routes that is never
  * mounted is reported apart.
  */
@@ -366,7 +369,7 @@ export function ginRoutes(record: ArchitectureRecord, files: ReadonlyMap<string,
   const registration = files.get(routesFile);
   if (registration) {
     for (const match of stripGoComments(registration).matchAll(/\b([a-z_][a-z0-9_]*)\.Register\(\s*(api|engine)\b/g)) {
-      mounts.set(match[1], match[2] === "api" ? "/api/v1" : "");
+      mounts.set(match[1], match[2] === "api" ? recordedPrefix(record) : "");
     }
   }
   const httpFolder = projectPath(record, "internal/http");
@@ -422,6 +425,19 @@ export function checkOpenApiRoutes(record: ArchitectureRecord, files: ReadonlyMa
   for (const route of routes) if (!served.has(key(route))) served.set(key(route), route);
   const documented = new Set(described.map(key));
   const findings: Finding[] = [];
+  const mounted = gin ? undefined : mountedPrefix(record, files);
+  if (mounted?.line !== undefined && mounted.prefix !== recordedPrefix(record)) {
+    const app = projectPath(record, "src/app.ts");
+    findings.push({
+      file: app,
+      line: mounted.line,
+      rule: ROUTE_RULES.prefixMismatch,
+      // A project from before the record had the field may have moved its routes: it works, but the generators do not know.
+      severity: record.architecture === "server" && record.apiPrefix !== undefined ? "error" : "warning",
+      message: `${app} mounts the API under "${mounted.prefix || "/"}", but ${ARCHITECTURE_RECORD_FILE} says "${recordedPrefix(record) || "/"}", so the generators would describe and test routes where they are not served.`,
+      fix: `Set "apiPrefix": "${mounted.prefix}" in ${ARCHITECTURE_RECORD_FILE}, or mount the API under "${recordedPrefix(record) || "/"}".`,
+    });
+  }
   const routerFile = projectPath(record, gin ? "cmd/api/routes.go" : "src/http/router.ts");
   for (const [name, found] of [...unmounted].sort(([a], [b]) => (a < b ? -1 : 1))) {
     const first = found[0];

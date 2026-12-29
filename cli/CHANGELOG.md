@@ -10,6 +10,8 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
   - `seo` adds the SEO and AI-search files to a Next.js (App Router), Vite, Vue, Astro or Angular frontend: page tags, JSON-LD, `robots.txt`, `sitemap.xml` and `llms.txt`. The framework is read from `package.json`; `--framework` sets it.
   - `design` adds the design skills (`web-design`, `brand`, `web-motion`, `threejs`) to `.claude/skills/`, and a `DESIGN.md` to fill in when there is none.
   - Every backend capability that is not infrastructure (`jwt-auth`, `background-jobs`, `email-tasks`, `object-storage` and 17 more) writes **reference code, not a drop-in**, with a porting guide, to a separate folder: `praxiflow feature jwt-auth --stack express --out ../jwt-reference`.
+- **`exclude` in `praxis.config.json`:** files from Praxis that a project does without, or keeps as its own, such as `[".github/", "k8s/"]`. `doctor`, `verify`, `diff`, `upgrade`, `sync` and `add` leave them alone.
+- **`apiPrefix` in `praxis.architecture.json`,** for a server API that is not under `/api/v1` (`"/api"`, or `""` for the root): `add resource` and `add endpoint` write routes, the contract and tests under it, and `verify` and `doctor --architecture` follow it. `doctor --architecture` warns (`api-prefix-mismatch`) when `src/app.ts` mounts the API under another path than the record says. A generated project has neither field and is unchanged.
 
 ### Changed
 

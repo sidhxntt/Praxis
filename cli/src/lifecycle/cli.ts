@@ -147,7 +147,7 @@ export const SPECS: Record<LifecycleCommand, Spec> = {
       "--architecture": { description: "Also check the code against praxis.architecture.json's rules" },
       "--json": { description: "Print the report as JSON" },
       "--strict": { description: "Fail on warnings as well as errors" },
-      "--ignore": { value: "pattern", repeat: true, description: "Skip files removed on purpose (gitignore syntax; repeatable)" },
+      "--ignore": { value: "pattern", repeat: true, description: "Skip files removed on purpose, this once (gitignore syntax; repeatable); exclude in praxis.config.json skips them always" },
       "--fix": { description: "Apply known fixes to unedited files, add files newer templates write, record fingerprints" },
       "--force": { description: "With --fix: also change files edited since Praxis wrote them" },
     },

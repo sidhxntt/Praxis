@@ -30,7 +30,8 @@ flowchart LR
 | `contracts` | the OpenAPI file and the data contract (`prisma/schema.prisma`, Django models, `db/migrations`, `convex/schema.ts`, `supabase/migrations`) |
 | `anchors` | the `@praxis:` anchors per file |
 | `features`, `capabilities` | the feature modules the code has; the resolved capabilities |
-| `runtime` (optional, server backends) | how `praxiflow verify` reaches the running API when the Compose file does not follow Praxis's: `service` (default `api`), `port` (inside the container; default the first one the service publishes) and `healthPaths` (default the three health endpoints). Praxis never writes it; `sync` keeps it |
+| `apiPrefix` (optional, server backends) | the path every feature route is under, as the code mounts it: `/api`, or `""` for routes at the root; default `/api/v1`. `add resource` and `add endpoint` write routes, contract paths and tests under it, `doctor --architecture` reads routes with it (`api-prefix-mismatch` when `src/app.ts` mounts another one), and `verify` calls the health endpoints and capability probes under it. `doctor`, `diff`, `upgrade` and `add` compare with, and write, the templates under it. Run `praxiflow sync` after setting it. Praxis never writes it |
+| `runtime` (optional, server backends) | how `praxiflow verify` reaches the running API when the Compose file does not follow Praxis's: `service` (default `api`), `port` (inside the container; default the first one the service publishes) and `healthPaths` (default `health/live`, `health/ready` and `health/startup` under the API prefix). Praxis never writes it; `sync` keeps it |
 | `commands` | `dev`, `test`, `lint`, `migrate`, `verify` and the rest, for this project's package manager (`cd backend && …` in a full-stack project) |
 | `generators`, `folderNotes`, `enforcement` | the generators this project can run; the folders that get a README note; the enforcement tool, its packages, its config file and its command |
 

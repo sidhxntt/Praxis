@@ -33,6 +33,8 @@ export interface ArchitectureRecord {
   /** Command lines by purpose: lint, typecheck, format, architecture, test, test:integration, migrate, seed, ... */
   commands?: Record<string, string>;
   capabilities?: string[];
+  /** The path the API routes are under; "/api/v1" when absent. */
+  apiPrefix?: string;
   /** How the runtime phase reaches the API; defaults in steps/runtime.ts. */
   runtime?: { service?: string; port?: number; healthPaths?: string[] };
 }
@@ -229,6 +231,7 @@ function normaliseRecord(raw: Json): ArchitectureRecord {
     );
   }
   if (Array.isArray(raw.capabilities)) record.capabilities = raw.capabilities.filter((item): item is string => typeof item === "string");
+  if (asString(raw.apiPrefix) !== undefined) record.apiPrefix = raw.apiPrefix as string;
   const runtime = asObject(raw.runtime);
   if (runtime) {
     record.runtime = {};

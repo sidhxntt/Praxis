@@ -24,7 +24,7 @@ export async function generateMigration(name: string, options: GeneratorOptions 
   if (isConvexProject(project)) return generateConvexMigration(project, name, options);
   const migration = checkMigrationName(name);
   if (project.record.architecture === "server" && project.record.stack === "gin") return ginMigration(project, migration, options);
-  const changes = new ChangeSet(project.root);
+  const changes = new ChangeSet(project.root, project.served);
   const migrationsDir = project.path(project.migrations);
   const existing = await folders(changes.absolute(migrationsDir));
   const reused = migrationsNamed(existing, migration);

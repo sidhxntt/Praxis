@@ -16,6 +16,7 @@ import {
   NodePackageManager,
   SERVER_STACKS,
   SERVERLESS_PLATFORMS,
+  ServerArchitectureRecord,
   ServerlessPlatform,
   ServerStack,
 } from "./types";
@@ -296,6 +297,14 @@ export const architectureRecordSchema = z
       }
     });
   });
+
+/** What a record says about an API Praxis did not lay out, for the foundation composed beside it; nothing when it is absent or malformed. */
+export function apiShapeOf(value: unknown): Pick<ServerArchitectureRecord, "apiPrefix" | "runtime"> {
+  const raw = value && typeof value === "object" ? value as Record<string, unknown> : {};
+  const prefix = apiPrefixSchema.safeParse(raw.apiPrefix);
+  const runtime = runtimeSchema.safeParse(raw.runtime);
+  return { ...(prefix.success ? { apiPrefix: prefix.data } : {}), ...(runtime.success ? { runtime: runtime.data } : {}) };
+}
 
 /** Parses a record read from disk; throws a readable error when it is invalid. */
 export function parseArchitectureRecord(value: unknown): ArchitectureRecord {

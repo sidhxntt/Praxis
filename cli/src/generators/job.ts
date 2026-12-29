@@ -66,7 +66,7 @@ export async function generateJob(module: string, name: string, options: JobOpti
     );
   }
   if (project.record.architecture === "server" && project.record.stack === "gin") return ginJob(project, feature, job, schedule, options);
-  const changes = new ChangeSet(project.root);
+  const changes = new ChangeSet(project.root, project.served);
   const moduleDir = `${project.modulesRoot}/${feature}`;
   const jobsDir = layerFolder(project, "jobs", "src/jobs");
   const platformDir = layerFolder(project, "platform", "src/platform");

@@ -209,9 +209,22 @@ praxiflow doctor --fix --force       # also change files you edited
 | `praxisVersion` newer than the running CLI | warning; older is a note |
 | Known defects from the module changelog | error |
 | Files changed since Praxis wrote them (`files-edited`, with fingerprints) | note |
+| Foundation files the `exclude` list covers (`files-excluded`) | note; nothing else is checked in them |
 | Files today's templates write differently (`upgrade-available`, with fingerprints) | note |
 | No `praxis.fingerprints.json` (`fingerprints-missing`) | note; one that does not match the record is a warning |
 | Fingerprints stored as bare hex, the format before 2.0 (`fingerprints-format`) | note; `--fix` rewrites them as `sha256:<hex>` |
+
+#### Files the project does without: `exclude`
+
+A project that keeps its own CI, or deleted the Kubernetes files, lists them once in `praxis.config.json`:
+
+```json
+{
+  "exclude": [".github/workflows/ci.yml", "k8s/"]
+}
+```
+
+The patterns follow gitignore, from the project root. `doctor` (so `verify` too), `diff` and `upgrade` leave the files they cover alone: they are not reported missing or changed, and never written. `doctor --fix`, `sync` (with `--force` as well) and `add` do not write them either; `add` notes each one it left out. `doctor` always says how many files the list covers (`files-excluded`, a note). No pattern may cover `praxis.config.json`, `praxis.architecture.json` or `praxis.fingerprints.json`. `--ignore` does the same for one run of `doctor`. Praxis writes no `exclude` list when it creates a project.
 
 #### Fingerprints: exact checks with any Praxis version
 

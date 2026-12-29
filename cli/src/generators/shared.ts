@@ -52,7 +52,7 @@ export async function wireAt(changes: ChangeSet, file: string, anchor: string, l
   const contents = await changes.require(file, why);
   const pad = anchorIndent(contents, anchor);
   const text = lines.map((line) => (line ? `${pad}${line}` : line)).join("\n");
-  await changes.update(file, insertAtAnchor(contents, anchor, text, file));
+  await changes.update(file, insertAtAnchor(contents, anchor, changes.rendered(text), file));
 }
 
 /** Writes the change set (unless dryRun) and builds the result every generator returns. */
