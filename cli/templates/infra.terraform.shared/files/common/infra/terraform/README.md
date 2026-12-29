@@ -3,10 +3,14 @@
 This directory provisions managed Kubernetes, PostgreSQL, registry, secret management, edge
 protection (`edge.tf`, off until you set its variable), observability foundations, and only the
 optional services selected in Praxis. Database resilience (zone-redundant PostgreSQL with 35 days
-of point-in-time recovery) is set on the database in `main.tf`. When multi-region disaster
-recovery is selected, `disaster-recovery.tf` copies the database to a second region (replicated
-backups on AWS, geo-redundant backups on Azure, a cross-region replica on GCP) and, on AWS and
-Azure, replicates the container images too; `docs/disaster-recovery.md` describes the restore.
+of backups) is set on the database in `main.tf`. When multi-region disaster recovery is selected,
+`disaster-recovery.tf` copies the database to a second region (replicated backups on AWS,
+geo-redundant backups on Azure, a cross-region replica on GCP) and, on AWS and Azure, replicates
+the container images too; `docs/disaster-recovery.md` describes the restore.
+
+With database resilience, AWS and Azure can restore to any moment of the last 35 days. Google Cloud
+keeps 35 daily backups and can restore to any moment of the last 7 days, the most its Enterprise
+edition allows; Enterprise Plus allows 35 and costs more.
 
 Create the encrypted remote state storage and locking mechanism separately, copy the relevant values from
 `backend.example.hcl`, then initialize without committing state credentials:
@@ -18,6 +22,25 @@ terraform validate
 terraform plan -out=tfplan
 terraform show -json tfplan > tfplan.json
 ```
+
+## Google Cloud: before and after the first apply
+
+The project needs billing, and two APIs that Terraform itself uses to enable the others:
+
+```sh
+gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com --project <project_id>
+```
+
+A newly enabled API or a new permission can take a few minutes to work. If the first apply says that
+an API is disabled or a permission is missing, wait and apply again.
+
+The Kubernetes API answers only the network. To use `kubectl` from outside, put your fixed public
+address in `cluster_api_allowed_cidrs`, for example `["203.0.113.7/32"]`, and apply. Hosted CI runners
+have no fixed address, so give them a runner in the network.
+
+Build `database-url` from the outputs `database_private_address` and `database_password` (user `app`,
+database `app`). With Redis, use `cache_address`, `cache_password` and `cache_ca_certificate`; it
+accepts only TLS (`rediss://`).
 
 ## Application secret
 
@@ -38,8 +61,7 @@ Terraform does not create that identity, its permission or the `praxis-cloud-sec
 
 The secret is encrypted with a key of this project and stored in `region` only, because a key
 encrypts data in its own location. Terraform creates Secret Manager's service agent and lets it
-use that key. A new permission can take a minute or more to work: if the first apply says the
-service agent has no access to the key, apply again.
+use that key.
 
 ### Reaching the Azure Key Vault
 

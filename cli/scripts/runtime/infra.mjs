@@ -15,7 +15,8 @@
 //
 // Terraform: per cloud, `terraform fmt -check`, Checkov, `terraform init
 // -backend=false`, `terraform validate`, `terraform test` with terraform-tests/<cloud>.tftest.hcl
-// (every provider mocked and every run a plan: no account, no credentials, nothing created), then
+// (every provider mocked and every run a plan: no account, no credentials, nothing created), and
+// on AWS and Google Cloud <cloud>.offline.tftest.hcl (the real providers, cut off from the network), then
 // tflint with that cloud's ruleset (errors and warnings fail).
 //
 // Checkov fails on any finding that CHECKOV_ACCEPTED does not list with a reason. Each
@@ -32,7 +33,7 @@
 //
 //   node scripts/runtime/infra.mjs --specs [--stack express,gin,django] [--cloud aws,azure,gcp]
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import os from "node:os";
@@ -264,18 +265,39 @@ const INFRA_TOOLS = {
 const TERRAFORM_TESTS = path.join(cliRoot, "scripts/runtime/terraform-tests");
 
 /**
+ * Sends every request of a provider to a closed port on this machine and hides any cloud
+ * credentials, so the offline plan cannot reach an account even by mistake.
+ */
+const OFFLINE_ENV = {
+  HTTPS_PROXY: "http://127.0.0.1:9", HTTP_PROXY: "http://127.0.0.1:9", NO_PROXY: "",
+  https_proxy: "http://127.0.0.1:9", http_proxy: "http://127.0.0.1:9", no_proxy: "",
+  AWS_SHARED_CREDENTIALS_FILE: os.devNull, AWS_CONFIG_FILE: os.devNull, AWS_EC2_METADATA_DISABLED: "true",
+  AWS_ACCESS_KEY_ID: "", AWS_SECRET_ACCESS_KEY: "", AWS_SESSION_TOKEN: "", AWS_PROFILE: "",
+  GOOGLE_APPLICATION_CREDENTIALS: os.devNull, GOOGLE_CREDENTIALS: "", GOOGLE_OAUTH_ACCESS_TOKEN: "",
+};
+
+/**
  * `terraform test` on a generated module, after init. It plans the module with mocked
  * providers, which `validate` cannot replace: conditions, counts, variable rules and what the
- * resources are connected to. The test file is copied in for the run and removed after it, so
- * the scans see only what Praxis generated.
+ * resources are connected to. Mocks skip the providers' own rules (name lengths, arguments that
+ * need each other), so where the provider can plan without its cloud, <cloud>.offline.tftest.hcl
+ * does that too. Each test file is copied in for its run and removed after it, so the scans see
+ * only what Praxis generated.
  */
 async function terraformTest(directory, cloud, step) {
-  const file = path.join(directory, "praxis.tftest.hcl");
-  await copyFile(path.join(TERRAFORM_TESTS, `${cloud}.tftest.hcl`), file);
-  try {
-    await step("terraform test (mocked providers, plan only)", "terraform", ["test", "-no-color"]);
-  } finally {
-    await rm(file, { force: true });
+  const suites = [
+    [`${cloud}.tftest.hcl`, "terraform test (mocked providers, plan only)", {}],
+    [`${cloud}.offline.tftest.hcl`, "terraform test (real providers, no network, plan only)", OFFLINE_ENV],
+  ];
+  for (const [name, title, extraEnv] of suites) {
+    if (!existsSync(path.join(TERRAFORM_TESTS, name))) continue;
+    const file = path.join(directory, "praxis.tftest.hcl");
+    await copyFile(path.join(TERRAFORM_TESTS, name), file);
+    try {
+      await step(title, "terraform", ["test", "-no-color"], extraEnv);
+    } finally {
+      await rm(file, { force: true });
+    }
   }
 }
 
@@ -332,13 +354,13 @@ async function infraCheck(check, { project, cloud, workDir }) {
   }
   const env = TERRAFORM_ENV();
   await mkdir(env.TF_PLUGIN_CACHE_DIR, { recursive: true });
-  const step = (executable, args) => run(executable, args, { cwd: directory, env, timeout: 15 * 60_000 });
+  const step = (executable, args, extraEnv) => run(executable, args, { cwd: directory, env: { ...env, ...extraEnv }, timeout: 15 * 60_000 });
   if (check === "terraform") {
     await step("terraform", ["fmt", "-check", "-diff", "-recursive"]);
     await step("terraform", ["init", "-backend=false", "-input=false", "-no-color"]);
     await step("terraform", ["validate", "-no-color"]);
     if (!cloud) throw new Error("terraform test needs the project's cloud (the providers to mock)");
-    await terraformTest(directory, cloud, (_name, executable, args) => step(executable, args));
+    await terraformTest(directory, cloud, (_name, ...command) => step(...command));
     return;
   }
   if (check === "tflint") {
@@ -402,11 +424,13 @@ async function checkTerraform(cli, root, clouds, options, results) {
     for (const profile of ["terraform", "all"]) {
       const label = `terraform ${stack} ${cloud} ${profile}`;
       try {
-        const project = await generate(cli, root, `tf-${stack}-${cloud}-${profile}`, stack, profile, cloud);
+        // The longest name Praxis accepts (40 characters), so that a cloud's name limits show here.
+        const name = profile === "all" ? `tf-${stack}-${cloud}-all-`.padEnd(40, "longest-name-") : `tf-${stack}-${cloud}-${profile}`;
+        const project = await generate(cli, root, name.replace(/-$/, "x"), stack, profile, cloud);
         const directory = path.join(project, "infra/terraform");
-        const step = (name, executable, args) => {
+        const step = (name, executable, args, extraEnv) => {
           log(`\n--- ${label}: ${name}`);
-          return run(executable, args, { cwd: directory, env, timeout: 15 * 60_000 });
+          return run(executable, args, { cwd: directory, env: { ...env, ...extraEnv }, timeout: 15 * 60_000 });
         };
         await step("terraform fmt -check", "terraform", ["fmt", "-check", "-diff", "-recursive"]);
         if (options.checkov) {

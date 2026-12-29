@@ -19,6 +19,7 @@ resource "google_sql_database_instance" "dr" {
   master_instance_name = google_sql_database_instance.this.name
   deletion_protection  = true
   settings {
+    edition           = "ENTERPRISE"
     tier              = "db-custom-2-7680"
     availability_type = "ZONAL"
     disk_type         = "PD_SSD"
@@ -48,7 +49,7 @@ resource "google_sql_database_instance" "dr" {
     user_labels = local.labels
   }
   lifecycle { prevent_destroy = true }
-  depends_on = [google_project_service.required]
+  depends_on = [google_service_networking_connection.private_services]
 }
 
 output "dr_region" { value = var.dr_region }

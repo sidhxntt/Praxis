@@ -190,3 +190,64 @@ describe("search", () => {
     expect(await readFile(path.join(project, "infra/terraform/search.tf"), "utf8")).not.toMatch(/^(resource|data|provider)/m);
   });
 });
+
+describe("the first apply on Google Cloud", () => {
+  const all: ProCapability[] = ["redis-cache", "object-storage", "search", "disaster-recovery"];
+
+  it("connects the network to Google's services before it creates what lives there", async () => {
+    const terraform = await terraformOf(await generate("gcp", all));
+    for (const [type, name] of [["google_sql_database_instance", "this"], ["google_sql_database_instance", "dr"], ["google_redis_instance", "this"]]) {
+      const resource = block(terraform, `resource "${type}" "${name}"`);
+      expect(resource.slice(resource.indexOf("depends_on"))).toContain("google_service_networking_connection.private_services");
+    }
+  });
+
+  it("enables every API it calls, except the two that enable the others", async () => {
+    const project = await generate("gcp", all);
+    const terraform = await terraformOf(project);
+    for (const api of ["artifactregistry", "cloudkms", "compute", "container", "iam", "redis", "secretmanager", "servicenetworking", "sqladmin", "storage"]) {
+      expect(terraform).toContain(`"${api}.googleapis.com"`);
+    }
+    expect(block(terraform, 'resource "google_compute_network" "this"')).toContain("[google_project_service.required]");
+    // google_project_service reads the project through Cloud Resource Manager, so Terraform cannot enable that one.
+    expect(await readFile(path.join(project, "infra/terraform/README.md"), "utf8"))
+      .toContain("gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com");
+  });
+
+  it("starts the nodes with a way out, an identity and permission to pull images", async () => {
+    const terraform = await terraformOf(await generate("gcp"));
+    const pool = block(terraform, 'resource "google_container_node_pool" "application"');
+    expect(pool).toContain("service_account = google_service_account.nodes.email");
+    for (const needed of ["google_artifact_registry_repository_iam_member.nodes", "google_compute_router_nat.this", "google_project_iam_member.nodes"]) {
+      expect(pool.slice(pool.lastIndexOf("depends_on"))).toContain(needed);
+    }
+    expect(pool).not.toMatch(/^ {2}node_count/m);
+  });
+
+  it("names the edition that has the database's machine type, on the replica too", async () => {
+    // PostgreSQL 16 and later default to Enterprise Plus, which refuses db-custom machine types.
+    const terraform = await terraformOf(await generate("gcp", ["disaster-recovery"]));
+    for (const name of ["this", "dr"]) {
+      const instance = block(terraform, `resource "google_sql_database_instance" "${name}"`);
+      expect(instance).toMatch(/edition {11}= "ENTERPRISE"\n {4}tier {14}= "db-custom-/);
+    }
+    // Enterprise keeps at most 7 days of transaction logs, so the README must not promise 35.
+    const readme = await readFile(path.join(await generate("gcp"), "infra/terraform/README.md"), "utf8");
+    expect(terraform).toContain("transaction_log_retention_days = 7");
+    expect(readme.replace(/\s+/g, " ")).toContain("Google Cloud keeps 35 daily backups and can restore to any moment of the last 7 days");
+  });
+
+  it("asks Redis for a standby only: read replicas start at 5 GB", async () => {
+    const cache = block(await terraformOf(await generate("gcp", ["redis-cache"])), 'resource "google_redis_instance" "this"');
+    expect(cache).toMatch(/tier {20}= "STANDARD_HA"/);
+    expect(cache).toMatch(/memory_size_gb {10}= 2/);
+    expect(cache).not.toContain("replica");
+  });
+
+  it("lets the API reach the database and Redis past its network policy", async () => {
+    const project = await generate("gcp");
+    const range = /address {7}= "([\d.]+)"\n {2}prefix_length = (\d+)/.exec(block(await terraformOf(project), 'resource "google_compute_global_address" "private_services"'))!;
+    const policy = await readFile(path.join(project, "k8s/base/network-policy.yaml"), "utf8");
+    expect(policy.slice(policy.indexOf("  egress:"))).toContain(`ipBlock: { cidr: ${range[1]}/${range[2]} }`);
+  });
+});

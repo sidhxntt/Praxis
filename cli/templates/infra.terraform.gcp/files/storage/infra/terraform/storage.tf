@@ -1,6 +1,13 @@
+resource "google_project_service" "storage" {
+  project            = var.project_id
+  service            = "storage.googleapis.com"
+  disable_on_destroy = false
+}
+
 # Cloud Storage encrypts with the key as its service agent; reading the agent also creates it.
 data "google_storage_project_service_account" "this" {
-  project = var.project_id
+  project    = var.project_id
+  depends_on = [google_project_service.storage]
 }
 resource "google_kms_crypto_key_iam_member" "storage" {
   crypto_key_id = google_kms_crypto_key.this.id
@@ -8,8 +15,13 @@ resource "google_kms_crypto_key_iam_member" "storage" {
   member        = data.google_storage_project_service_account.this.member
 }
 
+locals {
+  # Bucket names are unique in all of Google Cloud and at most 63 characters.
+  full_bucket_name = "${var.project_id}-${local.name}"
+  bucket_name      = length(local.full_bucket_name) <= 63 ? local.full_bucket_name : "${substr(local.full_bucket_name, 0, 54)}-${substr(sha256(local.full_bucket_name), 0, 8)}"
+}
 resource "google_storage_bucket" "application" {
-  name                        = "${var.project_id}-${local.name}"
+  name                        = local.bucket_name
   location                    = var.region
   uniform_bucket_level_access = true
   public_access_prevention    = "enforced"

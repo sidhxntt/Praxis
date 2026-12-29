@@ -34,6 +34,12 @@ Two things need your attention:
 
 You need Terraform 1.15 or later, credentials for your cloud, and storage for remote state that you create yourself (an S3 bucket, an Azure storage container or a Google Cloud Storage bucket).
 
+On Google Cloud, also enable the two APIs that Terraform uses to enable the others:
+
+```bash
+gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com --project <project_id>
+```
+
 ## Apply
 
 Run these in `infra/terraform/`.
@@ -100,9 +106,11 @@ Pass values with `-var` or a `.tfvars` file.
 | --- | --- |
 | AWS | `region` (`us-east-1`), `environment`, `monthly_budget_usd`, `database_instance_class`, `budget_contact_email` (required), `edge_certificate_arn` |
 | Azure | `location` (`eastus2`), `environment`, `monthly_budget_usd`, `budget_contact_email` (required), `key_vault_allowed_cidrs`, `key_vault_operator_object_ids`, `edge_certificate_name` |
-| Google Cloud | `project_id` (set yours), `region` (`us-central1`), `environment`, `billing_account_id`, `monthly_budget_usd`, `edge_domain` |
+| Google Cloud | `project_id` (set yours), `region` (`us-central1`), `environment`, `billing_account_id`, `monthly_budget_usd`, `cluster_api_allowed_cidrs`, `edge_domain` |
 
 `environment` is `production` or `staging`. The budget defaults to 500 US dollars a month.
+
+On Google Cloud the Kubernetes API answers only the network Terraform creates. To run `kubectl` from outside it, name your fixed public address in `cluster_api_allowed_cidrs`, such as `["203.0.113.7/32"]`.
 
 ## Deploy the application
 
@@ -133,7 +141,7 @@ Set the variable for your cloud, apply again, then point your domain at the `edg
 
 A public `LoadBalancer` Service or an ingress controller you add yourself is not behind this firewall. Test your API's real requests against the firewall before you send users there. `infra/terraform/README.md` in your project has the full steps.
 
-This page describes the next release. A project made with Praxis 2.5.1 or earlier keeps its Terraform files: there the firewall is not connected to anything, and on Azure the Key Vault has no private endpoint.
+This page describes the next release. A project made with Praxis 2.5.1 or earlier keeps its Terraform files: there the firewall is not connected to anything, on Azure the Key Vault has no private endpoint, and on Google Cloud the database and the cluster will likely stop the first apply.
 
 ## Limits
 

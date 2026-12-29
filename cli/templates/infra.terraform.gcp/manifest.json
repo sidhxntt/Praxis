@@ -77,6 +77,13 @@
       "replace": "  # The two public ranges are Google's load balancers.\n  TRUSTED_PROXIES: 10.0.0.0/8,130.211.0.0/22,35.191.0.0/16",
       "cloud": "gcp",
       "capability": "edge-protection"
+    },
+    {
+      "scope": "backend",
+      "file": "k8s/base/network-policy.yaml",
+      "find": "  egress:\n",
+      "replace": "  egress:\n    # Cloud SQL and Redis, in the range infra/terraform/main.tf reserves for them.\n    - to:\n        - ipBlock: { cidr: 10.30.0.0/16 }\n      ports:\n        - port: 5432\n          protocol: TCP\n        - port: 6378\n          protocol: TCP\n",
+      "cloud": "gcp"
     }
   ]
 }

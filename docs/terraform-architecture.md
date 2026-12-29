@@ -43,6 +43,18 @@ Exact resources and variables are authoritative in the generated `.tf` files; th
 
 Terraform must not silently create credentials, execute migrations, or deploy application manifests. State, IAM policy, cost controls, backup/restore drills, and production review remain operator responsibilities.
 
+## Order of a first apply on Google Cloud
+
+`terraform validate` cannot see these, and each one stops an apply. The tests in `cli/tests/generator/proTerraform.test.ts` keep them.
+
+1. `google_project_service` reads the project through the Cloud Resource Manager API, so that API and Service Usage are enabled by hand first. Terraform enables the rest, and everything waits for that.
+2. The network gets private services access (`10.30.0.0/16` and a service networking connection). Cloud SQL, its replica and Redis have an explicit `depends_on` on the connection, because no attribute refers to it.
+3. Cloud NAT, the nodes' service account and its two roles exist before the node pool.
+4. Cloud SQL names `edition = "ENTERPRISE"`: PostgreSQL 16 and later default to Enterprise Plus, which has no `db-custom` machine types. Enterprise keeps 7 days of transaction logs.
+5. The cluster's API admits `10.0.0.0/8` and the ranges in `cluster_api_allowed_cidrs`, empty by default.
+
+`cli/scripts/runtime/terraform-tests/gcp.offline.tftest.hcl` plans the module with the real providers, a token that is not one and no network. It finds what mocks hide, such as a cluster name over 40 characters.
+
 ## Secrets
 
 Terraform creates the place for the application secret and never its value: AWS Secrets Manager and Google Secret Manager get an empty secret, and on Azure you create the secret in the Key Vault.
