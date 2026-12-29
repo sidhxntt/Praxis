@@ -31,10 +31,29 @@ of `praxis-secrets`:
 | Google Cloud | `{{projectName}}-production-application` | Yes, without a value (`application_secret_id`) | `roles/secretmanager.secretAccessor` on it |
 
 Terraform does not create that identity, its permission or the `praxis-cloud-secrets`
-`ClusterSecretStore`: set them up with the External Secrets Operator. On Azure the Key Vault has
-public network access off and no private endpoint is created, so add one before the cluster or
-you can reach it. With `environment = "staging"`, the names say `staging`: change `key` in your
-staging overlay.
+`ClusterSecretStore`: set them up with the External Secrets Operator. With
+`environment = "staging"`, the names say `staging`: change `key` in your staging overlay.
+
+### Reaching the Azure Key Vault
+
+The cluster reads the Key Vault through a private endpoint, and the vault is closed to the
+internet. To write the secret you need two things, whether you are a person or a pipeline:
+
+- **A network path.** Run the command from inside the virtual network (a self-hosted runner, a VPN
+  or a bastion host), or put your fixed public address in `key_vault_allowed_cidrs`, for example
+  `["203.0.113.7/32"]`, and apply. Everyone else stays blocked. Empty the list again when you are
+  done, if you can. Hosted CI runners have no fixed address, so give them a runner in the network.
+- **A role.** Put your Microsoft Entra object ID in `key_vault_operator_object_ids`; it gets
+  `Key Vault Secrets Officer` on this vault. Being Owner of the subscription is not enough. The
+  identity that runs Terraform must be allowed to create role assignments.
+
+```sh
+az keyvault secret set --vault-name "$(basename "$(terraform output -raw key_vault_id)")" \
+  --name "$(terraform output -raw application_secret_name)" --file application-secret.json
+```
+
+Terraform puts no secret in the vault. Build `database-url` from `database_fqdn`, the user
+`appadmin` and `terraform output -raw database_administrator_password`.
 
 ## Budget alerts
 

@@ -165,14 +165,6 @@
       "scope": "azure",
       "reason": "A private AKS cluster needs a jump host or private runners."
     },
-    "CKV_AZURE_109": {
-      "scope": "azure",
-      "reason": "Key Vault network rules depend on where operators and CI run."
-    },
-    "CKV2_AZURE_32": {
-      "scope": "azure",
-      "reason": "Private endpoints need private DNS zones that the landing zone owns."
-    },
     "CKV2_AZURE_33": {
       "scope": "azure",
       "reason": "Private endpoints need private DNS zones that the landing zone owns; public network access is disabled."
@@ -333,6 +325,13 @@
         "log-forwarder"
       ],
       "reason": "Workers, the scheduler and the log forwarder receive no Service traffic, so readiness does not apply."
+    },
+    "CKV_AZURE_189": {
+      "scope": "azure",
+      "resources": [
+        "this"
+      ],
+      "reason": "Off unless key_vault_allowed_cidrs names ranges, and then the vault still denies every other address; Checkov cannot evaluate the expression."
     },
     "CKV_AZURE_206": {
       "scope": "azure",

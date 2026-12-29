@@ -29,6 +29,25 @@ async function generate(cloud: CloudProvider, extra: ProCapability[] = []) {
   }, { cwd: root });
 }
 
+/** The text of one block, such as `resource "azurerm_key_vault" "this"`, up to its closing brace. */
+function block(terraform: string, header: string): string {
+  const start = terraform.indexOf(`${header} {`);
+  if (start < 0) throw new Error(`no ${header} in the generated Terraform`);
+  let depth = 0;
+  for (let index = terraform.indexOf("{", start); index < terraform.length; index += 1) {
+    if (terraform[index] === "{") depth += 1;
+    if (terraform[index] === "}" && (depth -= 1) === 0) return terraform.slice(start, index + 1);
+  }
+  throw new Error(`${header} is never closed`);
+}
+
+/** Every .tf file of a generated project, joined. */
+async function terraformOf(project: string): Promise<string> {
+  const directory = path.join(project, "infra/terraform");
+  const files = (await readdir(directory)).filter((name) => name.endsWith(".tf")).sort();
+  return (await Promise.all(files.map((name) => readFile(path.join(directory, name), "utf8")))).join("\n");
+}
+
 describe("Praxis Pro Terraform output", () => {
   it.each([
     ["aws", ["aws_vpc", "aws_eks_cluster", "aws_db_instance", "aws_ecr_repository", "aws_secretsmanager_secret", "aws_wafv2_web_acl", "aws_budgets_budget"]],
@@ -74,4 +93,36 @@ describe("Praxis Pro Terraform output", () => {
       expect(minimalNames).not.toEqual(expect.arrayContaining(["cache.tf", "storage.tf", "search.tf"]));
     },
   );
+});
+
+/*
+ * Defects that `terraform validate` accepts and a real apply does not. cli/scripts/runtime/infra.mjs
+ * plans the same modules with mocked providers (scripts/runtime/terraform-tests).
+ */
+describe("the Azure Key Vault", () => {
+  it("is reachable from the cluster through a private endpoint and its DNS zone", async () => {
+    const terraform = await terraformOf(await generate("azure"));
+    const endpoint = block(terraform, 'resource "azurerm_private_endpoint" "key_vault"');
+    expect(endpoint).toContain("private_connection_resource_id = azurerm_key_vault.this.id");
+    expect(endpoint).toContain('subresource_names              = ["vault"]');
+    expect(endpoint).toContain("private_dns_zone_ids = [azurerm_private_dns_zone.key_vault.id]");
+    expect(block(terraform, 'resource "azurerm_private_dns_zone" "key_vault"')).toContain('"privatelink.vaultcore.azure.net"');
+    expect(block(terraform, 'resource "azurerm_private_dns_zone_virtual_network_link" "key_vault"'))
+      .toContain("virtual_network_id    = azurerm_virtual_network.this.id");
+  });
+
+  it("stays closed to the internet except for named ranges", async () => {
+    const terraform = await terraformOf(await generate("azure"));
+    const vault = block(terraform, 'resource "azurerm_key_vault" "this"');
+    expect(vault).toContain("public_network_access_enabled = length(var.key_vault_allowed_cidrs) > 0");
+    expect(vault).toContain('default_action = "Deny"');
+    expect(block(terraform, 'variable "key_vault_allowed_cidrs"')).toMatch(/default\s+= \[\]/);
+  });
+
+  it("gets no secret, key or certificate from Terraform, whose machine may not reach it", async () => {
+    // These resources call <vault>.vault.azure.net, which refuses callers outside the network.
+    const terraform = await terraformOf(await generate("azure", ["redis-cache", "object-storage", "disaster-recovery"]));
+    expect(terraform).not.toMatch(/(resource|data) "azurerm_key_vault_(secret|key|certificate)/);
+    expect(block(terraform, 'output "database_administrator_password"')).toMatch(/sensitive = true/);
+  });
 });

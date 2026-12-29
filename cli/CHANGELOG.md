@@ -2,6 +2,12 @@
 
 User-visible changes to the `praxiflow` package. Pull request numbers refer to [github.com/sidhxntt/Praxis](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr). [`docs/edge-case-status.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/edge-case-status.md) maps each fix to the edge-case finding (F1 to F30) it closes.
 
+## Unreleased
+
+New Terraform projects only: a project you already generated keeps its files. None of this has been applied to a real cloud account.
+
+- **Azure: the Key Vault can be used.** It was closed to the internet with no private endpoint, so the generated `terraform apply` failed when it wrote `database-password`, and neither you nor the cluster could reach the vault. The cluster now reads it through a private endpoint (about 7 US dollars a month). The vault stays closed to everyone else until you name ranges in `key_vault_allowed_cidrs`, and `key_vault_operator_object_ids` gives named people or pipelines the role that writes secrets. Terraform no longer puts the database password in the vault; read it with `terraform output -raw database_administrator_password`.
+
 ## 2.5.1 — 2026-12-28
 
 2.5.0 was tagged and never published to npm; this is the first release with the changes below.

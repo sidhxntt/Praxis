@@ -43,6 +43,12 @@ Exact resources and variables are authoritative in the generated `.tf` files; th
 
 Terraform must not silently create credentials, execute migrations, or deploy application manifests. State, IAM policy, cost controls, backup/restore drills, and production review remain operator responsibilities.
 
+## Secrets
+
+Terraform creates the place for the application secret and never its value: AWS Secrets Manager and Google Secret Manager get an empty secret, and on Azure you create the secret in the Key Vault.
+
+On Azure the vault has a private endpoint in its own subnet and the `privatelink.vaultcore.azure.net` zone linked to the network, so pods read it without leaving the network. The firewall denies everything else. `key_vault_allowed_cidrs` (empty by default, ranges of /24 or smaller) admits named public addresses, and `key_vault_operator_object_ids` gives named identities `Key Vault Secrets Officer`. The template must not declare `azurerm_key_vault_secret`, `_key` or `_certificate`: the provider writes them through the vault's own address, which refuses a machine outside the network, so `terraform apply` would fail for most people. `cli/tests/generator/proTerraform.test.ts` checks this.
+
 ## What is left for you
 
 Praxis never runs Terraform and needs no cloud account to generate it. You provide the account and credentials, the remote state storage and lock, the address for budget alerts (`budget_contact_email` on AWS and Azure), and the review of every plan before you apply it. The files are a starting point, checked with `validate`, tflint and Checkov but not applied to a real cloud. Serverless projects have no Terraform output.
