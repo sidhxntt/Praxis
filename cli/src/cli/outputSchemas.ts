@@ -445,7 +445,7 @@ function buildFeatureSchema(): Schema {
       files: { ...strings, description: "The files written, relative to out and sorted." },
       skipped: {
         type: "array",
-        description: "Files not written because the project already has them.",
+        description: "Files, or whole skill folders, not written because the project already has them.",
         items: {
           type: "object",
           additionalProperties: false,

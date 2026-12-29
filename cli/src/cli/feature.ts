@@ -52,7 +52,7 @@ export interface FeatureResult {
   /** The folder the files were written to. */
   out: string;
   files: string[];
-  /** Files left out because the project already has them (or the same thing under another name). */
+  /** Files, or a whole skill folder, left out because the project has them (or the same thing under another name). */
   skipped: Array<{ path: string; reason: string }>;
   steps: FeatureStep[];
 }
@@ -92,7 +92,9 @@ export async function writeFeature(request: FeatureRequest, cwd: string = proces
   const plan = feature === "seo" ? await seo(project, manifest, request.framework) : await design(project, manifest);
   // A new folder has none of the project's files, so there is nothing to skip there.
   const skipped = out === undefined ? plan.skipped : [];
-  for (const { path: file } of skipped) plan.files.delete(file);
+  for (const item of skipped) {
+    for (const file of plan.files.keys()) if (file === item.path || file.startsWith(`${item.path}/`)) plan.files.delete(file);
+  }
   return {
     ok: true,
     feature,
@@ -326,10 +328,10 @@ function seoSteps(framework: FrontendFrameworkV4, project: string, tree: Tree, b
   if (framework === "next") {
     const layout = ["tsx", "jsx", "js"].map((extension) => `${base}app/layout.${extension}`).find((file) => existsSync(path.join(project, file))) ?? `${base}app/layout.tsx`;
     const ours = tree.has("app/layout.tsx") ? "app/layout.tsx" : "app/layout.jsx";
-    const code = quote(tree, ours, /^\/\/ The public address[\s\S]*?(?=^export default)/m);
+    const code = quote(tree, ours, /^\/\/ The public address[\s\S]*?(?=^export default)/m).replace("next.config.mjs", config);
     steps.push(
       { file: config, do: "Add this to the configuration object; merge it with an env it already has.", code: quote(tree, "next.config.mjs", /^ *\/\/ The public address[\s\S]*?^ *env: .*$/m) },
-      { file: layout, do: "Add this above the component. Merge it with a metadata export that is there already, and keep what the page says on purpose.", code: `${quote(tree, ours, /^import site .*$/m)}\n\n${code}` },
+      { file: layout, do: "Add this above the component. Merge it with a metadata export that is there already: keep a title and description written for this site, and replace a starter's default ones.", code: `${quote(tree, ours, /^import site .*$/m)}\n\n${code}` },
       { file: layout, do: "Put this inside <html>, before <body>.", code: quote(tree, ours, /^ *<head>[\s\S]*?<\/head>$/m) },
     );
   } else if (framework === "vite" || framework === "vue") {
@@ -359,6 +361,10 @@ function seoSteps(framework: FrontendFrameworkV4, project: string, tree: Tree, b
     });
   }
 
+  const robots = path.join(project, "public/robots.txt");
+  if (existsSync(robots) && !/^sitemap:/im.test(readFileSync(robots, "utf8"))) {
+    steps.push({ file: "public/robots.txt", do: "The site keeps this file of its own. Add the sitemap's address to it.", code: "Sitemap: https://your-domain/sitemap.xml" });
+  }
   steps.push(
     { do: `Set ${PUBLIC_URL_KEY[framework]} to the site's public address (https://your-domain) in .env and in the host's build settings. Without it the files name the local address.` },
     { do: "Build, then read the built page's source, /robots.txt, /sitemap.xml and /llms.txt. These are the technical basics; no ranking or citation is promised." },
@@ -390,9 +396,8 @@ async function design(project: string, manifest: Manifest | undefined): Promise<
   files.set("DESIGN.md", textFile(`# ${name}\n\n${decisions}\n`));
 
   // A skill folder of the same name is somebody's skill: none of ours goes into it.
-  const skipped: Plan["skipped"] = [];
-  const taken = new Set([...files.keys()].map((file) => file.split("/")[2]).filter((skill) => skill && existsSync(path.join(project, SKILLS, skill))));
-  for (const file of files.keys()) if (taken.has(file.split("/")[2])) skipped.push({ path: file, reason: `${SKILLS}/${file.split("/")[2]} exists already` });
+  const folders = new Set([...files.keys()].filter((file) => file.startsWith(`${SKILLS}/`)).map((file) => file.split("/").slice(0, 3).join("/")));
+  const skipped = [...folders].filter((folder) => existsSync(path.join(project, folder))).map((folder) => ({ path: folder, reason: "it exists already" }));
   const hasDesign = existsSync(path.join(project, "DESIGN.md"));
   if (hasDesign) skipped.push({ path: "DESIGN.md", reason: "it exists already" });
 

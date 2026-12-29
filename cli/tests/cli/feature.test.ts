@@ -106,6 +106,7 @@ describe("praxiflow feature seo", () => {
     for (const part of ['import site from "../site.json";', "export const metadata: Metadata = {", "canonical", "openGraph", "const jsonLd = ", "<head>", "application/ld+json"]) expect(steps).toContain(part);
     // A rule only Praxis's own ESLint setup has.
     expect(steps).not.toContain("eslint-disable");
+    expect(steps).toContain("without a trailing slash (next.config.ts)");
     const vite = await writeFeature({ feature: "seo", project: await foreign(["vite"], { "vite.config.mts": "" }) });
     expect(code(vite, "vite.config.mts")).toContain('import { seo } from "./seo.mjs";');
   });
@@ -160,6 +161,12 @@ describe("praxiflow feature seo", () => {
     expect(await vite("<title>x</title>")).toBeUndefined();
     expect(await vite('<meta property="og:title" content="x">')).toContain("twice");
     expect(await vite('<link rel="canonical" href="x">')).toContain("leaves a page that has a canonical link");
+  });
+
+  it("keeps the site's own robots.txt and asks for the sitemap in it", async () => {
+    const step = async (robots: string) => (await writeFeature({ feature: "seo", project: await foreign(["vite"], { "public/robots.txt": robots }) })).steps.find((item) => item.file === "public/robots.txt");
+    expect(await step("User-agent: *\nDisallow: /account\n")).toMatchObject({ code: "Sitemap: https://your-domain/sitemap.xml" });
+    expect(await step("User-agent: *\nSitemap: https://acme.example/map.xml\n")).toBeUndefined();
   });
 
   it("writes to a new folder with --out, and nothing to the project", async () => {
@@ -245,7 +252,7 @@ describe("praxiflow feature design", () => {
     // Nothing of ours is mixed into a skill somebody wrote.
     expect(await listFiles(path.join(root, ".claude/skills/brand"))).toEqual(["SKILL.md"]);
     expect(await read(root, "DESIGN.md")).toBe("mine");
-    expect(result.skipped.map((item) => item.path)).toEqual(expect.arrayContaining([".claude/skills/brand/SKILL.md", ".claude/skills/brand/references/words.md", "DESIGN.md"]));
+    expect(result.skipped).toEqual([{ path: ".claude/skills/brand", reason: "it exists already" }, { path: "DESIGN.md", reason: "it exists already" }]);
     expect(result.files).toContain(".claude/skills/web-design/SKILL.md");
     expect(code(result, "DESIGN.md")).toContain("## Design decisions");
   });
