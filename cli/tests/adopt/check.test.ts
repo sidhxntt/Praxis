@@ -131,6 +131,9 @@ describe("a repository it refuses", () => {
     ["Convex", async () => ({ "package.json": await manifest({ express: null, convex: "^1.30.0" }) }), "stack-not-available", /Convex is not available yet/],
     ["Supabase", async () => ({ "package.json": await manifest({ express: null }), "supabase/config.toml": "" }), "stack-not-available", /Supabase is not available yet/],
     ["a frontend", async () => ({ "package.json": await manifest({ express: null, next: "16.0.0" }) }), "stack-unsupported", /Next\.js/],
+    ["a frontend that lists Express and never imports it", async () => ({ "package.json": await manifest({ "react-dom": "^19.0.0" }), src: null, "src/App.tsx": "export {};\n" }), "stack-unsupported", /React project with no Express backend/],
+    ["Python without Django", async () => ({ "package.json": null, "requirements.txt": "duckdb==1.4\n" }), "stack-unsupported", /Praxis's Python stack is Django/],
+    ["Flutter", async () => ({ "package.json": null, "pubspec.yaml": "name: app\n" }), "stack-unsupported", /Flutter/],
     ["an unknown project", async () => ({ "package.json": await manifest({ express: null }) }), "stack-unknown", /no backend Praxis knows at the root/],
     ["a repository with its projects in folders", async () => ({
       "package.json": null, "api/pyproject.toml": 'dependencies = ["fastapi>=0.115"]\n', "web/package.json": '{"dependencies":{"next":"15.5.0"}}\n',

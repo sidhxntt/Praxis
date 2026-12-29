@@ -137,13 +137,16 @@ const OTHER_DATA: Readonly<Record<string, string>> = {
 const EXPRESS_ONLY = "This release adopts Express backends only.";
 const SUPPORTED = "praxiflow adopt never changes a project's framework.";
 
+/** Languages Praxis does support, with another framework. */
+const PRAXIS_USES: Readonly<Record<string, string>> = { Python: "Praxis's Python stack is Django", Go: "Praxis's Go stack is Gin" };
+
 function refusal(name: string, supported: boolean): Detection {
   return {
     detected: null,
     notes: [],
     blockers: [supported
       ? { code: "stack-not-available", message: `This is a ${name} project. ${EXPRESS_ONLY} ${name} is not available yet.`, fix: "Praxis generates new projects on this stack today; adopting one comes in a later release." }
-      : { code: "stack-unsupported", message: `This is a ${name} project, and Praxis has no ${name} stack. ${SUPPORTED}`, fix: "Praxis supports Express, Django and Gin with PostgreSQL, Convex and Supabase." }],
+      : { code: "stack-unsupported", message: `This is a ${name} project, and ${PRAXIS_USES[name] ?? `Praxis has no ${name} stack`}. ${SUPPORTED}`, fix: "Praxis supports Express, Django and Gin with PostgreSQL, Convex and Supabase." }],
   };
 }
 
@@ -164,10 +167,10 @@ function stackIn(files: ReadonlyMap<string, string>, dependencies: ReadonlySet<s
   const python = text(/^(pyproject\.toml|requirements[^/]*\.txt|Pipfile|setup\.py)$/);
   const go = files.get("go.mod") ?? "";
   if (has("manage.py") || /\bdjango\b/.test(python)) return later("Django");
-  if (go) return go.includes("gin-gonic/gin") ? later("Gin") : unsupported("Go (without Gin)");
+  if (go) return go.includes("gin-gonic/gin") ? later("Gin") : unsupported("Go");
   if (dependencies.has("convex") || any(/^convex\/.+\.ts$/)) return later("Convex");
   if (has("supabase/config.toml")) return later("Supabase");
-  if (python || any(/^[^/]+\.py$/)) return unsupported(/\bfastapi\b/.test(python) ? "FastAPI" : /\bflask\b/.test(python) ? "Flask" : "Python (without Django)");
+  if (python || any(/^[^/]+\.py$/)) return unsupported(/\bfastapi\b/.test(python) ? "FastAPI" : /\bflask\b/.test(python) ? "Flask" : "Python");
   if (has("Gemfile")) return unsupported(/\brails\b/.test(text(/^Gemfile$/)) ? "Rails" : "Ruby");
   if (has("composer.json")) return unsupported(text(/^composer\.json$/).includes("laravel/framework") ? "Laravel" : "PHP");
   if (any(/^(pom\.xml|build\.gradle(\.kts)?)$/)) return unsupported("Java or Kotlin");
@@ -175,6 +178,7 @@ function stackIn(files: ReadonlyMap<string, string>, dependencies: ReadonlySet<s
   if (has("Cargo.toml")) return unsupported("Rust");
   if (has("mix.exs")) return unsupported("Elixir");
   if (has("Package.swift")) return unsupported("Swift");
+  if (has("pubspec.yaml")) return unsupported("Flutter or Dart");
   const frontend = Object.keys(FRONTENDS).find((name) => dependencies.has(name));
   return frontend ? { name: FRONTENDS[frontend], kind: "frontend" } : undefined;
 }
@@ -192,7 +196,7 @@ function otherStack(files: ReadonlyMap<string, string>, dependencies: ReadonlySe
 
 /** "server (FastAPI)" for each folder, at most three deep, that has a project of its own. */
 function stacksInFolders(files: ReadonlyMap<string, string>): string[] {
-  const folders = new Set([...files.keys()].map((file) => /^((?:[^/]+\/){1,3})(?:package\.json|pyproject\.toml|requirements\.txt|go\.mod|manage\.py|Gemfile|Cargo\.toml|Package\.swift)$/.exec(file)?.[1]).filter((folder): folder is string => folder !== undefined));
+  const folders = new Set([...files.keys()].map((file) => /^((?:[^/]+\/){1,3})(?:package\.json|pyproject\.toml|requirements\.txt|go\.mod|manage\.py|Gemfile|Cargo\.toml|Package\.swift|pubspec\.yaml)$/.exec(file)?.[1]).filter((folder): folder is string => folder !== undefined));
   return [...folders].sort().flatMap((folder) => {
     const inside = new Map([...files].filter(([file]) => file.startsWith(folder)).map(([file, contents]) => [file.slice(folder.length), contents] as const));
     const stack = stackIn(inside, packagesIn(inside.get("package.json")));
@@ -218,6 +222,10 @@ export function isEnvironmentFile(file: string): boolean {
   const name = path.posix.basename(file);
   return /^\.envrc$|(^|\.)env(\.[^/]+)?$/.test(name) && !/\.(example|sample|template|[cm]?[jt]s|d\.ts)$/.test(name);
 }
+
+/** Whether the project in `folder` ("" or "web/") is an Express application, by its packages and, beside a frontend, its code. */
+const usesExpress = (files: ReadonlyMap<string, string>, folder: string, dependencies: ReadonlySet<string>) =>
+  dependencies.has("express") && (!Object.keys(FRONTENDS).some((name) => dependencies.has(name)) || [...files].some(([file, contents]) => file.startsWith(folder) && /\.[cm]?[jt]sx?$/.test(file) && /(?:from\s+|import\s+|import\(\s*|require\(\s*)["']express["']/.test(contents)));
 
 const isRead = (file: string) => READ.test(file) && !isEnvironmentFile(file);
 
@@ -254,11 +262,13 @@ export async function detect(root: string): Promise<Detection> {
   }
   const ranges: Record<string, string> = { ...manifest.devDependencies, ...manifest.dependencies };
   const dependencies = new Set(Object.keys(ranges));
+  // Starters list packages they never use: beside a frontend, Express counts only when some code imports it.
+  if (dependencies.has("express") && !usesExpress(files, "", dependencies)) dependencies.delete("express");
   const other = Object.keys(OTHER_NODE).find((name) => dependencies.has(name));
   if (other) return refusal(OTHER_NODE[other], false);
   const others = [...files.keys()].filter((file) => /(^|\/)package\.json$/.test(file) && file !== "package.json");
   if (!dependencies.has("express")) {
-    const nested = others.filter((file) => /"express"\s*:/.test(files.get(file)!));
+    const nested = others.filter((file) => usesExpress(files, file.slice(0, -"package.json".length), packagesIn(files.get(file))));
     return nested.length ? { detected: null, notes: [], blockers: [several(others, nested)] } : otherStack(files, dependencies);
   }
 
