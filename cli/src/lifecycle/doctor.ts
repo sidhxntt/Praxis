@@ -504,7 +504,7 @@ async function projectOrigin(
         code: "not-adopted",
         file: CONFIG_FILE,
         message: `${CONFIG_FILE} describes a Praxis project, but Praxis did not write this one: it has ${count}, and no valid ${FINGERPRINTS_FILE}. There is nothing to check it against, and doctor --fix adds nothing to it.`,
-        fix: `Remove ${CONFIG_FILE} if the project is not a Praxis project. If Praxis did generate it, restore the deleted files and ${FINGERPRINTS_FILE} from version control.`,
+        fix: `To bring an existing Express backend onto the Praxis architecture, remove ${CONFIG_FILE} and run praxiflow adopt --check. If the project is not to be a Praxis project, remove the file. If Praxis did generate it, restore the deleted files and ${FINGERPRINTS_FILE} from version control.`,
       },
     };
   }

@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { stat, writeFile } from "node:fs/promises";
+import { rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { UsageError } from "../cli/terminal";
 import type { FeatureStep } from "../cli/feature";
@@ -13,8 +13,9 @@ import type { TreeFile } from "../lifecycle/tree";
 import type { Finding } from "../verify/types";
 import { ADOPTION_FILE, Blocker, checkGit, detect, Detected, git } from "./detect";
 import { FoundationPlan, LaterFile, planFoundation } from "./foundation";
+import { apiPrefixFor, finishedSteps, handoverSteps, moveSteps, proposedExclude, referenceFolder, writeReference } from "./handover";
 import {
-  AdoptionState, assertNew, behaviourSteps, checkStage, Coverage, foundationSteps, newState, readState, serializeState, StageId, STAGES,
+  AdoptionState, assertNew, behaviourSteps, checkStage, Coverage, foundationSteps, newState, readState, serializeState, StageId, STAGES, startedWith,
 } from "./stages";
 
 /*
@@ -123,7 +124,7 @@ async function assess(root: string, options: AdoptOptions, configFile?: string):
     backend: { architecture: "server", stack: "express", auth: { provider: "none" } },
     packageManager: detected.packageManager,
   })).config;
-  const plan = await planFoundation(root, config, detected, options.templatesRoot);
+  const plan = await planFoundation(root, config, detected, { apiPrefix: apiPrefixFor(detected.routes) }, options.templatesRoot);
   report.ok = blockers.length === 0;
   report.config = asConfigV4(config);
   report.changes = changesOf(plan);
@@ -160,10 +161,10 @@ async function next(root: string, options: AdoptOptions): Promise<AdoptReport> {
   if (state.praxisVersion !== praxisVersion()) {
     throw new UsageError(`This adoption started with praxiflow ${state.praxisVersion}, and this is ${praxisVersion()}. Go on with the version that started it: npx praxiflow@${state.praxisVersion} adopt --next`);
   }
-  if (state.stage === "move") throw new UsageError("Stages 1 and 2 are done. Stages 3 and 4 are not in this version of praxiflow yet; the commits so far can be merged.");
   const { blockers: found, detected } = await detect(root);
-  // From stage 2 on, that table is the one Praxis's own migration creates.
-  const blockers = found.filter((blocker) => state.stage === "behaviour" || blocker.code !== "idempotency-table");
+  // From stage 2 on that table is the one Praxis's own migration creates, and in stage 4 the records are there.
+  const expected = { behaviour: "", foundation: "idempotency-table", move: "idempotency-table", handover: "idempotency-table already-praxis" }[state.stage];
+  const blockers = found.filter((blocker) => !expected.split(" ").includes(blocker.code));
   blockers.push(...checkGit(root).blockers);
   if (!git(root, "merge-base", "--is-ancestor", state.startCommit, "HEAD").ok) {
     blockers.push({ code: "start-commit", file: ADOPTION_FILE, message: `The commit the adoption started from, ${state.startCommit.slice(0, 12)}, is not part of this branch's history.`, fix: "Switch to the branch the adoption is on. After a rebase or a squash merge, set startCommit to the last commit before the adoption." });
@@ -172,28 +173,46 @@ async function next(root: string, options: AdoptOptions): Promise<AdoptReport> {
   if (blockers.length || !detected) return report;
 
   const config = validateConfig(state.config);
-  const plan = await planFoundation(root, config, detected, options.templatesRoot);
+  const plan = await planFoundation(root, config, detected, state, options.templatesRoot);
   report.config = asConfigV4(config);
-  const { findings, coverage, behaviour } = await checkStage(root, state, detected.packageManager, { progress: options.progress, postgresImage: plan.postgresImage });
+  const { findings, coverage, behaviour, records } = await checkStage(root, state, detected.packageManager, { progress: options.progress, plan, templatesRoot: options.templatesRoot });
   Object.assign(report, { findings, coverage });
-  if (findings.length) return report;
-
-  const moved: AdoptionState = state.stage === "behaviour"
-    ? { ...state, stage: "foundation", behaviour, foundation: [...plan.files.keys()] }
-    : { ...state, stage: "move" };
-  const writes = new Map<string, TreeFile>([[ADOPTION_FILE, { contents: Buffer.from(serializeState(moved)), executable: false }]]);
-  if (moved.stage === "foundation") {
-    assertNew(root, plan.files.keys());
-    for (const [file, contents] of plan.files) writes.set(file, contents);
-    if (plan.packageJson) writes.set("package.json", plan.packageJson);
-    report.changes = changesOf(plan);
-    report.steps = foundationSteps(moved, plan, detected.packageManager);
-  } else {
-    report.steps = [{ do: "Commit praxis.adoption.json. Stages 3 and 4 are not in this version of praxiflow yet; the commits so far can be merged." }];
+  if (findings.length) {
+    // The folder is in the system's temporary files, which may have been cleared.
+    if (state.stage === "move" && !existsSync(referenceFolder(root))) await writeReference(root, state, options.templatesRoot);
+    if (state.stage === "move") report.notes = [`What Praxis writes for a new project, to copy from: ${referenceFolder(root)}`];
+    return report;
   }
+
+  const writes = new Map<string, TreeFile | undefined>();
+  let moved: AdoptionState | undefined;
+  switch (state.stage) {
+    case "behaviour":
+      moved = { ...state, stage: "foundation", behaviour, started: startedWith(state), foundation: [...plan.files.keys()] };
+      assertNew(root, plan.files.keys());
+      for (const [file, contents] of plan.files) writes.set(file, contents);
+      if (plan.packageJson) writes.set("package.json", plan.packageJson);
+      report.changes = changesOf(plan);
+      report.steps = foundationSteps(moved, plan, detected.packageManager);
+      break;
+    case "foundation":
+      moved = { ...state, stage: "move", exclude: [...new Set([...state.exclude, ...proposedExclude(detected, plan.tree)])] };
+      report.steps = moveSteps(moved, await writeReference(root, moved, options.templatesRoot));
+      break;
+    case "move":
+      moved = { ...state, stage: "handover" };
+      assertNew(root, records.keys());
+      for (const [file, contents] of records) writes.set(file, contents);
+      report.steps = handoverSteps(moved);
+      break;
+    case "handover":
+      report.steps = finishedSteps();
+      await rm(referenceFolder(root), { recursive: true, force: true });
+  }
+  writes.set(ADOPTION_FILE, moved && { contents: Buffer.from(serializeState(moved)), executable: false });
   // All of them or none: an interruption waits until the files are in place.
   await swapIntoProject(root, writes, "adopt");
-  return { ...report, ok: true, stage: moved.stage, files: [...writes.keys()].sort() };
+  return { ...report, ok: true, stage: moved?.stage ?? null, files: [...writes.keys()].sort() };
 }
 
 const changesOf = (plan: FoundationPlan): AdoptChanges => ({ files: [...plan.files.keys()], dependencies: plan.dependencies, versions: plan.versions, later: plan.later });
@@ -226,7 +245,7 @@ export function formatAdopt(report: AdoptReport): string {
       lines.push("", `${item.file ? `${item.file}${item.line ? `:${item.line}` : ""}` : "project"}  ${item.rule}`, ...item.message.split("\n").map((line) => `  ${line}`), `  Fix: ${item.fix}`);
     }
   } else {
-    lines.push(action === "start" ? "The adoption has started." : "The stage passed.", ...report.files.map((file) => `  wrote ${file}`));
+    lines.push(action === "start" ? "The adoption has started." : stage ? "The stage passed." : "The adoption is finished.", ...report.files.map((file) => `  ${stage || file !== ADOPTION_FILE ? "wrote" : "removed"} ${file}`));
   }
   if (report.coverage.length) lines.push("", "Answers the behaviour tests saw:", ...report.coverage.map((item) => `  ${item.method} ${item.path}: ${item.statuses.join(", ") || "none"}`));
   if (changes && report.ok && action === "check") {
@@ -238,7 +257,7 @@ export function formatAdopt(report: AdoptReport): string {
   }
   if (report.notes.length) lines.push("", ...report.notes.map((note) => `Note: ${note}`));
   if (report.steps.length) {
-    lines.push("", `${stage}. Now do these:`);
+    lines.push("", `${stage ? `${stage}. ` : ""}Now do these:`);
     report.steps.forEach((step, index) => {
       lines.push(`${index + 1}. ${step.file ? `${step.file}: ` : ""}${step.do}`);
       if (step.code) lines.push(...step.code.split("\n").map((line) => (line ? `     ${line}` : "")));

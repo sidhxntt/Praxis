@@ -103,14 +103,19 @@ Each numbered step is one pull request that can be merged alone.
 
 Before the release is announced, the owner tries it on one real repository.
 
-## Settled while building steps 3 and 4
+## Settled while building
 
 - **Stage 2 adds less than planned.** Only code nothing runs yet: the config, platform and http layers, the OpenAPI file, one migration, and the packages those files import. Praxis's tests, its lint, format and build settings, `Dockerfile`, `docker-compose.yml` and `.npmrc` move to stage 3, its CI and agent files to stage 4. Its Vitest tests would break a project that uses Jest, and a `Dockerfile` that appears on `main` makes some hosts build the project differently.
 - **A file waits when it imports one the project has under the same name**, because it would not compile before the two are merged.
 - **Behaviour tests are HTTP only** and run on Node's own runner, in `test/behaviour`. They import nothing from the project, so they need no change when its files move. `adopt` watches the requests to know which routes are covered, and runs each test file once against wrong answers, which it must notice.
 - **The project's code runs in a copy** without `.env` files and with a small environment, not in the repository. Setting `DATABASE_URL` alone is not enough: an application may read `.env` over it, or use another variable.
 - **Prisma 8 exists now.** The templates use Prisma 7, so a project on 8 is refused as too new.
-- A migration name with capital letters is common (`20250402140210_AddOrders`), and `praxiflow add migration` does not count it when it dates the next one. `adopt` does; the generator needs the same before step 5.
+- A migration name with capital letters is common (`20250402140210_AddOrders`), and `praxiflow add migration` did not count it when it dated the next one. Now it does.
+- **Stage 3 has a reference folder.** The agent needs the template's composition root, tests and settings to merge with. `adopt` writes them to a temporary folder, with one generated module as the example.
+- **Stages 3 and 4 are judged by the real commands.** The records are written to the copy first, and `verify`, `doctor` and the generators run there. Every finding counts, notes included. The records reach the project when stage 3 passes, so stage 4 is the first in which the project is a Praxis project.
+- **`.npmrc` is on the exclude list from the start**: its `engine-strict` would fail an install on a host with another npm.
+- **An address built from `DB_HOST` and the like is refused**, because Praxis's configuration and `verify` read one address.
+- The behaviour tests must be left out of the formatter, or the project's own format script changes them.
 
 ## Out of scope
 

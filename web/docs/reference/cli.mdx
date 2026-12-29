@@ -3,7 +3,7 @@ title: CLI
 description: Every praxiflow command and flag, with usage and an example for each.
 ---
 
-Find any `praxiflow` command or flag here. You need Node.js 20 or newer. Run the CLI with `npx praxiflow`, or install it with `npm install --global praxiflow` and drop the `npx`. There is no command to remove a module, change a project's stack or adopt a project Praxis did not generate; see [What Praxis can and cannot do](/docs/help/limits).
+Find any `praxiflow` command or flag here. You need Node.js 20 or newer. Run the CLI with `npx praxiflow`, or install it with `npm install --global praxiflow` and drop the `npx`. There is no command to remove a module or change a project's stack, and none in the published version to adopt a project Praxis did not generate; see [What Praxis can and cannot do](/docs/help/limits).
 
 Every command takes `-h` or `--help`, which prints examples, usage and options:
 
@@ -181,7 +181,7 @@ Kubernetes, Terraform and the capabilities that need them are not offered here. 
 ## Adopt an existing project
 
 <Callout type="warn">
-Not released yet, and not finished: it has the first two of four stages. Your project works as before after each of them.
+Not released yet. `praxiflow adopt` comes with a version after 2.5.1.
 </Callout>
 
 ```bash
@@ -192,9 +192,9 @@ For an Express backend Praxis did not generate. Your agent moves it to the Praxi
 
 1. `praxiflow adopt --check` tells you whether the repository can be adopted, what stands in the way and how to fix each point, and what Praxis would add. It writes nothing.
 2. `praxiflow adopt` starts. Your agent writes tests that record what your API does today, and shows you the list of routes to confirm.
-3. `praxiflow adopt --next` checks the stage. When it passes, it adds what the next one needs and says what to do.
+3. `praxiflow adopt --next` checks the stage. When it passes, it adds what the next one needs and says what to do. After the fourth stage this is a Praxis project.
 
-The checks run your code in a temporary copy without your `.env` files, against a PostgreSQL started in Docker for the run, so your own database is never contacted. Praxis never changes your code and never commits. To undo an adoption, delete the branch.
+The checks run your code in a temporary copy without your `.env` files, against a PostgreSQL started in Docker for the run, so your own database is never contacted. Praxis never changes your code and never commits. To undo an adoption, delete the branch. The whole path is in [Adopt an existing project](/docs/build/adopt-a-project).
 
 | Flag | What it does |
 | --- | --- |

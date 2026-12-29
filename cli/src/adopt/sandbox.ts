@@ -140,7 +140,7 @@ export interface SandboxOptions {
 
 /** Copies the project, starts PostgreSQL, calls `use`, then removes both, whatever happened. */
 export async function withSandbox<T>(root: string, options: SandboxOptions, use: (sandbox: Sandbox) => Promise<T>): Promise<T> {
-  const parent = await mkdtemp(path.join(os.tmpdir(), "praxis-adopt-"));
+  const parent = await mkdtemp(path.join(os.tmpdir(), "praxis-adopt-run-"));
   const container = `praxis-adopt-${process.pid}-${randomBytes(4).toString("hex")}`;
   // Docker is not the project's code, so it keeps the caller's environment (DOCKER_HOST, contexts).
   const docker = (args: string[], timeoutMs?: number) => run({ command: "docker", args, cwd: parent, env: process.env as Record<string, string>, timeoutMs });

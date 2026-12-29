@@ -269,6 +269,8 @@ export async function detect(root: string): Promise<Detection> {
   if (!scripts.start) block("no-start-script", "package.json has no start script, so adopt cannot run the application to record what it does.", "Add the command that starts it in production as \"start\".", { file: "package.json" });
   const runtime = code.filter(([file]) => !/(^|\/)(tests?|__tests__)\/|\.(test|spec)\./.test(file));
   const names = environmentNames(runtime, files);
+  const separate = names.filter((name) => /^(DB|DATABASE|POSTGRES|PG)_?HOST(NAME)?$/.test(name) && runtime.some(([, contents]) => withoutComments(contents).includes(name)));
+  if (separate.length) block("database-parts", `The application builds its database address from parts (${separate.join(", ")}). Praxis's code and praxiflow verify read one address, from DATABASE_URL.`, "Read DATABASE_URL first, as a change of its own, and set it where the application runs.");
   const text = runtime.map(([, contents]) => withoutComments(contents)).join("\n");
   const listen = /\.listen\(\s*(\d{2,5})\b/.exec(text)?.[1] ?? /\bPORT\b[^\n]{0,20}?(?:\?\?|\|\|)\s*["']?(\d{2,5})/.exec(text)?.[1];
   const databaseNames = [...text.matchAll(/(?:connectionString|url)\s*:\s*(?:env\(\s*["'](\w+)|process\.env\.(\w+))/g), ...(schema ?? "").matchAll(/(?:url|directUrl|shadowDatabaseUrl)\s*=\s*env\(\s*"(\w+)"/g)]

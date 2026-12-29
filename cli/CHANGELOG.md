@@ -13,10 +13,10 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 - **`exclude` in `praxis.config.json`:** files from Praxis that a project does without, or keeps as its own, such as `[".github/", "k8s/"]`. `doctor`, `verify`, `diff`, `upgrade`, `sync` and `add` leave them alone.
 - **`apiPrefix` in `praxis.architecture.json`,** for a server API that is not under `/api/v1` (`"/api"`, or `""` for the root): `add resource` and `add endpoint` write routes, the contract and tests under it, and `verify` and `doctor --architecture` follow it. `doctor --architecture` warns (`api-prefix-mismatch`) when `src/app.ts` mounts the API under another path than the record says. A generated project has neither field and is unchanged.
 
-- **`praxiflow adopt`: move an existing Express backend to the Praxis architecture in place**, with an MCP tool, `adopt`, and one JSON document (`praxiflow schema --output adopt`). Not finished: this version has stages 1 and 2 of 4, and the project works as before after each. TypeScript, Express 5, Prisma 7 and PostgreSQL only; other stacks are named and refused.
+- **`praxiflow adopt`: move an existing Express backend to the Praxis architecture in place**, with an MCP tool, `adopt`, and one JSON document (`praxiflow schema --output adopt`). TypeScript, Express 5, Prisma 7 and PostgreSQL only; other stacks are named and refused.
   - `--check` reports every reason the repository cannot be adopted, with what to do, and what Praxis would add. It writes nothing.
-  - Without it the adoption starts: your agent writes tests that record what the API does today, for every route.
-  - `--next` checks the stage and goes on. The project runs in a temporary copy without its `.env` files, against a PostgreSQL started in Docker, never your own. Stage 2 adds Praxis's files and one migration, and overwrites nothing.
+  - Without it the adoption starts, and each `--next` checks the stage your agent finished: tests of what the API does today, the files Praxis adds, the move of the code into modules, and the hand-over. Then `verify`, `add`, `explain`, `status` and `upgrade` work on the project.
+  - The project runs in a temporary copy without its `.env` files, against a PostgreSQL started in Docker, never your own. Praxis overwrites no file, changes no code and never commits.
 
 ### Changed
 
@@ -35,6 +35,7 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 - In a full-stack project, `verify` findings of the backend's tools that print relative paths (Ruff, mypy, pytest, go vet, Vitest) were missing the `backend/` folder. A missing `pdm`, `go` or `npm` there now stops `verify` before any step, with exit code 3.
 - A failing Vitest test is reported with its line, and `astro check` errors with their file and line.
 - **A project command run outside a project says so.** `add`, `explain`, `status`, `diff`, `verify`, `sync`, `upgrade` and `view` all name the folder, say that it is not a Praxis project because there is no `praxis.config.json` in it or above it, and say what to do. The exit code is 2, and `--json` and the MCP tools give the error code `project_not_found` (`verify`, the `view` tool and a bare `praxiflow add` gave `usage` or `error` before). `doctor` keeps its `config-missing` report and exit code 1, with the same words.
+- `praxiflow add endpoint` imports `zod` in a module's `schemas.ts` when the module does not, and `praxiflow add migration` dates a new Prisma migration after one with capital letters in its name.
 - **A command written after its own options runs.** `praxiflow --json status` and `praxiflow --project ../shop explain src` were read as a request to create a project and answered "The interactive builder needs a terminal" or "Unknown option".
 - The `threejs` skill pointed at two files that do not exist. It now names the sections that hold the limits and the reduced-motion rules.
 

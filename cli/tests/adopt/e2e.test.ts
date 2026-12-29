@@ -3,37 +3,43 @@ import { cpSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { referenceFolder } from "../../src/adopt/handover";
+import { freePort, withApplication, withSandbox } from "../../src/adopt/sandbox";
 import { buildCli } from "../helpers/builtCli";
+import { moveCode } from "./handAdopted";
 import { cleanupScratch, commit, expectValid, FIXTURES, read, repository, snapshot, write } from "./helpers";
 
 /*
- * Stages 1 and 2 on the flat Express API with everything real: npm, Prisma,
- * PostgreSQL in Docker, Jest and the application. The agent's work is done by
- * hand (fixtures/express-flat-adopted), so no model is needed. The project's
- * .env names a listener that fails the test on any connection.
+ * A whole adoption of the flat Express API with everything real: npm, Prisma,
+ * PostgreSQL and Compose in Docker, Jest and the application. The agent's work
+ * is done by hand (handAdopted.ts), so no model is needed. The project's .env
+ * names a listener that fails the test on any connection.
  *
  * Needs Docker and the network, so it runs only with PRAXIS_ADOPT_E2E=1. Set
  * PRAXIS_TEST_CLI_ENTRY to the dist/index.js of an unpacked npm package to
  * try that instead of this source.
+ *
+ * PRAXIS_ADOPT_GRADE=<folder> grades an adoption of the same API that an agent
+ * did: the behaviour tests of the fixture, which it never saw, run against it.
  */
 const enabled = process.env.PRAXIS_ADOPT_E2E === "1";
 
 afterAll(cleanupScratch);
 
-describe.skipIf(!enabled)("adopting the flat Express API, stages 1 and 2 (PRAXIS_ADOPT_E2E=1)", () => {
-  it("records its behaviour and adds Praxis's files without changing it", async () => {
+describe.skipIf(!enabled)("adopting the flat Express API (PRAXIS_ADOPT_E2E=1)", () => {
+  it("ends as a Praxis project that behaves as before, verifies in full and takes new code", async () => {
     const cli = buildCli();
     let connections = 0;
     const listener = net.createServer((socket) => { connections += 1; socket.destroy(); });
     await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", resolve));
     const live = `postgresql://app:sekrit@127.0.0.1:${(listener.address() as net.AddressInfo).port}/live`;
     const root = await repository({ "package-lock.json": null }, { branch: null });
-    const run = (command: string, args: string[]) => {
-      const { status, stdout, stderr } = spawnSync(command, args, { cwd: root, encoding: "utf8", env: { ...process.env, DATABASE_URL: live }, timeout: 900_000 });
+    const run = (command: string, args: string[], env: NodeJS.ProcessEnv = {}) => {
+      const { status, stdout, stderr } = spawnSync(command, args, { cwd: root, encoding: "utf8", env: { ...process.env, DATABASE_URL: live, ...env }, timeout: 900_000 });
       return { status, stdout, output: stdout + stderr };
     };
     const adopt = (...args: string[]) => {
-      const { stdout, status } = run(process.execPath, [cli.entry, "adopt", ...args, "--json"]);
+      const { stdout, status } = run(process.execPath, [cli.entry, "adopt", ...args, "--json"], { CI: "true", PRAXIS_VERIFY_DATABASE_URL: live });
       const data = JSON.parse(stdout);
       expectValid(data);
       return { data, status };
@@ -77,7 +83,60 @@ describe.skipIf(!enabled)("adopting the flat Express API, stages 1 and 2 (PRAXIS
     expect(second.data.findings).toEqual([]);
     expect(second.data).toMatchObject({ ok: true, stage: "move" });
 
+    // Stage 3, by hand: the code moved and merged with the reference, then formatted as its own script does.
+    expect(second.data.steps[0].file).toBe(referenceFolder(root));
+    moveCode(root, referenceFolder(root));
+    const npm = (...args: string[]) => {
+      const { status, output } = run("npm", args);
+      expect(status, `npm ${args.join(" ")}\n${output}`).toBe(0);
+    };
+    npm("install", "--no-audit", "--no-fund");
+    npm("run", "format");
+    commit(root, "move the code");
+    const third = adopt("--next");
+    expect(third.data.findings).toEqual([]);
+    expect(third.data).toMatchObject({ ok: true, stage: "handover" });
+    commit(root, "the Praxis records");
+
+    // Stage 4: verify in full and the generators, in the copy.
+    const last = adopt("--next");
+    expect(last.data.findings).toEqual([]);
+    expect(last.data).toMatchObject({ ok: true, stage: null, files: ["praxis.adoption.json"] });
+    commit(root, "adopted");
+
+    // The project itself, with the commands a person runs.
+    const praxiflow = (...args: string[]) => {
+      const { status, output } = run(process.execPath, [cli.entry, ...args]);
+      expect(status, `praxiflow ${args.join(" ")}\n${output}`).toBe(0);
+    };
+    praxiflow("verify");
+    praxiflow("doctor", "--architecture", "--strict");
+    praxiflow("add", "resource", "invoices", "--fields", "title:string,total:int");
+    praxiflow("add", "endpoint", "orders", "GET", "/orders/{id}/receipt");
+    praxiflow("verify");
+
     expect(connections).toBe(0);
     listener.close();
   }, 1_800_000);
+});
+
+const graded = process.env.PRAXIS_ADOPT_GRADE;
+
+describe.skipIf(!graded)("an adoption an agent did (PRAXIS_ADOPT_GRADE)", () => {
+  it("answers the behaviour tests the agent never saw", async () => {
+    const root = path.resolve(graded!);
+    await withSandbox(root, { image: "postgres:16-alpine", databaseVariables: ["DATABASE_URL"], environment: { JWT_SECRET: "for-grading-only-for-grading-only" } }, async (sandbox) => {
+      const env = sandbox.env(sandbox.databases.behaviour);
+      for (const command of ["npm ci", "npm run build", "npx --no-install prisma migrate deploy"]) {
+        const result = await sandbox.run(command, env);
+        expect(result.code, `${command}\n${result.output}`).toBe(0);
+      }
+      cpSync(path.join(FIXTURES, "express-flat-adopted/test/behaviour"), path.join(sandbox.directory, "hidden"), { recursive: true });
+      const port = await freePort();
+      const started = await withApplication({ command: "npm run start", cwd: sandbox.directory, env: { ...env, PORT: String(port) } }, port, () =>
+        sandbox.run([process.execPath, "--test", "--test-concurrency=1", "hidden/users.behaviour.mjs", "hidden/orders.behaviour.mjs"], { ...env, BASE_URL: `http://127.0.0.1:${port}` }));
+      expect(started.problem, started.output).toBeUndefined();
+      expect(started.value!.code, started.value!.output).toBe(0);
+    });
+  }, 900_000);
 });

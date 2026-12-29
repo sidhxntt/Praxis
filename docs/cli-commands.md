@@ -337,7 +337,7 @@ Code: `cli/src/cli/feature.ts`, with the list of features in `cli/src/cli/catalo
 
 ## praxiflow adopt
 
-Unreleased and unfinished: this version has stages 1 and 2 of 4.
+Unreleased: in a version after 2.5.1.
 
 ```bash
 praxiflow adopt --check        # at the repository's root: can it be adopted, and what would change?
@@ -356,22 +356,26 @@ praxiflow adopt --next         # check the current stage; when it passes, go to 
 
 It exits 1 when there are blockers. It never reads a `.env` file, and never repeats a value: a database address written in the code is reported by file and line.
 
-`adopt` writes `praxis.adoption.json`: the configuration (or the one from `--config`, which may only name the project), the commit it started from, the stage, and three parts the agent completes. `app` says how the application is built, started and tested; `routes` lists every route; `environment` holds test values for its variables. `praxis.config.json` is written in the last stage only, so until then every other project command refuses.
+`adopt` writes `praxis.adoption.json`: the configuration (or the one from `--config`, which may only name the project), the commit it started from, the stage, and what the agent completes. `app` says how the application is built, started and tested; `routes` lists every route; `environment` holds test values for its variables; `apiPrefix` and `runtime` become the fields of that name in `praxis.architecture.json`, and `exclude` the one in `praxis.config.json`. `praxis.config.json` is written in stage 4 only, so until then every other project command refuses.
 
 | Stage | The agent | `--next` passes when |
 | --- | --- | --- |
 | 1. Record behaviour | Completes the list of routes with the person, and writes `test/behaviour/*.behaviour.mjs`: tests for Node's own runner that send requests to `BASE_URL` and import nothing from the project | The project installs, builds and passes its own tests. The behaviour tests pass on the unchanged code, reach every listed route with an answer below 400 (or the route has a `note` saying why it cannot), find no route the list lacks, and fail against a server that answers everything wrong |
 | 2. Add what is missing | Installs the added packages and adds the model and generator the steps give to `prisma/schema.prisma` | The same, with the behaviour tests unchanged, every earlier migration byte for byte what it was, and the application still starting from its old entry |
+| 3. Move the code | Moves each feature into `src/modules`, merges the composition root, and copies tests and settings from the reference folder the steps name: what Praxis writes for a new project with this configuration, with one generated module as the example | The behaviour tests pass unchanged; the start command, port and variables are what they were; the old entry is gone; `exclude` covers nothing the commands work on; and, on a copy that has the Praxis records, `verify --fast` has nothing to say, notes included, and `add endpoint` can work on every module |
+| 4. Hand over | Completes the decision record, joins its own `AGENTS.md` and README with Praxis's, and adds `verify` to its own CI | On a copy, the full `verify` passes, then again after `add resource`, and `add endpoint` on every module. `praxis.adoption.json` is removed, and the project is a Praxis project |
 
 When stage 1 passes, Praxis writes the files of stage 2: `src/config`, `src/platform`, `src/http` (without the router), `openapi/openapi.yaml` and a migration for the `idempotency_keys` table, dated after the project's last one. It adds the packages they import to `package.json`. Nothing runs these files yet. A file the project already has is never written, and a file that imports one of those waits for stage 3. So does everything that changes how the project is built, tested, started or deployed: a `Dockerfile` that appears early makes some hosts build the project differently.
 
 **Where the checks run.** `--next` needs a clean Git tree on a branch of its own. It copies the committed files to a temporary folder, without any `.env` file (a committed one included) and without links that lead out of the project. Its commands get a small environment: `PATH`, `HOME` and the like, the values under `environment`, and every database variable set to a PostgreSQL that `adopt` starts in Docker on `127.0.0.1` and removes. Nothing else from the shell is passed on, and the credential files of AWS, Google Cloud, Azure and `psql` are pointed at nothing. The project itself is not touched until every check passed, and then all files are put in place or none, so an interrupted run (exit code 130) leaves it as it was.
 
+When stage 3 passes, Praxis writes the records it just checked: `praxis.config.json`, `praxis.architecture.json`, `praxis.fingerprints.json`, the agent files and two decision records. The fingerprints are those of the files this version writes, as for a generated project, so the project's own versions count as edited: `doctor` finds no drift, and `upgrade` never overwrites them. `exclude` starts with three entries: the template's own copy of the idempotency migration, `ci.yml` where the project has workflows, and `.npmrc`, whose `engine-strict` would stop an install on a host with another npm.
+
 This does not make the run harmless for other services: the application starts for real, so give it test values that cannot send mail or charge cards.
 
 A finding has the same fields as one of `verify`: `file`, `line`, `rule` (`adopt/<rule>`), `message` and `fix`. The exit code is 1 with findings or blockers, 2 when no adoption has started or `praxis.adoption.json` is not valid, and 3 without Docker. To undo an adoption, delete the branch.
 
-Code: `cli/src/adopt/`. Tests: `cli/tests/adopt/`, with an Express API Praxis did not write as the fixture. `PRAXIS_ADOPT_E2E=1 npx vitest run tests/adopt/e2e.test.ts` runs both stages with the real npm, Prisma, PostgreSQL and Jest.
+Code: `cli/src/adopt/`. Tests: `cli/tests/adopt/`, with an Express API Praxis did not write as the fixture. `PRAXIS_ADOPT_E2E=1 npx vitest run tests/adopt/e2e.test.ts` runs a whole adoption, done by hand in `handAdopted.ts`, with the real npm, Prisma, PostgreSQL, Compose and Jest, then `verify`, `add resource` and `add endpoint` on the result. `PRAXIS_ADOPT_GRADE=<folder>` runs the fixture's behaviour tests against an adoption of the same API that an agent did.
 
 ## praxiflow upgrade
 

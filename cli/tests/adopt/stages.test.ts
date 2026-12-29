@@ -6,11 +6,12 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { runCli } from "../../src/cli/run";
+import { referenceFolder } from "../../src/adopt/handover";
 import { buildCli, BuiltCli } from "../helpers/builtCli";
 import { adopt, cleanupScratch, commit, git, manifest, read, repository, scratch, snapshot, write } from "./helpers";
 
 /*
- * Stages 1 and 2, run for real except for three programs found first on PATH:
+ * Stages 1 and 2, and the start of 3, run for real except for three programs found first on PATH:
  * docker, npm ci and Prisma. The application is small enough to need no
  * packages, reads a .env file over its own environment, and connects to its
  * database as it starts. e2e.test.ts does the same with the real three.
@@ -110,7 +111,7 @@ afterEach(async () => {
 afterAll(cleanupScratch);
 
 const calls = () => readFileSync(log, "utf8");
-const leftovers = () => readdirSync(os.tmpdir()).filter((name) => /^praxis-adopt-(?!test-|tools-)/.test(name));
+const leftovers = () => readdirSync(os.tmpdir()).filter((name) => name.startsWith("praxis-adopt-run-"));
 
 async function smallApi(changes: Record<string, string | null> = {}): Promise<string> {
   return repository({
@@ -355,15 +356,16 @@ describe("stage 2, add what is missing", () => {
     return root;
   }
 
-  it("passes when the project still works, and ends there in this version", async () => {
+  it("passes when the project still works, and gives the agent stage 3 with a reference to copy from", async () => {
     const root = await merged();
     const { data } = await adopt(root, "--next");
     expect(data.findings).toEqual([]);
     expect(data).toMatchObject({ ok: true, stage: "move", files: ["praxis.adoption.json"] });
     expect(seen.live).toBe(0);
-    commit(root);
-    const after = await adopt(root, "--next");
-    expect(after).toMatchObject({ exitCode: 2, data: { error: { code: "usage", message: expect.stringContaining("Stages 3 and 4 are not in this version") } } });
+    expect(data.steps[0].file).toBe(referenceFolder(root));
+    expect(await read(referenceFolder(root), "src/modules/examples/service.ts")).toContain("// @praxis:service");
+    const state = JSON.parse(await read(root, "praxis.adoption.json"));
+    expect(state).toMatchObject({ stage: "move", exclude: expect.arrayContaining([".npmrc", ".github/workflows/ci.yml"]), started: { start: "npm run start", portVariable: "PORT", environment: ["API_KEY"] } });
   }, 120_000);
 
   it("fails when a behaviour test changed, went or came, before it runs anything", async () => {

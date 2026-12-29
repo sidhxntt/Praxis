@@ -37,7 +37,7 @@ JSON Schema of each).
 | `choose_template` | `praxiflow templates` | Open the local template gallery in the person's browser; returns its `url` and an `id` at once |
 | `template_choice` | `praxiflow templates` | For that `id`: `waiting`, or the picked template (or `starter`); with `out`, also write a frontend-only project with it into an empty folder and list the files to copy |
 | `feature` | `praxiflow feature` | In a project Praxis did **not** generate: add the SEO and AI-search files (`seo`) or the design skills (`design`) and get the steps left to do, or write a backend feature as reference code to a separate folder (`stack` and `out`) |
-| `adopt` | `praxiflow adopt` | For an existing Express backend Praxis did **not** generate: bring it onto the Praxis architecture in place, stage by stage. `check` first: whether it can be, every blocker with its fix, and what would change. Then without it to start, and `next` after each stage's steps are done and committed. This version has stages 1 (tests of what the API does today) and 2 (Praxis's files added) of 4 |
+| `adopt` | `praxiflow adopt` | For an existing Express backend Praxis did **not** generate: bring it onto the Praxis architecture in place, stage by stage. `check` first: whether it can be, every blocker with its fix, and what would change. Then without it to start, and `next` after each stage's steps are done and committed. See "Adopt an existing backend" |
 | `add_resource` | `praxiflow add resource` | Write a feature: on Express, Django or Gin the module folder (routes, service, repository, schemas, errors, tests), its model and migration, the OpenAPI paths and the router registration; on Convex the table and indexes in `schema.ts`, `<name>/{queries,mutations,internal,handler}.ts` and `handler.test.ts`; on Supabase a table migration with row level security, a pgTAP suite and the regenerated types. `fields` such as `title:string,price:int,ownerId:ref(users)` |
 | `add_endpoint` | `praxiflow add endpoint` | Express, Django and Gin: add one route (handler, service function, schemas, OpenAPI operation, test) to a module `add_resource` wrote |
 | `add_job` | `praxiflow add job` | Add a background job to a module; needs the background-jobs capability (scheduled-jobs with `schedule`; on Convex a `crons.ts` entry; on Supabase a `pg_cron` schedule, no module) |
@@ -109,6 +109,24 @@ The other tools need a project Praxis generated. For one feature in somebody els
 
 - `seo` (give the frontend's folder as `project`) and `design` add files and change none. Then do every returned step yourself, tell the user what is under `skipped`, and build the project.
 - A backend feature such as `jwt-auth`, `background-jobs`, `email-tasks` or `object-storage` is reference code, not a drop-in. Give the closest `stack` and a new temporary folder as `out`, read its `README.md`, write the feature in the project's own structure with its tests, and delete the folder.
+
+### Adopt an existing backend
+
+When the user wants their existing Express backend on the Praxis architecture, call `adopt` and do what it returns:
+
+1. `check: true`. Show the user the blockers, what would change and the routes it found. Upgrading Express or Prisma, or moving to TypeScript, is a change of its own that comes first: never fold it into the adoption.
+2. Work on a branch of its own. Call `adopt` without `check`; it returns the `steps` of stage 1.
+3. Do the steps, commit, then call it with `next: true`. `ok: false` lists `findings` to fix; `ok: true` returns the steps of the next stage. A call takes minutes and needs Docker.
+4. Go on until `stage` is null. Then the other tools work on the project.
+
+Rules for it:
+
+- The user must see the whole list of routes in stage 1 and say what is missing. A route that is not listed is not checked.
+- Record what the API does, not what it should do. If you find a bug or a security hole, tell the user and leave it: fixing it is a later change.
+- After stage 1 never edit `test/behaviour`. A failing test means the code changed behaviour.
+- Never add an entry to `exclude`, a `note` to a route, or a change to a copied test only to make a finding go away. Tell the user about each one.
+- Put no real secret in `praxis.adoption.json`, and no value that can send mail, charge a card or reach a real service: the application is started for real.
+- Never run a migration yourself. The new one runs with the project's own deployment.
 
 ## The landing page
 

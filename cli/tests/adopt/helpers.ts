@@ -5,9 +5,10 @@ import Ajv from "ajv";
 import { expect } from "vitest";
 import { buildCommandSchema } from "../../src/cli/outputSchemas";
 import { runCli } from "../../src/cli/run";
-import { scratch } from "../lifecycle/helpers";
+import { referenceFolder } from "../../src/adopt/handover";
+import { cleanupScratch as cleanup, scratch } from "../lifecycle/helpers";
 
-export { cleanupScratch, scratch } from "../lifecycle/helpers";
+export { scratch } from "../lifecycle/helpers";
 export { snapshot } from "../generators/helpers";
 
 export const FIXTURES = path.resolve(__dirname, "fixtures");
@@ -17,6 +18,14 @@ const validate = new Ajv({ allErrors: true, strict: true, strictTypes: false, st
 
 export function expectValid(document: unknown): void {
   expect(validate(JSON.parse(JSON.stringify(document))), JSON.stringify(validate.errors)).toBe(true);
+}
+
+const repositories: string[] = [];
+
+/** Removes the test repositories, and the reference folders adopt made for them. */
+export async function cleanupScratch(): Promise<void> {
+  await Promise.all(repositories.splice(0).map((root) => rm(referenceFolder(root), { recursive: true, force: true })));
+  await cleanup();
 }
 
 /** Git in a test repository, with nothing from the machine's own Git settings. */
@@ -51,6 +60,7 @@ export const read = (root: string, file: string) => readFile(path.join(root, fil
 export async function repository(changes: Readonly<Record<string, string | null>> = {}, options: { branch?: string | null } = {}): Promise<string> {
   const root = path.join(await scratch("praxis-adopt-test-"), "orders-api");
   await cp(path.join(FIXTURES, "express-flat"), root, { recursive: true });
+  repositories.push(root);
   // The fixture's lockfile would be 200 KB; the tests that install write a real one.
   await write(root, { "package-lock.json": "{}\n", ".gitignore": "node_modules\ndist\n.env\nsrc/db/client\n", ...changes });
   git(root, "init", "--quiet", "--initial-branch=main");

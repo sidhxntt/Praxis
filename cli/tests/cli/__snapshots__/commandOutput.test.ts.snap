@@ -48,14 +48,14 @@ Usage:
 Bring an existing Express backend onto the Praxis architecture, in place.
 --check reports whether it can be adopted, why not, and what would change.
 Without it the adoption starts, and each --next checks a stage and gives the
-next steps: first tests that record what the API does today, then the files
-Praxis adds. The checks run in a temporary copy, without your .env files,
-against a PostgreSQL started in Docker. Praxis never changes your code or
-commits. This version has stages 1 and 2 of 4. It needs TypeScript with ES
-modules, Express 5, Prisma 7 on PostgreSQL with a migration history, one
-application, a clean Git tree and a branch of its own. It exits 1 when
-something blocks the adoption or a check fails. Other stacks are not available
-yet.
+next steps: tests that record what the API does today, the files Praxis adds,
+the move of your code into its layers, and the hand-over, after which this is
+a Praxis project. Your agent does the work; the checks run in a temporary
+copy, without your .env files, against a PostgreSQL started in Docker. Praxis
+never changes your code or commits. It needs TypeScript with ES modules,
+Express 5, Prisma 7 on PostgreSQL with a migration history, one application, a
+clean Git tree and a branch of its own. It exits 1 when something blocks the
+adoption or a check fails. Other stacks are not available yet.
 
 Options:
   --check                 Report whether the repository can be adopted and what
@@ -639,14 +639,14 @@ Usage:
 Bring an existing Express backend onto the Praxis architecture, in place.
 --check reports whether it can be adopted, why not, and what would change.
 Without it the adoption starts, and each --next checks a stage and gives the
-next steps: first tests that record what the API does today, then the files
-Praxis adds. The checks run in a temporary copy, without your .env files,
-against a PostgreSQL started in Docker. Praxis never changes your code or
-commits. This version has stages 1 and 2 of 4. It needs TypeScript with ES
-modules, Express 5, Prisma 7 on PostgreSQL with a migration history, one
-application, a clean Git tree and a branch of its own. It exits 1 when
-something blocks the adoption or a check fails. Other stacks are not available
-yet.
+next steps: tests that record what the API does today, the files Praxis adds,
+the move of your code into its layers, and the hand-over, after which this is
+a Praxis project. Your agent does the work; the checks run in a temporary
+copy, without your .env files, against a PostgreSQL started in Docker. Praxis
+never changes your code or commits. It needs TypeScript with ES modules,
+Express 5, Prisma 7 on PostgreSQL with a migration history, one application, a
+clean Git tree and a branch of its own. It exits 1 when something blocks the
+adoption or a check fails. Other stacks are not available yet.
 
 Options:
   --check                 Report whether the repository can be adopted and what

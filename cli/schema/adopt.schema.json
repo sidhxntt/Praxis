@@ -42,9 +42,10 @@
             "behaviour",
             "foundation",
             "move",
+            "handover",
             null
           ],
-          "description": "The stage the adoption is in after this run (1, 2 or 3 of 4); null before it starts."
+          "description": "The stage the adoption is in after this run, 1 to 4 in this order; null before it starts and when it is finished."
         },
         "blockers": {
           "type": "array",
@@ -119,7 +120,7 @@
         },
         "coverage": {
           "type": "array",
-          "description": "next, in stage 1: the status codes seen, by route.",
+          "description": "next: the status codes the behaviour tests saw, by route.",
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -377,7 +378,7 @@
           "items": {
             "type": "string"
           },
-          "description": "Files this run wrote, and package.json when packages were added to it."
+          "description": "Files this run wrote, package.json when packages were added to it, and praxis.adoption.json when the last run removed it."
         },
         "notes": {
           "type": "array",

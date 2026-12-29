@@ -169,11 +169,15 @@ npx praxiflow feature jwt-auth --stack express --out ../jwt-reference   # refere
 
 `seo` and `design` add files, never overwrite one, and list the edits left to you. The backend features are reference code for your agent to port, not a drop-in. `praxiflow feature --help` lists them.
 
+## Adopt an existing Express backend
+
+Unreleased: in a version after 2.5.1. `npx praxiflow adopt --check` says whether the repository can move to the Praxis architecture in place (Express 5, TypeScript, Prisma 7, PostgreSQL); `npx praxiflow adopt` starts, and `--next` checks each stage your agent finishes.
+
 ## MCP server and Claude Code plugin
 
 Setup for Claude Code, other MCP clients and the plain CLI: [Use Praxis with your agent](https://github.com/sidhxntt/Praxis/wiki/Using-With-Agents).
 
-`praxiflow mcp` starts an MCP server on stdio: `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` for new projects; `choose_template` and `template_choice` for the template gallery; `feature` for a project Praxis did not generate; `status`, `verify`, `doctor`, `doctor_fix`, `diff`, `upgrade`, `sync`, `explain`, `add_module` and the generators (`add_resource`, `add_endpoint`, `add_function`, `add_internal`, `add_rpc`, `add_job`, `add_migration`) for a project Praxis generated. The [Claude Code plugin](https://github.com/sidhxntt/Praxis/tree/main/plugin) wires it up with a skill:
+`praxiflow mcp` starts an MCP server on stdio: `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` for new projects; `choose_template` and `template_choice` for the template gallery; `feature` and `adopt` for a project Praxis did not generate; `status`, `verify`, `doctor`, `doctor_fix`, `diff`, `upgrade`, `sync`, `explain`, `add_module` and the generators (`add_resource`, `add_endpoint`, `add_function`, `add_internal`, `add_rpc`, `add_job`, `add_migration`) for a project Praxis generated. The [Claude Code plugin](https://github.com/sidhxntt/Praxis/tree/main/plugin) wires it up with a skill:
 
 ```text
 /plugin marketplace add sidhxntt/Praxis

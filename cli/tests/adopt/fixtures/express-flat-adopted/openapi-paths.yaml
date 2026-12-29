@@ -1,0 +1,185 @@
+  /health:
+    get:
+      operationId: getHealth
+      summary: The plain check the present hosting uses
+      tags: [health]
+      responses:
+        "200":
+          description: The process is alive.
+          content:
+            text/html:
+              schema:
+                type: string
+                const: ok
+  /api/login:
+    post:
+      operationId: signIn
+      summary: Sign in with an email
+      tags: [auth]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+      responses:
+        "200":
+          description: A token for the Authorization header, valid for an hour.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Token"
+        "401":
+          description: No user has this email.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegacyError"
+  /api/users:
+    get:
+      operationId: listUsers
+      summary: Every user
+      tags: [users]
+      responses:
+        "200":
+          description: The users, oldest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/User"
+    post:
+      operationId: createUser
+      summary: Create a user
+      tags: [users]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewUser"
+      responses:
+        "201":
+          description: The new user.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          description: The email is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegacyError"
+        "409":
+          description: The email is taken.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegacyError"
+  /api/orders:
+    get:
+      operationId: listOrders
+      summary: The signed-in user's orders
+      tags: [orders]
+      responses:
+        "200":
+          description: The orders, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderList"
+        "401":
+          description: Sign in first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegacyError"
+    post:
+      operationId: createOrder
+      summary: Create an order
+      tags: [orders]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewOrder"
+      responses:
+        "201":
+          description: The new order.
+          headers:
+            X-Order-Id:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "400":
+          description: The title or the price is missing.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegacyError"
+        "401":
+          description: Sign in first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegacyError"
+  /api/orders/{id}:
+    get:
+      operationId: getOrder
+      summary: One order
+      tags: [orders]
+      parameters:
+        - $ref: "#/components/parameters/OrderId"
+      responses:
+        "200":
+          description: The order.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "401":
+          description: Sign in first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegacyError"
+        "404":
+          description: There is no such order.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegacyError"
+  /api/orders/{id}/close:
+    post:
+      operationId: closeOrder
+      summary: Close an order
+      tags: [orders]
+      parameters:
+        - $ref: "#/components/parameters/OrderId"
+      responses:
+        "200":
+          description: The closed order.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "401":
+          description: Sign in first.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegacyError"
+        "404":
+          description: There is no such order.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LegacyError"

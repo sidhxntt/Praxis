@@ -490,7 +490,7 @@ function buildAdoptSchema(): Schema {
     ok: { type: "boolean", description: "False when something blocks the adoption or a check found a problem (exit code 1)." },
     action: { enum: ["check", "start", "next"] },
     project: text,
-    stage: { enum: ["behaviour", "foundation", "move", null], description: "The stage the adoption is in after this run (1, 2 or 3 of 4); null before it starts." },
+    stage: { enum: ["behaviour", "foundation", "move", "handover", null], description: "The stage the adoption is in after this run, 1 to 4 in this order; null before it starts and when it is finished." },
     blockers: {
       type: "array",
       description: "Why the repository cannot be adopted as it is, each with what to do. Empty when it can.",
@@ -503,7 +503,7 @@ function buildAdoptSchema(): Schema {
     },
     coverage: {
       type: "array",
-      description: "next, in stage 1: the status codes seen, by route.",
+      description: "next: the status codes the behaviour tests saw, by route.",
       items: object({ method: text, path: text, statuses: { type: "array", items: { type: "integer" } } }),
     },
     detected: orNull({
@@ -535,7 +535,7 @@ function buildAdoptSchema(): Schema {
       versions: { ...strings, description: "Packages the project has in another major version than Praxis's files are written for." },
       later: { type: "array", description: "Files stages 3 and 4 add or merge, and why they wait.", items: object({ path: text, stage: { enum: [3, 4] }, reason: text }) },
     })),
-    files: { ...strings, description: "Files this run wrote, and package.json when packages were added to it." },
+    files: { ...strings, description: "Files this run wrote, package.json when packages were added to it, and praxis.adoption.json when the last run removed it." },
     notes: strings,
     steps: stepsSchema("What to do next, in order."),
   });

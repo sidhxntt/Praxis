@@ -242,7 +242,7 @@ Without fingerprints (projects from Praxis 1.4.5 before this change, and every e
 
 #### doctor --fix: known fixes and the migration path
 
-`doctor` first asks whether Praxis wrote the project at all. Without valid fingerprints, a project none of whose files name Praxis or match a template, or one whose configuration is in today's form while it has less than half of the server's files, gets the error `not-adopted`: a `praxis.config.json` alone does not make a Praxis project, and `--fix` changes nothing in it. A server from an early 1.x release with fewer than half of today's files gets the warning `layout-older`: `--fix` repairs its known defects and adds none of today's files.
+`doctor` first asks whether Praxis wrote the project at all. Without valid fingerprints, a project none of whose files name Praxis or match a template, or one whose configuration is in today's form while it has less than half of the server's files, gets the error `not-adopted`: a `praxis.config.json` alone does not make a Praxis project, and `--fix` changes nothing in it. [`praxiflow adopt`](cli-commands.md#praxiflow-adopt) is how an existing Express backend becomes one; what it hands over has valid fingerprints, so it is not reported. A server from an early 1.x release with fewer than half of today's files gets the warning `layout-older`: `--fix` repairs its known defects and adds none of today's files.
 
 Without `--fix`, `doctor` writes nothing and ends with what `--fix` would change (`fixes` in `--json`, each `planned` or `skipped` with the reason). With `--fix` it:
 

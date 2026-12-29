@@ -1,7 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { PraxisConfig } from "../config/schema";
 import { generatorClock, nextMigrationTimestamp } from "../generators/prisma";
+import { ARCHITECTURE_RECORD_FILE } from "../foundation";
+import { DEFAULT_API_PREFIX, RuntimeInfo } from "../foundation/types";
 import { composeFoundation } from "../lifecycle/project";
 import type { Tree, TreeFile } from "../lifecycle/tree";
 import type { Detected } from "./detect";
@@ -23,6 +27,8 @@ export interface LaterFile {
 }
 
 export interface FoundationPlan {
+  /** Everything a new project with this configuration has. */
+  tree: Tree;
   /** The files stage 2 writes. None of them exists. */
   files: Map<string, TreeFile>;
   later: LaterFile[];
@@ -39,15 +45,41 @@ export interface FoundationPlan {
 }
 
 const STAGE_TWO = /^src\/(?:config|platform|http)\/.+\.ts$|^openapi\/openapi\.yaml$/;
-const RECORDS = /^praxis\.|^(?:AGENTS|ARCHITECTURE|CLAUDE)\.md$|(?:^|\/)README\.md$|^docs\/decisions\/|^\.github\/|^\.(?:mcp\.json$|cursor\/|agents\/|codex\/)/;
-const MIGRATION = /^prisma\/migrations\/\d+_(\w+)\/migration\.sql$/;
+const RECORDS = /^praxis\.|^(?:AGENTS|ARCHITECTURE|CLAUDE)\.md$|(?:^|\/)README\.md$|^docs\/decisions\/|^\.github\/|^\.(?:mcp\.json$|cursor\/|agents\/|codex\/|checkov\.yaml$|gitleaks\.toml$|gitattributes$)/;
+/** Files that describe a finished adoption or change nothing in the code; stage 4 writes them. */
+export const isRecordFile = (file: string): boolean => RECORDS.test(file);
+export const MIGRATION = /^prisma\/migrations\/\d+_(\w+)\/migration\.sql$/;
 /** Mounts the feature modules, so it belongs with the composition root. */
 const ROUTER = "src/http/router.ts";
 
-export async function planFoundation(root: string, config: PraxisConfig, detected: Detected, templatesRoot?: string): Promise<FoundationPlan> {
-  const foundation = await composeFoundation(config, { templatesRoot });
-  await foundation.dispose();
-  const { tree } = foundation;
+/** What the architecture record says about an API Praxis did not lay out. */
+export interface ApiShape {
+  apiPrefix: string;
+  runtime?: RuntimeInfo;
+}
+
+/**
+ * The foundation with the API under the project's own prefix, and with the
+ * features `root` has. The composer reads both from the project it composes
+ * for, so without one it gets an empty folder that has only the prefix.
+ */
+export async function composeServed(config: PraxisConfig, shape: ApiShape, root?: string, templatesRoot?: string): Promise<Tree> {
+  const scratch = root ?? await mkdtemp(path.join(os.tmpdir(), "praxis-adopt-shape-"));
+  try {
+    const record = path.join(scratch, ARCHITECTURE_RECORD_FILE);
+    if (!existsSync(record)) {
+      await writeFile(record, JSON.stringify({ ...(shape.apiPrefix === DEFAULT_API_PREFIX ? {} : { apiPrefix: shape.apiPrefix }), ...(shape.runtime ? { runtime: shape.runtime } : {}) }));
+    }
+    const foundation = await composeFoundation(config, { templatesRoot, projectRoot: scratch });
+    await foundation.dispose();
+    return foundation.tree;
+  } finally {
+    if (!root) await rm(scratch, { recursive: true, force: true });
+  }
+}
+
+export async function planFoundation(root: string, config: PraxisConfig, detected: Detected, shape: ApiShape, templatesRoot?: string): Promise<FoundationPlan> {
+  const tree = await composeServed(config, shape, undefined, templatesRoot);
   const files = new Map<string, TreeFile>();
   const later: LaterFile[] = [];
   const taken = (file: string) => existsSync(path.join(root, file));
@@ -82,7 +114,7 @@ export async function planFoundation(root: string, config: PraxisConfig, detecte
 
   const packages = new Set([...files].flatMap(([file, written]) => (file.endsWith(".ts") ? packageImports(written) : [])));
   if (packages.has("@prisma/adapter-pg")) packages.add("@prisma/client");
-  return { files: new Map([...files].sort(([a], [b]) => (a < b ? -1 : 1))), later, ...withPackages(root, tree, packages), schema: schemaAdditions(root, tree), postgresImage: imageIn(tree) };
+  return { tree, files: new Map([...files].sort(([a], [b]) => (a < b ? -1 : 1))), later, ...withPackages(root, tree, packages), schema: schemaAdditions(root, tree), postgresImage: imageIn(tree) };
 }
 
 const IMPORT = /(?:from|import)\s+["']([^"']+)["']/g;

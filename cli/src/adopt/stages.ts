@@ -1,4 +1,5 @@
 import { existsSync, realpathSync } from "node:fs";
+import type { TreeFile } from "../lifecycle/tree";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
@@ -12,13 +13,15 @@ import { tail } from "../verify/parse";
 import type { Finding } from "../verify/types";
 import { ADOPTION_FILE, Detected, git } from "./detect";
 import type { FoundationPlan } from "./foundation";
+import { anchorFindings, apiPrefixFor, excludeFindings, handOver, tryGenerators, verifyCopy } from "./handover";
 import { routeOf } from "./routes";
 import { answers, freePort, RunResult, Sandbox, withApplication, withRecorder, withSandbox, withWrongAnswers } from "./sandbox";
 
 /*
- * Stages 1 and 2 of an adoption: what the project's agent does in each, and
- * the checks praxiflow adopt --next makes before the next one. Every command
- * of the project runs in the sandbox (sandbox.ts), so a check changes nothing.
+ * The stages of an adoption, the checks praxiflow adopt --next makes before
+ * the next one, and what the project's agent does in the first two (the others
+ * are in handover.ts). Every command of the project runs in the sandbox
+ * (sandbox.ts), so a check changes nothing.
  */
 
 export const BEHAVIOUR = "test/behaviour";
@@ -27,6 +30,7 @@ export const STAGES = {
   behaviour: "Stage 1, Record behaviour",
   foundation: "Stage 2, Add what is missing",
   move: "Stage 3, Move the code",
+  handover: "Stage 4, Hand over",
 } as const;
 export type StageId = keyof typeof STAGES;
 
@@ -50,9 +54,17 @@ const stateSchema = z.strictObject({
     postgresImage: nullableText,
   }),
   environment: z.record(z.string().regex(/^[A-Za-z_]\w*$/), z.string()),
+  /** The path the API is under, "" for the root. Praxis's generators write new routes under it. */
+  apiPrefix: z.string().regex(/^(?:\/[A-Za-z0-9._~-]+)*$/),
+  /** How praxiflow verify reaches the API in Compose, when that differs from Praxis's: see praxis.architecture.json. */
+  runtime: z.strictObject({ service: z.string().optional(), port: z.number().int().optional(), healthPaths: z.array(z.string()).optional() }).optional(),
+  /** Foundation files the project does without or keeps as its own; becomes exclude in praxis.config.json. */
+  exclude: z.array(z.string().min(1)),
   routes: z.array(z.strictObject({ method: z.string().regex(/^[A-Z]+$/), path: z.string().startsWith("/"), source: z.string().optional(), note: z.string().min(1).optional() })).min(1),
   /** The behaviour tests as they passed on the old code, by file. */
   behaviour: z.record(z.string(), z.string()).optional(),
+  /** How the application was started then: the present hosting depends on it. */
+  started: z.strictObject({ start: z.string(), portVariable: nullableText, port: z.number(), environment: z.array(z.string()) }).optional(),
   /** What stage 2 wrote. */
   foundation: z.array(z.string()).optional(),
 });
@@ -71,9 +83,16 @@ export function newState(detected: Detected, config: object, startCommit: string
     config: { ...config },
     app,
     environment: Object.fromEntries(names.map((name) => [name, ""])),
+    apiPrefix: apiPrefixFor(detected.routes),
+    exclude: [],
     routes: detected.routes,
   };
 }
+
+/** What the present hosting relies on: the start command, the port and which variables are set. */
+export const startedWith = ({ app, environment }: AdoptionState) => ({
+  start: app.start, portVariable: app.portVariable, port: app.port, environment: Object.entries(environment).filter(([, value]) => value !== "").map(([name]) => name).sort(),
+});
 
 export const serializeState = (state: AdoptionState): string => `${JSON.stringify(state, null, 2)}\n`;
 
@@ -116,31 +135,48 @@ export interface StageResult {
   coverage: Coverage[];
   /** Hashes of the behaviour tests that ran. */
   behaviour: Record<string, string>;
+  /** Stage 3: the records and agent files, as they passed in the copy. */
+  records: Map<string, TreeFile>;
 }
 
 export interface StageOptions {
   /** Told what is happening, one line at a time; a check takes minutes. */
   progress?: (text: string) => void;
-  /** The PostgreSQL image when the project names none. */
-  postgresImage: string;
+  /** What Praxis writes for the project. */
+  plan: FoundationPlan;
+  templatesRoot?: string;
 }
 
 /** Runs the checks of the stage the adoption is in. */
 export async function checkStage(root: string, state: AdoptionState, packageManager: PackageManager, options: StageOptions): Promise<StageResult> {
   const files = await behaviourFiles(root);
-  const findings = state.stage === "behaviour" ? behaviourFindings(files) : [...changedTests(files, state), ...(await foundationFindings(root, state))];
+  const findings = state.stage === "behaviour" ? behaviourFindings(files) : changedTests(files, state);
+  if (state.stage === "foundation") findings.push(...(await foundationFindings(root, state)));
+  if (state.stage === "move" || state.stage === "handover") findings.push(...movedFindings(root, state, options.plan));
   findings.push(...changedMigrations(root, state.startCommit));
-  const result: StageResult = { findings, coverage: [], behaviour: Object.fromEntries([...files].map(([file, text]) => [file, sha256(text)])) };
+  const result: StageResult = { findings, coverage: [], records: new Map(), behaviour: Object.fromEntries([...files].map(([file, text]) => [file, sha256(text)])) };
   // Nothing below is worth its minutes while one of these is wrong.
   if (findings.length > 0) return result;
   options.progress?.("Starting PostgreSQL in Docker (the first time, Docker downloads its image)");
   await withSandbox(root, {
-    image: state.app.postgresImage ?? options.postgresImage,
+    image: state.app.postgresImage ?? options.plan.postgresImage,
     databaseVariables: state.app.databaseVariables,
     environment: Object.fromEntries(Object.entries(state.environment).filter(([, value]) => value !== "")),
   }, async (sandbox) => {
     const tests = [...files.keys()].filter(isTest);
-    result.findings = await runProject(sandbox, state, packageManager, tests, result.coverage, options.progress ?? (() => undefined));
+    const progress = options.progress ?? (() => undefined);
+    result.findings = await runProject(sandbox, state, packageManager, tests, result.coverage, progress);
+    if (result.findings.length || state.stage === "behaviour" || state.stage === "foundation") return;
+    const copy = sandbox.directory;
+    if (state.stage === "move") {
+      progress("Checking the copy as a Praxis project");
+      result.records = await handOver(copy, state, options.templatesRoot);
+      result.findings = [...(await anchorFindings(copy)), ...(await verifyCopy(copy, true, progress))];
+    } else {
+      progress("Running praxiflow verify in full");
+      result.findings = await verifyCopy(copy, false, progress);
+      if (result.findings.length === 0) result.findings = await tryGenerators(copy, progress);
+    }
   });
   return result;
 }
@@ -172,7 +208,7 @@ function behaviourFindings(files: ReadonlyMap<string, string>): Finding[] {
 
 function changedTests(files: ReadonlyMap<string, string>, state: AdoptionState): Finding[] {
   const recorded = state.behaviour ?? {};
-  const restore = `Restore it with git checkout <commit> -- ${BEHAVIOUR}: the tests are the proof that behaviour did not change. If the test itself is wrong, start again from the old code.`;
+  const restore = `Restore it with git checkout <commit> -- ${BEHAVIOUR}: the tests are the proof that behaviour did not change. If a formatter rewrote it, add ${BEHAVIOUR}/ to .prettierignore. If the test itself is wrong, start again from the old code.`;
   return [
     ...Object.entries(recorded).filter(([file, hash]) => !files.has(file) || sha256(files.get(file)!) !== hash)
       .map(([file]) => finding("behaviour-changed", files.has(file) ? "This behaviour test changed after it passed on the old code." : "This behaviour test was deleted.", restore, file)),
@@ -207,6 +243,19 @@ async function foundationFindings(root: string, state: AdoptionState): Promise<F
   return findings;
 }
 
+/** Stages 3 and 4: what must hold before the project is worth running. */
+function movedFindings(root: string, state: AdoptionState, plan: FoundationPlan): Finding[] {
+  const findings = excludeFindings(state, plan.tree.keys());
+  const { entry } = state.app;
+  if (entry && !plan.tree.has(entry) && existsSync(path.join(root, entry))) findings.push(finding("entry-left", "The old entry file is still there. Two entry points drift apart.", "Move what it does to src/server.ts and src/app.ts, delete it, and point the start script at the new one.", entry));
+  const now = startedWith(state);
+  const then = state.started;
+  if (then && JSON.stringify(now) !== JSON.stringify(then)) {
+    findings.push(finding("start-changed", `The application was started with ${JSON.stringify(then)} and now needs ${JSON.stringify(now)}. The present hosting would not start it.`, "Keep the start command, the port and the variables as they were; give a new variable a default.", ADOPTION_FILE));
+  }
+  return findings;
+}
+
 /** Installs, builds, migrates, tests and starts the copy, and runs the behaviour tests against it. Stops at the first step that fails. */
 async function runProject(sandbox: Sandbox, state: AdoptionState, packageManager: PackageManager, tests: readonly string[], coverage: Coverage[], progress: (text: string) => void): Promise<Finding[]> {
   const { app, stage } = state;
@@ -216,9 +265,9 @@ async function runProject(sandbox: Sandbox, state: AdoptionState, packageManager
   const steps: Array<{ say: string; rule: string; display: string; command: string | string[]; database: string; fix: string }> = [
     { say: "Installing the dependencies", rule: "install", display: frozenInstall(packageManager), command: frozenInstall(packageManager), database: databases.tests, fix: `Run ${packageManager} install and commit the lockfile.` },
     { say: "Generating the Prisma client", rule: "prisma", display: "prisma generate", command: prisma("generate"), database: databases.tests, fix: "Correct prisma/schema.prisma." },
-    ...(app.build ? [{ say: "Building", rule: "build", display: app.build, command: app.build, database: databases.tests, fix: old ? "The project must build before anything changes." : "Correct the merge, or the file the message names. No code of the project's own has to move in this stage." }] : []),
+    ...(app.build ? [{ say: "Building", rule: "build", display: app.build, command: app.build, database: databases.tests, fix: old ? "The project must build before anything changes." : "Correct the file the message names." }] : []),
     ...[databases.tests, databases.behaviour].map((database) => ({ say: "Applying the migrations to an empty database", rule: "migrate", display: "prisma migrate deploy", command: prisma("migrate", "deploy"), database, fix: "The migration history must apply to an empty database. Never edit a migration that was applied; add a new one." })),
-    ...(app.test ? [{ say: "Running the project's own tests", rule: "tests", display: app.test, command: app.test, database: databases.tests, fix: old ? "The project's tests must pass before anything changes. Correct them, or set app.test in praxis.adoption.json to a command that runs those that can pass here." : "This stage must not change what the project's tests see." }] : []),
+    ...(app.test ? [{ say: "Running the project's own tests", rule: "tests", display: app.test, command: app.test, database: databases.tests, fix: old ? "The project's tests must pass before anything changes. Correct them, or set app.test in praxis.adoption.json to a command that runs those that can pass here." : "Correct the code; change a test only where it names a file that moved." }] : []),
   ];
   for (const step of steps) {
     progress(step.say);
