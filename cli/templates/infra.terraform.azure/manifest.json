@@ -81,6 +81,20 @@
     {
       "scope": "backend",
       "file": "k8s/base/network-policy.yaml",
+      "find": "  egress:\n",
+      "replace": "  egress:\n    # PostgreSQL, Redis and storage: the database and private-endpoints subnets in\n    # infra/terraform/main.tf.\n    - to:\n        - ipBlock: { cidr: 10.10.16.0/23 }\n      ports:\n        - port: 5432\n          protocol: TCP\n        - port: 10000\n          protocol: TCP\n        - port: 443\n          protocol: TCP\n",
+      "cloud": "azure"
+    },
+    {
+      "scope": "backend",
+      "file": "k8s/README.md",
+      "find": "egress to DNS and the\nproject's pods. Add the egress rules your managed services need,",
+      "replace": "egress to DNS, the\nproject's pods and the database, Redis and storage Terraform creates. Add the egress rules your other services need,",
+      "cloud": "azure"
+    },
+    {
+      "scope": "backend",
+      "file": "k8s/base/network-policy.yaml",
       "find": "        - namespaceSelector:\n            matchLabels:\n              kubernetes.io/metadata.name: ingress-nginx\n",
       "replace": "        # The Application Gateway's requests arrive through the nodes (their subnet in\n        # infra/terraform/main.tf). An ingress controller of your own is not behind the firewall.\n        - ipBlock: { cidr: 10.10.0.0/20 }\n",
       "cloud": "azure",
