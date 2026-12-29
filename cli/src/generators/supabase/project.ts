@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { ARCHITECTURE_RECORD_FILE, ArchitectureInputError, parseArchitectureRecord } from "../../foundation/record";
-import { ArchitectureRecord } from "../../foundation/types";
+import { ArchitectureRecord, DEFAULT_API_PREFIX } from "../../foundation/types";
 import { CONFIG_FILE, findProjectRoot, ProjectNotFoundError } from "../../lifecycle/project";
 import { GeneratorProject } from "../project";
 import { GeneratorError, GeneratorKind } from "../types";
@@ -128,5 +128,8 @@ export function asGeneratorProject(project: SupabaseProject): GeneratorProject {
     schema: "",
     migrations: project.migrations,
     features: project.functionNames,
+    // An Edge Function has a path of its own; there is no prefix to follow.
+    apiPrefix: DEFAULT_API_PREFIX,
+    served: (text) => text,
   };
 }

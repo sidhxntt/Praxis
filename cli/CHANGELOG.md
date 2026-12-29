@@ -10,6 +10,8 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
   - `seo` adds the SEO and AI-search files to a Next.js (App Router), Vite, Vue, Astro or Angular frontend: page tags, JSON-LD, `robots.txt`, `sitemap.xml` and `llms.txt`. The framework is read from `package.json`; `--framework` sets it.
   - `design` adds the design skills (`web-design`, `brand`, `web-motion`, `threejs`) to `.claude/skills/`, and a `DESIGN.md` to fill in when there is none.
   - Every backend capability that is not infrastructure (`jwt-auth`, `background-jobs`, `email-tasks`, `object-storage` and 17 more) writes **reference code, not a drop-in**, with a porting guide, to a separate folder: `praxiflow feature jwt-auth --stack express --out ../jwt-reference`.
+- **`exclude` in `praxis.config.json`:** files from Praxis that a project does without, or keeps as its own, such as `[".github/", "k8s/"]`. `doctor`, `verify`, `diff`, `upgrade`, `sync` and `add` leave them alone.
+- **`apiPrefix` in `praxis.architecture.json`,** for a server API that is not under `/api/v1` (`"/api"`, or `""` for the root): `add resource` and `add endpoint` write routes, the contract and tests under it, and `verify` and `doctor --architecture` follow it. `doctor --architecture` warns (`api-prefix-mismatch`) when `src/app.ts` mounts the API under another path than the record says. A generated project has neither field and is unchanged.
 
 ### Changed
 
@@ -20,6 +22,10 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 
 ### Fixed
 
+- **`praxiflow verify` could migrate, seed or test against your own database.** When the Compose file had no PostgreSQL service it could use, it ran the project's commands with the `DATABASE_URL` from your shell or `.env` file. It now writes only to a database it started, or one you give it (`PRAXIS_VERIFY_DATABASE_URL`, or the job's `DATABASE_URL` in CI); without one, the step fails, says why and runs nothing. The same holds for `DIRECT_URL` and any other variable with a database address, for Compose services that would connect outside the stack, and for volumes your own stack shares. On Convex, a `CONVEX_DEPLOY_KEY` in the shell no longer sends verify's test push to that deployment.
+- **`praxiflow doctor --fix` could add a whole Praxis foundation to a project Praxis never wrote, and report success.** On a project with a `praxis.config.json` but almost none of the server's files and no fingerprints, `doctor` now reports the error `not-adopted` and `--fix` changes nothing. A server project from an early 1.x release with a layout of its own gets a warning, `layout-older`, and its known repairs, but none of today's files.
+- `verify` told you to set `runtime` in `praxis.architecture.json`, and every other command then refused the file. The record now accepts it on a server backend, checked: `service`, `port` and `healthPaths`.
+- Unit tests that open a database connection now fail in `verify`, with a finding that says to move them to `test:integration` or to set `PRAXIS_VERIFY_DATABASE_URL`.
 - **The generated CI of a full-stack Django or Gin project failed at its "Praxis verify" step**, because the job never installed the workspace's Node packages. `backend.yml` now sets up Node.js and installs them from the committed lockfile first. `praxiflow upgrade` updates the file in an existing project when you have not edited it.
 - In a full-stack project, `verify` findings of the backend's tools that print relative paths (Ruff, mypy, pytest, go vet, Vitest) were missing the `backend/` folder. A missing `pdm`, `go` or `npm` there now stops `verify` before any step, with exit code 3.
 - A failing Vitest test is reported with its line, and `astro check` errors with their file and line.

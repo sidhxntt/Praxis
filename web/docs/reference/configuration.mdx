@@ -102,6 +102,7 @@ npx praxiflow schema > praxis.config.schema.json
 | `frontend` | object | Required for `fullstack` and `frontend`. Not allowed for `backend`. |
 | `packageManager` | `npm`, `pnpm`, `yarn`, `bun` | Required with a frontend, an Express backend or a serverless backend. Not allowed for a Django or Gin backend on its own. `yarn` means Yarn 1. |
 | `packageManagerVersion` | exact version, such as `11.6.2` | Optional. |
+| `exclude` | list of file patterns, such as `[".github/", "k8s/"]` | Optional. Files from Praxis that you deleted, or replaced with your own. `doctor`, `verify`, `diff`, `upgrade`, `sync` and `add` leave them alone. Patterns work as in `.gitignore`. |
 | `extends` | a path or list of paths | [Team presets](#share-settings-with-a-team). |
 | `$schema` | URL | For editors. |
 | `praxisVersion`, `modules`, `fingerprints` | | Written by Praxis. Leave them alone. |

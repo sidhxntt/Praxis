@@ -88,6 +88,7 @@ export async function runDiff(options: DiffOptions = {}): Promise<DiffReport> {
     const lockfiles: string[] = [];
     const paths = [...new Set([...foundation.tree.keys(), ...current.keys()])].sort();
     for (const file of paths) {
+      if (project.excluded(file)) continue;
       const before = foundation.tree.get(file);
       const after = current.get(file);
       // Provenance, compared without the digests that follow the templates.

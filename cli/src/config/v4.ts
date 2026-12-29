@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { createPathMatcher } from "../lifecycle/tree";
 import {
   AUTH_CAPABILITIES,
   CAPABILITIES,
@@ -224,6 +225,19 @@ const provenance = {
     .describe("Provenance: the SHA-256 of praxis.fingerprints.json, which records a SHA-256 of every file as Praxis wrote it."),
 };
 
+/** The records Praxis reads the project from: no exclude pattern may cover one. */
+const RECORD_FILES = ["praxis.config.json", "praxis.architecture.json", "praxis.fingerprints.json"];
+
+const excludeSchema = z
+  .array(z.string().min(1).regex(/^[^\s\\#][^\n\\]*$/, { message: "must be a gitignore-style pattern with forward slashes, such as .github/workflows/ci.yml" }))
+  .superRefine((patterns, context) => {
+    const covers = createPathMatcher(patterns);
+    for (const file of RECORD_FILES) {
+      if (covers(file)) context.addIssue({ code: "custom", message: `no pattern may cover ${file}, which every Praxis command reads` });
+    }
+  })
+  .describe("Foundation files this project does without, or keeps as its own: gitignore-style patterns from the project root, such as .github/workflows/ci.yml or k8s/. doctor, verify, diff, upgrade, sync and add leave the files they cover alone. Praxis writes the list only when it adopts a project; add to it by hand.");
+
 /** Run-time flags: allowed on an in-memory configuration, never written. */
 const runTime = {
   installDependencies: z.boolean().optional().describe("Deprecated and ignored when read. A per-run choice: pass --no-install instead."),
@@ -249,6 +263,7 @@ export const configV4Shape = z.strictObject({
     .regex(/^\d+\.\d+\.\d+$/)
     .optional()
     .describe("Exact release of the package manager, written to package.json's packageManager field and used by the Dockerfiles, CI and deploy files. Yarn must be 1.x."),
+  exclude: excludeSchema.optional(),
   ...runTime,
 });
 
@@ -313,6 +328,14 @@ export interface PraxisConfigV4 {
   frontend?: FrontendV4;
   packageManager?: PackageManagerV4;
   packageManagerVersion?: string;
+  /**
+   * Foundation files the project does without, or keeps as its own, as
+   * gitignore-style patterns from the project root (".github/workflows/ci.yml",
+   * "k8s/"). doctor, verify, diff, upgrade, sync and add leave the files they
+   * cover alone: not missing, not changed, never written. Absent from every
+   * project create writes.
+   */
+  exclude?: string[];
   modules?: string[];
   fingerprints?: string;
   /** Run-time only; never persisted. */
@@ -417,6 +440,7 @@ function checkCompatibility(parsed: Parsed): PraxisConfigV4 {
     ...(frontend ? { frontend } : {}),
     ...(parsed.packageManager !== undefined ? { packageManager: parsed.packageManager } : {}),
     ...(parsed.packageManagerVersion !== undefined ? { packageManagerVersion: parsed.packageManagerVersion } : {}),
+    ...(parsed.exclude !== undefined ? { exclude: [...parsed.exclude] } : {}),
     ...(parsed.modules !== undefined ? { modules: [...parsed.modules] } : {}),
     ...(parsed.fingerprints !== undefined ? { fingerprints: parsed.fingerprints } : {}),
     ...(parsed.installDependencies !== undefined ? { installDependencies: parsed.installDependencies } : {}),
@@ -757,6 +781,7 @@ function formatHint(where: string): string {
   if (where === "packageManagerVersion") return "an exact release such as 11.6.2";
   if (where === "fingerprints") return "\"sha256:\" followed by 64 hexadecimal digits";
   if (where.startsWith("modules")) return "Praxis module IDs such as \"server.express\"";
+  if (where.startsWith("exclude")) return "a gitignore-style pattern with forward slashes, such as .github/workflows/ci.yml";
   return "see praxiflow schema";
 }
 

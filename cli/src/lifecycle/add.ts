@@ -33,7 +33,7 @@ import {
 } from "./fingerprints";
 import { loadFrameworkRewrites } from "./framework";
 import { addModuleToConfig } from "./modules";
-import { CONFIG_FILE, composeFoundation, defaultTemplatesRoot, loadProject } from "./project";
+import { CONFIG_FILE, composeFoundation, defaultTemplatesRoot, loadProject, servedPlan } from "./project";
 import { sameFile, TreeFile } from "./tree";
 
 export interface AddOptions {
@@ -168,8 +168,8 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
   try {
     const after = await composeFoundation(next, { templatesRoot, recordVersion, projectRoot: project.root });
     try {
-      const oldPlan = await planProject(project.config, before.modules, { templatesRoot });
-      const newPlan = await planProject(next, after.modules, { templatesRoot });
+      const oldPlan = servedPlan(await planProject(project.config, before.modules, { templatesRoot }), before.apiPrefix);
+      const newPlan = servedPlan(await planProject(next, after.modules, { templatesRoot }), after.apiPrefix);
       const oldRewrites = await loadFrameworkRewrites(project.config, templatesRoot, before.modules);
       const newRewrites = await loadFrameworkRewrites(next, templatesRoot, after.modules);
       const oldKeys = new Set(oldPlan.contributions.map((item) => item.key));
@@ -193,6 +193,10 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
         const ours = await readProjectFile(project.root, file);
         current.set(file, ours);
         if (isProvenanceFile(file)) continue;
+        if (project.excluded(file)) {
+          notes.push(`${file} is on the exclude list in ${CONFIG_FILE}, so what ${change.module} writes there was left out. praxiflow --config ${CONFIG_FILE} --out <new folder> --no-install shows it.`);
+          continue;
+        }
         const target = after.tree.get(file);
         if (oldRewrites.same(file, ours, before.tree.get(file))) {
           // Untouched since generation, apart from what a framework such as

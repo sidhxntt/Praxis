@@ -12,6 +12,7 @@ import { readFingerprints, sha256 } from "../../src/lifecycle/fingerprints";
 import { buildSyncSchema } from "../../src/lifecycle/schemas";
 import { agentFileState, insideProject, NoArchitectureRecordError, runSync } from "../../src/lifecycle/sync";
 import { loadProject } from "../../src/lifecycle/project";
+import { loadVerifyProject } from "../../src/verify/project";
 import { cleanupScratch, generate, proConfig, VERSION, withoutFingerprints, generateWithoutArchitectureRecord } from "./helpers";
 
 afterEach(cleanupScratch);
@@ -41,6 +42,23 @@ const sync = (project: string, options: { dryRun?: boolean; force?: boolean } = 
   runSync({ cwd: project, praxisVersion: VERSION, ...options });
 
 const doctor = (project: string) => runDoctor({ cwd: project, praxisVersion: VERSION });
+
+describe("the runtime section verify asks for", () => {
+  it("is read by verify, and leaves explain, sync and doctor working", async () => {
+    const project = await generate(express());
+    const runtime = { service: "web", port: 3000, healthPaths: ["/healthz"] };
+    await writeFile(path.join(project, "praxis.architecture.json"), `${JSON.stringify({ ...(await record(project)), runtime }, null, 2)}\n`);
+    expect(loadVerifyProject(project).record?.runtime).toEqual(runtime);
+    for (const args of [["explain", "src/platform/database.ts"], ["status"], ["sync", "--dry-run"]] as const) {
+      expect(await runLifecycleCommand(args[0], args.slice(1), { write: () => undefined, cwd: project }), args.join(" ")).toBe(0);
+    }
+    expect((await doctor(project)).summary.errors).toBe(0);
+    // A new feature goes into the record beside it.
+    await addFeature(project, "orders");
+    await sync(project, { force: true });
+    expect(await record(project)).toMatchObject({ runtime, features: ["orders"] });
+  });
+});
 
 describe("praxiflow sync", () => {
   it("finds nothing to do on a freshly generated project", async () => {

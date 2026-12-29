@@ -209,9 +209,22 @@ praxiflow doctor --fix --force       # also change files you edited
 | `praxisVersion` newer than the running CLI | warning; older is a note |
 | Known defects from the module changelog | error |
 | Files changed since Praxis wrote them (`files-edited`, with fingerprints) | note |
+| Foundation files the `exclude` list covers (`files-excluded`) | note; nothing else is checked in them |
 | Files today's templates write differently (`upgrade-available`, with fingerprints) | note |
 | No `praxis.fingerprints.json` (`fingerprints-missing`) | note; one that does not match the record is a warning |
 | Fingerprints stored as bare hex, the format before 2.0 (`fingerprints-format`) | note; `--fix` rewrites them as `sha256:<hex>` |
+
+#### Files the project does without: `exclude`
+
+A project that keeps its own CI, or deleted the Kubernetes files, lists them once in `praxis.config.json`:
+
+```json
+{
+  "exclude": [".github/workflows/ci.yml", "k8s/"]
+}
+```
+
+The patterns follow gitignore, from the project root. `doctor` (so `verify` too), `diff` and `upgrade` leave the files they cover alone: they are not reported missing or changed, and never written. `doctor --fix`, `sync` (with `--force` as well) and `add` do not write them either; `add` notes each one it left out. `doctor` always says how many files the list covers (`files-excluded`, a note). No pattern may cover `praxis.config.json`, `praxis.architecture.json` or `praxis.fingerprints.json`. `--ignore` does the same for one run of `doctor`. Praxis writes no `exclude` list when it creates a project.
 
 #### Fingerprints: exact checks with any Praxis version
 
@@ -228,6 +241,8 @@ A file both you and the templates changed is the one case the fingerprints canno
 Without fingerprints (projects from Praxis 1.4.5 before this change, and every earlier release), `doctor` compares with today's templates as before. When another (or an unrecorded) version wrote the project, the per-file comparisons cannot tell template changes from changes to the project, so they are folded into one `foundation-changed` warning whose `details` (in `--json`) list them, and the `version-older` note names `npx praxiflow@<praxisVersion> doctor` for the exact check. Missing modules, duplicated anchors and known defects still fail. `doctor --fix` records fingerprints, after which every later check is exact.
 
 #### doctor --fix: known fixes and the migration path
+
+`doctor` first asks whether Praxis wrote the project at all. Without valid fingerprints, a project none of whose files name Praxis or match a template, or one whose configuration is in today's form while it has less than half of the server's files, gets the error `not-adopted`: a `praxis.config.json` alone does not make a Praxis project, and `--fix` changes nothing in it. A server from an early 1.x release with fewer than half of today's files gets the warning `layout-older`: `--fix` repairs its known defects and adds none of today's files.
 
 Without `--fix`, `doctor` writes nothing and ends with what `--fix` would change (`fixes` in `--json`, each `planned` or `skipped` with the reason). With `--fix` it:
 

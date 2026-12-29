@@ -1258,6 +1258,15 @@
       "type": "string",
       "pattern": "^\\d+\\.\\d+\\.\\d+$"
     },
+    "exclude": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[^\\s\\\\#][^\\n\\\\]*$"
+      },
+      "description": "Foundation files this project does without, or keeps as its own: gitignore-style patterns from the project root, such as .github/workflows/ci.yml or k8s/. doctor, verify, diff, upgrade, sync and add leave the files they cover alone. Praxis writes the list only when it adopts a project; add to it by hand."
+    },
     "installDependencies": {
       "description": "Deprecated and ignored when read. A per-run choice: pass --no-install instead.",
       "type": "boolean"

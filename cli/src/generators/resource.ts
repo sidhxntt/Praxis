@@ -38,7 +38,7 @@ export async function generateResource(name: string, options: ResourceOptions = 
   const names = resourceNames(feature);
   const specs = parseFields(options.fields);
   if (project.record.architecture === "server" && project.record.stack === "gin") return ginResource(project, feature, specs, options);
-  const changes = new ChangeSet(project.root);
+  const changes = new ChangeSet(project.root, project.served);
   const notes: string[] = [];
   const moduleDir = `${project.modulesRoot}/${feature}`;
   if (project.features.includes(feature)) {
@@ -103,7 +103,7 @@ export async function generateResource(name: string, options: ResourceOptions = 
   const openapiFile = project.path(project.openapi);
   const document = await changes.require(openapiFile, "the resource generator adds its paths there");
   requireComponents(document, openapiFile);
-  const collection = `/api/v1/${names.segment}`;
+  const collection = `${project.apiPrefix}/${names.segment}`;
   const taken = pathItems(document).find((item) => pathShape(item.path) === collection || pathShape(item.path) === `${collection}/{}`);
   if (taken) throw alreadyExists(`The path ${taken.path} in ${openapiFile}`, "Choose another resource name.");
   const schemaNames = [names.model, `${names.model}Create`, `${names.model}Update`, `${names.model}Page`];
@@ -113,7 +113,7 @@ export async function generateResource(name: string, options: ResourceOptions = 
   const ids = operationIds(document);
   const takenId = [`list${names.pluralPascal}`, `create${names.model}`, `get${names.model}`, `update${names.model}`, `delete${names.model}`].find((id) => ids.has(id));
   if (takenId) throw alreadyExists(`operationId ${takenId} in ${openapiFile}`, "Choose another resource name.");
-  let openapi = insertAtAnchor(document, "openapi-paths", resourcePaths(model), openapiFile);
+  let openapi = insertAtAnchor(document, "openapi-paths", project.served(resourcePaths(model)), openapiFile);
   openapi = insertAtAnchor(openapi, "openapi-schemas", resourceSchemas(model), openapiFile);
   await changes.update(openapiFile, openapi);
 
@@ -340,7 +340,7 @@ async function integrationOptions(
     const ref = field.ref!;
     const targetNames = resourceNames(ref.table);
     const url = `/api/v1/${kebabCase(ref.table)}`;
-    const item = pathItems(document).find((entry) => pathShape(entry.path) === `${url}/{}`);
+    const item = pathItems(document).find((entry) => pathShape(entry.path) === `${project.served(url)}/{}`);
     if (!item?.methods.includes("delete")) continue;
     const code = `${targetNames.singularSnake}_in_use`;
     const errors = await changes.read(project.path(`${project.modulesRoot}/${ref.table}/errors.ts`));
