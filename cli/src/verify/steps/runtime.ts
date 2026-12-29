@@ -4,6 +4,7 @@ import path from "node:path";
 import { resolveCommand } from "../commands";
 import {
   composeCommand,
+  type ComposeConfig,
   composeFile,
   composeProjectName,
   ComposeRun,
@@ -24,7 +25,7 @@ import { ARCHITECTURE_FILE, describeStack } from "../project";
 import { probeFindings, runCapabilityProbes } from "../probes";
 import { tool } from "../tools";
 import type { CommandSpec, Finding, StepOutcome, VerifyContext, VerifyStep } from "../types";
-import { note, notAvailable, projectFinding } from "./common";
+import { databaseCommandEnv, databaseScheme, externalDatabaseUrl, noDatabase, note, notAvailable, projectFinding } from "./common";
 import {
   supabaseFunctionsStep,
   supabaseIdempotencyStep,
@@ -96,6 +97,18 @@ export const upStep: VerifyStep = {
     if (!read.config) {
       return { ok: false, findings: [projectFinding("runtime/compose-config", `"${read.display}" failed: ${read.error}`, `Run "${read.display}" and fix the Compose file it reports.`)] };
     }
+    const outside = outsideDatabases(read.config, externalDatabaseUrl(context));
+    if (outside.length > 0) {
+      const compose = path.relative(context.project.root, file) || file;
+      return {
+        ok: false,
+        findings: outside.map(({ service, variable, host }) => projectFinding(
+          "runtime/outside-database",
+          `The "${service}" service would connect to the database at ${host} (its ${variable}), which is not part of the Compose stack. Nothing was started: verify writes only to a database it started.`,
+          `Set ${variable} for "${service}" under environment in ${compose} to the stack's own PostgreSQL service (postgresql://user:password@postgres:5432/name), which also overrides a value from .env.`,
+        )),
+      };
+    }
     const { service } = runtimeTarget(context);
     // The API's processes built from the same project (the worker, the scheduler, the
     // seed job) load the same configuration, so they get the same throwaway values.
@@ -132,12 +145,64 @@ export const upStep: VerifyStep = {
   },
 };
 
-/** DATABASE_URL for a command run on the host against the stack's PostgreSQL, when it has one. */
-async function stackDatabaseEnv(context: VerifyContext, run: ComposeRun): Promise<Record<string, string> | undefined> {
+/**
+ * Runs the project's migrate or seed command on the host, against the stack's
+ * PostgreSQL, or the database verify was given when the stack has none. With
+ * neither it does not run: the command would find the project's own
+ * DATABASE_URL, in the shell or a .env file it loads.
+ */
+async function runOnDatabase(context: VerifyContext, run: ComposeRun, key: "migrate" | "seed"): Promise<StepOutcome> {
+  const command = hostCommand(context, key)!;
   const service = postgresService(run.config);
-  if (!service) return undefined;
-  const port = await hostPort(context, run, service, 5432);
-  return port === undefined ? undefined : { DATABASE_URL: postgresUrl(run.config.services![service], port) };
+  const file = path.relative(context.project.root, run.file);
+  let url = externalDatabaseUrl(context);
+  if (service) {
+    const port = await hostPort(context, run, service, 5432);
+    if (port !== undefined) url = postgresUrl(run.config.services![service], port);
+  }
+  if (url === undefined) {
+    return service
+      ? noDatabase(`runtime/${key}`, `The "${service}" service publishes no port for 5432`, command.display, `Publish it in ${file} (ports: "127.0.0.1:5432:5432")`)
+      : noDatabase(`runtime/${key}`, "The Compose file has no PostgreSQL service", command.display, `Add a postgres service to ${file}`);
+  }
+  const spec = { ...command, env: { ...command.env, ...databaseCommandEnv(context, url) } };
+  const result = await context.run(spec, { timeoutMs: 10 * 60 * 1000 });
+  return succeeded(result) ? ok() : hostCommandFailure(key, spec, result.error ?? tail(result.output, 15));
+}
+
+/** The hosts a connection string names, from its authority and libpq's host parameter. */
+function databaseHosts(url: string): string[] {
+  const authority = /^[^:]+:\/\/(?:[^@/?]*@)?([^/?]*)/.exec(url)?.[1] ?? "";
+  const parameter = /[?&]host=([^&]*)/.exec(url)?.[1];
+  return [...authority.split(","), ...(parameter ? decodeURIComponent(parameter).split(",") : [])]
+    .map((host) => host.replace(/:\d*$/, "").replace(/^\[|\]$/g, ""))
+    .filter((host) => host !== "");
+}
+
+/**
+ * Services whose resolved environment names a database outside the stack: a
+ * DATABASE_URL from the shell or the person's .env that the Compose file
+ * passes on. Starting them would let the API, its worker or the one-shot
+ * migrate service write to it.
+ */
+export function outsideDatabases(config: ComposeConfig, given?: string): Array<{ service: string; variable: string; host: string }> {
+  const services = config.services ?? {};
+  const inside = new Set(["localhost", "127.0.0.1", "::1"]);
+  for (const [name, service] of Object.entries(services)) {
+    for (const alias of [name, service.container_name, service.hostname]) if (alias) inside.add(alias);
+    for (const network of Object.values(service.networks ?? {})) for (const alias of network?.aliases ?? []) inside.add(alias);
+  }
+  const found: Array<{ service: string; variable: string; host: string }> = [];
+  for (const name of Object.keys(services).sort()) {
+    for (const [variable, value] of Object.entries(services[name].environment ?? {}).sort(([a], [b]) => (a < b ? -1 : 1))) {
+      if (!value || !databaseScheme(value) || value === given) continue;
+      // On the host's network, localhost is the person's machine.
+      const own = (host: string) => (/^(localhost|127\.0\.0\.1|::1)$/.test(host) ? services[name].network_mode !== "host" : inside.has(host));
+      const host = databaseHosts(value).find((item) => !own(item));
+      if (host) found.push({ service: name, variable, host });
+    }
+  }
+  return found;
 }
 
 /** Whether the Compose file declares a service, read from its text (steps choose before anything runs). */
@@ -152,8 +217,6 @@ function declaresService(context: VerifyContext, name: string): boolean {
 }
 
 function hostCommand(context: VerifyContext, purpose: "migrate" | "seed"): CommandSpec | undefined {
-  const line = context.project.record?.commands?.[purpose];
-  if (line) return { command: line, args: [], cwd: context.project.root, shell: true, display: line };
   return resolveCommand(context.project, purpose)?.spec;
 }
 
@@ -186,11 +249,7 @@ export const migrateStep: VerifyStep = {
       const result = await context.run(spec, { timeoutMs: 10 * 60 * 1000 });
       return succeeded(result) ? ok() : hostCommandFailure("migrate", spec, result.error ?? tail(result.output, 15));
     }
-    const command = hostCommand(context, "migrate")!;
-    const env = await stackDatabaseEnv(context, run);
-    const spec = env ? { ...command, env: { ...command.env, ...env } } : command;
-    const result = await context.run(spec, { timeoutMs: 10 * 60 * 1000 });
-    return succeeded(result) ? ok() : hostCommandFailure("migrate", spec, result.error ?? tail(result.output, 15));
+    return runOnDatabase(context, run, "migrate");
   },
 };
 
@@ -202,12 +261,7 @@ export const seedStep: VerifyStep = {
   applies: (context) => hasCompose(context) && hostCommand(context, "seed") !== undefined,
   needs: [upStep.id],
   async run(context) {
-    const run = started(context)!;
-    const command = hostCommand(context, "seed")!;
-    const env = await stackDatabaseEnv(context, run);
-    const spec = env ? { ...command, env: { ...command.env, ...env } } : command;
-    const result = await context.run(spec, { timeoutMs: 10 * 60 * 1000 });
-    return succeeded(result) ? ok() : hostCommandFailure("seed", spec, result.error ?? tail(result.output, 15));
+    return runOnDatabase(context, started(context)!, "seed");
   },
 };
 
