@@ -24,6 +24,7 @@ Agents and scripts: add `--json` to get one JSON document, errors included. `cli
 | `praxiflow` | Outside a project: the interactive builder. Inside one: the status view | Anywhere |
 | `praxiflow [name]`, `praxiflow create [name]` | Create a project | Outside a project |
 | `praxiflow templates` | See the landing-page templates in the local gallery and pick one | Anywhere |
+| `praxiflow feature <name>` | Get one feature for a project Praxis did not generate (not released yet) | Anywhere |
 | `praxiflow options` | List every question, value and rule | Anywhere |
 | `praxiflow propose "<description>"` | Suggest a configuration for a description | Anywhere |
 | `praxiflow schema` | Print a JSON Schema | Anywhere |
@@ -133,6 +134,48 @@ npx praxiflow templates --framework next
 ```
 
 To put the pick into a project you already have, see [Change the template of a project](/docs/stacks/templates#change-the-template-of-a-project).
+
+## Get one feature for any project
+
+<Callout type="warn">
+Not released yet. `praxiflow feature` comes with the next version after 2.5.1.
+</Callout>
+
+```bash
+praxiflow feature <name> [--framework <name>] [--stack <name>] [--project <dir>] [--out <dir>] [--json]
+```
+
+For a project Praxis did not generate. It adds files, never changes or overwrites one, and lists what it left alone and what you or your agent must still do, with the code.
+
+| Feature | What you get |
+| --- | --- |
+| `seo` | Page title and description tags, canonical URL, Open Graph, JSON-LD, `robots.txt`, `sitemap.xml` and `llms.txt`, for Next.js (App Router), Vite, Vue, Astro or Angular. |
+| `design` | The `web-design`, `brand`, `web-motion` and `threejs` skills in `.claude/skills/`, and a `DESIGN.md` to fill in. |
+| `jwt-auth`, `background-jobs`, `email-tasks`, `object-storage` and other [capabilities](/docs/reference/capabilities) | Reference code and a porting guide in a separate folder. |
+
+| Flag | What it does |
+| --- | --- |
+| `--framework <framework>` | `seo` only: `next`, `vite`, `vue`, `astro` or `angular`. Read from `package.json` without it. |
+| `--stack <stack>` | Backend features only, required: `express`, `django`, `gin`, `convex` or `supabase`. |
+| `--project <dir>` | The project's folder. Default: the current one. For `seo`, the folder with the frontend's `package.json`. |
+| `--out <dir>` | Write to this new or empty folder instead of the project. Required for backend features. |
+| `--json` | One result with `files`, `skipped` and `steps`. |
+
+```bash
+npx praxiflow feature seo
+```
+
+The files are in place, but the site changes only after you do the steps it prints.
+
+```bash
+npx praxiflow feature jwt-auth --stack express --out ../jwt-reference
+```
+
+<Callout type="warn">
+A backend feature is reference code, not a drop-in. It is what Praxis writes in its own projects, and it expects their folders and settings. Have your agent read the `README.md` in that folder and write the feature in your project's structure.
+</Callout>
+
+Kubernetes, Terraform and the capabilities that need them are not offered here. In a project Praxis generated, use [`praxiflow add`](/docs/build/modules-and-upgrades) instead.
 
 ## List the choices
 

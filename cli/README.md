@@ -157,11 +157,23 @@ npx praxiflow templates --framework next --out ../new-look # and write a fronten
 
 An agent with a terminal (Claude Code, Codex, Antigravity) uses this gallery, with the command or the `choose_template` and `template_choice` MCP tools; a chat without one (Claude Desktop) uses the [website's preview links](https://praxissflow.netlify.app/preview). To change the template of an existing project, your agent copies the new page from such a folder: [Change the template of a project](https://praxissflow.netlify.app/docs/stacks/templates#change-the-template-of-a-project).
 
+## One feature for a project Praxis did not generate
+
+Unreleased: in the next version after 2.5.1.
+
+```bash
+npx praxiflow feature seo        # page tags, JSON-LD, robots.txt, sitemap.xml and llms.txt for a frontend
+npx praxiflow feature design     # the web design, brand, motion and three.js skills for your agent
+npx praxiflow feature jwt-auth --stack express --out ../jwt-reference   # reference code and a porting guide
+```
+
+`seo` and `design` add files, never overwrite one, and list the edits left to you. The backend features are reference code for your agent to port, not a drop-in. `praxiflow feature --help` lists them.
+
 ## MCP server and Claude Code plugin
 
 Setup for Claude Code, other MCP clients and the plain CLI: [Use Praxis with your agent](https://github.com/sidhxntt/Praxis/wiki/Using-With-Agents).
 
-`praxiflow mcp` starts an MCP server on stdio: `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` for new projects; `choose_template` and `template_choice` for the template gallery; `status`, `verify`, `doctor`, `doctor_fix`, `diff`, `upgrade`, `sync`, `explain`, `add_module` and the generators (`add_resource`, `add_endpoint`, `add_function`, `add_internal`, `add_rpc`, `add_job`, `add_migration`) for a project Praxis generated. The [Claude Code plugin](https://github.com/sidhxntt/Praxis/tree/main/plugin) wires it up with a skill:
+`praxiflow mcp` starts an MCP server on stdio: `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` for new projects; `choose_template` and `template_choice` for the template gallery; `feature` for a project Praxis did not generate; `status`, `verify`, `doctor`, `doctor_fix`, `diff`, `upgrade`, `sync`, `explain`, `add_module` and the generators (`add_resource`, `add_endpoint`, `add_function`, `add_internal`, `add_rpc`, `add_job`, `add_migration`) for a project Praxis generated. The [Claude Code plugin](https://github.com/sidhxntt/Praxis/tree/main/plugin) wires it up with a skill:
 
 ```text
 /plugin marketplace add sidhxntt/Praxis

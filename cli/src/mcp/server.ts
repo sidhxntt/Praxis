@@ -5,7 +5,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { praxisVersion, configSchemaUrl } from "../config/record";
 import { AnswerFlags, parseAnswer } from "../cli/answers";
-import { allowedValues, AnswerKey, optionsCatalog, QUESTIONS } from "../cli/catalog";
+import { allowedValues, AnswerKey, FEATURE_STACKS, featureDescription, FEATURES, FeatureStack, optionsCatalog, QUESTIONS } from "../cli/catalog";
 import { buildConfigSchema } from "../cli/jsonSchema";
 import { errorDocument } from "../cli/output";
 import { checkTemplateRequest, createProject, planProject, prepareConfig, templateResult } from "../cli/project";
@@ -37,9 +37,10 @@ export const SERVER_INSTRUCTIONS = `Praxis is the architecture foundation for ag
 Typical flow: propose_config with the user's own words, show the user the summary and each explanation, adjust with answers if they disagree, then dry_run, then create_project. Then, for each feature, use the generators (add_resource, add_endpoint, add_job, add_migration; on Convex add_function and add_internal; on Supabase add_function and add_rpc) instead of hand-writing the structure they cover, edit the generated code, and run verify.
 list_options lists every question and value; validate_config checks a configuration and lists valid values for anything wrong.
 Every configuration can be given as "config" (praxis.config.json shape, may "extends" a team preset), as "answers" (one value per builder question), or both (answers win).
-Nothing is written except by create_project (which never overwrites an existing folder), add_module, the feature generators (add_resource, add_endpoint, add_function, add_internal, add_job, add_migration, and on Supabase add_rpc), doctor_fix, sync, upgrade, client and template_choice with out.
+Nothing is written except by create_project (which never overwrites an existing folder), add_module, the feature generators (add_resource, add_endpoint, add_function, add_internal, add_job, add_migration, and on Supabase add_rpc), doctor_fix, sync, upgrade, client, feature (which never overwrites a file) and template_choice with out.
 To let the person pick a landing page: choose_template opens the local gallery, then template_choice returns the pick. A chat without a terminal shows the website's preview links (https://praxissflow.netlify.app/preview) instead. To change the template of an existing project, call template_choice with out set to a new temporary folder and copy the files it lists, never over a file the person edited without asking (add to .gitignore rather than replace it, carry the Design decisions section into the new DESIGN.md, keep site.json and the SEO files), then verify and delete the folder.
 view starts the read-only dashboard of a project and returns its URL for the user to open; client writes a typed TypeScript client from an OpenAPI file.
+On a project Praxis did not generate: feature adds the SEO and AI-search files (seo) or the design skills (design) and returns the steps left for you to do, or writes one backend feature (sign-in, jobs, email, uploads, ...) as reference code to a separate folder for you to port. client and the template tools work there too; every tool below needs a project Praxis generated.
 After day one, on a project Praxis generated (pass its folder as "project"): status gives the project at a glance and the next command, doctor checks it against praxis.config.json, diff shows what changed since generation, upgrade moves the project onto this Praxis version's foundation (dryRun first), add_module adds a module (dryRun first; the project's AGENTS.md lists the modules it accepts), and doctor_fix applies the known fixes doctor lists under "fixes" (show them to the user first).
 On a project with praxis.architecture.json: explain says what a path is (layer, rules, what it may import, the generator to use) before you add or move code, and sync regenerates AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder notes and the enforcement config after you add or remove a feature folder (it never overwrites a file the user edited unless force).
 After every change to a generated project, run verify (fast first, then the full run before you finish) and fix each finding it returns: each names the file, line, rule and fix.`;
@@ -432,6 +433,7 @@ export function createMcpServer(): McpServer {
   registerViewTool(server, projectInput, projectDirectory);
   registerClientTool(server, projectInput, projectDirectory);
   registerTemplateTools(server);
+  registerFeatureTool(server);
 
   server.registerTool(
     "status",
@@ -744,6 +746,34 @@ function registerClientTool(
         const { generateClient } = await import("../lifecycle/client/openapi");
         const written = await generateClient({ input: args.openapi, outDir: args.out, cwd: projectDirectory(args.project), force: args.force ?? false });
         return result({ ok: true, ...written });
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
+}
+
+/** `praxiflow feature <name>` as a tool. */
+function registerFeatureTool(server: McpServer): void {
+  server.registerTool(
+    "feature",
+    {
+      title: "Get one feature for a project Praxis did not generate",
+      description:
+        "praxiflow feature <name>, for a project Praxis did not generate. seo and design add files to the project and never change or overwrite one: do the returned steps yourself (they name the file and give the code), and tell the user what is under skipped. Every other feature is backend reference code, not a drop-in: it needs stack and out, writes the files and a porting README.md to that separate folder, and you rewrite it in the project's own structure. In a project Praxis generated use add_module instead.",
+      inputSchema: {
+        feature: z.enum(FEATURES as [string, ...string[]]).describe(FEATURES.map((name) => `${name}: ${featureDescription(name)}`).join(" ")),
+        framework: z.enum(FRONTEND_FRAMEWORKS_V4).optional().describe("seo only: the frontend's framework (vite: any single-page app built with Vite). Read from the project's package.json when left out."),
+        stack: z.enum(FEATURE_STACKS).optional().describe("Backend features only, required: the stack to show the code in. Take the one closest to the project's."),
+        project: z.string().optional().describe("The project's folder: for seo the one with the frontend's package.json, for design the repository root. Defaults to the server's working directory."),
+        out: z.string().min(1).optional().describe("A new or empty folder to write to instead of the project. Required for backend features. Relative paths resolve against the server's working directory."),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args: { feature: string; framework?: FrontendFrameworkV4; stack?: FeatureStack; project?: string; out?: string }) => {
+      try {
+        const { writeFeature } = await import("../cli/feature");
+        return result(await writeFeature(args));
       } catch (error) {
         return failure(error);
       }

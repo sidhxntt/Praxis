@@ -118,6 +118,14 @@ async function dispatch(
     case "templates":
       await runTemplates(command, write, dependencies.warn ?? ((message: string) => process.stderr.write(`${message}\n`)));
       return;
+    case "feature": {
+      const { formatFeature, writeFeature } = await import("./feature");
+      const { feature, framework, stack, project, outDir: out } = command;
+      const written = await writeFeature({ feature, framework, stack, project, out });
+      if (command.json) writeJson(written, write);
+      else write(formatFeature(written));
+      return;
+    }
     case "mcp": {
       const start = dependencies.mcp ?? (async () => (await import("../mcp/server")).startMcpServer());
       await start();

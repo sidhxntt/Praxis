@@ -27,6 +27,11 @@ New Terraform projects only: a project you already generated keeps its files. No
 - **A project command run outside a project says so.** `add`, `explain`, `status`, `diff`, `verify`, `sync`, `upgrade` and `view` all name the folder, say that it is not a Praxis project because there is no `praxis.config.json` in it or above it, and say what to do. The exit code is 2, and `--json` and the MCP tools give the error code `project_not_found` (`verify`, the `view` tool and a bare `praxiflow add` gave `usage` or `error` before). `doctor` keeps its `config-missing` report and exit code 1, with the same words.
 - **A command written after its own options runs.** `praxiflow --json status` and `praxiflow --project ../shop explain src` were read as a request to create a project and answered "The interactive builder needs a terminal" or "Unknown option".
 
+- **`praxiflow feature <name>`: one Praxis feature for a project Praxis did not generate**, with an MCP tool, `feature`, that takes the same inputs and returns the same JSON (`praxiflow schema --output feature`). It adds files, never changes or overwrites one, and lists what it left alone and the edits left to you, with the code for each.
+  - `seo` adds the SEO and AI-search files to a Next.js (App Router), Vite, Vue, Astro or Angular frontend: page tags, JSON-LD, `robots.txt`, `sitemap.xml` and `llms.txt`. The framework is read from `package.json`; `--framework` sets it.
+  - `design` adds the design skills (`web-design`, `brand`, `web-motion`, `threejs`) to `.claude/skills/`, and a `DESIGN.md` to fill in when there is none.
+  - Every backend capability that is not infrastructure (`jwt-auth`, `background-jobs`, `email-tasks`, `object-storage` and 17 more) writes **reference code, not a drop-in**, with a porting guide, to a separate folder: `praxiflow feature jwt-auth --stack express --out ../jwt-reference`.
+
 ## 2.5.1 — 2026-12-28
 
 2.5.0 was tagged and never published to npm; this is the first release with the changes below.

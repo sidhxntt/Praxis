@@ -1,6 +1,6 @@
-import { AnswerFlags, hasAnswers, parseAnswer } from "./answers";
-import { AnswerKey, QUESTIONS } from "./catalog";
-import { editDistance, nearestValue } from "../config/suggest";
+import { AnswerFlags, hasAnswers, InvalidFlagValueError, parseAnswer } from "./answers";
+import { AnswerKey, FEATURE_STACKS, FeatureStack, QUESTIONS } from "./catalog";
+import { editDistance, nearestValue, unsupportedValue } from "../config/suggest";
 import { UsageError } from "./terminal";
 import { parseVerifyArgs, VerifyCommand } from "../verify/cliSpec";
 import type { HelpTopic } from "./help";
@@ -56,6 +56,7 @@ export const SCHEMA_OUTPUTS = [
   "explain",
   "status",
   "templates",
+  "feature",
 ] as const;
 export type SchemaOutput = (typeof SCHEMA_OUTPUTS)[number];
 
@@ -72,6 +73,7 @@ export type ParsedCommand =
   | { kind: "propose"; description: string; name?: string; json: boolean }
   | { kind: "completion"; shell?: CompletionShell; help: boolean }
   | TemplatesCommand
+  | FeatureCommand
   | VerifyCommand
   | CreateCommand;
 
@@ -94,6 +96,25 @@ export const TEMPLATES_FLAGS: Readonly<Record<string, { value?: string; descript
   "--language": { value: "language", description: "The language --out writes: typescript (default) or javascript" },
   "--timeout": { value: "seconds", description: `How long to wait for the pick (default ${TEMPLATE_WAIT_SECONDS})` },
   "--json": { description: "One JSON document; the gallery address goes to stderr" },
+};
+
+export interface FeatureCommand {
+  kind: "feature";
+  feature: string;
+  framework?: FrontendFrameworkV4;
+  stack?: FeatureStack;
+  project?: string;
+  outDir?: string;
+  json: boolean;
+}
+
+/** The options of praxiflow feature: its parser, help and completion read these. */
+export const FEATURE_FLAGS: Readonly<Record<string, { value?: string; description: string }>> = {
+  "--framework": { value: "name", description: "seo: next, vite, vue, astro or angular (read from package.json without it)" },
+  "--stack": { value: "name", description: "Backend features, required: express, django, gin, convex or supabase" },
+  "--project": { value: "dir", description: "The project's folder (default: the current one)" },
+  "--out": { value: "dir", description: "Write to this new or empty folder instead of the project; required for backend features" },
+  "--json": { description: "One JSON document (praxiflow schema --output feature)" },
 };
 
 /**
@@ -283,7 +304,7 @@ export const SUBCOMMAND_FLAGS: Readonly<Record<(typeof SUBCOMMANDS)[number], rea
 /** Every command name, for "did you mean" when a project name looks like a mistyped one. */
 export const COMMAND_NAMES = [
   "create", "help", ...SUBCOMMANDS, "add", "doctor", "diff", "upgrade", "client", "verify", "completion", "sync", "explain", "status", "view",
-  "templates",
+  "templates", "feature",
 ] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
@@ -307,6 +328,7 @@ export const COMMAND_SUMMARIES: Readonly<Record<CommandName, string>> = {
   status: "The project at a glance and the command to run next",
   view: "Open a read-only dashboard of the project in the browser",
   templates: "Pick a landing-page template in the browser",
+  feature: "Get one Praxis feature for a project Praxis did not generate",
 };
 
 /**
@@ -351,6 +373,7 @@ export function parseCommand(args: string[]): ParsedCommand {
   if (args[0] === "verify") return parseVerifyArgs(args.slice(1));
   if (args[0] === "completion") return parseCompletionArgs(args.slice(1));
   if (args[0] === "templates") return parseTemplatesArgs(args.slice(1));
+  if (args[0] === "feature") return parseFeatureArgs(args.slice(1));
   if (args[0] === "schema" && args.slice(1).some((arg) => arg === "--output" || arg.startsWith("--output="))) {
     return parseSchemaArgs(args.slice(1));
   }
@@ -523,6 +546,44 @@ function parseTemplatesArgs(args: readonly string[]): ParsedCommand {
     }
   }
   return command;
+}
+
+function parseFeatureArgs(args: readonly string[]): ParsedCommand {
+  if (args.some(isHelpFlag)) return { kind: "help", topic: "feature" };
+  const command: FeatureCommand = { kind: "feature", feature: "", json: false };
+  for (let index = 0; index < args.length; index += 1) {
+    if (!args[index].startsWith("-")) {
+      if (command.feature) throw new UsageError(`praxiflow feature takes one feature, not "${args[index]}" as well.`);
+      command.feature = args[index];
+      continue;
+    }
+    const [name, ...rest] = args[index].split("=");
+    const option = FEATURE_FLAGS[name];
+    if (!option || (!option.value && rest.length)) {
+      throw new UsageError(`praxiflow feature takes only ${Object.keys(FEATURE_FLAGS).join(", ")}, not "${args[index]}".`);
+    }
+    if (!option.value) {
+      command.json = true;
+      continue;
+    }
+    const value = rest.length ? rest.join("=") : args[++index];
+    if (!value || value.startsWith("-")) throw new UsageError(`${name} requires ${option.value === "dir" ? "a folder path" : "a value"}`);
+    if (name === "--framework") command.framework = parseAnswer("framework", value) as FrontendFrameworkV4;
+    else if (name === "--stack") command.stack = parseFeatureStack(value);
+    else if (name === "--project") command.project = value;
+    else command.outDir = value;
+  }
+  if (!command.feature) {
+    throw new UsageError('praxiflow feature needs a feature, for example: praxiflow feature seo. "praxiflow feature --help" lists them.');
+  }
+  return command;
+}
+
+/** --stack here also takes the serverless platforms, which create takes as --platform. */
+function parseFeatureStack(value: string): FeatureStack {
+  const stack = FEATURE_STACKS.find((item) => item === value.trim().toLowerCase());
+  if (!stack) throw new InvalidFlagValueError("--stack", unsupportedValue("--stack value is unsupported", value, FEATURE_STACKS));
+  return stack;
 }
 
 export const COMPLETION_USAGE = "praxiflow completion <bash|zsh|fish>";

@@ -24,6 +24,7 @@ Every command takes `--help`. Every command that changes a project takes `--dry-
 | `praxiflow status [--json]` | The status view, also as JSON |
 | `praxiflow view [--port <port>] [--no-open]` | [A read-only dashboard in the browser](#praxiflow-view): architecture map, health and verify, API routes and environment variable names. For people; agents use the JSON commands |
 | `praxiflow templates [--framework <framework>] [--out <dir>]` | [The landing-page templates in a local gallery](#praxiflow-templates): waits for a pick; works outside a project |
+| `praxiflow feature <name> [--framework <framework>] [--stack <stack>] [--project <dir>] [--out <dir>]` | [One feature for a project Praxis did not generate](#praxiflow-feature): `seo`, `design`, or a backend capability as reference code |
 | `praxiflow client <openapi> --out <dir>` | [A typed TypeScript client](extending-generated-projects.md#praxiflow-client) from an OpenAPI file |
 | `praxiflow options`, `propose`, `schema`, `mcp` | [Explore the questions](#praxiflow-options), [propose a configuration](#praxiflow-propose), [print a JSON Schema](#praxiflow-schema), [run the MCP server](#praxiflow-mcp) |
 | `praxiflow completion <bash\|zsh\|fish>` | [Shell completion](#praxiflow-completion) |
@@ -38,7 +39,7 @@ A person at a terminal gets a styled view; everyone else gets plain text. The st
 - **Finish card.** After a project is created at a terminal: a summary of the choices, the top of the project's tree, how to start it, the next three commands (`praxiflow`, `praxiflow verify`, `praxiflow add`), how to connect an agent (the commands that add `praxiflow` and `praxis-docs` to Claude Code or Codex, how any other agent adds them, and a first prompt) and, after the builder, the same project as answer flags. Without a terminal the run ends with the plain `Next steps:` list.
 - **In a project.** `status`, `doctor` and `verify` use the same tokens: green for passed, yellow for warnings and notes, red for failures, bold headings, and each failure with its `file:line` and a one-line fix. Their plain text is snapshot-tested (`cli/tests/lifecycle/status.test.ts`, `cli/tests/lifecycle/doctorOutput.test.ts`, `cli/tests/verify/output.test.ts`).
 
-Every command's `--help` starts with examples, then the usage, what it does and its options. `praxiflow schema --output <command>` prints the JSON Schema of each command's `--json` output (`config`, `create`, `options`, `propose`, `add`, `add-<generator>`, `doctor`, `diff`, `upgrade`, `verify`, `sync`, `explain`, `status`, `templates`); they carry their format version in their title, and all but the generators' (`add-<generator>`) are committed in `cli/schema/`. `cli/tests/cli/outputSchemas.test.ts` validates real outputs, failures included, against them.
+Every command's `--help` starts with examples, then the usage, what it does and its options. `praxiflow schema --output <command>` prints the JSON Schema of each command's `--json` output (`config`, `create`, `options`, `propose`, `add`, `add-<generator>`, `doctor`, `diff`, `upgrade`, `verify`, `sync`, `explain`, `status`, `templates`, `feature`); they carry their format version in their title, and all but the generators' (`add-<generator>`) are committed in `cli/schema/`. `cli/tests/cli/outputSchemas.test.ts` validates real outputs, failures included, against them.
 
 `praxiflow schema` alone prints the JSON Schema of `praxis.config.json` (`cli/schema/praxis.config.schema.json`). It refuses every combination the CLI refuses, including what this build cannot compose yet (Clerk beside Vue on Supabase, Clerk on Django, a frontend Docker image beside a serverless backend, a project name a target cannot use), with two exceptions its `$comment` names: `backend.capabilities.resolved` must equal the computed closure in catalog order, and a team preset is checked after it is merged with the files it extends. `cli/tests/cli/jsonSchemaAgreement.test.ts` compares the CLI's verdict with the schema's on 6,000 generated configurations and keeps a witness for each exception.
 
@@ -121,7 +122,7 @@ praxiflow schema                   # JSON Schema of praxis.config.json
 praxiflow schema --output verify   # JSON Schema of verify --json
 ```
 
-Prints a draft-07 JSON Schema. `--output` takes `config`, `create`, `options`, `propose`, `add`, `doctor`, `diff`, `upgrade`, `verify`, `sync`, `explain`, `status`, `templates`, or `add-resource`, `add-endpoint`, `add-function`, `add-internal`, `add-job`, `add-migration`, `add-rpc`. Use it to validate what your script reads.
+Prints a draft-07 JSON Schema. `--output` takes `config`, `create`, `options`, `propose`, `add`, `doctor`, `diff`, `upgrade`, `verify`, `sync`, `explain`, `status`, `templates`, `feature`, or `add-resource`, `add-endpoint`, `add-function`, `add-internal`, `add-job`, `add-migration`, `add-rpc`. Use it to validate what your script reads.
 
 ## praxiflow mcp
 
@@ -296,6 +297,41 @@ praxiflow templates --framework vue --out ../new-look  # and write a frontend-on
 
 An agent with a terminal on the person's computer uses this, or the `choose_template` and `template_choice` MCP tools; a chat without a terminal uses the website's preview links. There is no command that swaps the template of an existing project: the agent copies from an `--out` folder, as [Change the template of a project](https://praxissflow.netlify.app/docs/stacks/templates#change-the-template-of-a-project) describes.
 
+## praxiflow feature
+
+Unreleased: in the next version after 2.5.1.
+
+```bash
+praxiflow feature seo                                                   # in the frontend's folder
+praxiflow feature design                                                # at the repository root
+praxiflow feature jwt-auth --stack express --out ../jwt-reference       # reference code to port
+```
+
+`feature` gives a project Praxis did **not** generate one Praxis feature. It is one command, not three, because all of them do the same thing: compose a project with today's templates in a temporary folder, take the files of one feature from it, write them where nothing exists yet, and return the rest of the work as steps. The feature is an argument, so a new one needs no new command, flag set, schema or MCP tool.
+
+| Feature | Writes | Where |
+| --- | --- | --- |
+| `seo` | The files of [SEO and AI search](standard-frontend-architecture.md#seo-and-ai-search) for the framework, with the name and description from `package.json` in `site.json`. A project with a TypeScript Vite config also gets `seo.d.mts`. | The project, or `--out` |
+| `design` | The four skills of the [design kit](design-kit.md) in `.claude/skills/`, and a `DESIGN.md` with its design decisions section when there is none | The project, or `--out` |
+| A backend capability | **Reference code, not a drop-in**: `files/` (each new or changed file in full), `changes.diff` (the lines that change in files every Praxis project has) and `README.md` (what is there and how to port it) | `--out`, required |
+
+| Flag | What it does |
+| --- | --- |
+| `--framework <next\|vite\|vue\|astro\|angular>` | `seo` only. Without it the framework is read from `package.json`; `vite` fits any single-page app built with Vite. |
+| `--stack <express\|django\|gin\|convex\|supabase>` | Backend capabilities only, required |
+| `--project <dir>` | The project's folder; the current one by default. For `seo`, the folder with the frontend's `package.json`. |
+| `--out <dir>` | A new or empty folder to write to instead of the project |
+| `--json` | One result: `out`, `files`, `skipped` (path and reason), `steps` (`file`, `do`, `code`) and `reference` (`praxiflow schema --output feature`) |
+
+- **Nothing is overwritten.** A file that exists is left alone and listed under `skipped`. So is a Next.js route whose address another file serves (`app/robots.ts` or `public/robots.txt` for `app/robots.js`), because two of them fail the build, and a skill whose folder exists, as a whole. Files are created exclusively, all or none, and never through a link that leaves the folder.
+- **Nothing existing is edited.** Adding the plugin to `vite.config`, the metadata to a layout or a variable to `.env` is a step with its code, quoted from the templates.
+- **`seo` refuses** the Next.js Pages Router, Angular rendered on a server, and frameworks it has no files for (Nuxt, SvelteKit, Remix, React Router's framework mode and others), with the valid values. It fits the routes to `output: "export"` and `cacheComponents` in `next.config`, and to `output: "server"` in the Astro config, by reading that file's text: a setting computed elsewhere is not seen.
+- **Backend capabilities** are the 21 that do not need Kubernetes: infrastructure describes a whole Praxis project. The code is the difference between the project with the capability and the same one without it, so it includes what the capability builds on (`email-tasks` has the queue and the cache) and nothing else. Convex and Supabase refuse the ones that do not apply there; sign-in on those two is part of every generated project, so there is no separate code for it.
+
+A real drop-in needs Praxis to know the project's structure. That is not built; `feature` does not pretend to it. In a project Praxis generated, use `praxiflow add`.
+
+Code: `cli/src/cli/feature.ts`, with the list of features in `cli/src/cli/catalog.ts`. Tests: `cli/tests/cli/feature.test.ts`.
+
 ## praxiflow upgrade
 
 ```bash
@@ -358,5 +394,7 @@ The scripts complete commands, options and their values (answer values, clouds, 
 | `add rpc <name>` | `add_rpc` | `project`, `name`, `role`, `dryRun` |
 
 `choose_template` (`framework`, `language`, `timeout`) and `template_choice` (`id`, `out`) are the MCP side of `templates`, in two calls so that an agent does not time out while the person browses: `choose_template` starts the gallery, opens the browser and returns at once with the address and an ID; `template_choice` returns the pick, or `waiting`, and with an `out` folder writes a frontend-only project with the pick there.
+
+`feature` (`feature`, `framework`, `stack`, `project`, `out`) is `praxiflow feature <name>`, for a project Praxis did not generate. `cli/tests/cli/feature.test.ts` compares its inputs and output with the command's.
 
 Before a project exists, `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` serve the builder. The parity test checks each command's flags against its tool's inputs (`--json` is how the CLI asks for the document every tool returns, `--exit-code` is the tool's `changed`, and `install` stands for `--no-install`, off by default for agents because installs take minutes), and compares the CLI's `--json` output with the tool's for `doctor`, `diff`, `add_module`, `upgrade`, `sync`, `explain` and `status`. The Claude Code plugin's skill (`plugin/skills/praxiflow/SKILL.md`) teaches the flow: propose, create, the generators for every feature, edit, verify.

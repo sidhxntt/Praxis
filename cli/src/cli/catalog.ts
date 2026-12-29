@@ -6,6 +6,7 @@ import {
   CLOUD_PROVIDERS,
   INFRASTRUCTURE_CAPABILITIES,
   RECOMMENDED_CAPABILITIES,
+  resolveCapabilities,
   serverlessRefusals,
 } from "../config/capabilities";
 import { PENDING } from "../config/transition";
@@ -147,6 +148,25 @@ export const CAPABILITY_DETAILS: Record<Capability, [string, string]> = {
   "disaster-recovery": ["Multi-region disaster recovery", "Backup and image replication to a second region; adds Terraform."],
   "cloud-secrets": ["Cloud secrets", "Secrets from the cloud provider through External Secrets Operator; adds Kubernetes."],
 };
+
+/*
+ * What praxiflow feature offers a project Praxis did not generate (cli/feature.ts).
+ */
+
+/** Backend capabilities it gives as reference code. Infrastructure is not offered: it describes a whole Praxis project. */
+export const REFERENCE_FEATURES: readonly Capability[] = CAPABILITIES.filter(
+  (capability) => !resolveCapabilities([capability]).includes("kubernetes"),
+);
+export const FEATURES: readonly string[] = ["seo", "design", ...REFERENCE_FEATURES];
+export const FEATURE_STACKS = [...SERVER_STACKS, ...SERVERLESS_PLATFORMS] as const;
+export type FeatureStack = (typeof FEATURE_STACKS)[number];
+
+/** One line per feature, for help and the MCP tool. */
+export function featureDescription(feature: string): string {
+  if (feature === "seo") return "Page tags, JSON-LD, robots.txt, sitemap.xml and llms.txt for a frontend.";
+  if (feature === "design") return "The web design, brand, motion and three.js skills, for a coding agent.";
+  return CAPABILITY_DETAILS[feature as Capability][1].replace(/\s*Chosen with [^.]*\.$/, "");
+}
 
 /** @deprecated Use CAPABILITY_DETAILS. */
 export const PRO_CAPABILITY_DETAILS: Record<string, [string, string]> = CAPABILITY_DETAILS;

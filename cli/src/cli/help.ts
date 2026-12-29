@@ -1,5 +1,6 @@
 import { PRO_CAPABILITY_IMPLICATIONS, proCapabilities, ProCapability } from "../config/pro";
-import { OPTIONS, TEMPLATES_FLAGS } from "./command";
+import { featureDescription, FEATURES } from "./catalog";
+import { FEATURE_FLAGS, OPTIONS, TEMPLATES_FLAGS } from "./command";
 import { praxisVersion } from "../config/record";
 import { wrapWords } from "./text";
 import { EXIT_CODES, ExitCodeName } from "./exitCodes";
@@ -92,6 +93,7 @@ ${table([
     ["praxiflow options [--json]", "Every question, value and rule"],
     ["praxiflow propose \"<description>\"", "A configuration for a description"],
     ["praxiflow templates [--out <dir>]", "Pick a template in the browser"],
+    ["praxiflow feature <name>", "One feature for any project (SEO, …)"],
     ["praxiflow schema", "JSON Schema of praxis.config.json"],
     ["praxiflow schema --output verify", "JSON Schema of verify --json"],
     ["praxiflow schema --output <command>", "… of any command's --json output"],
@@ -176,7 +178,7 @@ Docs: https://praxissflow.netlify.app/docs`;
 }
 
 /** Help for the commands the main parser handles; each starts with examples (spec 11.2). */
-const COMMAND_HELP: Readonly<Record<"create" | "options" | "propose" | "schema" | "mcp" | "templates", { examples: string[]; usage: string; summary: string; options: Array<[string, string]> }>> = {
+const COMMAND_HELP: Readonly<Record<"create" | "options" | "propose" | "schema" | "mcp" | "templates" | "feature", { examples: string[]; usage: string; summary: string; options: Array<[string, string]> }>> = {
   create: {
     examples: [
       "praxiflow create                       # the builder (also praxiflow alone)",
@@ -215,7 +217,7 @@ const COMMAND_HELP: Readonly<Record<"create" | "options" | "propose" | "schema" 
     examples: ["praxiflow schema                       # praxis.config.json", "praxiflow schema --output upgrade      # upgrade --json"],
     usage: "praxiflow schema [--output <name>]",
     summary: "Print a JSON Schema (draft-07): of praxis.config.json, or with --output of a command's --json output. Each output schema carries its format version in its title.",
-    options: [["--output <name>", "config, create, options, propose, add, doctor, diff, upgrade, verify, add-<generator>, sync, explain, status or templates"]],
+    options: [["--output <name>", "config, create, options, propose, add, doctor, diff, upgrade, verify, add-<generator>, sync, explain, status, templates or feature"]],
   },
   mcp: {
     examples: ["praxiflow mcp", "npx -y praxiflow@latest mcp   # as an MCP client starts it"],
@@ -231,6 +233,19 @@ const COMMAND_HELP: Readonly<Record<"create" | "options" | "propose" | "schema" 
     usage: "praxiflow templates [--framework <name>] [--out <dir>] [--language <name>] [--timeout <seconds>] [--json]",
     summary: "Open the local template gallery and wait for a person to pick a landing-page template, or the starter page. With --out, also write a frontend-only project with the pick into that empty folder and list the files to copy into an existing project (Praxis does not change one itself).",
     options: Object.entries(TEMPLATES_FLAGS).map(([flag, option]) => [option.value ? `${flag} <${option.value}>` : flag, option.description]),
+  },
+  feature: {
+    examples: [
+      "praxiflow feature seo                            # in the frontend's folder",
+      "praxiflow feature design",
+      "praxiflow feature jwt-auth --stack express --out ../jwt-reference",
+    ],
+    usage: "praxiflow feature <name> [--framework <name>] [--stack <name>] [--project <dir>] [--out <dir>] [--json]",
+    summary: "Get one Praxis feature for a project Praxis did not generate. seo and design add files to the project, never overwrite one, and list the edits left to you. The others are backend features: they write reference code and a porting guide to a separate folder, to read and rewrite in your own project. They are not drop-in. In a project Praxis generated, use praxiflow add for those.",
+    options: [
+      ...Object.entries(FEATURE_FLAGS).map(([flag, option]): [string, string] => [option.value ? `${flag} <${option.value}>` : flag, option.description]),
+      ...FEATURES.map((feature): [string, string] => [feature, featureDescription(feature)]),
+    ],
   },
 };
 
