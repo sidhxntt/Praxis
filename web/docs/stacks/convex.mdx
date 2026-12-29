@@ -52,14 +52,6 @@ my-app/
 
 `social-auth`, `fine-grained-auth`, `background-jobs`, `scheduled-jobs`, `email-tasks`, `object-storage`, `search`, `realtime`, `feature-flags`, `seed-data`, `sentry`, `synthetic-monitoring` and `load-testing`. None is on by default. `recommended` is refused on a serverless backend, because it includes services the platform already runs.
 
-## What it does not include
-
-- Your product. The `notes` feature is an example to copy or remove.
-- Sign-in screens, or an account with an identity provider.
-- A Convex account, a production deployment or any secrets.
-- Payments.
-- Anything that blocks you or your agent. No hooks or forbidden commands are installed. `praxiflow verify` and CI find mistakes after they are made.
-
 ## Run it
 
 <Steps>
@@ -211,12 +203,13 @@ The included GitHub Actions workflow deploys on `main` once you add the `CONVEX_
 3. Create the Convex project, set production values and add the deploy key.
 4. Register webhook URLs and secrets with each provider.
 
-## Limits
+## Disclaimers
 
-- Redis, Kafka, Prometheus, OpenTelemetry, ELK, nginx, Kubernetes, the compliance audit log and the built-in JWT provider are not offered; Convex covers that ground or has no equivalent here.
-- Terraform and Docker files are not generated.
+- **Yours to add:** your product, sign-in screens, payments, a Convex account and its secrets. See [Scope and disclaimers](/docs/help/limits).
 - The frontend deploys separately, to [Vercel or Netlify](/docs/deploy/hosting).
-- Clerk needs a Next.js or Vite frontend.
+- Clerk works with a Next.js or Vite frontend.
+- The `notes` feature is an example to copy or remove.
+- `praxiflow verify` and CI report mistakes after they are made. They block nothing, and passing checks are not proof that the code is correct or secure.
 
 ## Next
 

@@ -1,6 +1,6 @@
 ---
 title: Guardrails for your agent
-description: What a generated project does to keep a coding agent on track, and what it does not stop.
+description: What a generated project does to keep a coding agent on track, and what is left to you.
 ---
 
 A generated project tells your agent how to work and catches many of its mistakes. It prevents nothing by force: Praxis installs no Git hooks, blocks no commands and locks no files. A check works only when someone runs it, or when your repository requires it before a merge.
@@ -65,49 +65,25 @@ Each finding names the file, line, rule and fix. See [Verify](/docs/build/verify
 
 The project has GitHub Actions workflows that install from the lockfile and run the checks. On Express, Django and Gin they include `verify --fast`. Praxis does not set up branch protection: until you require these checks, a failing run does not block a merge.
 
-| Project | When the secret scan runs |
-| --- | --- |
-| Backend only | Every pull request and push to `main` |
-| Full-stack with Convex or Supabase | Every pull request and push to `main` |
-| Full-stack with Express | Only when `backend/`, the root `package.json`, the lockfile or the backend workflow change |
-| Full-stack with Django or Gin | Only when `backend/` or the backend workflow changes |
-| Frontend only | Never: there is no secret scan |
+Backend projects also scan every pull request for secrets. Beside an Express, Django or Gin backend, a full-stack project scans when the backend changes.
 
-## What it does not stop
+## Disclaimer
 
-In a generated Express project with a Next.js frontend, `verify --fast` still passed every step after each of these:
+These guardrails guide an agent and report mistakes. They do not block commands or edits, and passing checks do not show that the business logic is right or secure.
 
-- A secret key written into the backend code. `verify` does not scan for secrets.
-- A feature's tests replaced with an empty test, and its integration test deleted.
-- A frontend file that reads a backend environment variable. The frontend has no layer rules.
-- A file placed outside every layer. It is reported as a warning.
-- A dependency's exact version changed to a range in `package.json`.
-- A rule relaxed by editing `praxis.architecture.json` and running `npx praxiflow sync`.
+- **Protect your routes.** On Express, Django and Gin, generated routes are public until you add an auth check.
+- **Review changes to the checks.** An agent can edit tests, workflows and rules like any other file.
+- **Set permissions** for risky commands, such as a force push or `terraform apply`, in your agent and in your accounts.
 
-Also:
+## Build the frontend
 
-- **Routes are public.** On Express, Django and Gin, generated routes have no auth check, and `verify` does not ask for one.
-- **Checks can be changed.** An agent can edit the CI workflows, the tests, the lint settings or the architecture record. Deleting a generated workflow is a `doctor` error; editing one is only a note.
-- **Commands are not limited.** Nothing stops a force push, a dropped database, a deployment or `terraform apply`. Set those permissions in your agent and in your accounts.
-- **Correctness is not proven.** Passing checks do not show that the business logic is right or secure.
-
-## Check the frontend yourself
-
-`verify`, with or without `--fast`, runs the frontend's lint, type check and tests in every project that has one. It does not always build it:
-
-| Project | Builds the frontend |
-| --- | --- |
-| Full-stack with Express, Django or Gin | The full `verify` builds the frontend image. `verify --fast` does not |
-| Full-stack with Convex or Supabase | No |
-| Frontend only | No |
-
-Before a change is done, build it in the frontend's folder: `frontend/` in a full-stack project, the project root in a frontend-only one.
+`verify` runs the frontend's lint, type check and tests. Before a change is done, build it too, in `frontend/` of a full-stack project or the root of a frontend-only one:
 
 ```bash
 npm run build
 ```
 
-The build needs the frontend's `.env` file. With another package manager, use it instead of `npm`. The generated CI also builds it. A project made with Praxis 2.5.1 or earlier gets the frontend checks when you run a newer `praxiflow verify` in it; its `npm run verify` keeps the older version until you upgrade.
+The build needs the frontend's `.env` file. With another package manager, use it instead of `npm`. The generated CI also builds it.
 
 ## What to do
 
@@ -151,4 +127,4 @@ Do not change tests, CI workflows, lint settings or praxis.architecture.json to 
 ## Next
 
 - [Verify](/docs/build/verify)
-- [What Praxis can and cannot do](/docs/help/limits)
+- [Scope and disclaimers](/docs/help/limits)

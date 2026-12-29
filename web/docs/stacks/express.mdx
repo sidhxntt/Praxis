@@ -51,14 +51,6 @@ shop-api/
 
 In a full-stack project the API is in `backend/` and the web app in `frontend/`.
 
-## What it does not include
-
-- Your product. There are no business models, pages or rules, only the sign-in feature.
-- Password reset, email verification, sign-in screens and an admin area.
-- Payments, file uploads or email sending. File uploads and email come with the `object-storage` and `email-tasks` capabilities; payments are yours to write.
-- A deployment. Praxis writes files; it does not create cloud accounts, push images or release anything.
-- Anything that blocks you or your agent. No hooks or forbidden commands are installed. `praxiflow verify` and CI find mistakes after they are made.
-
 ## Run it
 
 These steps are for a backend-only project with the default sign-in.
@@ -213,12 +205,14 @@ A request without a valid token now gets `401`. If generated tests call these ro
 3. Apply migrations as part of each release.
 4. Pick a host or cluster and deploy: see [Hosting](/docs/deploy/hosting), [Docker](/docs/deploy/docker), [Kubernetes](/docs/deploy/kubernetes) and [Terraform](/docs/deploy/terraform).
 
-## Limits
+## Disclaimers
 
-- PostgreSQL is the only database.
-- Migrations never run when the API starts. Run them as a separate step when you deploy.
-- Without Redis, rate-limit counters are kept per instance.
+- **Yours to add:** your product (its data, pages and rules), sign-in screens, payments, and the accounts and deployment. See [Scope and disclaimers](/docs/help/limits).
+- PostgreSQL is the database.
+- Migrations run as a separate step when you deploy, never when the API starts.
+- Add Redis when you run several instances, so they share rate-limit counters.
 - In production the API refuses `*` in `CORS_ORIGIN`, debug logging, short secrets and example placeholder values.
+- `praxiflow verify` and CI report mistakes after they are made. They block nothing, and passing checks are not proof that the code is correct or secure.
 
 ## Next
 

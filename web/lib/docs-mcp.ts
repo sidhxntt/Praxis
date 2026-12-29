@@ -12,7 +12,7 @@ export function createDocsServer() {
     { name: "praxis-docs", version: "1.0.0" },
     {
       instructions:
-        "The documentation of Praxis (npm: praxiflow), the CLI that creates projects and keeps their architecture enforced. Search it with search_docs, then read the whole page with read_page before acting on it. Before you promise or describe a feature, read /docs/help/limits: it lists what Praxis can and cannot do. Do not claim a feature, command or flag that the documentation does not show.",
+        "The documentation of Praxis (npm: praxiflow), the CLI that creates projects and keeps their architecture enforced. Search it with search_docs, then read the whole page with read_page before acting on it. Before you promise or describe a feature, read /docs/help/limits: it lists what Praxis covers and what is left to the user. Do not claim a feature, command or flag that the documentation does not show.",
     },
   );
 

@@ -1,6 +1,6 @@
 # Limits and disclaimers
 
-What Praxis does not do, the known gaps, what is not available and what stays your responsibility. The same text is on the [documentation site](https://praxissflow.netlify.app/docs/help/limits); the capability list is in [Capabilities](capability-architecture.md).
+What Praxis covers, what stays your responsibility, and the disclaimers. The same subject is on the [documentation site](https://praxissflow.netlify.app/docs/help/limits); the capability list is in [Capabilities](capability-architecture.md).
 
 ## What Praxis does not do
 
@@ -29,20 +29,10 @@ What Praxis does not do, the known gaps, what is not available and what stays yo
 - `verify` checks that the project follows its architecture and that its own tests pass. It does not prove your business logic is correct or secure. Review code before you ship it, including code your agent wrote.
 - CI blocks a merge only if you protect `main` and require the checks.
 - The CI of a Convex or Supabase project deploys to production on a push to `main` once its deploy secrets are set.
-- Review the generated Kubernetes and Terraform before you apply them. They create real resources that cost money, and they have not been run against your account.
+- Review the generated Kubernetes and Terraform before you apply them. They create real resources that cost money. They are a starting point, checked with standard tools but not run against a cloud account, so read every plan.
+- Before you ship, run the full `praxiflow verify` and build the frontend.
 
-## Known gaps
-
-- `verify --fast` does not build the frontend; run its build before you ship. In a full-stack project with Express, Django or Gin, the secret scan runs only when the backend changes.
-- The readiness check does not cover object storage on Django and Gin, or the queue, search and Kafka on Django.
-- The CI generated for Convex, Supabase and frontend-only projects does not run `praxiflow verify`. Run it yourself.
-- The frontend-only CI has no secret scan.
-- The `doctor` and `verify` CI steps pass with a notice while the Praxis version that wrote the project is not on npm.
-- Terraform has never been applied to a real cloud account. It is checked with `terraform validate`, tflint, Checkov and plans made without a cloud, so expect to fix things on a first apply.
-- On Azure, the generated storage code works with the S3-compatible store that `k8s/base` runs in the cluster. It does not work with the storage account Terraform creates, which is Azure Blob Storage: the code speaks S3.
-- Without Terraform, the generated Kubernetes files have no Ingress or load balancer. With Terraform, the API stays private until you turn [edge protection](terraform-architecture.md#edge-protection) on. Only the API has a network policy.
-
-## Not available
+## Combinations it refuses
 
 These stop before anything is written, with the reason:
 

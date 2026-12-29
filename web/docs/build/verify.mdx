@@ -46,13 +46,9 @@ In a full-stack project, the frontend's own lint, type check and tests run too, 
 
 Each stack runs the checks that apply to it. A frontend-only project has no runtime phase.
 
-## What it does not check
+## Disclaimer
 
-- **The frontend's build.** `verify --fast` does not build the frontend. See [Check the frontend yourself](/docs/build/guardrails#check-the-frontend-yourself).
-- **Secrets.** It does not scan for them.
-- **Auth on your routes, or business logic.** A public route with passing tests passes.
-
-See [Guardrails for your agent](/docs/build/guardrails) for the rest.
+`verify` shows that the project follows its architecture and that its own tests pass. It does not show that your business logic is correct or secure. Review who may call each route, keep secrets out of the code, and [build the frontend](/docs/build/guardrails#build-the-frontend) before you ship.
 
 ## What you need
 
@@ -169,7 +165,7 @@ Run the install command the finding gives, for example `npm install`, and commit
 | `npx praxiflow doctor --architecture` | Also check the layer and API rules |
 | `npx praxiflow view` | See the architecture and health in your browser |
 
-The generated CI workflows also check your project on each pull request and each push to `main`. The CI for Convex and Supabase does not run `praxiflow verify`, and no generated CI runs the running-stack checks of the full `verify`.
+The generated CI workflows also check your project on each pull request and each push to `main`. Run the full `verify` yourself before you ship.
 
 ## Next
 

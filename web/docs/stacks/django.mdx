@@ -44,15 +44,6 @@ shop-api/
 
 In a full-stack project the API is in `backend/`.
 
-## What it does not include
-
-- Your product. There are no business models or rules.
-- The Django admin site, a sign-up endpoint, password reset or email verification.
-- Clerk or Supabase sign-in.
-- Payments. File uploads and email sending come with the `object-storage` and `email-tasks` capabilities.
-- A deployment. Praxis writes files; it does not create cloud accounts or release anything.
-- Anything that blocks you or your agent. No hooks or forbidden commands are installed. `praxiflow verify` and CI find mistakes after they are made.
-
 ## Run it
 
 <Steps>
@@ -219,13 +210,14 @@ A request without a valid token now gets `401`. If generated tests for the resou
 3. Set real values for every required variable where the API runs.
 4. Apply migrations as part of each release, and deploy. See [Docker](/docs/deploy/docker) and [Hosting](/docs/deploy/hosting).
 
-## Limits
+## Disclaimers
 
-- PostgreSQL is the only database.
-- Server backends offer no hosted sign-in (Clerk, Supabase) on Django.
-- Migrations never run when the web process starts.
-- Dependabot updates `pyproject.toml` but not `pdm.lock`. Run `pdm lock` on those branches.
-- A backend-only Django project cannot use Railway. Choose [Render or Docker](/docs/deploy/hosting) when you create it.
+- **Yours to add:** your product (its data and rules), a sign-up endpoint, payments, and the accounts and deployment. See [Scope and disclaimers](/docs/help/limits).
+- PostgreSQL is the database.
+- Migrations run as a separate step when you deploy, never when the web process starts.
+- After Dependabot updates `pyproject.toml`, run `pdm lock` on its branch.
+- A backend-only project deploys with [Render or Docker](/docs/deploy/hosting). Choose one when you create it.
+- `praxiflow verify` and CI report mistakes after they are made. They block nothing, and passing checks are not proof that the code is correct or secure.
 
 ## Next
 

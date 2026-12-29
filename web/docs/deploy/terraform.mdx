@@ -136,7 +136,7 @@ The identity that runs Terraform on Azure needs Owner, or Contributor and User A
    | Google Cloud | `shop-api-production-application` | Terraform, without a value |
 
    With `environment` set to `staging` the names say `staging`: change `key` in your staging overlay.
-3. In your own Kustomize overlay, leave out the in-cluster PostgreSQL. With object storage, `infra/terraform/README.md` has the overlay that points the API at the bucket. On AWS the API needs no keys; on Google Cloud you create one key with `gcloud`.
+3. In your own Kustomize overlay, leave out the in-cluster PostgreSQL. With object storage on AWS or Google Cloud, `infra/terraform/README.md` has the overlay that points the API at the bucket. On AWS the API needs no keys; on Google Cloud you create one key with `gcloud`. On Azure the API uses the store in `k8s/base`.
 4. Follow [Kubernetes](/docs/deploy/kubernetes) to apply the manifests.
 
 ## Make the API public
@@ -151,13 +151,13 @@ Set the variable for your cloud, apply again, then point your domain at the `edg
 
 A public `LoadBalancer` Service or an ingress controller you add yourself is not behind this firewall. Test your API's real requests against the firewall before you send users there. `infra/terraform/README.md` in your project has the full steps.
 
-This page describes the next release. A project made with Praxis 2.5.1 or earlier keeps its Terraform files, also when you run `praxiflow upgrade`: there the firewall is not connected to anything, on Azure the first apply fails, and on Google Cloud the database and the cluster will likely stop it.
+This page describes the next release. A project made with Praxis 2.5.1 or earlier keeps its own Terraform files, also when you run `praxiflow upgrade`; the README in its `infra/terraform/` describes them.
 
-## Limits
+## Disclaimers
 
 - No pipeline applies Terraform for you. Run it yourself or add an approval-gated job.
 - You create the state storage and DNS, and on AWS and Azure the TLS certificate.
-- These files are checked with `terraform validate`, tflint and Checkov. They have not been applied to a real cloud account, so expect to fix things on a first apply.
+- These files are a starting point. They are checked with `terraform validate`, tflint and Checkov, not run against a cloud account. Read every plan before you apply it.
 - Database and cluster resources have deletion safeguards. Removing them takes a deliberate change.
 - Disaster recovery to a second region is added only with `--capabilities disaster-recovery`.
 

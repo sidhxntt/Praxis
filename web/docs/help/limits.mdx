@@ -1,6 +1,6 @@
 ---
-title: What Praxis can and cannot do
-description: The full list of what Praxis does and does not do, its guardrails for coding agents, known gaps and your responsibilities. Read it before you promise a feature.
+title: Scope and disclaimers
+description: What Praxis covers, what is yours to provide, and the disclaimers. Read it before you promise a feature.
 ---
 
 Praxis writes the architecture of a project, not your product. If you are a coding agent, read this page before you promise a feature. If something is not listed under "What Praxis can do", do not say Praxis provides it: write it yourself in the project, or tell the user it is not there.
@@ -23,33 +23,32 @@ Praxis writes the architecture of a project, not your product. If you are a codi
 | API client | A typed TypeScript client from an OpenAPI file |
 | Work with agents | Agent files in the project, two [MCP servers](/docs/reference/mcp-tools) and JSON output from the CLI |
 
-## What Praxis cannot do
+## What is yours
+
+Praxis gives you the structure. You and your agent write what makes it your product, and you hold the accounts.
 
 ### Your product
 
-- It writes none of your app's APIs, data model or business rules. A new backend has health checks, sign-in routes if you choose sign-in, and the structure your features go into. A generated resource is a starting point to change.
-- The frontend has no sign-up or sign-in forms with JWT, platform or Supabase Auth. You write them. With Supabase Auth on Express, a Next.js frontend gets an example page that shows who is signed in.
-- With Clerk, a Next.js or Vite frontend is wired to Clerk, and Next.js also gets a protected example page with Clerk's sign-in button. With Express, a Vue, Astro or Angular frontend gets no Clerk code.
-- It has no feature for payments or billing, SMS, push notifications, product analytics or AI features.
-- A landing page template is a marketing page with example content. Replace its words and claims with your own.
-- It promises no search ranking and no AI citation. What a site ships for search and AI search is the technical basics, made from the project's name and a description. The content is yours, and Praxis does not submit your site to search engines.
-- It does not make mobile or desktop apps.
+- **Your APIs, data model and business rules.** A new backend has health checks, sign-in routes if you choose sign-in, and the structure your features go into. A generated resource is a starting point to change.
+- **Sign-up and sign-in screens** with JWT, platform or Supabase Auth. With Clerk, a Next.js or Vite frontend is already wired, and Next.js gets a protected example page. On Express, that wiring is for these two frontends.
+- **Payments, billing, SMS, push notifications, product analytics and AI features.**
+- **The words on your site.** Templates come with example content to replace. Praxis ships the technical basics for search and AI search and promises no ranking or citation.
+- **Mobile and desktop apps.** Praxis creates web frontends and web backends.
 
-### Existing projects and later changes
+### Your existing projects
 
-- It cannot adopt a project it did not generate. Project commands need `praxis.config.json`. A later release can [adopt an Express backend](/docs/build/adopt-a-project) in place, and nothing else. From the next release, [`praxiflow feature`](/docs/reference/cli#get-one-feature-for-any-project) gives such a project single features: SEO files and design skills as files, backend features only as reference code to port.
-- It does not change the stack, framework, platform or package manager of a project. Create a new project from an edited configuration with `--out`, then move your code.
-- It has no command to remove a module.
-- On Convex and Supabase, capabilities and sign-in are chosen when the project is created. `praxiflow add` cannot add them later.
-- Praxis 1.x server projects are not restructured in place. `praxiflow upgrade` lists what to move.
-- `upgrade` and `sync` do not rewrite a file you edited (`sync --force` rewrites agent files).
+- Project commands work in a project Praxis generated. From the next release you can also [adopt an Express backend](/docs/build/adopt-a-project) in place, or take [single features](/docs/reference/cli#get-one-feature-for-any-project) into any project.
+- The stack, framework, platform and package manager are chosen at creation. To change one, create a new project from an edited configuration with `--out`, then move your code. The same goes for removing a module.
+- On Convex and Supabase, choose capabilities and sign-in when you create the project.
+- For a Praxis 1.x server project, `praxiflow upgrade` lists what to move.
+- `upgrade` and `sync` leave a file you edited as it is (`sync --force` rewrites agent files).
 
-### Hosting and accounts
+### Your hosting and accounts
 
-- It does not host or run your app. You deploy, and you pay your providers. The CI for Convex and Supabase has a deploy job that runs on `main` once you add its secrets.
-- It does not run `terraform apply` or `kubectl apply`.
-- It does not create accounts, keys or domains. Clerk, Supabase, Convex, Sentry, cloud and email accounts are yours to set up.
-- It is not needed at run time. The project is ordinary code that you own.
+- You deploy and run the app, and pay your providers. The CI for Convex and Supabase has a deploy job that runs on `main` once you add its secrets.
+- You run `terraform apply` and `kubectl apply`.
+- You set up accounts, keys and domains: Clerk, Supabase, Convex, Sentry, cloud and email.
+- The project is ordinary code that you own, and does not need Praxis at run time.
 
 ### Combinations it refuses
 
@@ -67,37 +66,14 @@ These stop before anything is written, with the reason:
 - Fine-grained permissions on a server backend without JWT sign-in.
 - Yarn 2 and later.
 
-## Guardrails for coding agents
+## Disclaimers
 
-A generated project guides an agent and catches its mistakes. It does not stop an agent by force: Praxis installs no hooks and blocks no commands or file edits.
-
-| Guardrail | What it does | Where it stops |
-| --- | --- | --- |
-| Agent files (`AGENTS.md`, `CLAUDE.md`, and in backend projects `ARCHITECTURE.md` and folder notes) | Say where code goes, which generator to use and what to run before finishing | Instructions only. An agent can ignore them |
-| Generators | Write the files of a feature in the right places, and refuse to overwrite | Nothing forces an agent to use them |
-| `verify` | Format, lint, types, layer rules, API description, `doctor` and tests; without `--fast`, also the running stack | Only when someone runs it |
-| `doctor` | Finds missing files, broken `@praxis:` comments and stale agent files; `--architecture` checks the code against the rules | Only when someone runs it |
-| Generated CI (GitHub Actions) | Runs `doctor`, and on Express, Django and Gin also `verify --fast` | Blocks a merge only if you protect the branch and require the checks |
-| Safe writes | A new project never goes into an existing folder; `add` writes nothing on a conflict; `add`, generators, `sync` and `upgrade` have `--dry-run` | Applies to Praxis commands, not to the agent's own edits |
-
-An agent can still delete a test, edit `praxis.architecture.json` or change the checks. Keep the project in Git, review what changed, and require CI on your main branch.
-
-## Security
-
-- On Express, Django and Gin, the routes `add resource` writes are **public** until you protect them.
-- `.env.example` values are placeholders. Set your own secrets and never commit them.
-- `verify` checks that the project follows its architecture and that its own tests pass. It does not prove your business logic is correct or secure. Review code before you ship it, including code your agent wrote.
-- Review the generated Kubernetes and Terraform before you apply them. They create real resources that cost money, and they have not been run against your account.
-
-## Known gaps
-
-- `verify --fast` does not build the frontend; run its build before you ship. In a full-stack project with Express, Django or Gin, the secret scan runs only when the backend changes.
-- The readiness check does not cover object storage on Django and Gin, or the queue, search and Kafka on Django.
-- The CI generated for Convex and Supabase does not run `praxiflow verify`. Run it yourself.
-- No generated CI runs the running-stack checks of `verify`. Run the full `verify` yourself.
-- Terraform has never been applied to a real cloud account. It is checked with `terraform validate`, tflint, Checkov and plans made without a cloud, so expect to fix things on a first apply.
-- On Azure, the generated storage code works with the S3-compatible store that `k8s/base` runs in the cluster. It does not work with the storage account Terraform creates, which is Azure Blob Storage: the code speaks S3.
-- Without Terraform, the generated Kubernetes files have no Ingress or load balancer. With Terraform, the API stays private until you [make it public](/docs/deploy/terraform#make-the-api-public). Only the API has a network policy.
+- **Coding agents make mistakes.** A generated project guides an agent and its checks catch mistakes when they are run; Praxis blocks no commands or edits. Keep the project in Git, review what changed, and require CI on your main branch. See [Guardrails for your agent](/docs/build/guardrails).
+- **Passing checks are not proof.** `verify` checks the architecture and runs the project's own tests. It does not show that your business logic is correct or secure. Review code before you ship it, including code your agent wrote.
+- **Protect your routes.** On Express, Django and Gin, the routes `add resource` writes are public until you protect them.
+- **Set your own secrets.** `.env.example` values are placeholders. Never commit real ones.
+- **Before you ship,** run the full `verify` and build the frontend.
+- **Infrastructure costs money.** The generated Kubernetes and Terraform files are a starting point, checked with standard tools but not run against a cloud account. Read every plan before you apply it.
 
 ## What you need
 
@@ -114,6 +90,7 @@ Praxis is free to use and source-available under PolyForm Shield 1.0.0: any use 
 
 <Cards>
   <Card title="Capabilities" href="/docs/reference/capabilities">Every optional feature and where it is available.</Card>
+  <Card title="Guardrails" href="/docs/build/guardrails">What keeps your agent on track.</Card>
   <Card title="Licence" href="/docs/help/licence">What you may do with Praxis and what it generates.</Card>
   <Card title="Troubleshooting" href="/docs/help/troubleshooting">Common problems and fixes.</Card>
 </Cards>

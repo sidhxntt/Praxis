@@ -79,13 +79,12 @@ Every project gets a GitHub Actions workflow that runs on pull requests and push
 | Supabase | secret scan, Deno format, lint and tests, pgTAP, database lint, security and performance checks, current types, `doctor` |
 | Frontend only | lockfile, lint, tests, build, `doctor` |
 
-Know these limits:
+Know this:
 
 - CI stops a merge only if you protect `main` and require the checks. Praxis does not configure your repository.
 - The `doctor` and `verify` steps print a notice and pass while the Praxis version that wrote the project is not on npm.
 - **Convex and Supabase CI deploys to production on a push to `main`** once the deploy secrets are set. Protect the branch before you let an agent push.
-- Convex and Supabase CI does not run `verify` or `doctor --architecture`. Run `verify` yourself.
-- The frontend-only workflow has no secret scan.
+- Run the full `praxiflow verify` yourself before you ship.
 
 ## What is left to you
 
