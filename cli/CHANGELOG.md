@@ -34,6 +34,8 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 - `praxiflow add email-tasks` on a project with scheduled jobs and an edited `docker-compose.yml` was refused.
 - On an API that is not under `/api/v1`, the email test asked Mailpit for a path it does not have.
 - `doctor` no longer reports wiring as missing when only a comment in it was reworded, and reports a rewritten README once, not once for each module.
+- `verify` on an Express API with social sign-in from one provider made up a secret for the other, and the API then refused to start. It also expected a test client ID instead of yours.
+- The full `verify` of a project with synthetic monitoring always failed one check (`{s.target} has no value here`).
 - With Kafka on Express, the integration tests of OpenTelemetry and Prometheus could not start the API.
 - The tests of `nginx`, `load-testing` and `synthetic-monitoring` on Express read the API's port from `docker-compose.yml`, so they hold when you change it.
 - **`praxiflow verify` could migrate, seed or test against your own database.** When the Compose file had no PostgreSQL service it could use, it ran the project's commands with the `DATABASE_URL` from your shell or `.env` file. It now writes only to a database it started, or one you give it (`PRAXIS_VERIFY_DATABASE_URL`, or the job's `DATABASE_URL` in CI); without one, the step fails, says why and runs nothing. The same holds for `DIRECT_URL` and any other variable with a database address, for Compose services that would connect outside the stack, and for volumes your own stack shares. On Convex, a `CONVEX_DEPLOY_KEY` in the shell no longer sends verify's test push to that deployment.

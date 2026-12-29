@@ -165,7 +165,9 @@ export function targetPorts(service: ComposeService | undefined): number[] {
 /**
  * The secrets the API service needs that nothing sets: secret-named keys
  * .env.example lists, that the resolved Compose configuration (which
- * includes the person's .env) leaves empty.
+ * includes the person's .env) leaves empty. The secret of an OAuth client
+ * nobody named (OAUTH_GOOGLE_CLIENT_ID is empty) is not one: a provider the
+ * project does not use has neither.
  */
 export function missingSecrets(context: VerifyContext, config: ComposeConfig, service: string): string[] {
   const environment = config.services?.[service]?.environment ?? {};
@@ -173,6 +175,7 @@ export function missingSecrets(context: VerifyContext, config: ComposeConfig, se
   return [...example.keys()]
     .filter((key) => SECRET_NAME.test(key))
     .filter((key) => !environment[key])
+    .filter((key) => !key.endsWith("_CLIENT_SECRET") || environment[key.replace(/_SECRET$/, "_ID")] || !example.has(key.replace(/_SECRET$/, "_ID")))
     .sort();
 }
 
