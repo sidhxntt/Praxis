@@ -127,6 +127,23 @@ describe("the Azure Key Vault", () => {
   });
 });
 
+describe("the Azure names every customer shares", () => {
+  it("carry a suffix of the subscription and environment that a long project name cannot cut off", async () => {
+    const terraform = await terraformOf(await generate("azure", ["redis-cache", "object-storage"]));
+    expect(terraform).toContain('suffix      = substr(sha256("${data.azurerm_client_config.current.subscription_id}/${local.name}"), 0, 6)');
+    expect(terraform).toContain('unique_name = "${local.name}-${local.suffix}"');
+    // 18 characters and the 6 of the suffix: the 24 a vault and a storage account take.
+    expect(terraform).toContain('compact_name = "${substr(replace(local.name, "-", ""), 0, 18)}${local.suffix}"');
+    const named = (resource: string) => block(terraform, `resource "${resource}`).match(/^ {2}name\s+= (.+)$/m)![1];
+    for (const resource of ['azurerm_container_registry" "this"', 'azurerm_key_vault" "this"', 'azurerm_storage_account" "application"']) {
+      expect(named(resource), resource).toBe("local.compact_name");
+    }
+    for (const resource of ['azurerm_postgresql_flexible_server" "this"', 'azurerm_managed_redis" "this"']) {
+      expect(named(resource), resource).toBe("local.unique_name");
+    }
+  });
+});
+
 describe("the Azure database", () => {
   it("is created with settings Azure accepts for a server in the virtual network", async () => {
     const terraform = await terraformOf(await generate("azure", ["disaster-recovery"]));

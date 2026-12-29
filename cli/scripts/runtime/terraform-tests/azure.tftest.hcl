@@ -241,6 +241,30 @@ run "database_is_private_and_can_be_created" {
   expect_failures = [check.edge_protection]
 }
 
+run "names_are_this_projects_own" {
+  command = plan
+
+  variables {
+    environment = "staging"
+  }
+
+  # "00000000-0000-0000-0000-000000000002" is the subscription this file's mock gives.
+  assert {
+    condition     = endswith(azurerm_key_vault.this.name, substr(sha256("00000000-0000-0000-0000-000000000002/${azurerm_resource_group.this.name}"), 0, 6))
+    error_message = "The vault's name must end with a suffix of this subscription and environment, so that nobody else has it."
+  }
+  assert {
+    condition     = can(regex("^[a-z][a-z0-9]{4,23}$", azurerm_key_vault.this.name)) && azurerm_container_registry.this.name == azurerm_key_vault.this.name
+    error_message = "The vault and the registry take letters and digits, the vault at most 24."
+  }
+  assert {
+    condition     = startswith(azurerm_postgresql_flexible_server.this.name, "${azurerm_resource_group.this.name}-") && length(azurerm_postgresql_flexible_server.this.name) <= 63
+    error_message = "The database server's name must be the project's own and at most 63 characters."
+  }
+
+  expect_failures = [check.edge_protection]
+}
+
 run "vault_refuses_the_whole_internet" {
   command = plan
 

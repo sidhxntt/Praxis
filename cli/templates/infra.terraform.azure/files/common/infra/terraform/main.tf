@@ -3,6 +3,12 @@ data "azurerm_client_config" "current" {}
 locals {
   name = "{{projectName}}-${var.environment}"
   tags = { application = "{{projectName}}", environment = var.environment, "managed-by" = "terraform" }
+  # Some names must be unlike every other Azure customer's. The suffix is this project's own: it
+  # depends on the subscription and the environment and never changes for them.
+  suffix      = substr(sha256("${data.azurerm_client_config.current.subscription_id}/${local.name}"), 0, 6)
+  unique_name = "${local.name}-${local.suffix}"
+  # At most 24 letters and digits, the strictest limit. A long name is cut before the suffix.
+  compact_name = "${substr(replace(local.name, "-", ""), 0, 18)}${local.suffix}"
 }
 
 resource "azurerm_resource_group" "this" {
@@ -126,7 +132,7 @@ resource "azurerm_private_dns_zone_virtual_network_link" "database" {
   resource_group_name   = azurerm_resource_group.this.name
 }
 resource "azurerm_postgresql_flexible_server" "this" {
-  name                         = local.name
+  name                         = local.unique_name
   resource_group_name          = azurerm_resource_group.this.name
   location                     = azurerm_resource_group.this.location
   version                      = "17"
@@ -162,7 +168,7 @@ resource "azurerm_management_lock" "database" {
 # registry answers only the ranges in registry_allowed_cidrs, and nobody while that is empty.
 resource "azurerm_container_registry" "this" {
   #checkov:skip=CKV_AZURE_139:Off unless registry_allowed_cidrs names ranges, and then the registry still denies every other address; Checkov cannot evaluate the expression.
-  name                          = replace(local.name, "-", "")
+  name                          = local.compact_name
   resource_group_name           = azurerm_resource_group.this.name
   location                      = azurerm_resource_group.this.location
   sku                           = "Premium"
@@ -223,7 +229,7 @@ resource "azurerm_private_endpoint" "registry" {
 # Manager, so it would fail from any machine the vault does not admit.
 resource "azurerm_key_vault" "this" {
   #checkov:skip=CKV_AZURE_189:Off unless key_vault_allowed_cidrs names ranges, and then the vault still denies every other address; Checkov cannot evaluate the expression.
-  name                          = substr(replace(local.name, "-", ""), 0, 24)
+  name                          = local.compact_name
   location                      = azurerm_resource_group.this.location
   resource_group_name           = azurerm_resource_group.this.name
   tenant_id                     = data.azurerm_client_config.current.tenant_id

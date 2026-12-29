@@ -1,7 +1,7 @@
 # Azure Managed Redis. Its predecessor, Azure Cache for Redis, no longer accepts new customers.
 # Only the virtual network reaches it, through the private endpoint below.
 resource "azurerm_managed_redis" "this" {
-  name                  = local.name
+  name                  = local.unique_name
   location              = azurerm_resource_group.this.location
   resource_group_name   = azurerm_resource_group.this.name
   sku_name              = "Balanced_B5"

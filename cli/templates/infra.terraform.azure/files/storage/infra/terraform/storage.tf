@@ -2,7 +2,7 @@
 # identities with a role on its data: grant yours "Storage Blob Data Contributor". It speaks
 # Azure's Blob API, not the S3 API the generated storage code uses.
 resource "azurerm_storage_account" "application" {
-  name                              = substr("${replace(local.name, "-", "")}app", 0, 24)
+  name                              = local.compact_name
   resource_group_name               = azurerm_resource_group.this.name
   location                          = azurerm_resource_group.this.location
   account_tier                      = "Standard"
