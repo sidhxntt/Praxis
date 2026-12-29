@@ -158,6 +158,12 @@ describe("the Azure regions", () => {
 });
 
 describe("the Azure cluster", () => {
+  it("defaults to a Kubernetes version Azure still creates clusters with", async () => {
+    const version = block(await terraformOf(await generate("azure")), 'variable "kubernetes_version"').match(/default = "1\.(\d+)"/)![1];
+    // 1.34 left standard support in November 2026; 1.36 stays in it until June 2027.
+    expect(Number(version)).toBeGreaterThanOrEqual(36);
+  });
+
   it("has Microsoft Entra sign-in, because its local accounts are off", async () => {
     const terraform = await terraformOf(await generate("azure"));
     const cluster = block(terraform, 'resource "azurerm_kubernetes_cluster" "this"');

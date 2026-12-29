@@ -24,9 +24,11 @@ variable "monthly_budget_usd" {
     error_message = "monthly_budget_usd must be at least 10."
   }
 }
+# Azure creates clusters only on versions it still supports, and drops one about a year after it
+# arrives: https://learn.microsoft.com/azure/aks/supported-kubernetes-versions
 variable "kubernetes_version" {
   type    = string
-  default = "1.34"
+  default = "1.36"
 }
 
 variable "cluster_admin_object_ids" {
