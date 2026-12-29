@@ -240,10 +240,10 @@ describe("the Azure cluster", () => {
     expect(rule.match(/streams\s+= \["Microsoft-ContainerInsights-Group-Default"\]/g)).toHaveLength(2);
   });
 
-  it("gives the kubernetes provider a token, not the client certificate it never issues", async () => {
-    const provider = block(await terraformOf(await generate("azure")), 'provider "kubernetes"');
-    expect(provider).not.toMatch(/client_certificate|client_key/);
-    expect(block(provider, "exec")).toContain('command     = "kubelogin"');
+  it("is not used by Terraform, which cannot sign in to it", async () => {
+    // Everything Terraform asks of the cluster goes through Azure's API.
+    const terraform = await terraformOf(await generate("azure", ["redis-cache", "object-storage", "search", "disaster-recovery"]));
+    expect(terraform).not.toMatch(/provider "(kubernetes|helm)"|hashicorp\/(kubernetes|helm)|kube_config/);
   });
 });
 

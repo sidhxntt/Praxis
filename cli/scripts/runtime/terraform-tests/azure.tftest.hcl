@@ -51,7 +51,6 @@ mock_provider "azurerm" {
   }
 }
 mock_provider "random" {}
-mock_provider "kubernetes" {}
 
 variables {
   budget_contact_email     = "ops@example.com"

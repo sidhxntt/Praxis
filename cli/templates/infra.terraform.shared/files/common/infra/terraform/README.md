@@ -77,9 +77,7 @@ az aks get-credentials --resource-group "$(terraform output -raw cluster_name)" 
 kubelogin convert-kubeconfig -l azurecli
 ```
 
-The first command works because the resource group has the cluster's name. With the search
-capability Terraform itself uses the cluster, so the identity that runs it must be in the list too,
-signed in with `az login`.
+The first command works because the resource group has the cluster's name.
 
 ### Pushing images to the Azure registry
 
