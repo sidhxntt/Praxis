@@ -267,7 +267,8 @@ test("/prompts is linked from the connect pop-up and the footer, and is in the s
 });
 
 // A page that sets its own openGraph loses the home page's image, so it needs its own.
-test("/prompts and /preview have a share image", async () => {
+test("/prompts, /preview and the docs pages have a share image", async () => {
+  assert.match(await read("web/app/docs/[[...slug]]/page.tsx"), /images: \{ url: "\/opengraph-image"/);
   for (const page of ["prompts", "preview"]) {
     for (const kind of ["opengraph", "twitter"]) {
       assert.match(await read(`web/app/${page}/${kind}-image.tsx`), /renderOg\("praxis", \{/, `${page}/${kind}-image.tsx`);

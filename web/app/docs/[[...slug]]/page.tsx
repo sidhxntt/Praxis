@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { alt } from "@/app/opengraph-image";
+import { ogSize } from "@/lib/og";
 import { notFound } from "next/navigation";
 import { DocsBody, DocsPage, DocsTitle } from "fumadocs-ui/layouts/docs/page";
 import { ConnectPanel } from "@/components/docs/connect-mcp";
@@ -40,6 +42,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title,
     description: page.data.description,
     alternates: { canonical: page.url },
-    openGraph: { title: `${title} · Praxis`, description: page.data.description, url: page.url, siteName: "Praxis", type: "article" },
+    // Setting openGraph drops the site's image, and a catch-all route cannot have an image file of its own.
+    openGraph: { title: `${title} · Praxis`, description: page.data.description, url: page.url, siteName: "Praxis", type: "article", images: { url: "/opengraph-image", ...ogSize, alt } },
   };
 }
