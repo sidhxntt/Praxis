@@ -144,6 +144,16 @@ describe("the Azure names every customer shares", () => {
   });
 });
 
+describe("the Azure budget", () => {
+  it("starts in the month of the first apply, and later applies leave it alone", async () => {
+    const budget = block(await terraformOf(await generate("azure")), 'resource "azurerm_consumption_budget_resource_group" "monthly"');
+    expect(budget).not.toMatch(/start_date = "\d{4}/);
+    expect(budget).toContain("plantimestamp()");
+    // A new start date replaces the budget, so every month would.
+    expect(budget).toContain("lifecycle { ignore_changes = [time_period] }");
+  });
+});
+
 describe("the Azure database", () => {
   it("is created with settings Azure accepts for a server in the virtual network", async () => {
     const terraform = await terraformOf(await generate("azure", ["disaster-recovery"]));

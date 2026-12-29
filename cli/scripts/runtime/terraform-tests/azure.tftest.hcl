@@ -296,6 +296,17 @@ run "the_clusters_logs_reach_the_workspace" {
   expect_failures = [check.edge_protection]
 }
 
+run "the_budget_starts_this_month" {
+  command = plan
+
+  assert {
+    condition     = one(azurerm_consumption_budget_resource_group.monthly.time_period).start_date == formatdate("YYYY-MM-'01T00:00:00Z'", plantimestamp())
+    error_message = "Azure refuses a monthly budget that starts in an earlier month."
+  }
+
+  expect_failures = [check.edge_protection]
+}
+
 run "vault_refuses_the_whole_internet" {
   command = plan
 
