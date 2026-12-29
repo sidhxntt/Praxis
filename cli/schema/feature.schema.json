@@ -1,0 +1,153 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$comment": "praxiflow feature output format version 1",
+  "title": "praxiflow feature --json output (format version 1)",
+  "description": "The one JSON document praxiflow feature <name> --json prints (and the MCP tool feature returns). Print this schema with: praxiflow schema --output feature",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ok",
+        "feature",
+        "reference",
+        "out",
+        "files",
+        "skipped",
+        "steps"
+      ],
+      "properties": {
+        "ok": {
+          "const": true
+        },
+        "feature": {
+          "type": "string"
+        },
+        "reference": {
+          "type": "boolean",
+          "description": "True for a backend feature: code to read and port, not to drop in."
+        },
+        "framework": {
+          "type": "string",
+          "description": "seo only: the framework the files are for."
+        },
+        "stack": {
+          "type": "string",
+          "description": "Backend features only."
+        },
+        "out": {
+          "type": "string",
+          "description": "The folder the files were written to: the project, or --out."
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The files written, relative to out and sorted."
+        },
+        "skipped": {
+          "type": "array",
+          "description": "Files not written because the project already has them.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "reason"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "steps": {
+          "type": "array",
+          "description": "What is left to do by hand, in order. Praxis changes no existing file.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "do"
+            ],
+            "properties": {
+              "file": {
+                "type": "string",
+                "description": "The file the step is about."
+              },
+              "do": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "ok",
+        "error"
+      ],
+      "properties": {
+        "ok": {
+          "const": false
+        },
+        "error": {
+          "type": "object",
+          "required": [
+            "code",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "description": "usage, invalid_value (an unknown feature, framework or stack, or no framework found in package.json), destination_exists (--out holds files) or error."
+            },
+            "message": {
+              "type": "string"
+            },
+            "flag": {
+              "type": "string"
+            },
+            "value": {},
+            "suggestion": {
+              "type": "string"
+            },
+            "validValues": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "destination": {
+              "type": "string"
+            },
+            "module": {
+              "type": "string"
+            },
+            "problems": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "result": {
+          "type": "object",
+          "description": "install_failed: the add result; the module was added."
+        }
+      },
+      "description": "Printed instead when the command cannot run. The exit code follows spec 11.5: 2 usage (usage, invalid_value, invalid_config, not_available, project_not_found, project_newer), 3 missing_tools, 4 a conflict (destination_exists, add_conflict), 5 a post-generation step (setup_failed, install_failed)."
+    }
+  ]
+}

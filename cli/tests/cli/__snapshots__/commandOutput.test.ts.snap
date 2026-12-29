@@ -50,10 +50,10 @@ exports[`command output at a terminal > 'completion' 'success': praxiflow [ 'com
 # Load it in this shell:  praxiflow completion fish | source
 # Load it in every shell: praxiflow completion fish > ~/.config/fish/completions/praxiflow.fish
 complete -c praxiflow -f
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates' -a create -d 'Create a project (same as praxiflow <name>)'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates' -a help -d 'Show help'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates' -a schema -d 'Print a JSON Schema (praxis.config.json, or --output verify|add-<generator>)'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates' -a mcp -d 'Start the MCP server on stdio, for AI agents'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature' -a create -d 'Create a project (same as praxiflow <name>)'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature' -a help -d 'Show help'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature' -a schema -d 'Print a JSON Schema (praxis.config.json, or --output verify|add-<generator>)'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature' -a mcp -d 'Start the MCP server on stdio, for AI agents'
 …"
 `;
 
@@ -153,6 +153,70 @@ Read:
 "
 `;
 
+exports[`command output at a terminal > 'feature' 'failure': praxiflow [ 'feature', 'seo' ] 1`] = `
+"│
+■  There is no <workspace>/outside/package.json to read the framework from. The seo feature has files for Next.js, Vite, Vue, Astro and Angular: give the frontend's folder with --project, or the framework with --framework.. Valid values: next, vite, vue, astro, angular
+"
+`;
+
+exports[`command output at a terminal > 'feature' 'success': praxiflow [ 'feature', '--help' ] 1`] = `
+"Examples:
+  praxiflow feature seo                            # in the frontend's folder
+  praxiflow feature design
+  praxiflow feature jwt-auth --stack express --out ../jwt-reference
+
+Usage:
+  praxiflow feature <name> [--framework <name>] [--stack <name>] [--project <dir>] [--out <dir>] [--json]
+
+Get one Praxis feature for a project Praxis did not generate. seo and design
+add files to the project, never overwrite one, and list the edits left to you.
+The others are backend features: they write reference code and a porting guide
+to a separate folder, to read and rewrite in your own project. They are not
+drop-in. In a project Praxis generated, use praxiflow add for those.
+
+Options:
+  --framework <name>      seo: next, vite, vue, astro or angular (read from
+                          package.json without it)
+  --stack <name>          Backend features, required: express, django, gin,
+                          convex or supabase
+  --project <dir>         The project's folder (default: the current one)
+  --out <dir>             Write to this new or empty folder instead of the
+                          project; required for backend features
+  --json                  One JSON document (praxiflow schema --output feature)
+  seo                     Page tags, JSON-LD, robots.txt, sitemap.xml and
+                          llms.txt for a frontend.
+  design                  The web design, brand, motion and three.js skills, for
+                          a coding agent.
+  jwt-auth                Sign-up, login and token-protected endpoints.
+  social-auth             Sign in with Google, GitHub and other OAuth providers.
+  fine-grained-auth       Roles and per-object permissions; adds JWT auth.
+  redis-cache             A Redis cache for hot reads and rate limits.
+  background-jobs         A worker that runs slow work off the request path;
+                          adds Redis.
+  scheduled-jobs          Cron-style recurring tasks; adds background jobs.
+  email-tasks             Send email from a background job; adds background
+                          jobs.
+  object-storage          S3-compatible file and image uploads (Versity Gateway
+                          locally).
+  search                  Full-text search backed by Elasticsearch.
+  realtime                Live updates over WebSockets; adds Redis.
+  kafka                   Publish and consume events through Kafka.
+  feature-flags           Turn features on and off without a deploy.
+  seed-data               A command that fills the database with sample data.
+  sentry                  Report crashes and errors to Sentry.
+  prometheus              A /metrics endpoint for Prometheus.
+  opentelemetry           Distributed traces through OpenTelemetry.
+  elk                     Logstash and Filebeat configuration for shipping logs
+                          to Elasticsearch and Kibana.
+  synthetic-monitoring    Blackbox probes that check the API from outside; adds
+                          Prometheus.
+  load-testing            Load-test scripts (Locust for Django, k6 for Go).
+  compliance-audit        An audit log of who changed what.
+  nginx                   Nginx in front of the API.
+  -h, --help              Show this help
+"
+`;
+
 exports[`command output at a terminal > 'help' 'failure': praxiflow [ 'help', 'extra' ] 1`] = `
 "│
 ■  Unexpected argument "extra". Run "praxiflow help" for usage.
@@ -191,6 +255,7 @@ Explore and plan:
   praxiflow options [--json]              Every question, value and rule
   praxiflow propose "<description>"       A configuration for a description
   praxiflow templates [--out <dir>]       Pick a template in the browser
+  praxiflow feature <name>                One feature for any project (SEO, …)
   praxiflow schema                        JSON Schema of praxis.config.json
   praxiflow schema --output verify        JSON Schema of verify --json
   praxiflow schema --output <command>     … of any command's --json output
@@ -199,7 +264,6 @@ Explore and plan:
   praxiflow help                          This help
 
 Inside a generated project (each has --help):
-  praxiflow                               Status and the command to run next
 …"
 `;
 
@@ -307,7 +371,7 @@ Or save this configuration as todo.praxis.json, then run npx praxiflow --config 
 
 exports[`command output at a terminal > 'schema' 'failure': praxiflow [ 'schema', '--output', 'upgrad' ] 1`] = `
 "│
-■  praxiflow schema has no output "upgrad". Did you mean "upgrade"? Choose one of: config, create, options, propose, add, doctor, diff, upgrade, verify, add-resource, add-endpoint, add-function, add-internal, add-job, add-migration, add-rpc, sync, explain, status, templates.
+■  praxiflow schema has no output "upgrad". Did you mean "upgrade"? Choose one of: config, create, options, propose, add, doctor, diff, upgrade, verify, add-resource, add-endpoint, add-function, add-internal, add-job, add-migration, add-rpc, sync, explain, status, templates, feature.
 "
 `;
 
@@ -528,10 +592,10 @@ exports[`command output without a terminal > 'completion' 'success': praxiflow [
 # Load it in this shell:  praxiflow completion fish | source
 # Load it in every shell: praxiflow completion fish > ~/.config/fish/completions/praxiflow.fish
 complete -c praxiflow -f
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates' -a create -d 'Create a project (same as praxiflow <name>)'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates' -a help -d 'Show help'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates' -a schema -d 'Print a JSON Schema (praxis.config.json, or --output verify|add-<generator>)'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates' -a mcp -d 'Start the MCP server on stdio, for AI agents'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature' -a create -d 'Create a project (same as praxiflow <name>)'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature' -a help -d 'Show help'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature' -a schema -d 'Print a JSON Schema (praxis.config.json, or --output verify|add-<generator>)'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature' -a mcp -d 'Start the MCP server on stdio, for AI agents'
 …"
 `;
 
@@ -634,6 +698,70 @@ Read:
 "
 `;
 
+exports[`command output without a terminal > 'feature' 'failure': praxiflow [ 'feature', 'seo' ] 1`] = `
+"[stderr]
+Error: There is no <workspace>/outside/package.json to read the framework from. The seo feature has files for Next.js, Vite, Vue, Astro and Angular: give the frontend's folder with --project, or the framework with --framework.. Valid values: next, vite, vue, astro, angular
+"
+`;
+
+exports[`command output without a terminal > 'feature' 'success': praxiflow [ 'feature', '--help' ] 1`] = `
+"Examples:
+  praxiflow feature seo                            # in the frontend's folder
+  praxiflow feature design
+  praxiflow feature jwt-auth --stack express --out ../jwt-reference
+
+Usage:
+  praxiflow feature <name> [--framework <name>] [--stack <name>] [--project <dir>] [--out <dir>] [--json]
+
+Get one Praxis feature for a project Praxis did not generate. seo and design
+add files to the project, never overwrite one, and list the edits left to you.
+The others are backend features: they write reference code and a porting guide
+to a separate folder, to read and rewrite in your own project. They are not
+drop-in. In a project Praxis generated, use praxiflow add for those.
+
+Options:
+  --framework <name>      seo: next, vite, vue, astro or angular (read from
+                          package.json without it)
+  --stack <name>          Backend features, required: express, django, gin,
+                          convex or supabase
+  --project <dir>         The project's folder (default: the current one)
+  --out <dir>             Write to this new or empty folder instead of the
+                          project; required for backend features
+  --json                  One JSON document (praxiflow schema --output feature)
+  seo                     Page tags, JSON-LD, robots.txt, sitemap.xml and
+                          llms.txt for a frontend.
+  design                  The web design, brand, motion and three.js skills, for
+                          a coding agent.
+  jwt-auth                Sign-up, login and token-protected endpoints.
+  social-auth             Sign in with Google, GitHub and other OAuth providers.
+  fine-grained-auth       Roles and per-object permissions; adds JWT auth.
+  redis-cache             A Redis cache for hot reads and rate limits.
+  background-jobs         A worker that runs slow work off the request path;
+                          adds Redis.
+  scheduled-jobs          Cron-style recurring tasks; adds background jobs.
+  email-tasks             Send email from a background job; adds background
+                          jobs.
+  object-storage          S3-compatible file and image uploads (Versity Gateway
+                          locally).
+  search                  Full-text search backed by Elasticsearch.
+  realtime                Live updates over WebSockets; adds Redis.
+  kafka                   Publish and consume events through Kafka.
+  feature-flags           Turn features on and off without a deploy.
+  seed-data               A command that fills the database with sample data.
+  sentry                  Report crashes and errors to Sentry.
+  prometheus              A /metrics endpoint for Prometheus.
+  opentelemetry           Distributed traces through OpenTelemetry.
+  elk                     Logstash and Filebeat configuration for shipping logs
+                          to Elasticsearch and Kibana.
+  synthetic-monitoring    Blackbox probes that check the API from outside; adds
+                          Prometheus.
+  load-testing            Load-test scripts (Locust for Django, k6 for Go).
+  compliance-audit        An audit log of who changed what.
+  nginx                   Nginx in front of the API.
+  -h, --help              Show this help
+"
+`;
+
 exports[`command output without a terminal > 'help' 'failure': praxiflow [ 'help', 'extra' ] 1`] = `
 "[stderr]
 Error: Unexpected argument "extra". Run "praxiflow help" for usage.
@@ -672,6 +800,7 @@ Explore and plan:
   praxiflow options [--json]              Every question, value and rule
   praxiflow propose "<description>"       A configuration for a description
   praxiflow templates [--out <dir>]       Pick a template in the browser
+  praxiflow feature <name>                One feature for any project (SEO, …)
   praxiflow schema                        JSON Schema of praxis.config.json
   praxiflow schema --output verify        JSON Schema of verify --json
   praxiflow schema --output <command>     … of any command's --json output
@@ -680,7 +809,6 @@ Explore and plan:
   praxiflow help                          This help
 
 Inside a generated project (each has --help):
-  praxiflow                               Status and the command to run next
 …"
 `;
 
@@ -788,7 +916,7 @@ Or save this configuration as todo.praxis.json, then run npx praxiflow --config 
 
 exports[`command output without a terminal > 'schema' 'failure': praxiflow [ 'schema', '--output', 'upgrad' ] 1`] = `
 "[stderr]
-Error: praxiflow schema has no output "upgrad". Did you mean "upgrade"? Choose one of: config, create, options, propose, add, doctor, diff, upgrade, verify, add-resource, add-endpoint, add-function, add-internal, add-job, add-migration, add-rpc, sync, explain, status, templates.
+Error: praxiflow schema has no output "upgrad". Did you mean "upgrade"? Choose one of: config, create, options, propose, add, doctor, diff, upgrade, verify, add-resource, add-endpoint, add-function, add-internal, add-job, add-migration, add-rpc, sync, explain, status, templates, feature.
 "
 `;
 

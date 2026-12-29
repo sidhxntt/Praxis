@@ -22,7 +22,7 @@ The flow is always the same:
 
 ## Tools
 
-The plugin's MCP server (`praxiflow`) gives you twenty-five tools. Each one
+The plugin's MCP server (`praxiflow`) gives you twenty-six tools. Each one
 takes the same inputs and returns the same JSON document as the CLI command
 it names, with `--json` (`praxiflow schema --output <command>` prints the
 JSON Schema of each).
@@ -36,6 +36,7 @@ JSON Schema of each).
 | `create_project` | `praxiflow create` | Write the project. Never writes into an existing folder |
 | `choose_template` | `praxiflow templates` | Open the local template gallery in the person's browser; returns its `url` and an `id` at once |
 | `template_choice` | `praxiflow templates` | For that `id`: `waiting`, or the picked template (or `starter`); with `out`, also write a frontend-only project with it into an empty folder and list the files to copy |
+| `feature` | `praxiflow feature` | In a project Praxis did **not** generate: add the SEO and AI-search files (`seo`) or the design skills (`design`) and get the steps left to do, or write a backend feature as reference code to a separate folder (`stack` and `out`) |
 | `add_resource` | `praxiflow add resource` | Write a feature: on Express, Django or Gin the module folder (routes, service, repository, schemas, errors, tests), its model and migration, the OpenAPI paths and the router registration; on Convex the table and indexes in `schema.ts`, `<name>/{queries,mutations,internal,handler}.ts` and `handler.test.ts`; on Supabase a table migration with row level security, a pgTAP suite and the regenerated types. `fields` such as `title:string,price:int,ownerId:ref(users)` |
 | `add_endpoint` | `praxiflow add endpoint` | Express, Django and Gin: add one route (handler, service function, schemas, OpenAPI operation, test) to a module `add_resource` wrote |
 | `add_job` | `praxiflow add job` | Add a background job to a module; needs the background-jobs capability (scheduled-jobs with `schedule`; on Convex a `crons.ts` entry; on Supabase a `pg_cron` schedule, no module) |
@@ -100,6 +101,13 @@ exact value) and call `validate_config` with the proposed `config` plus your
 `answers`. An invalid configuration names the field and lists the valid
 values; fix it rather than guessing. A capability a platform manages itself
 is refused with the reason: say so to the user.
+
+## A project Praxis did not generate
+
+The other tools need a project Praxis generated. For one feature in somebody else's project call `feature`:
+
+- `seo` (give the frontend's folder as `project`) and `design` add files and change none. Then do every returned step yourself, tell the user what is under `skipped`, and build the project.
+- A backend feature such as `jwt-auth`, `background-jobs`, `email-tasks` or `object-storage` is reference code, not a drop-in. Give the closest `stack` and a new temporary folder as `out`, read its `README.md`, write the feature in the project's own structure with its tests, and delete the folder.
 
 ## The landing page
 

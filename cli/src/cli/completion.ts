@@ -1,10 +1,11 @@
-import { QUESTIONS } from "./catalog";
+import { FEATURES, FEATURE_STACKS, QUESTIONS } from "./catalog";
 import {
   COMMAND_NAMES,
   COMMAND_SUMMARIES,
   CommandName,
   COMPLETION_SHELLS,
   CompletionShell,
+  FEATURE_FLAGS,
   OPTIONS,
   SCHEMA_OUTPUTS,
   SUBCOMMAND_FLAGS,
@@ -136,6 +137,20 @@ export function completionModel(): CompletionModel {
             })),
             HELP_FLAG,
           ],
+        };
+      case "feature":
+        return {
+          name,
+          description,
+          flags: [
+            ...Object.entries(FEATURE_FLAGS).map(([flag, definition]): CompletionFlag => ({
+              names: [flag],
+              description: definition.description,
+              ...(definition.value ? { value: createFlags.find((item) => item.names.includes(flag))?.value ?? { kind: valueKind(definition.value) } } : {}),
+            })),
+            HELP_FLAG,
+          ],
+          positional: { kind: "word", values: FEATURES },
         };
       case "verify":
         return {
