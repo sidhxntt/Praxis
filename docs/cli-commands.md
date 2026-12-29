@@ -340,12 +340,14 @@ Code: `cli/src/cli/feature.ts`, with the list of features in `cli/src/cli/catalo
 Unreleased: in a version after 2.5.1.
 
 ```bash
-praxiflow adopt --check        # at the repository's root: can it be adopted, and what would change?
+praxiflow adopt --check        # in the project's folder: can it be adopted, and what would change?
 praxiflow adopt                # start: writes praxis.adoption.json and gives the steps of stage 1
 praxiflow adopt --next         # check the current stage; when it passes, go to the next
 ```
 
-`adopt` brings a repository Praxis did not generate onto the Praxis architecture, in place. The plan and its decisions are in `docs/superpowers/specs/2026-12-29-adopt-existing-project.md`. This release takes Express backends only: TypeScript with ES modules, Express 5, Prisma 7 on PostgreSQL with a history in `prisma/migrations`, and one application at the repository's root.
+`adopt` brings a repository Praxis did not generate onto the Praxis architecture, in place. The plan and its decisions are in `docs/superpowers/specs/2026-12-29-adopt-existing-project.md`. This release takes Express backends only: TypeScript with ES modules, Express 5, Prisma 7 on PostgreSQL with a history in `prisma/migrations`. The application is at the repository's root, or in a folder of it.
+
+**A backend in a folder.** `praxiflow adopt --project server`, or `adopt` inside `server/`, adopts that folder where it is, beside `web/` or a mobile app. Everything Praxis writes goes in the folder, and every later command works there or with `--project server`. Changes, commits and uncommitted work of others elsewhere in the repository do not matter to it. Praxis changes no file outside the folder; the steps ask the agent to change four at the repository's root, because they are read only there: a CI workflow for the folder (written, ready to copy, in the reference folder), `dependabot.yml`, `AGENTS.md` and `CLAUDE.md`, and `.mcp.json`. The folder must build on its own: `workspace` means its lockfile is that of a JavaScript workspace above it, `outside-code` that it imports files beside it, and each says what to do. The design is in `docs/superpowers/specs/2026-12-29-adopt-backend-in-a-folder.md`.
 
 `--check` reads the repository and writes nothing. Its report has:
 
@@ -356,7 +358,7 @@ praxiflow adopt --next         # check the current stage; when it passes, go to 
 
 It exits 1 when there are blockers. It never reads a `.env` file, and never repeats a value: a database address written in the code is reported by file and line.
 
-`adopt` writes `praxis.adoption.json`: the configuration (or the one from `--config`, which may only name the project), the commit it started from, the stage, and what the agent completes. `app` says how the application is built, started and tested; `routes` lists every route; `environment` holds test values for its variables; `apiPrefix` and `runtime` become the fields of that name in `praxis.architecture.json`, and `exclude` the one in `praxis.config.json`. `praxis.config.json` is written in stage 4 only, so until then every other project command refuses.
+`adopt` writes `praxis.adoption.json`: the configuration (or the one from `--config`, which may only name the project), the commit it started from, the stage, and what the agent completes. `app` says how the application is built, started and tested; `routes` lists every route; `environment` holds test values for its variables; `apiPrefix`, `runtime` and, for a backend in a folder of its repository, `folder` become the fields of that name in `praxis.architecture.json`, and `exclude` the one in `praxis.config.json`. `praxis.config.json` is written in stage 4 only, so until then every other project command refuses.
 
 | Stage | The agent | `--next` passes when |
 | --- | --- | --- |
@@ -369,7 +371,7 @@ When stage 1 passes, Praxis writes the files of stage 2: `src/config`, `src/plat
 
 **Where the checks run.** `--next` needs a clean Git tree on a branch of its own. It copies the committed files to a temporary folder, without any `.env` file (a committed one included) and without links that lead out of the project. Its commands get a small environment: `PATH`, `HOME` and the like, the values under `environment`, and every database variable set to a PostgreSQL that `adopt` starts in Docker on `127.0.0.1` and removes. Nothing else from the shell is passed on, and the credential files of AWS, Google Cloud, Azure and `psql` are pointed at nothing. The project itself is not touched until every check passed, and then all files are put in place or none, so an interrupted run (exit code 130) leaves it as it was.
 
-When stage 3 passes, Praxis writes the records it just checked: `praxis.config.json`, `praxis.architecture.json`, `praxis.fingerprints.json`, the agent files and two decision records. The fingerprints are those of the files this version writes, as for a generated project, so the project's own versions count as edited: `doctor` finds no drift, and `upgrade` never overwrites them. `exclude` starts with three entries: the template's own copy of the idempotency migration, `ci.yml` where the project has workflows, and `.npmrc`, whose `engine-strict` would stop an install on a host with another npm.
+When stage 3 passes, Praxis writes the records it just checked: `praxis.config.json`, `praxis.architecture.json`, `praxis.fingerprints.json`, the agent files and two decision records. The fingerprints are those of the files this version writes, as for a generated project, so the project's own versions count as edited: `doctor` finds no drift, and `upgrade` never overwrites them. `exclude` starts with three entries: the template's own copy of the idempotency migration, `ci.yml` where the project has workflows, and `.npmrc`, whose `engine-strict` would stop an install on a host with another npm. For a backend in a folder it has `.github/` and `.gitleaks.toml` instead of `ci.yml`.
 
 This does not make the run harmless for other services: the application starts for real, so give it test values that cannot send mail or charge cards.
 

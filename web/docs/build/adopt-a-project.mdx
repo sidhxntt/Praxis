@@ -15,7 +15,7 @@ What your API does must stay the same: its URLs, answers, errors, environment va
 
 - An Express 5 backend in TypeScript, with ES modules.
 - PostgreSQL through Prisma 7, with your migrations in `prisma/migrations`. The database address comes from one variable, such as `DATABASE_URL`.
-- One application in the repository, at its root, and no frontend beside it.
+- The backend at the root of the repository, or in a folder of its own, such as `server/`. A website or an app in other folders stays as it is.
 - A lockfile, a `start` script, and no uncommitted changes.
 - Docker, running.
 
@@ -28,6 +28,16 @@ npx praxiflow adopt --check
 ```
 
 It lists what stands in the way, with a fix for each point, and what Praxis would add. It writes nothing.
+
+### A backend in a folder
+
+Run the commands inside the folder, or name it:
+
+```bash
+npx praxiflow adopt --check --project server
+```
+
+Everything Praxis writes goes in `server/`. Other people can go on working in the rest of the repository meanwhile. At the end your agent adds four things at the root, where they are read: a CI workflow for the folder, its Dependabot entries, a line in `AGENTS.md` that points to `server/AGENTS.md`, and the MCP servers. The folder needs a lockfile of its own and all the code it uses.
 
 ## Adopt it
 

@@ -119,6 +119,8 @@ Before the release is announced, the owner tries it on one real repository.
 
 ## Out of scope
 
+Later work: a backend that is one folder of its repository, in [its own plan](2026-12-29-adopt-backend-in-a-folder.md).
+
 Changing framework, language, ORM or database; major version upgrades; repositories with several applications; frontend-only projects (they have no architecture record, so there is little to adopt, `sync.ts:102`); redesigning screens; Praxis 1.x projects; adding capabilities during adoption; touching live databases, hosting or secrets.
 
 ## Decisions

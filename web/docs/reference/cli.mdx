@@ -201,10 +201,10 @@ The checks run your code in a temporary copy without your `.env` files, against 
 | `--check` | Report and write nothing. |
 | `--next` | Check the current stage and, when it passes, go to the next. |
 | `--config <file>` | Start with this configuration instead of the proposed one. It may only name the project. |
-| `--project <dir>` | The repository's root folder. Default: the current one. |
+| `--project <dir>` | The project's folder: the repository's root, or the backend's folder in it, such as `server`. Default: the current one. |
 | `--json` | One report with `blockers`, `findings`, `changes` and `steps`. |
 
-It needs TypeScript with ES modules, Express 5, Prisma 7 on PostgreSQL with a migration history, one application in the repository, no uncommitted changes, and a branch of its own. The exit code is 1 when something blocks the adoption or a check fails.
+It needs TypeScript with ES modules, Express 5, Prisma 7 on PostgreSQL with a migration history, no uncommitted changes in the project's folder, and a branch of its own. The exit code is 1 when something blocks the adoption or a check fails.
 
 ## List the choices
 

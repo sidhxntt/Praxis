@@ -114,7 +114,7 @@ The other tools need a project Praxis generated. For one feature in somebody els
 
 When the user wants their existing Express backend on the Praxis architecture, call `adopt` and do what it returns:
 
-1. `check: true`. Show the user the blockers, what would change and the routes it found. Upgrading Express or Prisma, or moving to TypeScript, is a change of its own that comes first: never fold it into the adoption.
+1. `check: true`, with `project` set to the backend's folder when it is not the repository's root (`project: "server"`; keep passing it to every later tool). Show the user the blockers, what would change and the routes it found. Upgrading Express or Prisma, or moving to TypeScript, is a change of its own that comes first: never fold it into the adoption.
 2. Work on a branch of its own. Call `adopt` without `check`; it returns the `steps` of stage 1.
 3. Do the steps, commit, then call it with `next: true`. `ok: false` lists `findings` to fix; `ok: true` returns the steps of the next stage. A call takes minutes and needs Docker.
 4. Go on until `stage` is null. Then the other tools work on the project.
@@ -126,6 +126,7 @@ Rules for it:
 - After stage 1 never edit `test/behaviour`. A failing test means the code changed behaviour.
 - Never add an entry to `exclude`, a `note` to a route, or a change to a copied test only to make a finding go away. Tell the user about each one.
 - Put no real secret in `praxis.adoption.json`, and no value that can send mail, charge a card or reach a real service: the application is started for real.
+- For a backend in a folder, commit only that folder. Outside it, change only the files the steps name, and tell the user.
 - Never run a migration yourself. The new one runs with the project's own deployment.
 
 ## The landing page

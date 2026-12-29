@@ -763,7 +763,7 @@ function registerAdoptTool(server: McpServer): void {
       description:
         "praxiflow adopt, for a repository Praxis did not generate. check returns whether it can be adopted, every blocker with its fix, and what Praxis would add; it writes nothing. Show the user that first. Without check it starts: it writes praxis.adoption.json and returns the steps of stage 1. Do them, commit, then call it with next: it returns findings to fix (ok false), or writes what the next stage starts from and returns its steps. Stage 1 is tests of what the API does today, and the user must confirm the list of routes; stage 2 adds Praxis's files; in stage 3 you move the code into modules, copying from the reference folder the steps name; stage 4 hands over the records. When stage is null after next, the adoption is finished and the other tools work on the project. next takes minutes, needs Docker, and runs the project in a temporary copy without .env files against a PostgreSQL of its own. Nothing changes the project's code or commits. Express with Prisma on PostgreSQL only.",
       inputSchema: {
-        project: z.string().optional().describe("The repository's root folder. Defaults to the server's working directory."),
+        project: z.string().optional().describe("The project's folder: the repository's root, or the backend's folder in it, such as server. Defaults to the server's working directory."),
         check: z.boolean().optional().describe("Report only and write nothing."),
         next: z.boolean().optional().describe("Check the current stage and, when it passes, go to the next."),
         config: z.string().optional().describe("Start with this configuration file instead of the proposed configuration. Relative to the server's working directory."),

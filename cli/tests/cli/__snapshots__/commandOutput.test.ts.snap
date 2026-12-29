@@ -39,6 +39,7 @@ Nothing was written.
 exports[`command output at a terminal > 'adopt' 'success': praxiflow [ 'adopt', '--help' ] 1`] = `
 "Examples:
   praxiflow adopt --check                          # can this repository be adopted?
+  praxiflow adopt --check --project server         # the backend in the folder server/
   praxiflow adopt                                  # start: writes praxis.adoption.json
   praxiflow adopt --next                           # check this stage, go to the next
 
@@ -64,8 +65,9 @@ Options:
                           next
   --config <file>         Start with this configuration instead of the proposed
                           one
-  --project <dir>         The repository's root folder (default: the current
-                          one)
+  --project <dir>         The project's folder: the repository's root, or the
+                          backend's folder in it, such as server (default: the
+                          current one)
   --json                  One JSON document (praxiflow schema --output adopt)
   -h, --help              Show this help
 "
@@ -630,6 +632,7 @@ Nothing was written.
 exports[`command output without a terminal > 'adopt' 'success': praxiflow [ 'adopt', '--help' ] 1`] = `
 "Examples:
   praxiflow adopt --check                          # can this repository be adopted?
+  praxiflow adopt --check --project server         # the backend in the folder server/
   praxiflow adopt                                  # start: writes praxis.adoption.json
   praxiflow adopt --next                           # check this stage, go to the next
 
@@ -655,8 +658,9 @@ Options:
                           next
   --config <file>         Start with this configuration instead of the proposed
                           one
-  --project <dir>         The repository's root folder (default: the current
-                          one)
+  --project <dir>         The project's folder: the repository's root, or the
+                          backend's folder in it, such as server (default: the
+                          current one)
   --json                  One JSON document (praxiflow schema --output adopt)
   -h, --help              Show this help
 "

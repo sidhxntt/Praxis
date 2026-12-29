@@ -156,6 +156,7 @@
               "additionalProperties": false,
               "required": [
                 "name",
+                "folder",
                 "packageManager",
                 "versions",
                 "app",
@@ -167,6 +168,13 @@
               "properties": {
                 "name": {
                   "type": "string"
+                },
+                "folder": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The project's folder in its repository; null at the repository's root."
                 },
                 "packageManager": {
                   "type": "string"
@@ -268,7 +276,7 @@
                   "items": {
                     "type": "string"
                   },
-                  "description": "CI and hosting files that are there already."
+                  "description": "CI and hosting files that are there already. For a project in a folder, files outside it that name the folder too, each starting with ../"
                 },
                 "routes": {
                   "type": "array",
