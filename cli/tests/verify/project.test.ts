@@ -68,7 +68,7 @@ describe("verify's project reader", () => {
       error = caught;
     }
     // The temporary folder's parents have no praxis.config.json.
-    expect((error as Error).message).toMatch(/No praxis.config.json found/);
+    expect((error as Error).message).toMatch(/is not a Praxis project: there is no praxis\.config\.json/);
     expect(exitCodeFor(error)).toBe(EXIT_CODES.usage);
 
     const broken = fakeProject({ config: [] as unknown as Record<string, unknown> });

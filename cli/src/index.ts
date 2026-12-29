@@ -6,7 +6,7 @@ import { ReportedError } from "./cli/output";
 import { EXIT_CODES, exitCodeFor } from "./cli/exitCodes";
 import { formatErrorForPeople } from "./cli/errorHints";
 import { isInteractiveTerminal } from "./cli/terminal";
-import { isLifecycleCommand, runLifecycleCommand } from "./lifecycle/cli";
+import { commandFirst, isLifecycleCommand, runLifecycleCommand } from "./lifecycle/cli";
 import { findProjectRoot } from "./lifecycle/project";
 import { runCreate } from "./workflow/runCreate";
 import { terminalBanner } from "./ui/banner";
@@ -17,7 +17,7 @@ function helpBanner(): string | undefined {
   return terminalBanner(praxisVersion(), "praxiflow propose \"<what you are building>\" suggests a configuration.")?.join("\n");
 }
 
-const args = process.argv.slice(2);
+const args = commandFirst(process.argv.slice(2));
 
 // Inside a project, praxiflow alone shows the status view (spec 11.1);
 // elsewhere it starts the builder. praxiflow create still creates anywhere.

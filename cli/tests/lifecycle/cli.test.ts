@@ -103,7 +103,7 @@ describe("lifecycle command line", () => {
     expect(document.addable.map((item: { id: string }) => item.id)).toContain("capability.redis-cache");
 
     const outside = io(await scratch());
-    await expect(runLifecycleCommand("add", [], outside.io)).rejects.toThrow(/needs a module and a project[\s\S]*praxiflow add capability.redis-cache/);
+    await expect(runLifecycleCommand("add", [], outside.io)).rejects.toThrow(/is not a Praxis project: there is no praxis\.config\.json/);
   });
 
   it("client explains a missing input file without a system error code", async () => {
@@ -115,8 +115,8 @@ describe("lifecycle command line", () => {
   it("doctor outside a project says where to run it, without a report", async () => {
     const outside = io(await scratch());
     expect(await runLifecycleCommand("doctor", [], outside.io)).toBe(1);
-    expect(outside.output[0]).toMatch(/^praxiflow doctor: No praxis\.config\.json in /);
-    expect(outside.output[0]).toContain("praxiflow doctor <dir>");
+    expect(outside.output[0]).toMatch(/^praxiflow doctor: .* is not a Praxis project: there is no praxis\.config\.json in it/);
+    expect(outside.output[0]).toContain("--project <dir>");
     expect(outside.output[0]).not.toContain("Written by Praxis");
   });
 

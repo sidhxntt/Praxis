@@ -167,10 +167,10 @@ Open the printed address, or press Enter in the terminal to choose there.
 ## A command cannot find the project
 
 ```text
-No praxis.config.json found in <folder> or the folders above it.
+<folder> is not a Praxis project: there is no praxis.config.json in it or in the folders above it.
 ```
 
-Run the command inside the generated project, or pass `--project <dir>`.
+Run the command inside the generated project, or pass `--project <dir>`. With `--json` the error code is `project_not_found`.
 
 ## There is no architecture record
 

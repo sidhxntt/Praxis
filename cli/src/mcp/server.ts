@@ -372,7 +372,7 @@ export function createMcpServer(): McpServer {
         // The CLI's --json document, field for field. A failing step is an answer, not a tool failure.
         return result(JSON.parse(formatJson(run.report)));
       } catch (error) {
-        // The CLI's error document too: usage (no project) or missing_tools (exit code 3).
+        // The CLI's error document too: project_not_found or missing_tools (exit code 3).
         return failure(error);
       }
     },

@@ -17,6 +17,8 @@ export type ErrorCode =
   | "cancelled"
   /** The configuration is valid but needs a module this build cannot compose yet. */
   | "not_available"
+  /** A project command run outside a project (lifecycle/project.ts). */
+  | "project_not_found"
   | "error";
 
 export interface ErrorReport {
@@ -62,6 +64,7 @@ export function describeError(error: unknown): ErrorReport {
     return report("setup_failed", { destination: (error as { destination?: string }).destination });
   }
   if (error instanceof UsageError) return report("usage");
+  if (error instanceof Error && error.name === "ProjectNotFoundError") return report("project_not_found");
   if (error instanceof Error && error.name === "NotAvailableYetError") return report("not_available");
   // Every configuration refusal (config/errors.ts): structure and compatibility rules.
   if (error instanceof Error && error.name === "ConfigError") return report("invalid_config");

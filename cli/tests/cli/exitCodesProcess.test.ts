@@ -64,7 +64,7 @@ describe("exit codes from the built CLI", () => {
   it("2 for verify outside a project", () => {
     const result = praxiflow(["verify"], { cwd: folder("outside") });
     expect(result.status).toBe(EXIT_CODES.usage);
-    expect(result.stderr).toContain("No praxis.config.json found");
+    expect(result.stderr).toContain("is not a Praxis project");
   });
 
   it.each([

@@ -222,7 +222,7 @@ describe("praxiflow mcp", () => {
 
     const missing = await client.call("verify", { project: "no-such-project" });
     expect(missing.isError).toBe(true);
-    expect(missing.data).toMatchObject({ ok: false, error: { code: "usage" } });
+    expect(missing.data).toMatchObject({ ok: false, error: { code: "project_not_found" } });
     const cliMissing = spawnSync(process.execPath, [cli.entry, "verify", "--json", "--project", "no-such-project"], { cwd: workspace, encoding: "utf8" });
     expect(cliMissing.status).toBe(2);
     expect(JSON.parse(cliMissing.stdout)).toEqual(missing.data);
