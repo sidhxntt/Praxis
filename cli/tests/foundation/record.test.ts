@@ -199,6 +199,31 @@ describe("validation and the JSON Schema", () => {
     expect(() => parseArchitectureRecord({ ...json, anchors: { "../outside.ts": ["imports"] } })).toThrow(/Anchor file "..\/outside.ts" must be a relative POSIX path/);
   });
 
+  it("accepts runtime on a server record, the section verify reads, and checks it", () => {
+    const express = recordFor("express");
+    const runtime = { healthPaths: ["/healthz"], port: 3000, service: "web" };
+    const parsed = parseArchitectureRecord({ ...express, runtime });
+    expect(parsed).toMatchObject({ runtime });
+    expect(serializeArchitectureRecord(parsed)).toContain('"runtime": {\n    "service": "web",\n    "port": 3000,\n    "healthPaths": [\n      "/healthz"\n    ]\n  },\n  "anchors"');
+    expect(validate({ ...express, runtime })).toBe(true);
+    expect(parseArchitectureRecord({ ...express, runtime: {} })).toMatchObject({ runtime: {} });
+    for (const [wrong, message] of [
+      [{ port: 0 }, /runtime\.port/],
+      [{ port: "3000" }, /runtime\.port/],
+      [{ service: "my api" }, /runtime\.service: must be the name of a service/],
+      [{ healthPaths: [] }, /runtime\.healthPaths/],
+      [{ healthPaths: ["healthz"] }, /runtime\.healthPaths\.0: must be a path that starts with "\/"/],
+      [{ host: "x" }, /runtime.*host/s],
+    ] as const) {
+      expect(() => parseArchitectureRecord({ ...express, runtime: wrong }), JSON.stringify(wrong)).toThrow(message);
+      expect(validate({ ...express, runtime: wrong }), JSON.stringify(wrong)).toBe(false);
+    }
+    // A platform's local stack is not reached this way.
+    expect(() => parseArchitectureRecord({ ...recordFor("convex"), runtime })).toThrow(/runtime/);
+    // Create never writes it.
+    for (const kind of KINDS) expect(recordFor(kind)).not.toHaveProperty("runtime");
+  });
+
   it("refuses a root or frontend folder outside the project", () => {
     const json = JSON.parse(serializeArchitectureRecord(recordFor("django")));
     for (const outside of ["../escaped", "backend/../../escaped", "/tmp/escaped", "..\\escaped"]) {

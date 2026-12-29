@@ -30,6 +30,7 @@ flowchart LR
 | `contracts` | the OpenAPI file and the data contract (`prisma/schema.prisma`, Django models, `db/migrations`, `convex/schema.ts`, `supabase/migrations`) |
 | `anchors` | the `@praxis:` anchors per file |
 | `features`, `capabilities` | the feature modules the code has; the resolved capabilities |
+| `runtime` (optional, server backends) | how `praxiflow verify` reaches the running API when the Compose file does not follow Praxis's: `service` (default `api`), `port` (inside the container; default the first one the service publishes) and `healthPaths` (default the three health endpoints). Praxis never writes it; `sync` keeps it |
 | `commands` | `dev`, `test`, `lint`, `migrate`, `verify` and the rest, for this project's package manager (`cd backend && …` in a full-stack project) |
 | `generators`, `folderNotes`, `enforcement` | the generators this project can run; the folders that get a README note; the enforcement tool, its packages, its config file and its command |
 

@@ -108,9 +108,24 @@ export interface ArchitectureRecordBase {
   enforcement: EnforcementInfo;
 }
 
+/**
+ * How praxiflow verify reaches the running API, for a project whose Compose
+ * file does not follow Praxis's: each field left out keeps its default.
+ */
+export interface RuntimeInfo {
+  /** The API's service in the Compose file. Default "api". */
+  service?: string;
+  /** The port the API listens on inside its container. Default: the first port the service publishes. */
+  port?: number;
+  /** The paths that must answer 200, from the root ("/healthz"). Default: the three health endpoints. */
+  healthPaths?: string[];
+}
+
 export interface ServerArchitectureRecord extends ArchitectureRecordBase {
   architecture: "server";
   stack: ServerStack;
+  /** Written by hand (or by adoption), never by create: a generated project follows every default. */
+  runtime?: RuntimeInfo;
 }
 
 export interface ServerlessArchitectureRecord extends ArchitectureRecordBase {
