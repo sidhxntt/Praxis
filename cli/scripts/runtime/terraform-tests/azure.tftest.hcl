@@ -42,7 +42,38 @@ mock_provider "random" {}
 mock_provider "kubernetes" {}
 
 variables {
-  budget_contact_email = "ops@example.com"
+  budget_contact_email     = "ops@example.com"
+  cluster_admin_object_ids = ["11111111-2222-3333-4444-555555555555"]
+}
+
+run "named_people_sign_in_to_the_cluster" {
+  command = plan
+
+  assert {
+    condition     = azurerm_kubernetes_cluster.this.local_account_disabled && one(azurerm_kubernetes_cluster.this.azure_active_directory_role_based_access_control).azure_rbac_enabled
+    error_message = "A cluster without local accounts needs Microsoft Entra sign-in, or nobody can use it."
+  }
+  assert {
+    condition     = azurerm_role_assignment.cluster_admins["11111111-2222-3333-4444-555555555555"].role_definition_name == "Azure Kubernetes Service RBAC Cluster Admin" && azurerm_role_assignment.cluster_admins["11111111-2222-3333-4444-555555555555"].scope == azurerm_kubernetes_cluster.this.id
+    error_message = "A named administrator must be able to use this cluster."
+  }
+
+  expect_failures = [check.edge_protection]
+}
+
+run "a_cluster_nobody_can_use_warns" {
+  command = plan
+
+  variables {
+    cluster_admin_object_ids = []
+  }
+
+  assert {
+    condition     = length(azurerm_role_assignment.cluster_admins) == 0
+    error_message = "Nobody gets access to the cluster unless they are named."
+  }
+
+  expect_failures = [check.cluster_access, check.edge_protection]
 }
 
 run "vault_is_private_by_default" {

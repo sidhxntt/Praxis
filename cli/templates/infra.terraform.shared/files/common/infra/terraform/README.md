@@ -63,6 +63,23 @@ Delete `application-secret.json` afterwards and never commit it. Terraform puts 
 vault. Build `database-url` from `database_fqdn`, the user
 `appadmin` and `terraform output -raw database_administrator_password`.
 
+### Signing in to the Azure cluster
+
+The cluster has no local accounts: everyone signs in with Microsoft Entra ID. Put the object IDs of
+the people, groups or pipelines that run `kubectl` in `cluster_admin_object_ids`. Being Owner of the
+subscription is not enough, and while the list is empty every `plan` and `apply` warns. Then, with
+[kubelogin](https://azure.github.io/kubelogin/) installed:
+
+```sh
+az aks get-credentials --resource-group "$(terraform output -raw cluster_name)" \
+  --name "$(terraform output -raw cluster_name)"
+kubelogin convert-kubeconfig -l azurecli
+```
+
+The first command works because the resource group has the cluster's name. With the search
+capability Terraform itself uses the cluster, so the identity that runs it must be in the list too,
+signed in with `az login`.
+
 ### Pushing images to the Azure registry
 
 The nodes pull from `registry_url` through a private endpoint. Pushing needs the same two things as

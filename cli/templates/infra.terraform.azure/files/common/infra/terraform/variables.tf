@@ -27,6 +27,16 @@ variable "kubernetes_version" {
   default = "1.34"
 }
 
+variable "cluster_admin_object_ids" {
+  type        = set(string)
+  description = "Microsoft Entra object IDs of the people, groups or pipelines that administer the cluster with kubectl. The cluster has no other sign-in"
+  default     = []
+  validation {
+    condition     = alltrue([for id in var.cluster_admin_object_ids : can(regex("^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$", id))])
+    error_message = "cluster_admin_object_ids takes object IDs (GUIDs), not names or email addresses."
+  }
+}
+
 variable "registry_allowed_cidrs" {
   type        = set(string)
   description = "Public IPv4 ranges that may reach the container registry from outside the virtual network, such as an office or a CI runner's fixed address (203.0.113.7/32). Empty: only the virtual network can"

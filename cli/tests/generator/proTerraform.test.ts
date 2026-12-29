@@ -127,6 +127,27 @@ describe("the Azure Key Vault", () => {
   });
 });
 
+describe("the Azure cluster", () => {
+  it("has Microsoft Entra sign-in, because its local accounts are off", async () => {
+    const terraform = await terraformOf(await generate("azure"));
+    const cluster = block(terraform, 'resource "azurerm_kubernetes_cluster" "this"');
+    expect(cluster).toMatch(/local_account_disabled\s+= true/);
+    const entra = block(cluster, "azure_active_directory_role_based_access_control");
+    expect(entra).toContain("azure_rbac_enabled = true");
+    expect(entra).toContain("tenant_id          = data.azurerm_client_config.current.tenant_id");
+    const admins = block(terraform, 'resource "azurerm_role_assignment" "cluster_admins"');
+    expect(admins).toContain("for_each             = var.cluster_admin_object_ids");
+    expect(admins).toContain('"Azure Kubernetes Service RBAC Cluster Admin"');
+    expect(block(terraform, 'variable "cluster_admin_object_ids"')).toMatch(/default\s+= \[\]/);
+  });
+
+  it("gives the kubernetes provider a token, not the client certificate it never issues", async () => {
+    const provider = block(await terraformOf(await generate("azure")), 'provider "kubernetes"');
+    expect(provider).not.toMatch(/client_certificate|client_key/);
+    expect(block(provider, "exec")).toContain('command     = "kubelogin"');
+  });
+});
+
 describe("the Azure container registry", () => {
   it("lets the nodes pull through a private endpoint and its DNS zone", async () => {
     const terraform = await terraformOf(await generate("azure", ["disaster-recovery"]));

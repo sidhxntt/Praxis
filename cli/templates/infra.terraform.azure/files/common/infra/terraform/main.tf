@@ -65,6 +65,11 @@ resource "azurerm_kubernetes_cluster" "this" {
   role_based_access_control_enabled = true
   oidc_issuer_enabled               = true
   workload_identity_enabled         = true
+  # People and pipelines sign in with Microsoft Entra ID, and Azure roles decide what they may do.
+  azure_active_directory_role_based_access_control {
+    tenant_id          = data.azurerm_client_config.current.tenant_id
+    azure_rbac_enabled = true
+  }
   default_node_pool {
     name                 = "system"
     vm_size              = "Standard_D4s_v5"
@@ -86,6 +91,20 @@ resource "azurerm_kubernetes_cluster" "this" {
   key_vault_secrets_provider { secret_rotation_enabled = true }
   tags = local.tags
   lifecycle { prevent_destroy = true }
+}
+
+# Azure's roles on the subscription (Owner included) do not give access to what runs in the cluster.
+resource "azurerm_role_assignment" "cluster_admins" {
+  for_each             = var.cluster_admin_object_ids
+  scope                = azurerm_kubernetes_cluster.this.id
+  role_definition_name = "Azure Kubernetes Service RBAC Cluster Admin"
+  principal_id         = each.value
+}
+check "cluster_access" {
+  assert {
+    condition     = length(var.cluster_admin_object_ids) > 0
+    error_message = "Nobody is named to use the cluster. Put the Microsoft Entra object IDs of the people, groups or pipelines that run kubectl in cluster_admin_object_ids."
+  }
 }
 
 resource "random_password" "database" {
