@@ -63,6 +63,17 @@ Delete `application-secret.json` afterwards and never commit it. Terraform puts 
 vault. Build `database-url` from `database_fqdn`, the user
 `appadmin` and `terraform output -raw database_administrator_password`.
 
+### Pushing images to the Azure registry
+
+The nodes pull from `registry_url` through a private endpoint. Pushing needs the same two things as
+the vault: a network path (a runner inside the virtual network, or your fixed public address in
+`registry_allowed_cidrs`) and a role (your object ID in `registry_pusher_object_ids`, which gives
+`AcrPush` on this registry). Then sign in and push:
+
+```sh
+az acr login --name "$(terraform output -raw registry_url)"
+```
+
 ## Edge protection
 
 The API has no public address until you turn edge protection on. Then its only public address is a

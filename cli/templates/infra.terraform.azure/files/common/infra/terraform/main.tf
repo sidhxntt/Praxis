@@ -132,15 +132,63 @@ resource "azurerm_management_lock" "database" {
   lock_level = "CanNotDelete"
 }
 
+# The cluster pulls through the private endpoint below. From outside the virtual network the
+# registry answers only the ranges in registry_allowed_cidrs, and nobody while that is empty.
 resource "azurerm_container_registry" "this" {
+  #checkov:skip=CKV_AZURE_139:Off unless registry_allowed_cidrs names ranges, and then the registry still denies every other address; Checkov cannot evaluate the expression.
   name                          = replace(local.name, "-", "")
   resource_group_name           = azurerm_resource_group.this.name
   location                      = azurerm_resource_group.this.location
   sku                           = "Premium"
   admin_enabled                 = false
-  public_network_access_enabled = false
+  public_network_access_enabled = length(var.registry_allowed_cidrs) > 0
   zone_redundancy_enabled       = true
   tags                          = local.tags
+  network_rule_set {
+    default_action = "Deny"
+    ip_rule        = [for range in var.registry_allowed_cidrs : { action = "Allow", ip_range = range }]
+  }
+}
+# The nodes pull the images; whoever is named pushes them.
+resource "azurerm_role_assignment" "registry_pull" {
+  scope                = azurerm_container_registry.this.id
+  role_definition_name = "AcrPull"
+  principal_id         = azurerm_kubernetes_cluster.this.kubelet_identity[0].object_id
+  principal_type       = "ServicePrincipal"
+}
+resource "azurerm_role_assignment" "registry_push" {
+  for_each             = var.registry_pusher_object_ids
+  scope                = azurerm_container_registry.this.id
+  role_definition_name = "AcrPush"
+  principal_id         = each.value
+}
+resource "azurerm_private_dns_zone" "registry" {
+  name                = "privatelink.azurecr.io"
+  resource_group_name = azurerm_resource_group.this.name
+  tags                = local.tags
+}
+resource "azurerm_private_dns_zone_virtual_network_link" "registry" {
+  name                  = "registry"
+  private_dns_zone_name = azurerm_private_dns_zone.registry.name
+  virtual_network_id    = azurerm_virtual_network.this.id
+  resource_group_name   = azurerm_resource_group.this.name
+}
+resource "azurerm_private_endpoint" "registry" {
+  name                = "${local.name}-registry"
+  location            = azurerm_resource_group.this.location
+  resource_group_name = azurerm_resource_group.this.name
+  subnet_id           = azurerm_subnet.private_endpoints.id
+  private_service_connection {
+    name                           = "registry"
+    private_connection_resource_id = azurerm_container_registry.this.id
+    subresource_names              = ["registry"]
+    is_manual_connection           = false
+  }
+  private_dns_zone_group {
+    name                 = "registry"
+    private_dns_zone_ids = [azurerm_private_dns_zone.registry.id]
+  }
+  tags = local.tags
 }
 
 # The cluster reads the vault through the private endpoint below. From outside the virtual

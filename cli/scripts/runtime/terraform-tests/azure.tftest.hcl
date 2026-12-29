@@ -1,5 +1,6 @@
 # Plans the generated Azure Terraform against mocked providers: no cloud account, no credentials.
-# infra.mjs copies this file beside the project's .tf files and runs `terraform test`.
+# infra.mjs copies this file and azure.override.tf beside the project's .tf files and runs
+# `terraform test`.
 
 mock_provider "azurerm" {
   # Known at plan time, so the runs can check what is connected to what.
@@ -21,6 +22,12 @@ mock_provider "azurerm" {
     defaults = {
       id        = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/edge/providers/Microsoft.KeyVault/vaults/edge"
       vault_uri = "https://edge.vault.azure.net/"
+    }
+  }
+  mock_resource "azurerm_kubernetes_cluster" {
+    override_during = plan
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/edge/providers/Microsoft.ContainerService/managedClusters/edge"
     }
   }
   mock_data "azurerm_client_config" {
@@ -121,6 +128,63 @@ run "the_only_way_in_is_behind_the_firewall" {
     condition     = endswith(azurerm_role_assignment.edge_certificate[0].scope, "/secrets/api")
     error_message = "The gateway may read its certificate and nothing else in the vault."
   }
+}
+
+run "registry_is_private_and_the_cluster_may_pull" {
+  command = plan
+
+  assert {
+    condition     = azurerm_container_registry.this.public_network_access_enabled == false && one(azurerm_container_registry.this.network_rule_set).default_action == "Deny" && length(one(azurerm_container_registry.this.network_rule_set).ip_rule) == 0
+    error_message = "With no allowed range, the registry must stay closed to the internet."
+  }
+  assert {
+    condition     = contains(azurerm_private_endpoint.registry.private_service_connection[0].subresource_names, "registry") && azurerm_private_dns_zone.registry.name == "privatelink.azurecr.io"
+    error_message = "The cluster needs a private endpoint, and its name, to pull images."
+  }
+  assert {
+    condition     = azurerm_role_assignment.registry_pull.role_definition_name == "AcrPull" && azurerm_role_assignment.registry_pull.principal_id == "00000000-0000-0000-0000-000000000003"
+    error_message = "The nodes' identity must be allowed to pull images, and only to pull."
+  }
+  assert {
+    condition     = length(azurerm_role_assignment.registry_push) == 0
+    error_message = "Nobody may push images unless they are named."
+  }
+
+  expect_failures = [check.edge_protection]
+}
+
+run "registry_opens_to_named_ranges_only" {
+  command = plan
+
+  variables {
+    registry_allowed_cidrs     = ["203.0.113.7/32"]
+    registry_pusher_object_ids = ["11111111-2222-3333-4444-555555555555"]
+  }
+
+  assert {
+    condition     = azurerm_container_registry.this.public_network_access_enabled && one(azurerm_container_registry.this.network_rule_set).default_action == "Deny"
+    error_message = "An allowed range must open the registry to that range and still deny the rest."
+  }
+  assert {
+    condition     = one(one(azurerm_container_registry.this.network_rule_set).ip_rule).ip_range == "203.0.113.7/32"
+    error_message = "Only the named ranges may reach the registry."
+  }
+  assert {
+    condition     = azurerm_role_assignment.registry_push["11111111-2222-3333-4444-555555555555"].role_definition_name == "AcrPush"
+    error_message = "A named pusher must be able to push images."
+  }
+
+  expect_failures = [check.edge_protection]
+}
+
+run "registry_refuses_the_whole_internet" {
+  command = plan
+
+  variables {
+    registry_allowed_cidrs = ["0.0.0.0/0"]
+  }
+
+  expect_failures = [var.registry_allowed_cidrs, check.edge_protection]
 }
 
 run "vault_refuses_the_whole_internet" {

@@ -32,7 +32,7 @@
 //
 //   node scripts/runtime/infra.mjs --specs [--stack express,gin,django] [--cloud aws,azure,gcp]
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import os from "node:os";
@@ -266,16 +266,19 @@ const TERRAFORM_TESTS = path.join(cliRoot, "scripts/runtime/terraform-tests");
 /**
  * `terraform test` on a generated module, after init. It plans the module with mocked
  * providers, which `validate` cannot replace: conditions, counts, variable rules and what the
- * resources are connected to. The test file is copied in for the run and removed after it, so
- * the scans see only what Praxis generated.
+ * resources are connected to. The test file, and the override file a cloud may have for what a
+ * mock cannot give, are copied in for the run and removed after it, so the scans see only what
+ * Praxis generated.
  */
 async function terraformTest(directory, cloud, step) {
-  const file = path.join(directory, "praxis.tftest.hcl");
-  await copyFile(path.join(TERRAFORM_TESTS, `${cloud}.tftest.hcl`), file);
+  const copies = [[`${cloud}.tftest.hcl`, "praxis.tftest.hcl"], [`${cloud}.override.tf`, "praxis_override.tf"]]
+    .map(([source, target]) => [path.join(TERRAFORM_TESTS, source), path.join(directory, target)])
+    .filter(([source]) => existsSync(source));
   try {
+    for (const [source, target] of copies) await copyFile(source, target);
     await step("terraform test (mocked providers, plan only)", "terraform", ["test", "-no-color"]);
   } finally {
-    await rm(file, { force: true });
+    for (const [, target] of copies) await rm(target, { force: true });
   }
 }
 

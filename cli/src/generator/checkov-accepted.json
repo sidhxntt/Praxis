@@ -322,6 +322,13 @@
       ],
       "reason": "Workers, the scheduler and the log forwarder receive no Service traffic, so readiness does not apply."
     },
+    "CKV_AZURE_139": {
+      "scope": "azure",
+      "resources": [
+        "this"
+      ],
+      "reason": "Off unless registry_allowed_cidrs names ranges, and then the registry still denies every other address; Checkov cannot evaluate the expression."
+    },
     "CKV_AZURE_189": {
       "scope": "azure",
       "resources": [

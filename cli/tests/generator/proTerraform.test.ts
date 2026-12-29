@@ -127,6 +127,31 @@ describe("the Azure Key Vault", () => {
   });
 });
 
+describe("the Azure container registry", () => {
+  it("lets the nodes pull through a private endpoint and its DNS zone", async () => {
+    const terraform = await terraformOf(await generate("azure", ["disaster-recovery"]));
+    const pull = block(terraform, 'resource "azurerm_role_assignment" "registry_pull"');
+    expect(pull).toContain('role_definition_name = "AcrPull"');
+    expect(pull).toContain("principal_id         = azurerm_kubernetes_cluster.this.kubelet_identity[0].object_id");
+    const endpoint = block(terraform, 'resource "azurerm_private_endpoint" "registry"');
+    expect(endpoint).toContain("private_connection_resource_id = azurerm_container_registry.this.id");
+    expect(endpoint).toContain('subresource_names              = ["registry"]');
+    expect(endpoint).toContain("private_dns_zone_ids = [azurerm_private_dns_zone.registry.id]");
+    expect(block(terraform, 'resource "azurerm_private_dns_zone" "registry"')).toContain('"privatelink.azurecr.io"');
+    expect(block(terraform, 'resource "azurerm_private_dns_zone_virtual_network_link" "registry"'))
+      .toContain("virtual_network_id    = azurerm_virtual_network.this.id");
+  });
+
+  it("stays closed to the internet except for named ranges, and to pushes except from named identities", async () => {
+    const terraform = await terraformOf(await generate("azure"));
+    const registry = block(terraform, 'resource "azurerm_container_registry" "this"');
+    expect(registry).toContain("public_network_access_enabled = length(var.registry_allowed_cidrs) > 0");
+    expect(registry).toContain('default_action = "Deny"');
+    expect(block(terraform, 'variable "registry_allowed_cidrs"')).toMatch(/default\s+= \[\]/);
+    expect(block(terraform, 'variable "registry_pusher_object_ids"')).toMatch(/default\s+= \[\]/);
+  });
+});
+
 describe("Redis on Azure", () => {
   it("is Azure Managed Redis, because Azure Cache for Redis refuses new customers", async () => {
     const terraform = await terraformOf(await generate("azure", ["redis-cache"]));
