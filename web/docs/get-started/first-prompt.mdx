@@ -3,12 +3,14 @@ title: Your first prompt
 description: The exact text to give your coding agent in a new Praxis project, and what the agent does with it.
 ---
 
-Open your project folder in your coding agent and paste the prompt below. From praxiflow 2.3.0, the screen shown after you create a project prints it too, without the first paragraph, which is for a folder with no project yet.
+Open your project folder in your coding agent and paste the prompt below. From praxiflow 2.3.0, the screen shown after you create a project prints it too, without the first paragraph, which is for a folder with no Praxis project yet.
+
+For one job, such as a backend only, a landing page or an API client, copy a shorter one from [Starter prompts](https://praxissflow.netlify.app/prompts).
 
 ## The prompt
 
 ```text
-If this folder has no Praxis project yet, help me create one first: talk through my idea, write a detailed PRD, wait for my approval, then set it up with Praxis. Then carry on below.
+If this folder already has code Praxis didn't create, tell me Praxis can't adopt it, create nothing inside it, and ask whether to carry on without Praxis or start a new project elsewhere. If this folder has no Praxis project yet, help me create one first: talk through my idea, write a detailed PRD, wait for my approval, then set it up with Praxis. Then carry on below.
 
 You are working in a project created by Praxis.
 1. Learn it. Read AGENTS.md, ARCHITECTURE.md, README.md, praxis.config.json, and praxis.architecture.json and docs/PRD.md if they exist. If the praxiflow and praxis-docs MCP servers are not connected, tell me how to connect them. Use praxis-docs for how Praxis works and what it can't do.
@@ -93,7 +95,7 @@ Read AGENTS.md. Read https://praxissflow.netlify.app/llms.txt and the pages it l
 
 ## If you have no project yet
 
-The first paragraph of the prompt covers this: your agent talks through your idea, writes a detailed PRD, waits for your approval, then sets the project up with Praxis. The [praxis connector](/docs/get-started/connect-your-agent) walks it through those steps.
+The first paragraph of the prompt covers this. In a folder with code Praxis didn't create, your agent tells you Praxis can't adopt it, creates nothing there and asks how to go on. Otherwise it talks through your idea, writes a detailed PRD, waits for your approval, then sets the project up with Praxis. The [praxis connector](/docs/get-started/connect-your-agent) walks it through those steps.
 
 With the `praxiflow` server connected, you can also ask for a project directly:
 

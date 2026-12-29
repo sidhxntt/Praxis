@@ -189,3 +189,89 @@ test("llms.txt indexes every page and names the docs MCP server", async () => {
   assert.ok(index.includes(`${SITE}/mcp`));
   assert.doesNotMatch(index, /llms-(full|use)/);
 });
+
+/** The exports of a website file that imports nothing, or only the site's address. */
+async function webModule(file) {
+  const { outputText } = ts.transpileModule(await read(file), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
+  const code = outputText.replace(/^import .* from "\.\/site";$/m, `const SITE_URL = ${JSON.stringify(SITE)};`);
+  return import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
+}
+
+test("the first prompt is the same everywhere on the website, and stops at a folder with other code", async () => {
+  const { FIRST_PROMPT, FIRST_PROMPT_BODY, FIRST_PROMPT_PREAMBLE } = await webModule("web/lib/first-prompt.ts");
+  const page = await read("web/docs/get-started/first-prompt.mdx");
+  assert.equal(page.match(/^## The prompt\n\n```text\n([\s\S]*?)\n```$/m)?.[1], FIRST_PROMPT);
+  const rule =
+    "If this folder already has code Praxis didn't create, tell me Praxis can't adopt it, create nothing inside it, and ask whether to carry on without Praxis or start a new project elsewhere.";
+  assert.ok(FIRST_PROMPT_PREAMBLE.includes(rule));
+  // The body is what the CLI prints inside a project it has just created.
+  assert.ok(!FIRST_PROMPT_BODY.includes(rule));
+
+  const copies = [];
+  for (const file of [...sources, ...(await files("web/components", /\.tsx?$/)), ...(await files("web/lib", /\.ts$/)), ...(await files("web/app", /\.tsx?$/))]) {
+    if ((await read(file)).includes("If this folder has no Praxis project yet")) copies.push(file);
+  }
+  assert.deepEqual(copies.sort(), ["web/docs/get-started/first-prompt.mdx", "web/lib/first-prompt.ts"]);
+});
+
+test("starter prompts name only commands, flags, values, tools and pages that exist", async () => {
+  const { STARTER_PROMPTS } = await webModule("web/lib/prompts.ts");
+  const commands = await list("cli/src/cli/command.ts", "COMMAND_NAMES");
+  const generators = await list("cli/src/generators/types.ts", "GENERATOR_KINDS");
+  const sections = (await read("web/docs/reference/cli.mdx")).split(/^## /m);
+  const questions = new Map(JSON.parse(await read("web/lib/cli-options.json")).questions.map((question) => [question.flag, question.values.map(({ value }) => value)]));
+  const tools = new Set();
+  for (const file of ["cli/src/mcp/server.ts", "web/lib/docs-mcp.ts", "web/lib/praxis-mcp.ts"]) {
+    for (const [, name] of (await read(file)).matchAll(/registerTool\(\s*"(\w+)"/g)) tools.add(name);
+  }
+  assert.ok(tools.has("next_step") && tools.has("search_docs") && tools.has("template_choice"));
+
+  const wrong = [];
+  for (const { id, prompt } of STARTER_PROMPTS) {
+    // No command outside backticks, where the checks below would not see it.
+    if (prompt.replace(/`[^`]*`/g, "").replaceAll("npm package praxiflow", "").includes("praxiflow")) wrong.push(`${id}: a command outside backticks`);
+    for (const [, code] of prompt.matchAll(/`([^`]+)`/g)) {
+      const command = code.match(/^npx praxiflow@latest (\S+)(?: (\S+))?/);
+      let reference = sections.join("");
+      if (command) {
+        const name = command[1] === "<name>" ? "create" : command[1];
+        if (!commands.includes(name)) wrong.push(`${id}: ${code}`);
+        if (name === "add" && !generators.includes(command[2])) wrong.push(`${id}: ${code}`);
+        reference = sections.find((section) => section.includes(name === "create" ? "`--dry-run`" : `\`\`\`bash\npraxiflow ${name}`)) ?? "";
+        if (name === "create") reference += [...questions.keys()].map((flag) => `\`${flag}\``).join(" ");
+      } else if (code.startsWith("npx")) wrong.push(`${id}: ${code}`);
+      for (const [, flag, values] of code.matchAll(/(--[a-z-]+)(?: ([a-z]+|<[a-z|]+>)(?=\s|$))?/g)) {
+        if (!new RegExp(`${flag}(?![\\w-])`).test(reference)) wrong.push(`${id}: ${flag} in ${code}`);
+        const known = questions.get(flag);
+        for (const value of known && values ? values.replace(/[<>]/g, "").split("|") : []) {
+          if (!known.includes(value)) wrong.push(`${id}: ${flag} ${value}`);
+        }
+      }
+      if (/^[a-z]+(_[a-z]+)+$/.test(code) && !tools.has(code)) wrong.push(`${id}: tool ${code}`);
+    }
+    for (const [, page] of prompt.matchAll(new RegExp(`${SITE}/docs/([\\w/-]+)\\.md`, "g"))) {
+      if (!sources.includes(`web/docs/${page}.mdx`)) wrong.push(`${id}: page ${page}`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+
+  const ids = STARTER_PROMPTS.map(({ id }) => id);
+  assert.equal(new Set(ids).size, ids.length, "two cards share an id");
+  // The heading a prompt sends the agent to.
+  assert.match(await read("web/docs/stacks/templates.mdx"), /^## Change the template of a project$/m);
+});
+
+test("/prompts is linked from the connect pop-up and the footer, and is in the sitemap", async () => {
+  for (const file of ["web/components/connect-dialog.tsx", "web/components/footer.tsx"]) assert.match(await read(file), /href(=|: )"\/prompts"/, file);
+  assert.ok((await read("web/app/sitemap.ts")).includes("${SITE_URL}/prompts"));
+});
+
+// A page that sets its own openGraph loses the home page's image, so it needs its own.
+test("/prompts, /preview and the docs pages have a share image", async () => {
+  assert.match(await read("web/app/docs/[[...slug]]/page.tsx"), /images: \{ url: "\/opengraph-image"/);
+  for (const page of ["prompts", "preview"]) {
+    for (const kind of ["opengraph", "twitter"]) {
+      assert.match(await read(`web/app/${page}/${kind}-image.tsx`), /renderOg\("praxis", \{/, `${page}/${kind}-image.tsx`);
+    }
+  }
+});

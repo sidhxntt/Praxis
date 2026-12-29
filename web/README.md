@@ -1,6 +1,6 @@
 # Praxis website
 
-The public site for Praxis, the architecture foundation for agentic development (`/`), the documentation (`/docs`) and the live template gallery (`/preview`). It is a Next.js app in the root npm workspace and is not part of the `praxiflow` package. Praxis is free and source-available under the PolyForm Shield License 1.0.0 (`../LICENSE.txt`).
+The public site for Praxis, the architecture foundation for agentic development (`/`), the documentation (`/docs`), the live template gallery (`/preview`) and the starter prompts (`/prompts`). It is a Next.js app in the root npm workspace and is not part of the `praxiflow` package. Praxis is free and source-available under the PolyForm Shield License 1.0.0 (`../LICENSE.txt`).
 
 `/pro`, the 1.x page for the production backends, is a permanent redirect to the home page's questionnaire (`next.config.ts`), so old links keep working.
 
@@ -30,6 +30,8 @@ The whole site follows the system's preference until the visitor uses the toggle
 | File | Content |
 | --- | --- |
 | `lib/products.ts` | The tagline, hero, features, proof cards and calls to action. Capability counts and the Kubernetes/Terraform note are computed from `lib/cli-options.json`. |
+| `lib/prompts.ts` | The cards on `/prompts`. List only what the published CLI and the hosted MCP servers do; `npm run docs:test` checks every command, flag, tool and page they name. |
+| `lib/first-prompt.ts` | The first prompt. `docs/get-started/first-prompt.mdx` repeats it. |
 | `lib/faqs.ts` | FAQ answers, also emitted as FAQPage structured data by `lib/site.ts`. |
 | `lib/site.ts` | Page title, description, keywords and the schema.org graph. |
 | `lib/cli-options.json` | Exactly the output of `praxiflow options --json` (schema version 4): every CLI question, value, default, rule, constraint and capability group. Generated, never edited by hand. |
