@@ -288,6 +288,9 @@ async function terraformTest(directory, cloud, step) {
   const suites = [
     [`${cloud}.tftest.hcl`, "terraform test (mocked providers, plan only)", {}],
     [`${cloud}.offline.tftest.hcl`, "terraform test (real providers, no network, plan only)", OFFLINE_ENV],
+    ...(existsSync(path.join(directory, "disaster-recovery.tf"))
+      ? [[`${cloud}.disaster-recovery.tftest.hcl`, "terraform test (the recovery deployment, no network, plan only)", OFFLINE_ENV]]
+      : []),
   ];
   for (const [name, title, extraEnv] of suites) {
     if (!existsSync(path.join(TERRAFORM_TESTS, name))) continue;

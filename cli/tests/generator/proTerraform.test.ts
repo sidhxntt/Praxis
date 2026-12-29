@@ -379,3 +379,41 @@ describe("access to the storage bucket", () => {
     expect(await readFile(path.join(await generate(cloud), "infra/terraform/README.md"), "utf8")).not.toContain("## Object storage");
   });
 });
+
+describe("the Google Cloud recovery", () => {
+  it("is a second deployment with names of its own, in the same project", async () => {
+    const project = await generate("gcp", ["disaster-recovery", "object-storage"]);
+    const terraform = await terraformOf(project);
+    expect(terraform).toContain('name   = "platform-api-${var.environment}${var.recovery ? "-rec" : ""}"');
+    // Every name follows from local.name; one written out would clash with the deployment it replaces.
+    // The node pool (application) and the database and its user (app) are inside something that has one.
+    const directory = path.join(project, "infra/terraform");
+    for (const file of ["main.tf", "storage.tf", "edge.tf", "disaster-recovery.tf"]) {
+      const text = (await readFile(path.join(directory, file), "utf8")).replace(/locals \{[\s\S]*?\n\}/, "");
+      for (const line of text.split("\n").filter((item) => /^ {2}(name|secret_id|account_id|repository_id) +=/.test(item))) {
+        expect(line).toMatch(/local\.(name|short_name|bucket_name)|= "(application|app)"$/);
+      }
+    }
+    // Without the capability there is no such variable to set.
+    expect(await terraformOf(await generate("gcp"))).not.toContain("var.recovery");
+  });
+
+  it("documents steps that use what the Terraform and the manifests have", async () => {
+    const project = await generate("gcp", ["disaster-recovery"]);
+    const guide = await readFile(path.join(project, "docs/disaster-recovery.md"), "utf8");
+    const terraform = await terraformOf(project);
+    for (const [, name] of guide.matchAll(/-var (\w+)=/g)) expect(terraform).toContain(`variable "${name}" {`);
+    for (const output of ["database_password", "database_private_address", "registry_url", "edge_address"]) {
+      expect(guide).toContain(output);
+      expect(terraform).toContain(`output "${output}" {`);
+    }
+    // Cloud SQL refuses to restore into an instance with a replica.
+    expect(guide).toMatch(/-var recovery=true -var dr_replica=false/);
+    expect(block(terraform, 'resource "google_sql_database_instance" "dr"')).toContain("var.dr_replica ? 1 : 0");
+    expect(guide).toContain("--restore-instance=platform-api-production-rec");
+    for (const file of ["external-secret.yaml", "service.yaml"]) {
+      expect(guide).toContain(file);
+      expect(await readFile(path.join(project, "k8s/base", file), "utf8")).toContain("platform-api-production");
+    }
+  });
+});

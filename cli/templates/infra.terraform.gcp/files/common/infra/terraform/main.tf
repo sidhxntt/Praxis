@@ -57,7 +57,7 @@ resource "google_compute_router_nat" "this" {
 # Private services access: Cloud SQL and Redis run in Google's network and get their private
 # addresses from this range. Each needs the connection to exist before it is created.
 resource "google_compute_global_address" "private_services" {
-  name          = "${local.name}-services"
+  name          = "${local.name}-google"
   purpose       = "VPC_PEERING"
   address_type  = "INTERNAL"
   address       = "10.30.0.0"

@@ -12,7 +12,19 @@ variable "dr_region" {
   }
 }
 
+variable "dr_replica" {
+  type        = bool
+  description = "Keep the replica in dr_region. Set to false while you restore a backup into this deployment: Cloud SQL refuses that for a database with a replica"
+  default     = true
+}
+variable "recovery" {
+  type        = bool
+  description = "This is the recovery deployment. Its names end in -rec, so that it can run in the same project as the one it replaces"
+  default     = false
+}
+
 resource "google_sql_database_instance" "dr" {
+  count                = var.dr_replica ? 1 : 0
   name                 = "${local.name}-dr"
   region               = var.dr_region
   database_version     = google_sql_database_instance.this.database_version
@@ -54,6 +66,6 @@ resource "google_sql_database_instance" "dr" {
 
 output "dr_region" { value = var.dr_region }
 output "dr_database_connection_name" {
-  value     = google_sql_database_instance.dr.connection_name
+  value     = one(google_sql_database_instance.dr[*].connection_name)
   sensitive = true
 }
