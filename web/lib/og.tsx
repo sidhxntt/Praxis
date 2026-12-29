@@ -5,9 +5,21 @@ import { products, type ProductKey } from "./products";
 
 export const ogSize = { width: 1200, height: 630 };
 
-/** The share card: the hero in miniature (brand ground, white sans line, italic serif line, the warm ball). */
-export async function renderOg(product: ProductKey) {
+/** The words on a share card. */
+export interface OgCard {
+  line1: string;
+  line2: string;
+  meta: string;
+  command: string;
+}
+
+/**
+ * The share card: the hero in miniature (brand ground, white sans line, italic serif line, the warm ball).
+ * It says what the home page's hero says unless a page gives its own `card`.
+ */
+export async function renderOg(product: ProductKey, card?: OgCard) {
   const p = products[product];
+  const { line1, line2, meta, command } = card ?? { ...p.hero, command: p.command };
   const c = p.colors;
   const dir = path.join(process.cwd(), "assets/og");
   const [sans, serif] = await Promise.all([
@@ -49,14 +61,14 @@ export async function renderOg(product: ProductKey) {
           {p.name}
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ fontSize: 92, letterSpacing: "-0.045em", lineHeight: 1 }}>{p.hero.line1}</div>
+          <div style={{ fontSize: 92, letterSpacing: "-0.045em", lineHeight: 1 }}>{line1}</div>
           <div style={{ fontFamily: "Instrument Serif", fontSize: 118, lineHeight: 1.02, letterSpacing: "-0.02em", color: c.soft }}>
-            {p.hero.line2}
+            {line2}
           </div>
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 26, color: "rgba(255,255,255,.85)" }}>
-          <span>{p.hero.meta}</span>
-          <span style={{ fontFamily: "monospace" }}>$ {p.command}</span>
+          <span>{meta}</span>
+          <span style={{ fontFamily: "monospace" }}>$ {command}</span>
         </div>
       </div>
     ),
