@@ -219,6 +219,11 @@ describe("the Azure cluster", () => {
     expect(block(terraform, 'variable "cluster_admin_object_ids"')).toMatch(/default\s+= \[\]/);
   });
 
+  it("names the group of its nodes, whose default name is too long for a long project name", async () => {
+    const cluster = block(await terraformOf(await generate("azure")), 'resource "azurerm_kubernetes_cluster" "this"');
+    expect(cluster).toContain('node_resource_group = "${local.name}-nodes"');
+  });
+
   it("may add nodes to its subnet, with edge protection on or off", async () => {
     const role = block(await terraformOf(await generate("azure")), 'resource "azurerm_role_assignment" "cluster_nodes"');
     expect(role).toContain("scope                = azurerm_subnet.aks.id");

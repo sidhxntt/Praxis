@@ -74,6 +74,8 @@ resource "azurerm_kubernetes_cluster" "this" {
   role_based_access_control_enabled = true
   oidc_issuer_enabled               = true
   workload_identity_enabled         = true
+  # Azure's own name for this group repeats the project's name and may pass the limit of 80.
+  node_resource_group = "${local.name}-nodes"
   # People and pipelines sign in with Microsoft Entra ID, and Azure roles decide what they may do.
   azure_active_directory_role_based_access_control {
     tenant_id          = data.azurerm_client_config.current.tenant_id
