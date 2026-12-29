@@ -229,7 +229,7 @@ A relative path is taken from the current folder, and the project is the one tha
 `praxiflow` alone inside a project, or `praxiflow status`, prints one screen:
 
 ```text
-api  . · Praxis 2.5.1
+api  . · Praxis 2.6.0
 
 Architecture
   Backend       TypeScript + Express (server)
@@ -240,7 +240,7 @@ Architecture
 Health
   ✓ doctor: no drift
   ✗ agent files: 2 stale: praxis.architecture.json, AGENTS.md
-  ✓ version: up to date (2.5.1)
+  ✓ version: up to date (2.6.0)
 
 Can be added
   Modules       auth.jwt, auth.clerk, auth.supabase, auth.social,
@@ -302,7 +302,7 @@ An agent with a terminal on the person's computer uses this, or the `choose_temp
 
 ## praxiflow feature
 
-Unreleased: in the next version after 2.5.1.
+From 2.6.0.
 
 ```bash
 praxiflow feature seo                                                   # in the frontend's folder
@@ -331,13 +331,13 @@ praxiflow feature jwt-auth --stack express --out ../jwt-reference       # refere
 - **`seo` refuses** the Next.js Pages Router, Angular rendered on a server, and frameworks it has no files for (Nuxt, SvelteKit, Remix, React Router's framework mode and others), with the valid values. It fits the routes to `output: "export"` and `cacheComponents` in `next.config`, and to `output: "server"` in the Astro config, by reading that file's text: a setting computed elsewhere is not seen.
 - **Backend capabilities** are the 21 that do not need Kubernetes: infrastructure describes a whole Praxis project. The code is the difference between the project with the capability and the same one without it, so it includes what the capability builds on (`email-tasks` has the queue and the cache) and nothing else. Convex and Supabase refuse the ones that do not apply there; sign-in on those two is part of every generated project, so there is no separate code for it.
 
-A real drop-in needs Praxis to know the project's structure. That is not built; `feature` does not pretend to it. In a project Praxis generated, use `praxiflow add`.
+In a project Praxis generated, use `praxiflow add`.
 
 Code: `cli/src/cli/feature.ts`, with the list of features in `cli/src/cli/catalog.ts`. Tests: `cli/tests/cli/feature.test.ts`.
 
 ## praxiflow adopt
 
-Unreleased: in a version after 2.5.1.
+From 2.6.0.
 
 ```bash
 praxiflow adopt --check        # at the repository's root: can it be adopted, and what would change?

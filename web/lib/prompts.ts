@@ -26,7 +26,7 @@ const connector = (detail = "") =>
   `If the \`praxis\` MCP server is connected, call its \`next_step\` tool${detail} and do exactly what each reply says. If it is not, do this:`;
 
 const CREATE_RULE =
-  "Create it in a new folder, never inside a folder that already has code: Praxis can't adopt an existing project.";
+  "Create it in a new folder, never inside a folder that already has code.";
 
 export const STARTER_PROMPTS: readonly StarterPrompt[] = [
   {
@@ -112,6 +112,49 @@ The API's OpenAPI file: [path or address of a 3.0 or 3.1 file, JSON or YAML]
 3. Otherwise run \`npx praxiflow@latest client <file> --out <temporary folder>\`. It writes one file, index.ts, and works in any project.
 4. Suggest where it belongs in this project and ask me. If an index.ts is already there, show me the difference and ask before you replace it, even if Praxis wrote it: I may have edited it. Never use \`--force\`.
 5. Copy it in, run this project's own type check, and show me one real call with the API's base address. Then delete the temporary folder.`,
+  },
+  {
+    id: "seo",
+    title: "SEO for my site",
+    description: "Page titles, link previews, robots.txt, sitemap.xml and llms.txt for a site you have.",
+    where: YOUR_PROJECT,
+    prompt: `Add the SEO and AI-search basics to this site with Praxis (the npm package praxiflow).
+
+1. In the folder with the frontend's package.json, run \`npx praxiflow@latest feature seo --json\`. It adds files and never changes or overwrites one. If it refuses, tell me its reason and stop.
+2. Do every item under \`steps\`, in order. Merge the code with what is there and keep the titles and descriptions my pages already have.
+3. In site.json, write the site's name and a one-sentence description from what the site itself says. List the public pages only: no pages behind sign-in, no utility pages. Do not invent facts.
+4. Use the site's public address if the project names it. If it does not, ask me; do not guess.
+5. For each file under \`skipped\`, tell me why it was left alone and whether mine needs a change, and ask before you change it.
+6. Build the site. Then show me the title, description and canonical link of the built home page and of one other page, and the contents of robots.txt, sitemap.xml and llms.txt.
+
+These are the technical basics. Do not promise a ranking.`,
+  },
+  {
+    id: "design-skills",
+    title: "Design skills for my agent",
+    description: "Skills for web design, brand, motion and 3D that your agent reads before it works on your interface.",
+    where: YOUR_PROJECT,
+    prompt: `Add Praxis's design skills to this project and change nothing else. Praxis is the npm package praxiflow.
+
+1. In the project's root folder, run \`npx praxiflow@latest feature design --json\`. It adds files and never changes or overwrites one.
+2. Do every item under \`steps\`, in order. Ask me before you change a file that was already here.
+3. If it added a DESIGN.md, fill it in from the site's own CSS and pages: colours, type, spacing and tone. Leave open what you cannot see, and ask me about it.
+4. For each file under \`skipped\`, tell me why it was left alone.
+5. Tell me what the skills are for, and suggest the first screen worth improving. Do not redesign anything yet.`,
+  },
+  {
+    id: "adopt",
+    title: "Move my Express backend to Praxis",
+    description: "Restructure an Express backend you already have, in place, with a check after every stage.",
+    where: "An existing Express backend",
+    prompt: `Move this backend to the Praxis architecture, in place. Praxis is the npm package praxiflow.
+
+1. In the repository's root folder, run \`npx praxiflow@latest adopt --check\`. It only reads. Show me every reason it gives against it, and the routes it found. If it says the project cannot be adopted, stop and explain my options.
+2. If something has to change first, such as an older Express or Prisma, tell me and wait for my yes. Do it as a change of its own.
+3. Create a branch, run \`npx praxiflow@latest adopt\` and do the steps it prints. Show me the whole list of routes and ask whether one is missing.
+4. Commit after each piece of work, then run \`npx praxiflow@latest adopt --next\`. Fix what it reports and do the steps it prints, until it says the adoption is finished. It needs Docker and takes a few minutes each time.
+5. Never change a recorded behaviour test or a migration that is already there, and never work around a check. Use test values only: no real keys, and nothing that can send email or charge a card.
+6. At the end, tell me what behaves differently, what you left out, and what I must do before I deploy. Do not push or deploy.`,
   },
   {
     id: "ask",

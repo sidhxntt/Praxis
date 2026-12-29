@@ -24,8 +24,8 @@ Agents and scripts: add `--json` to get one JSON document, errors included. `cli
 | `praxiflow` | Outside a project: the interactive builder. Inside one: the status view | Anywhere |
 | `praxiflow [name]`, `praxiflow create [name]` | Create a project | Outside a project |
 | `praxiflow templates` | See the landing-page templates in the local gallery and pick one | Anywhere |
-| `praxiflow feature <name>` | Get one feature for a project Praxis did not generate (not released yet) | Anywhere |
-| `praxiflow adopt` | Move an existing Express backend to the Praxis architecture (not released yet) | In your repository |
+| `praxiflow feature <name>` | Get one feature for a project Praxis did not generate | Anywhere |
+| `praxiflow adopt` | Move an existing Express backend to the Praxis architecture | In your repository |
 | `praxiflow options` | List every question, value and rule | Anywhere |
 | `praxiflow propose "<description>"` | Suggest a configuration for a description | Anywhere |
 | `praxiflow schema` | Print a JSON Schema | Anywhere |
@@ -138,9 +138,7 @@ To put the pick into a project you already have, see [Change the template of a p
 
 ## Get one feature for any project
 
-<Callout type="warn">
-Not released yet. `praxiflow feature` comes with the next version after 2.5.1.
-</Callout>
+From praxiflow 2.6.0.
 
 ```bash
 praxiflow feature <name> [--framework <name>] [--stack <name>] [--project <dir>] [--out <dir>] [--json]
@@ -180,9 +178,7 @@ Kubernetes, Terraform and the capabilities that need them are not offered here. 
 
 ## Adopt an existing project
 
-<Callout type="warn">
-Not released yet. `praxiflow adopt` comes with a version after 2.5.1.
-</Callout>
+From praxiflow 2.6.0.
 
 ```bash
 praxiflow adopt [--check | --next] [--config <file>] [--project <dir>] [--json]

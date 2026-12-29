@@ -109,7 +109,7 @@ Every generated site ships a title, meta description, canonical URL, Open Graph 
 
 Vite, Vue and Angular render in the browser, so the tags, JSON-LD and a `<noscript>` summary are written into the served HTML. Status and other utility pages are not in the sitemap. No ranking or citation is promised.
 
-`praxiflow feature seo` ([CLI commands](cli-commands.md#praxiflow-feature), unreleased) adds the same files to a frontend Praxis did not generate. It takes them, and the code it tells you to add to a layout or config, from these templates: when you change one of the lines it quotes, `cli/tests/cli/feature.test.ts` fails until `cli/src/cli/feature.ts` finds them again.
+`praxiflow feature seo` ([CLI commands](cli-commands.md#praxiflow-feature), from 2.6.0) adds the same files to a frontend Praxis did not generate. It takes them, and the code it tells you to add to a layout or config, from these templates: when you change one of the lines it quotes, `cli/tests/cli/feature.test.ts` fails until `cli/src/cli/feature.ts` finds them again.
 
 ## Landing-page templates
 
