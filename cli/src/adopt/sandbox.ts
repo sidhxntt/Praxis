@@ -125,8 +125,8 @@ export interface Sandbox {
   directory: string;
   /** The environment for the project's own commands, with every database variable set to `database`. */
   env(database: string, extra?: Record<string, string>): Record<string, string>;
-  /** Addresses of two empty databases: one for the project's tests, one for the behaviour tests. */
-  databases: { tests: string; behaviour: string };
+  /** Addresses of empty databases: one for the project's tests, two for runs of the behaviour tests. */
+  databases: { tests: string; behaviour: string; again: string };
   run(command: string | string[], env: Record<string, string>, timeoutMs?: number): Promise<RunResult>;
 }
 
@@ -164,7 +164,7 @@ export async function withSandbox<T>(root: string, options: SandboxOptions, use:
       if (attempt === 60) throw new EnvironmentError(`PostgreSQL (${options.image}) did not start within a minute: ${(await docker(["logs", "--tail", "5", container])).output}`);
       await pause(1000);
     }
-    await docker(["exec", container, "createdb", "--host", "127.0.0.1", "--username", "app", "tests"]);
+    for (const name of ["tests", "again"]) await docker(["exec", container, "createdb", "--host", "127.0.0.1", "--username", "app", name]);
     const published = await docker(["port", container, "5432"]);
     const port = /:(\d+)\s*$/m.exec(published.output)?.[1];
     if (!port) throw new EnvironmentError(`Docker published no port for PostgreSQL: ${published.output.trim()}`);
@@ -174,7 +174,7 @@ export async function withSandbox<T>(root: string, options: SandboxOptions, use:
     await copyCommitted(root, directory);
     return await use({
       directory,
-      databases: { tests: address("tests"), behaviour: address("behaviour") },
+      databases: { tests: address("tests"), behaviour: address("behaviour"), again: address("again") },
       env: (database, extra) => ({ ...cleanEnvironment(), ...NO_CREDENTIALS, ...options.environment, ...databaseEnvironment(database, options.databaseVariables), ...extra }),
       run: (command, env, timeoutMs) => run({ ...(typeof command === "string" ? { command } : { command: command[0], args: command.slice(1) }), cwd: directory, env, timeoutMs }),
     });
@@ -280,6 +280,9 @@ export interface SeenRequest {
   method: string;
   path: string;
   status: number;
+  headers: http.IncomingHttpHeaders;
+  /** The whole body, once it has arrived; undefined when it was cut off or is larger than 8 MB. */
+  body?: Buffer;
 }
 
 /** A local address that passes each request to the application and notes it, so what the tests cover is seen, not claimed. */
@@ -287,7 +290,12 @@ export async function withRecorder<T>(port: number, use: (address: string, seen:
   const seen: SeenRequest[] = [];
   return withServer((request, response) => {
     const forward = http.request({ host: "localhost", port, method: request.method, path: request.url, headers: request.headers }, (answer) => {
-      seen.push({ method: request.method ?? "GET", path: new URL(request.url ?? "/", "http://localhost").pathname, status: answer.statusCode ?? 0 });
+      const entry: SeenRequest = { method: request.method ?? "GET", path: new URL(request.url ?? "/", "http://localhost").pathname, status: answer.statusCode ?? 0, headers: answer.headers };
+      seen.push(entry);
+      const chunks: Buffer[] = [];
+      let size = 0;
+      answer.on("data", (chunk: Buffer) => { if ((size += chunk.length) <= 8 * 1024 * 1024) chunks.push(chunk); });
+      answer.on("end", () => { if (size <= 8 * 1024 * 1024) entry.body = Buffer.concat(chunks); });
       response.writeHead(answer.statusCode ?? 502, answer.rawHeaders);
       answer.pipe(response);
     });

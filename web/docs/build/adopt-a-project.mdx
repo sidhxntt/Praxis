@@ -46,6 +46,8 @@ Then ask your agent to do the steps it prints, and to run `npx praxiflow adopt -
 
 Your agent lists every route and writes tests for it that send real requests. The tests must pass on your old code. From here on they cannot change, because they are the proof that nothing else did.
 
+Praxis records what the tests do not check: the fields, types and headers of every answer, and how your API treats a trailing slash and capitals in a path. It keeps names, never values, and compares after each later stage. If you want an answer to change, your agent notes it with your reason, and it becomes part of the decision record.
+
 Read the list of routes yourself: a route nobody lists is a route nobody checks.
 
 </Step>

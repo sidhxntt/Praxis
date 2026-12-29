@@ -13,7 +13,7 @@ import { GeneratorError } from "./types";
 export const FEATURE_NAME = /^[a-z][a-z0-9_]*$/;
 
 /** Words a resource cannot be called: they would shadow a foundation route or a JavaScript name. */
-const RESERVED_FEATURES = new Set(["health", "api", "modules", "generated", "prototype", "constructor"]);
+export const RESERVED_FEATURES: ReadonlySet<string> = new Set(["health", "api", "modules", "generated", "prototype", "constructor"]);
 
 export function words(value: string): string[] {
   return value

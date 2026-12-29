@@ -106,11 +106,13 @@ describe("published package contents", () => {
   // templates, so 1,730 are used with none to spare. The unpacked budget was 15,710,000:
   // adopt is 140 kB of code and text and the Terraform fixes about 50 kB, so 15,816,000
   // were used. praxiflow add on adopted projects (dist/lifecycle/wiring.js) is one more module
-  // and 34 kB of code and text, so 1,731 files and 15,856,000 bytes are used. The packed size,
-  // which is what people download, stays inside its budget.
+  // and 34 kB of code and text, so 1,731 files and 15,857,000 bytes were used. Keeping an
+  // adopted API's answers what they were (dist/adopt/answers.js) is one more module and 43 kB
+  // of code and text: 1,732 files and 15,900,000 bytes. The packed size, which is what people
+  // download, stays inside its budget.
   const PACKED_BUDGET = 8_260_000;
-  const UNPACKED_BUDGET = 15_870_000;
-  const ENTRY_BUDGET = 1_731;
+  const UNPACKED_BUDGET = 15_910_000;
+  const ENTRY_BUDGET = 1_732;
 
   it("stays inside the package size budget", async () => {
     const report = await packReport();

@@ -1,6 +1,6 @@
 import { existsSync, realpathSync } from "node:fs";
 import type { TreeFile } from "../lifecycle/tree";
-import { readFile } from "node:fs/promises";
+import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import type { FeatureStep } from "../cli/feature";
@@ -13,9 +13,13 @@ import { tail } from "../verify/parse";
 import type { Finding } from "../verify/types";
 import { ADOPTION_FILE, Detected, git } from "./detect";
 import type { FoundationPlan } from "./foundation";
-import { anchorFindings, apiPrefixFor, excludeFindings, handOver, tryGenerators, verifyCopy } from "./handover";
+import { DECISIONS_DIRECTORY } from "../foundation";
+import { anchorFindings, apiPrefixFor, ChangedCommand, excludeFindings, handOver, tryGenerators, verifyCopy } from "./handover";
 import { routeOf } from "./routes";
-import { answers, freePort, RunResult, Sandbox, withApplication, withRecorder, withSandbox, withWrongAnswers } from "./sandbox";
+import {
+  acceptedLine, acceptedSchema, answerFindings, AnswerRecord, ANSWERS_FILE, askPaths, compareAnswers, Observation, observe, parseAnswers, recordAnswers, unusedAccepted,
+} from "./answers";
+import { answers, freePort, RunResult, Sandbox, SeenRequest, withApplication, withRecorder, withSandbox, withWrongAnswers } from "./sandbox";
 
 /*
  * The stages of an adoption, the checks praxiflow adopt --next makes before
@@ -61,6 +65,14 @@ const stateSchema = z.strictObject({
   /** Foundation files the project does without or keeps as its own; becomes exclude in praxis.config.json. */
   exclude: z.array(z.string().min(1)),
   routes: z.array(z.strictObject({ method: z.string().regex(/^[A-Z]+$/), path: z.string().startsWith("/"), source: z.string().optional(), note: z.string().min(1).optional() })).min(1),
+  /** Names of tests of the project that cannot run here, or of files of them; the decision record lists them. */
+  testsLeftOut: z.array(z.string().min(1)).optional(),
+  /** Changes to the answers that the person wants. Each ends up in the decision record. */
+  accepted: z.array(acceptedSchema).optional(),
+  /** The hash of praxis.adoption.answers.json. */
+  answers: z.string().optional(),
+  /** How the old application treated a trailing slash and the letter case of a path. */
+  matching: z.strictObject({ trailingSlash: z.enum(["same", "different"]).optional(), letterCase: z.enum(["same", "different"]).optional() }).optional(),
   /** The behaviour tests as they passed on the old code, by file. */
   behaviour: z.record(z.string(), z.string()).optional(),
   /** How the application was started then: the present hosting depends on it. */
@@ -70,7 +82,7 @@ const stateSchema = z.strictObject({
 });
 export type AdoptionState = z.infer<typeof stateSchema>;
 
-const COMMENT = `Correct "app", complete "routes" and give test values under "environment" (never a real secret: this file is committed). praxiflow adopt --next writes the rest.`;
+const COMMENT = `Correct "app", complete "routes", list under "testsLeftOut" the tests that cannot run here, and give test values under "environment" (never a real secret: this file is committed). praxiflow adopt --next writes the rest.`;
 
 export function newState(detected: Detected, config: object, startCommit: string, praxisVersion: string): AdoptionState {
   const { app } = detected;
@@ -85,6 +97,8 @@ export function newState(detected: Detected, config: object, startCommit: string
     environment: Object.fromEntries(names.map((name) => [name, ""])),
     apiPrefix: apiPrefixFor(detected.routes),
     exclude: [],
+    testsLeftOut: [],
+    accepted: [],
     routes: detected.routes,
   };
 }
@@ -137,6 +151,8 @@ export interface StageResult {
   behaviour: Record<string, string>;
   /** Stage 3: the records and agent files, as they passed in the copy. */
   records: Map<string, TreeFile>;
+  /** Stage 1: what the old code answers. */
+  answers?: AnswerRecord;
 }
 
 export interface StageOptions {
@@ -151,9 +167,11 @@ export interface StageOptions {
 export async function checkStage(root: string, state: AdoptionState, packageManager: PackageManager, options: StageOptions): Promise<StageResult> {
   const files = await behaviourFiles(root);
   const findings = state.stage === "behaviour" ? behaviourFindings(files) : changedTests(files, state);
+  const recorded = state.stage === "behaviour" ? undefined : await recordedAnswers(root, state, findings);
   if (state.stage === "foundation") findings.push(...(await foundationFindings(root, state)));
   if (state.stage === "move" || state.stage === "handover") findings.push(...movedFindings(root, state, options.plan));
   findings.push(...changedMigrations(root, state.startCommit));
+  if (state.stage === "handover") findings.push(...(await undecided(root, state)));
   const result: StageResult = { findings, coverage: [], records: new Map(), behaviour: Object.fromEntries([...files].map(([file, text]) => [file, sha256(text)])) };
   // Nothing below is worth its minutes while one of these is wrong.
   if (findings.length > 0) return result;
@@ -165,20 +183,61 @@ export async function checkStage(root: string, state: AdoptionState, packageMana
   }, async (sandbox) => {
     const tests = [...files.keys()].filter(isTest);
     const progress = options.progress ?? (() => undefined);
-    result.findings = await runProject(sandbox, state, packageManager, tests, result.coverage, progress);
+    const outcome = await runProject(sandbox, state, packageManager, tests, result.coverage, progress, recorded);
+    result.findings = outcome.findings;
+    result.answers = outcome.answers;
     if (result.findings.length || state.stage === "behaviour" || state.stage === "foundation") return;
     const copy = sandbox.directory;
     if (state.stage === "move") {
       progress("Checking the copy as a Praxis project");
-      result.records = await handOver(copy, state, options.templatesRoot);
-      result.findings = [...(await anchorFindings(copy)), ...(await verifyCopy(copy, true, progress))];
+      result.records = await handOver(copy, state, options.templatesRoot, await changedCommands(root, state));
+      result.findings = [...(await anchorFindings(copy)), ...ownFormat(await verifyCopy(copy, true, progress), result.records)];
     } else {
+      await rm(path.join(copy, ANSWERS_FILE), { force: true });
       progress("Running praxiflow verify in full");
       result.findings = await verifyCopy(copy, false, progress);
       if (result.findings.length === 0) result.findings = await tryGenerators(copy, progress);
     }
   });
   return result;
+}
+
+/** What the old code answered, as stage 1 recorded it. */
+async function recordedAnswers(root: string, state: AdoptionState, findings: Finding[]): Promise<AnswerRecord | undefined> {
+  const text = await readFile(path.join(root, ANSWERS_FILE), "utf8").catch(() => undefined);
+  if (text !== undefined && sha256(text) === state.answers) return parseAnswers(text);
+  findings.push(finding("answers-changed", text === undefined ? "The record of what the old code answers is gone." : "The record of what the old code answers was changed after stage 1.", `Restore it from the commit after stage 1: git checkout <commit> -- ${ANSWERS_FILE}. To accept a change, use "accepted" in ${ADOPTION_FILE}.`, ANSWERS_FILE));
+  return undefined;
+}
+
+/** Changes that were accepted after the decision record was written, and are not in it. */
+async function undecided(root: string, state: AdoptionState): Promise<Finding[]> {
+  const files = git(root, "ls-files", "-z", "--", DECISIONS_DIRECTORY).output.split("\0").filter(Boolean);
+  const text = (await Promise.all(files.map((file) => readFile(path.join(root, file), "utf8").catch(() => "")))).join("\n");
+  const missing = (state.accepted ?? []).filter((item) => item.what.some((what) => !text.includes(`\`${what}\``)));
+  if (missing.length === 0) return [];
+  return [finding("accepted-undecided", "The adoption's decision record does not have every change that was accepted.", `Add under "Answers that changed":\n${missing.map((item) => `- ${acceptedLine(item)}`).join("\n")}`, files.find((file) => file.endsWith("-adopt-praxis.md")) ?? DECISIONS_DIRECTORY)];
+}
+
+/** Scripts that run a built file, and are not what they were: a host may have the old line itself. */
+export async function changedCommands(root: string, state: AdoptionState): Promise<ChangedCommand[]> {
+  const scriptsOf = (text: string) => ((JSON.parse(text) as { scripts?: Record<string, string> }).scripts ?? {});
+  const before = git(root, "show", `${state.startCommit}:package.json`);
+  if (!before.ok) return [];
+  const now = scriptsOf(await readFile(path.join(root, "package.json"), "utf8"));
+  return Object.entries(scriptsOf(before.output))
+    .filter(([name, command]) => /\bnode\b.*\.[cm]?js\b/.test(command) && !/^(pre|post)?(test|build|dev|lint)/.test(name) && now[name] !== command)
+    .map(([name, command]) => ({ name, before: command, after: now[name] ?? null }));
+}
+
+/** The format check looks at files Praxis wrote in the copy when the project's own .prettierignore lets it. */
+function ownFormat(findings: readonly Finding[], records: ReadonlyMap<string, TreeFile>): Finding[] {
+  const own = findings.filter((item) => item.rule === "prettier/unformatted" && item.file !== null && records.has(item.file));
+  if (own.length === 0) return [...findings];
+  return [
+    ...findings.filter((item) => !own.includes(item)),
+    finding("format-covers-praxis", `The format check covers files Praxis writes itself, which are not in the project yet: ${own.map((item) => item.file).join(", ")}.`, "Take over the rules of the reference folder's .prettierignore: it leaves these files to Praxis.", ".prettierignore"),
+  ];
 }
 
 const isTest = (file: string) => file.endsWith(".behaviour.mjs");
@@ -257,45 +316,81 @@ function movedFindings(root: string, state: AdoptionState, plan: FoundationPlan)
 }
 
 /** Installs, builds, migrates, tests and starts the copy, and runs the behaviour tests against it. Stops at the first step that fails. */
-async function runProject(sandbox: Sandbox, state: AdoptionState, packageManager: PackageManager, tests: readonly string[], coverage: Coverage[], progress: (text: string) => void): Promise<Finding[]> {
+async function runProject(sandbox: Sandbox, state: AdoptionState, packageManager: PackageManager, tests: readonly string[], coverage: Coverage[], progress: (text: string) => void, recorded?: AnswerRecord): Promise<{ findings: Finding[]; answers?: AnswerRecord }> {
   const { app, stage } = state;
   const { databases } = sandbox;
   const prisma = (...args: string[]) => [path.join(sandbox.directory, "node_modules", ".bin", process.platform === "win32" ? "prisma.cmd" : "prisma"), ...args];
   const old = stage === "behaviour";
-  const steps: Array<{ say: string; rule: string; display: string; command: string | string[]; database: string; fix: string }> = [
+  type Step = { say: string; rule: string; display: string; command: string | string[]; database: string; fix: string };
+  const migrate = (database: string): Step => ({ say: "Applying the migrations to an empty database", rule: "migrate", display: "prisma migrate deploy", command: prisma("migrate", "deploy"), database, fix: "The migration history must apply to an empty database. Never edit a migration that was applied; add a new one." });
+  const steps: Step[] = [
     { say: "Installing the dependencies", rule: "install", display: frozenInstall(packageManager), command: frozenInstall(packageManager), database: databases.tests, fix: `Run ${packageManager} install and commit the lockfile.` },
     { say: "Generating the Prisma client", rule: "prisma", display: "prisma generate", command: prisma("generate"), database: databases.tests, fix: "Correct prisma/schema.prisma." },
     ...(app.build ? [{ say: "Building", rule: "build", display: app.build, command: app.build, database: databases.tests, fix: old ? "The project must build before anything changes." : "Correct the file the message names." }] : []),
-    ...[databases.tests, databases.behaviour].map((database) => ({ say: "Applying the migrations to an empty database", rule: "migrate", display: "prisma migrate deploy", command: prisma("migrate", "deploy"), database, fix: "The migration history must apply to an empty database. Never edit a migration that was applied; add a new one." })),
-    ...(app.test ? [{ say: "Running the project's own tests", rule: "tests", display: app.test, command: app.test, database: databases.tests, fix: old ? "The project's tests must pass before anything changes. Correct them, or set app.test in praxis.adoption.json to a command that runs those that can pass here." : "Correct the code; change a test only where it names a file that moved." }] : []),
+    migrate(databases.tests),
+    migrate(databases.behaviour),
+    ...(app.test ? [{ say: "Running the project's own tests", rule: "tests", display: app.test, command: app.test, database: databases.tests, fix: old ? "The project's tests must pass before anything changes. Correct them. For those that need a service adopt does not start, set app.test in praxis.adoption.json to a command that leaves them out by name, and list them under testsLeftOut." : "Correct the code; change a test only where it names a file that moved." }] : []),
   ];
-  for (const step of steps) {
+  const perform = async (step: Step): Promise<Finding[]> => {
     progress(step.say);
     const result = await sandbox.run(step.command, sandbox.env(step.database));
-    if (result.code !== 0) return [finding(step.rule, `"${step.display}" failed: ${reason(result)}`, `${step.fix}${unset(state)}`)];
+    return result.code === 0 ? [] : [finding(step.rule, `"${step.display}" failed: ${reason(result)}`, `${step.fix}${unset(state)}`)];
+  };
+  for (const step of steps) {
+    const failed = await perform(step);
+    if (failed.length) return { findings: failed };
   }
 
-  const port = app.portVariable ? await freePort() : app.port;
-  if (!app.portVariable && (await answers(port))) {
-    return [finding("port", `Port ${port} is in use, and the application always listens there.`, "Stop what is using it, or read the port from a variable and name it under app.portVariable in praxis.adoption.json.")];
+  /** Starts the application on an empty database and runs the behaviour tests against it. */
+  const run = async (database: string): Promise<{ findings: Finding[]; seen: SeenRequest[]; observation?: Observation }> => {
+    const port = app.portVariable ? await freePort() : app.port;
+    if (!app.portVariable && (await answers(port))) return { seen: [], findings: [finding("port", `Port ${port} is in use, and the application always listens there.`, "Stop what is using it, or read the port from a variable and name it under app.portVariable in praxis.adoption.json.")] };
+    progress("Starting the application");
+    const env = sandbox.env(database, app.portVariable ? { [app.portVariable]: String(port) } : {});
+    const running = await withApplication({ command: app.start, cwd: sandbox.directory, env }, port, () =>
+      withRecorder(port, async (address, seen) => {
+        progress(`Running ${tests.length} behaviour test file${tests.length === 1 ? "" : "s"}`);
+        const findings: Finding[] = [];
+        for (const file of tests) findings.push(...failures(file, await behaviourTest(sandbox, file, address, database)));
+        // Last, because an application may count requests nobody signed in for.
+        const paths = findings.length ? {} : await askPaths(port, state.routes);
+        return { findings, seen, observation: observe(state.routes, seen, paths) };
+      }));
+    if (running.problem) {
+      return { seen: [], findings: [finding("start", `"${app.start}" did not start the application: ${running.problem}.${running.output.trim() ? `\n${tail(running.output, 15)}` : ""}`, `Correct "app" in praxis.adoption.json when the command or the port is wrong.${unset(state)}`)] };
+    }
+    return running.value!;
+  };
+
+  const first = await run(databases.behaviour);
+  if (!first.observation) return first;
+  const covered = routeFindings(state, first.seen, coverage);
+  if (first.findings.length || (old && covered.length)) return { findings: first.findings.length ? first.findings : covered };
+
+  if (!old) {
+    const changes = compareAnswers(recorded!, first.observation);
+    if (answerFindings(changes, state.accepted ?? []).length === 0) return { findings: unusedAccepted(changes, state.accepted ?? []) };
+    // What a second run does not show was chance, not the code.
+    progress("The answers differ from the old code's: running the tests again to be sure");
+    const failed = await perform(migrate(databases.again));
+    if (failed.length) return { findings: failed };
+    const second = await run(databases.again);
+    const again = second.observation && second.findings.length === 0 ? compareAnswers(recorded!, second.observation) : changes;
+    const sure = changes.filter((change) => again.some((other) => other.route === change.route && other.status === change.status && other.what === change.what));
+    return { findings: [...answerFindings(sure, state.accepted ?? []), ...unusedAccepted(changes, state.accepted ?? [])] };
   }
-  progress("Starting the application");
-  const env = sandbox.env(databases.behaviour, app.portVariable ? { [app.portVariable]: String(port) } : {});
-  const running = await withApplication({ command: app.start, cwd: sandbox.directory, env }, port, () =>
-    withRecorder(port, async (address, seen) => {
-      progress(`Running ${tests.length} behaviour test file${tests.length === 1 ? "" : "s"}`);
-      const findings: Finding[] = [];
-      for (const file of tests) findings.push(...failures(file, await behaviourTest(sandbox, file, address, databases.behaviour)));
-      const covered = routeFindings(state, seen, coverage);
-      return findings.length ? findings : old ? covered : [];
-    }));
-  if (running.problem) {
-    return [finding("start", `"${app.start}" did not start the application: ${running.problem}.${running.output.trim() ? `\n${tail(running.output, 15)}` : ""}`, `Correct "app" in praxis.adoption.json when the command or the port is wrong.${unset(state)}`)];
+
+  progress("Running the tests a second time, to record what the application answers");
+  const failed = await perform(migrate(databases.again));
+  if (failed.length) return { findings: failed };
+  const second = await run(databases.again);
+  if (!second.observation || second.findings.length) {
+    return { findings: second.findings.map((item) => ({ ...item, message: `This passed the first time and failed the second, on an empty database again: ${item.message}`, fix: "Make the test independent of the time, of chance and of what ran before, so that it can prove something later." })) };
   }
-  if (running.value!.length || !old) return running.value!;
+  const answersNow = recordAnswers(first.observation, second.observation);
 
   progress("Checking that the tests fail when the answers are wrong");
-  return withWrongAnswers(async (address) => {
+  const empty = await withWrongAnswers(async (address) => {
     const findings: Finding[] = [];
     for (const file of tests) {
       if ((await behaviourTest(sandbox, file, address, databases.behaviour)).code === 0) {
@@ -304,6 +399,7 @@ async function runProject(sandbox: Sandbox, state: AdoptionState, packageManager
     }
     return findings;
   });
+  return { findings: empty, answers: answersNow };
 }
 
 function behaviourTest(sandbox: Sandbox, file: string, address: string, database: string): Promise<RunResult> {
@@ -361,10 +457,10 @@ export function behaviourSteps(state: AdoptionState): FeatureStep[] {
   const empty = Object.entries(state.environment).filter(([, value]) => value === "").map(([name]) => name);
   return [
     { file: ADOPTION_FILE, do: `Complete the list of routes. These ${state.routes.length} were found by reading the code; add every one that is registered another way, then show the person the whole list and ask whether anything is missing.` },
-    { file: ADOPTION_FILE, do: `Check "app": it builds with ${app.build ?? "no build command"}, starts with ${app.start}, listens on ${app.portVariable ? `the port in ${app.portVariable}` : `port ${app.port}`} and is tested with ${app.test ?? "no command"}.${empty.length ? ` Give a test value under "environment" to the variables it needs: ${empty.join(", ")}. Never a real secret: the file is committed.` : ""}` },
+    { file: ADOPTION_FILE, do: `Check "app": it builds with ${app.build ?? "no build command"}, starts with ${app.start}, listens on ${app.portVariable ? `the port in ${app.portVariable}` : `port ${app.port}`} and is tested with ${app.test ?? "no command"}.${empty.length ? ` Give a test value under "environment" to the variables it needs: ${empty.join(", ")}. Never a real secret: the file is committed.` : ""} The project's own tests get an empty PostgreSQL whose user may create more databases, such as one named *_test. No other service runs: for tests that need one (file storage, Redis), start it yourself and give its address here, or set app.test to a command that leaves them out by name. List those names under "testsLeftOut"; they go in the decision record.` },
     {
       file: `${BEHAVIOUR}/<topic>.behaviour.mjs`,
-      do: "Write tests of what the application does today, over HTTP, for every route: the status, the body, the headers that matter, signing in, and the errors, even where that looks wrong. Use Node's own test runner and send every request to BASE_URL. Import nothing from the project: its files move later and the tests must not change. The database is empty at first; create what a test needs through the API. Files run one after another.",
+      do: "Write tests of what the application does today, over HTTP, for every route: the status, the body, the headers that matter, signing in, and the errors, even where that looks wrong. Use Node's own test runner and send every request to BASE_URL. Import nothing from the project: its files move later and the tests must not change. The database is empty at first; create what a test needs through the API. Files run one after another. The tests run twice, each time on an empty database, and adopt records the shape of every answer they get: fields, types, content type and headers, never values. The later stages compare every answer with it, so make each route give its full answer: a record with all its fields filled, a list with six or more items, which also shows its order.",
       code: [
         'import assert from "node:assert/strict";',
         'import { test } from "node:test";',

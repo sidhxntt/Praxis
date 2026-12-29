@@ -85,6 +85,14 @@ describe.each(Object.entries(STACKS))("the generators on %s", (stack, { create, 
   }, 60_000);
 });
 
+it.each([["Router()", "Router()"], ["Router({ strict: true })", "Router({ strict: true })"], ["Router({ strict: true, caseSensitive: true })", "Router({ strict: true, caseSensitive: true })"]])("a new Express module matches paths as src/http/router.ts does: %s", async (own, expected) => {
+  const project = await expressProject();
+  const router = path.join(project, "src/http/router.ts");
+  await writeFile(router, (await readFile(router, "utf8")).replace("Router({ strict: true, caseSensitive: true })", own));
+  await generateResource("orders", { cwd: project, now: NOW, prisma: stubPrisma(), fields: "title:string" });
+  expect(await readFile(path.join(project, "src/modules/orders/routes.ts"), "utf8")).toContain(`const router = ${expected};`);
+}, 60_000);
+
 describe("the lifecycle commands on a project with another prefix", () => {
   const options = { praxisVersion: VERSION };
 

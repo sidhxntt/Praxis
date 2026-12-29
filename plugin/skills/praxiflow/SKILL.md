@@ -124,6 +124,7 @@ Rules for it:
 - The user must see the whole list of routes in stage 1 and say what is missing. A route that is not listed is not checked.
 - Record what the API does, not what it should do. If you find a bug or a security hole, tell the user and leave it: fixing it is a later change.
 - After stage 1 never edit `test/behaviour`. A failing test means the code changed behaviour.
+- `adopt/answer-changed` and `adopt/path-matching` mean an answer is not what the old code gave. Correct the code. Only when the user wants the change, add it to `accepted` in `praxis.adoption.json` with their reason.
 - Never add an entry to `exclude`, a `note` to a route, or a change to a copied test only to make a finding go away. Tell the user about each one.
 - Put no real secret in `praxis.adoption.json`, and no value that can send mail, charge a card or reach a real service: the application is started for real.
 - Never run a migration yourself. The new one runs with the project's own deployment.

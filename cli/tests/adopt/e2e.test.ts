@@ -101,7 +101,7 @@ describe.skipIf(!enabled)("adopting the flat Express API (PRAXIS_ADOPT_E2E=1)", 
     // Stage 4: verify in full and the generators, in the copy.
     const last = adopt("--next");
     expect(last.data.findings).toEqual([]);
-    expect(last.data).toMatchObject({ ok: true, stage: null, files: ["praxis.adoption.json"] });
+    expect(last.data).toMatchObject({ ok: true, stage: null, files: ["praxis.adoption.answers.json", "praxis.adoption.json"] });
     commit(root, "adopted");
 
     // The project itself, with the commands a person runs.

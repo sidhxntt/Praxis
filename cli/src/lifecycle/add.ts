@@ -283,6 +283,11 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
             }
             await chmod(destination, ours.executable ? 0o755 : 0o644);
           }
+          const adapter = giving.find((item) => item.kind === "file");
+          if (ours && adapter && file.startsWith("src/platform/") && !newRewrites.same(file, ours, after.tree.get(file))) {
+            problems.push(ownAdapter(file, adapter.module, change.module));
+            continue;
+          }
           contributions.push(...giving);
           const taken = file === SCHEMA_FILE && ours ? modelsTaken(ours.contents.toString("utf8"), giving.flatMap((item) => (item.kind === "patch" ? [item.replacement] : [])).join("\n")) : [];
           if (taken.length > 0) problems.push(`${file} has the model ${taken.join(", ")} (or its table) already, which ${describeModules(giving)} brings too.`);
@@ -435,6 +440,20 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
   } finally {
     await before.dispose();
   }
+}
+
+/** What an adapter of src/platform is for, in a person's words. */
+const ADAPTERS: Readonly<Record<string, string>> = {
+  cache: "a cache", queue: "a job queue", scheduler: "a job scheduler", mailer: "mail sending", storage: "file storage", sentry: "error reporting", metrics: "metrics",
+  oauth: "OAuth sign-in", search: "search", realtime: "live updates", events: "an event stream", flags: "feature flags", audit: "an audit trail", telemetry: "tracing",
+};
+
+/** A module brings an adapter the project has written itself. */
+function ownAdapter(file: string, module: string, requested: string): string {
+  const what = ADAPTERS[path.posix.basename(file).replace(/\.ts$/, "")] ?? "an adapter";
+  const feature = displayModuleId(module).replace(/^capability\./, "").replace("auth.social", "social-auth");
+  return `This project has ${what} of its own (${file}). ${displayModuleId(requested)} would run Praxis's beside it, two for one job. Keep yours: a new module uses it as the others do. ` +
+    `For Praxis's as reference code, to port what you want of it: praxiflow feature ${feature} --stack express --out <new folder>.`;
 }
 
 async function hasFormatScript(root: string): Promise<boolean> {

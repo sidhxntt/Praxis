@@ -139,7 +139,9 @@ export async function generateResource(name: string, options: ResourceOptions = 
   const integrationFile = `test/integration/${feature}.test.ts`;
   const file = (name: string) => project.path(`${moduleDir}/${name}`);
   await changes.create(file("index.ts"), renderIndex(model));
-  await changes.create(file("routes.ts"), renderRoutes(model, paths));
+  // An adopted project may not mind a trailing slash or the letter case; src/http/router.ts says so.
+  const matching = /\bRouter\(\s*(\{[^}]*\})?\s*\)/.exec(await changes.require(routerPath, why));
+  await changes.create(file("routes.ts"), renderRoutes(model, paths, matching ? matching[1] ?? "" : undefined));
   await changes.create(file("service.ts"), renderService(model, paths));
   await changes.create(file("repository.ts"), renderRepository(model, paths, project.schema));
   await changes.create(file("schemas.ts"), renderSchemas(model, project.openapi));
