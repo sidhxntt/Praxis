@@ -140,6 +140,23 @@ describe("the Azure database", () => {
   });
 });
 
+describe("the Azure regions", () => {
+  it("default to one that takes new zone-redundant PostgreSQL servers, and to its pair", async () => {
+    const terraform = await terraformOf(await generate("azure", ["disaster-recovery"]));
+    // Marked "$" (new zone-redundant servers blocked) in
+    // https://learn.microsoft.com/azure/postgresql/overview#azure-regions on 2026-12-29.
+    const blocked = [
+      "brazilsouth", "centralindia", "eastasia", "eastus", "eastus2", "germanywestcentral", "mexicocentral", "northeurope",
+      "norwayeast", "qatarcentral", "southcentralus", "southeastasia", "westeurope", "westus2",
+    ];
+    const region = (variable: string) => block(terraform, `variable "${variable}"`).match(/default\s+= "([^"]+)"/)![1];
+    expect(block(terraform, 'resource "azurerm_postgresql_flexible_server" "this"')).toContain('"ZoneRedundant"');
+    expect(blocked).not.toContain(region("location"));
+    // The database's geo-redundant backup always goes to the paired region.
+    expect([region("location"), region("dr_location")]).toEqual(["centralus", "eastus2"]);
+  });
+});
+
 describe("the Azure cluster", () => {
   it("has Microsoft Entra sign-in, because its local accounts are off", async () => {
     const terraform = await terraformOf(await generate("azure"));

@@ -1,6 +1,8 @@
+# Zone-redundant PostgreSQL is not open to new servers in every region; East US 2 is one of those
+# that refuse it. Check yours: https://learn.microsoft.com/azure/postgresql/overview#azure-regions
 variable "location" {
   type    = string
-  default = "eastus2"
+  default = "centralus"
   validation {
     condition     = length(var.location) >= 4
     error_message = "location must be an Azure region name."
