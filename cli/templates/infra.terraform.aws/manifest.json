@@ -124,6 +124,22 @@
       "replace": "key: s3-secret-key, optional: true } }",
       "cloud": "aws",
       "capability": "object-storage"
+    },
+    {
+      "scope": "backend",
+      "file": "infra/terraform/main.tf",
+      "find": "  name = \"{{projectName}}-${var.environment}\"\n",
+      "replace": "  name = \"{{projectName}}-${var.environment}${var.recovery ? \"-rec\" : \"\"}\"\n",
+      "cloud": "aws",
+      "capability": "disaster-recovery"
+    },
+    {
+      "scope": "backend",
+      "file": "infra/terraform/main.tf",
+      "find": "  apply_immediately            = false\n  lifecycle { prevent_destroy = true }\n",
+      "replace": "  apply_immediately            = false\n  # A recovery deployment starts from the replicated backup instead of empty.\n  dynamic \"restore_to_point_in_time\" {\n    for_each = var.recovery_backup_arn == \"\" ? [] : [var.recovery_backup_arn]\n    content {\n      source_db_instance_automated_backups_arn = restore_to_point_in_time.value\n      use_latest_restorable_time               = true\n    }\n  }\n  lifecycle {\n    prevent_destroy = true\n    # A restored database keeps the backup's key, and later applies must not restore it again.\n    ignore_changes = [kms_key_id, restore_to_point_in_time]\n  }\n",
+      "cloud": "aws",
+      "capability": "disaster-recovery"
     }
   ]
 }

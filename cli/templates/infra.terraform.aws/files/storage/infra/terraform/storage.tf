@@ -1,6 +1,6 @@
 resource "aws_s3_bucket" "application" {
   # Bucket names are at most 63 characters; the account ID takes 12 and keeps the name unique.
-  bucket = "${substr(local.name, 0, 50)}-${data.aws_caller_identity.current.account_id}"
+  bucket = "${length(local.name) <= 50 ? local.name : "${substr(local.name, 0, 41)}-${substr(sha256(local.name), 0, 8)}"}-${data.aws_caller_identity.current.account_id}"
   lifecycle { prevent_destroy = true }
 }
 

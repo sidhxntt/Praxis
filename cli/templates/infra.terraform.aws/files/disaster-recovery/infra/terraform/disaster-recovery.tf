@@ -12,6 +12,26 @@ variable "dr_region" {
   }
 }
 
+variable "dr_backups" {
+  type        = bool
+  description = "Copy the database backups to dr_region. Set to false while a recovery deployment restores its database, which has no backups of its own yet"
+  default     = true
+}
+variable "recovery" {
+  type        = bool
+  description = "This is the recovery deployment. Its names end in -rec, so that it can run in the same account as the one it replaces"
+  default     = false
+}
+variable "recovery_backup_arn" {
+  type        = string
+  description = "The replicated backup a recovery deployment starts its database from (the ARN docs/disaster-recovery.md finds)"
+  default     = ""
+  validation {
+    condition     = var.recovery_backup_arn == "" || (var.recovery && can(regex("^arn:aws[a-z-]*:rds:[a-z0-9-]+:[0-9]{12}:auto-backup:.+$", var.recovery_backup_arn)))
+    error_message = "recovery_backup_arn takes the ARN of an automated backup, together with recovery = true."
+  }
+}
+
 provider "aws" {
   alias  = "dr"
   region = var.dr_region
@@ -29,6 +49,7 @@ resource "aws_kms_key" "dr" {
 }
 
 resource "aws_db_instance_automated_backups_replication" "dr" {
+  count                  = var.dr_backups ? 1 : 0
   provider               = aws.dr
   source_db_instance_arn = aws_db_instance.this.arn
   kms_key_id             = aws_kms_key.dr.arn
@@ -51,4 +72,4 @@ resource "aws_ecr_replication_configuration" "dr" {
 }
 
 output "dr_region" { value = var.dr_region }
-output "dr_database_backups_arn" { value = aws_db_instance_automated_backups_replication.dr.id }
+output "dr_database_backups_arn" { value = one(aws_db_instance_automated_backups_replication.dr[*].id) }

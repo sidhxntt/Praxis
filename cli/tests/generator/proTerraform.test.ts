@@ -612,3 +612,41 @@ describe("the Google Cloud recovery", () => {
     }
   });
 });
+
+describe("the AWS recovery", () => {
+  it("is a second deployment with names of its own, in the same account", async () => {
+    const terraform = await terraformOf(await generate("aws", ["disaster-recovery", "object-storage", "search"]));
+    expect(terraform).toContain('name = "platform-api-${var.environment}${var.recovery ? "-rec" : ""}"');
+    // IAM role names are unique in an account and bucket names everywhere, whatever the region.
+    const roles = [...terraform.matchAll(/resource "aws_iam_role" "(\w+)"/g)].map(([, name]) => name);
+    expect(roles.sort()).toEqual(["application", "ebs_csi", "eks", "nodes"]);
+    for (const name of roles) expect(block(terraform, `resource "aws_iam_role" "${name}"`)).toMatch(/name +={1} "\$\{local\.name\}-/);
+    // A plain cut to the length limit would drop the ending that tells the two buckets apart.
+    expect(block(terraform, 'resource "aws_s3_bucket" "application"')).toContain("sha256(local.name)");
+    expect(await terraformOf(await generate("aws"))).not.toContain("var.recovery");
+  });
+
+  it("restores the database into its own network, once", async () => {
+    const database = block(await terraformOf(await generate("aws", ["disaster-recovery"])), 'resource "aws_db_instance" "this"');
+    expect(database).toContain('dynamic "restore_to_point_in_time"');
+    expect(database).toMatch(/db_subnet_group_name +={1} aws_db_subnet_group\.this\.name/);
+    expect(database).toMatch(/vpc_security_group_ids +={1} \[aws_security_group\.database\.id\]/);
+    // Both force a new database when they change, and a restored one has the backup's key.
+    expect(database).toContain("ignore_changes = [kms_key_id, restore_to_point_in_time]");
+    expect(database).toContain("prevent_destroy = true");
+  });
+
+  it("documents steps that use what the Terraform and the manifests have", async () => {
+    const project = await generate("aws", ["disaster-recovery"]);
+    const guide = await readFile(path.join(project, "docs/disaster-recovery.md"), "utf8");
+    const terraform = await terraformOf(project);
+    for (const [, name] of guide.matchAll(/-var (\w+)=/g)) expect(terraform).toContain(`variable "${name}" {`);
+    for (const output of ["database_endpoint", "database_secret_arn", "edge_address"]) {
+      expect(guide).toContain(output);
+      expect(terraform).toContain(`output "${output}" {`);
+    }
+    expect(guide).not.toMatch(/^ +aws rds restore-db-instance/m);
+    expect(await readFile(path.join(project, "k8s/base/external-secret.yaml"), "utf8")).toContain("key: platform-api-production/application");
+    expect(guide).toContain("platform-api-production-rec/application");
+  });
+});
