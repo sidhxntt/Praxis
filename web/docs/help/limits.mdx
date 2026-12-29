@@ -95,7 +95,8 @@ An agent can still delete a test, edit `praxis.architecture.json` or change the 
 - The readiness check does not cover object storage on Django and Gin, or the queue, search and Kafka on Django.
 - The CI generated for Convex and Supabase does not run `praxiflow verify`. Run it yourself.
 - No generated CI runs the running-stack checks of `verify`. Run the full `verify` yourself.
-- Terraform has never been applied to a real cloud account. Reading it found parts that will likely stop a first apply: on Azure, the container registry, Redis and storage are closed to the network with no private endpoint, and the cluster has no Microsoft Entra sign-in although local accounts are off.
+- Terraform has never been applied to a real cloud account. It is checked with `terraform validate`, tflint, Checkov and plans made without a cloud, so expect to fix things on a first apply.
+- On Azure, the generated storage code works with the S3-compatible store that `k8s/base` runs in the cluster. It does not work with the storage account Terraform creates, which is Azure Blob Storage: the code speaks S3.
 - Without Terraform, the generated Kubernetes files have no Ingress or load balancer. With Terraform, the API stays private until you [make it public](/docs/deploy/terraform#make-the-api-public). Only the API has a network policy.
 
 ## What you need

@@ -47,6 +47,24 @@ so give them a runner in the network. On AWS that runner needs the security grou
 `cluster_security_group_id`, and whoever ran the first apply is the cluster's only administrator
 until you add others with an EKS access entry.
 
+On Azure the API has a public address, and what protects it is sign-in: it admits nobody until you name
+them in `cluster_admin_object_ids`.
+
+### Signing in to the Azure cluster
+
+The cluster has no local accounts: everyone signs in with Microsoft Entra ID. Put the object IDs of
+the people, groups or pipelines that run `kubectl` in `cluster_admin_object_ids`. Being Owner of the
+subscription is not enough, and while the list is empty every `plan` and `apply` warns. Then, with
+[kubelogin](https://azure.github.io/kubelogin/) installed:
+
+```sh
+az aks get-credentials --resource-group "$(terraform output -raw cluster_name)" \
+  --name "$(terraform output -raw cluster_name)"
+kubelogin convert-kubeconfig -l azurecli
+```
+
+The first command works because the resource group has the cluster's name.
+
 ## Images and nodes
 
 The nodes are x86 on every cloud. CI's images match. On an Apple Silicon or other ARM machine, build
@@ -88,7 +106,8 @@ internet. To write the secret you need two things, whether you are a person or a
   done, if you can. Hosted CI runners have no fixed address, so give them a runner in the network.
 - **A role.** Put your Microsoft Entra object ID in `key_vault_operator_object_ids`; it gets
   `Key Vault Secrets Officer` on this vault. Being Owner of the subscription is not enough. The
-  identity that runs Terraform must be allowed to create role assignments.
+  identity that runs Terraform creates role assignments and a lock, so it needs Owner, or
+  Contributor and User Access Administrator.
 
 ```sh
 az keyvault secret set --vault-name "$(basename "$(terraform output -raw key_vault_id)")" \
@@ -98,6 +117,17 @@ az keyvault secret set --vault-name "$(basename "$(terraform output -raw key_vau
 Delete `application-secret.json` afterwards and never commit it. Terraform puts no secret in the
 vault. Build `database-url` from `database_fqdn`, the user
 `appadmin` and `terraform output -raw database_administrator_password`.
+
+### Pushing images to the Azure registry
+
+The nodes pull from `registry_url` through a private endpoint. Pushing needs the same two things as
+the vault: a network path (a runner inside the virtual network, or your fixed public address in
+`registry_allowed_cidrs`) and a role (your object ID in `registry_pusher_object_ids`, which gives
+`AcrPush` on this registry). Then sign in and push:
+
+```sh
+az acr login --name "$(terraform output -raw registry_url)"
+```
 
 ## Edge protection
 

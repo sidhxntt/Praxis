@@ -157,10 +157,6 @@
       "scope": "azure",
       "reason": "A private AKS cluster needs a jump host or private runners."
     },
-    "CKV2_AZURE_33": {
-      "scope": "azure",
-      "reason": "Private endpoints need private DNS zones that the landing zone owns; public network access is disabled."
-    },
     "CKV2_AZURE_57": {
       "scope": "azure",
       "reason": "PostgreSQL uses VNet integration (a delegated subnet) instead of a private endpoint."
@@ -318,40 +314,19 @@
       ],
       "reason": "Workers, the scheduler and the log forwarder receive no Service traffic, so readiness does not apply."
     },
+    "CKV_AZURE_139": {
+      "scope": "azure",
+      "resources": [
+        "this"
+      ],
+      "reason": "Off unless registry_allowed_cidrs names ranges, and then the registry still denies every other address; Checkov cannot evaluate the expression."
+    },
     "CKV_AZURE_189": {
       "scope": "azure",
       "resources": [
         "this"
       ],
       "reason": "Off unless key_vault_allowed_cidrs names ranges, and then the vault still denies every other address; Checkov cannot evaluate the expression."
-    },
-    "CKV_AZURE_206": {
-      "scope": "azure",
-      "resources": [
-        "cache"
-      ],
-      "reason": "The Redis persistence account keeps zone-redundant (ZRS) copies; geo-replication is a cost decision."
-    },
-    "CKV2_AZURE_38": {
-      "scope": "azure",
-      "resources": [
-        "cache"
-      ],
-      "reason": "The Redis persistence account is rewritten by Redis; soft delete would keep every snapshot."
-    },
-    "CKV2_AZURE_40": {
-      "scope": "azure",
-      "resources": [
-        "cache"
-      ],
-      "reason": "Azure Cache for Redis persistence authenticates to its storage account with a shared key."
-    },
-    "CKV2_AZURE_41": {
-      "scope": "azure",
-      "resources": [
-        "cache"
-      ],
-      "reason": "Azure Cache for Redis persistence authenticates to its storage account with a shared key."
     },
     "CKV_AWS_39": {
       "scope": "aws",

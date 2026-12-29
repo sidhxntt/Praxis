@@ -125,6 +125,201 @@ describe("the Azure Key Vault", () => {
   });
 });
 
+describe("the Azure names every customer shares", () => {
+  it("carry a suffix of the subscription and environment that a long project name cannot cut off", async () => {
+    const terraform = await terraformOf(await generate("azure", ["redis-cache", "object-storage"]));
+    expect(terraform).toContain('suffix      = substr(sha256("${data.azurerm_client_config.current.subscription_id}/${local.name}"), 0, 6)');
+    expect(terraform).toContain('unique_name = "${local.name}-${local.suffix}"');
+    // 18 characters and the 6 of the suffix: the 24 a vault and a storage account take.
+    expect(terraform).toContain('compact_name = "${substr(replace(local.name, "-", ""), 0, 18)}${local.suffix}"');
+    const named = (resource: string) => block(terraform, `resource "${resource}`).match(/^ {2}name\s+= (.+)$/m)![1];
+    for (const resource of ['azurerm_container_registry" "this"', 'azurerm_key_vault" "this"', 'azurerm_storage_account" "application"']) {
+      expect(named(resource), resource).toBe("local.compact_name");
+    }
+    for (const resource of ['azurerm_postgresql_flexible_server" "this"', 'azurerm_managed_redis" "this"']) {
+      expect(named(resource), resource).toBe("local.unique_name");
+    }
+  });
+});
+
+describe("the Azure budget", () => {
+  it("starts in the month of the first apply, and later applies leave it alone", async () => {
+    const budget = block(await terraformOf(await generate("azure")), 'resource "azurerm_consumption_budget_resource_group" "monthly"');
+    expect(budget).not.toMatch(/start_date = "\d{4}/);
+    expect(budget).toContain("plantimestamp()");
+    // A new start date replaces the budget, so every month would.
+    expect(budget).toContain("lifecycle { ignore_changes = [time_period] }");
+  });
+});
+
+describe("the Azure database", () => {
+  it("is created with settings Azure accepts for a server in the virtual network", async () => {
+    const terraform = await terraformOf(await generate("azure", ["disaster-recovery"]));
+    const server = block(terraform, 'resource "azurerm_postgresql_flexible_server" "this"');
+    expect(server).toContain("public_network_access_enabled = false");
+    expect(block(server, "authentication")).toContain("tenant_id                     = data.azurerm_client_config.current.tenant_id");
+    // Named after the server, the zone makes Azure refuse the server.
+    const zone = block(terraform, 'resource "azurerm_private_dns_zone" "database"');
+    expect(zone).toContain('"${local.name}-private.postgres.database.azure.com"');
+    expect(block(terraform, 'resource "azurerm_subnet" "database"')).toContain('service_endpoints = ["Microsoft.Storage"]');
+  });
+});
+
+describe("the Azure recovery runbook", () => {
+  it("restores the private database into the network Terraform makes", async () => {
+    const project = await generate("azure", ["disaster-recovery"]);
+    const runbook = await readFile(path.join(project, "docs/disaster-recovery.md"), "utf8");
+    const main = await readFile(path.join(project, "infra/terraform/main.tf"), "utf8");
+    // The resource group is named local.name, so the runbook builds these names from it.
+    expect(block(main, 'resource "azurerm_resource_group" "this"')).toMatch(/name\s+= local\.name\n/);
+    expect(runbook).toContain("--vnet <recovery-resource-group>-vnet");
+    expect(main).toContain('name                = "${local.name}-vnet"');
+    expect(runbook).toContain("--subnet database");
+    expect(runbook).toContain("--private-dns-zone <recovery-resource-group>-private.postgres.database.azure.com");
+    expect(main).toContain('name                = "${local.name}-private.postgres.database.azure.com"');
+  });
+});
+
+describe("the Azure regions", () => {
+  it("default to one that takes new zone-redundant PostgreSQL servers, and to its pair", async () => {
+    const terraform = await terraformOf(await generate("azure", ["disaster-recovery"]));
+    // Marked "$" (new zone-redundant servers blocked) in
+    // https://learn.microsoft.com/azure/postgresql/overview#azure-regions on 2026-12-29.
+    const blocked = [
+      "brazilsouth", "centralindia", "eastasia", "eastus", "eastus2", "germanywestcentral", "mexicocentral", "northeurope",
+      "norwayeast", "qatarcentral", "southcentralus", "southeastasia", "westeurope", "westus2",
+    ];
+    const region = (variable: string) => block(terraform, `variable "${variable}"`).match(/default\s+= "([^"]+)"/)![1];
+    expect(block(terraform, 'resource "azurerm_postgresql_flexible_server" "this"')).toContain('"ZoneRedundant"');
+    expect(blocked).not.toContain(region("location"));
+    // The database's geo-redundant backup always goes to the paired region.
+    expect([region("location"), region("dr_location")]).toEqual(["centralus", "eastus2"]);
+  });
+});
+
+describe("the Azure cluster", () => {
+  it("defaults to a Kubernetes version Azure still creates clusters with", async () => {
+    const version = block(await terraformOf(await generate("azure")), 'variable "kubernetes_version"').match(/default = "1\.(\d+)"/)![1];
+    // 1.34 left standard support in November 2026; 1.36 stays in it until June 2027.
+    expect(Number(version)).toBeGreaterThanOrEqual(36);
+  });
+
+  it("has Microsoft Entra sign-in, because its local accounts are off", async () => {
+    const terraform = await terraformOf(await generate("azure"));
+    const cluster = block(terraform, 'resource "azurerm_kubernetes_cluster" "this"');
+    expect(cluster).toMatch(/local_account_disabled\s+= true/);
+    const entra = block(cluster, "azure_active_directory_role_based_access_control");
+    expect(entra).toContain("azure_rbac_enabled = true");
+    expect(entra).toContain("tenant_id          = data.azurerm_client_config.current.tenant_id");
+    const admins = block(terraform, 'resource "azurerm_role_assignment" "cluster_admins"');
+    expect(admins).toContain("for_each             = var.cluster_admin_object_ids");
+    expect(admins).toContain('"Azure Kubernetes Service RBAC Cluster Admin"');
+    expect(block(terraform, 'variable "cluster_admin_object_ids"')).toMatch(/default\s+= \[\]/);
+  });
+
+  it("names the group of its nodes, whose default name is too long for a long project name", async () => {
+    const cluster = block(await terraformOf(await generate("azure")), 'resource "azurerm_kubernetes_cluster" "this"');
+    expect(cluster).toContain('node_resource_group = "${local.name}-nodes"');
+  });
+
+  it("may add nodes to its subnet, with edge protection on or off", async () => {
+    const role = block(await terraformOf(await generate("azure")), 'resource "azurerm_role_assignment" "cluster_nodes"');
+    expect(role).toContain("scope                = azurerm_subnet.aks.id");
+    expect(role).toContain("principal_id         = azurerm_kubernetes_cluster.this.identity[0].principal_id");
+    expect(role).not.toContain("count");
+  });
+
+  it("sends its logs with its managed identity, by a rule attached to it", async () => {
+    const terraform = await terraformOf(await generate("azure"));
+    expect(block(terraform, "oms_agent")).toContain("msi_auth_for_monitoring_enabled = true");
+    const association = block(terraform, 'resource "azurerm_monitor_data_collection_rule_association" "cluster"');
+    expect(association).toContain('name                    = "ContainerInsightsExtension"');
+    expect(association).toContain("target_resource_id      = azurerm_kubernetes_cluster.this.id");
+    const rule = block(terraform, 'resource "azurerm_monitor_data_collection_rule" "cluster"');
+    expect(rule).toContain('extension_name = "ContainerInsights"');
+    expect(rule.match(/streams\s+= \["Microsoft-ContainerInsights-Group-Default"\]/g)).toHaveLength(2);
+  });
+
+  it("is not used by Terraform, which cannot sign in to it", async () => {
+    // Everything Terraform asks of the cluster goes through Azure's API.
+    const terraform = await terraformOf(await generate("azure", ["redis-cache", "object-storage", "search", "disaster-recovery"]));
+    expect(terraform).not.toMatch(/provider "(kubernetes|helm)"|hashicorp\/(kubernetes|helm)|kube_config/);
+  });
+});
+
+describe("the Azure container registry", () => {
+  it("lets the nodes pull through a private endpoint and its DNS zone", async () => {
+    const terraform = await terraformOf(await generate("azure", ["disaster-recovery"]));
+    const pull = block(terraform, 'resource "azurerm_role_assignment" "registry_pull"');
+    expect(pull).toContain('role_definition_name = "AcrPull"');
+    expect(pull).toContain("principal_id         = azurerm_kubernetes_cluster.this.kubelet_identity[0].object_id");
+    const endpoint = block(terraform, 'resource "azurerm_private_endpoint" "registry"');
+    expect(endpoint).toContain("private_connection_resource_id = azurerm_container_registry.this.id");
+    expect(endpoint).toContain('subresource_names              = ["registry"]');
+    expect(endpoint).toContain("private_dns_zone_ids = [azurerm_private_dns_zone.registry.id]");
+    expect(block(terraform, 'resource "azurerm_private_dns_zone" "registry"')).toContain('"privatelink.azurecr.io"');
+    expect(block(terraform, 'resource "azurerm_private_dns_zone_virtual_network_link" "registry"'))
+      .toContain("virtual_network_id    = azurerm_virtual_network.this.id");
+  });
+
+  it("stays closed to the internet except for named ranges, and to pushes except from named identities", async () => {
+    const terraform = await terraformOf(await generate("azure"));
+    const registry = block(terraform, 'resource "azurerm_container_registry" "this"');
+    expect(registry).toContain("public_network_access_enabled = length(var.registry_allowed_cidrs) > 0");
+    expect(registry).toContain('default_action = "Deny"');
+    expect(block(terraform, 'variable "registry_allowed_cidrs"')).toMatch(/default\s+= \[\]/);
+    expect(block(terraform, 'variable "registry_pusher_object_ids"')).toMatch(/default\s+= \[\]/);
+  });
+});
+
+describe("Redis on Azure", () => {
+  it("is Azure Managed Redis, because Azure Cache for Redis refuses new customers", async () => {
+    const terraform = await terraformOf(await generate("azure", ["redis-cache"]));
+    expect(terraform).not.toMatch(/resource "azurerm_redis_/);
+    // Its persistence is on the service's own disk: no storage account that the firewall must admit.
+    expect(terraform).not.toContain('resource "azurerm_storage_account"');
+    const redis = block(terraform, 'resource "azurerm_managed_redis" "this"');
+    expect(redis).toContain('public_network_access = "Disabled"');
+    // The generated clients are not cluster clients and sign in with a password.
+    expect(redis).toMatch(/clustering_policy\s+= "NoCluster"/);
+    expect(redis).toContain("access_keys_authentication_enabled = true");
+    expect(block(terraform, 'output "redis_url"')).toContain("sensitive = true");
+  });
+
+  it("is reachable from the cluster through a private endpoint and its DNS zone", async () => {
+    const terraform = await terraformOf(await generate("azure", ["redis-cache"]));
+    const endpoint = block(terraform, 'resource "azurerm_private_endpoint" "redis"');
+    expect(endpoint).toContain("private_connection_resource_id = azurerm_managed_redis.this.id");
+    expect(endpoint).toContain('subresource_names              = ["redisEnterprise"]');
+    expect(endpoint).toContain("private_dns_zone_ids = [azurerm_private_dns_zone.redis.id]");
+    expect(block(terraform, 'resource "azurerm_private_dns_zone" "redis"')).toContain('"privatelink.redis.azure.net"');
+    expect(block(terraform, 'resource "azurerm_private_dns_zone_virtual_network_link" "redis"'))
+      .toContain("virtual_network_id    = azurerm_virtual_network.this.id");
+  });
+});
+
+describe("storage on Azure", () => {
+  it("is created without calling the account's own address, which refuses Terraform's machine", async () => {
+    const terraform = await terraformOf(await generate("azure", ["object-storage"]));
+    expect(block(terraform, 'provider "azurerm"')).toContain("data_plane_available = false");
+    expect(block(terraform, 'resource "azurerm_storage_account" "application"')).toMatch(/public_network_access_enabled\s+= false/);
+    // Given the account's name instead of its ID, the provider creates the container through that address.
+    expect(block(terraform, 'resource "azurerm_storage_container" "application"')).toContain("storage_account_id    = azurerm_storage_account.application.id");
+    expect(terraform).not.toMatch(/queue_properties|static_website/);
+  });
+
+  it("is reachable from the cluster through a private endpoint and its DNS zone", async () => {
+    const terraform = await terraformOf(await generate("azure", ["object-storage"]));
+    const endpoint = block(terraform, 'resource "azurerm_private_endpoint" "storage"');
+    expect(endpoint).toContain("private_connection_resource_id = azurerm_storage_account.application.id");
+    expect(endpoint).toContain('subresource_names              = ["blob"]');
+    expect(endpoint).toContain("private_dns_zone_ids = [azurerm_private_dns_zone.storage.id]");
+    expect(block(terraform, 'resource "azurerm_private_dns_zone" "storage"')).toContain('"privatelink.blob.core.windows.net"');
+    expect(block(terraform, 'resource "azurerm_private_dns_zone_virtual_network_link" "storage"'))
+      .toContain("virtual_network_id    = azurerm_virtual_network.this.id");
+  });
+});
+
 describe("the Google Cloud encryption key", () => {
   /** The services that encrypt with the project's key, each as its own service agent. */
   const uses = [

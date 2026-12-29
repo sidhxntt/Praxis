@@ -69,6 +69,18 @@ On Google Cloud the secret, and the storage bucket when there is one, are encryp
 
 On Azure the vault has a private endpoint in its own subnet and the `privatelink.vaultcore.azure.net` zone linked to the network, so pods read it without leaving the network. The firewall denies everything else. `key_vault_allowed_cidrs` (empty by default, ranges of /24 or smaller) admits named public addresses, and `key_vault_operator_object_ids` gives named identities `Key Vault Secrets Officer`. The template must not declare `azurerm_key_vault_secret`, `_key` or `_certificate`: the provider writes them through the vault's own address, which refuses a machine outside the network, so `terraform apply` would fail for most people. `cli/tests/generator/proTerraform.test.ts` checks this.
 
+## Access on Azure
+
+Every Azure service that holds data is closed to the internet and has a private endpoint in the `private-endpoints` subnet, with its `privatelink` DNS zone linked to the network: the Key Vault, the container registry, Managed Redis and Blob Storage. PostgreSQL has a delegated subnet instead. The API's network policy admits those two subnets.
+
+- **Terraform must never need a service's own address.** It runs outside the network. So `versions.tf` sets `data_plane_available = false` for storage accounts, the container is created by `storage_account_id`, and the vault rule above holds.
+- **Ways in are named and empty by default.** `key_vault_allowed_cidrs` and `registry_allowed_cidrs` admit public addresses; `key_vault_operator_object_ids`, `registry_pusher_object_ids` and `cluster_admin_object_ids` give roles. The cluster has no local accounts, so a Terraform `check` warns while nobody administers it.
+- **Roles between the services** are created with them: the nodes pull images (`AcrPull`), and the cluster's identity manages its node subnet (`Network Contributor`).
+- **Names.** The registry, vault, storage, PostgreSQL and Redis names are shared by all Azure customers, so they end in six characters derived from the subscription and environment (`compact_name`, `unique_name` in `main.tf`).
+- **What Azure accepts changes.** The defaults for the region (zone-redundant PostgreSQL), the Kubernetes version and the Redis service were wrong within a year without a line changing here. Check them against Microsoft's pages, linked in `variables.tf`, before a release.
+
+`cli/scripts/runtime/terraform-tests/azure.tftest.hcl` plans these with mocked providers, and `azure.offline.tftest.hcl` plans them with the real one. That provider needs a token before it plans anything, so `infra.mjs` answers for a managed identity on this machine with a token that opens nothing.
+
 ## Edge protection
 
 A generated deployment has no public address of its own: the nodes and pods are private and the `api` Service is a `ClusterIP`. So a firewall has nothing to attach to unless the template also adds the way in. `edge.tf` therefore creates both together or neither, on one variable. A Terraform `check` block warns on every plan and apply while it is off, because Terraform always implies edge protection and the user may not have asked for it.
