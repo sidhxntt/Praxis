@@ -283,7 +283,8 @@ export function removeOverride(file: string): void {
 /** "127.0.0.1:8080", "0.0.0.0:8080" or "[::]:8080" -> 8080. */
 export function publishedPort(output: string): number | undefined {
   const match = /:(\d+)\s*$/m.exec(output.trim().split(/\r?\n/)[0] ?? "");
-  return match ? Number(match[1]) : undefined;
+  // Compose prints ":0" for a port the service does not publish.
+  return match && Number(match[1]) > 0 ? Number(match[1]) : undefined;
 }
 
 /** The host port Docker published for a service's container port, or undefined. */

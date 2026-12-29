@@ -536,6 +536,7 @@ describe("Compose helpers", () => {
     expect(publishedPort("127.0.0.1:8080\n")).toBe(8080);
     expect(publishedPort("[::]:49153")).toBe(49153);
     expect(publishedPort("")).toBeUndefined();
+    expect(publishedPort(":0\n")).toBeUndefined();
     expect(targetPorts({ ports: [{ target: 4000 }, "127.0.0.1:5432:5432", 9000, "8080:80/tcp"] })).toEqual([4000, 5432, 9000, 80]);
     expect(postgresUrl({ environment: { POSTGRES_USER: "app", POSTGRES_PASSWORD: "p@ss word", POSTGRES_DB: "app" } }, 5433))
       .toBe("postgresql://app:p%40ss%20word@127.0.0.1:5433/app");

@@ -118,8 +118,8 @@ export async function runCapabilitySpecs(
   const prefix = apiPrefixOf(context.project.record);
   const own = prefix === DEFAULT_API_PREFIX ? specs : (JSON.parse(withApiPrefix(JSON.stringify(specs), prefix)) as CapabilitySpec[]).map((spec, index) => ({
     ...spec,
-    // Another service, such as Prometheus, has paths of its own.
-    probes: spec.probes.map((probe, at) => (probe.target && probe.target !== "api" ? { ...probe, path: specs[index].probes[at].path } : probe)),
+    // nginx serves the API; Prometheus and the like have paths of their own.
+    probes: spec.probes.map((probe, at) => (probe.target && !/^(api$|nginx:)/.test(probe.target) ? { ...probe, path: specs[index].probes[at].path } : probe)),
   }));
   const selected = specsFor(capabilities, own);
   const missing = capabilities.filter((capability) => !selected.some((spec) => spec.capability === capability));
