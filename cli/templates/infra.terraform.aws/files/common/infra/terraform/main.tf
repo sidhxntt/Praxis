@@ -94,15 +94,18 @@ resource "aws_iam_role_policy_attachment" "eks" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonEKSClusterPolicy"
 }
 
+# The Kubernetes API answers inside the network, where the nodes use it, and the ranges in
+# cluster_api_allowed_cidrs. Terraform itself calls only AWS's API, so it needs no way in.
 resource "aws_eks_cluster" "this" {
+  #checkov:skip=CKV_AWS_39:Off unless cluster_api_allowed_cidrs names ranges, and then only those are admitted; Checkov cannot evaluate the expression.
   name     = local.name
   role_arn = aws_iam_role.eks.arn
   version  = var.kubernetes_version
   vpc_config {
     subnet_ids              = aws_subnet.private[*].id
     endpoint_private_access = true
-    endpoint_public_access  = true
-    public_access_cidrs     = ["0.0.0.0/0"]
+    endpoint_public_access  = length(var.cluster_api_allowed_cidrs) > 0
+    public_access_cidrs     = length(var.cluster_api_allowed_cidrs) > 0 ? var.cluster_api_allowed_cidrs : null
   }
   access_config { authentication_mode = "API_AND_CONFIG_MAP" }
   encryption_config {

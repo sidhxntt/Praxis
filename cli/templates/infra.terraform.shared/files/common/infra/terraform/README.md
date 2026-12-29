@@ -34,13 +34,18 @@ gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleap
 A newly enabled API or a new permission can take a few minutes to work. If the first apply says that
 an API is disabled or a permission is missing, wait and apply again.
 
-The Kubernetes API answers only the network. To use `kubectl` from outside, put your fixed public
-address in `cluster_api_allowed_cidrs`, for example `["203.0.113.7/32"]`, and apply. Hosted CI runners
-have no fixed address, so give them a runner in the network.
-
 Build `database-url` from the outputs `database_private_address` and `database_password` (user `app`,
 database `app`). With Redis, use `cache_address`, `cache_password` and `cache_ca_certificate`; it
 accepts only TLS (`rediss://`).
+
+## Reaching the Kubernetes API
+
+On AWS and Google Cloud the cluster's API answers only the network Terraform creates. To use
+`kubectl` from outside, put your fixed public address in `cluster_api_allowed_cidrs`, for example
+`["203.0.113.7/32"]`, and apply. Everyone else stays blocked. Hosted CI runners have no fixed address,
+so give them a runner in the network. On AWS that runner needs the security group in the output
+`cluster_security_group_id`, and whoever ran the first apply is the cluster's only administrator
+until you add others with an EKS access entry.
 
 ## Images and nodes
 

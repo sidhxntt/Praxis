@@ -104,13 +104,13 @@ Pass values with `-var` or a `.tfvars` file.
 
 | Cloud | Variables |
 | --- | --- |
-| AWS | `region` (`us-east-1`), `environment`, `monthly_budget_usd`, `database_instance_class`, `budget_contact_email` (required), `edge_certificate_arn` |
+| AWS | `region` (`us-east-1`), `environment`, `monthly_budget_usd`, `database_instance_class`, `budget_contact_email` (required), `cluster_api_allowed_cidrs`, `edge_certificate_arn` |
 | Azure | `location` (`eastus2`), `environment`, `monthly_budget_usd`, `budget_contact_email` (required), `key_vault_allowed_cidrs`, `key_vault_operator_object_ids`, `edge_certificate_name` |
 | Google Cloud | `project_id` (set yours), `region` (`us-central1`), `environment`, `billing_account_id`, `monthly_budget_usd`, `cluster_api_allowed_cidrs`, `edge_domain` |
 
 `environment` is `production` or `staging`. The budget defaults to 500 US dollars a month.
 
-On Google Cloud the Kubernetes API answers only the network Terraform creates. To run `kubectl` from outside it, name your fixed public address in `cluster_api_allowed_cidrs`, such as `["203.0.113.7/32"]`.
+On AWS and Google Cloud the Kubernetes API answers only the network Terraform creates. To run `kubectl` from outside it, name your fixed public address in `cluster_api_allowed_cidrs`, such as `["203.0.113.7/32"]`.
 
 ## Deploy the application
 

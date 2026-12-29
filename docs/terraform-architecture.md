@@ -51,11 +51,11 @@ Terraform must not silently create credentials, execute migrations, or deploy ap
 2. The network gets private services access (`10.30.0.0/16` and a service networking connection). Cloud SQL, its replica and Redis have an explicit `depends_on` on the connection, because no attribute refers to it.
 3. Cloud NAT, the nodes' service account and its two roles exist before the node pool.
 4. Cloud SQL names `edition = "ENTERPRISE"`: PostgreSQL 16 and later default to Enterprise Plus, which has no `db-custom` machine types. Enterprise keeps 7 days of transaction logs.
-5. The cluster's API admits `10.0.0.0/8` and the ranges in `cluster_api_allowed_cidrs`, empty by default.
+5. The cluster's API admits `10.0.0.0/8` and the ranges in `cluster_api_allowed_cidrs`.
 
 On AWS the order is simpler: the network with its NAT gateways, then the cluster, then the nodes, which wait for the private routes. The nodes are x86, because CI builds x86 images. The VPC CNI add-on then turns network policies on, which EKS leaves off.
 
-The API's network policy is enforced on both clouds, so it names what the API may reach: DNS, the project's own pods, and the managed PostgreSQL and Redis. On EKS two more rules hold: a Service's port equals its container port, and a Service that a `podSelector` rule should open has every label of that rule in its own selector ([AWS](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html)). Services without a cluster IP (`clusterIP: None`) are not affected.
+The API's network policy is enforced on both clouds, so it names what the API may reach: DNS, the project's own pods, and the managed PostgreSQL and Redis. The Kubernetes API is private on both: `cluster_api_allowed_cidrs`, empty by default, admits named addresses. The nodes use the private endpoint and this Terraform never calls the Kubernetes API, so a first apply works while it is closed. On EKS two more rules hold for network policies: a Service's port equals its container port, and a Service that a `podSelector` rule should open has every label of that rule in its own selector ([AWS](https://docs.aws.amazon.com/eks/latest/userguide/cni-network-policy.html)). Services without a cluster IP (`clusterIP: None`) are not affected.
 
 `cli/scripts/runtime/terraform-tests/gcp.offline.tftest.hcl` and `aws.offline.tftest.hcl` plan the module with the real providers, a credential that is not one and no network. They find what mocks hide, such as a cluster name over 40 characters.
 

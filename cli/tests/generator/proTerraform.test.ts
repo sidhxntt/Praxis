@@ -307,3 +307,21 @@ describe("the API's network policy on AWS", () => {
     }
   });
 });
+
+describe("the Kubernetes API", () => {
+  it.each(["aws", "gcp"] as const)("is open to nobody outside the %s network until ranges are named", async (cloud) => {
+    const terraform = await terraformOf(await generate(cloud));
+    const variable = block(terraform, 'variable "cluster_api_allowed_cidrs"');
+    expect(variable).toMatch(/default {5}= \[\]/);
+    expect(variable).toContain(">= 24");
+    const cluster = block(terraform, `resource "${cloud === "aws" ? "aws_eks_cluster" : "google_container_cluster"}" "this"`);
+    expect(cluster).toContain("var.cluster_api_allowed_cidrs");
+    expect(cluster).not.toContain("0.0.0.0/0");
+  });
+
+  it("stays reachable for the EKS nodes when it is closed", async () => {
+    const cluster = block(await terraformOf(await generate("aws")), 'resource "aws_eks_cluster" "this"');
+    expect(cluster).toContain("endpoint_private_access = true");
+    expect(cluster).toContain("endpoint_public_access  = length(var.cluster_api_allowed_cidrs) > 0");
+  });
+});
