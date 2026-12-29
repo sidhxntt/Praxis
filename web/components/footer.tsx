@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { products, type ProductKey } from "@/lib/products";
 
 
@@ -18,6 +19,7 @@ export function Footer({ product }: { product: ProductKey }) {
         { title: "GitHub", href: "https://github.com/sidhxntt/Praxis" },
         { title: "Docs for agents", href: "/llms.txt" },
         { title: "UI templates", href: "/preview" },
+        { title: "Starter prompts", href: "/prompts" },
       ],
     },
     {
@@ -25,7 +27,7 @@ export function Footer({ product }: { product: ProductKey }) {
       links: [
         { title: "Stacks", href: "/docs/stacks/express" },
         { title: "Modules and upgrades", href: "/docs/build/modules-and-upgrades" },
-        { title: "FAQ", href: "#faqs" },
+        { title: "FAQ", href: "/#faqs" },
       ],
     },
     {
@@ -42,10 +44,10 @@ export function Footer({ product }: { product: ProductKey }) {
       <div className="mx-auto max-w-[1200px] px-5 pb-10 pt-20 md:px-11">
         <div className="flex flex-col gap-14 md:flex-row md:justify-between">
           <div>
-            <a href="#home" className="flex items-center gap-2.5 text-[18px] font-semibold tracking-[-0.01em] text-white">
+            <Link href="/#home" className="flex items-center gap-2.5 text-[18px] font-semibold tracking-[-0.01em] text-white">
               <span className="h-4 w-4 rounded-full bg-white" aria-hidden="true" />
               {content.name}
-            </a>
+            </Link>
             <p className="mt-4 max-w-[280px] text-[14px] leading-[1.5]">{content.tagline}</p>
           </div>
           <div className="grid grid-cols-2 gap-10 text-[14px] sm:grid-cols-4 lg:gap-16">

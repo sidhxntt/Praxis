@@ -7,6 +7,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: `${SITE_URL}/`, lastModified, changeFrequency: "weekly", priority: 1 },
     { url: `${SITE_URL}/preview`, lastModified, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${SITE_URL}/prompts`, lastModified, changeFrequency: "weekly", priority: 0.8 },
     ...source.getPages().map((page) => ({
       url: `${SITE_URL}${page.url}`,
       lastModified,

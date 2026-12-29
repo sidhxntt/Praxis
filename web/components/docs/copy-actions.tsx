@@ -18,17 +18,22 @@ async function copyFile(url: string) {
   ]);
 }
 
-/** Copies `text`, or the file at `url`; `onCopied` runs once it is on the clipboard. */
+/**
+ * Copies `text`, or the file at `url`; `onCopied` runs once it is on the clipboard.
+ * `subject` says what is copied, for screen readers on a page with several buttons.
+ */
 export function CopyButton({
   url,
   text,
   label,
+  subject,
   className = "",
   onCopied,
 }: {
   url?: string;
   text?: string;
   label: string;
+  subject?: string;
   className?: string;
   onCopied?: () => void;
 }) {
@@ -54,6 +59,7 @@ export function CopyButton({
       <span aria-live="polite">
         {state === "copied" ? "Copied" : state === "busy" ? "Copying…" : state === "failed" ? "Copy failed" : label}
       </span>
+      {subject && <span className="sr-only">{subject}</span>}
     </button>
   );
 }

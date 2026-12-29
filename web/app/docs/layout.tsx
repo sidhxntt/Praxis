@@ -27,6 +27,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           links={[
             { text: "Home", url: "/" },
             { text: "UI templates", url: "/preview" },
+            { text: "Starter prompts", url: "/prompts" },
           ]}
           sidebar={{ defaultOpenLevel: 1, banner: <ConnectBanner key="connect" /> }}
         >

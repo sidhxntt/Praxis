@@ -103,7 +103,13 @@ export function ConnectDialog({ open, onClose }: { open: boolean; onClose: () =>
               </li>
             ))}
           </ol>
-          <p className="mt-5 text-[13px] leading-[1.5] text-ink/60">
+          <p className="mt-5 rounded-2xl bg-paper px-4 py-3 text-[13.5px] leading-[1.5] text-ink/80">
+            Know the job already? A backend only, a landing page, an API client and more, ready to copy.{" "}
+            <Link href="/prompts" className="whitespace-nowrap font-medium text-brand-ink underline underline-offset-4">
+              See all prompts
+            </Link>
+          </p>
+          <p className="mt-4 text-[13px] leading-[1.5] text-ink/60">
             Rather run the two servers, praxiflow and praxis-docs, yourself?{" "}
             <Link
               href="/docs/get-started/connect-your-agent#set-up-the-two-servers-yourself"
@@ -115,13 +121,13 @@ export function ConnectDialog({ open, onClose }: { open: boolean; onClose: () =>
           </p>
           <p className="mt-2 text-[13px] leading-[1.5] text-ink/60">
             More help:{" "}
-            <a href="/docs/get-started/connect-your-agent" className="font-medium text-brand-ink underline underline-offset-4">
+            <Link href="/docs/get-started/connect-your-agent" className="font-medium text-brand-ink underline underline-offset-4">
               Connect your agent
-            </a>{" "}
+            </Link>{" "}
             and{" "}
-            <a href="/docs/get-started/first-prompt" className="font-medium text-brand-ink underline underline-offset-4">
+            <Link href="/docs/get-started/first-prompt" className="font-medium text-brand-ink underline underline-offset-4">
               your first prompt
-            </a>
+            </Link>
             . You need Node.js 20 or newer.
           </p>
         </div>
