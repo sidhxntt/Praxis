@@ -151,7 +151,7 @@ Set the variable for your cloud, apply again, then point your domain at the `edg
 
 A public `LoadBalancer` Service or an ingress controller you add yourself is not behind this firewall. Test your API's real requests against the firewall before you send users there. `infra/terraform/README.md` in your project has the full steps.
 
-This page describes the next release. A project made with Praxis 2.5.1 or earlier keeps its Terraform files: there the firewall is not connected to anything, on Azure the first apply fails, and on Google Cloud the database and the cluster will likely stop it.
+This page describes the next release. A project made with Praxis 2.5.1 or earlier keeps its Terraform files, also when you run `praxiflow upgrade`: there the firewall is not connected to anything, on Azure the first apply fails, and on Google Cloud the database and the cluster will likely stop it.
 
 ## Limits
 

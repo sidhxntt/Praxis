@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { parseConfigV4 } from "../../src/config/v4";
 import { generateProject } from "../../src/generator/generate";
 import { fingerprintsDigest, readFingerprints, serializeFingerprints, sha256 } from "../../src/lifecycle/fingerprints";
 import { readTree } from "../../src/lifecycle/tree";
@@ -268,6 +269,63 @@ describe("praxiflow upgrade on a Praxis 1.x layout", () => {
     expect(await snapshot(project)).toEqual(before);
     // A folder that exists is never written into.
     await expect(runUpgrade({ cwd: project, praxisVersion: VERSION, base, out: "shop-2" })).rejects.toMatchObject({ name: "UpgradeDestinationError", exitCode: 4 });
+  });
+});
+
+describe("praxiflow upgrade on a project with Terraform", () => {
+  const HELD = ["infra/terraform/main.tf", "infra/terraform/edge.tf", "k8s/base/service.yaml", "k8s/base/network-policy.yaml", ".checkov.yaml"];
+
+  /** A project an older Praxis wrote, with infrastructure files its templates wrote differently and nobody edited. */
+  async function applied(config: Parameters<typeof generate>[0], held: string[], created: string): Promise<string> {
+    const project = await generateProject({ ...config, installDependencies: false, initializeGit: false }, { cwd: await scratch(), praxisVersion: OLDER });
+    for (const file of held) await writeFile(path.join(project, file), `# ${file} as Praxis 9.0.0 wrote it\n`);
+    await rm(path.join(project, created));
+    await editFingerprints(project, (files) => {
+      for (const file of held) files[file] = sha256(`# ${file} as Praxis 9.0.0 wrote it\n`);
+      delete files[created];
+    });
+    return project;
+  }
+
+  it("leaves unedited infrastructure files alone, adds none, and says why", async () => {
+    const created = "infra/terraform/versions.tf";
+    const project = await applied(proConfig("go-gin", ["terraform"], "aws"), HELD, created);
+    const report = await runUpgrade({ cwd: project, praxisVersion: VERSION });
+    expect(report.status).toBe("upgraded");
+    for (const file of HELD) expect(await readFile(path.join(project, file), "utf8")).toBe(`# ${file} as Praxis 9.0.0 wrote it\n`);
+    expect(existsSync(path.join(project, created))).toBe(false);
+    expect(report.applied.map((change) => change.path).filter((file) => /^(infra|k8s)\//.test(file))).toEqual([]);
+    expect(report.manual.map((item) => [item.path, item.reason])).toEqual([...HELD, created].sort().map((file) => [file, "infrastructure"]));
+    expect(report.notes.join("\n")).toContain("6 infrastructure files");
+    expect(report.notes.join("\n")).toContain("terraform plan");
+
+    // It stays listed, and doctor does not call it a problem.
+    const again = await runUpgrade({ cwd: project, praxisVersion: VERSION });
+    expect(again.status).toBe("up-to-date");
+    expect(again.manual).toEqual(report.manual);
+    expect(again.notes.join("\n")).toContain("6 infrastructure files");
+    const doctor = await runDoctor({ cwd: project, praxisVersion: VERSION });
+    expect(doctor.findings.map((finding) => finding.code)).toContain("upgrade-available");
+  });
+
+  it("does the same in the backend folder of a full-stack project", async () => {
+    const file = "backend/infra/terraform/main.tf";
+    const project = await applied(parseConfigV4({
+      schemaVersion: 4, name: "shop", shape: "fullstack", packageManager: "npm", frontend: { framework: "next" },
+      backend: { architecture: "server", stack: "express", auth: { provider: "jwt" }, capabilities: { requested: [] }, infrastructure: { kubernetes: true, terraform: "gcp" } },
+    }) as never, [file], "backend/k8s/base/service.yaml");
+    const report = await runUpgrade({ cwd: project, praxisVersion: VERSION, dryRun: true });
+    expect(report.manual.map((item) => item.path)).toEqual(expect.arrayContaining([file, "backend/k8s/base/service.yaml"]));
+    expect(report.applied.map((change) => change.path)).not.toContain(file);
+  });
+
+  it("still upgrades the manifests of a project without Terraform", async () => {
+    const file = "k8s/base/service.yaml";
+    const project = await applied(proConfig("go-gin", ["kubernetes"]), [file], "k8s/base/network-policy.yaml");
+    const report = await runUpgrade({ cwd: project, praxisVersion: VERSION });
+    expect(report.manual).toEqual([]);
+    expect(await readFile(path.join(project, file), "utf8")).toContain("kind: Service");
+    expect(existsSync(path.join(project, "k8s/base/network-policy.yaml"))).toBe(true);
   });
 });
 

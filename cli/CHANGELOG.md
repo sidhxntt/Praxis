@@ -28,7 +28,12 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 
 ### Terraform
 
-New Terraform projects only: a project you already generated keeps its files. None of this has been applied to a real cloud account.
+These changes are for new projects. None of this has been applied to a real cloud account.
+
+**If you already have a project with Terraform:** `praxiflow upgrade` leaves its infrastructure files alone (`infra/terraform/`, `k8s/`, `docs/disaster-recovery.md` and `.checkov.yaml`) and lists them, edited or not. Earlier versions of `upgrade` replace such files when you have not edited them, so upgrade with this version or a later one. Do not copy the new files over Terraform that is running: many names, network ranges and settings below differ, and `terraform apply` would then replace or refuse live resources, such as the database, Redis, the registry, the vault or the cluster's nodes.
+
+- Never applied it? Take the new files: `npx praxiflow@latest --config praxis.config.json --out ../fresh`, then copy those four paths.
+- Running it? Keep your files. To take one change, such as the network policy, make it by hand and read `terraform plan` first. Stop if it says a resource "must be replaced".
 
 - **Azure: the Key Vault can be used.** It was closed to the internet with no private endpoint, so the generated `terraform apply` failed when it wrote `database-password`, and neither you nor the cluster could reach the vault. The cluster now reads it through a private endpoint (about 7 US dollars a month). The vault stays closed to everyone else until you name ranges in `key_vault_allowed_cidrs`, and `key_vault_operator_object_ids` gives named people or pipelines the role that writes secrets. Terraform no longer puts the database password in the vault; `terraform output -raw database_url` gives the whole `database-url`.
 - **Azure: names no longer collide.** The names of the registry, the Key Vault, the storage account, PostgreSQL and Redis must differ from every other Azure customer's, and a long project name was cut so that staging and production asked for the same vault. Each now ends in six characters taken from your subscription and environment. A project name over about 22 characters also gave the cluster's node group a name longer than Azure allows; the group is now `<name>-<environment>-nodes`.
