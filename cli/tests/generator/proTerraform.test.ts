@@ -167,6 +167,21 @@ describe("the Azure database", () => {
   });
 });
 
+describe("the Azure recovery runbook", () => {
+  it("restores the private database into the network Terraform makes", async () => {
+    const project = await generate("azure", ["disaster-recovery"]);
+    const runbook = await readFile(path.join(project, "docs/disaster-recovery.md"), "utf8");
+    const main = await readFile(path.join(project, "infra/terraform/main.tf"), "utf8");
+    // The resource group is named local.name, so the runbook builds these names from it.
+    expect(block(main, 'resource "azurerm_resource_group" "this"')).toMatch(/name\s+= local\.name\n/);
+    expect(runbook).toContain("--vnet <recovery-resource-group>-vnet");
+    expect(main).toContain('name                = "${local.name}-vnet"');
+    expect(runbook).toContain("--subnet database");
+    expect(runbook).toContain("--private-dns-zone <recovery-resource-group>-private.postgres.database.azure.com");
+    expect(main).toContain('name                = "${local.name}-private.postgres.database.azure.com"');
+  });
+});
+
 describe("the Azure regions", () => {
   it("default to one that takes new zone-redundant PostgreSQL servers, and to its pair", async () => {
     const terraform = await terraformOf(await generate("azure", ["disaster-recovery"]));
