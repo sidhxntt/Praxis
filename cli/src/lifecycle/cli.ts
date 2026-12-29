@@ -116,7 +116,7 @@ export const SPECS: Record<LifecycleCommand, Spec> = {
       'praxiflow add resource orders --fields "title:string,price:int"',
     ],
     summary:
-      "Apply one module (for example capability.redis-cache, auth.jwt, deployment.docker or a capability such as sentry) to the project, as if it had been chosen at create time. Files you have not edited take the new foundation; edited files get the module's wiring at the @praxis: anchors. Conflicts, missing or duplicated anchors and incompatible modules stop it before anything is written, and praxis.config.json is updated in the same step. On a project with praxis.architecture.json the feature generators write feature code instead: on Express, Django and Gin add resource <name> [--fields ...], add endpoint <module> <METHOD> <path>, add job <module> <name> [--schedule ...] and add migration <name>; on Convex add resource, add function <feature> <name> --auth <mode> [--kind <kind>], add internal <feature> <name>, add job and add migration; on Supabase add resource, add function <name> --auth <mode>, add rpc <name> --role <role>, add job <name> --schedule <cron> and add migration (each has --help); they never overwrite a file (exit code 4).",
+      "Apply one module (for example capability.redis-cache, auth.jwt, deployment.docker or a capability such as sentry) to the project, as if it had been chosen at create time. Files you have not edited take the new foundation; edited files get the module's wiring at the @praxis: anchors. Where a file says something in the project's own words, add writes the rest and returns that change as a step with its code: status is incomplete and the exit code 1, and doctor and verify report the module until the step is done. Conflicts, missing or duplicated anchors and incompatible modules stop it before anything is written, and praxis.config.json is updated in the same step. On a project with praxis.architecture.json the feature generators write feature code instead: on Express, Django and Gin add resource <name> [--fields ...], add endpoint <module> <METHOD> <path>, add job <module> <name> [--schedule ...] and add migration <name>; on Convex add resource, add function <feature> <name> --auth <mode> [--kind <kind>], add internal <feature> <name>, add job and add migration; on Supabase add resource, add function <name> --auth <mode>, add rpc <name> --role <role>, add job <name> --schedule <cron> and add migration (each has --help); they never overwrite a file (exit code 4).",
     flags: {
       "--project": { value: "dir", description: "The project folder (default: the current folder or the nearest one above it with praxis.config.json)" },
       "--cloud": { value: "cloud", description: "Cloud for Terraform when the module implies it" },
@@ -448,7 +448,7 @@ async function runProjectCommand(command: Exclude<LifecycleCommand, "sync" | "ex
     io.write(json
       ? JSON.stringify(addResultDocument(result, flag("--no-install") !== true), null, 2)
       : formatAddResult(result, flag("--no-install") === true));
-    return 0;
+    return result.status === "incomplete" ? 1 : 0;
   }
   if (command === "doctor") {
     if (flag("--force") === true && flag("--fix") !== true) {
@@ -589,10 +589,18 @@ export function formatAddResult(result: AddResult, skippedInstall: boolean): str
     lines.push(`  ${symbol[change.action]} ${change.path}${how}`);
   }
   for (const note of result.notes) lines.push(`Note: ${note}`);
+  if (result.steps.length > 0) {
+    lines.push("", result.status === "dry-run" ? "Left for you to do afterwards, in files this project has written in its own words:" : "To do by hand, in files this project has written in its own words:");
+    for (const [index, step] of result.steps.entries()) {
+      lines.push("", `${index + 1}. ${step.file}`, ...step.do.split("\n").map((line) => `   ${line}`), "", ...step.code.split("\n").map((line) => `   | ${line}`.trimEnd()));
+    }
+    lines.push("");
+  }
   if (result.status === "dry-run") {
     lines.push("Nothing was written (--dry-run).");
     return lines.join("\n");
   }
+  if (result.status === "incomplete") lines.push("", `${shown} is not complete until the steps above are done.`);
   const steps: string[] = [];
   if (skippedInstall && result.install) steps.push(`Install the new dependencies: ${result.install}`);
   for (const { file, keys } of result.environment) {
@@ -607,11 +615,12 @@ export function formatAddResult(result: AddResult, skippedInstall: boolean): str
 /** What praxiflow add --json prints and the MCP tool add_module returns. */
 export function addResultDocument(result: AddResult, installed: boolean): Record<string, unknown> {
   const nextSteps = [
-    ...(result.status === "added" && !installed && result.install ? [`Install the new dependencies: ${result.install}`] : []),
+    ...(result.steps.length > 0 ? [`Do the ${result.steps.length === 1 ? "step" : `${result.steps.length} steps`} under steps: the module is not complete until then.`] : []),
+    ...((result.status === "added" || result.status === "incomplete") && !installed && result.install ? [`Install the new dependencies: ${result.install}`] : []),
     ...result.environment.map(({ file, keys }) => `Set ${keys.join(", ")} in ${file.replace(/\.example$/, "")} (see ${file}).`),
-    ...(result.status === "added" ? ["Check the project: praxiflow doctor"] : []),
+    ...(result.status === "added" || result.status === "incomplete" ? ["Check the project: praxiflow doctor"] : []),
   ];
-  return { ok: true, ...result, nextSteps };
+  return { ok: result.status !== "incomplete", ...result, nextSteps };
 }
 
 /** What praxiflow diff --json prints and the MCP tool diff returns. */

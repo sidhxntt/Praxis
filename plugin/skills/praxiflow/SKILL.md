@@ -51,7 +51,7 @@ JSON Schema of each).
 | `verify` | `praxiflow verify` | Check the project the way its CI does: format, lint, type check, the architecture check, the OpenAPI contract, `doctor`, unit and integration tests, the frontend's own lint, type check and tests and, unless `fast`, the running stack and its capability probes. Every finding has `file`, `line`, `rule`, `message` and `fix` |
 | `status` | `praxiflow status` | The project at a glance: architecture, drift, stale agent files, what can be added, an available upgrade, and `next`, the command to run next |
 | `sync` | `praxiflow sync` | Regenerate AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder notes and the enforcement config from `praxis.architecture.json` after adding or removing a feature folder |
-| `add_module` | `praxiflow add <module>` | Add a capability, an auth option, infrastructure or a deploy target the project did not choose at creation (`dryRun: true` first) |
+| `add_module` | `praxiflow add <module>` | Add a capability, an auth option, infrastructure or a deploy target the project did not choose at creation (`dryRun: true` first). `status: "incomplete"`: do every item of `steps` in its file, then run `doctor`; the module does not work before that |
 | `doctor` | `praxiflow doctor` | Check the project against its praxis.config.json; `architecture: true` also checks the layer and contract rules |
 | `doctor_fix` | `praxiflow doctor --fix` | Apply the known fixes `doctor` lists to files still as Praxis wrote them, and record fingerprints for an older project |
 | `diff` | `praxiflow diff` | What changed in the project since generation, with template-only differences listed apart as `upgrades` |

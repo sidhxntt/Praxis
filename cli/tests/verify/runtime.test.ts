@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { missingSecrets, overrideYaml, postgresUrl, readDotenv, targetPorts } from "../../src/verify/compose";
 import { advertisedCommand, testServices } from "../../src/verify/steps/tests";
 import { loadVerifyProject } from "../../src/verify/project";
+import { runCapabilityProbes } from "../../src/verify/probes";
 import { runVerify } from "../../src/verify/runner";
 import { defaultSteps } from "../../src/verify/steps";
 import { NO_DATABASE_URL } from "../../src/verify/steps/common";
@@ -535,6 +536,7 @@ describe("Compose helpers", () => {
     expect(publishedPort("127.0.0.1:8080\n")).toBe(8080);
     expect(publishedPort("[::]:49153")).toBe(49153);
     expect(publishedPort("")).toBeUndefined();
+    expect(publishedPort(":0\n")).toBeUndefined();
     expect(targetPorts({ ports: [{ target: 4000 }, "127.0.0.1:5432:5432", 9000, "8080:80/tcp"] })).toEqual([4000, 5432, 9000, 80]);
     expect(postgresUrl({ environment: { POSTGRES_USER: "app", POSTGRES_PASSWORD: "p@ss word", POSTGRES_DB: "app" } }, 5433))
       .toBe("postgresql://app:p%40ss%20word@127.0.0.1:5433/app");
@@ -549,6 +551,35 @@ describe("Compose helpers", () => {
     const context = { project: loadVerifyProject(root) } as VerifyContext;
     // docker compose config has already merged the person's .env into the environment.
     expect(missingSecrets(context, { services: { api: { environment: { SESSION_SECRET: "from-their-env-file-0123456789abcdef" } } } }, "api")).toEqual(["JWT_SIGNING_KEY"]);
+  });
+
+  it("run the synthetic check against the target the project configured, and Prometheus at its own path", async () => {
+    const root = fakeProject({ config: expressV4, files: {
+      "praxis.architecture.json": JSON.stringify({ stack: "express", apiPrefix: "/api" }),
+      "ops/prometheus/prometheus.yml": "  - job_name: blackbox-http\n    static_configs:\n      - targets: [\"http://api:3000/api/health/live\"]\n",
+    } });
+    const urls: string[] = [];
+    const context = {
+      project: { ...loadVerifyProject(root), record: { apiPrefix: "/api" } },
+      sleep: async () => undefined,
+      request: async (url: string) => {
+        urls.push(url);
+        return { status: 200, headers: {}, body: url.includes("9115") ? "probe_success 1" : JSON.stringify({ data: { activeTargets: [{ labels: { job: "blackbox-http" }, health: "up" }] } }) };
+      },
+    } as unknown as VerifyContext;
+    const run = await runCapabilityProbes(context, ["synthetic-monitoring"], {
+      base: "http://127.0.0.1:1",
+      published: async (_service, port) => `http://127.0.0.1:${port}`,
+      compose: async () => ({ ok: true, output: "" }),
+    });
+    expect(run.results.flatMap((result) => result.probes.filter((probe) => probe.status === "failed"))).toEqual([]);
+    expect(urls).toEqual(["http://127.0.0.1:9115/probe?module=http_2xx&target=http://api:3000/api/health/live", "http://127.0.0.1:9090/api/v1/targets?state=active"]);
+  });
+
+  it("leave out the client secret of an OAuth provider the project does not use", () => {
+    const root = fakeProject({ config: expressV4, files: { ".env.example": "OAUTH_GITHUB_CLIENT_ID=\nOAUTH_GITHUB_CLIENT_SECRET=\nOAUTH_GOOGLE_CLIENT_ID=\nOAUTH_GOOGLE_CLIENT_SECRET=\nSESSION_SECRET=\n" } });
+    const context = { project: loadVerifyProject(root) } as VerifyContext;
+    expect(missingSecrets(context, { services: { api: { environment: { OAUTH_GITHUB_CLIENT_ID: "theirs" } } } }, "api")).toEqual(["OAUTH_GITHUB_CLIENT_SECRET", "SESSION_SECRET"]);
   });
 
   it("give the worker and the scheduler, built from the project like the API, the API's throwaway secrets", async () => {

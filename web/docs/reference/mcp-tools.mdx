@@ -142,7 +142,7 @@ Every tool also takes `project?`.
 | `doctor_fix` | `force?`, `strict?`, `ignore?`, `architecture?` | yes | Applies the fixes `doctor` lists. |
 | `diff` | `stat?` | no | What changed since generation. |
 | `sync` | `dryRun?`, `force?` | yes | Regenerates the agent files. |
-| `add_module` | `module`, `cloud?`, `dryRun?`, `install?` (default `false`) | yes | Adds a module or capability. On Convex and Supabase only frontend hosts and templates. |
+| `add_module` | `module`, `cloud?`, `dryRun?`, `install?` (default `false`) | yes | Adds a module or capability. With `status: "incomplete"`, do the returned `steps`. On Convex and Supabase only frontend hosts and templates. |
 | `upgrade` | `dryRun?`, `out?` | yes | Applies this version's template changes to unedited files. |
 | `view` | `port?` | no | Starts the read-only dashboard and returns its URL. It runs while the MCP server does, one per project. |
 | `client` | `openapi`, `out`, `force?` | yes | Writes a typed TypeScript client, `<out>/index.ts`, from an OpenAPI file. |

@@ -16,6 +16,10 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
   - `--check` reports every reason the repository cannot be adopted, with what to do, and what Praxis would add. It writes nothing.
   - Without it the adoption starts, and each `--next` checks the stage your agent finished: tests of what the API does today, the files Praxis adds, the move of the code into modules, and the hand-over. Then `verify`, `add`, `explain`, `status` and `upgrade` work on the project.
   - The project runs in a temporary copy without its `.env` files, against a PostgreSQL started in Docker, never your own. Praxis overwrites no file, changes no code and never commits.
+- **`praxiflow add <module>` works on an adopted project, and on files you have rewritten.** It used to refuse the whole module when `docker-compose.yml`, `Dockerfile`, `src/app.ts` or another file no longer had a line Praxis wrote.
+  - It now fits what it adds to `docker-compose.yml` to your service names, database address, image and API port, and gives the worker and scheduler the variables your API has.
+  - A change that needs your judgement is returned under `steps`: the file, what to do and the code. The status is then `incomplete`, `ok` is false and the exit code 1, and `doctor` and `verify` report the module until the steps are done.
+  - It still writes nothing on a conflict, and never overwrites a line of yours. In a project with its own sign-in, `auth.jwt`, `auth.clerk` and `auth.supabase` say so and name the choices.
 
 ### Changed
 
@@ -26,6 +30,14 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 
 ### Fixed
 
+- `praxiflow add object-storage`, `search`, `kafka` or `opentelemetry` on a project with background jobs and an edited `docker-compose.yml` left the worker without the new module's variables.
+- `praxiflow add email-tasks` on a project with scheduled jobs and an edited `docker-compose.yml` was refused.
+- On an API that is not under `/api/v1`, the email test asked Mailpit for a path it does not have.
+- `doctor` no longer reports wiring as missing when only a comment in it was reworded, and reports a rewritten README once, not once for each module.
+- `verify` on an Express API with social sign-in from one provider made up a secret for the other, and the API then refused to start. It also expected a test client ID instead of yours.
+- The full `verify` of a project with synthetic monitoring always failed one check (`{s.target} has no value here`).
+- With Kafka on Express, the integration tests of OpenTelemetry and Prometheus could not start the API.
+- The tests of `nginx`, `load-testing` and `synthetic-monitoring` on Express read the API's port from `docker-compose.yml`, so they hold when you change it.
 - **`praxiflow verify` could migrate, seed or test against your own database.** When the Compose file had no PostgreSQL service it could use, it ran the project's commands with the `DATABASE_URL` from your shell or `.env` file. It now writes only to a database it started, or one you give it (`PRAXIS_VERIFY_DATABASE_URL`, or the job's `DATABASE_URL` in CI); without one, the step fails, says why and runs nothing. The same holds for `DIRECT_URL` and any other variable with a database address, for Compose services that would connect outside the stack, and for volumes your own stack shares. On Convex, a `CONVEX_DEPLOY_KEY` in the shell no longer sends verify's test push to that deployment.
 - **`praxiflow doctor --fix` could add a whole Praxis foundation to a project Praxis never wrote, and report success.** On a project with a `praxis.config.json` but almost none of the server's files and no fingerprints, `doctor` now reports the error `not-adopted` and `--fix` changes nothing. A server project from an early 1.x release with a layout of its own gets a warning, `layout-older`, and its known repairs, but none of today's files.
 - `verify` told you to set `runtime` in `praxis.architecture.json`, and every other command then refused the file. The record now accepts it on a server backend, checked: `service`, `port` and `healthPaths`.

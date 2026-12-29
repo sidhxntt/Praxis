@@ -19,7 +19,7 @@ The "Standard frontend" bullets below are copied verbatim into a frontend-only p
 
 ## Adding a module and checking for drift
 
-Add an auth provider, a capability, infrastructure, a deployment target or a landing-page template with `praxiflow add <module>` instead of wiring it by hand: it applies the module's manifest at the `@praxis:` anchors, with the same validation as create, and updates `praxis.config.json`. Keep the anchors; `add` needs each exactly once. `praxiflow doctor` reports missing module files, removed anchors and config-versus-code drift, and `praxiflow diff` shows what changed relative to the foundation. Both use `praxis.fingerprints.json`, the SHA-256 of every file as Praxis wrote it, to tell your edits from template changes in later Praxis versions; commit it and do not edit it. Details are under [After day one](#after-day-one-add-doctor-diff-and-client).
+Add an auth provider, a capability, infrastructure, a deployment target or a landing-page template with `praxiflow add <module>` instead of wiring it by hand: it applies the module's manifest at the `@praxis:` anchors, with the same validation as create, and updates `praxis.config.json`. Keep the anchors; `add` needs each exactly once. Where you have rewritten an ordinary line a module changes, `add` does the rest and returns that change as a step with its code; `doctor` and `verify` report the module until the step is done. `praxiflow doctor` reports missing module files, removed anchors and config-versus-code drift, and `praxiflow diff` shows what changed relative to the foundation. Both use `praxis.fingerprints.json`, the SHA-256 of every file as Praxis wrote it, to tell your edits from template changes in later Praxis versions; commit it and do not edit it. Details are under [After day one](#after-day-one-add-doctor-diff-and-client).
 
 ## Standard frontend
 
@@ -120,7 +120,7 @@ If the improvement belongs in future generated projects, change the relevant man
 
 | Command | What it does | Exit code |
 | --- | --- | --- |
-| `praxiflow add <module>` | Applies one module to the project as if it had been chosen at create time | 0 on success, 2 on a usage error or outside a project, 4 on a conflict (nothing written), 5 when the install afterwards fails (the module is kept) |
+| `praxiflow add <module>` | Applies one module to the project as if it had been chosen at create time | 0 on success, 1 when the module was added and steps are left to do by hand, 2 on a usage error or outside a project, 4 on a conflict (nothing written), 5 when the install afterwards fails (the module is kept) |
 | `praxiflow doctor [dir]` | Checks the project against `praxis.config.json` and reports stale agent files; with `--fix`, applies known fixes to unedited files and records fingerprints | 1 when it finds a problem |
 | `praxiflow sync` | Regenerates `AGENTS.md`, `ARCHITECTURE.md`, `CLAUDE.md`, the folder notes and the enforcement config from `praxis.architecture.json` and the feature folders; leaves files you edited unless `--force` | 0; 2 without a record |
 | `praxiflow explain <path>` | The layer, rules, imports, generator and docs for a path | 0; 2 outside the project or without a record |

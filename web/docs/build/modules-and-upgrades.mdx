@@ -52,7 +52,7 @@ npx praxiflow verify
 </Step>
 </Steps>
 
-Files you have not edited get the new version. In files you have edited, Praxis inserts the new lines at its `@praxis:` comments, so keep those comments. If a change cannot be made safely, nothing is written. A change to the architecture also adds a record in `docs/decisions/`, where you can note why.
+Files you have not edited get the new version. In files you have edited, Praxis inserts the new lines at its `@praxis:` comments, so keep those comments. If you rewrote a line that the module changes, `add` gives you that one change as a step, with its code, and `doctor` reports the module until you have made it. If there is a conflict, nothing is written. A change to the architecture also adds a record in `docs/decisions/`, where you can note why.
 
 ## What each project can add
 

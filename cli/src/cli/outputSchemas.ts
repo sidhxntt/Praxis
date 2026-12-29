@@ -210,11 +210,14 @@ function buildAddSchema(): Schema {
   };
   const report: Schema = {
     type: "object",
-    required: ["ok", "status", "root", "module", "addedModules", "changes", "environment", "notes", "nextSteps"],
+    required: ["ok", "status", "root", "module", "addedModules", "changes", "environment", "notes", "steps", "nextSteps"],
     additionalProperties: false,
     properties: {
-      ok: { const: true },
-      status: { enum: ["added", "already-present", "dry-run"] },
+      ok: { type: "boolean", description: "False only when status is incomplete (exit code 1)." },
+      status: {
+        enum: ["added", "incomplete", "already-present", "dry-run"],
+        description: "incomplete: the module was written, and it is not complete until every item of steps is done; praxiflow doctor and verify report it until then.",
+      },
       root: { type: "string" },
       module: { type: "string" },
       addedModules: strings,
@@ -224,6 +227,16 @@ function buildAddSchema(): Schema {
         items: { type: "object", additionalProperties: false, required: ["file", "keys"], properties: { file: { type: "string" }, keys: strings } },
       },
       notes: strings,
+      steps: {
+        type: "array",
+        description: "Changes to make by hand, in files the project has written in its own words. With dry-run: what would be left.",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["file", "module", "do", "code"],
+          properties: { file: relativePath, module: { type: "string" }, do: { type: "string" }, code: { type: "string", description: "The lines Praxis writes there, the new ones included." } },
+        },
+      },
       install: { type: "string", description: "The install command that ran, or that should be run." },
       nextSteps: strings,
     },

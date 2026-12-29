@@ -165,7 +165,9 @@ export function targetPorts(service: ComposeService | undefined): number[] {
 /**
  * The secrets the API service needs that nothing sets: secret-named keys
  * .env.example lists, that the resolved Compose configuration (which
- * includes the person's .env) leaves empty.
+ * includes the person's .env) leaves empty. The secret of an OAuth client
+ * nobody named (OAUTH_GOOGLE_CLIENT_ID is empty) is not one: a provider the
+ * project does not use has neither.
  */
 export function missingSecrets(context: VerifyContext, config: ComposeConfig, service: string): string[] {
   const environment = config.services?.[service]?.environment ?? {};
@@ -173,6 +175,7 @@ export function missingSecrets(context: VerifyContext, config: ComposeConfig, se
   return [...example.keys()]
     .filter((key) => SECRET_NAME.test(key))
     .filter((key) => !environment[key])
+    .filter((key) => !key.endsWith("_CLIENT_SECRET") || environment[key.replace(/_SECRET$/, "_ID")] || !example.has(key.replace(/_SECRET$/, "_ID")))
     .sort();
 }
 
@@ -280,7 +283,8 @@ export function removeOverride(file: string): void {
 /** "127.0.0.1:8080", "0.0.0.0:8080" or "[::]:8080" -> 8080. */
 export function publishedPort(output: string): number | undefined {
   const match = /:(\d+)\s*$/m.exec(output.trim().split(/\r?\n/)[0] ?? "");
-  return match ? Number(match[1]) : undefined;
+  // Compose prints ":0" for a port the service does not publish.
+  return match && Number(match[1]) > 0 ? Number(match[1]) : undefined;
 }
 
 /** The host port Docker published for a service's container port, or undefined. */

@@ -15,19 +15,23 @@
         "changes",
         "environment",
         "notes",
+        "steps",
         "nextSteps"
       ],
       "additionalProperties": false,
       "properties": {
         "ok": {
-          "const": true
+          "type": "boolean",
+          "description": "False only when status is incomplete (exit code 1)."
         },
         "status": {
           "enum": [
             "added",
+            "incomplete",
             "already-present",
             "dry-run"
-          ]
+          ],
+          "description": "incomplete: the module was written, and it is not complete until every item of steps is done; praxiflow doctor and verify report it until then."
         },
         "root": {
           "type": "string"
@@ -100,6 +104,36 @@
           "type": "array",
           "items": {
             "type": "string"
+          }
+        },
+        "steps": {
+          "type": "array",
+          "description": "Changes to make by hand, in files the project has written in its own words. With dry-run: what would be left.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "file",
+              "module",
+              "do",
+              "code"
+            ],
+            "properties": {
+              "file": {
+                "type": "string",
+                "description": "Project-relative path, with forward slashes."
+              },
+              "module": {
+                "type": "string"
+              },
+              "do": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string",
+                "description": "The lines Praxis writes there, the new ones included."
+              }
+            }
           }
         },
         "install": {

@@ -15,7 +15,7 @@ beforeAll(async () => {
   const env: NodeJS.ProcessEnv = { ...REQUIRED_TEST_ENV, ...process.env, PORT: "0", NODE_ENV: "test", LOG_LEVEL: "info" };
   delete env.START_SERVER;
   delete env.HTTP_ADDRESS;
-  child = spawn(process.execPath, ["--import", "tsx", "src/server.ts"], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
+  child = spawn(process.execPath, ["--import", "tsx/esm", "src/server.ts"], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"] });
   let output = "";
   child.stdout!.on("data", (chunk: Buffer) => {
     output += chunk.toString("utf8");

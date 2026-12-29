@@ -136,7 +136,7 @@ Scripts and agents branch on these; they are part of the public contract (`cli/s
 | Code | Meaning |
 | --- | --- |
 | 0 | Success |
-| 1 | The command ran and found problems: `verify` or `doctor` findings, failing tests, an invalid `praxis.architecture.json` |
+| 1 | The command ran and found problems: `verify` or `doctor` findings, failing tests, an invalid `praxis.architecture.json`; `add <module>` wrote the module and left steps to do (`status: "incomplete"`) |
 | 2 | Usage error: an unknown command, option or value; a configuration Praxis refuses (any combination rule, such as Clerk beside Vue on Convex, social sign-in beside Clerk on a platform, or a capability Clerk on Supabase does not offer) or cannot compose; a missing required flag without a terminal; a project command run outside a project (`<folder> is not a Praxis project`, code `project_not_found`; `doctor` is the exception, reporting `config-missing` with exit 1); `sync` or `explain` in a project without `praxis.architecture.json`; `explain` with a path outside the project |
 | 3 | Environment error: a tool the command needs (`docker`, `pdm`, `go`, `deno`, `supabase`) is missing; nothing was written |
 | 4 | Composition error: a conflict or a missing anchor, including a `praxiflow add` conflict, or a destination that already exists; nothing was written |

@@ -40,7 +40,7 @@ A generator writes a starting point, not your business rules. On Express, Django
 | --- | --- |
 | Creating a project, `upgrade --out` | never writes into an existing folder |
 | `adopt` | writes only files that are not there, and adds packages to `package.json`; all or none |
-| `add <module>` | stops before writing on a conflict or a missing anchor |
+| `add <module>` | stops before writing on a conflict or a missing anchor; in a file you edited it only adds lines, and returns what needs your judgement as steps |
 | `add resource` and the other generators | refuse to overwrite a feature |
 | `sync` | agent files you edited, unless `--force` |
 | `upgrade` | files you edited or deleted; it lists them for you |

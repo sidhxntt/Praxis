@@ -42,6 +42,8 @@ import {
 } from "./project";
 import { agentFileCheck } from "./sync";
 import { createPathMatcher, Tree, TreeFile } from "./tree";
+import { COMPOSE_FILE, composeHas, composeNames, fitted, limitSteps, wiredInOwnWords, wiringStep, working } from "./wiring";
+import { recordedApiShape } from "../generator/foundation";
 import { ARCHITECTURE_RECORD_FILE, ArchitectureInputError } from "../foundation";
 
 export type Severity = "error" | "warning" | "info";
@@ -449,6 +451,10 @@ async function diagnose(options: DoctorOptions): Promise<Diagnosis> {
             fix: "praxiflow doctor --fix records the fingerprints, after which every check is exact.",
           },
       );
+    }
+    for (const step of await limitSteps(foundation.modules, (file) => readText(project.root, file))) {
+      if (ignored(step.file)) continue;
+      findings.push({ severity: "error", code: "wiring-missing", module: step.module, file: step.file, message: `${step.module} is not complete: one of its tests is of a limit this API does not have.`, fix: `${step.do}\n${step.code}` });
     }
     const defects = await checkChangelog(
       project,
@@ -1199,6 +1205,8 @@ async function checkAnchors(
   }
 }
 
+const placeOf = (item: Extract<PlannedContribution, { kind: "patch" }>) => ({ find: item.definition.find.replace(/\r\n/g, "\n"), replacement: item.replacement });
+
 async function checkWiring(
   root: string,
   plan: ProjectPlan,
@@ -1208,6 +1216,9 @@ async function checkWiring(
   findings: DoctorFinding[],
 ): Promise<void> {
   const reported = new Set<string>();
+  /** Documentation is one finding a file, whatever the number of modules. */
+  const documented = new Map<string, string[]>();
+  const names = await composeNames(root, foundation.get(COMPOSE_FILE)?.contents.toString("utf8"), (await recordedApiShape(root)).runtime);
   for (const item of plan.contributions) {
     if (item.kind !== "patch" || missing.has(item.path) || ignored(item.path)) continue;
     const find = item.definition.find.replace(/\r\n/g, "\n");
@@ -1224,17 +1235,58 @@ async function checkWiring(
     // The wiring may have gained lines since (the resource generator adds a
     // back-relation to a model a module wrote): its lines in order still count.
     if (contents === undefined || normalize(contents).includes(snippet) || linesInOrder(contents, inserted)) continue;
-    const key = `${item.module}:${item.path}`;
+    // A comment someone reworded is not wiring.
+    if (linesInOrder(working(item.path, contents), working(item.path, inserted))) continue;
+    // A project may name its services its own way, or write the place a module changes in its own words (wiring.ts).
+    if (item.path === COMPOSE_FILE && names && composeHas(inserted, names)) continue;
+    if (item.path.startsWith("ops/") && normalize(contents).includes(normalize(fitted(inserted, names)))) continue;
+    const own = find.trim() !== "" && !find.includes("@praxis:") && !normalize(contents).includes(normalize(find));
+    if (own && wiredInOwnWords(item.path, contents, placeOf(item), plan.contributions.flatMap((other) =>
+      other.kind === "patch" && other !== item && other.module === item.module && other.path === item.path ? [placeOf(other)] : []))) continue;
+    const key = `${item.module}:${item.path}${own && !/\.(md|txt)$/i.test(item.path) ? `:${find}` : ""}`;
     if (reported.has(key)) continue;
     reported.add(key);
     const documentation = /\.(md|txt)$/i.test(item.path);
+    const earlier = documentation ? documented.get(item.path) : undefined;
+    if (earlier) {
+      earlier.push(item.module);
+      continue;
+    }
+    if (own && !documentation) {
+      const fit = (text: string) => (item.path === COMPOSE_FILE ? fitted(text, names) : text);
+      const step = wiringStep({ module: item.module, capability: item.definition.capability, path: item.path, find: fit(find), replacement: fit(item.replacement) });
+      findings.push({
+        severity: "error",
+        code: "wiring-missing",
+        module: item.module,
+        file: item.path,
+        message: `${step.module} is not complete: ${item.path} does not have its change yet.`,
+        fix: `${step.do}\n${step.code}`,
+      });
+      continue;
+    }
+    if (documentation) {
+      documented.set(item.path, [item.module]);
+      continue;
+    }
     findings.push({
-      severity: documentation ? "warning" : "error",
+      severity: "error",
       code: "wiring-missing",
       module: item.module,
       file: item.path,
       message: `${item.path} no longer contains what ${item.module} wired into it, although ${CONFIG_FILE} still lists ${item.module}.`,
       fix: `Restore the ${item.module} wiring (praxiflow diff shows it), or regenerate without ${item.module} if the project no longer uses it.`,
+    });
+  }
+  for (const [file, modules] of documented) {
+    const list = modules.join(", ");
+    findings.push({
+      severity: "warning",
+      code: "wiring-missing",
+      module: modules[0],
+      file,
+      message: `${file} no longer contains what ${list} wired into it, although ${CONFIG_FILE} still lists ${modules.length === 1 ? modules[0] : "them"}.`,
+      fix: `Describe ${modules.length === 1 ? "it" : "them"} there (praxiflow diff shows the text Praxis writes).`,
     });
   }
 }

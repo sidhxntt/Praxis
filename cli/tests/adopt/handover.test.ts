@@ -2,11 +2,8 @@ import { existsSync } from "node:fs";
 import { cp } from "node:fs/promises";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { detect } from "../../src/adopt/detect";
-import { planFoundation } from "../../src/adopt/foundation";
-import { anchorFindings, apiPrefixFor, excludeFindings, handOver, moveSteps, proposedExclude, referenceFolder, writeReference } from "../../src/adopt/handover";
-import { AdoptionState, newState } from "../../src/adopt/stages";
-import { validateConfig } from "../../src/config/schema";
+import { anchorFindings, apiPrefixFor, excludeFindings, moveSteps, referenceFolder } from "../../src/adopt/handover";
+import { AdoptionState } from "../../src/adopt/stages";
 import { generateEndpoint } from "../../src/generators/endpoint";
 import { generateResource } from "../../src/generators/resource";
 import { runDiff } from "../../src/lifecycle/diff";
@@ -15,7 +12,7 @@ import { runStatus } from "../../src/lifecycle/status";
 import { runSync } from "../../src/lifecycle/sync";
 import { runUpgrade } from "../../src/lifecycle/upgrade";
 import { stubPrisma } from "../generators/helpers";
-import { moveCode } from "./handAdopted";
+import { adoptedByHand } from "./handAdopted";
 import { adopt, cleanupScratch, commit, read, repository, scratch, write } from "./helpers";
 
 /*
@@ -32,16 +29,7 @@ describe("the flat API, adopted by hand", () => {
   let records: string[];
 
   beforeAll(async () => {
-    root = await repository();
-    const { detected } = await detect(root);
-    const config = { schemaVersion: 4, name: "orders-api", shape: "backend", backend: { architecture: "server", stack: "express", auth: { provider: "none" } }, packageManager: "npm" };
-    state = newState(detected!, config, "0123456789abcdef", "2.5.1");
-    const plan = await planFoundation(root, validateConfig(config), detected!, state);
-    await write(root, Object.fromEntries([...plan.files].map(([file, { contents }]) => [file, contents.toString("utf8")])));
-    await write(root, { "prisma/schema.prisma": `${await read(root, "prisma/schema.prisma")}\n${plan.schema}\n` });
-    state = { ...state, stage: "move", exclude: proposedExclude(detected!, plan.tree) };
-    moveCode(root, await writeReference(root, state));
-    records = [...(await handOver(root, state)).keys()].sort();
+    ({ root, state, records } = await adoptedByHand());
   }, 120_000);
 
   it("has its API under its own prefix, and leaves out what it has its own of", () => {
