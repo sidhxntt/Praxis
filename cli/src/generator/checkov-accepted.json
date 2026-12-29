@@ -165,10 +165,6 @@
       "scope": "azure",
       "reason": "A private AKS cluster needs a jump host or private runners."
     },
-    "CKV2_AZURE_33": {
-      "scope": "azure",
-      "reason": "Private endpoints need private DNS zones that the landing zone owns; public network access is disabled."
-    },
     "CKV2_AZURE_57": {
       "scope": "azure",
       "reason": "PostgreSQL uses VNet integration (a delegated subnet) instead of a private endpoint."

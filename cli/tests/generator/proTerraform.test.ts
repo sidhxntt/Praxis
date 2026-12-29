@@ -153,6 +153,28 @@ describe("Redis on Azure", () => {
   });
 });
 
+describe("storage on Azure", () => {
+  it("is created without calling the account's own address, which refuses Terraform's machine", async () => {
+    const terraform = await terraformOf(await generate("azure", ["object-storage"]));
+    expect(block(terraform, 'provider "azurerm"')).toContain("data_plane_available = false");
+    expect(block(terraform, 'resource "azurerm_storage_account" "application"')).toMatch(/public_network_access_enabled\s+= false/);
+    // Given the account's name instead of its ID, the provider creates the container through that address.
+    expect(block(terraform, 'resource "azurerm_storage_container" "application"')).toContain("storage_account_id    = azurerm_storage_account.application.id");
+    expect(terraform).not.toMatch(/queue_properties|static_website/);
+  });
+
+  it("is reachable from the cluster through a private endpoint and its DNS zone", async () => {
+    const terraform = await terraformOf(await generate("azure", ["object-storage"]));
+    const endpoint = block(terraform, 'resource "azurerm_private_endpoint" "storage"');
+    expect(endpoint).toContain("private_connection_resource_id = azurerm_storage_account.application.id");
+    expect(endpoint).toContain('subresource_names              = ["blob"]');
+    expect(endpoint).toContain("private_dns_zone_ids = [azurerm_private_dns_zone.storage.id]");
+    expect(block(terraform, 'resource "azurerm_private_dns_zone" "storage"')).toContain('"privatelink.blob.core.windows.net"');
+    expect(block(terraform, 'resource "azurerm_private_dns_zone_virtual_network_link" "storage"'))
+      .toContain("virtual_network_id    = azurerm_virtual_network.this.id");
+  });
+});
+
 describe("the Google Cloud encryption key", () => {
   /** The services that encrypt with the project's key, each as its own service agent. */
   const uses = [

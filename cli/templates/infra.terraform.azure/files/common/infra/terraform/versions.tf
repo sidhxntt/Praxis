@@ -9,7 +9,13 @@ terraform {
 }
 
 provider "azurerm" {
-  features {}
+  features {
+    storage {
+      # By default the provider calls a new storage account's own address, which refuses it: the
+      # accounts here are closed to the internet and take no shared key.
+      data_plane_available = false
+    }
+  }
 }
 
 provider "kubernetes" {
