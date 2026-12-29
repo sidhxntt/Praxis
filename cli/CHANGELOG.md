@@ -25,6 +25,7 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 - A failing Vitest test is reported with its line, and `astro check` errors with their file and line.
 - **A project command run outside a project says so.** `add`, `explain`, `status`, `diff`, `verify`, `sync`, `upgrade` and `view` all name the folder, say that it is not a Praxis project because there is no `praxis.config.json` in it or above it, and say what to do. The exit code is 2, and `--json` and the MCP tools give the error code `project_not_found` (`verify`, the `view` tool and a bare `praxiflow add` gave `usage` or `error` before). `doctor` keeps its `config-missing` report and exit code 1, with the same words.
 - **A command written after its own options runs.** `praxiflow --json status` and `praxiflow --project ../shop explain src` were read as a request to create a project and answered "The interactive builder needs a terminal" or "Unknown option".
+- The `threejs` skill pointed at two files that do not exist. It now names the sections that hold the limits and the reduced-motion rules.
 
 ### Terraform
 
