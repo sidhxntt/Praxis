@@ -1,8 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync, realpathSync } from "node:fs";
+import { lstat, readFile } from "node:fs/promises";
 import path from "node:path";
 import { CONFIG_FILE } from "../lifecycle/project";
-import { readTree } from "../lifecycle/tree";
+import { readTree, Tree } from "../lifecycle/tree";
 import type { PackageManager } from "../config/schema";
 import { parsePrismaModels } from "../generators/prisma";
 import { AppRoute, findRoutes, lineAt, withoutComments } from "./routes";
@@ -85,7 +86,7 @@ export function checkGit(root: string): { blockers: Blocker[]; state?: GitState 
     return { blockers: [{ code: "not-git", message: "The project is not in a Git repository.", fix: "Run git init, commit everything, then create a branch: git switch -c adopt-praxis." }] };
   }
   if (realpathSync(top.output.trim()) !== realpathSync(root)) {
-    blockers.push({ code: "several-applications", message: `The project is a folder inside the repository ${top.output.trim()}. This release adopts a repository that holds one application at its root.`, fix: "Give the repository's root folder with --project, or move the application to a repository of its own first." });
+    blockers.push({ code: "several-applications", message: `The project is a folder inside the repository ${top.output.trim()}. This release adopts a repository that holds one application at its root.`, fix: splitOff(path.relative(realpathSync(top.output.trim()), realpathSync(root)).split(path.sep).join("/")) });
   }
   const commit = git(root, "rev-parse", "HEAD");
   if (!commit.ok) blockers.push({ code: "no-commits", message: "The repository has no commit yet.", fix: "Commit everything, then create a branch: git switch -c adopt-praxis." });
@@ -148,29 +149,64 @@ function refusal(name: string, supported: boolean): Detection {
 
 type Manifest = Record<string, any>;
 
-/** A stack read from its own files, for a repository without Express. */
-function otherStack(files: ReadonlyMap<string, string>, dependencies: ReadonlySet<string>): Detection {
+interface Stack {
+  name: string;
+  kind: "later" | "unsupported" | "frontend";
+}
+
+/** A stack read from its own files, for a folder without Express. */
+function stackIn(files: ReadonlyMap<string, string>, dependencies: ReadonlySet<string>): Stack | undefined {
   const has = (file: string) => files.has(file);
   const any = (pattern: RegExp) => [...files.keys()].some((file) => pattern.test(file));
   const text = (pattern: RegExp) => [...files].filter(([file]) => pattern.test(file)).map(([, contents]) => contents.toLowerCase()).join("\n");
+  const later = (name: string): Stack => ({ name, kind: "later" });
+  const unsupported = (name: string): Stack => ({ name, kind: "unsupported" });
   const python = text(/^(pyproject\.toml|requirements[^/]*\.txt|Pipfile|setup\.py)$/);
   const go = files.get("go.mod") ?? "";
-  if (has("manage.py") || /\bdjango\b/.test(python)) return refusal("Django", true);
-  if (go) return go.includes("gin-gonic/gin") ? refusal("Gin", true) : refusal("Go (without Gin)", false);
-  if (dependencies.has("convex") || any(/^convex\/.+\.ts$/)) return refusal("Convex", true);
-  if (has("supabase/config.toml")) return refusal("Supabase", true);
-  if (python || any(/^[^/]+\.py$/)) return refusal(/\bfastapi\b/.test(python) ? "FastAPI" : /\bflask\b/.test(python) ? "Flask" : "Python (without Django)", false);
-  if (has("Gemfile")) return refusal(/\brails\b/.test(text(/^Gemfile$/)) ? "Rails" : "Ruby", false);
-  if (has("composer.json")) return refusal(text(/^composer\.json$/).includes("laravel/framework") ? "Laravel" : "PHP", false);
-  if (any(/^(pom\.xml|build\.gradle(\.kts)?)$/)) return refusal("Java or Kotlin", false);
-  if (any(/\.(csproj|sln)$/)) return refusal(".NET", false);
-  if (has("Cargo.toml")) return refusal("Rust", false);
-  if (has("mix.exs")) return refusal("Elixir", false);
+  if (has("manage.py") || /\bdjango\b/.test(python)) return later("Django");
+  if (go) return go.includes("gin-gonic/gin") ? later("Gin") : unsupported("Go (without Gin)");
+  if (dependencies.has("convex") || any(/^convex\/.+\.ts$/)) return later("Convex");
+  if (has("supabase/config.toml")) return later("Supabase");
+  if (python || any(/^[^/]+\.py$/)) return unsupported(/\bfastapi\b/.test(python) ? "FastAPI" : /\bflask\b/.test(python) ? "Flask" : "Python (without Django)");
+  if (has("Gemfile")) return unsupported(/\brails\b/.test(text(/^Gemfile$/)) ? "Rails" : "Ruby");
+  if (has("composer.json")) return unsupported(text(/^composer\.json$/).includes("laravel/framework") ? "Laravel" : "PHP");
+  if (any(/^(pom\.xml|build\.gradle(\.kts)?)$/)) return unsupported("Java or Kotlin");
+  if (any(/\.(csproj|sln)$/)) return unsupported(".NET");
+  if (has("Cargo.toml")) return unsupported("Rust");
+  if (has("mix.exs")) return unsupported("Elixir");
+  if (has("Package.swift")) return unsupported("Swift");
   const frontend = Object.keys(FRONTENDS).find((name) => dependencies.has(name));
-  if (frontend) {
-    return { detected: null, notes: [], blockers: [{ code: "stack-unsupported", message: `This is a ${FRONTENDS[frontend]} project with no Express backend. ${EXPRESS_ONLY}`, fix: "A frontend has no backend architecture to adopt. praxiflow feature works on it as it is." }] };
+  return frontend ? { name: FRONTENDS[frontend], kind: "frontend" } : undefined;
+}
+
+function otherStack(files: ReadonlyMap<string, string>, dependencies: ReadonlySet<string>): Detection {
+  const stack = stackIn(files, dependencies);
+  if (stack?.kind === "frontend") {
+    return { detected: null, notes: [], blockers: [{ code: "stack-unsupported", message: `This is a ${stack.name} project with no Express backend. ${EXPRESS_ONLY}`, fix: "A frontend has no backend architecture to adopt. praxiflow feature works on it as it is." }] };
   }
-  return { detected: null, notes: [], blockers: [{ code: "stack-unknown", message: `No backend Praxis knows was found: package.json does not list express, and there is no Django, Gin, Convex or Supabase project here. ${EXPRESS_ONLY}`, fix: "Give the backend's folder with --project." }] };
+  if (stack) return refusal(stack.name, stack.kind === "later");
+  const folders = stacksInFolders(files);
+  const found = folders.length ? ` Its folders hold ${folders.slice(0, 5).join(", ")}${folders.length > 5 ? ` and ${folders.length - 5} more` : ""}.` : "";
+  return { detected: null, notes: [], blockers: [{ code: "stack-unknown", message: `There is no backend Praxis knows at the root of this repository.${found} ${EXPRESS_ONLY}`, fix: "Praxis adopts a repository with one Express application at its root." }] };
+}
+
+/** "server (FastAPI)" for each folder, at most three deep, that has a project of its own. */
+function stacksInFolders(files: ReadonlyMap<string, string>): string[] {
+  const folders = new Set([...files.keys()].map((file) => /^((?:[^/]+\/){1,3})(?:package\.json|pyproject\.toml|requirements\.txt|go\.mod|manage\.py|Gemfile|Cargo\.toml|Package\.swift)$/.exec(file)?.[1]).filter((folder): folder is string => folder !== undefined));
+  return [...folders].sort().flatMap((folder) => {
+    const inside = new Map([...files].filter(([file]) => file.startsWith(folder)).map(([file, contents]) => [file.slice(folder.length), contents] as const));
+    const stack = stackIn(inside, packagesIn(inside.get("package.json")));
+    return stack ? [`${folder.slice(0, -1)} (${stack.name})`] : [];
+  });
+}
+
+function packagesIn(manifest: string | undefined): ReadonlySet<string> {
+  try {
+    const parsed = JSON.parse(manifest ?? "{}") as Manifest;
+    return new Set(Object.keys({ ...parsed.devDependencies, ...parsed.dependencies }));
+  } catch {
+    return new Set();
+  }
 }
 
 /** Text files worth reading. A .env file is listed but never read. */
@@ -183,8 +219,28 @@ export function isEnvironmentFile(file: string): boolean {
   return /^\.envrc$|(^|\.)env(\.[^/]+)?$/.test(name) && !/\.(example|sample|template|[cm]?[jt]s|d\.ts)$/.test(name);
 }
 
+const isRead = (file: string) => READ.test(file) && !isEnvironmentFile(file);
+
+/**
+ * The files Git tracks or would add. Every ignore rule counts, also those in
+ * .git/info/exclude, so worktrees and build output are not taken for the project.
+ */
+async function readProject(root: string): Promise<Tree> {
+  const listed = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard");
+  if (!listed.ok) return readTree(root, { gitignore: true, readContents: isRead });
+  const tree: Tree = new Map();
+  for (const file of [...new Set(listed.output.split("\0"))].filter(Boolean).sort()) {
+    if (/(^|\/)node_modules\//.test(file)) continue;
+    const absolute = path.join(root, file);
+    const stats = await lstat(absolute).catch(() => undefined);
+    if (!stats?.isFile()) continue;
+    tree.set(file, { contents: isRead(file) ? await readFile(absolute) : Buffer.alloc(0), executable: (stats.mode & 0o111) !== 0 });
+  }
+  return tree;
+}
+
 export async function detect(root: string): Promise<Detection> {
-  const tree = await readTree(root, { gitignore: true, readContents: (file) => READ.test(file) && !isEnvironmentFile(file) });
+  const tree = await readProject(root);
   const files = new Map<string, string>();
   for (const [file, { contents }] of tree) files.set(file, contents.toString("utf8"));
 
@@ -203,7 +259,7 @@ export async function detect(root: string): Promise<Detection> {
   const others = [...files.keys()].filter((file) => /(^|\/)package\.json$/.test(file) && file !== "package.json");
   if (!dependencies.has("express")) {
     const nested = others.filter((file) => /"express"\s*:/.test(files.get(file)!));
-    return nested.length ? { detected: null, notes: [], blockers: [several(others)] } : otherStack(files, dependencies);
+    return nested.length ? { detected: null, notes: [], blockers: [several(others, nested)] } : otherStack(files, dependencies);
   }
 
   const blockers: Blocker[] = [];
@@ -310,11 +366,17 @@ export async function detect(root: string): Promise<Detection> {
   };
 }
 
-function several(others: readonly string[]): Blocker {
+const OWN_REPOSITORY = "Adopting one folder of a repository is not available yet.";
+/** How to give a folder a repository of its own, with its history. */
+const splitOff = (folder: string) => `Give it a repository of its own first, with its history: git subtree split --prefix=${folder} --branch=${path.posix.basename(folder)}-only, then clone that branch into a new folder. ${OWN_REPOSITORY}`;
+
+/** `express` are the package.json files that list Express, when the root's does not. */
+function several(others: readonly string[], express: readonly string[] = []): Blocker {
+  const folder = express.length === 1 ? path.posix.dirname(express[0]) : undefined;
   return {
     code: "several-applications",
-    message: `The repository holds more than one package${others.length ? `: ${others.slice(0, 5).join(", ")}` : " (it is a workspace)"}. This release adopts a repository with one application.`,
-    fix: "Wait for a release that adopts several applications, or move the backend to its own repository first.",
+    message: `The repository holds more than one package${others.length ? `: ${others.slice(0, 5).join(", ")}` : " (it is a workspace)"}. This release adopts a repository with one application.${folder ? ` The Express application is in ${folder}.` : ""}`,
+    fix: folder ? splitOff(folder) : "Move the backend to a repository of its own first. Adopting a repository with several applications is not available yet.",
   };
 }
 
@@ -338,7 +400,9 @@ function projectName(name: unknown, root: string): string {
 
 /** The source file of `node dist/index.js`, `tsx src/server.ts` and the like. */
 function entryPoint(start: string | undefined, main: unknown, files: ReadonlySet<string>): string | null {
-  const named = [...(start ?? "").matchAll(/(?:^|\s)((?:\.\/)?[\w./-]+\.[cm]?[jt]s)\b/g)].map((match) => match[1].replace(/^\.\//, ""));
+  // node --import ./dist/instrument.js dist/index.js starts index.js; the first file is only loaded before it.
+  const command = (start ?? "").replace(/(^|\s)(?:--(?:import|require|loader|experimental-loader|env-file|env-file-if-exists|tsconfig|project|config)|-r|-c)(?:=|\s+)\S+/g, "$1");
+  const named = [...command.matchAll(/(?:^|\s)((?:\.\/)?[\w./-]+\.[cm]?[jt]s)\b/g)].map((match) => match[1].replace(/^\.\//, ""));
   if (typeof main === "string") named.push(main.replace(/^\.\//, ""));
   for (const file of named) {
     const source = file.replace(/\.([cm]?)js$/, ".$1ts");

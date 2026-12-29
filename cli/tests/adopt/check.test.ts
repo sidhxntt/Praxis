@@ -92,6 +92,22 @@ describe("praxiflow adopt --check on a repository it can adopt", () => {
     expect(JSON.stringify(data)).not.toContain("committed-value");
   });
 
+  it("finds the entry file of a start script that loads another module first", async () => {
+    const start = async (script: string) => (await adopt(await repository({
+      "package.json": await manifest({}, { scripts: { build: "tsc", start: script } }),
+      "src/instrument.ts": "export {};\n",
+    }), "--check")).data.detected.app.entry;
+    expect(await start("node --enable-source-maps --import ./dist/instrument.js dist/index.js")).toBe("src/index.ts");
+    expect(await start("node -r ./dist/instrument.js dist/index.js")).toBe("src/index.ts");
+    expect(await start("node --import=./dist/instrument.js --env-file=.env dist/index.js")).toBe("src/index.ts");
+  });
+
+  it("reads only what Git knows, whichever file ignores the rest", async () => {
+    const root = await repository();
+    await write(root, { ".git/info/exclude": ".worktrees\n", ".worktrees/copy/package.json": '{"dependencies":{"express":"5"}}\n' });
+    expect((await adopt(root, "--check")).data.blockers).toEqual([]);
+  });
+
   it("prints the same as text", async () => {
     const root = await repository();
     let printed = "";
@@ -115,7 +131,10 @@ describe("a repository it refuses", () => {
     ["Convex", async () => ({ "package.json": await manifest({ express: null, convex: "^1.30.0" }) }), "stack-not-available", /Convex is not available yet/],
     ["Supabase", async () => ({ "package.json": await manifest({ express: null }), "supabase/config.toml": "" }), "stack-not-available", /Supabase is not available yet/],
     ["a frontend", async () => ({ "package.json": await manifest({ express: null, next: "16.0.0" }) }), "stack-unsupported", /Next\.js/],
-    ["an unknown project", async () => ({ "package.json": await manifest({ express: null }) }), "stack-unknown", /does not list express/],
+    ["an unknown project", async () => ({ "package.json": await manifest({ express: null }) }), "stack-unknown", /no backend Praxis knows at the root/],
+    ["a repository with its projects in folders", async () => ({
+      "package.json": null, "api/pyproject.toml": 'dependencies = ["fastapi>=0.115"]\n', "web/package.json": '{"dependencies":{"next":"15.5.0"}}\n',
+    }), "stack-unknown", /Its folders hold api \(FastAPI\), web \(Next\.js\)\./],
   ])("%s, by name and with nothing else to fix", async (_name, changes, code, message) => {
     const root = await repository(await changes());
     const before = await snapshot(root);
@@ -191,7 +210,12 @@ describe("a repository it refuses", () => {
     await write(root, { "api/package.json": await manifest({}), "api/package-lock.json": "{}\n", "api/tsconfig.json": "{}\n", "api/src/index.ts": "process.env.PORT;\n" });
     git(root, "init", "--quiet", "--initial-branch=work");
     commit(root);
-    expect(codes((await adopt(path.join(root, "api"), "--check")).data)).toContain("several-applications");
+    const { data } = await adopt(path.join(root, "api"), "--check");
+    const blocker = data.blockers.find((item: { code: string }) => item.code === "several-applications");
+    // Not "give the root folder": that has no application of its own to adopt.
+    expect(blocker.fix).toContain("git subtree split --prefix=api --branch=api-only");
+    const whole = (await adopt(root, "--check")).data.blockers;
+    expect(whole).toMatchObject([{ code: "several-applications", message: expect.stringContaining("The Express application is in api."), fix: blocker.fix }]);
   });
 
   it("several reasons at once, each with what to do, as text", async () => {
