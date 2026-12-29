@@ -71,6 +71,18 @@ npx praxiflow templates          # the local gallery: every template and the sta
 
 `--framework` limits the list, and `--out <dir>` writes a frontend-only project with your pick into an empty folder. An agent with a terminal (Claude Code, Codex, Antigravity) shows you this gallery, with the command or the `choose_template` and `template_choice` MCP tools; a chat without one (Claude Desktop) gives you the [website's preview links](https://praxissflow.netlify.app/preview). Praxis has no command that swaps the template of an existing project: your agent does it, as [Change the template of a project](https://praxissflow.netlify.app/docs/stacks/templates#change-the-template-of-a-project) describes.
 
+### One feature for a project Praxis did not generate
+
+Unreleased: in the next version after 2.5.1.
+
+```bash
+npx praxiflow feature seo        # SEO and AI-search files for a Next.js, Vite, Vue, Astro or Angular site
+npx praxiflow feature design     # the design skills, for your coding agent
+npx praxiflow feature jwt-auth --stack express --out ../jwt-reference   # reference code to port, not a drop-in
+```
+
+It adds files, never overwrites one, and lists the edits left to you. See [praxiflow feature](docs/cli-commands.md#praxiflow-feature).
+
 ## Architecture first
 
 | | Server | Serverless |

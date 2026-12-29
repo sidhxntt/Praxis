@@ -100,6 +100,18 @@ For agents with a terminal, on the person's computer. A chat without a terminal 
 
 The two calls are separate so that the agent does not time out while the person browses. Both are new in praxiflow 2.5.1. To put the pick into an existing project, see [Change the template of a project](/docs/stacks/templates#change-the-template-of-a-project).
 
+## Praxis server: a project Praxis did not generate
+
+<Callout type="warn">
+Not released yet. `praxiflow feature` comes with the next version after 2.5.1.
+</Callout>
+
+| Tool | Inputs | What it does |
+| --- | --- | --- |
+| `feature` | `feature`, `project?`, `framework?` (`seo` only), `stack?` and `out?` (both required for a backend feature) | `seo` and `design` add files to the project and return the `steps` left to do and the files `skipped` because they exist. A backend feature writes reference code, not a drop-in, and a porting guide to `out`. |
+
+It never changes or overwrites a file. Do every step it returns, then build the project. See [the command](/docs/reference/cli#get-one-feature-for-any-project).
+
 ## Praxis server: feature code
 
 Every tool also takes `project?` (the project folder, default: the server's working directory) and `dryRun?`.

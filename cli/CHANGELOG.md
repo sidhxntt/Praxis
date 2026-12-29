@@ -2,6 +2,13 @@
 
 User-visible changes to the `praxiflow` package. Pull request numbers refer to [github.com/sidhxntt/Praxis](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr). [`docs/edge-case-status.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/edge-case-status.md) maps each fix to the edge-case finding (F1 to F30) it closes.
 
+## Unreleased
+
+- **`praxiflow feature <name>`: one Praxis feature for a project Praxis did not generate**, with an MCP tool, `feature`, that takes the same inputs and returns the same JSON (`praxiflow schema --output feature`). It adds files, never changes or overwrites one, and lists what it left alone and the edits left to you, with the code for each.
+  - `seo` adds the SEO and AI-search files to a Next.js (App Router), Vite, Vue, Astro or Angular frontend: page tags, JSON-LD, `robots.txt`, `sitemap.xml` and `llms.txt`. The framework is read from `package.json`; `--framework` sets it.
+  - `design` adds the design skills (`web-design`, `brand`, `web-motion`, `threejs`) to `.claude/skills/`, and a `DESIGN.md` to fill in when there is none.
+  - Every backend capability that is not infrastructure (`jwt-auth`, `background-jobs`, `email-tasks`, `object-storage` and 17 more) writes **reference code, not a drop-in**, with a porting guide, to a separate folder: `praxiflow feature jwt-auth --stack express --out ../jwt-reference`.
+
 ## 2.5.1 — 2026-12-28
 
 2.5.0 was tagged and never published to npm; this is the first release with the changes below.
