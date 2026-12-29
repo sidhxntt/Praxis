@@ -17,7 +17,6 @@ mock_provider "google" {
 }
 mock_provider "google-beta" {}
 mock_provider "random" {}
-mock_provider "kubernetes" {}
 
 run "secret_key_matches_its_replica" {
   command = plan

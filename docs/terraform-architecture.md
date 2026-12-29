@@ -14,7 +14,7 @@ infra/terraform/
   backend.example.hcl
   cache.tf       # when Redis capability requires managed cache
   storage.tf     # when object storage is selected
-  search.tf      # when search is selected
+  search.tf      # when search is selected: the EBS driver on AWS, a note elsewhere
   edge.tf        # edge protection: the public load balancer and its firewall, off until its variable is set
   disaster-recovery.tf  # when multi-region disaster recovery is selected
 ```
@@ -76,7 +76,7 @@ Praxis never runs Terraform and needs no cloud account to generate it. You provi
 
 ## Capability coupling
 
-Conditional cache/storage/search files are selected from the resolved capability set. Cloud secrets connect Kubernetes secret references to the provider's secret service. Database resilience patches the managed PostgreSQL to zone-redundant operation with 35 days of point-in-time recovery (on GCP, 35 retained backups and 7 days of transaction logs for point-in-time recovery). Disaster recovery adds `dr_region` (`dr_location` on Azure) and copies the database to it (replicated automated backups on AWS, geo-redundant backups on Azure, a cross-region read replica on GCP), replicates images on AWS (ECR replication) and Azure (registry geo-replication), and writes a restore runbook to `docs/disaster-recovery.md`. Application transaction and retry semantics remain framework code concerns.
+Conditional cache/storage/search files are selected from the resolved capability set. Search is Elasticsearch in the cluster on every cloud; Terraform adds only what its disk needs, which on EKS is the EBS CSI driver. Terraform must not use the `kubernetes` or `helm` providers: `kubernetes_manifest` needs the cluster's API at plan time, and the same apply creates the cluster. Cloud secrets connect Kubernetes secret references to the provider's secret service. Database resilience patches the managed PostgreSQL to zone-redundant operation with 35 days of point-in-time recovery (on GCP, 35 retained backups and 7 days of transaction logs for point-in-time recovery). Disaster recovery adds `dr_region` (`dr_location` on Azure) and copies the database to it (replicated automated backups on AWS, geo-redundant backups on Azure, a cross-region read replica on GCP), replicates images on AWS (ECR replication) and Azure (registry geo-replication), and writes a restore runbook to `docs/disaster-recovery.md`. Application transaction and retry semantics remain framework code concerns.
 
 ## Authoritative sources and tests
 
