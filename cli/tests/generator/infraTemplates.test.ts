@@ -495,6 +495,8 @@ describe("edge protection", () => {
   it.each(CLOUD_PROVIDERS)("keeps /metrics private and lets only the %s edge into the API", async (cloud) => {
     const project = await generate("gin", { terraform: cloud, requested: ["prometheus"] });
     expect(await edgeOf(project)).toContain("/metrics");
+    // Express matches a route in any letter case, so the firewall must too.
+    expect(await edgeOf(project)).toMatch(/"LOWERCASE"|"Lowercase"|\.lower\(\)/);
     const policy = parseYaml(await read(project, "k8s/base/network-policy.yaml")) as { spec: { ingress: Array<{ from: Array<{ ipBlock?: { cidr: string }; namespaceSelector?: unknown }> }> } };
     const from = policy.spec.ingress[0].from;
     expect(from.filter((item) => item.namespaceSelector)).toEqual([]);

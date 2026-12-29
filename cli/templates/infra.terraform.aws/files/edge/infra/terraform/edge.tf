@@ -140,6 +140,11 @@ resource "aws_wafv2_web_acl" "this" {
           priority = 1
           type     = "NORMALIZE_PATH"
         }
+        # Express matches a route in any letter case, so /METRICS is the same page.
+        text_transformation {
+          priority = 2
+          type     = "LOWERCASE"
+        }
       }
     }
     visibility_config {
