@@ -126,7 +126,7 @@ On AWS and Google Cloud the Kubernetes API answers only the network Terraform cr
    | Google Cloud | `shop-api-production-application` | Terraform, without a value |
 
    With `environment` set to `staging` the names say `staging`: change `key` in your staging overlay.
-3. In your own Kustomize overlay, leave out the in-cluster PostgreSQL.
+3. In your own Kustomize overlay, leave out the in-cluster PostgreSQL. With object storage, `infra/terraform/README.md` has the overlay that points the API at the bucket. On AWS the API needs no keys; on Google Cloud you create one key with `gcloud`.
 4. Follow [Kubernetes](/docs/deploy/kubernetes) to apply the manifests.
 
 ## Make the API public

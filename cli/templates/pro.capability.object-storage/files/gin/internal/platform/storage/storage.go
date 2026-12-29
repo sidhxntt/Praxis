@@ -5,9 +5,12 @@ package storage
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	v4 "github.com/aws/aws-sdk-go-v2/aws/signer/v4"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -37,8 +40,25 @@ func New(ctx context.Context, cfg config.Storage) (*Storage, error) {
 			options.BaseEndpoint = aws.String(cfg.Endpoint)
 			options.UsePathStyle = true
 		}
+		if strings.HasPrefix(cfg.Endpoint, googleEndpoint) {
+			options.HTTPSignerV4 = googleSigner{options.HTTPSignerV4}
+		}
 	})
 	return &Storage{client: client, presign: s3.NewPresignClient(client), cfg: cfg}, nil
+}
+
+// googleEndpoint is Cloud Storage's S3-compatible API.
+const googleEndpoint = "https://storage.googleapis.com"
+
+// googleSigner leaves Accept-Encoding out of the signature. The SDK signs it, and Google changes it
+// on the way in, so every signed request would be refused (aws-sdk-go-v2 issue 1816).
+type googleSigner struct{ s3.HTTPSignerV4 }
+
+// SignHTTP implements s3.HTTPSignerV4.
+func (s googleSigner) SignHTTP(ctx context.Context, credentials aws.Credentials, request *http.Request, payloadHash, service, region string,
+	signingTime time.Time, options ...func(*v4.SignerOptions)) error {
+	request.Header.Del("Accept-Encoding")
+	return s.HTTPSignerV4.SignHTTP(ctx, credentials, request, payloadHash, service, region, signingTime, options...)
 }
 
 // Client is the S3 client; Bucket the configured bucket.

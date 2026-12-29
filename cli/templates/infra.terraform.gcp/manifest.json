@@ -84,6 +84,22 @@
       "find": "  egress:\n",
       "replace": "  egress:\n    # Cloud SQL and Redis, in the range infra/terraform/main.tf reserves for them.\n    - to:\n        - ipBlock: { cidr: 10.30.0.0/16 }\n      ports:\n        - port: 5432\n          protocol: TCP\n        - port: 6378\n          protocol: TCP\n",
       "cloud": "gcp"
+    },
+    {
+      "scope": "backend",
+      "file": "infra/terraform/README.md",
+      "find": "## Edge protection\n",
+      "replace": "## Object storage\n\n`k8s/base` runs an S3-compatible store in the cluster. The API can also use the Cloud Storage bucket\nTerraform created, through Google's S3-compatible API. That API takes no workload identity, only an\nHMAC key. Terraform creates the service account that may use this bucket, and you create its key, so\nthat the secret never enters Terraform's state:\n\n```sh\ngcloud storage hmac create \"$(terraform output -raw storage_service_account)\"\n```\n\nPut `accessId` in the application secret as `s3-access-key` and `secret` as `s3-secret-key`. Google\nshows the secret once. Then point the API at the bucket in your overlay and leave the in-cluster store\nout:\n\n```yaml\n# k8s/overlays/production/kustomization.yaml\nresources: [../../base]\npatches:\n  - target: { kind: ConfigMap, name: app-config }\n    patch: |-\n      - { op: replace, path: /data/S3_ENDPOINT, value: \"https://storage.googleapis.com\" }\n      - { op: replace, path: /data/S3_REGION, value: \"auto\" }\n      - { op: replace, path: /data/S3_BUCKET, value: \"<terraform output -raw storage_bucket>\" }\n      - { op: add, path: /data/AWS_REQUEST_CHECKSUM_CALCULATION, value: \"when_required\" }\n      - { op: add, path: /data/AWS_RESPONSE_CHECKSUM_VALIDATION, value: \"when_required\" }\n  - patch: |-\n      { apiVersion: v1, kind: Service, metadata: { name: object-storage }, $patch: delete }\n  - patch: |-\n      { apiVersion: apps/v1, kind: StatefulSet, metadata: { name: object-storage }, $patch: delete }\n```\n\nThe last two settings turn off an upload checksum that Google's API does not accept. To replace the\nkey, create a second one, deploy it, then deactivate and delete the first. If your organisation forbids\nHMAC keys (`constraints/storage.restrictAuthTypes`), the API cannot use Cloud Storage.\n\n## Edge protection\n",
+      "cloud": "gcp",
+      "capability": "object-storage"
+    },
+    {
+      "scope": "backend",
+      "file": "k8s/base/network-policy.yaml",
+      "find": "  egress:\n",
+      "replace": "  egress:\n    # Object storage: HTTPS to addresses outside the network. The bucket's own addresses change, so\n    # this also admits other HTTPS services.\n    - to:\n        - ipBlock:\n            cidr: 0.0.0.0/0\n            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16]\n      ports:\n        - port: 443\n          protocol: TCP\n",
+      "cloud": "gcp",
+      "capability": "object-storage"
     }
   ]
 }

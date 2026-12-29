@@ -22,12 +22,7 @@ resource "aws_iam_role_policy_attachment" "ebs_csi" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonEBSCSIDriverPolicyV2"
 }
 
-# Hands the role to the driver's pods; the nodes' own role gets no volume permissions.
-resource "aws_eks_addon" "pod_identity" {
-  cluster_name = aws_eks_cluster.this.name
-  addon_name   = "eks-pod-identity-agent"
-  depends_on   = [aws_eks_node_group.this]
-}
+# The driver's pods get the role; the nodes' own role gets no volume permissions.
 resource "aws_eks_addon" "ebs_csi" {
   cluster_name = aws_eks_cluster.this.name
   addon_name   = "aws-ebs-csi-driver"

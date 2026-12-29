@@ -170,6 +170,14 @@ resource "aws_eks_addon" "vpc_cni" {
   depends_on                  = [aws_eks_node_group.this]
 }
 
+# EKS Pod Identity: gives a pod the IAM role tied to its service account, without keys and without
+# widening what the nodes may do.
+resource "aws_eks_addon" "pod_identity" {
+  cluster_name = aws_eks_cluster.this.name
+  addon_name   = "eks-pod-identity-agent"
+  depends_on   = [aws_eks_node_group.this]
+}
+
 # The VPC's default security group allows nothing; every workload uses its own group.
 resource "aws_default_security_group" "default" {
   vpc_id = aws_vpc.this.id

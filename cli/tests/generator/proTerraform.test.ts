@@ -177,6 +177,7 @@ describe("search", () => {
     expect(driver).toContain('"aws-ebs-csi-driver"');
     expect(driver).toContain("role_arn        = aws_iam_role.ebs_csi.arn");
     expect(driver).toContain("aws_eks_addon.pod_identity");
+    expect(driver).toContain("aws_iam_role_policy_attachment.ebs_csi");
     // An add-on becomes active only once its pods run, and they need nodes.
     expect(block(terraform, 'resource "aws_eks_addon" "pod_identity"')).toContain("aws_eks_node_group.this");
     const manifest = await readFile(path.join(project, "k8s/base/elasticsearch.yaml"), "utf8");
@@ -323,5 +324,58 @@ describe("the Kubernetes API", () => {
     const cluster = block(await terraformOf(await generate("aws")), 'resource "aws_eks_cluster" "this"');
     expect(cluster).toContain("endpoint_private_access = true");
     expect(cluster).toContain("endpoint_public_access  = length(var.cluster_api_allowed_cidrs) > 0");
+  });
+});
+
+describe("access to the storage bucket", () => {
+  const overlay = (readme: string) => readme.slice(readme.indexOf("## Object storage"), readme.indexOf("## Edge protection"));
+
+  it("lets the API use the S3 bucket through its service account, without keys", async () => {
+    const project = await generate("aws", ["object-storage"]);
+    const terraform = await terraformOf(project);
+    const association = block(terraform, 'resource "aws_eks_pod_identity_association" "application"');
+    const account = await readFile(path.join(project, "k8s/base/service-account.yaml"), "utf8");
+    const namespace = await readFile(path.join(project, "k8s/base/namespace.yaml"), "utf8");
+    expect(account).toContain("name: platform-api");
+    expect(namespace).toContain("name: platform-api");
+    expect(association).toContain('namespace       = "platform-api"');
+    expect(association).toContain('service_account = "platform-api"');
+    const policy = block(terraform, 'data "aws_iam_policy_document" "storage"');
+    expect(policy.match(/"(s3|kms):[^"]+"/g)!.sort()).toEqual([
+      '"kms:Decrypt"', '"kms:GenerateDataKey"', '"kms:ViaService"', '"s3:AbortMultipartUpload"', '"s3:DeleteObject"', '"s3:GetObject"', '"s3:ListBucket"', '"s3:PutObject"',
+    ]);
+    expect(policy).not.toContain('"*"');
+    expect(terraform).not.toMatch(/aws_iam_(user|access_key)/);
+    const deployment = await readFile(path.join(project, "k8s/base/deployment.yaml"), "utf8");
+    expect(deployment).toContain("key: s3-access-key, optional: true");
+    expect(deployment).toContain("key: s3-secret-key, optional: true");
+    // The role comes from the agent on the node, and the bucket is outside the network.
+    const egress = await readFile(path.join(project, "k8s/base/network-policy.yaml"), "utf8");
+    expect(egress).toContain("cidr: 169.254.170.23/32");
+    expect(egress).toMatch(/cidr: 0\.0\.0\.0\/0\n {12}except: \[10\.0\.0\.0\/8, .*169\.254\.0\.0\/16\]\n {6}ports:\n {8}- port: 443/);
+  });
+
+  it("limits the Google Cloud account to the bucket and leaves its key out of the state", async () => {
+    const project = await generate("gcp", ["object-storage"]);
+    const terraform = await terraformOf(project);
+    const roles = block(terraform, 'resource "google_storage_bucket_iam_member" "storage"');
+    expect(roles).toContain('toset(["roles/storage.objectUser", "roles/storage.legacyBucketReader"])');
+    expect(terraform).not.toContain("google_storage_hmac_key\"");
+    const text = overlay(await readFile(path.join(project, "infra/terraform/README.md"), "utf8"));
+    expect(text).toContain('gcloud storage hmac create "$(terraform output -raw storage_service_account)"');
+    expect(text).toContain('path: /data/S3_ENDPOINT, value: "https://storage.googleapis.com"');
+    expect(await readFile(path.join(project, "k8s/base/network-policy.yaml"), "utf8")).toContain("port: 443");
+    // Go's SDK signs a header Google rewrites, so the adapter leaves it out for that endpoint.
+    const adapter = await readFile(path.join(project, "internal/platform/storage/storage.go"), "utf8");
+    expect(adapter).toContain('request.Header.Del("Accept-Encoding")');
+  });
+
+  it.each(["aws", "gcp"] as const)("documents the %s overlay in terms of what the base has", async (cloud) => {
+    const project = await generate(cloud, ["object-storage"]);
+    const text = overlay(await readFile(path.join(project, "infra/terraform/README.md"), "utf8"));
+    const config = await readFile(path.join(project, "k8s/base/configmap.yaml"), "utf8");
+    for (const [, key] of text.matchAll(/op: (?:remove|replace), path: \/data\/(\w+)/g)) expect(config).toContain(`  ${key}: `);
+    expect(await readFile(path.join(project, "k8s/base/object-storage.yaml"), "utf8")).toMatch(/kind: Service[\s\S]*kind: StatefulSet/);
+    expect(await readFile(path.join(await generate(cloud), "infra/terraform/README.md"), "utf8")).not.toContain("## Object storage");
   });
 });
