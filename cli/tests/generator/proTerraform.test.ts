@@ -83,10 +83,8 @@ describe("Praxis Pro Terraform output", () => {
       expect(names).toEqual(expect.arrayContaining(["cache.tf", "storage.tf", "search.tf"]));
       const cache = await readFile(path.join(destination, "infra/terraform/cache.tf"), "utf8");
       const storage = await readFile(path.join(destination, "infra/terraform/storage.tf"), "utf8");
-      const search = await readFile(path.join(destination, "infra/terraform/search.tf"), "utf8");
       expect(cache.length).toBeGreaterThan(100);
       expect(storage.length).toBeGreaterThan(100);
-      expect(search).toContain("kubernetes_manifest");
 
       const minimal = await generate(cloud);
       const minimalNames = await readdir(path.join(minimal, "infra/terraform"));
@@ -355,5 +353,35 @@ describe("the Google Cloud encryption key", () => {
   it("waits for the Cloud KMS API", async () => {
     expect(block(await terraformOf(await generate("gcp")), 'resource "google_kms_key_ring" "this"'))
       .toContain("depends_on = [google_project_service.required]");
+  });
+});
+
+describe("search", () => {
+  const all: ProCapability[] = ["redis-cache", "object-storage", "search", "disaster-recovery"];
+
+  it.each(["aws", "azure", "gcp"] as const)("needs no running cluster to plan the %s Terraform", async (cloud) => {
+    // kubernetes_manifest reads the cluster's API while planning, and this Terraform creates the cluster.
+    const terraform = await terraformOf(await generate(cloud, all));
+    expect(terraform).not.toMatch(/(resource|data) "(kubernetes|helm)_/);
+  });
+
+  it("gives Elasticsearch an encrypted disk on EKS, which has neither the driver nor a default class", async () => {
+    const project = await generate("aws", ["search"]);
+    const terraform = await terraformOf(project);
+    const driver = block(terraform, 'resource "aws_eks_addon" "ebs_csi"');
+    expect(driver).toContain('"aws-ebs-csi-driver"');
+    expect(driver).toContain("role_arn        = aws_iam_role.ebs_csi.arn");
+    expect(driver).toContain("aws_eks_addon.pod_identity");
+    // An add-on becomes active only once its pods run, and they need nodes.
+    expect(block(terraform, 'resource "aws_eks_addon" "pod_identity"')).toContain("aws_eks_node_group.this");
+    const manifest = await readFile(path.join(project, "k8s/base/elasticsearch.yaml"), "utf8");
+    expect(manifest).toMatch(/kind: StorageClass\nmetadata:\n {2}name: platform-api-search\nprovisioner: ebs\.csi\.aws\.com\nparameters:\n {2}type: gp3\n {2}encrypted: "true"/);
+    expect(manifest).toContain("storageClassName: platform-api-search");
+  });
+
+  it.each(["azure", "gcp"] as const)("leaves the disk to %s, which creates it by itself", async (cloud) => {
+    const project = await generate(cloud, ["search"]);
+    expect(await readFile(path.join(project, "k8s/base/elasticsearch.yaml"), "utf8")).not.toContain("storageClassName");
+    expect(await readFile(path.join(project, "infra/terraform/search.tf"), "utf8")).not.toMatch(/^(resource|data|provider)/m);
   });
 });

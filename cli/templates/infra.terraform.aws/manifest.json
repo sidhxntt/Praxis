@@ -69,6 +69,22 @@
       "replace": "        # The public load balancer's requests arrive through the nodes (their subnets in\n        # infra/terraform/main.tf). An ingress controller of your own is not behind the firewall.\n        - ipBlock: { cidr: 10.0.10.0/24 }\n        - ipBlock: { cidr: 10.0.11.0/24 }\n",
       "cloud": "aws",
       "capability": "edge-protection"
+    },
+    {
+      "scope": "backend",
+      "file": "k8s/base/elasticsearch.yaml",
+      "find": "apiVersion: v1\nkind: Service\nmetadata:\n  name: elasticsearch\n",
+      "replace": "# Encrypted EBS volumes, from the driver infra/terraform/search.tf installs. EKS has no default class.\napiVersion: storage.k8s.io/v1\nkind: StorageClass\nmetadata:\n  name: {{projectName}}-search\nprovisioner: ebs.csi.aws.com\nparameters:\n  type: gp3\n  encrypted: \"true\"\nvolumeBindingMode: WaitForFirstConsumer\nallowVolumeExpansion: true\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: elasticsearch\n",
+      "cloud": "aws",
+      "capability": "search"
+    },
+    {
+      "scope": "backend",
+      "file": "k8s/base/elasticsearch.yaml",
+      "find": "        accessModes: [\"ReadWriteOnce\"]\n",
+      "replace": "        accessModes: [\"ReadWriteOnce\"]\n        storageClassName: {{projectName}}-search\n",
+      "cloud": "aws",
+      "capability": "search"
     }
   ]
 }

@@ -47,7 +47,6 @@ mock_provider "aws" {
 mock_provider "aws" {
   alias = "dr"
 }
-mock_provider "kubernetes" {}
 
 variables {
   budget_contact_email = "ops@example.com"
