@@ -17,9 +17,11 @@ lost region.
 2. Provision a GKE cluster in the recovery region from this Terraform configuration in a
    separate state (for example a `recovery` workspace with `-var region=<dr_region>`), or use a
    standby cluster you already run there.
-3. Point the `praxis-secrets` database values at the promoted instance, set the Kubernetes image
+3. The application secret is stored in the primary region only, with a key from that region.
+   Recreate it in the recovery region from the copy you keep outside this project.
+4. Point the `praxis-secrets` database values at the promoted instance, set the Kubernetes image
    to a repository reachable from the recovery region, and apply the overlay.
-4. Shift traffic only after the startup and readiness probes and the application smoke tests
+5. Shift traffic only after the startup and readiness probes and the application smoke tests
    pass, then recreate a replica in another region to restore protection.
 
 ## Exercise it

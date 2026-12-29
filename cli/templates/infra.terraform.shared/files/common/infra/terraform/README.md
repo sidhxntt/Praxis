@@ -34,6 +34,13 @@ Terraform does not create that identity, its permission or the `praxis-cloud-sec
 `ClusterSecretStore`: set them up with the External Secrets Operator. With
 `environment = "staging"`, the names say `staging`: change `key` in your staging overlay.
 
+### The Google Cloud encryption key
+
+The secret is encrypted with a key of this project and stored in `region` only, because a key
+encrypts data in its own location. Terraform creates Secret Manager's service agent and lets it
+use that key. A new permission can take a minute or more to work: if the first apply says the
+service agent has no access to the key, apply again.
+
 ### Reaching the Azure Key Vault
 
 The cluster reads the Key Vault through a private endpoint, and the vault is closed to the

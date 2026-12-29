@@ -7,6 +7,7 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 New Terraform projects only: a project you already generated keeps its files. None of this has been applied to a real cloud account.
 
 - **Azure: the Key Vault can be used.** It was closed to the internet with no private endpoint, so the generated `terraform apply` failed when it wrote `database-password`, and neither you nor the cluster could reach the vault. The cluster now reads it through a private endpoint (about 7 US dollars a month). The vault stays closed to everyone else until you name ranges in `key_vault_allowed_cidrs`, and `key_vault_operator_object_ids` gives named people or pipelines the role that writes secrets. Terraform no longer puts the database password in the vault; read it with `terraform output -raw database_administrator_password`.
+- **Google Cloud: the application secret can be created.** It asked for automatic replication with a regional encryption key, which Google refuses, and nothing gave Secret Manager access to the key. The secret now has one replica in `region`, beside its key, and Terraform creates Secret Manager's service agent and lets it use that key. The object-storage bucket had the same gap and has the same fix. The project now also uses the `google-beta` provider, for that one resource. With disaster recovery, keep a copy of the secret outside the primary region: `docs/disaster-recovery.md` says when to restore it.
 
 ## 2.5.1 — 2026-12-28
 

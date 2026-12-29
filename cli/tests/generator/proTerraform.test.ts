@@ -126,3 +126,39 @@ describe("the Azure Key Vault", () => {
     expect(block(terraform, 'output "database_administrator_password"')).toMatch(/sensitive = true/);
   });
 });
+
+describe("the Google Cloud encryption key", () => {
+  /** The services that encrypt with the project's key, each as its own service agent. */
+  const uses = [
+    ["the application secret", 'resource "google_secret_manager_secret" "application"', "secret_manager", "google_project_service_identity.secret_manager.member"],
+    ["the storage bucket", 'resource "google_storage_bucket" "application"', "storage", "data.google_storage_project_service_account.this.member"],
+  ] as const;
+
+  it.each(uses)("may be used by the service that stores %s, before it is created", async (_name, resource, grant, member) => {
+    const terraform = await terraformOf(await generate("gcp", ["object-storage"]));
+    const iam = block(terraform, `resource "google_kms_crypto_key_iam_member" "${grant}"`);
+    expect(iam).toContain("crypto_key_id = google_kms_crypto_key.this.id");
+    expect(iam).toContain('"roles/cloudkms.cryptoKeyEncrypterDecrypter"');
+    expect(iam).toContain(`member        = ${member}`);
+    expect(block(terraform, resource)).toContain(`depends_on = [google_kms_crypto_key_iam_member.${grant}]`);
+  });
+
+  it("gives every resource that names the key its grant", async () => {
+    // A new use of the key (another bucket, a database) needs its service agent added to `uses`.
+    const terraform = await terraformOf(await generate("gcp", ["redis-cache", "object-storage", "search", "disaster-recovery"]));
+    const named = terraform.match(/kms_key_name\s*= google_kms_crypto_key\.this\.id/g);
+    expect(named).toHaveLength(uses.length);
+  });
+
+  it("is in the location of the secret's only replica", async () => {
+    const secret = block(await terraformOf(await generate("gcp")), 'resource "google_secret_manager_secret" "application"');
+    expect(secret).not.toMatch(/\bauto \{/);
+    expect(secret.match(/replicas \{/g)).toHaveLength(1);
+    expect(secret).toContain("location = google_kms_key_ring.this.location");
+  });
+
+  it("waits for the Cloud KMS API", async () => {
+    expect(block(await terraformOf(await generate("gcp")), 'resource "google_kms_key_ring" "this"'))
+      .toContain("depends_on = [google_project_service.required]");
+  });
+});
