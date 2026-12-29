@@ -127,7 +127,7 @@ function proView(config: PraxisConfigV4, backend: ServerBackend): Omit<ProPraxis
 function provenance(config: PraxisConfigV4): Partial<PraxisConfig> {
   const record = config as unknown as Record<string, unknown>;
   const keep: Record<string, unknown> = {};
-  for (const key of ["$schema", "praxisVersion", "modules", "fingerprints", "installDependencies", "initializeGit"]) {
+  for (const key of ["$schema", "praxisVersion", "exclude", "modules", "fingerprints", "installDependencies", "initializeGit"]) {
     if (record[key] !== undefined) keep[key] = record[key];
   }
   return keep as Partial<PraxisConfig>;

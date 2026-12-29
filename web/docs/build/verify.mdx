@@ -62,6 +62,8 @@ See [Guardrails for your agent](/docs/build/guardrails) for the rest.
 
 To test against your own PostgreSQL instead of one in Docker, set `PRAXIS_VERIFY_DATABASE_URL`. Use a database that you can afford to change, because `verify` migrates it.
 
+`verify` never uses the `DATABASE_URL` in your shell or `.env` file. Without Docker's PostgreSQL or `PRAXIS_VERIFY_DATABASE_URL`, the migrate, seed and integration-test steps fail and run nothing. In CI (`CI=true`) it uses the job's `DATABASE_URL`.
+
 ## Fix a finding
 
 Each finding names the file, line, rule and fix. For example, reading an environment variable in a service:

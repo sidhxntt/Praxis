@@ -16,6 +16,7 @@ import {
   NodePackageManager,
   SERVER_STACKS,
   SERVERLESS_PLATFORMS,
+  ServerArchitectureRecord,
   ServerlessPlatform,
   ServerStack,
 } from "./types";
@@ -253,9 +254,22 @@ const recordFields = {
     .strict(),
 };
 
+/** A path from the API's root: "/healthz", "/api/health/live". */
+const urlPath = z.string().regex(/^\/[^\s?#]*$/, { message: 'must be a path that starts with "/", such as /healthz' });
+
+const runtimeSchema = z
+  .object({
+    service: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/, { message: "must be the name of a service in the Compose file" }).optional(),
+    port: z.number().int().min(1).max(65535).optional(),
+    healthPaths: z.array(urlPath).min(1).optional(),
+  })
+  .strict();
+
+const apiPrefixSchema = z.string().regex(/^(?:\/[A-Za-z0-9._~-]+)*$/, { message: 'must be a path such as /api, without a trailing slash, or "" for routes at the root' });
+
 export const architectureRecordSchema = z
   .discriminatedUnion("architecture", [
-    z.object({ ...recordFields, architecture: z.literal("server"), stack: z.enum(SERVER_STACKS) }).strict(),
+    z.object({ ...recordFields, architecture: z.literal("server"), stack: z.enum(SERVER_STACKS), apiPrefix: apiPrefixSchema.optional(), runtime: runtimeSchema.optional() }).strict(),
     z.object({ ...recordFields, architecture: z.literal("serverless"), platform: z.enum(SERVERLESS_PLATFORMS) }).strict(),
   ])
   .superRefine((record, context) => {
@@ -283,6 +297,14 @@ export const architectureRecordSchema = z
       }
     });
   });
+
+/** What a record says about an API Praxis did not lay out, for the foundation composed beside it; nothing when it is absent or malformed. */
+export function apiShapeOf(value: unknown): Pick<ServerArchitectureRecord, "apiPrefix" | "runtime"> {
+  const raw = value && typeof value === "object" ? value as Record<string, unknown> : {};
+  const prefix = apiPrefixSchema.safeParse(raw.apiPrefix);
+  const runtime = runtimeSchema.safeParse(raw.runtime);
+  return { ...(prefix.success ? { apiPrefix: prefix.data } : {}), ...(runtime.success ? { runtime: runtime.data } : {}) };
+}
 
 /** Parses a record read from disk; throws a readable error when it is invalid. */
 export function parseArchitectureRecord(value: unknown): ArchitectureRecord {
@@ -324,6 +346,8 @@ const TOP_KEYS = [
   "layers",
   "moduleRules",
   "contracts",
+  "apiPrefix",
+  "runtime",
   "anchors",
   "envAccess",
   "tests",
@@ -337,6 +361,7 @@ const TOP_KEYS = [
 ];
 const LAYER_KEYS = ["id", "description", "paths", "mayImport", "generators"];
 const MODULE_RULE_KEYS = ["layer", "root", "exclude", "publicEntry", "publicFiles", "internal", "flow", "dataAccess", "tests"];
+const RUNTIME_KEYS = ["service", "port", "healthPaths"];
 const ENFORCEMENT_KEYS = ["tool", "packages", "config", "command"];
 
 function ordered(value: Record<string, unknown>, keys: readonly string[]): Record<string, unknown> {
@@ -351,6 +376,7 @@ export function canonicalArchitectureRecord(record: ArchitectureRecord): Archite
   const top = ordered(record as unknown as Record<string, unknown>, TOP_KEYS);
   top.layers = record.layers.map((layer) => ordered(layer as unknown as Record<string, unknown>, LAYER_KEYS));
   top.moduleRules = ordered(record.moduleRules as unknown as Record<string, unknown>, MODULE_RULE_KEYS);
+  if (record.architecture === "server" && record.runtime) top.runtime = ordered(record.runtime as unknown as Record<string, unknown>, RUNTIME_KEYS);
   top.folderNotes = record.folderNotes.map((note) => ordered(note as unknown as Record<string, unknown>, ["path", "layer"]));
   top.enforcement = ordered(record.enforcement as unknown as Record<string, unknown>, ENFORCEMENT_KEYS);
   return top as unknown as ArchitectureRecord;

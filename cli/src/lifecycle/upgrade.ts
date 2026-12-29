@@ -210,6 +210,8 @@ export async function runUpgrade(options: UpgradeOptions = {}): Promise<UpgradeR
       if (file === CONFIG_FILE || file === FINGERPRINTS_FILE) continue;
       // .env files hold secrets: never read, never written.
       if (isSecretFile(file)) continue;
+      // On the exclude list: the project does without it, or keeps its own.
+      if (project.excluded(file)) continue;
       const ours = current.get(file);
       const target = foundation.tree.get(file);
       if (!target && ours && isLockfile(file)) continue;

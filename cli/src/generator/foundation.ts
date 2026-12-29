@@ -20,7 +20,8 @@ import {
   serializeArchitectureRecord,
   stackDescriptor,
 } from "../foundation";
-import { FEATURE_NAME } from "../foundation/record";
+import { apiShapeOf, canonicalArchitectureRecord, FEATURE_NAME } from "../foundation/record";
+import { ServerArchitectureRecord } from "../foundation/types";
 
 /**
  * foundation.core (spec 10.1, 10.5, 10.6): the architecture record and every
@@ -75,7 +76,11 @@ export function composesFoundation(modules: readonly string[]): boolean {
 export async function writeFoundation(staging: string, config: PraxisConfig, options: FoundationOptions): Promise<ArchitectureRecord> {
   const v4 = asConfigV4(config);
   const features = [...(options.features ?? []), ...(options.projectRoot ? await projectFeatures(options.projectRoot, v4) : [])];
-  const record = await foundationRecord(staging, v4, options.praxisVersion, features);
+  const composed = await foundationRecord(staging, v4, options.praxisVersion, features);
+  // Where an existing project serves its API is its own: kept, as its features are.
+  const record = composed.architecture === "server" && options.projectRoot
+    ? canonicalArchitectureRecord({ ...composed, ...(await recordedApiShape(options.projectRoot)) })
+    : composed;
   const backend = v4.backend!;
   const files: Record<string, string> = {
     [ARCHITECTURE_RECORD_FILE]: serializeArchitectureRecord(record),
@@ -281,6 +286,15 @@ export async function recordedFeatures(projectRoot: string): Promise<string[] | 
   const features = (record as { features?: unknown } | null)?.features;
   if (!Array.isArray(features)) return undefined;
   return features.filter((feature): feature is string => typeof feature === "string" && FEATURE_NAME.test(feature));
+}
+
+/** The apiPrefix and runtime of a project's praxis.architecture.json, when it has them. */
+export async function recordedApiShape(projectRoot: string): Promise<Pick<ServerArchitectureRecord, "apiPrefix" | "runtime">> {
+  try {
+    return apiShapeOf(JSON.parse(await readFile(path.join(projectRoot, ARCHITECTURE_RECORD_FILE), "utf8")));
+  } catch {
+    return {};
+  }
 }
 
 const AUTH_CHOICES: Readonly<Record<ServerBackend["auth"]["provider"], string>> = {

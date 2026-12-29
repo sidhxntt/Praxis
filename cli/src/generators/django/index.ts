@@ -79,7 +79,7 @@ async function migrationsOf(changes: ChangeSet, folder: string): Promise<string[
 async function wire(changes: ChangeSet, file: string, anchor: string, lines: string[], why: string): Promise<void> {
   const contents = await changes.require(file, why);
   const pad = anchorIndent(contents, anchor);
-  await changes.update(file, insertAtAnchor(contents, anchor, lines.map((line) => (line ? `${pad}${line}` : line)).join("\n"), file));
+  await changes.update(file, insertAtAnchor(contents, anchor, changes.rendered(lines.map((line) => (line ? `${pad}${line}` : line)).join("\n")), file));
 }
 
 /** Writes the change set, formats the Python it wrote and regenerates the OpenAPI document. */
@@ -208,7 +208,7 @@ async function resolveRefs(project: GeneratorProject, changes: ChangeSet, featur
 
 export async function generateDjangoResource(project: GeneratorProject, name: string, options: DjangoGeneratorOptions & { fields?: string }): Promise<GeneratorResult> {
   const feature = checkFeatureName(name);
-  const changes = new ChangeSet(project.root);
+  const changes = new ChangeSet(project.root, project.served);
   const moduleDir = `${project.modulesRoot}/${feature}`;
   if (project.features.includes(feature)) {
     throw alreadyExists(project.path(moduleDir), `A resource is generated once; add a route to it with: praxiflow add endpoint ${feature} <METHOD> <path>.`);
@@ -246,7 +246,7 @@ export async function generateDjangoResource(project: GeneratorProject, name: st
 
   const notes: string[] = [];
   await recordFeature(changes, project, feature, notes);
-  const collection = `/api/v1/${names.segment}`;
+  const collection = `${project.apiPrefix}/${names.segment}`;
   const commands = project.record.commands;
   return finishDjango("resource", project, changes, options, {
     module: feature,
@@ -274,14 +274,14 @@ const WITH_BODY = new Set(["POST", "PUT", "PATCH"]);
 
 export async function generateDjangoEndpoint(project: GeneratorProject, module: string, method: string, routePath: string, options: DjangoGeneratorOptions): Promise<GeneratorResult> {
   const feature = checkFeatureName(module, "module");
-  const route = parseEndpoint(method, routePath);
+  const route = parseEndpoint(method, routePath, project.apiPrefix);
   if (!project.features.includes(feature)) {
     throw new GeneratorError(
       "usage",
       `There is no module ${feature} in ${project.path(project.modulesRoot)}${project.features.length ? ` (modules: ${project.features.join(", ")})` : ""}. Create it with: praxiflow add resource ${feature}`,
     );
   }
-  const changes = new ChangeSet(project.root);
+  const changes = new ChangeSet(project.root, project.served);
   const moduleDir = `${project.modulesRoot}/${feature}`;
   const file = (name: string) => project.path(`${moduleDir}/${name}`);
   const op = operationName(route);
@@ -306,7 +306,7 @@ export async function generateDjangoEndpoint(project: GeneratorProject, module: 
   }
   const urls = await changes.read(file("urls.py"));
   const django = djangoRoute(route);
-  if (urls!.includes(`path("${django}",`)) throw alreadyExists(`The route ${django} in ${file("urls.py")}`, "Add the method to its view by hand.");
+  if (urls!.includes(`path("${project.served(django)}",`)) throw alreadyExists(`The route ${project.served(django)} in ${file("urls.py")}`, "Add the method to its view by hand.");
   const views = await changes.read(file("views.py"));
   if (views!.includes(`class ${Op}View(`)) throw alreadyExists(`class ${Op}View in ${file("views.py")}`, "Choose another path.");
 
@@ -363,7 +363,7 @@ export async function generateDjangoEndpoint(project: GeneratorProject, module: 
   ].join("\n"));
   return finishDjango("endpoint", project, changes, options, {
     module: feature,
-    summary: { routes: [`${route.method} ${apiPath}`] },
+    summary: { routes: [`${route.method} ${project.served(apiPath)}`] },
     notes: [],
     nextSteps: [
       `Write the rule in ${file("services.py")} (${fn}) and the body fields in ${file("serializers.py")} (${Op}Request).`,
@@ -382,7 +382,7 @@ function crontab(schedule: string): string {
 export async function generateDjangoJob(project: GeneratorProject, module: string, name: string, schedule: string | undefined, options: DjangoGeneratorOptions): Promise<GeneratorResult> {
   const feature = checkFeatureName(module, "module");
   const job = checkJobName(name);
-  const changes = new ChangeSet(project.root);
+  const changes = new ChangeSet(project.root, project.served);
   const file = (relative: string) => project.path(`${project.modulesRoot}/${feature}/${relative}`);
   if (!project.features.includes(feature)) {
     throw new GeneratorError(
@@ -447,7 +447,7 @@ export async function generateDjangoJob(project: GeneratorProject, module: strin
 
 export async function generateDjangoMigration(project: GeneratorProject, name: string, options: DjangoGeneratorOptions): Promise<GeneratorResult> {
   const migration = checkMigrationName(name);
-  const changes = new ChangeSet(project.root);
+  const changes = new ChangeSet(project.root, project.served);
   const folder = project.path(CORE_MIGRATIONS);
   const existing = await migrationsOf(changes, folder);
   const reused = existing.find((item) => item.replace(/^\d{4}_/, "") === migration);

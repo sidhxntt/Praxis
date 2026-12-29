@@ -558,7 +558,7 @@ function registerGeneratorTools(
         ...projectInput,
         module: z.string().min(1).describe("The feature module, for example orders."),
         method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]).describe("HTTP method."),
-        path: z.string().min(1).describe("Path under /api/v1, with parameters as {id} or :id, for example /orders/{id}/cancel."),
+        path: z.string().min(1).describe("Path under the project's API prefix (/api/v1 by default), with parameters as {id} or :id, for example /orders/{id}/cancel."),
         dryRun,
       },
       annotations,

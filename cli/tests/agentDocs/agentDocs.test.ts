@@ -658,3 +658,23 @@ describe("the full-stack project line names the backend it has", () => {
     expect(line).not.toContain("Express");
   });
 });
+
+describe("the design skills", () => {
+  it("only point at files that exist", async () => {
+    const skills = path.join(__dirname, "../../templates/foundation.design/files/skills");
+    const files = (await readdir(skills, { recursive: true })).filter((file) => file.endsWith(".md"));
+    const dead: string[] = [];
+    for (const file of files) {
+      const text = await readFile(path.join(skills, file), "utf8");
+      for (const [link] of text.matchAll(/(?<![\w/.-])(?:\.claude\/skills\/)?[\w./-]*references\/[\w-]+\.md/g)) {
+        // A path from the project's root, one beside the file, or one in a skill the sentence names.
+        const candidates = link.startsWith(".claude/skills/")
+          ? [link.slice(".claude/skills/".length)]
+          : [path.join(path.dirname(file), link), ...[...text.matchAll(/`([\w-]+)` skill/g)].map(([, skill]) => path.join(skill, link))];
+        if (!candidates.some((candidate) => existsSync(path.join(skills, candidate)))) dead.push(`${file}: ${link}`);
+      }
+    }
+    expect(files.length).toBeGreaterThan(10);
+    expect(dead).toEqual([]);
+  });
+});

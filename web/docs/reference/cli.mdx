@@ -471,7 +471,7 @@ Checks the project against `praxis.config.json`: missing files, broken `@praxis:
 | `--architecture` | Also check your code against the architecture rules. |
 | `--json` | One JSON report. |
 | `--strict` | Fail on warnings as well as errors. |
-| `--ignore <pattern>` | Skip files you removed on purpose (gitignore syntax, repeatable). |
+| `--ignore <pattern>` | Skip files you removed on purpose, for this run (gitignore syntax, repeatable). To skip them always, list them under `exclude` in `praxis.config.json`. |
 | `--fix` | Apply known fixes to files you have not edited, and add new template files. |
 | `--force` | With `--fix`, also change files you edited. |
 

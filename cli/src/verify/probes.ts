@@ -13,6 +13,8 @@ import {
   type SpecResult,
   type SpecStack,
 } from "./capabilitySpecs";
+import { apiPrefixOf, withApiPrefix } from "../foundation/model";
+import { DEFAULT_API_PREFIX } from "../foundation/types";
 import { stackId } from "./project";
 import type { Finding, VerifyContext } from "./types";
 
@@ -107,7 +109,10 @@ export async function runCapabilitySpecs(
   specs: readonly CapabilitySpec[] = capabilitySpecs(),
 ): Promise<ProbeRun> {
   const stack = stackId(context.project);
-  const selected = specsFor(capabilities, specs);
+  // The specs are written for "/api/v1": paths, metric labels and cookie paths follow the project's prefix.
+  const prefix = apiPrefixOf(context.project.record);
+  const own = prefix === DEFAULT_API_PREFIX ? specs : JSON.parse(withApiPrefix(JSON.stringify(specs), prefix)) as CapabilitySpec[];
+  const selected = specsFor(capabilities, own);
   const missing = capabilities.filter((capability) => !selected.some((spec) => spec.capability === capability));
   if (!isSpecStack(stack)) return { results: [], missing: [...capabilities] };
   const results: SpecResult[] = [];

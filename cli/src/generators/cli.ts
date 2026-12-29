@@ -43,7 +43,7 @@ export const GENERATOR_SPECS: Readonly<Record<GeneratorKind, GeneratorSpec>> = {
   endpoint: {
     usage: "praxiflow add endpoint <module> <METHOD> <path> [--project <dir>] [--dry-run] [--json]",
     summary:
-      `Add one route to a module the resource generator wrote: the handler in routes.ts, a service function, its request and response schemas, the OpenAPI operation and a test. METHOD is one of ${ENDPOINT_METHODS.join(", ")}; the path is under /api/v1, with parameters as {id} or :id.`,
+      `Add one route to a module the resource generator wrote: the handler in routes.ts, a service function, its request and response schemas, the OpenAPI operation and a test. METHOD is one of ${ENDPOINT_METHODS.join(", ")}; the path is under the project's API prefix (/api/v1 by default), with parameters as {id} or :id.`,
     arguments: ["module", "METHOD", "path"],
     flags: [],
     examples: ["praxiflow add endpoint orders POST /orders/{id}/cancel", "praxiflow add endpoint orders GET /orders/stats"],

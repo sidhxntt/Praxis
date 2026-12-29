@@ -88,13 +88,29 @@ function firstDifference(actual: string, expected: string): number {
 }
 
 /** Folders and files the copy for the local backend leaves out. */
-const LEFT_OUT = new Set(["node_modules", ".git", ".convex", ".env.local", "frontend", "coverage", "dist"]);
+const LEFT_OUT = new Set(["node_modules", ".git", ".convex", "frontend", "coverage", "dist"]);
+/** The person's .env files too: the Convex CLI reads which deployment to push to from them. */
+const isLeftOut = (entry: string) => LEFT_OUT.has(entry) || (/^\.env(\.|$)/.test(entry) && entry !== ".env.example");
+
+/**
+ * A local backend of its own, whatever deployment the shell names: a deploy
+ * key there (CONVEX_DEPLOY_KEY) would send the push, the throwaway variables
+ * and the probes to that deployment.
+ */
+const LOCAL_ENVIRONMENT: Record<string, string | undefined> = {
+  CONVEX_AGENT_MODE: "anonymous",
+  CONVEX_DEPLOY_KEY: undefined,
+  CONVEX_DEPLOYMENT_TOKEN: undefined,
+  CONVEX_DEPLOYMENT: undefined,
+  CONVEX_SELF_HOSTED_URL: undefined,
+  CONVEX_SELF_HOSTED_ADMIN_KEY: undefined,
+};
 
 /** A copy of the project for a throwaway local backend, with its node_modules linked. */
 export function copyForLocalBackend(root: string): string {
   const copy = mkdtempSync(path.join(os.tmpdir(), "praxis-verify-convex-"));
   for (const entry of readdirSync(root)) {
-    if (LEFT_OUT.has(entry)) continue;
+    if (isLeftOut(entry)) continue;
     cpSync(path.join(root, entry), path.join(copy, entry), { recursive: true });
   }
   symlinkSync(path.join(root, "node_modules"), path.join(copy, "node_modules"), "dir");
@@ -194,7 +210,7 @@ export const convexRuntimeStep: VerifyStep = {
       env: throwawayEnv(existsSync(configFile) ? readFileSync(configFile, "utf8") : ""),
     };
     const release = context.onInterrupt(() => stopBackend(backend));
-    const environment = { CONVEX_AGENT_MODE: "anonymous" };
+    const environment = LOCAL_ENVIRONMENT;
     const convex = (args: string[], display: string): CommandSpec => ({ command: bin, args, cwd: backend.copy, display, env: environment });
     const ports = ["--local-cloud-port", String(backend.cloudPort), "--local-site-port", String(backend.sitePort)];
     const failed = (rule: string, message: string, fix: string): StepOutcome => ({ ok: false, findings: [projectFinding(rule, message, fix)] });

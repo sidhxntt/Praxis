@@ -90,6 +90,8 @@ interface RunTimeOptions {
    * SHA-256 of every file as Praxis wrote it.
    */
   fingerprints?: string;
+  /** The version 4 exclude list, carried by the engine view (config/v4.ts checks it). */
+  exclude?: string[];
 }
 
 export interface LegacyPraxisConfig extends RunTimeOptions {
@@ -219,6 +221,7 @@ const topLevelKeys = new Set([
   "installDependencies",
   "initializeGit",
   "praxisVersion",
+  "exclude",
   "modules",
   "fingerprints",
 ]);
@@ -372,6 +375,7 @@ function validateProConfig(value: Record<string, unknown>): ProPraxisConfig {
     "installDependencies",
     "initializeGit",
     "praxisVersion",
+    "exclude",
     "modules",
     "fingerprints",
     // The engine view (schemaVersion 3) of a Django or Gin backend with a frontend or

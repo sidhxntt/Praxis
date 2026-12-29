@@ -11,6 +11,9 @@ import type { CommandSpec, VerifyContext } from "./types";
  *
  * - publishes every port on a free loopback port instead of the fixed one,
  *   so a run never collides with what is already listening on 5432 or 4000,
+ * - gives every volume the file names itself, and a folder mounted as
+ *   PostgreSQL's data, a volume of the run's own, so the person's data is
+ *   neither read nor deleted,
  * - gives each secret the API needs (a *_SECRET, *_SIGNING_KEY ... variable
  *   that .env.example leaves empty and the person's .env does not set) a
  *   random throwaway value, so a fresh project starts with no .env.
@@ -33,10 +36,19 @@ export interface ComposeService {
   environment?: Record<string, string | null>;
   ports?: Array<{ target?: number | string; published?: string | number; host_ip?: string } | string | number>;
   depends_on?: Record<string, unknown> | string[];
+  container_name?: string;
+  hostname?: string;
+  network_mode?: string;
+  networks?: Record<string, { aliases?: string[] } | null>;
+  volumes?: Array<{ type?: string; source?: string; target?: string } | string>;
 }
 
 export interface ComposeConfig {
+  /** The Compose project the configuration was resolved for. */
+  name?: string;
   services?: Record<string, ComposeService>;
+  /** Declared volumes; Compose names one "<project>_<key>" unless the file gives it a name or calls it external. */
+  volumes?: Record<string, { name?: string; external?: boolean } | null>;
 }
 
 /** A Compose project verify started, with what it needs to reach and remove it. */
@@ -166,6 +178,29 @@ export function missingSecrets(context: VerifyContext, config: ComposeConfig, se
 
 const yamlString = (value: string) => JSON.stringify(value);
 
+/** The volume that replaces a folder of the project mounted as PostgreSQL's data. */
+const DATA_VOLUME = "praxis-verify-postgres-data";
+
+/**
+ * The data verify must not share with the person's own stack: volumes the
+ * Compose file names itself or calls external, which every project that runs
+ * the file uses (and `down --volumes` deletes), and a folder of the project
+ * mounted as PostgreSQL's data. In the run they become volumes of its own.
+ */
+function sharedData(config: ComposeConfig): { volumes: string[]; mounts: Record<string, string[]> } {
+  const volumes = config.name === undefined ? [] : Object.entries(config.volumes ?? {})
+    .filter(([key, volume]) => volume?.external === true || (volume?.name !== undefined && volume.name !== `${config.name}_${key}`))
+    .map(([key]) => key)
+    .sort();
+  const mounts: Record<string, string[]> = {};
+  const postgres = postgresService(config);
+  for (const volume of (postgres && config.services?.[postgres]?.volumes) || []) {
+    if (typeof volume !== "object" || volume.type !== "bind" || !/^\/var\/lib\/postgresql(\/|$)/.test(volume.target ?? "")) continue;
+    (mounts[postgres!] ??= []).push(volume.target!);
+  }
+  return { volumes, mounts };
+}
+
 /**
  * The override's text: every published port of every service on a free
  * loopback port (`!override` replaces the list instead of adding to it), and
@@ -183,12 +218,14 @@ export function overrideYaml(
 ): string {
   const lines = ["# Written by praxiflow verify for one run; removed when it ends.", "services:"];
   const names = Object.keys(config.services ?? {}).sort();
+  const shared = sharedData(config);
   let any = false;
   for (const name of names) {
     const ports = targetPorts(config.services?.[name]);
     const values = secrets[name] ?? {};
     const extra = fixed[name] ?? {};
-    if (ports.length === 0 && Object.keys(values).length === 0 && !extra.command) continue;
+    const mounts = shared.mounts[name] ?? [];
+    if (ports.length === 0 && Object.keys(values).length === 0 && !extra.command && mounts.length === 0) continue;
     any = true;
     lines.push(`  ${yamlString(name)}:`);
     if (ports.length > 0) {
@@ -204,12 +241,22 @@ export function overrideYaml(
       lines.push("    command: !override");
       for (const part of extra.command) lines.push(`      - ${yamlString(part)}`);
     }
+    if (mounts.length > 0) {
+      // Compose merges mounts by target, so these replace the folder and leave any init script.
+      lines.push("    volumes:");
+      for (const target of mounts) lines.push("      - type: volume", `        source: ${yamlString(DATA_VOLUME)}`, `        target: ${yamlString(target)}`);
+    }
     if (Object.keys(values).length > 0) {
       lines.push("    environment:");
       for (const key of Object.keys(values).sort()) lines.push(`      ${key}: ${yamlString(values[key])}`);
     }
   }
   if (!any) lines[1] = "services: {}";
+  const own = Object.keys(shared.mounts).length > 0 ? [...shared.volumes, DATA_VOLUME] : shared.volumes;
+  if (own.length > 0) {
+    lines.push("volumes:");
+    for (const key of own) lines.push(`  ${yamlString(key)}: !override`, `    name: ${yamlString(`${config.name ?? "praxis-verify"}_${key}`)}`);
+  }
   return `${lines.join("\n")}\n`;
 }
 

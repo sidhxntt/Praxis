@@ -54,8 +54,8 @@ export interface CommandSpec {
   shell?: boolean;
   /** How a person types it, for messages and fixes. */
   display: string;
-  /** Variables added to verify's own environment (DATABASE_URL for the integration tests). */
-  env?: Record<string, string>;
+  /** Variables added to verify's own environment (DATABASE_URL for the integration tests); undefined removes one. */
+  env?: Record<string, string | undefined>;
 }
 
 export interface CommandResult {

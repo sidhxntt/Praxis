@@ -6,6 +6,7 @@ import { advertisedCommand, testServices } from "../../src/verify/steps/tests";
 import { loadVerifyProject } from "../../src/verify/project";
 import { runVerify } from "../../src/verify/runner";
 import { defaultSteps } from "../../src/verify/steps";
+import { NO_DATABASE_URL } from "../../src/verify/steps/common";
 import { publishedPort } from "../../src/verify/steps/runtime";
 import { VerifyToolsMissingError } from "../../src/verify/tools";
 import type { CommandResult, CommandRunner, CommandSpec, HttpRequestOptions, VerifyContext } from "../../src/verify/types";
@@ -188,7 +189,8 @@ describe("the integration tests' PostgreSQL", () => {
     const integration = runner.calls.find((call) => call.display === "npm run test:integration")!;
     expect(migrate.env).toEqual({ DATABASE_URL: url });
     expect(integration.env).toEqual({ DATABASE_URL: url });
-    expect(runner.calls.find((call) => call.display === "npm run test")!.env).toBeUndefined();
+    // The unit tests need no database, so they get one nothing listens on.
+    expect(runner.calls.find((call) => call.display === "npm run test")!.env).toEqual({ DATABASE_URL: NO_DATABASE_URL });
     // Every published port moves to a free loopback port; the project's own file is untouched.
     const up = runner.calls.find((call) => call.args.includes("up"))!;
     expect(up.override).toContain('"postgres":\n    ports: !override\n      - target: 5432\n        host_ip: "127.0.0.1"');
@@ -470,14 +472,16 @@ describe("the runtime steps", () => {
       files: { "docker-compose.yml": "services:\n  api: {}\n" },
       record: { stack: "gin", commands: { migrate: "make migrate", seed: "make seed" } },
     });
-    const runner = scriptedDocker({ services: { api: { ports: ["127.0.0.1:8080:8080"] } } });
+    const runner = scriptedDocker({ services: { api: { ports: ["127.0.0.1:8080:8080"] }, postgres: expressCompose.services.postgres } });
     const http = fakeHttp();
     const run = await verify(root, { runner, http });
     expect(run.report.ok).toBe(true);
     expect(runner.calls.filter((call) => call.command === "docker" || call.shell).map((call) => call.shell ? call.display : dockerCalls({ calls: [call] })[0])).toEqual([
       "praxis-verify-api config --format json",
       "praxis-verify-api up --build --wait --wait-timeout 900",
+      "praxis-verify-api port postgres 5432",
       "make migrate",
+      "praxis-verify-api port postgres 5432",
       "make seed",
       "praxis-verify-api port api 8080",
       "praxis-verify-api down --volumes --remove-orphans --rmi local",

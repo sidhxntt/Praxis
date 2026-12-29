@@ -35,6 +35,7 @@ import {
   defaultTemplatesRoot,
   findProjectRoot,
   notAProject,
+  servedPlan,
   Foundation,
   loadProject,
   LoadedProject,
@@ -67,6 +68,7 @@ export interface DoctorFinding {
     | "known-defect"
     | "foundation-changed"
     | "files-edited"
+    | "files-excluded"
     | "file-edited"
     | "upgrade-available"
     | "template-changed"
@@ -75,6 +77,8 @@ export interface DoctorFinding {
     | "fingerprints-format"
     | "express-layout-1x"
     | "gin-layout-1x"
+    | "layout-older"
+    | "not-adopted"
     | "architecture"
     | "architecture-record-missing"
     | "architecture-record-invalid"
@@ -331,10 +335,30 @@ async function diagnose(options: DoctorOptions): Promise<Diagnosis> {
     projectRoot: project.root,
   });
   try {
-    const plan = await planProject(project.config, foundation.modules, { templatesRoot });
+    const plan = servedPlan(await planProject(project.config, foundation.modules, { templatesRoot }), foundation.apiPrefix);
     const rewrites = await loadFrameworkRewrites(project.config, templatesRoot, foundation.modules);
-    const ignored = createPathMatcher(options.ignore ?? []);
+    // Left out for this run (--ignore), or for good (the exclude list in praxis.config.json).
+    const skipped = createPathMatcher(options.ignore ?? []);
+    const ignored = (file: string) => skipped(file) || project.excluded(file);
+    const excluded = [...foundation.tree.keys()].filter((file) => !isProvenanceFile(file) && project.excluded(file));
+    if (excluded.length > 0) {
+      findings.push({
+        severity: "info",
+        code: "files-excluded",
+        file: CONFIG_FILE,
+        message: `The exclude list in ${CONFIG_FILE} covers ${excluded.length} foundation file${excluded.length === 1 ? "" : "s"}, which Praxis does not check or write: ${excluded.slice(0, 8).join(", ")}${excluded.length > 8 ? ` and ${excluded.length - 8} more` : ""}.`,
+      });
+    }
     const owners = fileOwners(plan);
+    const origin = expressLayout1x ? "praxis" : await projectOrigin(project, foundation.modules, foundation.tree, owners, ignored, fingerprints);
+    if (typeof origin === "object") {
+      // Nothing to compare or repair: every other difference follows from this one.
+      if (origin.finding.code === "not-adopted") {
+        findings.splice(0, findings.length, origin.finding);
+        return finish(project.root, project, foundation.modules);
+      }
+      findings.push(origin.finding);
+    }
     const missing = new Set<string>();
     // With fingerprints, a file today's templates write that Praxis did not
     // write for this project is a template change, not a missing file.
@@ -432,11 +456,68 @@ async function diagnose(options: DoctorOptions): Promise<Diagnosis> {
       options.changelog ?? loadModuleChangelog(),
       findings,
     );
-    await planFixes(project, running, foundation, plan, prints.status, fingerprints, rewrites, ignored, defects, options.force === true, fixes, writes, expressLayout1x);
+    await planFixes(project, running, foundation, plan, prints.status, fingerprints, rewrites, ignored, defects, options.force === true, fixes, writes, expressLayout1x || origin !== "praxis");
     return finish(project.root, project, foundation.modules);
   } finally {
     await foundation.dispose();
   }
+}
+
+/**
+ * Whether Praxis wrote the project. Valid fingerprints say so; without them
+ * its files tell: every release left files that name Praxis, and files today's
+ * templates still write byte for byte. With neither, or with a configuration
+ * in today's form (every version that wrote schema version 4 recorded
+ * fingerprints) beside a fraction of the server's files, the project was
+ * never generated, whatever praxis.config.json says ("not-adopted", an
+ * error). A 1.x server with (or with a record of) that few of today's files has an older layout
+ * ("layout-older", a warning): its known defects are repaired, and today's
+ * files are not added.
+ */
+async function projectOrigin(
+  project: LoadedProject,
+  modules: readonly string[],
+  foundation: Tree,
+  owners: ReadonlyMap<string, string>,
+  ignored: (file: string) => boolean,
+  fingerprints: Fingerprints | undefined,
+): Promise<"praxis" | { finding: DoctorFinding }> {
+  const core = modules.find((module) => /^(server|serverless)\./.test(module)) ?? modules.find((module) => module.startsWith("frontend."));
+  let traced = fingerprints !== undefined;
+  let present = 0;
+  let total = 0;
+  for (const [file, today] of foundation) {
+    if (isProvenanceFile(file) || ignored(file)) continue;
+    const ours = await readProjectFile(project.root, file);
+    if (owners.get(file) === core) {
+      total += 1;
+      if (ours || (fingerprints && Object.prototype.hasOwnProperty.call(fingerprints.files, file))) present += 1;
+    }
+    if (ours && !traced) traced = ours.contents.equals(today.contents) || /praxi(s|flow)\b/i.test(ours.contents.toString("utf8"));
+  }
+  const few = core !== undefined && !core.startsWith("frontend.") && present * 2 < total;
+  const count = `${present} of the ${total} files ${core} writes`;
+  if (!traced || (few && !fingerprints && Number(project.record.schemaVersion) >= CURRENT_SCHEMA_VERSION)) {
+    return {
+      finding: {
+        severity: "error",
+        code: "not-adopted",
+        file: CONFIG_FILE,
+        message: `${CONFIG_FILE} describes a Praxis project, but Praxis did not write this one: it has ${count}, and no valid ${FINGERPRINTS_FILE}. There is nothing to check it against, and doctor --fix adds nothing to it.`,
+        fix: `Remove ${CONFIG_FILE} if the project is not a Praxis project. If Praxis did generate it, restore the deleted files and ${FINGERPRINTS_FILE} from version control.`,
+      },
+    };
+  }
+  if (!few) return "praxis";
+  return {
+    finding: {
+      severity: "warning",
+      code: "layout-older",
+      file: CONFIG_FILE,
+      message: `This project has ${count}: it has the layout of an older Praxis version, which is not restructured in place. Known defects are still checked for the version that wrote it.`,
+      fix: `Generate a project from the same configuration into a new folder (praxiflow --config ${CONFIG_FILE} --out ../${project.config.name}-2) and move your code across. doctor --fix applies the known fixes only; it adds none of today's files.`,
+    },
+  };
 }
 
 /**
@@ -461,8 +542,9 @@ export async function legacyServerLayout(project: Pick<LoadedProject, "root" | "
   if (!config.backend) return undefined;
   const backend = config.projectType === "fullstack" ? "backend/" : "";
   if (await exists(project.root, `${backend}src/platform/lifecycle.ts`)) return undefined;
-  // 1.x Express kept its helpers in src/lib (env.ts, shutdown.ts); its JavaScript variant had src/server.js.
-  const lib = await exists(project.root, `${backend}src/lib/env.ts`) || await exists(project.root, `${backend}src/lib/env.js`);
+  // 1.x Express kept its helpers in src/lib (env.ts, or up to 1.4.4 only shutdown.ts); its JavaScript variant had src/server.js.
+  let lib = false;
+  for (const helper of ["env.ts", "env.js", "shutdown.ts", "shutdown.js"]) lib ||= await exists(project.root, `${backend}src/lib/${helper}`);
   if (!lib && !(await exists(project.root, `${backend}src/server.js`))) return undefined;
   return "express";
 }
@@ -758,6 +840,7 @@ async function planFixes(
       const prefix = scopePrefix(step.scope, project.config);
       if (prefix === undefined) continue;
       const file = prefix ? `${prefix}/${step.file}` : step.file;
+      if (project.excluded(file)) continue;
       const ours = await current(file);
       const base = { id: entry.id, module, file, action: step.action };
       if (!ours) {
@@ -1438,6 +1521,8 @@ async function detect(project: LoadedProject, entry: ChangelogEntry): Promise<"p
     const prefix = scopePrefix(detection.scope, project.config);
     if (prefix === undefined) return "absent";
     const file = prefix ? `${prefix}/${detection.file}` : detection.file;
+    // A file the project keeps as its own is the project's to fix.
+    if (project.excluded(file)) return "absent";
     const text = await readText(project.root, file);
     if (text === undefined || !new RegExp(detection.pattern).test(text)) return "absent";
   }
