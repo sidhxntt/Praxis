@@ -128,11 +128,13 @@ async function dispatch(
     }
     case "adopt": {
       const { formatAdopt, runAdopt } = await import("../adopt/adopt");
-      const { check, project } = command;
-      const report = await runAdopt({ check, project });
+      const { check, next, configPath: config, project } = command;
+      // The checks of a stage take minutes: say what is happening, away from stdout.
+      const progress = command.json ? undefined : dependencies.warn ?? ((message: string) => process.stderr.write(`${message}\n`));
+      const report = await runAdopt({ check, next, config, project }, { progress });
       if (command.json) writeJson(report, write);
       else write(formatAdopt(report));
-      // The report is printed; the exit code says that something blocks the adoption.
+      // The report is printed; the exit code says that a blocker or a finding stands in the way.
       if (!report.ok) throw new ReportedError(EXIT_CODES.findings);
       return;
     }

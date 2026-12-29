@@ -1,12 +1,21 @@
-import { stat } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { UsageError } from "../cli/terminal";
 import type { FeatureStep } from "../cli/feature";
+import { readConfigFile } from "../config/load";
+import { praxisVersion } from "../config/record";
 import { asConfigV4 } from "../config/resolver";
-import type { PraxisConfig, PraxisConfigV4 } from "../config/schema";
+import { PraxisConfig, PraxisConfigV4, validateConfig } from "../config/schema";
 import { prepareConfig } from "../cli/project";
-import { Blocker, checkGit, detect, Detected } from "./detect";
+import { swapIntoProject } from "../lifecycle/add";
+import type { TreeFile } from "../lifecycle/tree";
+import type { Finding } from "../verify/types";
+import { ADOPTION_FILE, Blocker, checkGit, detect, Detected, git } from "./detect";
 import { FoundationPlan, LaterFile, planFoundation } from "./foundation";
+import {
+  AdoptionState, assertNew, behaviourSteps, checkStage, Coverage, foundationSteps, newState, readState, serializeState, StageId, STAGES,
+} from "./stages";
 
 /*
  * praxiflow adopt: brings an existing repository onto the Praxis architecture
@@ -19,6 +28,10 @@ import { FoundationPlan, LaterFile, planFoundation } from "./foundation";
 export interface AdoptRequest {
   /** Only report: read the repository and write nothing. */
   check?: boolean;
+  /** Check the current stage and, when it passes, go to the next. */
+  next?: boolean;
+  /** A configuration file to use instead of the proposed one. */
+  config?: string;
   /** The project's folder. */
   project?: string;
 }
@@ -29,23 +42,31 @@ export interface AdoptChanges {
   /** Packages stage 2 adds to package.json. */
   dependencies: string[];
   /** Packages the project has in another major version than Praxis's files are written for. */
-  versions: FoundationPlan["versions"];
+  versions: string[];
   /** Files later stages add or merge. */
   later: LaterFile[];
 }
 
 export interface AdoptReport {
-  /** False when something blocks the adoption. */
+  /** False when something blocks the adoption or a check found a problem. */
   ok: boolean;
-  action: "check";
+  action: "check" | "start" | "next";
   project: string;
+  /** The stage the adoption is in now; null before it starts. */
+  stage: StageId | null;
   /** Why the repository cannot be adopted as it is. Empty when it can. */
   blockers: Blocker[];
+  /** next: what the checks of the stage found. */
+  findings: Finding[];
+  /** next, in stage 1: the answers the behaviour tests saw, by route. */
+  coverage: Coverage[];
   /** What was read from the repository; null when its stack is refused. */
   detected: Detected | null;
   /** The configuration the project would get; null when its stack is refused. */
   config: PraxisConfigV4 | null;
   changes: AdoptChanges | null;
+  /** Files written or changed by this run. */
+  files: string[];
   notes: string[];
   steps: FeatureStep[];
 }
@@ -53,56 +74,138 @@ export interface AdoptReport {
 export interface AdoptOptions {
   cwd?: string;
   templatesRoot?: string;
+  /** Told what is happening while the checks of a stage run. */
+  progress?: (text: string) => void;
 }
 
 /** What adopt knows before it does anything. */
-export interface Assessment {
-  root: string;
+interface Assessment {
   report: AdoptReport;
   config?: PraxisConfig;
   plan?: FoundationPlan;
 }
 
 export async function runAdopt(request: AdoptRequest, options: AdoptOptions = {}): Promise<AdoptReport> {
-  if (!request.check) throw new UsageError("praxiflow adopt needs --check in this version: it reports whether the repository can be adopted and what would change.");
-  return (await assess(await projectRoot(request, options), options)).report;
+  if (request.check && request.next) throw new UsageError("Give --check or --next, not both: --check only reports, --next checks the current stage and goes on.");
+  if (request.next && request.config) throw new UsageError(`--config is for starting an adoption. The one that has started keeps its configuration in ${ADOPTION_FILE}.`);
+  const root = await projectRoot(request, options);
+  if (request.next) return next(root, options);
+  const file = request.config === undefined ? undefined : path.resolve(options.cwd ?? process.cwd(), request.config);
+  const assessment = await assess(root, options, file);
+  return request.check ? assessment.report : start(root, assessment);
 }
 
-export async function projectRoot(request: AdoptRequest, options: AdoptOptions): Promise<string> {
+async function projectRoot(request: AdoptRequest, options: AdoptOptions): Promise<string> {
   const root = path.resolve(options.cwd ?? process.cwd(), request.project ?? ".");
   if (!(await stat(root).catch(() => undefined))?.isDirectory()) throw new UsageError(`${root} is not a folder. Give the project's folder with --project.`);
   return root;
 }
 
+const emptyReport = (project: string): AdoptReport => ({
+  ok: false, action: "check", project, stage: null, blockers: [], findings: [], coverage: [], detected: null, config: null, changes: null, files: [], notes: [], steps: [],
+});
+
 /** Reads the repository and says whether it can be adopted. Writes nothing. */
-export async function assess(root: string, options: AdoptOptions = {}): Promise<Assessment> {
-  const { blockers, detected } = await detect(root);
-  const report: AdoptReport = { ok: false, action: "check", project: root, blockers, detected, config: null, changes: null, notes: detected?.notes ?? [], steps: [] };
+async function assess(root: string, options: AdoptOptions, configFile?: string): Promise<Assessment> {
+  const { blockers, detected, notes } = await detect(root);
+  const report: AdoptReport = { ...emptyReport(root), blockers, detected, notes };
   // A refused stack is the whole answer: the branch and the tree do not matter then.
-  if (!detected) return { root, report };
+  if (!detected) return { report };
+  if (existsSync(path.join(root, ADOPTION_FILE))) {
+    blockers.push({ code: "adoption-started", file: ADOPTION_FILE, message: "An adoption has started here already.", fix: "Go on with it: praxiflow adopt --next. To start again, go back to the commit before it, or delete the branch." });
+  }
   blockers.push(...checkGit(root).blockers);
-  const { config } = await prepareConfig({
+  const config = configFile ? await givenConfig(configFile, detected) : (await prepareConfig({
     schemaVersion: 4,
     name: detected.name,
     shape: "backend",
     // The project's own sign-in stays its own code: "none" adds no Praxis module for it.
     backend: { architecture: "server", stack: "express", auth: { provider: "none" } },
     packageManager: detected.packageManager,
-  });
+  })).config;
   const plan = await planFoundation(root, config, detected, options.templatesRoot);
   report.ok = blockers.length === 0;
   report.config = asConfigV4(config);
-  report.changes = { files: [...plan.files.keys()], dependencies: plan.dependencies, versions: plan.versions, later: plan.later };
-  return { root, report, config, plan };
+  report.changes = changesOf(plan);
+  return { report, config, plan };
 }
+
+/** A configuration file for the adoption. It may name the project; what it adds comes after the adoption, with praxiflow add. */
+async function givenConfig(file: string, detected: Detected): Promise<PraxisConfig> {
+  const { config, configV4 } = await readConfigFile(file);
+  const { shape, backend } = configV4;
+  if (shape !== "backend" || backend?.architecture !== "server" || backend.stack !== "express") {
+    throw new UsageError(`${file} does not describe an Express backend, which is what this release adopts: shape "backend", backend.stack "express".`);
+  }
+  if (backend.auth.provider !== "none" || backend.capabilities.resolved.length || backend.infrastructure.kubernetes || backend.infrastructure.terraform || backend.deployment.length) {
+    throw new UsageError(`${file} adds sign-in, capabilities, infrastructure or deployment files. Adopt the project as it is first (auth.provider "none" and nothing requested), then add them with praxiflow add.`);
+  }
+  if (configV4.packageManager !== detected.packageManager) throw new UsageError(`${file} says ${configV4.packageManager}, but the project's lockfile is ${detected.packageManager}'s.`);
+  return config;
+}
+
+/** praxiflow adopt: writes praxis.adoption.json and nothing else. */
+async function start(root: string, { report, config }: Assessment): Promise<AdoptReport> {
+  report.action = "start";
+  if (!report.ok) return report;
+  const { state: at } = checkGit(root);
+  const state = newState(report.detected!, asConfigV4(config!), at!.commit, praxisVersion());
+  await writeFile(path.join(root, ADOPTION_FILE), serializeState(state), { flag: "wx" });
+  return { ...report, stage: "behaviour", files: [ADOPTION_FILE], steps: behaviourSteps(state) };
+}
+
+/** praxiflow adopt --next: checks the stage and, when it passes, writes what the next one starts from. */
+async function next(root: string, options: AdoptOptions): Promise<AdoptReport> {
+  const state = await readState(root);
+  if (state.praxisVersion !== praxisVersion()) {
+    throw new UsageError(`This adoption started with praxiflow ${state.praxisVersion}, and this is ${praxisVersion()}. Go on with the version that started it: npx praxiflow@${state.praxisVersion} adopt --next`);
+  }
+  if (state.stage === "move") throw new UsageError("Stages 1 and 2 are done. Stages 3 and 4 are not in this version of praxiflow yet; the commits so far can be merged.");
+  const { blockers: found, detected } = await detect(root);
+  // From stage 2 on, that table is the one Praxis's own migration creates.
+  const blockers = found.filter((blocker) => state.stage === "behaviour" || blocker.code !== "idempotency-table");
+  blockers.push(...checkGit(root).blockers);
+  if (!git(root, "merge-base", "--is-ancestor", state.startCommit, "HEAD").ok) {
+    blockers.push({ code: "start-commit", file: ADOPTION_FILE, message: `The commit the adoption started from, ${state.startCommit.slice(0, 12)}, is not part of this branch's history.`, fix: "Switch to the branch the adoption is on. After a rebase or a squash merge, set startCommit to the last commit before the adoption." });
+  }
+  const report: AdoptReport = { ...emptyReport(root), action: "next", stage: state.stage, blockers, detected };
+  if (blockers.length || !detected) return report;
+
+  const config = validateConfig(state.config);
+  const plan = await planFoundation(root, config, detected, options.templatesRoot);
+  report.config = asConfigV4(config);
+  const { findings, coverage, behaviour } = await checkStage(root, state, detected.packageManager, { progress: options.progress, postgresImage: plan.postgresImage });
+  Object.assign(report, { findings, coverage });
+  if (findings.length) return report;
+
+  const moved: AdoptionState = state.stage === "behaviour"
+    ? { ...state, stage: "foundation", behaviour, foundation: [...plan.files.keys()] }
+    : { ...state, stage: "move" };
+  const writes = new Map<string, TreeFile>([[ADOPTION_FILE, { contents: Buffer.from(serializeState(moved)), executable: false }]]);
+  if (moved.stage === "foundation") {
+    assertNew(root, plan.files.keys());
+    for (const [file, contents] of plan.files) writes.set(file, contents);
+    if (plan.packageJson) writes.set("package.json", plan.packageJson);
+    report.changes = changesOf(plan);
+    report.steps = foundationSteps(moved, plan, detected.packageManager);
+  } else {
+    report.steps = [{ do: "Commit praxis.adoption.json. Stages 3 and 4 are not in this version of praxiflow yet; the commits so far can be merged." }];
+  }
+  // All of them or none: an interruption waits until the files are in place.
+  await swapIntoProject(root, writes, "adopt");
+  return { ...report, ok: true, stage: moved.stage, files: [...writes.keys()].sort() };
+}
+
+const changesOf = (plan: FoundationPlan): AdoptChanges => ({ files: [...plan.files.keys()], dependencies: plan.dependencies, versions: plan.versions, later: plan.later });
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 /** The report as text, for a person or an agent without --json. */
 export function formatAdopt(report: AdoptReport): string {
-  const { blockers, detected, changes } = report;
+  const { action, blockers, detected, changes, findings } = report;
+  const stage = report.stage && STAGES[report.stage];
   const lines: string[] = [];
-  if (detected) {
+  if (detected && action !== "next") {
     const { versions, app } = detected;
     lines.push(
       `${report.project}: Express ${versions.express}, Prisma ${versions.prisma || "not used"}, TypeScript ${versions.typescript || "not used"}, ${detected.packageManager}`,
@@ -111,21 +214,36 @@ export function formatAdopt(report: AdoptReport): string {
     );
   }
   if (blockers.length) {
-    lines.push(`This repository cannot be adopted as it is (${plural(blockers.length, "reason")}):`);
+    lines.push(action === "next" ? `The adoption cannot go on yet (${plural(blockers.length, "reason")}):` : `This repository cannot be adopted as it is (${plural(blockers.length, "reason")}):`);
     blockers.forEach((blocker, index) => {
       lines.push(`${index + 1}. ${blocker.file ? `${blocker.file}${blocker.line ? `:${blocker.line}` : ""}: ` : ""}${blocker.message}`, `   ${blocker.fix}`);
     });
-  } else {
+  } else if (action === "check") {
     lines.push("This repository can be adopted.");
+  } else if (!report.ok) {
+    lines.push(`${stage}: ${plural(findings.length, "problem")}`);
+    for (const item of findings) {
+      lines.push("", `${item.file ? `${item.file}${item.line ? `:${item.line}` : ""}` : "project"}  ${item.rule}`, ...item.message.split("\n").map((line) => `  ${line}`), `  Fix: ${item.fix}`);
+    }
+  } else {
+    lines.push(action === "start" ? "The adoption has started." : "The stage passed.", ...report.files.map((file) => `  wrote ${file}`));
   }
-  if (changes && report.ok) {
+  if (report.coverage.length) lines.push("", "Answers the behaviour tests saw:", ...report.coverage.map((item) => `  ${item.method} ${item.path}: ${item.statuses.join(", ") || "none"}`));
+  if (changes && report.ok && action === "check") {
     lines.push("", `Praxis would add ${plural(changes.files.length, "file")} that nothing runs yet:`, ...changes.files.map((file) => `  ${file}`));
     if (changes.dependencies.length) lines.push(`and to package.json: ${changes.dependencies.join(", ")}`);
-    for (const item of changes.versions) lines.push(`  ${item.name} is ${item.project} here; the files are written for ${item.praxis}.`);
+    if (changes.versions.length) lines.push(`Another major version here: ${changes.versions.join(", ")}`);
     const merged = changes.later.filter((item) => item.reason.startsWith("the project has its own"));
     lines.push("", `Later stages add or merge ${plural(changes.later.length, "more file")}${merged.length ? `; the project has its own ${merged.map((item) => item.path).join(", ")}` : ""}.`);
   }
   if (report.notes.length) lines.push("", ...report.notes.map((note) => `Note: ${note}`));
-  lines.push("", "Nothing was written.");
+  if (report.steps.length) {
+    lines.push("", `${stage}. Now do these:`);
+    report.steps.forEach((step, index) => {
+      lines.push(`${index + 1}. ${step.file ? `${step.file}: ` : ""}${step.do}`);
+      if (step.code) lines.push(...step.code.split("\n").map((line) => (line ? `     ${line}` : "")));
+    });
+  }
+  if (report.files.length === 0) lines.push("", action === "check" && report.ok ? "Nothing was written. Start with: praxiflow adopt" : "Nothing was written.");
   return lines.join("\n");
 }

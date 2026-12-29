@@ -11,26 +11,40 @@
         "ok",
         "action",
         "project",
+        "stage",
         "blockers",
+        "findings",
+        "coverage",
         "detected",
         "config",
         "changes",
+        "files",
         "notes",
         "steps"
       ],
       "properties": {
         "ok": {
           "type": "boolean",
-          "description": "False when something blocks the adoption (exit code 1)."
+          "description": "False when something blocks the adoption or a check found a problem (exit code 1)."
         },
         "action": {
           "enum": [
-            "check"
+            "check",
+            "start",
+            "next"
           ]
         },
         "project": {
-          "type": "string",
-          "description": "The repository's root folder."
+          "type": "string"
+        },
+        "stage": {
+          "enum": [
+            "behaviour",
+            "foundation",
+            "move",
+            null
+          ],
+          "description": "The stage the adoption is in after this run (1, 2 or 3 of 4); null before it starts."
         },
         "blockers": {
           "type": "array",
@@ -64,6 +78,72 @@
             }
           }
         },
+        "findings": {
+          "type": "array",
+          "description": "next: what the checks of the stage found, in the shape verify uses.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "file",
+              "line",
+              "rule",
+              "message",
+              "fix"
+            ],
+            "properties": {
+              "file": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "line": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "rule": {
+                "type": "string",
+                "description": "adopt/<rule>"
+              },
+              "message": {
+                "type": "string"
+              },
+              "fix": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "coverage": {
+          "type": "array",
+          "description": "next, in stage 1: the status codes seen, by route.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "method",
+              "path",
+              "statuses"
+            ],
+            "properties": {
+              "method": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "statuses": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
         "detected": {
           "oneOf": [
             {
@@ -81,13 +161,11 @@
                 "environment",
                 "migrations",
                 "deployment",
-                "routes",
-                "notes"
+                "routes"
               ],
               "properties": {
                 "name": {
-                  "type": "string",
-                  "description": "The project name Praxis would record."
+                  "type": "string"
                 },
                 "packageManager": {
                   "type": "string"
@@ -130,8 +208,7 @@
                       "type": [
                         "string",
                         "null"
-                      ],
-                      "description": "The file the application starts from."
+                      ]
                     },
                     "build": {
                       "type": [
@@ -162,15 +239,13 @@
                       "type": "array",
                       "items": {
                         "type": "string"
-                      },
-                      "description": "Variables that hold a PostgreSQL address."
+                      }
                     },
                     "postgresImage": {
                       "type": [
                         "string",
                         "null"
-                      ],
-                      "description": "The project's own PostgreSQL image, when its Compose file names one."
+                      ]
                     }
                   }
                 },
@@ -218,12 +293,6 @@
                       }
                     }
                   }
-                },
-                "notes": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
                 }
               }
             }
@@ -267,27 +336,10 @@
                 },
                 "versions": {
                   "type": "array",
-                  "description": "Packages the project has in another major version than Praxis's files are written for.",
                   "items": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                      "name",
-                      "project",
-                      "praxis"
-                    ],
-                    "properties": {
-                      "name": {
-                        "type": "string"
-                      },
-                      "project": {
-                        "type": "string"
-                      },
-                      "praxis": {
-                        "type": "string"
-                      }
-                    }
-                  }
+                    "type": "string"
+                  },
+                  "description": "Packages the project has in another major version than Praxis's files are written for."
                 },
                 "later": {
                   "type": "array",
@@ -319,6 +371,13 @@
               }
             }
           ]
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Files this run wrote, and package.json when packages were added to it."
         },
         "notes": {
           "type": "array",
@@ -370,7 +429,7 @@
           "properties": {
             "code": {
               "type": "string",
-              "description": "usage or error."
+              "description": "usage (no adoption has started, or praxis.adoption.json is not valid), invalid_config (--config), missing_tools (Docker) or error."
             },
             "message": {
               "type": "string"

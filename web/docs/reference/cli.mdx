@@ -25,7 +25,7 @@ Agents and scripts: add `--json` to get one JSON document, errors included. `cli
 | `praxiflow [name]`, `praxiflow create [name]` | Create a project | Outside a project |
 | `praxiflow templates` | See the landing-page templates in the local gallery and pick one | Anywhere |
 | `praxiflow feature <name>` | Get one feature for a project Praxis did not generate (not released yet) | Anywhere |
-| `praxiflow adopt` | Check whether an existing Express backend can move to the Praxis architecture (not released yet) | In your repository |
+| `praxiflow adopt` | Move an existing Express backend to the Praxis architecture (not released yet) | In your repository |
 | `praxiflow options` | List every question, value and rule | Anywhere |
 | `praxiflow propose "<description>"` | Suggest a configuration for a description | Anywhere |
 | `praxiflow schema` | Print a JSON Schema | Anywhere |
@@ -181,22 +181,30 @@ Kubernetes, Terraform and the capabilities that need them are not offered here. 
 ## Adopt an existing project
 
 <Callout type="warn">
-Not released yet, and not finished: this version only checks a repository.
+Not released yet, and not finished: it has the first two of four stages. Your project works as before after each of them.
 </Callout>
 
 ```bash
-praxiflow adopt --check [--project <dir>] [--json]
+praxiflow adopt [--check | --next] [--config <file>] [--project <dir>] [--json]
 ```
 
-For an Express backend Praxis did not generate. It reads the repository and tells you whether it can move to the Praxis architecture in place, what stands in the way and how to fix each point, and what Praxis would add. It writes nothing and never reads your `.env` files.
+For an Express backend Praxis did not generate. Your agent moves it to the Praxis architecture in place, and Praxis checks each stage.
+
+1. `praxiflow adopt --check` tells you whether the repository can be adopted, what stands in the way and how to fix each point, and what Praxis would add. It writes nothing.
+2. `praxiflow adopt` starts. Your agent writes tests that record what your API does today, and shows you the list of routes to confirm.
+3. `praxiflow adopt --next` checks the stage. When it passes, it adds what the next one needs and says what to do.
+
+The checks run your code in a temporary copy without your `.env` files, against a PostgreSQL started in Docker for the run, so your own database is never contacted. Praxis never changes your code and never commits. To undo an adoption, delete the branch.
 
 | Flag | What it does |
 | --- | --- |
 | `--check` | Report and write nothing. |
+| `--next` | Check the current stage and, when it passes, go to the next. |
+| `--config <file>` | Start with this configuration instead of the proposed one. It may only name the project. |
 | `--project <dir>` | The repository's root folder. Default: the current one. |
-| `--json` | One report with `blockers`, `detected`, `config` and `changes`. |
+| `--json` | One report with `blockers`, `findings`, `changes` and `steps`. |
 
-It needs TypeScript with ES modules, Express 5, Prisma 7 on PostgreSQL with a migration history, one application in the repository, no uncommitted changes, and a branch of its own. The exit code is 1 when something blocks the adoption.
+It needs TypeScript with ES modules, Express 5, Prisma 7 on PostgreSQL with a migration history, one application in the repository, no uncommitted changes, and a branch of its own. The exit code is 1 when something blocks the adoption or a check fails.
 
 ## List the choices
 

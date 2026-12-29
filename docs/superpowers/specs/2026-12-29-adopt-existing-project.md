@@ -103,6 +103,15 @@ Each numbered step is one pull request that can be merged alone.
 
 Before the release is announced, the owner tries it on one real repository.
 
+## Settled while building steps 3 and 4
+
+- **Stage 2 adds less than planned.** Only code nothing runs yet: the config, platform and http layers, the OpenAPI file, one migration, and the packages those files import. Praxis's tests, its lint, format and build settings, `Dockerfile`, `docker-compose.yml` and `.npmrc` move to stage 3, its CI and agent files to stage 4. Its Vitest tests would break a project that uses Jest, and a `Dockerfile` that appears on `main` makes some hosts build the project differently.
+- **A file waits when it imports one the project has under the same name**, because it would not compile before the two are merged.
+- **Behaviour tests are HTTP only** and run on Node's own runner, in `test/behaviour`. They import nothing from the project, so they need no change when its files move. `adopt` watches the requests to know which routes are covered, and runs each test file once against wrong answers, which it must notice.
+- **The project's code runs in a copy** without `.env` files and with a small environment, not in the repository. Setting `DATABASE_URL` alone is not enough: an application may read `.env` over it, or use another variable.
+- **Prisma 8 exists now.** The templates use Prisma 7, so a project on 8 is refused as too new.
+- A migration name with capital letters is common (`20250402140210_AddOrders`), and `praxiflow add migration` does not count it when it dates the next one. `adopt` does; the generator needs the same before step 5.
+
 ## Out of scope
 
 Changing framework, language, ORM or database; major version upgrades; repositories with several applications; frontend-only projects (they have no architecture record, so there is little to adopt, `sync.ts:102`); redesigning screens; Praxis 1.x projects; adding capabilities during adoption; touching live databases, hosting or secrets.

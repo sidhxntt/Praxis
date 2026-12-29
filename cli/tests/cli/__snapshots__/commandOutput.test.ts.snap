@@ -39,20 +39,31 @@ Nothing was written.
 exports[`command output at a terminal > 'adopt' 'success': praxiflow [ 'adopt', '--help' ] 1`] = `
 "Examples:
   praxiflow adopt --check                          # can this repository be adopted?
+  praxiflow adopt                                  # start: writes praxis.adoption.json
+  praxiflow adopt --next                           # check this stage, go to the next
 
 Usage:
-  praxiflow adopt --check [--project <dir>] [--json]
+  praxiflow adopt [--check | --next] [--config <file>] [--project <dir>] [--json]
 
 Bring an existing Express backend onto the Praxis architecture, in place.
---check reads the repository and reports whether it can be adopted, why not,
-and what would change. It needs TypeScript with ES modules, Express 5, Prisma
-7 on PostgreSQL with a migration history, one application, a clean Git tree
-and a branch of its own. It exits 1 when something blocks the adoption. Other
-stacks are not available yet.
+--check reports whether it can be adopted, why not, and what would change.
+Without it the adoption starts, and each --next checks a stage and gives the
+next steps: first tests that record what the API does today, then the files
+Praxis adds. The checks run in a temporary copy, without your .env files,
+against a PostgreSQL started in Docker. Praxis never changes your code or
+commits. This version has stages 1 and 2 of 4. It needs TypeScript with ES
+modules, Express 5, Prisma 7 on PostgreSQL with a migration history, one
+application, a clean Git tree and a branch of its own. It exits 1 when
+something blocks the adoption or a check fails. Other stacks are not available
+yet.
 
 Options:
   --check                 Report whether the repository can be adopted and what
                           would change; write nothing
+  --next                  Check the current stage and, when it passes, go to the
+                          next
+  --config <file>         Start with this configuration instead of the proposed
+                          one
   --project <dir>         The repository's root folder (default: the current
                           one)
   --json                  One JSON document (praxiflow schema --output adopt)
@@ -619,20 +630,31 @@ Nothing was written.
 exports[`command output without a terminal > 'adopt' 'success': praxiflow [ 'adopt', '--help' ] 1`] = `
 "Examples:
   praxiflow adopt --check                          # can this repository be adopted?
+  praxiflow adopt                                  # start: writes praxis.adoption.json
+  praxiflow adopt --next                           # check this stage, go to the next
 
 Usage:
-  praxiflow adopt --check [--project <dir>] [--json]
+  praxiflow adopt [--check | --next] [--config <file>] [--project <dir>] [--json]
 
 Bring an existing Express backend onto the Praxis architecture, in place.
---check reads the repository and reports whether it can be adopted, why not,
-and what would change. It needs TypeScript with ES modules, Express 5, Prisma
-7 on PostgreSQL with a migration history, one application, a clean Git tree
-and a branch of its own. It exits 1 when something blocks the adoption. Other
-stacks are not available yet.
+--check reports whether it can be adopted, why not, and what would change.
+Without it the adoption starts, and each --next checks a stage and gives the
+next steps: first tests that record what the API does today, then the files
+Praxis adds. The checks run in a temporary copy, without your .env files,
+against a PostgreSQL started in Docker. Praxis never changes your code or
+commits. This version has stages 1 and 2 of 4. It needs TypeScript with ES
+modules, Express 5, Prisma 7 on PostgreSQL with a migration history, one
+application, a clean Git tree and a branch of its own. It exits 1 when
+something blocks the adoption or a check fails. Other stacks are not available
+yet.
 
 Options:
   --check                 Report whether the repository can be adopted and what
                           would change; write nothing
+  --next                  Check the current stage and, when it passes, go to the
+                          next
+  --config <file>         Start with this configuration instead of the proposed
+                          one
   --project <dir>         The repository's root folder (default: the current
                           one)
   --json                  One JSON document (praxiflow schema --output adopt)

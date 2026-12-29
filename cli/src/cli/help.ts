@@ -249,9 +249,13 @@ const COMMAND_HELP: Readonly<Record<"create" | "options" | "propose" | "schema" 
     ],
   },
   adopt: {
-    examples: ["praxiflow adopt --check                          # can this repository be adopted?"],
-    usage: "praxiflow adopt --check [--project <dir>] [--json]",
-    summary: "Bring an existing Express backend onto the Praxis architecture, in place. --check reads the repository and reports whether it can be adopted, why not, and what would change. It needs TypeScript with ES modules, Express 5, Prisma 7 on PostgreSQL with a migration history, one application, a clean Git tree and a branch of its own. It exits 1 when something blocks the adoption. Other stacks are not available yet.",
+    examples: [
+      "praxiflow adopt --check                          # can this repository be adopted?",
+      "praxiflow adopt                                  # start: writes praxis.adoption.json",
+      "praxiflow adopt --next                           # check this stage, go to the next",
+    ],
+    usage: "praxiflow adopt [--check | --next] [--config <file>] [--project <dir>] [--json]",
+    summary: "Bring an existing Express backend onto the Praxis architecture, in place. --check reports whether it can be adopted, why not, and what would change. Without it the adoption starts, and each --next checks a stage and gives the next steps: first tests that record what the API does today, then the files Praxis adds. The checks run in a temporary copy, without your .env files, against a PostgreSQL started in Docker. Praxis never changes your code or commits. This version has stages 1 and 2 of 4. It needs TypeScript with ES modules, Express 5, Prisma 7 on PostgreSQL with a migration history, one application, a clean Git tree and a branch of its own. It exits 1 when something blocks the adoption or a check fails. Other stacks are not available yet.",
     options: Object.entries(ADOPT_FLAGS).map(([flag, option]) => [option.value ? `${flag} <${option.value}>` : flag, option.description]),
   },
 };

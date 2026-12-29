@@ -487,44 +487,55 @@ function buildAdoptSchema(): Schema {
   const orNull = (schema: Schema): Schema => ({ oneOf: [{ type: "null" }, schema] });
   const nullable: Schema = { type: ["string", "null"] };
   const report = object({
-    ok: { type: "boolean", description: "False when something blocks the adoption (exit code 1)." },
-    action: { enum: ["check"] },
-    project: { type: "string", description: "The repository's root folder." },
+    ok: { type: "boolean", description: "False when something blocks the adoption or a check found a problem (exit code 1)." },
+    action: { enum: ["check", "start", "next"] },
+    project: text,
+    stage: { enum: ["behaviour", "foundation", "move", null], description: "The stage the adoption is in after this run (1, 2 or 3 of 4); null before it starts." },
     blockers: {
       type: "array",
       description: "Why the repository cannot be adopted as it is, each with what to do. Empty when it can.",
       items: object({ code: { type: "string", description: "A stable identifier, such as express-version, stack-not-available or dirty-tree." }, file: relativePath, line: { type: "integer" }, message: text, fix: text }, ["file", "line"]),
     },
+    findings: {
+      type: "array",
+      description: "next: what the checks of the stage found, in the shape verify uses.",
+      items: object({ file: nullable, line: { type: ["integer", "null"] }, rule: { type: "string", description: "adopt/<rule>" }, message: text, fix: text }),
+    },
+    coverage: {
+      type: "array",
+      description: "next, in stage 1: the status codes seen, by route.",
+      items: object({ method: text, path: text, statuses: { type: "array", items: { type: "integer" } } }),
+    },
     detected: orNull({
       description: "What was read from the repository; null when its stack is refused.",
       ...object({
-        name: { type: "string", description: "The project name Praxis would record." },
+        name: text,
         packageManager: text,
         versions: object({ express: text, prisma: text, typescript: text }),
         app: object({
-          entry: { ...nullable, description: "The file the application starts from." },
+          entry: nullable,
           build: nullable,
           start: text,
           test: nullable,
           portVariable: { ...nullable, description: "The variable that sets the port; null when it is fixed in the code." },
           port: { type: "integer" },
-          databaseVariables: { ...strings, description: "Variables that hold a PostgreSQL address." },
-          postgresImage: { ...nullable, description: "The project's own PostgreSQL image, when its Compose file names one." },
+          databaseVariables: strings,
+          postgresImage: nullable,
         }),
         environment: { ...strings, description: "Names of the environment variables the code and .env.example mention, never their values." },
         migrations: strings,
         deployment: { ...strings, description: "CI and hosting files that are there already." },
         routes: { type: "array", description: "The routes found by reading the code.", items: object({ method: text, path: text, source: { type: "string", description: "file:line" } }) },
-        notes: strings,
       }),
     }),
     config: { type: ["object", "null"], description: "The praxis.config.json choices the project would get (praxiflow schema)." },
     changes: orNull(object({
       files: { ...strings, description: "Files stage 2 adds. None of them exists." },
       dependencies: { ...strings, description: "Packages stage 2 adds to package.json, as name@version." },
-      versions: { type: "array", description: "Packages the project has in another major version than Praxis's files are written for.", items: object({ name: text, project: text, praxis: text }) },
+      versions: { ...strings, description: "Packages the project has in another major version than Praxis's files are written for." },
       later: { type: "array", description: "Files stages 3 and 4 add or merge, and why they wait.", items: object({ path: text, stage: { enum: [3, 4] }, reason: text }) },
     })),
+    files: { ...strings, description: "Files this run wrote, and package.json when packages were added to it." },
     notes: strings,
     steps: stepsSchema("What to do next, in order."),
   });
@@ -532,7 +543,7 @@ function buildAdoptSchema(): Schema {
     "adopt",
     "The one JSON document praxiflow adopt --json prints (and the MCP tool adopt returns).",
     report,
-    "usage or error.",
+    "usage (no adoption has started, or praxis.adoption.json is not valid), invalid_config (--config), missing_tools (Docker) or error.",
   );
 }
 

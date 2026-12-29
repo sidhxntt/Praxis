@@ -101,11 +101,12 @@ describe("published package contents", () => {
   // 44 files; set all three to the measured size when one is added or removed, and never
   // raise one to make another change fit. The entry budget was 1,720 with 1,720 used;
   // praxiflow feature needs two files (dist/cli/feature.js and its output schema, its
-  // content comes from the templates already here), and praxiflow adopt four modules in
-  // dist/adopt/ and its output schema: code to read and check a repository, no templates.
+  // content comes from the templates already here), and praxiflow adopt six modules in
+  // dist/adopt/ and its output schema: code to read a repository and check a stage, no
+  // templates, so 1,729 are used with none to spare.
   const PACKED_BUDGET = 8_260_000;
   const UNPACKED_BUDGET = 15_710_000;
-  const ENTRY_BUDGET = 1_727;
+  const ENTRY_BUDGET = 1_729;
 
   it("stays inside the package size budget", async () => {
     const report = await packReport();

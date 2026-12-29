@@ -52,13 +52,13 @@ export interface Detected {
   /** CI and hosting files that are there already. */
   deployment: string[];
   routes: AppRoute[];
-  notes: string[];
 }
 
 export interface Detection {
   blockers: Blocker[];
   /** Null when the stack itself is refused. */
   detected: Detected | null;
+  notes: string[];
 }
 
 export interface GitState {
@@ -82,7 +82,7 @@ export function checkGit(root: string): { blockers: Blocker[]; state?: GitState 
   const blockers: Blocker[] = [];
   const top = git(root, "rev-parse", "--show-toplevel");
   if (!top.ok) {
-    return { blockers: [{ code: "not-git", message: "The project is not in a Git repository.", fix: "Run git init, commit everything, then create a branch: git switch -c adopt-praxis. Git is how you undo an adoption." }] };
+    return { blockers: [{ code: "not-git", message: "The project is not in a Git repository.", fix: "Run git init, commit everything, then create a branch: git switch -c adopt-praxis." }] };
   }
   if (realpathSync(top.output.trim()) !== realpathSync(root)) {
     blockers.push({ code: "several-applications", message: `The project is a folder inside the repository ${top.output.trim()}. This release adopts a repository that holds one application at its root.`, fix: "Give the repository's root folder with --project, or move the application to a repository of its own first." });
@@ -92,12 +92,12 @@ export function checkGit(root: string): { blockers: Blocker[]; state?: GitState 
   const dirty = git(root, "status", "--porcelain").output.split("\n").filter(Boolean).map((line) => line.slice(3));
   if (dirty.length > 0) {
     const shown = dirty.slice(0, 5).join(", ");
-    blockers.push({ code: "dirty-tree", message: `The Git tree has uncommitted changes: ${shown}${dirty.length > 5 ? ` and ${dirty.length - 5} more` : ""}.`, fix: "Commit or stash them, so every stage starts from a commit you can go back to." });
+    blockers.push({ code: "dirty-tree", message: `The Git tree has uncommitted changes: ${shown}${dirty.length > 5 ? ` and ${dirty.length - 5} more` : ""}.`, fix: "Commit or stash them." });
   }
   const branch = git(root, "symbolic-ref", "--short", "-q", "HEAD");
   const name = branch.ok ? branch.output.trim() : null;
   if (commit.ok && (name === null || name === defaultBranch(root))) {
-    blockers.push({ code: "default-branch", message: name === null ? "No branch is checked out." : `The current branch, ${name}, is the default branch.`, fix: "Work on a branch of its own: git switch -c adopt-praxis. Deleting it undoes the adoption." });
+    blockers.push({ code: "default-branch", message: name === null ? "No branch is checked out." : `The current branch, ${name}, is the default branch.`, fix: "Work on a branch of its own: git switch -c adopt-praxis." });
   }
   return { blockers, ...(commit.ok ? { state: { branch: name, commit: commit.output.trim() } } : {}) };
 }
@@ -116,10 +116,7 @@ function defaultBranch(root: string): string | undefined {
 const OTHER_NODE: Readonly<Record<string, string>> = {
   "@nestjs/core": "NestJS",
   "@adonisjs/core": "AdonisJS",
-  "@feathersjs/feathers": "Feathers",
-  "@loopback/core": "LoopBack",
   "@strapi/strapi": "Strapi",
-  payload: "Payload",
   fastify: "Fastify",
   koa: "Koa",
   hono: "Hono",
@@ -142,9 +139,10 @@ const SUPPORTED = "praxiflow adopt never changes a project's framework.";
 function refusal(name: string, supported: boolean): Detection {
   return {
     detected: null,
+    notes: [],
     blockers: [supported
-      ? { code: "stack-not-available", message: `This is a ${name} project. ${EXPRESS_ONLY} ${name} is not available yet.`, fix: "Nothing to do in the project. Praxis generates new projects on this stack today; adopting an existing one comes in a later release." }
-      : { code: "stack-unsupported", message: `This is a ${name} project, and Praxis has no ${name} stack. ${SUPPORTED}`, fix: "Praxis supports Express, Django and Gin with PostgreSQL, Convex and Supabase. praxiflow feature still gives any project its SEO files and design skills." }],
+      ? { code: "stack-not-available", message: `This is a ${name} project. ${EXPRESS_ONLY} ${name} is not available yet.`, fix: "Praxis generates new projects on this stack today; adopting one comes in a later release." }
+      : { code: "stack-unsupported", message: `This is a ${name} project, and Praxis has no ${name} stack. ${SUPPORTED}`, fix: "Praxis supports Express, Django and Gin with PostgreSQL, Convex and Supabase." }],
   };
 }
 
@@ -170,9 +168,9 @@ function otherStack(files: ReadonlyMap<string, string>, dependencies: ReadonlySe
   if (has("mix.exs")) return refusal("Elixir", false);
   const frontend = Object.keys(FRONTENDS).find((name) => dependencies.has(name));
   if (frontend) {
-    return { detected: null, blockers: [{ code: "stack-unsupported", message: `This is a ${FRONTENDS[frontend]} project with no Express backend. ${EXPRESS_ONLY}`, fix: "A frontend has no backend architecture to adopt. praxiflow feature seo and praxiflow feature design work on it as it is." }] };
+    return { detected: null, notes: [], blockers: [{ code: "stack-unsupported", message: `This is a ${FRONTENDS[frontend]} project with no Express backend. ${EXPRESS_ONLY}`, fix: "A frontend has no backend architecture to adopt. praxiflow feature works on it as it is." }] };
   }
-  return { detected: null, blockers: [{ code: "stack-unknown", message: `No backend Praxis knows was found: package.json does not list express, and there is no Django, Gin, Convex or Supabase project here. ${EXPRESS_ONLY}`, fix: "Give the backend's folder with --project." }] };
+  return { detected: null, notes: [], blockers: [{ code: "stack-unknown", message: `No backend Praxis knows was found: package.json does not list express, and there is no Django, Gin, Convex or Supabase project here. ${EXPRESS_ONLY}`, fix: "Give the backend's folder with --project." }] };
 }
 
 /** Text files worth reading. A .env file is listed but never read. */
@@ -195,7 +193,7 @@ export async function detect(root: string): Promise<Detection> {
     try {
       manifest = JSON.parse(files.get("package.json")!) as Manifest;
     } catch (error) {
-      return { detected: null, blockers: [{ code: "package-json", file: "package.json", message: `package.json is not valid JSON: ${(error as Error).message}`, fix: "Correct it." }] };
+      return { detected: null, notes: [], blockers: [{ code: "package-json", file: "package.json", message: `package.json is not valid JSON: ${(error as Error).message}`, fix: "Correct it." }] };
     }
   }
   const ranges: Record<string, string> = { ...manifest.devDependencies, ...manifest.dependencies };
@@ -205,7 +203,7 @@ export async function detect(root: string): Promise<Detection> {
   const others = [...files.keys()].filter((file) => /(^|\/)package\.json$/.test(file) && file !== "package.json");
   if (!dependencies.has("express")) {
     const nested = others.filter((file) => /"express"\s*:/.test(files.get(file)!));
-    return nested.length ? { detected: null, blockers: [several(others)] } : otherStack(files, dependencies);
+    return nested.length ? { detected: null, notes: [], blockers: [several(others)] } : otherStack(files, dependencies);
   }
 
   const blockers: Blocker[] = [];
@@ -254,10 +252,10 @@ export async function detect(root: string): Promise<Detection> {
       if (provider !== "postgresql" && provider !== "postgres") block("not-postgresql", `prisma/schema.prisma uses ${provider ?? "no datasource provider"}. Praxis's server backends use PostgreSQL only.`, "praxiflow adopt never changes a project's database.", { file: "prisma/schema.prisma" });
       if (parsePrismaModels(schema).some((model) => model.table === "idempotency_keys" || model.name === "IdempotencyKey")) block("idempotency-table", "The schema already has an idempotency_keys table. Praxis adds one with that name for its Idempotency-Key support.", "Rename the project's table and model first, with a migration of your own.", { file: "prisma/schema.prisma" });
     }
-    if (migrations.length === 0) block("no-migrations", "There is no migration history in prisma/migrations (a database kept in step with prisma db push has none).", "Create a baseline first: https://www.prisma.io/docs/orm/prisma-migrate/workflows/baselining. Marking it as applied on a live database is your decision; adopt never touches one.");
+    if (migrations.length === 0) block("no-migrations", "There is no migration history in prisma/migrations (a database kept in step with prisma db push has none).", "Create a baseline first (Prisma's documentation: Baselining a database). Marking it as applied on a live database is your decision.");
     else {
       const last = migrations[migrations.length - 1];
-      if (!/^\d{14}_/.test(last)) block("migration-names", `The last migration, ${last}, has no timestamp in its name, so a new one would not sort after it.`, "Praxis cannot add a migration to this history. Never rename one that was applied: add a new migration with prisma migrate dev first, so the last one has a timestamp.", { file: `prisma/migrations/${last}/migration.sql` });
+      if (!/^\d{14}_/.test(last)) block("migration-names", `The last migration, ${last}, has no timestamp in its name, so a new one would not sort after it.`, "Add a new migration with Prisma first, so the last one has a timestamp. Never rename one that was applied.", { file: `prisma/migrations/${last}/migration.sql` });
     }
   }
   blockers.push(...writtenAddresses(files));
@@ -280,9 +278,9 @@ export async function detect(root: string): Promise<Detection> {
   const image = compose.map((file) => /image:\s*["']?(\S*(?:postgres|postgis|pgvector|timescale)\S*?)["']?\s*$/m.exec(files.get(file)!)?.[1]).find((value) => value && !value.includes("$"));
 
   const notes: string[] = [];
-  if (unmounted.length) notes.push(`${unmounted.length} route${unmounted.length === 1 ? " is" : "s are"} on a router nothing was seen to mount, so ${unmounted.length === 1 ? "it is" : "they are"} not in the list: ${unmounted.slice(0, 8).map((route) => `${route.method} ${route.path} (${route.source})`).join(", ")}${unmounted.length > 8 ? ", …" : ""}. Add the ones the application serves.`);
+  if (unmounted.length) notes.push(`Nothing was seen to mount the router of these routes, so they are not in the list: ${unmounted.slice(0, 8).map((route) => `${route.method} ${route.path} (${route.source})`).join(", ")}${unmounted.length > 8 ? ", …" : ""}. Add the ones the application serves.`);
   const secrets = [...tree.keys()].filter(isEnvironmentFile);
-  if (secrets.length) notes.push(`${secrets.join(", ")} ${secrets.length === 1 ? "is" : "are"} committed to Git. adopt does not read ${secrets.length === 1 ? "it" : "them"}, but anyone with the repository can: remove ${secrets.length === 1 ? "it" : "them"} and change the values that matter.`);
+  if (secrets.length) notes.push(`Committed to Git: ${secrets.join(", ")}. adopt does not read such a file, but anyone with the repository can: remove it and change the values that matter.`);
   if (data && prismaPackage && !["pg"].includes(data)) notes.push(`The project also uses ${OTHER_DATA[data]}. Praxis's rules allow database access only in a module's repository.ts, through Prisma.`);
 
   return {
@@ -305,8 +303,8 @@ export async function detect(root: string): Promise<Detection> {
       migrations,
       deployment: [...files.keys()].filter((file) => /^(\.github\/workflows\/.+|\.gitlab-ci\.yml|\.circleci\/.+|azure-pipelines\.yml|Dockerfile|Procfile|fly\.toml|render\.yaml|railway\.(json|toml)|app\.yaml|vercel\.json|(docker-)?compose(\.[\w-]+)?\.ya?ml)$/.test(file)).sort(),
       routes,
-      notes,
     },
+    notes,
   };
 }
 

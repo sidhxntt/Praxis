@@ -30,8 +30,8 @@ export interface FoundationPlan {
   packageJson?: TreeFile;
   /** "pino@10.4.0": what was added to it. */
   dependencies: string[];
-  /** Packages the project has in another major version than the files are written for. */
-  versions: Array<{ name: string; project: string; praxis: string }>;
+  /** Packages the project has in another major version than the files are written for: "zod ^3.23.0 (written for 4.6.7)". */
+  versions: string[];
   /** What prisma/schema.prisma needs, as text to add. */
   schema: string;
   /** The PostgreSQL image Praxis projects run. */
@@ -110,13 +110,13 @@ function withPackages(root: string, tree: Tree, packages: ReadonlySet<string>): 
   const theirs = JSON.parse(tree.get("package.json")!.contents.toString("utf8")) as Record<string, Packages>;
   const declared: Packages = { ...ours.peerDependencies, ...ours.optionalDependencies, ...ours.devDependencies, ...ours.dependencies };
   const dependencies: string[] = [];
-  const versions: FoundationPlan["versions"] = [];
+  const versions: string[] = [];
   for (const field of ["dependencies", "devDependencies"] as const) {
     const wanted = Object.entries(theirs[field]).filter(([name]) => packages.has(name.replace(/^@types\//, "")) || packages.has(name));
     const missing = wanted.filter(([name]) => !(name in declared));
     for (const [name, version] of wanted) {
       const major = /\d+/.exec(declared[name] ?? "")?.[0];
-      if (major && major !== version.split(".")[0]) versions.push({ name, project: declared[name], praxis: version });
+      if (major && major !== version.split(".")[0]) versions.push(`${name} ${declared[name]} (written for ${version})`);
     }
     if (missing.length === 0) continue;
     const current: Packages = ours[field] ?? {};

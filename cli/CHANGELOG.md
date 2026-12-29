@@ -11,7 +11,10 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
   - `design` adds the design skills (`web-design`, `brand`, `web-motion`, `threejs`) to `.claude/skills/`, and a `DESIGN.md` to fill in when there is none.
   - Every backend capability that is not infrastructure (`jwt-auth`, `background-jobs`, `email-tasks`, `object-storage` and 17 more) writes **reference code, not a drop-in**, with a porting guide, to a separate folder: `praxiflow feature jwt-auth --stack express --out ../jwt-reference`.
 
-- **`praxiflow adopt --check`: can an existing Express backend move to the Praxis architecture in place?** It reads the repository and reports every reason it cannot, with what to do, what it found (entry file, commands, port, variable names, migrations, routes) and what Praxis would add. It writes nothing, never reads a `.env` file and exits 1 when something is in the way. The MCP tool is `adopt`; the document is `praxiflow schema --output adopt`. Express 5 with TypeScript, Prisma 7 and PostgreSQL only: other stacks are named and refused. The adoption itself is not in this version yet.
+- **`praxiflow adopt`: move an existing Express backend to the Praxis architecture in place**, with an MCP tool, `adopt`, and one JSON document (`praxiflow schema --output adopt`). Not finished: this version has stages 1 and 2 of 4, and the project works as before after each. TypeScript, Express 5, Prisma 7 and PostgreSQL only; other stacks are named and refused.
+  - `--check` reports every reason the repository cannot be adopted, with what to do, and what Praxis would add. It writes nothing.
+  - Without it the adoption starts: your agent writes tests that record what the API does today, for every route.
+  - `--next` checks the stage and goes on. The project runs in a temporary copy without its `.env` files, against a PostgreSQL started in Docker, never your own. Stage 2 adds Praxis's files and one migration, and overwrites nothing.
 
 ### Changed
 

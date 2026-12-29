@@ -37,10 +37,10 @@ export const SERVER_INSTRUCTIONS = `Praxis is the architecture foundation for ag
 Typical flow: propose_config with the user's own words, show the user the summary and each explanation, adjust with answers if they disagree, then dry_run, then create_project. Then, for each feature, use the generators (add_resource, add_endpoint, add_job, add_migration; on Convex add_function and add_internal; on Supabase add_function and add_rpc) instead of hand-writing the structure they cover, edit the generated code, and run verify.
 list_options lists every question and value; validate_config checks a configuration and lists valid values for anything wrong.
 Every configuration can be given as "config" (praxis.config.json shape, may "extends" a team preset), as "answers" (one value per builder question), or both (answers win).
-Nothing is written except by create_project (which never overwrites an existing folder), add_module, the feature generators (add_resource, add_endpoint, add_function, add_internal, add_job, add_migration, and on Supabase add_rpc), doctor_fix, sync, upgrade, client, feature (which never overwrites a file) and template_choice with out.
+Nothing is written except by create_project (which never overwrites an existing folder), add_module, the feature generators (add_resource, add_endpoint, add_function, add_internal, add_job, add_migration, and on Supabase add_rpc), doctor_fix, sync, upgrade, client, feature and adopt (which never overwrite a file) and template_choice with out.
 To let the person pick a landing page: choose_template opens the local gallery, then template_choice returns the pick. A chat without a terminal shows the website's preview links (https://praxissflow.netlify.app/preview) instead. To change the template of an existing project, call template_choice with out set to a new temporary folder and copy the files it lists, never over a file the person edited without asking (add to .gitignore rather than replace it, carry the Design decisions section into the new DESIGN.md, keep site.json and the SEO files), then verify and delete the folder.
 view starts the read-only dashboard of a project and returns its URL for the user to open; client writes a typed TypeScript client from an OpenAPI file.
-On a project Praxis did not generate: feature adds the SEO and AI-search files (seo) or the design skills (design) and returns the steps left for you to do, or writes one backend feature (sign-in, jobs, email, uploads, ...) as reference code to a separate folder for you to port. client and the template tools work there too; every tool below needs a project Praxis generated.
+On a project Praxis did not generate: feature adds the SEO and AI-search files (seo) or the design skills (design) and returns the steps left for you to do, or writes one backend feature (sign-in, jobs, email, uploads, ...) as reference code to a separate folder for you to port. adopt brings an existing Express backend onto the Praxis architecture in place, stage by stage, with check first. client and the template tools work there too; every tool below needs a project Praxis generated.
 After day one, on a project Praxis generated (pass its folder as "project"): status gives the project at a glance and the next command, doctor checks it against praxis.config.json, diff shows what changed since generation, upgrade moves the project onto this Praxis version's foundation (dryRun first), add_module adds a module (dryRun first; the project's AGENTS.md lists the modules it accepts), and doctor_fix applies the known fixes doctor lists under "fixes" (show them to the user first).
 On a project with praxis.architecture.json: explain says what a path is (layer, rules, what it may import, the generator to use) before you add or move code, and sync regenerates AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder notes and the enforcement config after you add or remove a feature folder (it never overwrites a file the user edited unless force).
 After every change to a generated project, run verify (fast first, then the full run before you finish) and fix each finding it returns: each names the file, line, rule and fix.`;
@@ -761,14 +761,17 @@ function registerAdoptTool(server: McpServer): void {
     {
       title: "Bring an existing Express backend onto the Praxis architecture",
       description:
-        "praxiflow adopt, for a repository Praxis did not generate. check reads it and returns whether it can be adopted, every blocker with its fix, the detected routes, start command and variables, and what Praxis would add; it writes nothing. It never reads a .env file's values. Express backends with Prisma on PostgreSQL only; other stacks are named and refused. Show the user the blockers and the changes before anything else.",
+        "praxiflow adopt, for a repository Praxis did not generate. check returns whether it can be adopted, every blocker with its fix, and what Praxis would add; it writes nothing. Show the user that first. Without check it starts: it writes praxis.adoption.json and returns the steps of stage 1. Do them, commit, then call it with next: it returns findings to fix (ok false), or writes what the next stage starts from and returns its steps. Stage 1 is tests of what the API does today, and the user must confirm the list of routes; stage 2 adds Praxis's files; this version ends there. next takes minutes, needs Docker, and runs the project in a temporary copy without .env files against a PostgreSQL of its own. Nothing changes the project's code or commits. Express with Prisma on PostgreSQL only.",
       inputSchema: {
         project: z.string().optional().describe("The repository's root folder. Defaults to the server's working directory."),
         check: z.boolean().optional().describe("Report only and write nothing."),
+        next: z.boolean().optional().describe("Check the current stage and, when it passes, go to the next."),
+        config: z.string().optional().describe("Start with this configuration file instead of the proposed configuration. Relative to the server's working directory."),
       },
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      // It writes files that do not exist and adds packages to package.json; a check runs the project's code in a copy.
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async (args: { project?: string; check?: boolean }) => {
+    async (args: { project?: string; check?: boolean; next?: boolean; config?: string }) => {
       try {
         const { runAdopt } = await import("../adopt/adopt");
         // A blocked adoption is an answer, not a tool failure.

@@ -122,6 +122,8 @@ export const FEATURE_FLAGS: Readonly<Record<string, { value?: string; descriptio
 export interface AdoptCommand {
   kind: "adopt";
   check: boolean;
+  next: boolean;
+  configPath?: string;
   project?: string;
   json: boolean;
 }
@@ -129,6 +131,8 @@ export interface AdoptCommand {
 /** The options of praxiflow adopt: its parser, help and completion read these. */
 export const ADOPT_FLAGS: Readonly<Record<string, { value?: string; description: string }>> = {
   "--check": { description: "Report whether the repository can be adopted and what would change; write nothing" },
+  "--next": { description: "Check the current stage and, when it passes, go to the next" },
+  "--config": { value: "file", description: "Start with this configuration instead of the proposed one" },
   "--project": { value: "dir", description: "The repository's root folder (default: the current one)" },
   "--json": { description: "One JSON document (praxiflow schema --output adopt)" },
 };
@@ -599,7 +603,7 @@ function parseFeatureArgs(args: readonly string[]): ParsedCommand {
 
 function parseAdoptArgs(args: readonly string[]): ParsedCommand {
   if (args.some(isHelpFlag)) return { kind: "help", topic: "adopt" };
-  const command: AdoptCommand = { kind: "adopt", check: false, json: false };
+  const command: AdoptCommand = { kind: "adopt", check: false, next: false, json: false };
   for (let index = 0; index < args.length; index += 1) {
     const [name, ...rest] = args[index].split("=");
     const option = ADOPT_FLAGS[name];
@@ -608,12 +612,14 @@ function parseAdoptArgs(args: readonly string[]): ParsedCommand {
     }
     if (!option.value) {
       if (name === "--check") command.check = true;
+      else if (name === "--next") command.next = true;
       else command.json = true;
       continue;
     }
     const value = rest.length ? rest.join("=") : args[++index];
-    if (!value || value.startsWith("-")) throw new UsageError(`${name} requires a folder path`);
-    command.project = value;
+    if (!value || value.startsWith("-")) throw new UsageError(`${name} requires a ${option.value === "dir" ? "folder" : "file"} path`);
+    if (name === "--config") command.configPath = value;
+    else command.project = value;
   }
   return command;
 }

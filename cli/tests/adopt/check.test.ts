@@ -88,7 +88,7 @@ describe("praxiflow adopt --check on a repository it can adopt", () => {
     const { data } = await adopt(root, "--check");
     expect(data.ok).toBe(true);
     expect(data.notes.join("\n")).toContain("GET /daily (src/routes/reports.ts:3)");
-    expect(data.notes.join("\n")).toContain(".env is committed to Git");
+    expect(data.notes.join("\n")).toContain("Committed to Git: .env.");
     expect(JSON.stringify(data)).not.toContain("committed-value");
   });
 
@@ -98,7 +98,7 @@ describe("praxiflow adopt --check on a repository it can adopt", () => {
     await runCli(["adopt", "--check", `--project=${root}`], { create: async () => undefined, write: (text) => { printed = text; } });
     expect(printed).toContain("Starts from src/index.ts. 8 routes found by reading the code, 3 migrations.");
     expect(printed).toContain("This repository can be adopted.");
-    expect(printed).toMatch(/Nothing was written\.$/);
+    expect(printed).toMatch(/Nothing was written\. Start with: praxiflow adopt$/);
   });
 });
 

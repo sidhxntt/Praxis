@@ -25,7 +25,7 @@ Every command takes `--help`. Every command that changes a project takes `--dry-
 | `praxiflow view [--port <port>] [--no-open]` | [A read-only dashboard in the browser](#praxiflow-view): architecture map, health and verify, API routes and environment variable names. For people; agents use the JSON commands |
 | `praxiflow templates [--framework <framework>] [--out <dir>]` | [The landing-page templates in a local gallery](#praxiflow-templates): waits for a pick; works outside a project |
 | `praxiflow feature <name> [--framework <framework>] [--stack <stack>] [--project <dir>] [--out <dir>]` | [One feature for a project Praxis did not generate](#praxiflow-feature): `seo`, `design`, or a backend capability as reference code |
-| `praxiflow adopt --check [--project <dir>] [--json]` | [Bring an existing Express backend onto the Praxis architecture](#praxiflow-adopt), in place |
+| `praxiflow adopt [--check \| --next] [--config <file>] [--project <dir>] [--json]` | [Bring an existing Express backend onto the Praxis architecture](#praxiflow-adopt), in place |
 | `praxiflow client <openapi> --out <dir>` | [A typed TypeScript client](extending-generated-projects.md#praxiflow-client) from an OpenAPI file |
 | `praxiflow options`, `propose`, `schema`, `mcp` | [Explore the questions](#praxiflow-options), [propose a configuration](#praxiflow-propose), [print a JSON Schema](#praxiflow-schema), [run the MCP server](#praxiflow-mcp) |
 | `praxiflow completion <bash\|zsh\|fish>` | [Shell completion](#praxiflow-completion) |
@@ -335,10 +335,12 @@ Code: `cli/src/cli/feature.ts`, with the list of features in `cli/src/cli/catalo
 
 ## praxiflow adopt
 
-Unreleased and unfinished: this version has `--check` only.
+Unreleased and unfinished: this version has stages 1 and 2 of 4.
 
 ```bash
 praxiflow adopt --check        # at the repository's root: can it be adopted, and what would change?
+praxiflow adopt                # start: writes praxis.adoption.json and gives the steps of stage 1
+praxiflow adopt --next         # check the current stage; when it passes, go to the next
 ```
 
 `adopt` brings a repository Praxis did not generate onto the Praxis architecture, in place. The plan and its decisions are in `docs/superpowers/specs/2026-12-29-adopt-existing-project.md`. This release takes Express backends only: TypeScript with ES modules, Express 5, Prisma 7 on PostgreSQL with a history in `prisma/migrations`, and one application at the repository's root.
@@ -352,7 +354,22 @@ praxiflow adopt --check        # at the repository's root: can it be adopted, an
 
 It exits 1 when there are blockers. It never reads a `.env` file, and never repeats a value: a database address written in the code is reported by file and line.
 
-Code: `cli/src/adopt/`. Tests: `cli/tests/adopt/`, with an Express API Praxis did not write as the fixture.
+`adopt` writes `praxis.adoption.json`: the configuration (or the one from `--config`, which may only name the project), the commit it started from, the stage, and three parts the agent completes. `app` says how the application is built, started and tested; `routes` lists every route; `environment` holds test values for its variables. `praxis.config.json` is written in the last stage only, so until then every other project command refuses.
+
+| Stage | The agent | `--next` passes when |
+| --- | --- | --- |
+| 1. Record behaviour | Completes the list of routes with the person, and writes `test/behaviour/*.behaviour.mjs`: tests for Node's own runner that send requests to `BASE_URL` and import nothing from the project | The project installs, builds and passes its own tests. The behaviour tests pass on the unchanged code, reach every listed route with an answer below 400 (or the route has a `note` saying why it cannot), find no route the list lacks, and fail against a server that answers everything wrong |
+| 2. Add what is missing | Installs the added packages and adds the model and generator the steps give to `prisma/schema.prisma` | The same, with the behaviour tests unchanged, every earlier migration byte for byte what it was, and the application still starting from its old entry |
+
+When stage 1 passes, Praxis writes the files of stage 2: `src/config`, `src/platform`, `src/http` (without the router), `openapi/openapi.yaml` and a migration for the `idempotency_keys` table, dated after the project's last one. It adds the packages they import to `package.json`. Nothing runs these files yet. A file the project already has is never written, and a file that imports one of those waits for stage 3. So does everything that changes how the project is built, tested, started or deployed: a `Dockerfile` that appears early makes some hosts build the project differently.
+
+**Where the checks run.** `--next` needs a clean Git tree on a branch of its own. It copies the committed files to a temporary folder, without any `.env` file (a committed one included) and without links that lead out of the project. Its commands get a small environment: `PATH`, `HOME` and the like, the values under `environment`, and every database variable set to a PostgreSQL that `adopt` starts in Docker on `127.0.0.1` and removes. Nothing else from the shell is passed on, and the credential files of AWS, Google Cloud, Azure and `psql` are pointed at nothing. The project itself is not touched until every check passed, and then all files are put in place or none, so an interrupted run (exit code 130) leaves it as it was.
+
+This does not make the run harmless for other services: the application starts for real, so give it test values that cannot send mail or charge cards.
+
+A finding has the same fields as one of `verify`: `file`, `line`, `rule` (`adopt/<rule>`), `message` and `fix`. The exit code is 1 with findings or blockers, 2 when no adoption has started or `praxis.adoption.json` is not valid, and 3 without Docker. To undo an adoption, delete the branch.
+
+Code: `cli/src/adopt/`. Tests: `cli/tests/adopt/`, with an Express API Praxis did not write as the fixture. `PRAXIS_ADOPT_E2E=1 npx vitest run tests/adopt/e2e.test.ts` runs both stages with the real npm, Prisma, PostgreSQL and Jest.
 
 ## praxiflow upgrade
 
@@ -419,6 +436,6 @@ The scripts complete commands, options and their values (answer values, clouds, 
 
 `feature` (`feature`, `framework`, `stack`, `project`, `out`) is `praxiflow feature <name>`, for a project Praxis did not generate. `cli/tests/cli/feature.test.ts` compares its inputs and output with the command's.
 
-`adopt` (`project`, `check`) is `praxiflow adopt`. A blocked adoption is a normal result with `ok: false`, as a failing `verify` is. `cli/tests/adopt/check.test.ts` compares it with the command.
+`adopt` (`project`, `check`, `next`, `config`) is `praxiflow adopt`. A blocked adoption or a finding is a normal result with `ok: false`, as a failing `verify` is. `cli/tests/adopt/check.test.ts` compares it with the command.
 
 Before a project exists, `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` serve the builder. The parity test checks each command's flags against its tool's inputs (`--json` is how the CLI asks for the document every tool returns, `--exit-code` is the tool's `changed`, and `install` stands for `--no-install`, off by default for agents because installs take minutes), and compares the CLI's `--json` output with the tool's for `doctor`, `diff`, `add_module`, `upgrade`, `sync`, `explain` and `status`. The Claude Code plugin's skill (`plugin/skills/praxiflow/SKILL.md`) teaches the flow: propose, create, the generators for every feature, edit, verify.
