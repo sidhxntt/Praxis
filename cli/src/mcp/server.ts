@@ -255,7 +255,7 @@ export function createMcpServer(): McpServer {
     {
       title: "Add a module to an existing project",
       description:
-        "praxiflow add: applies one module (for example capability.redis-cache, auth.jwt, deployment.docker, ui.ora, or a capability such as sentry or infra.terraform.aws) to a generated project as if it had been chosen at create time, and updates praxis.config.json and AGENTS.md. Files the project has not edited take the new foundation; edited files get the module's wiring at the @praxis: anchors. A conflict stops it before anything is written. Run with dryRun first and show the user the changes. The project's AGENTS.md lists the modules this project accepts.",
+        "praxiflow add: applies one module (for example capability.redis-cache, auth.jwt, deployment.docker, ui.ora, or a capability such as sentry or infra.terraform.aws) to a generated project as if it had been chosen at create time, and updates praxis.config.json and AGENTS.md. Files the project has not edited take the new foundation; edited files get the module's wiring at the @praxis: anchors. When a file says something in the project's own words, the result has status incomplete, ok false and steps: make each change in its file, with the code given; the module is not complete, and doctor and verify report it, until they are done. A conflict stops it before anything is written. Run with dryRun first and show the user the changes. The project's AGENTS.md lists the modules this project accepts.",
       inputSchema: {
         ...projectInput,
         module: z.string().min(1).describe("Module id, for example capability.redis-cache or sentry."),

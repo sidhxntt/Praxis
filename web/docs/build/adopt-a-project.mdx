@@ -78,6 +78,16 @@ Praxis writes its records and agent files. The last `--next` runs `praxiflow ver
 
 You can merge after any stage. The project works as before each time.
 
+## Add what Praxis offers
+
+From here the project takes the same modules as a new one:
+
+```bash
+npx praxiflow add background-jobs --dry-run
+```
+
+Praxis fits a module to your project: your service names, your database address, your API prefix. Where a file says something in your own words, `add` gives your agent that change as a step, with the code, and `doctor` reports the module until it is made. If the project has its own sign-in, it keeps it.
+
 ## Your data and your secrets
 
 - The checks run in a temporary copy of your project, without your `.env` files, against a PostgreSQL that Praxis starts in Docker and removes. Your own database is not contacted.

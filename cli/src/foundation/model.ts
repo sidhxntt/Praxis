@@ -15,7 +15,8 @@ export function apiPrefixOf(record: { apiPrefix?: string } | undefined): string 
 /**
  * Text written for Praxis's own prefix, for a project with another one:
  * "/api/v1/orders" becomes "/api/orders", Django's "api/v1/orders" (no
- * leading slash) "api/orders", and at the root "/orders" and "orders". The
+ * leading slash) "api/orders", and at the root "/orders" and "orders". Another
+ * service keeps its own: ${process.env.MAILPIT_URL}/api/v1/search. The
  * same text when the project has the default, so generated code is unchanged.
  */
 export function withApiPrefix(text: string, prefix: string): string {
@@ -23,7 +24,8 @@ export function withApiPrefix(text: string, prefix: string): string {
   // A regular expression spells it \/api\/v1; the contract test has one.
   const escaped = prefix.replace(/\//g, "\\/");
   const literal = text.replace(/\\\/api\\\/v1(?![\w-])(\\\/)?/g, (_match, trailing: string | undefined) => (trailing ? `${escaped}\\/` : escaped || "\\/"));
-  return literal.replace(/(\/?)\bapi\/v1(?![\w-]|\.\w)(\/?)/g, (_match, leading: string, trailing: string) => {
+  return literal.replace(/(\/?)\bapi\/v1(?![\w-]|\.\w)(\/?)/g, (match: string, leading: string, trailing: string, at: number) => {
+    if (/\bMAILPIT_URL\}$/.test(literal.slice(0, at))) return match;
     if (leading) return trailing ? `${prefix}/` : prefix || "/";
     const bare = prefix.slice(1);
     return bare ? `${bare}${trailing}` : "";

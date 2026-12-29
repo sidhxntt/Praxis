@@ -1,6 +1,25 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { FIXTURES } from "./helpers";
+import { detect } from "../../src/adopt/detect";
+import { planFoundation } from "../../src/adopt/foundation";
+import { handOver, proposedExclude, writeReference } from "../../src/adopt/handover";
+import { AdoptionState, newState } from "../../src/adopt/stages";
+import { validateConfig } from "../../src/config/schema";
+import { FIXTURES, read as readText, repository, write } from "./helpers";
+
+/** The flat Express fixture, adopted by hand and given its records, without installing anything. */
+export async function adoptedByHand(): Promise<{ root: string; state: AdoptionState; records: string[] }> {
+  const root = await repository();
+  const { detected } = await detect(root);
+  const config = { schemaVersion: 4, name: "orders-api", shape: "backend", backend: { architecture: "server", stack: "express", auth: { provider: "none" } }, packageManager: "npm" };
+  const start = newState(detected!, config, "0123456789abcdef", "2.5.1");
+  const plan = await planFoundation(root, validateConfig(config), detected!, start);
+  await write(root, Object.fromEntries([...plan.files].map(([file, { contents }]) => [file, contents.toString("utf8")])));
+  await write(root, { "prisma/schema.prisma": `${await readText(root, "prisma/schema.prisma")}\n${plan.schema}\n` });
+  const state: AdoptionState = { ...start, stage: "move", exclude: proposedExclude(detected!, plan.tree) };
+  moveCode(root, await writeReference(root, state));
+  return { root, state, records: [...(await handOver(root, state)).keys()].sort() };
+}
 
 /*
  * The agent's work in stage 3 on the flat Express fixture, done by hand: the

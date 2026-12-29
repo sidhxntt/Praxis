@@ -286,6 +286,8 @@ praxiflow add <module> [--project <dir>] [--cloud <aws|azure|gcp>] [--dry-run] [
 
 Applies one module to an existing project, as if you had chosen it at creation: a capability (`sentry`, `redis-cache`), auth, infrastructure, a deployment target or a landing page template (`ui.duck`). Files you edited get only the wiring, at the `@praxis:` comments. A conflict stops the command before anything is written.
 
+Where you have rewritten a line that a module changes, `add` does everything else and gives you that change as a step: the file, what to do and the code. The exit code is then `1` and the status `incomplete`. The module is complete when the steps are done; until then `doctor` and `verify` report it.
+
 What you can add depends on the project. Capabilities, auth and infrastructure can be added to Express, Django and Gin backends. On a Convex or Supabase project, `add` offers only Vercel, Netlify and templates, and only with a frontend: capabilities and auth are chosen at creation. Run `praxiflow add` with no module to see the list.
 
 | Flag | What it does |
