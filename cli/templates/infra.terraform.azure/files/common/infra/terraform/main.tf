@@ -38,6 +38,12 @@ resource "azurerm_subnet" "database" {
     }
   }
 }
+resource "azurerm_subnet" "private_endpoints" {
+  name                 = "private-endpoints"
+  resource_group_name  = azurerm_resource_group.this.name
+  virtual_network_name = azurerm_virtual_network.this.name
+  address_prefixes     = ["10.10.17.0/24"]
+}
 
 resource "azurerm_log_analytics_workspace" "this" {
   name                = "${local.name}-logs"
@@ -137,7 +143,12 @@ resource "azurerm_container_registry" "this" {
   tags                          = local.tags
 }
 
+# The cluster reads the vault through the private endpoint below. From outside the virtual
+# network it answers only the ranges in key_vault_allowed_cidrs, and nobody while that is empty.
+# Terraform writes no secret here: a write goes to the vault itself, not to Azure Resource
+# Manager, so it would fail from any machine the vault does not admit.
 resource "azurerm_key_vault" "this" {
+  #checkov:skip=CKV_AZURE_189:Off unless key_vault_allowed_cidrs names ranges, and then the vault still denies every other address; Checkov cannot evaluate the expression.
   name                          = substr(replace(local.name, "-", ""), 0, 24)
   location                      = azurerm_resource_group.this.location
   resource_group_name           = azurerm_resource_group.this.name
@@ -146,15 +157,50 @@ resource "azurerm_key_vault" "this" {
   rbac_authorization_enabled    = true
   purge_protection_enabled      = true
   soft_delete_retention_days    = 90
-  public_network_access_enabled = false
-  tags                          = local.tags
+  public_network_access_enabled = length(var.key_vault_allowed_cidrs) > 0
+  network_acls {
+    default_action = "Deny"
+    bypass         = "None"
+    ip_rules       = var.key_vault_allowed_cidrs
+  }
+  tags = local.tags
   lifecycle { prevent_destroy = true }
 }
-resource "azurerm_key_vault_secret" "database" {
-  name         = "database-password"
-  value        = random_password.database.result
-  content_type = "text/plain"
-  key_vault_id = azurerm_key_vault.this.id
+# Azure's roles on the subscription (Owner included) do not give access to secrets.
+resource "azurerm_role_assignment" "key_vault_secret_writers" {
+  for_each             = var.key_vault_operator_object_ids
+  scope                = azurerm_key_vault.this.id
+  role_definition_name = "Key Vault Secrets Officer"
+  principal_id         = each.value
+}
+# Inside the virtual network the vault's name resolves to the endpoint's private address.
+resource "azurerm_private_dns_zone" "key_vault" {
+  name                = "privatelink.vaultcore.azure.net"
+  resource_group_name = azurerm_resource_group.this.name
+  tags                = local.tags
+}
+resource "azurerm_private_dns_zone_virtual_network_link" "key_vault" {
+  name                  = "key-vault"
+  private_dns_zone_name = azurerm_private_dns_zone.key_vault.name
+  virtual_network_id    = azurerm_virtual_network.this.id
+  resource_group_name   = azurerm_resource_group.this.name
+}
+resource "azurerm_private_endpoint" "key_vault" {
+  name                = "${local.name}-key-vault"
+  location            = azurerm_resource_group.this.location
+  resource_group_name = azurerm_resource_group.this.name
+  subnet_id           = azurerm_subnet.private_endpoints.id
+  private_service_connection {
+    name                           = "key-vault"
+    private_connection_resource_id = azurerm_key_vault.this.id
+    subresource_names              = ["vault"]
+    is_manual_connection           = false
+  }
+  private_dns_zone_group {
+    name                 = "key-vault"
+    private_dns_zone_ids = [azurerm_private_dns_zone.key_vault.id]
+  }
+  tags = local.tags
 }
 
 resource "azurerm_consumption_budget_resource_group" "monthly" {

@@ -69,6 +69,22 @@
       "replace": "  zone_redundancy_enabled       = true\n  tags                          = local.tags\n  georeplications {\n    location                = var.dr_location\n    zone_redundancy_enabled = true\n    tags                    = local.tags\n  }\n",
       "cloud": "azure",
       "capability": "disaster-recovery"
+    },
+    {
+      "scope": "backend",
+      "file": "k8s/base/service.yaml",
+      "find": "      targetPort: {{backendPort}}",
+      "replace": "      targetPort: {{backendPort}}\n---\n# The way in for the public Application Gateway (infra/terraform/edge.tf): an internal load\n# balancer with a fixed private address. It stays pending until Terraform's edge_certificate_name\n# is set, because the subnet does not exist before. In the cluster, use the api Service.\napiVersion: v1\nkind: Service\nmetadata:\n  name: api-edge\n  annotations:\n    service.beta.kubernetes.io/azure-load-balancer-internal: \"true\"\n    service.beta.kubernetes.io/azure-load-balancer-internal-subnet: edge-origin\n    service.beta.kubernetes.io/azure-load-balancer-ipv4: 10.10.19.10\nspec:\n  type: LoadBalancer\n  selector:\n    app.kubernetes.io/name: {{projectName}}\n    app.kubernetes.io/component: api\n  ports:\n    - name: http\n      port: 80\n      targetPort: {{backendPort}}",
+      "cloud": "azure",
+      "capability": "edge-protection"
+    },
+    {
+      "scope": "backend",
+      "file": "k8s/base/network-policy.yaml",
+      "find": "        - namespaceSelector:\n            matchLabels:\n              kubernetes.io/metadata.name: ingress-nginx\n",
+      "replace": "        # The Application Gateway's requests arrive through the nodes (their subnet in\n        # infra/terraform/main.tf). An ingress controller of your own is not behind the firewall.\n        - ipBlock: { cidr: 10.10.0.0/20 }\n",
+      "cloud": "azure",
+      "capability": "edge-protection"
     }
   ]
 }

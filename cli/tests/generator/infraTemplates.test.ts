@@ -390,3 +390,128 @@ describe("the cloud secret and budget the manifests and Terraform share", () => 
     expect(variable).not.toContain("default");
   });
 });
+
+/*
+ * Edge protection has two halves that only names, an address or a port connect: the firewall in
+ * infra/terraform/edge.tf and the way in to the API in k8s/base/service.yaml. The
+ * firewall used to be created and connected to nothing.
+ */
+describe("edge protection", () => {
+  type Resource = {
+    kind: string;
+    metadata: { name: string; annotations?: Record<string, string> };
+    spec: Record<string, unknown> & { type?: string; ports?: Array<{ port: number; targetPort: number; nodePort?: number }>; selector?: Record<string, string> };
+  };
+  const documents = async (project: string, file: string) =>
+    (await read(project, file)).split(/^---$/m).map((text) => parseYaml(text) as Resource);
+  const find = (all: Resource[], kind: string, name: string) => all.find((item) => item.kind === kind && item.metadata.name === name)!;
+  const edgeOf = (project: string) => read(project, "infra/terraform/edge.tf");
+  const ports: Record<ServerStack, number> = { express: 4000, django: 8000, gin: 8080 };
+
+  it.each([
+    ["express", "aws"], ["django", "aws"], ["gin", "aws"],
+    ["express", "azure"], ["django", "azure"], ["gin", "azure"],
+    ["express", "gcp"], ["django", "gcp"], ["gin", "gcp"],
+  ] as const)("sends the %s API's traffic on %s through an api-edge Service like the api one", async (stack, cloud) => {
+    const project = await generate(stack, { terraform: cloud });
+    const services = await documents(project, "k8s/base/service.yaml");
+    const edge = find(services, "Service", "api-edge");
+    expect(edge.spec.selector).toEqual(find(services, "Service", "api").spec.selector);
+    expect(edge.spec.ports).toMatchObject([{ port: 80, targetPort: ports[stack] }]);
+    // The api Service itself stays inside the cluster.
+    expect(find(services, "Service", "api").spec.type).toBeUndefined();
+  });
+
+  it("attaches the AWS web ACL to the load balancer that reaches the api-edge port", async () => {
+    const project = await generate("express", { terraform: "aws" });
+    const edge = await edgeOf(project);
+    expect(edge).toMatch(/resource "aws_wafv2_web_acl_association" "edge" \{[^}]*resource_arn = aws_lb\.edge\[0\]\.arn[^}]*web_acl_arn {2}= aws_wafv2_web_acl\.this\[0\]\.arn/);
+    const service = find(await documents(project, "k8s/base/service.yaml"), "Service", "api-edge");
+    expect(service.spec.type).toBe("NodePort");
+    expect(edge).toContain(`edge_node_port = ${service.spec.ports![0].nodePort}`);
+    expect(edge).toMatch(/port {17}= local\.edge_node_port/);
+  });
+
+  it("attaches the Azure firewall policy to the gateway that reaches the api-edge address", async () => {
+    const project = await generate("express", { terraform: "azure" });
+    const edge = await edgeOf(project);
+    const gateway = edge.slice(edge.indexOf('resource "azurerm_application_gateway" "edge" {'));
+    expect(gateway.slice(0, gateway.indexOf("\n}\n"))).toContain("  firewall_policy_id  = azurerm_web_application_firewall_policy.this[0].id\n");
+    // A Front Door profile without an endpoint, a route and an origin protects nothing and is billed.
+    expect(edge).not.toContain("azurerm_cdn_frontdoor");
+    const service = find(await documents(project, "k8s/base/service.yaml"), "Service", "api-edge");
+    const annotation = (name: string) => service.metadata.annotations![`service.beta.kubernetes.io/azure-load-balancer-${name}`];
+    expect(service.spec.type).toBe("LoadBalancer");
+    expect(annotation("internal")).toBe("true");
+    expect(edge).toContain(`edge_origin_address = "${annotation("ipv4")}"`);
+    expect(edge).toContain(`name                 = "${annotation("internal-subnet")}"`);
+  });
+
+  it("attaches the Google Cloud policy, address and certificate by the names Terraform gives them", async () => {
+    const project = await generate("express", { terraform: "gcp" });
+    const edge = await edgeOf(project);
+    // A backend service without a backend and a URL map receives no traffic.
+    expect(edge).not.toContain("google_compute_backend_service");
+    for (const resource of ["security_policy", "global_address", "managed_ssl_certificate", "ssl_policy"]) {
+      expect(edge).toMatch(new RegExp(`resource "google_compute_${resource}" "(this|edge)" \\{\\n +count += local\\.edge\\n +name += local\\.name\\n`));
+    }
+    const name = "orders-production";
+    const all = await documents(project, "k8s/base/service.yaml");
+    const ingress = find(all, "Ingress", "api-edge");
+    expect(ingress.metadata.annotations).toMatchObject({
+      "kubernetes.io/ingress.class": "gce",
+      "kubernetes.io/ingress.allow-http": "false",
+      "kubernetes.io/ingress.global-static-ip-name": name,
+      "ingress.gcp.kubernetes.io/pre-shared-cert": name,
+      "networking.gke.io/v1beta1.FrontendConfig": "api-edge",
+    });
+    // One default backend: GKE's own default backend would answer without the policy.
+    expect(ingress.spec).toEqual({ defaultBackend: { service: { name: "api-edge", port: { name: "http" } } } });
+    const service = find(all, "Service", "api-edge");
+    expect(JSON.parse(service.metadata.annotations!["cloud.google.com/backend-config"])).toEqual({ default: "api-edge" });
+    expect(find(all, "BackendConfig", "api-edge").spec).toMatchObject({
+      securityPolicy: { name },
+      healthCheck: { requestPath: HEALTH_PATHS.ready, port: 4000 },
+    });
+    expect(find(all, "FrontendConfig", "api-edge").spec).toEqual({ sslPolicy: name });
+    // The API reads the client's address only from proxies it trusts.
+    expect(await read(project, "k8s/base/configmap.yaml")).toContain("TRUSTED_PROXIES: 10.0.0.0/8,130.211.0.0/22,35.191.0.0/16");
+  });
+
+  it.each(CLOUD_PROVIDERS)("creates nothing on %s, and warns, until its variable is set", async (cloud) => {
+    const variable = { aws: "edge_certificate_arn", azure: "edge_certificate_name", gcp: "edge_domain" }[cloud];
+    const project = await generate("gin", { terraform: cloud });
+    const edge = await edgeOf(project);
+    expect(edge).toMatch(new RegExp(`variable "${variable}" \\{[^}]*default {5}= ""`));
+    expect(edge).toMatch(new RegExp(`check "edge_protection" \\{\\s+assert \\{\\s+condition {5}= var\\.${variable} != ""\\s+error_message = "Edge protection is off`));
+    for (const [, resource] of edge.matchAll(/^(resource "[^"]+" "[^"]+" \{\n(?: {2}#.*\n)* {2}.*)$/gm)) {
+      // The role that imports the certificate has to exist before the certificate does.
+      if (resource.includes('"key_vault_certificate_importers"')) continue;
+      expect(resource).toMatch(/\n {2}count +={1} local\.edge$/);
+    }
+    expect(await read(project, "infra/terraform/README.md")).toContain(`\`${variable}\``);
+  });
+
+  it.each(CLOUD_PROVIDERS)("keeps /metrics private and lets only the %s edge into the API", async (cloud) => {
+    const project = await generate("gin", { terraform: cloud, requested: ["prometheus"] });
+    expect(await edgeOf(project)).toContain("/metrics");
+    // Express matches a route in any letter case, so the firewall must too.
+    expect(await edgeOf(project)).toMatch(/"LOWERCASE"|"Lowercase"|\.lower\(\)/);
+    const policy = parseYaml(await read(project, "k8s/base/network-policy.yaml")) as { spec: { ingress: Array<{ from: Array<{ ipBlock?: { cidr: string }; namespaceSelector?: unknown }> }> } };
+    const from = policy.spec.ingress[0].from;
+    expect(from.filter((item) => item.namespaceSelector)).toEqual([]);
+    expect(from.flatMap((item) => (item.ipBlock ? [item.ipBlock.cidr] : []))).toEqual({
+      aws: ["10.0.10.0/24", "10.0.11.0/24"],
+      azure: ["10.10.0.0/20"],
+      gcp: ["130.211.0.0/22", "35.191.0.0/16"],
+    }[cloud]);
+    expect(await read(project, "k8s/README.md")).toContain("ingress from the public\nload balancer");
+  });
+
+  it("changes nothing in a project with Kubernetes alone", async () => {
+    const project = await generate("express", { kubernetes: true });
+    expect(await read(project, "k8s/base/service.yaml")).not.toContain("api-edge");
+    expect(await read(project, "k8s/base/network-policy.yaml")).toContain("kubernetes.io/metadata.name: ingress-nginx");
+    expect(await read(project, "k8s/base/configmap.yaml")).toContain("TRUSTED_PROXIES: 10.0.0.0/8\n");
+  });
+});

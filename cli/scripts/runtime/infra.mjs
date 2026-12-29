@@ -14,8 +14,9 @@
 // scans the rendered manifests and k8s/tools.
 //
 // Terraform: per cloud, `terraform fmt -check`, Checkov, `terraform init
-// -backend=false`, `terraform validate`, then tflint with that cloud's ruleset
-// (errors and warnings fail).
+// -backend=false`, `terraform validate`, `terraform test` with terraform-tests/<cloud>.tftest.hcl
+// (every provider mocked and every run a plan: no account, no credentials, nothing created), then
+// tflint with that cloud's ruleset (errors and warnings fail).
 //
 // Checkov fails on any finding that CHECKOV_ACCEPTED does not list with a reason. Each
 // project is also scanned whole with its own generated .checkov.yaml, as its CI does,
@@ -260,12 +261,30 @@ const INFRA_TOOLS = {
   "checkov-project": `checkov (pip install checkov==${CHECKOV_VERSION})`,
 };
 
+const TERRAFORM_TESTS = path.join(cliRoot, "scripts/runtime/terraform-tests");
+
+/**
+ * `terraform test` on a generated module, after init. It plans the module with mocked
+ * providers, which `validate` cannot replace: conditions, counts, variable rules and what the
+ * resources are connected to. The test file is copied in for the run and removed after it, so
+ * the scans see only what Praxis generated.
+ */
+async function terraformTest(directory, cloud, step) {
+  const file = path.join(directory, "praxis.tftest.hcl");
+  await copyFile(path.join(TERRAFORM_TESTS, `${cloud}.tftest.hcl`), file);
+  try {
+    await step("terraform test (mocked providers, plan only)", "terraform", ["test", "-no-color"]);
+  } finally {
+    await rm(file, { force: true });
+  }
+}
+
 const infraRuns = new Map();
 
 /**
  * One infrastructure check from a capability spec (`kind: "infra"`), against a
  * generated project: kubeconform, terraform (fmt -check, init -backend=false,
- * validate), tflint, or Checkov over the rendered manifests, the Terraform or the
+ * validate, test with mocked providers), tflint, or Checkov over the rendered manifests, the Terraform or the
  * whole project with its .checkov.yaml. Each check runs once per project, however
  * many specs name it. Throws with what failed.
  */
@@ -318,6 +337,8 @@ async function infraCheck(check, { project, cloud, workDir }) {
     await step("terraform", ["fmt", "-check", "-diff", "-recursive"]);
     await step("terraform", ["init", "-backend=false", "-input=false", "-no-color"]);
     await step("terraform", ["validate", "-no-color"]);
+    if (!cloud) throw new Error("terraform test needs the project's cloud (the providers to mock)");
+    await terraformTest(directory, cloud, (_name, executable, args) => step(executable, args));
     return;
   }
   if (check === "tflint") {
@@ -397,6 +418,7 @@ async function checkTerraform(cli, root, clouds, options, results) {
         }
         await step("terraform init -backend=false", "terraform", ["init", "-backend=false", "-input=false", "-no-color"]);
         await step("terraform validate", "terraform", ["validate", "-no-color"]);
+        await terraformTest(directory, cloud, step);
         if (options.tflint) {
           const config = path.join(root, `tflint-${cloud}.hcl`);
           await writeFile(config, tflintConfig(cloud));

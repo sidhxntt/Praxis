@@ -1,0 +1,133 @@
+# Plans the generated Azure Terraform against mocked providers: no cloud account, no credentials.
+# infra.mjs copies this file beside the project's .tf files and runs `terraform test`.
+
+mock_provider "azurerm" {
+  # Known at plan time, so the runs can check what is connected to what.
+  mock_resource "azurerm_web_application_firewall_policy" {
+    override_during = plan
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/edge/providers/Microsoft.Network/applicationGatewayWebApplicationFirewallPolicies/edge"
+    }
+  }
+  mock_resource "azurerm_public_ip" {
+    override_during = plan
+    defaults = {
+      id         = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/edge/providers/Microsoft.Network/publicIPAddresses/edge"
+      ip_address = "198.51.100.10"
+    }
+  }
+  mock_resource "azurerm_key_vault" {
+    override_during = plan
+    defaults = {
+      id        = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/edge/providers/Microsoft.KeyVault/vaults/edge"
+      vault_uri = "https://edge.vault.azure.net/"
+    }
+  }
+  mock_data "azurerm_client_config" {
+    defaults = {
+      tenant_id = "00000000-0000-0000-0000-000000000000"
+      object_id = "00000000-0000-0000-0000-000000000001"
+    }
+  }
+}
+mock_provider "random" {}
+mock_provider "kubernetes" {}
+
+variables {
+  budget_contact_email = "ops@example.com"
+}
+
+run "vault_is_private_by_default" {
+  command = plan
+
+  assert {
+    condition     = azurerm_key_vault.this.public_network_access_enabled == false
+    error_message = "With no allowed range, the Key Vault must stay closed to the internet."
+  }
+  assert {
+    condition     = one(azurerm_key_vault.this.network_acls).default_action == "Deny"
+    error_message = "The Key Vault firewall must deny what it does not list."
+  }
+  assert {
+    condition     = contains(azurerm_private_endpoint.key_vault.private_service_connection[0].subresource_names, "vault")
+    error_message = "The cluster needs a private endpoint to read the vault."
+  }
+  assert {
+    condition     = azurerm_private_dns_zone.key_vault.name == "privatelink.vaultcore.azure.net"
+    error_message = "The vault's name must resolve to the private endpoint inside the network."
+  }
+  assert {
+    condition     = length(azurerm_role_assignment.key_vault_secret_writers) == 0
+    error_message = "Nobody gets access to secrets unless they are named."
+  }
+  assert {
+    condition     = length(azurerm_application_gateway.edge) == 0 && length(azurerm_web_application_firewall_policy.this) == 0 && length(azurerm_public_ip.edge) == 0 && output.edge_address == null
+    error_message = "Without a certificate there must be no gateway, no public address and no unattached firewall policy."
+  }
+
+  # The warning that says edge protection is off, on every plan.
+  expect_failures = [check.edge_protection]
+}
+
+run "vault_opens_to_named_ranges_only" {
+  command = plan
+
+  variables {
+    key_vault_allowed_cidrs       = ["203.0.113.7/32"]
+    key_vault_operator_object_ids = ["11111111-2222-3333-4444-555555555555"]
+  }
+
+  assert {
+    condition     = azurerm_key_vault.this.public_network_access_enabled && one(azurerm_key_vault.this.network_acls).default_action == "Deny"
+    error_message = "An allowed range must open the vault to that range and still deny the rest."
+  }
+  assert {
+    condition     = one(azurerm_key_vault.this.network_acls).ip_rules == toset(["203.0.113.7/32"])
+    error_message = "Only the named ranges may reach the vault."
+  }
+  assert {
+    condition     = azurerm_role_assignment.key_vault_secret_writers["11111111-2222-3333-4444-555555555555"].role_definition_name == "Key Vault Secrets Officer"
+    error_message = "A named operator must be able to write secrets."
+  }
+
+  expect_failures = [check.edge_protection]
+}
+
+run "the_only_way_in_is_behind_the_firewall" {
+  command = plan
+
+  variables {
+    edge_certificate_name = "api"
+  }
+
+  assert {
+    condition     = azurerm_application_gateway.edge[0].firewall_policy_id == azurerm_web_application_firewall_policy.this[0].id && azurerm_application_gateway.edge[0].sku[0].tier == "WAF_v2"
+    error_message = "The firewall policy must be attached to the public gateway."
+  }
+  assert {
+    condition     = one(azurerm_application_gateway.edge[0].frontend_ip_configuration).public_ip_address_id == azurerm_public_ip.edge[0].id && one(azurerm_application_gateway.edge[0].http_listener).protocol == "Https"
+    error_message = "The gateway must serve HTTPS on the public address."
+  }
+  assert {
+    condition     = cidrsubnet("${one(one(azurerm_application_gateway.edge[0].backend_address_pool).ip_addresses)}/28", 0, 0) == one(azurerm_subnet.edge_origin[0].address_prefixes)
+    error_message = "The gateway must forward to the address the api-edge Service takes in its subnet."
+  }
+  assert {
+    condition     = one(azurerm_application_gateway.edge[0].ssl_certificate).key_vault_secret_id == "https://edge.vault.azure.net/secrets/api"
+    error_message = "The gateway must read the certificate without a version, so that renewals reach it."
+  }
+  assert {
+    condition     = endswith(azurerm_role_assignment.edge_certificate[0].scope, "/secrets/api")
+    error_message = "The gateway may read its certificate and nothing else in the vault."
+  }
+}
+
+run "vault_refuses_the_whole_internet" {
+  command = plan
+
+  variables {
+    key_vault_allowed_cidrs = ["0.0.0.0/0"]
+  }
+
+  expect_failures = [var.key_vault_allowed_cidrs, check.edge_protection]
+}

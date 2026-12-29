@@ -188,8 +188,9 @@ resource "google_artifact_registry_repository" "this" {
 }
 
 resource "google_kms_key_ring" "this" {
-  name     = local.name
-  location = var.region
+  name       = local.name
+  location   = var.region
+  depends_on = [google_project_service.required]
 }
 resource "google_kms_crypto_key" "this" {
   name            = local.name
@@ -197,16 +198,34 @@ resource "google_kms_crypto_key" "this" {
   rotation_period = "7776000s"
   lifecycle { prevent_destroy = true }
 }
+# Secret Manager encrypts with the key as its own service agent, which Google creates only on
+# request. The agent may use this one key and nothing else.
+resource "google_project_service_identity" "secret_manager" {
+  provider   = google-beta
+  project    = var.project_id
+  service    = "secretmanager.googleapis.com"
+  depends_on = [google_project_service.required]
+}
+resource "google_kms_crypto_key_iam_member" "secret_manager" {
+  crypto_key_id = google_kms_crypto_key.this.id
+  role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+  member        = google_project_service_identity.secret_manager.member
+}
 resource "google_secret_manager_secret" "application" {
   secret_id = "${local.name}-application"
+  # A key encrypts only the replicas in its own location, and this one is regional. Automatic
+  # replication would need a key in the "global" location.
   replication {
-    auto {
-      customer_managed_encryption { kms_key_name = google_kms_crypto_key.this.id }
+    user_managed {
+      replicas {
+        location = google_kms_key_ring.this.location
+        customer_managed_encryption { kms_key_name = google_kms_crypto_key.this.id }
+      }
     }
   }
   labels = local.labels
   lifecycle { prevent_destroy = true }
-  depends_on = [google_project_service.required]
+  depends_on = [google_kms_crypto_key_iam_member.secret_manager]
 }
 
 resource "google_billing_budget" "monthly" {

@@ -41,7 +41,7 @@ Praxis writes manifests and applies none of them.
 
 - Push your images and replace the placeholders (`ghcr.io/your-org/<name>`), preferably with digests.
 - Create the `praxis-secrets` Secret (with cloud secrets: install the External Secrets Operator and configure the `praxis-cloud-secrets` store). Praxis never writes secret values.
-- Add your own Ingress or load balancer, domain and TLS certificate: none is generated.
+- Without Terraform, add your own Ingress or load balancer, domain and TLS certificate: none is generated. With Terraform, `service.yaml` has the `api-edge` Service for the public load balancer that [edge protection](terraform-architecture.md#edge-protection) creates, and the network policy admits that load balancer instead of the `ingress-nginx` namespace.
 - Only the API has a network policy. Add egress rules for your managed services, and policies for other workloads.
 - The in-cluster PostgreSQL suits a standalone cluster. In a cloud, point the app at the managed database and leave the local stateful services out in your own overlay.
 - Check resource requests, limits and replica counts against measured load.

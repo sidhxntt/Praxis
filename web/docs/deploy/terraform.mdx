@@ -27,7 +27,7 @@ It also adds [Kubernetes manifests](/docs/deploy/kubernetes). You get `infra/ter
 
 Two things need your attention:
 
-- **Edge protection is not connected.** The web application firewall resources are created, but you attach them to your own load balancer or ingress.
+- **The API is private until you turn edge protection on.** One variable creates its public HTTPS load balancer with a web application firewall on it. See [Make the API public](#make-the-api-public). Until then every `plan` and `apply` warns that edge protection is off.
 - **Budget alerts.** On AWS the budget emails `budget_contact_email` at 80 and 100 percent. On Azure it emails `budget_contact_email` at 80 percent. On Google Cloud it is created only when you set `billing_account_id`, with thresholds at 80 and 100 percent.
 
 ## Before you start
@@ -98,9 +98,9 @@ Pass values with `-var` or a `.tfvars` file.
 
 | Cloud | Variables |
 | --- | --- |
-| AWS | `region` (`us-east-1`), `environment`, `monthly_budget_usd`, `database_instance_class`, `budget_contact_email` (required) |
-| Azure | `location` (`eastus2`), `environment`, `monthly_budget_usd`, `budget_contact_email` (required) |
-| Google Cloud | `project_id` (set yours), `region` (`us-central1`), `environment`, `billing_account_id`, `monthly_budget_usd` |
+| AWS | `region` (`us-east-1`), `environment`, `monthly_budget_usd`, `database_instance_class`, `budget_contact_email` (required), `edge_certificate_arn` |
+| Azure | `location` (`eastus2`), `environment`, `monthly_budget_usd`, `budget_contact_email` (required), `key_vault_allowed_cidrs`, `key_vault_operator_object_ids`, `edge_certificate_name` |
+| Google Cloud | `project_id` (set yours), `region` (`us-central1`), `environment`, `billing_account_id`, `monthly_budget_usd`, `edge_domain` |
 
 `environment` is `production` or `staging`. The budget defaults to 500 US dollars a month.
 
@@ -114,17 +114,32 @@ Pass values with `-var` or a `.tfvars` file.
    | Cloud | Secret name | Who creates it |
    | --- | --- | --- |
    | AWS | `shop-api-production/application` | Terraform, without a value |
-   | Azure | `shop-api-production-application` | You, in the Key Vault. The vault has public network access off and Terraform creates no private endpoint, so add one first. |
+   | Azure | `shop-api-production-application` | You, in the Key Vault. The cluster reads it through a private endpoint. To write it, name your address in `key_vault_allowed_cidrs` and your Entra object ID in `key_vault_operator_object_ids`. |
    | Google Cloud | `shop-api-production-application` | Terraform, without a value |
 
    With `environment` set to `staging` the names say `staging`: change `key` in your staging overlay.
 3. In your own Kustomize overlay, leave out the in-cluster PostgreSQL.
 4. Follow [Kubernetes](/docs/deploy/kubernetes) to apply the manifests.
 
+## Make the API public
+
+Set the variable for your cloud, apply again, then point your domain at the `edge_address` output.
+
+| Cloud | Variable | What it creates |
+| --- | --- | --- |
+| AWS | `edge_certificate_arn`: an ACM certificate in the same region | An Application Load Balancer with AWS WAF |
+| Azure | `edge_certificate_name`: a certificate you imported into the Key Vault, so apply once without it first | An Application Gateway with a firewall policy, about 270 US dollars a month before traffic |
+| Google Cloud | `edge_domain`: your domain | An HTTPS load balancer with Cloud Armor and a certificate |
+
+A public `LoadBalancer` Service or an ingress controller you add yourself is not behind this firewall. Test your API's real requests against the firewall before you send users there. `infra/terraform/README.md` in your project has the full steps.
+
+This page describes the next release. A project made with Praxis 2.5.1 or earlier keeps its Terraform files: there the firewall is not connected to anything, and on Azure the Key Vault has no private endpoint.
+
 ## Limits
 
 - No pipeline applies Terraform for you. Run it yourself or add an approval-gated job.
-- You create the state storage, DNS, TLS certificates and the ingress.
+- You create the state storage and DNS, and on AWS and Azure the TLS certificate.
+- These files are checked with `terraform validate`, tflint and Checkov. They have not been applied to a real cloud account, so expect to fix things on a first apply.
 - Database and cluster resources have deletion safeguards. Removing them takes a deliberate change.
 - Disaster recovery to a second region is added only with `--capabilities disaster-recovery`.
 
