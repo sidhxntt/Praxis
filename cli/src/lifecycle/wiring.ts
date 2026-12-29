@@ -91,6 +91,8 @@ export async function composeNames(root: string, foundation: string | undefined,
   const port = String(runtime.port ?? published ?? env.PORT ?? 4000);
   // A service without a health check never becomes healthy, so nothing may wait for that.
   const ready = (name: string) => `      ${name}:\n        condition: service_${services[name]?.healthcheck ? "healthy" : "started"}\n`;
+  // The size nginx refuses is the one the API does (HTTP_BODY_LIMIT_BYTES), whose default may be the project's own.
+  const bodyLimit = /HTTP_BODY_LIMIT_BYTES:.*[ (]([\d_]+)\),?$/m.exec(await read("src/config/index.ts") ?? "")?.[1].replace(/_/g, "");
   // Praxis's image has no shell or PATH, so its commands name Node by its path there.
   const image = await read("Dockerfile");
   const known = environment(compose(foundation)?.services.api);
@@ -106,6 +108,7 @@ export async function composeNames(root: string, foundation: string | undefined,
       ...(database !== "postgres" ? [[/^ {6}postgres:\n {8}condition: .*\n/gm, database ? ready(database) : ""] as [RegExp, string]] : []),
       ...(image && !image.includes("distroless") ? [[/\/nodejs\/bin\/node/g, "node"] as [RegExp, string]] : []),
       [/\bapi:4000\b/g, `${api}:${port}`],
+      ...(bodyLimit && bodyLimit !== "1048576" ? [[/client_max_body_size 1m;/g, `client_max_body_size ${bodyLimit};`] as [RegExp, string]] : []),
       ...(services[api] ? [[/^ {6}api:\n {8}condition: .*\n/gm, ready(api)] as [RegExp, string]] : []),
     ],
     own: Object.keys(env)
@@ -213,26 +216,29 @@ export function wiringStep(open: Omit<OpenPatch, "definition">): WiringStep {
   };
 }
 
-/** Tests modules bring that send requests over the API's rate limits. */
-const LIMIT_TESTS: ReadonlyArray<{ module: string; file: string; title: string }> = [
-  { module: "cache.redis", file: "test/integration/cache.test.ts", title: "keeps rate-limit counters in Redis, shared by every app instance" },
-  { module: "pro.capability.compliance-audit", file: "test/unit/audit.test.ts", title: "records mutations the rate limits refuse, brute-force logins included" },
+/** Tests modules bring of a limit the API may not have: what src/app.ts has when it does. */
+const RATE_LIMITS = { sign: /\brateLimiter\s*\(/, name: "rate limits", source: "src/http/middleware/rate-limit.ts" };
+const BODY_LIMIT = { sign: /\bbodyLimitBytes\b/, name: "body limit from its configuration", source: "src/http/middleware/body-limit.ts" };
+const LIMIT_TESTS: ReadonlyArray<{ module: string; file: string; title: string; needs: typeof RATE_LIMITS }> = [
+  { module: "cache.redis", file: "test/integration/cache.test.ts", title: "keeps rate-limit counters in Redis, shared by every app instance", needs: RATE_LIMITS },
+  { module: "pro.capability.compliance-audit", file: "test/unit/audit.test.ts", title: "records mutations the rate limits refuse, brute-force logins included", needs: RATE_LIMITS },
+  { module: "pro.capability.compliance-audit", file: "test/unit/audit.test.ts", title: "records a mutation the body limit refuses", needs: BODY_LIMIT },
 ];
 
-/** An API that chose to have no rate limits cannot pass a module's test of them. */
+/** An API that chose to have no such limit cannot pass a module's test of it. */
 export async function limitSteps(modules: readonly string[], read: (file: string) => Promise<string | undefined>): Promise<WiringStep[]> {
   const app = await read("src/app.ts");
-  if (app === undefined || /\brateLimiter\s*\(/.test(app)) return [];
+  if (app === undefined) return [];
   const steps: WiringStep[] = [];
-  for (const { module, file, title } of LIMIT_TESTS) {
-    if (!modules.includes(module)) continue;
+  for (const { module, file, title, needs } of LIMIT_TESTS) {
+    if (!modules.includes(module) || needs.sign.test(app)) continue;
     const text = await read(file);
     const at = text?.indexOf(`  it("${title}"`) ?? -1;
     if (!text || at === -1) continue;
     steps.push({
       file,
       module: displayModuleId(module),
-      do: "This API has no rate limits (src/app.ts), and this test needs them. Remove the test and the imports only it uses, or give src/app.ts the limits of src/http/middleware/rate-limit.ts.",
+      do: `This API has no ${needs.name} (src/app.ts), and this test needs it. Remove the test and the imports only it uses, or give src/app.ts the limit of ${needs.source}.`,
       code: text.slice(at, text.indexOf("\n  });\n", at) + "\n  });".length),
     });
   }

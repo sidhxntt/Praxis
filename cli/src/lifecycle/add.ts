@@ -447,6 +447,7 @@ async function hasFormatScript(root: string): Promise<boolean> {
 
 /** A module's Compose text with the project's own names, and without what the project has already. */
 function fitText(file: string, text: string, names: Awaited<ReturnType<typeof composeNames>>, notes: string[]): string {
+  if (file.startsWith("ops/")) return fitted(text, names);
   if (file !== COMPOSE_FILE) return text;
   const kept = (name: string) => {
     const note = `${COMPOSE_FILE} has ${name} already, so the project's own was kept.`;

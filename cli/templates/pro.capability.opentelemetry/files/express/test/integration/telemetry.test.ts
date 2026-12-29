@@ -44,7 +44,7 @@ beforeAll(async () => {
   };
   delete env.START_SERVER;
   delete env.HTTP_ADDRESS;
-  child = spawn(process.execPath, ["--import", "tsx", "--import", "./src/instrumentation.ts", "src/server.ts"], {
+  child = spawn(process.execPath, ["--import", "tsx/esm", "--import", "./src/instrumentation.ts", "src/server.ts"], {
     cwd: root,
     env,
     stdio: ["ignore", "pipe", "pipe"],

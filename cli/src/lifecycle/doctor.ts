@@ -454,7 +454,7 @@ async function diagnose(options: DoctorOptions): Promise<Diagnosis> {
     }
     for (const step of await limitSteps(foundation.modules, (file) => readText(project.root, file))) {
       if (ignored(step.file)) continue;
-      findings.push({ severity: "error", code: "wiring-missing", module: step.module, file: step.file, message: `${step.module} is not complete: one of its tests needs rate limits, which this API does not have.`, fix: `${step.do}\n${step.code}` });
+      findings.push({ severity: "error", code: "wiring-missing", module: step.module, file: step.file, message: `${step.module} is not complete: one of its tests is of a limit this API does not have.`, fix: `${step.do}\n${step.code}` });
     }
     const defects = await checkChangelog(
       project,
@@ -1239,6 +1239,7 @@ async function checkWiring(
     if (linesInOrder(working(item.path, contents), working(item.path, inserted))) continue;
     // A project may name its services its own way, or write the place a module changes in its own words (wiring.ts).
     if (item.path === COMPOSE_FILE && names && composeHas(inserted, names)) continue;
+    if (item.path.startsWith("ops/") && normalize(contents).includes(normalize(fitted(inserted, names)))) continue;
     const own = find.trim() !== "" && !find.includes("@praxis:") && !normalize(contents).includes(normalize(find));
     if (own && wiredInOwnWords(item.path, contents, placeOf(item), plan.contributions.flatMap((other) =>
       other.kind === "patch" && other !== item && other.module === item.module && other.path === item.path ? [placeOf(other)] : []))) continue;

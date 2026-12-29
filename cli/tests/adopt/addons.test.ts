@@ -76,7 +76,7 @@ describe("an adopted project", () => {
       "capability.prometheus": ["test/contract/openapi.test.ts"],
       "capability.synthetic-monitoring": ["test/contract/openapi.test.ts"],
       "capability.opentelemetry": ["src/config/index.ts"],
-      "capability.compliance-audit": ["src/config/index.ts", "test/unit/audit.test.ts"],
+      "capability.compliance-audit": ["src/config/index.ts", "test/unit/audit.test.ts", "test/unit/audit.test.ts"],
     });
     expect(await snapshot(adopted)).toEqual(before);
   }, 300_000);
