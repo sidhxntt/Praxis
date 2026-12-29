@@ -162,6 +162,10 @@ export async function generateEndpoint(module: string, method: string, routePath
   if (schemas && new RegExp(`\\b(${op}Params|${op}Body|${Op}Input|${Op}Result)\\b`).test(schemas)) {
     throw alreadyExists(`${op} in ${schemasFile}`, "Choose another path.");
   }
+  // A generated module has zod already; one that was adopted may check its bodies another way.
+  if (schemas && (params.length || body) && !/import[^;]*\bz\b[^;]*from\s+["']zod["']/.test(schemas)) {
+    await changes.update(schemasFile, `import { z } from "zod";\n${schemas}`);
+  }
   const schemaLines = [`/** ${display}: what the endpoint accepts and returns. */`];
   if (params.length) schemaLines.push(`export const ${op}Params = z.object({ ${params.map((param) => `${param}: z.string().min(1).max(200)`).join(", ")} });`);
   if (body) schemaLines.push(`export const ${op}Body = z.strictObject({});`);
