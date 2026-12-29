@@ -371,7 +371,7 @@ Generators never overwrite a file. If the target exists, they write nothing and 
 praxiflow verify [--fast] [--json] [--project <dir>]
 ```
 
-Runs static checks, unit and integration tests, then starts the stack and checks its health. A frontend-only project has no running-stack phase. See [Verify](/docs/build/verify).
+Runs static checks, unit and integration tests, the frontend's own lint, type check and tests in a full-stack project, then starts the stack and checks its health. A frontend-only project has no running-stack phase. See [Verify](/docs/build/verify).
 
 | Flag | What it does |
 | --- | --- |

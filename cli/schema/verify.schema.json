@@ -111,7 +111,7 @@
           "properties": {
             "code": {
               "type": "string",
-              "description": "usage (exit code 2), missing_tools (exit code 3) or another code from praxiflow's error documents."
+              "description": "usage or project_not_found (exit code 2), missing_tools (exit code 3) or another code from praxiflow's error documents."
             },
             "message": {
               "type": "string"

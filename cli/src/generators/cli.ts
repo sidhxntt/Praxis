@@ -1,4 +1,5 @@
 import path from "node:path";
+import { findProjectRoot, ProjectNotFoundError } from "../lifecycle/project";
 import { generateEndpoint, ENDPOINT_METHODS } from "./endpoint";
 import { generateFunction, generateInternal } from "./function";
 import { FIELD_TYPE_HELP, FIELD_TYPES } from "./fields";
@@ -242,7 +243,10 @@ async function runGenerator(
   flags: Record<string, string | boolean | string[]>,
   io: GeneratorCommandIo,
 ): Promise<GeneratorResult> {
-  const supabase = await isSupabaseProject(projectStart(flags, io));
+  const start = projectStart(flags, io);
+  // Before the arguments: outside a project the folder is the first thing to fix.
+  if (!findProjectRoot(start)) throw new GeneratorError("project_not_found", new ProjectNotFoundError(start).message);
+  const supabase = await isSupabaseProject(start);
   const spec = supabase ? SUPABASE_GENERATOR_SPECS[kind] : GENERATOR_SPECS[kind];
   if (supabase && !spec) {
     throw new GeneratorError(

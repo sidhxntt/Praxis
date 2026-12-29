@@ -20,7 +20,7 @@ import { tail } from "../parse";
 import { ARCHITECTURE_FILE } from "../project";
 import { tool, toolOr } from "../tools";
 import type { StepOutcome, VerifyContext, VerifyStep } from "../types";
-import { commandStep, DEPENDENCIES_STEP, note, notAvailable, projectFinding } from "./common";
+import { commandStep, DEPENDENCIES_STEP, frontendStep, note, notAvailable, projectFinding } from "./common";
 import {
   exceptSupabase,
   supabaseDatabaseLintStep,
@@ -47,6 +47,16 @@ export const unitTestsStep = commandStep({
       `No test command is configured: there is no "test" script and no commands.test in ${ARCHITECTURE_FILE}.`,
       `Add a "test" script to package.json, or set commands.test in ${ARCHITECTURE_FILE}.`,
     ),
+});
+
+export const frontendTestsStep = frontendStep({
+  id: "tests.frontend",
+  phase: "tests",
+  title: "frontend tests",
+  purpose: "test",
+  genericRule: "test/failed",
+  timeoutMs: TEST_TIMEOUT_MS,
+  fixAt: (display, location) => `Fix the failing test at ${location}, or the code it tests, then run: ${display}`,
 });
 
 // ---------------------------------------------------------------------------
@@ -394,6 +404,7 @@ export const databaseDownStep: VerifyStep = {
 export const TEST_STEPS: readonly VerifyStep[] = [
   exceptSupabase(unitTestsStep),
   supabaseUnitTestsStep,
+  frontendTestsStep,
   databaseStep,
   exceptSupabase(integrationTestsStep),
   databaseDownStep,

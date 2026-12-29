@@ -34,7 +34,7 @@ export function parsePort(value: string | undefined): number {
 
 /**
  * `praxiflow view`: serves the read-only dashboard on 127.0.0.1 until Ctrl-C.
- * Outside a project it throws ViewProjectError (exit code 2). Writes nothing
+ * Outside a project it throws ProjectNotFoundError (exit code 2). Writes nothing
  * in the project.
  */
 export async function runViewCommand(options: ViewCommandOptions, io: ViewIo): Promise<number> {

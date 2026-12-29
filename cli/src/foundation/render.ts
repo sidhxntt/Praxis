@@ -3,7 +3,7 @@
  * AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder notes and the decision
  * records. Every renderer is pure: the same record gives the same bytes.
  */
-import { DOCS_MCP_NAME, MCP_CONFIG_FILE, howToWork, mentionsAgentConfigs, mentionsHowToWork, mentionsMcpConfig, otherAgentConfigs, templateChangeSection } from "../agentDocs/agentSetup";
+import { DOCS_MCP_NAME, MCP_CONFIG_FILE, howToWork, mentionsAgentConfigs, mentionsHowToWork, mentionsMcpConfig, otherAgentConfigs, templateChangeSection, verifyChecksFrontend } from "../agentDocs/agentSetup";
 import { designKitClaudeLines, designKitSection } from "../agentDocs/designKit";
 import { bullets, code, document, fence, list, table } from "../agentDocs/markdown";
 import {
@@ -115,9 +115,13 @@ function toolWithVersions(record: ArchitectureRecord): string {
 }
 
 function commandsTable(record: ArchitectureRecord): string {
+  // The other rows are the backend's; in a full-stack project verify covers both sides.
+  const purposes = record.frontend !== null && verifyChecksFrontend(record.praxisVersion)
+    ? { ...COMMAND_PURPOSES, verify: "Format, lint, type check, architecture, contracts, doctor, tests, the frontend's own lint, type check and tests, and runtime probes: run before you finish" }
+    : COMMAND_PURPOSES;
   return table(
     ["Command", "What it does"],
-    Object.keys(record.commands).map((name) => [code(record.commands[name]), COMMAND_PURPOSES[name] ?? "See README.md"]),
+    Object.keys(record.commands).map((name) => [code(record.commands[name]), purposes[name] ?? "See README.md"]),
   );
 }
 

@@ -116,6 +116,9 @@ Express's; on Convex it points at `add function`. MCP: `add_resource`,
 1. Static: ESLint with the architecture rules, the type check,
    `doctor --architecture`, `doctor`, and `static.convex-codegen`.
 2. Tests: Vitest with convex-test (feature tests and the foundation suite).
+   In a full-stack project the frontend's lint, type check and tests are
+   steps of their own, and verify runs `lint:convex` and `test:convex`
+   instead of the root scripts that run both sides.
 3. Runtime (unless `--fast`, `runtime.convex`): a copy of the project (its
    `node_modules` linked; the checkout's own `.env.local` and `.convex/` are
    never touched) is pushed to an anonymous local backend with throwaway
@@ -278,8 +281,8 @@ and runs the Supabase CLI against the copy:
 
 | Phase | Steps |
 |---|---|
-| static | `deno fmt --check`, `deno lint`, `deno check` (Edge Functions), `doctor`, `doctor --architecture` |
-| tests | `deno test`; `supabase start` (no Studio, logging, pooler, image proxy or edge runtime; Mailpit only with email-tasks); `supabase test db`; `supabase db lint --schema public,private`; `types/database.ts` against `supabase gen types` |
+| static | `deno fmt --check`, `deno lint`, `deno check` (Edge Functions), the frontend's lint and type check in a full-stack project, `doctor`, `doctor --architecture` |
+| tests | `deno test`; the frontend's tests in a full-stack project; `supabase start` (no Studio, logging, pooler, image proxy or edge runtime; Mailpit only with email-tasks); `supabase test db`; `supabase db lint --schema public,private`; `types/database.ts` against `supabase gen types` |
 | runtime | `supabase functions serve` with throwaway secrets; every function answers below 500; `take_rate_limit` allows exactly its limit and refuses the anon key; an idempotent replay returns the first response; the capability specs' Supabase probes; `supabase stop --no-backup` |
 
 The stack starts once; with `--fast`, or when a step failed, it is stopped at

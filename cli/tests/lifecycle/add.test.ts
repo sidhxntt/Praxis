@@ -246,7 +246,7 @@ describe("praxiflow add", () => {
 
   it("fails outside a project", async () => {
     const root = await scratch();
-    await expect(addModule("cache.redis", { ...options, cwd: root })).rejects.toThrow(/No praxis.config.json found/);
+    await expect(addModule("cache.redis", { ...options, cwd: root })).rejects.toThrow(/is not a Praxis project/);
   });
 
   it("updates the architecture record and the agent files written from it", async () => {

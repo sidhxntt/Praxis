@@ -36,7 +36,7 @@ start one side.
 | `{{packageManager}} run typecheck` | Type checks `convex/` and the backend tests |
 | `{{packageManager}} run build` | Builds the frontend; Convex builds the backend on deploy |
 | `{{packageManager}} run types` | `convex codegen` (CI fails when `convex/_generated` is stale) |
-| `{{packageManager}} run verify` | `praxiflow verify` at the version that wrote this project (`verify:convex` runs the backend's own checks) |
+| `{{packageManager}} run verify` | `praxiflow verify` at the version that wrote this project: the checks of the backend and the frontend (`verify:convex` runs the backend's own) |
 | `{{packageManager}} run deploy:check` / `deploy` | The backend's production dry run, and its deploy: variables, then code |
 
 ## How the two sides talk

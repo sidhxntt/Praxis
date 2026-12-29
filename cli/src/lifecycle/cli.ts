@@ -7,7 +7,9 @@ import { formatDiffReport, runDiff } from "./diff";
 import { formatDoctorReport, runDoctor } from "./doctor";
 import { decorationsAllowed } from "../ui/theme";
 import { displayModuleId, modulesAddableTo } from "./modules";
-import { loadProject, ProjectNotFoundError } from "./project";
+import { findProjectRoot, loadProject, ProjectNotFoundError } from "./project";
+import { TEMPLATES_FLAGS } from "../cli/command";
+import { VERIFY_FLAGS } from "../verify/cliSpec";
 import { nearestValue } from "../config/suggest";
 import type { GeneratorOptions } from "../generators/shared";
 import { isGeneratorKind } from "../generators/types";
@@ -32,6 +34,50 @@ export function isLifecycleCommand(value: string | undefined): value is Lifecycl
 export class LifecycleUsageError extends Error {
   readonly exitCode = 2;
   override name = "LifecycleUsageError";
+}
+
+/** Too few or too many arguments; the parsed flags say which folder the command was for. */
+class ArgumentCountError extends LifecycleUsageError {
+  constructor(message: string, readonly parsed: Parsed) {
+    super(message);
+  }
+}
+
+type FlagTable = Readonly<Record<string, { value?: string }>>;
+
+/** The flags of a command other than create, or undefined when `name` is not one. */
+function commandFlags(name: string): FlagTable | undefined {
+  if (isLifecycleCommand(name)) return SPECS[name].flags;
+  if (name === "verify") return VERIFY_FLAGS;
+  if (name === "templates") return TEMPLATES_FLAGS;
+  return ["options", "propose", "schema"].includes(name) ? { "--json": {} } : undefined;
+}
+
+/** Whether `args` is only options from `flags`, each with its value. */
+function onlyFlagsOf(flags: FlagTable, args: readonly string[]): boolean {
+  let index = 0;
+  while (index < args.length) {
+    const flag = flags[args[index].split("=", 1)[0]];
+    if (!flag) return false;
+    index += flag.value && !args[index].includes("=") ? 2 : 1;
+  }
+  return index === args.length;
+}
+
+/**
+ * Moves a command written after its own options to the front, so
+ * `praxiflow --json status` is `praxiflow status --json`. Left where it was,
+ * the create form read the command as a project name and, without a terminal,
+ * answered that the interactive builder needs one.
+ */
+export function commandFirst(args: readonly string[]): string[] {
+  for (let index = 1; index < args.length; index += 1) {
+    const flags = commandFlags(args[index]);
+    if (flags && onlyFlagsOf(flags, args.slice(0, index))) {
+      return [args[index], ...args.slice(0, index), ...args.slice(index + 1)];
+    }
+  }
+  return [...args];
 }
 
 export interface LifecycleIo {
@@ -302,7 +348,7 @@ export function parseLifecycleArgs(command: LifecycleCommand, args: string[]): P
   // The feature generators check their own arguments.
   if (command === "add" && isGeneratorKind(parsed.positionals[0])) return parsed;
   if (parsed.positionals.length < spec.positionals.min || parsed.positionals.length > spec.positionals.max) {
-    throw new LifecycleUsageError(`Usage: ${spec.usage}`);
+    throw new ArgumentCountError(`Usage: ${spec.usage}`, parsed);
   }
   return parsed;
 }
@@ -316,7 +362,8 @@ export async function runLifecycleCommand(
   let parsed: Parsed;
   try {
     parsed = parseLifecycleArgs(command, args);
-  } catch (error) {
+  } catch (caught) {
+    const error = outsideProject(command, caught, io) ?? caught;
     // With --json, a usage mistake is one JSON document too (exit code 2).
     if (!args.includes("--json") || command === "client") throw error;
     io.write(JSON.stringify(lifecycleErrorDocument(error), null, 2));
@@ -357,6 +404,13 @@ export async function runLifecycleCommand(
     io.write(JSON.stringify(lifecycleErrorDocument(error), null, 2));
     throw new ReportedError(exitCodeFor(error));
   }
+}
+
+/** `praxiflow explain` alone, outside a project: the folder is the first thing to fix, not the missing path. */
+function outsideProject(command: LifecycleCommand, error: unknown, io: LifecycleIo): ProjectNotFoundError | undefined {
+  if (command === "client" || !(error instanceof ArgumentCountError)) return undefined;
+  const start = path.resolve(io.cwd ?? process.cwd(), (error.parsed.flags["--project"] as string | undefined) ?? ".");
+  return findProjectRoot(start) ? undefined : new ProjectNotFoundError(start);
 }
 
 /** add, doctor, diff, upgrade and client. */
@@ -507,22 +561,9 @@ function nearestExistingFolder(target: string): string {
   }
 }
 
-/**
- * What `praxiflow add` with no module prints: the modules this project can
- * still add, or the usage when there is no project here.
- */
+/** What `praxiflow add` with no module prints: the modules this project can still add. */
 export async function formatAddableModules(cwd: string, json: boolean): Promise<string> {
-  let project;
-  try {
-    project = await loadProject(cwd);
-  } catch (error) {
-    if (error instanceof ProjectNotFoundError) {
-      throw new LifecycleUsageError(
-        `praxiflow add needs a module and a project. Run it inside a project Praxis generated (or pass --project <dir>), for example: praxiflow add capability.redis-cache\nUsage: ${SPECS.add.usage}`,
-      );
-    }
-    throw error;
-  }
+  const project = await loadProject(cwd);
   const modules = modulesAddableTo(project.config).map((module) => ({ ...module, id: displayModuleId(module.id) }));
   if (json) return JSON.stringify({ project: project.root, addable: modules }, null, 2);
   if (modules.length === 0) return `Nothing left to add to ${project.root}: every module that fits is already part of it.`;

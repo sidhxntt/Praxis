@@ -24,7 +24,7 @@ It asks you before `doctor --fix` or `upgrade`, which change files. It also read
 npx praxiflow verify --fast
 ```
 
-It runs the static checks and the tests, and ends with `All 14 steps passed.` or a list of problems. The number of steps depends on your stack.
+It runs the static checks and the tests, and ends with `All 17 steps passed.` or a list of problems. The number of steps depends on your stack.
 
 ## Check before you finish
 
@@ -42,11 +42,13 @@ It does the same, then starts the app, applies migrations, calls its health endp
 | Tests | Unit tests, then integration tests against real services |
 | Runtime | Start, migrate, health and capability checks. Skipped with `--fast` |
 
+In a full-stack project, the frontend's own lint, type check and tests run too, with `--fast` as well. A JavaScript frontend has no type check.
+
 Each stack runs the checks that apply to it. A frontend-only project has no runtime phase.
 
 ## What it does not check
 
-- **Frontend.** In a full-stack project with Express, Django, Gin or Supabase, `verify` runs no frontend lint or tests. No project's `verify --fast` builds the frontend. See [Check the frontend yourself](/docs/build/guardrails#check-the-frontend-yourself).
+- **The frontend's build.** `verify --fast` does not build the frontend. See [Check the frontend yourself](/docs/build/guardrails#check-the-frontend-yourself).
 - **Secrets.** It does not scan for them.
 - **Auth on your routes, or business logic.** A public route with passing tests passes.
 
