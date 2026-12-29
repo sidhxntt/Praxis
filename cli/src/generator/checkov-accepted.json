@@ -333,34 +333,6 @@
       ],
       "reason": "Off unless key_vault_allowed_cidrs names ranges, and then the vault still denies every other address; Checkov cannot evaluate the expression."
     },
-    "CKV_AZURE_206": {
-      "scope": "azure",
-      "resources": [
-        "cache"
-      ],
-      "reason": "The Redis persistence account keeps zone-redundant (ZRS) copies; geo-replication is a cost decision."
-    },
-    "CKV2_AZURE_38": {
-      "scope": "azure",
-      "resources": [
-        "cache"
-      ],
-      "reason": "The Redis persistence account is rewritten by Redis; soft delete would keep every snapshot."
-    },
-    "CKV2_AZURE_40": {
-      "scope": "azure",
-      "resources": [
-        "cache"
-      ],
-      "reason": "Azure Cache for Redis persistence authenticates to its storage account with a shared key."
-    },
-    "CKV2_AZURE_41": {
-      "scope": "azure",
-      "resources": [
-        "cache"
-      ],
-      "reason": "Azure Cache for Redis persistence authenticates to its storage account with a shared key."
-    },
     "CKV_AWS_91": {
       "scope": "aws",
       "resources": [

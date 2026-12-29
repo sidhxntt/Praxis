@@ -127,6 +127,32 @@ describe("the Azure Key Vault", () => {
   });
 });
 
+describe("Redis on Azure", () => {
+  it("is Azure Managed Redis, because Azure Cache for Redis refuses new customers", async () => {
+    const terraform = await terraformOf(await generate("azure", ["redis-cache"]));
+    expect(terraform).not.toMatch(/resource "azurerm_redis_/);
+    // Its persistence is on the service's own disk: no storage account that the firewall must admit.
+    expect(terraform).not.toContain('resource "azurerm_storage_account"');
+    const redis = block(terraform, 'resource "azurerm_managed_redis" "this"');
+    expect(redis).toContain('public_network_access = "Disabled"');
+    // The generated clients are not cluster clients and sign in with a password.
+    expect(redis).toMatch(/clustering_policy\s+= "NoCluster"/);
+    expect(redis).toContain("access_keys_authentication_enabled = true");
+    expect(block(terraform, 'output "redis_url"')).toContain("sensitive = true");
+  });
+
+  it("is reachable from the cluster through a private endpoint and its DNS zone", async () => {
+    const terraform = await terraformOf(await generate("azure", ["redis-cache"]));
+    const endpoint = block(terraform, 'resource "azurerm_private_endpoint" "redis"');
+    expect(endpoint).toContain("private_connection_resource_id = azurerm_managed_redis.this.id");
+    expect(endpoint).toContain('subresource_names              = ["redisEnterprise"]');
+    expect(endpoint).toContain("private_dns_zone_ids = [azurerm_private_dns_zone.redis.id]");
+    expect(block(terraform, 'resource "azurerm_private_dns_zone" "redis"')).toContain('"privatelink.redis.azure.net"');
+    expect(block(terraform, 'resource "azurerm_private_dns_zone_virtual_network_link" "redis"'))
+      .toContain("virtual_network_id    = azurerm_virtual_network.this.id");
+  });
+});
+
 describe("the Google Cloud encryption key", () => {
   /** The services that encrypt with the project's key, each as its own service agent. */
   const uses = [
