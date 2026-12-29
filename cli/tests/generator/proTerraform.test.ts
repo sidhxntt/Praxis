@@ -204,6 +204,13 @@ describe("the Azure cluster", () => {
     expect(block(terraform, 'variable "cluster_admin_object_ids"')).toMatch(/default\s+= \[\]/);
   });
 
+  it("may add nodes to its subnet, with edge protection on or off", async () => {
+    const role = block(await terraformOf(await generate("azure")), 'resource "azurerm_role_assignment" "cluster_nodes"');
+    expect(role).toContain("scope                = azurerm_subnet.aks.id");
+    expect(role).toContain("principal_id         = azurerm_kubernetes_cluster.this.identity[0].principal_id");
+    expect(role).not.toContain("count");
+  });
+
   it("sends its logs with its managed identity, by a rule attached to it", async () => {
     const terraform = await terraformOf(await generate("azure"));
     expect(block(terraform, "oms_agent")).toContain("msi_auth_for_monitoring_enabled = true");

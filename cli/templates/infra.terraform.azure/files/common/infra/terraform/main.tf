@@ -106,6 +106,13 @@ resource "azurerm_kubernetes_cluster" "this" {
   lifecycle { prevent_destroy = true }
 }
 
+# The nodes' subnet is ours, not one AKS made, so the cluster needs a role to add nodes to it.
+resource "azurerm_role_assignment" "cluster_nodes" {
+  scope                = azurerm_subnet.aks.id
+  role_definition_name = "Network Contributor"
+  principal_id         = azurerm_kubernetes_cluster.this.identity[0].principal_id
+  principal_type       = "ServicePrincipal"
+}
 # With its managed identity the agent collects only what a rule attached to the cluster asks for.
 # The names of the extension, the stream and the attachment are Azure's own.
 resource "azurerm_monitor_data_collection_rule" "cluster" {
