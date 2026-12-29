@@ -95,8 +95,9 @@ An agent can still delete a test, edit `praxis.architecture.json` or change the 
 - The readiness check does not cover object storage on Django and Gin, or the queue, search and Kafka on Django.
 - The CI generated for Convex and Supabase does not run `praxiflow verify`. Run it yourself.
 - No generated CI runs the running-stack checks of `verify`. Run the full `verify` yourself.
+- Terraform has never been applied to a real cloud account. Reading it found parts that will likely stop a first apply: on Azure, the container registry, Redis and storage are closed to the network with no private endpoint, and the cluster has no Microsoft Entra sign-in although local accounts are off; on Google Cloud, Cloud SQL and Redis lack private services access and the private nodes have no Cloud NAT; with the search capability, Terraform needs a running cluster at plan time.
 - On Google Cloud, Terraform keeps 7 days of point-in-time recovery, not the 35 days its README states.
-- The generated Kubernetes files have no Ingress or load balancer, and only the API has a network policy.
+- Without Terraform, the generated Kubernetes files have no Ingress or load balancer. With Terraform, the API stays private until you [make it public](/docs/deploy/terraform#make-the-api-public). Only the API has a network policy.
 
 ## What you need
 
