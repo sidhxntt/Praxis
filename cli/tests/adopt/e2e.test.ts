@@ -142,16 +142,18 @@ describe.skipIf(!enabled)("adopting the flat Express API (PRAXIS_ADOPT_E2E=1)", 
     const [step] = JSON.parse(added.stdout).steps;
     const tests = (await read(root, step.file)).replace(`${step.code}\n`, "").replace("createCache, redisRateLimitStore, type", "createCache, type").replace(/^import \{ buildApp, .*\n/m, "");
     await write(root, { [step.file]: tests });
+    // Another from the project's own folder: both ways, every command.
+    praxiflow("add", "capability.feature-flags", "--no-install");
     npm("install", "--no-audit", "--no-fund");
     npm("run", "format");
     const untouched = "src/http/middleware/request-id.ts";
     const current = await fromOlderPraxis(root, untouched);
-    for (const args of [["upgrade"], ["doctor"], ["status"], ["verify"]]) {
+    for (const args of [["upgrade"], ["add", "resource", "payments", "--fields", "amount:int"], ["add", "endpoint", "users", "GET", "/users/{id}/summary"], ["doctor"], ["status"], ["verify"]]) {
       const { status, output } = fromRoot(...args);
       expect(status, output).toBe(0);
     }
     expect(await read(root, untouched)).toBe(current);
-    praxiflow("doctor");
+    for (const command of ["upgrade", "status", "doctor"]) praxiflow(command);
     expect(await outside()).toEqual(theirs);
 
     expect(connections).toBe(0);

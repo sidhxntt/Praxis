@@ -47,7 +47,7 @@ function sourceHash(): string {
   hash.update(readFileSync(path.join(cliRoot, "package.json")));
   hash.update(readFileSync(path.join(cliRoot, "tsconfig.json")));
   // Bump when the staged layout changes, so a cached build with the old layout is not reused.
-  hash.update("layout 2: module-changelog.json");
+  hash.update("layout 3: capability specs");
   return hash.digest("hex").slice(0, 16);
 }
 
@@ -92,6 +92,8 @@ export function buildCli(): BuiltCli {
       symlinkSync(path.join(cliRoot, "templates"), path.join(staging, "templates"), "dir");
       // doctor reads it from the package root, as in the published package.
       symlinkSync(path.join(cliRoot, "module-changelog.json"), path.join(staging, "module-changelog.json"), "file");
+      // The full verify reads the capability specs; the package has them in one file in dist/.
+      symlinkSync(path.join(cliRoot, "scripts"), path.join(staging, "scripts"), "dir");
       symlinkSync(path.join(repositoryRoot, "node_modules"), path.join(staging, "node_modules"), "dir");
       rmSync(root, { recursive: true, force: true });
       renameSync(staging, root);

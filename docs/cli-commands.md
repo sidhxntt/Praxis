@@ -377,7 +377,7 @@ This does not make the run harmless for other services: the application starts f
 
 A finding has the same fields as one of `verify`: `file`, `line`, `rule` (`adopt/<rule>`), `message` and `fix`. The exit code is 1 with findings or blockers, 2 when no adoption has started or `praxis.adoption.json` is not valid, and 3 without Docker. To undo an adoption, delete the branch.
 
-Code: `cli/src/adopt/`. Tests: `cli/tests/adopt/`, with an Express API Praxis did not write as the fixture. `PRAXIS_ADOPT_E2E=1 npx vitest run tests/adopt/e2e.test.ts` runs a whole adoption, done by hand in `handAdopted.ts`, with the real npm, Prisma, PostgreSQL, Compose and Jest, then `verify`, `add resource` and `add endpoint` on the result. `PRAXIS_ADOPT_GRADE=<folder>` runs the fixture's behaviour tests against an adoption of the same API that an agent did.
+Code: `cli/src/adopt/`. Tests: `cli/tests/adopt/`, with an Express API Praxis did not write as the fixture. `PRAXIS_ADOPT_E2E=1 npx vitest run tests/adopt/e2e.test.ts` runs a whole adoption, done by hand in `handAdopted.ts`, with the real npm, Prisma, PostgreSQL, Compose and Jest, then `verify`, the generators, `add`, `doctor` and `upgrade` on the result: once in a repository of its own, once as the folder `server/` of a larger one. `PRAXIS_ADOPT_GRADE=<folder>` runs the fixture's behaviour tests against an adoption of the same API that an agent did.
 
 ## praxiflow upgrade
 

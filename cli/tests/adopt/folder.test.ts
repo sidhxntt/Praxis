@@ -68,6 +68,11 @@ describe("praxiflow adopt --check on a folder", () => {
     const dirty = (await adopt(root, "--check")).data;
     expect(codes(dirty)).toEqual(["dirty-tree"]);
     expect(dirty.blockers[0].message).toContain("README.md -> ../NOTES.md, src/new.ts.");
+    await write(root, { "src/two words.ts": "export {};\n" });
+    expect((await adopt(root, "--check")).data.blockers[0].message).toContain("src/two words.ts");
+    // Nothing committed in apps/: Git lists only that folder.
+    await write(top, { "apps/api/package.json": await manifest({}) });
+    expect((await adopt(path.join(top, "apps/api"), "--check")).data.blockers.at(-1)).toMatchObject({ code: "dirty-tree", message: expect.stringContaining("../apps/") });
   });
 
   it.each<[string, Record<string, string | null>, Record<string, string | null>, RegExp]>([

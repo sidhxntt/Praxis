@@ -105,9 +105,11 @@ export function checkGit(root: string): { blockers: Blocker[]; notes: string[]; 
   // Git names every path from the repository's root here.
   const changed = git(root, "status", "--porcelain").output.split("\n").filter(Boolean).map((line) => line.slice(3));
   const own = `${place.folder}/`;
-  // "old -> new" for a file that moved, possibly in or out of the folder.
-  const inside = (file: string) => !place.folder || file.split(" -> ").some((name) => name.startsWith(own));
-  const dirty = changed.filter(inside).map((file) => (place.folder ? file.split(" -> ").map((name) => (name.startsWith(own) ? name.slice(own.length) || own : `../${name}`)).join(" -> ") : file));
+  // "old -> new" for a file that moved, possibly in or out of the folder; quoted when it has a space.
+  const names = (file: string) => file.split(" -> ").map((name) => name.replace(/^"|"$/g, ""));
+  // A folder nothing in which is committed is listed on its own, and may be one the project is in.
+  const inside = (file: string) => !place.folder || names(file).some((name) => name.startsWith(own) || (name.endsWith("/") && own.startsWith(name)));
+  const dirty = changed.filter(inside).map((file) => (place.folder ? names(file).map((name) => (name.startsWith(own) ? name.slice(own.length) || own : `../${name}`)).join(" -> ") : file));
   const elsewhere = changed.length - dirty.length;
   if (elsewhere > 0) notes.push(`${elsewhere === 1 ? "A file has" : `${elsewhere} files have`} uncommitted changes outside ${own}. They are not part of the adoption: commit only ${own} (git add ${own} at the repository's root).`);
   if (dirty.length > 0) {

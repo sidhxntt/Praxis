@@ -186,7 +186,7 @@ async function next(root: string, options: AdoptOptions): Promise<AdoptReport> {
   Object.assign(report, { findings, coverage });
   if (findings.length) {
     // The folder is in the system's temporary files, which may have been cleared.
-    if (state.stage === "move" && !existsSync(referenceFolder(root))) await writeReference(root, state, options.templatesRoot);
+    if ((state.stage === "move" || (state.stage === "handover" && state.folder)) && !existsSync(referenceFolder(root))) await writeReference(root, state, options.templatesRoot);
     if (state.stage === "move") report.notes = [`What Praxis writes for a new project, to copy from: ${referenceFolder(root)}`];
     return report;
   }

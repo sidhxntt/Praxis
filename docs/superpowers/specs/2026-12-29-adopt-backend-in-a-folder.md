@@ -1,6 +1,6 @@
 # Adopt a backend that lives in a folder
 
-Status: Proposed 2026-12-29. Extends [Adopt an existing project](2026-12-29-adopt-existing-project.md). Written against `eb1877df`. Paths are under `cli/src/` unless they say otherwise.
+Status: Proposed 2026-12-29; built on `feat/adopt-in-folder` for review. Extends [Adopt an existing project](2026-12-29-adopt-existing-project.md). Written against `eb1877df`. Paths are under `cli/src/` unless they say otherwise.
 
 ## Goal
 
