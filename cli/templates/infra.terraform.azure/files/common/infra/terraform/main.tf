@@ -30,6 +30,9 @@ resource "azurerm_subnet" "database" {
   resource_group_name  = azurerm_resource_group.this.name
   virtual_network_name = azurerm_virtual_network.this.name
   address_prefixes     = ["10.10.16.0/24"]
+  # PostgreSQL adds this endpoint to its subnet and archives its log through it. Left out here,
+  # the next apply would remove it.
+  service_endpoints = ["Microsoft.Storage"]
   delegation {
     name = "postgres"
     service_delegation {
@@ -111,8 +114,9 @@ resource "random_password" "database" {
   length  = 32
   special = true
 }
+# Azure refuses a zone named after the server.
 resource "azurerm_private_dns_zone" "database" {
-  name                = "${local.name}.postgres.database.azure.com"
+  name                = "${local.name}-private.postgres.database.azure.com"
   resource_group_name = azurerm_resource_group.this.name
 }
 resource "azurerm_private_dns_zone_virtual_network_link" "database" {
@@ -135,10 +139,13 @@ resource "azurerm_postgresql_flexible_server" "this" {
   backup_retention_days        = 7
   geo_redundant_backup_enabled = false
   zone                         = "1"
+  # A server in the virtual network cannot be public as well, and the provider's default is public.
+  public_network_access_enabled = false
   # @praxis:database-high-availability
   authentication {
     active_directory_auth_enabled = true
     password_auth_enabled         = true
+    tenant_id                     = data.azurerm_client_config.current.tenant_id
   }
   tags       = local.tags
   depends_on = [azurerm_private_dns_zone_virtual_network_link.database]

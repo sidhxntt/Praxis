@@ -127,6 +127,19 @@ describe("the Azure Key Vault", () => {
   });
 });
 
+describe("the Azure database", () => {
+  it("is created with settings Azure accepts for a server in the virtual network", async () => {
+    const terraform = await terraformOf(await generate("azure", ["disaster-recovery"]));
+    const server = block(terraform, 'resource "azurerm_postgresql_flexible_server" "this"');
+    expect(server).toContain("public_network_access_enabled = false");
+    expect(block(server, "authentication")).toContain("tenant_id                     = data.azurerm_client_config.current.tenant_id");
+    // Named after the server, the zone makes Azure refuse the server.
+    const zone = block(terraform, 'resource "azurerm_private_dns_zone" "database"');
+    expect(zone).toContain('"${local.name}-private.postgres.database.azure.com"');
+    expect(block(terraform, 'resource "azurerm_subnet" "database"')).toContain('service_endpoints = ["Microsoft.Storage"]');
+  });
+});
+
 describe("the Azure cluster", () => {
   it("has Microsoft Entra sign-in, because its local accounts are off", async () => {
     const terraform = await terraformOf(await generate("azure"));

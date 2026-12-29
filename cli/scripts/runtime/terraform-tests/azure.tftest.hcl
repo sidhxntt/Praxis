@@ -218,6 +218,29 @@ run "registry_refuses_the_whole_internet" {
   expect_failures = [var.registry_allowed_cidrs, check.edge_protection]
 }
 
+run "database_is_private_and_can_be_created" {
+  command = plan
+
+  assert {
+    condition     = azurerm_postgresql_flexible_server.this.public_network_access_enabled == false
+    error_message = "A server in a delegated subnet cannot have public access."
+  }
+  assert {
+    condition     = endswith(azurerm_private_dns_zone.database.name, ".postgres.database.azure.com") && !startswith(azurerm_private_dns_zone.database.name, "${azurerm_postgresql_flexible_server.this.name}.")
+    error_message = "The server's DNS zone must end with postgres.database.azure.com and must not be named after the server."
+  }
+  assert {
+    condition     = one(azurerm_postgresql_flexible_server.this.authentication).tenant_id == "00000000-0000-0000-0000-000000000000"
+    error_message = "Microsoft Entra sign-in to the server needs a tenant."
+  }
+  assert {
+    condition     = contains(azurerm_subnet.database.service_endpoints, "Microsoft.Storage")
+    error_message = "PostgreSQL needs its storage endpoint on the subnet to archive its log."
+  }
+
+  expect_failures = [check.edge_protection]
+}
+
 run "vault_refuses_the_whole_internet" {
   command = plan
 
