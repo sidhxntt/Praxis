@@ -266,7 +266,8 @@ export function renderService(model: ResourceModel, paths: ModulePaths): string 
   return out.join("\n");
 }
 
-export function renderRoutes(model: ResourceModel, paths: ModulePaths): string {
+/** `matching`: the options of the project's own routers, so a new module matches paths as the others do. */
+export function renderRoutes(model: ResourceModel, paths: ModulePaths, matching = "{ strict: true, caseSensitive: true }"): string {
   const { names } = model;
   const M = names.model;
   const lower = names.delegate;
@@ -294,7 +295,7 @@ export function renderRoutes(model: ResourceModel, paths: ModulePaths): string {
   out.push(` * ${base}/summary is not taken for an id.`);
   out.push(" */");
   out.push(`export function create${names.pluralPascal}Routes(service: ${names.pluralPascal}Service): Router {`);
-  out.push("  const router = Router({ strict: true, caseSensitive: true });", "");
+  out.push(`  const router = Router(${matching});`, "");
   out.push("  // @praxis:endpoints", "");
   out.push(`  router.get("${base}", async (request, response) => {`);
   out.push(`    response.json(await service.list(parsePageRequest(request.query, ${lower}CursorSchema)));`);

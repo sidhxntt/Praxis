@@ -3,7 +3,8 @@
  * block mappings and sequences, plain, quoted and block scalars, flow
  * collections, comments and document markers. Anchors, aliases, tags and
  * complex keys are rejected with a message instead of being misread; convert
- * such a file to JSON first.
+ * such a file to JSON first. With `anchors`, for Compose files, anchors,
+ * aliases and merge keys (<<) are read too.
  */
 
 export class YamlError extends Error {
@@ -20,7 +21,7 @@ interface Line {
   number: number;
 }
 
-export function parseYaml(source: string): unknown {
+export function parseYaml(source: string, options: { anchors?: boolean } = {}): unknown {
   const raw = source.replace(/^﻿/, "").replace(/\r\n?/g, "\n").split("\n");
   const lines: Line[] = [];
   let documents = 0;
@@ -40,15 +41,36 @@ export function parseYaml(source: string): unknown {
     const indent = line.length - line.trimStart().length;
     lines.push({ indent, text: line.slice(indent), number: index + 1 });
   }
-  const parser = new Parser(lines);
+  const parser = new Parser(lines, options.anchors ? new Map() : undefined);
   const value = parser.parseDocument();
   return value;
+}
+
+type Anchors = Map<string, unknown>;
+
+/** The value an alias (*name) stands for. */
+function aliased(alias: string, anchors: Anchors, number: number): unknown {
+  const name = alias.slice(1);
+  if (!anchors.has(name)) throw new YamlError(`unknown alias "${alias}"`, number);
+  return anchors.get(name);
+}
+
+/** A mapping with what its merge key (<<) names filled in: its own keys win, then the first mapping named. */
+function merged(mapping: Record<string, unknown>, number: number): Record<string, unknown> {
+  const { "<<": sources, ...own } = mapping;
+  const result = own;
+  for (const source of [sources].flat()) {
+    if (!source || typeof source !== "object") throw new YamlError("a merge key (<<) needs a mapping", number);
+    for (const [key, value] of Object.entries(source)) if (!Object.prototype.hasOwnProperty.call(result, key)) result[key] = value;
+  }
+  return result;
 }
 
 class Parser {
   private index = 0;
 
-  constructor(private readonly lines: Line[]) {}
+  /** `anchors` holds the values named so far; without it anchors are refused. */
+  constructor(private readonly lines: Line[], private readonly anchors?: Anchors) {}
 
   parseDocument(): unknown {
     this.skipBlank();
@@ -83,21 +105,26 @@ class Parser {
     for (;;) {
       const line = this.current();
       if (!line || line.indent !== indent || !isSequenceItem(line.text)) break;
-      const rest = line.text.slice(1);
+      const named = this.anchors && /^-\s+&(\S+)(\s.*|)$/.exec(line.text);
+      const rest = named ? `${" ".repeat(line.text.length - 1 - named[2].length)}${named[2]}` : line.text.slice(1);
       const content = rest.trimStart();
+      const keep = (item: unknown) => {
+        if (named) this.anchors!.set(named[1], item);
+        items.push(item);
+      };
       if (content === "" || content.startsWith("#")) {
         this.index += 1;
         const next = this.current();
-        items.push(next && next.indent > indent ? this.parseNode(next.indent) : null);
+        keep(next && next.indent > indent ? this.parseNode(next.indent) : null);
         continue;
       }
       // Re-read the item's content as a line of its own, indented to where it starts.
       const column = indent + 1 + (rest.length - content.length);
       this.lines[this.index] = { indent: column, text: content, number: line.number };
       if (isSequenceItem(content) || splitKey(content, line.number)) {
-        items.push(this.parseNode(column));
+        keep(this.parseNode(column));
       } else {
-        items.push(this.parseInlineValue(content, indent, line.number));
+        keep(this.parseInlineValue(content, indent, line.number));
       }
     }
     return items;
@@ -115,22 +142,37 @@ class Parser {
       if (Object.prototype.hasOwnProperty.call(result, key)) {
         throw new YamlError(`duplicate key "${key}"`, line.number);
       }
-      const value = rest.trim();
+      const named = this.anchors && /^&(\S+)\s*(?:#.*)?$/.exec(rest.trim());
+      const value = named ? "" : rest.trim();
       if (value === "" || value.startsWith("#")) {
         this.index += 1;
         const next = this.current();
         if (next && next.indent > indent) result[key] = this.parseNode(next.indent);
         else if (next && next.indent === indent && isSequenceItem(next.text)) result[key] = this.parseSequence(indent);
         else result[key] = null;
+        if (named) this.anchors!.set(named[1], result[key]);
       } else {
         result[key] = this.parseInlineValue(value, indent, line.number);
       }
     }
-    return result;
+    return this.anchors && "<<" in result ? merged(result, this.lines[this.index - 1].number) : result;
   }
 
   /** A value that starts on the current line after "key:" or "- ". */
   private parseInlineValue(value: string, parentIndent: number, number: number): unknown {
+    if (this.anchors) {
+      const named = /^&(\S+)\s+(.*)$/.exec(value);
+      if (named) {
+        const item = this.parseInlineValue(named[2], parentIndent, number);
+        this.anchors.set(named[1], item);
+        return item;
+      }
+      const alias = /^(\*\S+)\s*(?:#.*)?$/.exec(value);
+      if (alias) {
+        this.index += 1;
+        return aliased(alias[1], this.anchors, number);
+      }
+    }
     rejectUnsupported(value, number);
     if (value.startsWith("|") || value.startsWith(">")) {
       this.index += 1;
@@ -145,7 +187,7 @@ class Parser {
         text += ` ${stripComment(next.text)}`;
       }
       this.index += 1;
-      return parseFlow(text, number);
+      return parseFlow(text, number, this.anchors);
     }
     if (value.startsWith('"') || value.startsWith("'")) {
       let text = value;
@@ -377,7 +419,7 @@ function balanced(text: string): boolean {
   return depth <= 0;
 }
 
-function parseFlow(text: string, number: number): unknown {
+function parseFlow(text: string, number: number, anchors?: Anchors): unknown {
   let index = 0;
   const skip = () => {
     while (index < text.length && /\s/.test(text[index])) index += 1;
@@ -400,8 +442,10 @@ function parseFlow(text: string, number: number): unknown {
       }
       index += 1;
     }
-    rejectUnsupported(text.slice(start, index).trim(), number);
-    return resolvePlain(text.slice(start, index).trim());
+    const plain = text.slice(start, index).trim();
+    if (anchors && plain.startsWith("*")) return aliased(plain, anchors, number);
+    rejectUnsupported(plain, number);
+    return resolvePlain(plain);
   };
   const value = (sequenceItem = false): unknown => {
     skip();
@@ -435,7 +479,7 @@ function parseFlow(text: string, number: number): unknown {
         skip();
         if (text[index] === "}") {
           index += 1;
-          return result;
+          return anchors && "<<" in result ? merged(result, number) : result;
         }
         const key = String(scalar(":,}"));
         skip();

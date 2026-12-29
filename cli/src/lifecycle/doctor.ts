@@ -42,7 +42,7 @@ import {
 } from "./project";
 import { agentFileCheck } from "./sync";
 import { createPathMatcher, Tree, TreeFile } from "./tree";
-import { COMPOSE_FILE, composeHas, composeNames, fitted, limitSteps, wiredInOwnWords, wiringStep, working } from "./wiring";
+import { COMPOSE_FILE, composeHas, composeNames, fitted, hasReformatted, limitSteps, wiredInOwnWords, wiringStep, working } from "./wiring";
 import { recordedApiShape } from "../generator/foundation";
 import { ARCHITECTURE_RECORD_FILE, ArchitectureInputError } from "../foundation";
 
@@ -1237,6 +1237,8 @@ async function checkWiring(
     if (contents === undefined || normalize(contents).includes(snippet) || linesInOrder(contents, inserted)) continue;
     // A comment someone reworded is not wiring.
     if (linesInOrder(working(item.path, contents), working(item.path, inserted))) continue;
+    // Nor is its formatting: an adopted project has quotes and a line width of its own.
+    if (hasReformatted(item.path, contents, inserted)) continue;
     // A project may name its services its own way, or write the place a module changes in its own words (wiring.ts).
     if (item.path === COMPOSE_FILE && names && composeHas(inserted, names)) continue;
     if (item.path.startsWith("ops/") && normalize(contents).includes(normalize(fitted(inserted, names)))) continue;

@@ -128,6 +128,8 @@ describe("the stages in a folder", () => {
     const next = await adopt(root, "--next");
     expect(next.data.blockers).toEqual([]);
     expect(next.data.findings.map((finding: { rule: string; file: string }) => [finding.rule, finding.file])).toEqual([
+      // This test skips stage 1, which records the answers.
+      ["adopt/answers-changed", "praxis.adoption.answers.json"],
       ["adopt/entry-changed", "package.json"],
       ["adopt/migration-changed", "prisma/migrations/20250310091500_init/migration.sql"],
     ]);
@@ -164,7 +166,7 @@ describe("the stages in a folder", () => {
     const move = moveSteps(state, "/reference", detected!);
     expect(move.find((step) => step.file === "../.github/workflows/deploy.yml, ../Makefile")?.do).toContain("name its folder");
     expect(move.map((step) => step.do).join("\n")).toContain('begin it with "name: orders-api"');
-    const outside = (deployment: string[]) => handoverSteps(state, referenceFolder(root), { deployment }, plan.tree).filter((step) => step.file?.startsWith("../"));
+    const outside = (deployment: string[]) => handoverSteps(state, [], { reference: referenceFolder(root), detected: { deployment }, foundation: plan.tree }).filter((step) => step.file?.startsWith("../"));
     const steps = outside(detected!.deployment);
     expect(steps.map((step) => step.file)).toEqual(["../.github/workflows/deploy.yml", "../.github/dependabot.yml", "../AGENTS.md and ../CLAUDE.md", "../.mcp.json"]);
     expect(steps[0].code).toMatch(/verify --fast\n {2}working-directory: server$/);

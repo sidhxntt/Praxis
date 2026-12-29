@@ -6,6 +6,12 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 
 ### Added
 
+- **`praxiflow adopt` in a folder of a repository**, such as `server/` beside a website: `praxiflow adopt --project server`. Praxis writes only in that folder, other people can go on working in the others, and your agent is given a CI workflow for the repository's root. `praxis.architecture.json` then has `folder`, and `AGENTS.md` says where its commands run.
+
+## 2.6.0 — 2026-12-30
+
+### Added
+
 - **`praxiflow feature <name>`: one Praxis feature for a project Praxis did not generate**, with an MCP tool, `feature`, that takes the same inputs and returns the same JSON (`praxiflow schema --output feature`). It adds files, never changes or overwrites one, and lists what it left alone and the edits left to you, with the code for each.
   - `seo` adds the SEO and AI-search files to a Next.js (App Router), Vite, Vue, Astro or Angular frontend: page tags, JSON-LD, `robots.txt`, `sitemap.xml` and `llms.txt`. The framework is read from `package.json`; `--framework` sets it.
   - `design` adds the design skills (`web-design`, `brand`, `web-motion`, `threejs`) to `.claude/skills/`, and a `DESIGN.md` to fill in when there is none.
@@ -15,12 +21,13 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 - **`praxiflow adopt`: move an existing Express backend to the Praxis architecture in place**, with an MCP tool, `adopt`, and one JSON document (`praxiflow schema --output adopt`). TypeScript, Express 5, Prisma 7 and PostgreSQL only; other stacks are named and refused.
   - `--check` reports every reason the repository cannot be adopted, with what to do, and what Praxis would add. It writes nothing.
   - Without it the adoption starts, and each `--next` checks the stage your agent finished: tests of what the API does today, the files Praxis adds, the move of the code into modules, and the hand-over. Then `verify`, `add`, `explain`, `status` and `upgrade` work on the project.
-  - The backend may be a folder of its repository, such as `server/` beside a website: `praxiflow adopt --project server`. Praxis writes only in that folder, other people can go on working in the others, and your agent is given a CI workflow for the repository's root. `praxis.architecture.json` then has `folder`, and `AGENTS.md` says where its commands run.
+  - It keeps your API's answers what they were, also where no test looks: it records the fields, types and headers the old code gives, and how it treats a trailing slash and capitals in a path, and compares after every later stage. A change you want is accepted by name, with a reason that goes into the decision record.
   - The project runs in a temporary copy without its `.env` files, against a PostgreSQL started in Docker, never your own. Praxis overwrites no file, changes no code and never commits.
 - **`praxiflow add <module>` works on an adopted project, and on files you have rewritten.** It used to refuse the whole module when `docker-compose.yml`, `Dockerfile`, `src/app.ts` or another file no longer had a line Praxis wrote.
   - It now fits what it adds to `docker-compose.yml` to your service names, database address, image and API port, and gives the worker and scheduler the variables your API has.
   - A change that needs your judgement is returned under `steps`: the file, what to do and the code. The status is then `incomplete`, `ok` is false and the exit code 1, and `doctor` and `verify` report the module until the steps are done.
-  - It still writes nothing on a conflict, and never overwrites a line of yours. In a project with its own sign-in, `auth.jwt`, `auth.clerk` and `auth.supabase` say so and name the choices.
+  - It reads Compose files with anchors and merge keys, and refuses one it cannot read. `doctor` recognises a module's code after your own formatter has rewritten it.
+  - It still writes nothing on a conflict, and never overwrites a line of yours. In a project with its own sign-in, `auth.jwt`, `auth.clerk` and `auth.supabase` say so and name the choices; so do the modules whose adapter it has written itself, such as its own job queue or file storage.
 
 ### Changed
 
@@ -41,6 +48,7 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 - The tests of `nginx`, `load-testing` and `synthetic-monitoring` on Express read the API's port from `docker-compose.yml`, so they hold when you change it.
 - **`praxiflow verify` could migrate, seed or test against your own database.** When the Compose file had no PostgreSQL service it could use, it ran the project's commands with the `DATABASE_URL` from your shell or `.env` file. It now writes only to a database it started, or one you give it (`PRAXIS_VERIFY_DATABASE_URL`, or the job's `DATABASE_URL` in CI); without one, the step fails, says why and runs nothing. The same holds for `DIRECT_URL` and any other variable with a database address, for Compose services that would connect outside the stack, and for volumes your own stack shares. On Convex, a `CONVEX_DEPLOY_KEY` in the shell no longer sends verify's test push to that deployment.
 - **`praxiflow doctor --fix` could add a whole Praxis foundation to a project Praxis never wrote, and report success.** On a project with a `praxis.config.json` but almost none of the server's files and no fingerprints, `doctor` now reports the error `not-adopted` and `--fix` changes nothing. A server project from an early 1.x release with a layout of its own gets a warning, `layout-older`, and its known repairs, but none of today's files.
+- When Docker Compose does not start, `verify` shows the last log lines of the container that failed, and what its health check answered.
 - `verify` told you to set `runtime` in `praxis.architecture.json`, and every other command then refused the file. The record now accepts it on a server backend, checked: `service`, `port` and `healthPaths`.
 - Unit tests that open a database connection now fail in `verify`, with a finding that says to move them to `test:integration` or to set `PRAXIS_VERIFY_DATABASE_URL`.
 - **The generated CI of a full-stack Django or Gin project failed at its "Praxis verify" step**, because the job never installed the workspace's Node packages. `backend.yml` now sets up Node.js and installs them from the committed lockfile first. `praxiflow upgrade` updates the file in an existing project when you have not edited it.

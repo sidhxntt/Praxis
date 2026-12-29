@@ -216,7 +216,7 @@ describe("stage 1, record behaviour", () => {
     expect(seen.throwaway).toBeGreaterThan(0);
     expect(calls()).not.toContain("sekrit");
     expect(calls()).toMatch(/docker run .*--publish 127\.0\.0\.1::5432 .*postgres:17/);
-    expect(calls().match(/^prisma .*/gm)!.map((line) => line.replace(/postgresql:.*\//, ""))).toEqual(["prisma generate tests", "prisma migrate deploy tests", "prisma migrate deploy behaviour"]);
+    expect(calls().match(/^prisma .*/gm)!.map((line) => line.replace(/postgresql:.*\//, ""))).toEqual(["prisma generate tests", "prisma migrate deploy tests", "prisma migrate deploy behaviour", "prisma migrate deploy again"]);
     expect(calls()).toMatch(/docker rm --force --volumes praxis-adopt-\S+\n$/);
     expect(leftovers()).toEqual([]);
 
@@ -224,7 +224,13 @@ describe("stage 1, record behaviour", () => {
     const now = await snapshot(root);
     for (const [file, hash] of Object.entries(old)) if (!["package.json", "praxis.adoption.json"].includes(file)) expect(now[file], file).toBe(hash);
     const added = Object.keys(now).filter((file) => !(file in old)).sort();
-    expect(added).toEqual(data.changes.files);
+    expect(added).toEqual([...data.changes.files, "praxis.adoption.answers.json"].sort());
+    // What the old code answers: names and types.
+    expect(JSON.parse(await read(root, "praxis.adoption.answers.json"))).toMatchObject({
+      answers: { "GET /users 200": { type: "application/json", fields: { users: "array" } }, "POST /users 401": { fields: { error: "string" } } },
+      paths: { "/users": [200, 404, 404] },
+    });
+    expect(JSON.parse(await read(root, "praxis.adoption.json"))).toMatchObject({ matching: { trailingSlash: "different", letterCase: "different" }, answers: expect.stringMatching(/^[0-9a-f]{64}$/), accepted: [], testsLeftOut: [] });
     expect(data.files).toEqual([...added, "package.json", "praxis.adoption.json"].sort());
     const [was, is] = [JSON.parse(git(root, "show", "HEAD:package.json")), JSON.parse(await read(root, "package.json"))];
     expect(is.dependencies).toMatchObject(was.dependencies);
@@ -253,6 +259,24 @@ describe("stage 1, record behaviour", () => {
     expect(await snapshot(root)).toEqual(old);
     expect(seen.live).toBe(0);
     expect(leftovers()).toEqual([]);
+  }, 120_000);
+
+  it("runs the tests twice, and refuses one that passes only the first time", async () => {
+    const once = path.join(await scratch(), "ran");
+    const root = await started({ ...TESTS, "test/behaviour/once.behaviour.mjs": `import assert from "node:assert/strict";
+import { existsSync, writeFileSync } from "node:fs";
+import { test } from "node:test";
+import { get } from "./client.mjs";
+test("runs once", async () => {
+  assert.equal((await get("/users")).status, 200);
+  assert.equal(existsSync(${JSON.stringify(once)}), false);
+  writeFileSync(${JSON.stringify(once)}, "");
+});
+` });
+    const { data } = await adopt(root, "--next");
+    expect(rules(data)).toEqual(["adopt/behaviour"]);
+    expect(data.findings[0].message).toMatch(/^This passed the first time and failed the second.*runs once: /);
+    expect(existsSync(path.join(root, "praxis.adoption.answers.json"))).toBe(false);
   }, 120_000);
 
   it("asks why a route can only be refused, and for a route the list lacks", async () => {
@@ -347,8 +371,8 @@ describe("stage 1, record behaviour", () => {
 
 describe("stage 2, add what is missing", () => {
   /** The adoption after stage 1, with what the agent merges in stage 2. */
-  async function merged(): Promise<string> {
-    const root = await started();
+  async function merged(files?: Record<string, string | null>, changes?: Record<string, string | null>): Promise<string> {
+    const root = await started(files, changes);
     const { data } = await adopt(root, "--next");
     expect(data.findings).toEqual([]);
     const code = data.steps.find((step: { file?: string }) => step.file === "prisma/schema.prisma").code;
@@ -382,6 +406,42 @@ describe("stage 2, add what is missing", () => {
     expect(calls()).toBe("");
   }, 120_000);
 
+  it("fails when an answer changed that no test looks at, until the person accepts it", async () => {
+    // The test checks that there are users; the application also says how many, and matches any letter case.
+    const app = (body: string) => APP["src/index.ts"].replace("'{\"users\":[]}'", body);
+    const root = await merged({ ...TESTS, "test/behaviour/users.behaviour.mjs": BEHAVIOUR.replace("assert.deepEqual(await response.json(), { users: [] });", "assert.deepEqual((await response.json()).users, []);") }, {
+      "src/index.ts": app("'{\"users\":[],\"total\":0}'"), "src/mini.ts": APP["src/mini.ts"].replace("item.path === req.url", "item.path === req.url.toLowerCase()"),
+    });
+    await write(root, { "src/index.ts": app("'{\"users\":[],\"count\":0}'"), "src/mini.ts": APP["src/mini.ts"] });
+    commit(root);
+    const { data } = await adopt(root, "--next");
+    expect(rules(data)).toEqual(["adopt/answer-changed", "adopt/path-matching"]);
+    expect(data.findings[0].message).toBe("GET /users (200): the answer is not what the old code gave.\n- the field total (number) is gone\n- the field count (number) is new");
+    expect(data.findings[1].message).toContain("/USERS answered 200 without signing in, and answers 404 now");
+    // Seen in two runs, so not by chance.
+    expect(calls().match(/^prisma migrate deploy .*again$/gm)).toHaveLength(2);
+
+    const accepted = [{ route: "GET /users", what: ["total", "count"], reason: "Clients asked for the new name." }, { route: "*", what: ["letter case"], reason: "Nobody uses capitals." }];
+    await correct(root, (state) => { state.accepted = [...accepted, { route: "*", what: ["trailing slash"], reason: "?" }]; });
+    commit(root);
+    expect((await adopt(root, "--next")).data.findings).toMatchObject([{ rule: "adopt/accepted-unused", message: expect.stringContaining("trailing slash") }]);
+    await correct(root, (state) => { state.accepted = accepted; });
+    commit(root);
+    expect((await adopt(root, "--next")).data).toMatchObject({ ok: true, stage: "move", findings: [] });
+    // The reference matches paths as the old application did: any letter case, but not a trailing slash.
+    expect(await read(referenceFolder(root), "src/http/router.ts")).toContain("Router({ strict: true })");
+    expect(await read(referenceFolder(root), "src/app.ts")).toMatch(/app\.set\("strict routing", true\);\n(?!.*case sensitive)/);
+    expect(await read(referenceFolder(root), "src/modules/examples/routes.ts")).toContain("Router({ strict: true })");
+  }, 180_000);
+
+  it("compares with the record stage 1 made, and no other", async () => {
+    const root = await merged();
+    const text = await read(root, "praxis.adoption.answers.json");
+    await write(root, { "praxis.adoption.answers.json": text.replace('"users": "array"', '"users": "*"') });
+    commit(root);
+    expect((await adopt(root, "--next")).data.findings).toMatchObject([{ rule: "adopt/answers-changed", file: "praxis.adoption.answers.json" }]);
+  }, 120_000);
+
   it("fails when the application, its start or Praxis's files changed", async () => {
     const root = await merged();
     const good = git(root, "rev-parse", "HEAD").trim();
@@ -411,7 +471,7 @@ describe("text and interruption", () => {
     const next = () => runCli(["adopt", "--next", "--project", root], { create: async () => undefined, write: (text) => { printed = text; }, warn: (text) => progress.push(text) });
     await expect(next()).rejects.toMatchObject({ exitCode: 1 });
     expect(printed).toContain("Stage 1, Record behaviour: 1 problem\n\ntest/behaviour/users.behaviour.mjs:4  adopt/behaviour\n  lists users: ");
-    expect(printed).toMatch(/Nothing was written\.$/);
+    expect(printed).toMatch(/Nothing was changed: the checks ran in a copy\. When the stage passes, adopt writes the files of stage 2, .*praxis\.adoption\.answers\.json and praxis\.adoption\.json\.$/);
     expect(progress).toContain("Running 1 behaviour test file");
     await write(root, TESTS);
     commit(root);

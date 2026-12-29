@@ -73,8 +73,6 @@ npx praxiflow templates          # the local gallery: every template and the sta
 
 ### One feature for a project Praxis did not generate
 
-Unreleased: in the next version after 2.5.1.
-
 ```bash
 npx praxiflow feature seo        # SEO and AI-search files for a Next.js, Vite, Vue, Astro or Angular site
 npx praxiflow feature design     # the design skills, for your coding agent
@@ -84,8 +82,6 @@ npx praxiflow feature jwt-auth --stack express --out ../jwt-reference   # refere
 It adds files, never overwrites one, and lists the edits left to you. See [praxiflow feature](docs/cli-commands.md#praxiflow-feature).
 
 ### Adopt an existing Express backend
-
-Unreleased: in a version after 2.5.1.
 
 ```bash
 npx praxiflow adopt --check      # can this repository be adopted, and what would change?
@@ -179,9 +175,9 @@ Every project records its choices in `praxis.config.json` (schema version 4):
 
 ```json
 {
-  "$schema": "https://unpkg.com/praxiflow@2.5.1/schema/praxis.config.schema.json",
+  "$schema": "https://unpkg.com/praxiflow@2.6.0/schema/praxis.config.schema.json",
   "schemaVersion": 4,
-  "praxisVersion": "2.5.1",
+  "praxisVersion": "2.6.0",
   "name": "shop",
   "shape": "fullstack",
   "backend": {

@@ -512,14 +512,16 @@ describe("the runtime steps", () => {
   it("tear down after a failed start, with the last log lines and how to read the rest", async () => {
     const runner = scriptedDocker(expressCompose, {
       "up --build": { code: 1, output: "container shop-api-1 is unhealthy" },
-      "logs --no-color": { code: 0, output: "api-1  | Invalid configuration: JWT_SIGNING_KEY is required" },
+      "logs --no-color --tail 30 api": { code: 0, output: "api-1  | Invalid configuration: JWT_SIGNING_KEY is required" },
+      "logs --no-color": { code: 0, output: "postgres-1  | database system is ready" },
+      "docker inspect shop-api-1": { code: 0, output: "connect ECONNREFUSED 127.0.0.1:4000\n" },
     });
     const run = await verify(expressProject(), { runner, env: { PRAXIS_VERIFY_DATABASE_URL: "postgresql://x@y/z" } });
     const up = run.report.steps.find((step) => step.id === "runtime.up")!;
     expect(up.ok).toBe(false);
     expect(up.findings[0]).toMatchObject({ rule: "runtime/compose-up", fix: expect.stringContaining("docker compose -f docker-compose.yml -p praxis-verify-shop logs api") });
     expect(up.findings[0].message).toContain("container shop-api-1 is unhealthy");
-    expect(up.findings[0].message).toContain("Last log lines:\napi-1  | Invalid configuration: JWT_SIGNING_KEY is required");
+    expect(up.findings[0].message).toContain("Last log lines of api:\napi-1  | Invalid configuration: JWT_SIGNING_KEY is required\nIts health check answered:\nconnect ECONNREFUSED 127.0.0.1:4000");
     expect(run.report.steps.at(-1)).toMatchObject({ id: "runtime.down", ok: true });
   });
 

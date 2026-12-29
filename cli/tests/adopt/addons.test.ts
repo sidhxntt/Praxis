@@ -122,9 +122,14 @@ describe("an adopted project", () => {
 
   it("changes nothing when a file of its own is where a module writes", async () => {
     const root = await copy();
-    await write(root, { "src/platform/cache.ts": "export const cache = new Map();\n" });
+    await write(root, { "src/platform/cache.ts": "export const cache = new Map();\n", "src/platform/metrics.ts": "export const metrics = {};\n" });
     const before = await snapshot(root);
-    await expect(addModule("capability.redis-cache", { cwd: root, install: false })).rejects.toBeInstanceOf(AddConflictError);
+    const refused = addModule("capability.redis-cache", { cwd: root, install: false });
+    await expect(refused).rejects.toBeInstanceOf(AddConflictError);
+    await expect(refused).rejects.toThrow("This project has a cache of its own (src/platform/cache.ts). capability.redis-cache would run Praxis's beside it, two for one job. Keep yours");
+    await expect(refused).rejects.toThrow("praxiflow feature redis-cache --stack express --out <new folder>");
+    // The file that is in the way belongs to the module this one brings along.
+    await expect(addModule("synthetic-monitoring", { cwd: root, install: false })).rejects.toThrow(/has metrics of its own \(src\/platform\/metrics\.ts\)\. capability\.synthetic-monitoring [\s\S]*praxiflow feature prometheus --stack/);
     expect(await snapshot(root)).toEqual(before);
   }, 60_000);
 

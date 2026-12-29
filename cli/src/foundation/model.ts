@@ -23,7 +23,8 @@ export function withApiPrefix(text: string, prefix: string): string {
   if (prefix === DEFAULT_API_PREFIX) return text;
   // A regular expression spells it \/api\/v1; the contract test has one.
   const escaped = prefix.replace(/\//g, "\\/");
-  const literal = text.replace(/\\\/api\\\/v1(?![\w-])(\\\/)?/g, (_match, trailing: string | undefined) => (trailing ? `${escaped}\\/` : escaped || "\\/"));
+  // At the root "/" is the prefix, so what is appended to it brings its own slash.
+  const literal = (prefix ? text : text.replace(/\$\{API_PREFIX\}\//g, "/")).replace(/\\\/api\\\/v1(?![\w-])(\\\/)?/g, (_match, trailing: string | undefined) => (trailing ? `${escaped}\\/` : escaped || "\\/"));
   return literal.replace(/(\/?)\bapi\/v1(?![\w-]|\.\w)(\/?)/g, (match: string, leading: string, trailing: string, at: number) => {
     if (/\bMAILPIT_URL\}$/.test(literal.slice(0, at))) return match;
     if (leading) return trailing ? `${prefix}/` : prefix || "/";

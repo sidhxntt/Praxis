@@ -73,10 +73,33 @@ export function runtimeTarget(context: VerifyContext, run?: ComposeRun): { servi
 const ok = (): StepOutcome => ({ ok: true, findings: [] });
 const succeeded = (result: { code: number | null; error?: string; timedOut?: boolean }) => result.code === 0 && !result.error && !result.timedOut;
 
-async function logsTail(context: VerifyContext, run: ComposeRun, service?: string): Promise<string> {
-  const result = await context.run(runCommandFor(context, run, ["logs", "--no-color", "--tail", "30", ...(service ? [service] : [])]), { timeoutMs: 60_000 });
+async function logsTail(context: VerifyContext, run: ComposeRun, services: readonly string[]): Promise<string> {
+  const result = await context.run(runCommandFor(context, run, ["logs", "--no-color", "--tail", "30", ...services]), { timeoutMs: 60_000 });
   return tail(result.output, 20);
 }
+
+/**
+ * Why the stack did not start. Compose says only that a container is unhealthy
+ * or has exited; the reason is in that container's last lines and in what its
+ * health check answered, not in the lines of the services that are well.
+ */
+async function whyNotUp(context: VerifyContext, run: ComposeRun, output: string): Promise<string> {
+  const failed = Object.keys(run.config.services ?? {}).filter((service) =>
+    new RegExp(`(?:container \\S*-${escaped(service)}-\\d+ (?:is unhealthy|exited)|\\b${escaped(service)}-\\d+ exited with code [1-9]|service "${escaped(service)}" )`, "i").test(output));
+  const parts: string[] = [];
+  for (const service of failed.length ? failed : [undefined]) {
+    const logs = await logsTail(context, run, service ? [service] : []);
+    if (logs) parts.push(`Last log lines${service ? ` of ${service}` : ""}:\n${logs}`);
+    if (!service) continue;
+    const container = new RegExp(`container (\\S*-${escaped(service)}-\\d+) is unhealthy`, "i").exec(output)?.[1];
+    if (!container) continue;
+    const check = await context.run({ command: "docker", args: ["inspect", "--format", "{{range .State.Health.Log}}{{.Output}}{{end}}", container], cwd: context.project.root, display: `docker inspect ${container}` }, { timeoutMs: 60_000 });
+    if (check.code === 0 && check.output.trim()) parts.push(`Its health check answered:\n${tail(check.output, 3)}`);
+  }
+  return parts.join("\n");
+}
+
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export const upStep: VerifyStep = {
   id: "runtime.up",
@@ -134,12 +157,12 @@ export const upStep: VerifyStep = {
     const result = await context.run(up, { timeoutMs: UP_TIMEOUT_MS });
     if (succeeded(result)) return ok();
     const detail = result.error ?? (result.timedOut ? "it did not finish in time" : tail(result.output, 15));
-    const logs = result.error ? "" : await logsTail(context, run);
+    const why = result.error ? "" : await whyNotUp(context, run, result.output);
     return {
       ok: false,
       findings: [projectFinding(
         "runtime/compose-up",
-        `"${up.display}" failed: ${detail}${logs ? `\nLast log lines:\n${logs}` : ""}`,
+        `"${up.display}" failed: ${detail}${why ? `\n${why}` : ""}`,
         `Read the failing service's logs (${composeCommand(context, file, name, ["logs", service]).display}) while the stack runs: docker compose -f ${path.relative(context.project.root, file) || file} up --build. A variable the API refuses is named in its log.`,
       )],
     };

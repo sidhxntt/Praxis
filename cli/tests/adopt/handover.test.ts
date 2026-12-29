@@ -2,10 +2,13 @@ import { existsSync } from "node:fs";
 import { cp } from "node:fs/promises";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { anchorFindings, apiPrefixFor, excludeFindings, moveSteps, referenceFolder } from "../../src/adopt/handover";
-import { AdoptionState } from "../../src/adopt/stages";
+import { anchorFindings, apiPrefixFor, excludeFindings, handOver, handoverSteps, moveSteps, referenceFolder } from "../../src/adopt/handover";
+import { AdoptionState, changedCommands } from "../../src/adopt/stages";
+import { sha256 } from "../../src/lifecycle/fingerprints";
 import { generateEndpoint } from "../../src/generators/endpoint";
 import { generateResource } from "../../src/generators/resource";
+import { composeServed } from "../../src/adopt/foundation";
+import { validateConfig } from "../../src/config/schema";
 import { runDiff } from "../../src/lifecycle/diff";
 import { runDoctor } from "../../src/lifecycle/doctor";
 import { runStatus } from "../../src/lifecycle/status";
@@ -13,7 +16,7 @@ import { runSync } from "../../src/lifecycle/sync";
 import { runUpgrade } from "../../src/lifecycle/upgrade";
 import { stubPrisma } from "../generators/helpers";
 import { adoptedByHand } from "./handAdopted";
-import { adopt, cleanupScratch, commit, read, repository, scratch, write } from "./helpers";
+import { adopt, cleanupScratch, commit, git, read, repository, scratch, write } from "./helpers";
 
 /*
  * Stages 3 and 4 without installing anything: the flat Express API adopted by
@@ -88,7 +91,46 @@ describe("the flat API, adopted by hand", () => {
     const steps = moveSteps(state, reference).map((step) => step.do).join("\n");
     expect(steps).toContain("orders (GET /api/orders, POST /api/orders, GET /api/orders/:id, POST /api/orders/:id/close)");
     expect(steps).toContain("Routes outside the prefix (GET /health)");
+    // What an agent could only learn from a failure.
+    expect(steps).toContain("(^[a-z][a-z0-9_]*$); health, api, modules, generated are taken");
+    expect(steps).toContain("Write each path in full below /api");
+    expect(steps).toContain("A background worker goes to src/jobs");
+    expect(steps).toContain("Express's Router() minds neither");
+    const loose = { ...state, apiPrefix: "", matching: { trailingSlash: "same", letterCase: "same" } as const, routes: [{ method: "GET", path: "/health" }, { method: "GET", path: "/v1/me" }, { method: "GET", path: "/.well-known/app" }] };
+    const others = moveSteps(loose, reference).map((step) => step.do).join("\n");
+    expect(others).toContain("health_status (GET /health); me (GET /v1/me); well_known (GET /.well-known/app)");
+    expect(others).toContain("the application does not mind a trailing slash and does not mind the letter case of a path, and the reference is written that way");
   });
+
+  it("writes accepted answers, changed commands and tests that were left out in the decision record", async () => {
+    const before = JSON.parse(await read(root, "package.json"));
+    await write(root, { "package.json": JSON.stringify({ ...before, scripts: { ...before.scripts, start: "node dist/server.js" } }) });
+    const commands = await changedCommands(root, { ...state, startCommit: git(root, "rev-parse", "main").trim() });
+    await write(root, { "package.json": `${JSON.stringify(before, null, 2)}\n` });
+    expect(commands).toEqual([{ name: "start", before: "node dist/index.js", after: "node dist/server.js" }]);
+
+    const copy = path.join(await scratch(), "orders-api");
+    await cp(root, copy, { recursive: true });
+    const accepted = [{ route: "GET /api/users", what: ["total"], reason: "Nobody reads it." }];
+    const written = await handOver(copy, { ...state, accepted, testsLeftOut: ["uploads a photo"] }, undefined, commands);
+    const decision = [...written].find(([file]) => file.endsWith("-adopt-praxis.md"))![1].contents.toString("utf8");
+    expect(decision).toContain("## Answers that changed");
+    expect(decision).toContain("- `GET /api/users`: `total`. Nobody reads it.");
+    expect(decision).toContain("- `start` ran `node dist/index.js` and runs `node dist/server.js`.");
+    expect(decision).toContain("## Tests that were left out");
+    expect(decision).toContain("- `uploads a photo`");
+    expect(await read(root, "docs/decisions/0002-adopt-praxis.md")).not.toMatch(/## (Answers|Commands|Tests) that/);
+    const steps = handoverSteps({ ...state, testsLeftOut: ["uploads a photo"] }, commands).map((step) => step.do).join("\n");
+    expect(steps).toContain("A host that has the old line itself must get the new one");
+    expect(steps).toContain("did not run during the adoption, and run them where their services are: uploads a photo");
+  }, 60_000);
+
+  it("applies the sign-in limit when the API is at the root", async () => {
+    const config = validateConfig({ schemaVersion: 4, name: "orders-api", shape: "backend", backend: { architecture: "server", stack: "express", auth: { provider: "none" } }, packageManager: "npm" });
+    const app = (await composeServed(config, { apiPrefix: "" })).get("src/app.ts")!.contents.toString("utf8");
+    expect(app).toContain('export const API_PREFIX = "/";');
+    expect(app).toContain("export const AUTH_PREFIX = `/auth`;");
+  }, 60_000);
 });
 
 it.each([
@@ -107,7 +149,9 @@ it("stage 3 stops before running anything when the old entry stays, the start ch
   const state = JSON.parse(await read(root, "praxis.adoption.json"));
   Object.assign(state, { stage: "move", behaviour: {}, exclude: ["src/"], started: { start: "npm run start", portVariable: "PORT", port: 3000, environment: [] } });
   state.environment.JWT_SECRET = "now needed";
-  await write(root, { "praxis.adoption.json": `${JSON.stringify(state, null, 2)}\n` });
+  const answers = '{"$comment":"","answers":{},"paths":{}}\n';
+  state.answers = sha256(answers);
+  await write(root, { "praxis.adoption.answers.json": answers, "praxis.adoption.json": `${JSON.stringify(state, null, 2)}\n` });
   commit(root);
   const { data, exitCode } = await adopt(root, "--next");
   expect(exitCode).toBe(1);

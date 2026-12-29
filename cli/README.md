@@ -159,8 +159,6 @@ An agent with a terminal (Claude Code, Codex, Antigravity) uses this gallery, wi
 
 ## One feature for a project Praxis did not generate
 
-Unreleased: in the next version after 2.5.1.
-
 ```bash
 npx praxiflow feature seo        # page tags, JSON-LD, robots.txt, sitemap.xml and llms.txt for a frontend
 npx praxiflow feature design     # the web design, brand, motion and three.js skills for your agent
@@ -171,7 +169,7 @@ npx praxiflow feature jwt-auth --stack express --out ../jwt-reference   # refere
 
 ## Adopt an existing Express backend
 
-Unreleased: in a version after 2.5.1. `npx praxiflow adopt --check` says whether the repository can move to the Praxis architecture in place (Express 5, TypeScript, Prisma 7, PostgreSQL); `npx praxiflow adopt` starts, and `--next` checks each stage your agent finishes.
+`npx praxiflow adopt --check` says whether the repository can move to the Praxis architecture in place (Express 5, TypeScript, Prisma 7, PostgreSQL); `npx praxiflow adopt` starts, and `--next` checks each stage your agent finishes.
 
 ## MCP server and Claude Code plugin
 

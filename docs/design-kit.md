@@ -27,7 +27,7 @@ DESIGN.md                      frontend root: frontend/DESIGN.md beside a backen
 
 ## In a project Praxis did not generate
 
-`praxiflow feature design` ([CLI commands](cli-commands.md#praxiflow-feature), unreleased) copies the four skills to `.claude/skills/` and writes a `DESIGN.md` holding only the design decisions section when there is none. It leaves out `docs/agents/`, which describes how a Praxis project works, and never writes into a skill folder that exists.
+`praxiflow feature design` ([CLI commands](cli-commands.md#praxiflow-feature), from 2.6.0) copies the four skills to `.claude/skills/` and writes a `DESIGN.md` holding only the design decisions section when there is none. It leaves out `docs/agents/`, which describes how a Praxis project works, and never writes into a skill folder that exists.
 
 ## How it is composed
 

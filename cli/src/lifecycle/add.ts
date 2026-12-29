@@ -37,7 +37,7 @@ import { addModuleToConfig, displayModuleId } from "./modules";
 import { recordedApiShape } from "../generator/foundation";
 import { CONFIG_FILE, composeFoundation, defaultTemplatesRoot, loadProject, servedPlan } from "./project";
 import { unifiedDiff } from "./textDiff";
-import { COMPOSE_FILE, composeNames, fitted, fittedAddition, limitSteps, modelsTaken, ownSignIn, placed, SCHEMA_FILE, WiringStep, wiringStep, withJobEnvironment } from "./wiring";
+import { COMPOSE_FILE, composeNames, composeProblem, fitted, fittedAddition, limitSteps, modelsTaken, ownSignIn, placed, SCHEMA_FILE, WiringStep, wiringStep, withJobEnvironment } from "./wiring";
 import { sameFile, TreeFile } from "./tree";
 
 export interface AddOptions {
@@ -242,6 +242,12 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
         }
       }
 
+      // Without the project's names, what is written for Compose would hold Praxis's own address and port.
+      const unread = names ? undefined : await composeProblem(project.root);
+      if (unread && added.some((item) => item.path === COMPOSE_FILE || item.path.startsWith("ops/"))) {
+        problems.push(`${COMPOSE_FILE} cannot be read: ${unread}. ${displayModuleId(change.module)} changes it, or writes files that name its services.`);
+      }
+
       // Files edited after generation: apply only the new contributions.
       const work = await mkdtemp(path.join(os.tmpdir(), "praxis-add-"));
       try {
@@ -282,6 +288,11 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
               else steps.push({ file, module: displayModuleId(change.module), do: "Give the services that run this project's jobs the variables that are new here.", code: fitted(item.replacement, names).replace(/\n *# @praxis:.*/g, "") });
             }
             await chmod(destination, ours.executable ? 0o755 : 0o644);
+          }
+          const adapter = giving.find((item) => item.kind === "file");
+          if (ours && adapter && file.startsWith("src/platform/") && !newRewrites.same(file, ours, after.tree.get(file))) {
+            problems.push(ownAdapter(file, adapter.module, change.module));
+            continue;
           }
           contributions.push(...giving);
           const taken = file === SCHEMA_FILE && ours ? modelsTaken(ours.contents.toString("utf8"), giving.flatMap((item) => (item.kind === "patch" ? [item.replacement] : [])).join("\n")) : [];
@@ -441,6 +452,20 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
   } finally {
     await before.dispose();
   }
+}
+
+/** What an adapter of src/platform is for, in a person's words. */
+const ADAPTERS: Readonly<Record<string, string>> = {
+  cache: "a cache", queue: "a job queue", scheduler: "a job scheduler", mailer: "mail sending", storage: "file storage", sentry: "error reporting", metrics: "metrics",
+  oauth: "OAuth sign-in", search: "search", realtime: "live updates", events: "an event stream", flags: "feature flags", audit: "an audit trail", telemetry: "tracing",
+};
+
+/** A module brings an adapter the project has written itself. */
+function ownAdapter(file: string, module: string, requested: string): string {
+  const what = ADAPTERS[path.posix.basename(file).replace(/\.ts$/, "")] ?? "an adapter";
+  const feature = displayModuleId(module).replace(/^capability\./, "").replace("auth.social", "social-auth");
+  return `This project has ${what} of its own (${file}). ${displayModuleId(requested)} would run Praxis's beside it, two for one job. Keep yours: a new module uses it as the others do. ` +
+    `For Praxis's as reference code, to port what you want of it: praxiflow feature ${feature} --stack express --out <new folder>.`;
 }
 
 async function hasFormatScript(root: string): Promise<boolean> {

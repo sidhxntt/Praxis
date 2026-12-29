@@ -229,7 +229,7 @@ A relative path is taken from the current folder, and the project is the one tha
 `praxiflow` alone inside a project, or `praxiflow status`, prints one screen:
 
 ```text
-api  . · Praxis 2.5.1
+api  . · Praxis 2.6.0
 
 Architecture
   Backend       TypeScript + Express (server)
@@ -240,7 +240,7 @@ Architecture
 Health
   ✓ doctor: no drift
   ✗ agent files: 2 stale: praxis.architecture.json, AGENTS.md
-  ✓ version: up to date (2.5.1)
+  ✓ version: up to date (2.6.0)
 
 Can be added
   Modules       auth.jwt, auth.clerk, auth.supabase, auth.social,
@@ -302,7 +302,7 @@ An agent with a terminal on the person's computer uses this, or the `choose_temp
 
 ## praxiflow feature
 
-Unreleased: in the next version after 2.5.1.
+From 2.6.0.
 
 ```bash
 praxiflow feature seo                                                   # in the frontend's folder
@@ -331,13 +331,13 @@ praxiflow feature jwt-auth --stack express --out ../jwt-reference       # refere
 - **`seo` refuses** the Next.js Pages Router, Angular rendered on a server, and frameworks it has no files for (Nuxt, SvelteKit, Remix, React Router's framework mode and others), with the valid values. It fits the routes to `output: "export"` and `cacheComponents` in `next.config`, and to `output: "server"` in the Astro config, by reading that file's text: a setting computed elsewhere is not seen.
 - **Backend capabilities** are the 21 that do not need Kubernetes: infrastructure describes a whole Praxis project. The code is the difference between the project with the capability and the same one without it, so it includes what the capability builds on (`email-tasks` has the queue and the cache) and nothing else. Convex and Supabase refuse the ones that do not apply there; sign-in on those two is part of every generated project, so there is no separate code for it.
 
-A real drop-in needs Praxis to know the project's structure. That is not built; `feature` does not pretend to it. In a project Praxis generated, use `praxiflow add`.
+In a project Praxis generated, use `praxiflow add`.
 
 Code: `cli/src/cli/feature.ts`, with the list of features in `cli/src/cli/catalog.ts`. Tests: `cli/tests/cli/feature.test.ts`.
 
 ## praxiflow adopt
 
-Unreleased: in a version after 2.5.1.
+From 2.6.0.
 
 ```bash
 praxiflow adopt --check        # in the project's folder: can it be adopted, and what would change?
@@ -358,16 +358,18 @@ praxiflow adopt --next         # check the current stage; when it passes, go to 
 
 It exits 1 when there are blockers. It never reads a `.env` file, and never repeats a value: a database address written in the code is reported by file and line.
 
-`adopt` writes `praxis.adoption.json`: the configuration (or the one from `--config`, which may only name the project), the commit it started from, the stage, and what the agent completes. `app` says how the application is built, started and tested; `routes` lists every route; `environment` holds test values for its variables; `apiPrefix`, `runtime` and, for a backend in a folder of its repository, `folder` become the fields of that name in `praxis.architecture.json`, and `exclude` the one in `praxis.config.json`. `praxis.config.json` is written in stage 4 only, so until then every other project command refuses.
+`adopt` writes `praxis.adoption.json`: the configuration (or the one from `--config`, which may only name the project), the commit it started from, the stage, and what the agent completes. `app` says how the application is built, started and tested; `routes` lists every route; `environment` holds test values for its variables; `apiPrefix`, `runtime` and, for a backend in a folder of its repository, `folder` become the fields of that name in `praxis.architecture.json`, and `exclude` the one in `praxis.config.json`. `testsLeftOut` names the project's tests that need a service `adopt` does not run, and `accepted` the changes to its answers the person wants. `praxis.config.json` is written in stage 4 only, so until then every other project command refuses.
 
 | Stage | The agent | `--next` passes when |
 | --- | --- | --- |
-| 1. Record behaviour | Completes the list of routes with the person, and writes `test/behaviour/*.behaviour.mjs`: tests for Node's own runner that send requests to `BASE_URL` and import nothing from the project | The project installs, builds and passes its own tests. The behaviour tests pass on the unchanged code, reach every listed route with an answer below 400 (or the route has a `note` saying why it cannot), find no route the list lacks, and fail against a server that answers everything wrong |
-| 2. Add what is missing | Installs the added packages and adds the model and generator the steps give to `prisma/schema.prisma` | The same, with the behaviour tests unchanged, every earlier migration byte for byte what it was, and the application still starting from its old entry |
-| 3. Move the code | Moves each feature into `src/modules`, merges the composition root, and copies tests and settings from the reference folder the steps name: what Praxis writes for a new project with this configuration, with one generated module as the example | The behaviour tests pass unchanged; the start command, port and variables are what they were; the old entry is gone; `exclude` covers nothing the commands work on; and, on a copy that has the Praxis records, `verify --fast` has nothing to say, notes included, and `add endpoint` can work on every module |
-| 4. Hand over | Completes the decision record, joins its own `AGENTS.md` and README with Praxis's, and adds `verify` to its own CI | On a copy, the full `verify` passes, then again after `add resource`, and `add endpoint` on every module. `praxis.adoption.json` is removed, and the project is a Praxis project |
+| 1. Record behaviour | Completes the list of routes with the person, and writes `test/behaviour/*.behaviour.mjs`: tests for Node's own runner that send requests to `BASE_URL` and import nothing from the project | The project installs, builds and passes its own tests. The behaviour tests pass on the unchanged code, reach every listed route with an answer below 400 (or the route has a `note` saying why it cannot), find no route the list lacks, pass a second time on an empty database, and fail against a server that answers everything wrong |
+| 2. Add what is missing | Installs the added packages and adds the model and generator the steps give to `prisma/schema.prisma` | The same, with the behaviour tests unchanged, every earlier migration byte for byte what it was, the application still starting from its old entry, and every answer what it was |
+| 3. Move the code | Moves each feature into `src/modules`, merges the composition root, and copies tests and settings from the reference folder the steps name: what Praxis writes for a new project with this configuration, with one generated module as the example | The behaviour tests pass unchanged and every answer is what it was; the start command, port and variables are what they were; the old entry is gone; `exclude` covers nothing the commands work on; and, on a copy that has the Praxis records, `verify --fast` has nothing to say, notes included, and `add endpoint` can work on every module |
+| 4. Hand over | Completes the decision record, joins its own `AGENTS.md` and README with Praxis's, and adds `verify` to its own CI | On a copy, the full `verify` passes, then again after `add resource`, and `add endpoint` on every module. `praxis.adoption.json` and `praxis.adoption.answers.json` are removed, and the project is a Praxis project |
 
 When stage 1 passes, Praxis writes the files of stage 2: `src/config`, `src/platform`, `src/http` (without the router), `openapi/openapi.yaml` and a migration for the `idempotency_keys` table, dated after the project's last one. It adds the packages they import to `package.json`. Nothing runs these files yet. A file the project already has is never written, and a file that imports one of those waits for stage 3. So does everything that changes how the project is built, tested, started or deployed: a `Dockerfile` that appears early makes some hosts build the project differently.
+
+**The answers.** The behaviour tests check what the agent thought of; `adopt` records the rest. In stage 1 it runs them twice and keeps, for each route and status, the fields and types of the JSON, the content type, the headers and the names of cookies, in `praxis.adoption.answers.json`: names, never values. It also asks for each `GET` route without signing in, with a trailing slash and in capitals. The later stages compare. A field that is gone or new, another type, a missing header or status, a list that lost its order (when six or more items showed one) is `adopt/answer-changed`; another treatment of paths is `adopt/path-matching`. What differed between the two first runs is not compared, and a difference is reported only when a second run shows it too. A change the person wants goes under `accepted` in `praxis.adoption.json`, as `{ "route", "what", "reason" }`, and from there into the decision record, next to the start commands that changed and the tests that were left out.
 
 **Where the checks run.** `--next` needs a clean Git tree on a branch of its own. It copies the committed files to a temporary folder, without any `.env` file (a committed one included) and without links that lead out of the project. Its commands get a small environment: `PATH`, `HOME` and the like, the values under `environment`, and every database variable set to a PostgreSQL that `adopt` starts in Docker on `127.0.0.1` and removes. Nothing else from the shell is passed on, and the credential files of AWS, Google Cloud, Azure and `psql` are pointed at nothing. The project itself is not touched until every check passed, and then all files are put in place or none, so an interrupted run (exit code 130) leaves it as it was.
 

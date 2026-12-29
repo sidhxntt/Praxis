@@ -9,13 +9,15 @@ import { asConfigV4 } from "../config/resolver";
 import { PraxisConfig, PraxisConfigV4, validateConfig } from "../config/schema";
 import { prepareConfig } from "../cli/project";
 import { swapIntoProject } from "../lifecycle/add";
+import { sha256 } from "../lifecycle/fingerprints";
 import type { TreeFile } from "../lifecycle/tree";
 import type { Finding } from "../verify/types";
+import { ANSWERS_FILE, matchingOf, serializeAnswers } from "./answers";
 import { ADOPTION_FILE, Blocker, checkGit, detect, Detected, git, sameName } from "./detect";
 import { FoundationPlan, LaterFile, planFoundation } from "./foundation";
 import { apiPrefixFor, finishedSteps, handoverSteps, moveSteps, proposedExclude, referenceFolder, writeReference } from "./handover";
 import {
-  AdoptionState, assertNew, behaviourSteps, checkStage, Coverage, foundationSteps, newState, readState, serializeState, StageId, STAGES, startedWith,
+  AdoptionState, assertNew, behaviourSteps, changedCommands, checkStage, Coverage, foundationSteps, newState, readState, serializeState, StageId, STAGES, startedWith,
 } from "./stages";
 
 /*
@@ -182,7 +184,7 @@ async function next(root: string, options: AdoptOptions): Promise<AdoptReport> {
   const config = validateConfig(state.config);
   const plan = await planFoundation(root, config, detected, state, options.templatesRoot);
   report.config = asConfigV4(config);
-  const { findings, coverage, behaviour, records } = await checkStage(root, state, detected.packageManager, { progress: options.progress, plan, templatesRoot: options.templatesRoot });
+  const { findings, coverage, behaviour, records, answers } = await checkStage(root, state, detected.packageManager, { progress: options.progress, plan, templatesRoot: options.templatesRoot });
   Object.assign(report, { findings, coverage });
   if (findings.length) {
     // The folder is in the system's temporary files, which may have been cleared.
@@ -194,14 +196,17 @@ async function next(root: string, options: AdoptOptions): Promise<AdoptReport> {
   const writes = new Map<string, TreeFile | undefined>();
   let moved: AdoptionState | undefined;
   switch (state.stage) {
-    case "behaviour":
-      moved = { ...state, stage: "foundation", behaviour, started: startedWith(state), foundation: [...plan.files.keys()] };
-      assertNew(root, plan.files.keys());
+    case "behaviour": {
+      const recorded = serializeAnswers(answers!);
+      moved = { ...state, stage: "foundation", behaviour, answers: sha256(recorded), matching: matchingOf(answers!), started: startedWith(state), foundation: [...plan.files.keys()] };
+      assertNew(root, [...plan.files.keys(), ANSWERS_FILE]);
+      writes.set(ANSWERS_FILE, { contents: Buffer.from(recorded), executable: false });
       for (const [file, contents] of plan.files) writes.set(file, contents);
       if (plan.packageJson) writes.set("package.json", plan.packageJson);
       report.changes = changesOf(plan);
       report.steps = foundationSteps(moved, plan, detected.packageManager);
       break;
+    }
     case "foundation":
       moved = { ...state, stage: "move", exclude: [...new Set([...state.exclude, ...proposedExclude(detected, plan.tree)])] };
       report.steps = moveSteps(moved, await writeReference(root, moved, options.templatesRoot), detected);
@@ -211,10 +216,11 @@ async function next(root: string, options: AdoptOptions): Promise<AdoptReport> {
       assertNew(root, records.keys());
       for (const [file, contents] of records) writes.set(file, contents);
       if (moved.folder && !existsSync(referenceFolder(root))) await writeReference(root, moved, options.templatesRoot);
-      report.steps = handoverSteps(moved, referenceFolder(root), detected, plan.tree);
+      report.steps = handoverSteps(moved, await changedCommands(root, state), { reference: referenceFolder(root), detected, foundation: plan.tree });
       break;
     case "handover":
       report.steps = finishedSteps();
+      writes.set(ANSWERS_FILE, undefined);
       await rm(referenceFolder(root), { recursive: true, force: true });
   }
   writes.set(ADOPTION_FILE, moved && { contents: Buffer.from(serializeState(moved)), executable: false });
@@ -224,6 +230,14 @@ async function next(root: string, options: AdoptOptions): Promise<AdoptReport> {
 }
 
 const changesOf = (plan: FoundationPlan): AdoptChanges => ({ files: [...plan.files.keys()], dependencies: plan.dependencies, versions: plan.versions, later: plan.later });
+
+/** What --next writes when the stage passes, so that nobody is surprised by it. */
+const WRITES: Readonly<Record<StageId, string>> = {
+  behaviour: `the files of stage 2, the packages they need in package.json, ${ANSWERS_FILE} and ${ADOPTION_FILE}`,
+  foundation: `${ADOPTION_FILE}, and the reference folder outside the project`,
+  move: `the Praxis records and agent files, the decision records and ${ADOPTION_FILE}`,
+  handover: `nothing new, and removes ${ADOPTION_FILE} and ${ANSWERS_FILE}`,
+};
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
@@ -253,7 +267,7 @@ export function formatAdopt(report: AdoptReport): string {
       lines.push("", `${item.file ? `${item.file}${item.line ? `:${item.line}` : ""}` : "project"}  ${item.rule}`, ...item.message.split("\n").map((line) => `  ${line}`), `  Fix: ${item.fix}`);
     }
   } else {
-    lines.push(action === "start" ? "The adoption has started." : stage ? "The stage passed." : "The adoption is finished.", ...report.files.map((file) => `  ${stage || file !== ADOPTION_FILE ? "wrote" : "removed"} ${file}`));
+    lines.push(action === "start" ? "The adoption has started." : stage ? "The stage passed." : "The adoption is finished.", ...report.files.map((file) => `  ${stage || (file !== ADOPTION_FILE && file !== ANSWERS_FILE) ? "wrote" : "removed"} ${file}`));
   }
   if (report.coverage.length) lines.push("", "Answers the behaviour tests saw:", ...report.coverage.map((item) => `  ${item.method} ${item.path}: ${item.statuses.join(", ") || "none"}`));
   if (changes && report.ok && action === "check") {
@@ -271,6 +285,7 @@ export function formatAdopt(report: AdoptReport): string {
       if (step.code) lines.push(...step.code.split("\n").map((line) => (line ? `     ${line}` : "")));
     });
   }
-  if (report.files.length === 0) lines.push("", action === "check" && report.ok ? `Nothing was written. Start with: praxiflow adopt${detected?.folder ? ` --project ${detected.folder}` : ""}` : "Nothing was written.");
+  if (action === "next" && !report.ok && report.stage && blockers.length === 0) lines.push("", `Nothing was changed: the checks ran in a copy. When the stage passes, adopt writes ${WRITES[report.stage]}.`);
+  else if (report.files.length === 0) lines.push("", action === "check" && report.ok ? `Nothing was written. Start with: praxiflow adopt${detected?.folder ? ` --project ${detected.folder}` : ""}` : "Nothing was written.");
   return lines.join("\n");
 }

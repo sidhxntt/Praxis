@@ -64,6 +64,25 @@ describe("YAML reader", () => {
     });
   });
 
+  it("reads the anchors, aliases and merge keys of a Compose file when asked to", () => {
+    const text = [
+      "x-app: &app", "  build: { context: ., target: dev }", "  environment: &env", "    DATABASE_URL: postgres://a:b@db:5432/x   # ours", "    MODE: ${MODE:-dev}",
+      "x-port: &port 3000", "services:", "  api:", "    <<: *app", "    environment:", "      <<: *env", "      MODE: api", "    ports: [\"3000:3000\"]", "    expose: [*port]",
+      "  worker:", "    <<: [*app, { command: work, build: none }]", "  jobs: { <<: *app, command: jobs }", "list:", "  - &first", "    a: 1", "  - *first", "  - &word hello", "  - *word", "",
+    ].join("\n");
+    expect(parseYaml(text, { anchors: true })).toMatchObject({
+      services: {
+        api: { build: { context: ".", target: "dev" }, environment: { DATABASE_URL: "postgres://a:b@db:5432/x", MODE: "api" }, ports: ["3000:3000"], expose: [3000] },
+        worker: { build: { context: ".", target: "dev" }, environment: { MODE: "${MODE:-dev}" }, command: "work" },
+        jobs: { command: "jobs", environment: { MODE: "${MODE:-dev}" } },
+      },
+      list: [{ a: 1 }, { a: 1 }, "hello", "hello"],
+    });
+    expect(Object.keys((parseYaml(text, { anchors: true }) as { services: { api: object } }).services.api)).not.toContain("<<");
+    expect(() => parseYaml("a: *nowhere\n", { anchors: true })).toThrow(/unknown alias "\*nowhere"/);
+    expect(() => parseYaml("a: !reset 1\n", { anchors: true })).toThrow(/not supported/);
+  });
+
   it("refuses anchors, aliases and tabs instead of misreading them", () => {
     expect(() => parseYaml("a: &x 1\nb: *x\n")).toThrow(/anchors, aliases and tags are not supported/);
     expect(() => parseYaml("a:\n\tb: 1\n")).toThrow(/tabs/);

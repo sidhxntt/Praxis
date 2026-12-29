@@ -47,6 +47,40 @@ describe("add on a generated project with rewritten files", () => {
     expect(output[1]).toContain("capability.sentry is not complete until the steps above are done.");
   }, 60_000);
 
+  it("fits a Compose file with anchors, and refuses one it cannot read", async () => {
+    const project = await generate(flowConfig());
+    const file = path.join(project, "docker-compose.yml");
+    const original = await readFile(file, "utf8");
+    // The API's port comes from an anchor, as many projects write it.
+    const api = /^ {2}api:\n(?: {4}.*\n| *#.*\n)+/m.exec(original)![0];
+    const own = `x-api: &api\n  ports: ["127.0.0.1:3000:3000"]\n\n${original.replace(api, api.replace("  api:\n", "  api:\n    <<: *api\n").replace(/^ {4}ports:\n(?: {6}.*\n)+/m, "").replace(/^ {6}PORT: .*\n/m, ""))}`;
+    await writeFile(file, own);
+    await addModule("nginx", { ...options, cwd: project });
+    expect(await readFile(path.join(project, "ops/nginx.conf"), "utf8")).toContain("server api:3000;");
+
+    await writeFile(file, own.replace("services:\n", "services: !reset\n"));
+    const failed = addModule("search", { ...options, cwd: project });
+    await expect(failed).rejects.toBeInstanceOf(AddConflictError);
+    await expect(failed).rejects.toThrow(/docker-compose\.yml cannot be read: .*capability\.search changes it/s);
+  }, 60_000);
+
+  it("finds its wiring in code the project's formatter rewrote, and misses what is really gone", async () => {
+    const project = await generate(flowConfig());
+    await edit(project, "src/server.ts", "export async function main", "// Ours.\nexport async function main");
+    await addModule("feature-flags", { ...options, cwd: project });
+    await addModule("search", { ...options, cwd: project });
+    const wiring = async () => (await runDoctor({ cwd: project, praxisVersion: VERSION })).findings.filter((finding) => finding.code === "wiring-missing" && finding.severity === "error").map((finding) => finding.file);
+    for (const file of ["src/server.ts", "src/config/index.ts", "test/support/env.ts"]) {
+      const target = path.join(project, file);
+      const text = await readFile(target, "utf8");
+      // Single quotes, no semicolons, and calls on several lines.
+      await writeFile(target, text.replace(/"([^"'\n]*)"/g, "'$1'").replace(/;$/gm, "").replace(/^( *)(.*\()(\{ .* \})\)$/gm, "$1$2\n$1  $3,\n$1)"));
+    }
+    expect(await wiring()).toEqual([]);
+    await edit(project, "src/server.ts", /^.*createSearch\(config\.search.*\n/m, "");
+    expect(await wiring()).toEqual(["src/server.ts"]);
+  }, 60_000);
+
   it("gives the worker of an edited Compose file the variables of a module added later", async () => {
     const project = await generate(flowConfig());
     await addModule("background-jobs", { ...options, cwd: project });

@@ -3,10 +3,6 @@ title: Adopt an existing project
 description: Move an Express backend you already have to the Praxis architecture, in place, with your coding agent.
 ---
 
-<Callout type="warn">
-Not released yet. `praxiflow adopt` comes with a version after 2.5.1. Until then Praxis cannot adopt a project it did not generate.
-</Callout>
-
 `praxiflow adopt` moves an Express backend you already have to the Praxis architecture, in the same repository. Your coding agent does the work. Praxis tells it what to do, and checks each stage before the next one. At the end every Praxis command works on your project: `verify`, `add`, `explain`, `status` and `upgrade`.
 
 What your API does must stay the same: its URLs, answers, errors, environment variables and data.
@@ -59,6 +55,8 @@ Then ask your agent to do the steps it prints, and to run `npx praxiflow adopt -
 ### Record what the API does today
 
 Your agent lists every route and writes tests for it that send real requests. The tests must pass on your old code. From here on they cannot change, because they are the proof that nothing else did.
+
+Praxis records what the tests do not check: the fields, types and headers of every answer, and how your API treats a trailing slash and capitals in a path. It keeps names, never values, and compares after each later stage. If you want an answer to change, your agent notes it with your reason, and it becomes part of the decision record.
 
 Read the list of routes yourself: a route nobody lists is a route nobody checks.
 

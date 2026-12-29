@@ -8,6 +8,7 @@ import { PraxisConfig, validateConfig } from "../config/schema";
 import { ARCHITECTURE_RECORD_FILE, DECISIONS_DIRECTORY } from "../foundation";
 import { generationDate, recordedDecisions } from "../generator/foundation";
 import { generateEndpoint } from "../generators/endpoint";
+import { FEATURE_NAME, RESERVED_FEATURES } from "../generators/names";
 import { loadGeneratorProject } from "../generators/project";
 import { generateResource } from "../generators/resource";
 import { FINGERPRINTS_FILE, fingerprintsDigest, fingerprintTree, serializeFingerprints, sha256 } from "../lifecycle/fingerprints";
@@ -17,6 +18,7 @@ import { loadVerifyProject } from "../verify/project";
 import { runVerify } from "../verify/runner";
 import type { Finding } from "../verify/types";
 import { ADOPTION_FILE, defaultBranch, Detected } from "./detect";
+import { acceptedLine, ANSWERS_FILE } from "./answers";
 import { composeServed, isRecordFile, MIGRATION } from "./foundation";
 import type { AdoptionState } from "./stages";
 
@@ -31,6 +33,14 @@ import type { AdoptionState } from "./stages";
 const NEEDED = /^src\/|^openapi\/|^prisma\/schema\.prisma$|^test\/support\/|^test\/integration\/support\.ts$|^\.dependency-cruiser\.cjs$/;
 
 const problem = (rule: string, message: string, fix: string, file: string | null = ADOPTION_FILE): Finding => ({ file, line: null, rule: `adopt/${rule}`, message, fix });
+
+/** A script of package.json that ran a built file when the adoption started, and does not run it the same way now. */
+export interface ChangedCommand {
+  name: string;
+  before: string;
+  /** Null when the script is gone. */
+  after: string | null;
+}
 
 const configOf = (state: AdoptionState): PraxisConfig => validateConfig({ ...state.config, ...(state.exclude.length ? { exclude: state.exclude } : {}) });
 
@@ -51,7 +61,8 @@ export async function writeReference(root: string, state: AdoptionState, templat
   const target = referenceFolder(root);
   const tree = await composeServed(configOf({ ...state, exclude: [] }), state, undefined, templatesRoot);
   await rm(target, { recursive: true, force: true });
-  await writeTree(target, state.folder ? new Map([...tree].filter(([file]) => !file.startsWith(".github/"))) : tree);
+  const served = matchingAsBefore(tree, state.matching);
+  await writeTree(target, state.folder ? new Map([...served].filter(([file]) => !file.startsWith(".github/"))) : served);
   if (state.folder) await writeTree(target, repositoryFiles(tree, state.folder, defaultBranch(root) ?? "main"));
   // Its SQL needs the project's Prisma, and is not what the example is for.
   const prisma = { diff: async () => "", generate: async () => undefined };
@@ -92,6 +103,24 @@ export function repositoryFiles(tree: Tree, folder: string, branch: string): Tre
   ].map(([file, contents]) => [file, { contents: Buffer.from(contents), executable: false }]));
 }
 
+/** The reference matches paths as the old application did: Praxis's own matches them exactly, and Express does not. */
+function matchingAsBefore(tree: Tree, matching: AdoptionState["matching"]): Tree {
+  const [slash, letters] = [matching?.trailingSlash === "same", matching?.letterCase === "same"];
+  if (!slash && !letters) return tree;
+  const changed = new Map(tree);
+  const change = (file: string, edit: (text: string) => string) => {
+    const written = tree.get(file)!;
+    changed.set(file, { ...written, contents: Buffer.from(edit(written.contents.toString("utf8"))) });
+  };
+  const options = [...(slash ? [] : ["strict: true"]), ...(letters ? [] : ["caseSensitive: true"])].join(", ");
+  change("src/http/router.ts", (text) => text.replace("Router({ strict: true, caseSensitive: true })", options ? `Router({ ${options} })` : "Router()"));
+  change("src/app.ts", (text) => {
+    const kept = [...(slash ? [] : ['  app.set("strict routing", true);\n']), ...(letters ? [] : ['  app.set("case sensitive routing", true);\n'])].join("");
+    return text.replace(/ {2}\/\/ [^\n]*paths match exactly[^\n]*\n(?: {2}app\.set\("(?:strict|case sensitive) routing", true\);\n)+/, () => kept);
+  });
+  return changed;
+}
+
 /** What the project does without by default, because it has its own or because it would change more than its architecture. */
 export function proposedExclude(detected: Detected, foundation: Tree): string[] {
   const exclude = [...foundation.keys()].filter((file) => MIGRATION.test(file)).map((file) => `${path.posix.dirname(file)}/`);
@@ -120,13 +149,13 @@ export function apiPrefixFor(routes: ReadonlyArray<{ path: string }>): string {
  * files count as edited and no later upgrade overwrites them. Returns what it
  * wrote, for the project itself.
  */
-export async function handOver(copy: string, state: AdoptionState, templatesRoot?: string): Promise<Map<string, TreeFile>> {
+export async function handOver(copy: string, state: AdoptionState, templatesRoot?: string, commands: readonly ChangedCommand[] = []): Promise<Map<string, TreeFile>> {
   const written = new Map<string, TreeFile>();
   const text = (contents: string): TreeFile => ({ contents: Buffer.from(contents), executable: false });
-  await rm(path.join(copy, ADOPTION_FILE), { force: true });
+  for (const file of [ADOPTION_FILE, ANSWERS_FILE]) await rm(path.join(copy, file), { force: true });
   const numbers = Object.keys(await recordedDecisions(copy)).map((file) => Number(/(\d{4})-[^/]*$/.exec(file)?.[1] ?? 0));
   const decision = `${DECISIONS_DIRECTORY}/${String(Math.max(1, ...numbers) + 1).padStart(4, "0")}-adopt-praxis.md`;
-  written.set(decision, text(decisionRecord(decision, state)));
+  written.set(decision, text(decisionRecord(decision, state, commands)));
   await writeTree(copy, written);
 
   const tree = await composeServed(configOf(state), state, copy, templatesRoot);
@@ -192,8 +221,11 @@ export async function tryGenerators(copy: string, progress: (text: string) => vo
   return (await verifyCopy(copy, true, progress)).map((item) => ({ ...item, message: `After praxiflow add resource and add endpoint, in the copy: ${item.message}` }));
 }
 
-function decisionRecord(file: string, state: AdoptionState): string {
+const commandLine = ({ name, before, after }: ChangedCommand) => `\`${name}\` ran \`${before}\`${after === null ? ", and is gone" : ` and runs \`${after}\``}.`;
+
+function decisionRecord(file: string, state: AdoptionState, commands: readonly ChangedCommand[]): string {
   const list = (items: readonly string[]) => items.map((item) => `- ${item}`).join("\n");
+  const section = (title: string, text: string, items: readonly string[]) => (items.length ? `## ${title}\n\n${text}\n\n${list(items)}\n\n` : "");
   return `# ${Number(path.basename(file).slice(0, 4))}. Adopt the Praxis architecture
 
 ${list(["Status: accepted", `Date: ${generationDate()}`, `Recorded by: Praxis ${praxisVersion()}, \`praxiflow adopt\``])}
@@ -223,7 +255,7 @@ ${list([
     "The error envelope of `src/http/errors.ts` on the routes that were there before; new modules use it",
   ])}
 
-## Reasons
+${section("Answers that changed", "The person accepted these when the project was adopted. Every other answer has the shape it had: \`praxiflow adopt\` recorded the fields, types and headers of the old code's answers and compared them.", (state.accepted ?? []).map(acceptedLine))}${section("Commands that changed", "A host that has one of the old lines itself, instead of the name of the script, must get the new one before this is deployed.", commands.map(commandLine))}${section("Tests that were left out", "These need a service that did not run during the adoption, so nothing here says whether they pass on the new code. Run them before this is merged.", (state.testsLeftOut ?? []).map((name) => `\`${name}\``))}## Reasons
 
 Write why the project adopts Praxis now, and what was left for later.
 `;
@@ -236,10 +268,26 @@ function features(state: AdoptionState): string {
   const groups = new Map<string, string[]>();
   for (const route of state.routes) {
     if (state.apiPrefix && !route.path.startsWith(`${state.apiPrefix}/`)) continue;
-    const name = route.path.slice(state.apiPrefix.length).split("/")[1] || "root";
+    const parts = route.path.slice(state.apiPrefix.length).split("/").filter((part) => part && !/^(api|v\d+)$/.test(part) && !/^[:*{]/.test(part));
+    const name = featureName(parts[0] ?? "root");
     groups.set(name, [...(groups.get(name) ?? []), `${route.method} ${route.path}`]);
   }
-  return [...groups].map(([name, routes]) => `${name.toLowerCase().replace(/[^a-z0-9]+/g, "_")} (${routes.join(", ")})`).join("; ");
+  return [...groups].map(([name, routes]) => `${name} (${routes.join(", ")})`).join("; ");
+}
+
+/** A folder name the generators accept. */
+function featureName(part: string): string {
+  const name = part.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^[^a-z]+|_+$/g, "") || "root";
+  return RESERVED_FEATURES.has(name) ? `${name}_status` : name;
+}
+
+/** How the routers of the project must match paths. */
+function matchingStep({ matching }: AdoptionState): string {
+  const said = (what: string, how: string | undefined) => (how === undefined ? undefined : how === "same" ? `does not mind ${what}` : `minds ${what}`);
+  const known = [said("a trailing slash", matching?.trailingSlash), said("the letter case of a path", matching?.letterCase)].filter(Boolean);
+  return known.length === 2 || matching?.trailingSlash === matching?.letterCase && known.length
+    ? `Match paths as today: the application ${known.join(" and ")}, and the reference is written that way. Give your own routers the same options as src/http/router.ts; the generators read them there. The probes of src/http/health.ts are new and stay exact.`
+    : `Match paths as today${known.length ? ` (the application ${known[0]})` : ""}: Express's Router() minds neither a trailing slash nor the letter case, and Router({ strict: true, caseSensitive: true }), which Praxis writes, minds both. Give each router the options it had; the probes of src/http/health.ts are new and stay exact.`;
 }
 
 export function moveSteps(state: AdoptionState, reference: string, detected?: Pick<Detected, "deployment">): FeatureStep[] {
@@ -247,26 +295,30 @@ export function moveSteps(state: AdoptionState, reference: string, detected?: Pi
   const outside = state.routes.filter((route) => state.apiPrefix && !route.path.startsWith(`${state.apiPrefix}/`)).map((route) => `${route.method} ${route.path}`);
   return [
     { file: reference, do: "This folder has what Praxis writes for a new project with this configuration, to read and copy from; nothing in it belongs to the project. Read AGENTS.md and ARCHITECTURE.md there first. src/modules/examples is a generated module: the shape every feature takes, with the @praxis: comments the generators need." },
-    { file: "src/modules/<feature>/", do: `Move one feature at a time, and commit each: index.ts with its router factory, routes.ts (HTTP only), service.ts (rules), repository.ts (the only file that uses the database), schemas.ts, errors.ts and a test beside them. Keep every @praxis: comment of the example. By their paths, the features could be: ${features(state)}. Join or split them where the code says otherwise.` },
+    { file: "src/modules/<feature>/", do: `Move one feature at a time, and commit each: index.ts with its router factory, routes.ts (HTTP only), service.ts (rules), repository.ts (the only file that uses the database), schemas.ts, errors.ts and a test beside them. Keep every @praxis: comment of the example. By their paths, the features could be: ${features(state)}. Join or split them where the code says otherwise. A folder's name is made of lowercase letters, digits and underscores (${FEATURE_NAME.source}); ${[...RESERVED_FEATURES].slice(0, 4).join(", ")} are taken.` },
+    { file: "src/modules/<feature>/routes.ts, src/http/router.ts", do: `Write each path in full below ${state.apiPrefix || "the root"}, router.get("/orders/:id", ...), and mount every module without a path of its own: router.use(createOrdersRouter(deps)). The generators add routes that way, and a module mounted under a path would serve them somewhere else. ${matchingStep(state)}` },
+    { file: "src/lib, src/middleware, src/services, src/worker and the like", do: "Praxis has no such folders. What talks to another system goes to src/platform; middleware to src/http/middleware; a service to the module that owns its data, exported from that module's index.ts when others use it; a helper of one module into that module. A background worker goes to src/jobs, with its handlers in the modules' jobs.ts. Keep the names of the npm scripts that start things: a host may have the line itself, so adopt lists every command that changed, in the decision record and at the end." },
     { file: "src/config/index.ts", do: "Add the variables the application reads, under the names they have now, and pass the values on. Nothing outside src/config and src/server.ts reads process.env. No variable may become required, or be refused in production, that was not." },
     { file: "src/platform/", do: "Move what talks to other systems here, one adapter each. Use the database of src/platform/database.ts, then remove the old Prisma client and its generator; repositories keep the same models and queries." },
     { file: "src/app.ts, src/http/router.ts, src/server.ts", do: `Copy the three from the reference and merge the application in: the router mounts each module under ${state.apiPrefix || "the root"}. Keep today's behaviour: do not turn on Praxis's rate limits, security headers, CORS rules or body limit where the application has none, keep its own values where it has some, and keep its error format on its own routes. AppError, which new modules throw, gets Praxis's error handler.${outside.length ? ` Routes outside the prefix (${outside.join(", ")}) go in a router in src/http that src/app.ts mounts.` : ""} Then delete the old entry file and point the start script at the new one.` },
     { file: "openapi/openapi.yaml", do: "Describe every route, with the answers it gives today." },
-    { file: "package.json, test/, and the tool settings", do: "Copy the missing scripts, packages, tests and settings from the reference: test/, vitest.config.ts, eslint.config.js, .prettierrc.json, .prettierignore, .dependency-cruiser.cjs, tsconfig.json and tsconfig.build.json. Merge where the project has its own. Bring its tests to Vitest, or run both from the test script. Change a copied test where it expects a limit, a header or an error format this API does not have, and no other way. test/behaviour stays as it is, so add it to .prettierignore." },
+    { file: "package.json, test/, and the tool settings", do: "Copy the missing scripts, packages, tests and settings from the reference: test/, vitest.config.ts, eslint.config.js, .prettierrc.json, .prettierignore, .dependency-cruiser.cjs, tsconfig.json and tsconfig.build.json. Merge where the project has its own. Bring its tests to Vitest, or run both from the test script. test/support/app.ts builds your own createApp with test doubles, so every copied and generated test runs against the real application: give buildApp whatever createApp needs. Change a copied test where it expects a limit, a header or an error format this API does not have, and no other way. test/behaviour stays as it is, so add it to .prettierignore, and keep that file's other rules: they leave the files Praxis writes to Praxis." },
     { file: "Dockerfile, docker-compose.yml, .dockerignore, .env.example", do: "Merge these with the reference's, so docker compose up starts PostgreSQL, applies the migrations and starts the API. How the image is started and which port it uses must suit the present hosting." },
     ...(state.folder ? [{ file: "docker-compose.yml, Dockerfile", do: `Both are for ${state.folder}/ alone: the image is built with that folder as its context. If docker-compose.yml is new here, begin it with "name: ${String(state.config.name)}"; otherwise Compose names the containers and the data after the folder, and a ${path.posix.basename(state.folder)}/ of another repository on the same computer would share them.` }] : []),
     ...(elsewhere.length ? [{ file: elsewhere.join(", "), do: `These files outside the project name its folder. Correct what builds, starts or deploys it from an old path, and nothing else in them. Tell the person which you changed.` }] : []),
     { file: ADOPTION_FILE, do: `Under "exclude", list the files of the reference the project keeps as its own or does without (now: ${state.exclude.join(", ")}). If Compose names the API's service or port differently, set "runtime". Tell the person what you exclude.` },
-    { do: "Run praxiflow adopt --next whenever you like: until everything passes it lists what is left, and changes nothing. Commit first. It runs the behaviour tests, then praxiflow verify --fast on a copy that has the Praxis records." },
+    { do: `Run praxiflow adopt --next whenever you like: until everything passes it lists what is left, and changes nothing. Commit first. It runs the behaviour tests, compares every answer with what the old code gave (${ANSWERS_FILE}), then runs praxiflow verify --fast on a copy that has the Praxis records.` },
   ];
 }
 
-export function handoverSteps(state: AdoptionState, reference: string, detected: Pick<Detected, "deployment">, foundation: Tree): FeatureStep[] {
+export function handoverSteps(state: AdoptionState, commands: readonly ChangedCommand[] = [], place?: { reference: string; detected: Pick<Detected, "deployment">; foundation: Tree }): FeatureStep[] {
   return [
     { file: `${DECISIONS_DIRECTORY}/`, do: "Complete the adoption's decision record: correct what was kept as it was, and write the reasons with the person." },
     { file: "AGENTS.md, CLAUDE.md, README.md", do: "Where the project had its own, join in what the reference folder's say about the layers, the generators and praxiflow verify. Correct the README where it names an old path or command." },
     ...(state.exclude.some((item) => item.startsWith(".github/workflows/")) ? [{ file: ".github/workflows/", do: "Add this step to the project's own CI, after its install step. It needs a PostgreSQL service and DATABASE_URL, as in the reference's ci.yml. Correct every step, and every file of your hosting, that names an old path.", code: `- run: npx --yes praxiflow@${praxisVersion()} verify --fast` }] : []),
-    ...(state.folder ? repositorySteps(state.folder, reference, detected, foundation) : []),
+    ...(state.folder && place ? repositorySteps(state.folder, place.reference, place.detected, place.foundation) : []),
+    ...(commands.length ? [{ do: `Tell the person that these commands changed. A host that has the old line itself must get the new one before this is deployed:\n${commands.map((command) => `- ${commandLine(command)}`).join("\n")}` }] : []),
+    ...(state.testsLeftOut?.length ? [{ do: `Tell the person which of the project's tests did not run during the adoption, and run them where their services are: ${state.testsLeftOut.join(", ")}.` }] : []),
     { do: "Commit, then run praxiflow adopt --next. In a copy, it runs praxiflow verify in full (Docker builds and starts the API), then adds a resource and an endpoint and verifies again. When all of it passes, the adoption is finished." },
   ];
 }
@@ -292,8 +344,8 @@ function repositorySteps(folder: string, reference: string, { deployment }: Pick
 
 export function finishedSteps(): FeatureStep[] {
   return [
-    { do: `Commit. ${ADOPTION_FILE} is gone and this is a Praxis project: use praxiflow status, verify, add and explain, as AGENTS.md says.` },
-    { do: "Open the pull request. Say in it which routes only errors were recorded for, what background work and outside calls no test reaches, what is on the exclude list, and what the decision record leaves for later. Reverting it undoes the adoption." },
+    { do: `Commit. ${ADOPTION_FILE} and ${ANSWERS_FILE} are gone and this is a Praxis project: use praxiflow status, verify, add and explain, as AGENTS.md says.` },
+    { do: "Open the pull request. Say in it which routes only errors were recorded for, what background work and outside calls no test reaches, what is on the exclude list, and what the decision record says: answers and commands that changed, tests that were left out, and what it leaves for later. Reverting it undoes the adoption." },
     { do: "The new migration for the idempotency_keys table runs with your next deployment, the way your migrations always do." },
   ];
 }
