@@ -49,8 +49,7 @@ because many names, such as the network's and the secret's, can be used only onc
    ```
 
 4. Give the secret `{{projectName}}-production-rec-application` your saved value, with `database-url`
-   pointing at the new `database_private_address` and `database_password`. With Redis, update
-   `redis-url` too.
+   from the new output `database_url`. With Redis, update `redis-url` too.
 5. Push your images to the new `registry_url`. In a copy of your manifests, use those images and
    change `{{projectName}}-production` to `{{projectName}}-production-rec` in `external-secret.yaml` and
    `service.yaml`. Set up the External Secrets Operator as you did for the first cluster, then apply.

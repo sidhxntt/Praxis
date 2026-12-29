@@ -34,9 +34,10 @@ gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleap
 A newly enabled API or a new permission can take a few minutes to work. If the first apply says that
 an API is disabled or a permission is missing, wait and apply again.
 
-Build `database-url` from the outputs `database_private_address` and `database_password` (user `app`,
-database `app`). With Redis, use `cache_address`, `cache_password` and `cache_ca_certificate`; it
-accepts only TLS (`rediss://`).
+Take `database-url` from `terraform output -raw database_url`, which has the password encoded for a
+URL. The database accepts only TLS, which an Express API has to ask for: add
+`?uselibpqcompat=true&sslmode=require` to the end. With Redis, use `cache_address`, `cache_password`
+and `cache_ca_certificate`; it accepts only TLS (`rediss://`).
 
 ## Reaching the Kubernetes API
 
@@ -70,9 +71,18 @@ The first command works because the resource group has the cluster's name.
 The nodes are x86 on every cloud. CI's images match. On an Apple Silicon or other ARM machine, build
 yours with `docker build --platform linux/amd64`.
 
-On AWS, build `database-url` from `database_endpoint` and the user and password in the Secrets
-Manager secret `database_secret_arn` (database `app`). With Redis, use `cache_address`; it accepts
-only TLS (`rediss://`).
+On AWS, build `database-url` as `postgresql://app:<password>@<database_endpoint>/app`. RDS keeps the
+password in the Secrets Manager secret `database_secret_arn`, and it can hold characters that break a
+URL. This prints it encoded:
+
+```sh
+aws secretsmanager get-secret-value --secret-id "$(terraform output -raw database_secret_arn)" \
+  --query SecretString --output text | jq -r '.password | @uri'
+```
+
+RDS accepts only TLS from PostgreSQL 15 on, so an Express API adds
+`?uselibpqcompat=true&sslmode=require` to the end. With Redis, use `cache_address`; it accepts only TLS
+(`rediss://`).
 
 ## Application secret
 
@@ -115,8 +125,8 @@ az keyvault secret set --vault-name "$(basename "$(terraform output -raw key_vau
 ```
 
 Delete `application-secret.json` afterwards and never commit it. Terraform puts no secret in the
-vault. Build `database-url` from `database_fqdn`, the user
-`appadmin` and `terraform output -raw database_administrator_password`.
+vault. Take `database-url` from `terraform output -raw database_url`, which has the password encoded
+for a URL.
 
 ### Pushing images to the Azure registry
 

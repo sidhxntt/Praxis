@@ -598,7 +598,7 @@ describe("the Google Cloud recovery", () => {
     const guide = await readFile(path.join(project, "docs/disaster-recovery.md"), "utf8");
     const terraform = await terraformOf(project);
     for (const [, name] of guide.matchAll(/-var (\w+)=/g)) expect(terraform).toContain(`variable "${name}" {`);
-    for (const output of ["database_password", "database_private_address", "registry_url", "edge_address"]) {
+    for (const output of ["database_password", "database_url", "registry_url", "edge_address"]) {
       expect(guide).toContain(output);
       expect(terraform).toContain(`output "${output}" {`);
     }
@@ -648,5 +648,25 @@ describe("the AWS recovery", () => {
     expect(guide).not.toMatch(/^ +aws rds restore-db-instance/m);
     expect(await readFile(path.join(project, "k8s/base/external-secret.yaml"), "utf8")).toContain("key: platform-api-production/application");
     expect(guide).toContain("platform-api-production-rec/application");
+  });
+});
+
+describe("the database URL Terraform gives", () => {
+  it.each([
+    ["azure", "appadmin", "azurerm_postgresql_flexible_server.this.fqdn", "postgres?sslmode=require"],
+    ["gcp", "app", "google_sql_database_instance.this.private_ip_address", "app"],
+  ] as const)("encodes the generated password on %s", async (cloud, user, host, rest) => {
+    const project = await generate(cloud);
+    const terraform = await terraformOf(project);
+    // Changing random_password would rotate the password of a database that is running.
+    expect(block(terraform, 'resource "random_password" "database"').replace(/\s+/g, " ")).toBe('resource "random_password" "database" { length = 32 special = true }');
+    const output = block(terraform, 'output "database_url"');
+    expect(output).toContain(`"postgresql://${user}:\${urlencode(random_password.database.result)}@\${${host}}:5432/${rest}"`);
+    expect(output).toMatch(/sensitive = true/);
+    expect(await readFile(path.join(project, "infra/terraform/README.md"), "utf8")).toContain("terraform output -raw database_url");
+  });
+
+  it("says how to encode the password RDS keeps", async () => {
+    expect(await readFile(path.join(await generate("aws"), "infra/terraform/README.md"), "utf8")).toContain("jq -r '.password | @uri'");
   });
 });

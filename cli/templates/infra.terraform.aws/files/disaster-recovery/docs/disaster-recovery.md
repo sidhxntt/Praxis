@@ -40,8 +40,8 @@ region.
    subnet group and a security group, the database lands in the region's default network, where the
    new cluster cannot reach it.
 3. Give the secret `{{projectName}}-production-rec/application` your saved value, with `database-url`
-   built from the new `database_endpoint` and `database_secret_arn`: RDS sets a new password. With
-   Redis, update `redis-url` too.
+   built from the new `database_endpoint` and `database_secret_arn` as `infra/terraform/README.md` says:
+   RDS sets a new password. With Redis, update `redis-url` too.
 4. The replicated images are in the repository `{{projectName}}-production` in `<dr_region>`, and the new
    nodes may pull them. In a copy of your manifests, use those images and change
    `{{projectName}}-production/application` to `{{projectName}}-production-rec/application` in
