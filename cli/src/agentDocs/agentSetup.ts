@@ -117,9 +117,9 @@ export async function writeMcpConfig(root: string, version: string): Promise<voi
   }
 }
 
-function fromVersion(version: string, major: number, minor: number): boolean {
-  const [ours, oursMinor] = version.split(".").map((part) => Number.parseInt(part, 10));
-  return ours > major || (ours === major && oursMinor >= minor);
+function fromVersion(version: string, major: number, minor: number, patch = 0): boolean {
+  const [ours, oursMinor, oursPatch] = version.split(".").map((part) => Number.parseInt(part, 10));
+  return ours > major || (ours === major && (oursMinor > minor || (oursMinor === minor && oursPatch >= patch)));
 }
 
 /**
@@ -139,6 +139,11 @@ export function mentionsAgentConfigs(version: string): boolean {
 /** The "How to work here" section is written from 2.5.0, so sync leaves older projects' files as they are. */
 export function mentionsHowToWork(version: string): boolean {
   return fromVersion(version, 2, 5);
+}
+
+/** praxiflow verify checks a full-stack project's frontend from the release after 2.5.1, and AGENTS.md says so from then. */
+export function verifyChecksFrontend(version: string): boolean {
+  return fromVersion(version, 2, 5, 2);
 }
 
 const PRD_LINE =

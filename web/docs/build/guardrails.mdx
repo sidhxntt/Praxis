@@ -80,7 +80,6 @@ In a generated Express project with a Next.js frontend, `verify --fast` still pa
 - A secret key written into the backend code. `verify` does not scan for secrets.
 - A feature's tests replaced with an empty test, and its integration test deleted.
 - A frontend file that reads a backend environment variable. The frontend has no layer rules.
-- A frontend type error, lint error and failing test. See the next section.
 - A file placed outside every layer. It is reported as a warning.
 - A dependency's exact version changed to a range in `package.json`.
 - A rule relaxed by editing `praxis.architecture.json` and running `npx praxiflow sync`.
@@ -94,22 +93,21 @@ Also:
 
 ## Check the frontend yourself
 
-What `verify` runs for a frontend depends on the project:
+`verify`, with or without `--fast`, runs the frontend's lint, type check and tests in every project that has one. It does not always build it:
 
-| Project | `verify` runs for the frontend |
+| Project | Builds the frontend |
 | --- | --- |
-| Frontend only | Lint and tests, not the build |
-| Full-stack with Express, Django or Gin | No lint or tests. The full `verify` (without `--fast`) builds the frontend image |
-| Full-stack with Convex | Lint and tests, not the build |
-| Full-stack with Supabase | No lint, tests or build |
+| Full-stack with Express, Django or Gin | The full `verify` builds the frontend image. `verify --fast` does not |
+| Full-stack with Convex or Supabase | No |
+| Frontend only | No |
 
-Before a change is done, run these in the frontend's folder: `frontend/` in a full-stack project, the project root in a frontend-only one.
+Before a change is done, build it in the frontend's folder: `frontend/` in a full-stack project, the project root in a frontend-only one.
 
 ```bash
-npm run lint && npm run test && npm run build
+npm run build
 ```
 
-The build needs the frontend's `.env` file. With another package manager, use it instead of `npm`. The generated CI also runs all three.
+The build needs the frontend's `.env` file. With another package manager, use it instead of `npm`. The generated CI also builds it. A project made with Praxis 2.5.1 or earlier gets the frontend checks when you run a newer `praxiflow verify` in it; its `npm run verify` keeps the older version until you upgrade.
 
 ## What to do
 

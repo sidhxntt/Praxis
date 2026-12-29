@@ -58,6 +58,30 @@ describe("findingsFromOutput", () => {
     expect(findings[4].message).toBe("health > returns 200 failed");
   });
 
+  it("reads astro check's errors, not its warnings", () => {
+    const output = [
+      "src/pages/index.astro:12:5 - error ts(2322): Type 'string' is not assignable to type 'number'.",
+      "src/a.ts:2:9 - warning ts(6133): 'unused' is declared but its value is never read.",
+    ].join("\n");
+    expect(findingsFromOutput(output, options)).toEqual([
+      { file: "src/pages/index.astro", line: 12, rule: "typescript/TS2322", message: "Type 'string' is not assignable to type 'number'.", fix: "fix src/pages/index.astro:12" },
+    ]);
+  });
+
+  it("gives a Vitest failure the line of its first frame in the test file", () => {
+    const output = [
+      " ❯ test/price.test.ts (1 test | 1 failed) 5ms",
+      " FAIL  test/price.test.ts > adds tax",
+      "AssertionError: expected 2 to be 3",
+      " ❯ src/price.ts:9:3",
+      " ❯ test/price.test.ts:4:17",
+      " ❯ test/price.test.ts:20:1",
+    ].join("\n");
+    expect(findingsFromOutput(output, options)).toEqual([
+      { file: "test/price.test.ts", line: 4, rule: "test/failed", message: "adds tax failed", fix: "fix test/price.test.ts:4" },
+    ]);
+  });
+
   it("resolves paths from the folder the command ran in", () => {
     const findings = findingsFromOutput("main.go:3:1: syntax error", { ...options, cwd: path.join(root, "backend") });
     expect(findings[0].file).toBe("backend/main.go");

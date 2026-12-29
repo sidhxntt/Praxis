@@ -4,8 +4,18 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 
 ## Unreleased
 
+### Changed
+
+- **`praxiflow verify` checks the frontend of a full-stack project.** Beside Express, Django, Gin and Supabase it ran none of the frontend's checks; beside Convex it ran lint and tests but no type check, and named files without `frontend/`. Three steps, on every backend, now run in `frontend/`: `static.frontend-lint`, `static.frontend-typecheck` and `tests.frontend`. Their findings have the usual file, line, rule and fix. A frontend that fails its own lint, types or tests now fails `verify`.
+- `--fast` runs them too. It leaves out the runtime phase (the running stack) and nothing else, for the backend and the frontend alike. A run takes longer by the frontend's own checks: 4 to 6 seconds on a new Next.js project.
+- A frontend-only Vue project, and a Vue frontend beside a backend, is type-checked with `vue-tsc`, so errors in `.vue` files are found. Plain `tsc` skipped them.
+- `AGENTS.md`, the READMEs and the workflow comments of a new full-stack project say what `verify` covers.
+
 ### Fixed
 
+- **The generated CI of a full-stack Django or Gin project failed at its "Praxis verify" step**, because the job never installed the workspace's Node packages. `backend.yml` now sets up Node.js and installs them from the committed lockfile first. `praxiflow upgrade` updates the file in an existing project when you have not edited it.
+- In a full-stack project, `verify` findings of the backend's tools that print relative paths (Ruff, mypy, pytest, go vet, Vitest) were missing the `backend/` folder. A missing `pdm`, `go` or `npm` there now stops `verify` before any step, with exit code 3.
+- A failing Vitest test is reported with its line, and `astro check` errors with their file and line.
 - **A project command run outside a project says so.** `add`, `explain`, `status`, `diff`, `verify`, `sync`, `upgrade` and `view` all name the folder, say that it is not a Praxis project because there is no `praxis.config.json` in it or above it, and say what to do. The exit code is 2, and `--json` and the MCP tools give the error code `project_not_found` (`verify`, the `view` tool and a bare `praxiflow add` gave `usage` or `error` before). `doctor` keeps its `config-missing` report and exit code 1, with the same words.
 - **A command written after its own options runs.** `praxiflow --json status` and `praxiflow --project ../shop explain src` were read as a request to create a project and answered "The interactive builder needs a terminal" or "Unknown option".
 

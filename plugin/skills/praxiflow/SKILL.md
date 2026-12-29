@@ -46,7 +46,7 @@ JSON Schema of each).
 | `client` | `praxiflow client` | Write a typed TypeScript client (`<out>/index.ts`) from an OpenAPI file; give `openapi` and `out` |
 | `view` | `praxiflow view` | Start the project's read-only dashboard and get its URL for the user to open; one per project, served while the MCP server runs |
 | `explain` | `praxiflow explain` | Before you add or move code: what a path is, its layer, rules, `mayImport`, `importedBy`, the generator to use and the docs to read |
-| `verify` | `praxiflow verify` | Check the project the way its CI does: format, lint, type check, the architecture check, the OpenAPI contract, `doctor`, unit and integration tests and, unless `fast`, the running stack and its capability probes. Every finding has `file`, `line`, `rule`, `message` and `fix` |
+| `verify` | `praxiflow verify` | Check the project the way its CI does: format, lint, type check, the architecture check, the OpenAPI contract, `doctor`, unit and integration tests, the frontend's own lint, type check and tests and, unless `fast`, the running stack and its capability probes. Every finding has `file`, `line`, `rule`, `message` and `fix` |
 | `status` | `praxiflow status` | The project at a glance: architecture, drift, stale agent files, what can be added, an available upgrade, and `next`, the command to run next |
 | `sync` | `praxiflow sync` | Regenerate AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder notes and the enforcement config from `praxis.architecture.json` after adding or removing a feature folder |
 | `add_module` | `praxiflow add <module>` | Add a capability, an auth option, infrastructure or a deploy target the project did not choose at creation (`dryRun: true` first) |

@@ -38,7 +38,7 @@ Or run the whole stack in Docker: `docker compose up --build --wait` builds and 
 | `{{packageManager}} run dev` | Starts the API and the frontend side by side |
 | `{{packageManager}} run lint` / `test` | Runs the step in the frontend, then the backend (`go vet`, golangci-lint, `go test`) |
 | `{{packageManager}} run build` | Builds the frontend, then `go build ./...` |
-| `{{packageManager}} run verify` | `praxiflow verify` at the version that wrote this project: static checks, tests and the runtime checks |
+| `{{packageManager}} run verify` | `praxiflow verify` at the version that wrote this project: static checks and tests of the backend and the frontend, then the runtime checks |
 | `{{packageManager}} run api:client` | Rewrites the frontend's typed client from `backend/openapi/openapi.yaml` |
 | `{{packageManager}} run e2e` | Calls the running stack through the frontend's typed client (start it with `docker compose up --build --wait`) |
 

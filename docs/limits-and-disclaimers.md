@@ -32,7 +32,7 @@ What Praxis does not do, the known gaps, what is not available and what stays yo
 
 ## Known gaps
 
-- In a full-stack project with Express, Django or Gin, `verify` does not run the frontend's lint or tests. Run them in `frontend/` yourself. The secret scan there runs only when the backend changes.
+- `verify --fast` does not build the frontend; run its build before you ship. In a full-stack project with Express, Django or Gin, the secret scan runs only when the backend changes.
 - The readiness check does not cover object storage on Django and Gin, or the queue, search and Kafka on Django.
 - The CI generated for Convex, Supabase and frontend-only projects does not run `praxiflow verify`. Run it yourself.
 - The frontend-only CI has no secret scan.

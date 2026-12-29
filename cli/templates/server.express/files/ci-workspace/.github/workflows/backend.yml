@@ -127,8 +127,9 @@ jobs:
       - name: Praxis verify
         # The one check an agent runs after every change, as CI runs it: lint, type check,
         # architecture (dependency-cruiser and doctor --architecture), the OpenAPI contract,
-        # unit tests, then integration tests against the PostgreSQL service above (CI=true,
-        # so verify uses DATABASE_URL). --fast leaves out the Compose runtime checks.
+        # unit tests, the frontend's lint, type check and tests, then integration tests against
+        # the PostgreSQL service above (CI=true, so verify uses DATABASE_URL). --fast leaves out
+        # the Compose runtime checks.
         # Until praxiflow@{{praxisVersion}} with verify is on npm, the step prints a notice and passes.
         working-directory: .
         run: |

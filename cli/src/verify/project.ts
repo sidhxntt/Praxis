@@ -52,6 +52,10 @@ export interface VerifyProject {
   scripts?: Record<string, string>;
   /** backend/package.json's scripts in a full-stack Node backend (its integration tests, migrate, seed). */
   backendScripts?: Record<string, string>;
+  /** frontend/ in a full-stack project; its lint, type check and tests are steps of their own. */
+  frontendDir?: string;
+  /** frontend/package.json's scripts. */
+  frontendScripts?: Record<string, string>;
   hasPackageJson: boolean;
   record?: ArchitectureRecord;
   /** Set when praxis.architecture.json exists but cannot be read. */
@@ -171,6 +175,11 @@ export function loadVerifyProject(start: string): VerifyProject {
   const backendPackage = path.join(backendDir, "package.json");
   const backendScripts = backendDir !== root && existsSync(backendPackage) ? readScripts(backendPackage) : undefined;
 
+  const frontendPackage = path.join(root, "frontend", "package.json");
+  const frontend = shape === "fullstack" && existsSync(frontendPackage)
+    ? { frontendDir: path.dirname(frontendPackage), frontendScripts: readScripts(frontendPackage) }
+    : {};
+
   let record: ArchitectureRecord | undefined;
   let recordError: string | undefined;
   const recordFile = path.join(root, ARCHITECTURE_FILE);
@@ -194,6 +203,7 @@ export function loadVerifyProject(start: string): VerifyProject {
     packageManager,
     scripts,
     ...(backendScripts ? { backendScripts } : {}),
+    ...frontend,
     hasPackageJson,
     record,
     recordError,

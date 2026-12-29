@@ -208,8 +208,19 @@ describe("full-stack across languages (spec 8)", () => {
         expect(runs("api-client")).toContain(`git status --porcelain -- frontend/${clientDir(framework)}`);
         expect(runs("e2e")).toContain("docker compose up --build --wait");
         expect(runs("e2e")).toContain("e2e/api.e2e.mts");
-        const backend = parseYaml(await read(key, `${GH}/workflows/backend.yml`)) as { on: Record<string, { paths: string[] }> };
+        const backend = parseYaml(await read(key, `${GH}/workflows/backend.yml`)) as {
+          on: Record<string, { paths: string[] }>;
+          jobs: { check: { steps: Array<{ name?: string; run?: string; uses?: string; "working-directory"?: string }> } };
+        };
         expect(backend.on.pull_request.paths).toContain("backend/**");
+        // verify checks both sides, so the workspace's packages are installed, from the lockfile, before it runs.
+        const steps = backend.jobs.check.steps;
+        const at = (match: (step: { name?: string; run?: string; uses?: string }) => boolean) => steps.findIndex(match);
+        const install = at((step) => step.run === "npm ci");
+        expect(steps[install]["working-directory"]).toBe(".");
+        expect(at((step) => step.uses?.startsWith("actions/setup-node@") === true)).toBeLessThan(install);
+        expect(at((step) => step.name === "Install the pinned npm")).toBeGreaterThan(-1);
+        expect(at((step) => step.name === "Praxis verify")).toBeGreaterThan(install);
       });
     }
   }

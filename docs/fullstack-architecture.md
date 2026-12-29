@@ -76,7 +76,7 @@ One workflow, `ci.yml`, runs on every pull request and every push to `main`:
 - `api-client`: regenerates the client and fails when `git status` shows a difference;
 - `e2e`: writes throwaway values for the secrets `backend/.env.example` leaves blank, starts the stack with `docker compose up --build --wait`, runs `e2e/api.e2e.mts`, prints the service logs on failure and takes the stack down.
 
-`backend.yml` runs the stack's own checks (format, lint, types, architecture, tests against PostgreSQL, the migration and schema checks, the audit, Trivy, Checkov and the SBOM) with `working-directory: backend`, and only when `backend/` or the workflow changes. On Convex and Supabase, `ci.yml` builds the frontend and `convex.yml` or `supabase.yml` runs the platform's checks.
+`backend.yml` runs the stack's own checks (format, lint, types, architecture, tests against PostgreSQL, the migration and schema checks, the audit, Trivy, Checkov and the SBOM) with `working-directory: backend`, and only when `backend/` or the workflow changes. Its last check, `praxiflow verify --fast`, covers both sides, so on Django and Gin the job also sets up Node.js and installs the workspace's packages from the root lockfile. On Convex and Supabase, `ci.yml` builds the frontend and `convex.yml` or `supabase.yml` runs the platform's checks.
 
 ## End-to-end check
 

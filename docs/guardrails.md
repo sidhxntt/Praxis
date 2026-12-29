@@ -51,7 +51,7 @@ An agent should ask the user before it passes `--force`. `add`, `sync`, `upgrade
 
 ## verify
 
-`praxiflow verify` is the one check to run after a change. It runs static checks (format, lint, type check, architecture, OpenAPI contract, `doctor`), then tests, then (without `--fast`) the running stack. Each finding names the file, line, rule and fix; `--json` gives them as data. It exits 0 when everything passes, 1 on problems and 3 when a required tool is missing.
+`praxiflow verify` is the one check to run after a change. It runs static checks (format, lint, type check, architecture, OpenAPI contract, `doctor`), then tests, then (without `--fast`) the running stack. In a full-stack project that includes the frontend's own lint, type check and tests, with `--fast` too. Each finding names the file, line, rule and fix; `--json` gives them as data. It exits 0 when everything passes, 1 on problems and 3 when a required tool is missing.
 
 It needs the project's dependencies installed, the stack's toolchain, and Docker for integration tests and the runtime phase where the backend needs services. It does not touch the project's running stack, `.env` files or deployments. It only runs the checks the project has: it is not proof that the code is correct or secure.
 

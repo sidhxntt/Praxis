@@ -153,11 +153,13 @@ praxiflow verify --fast         # static checks and tests only
 praxiflow verify --fast --json  # one JSON document for an agent
 ```
 
-1. **Static:** dependencies, the architecture record, format, lint, type check (a frontend-only Astro project uses `astro check`, an Angular one `tsc` with `tsconfig.app.json` and `tsconfig.spec.json`), the architecture check, the OpenAPI contract, `praxiflow doctor` and `doctor --architecture`.
+1. **Static:** dependencies, the architecture record, format, lint, type check (an Astro frontend uses `astro check`, a Vue one `vue-tsc`, an Angular one `tsc` with `tsconfig.app.json` and `tsconfig.spec.json`), the architecture check, the OpenAPI contract, `praxiflow doctor` and `doctor --architecture`.
 2. **Tests:** unit, then integration against real services.
 3. **Runtime** (left out by `--fast`): `docker compose up --wait` in its own Compose project (`praxis-verify-<name>`), migrations and seed data when the record names them, the health endpoints and capability probes, then `down --volumes`, whatever happened. Serverless backends run the platform's local stack instead.
 
-Each check's command comes from `praxis.architecture.json` (`commands.<purpose>`), then a `package.json` script, then the stack's CI default. The runtime phase runs only when every static and test step passed. Required tools are checked before any step runs (exit 3).
+Each check's command comes from `praxis.architecture.json` (`commands.<purpose>`), then a `package.json` script, then the stack's CI default. In a full-stack project the frontend has steps of its own, beside every backend: `static.frontend-lint`, `static.frontend-typecheck` and `tests.frontend` run its `lint`, `typecheck` and `test` scripts in `frontend/` (the generated frontends have no `typecheck` script, so the type check is the compiler named above; a JavaScript frontend has none). `--fast` runs them too: it leaves out the runtime phase and nothing else, on either side. Verify does not build the frontend on its own; the full run builds its image where the Compose file has one.
+
+The runtime phase runs only when every static and test step passed. Required tools are checked before any step runs (exit 3).
 
 `--json` prints exactly `{ "ok", "steps": [{ "id", "ok", "durationMs", "findings": [{ "file", "line", "rule", "message", "fix" }] }] }`; `praxiflow schema --output verify` prints its schema (also `cli/schema/verify.schema.json`). A finding in a step that passed is a note and does not change the exit code.
 

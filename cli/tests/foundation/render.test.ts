@@ -86,6 +86,16 @@ describe("full-stack paths", () => {
     expect(agents).toContain("cd backend && pdm run test");
     expect(Object.keys(renderFolderNotes(record))).toContain("backend/core/platform/README.md");
   });
+
+  // sync renders an older project's files from its record's version: its pinned verify does not check the frontend.
+  it("says that verify checks the frontend, from the release that does", () => {
+    const record = recordFor("django");
+    const says = (praxisVersion: string, frontend = record.frontend) =>
+      renderAgentsMd({ ...record, praxisVersion, frontend }).includes("the frontend's own lint, type check and tests");
+    expect(record.frontend).toBe("frontend");
+    expect(["2.0.0", "2.5.1", "2.5.2", "2.6.0", "3.0.0"].map((version) => says(version))).toEqual([false, false, true, true, true]);
+    expect(says("2.6.0", null)).toBe(false);
+  });
 });
 
 describe("decision records", () => {

@@ -1,4 +1,4 @@
-import { Purpose, resolveCommand, ResolvedCommand } from "../commands";
+import { FrontendPurpose, Purpose, resolveCommand, ResolvedCommand, resolveFrontendCommand } from "../commands";
 import { findingsFromOutput, tail } from "../parse";
 import { describeStack } from "../project";
 import type { CommandResult, Finding, Phase, StepOutcome, VerifyContext, VerifyStep } from "../types";
@@ -78,6 +78,8 @@ export interface CommandStepOptions {
   phase: Phase;
   title: string;
   purpose: Purpose;
+  /** Finds the command; resolveCommand by default. */
+  resolve?: (project: VerifyContext["project"]) => ResolvedCommand | undefined;
   /** The fix for a finding at a location, given the command's display form. */
   fixAt: (display: string, location: string) => string;
   /** The note when the project configures no command for this check. */
@@ -94,7 +96,8 @@ export interface CommandStepOptions {
 
 /** A step that runs the project's own command for a check (lint, tests, ...). */
 export function commandStep(options: CommandStepOptions): VerifyStep {
-  const resolve = (context: VerifyContext) => resolveCommand(context.project, options.purpose);
+  const resolve = (context: VerifyContext) =>
+    options.resolve ? options.resolve(context.project) : resolveCommand(context.project, options.purpose);
   return {
     id: options.id,
     phase: options.phase,
@@ -116,5 +119,21 @@ export function commandStep(options: CommandStepOptions): VerifyStep {
         fixAt: (location) => options.fixAt(resolved.spec.display, location),
       });
     },
+  };
+}
+
+/**
+ * A full-stack frontend's own lint, type check or tests, run in frontend/.
+ * It has a step of its own, so its findings name the frontend's files and
+ * command, and a failure on one side does not hide the other's.
+ */
+export function frontendStep(
+  options: Omit<CommandStepOptions, "purpose" | "resolve" | "notConfigured"> & { purpose: FrontendPurpose },
+): VerifyStep {
+  const resolve = (project: VerifyContext["project"]) => resolveFrontendCommand(project, options.purpose);
+  return {
+    ...commandStep({ ...options, resolve, notConfigured: () => ({ ok: true, findings: [] }) }),
+    // Only where the frontend has the check: a JavaScript one has no type check.
+    applies: (context) => resolve(context.project) !== undefined,
   };
 }
