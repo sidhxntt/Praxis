@@ -42,6 +42,15 @@ Build `database-url` from the outputs `database_private_address` and `database_p
 database `app`). With Redis, use `cache_address`, `cache_password` and `cache_ca_certificate`; it
 accepts only TLS (`rediss://`).
 
+## Images and nodes
+
+The nodes are x86 on every cloud. CI's images match. On an Apple Silicon or other ARM machine, build
+yours with `docker build --platform linux/amd64`.
+
+On AWS, build `database-url` from `database_endpoint` and the user and password in the Secrets
+Manager secret `database_secret_arn` (database `app`). With Redis, use `cache_address`; it accepts
+only TLS (`rediss://`).
+
 ## Application secret
 
 `k8s/base/external-secret.yaml` reads one secret, a JSON object whose properties become the keys

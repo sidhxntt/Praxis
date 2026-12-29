@@ -1,5 +1,6 @@
 resource "aws_s3_bucket" "application" {
-  bucket = "${local.name}-${data.aws_caller_identity.current.account_id}"
+  # Bucket names are at most 63 characters; the account ID takes 12 and keeps the name unique.
+  bucket = "${substr(local.name, 0, 50)}-${data.aws_caller_identity.current.account_id}"
   lifecycle { prevent_destroy = true }
 }
 

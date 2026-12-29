@@ -251,3 +251,27 @@ describe("the first apply on Google Cloud", () => {
     expect(policy.slice(policy.indexOf("  egress:"))).toContain(`ipBlock: { cidr: ${range[1]}/${range[2]} }`);
   });
 });
+
+describe("the first apply on AWS", () => {
+  it("runs nodes of the architecture that CI builds the images for, once they have a way out", async () => {
+    const project = await generate("aws");
+    const nodes = block(await terraformOf(project), 'resource "aws_eks_node_group" "this"');
+    // GitHub's ubuntu-latest builds linux/amd64, and an arm64 node cannot run that.
+    expect(await readFile(path.join(project, ".github/workflows/ci.yml"), "utf8")).toMatch(/runs-on: ubuntu-/);
+    expect(nodes).toContain('instance_types = ["m6i.large"]');
+    expect(nodes).toContain('ami_type       = "AL2023_x86_64_STANDARD"');
+    for (const needed of ["aws_route.private", "aws_route_table_association.private"]) {
+      expect(nodes.slice(nodes.indexOf("depends_on"))).toContain(needed);
+    }
+  });
+
+  it("asks RDS for a major version: AWS retires minor ones", async () => {
+    const database = block(await terraformOf(await generate("aws")), 'resource "aws_db_instance" "this"');
+    expect(database).toMatch(/engine_version +={1} "17"\n/);
+    expect(database).toMatch(/auto_minor_version_upgrade +={1} true/);
+  });
+
+  it("gives ElastiCache no token strategy without a token, which fails the plan", async () => {
+    expect(await terraformOf(await generate("aws", ["redis-cache"]))).not.toContain("auth_token_update_strategy");
+  });
+});

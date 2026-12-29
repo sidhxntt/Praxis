@@ -137,14 +137,24 @@ resource "aws_eks_node_group" "this" {
   node_group_name = "application"
   node_role_arn   = aws_iam_role.nodes.arn
   subnet_ids      = aws_subnet.private[*].id
-  instance_types  = ["m7g.large"]
+  # x86, like the images CI builds on GitHub's runners. For Graviton (arm64) nodes, build the images
+  # for linux/arm64 and set ami_type to AL2023_ARM_64_STANDARD.
+  instance_types = ["m6i.large"]
+  ami_type       = "AL2023_x86_64_STANDARD"
   scaling_config {
     desired_size = 3
     min_size     = 3
     max_size     = 10
   }
   update_config { max_unavailable_percentage = 25 }
-  depends_on = [aws_iam_role_policy_attachment.nodes]
+  # A private node pulls its images through the NAT gateways before it can join.
+  depends_on = [
+    aws_iam_role_policy_attachment.nodes,
+    aws_route.private,
+    aws_route.public,
+    aws_route_table_association.private,
+    aws_route_table_association.public,
+  ]
 }
 
 # The VPC's default security group allows nothing; every workload uses its own group.
@@ -170,9 +180,10 @@ resource "aws_db_subnet_group" "this" {
   subnet_ids = aws_subnet.private[*].id
 }
 resource "aws_db_instance" "this" {
-  identifier                   = local.name
-  engine                       = "postgres"
-  engine_version               = "17.6"
+  identifier = local.name
+  engine     = "postgres"
+  # RDS picks the minor version and updates it. A fixed one stops working when AWS retires it.
+  engine_version               = "17"
   instance_class               = var.database_instance_class
   allocated_storage            = 50
   max_allocated_storage        = 500

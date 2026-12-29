@@ -53,7 +53,9 @@ Terraform must not silently create credentials, execute migrations, or deploy ap
 4. Cloud SQL names `edition = "ENTERPRISE"`: PostgreSQL 16 and later default to Enterprise Plus, which has no `db-custom` machine types. Enterprise keeps 7 days of transaction logs.
 5. The cluster's API admits `10.0.0.0/8` and the ranges in `cluster_api_allowed_cidrs`, empty by default.
 
-`cli/scripts/runtime/terraform-tests/gcp.offline.tftest.hcl` plans the module with the real providers, a token that is not one and no network. It finds what mocks hide, such as a cluster name over 40 characters.
+On AWS the order is simpler: the network with its NAT gateways, then the cluster, then the nodes, which wait for the private routes. The nodes are x86, because CI builds x86 images.
+
+`cli/scripts/runtime/terraform-tests/gcp.offline.tftest.hcl` and `aws.offline.tftest.hcl` plan the module with the real providers, a credential that is not one and no network. They find what mocks hide, such as a cluster name over 40 characters.
 
 ## Secrets
 
