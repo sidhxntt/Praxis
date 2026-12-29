@@ -52,7 +52,8 @@ internet. To write the secret you need two things, whether you are a person or a
   done, if you can. Hosted CI runners have no fixed address, so give them a runner in the network.
 - **A role.** Put your Microsoft Entra object ID in `key_vault_operator_object_ids`; it gets
   `Key Vault Secrets Officer` on this vault. Being Owner of the subscription is not enough. The
-  identity that runs Terraform must be allowed to create role assignments.
+  identity that runs Terraform creates role assignments and a lock, so it needs Owner, or
+  Contributor and User Access Administrator.
 
 ```sh
 az keyvault secret set --vault-name "$(basename "$(terraform output -raw key_vault_id)")" \
