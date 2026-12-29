@@ -30,7 +30,7 @@ Nothing was written (--dry-run).
 exports[`command output at a terminal > 'adopt' 'failure': praxiflow [ 'adopt', '--check' ] 1`] = `
 "This repository cannot be adopted as it is (1 reason):
 1. There is no backend Praxis knows at the root of this repository. This release adopts Express backends only.
-   Praxis adopts a repository with one Express application at its root.
+   Praxis adopts one Express application at a time: at the repository's root, or in a folder of it given with --project.
 
 Nothing was written.
 "
@@ -168,8 +168,8 @@ OK: 0 errors, 0 warnings, 0 notes.
 `;
 
 exports[`command output at a terminal > 'explain' 'failure': praxiflow [ 'explain', '../elsewhere.ts' ] 1`] = `
-"Error: <workspace> is not a Praxis project: there is no praxis.config.json in it or in the folders above it.
-Run the command inside a project Praxis generated, or pass that project's folder with --project <dir>. To create a project: npx praxiflow <name>.
+"Error: <workspace> is not a Praxis project itself: there is no praxis.config.json in it or in the folders above it. The project is in api.
+Run the command in that folder, or add --project api. With the MCP tools, pass "project": "api".
 "
 `;
 
@@ -621,7 +621,7 @@ Nothing was written (--dry-run).
 exports[`command output without a terminal > 'adopt' 'failure': praxiflow [ 'adopt', '--check' ] 1`] = `
 "This repository cannot be adopted as it is (1 reason):
 1. There is no backend Praxis knows at the root of this repository. This release adopts Express backends only.
-   Praxis adopts a repository with one Express application at its root.
+   Praxis adopts one Express application at a time: at the repository's root, or in a folder of it given with --project.
 
 Nothing was written.
 "
@@ -763,8 +763,8 @@ OK: 0 errors, 0 warnings, 0 notes.
 
 exports[`command output without a terminal > 'explain' 'failure': praxiflow [ 'explain', '../elsewhere.ts' ] 1`] = `
 "[stderr]
-Error: <workspace> is not a Praxis project: there is no praxis.config.json in it or in the folders above it.
-Run the command inside a project Praxis generated, or pass that project's folder with --project <dir>. To create a project: npx praxiflow <name>.
+Error: <workspace> is not a Praxis project itself: there is no praxis.config.json in it or in the folders above it. The project is in api.
+Run the command in that folder, or add --project api. With the MCP tools, pass "project": "api".
 "
 `;
 

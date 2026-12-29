@@ -8,8 +8,8 @@ import { validateConfig } from "../../src/config/schema";
 import { FIXTURES, read as readText, repository, write } from "./helpers";
 
 /** The flat Express fixture, adopted by hand and given its records, without installing anything. */
-export async function adoptedByHand(): Promise<{ root: string; state: AdoptionState; records: string[] }> {
-  const root = await repository();
+export async function adoptedByHand(folder?: string): Promise<{ root: string; state: AdoptionState; records: string[] }> {
+  const root = await repository({}, { folder });
   const { detected } = await detect(root);
   const config = { schemaVersion: 4, name: "orders-api", shape: "backend", backend: { architecture: "server", stack: "express", auth: { provider: "none" } }, packageManager: "npm" };
   const start = newState(detected!, config, "0123456789abcdef", "2.5.1");

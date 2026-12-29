@@ -1,7 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync, realpathSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { lstat, readFile } from "node:fs/promises";
 import path from "node:path";
+import { parseYaml } from "../lifecycle/client/yaml";
 import { CONFIG_FILE } from "../lifecycle/project";
 import { readTree, Tree } from "../lifecycle/tree";
 import type { PackageManager } from "../config/schema";
@@ -44,13 +45,15 @@ export interface AppFacts {
 
 export interface Detected {
   name: string;
+  /** The project's folder in its repository, such as server or apps/api; null at the repository's root. */
+  folder: string | null;
   packageManager: PackageManager;
   versions: { express: string; prisma: string; typescript: string };
   app: AppFacts;
   /** Names of the environment variables the code and .env.example mention. Never their values. */
   environment: string[];
   migrations: string[];
-  /** CI and hosting files that are there already. */
+  /** CI and hosting files that are there already. One outside the project's folder starts with ../, and is listed when it names the folder. */
   deployment: string[];
   routes: AppRoute[];
 }
@@ -78,19 +81,35 @@ export function git(root: string, ...args: string[]): { ok: boolean; output: str
   return { ok: result.status === 0, output: result.stdout ?? "" };
 }
 
-/** The Git state adopt needs before it starts and before every stage: committed, on a branch of its own. */
-export function checkGit(root: string): { blockers: Blocker[]; state?: GitState } {
-  const blockers: Blocker[] = [];
+/** The repository `root` is in, and its folder there ("" at the repository's root). Undefined without Git. */
+export function placeOf(root: string): { top: string; folder: string } | undefined {
   const top = git(root, "rev-parse", "--show-toplevel");
-  if (!top.ok) {
-    return { blockers: [{ code: "not-git", message: "The project is not in a Git repository.", fix: "Run git init, commit everything, then create a branch: git switch -c adopt-praxis." }] };
-  }
-  if (realpathSync(top.output.trim()) !== realpathSync(root)) {
-    blockers.push({ code: "several-applications", message: `The project is a folder inside the repository ${top.output.trim()}. This release adopts a repository that holds one application at its root.`, fix: splitOff(path.relative(realpathSync(top.output.trim()), realpathSync(root)).split(path.sep).join("/")) });
+  if (!top.ok) return undefined;
+  return { top: top.output.trim(), folder: git(root, "rev-parse", "--show-prefix").output.trim().replace(/\/$/, "") };
+}
+
+/**
+ * The Git state adopt needs before it starts and before every stage:
+ * committed, on a branch of its own. Only the project's folder counts: what
+ * others leave uncommitted elsewhere in the repository is a note.
+ */
+export function checkGit(root: string): { blockers: Blocker[]; notes: string[]; state?: GitState } {
+  const blockers: Blocker[] = [];
+  const notes: string[] = [];
+  const place = placeOf(root);
+  if (!place) {
+    return { notes, blockers: [{ code: "not-git", message: "The project is not in a Git repository.", fix: "Run git init, commit everything, then create a branch: git switch -c adopt-praxis." }] };
   }
   const commit = git(root, "rev-parse", "HEAD");
   if (!commit.ok) blockers.push({ code: "no-commits", message: "The repository has no commit yet.", fix: "Commit everything, then create a branch: git switch -c adopt-praxis." });
-  const dirty = git(root, "status", "--porcelain").output.split("\n").filter(Boolean).map((line) => line.slice(3));
+  // Git names every path from the repository's root here.
+  const changed = git(root, "status", "--porcelain").output.split("\n").filter(Boolean).map((line) => line.slice(3));
+  const own = `${place.folder}/`;
+  // "old -> new" for a file that moved, possibly in or out of the folder.
+  const inside = (file: string) => !place.folder || file.split(" -> ").some((name) => name.startsWith(own));
+  const dirty = changed.filter(inside).map((file) => (place.folder ? file.split(" -> ").map((name) => (name.startsWith(own) ? name.slice(own.length) || own : `../${name}`)).join(" -> ") : file));
+  const elsewhere = changed.length - dirty.length;
+  if (elsewhere > 0) notes.push(`${elsewhere === 1 ? "A file has" : `${elsewhere} files have`} uncommitted changes outside ${own}. They are not part of the adoption: commit only ${own} (git add ${own} at the repository's root).`);
   if (dirty.length > 0) {
     const shown = dirty.slice(0, 5).join(", ");
     blockers.push({ code: "dirty-tree", message: `The Git tree has uncommitted changes: ${shown}${dirty.length > 5 ? ` and ${dirty.length - 5} more` : ""}.`, fix: "Commit or stash them." });
@@ -100,11 +119,11 @@ export function checkGit(root: string): { blockers: Blocker[]; state?: GitState 
   if (commit.ok && (name === null || name === defaultBranch(root))) {
     blockers.push({ code: "default-branch", message: name === null ? "No branch is checked out." : `The current branch, ${name}, is the default branch.`, fix: "Work on a branch of its own: git switch -c adopt-praxis." });
   }
-  return { blockers, ...(commit.ok ? { state: { branch: name, commit: commit.output.trim() } } : {}) };
+  return { blockers, notes, ...(commit.ok ? { state: { branch: name, commit: commit.output.trim() } } : {}) };
 }
 
 /** What origin says, else main or master, else the only branch there is. */
-function defaultBranch(root: string): string | undefined {
+export function defaultBranch(root: string): string | undefined {
   const remote = git(root, "symbolic-ref", "--short", "-q", "refs/remotes/origin/HEAD");
   if (remote.ok) return remote.output.trim().replace(/^origin\//, "");
   const branches = git(root, "for-each-ref", "--format=%(refname:short)", "refs/heads").output.split("\n").filter(Boolean);
@@ -183,7 +202,7 @@ function stackIn(files: ReadonlyMap<string, string>, dependencies: ReadonlySet<s
   return frontend ? { name: FRONTENDS[frontend], kind: "frontend" } : undefined;
 }
 
-function otherStack(files: ReadonlyMap<string, string>, dependencies: ReadonlySet<string>): Detection {
+function otherStack(files: ReadonlyMap<string, string>, dependencies: ReadonlySet<string>, folder: string): Detection {
   const stack = stackIn(files, dependencies);
   if (stack?.kind === "frontend") {
     return { detected: null, notes: [], blockers: [{ code: "stack-unsupported", message: `This is a ${stack.name} project with no Express backend. ${EXPRESS_ONLY}`, fix: "A frontend has no backend architecture to adopt. praxiflow feature works on it as it is." }] };
@@ -191,7 +210,7 @@ function otherStack(files: ReadonlyMap<string, string>, dependencies: ReadonlySe
   if (stack) return refusal(stack.name, stack.kind === "later");
   const folders = stacksInFolders(files);
   const found = folders.length ? ` Its folders hold ${folders.slice(0, 5).join(", ")}${folders.length > 5 ? ` and ${folders.length - 5} more` : ""}.` : "";
-  return { detected: null, notes: [], blockers: [{ code: "stack-unknown", message: `There is no backend Praxis knows at the root of this repository.${found} ${EXPRESS_ONLY}`, fix: "Praxis adopts a repository with one Express application at its root." }] };
+  return { detected: null, notes: [], blockers: [{ code: "stack-unknown", message: `There is no backend Praxis knows ${folder ? `in ${folder}/` : "at the root of this repository"}.${found} ${EXPRESS_ONLY}`, fix: "Praxis adopts one Express application at a time: at the repository's root, or in a folder of it given with --project." }] };
 }
 
 /** "server (FastAPI)" for each folder, at most three deep, that has a project of its own. */
@@ -248,6 +267,8 @@ async function readProject(root: string): Promise<Tree> {
 }
 
 export async function detect(root: string): Promise<Detection> {
+  const place = placeOf(root) ?? { top: root, folder: "" };
+  const { folder } = place;
   const tree = await readProject(root);
   const files = new Map<string, string>();
   for (const [file, { contents }] of tree) files.set(file, contents.toString("utf8"));
@@ -269,13 +290,14 @@ export async function detect(root: string): Promise<Detection> {
   const others = [...files.keys()].filter((file) => /(^|\/)package\.json$/.test(file) && file !== "package.json");
   if (!dependencies.has("express")) {
     const nested = others.filter((file) => usesExpress(files, file.slice(0, -"package.json".length), packagesIn(files.get(file))));
-    return nested.length ? { detected: null, notes: [], blockers: [several(others, nested)] } : otherStack(files, dependencies);
+    return nested.length ? { detected: null, notes: [], blockers: [several(folder, others, nested, files)] } : otherStack(files, dependencies, folder);
   }
 
   const blockers: Blocker[] = [];
   const block = (code: string, message: string, fix: string, where: { file?: string; line?: number } = {}) => blockers.push({ code, ...where, message, fix });
   if (files.has(CONFIG_FILE)) block("already-praxis", `The project already has ${CONFIG_FILE}, so it is a Praxis project.`, "Use praxiflow status, and praxiflow upgrade to move it to this version.", { file: CONFIG_FILE });
-  if (others.length || manifest.workspaces || files.has("pnpm-workspace.yaml")) blockers.push(several(others));
+  if (others.length || manifest.workspaces || files.has("pnpm-workspace.yaml")) blockers.push(several(folder, others));
+  if (folder) blockers.push(...folderBlockers(place, files, manifest));
   const frontend = Object.keys(FRONTENDS).find((name) => dependencies.has(name) && name !== "vite");
   if (frontend) block("frontend-present", `package.json lists ${FRONTENDS[frontend]} beside Express. This release adopts a backend on its own; a backend with a frontend is not available yet.`, "Wait for full-stack adoption, or move the frontend to its own repository first.", { file: "package.json" });
 
@@ -355,6 +377,7 @@ export async function detect(root: string): Promise<Detection> {
     blockers,
     detected: {
       name: projectName(manifest.name, root),
+      folder: folder || null,
       packageManager,
       versions: { express, prisma, typescript: ranges.typescript ?? "" },
       app: {
@@ -369,25 +392,146 @@ export async function detect(root: string): Promise<Detection> {
       },
       environment: names,
       migrations,
-      deployment: [...files.keys()].filter((file) => /^(\.github\/workflows\/.+|\.gitlab-ci\.yml|\.circleci\/.+|azure-pipelines\.yml|Dockerfile|Procfile|fly\.toml|render\.yaml|railway\.(json|toml)|app\.yaml|vercel\.json|(docker-)?compose(\.[\w-]+)?\.ya?ml)$/.test(file)).sort(),
+      deployment: [...files.keys()].filter((file) => /^(\.github\/workflows\/.+|\.gitlab-ci\.yml|\.circleci\/.+|azure-pipelines\.yml|Dockerfile|Procfile|fly\.toml|render\.yaml|railway\.(json|toml)|app\.yaml|vercel\.json|(docker-)?compose(\.[\w-]+)?\.ya?ml)$/.test(file)).sort().concat(folder ? await namedOutside(place) : []),
       routes,
     },
     notes,
   };
 }
 
-const OWN_REPOSITORY = "Adopting one folder of a repository is not available yet.";
-/** How to give a folder a repository of its own, with its history. */
-const splitOff = (folder: string) => `Give it a repository of its own first, with its history: git subtree split --prefix=${folder} --branch=${path.posix.basename(folder)}-only, then clone that branch into a new folder. ${OWN_REPOSITORY}`;
-
-/** `express` are the package.json files that list Express, when the root's does not. */
-function several(others: readonly string[], express: readonly string[] = []): Blocker {
-  const folder = express.length === 1 ? path.posix.dirname(express[0]) : undefined;
+/** `express` are the package.json files of the Express applications in folders, when the one looked at is none. */
+function several(folder: string, others: readonly string[], express: readonly string[] = [], files: ReadonlyMap<string, string> = new Map()): Blocker {
+  const folders = express.map((file) => path.posix.dirname(file));
+  const adopted = folders.filter((item) => files.has(`${item}/${CONFIG_FILE}`));
+  const open = folders.filter((item) => !adopted.includes(item));
+  const command = (item: string) => `praxiflow adopt --check --project ${item}`;
+  if (folders.length > 0) {
+    const where = `${folders.length === 1 ? "The Express application is" : "There are Express applications"} in ${folders.join(", ")}.`;
+    if (open.length === 0) return { code: "already-praxis", file: `${adopted[0]}/${CONFIG_FILE}`, message: `${where} ${adopted.length === 1 ? "It is" : "They are"} a Praxis project already.`, fix: `Use praxiflow status --project ${adopted[0]}.` };
+    return {
+      code: "several-applications",
+      message: `${where} Praxis adopts one application, in the folder it is in; the other folders stay as they are.`,
+      fix: `Give its folder: ${open.map(command).join(", or ")}.`,
+    };
+  }
   return {
     code: "several-applications",
-    message: `The repository holds more than one package${others.length ? `: ${others.slice(0, 5).join(", ")}` : " (it is a workspace)"}. This release adopts a repository with one application.${folder ? ` The Express application is in ${folder}.` : ""}`,
-    fix: folder ? splitOff(folder) : "Move the backend to a repository of its own first. Adopting a repository with several applications is not available yet.",
+    message: `${folder ? `${folder}/` : "The repository"} holds more than one package${others.length ? `: ${others.slice(0, 5).join(", ")}` : " (it is a workspace)"}. Praxis adopts one application, in a folder that holds nothing else.`,
+    fix: `Move the backend into a folder of its own first, with git mv, as a change of its own. Then adopt that folder: ${command("<folder>")}.`,
   };
+}
+
+/* ------------------------------------- a project in a folder of a repository */
+
+const readText = (file: string): string | undefined => {
+  try {
+    return readFileSync(file, "utf8");
+  } catch {
+    return undefined;
+  }
+};
+
+/** What only a folder of a larger repository can have wrong: it must build alone, with a lockfile of its own. */
+function folderBlockers({ top, folder }: { top: string; folder: string }, files: ReadonlyMap<string, string>, manifest: Manifest): Blocker[] {
+  const blockers: Blocker[] = [];
+  const parts = folder.split("/");
+  for (let depth = parts.length - 1; depth >= 0; depth -= 1) {
+    const above = parts.slice(0, depth).join("/");
+    const inner = parts.slice(depth).join("/");
+    const at = (file: string) => path.posix.join(above, file);
+    if (readText(path.join(top, above, CONFIG_FILE)) !== undefined) {
+      blockers.push({ code: "already-praxis", message: `${folder}/ is part of the Praxis project ${above ? `in ${above}/` : "at the repository's root"} (${at(CONFIG_FILE)}).`, fix: "Use praxiflow status there." });
+    }
+    const listing = workspaceThatLists(path.join(top, above), inner);
+    if (listing) {
+      blockers.push({
+        code: "workspace",
+        message: `${folder}/ is a member of the workspace in ${at(listing)}, so its lockfile and node_modules are ${above ? `in ${above}/` : "at the repository's root"}. Its Docker image, its installs in CI and praxiflow verify need them in the folder.`,
+        fix: `Take it out of the workspace first, as a change of its own: remove it from ${at(listing)}, install in ${folder}/ and at the workspace's root, and commit both lockfiles.`,
+      });
+    }
+  }
+  const outside = reachesOutside(files, manifest);
+  if (outside.length > 0) {
+    const [first] = outside;
+    blockers.push({
+      code: "outside-code",
+      file: first.file,
+      line: first.line,
+      message: `${folder}/ uses files outside itself: ${outside.slice(0, 5).map((item) => `${item.target} (${item.file}:${item.line})`).join(", ")}${outside.length > 5 ? ` and ${outside.length - 5} more` : ""}. The folder must build on its own: in its Docker image, and in the copy adopt checks.`,
+      fix: "Copy what it needs into the folder, or publish it as a package, as a change of its own.",
+    });
+  }
+  return blockers;
+}
+
+/** The file in `directory` that makes `folder` a member of a JavaScript workspace. */
+function workspaceThatLists(directory: string, folder: string): string | undefined {
+  const lists = (patterns: unknown): boolean => {
+    let member = false;
+    for (const pattern of Array.isArray(patterns) ? patterns.map(String) : []) {
+      const body = pattern.replace(/^!/, "").replace(/^\.\//, "").replace(/\/$/, "");
+      const expression = body.split(/(\*\*\/?|\*)/).map((part) => (part === "**/" ? "(?:.*/)?" : part === "**" ? ".*" : part === "*" ? "[^/]*" : part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))).join("");
+      if (new RegExp(`^${expression}$`).test(folder)) member = !pattern.startsWith("!");
+    }
+    return member;
+  };
+  try {
+    const { workspaces } = JSON.parse(readText(path.join(directory, "package.json")) ?? "{}") as Manifest;
+    if (lists(Array.isArray(workspaces) ? workspaces : workspaces?.packages)) return "package.json";
+  } catch {
+    // Not a manifest any package manager reads.
+  }
+  try {
+    const parsed = parseYaml(readText(path.join(directory, "pnpm-workspace.yaml")) ?? "{}") as Manifest | null;
+    if (lists(parsed?.packages)) return "pnpm-workspace.yaml";
+  } catch {
+    // As above.
+  }
+  return undefined;
+}
+
+/** Imports, TypeScript settings and packages that name a path above the project's folder. */
+function reachesOutside(files: ReadonlyMap<string, string>, manifest: Manifest): Array<{ file: string; line: number; target: string }> {
+  const found: Array<{ file: string; line: number; target: string }> = [];
+  const look = (file: string, text: string, pattern: RegExp) => {
+    for (const match of text.matchAll(pattern)) {
+      if (path.posix.join(path.posix.dirname(file), match[1]).startsWith("../")) found.push({ file, line: lineAt(text, match.index ?? 0), target: match[1] });
+    }
+  };
+  for (const [file, contents] of files) {
+    if (/\.[cm]?[jt]sx?$/.test(file)) look(file, withoutComments(contents), /(?:\bfrom\s+|\bimport\s+|\bimport\(\s*|\brequire\(\s*)["'](\.\.?\/[^"'\n]*)["']/g);
+    else if (/(^|\/)tsconfig[^/]*\.json$/.test(file)) look(file, withoutComments(contents), /"(\.\.\/[^"\n]*)"/g);
+  }
+  for (const [name, version] of Object.entries({ ...manifest.devDependencies, ...manifest.dependencies } as Record<string, string>)) {
+    if (/^workspace:/.test(version) || path.posix.normalize(/^(?:file|link|portal):(.*)$/.exec(version)?.[1] ?? ".").startsWith("..")) {
+      found.push({ file: "package.json", line: lineAt(files.get("package.json")!, files.get("package.json")!.indexOf(`"${name}"`)), target: `${name} ${version}` });
+    }
+  }
+  return found;
+}
+
+/** Files elsewhere in the repository that may build, start or deploy the project: they name its folder. */
+async function namedOutside({ top, folder }: { top: string; folder: string }): Promise<string[]> {
+  const kinds = /(^|\/)(\.github\/(workflows\/.+|dependabot\.ya?ml)|\.gitlab-ci\.yml|\.circleci\/.+|azure-pipelines\.yml|[^/]*Dockerfile[^/]*|Procfile|Makefile|[Jj]ustfile|Taskfile\.ya?ml|fly\.toml|render\.yaml|railway\.(json|toml)|app\.yaml|vercel\.json|(docker-)?compose(\.[\w-]+)?\.ya?ml|package\.json)$/;
+  const named = new RegExp(`(^|[\\s"'=:,(\\[/])${folder.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(/|["'\\s:,)\\]]|$)`, "m");
+  return git(top, "ls-files", "-z").output.split("\0")
+    .filter((file) => file && !file.startsWith(`${folder}/`) && !/(^|\/)node_modules\//.test(file) && kinds.test(file) && named.test(readText(path.join(top, file)) ?? ""))
+    .map((file) => path.posix.relative(folder, file))
+    .sort();
+}
+
+/** Other Praxis projects of the repository that have this name. */
+export function sameName(root: string, name: string): string[] {
+  const place = placeOf(root);
+  if (!place?.folder) return [];
+  return git(place.top, "ls-files", "-z").output.split("\0").filter((file) => path.posix.basename(file) === CONFIG_FILE).filter((file) => {
+    try {
+      return (JSON.parse(readText(path.join(place.top, file)) ?? "{}") as Manifest).name === name;
+    } catch {
+      return false;
+    }
+  }).map((file) => path.posix.dirname(file));
 }
 
 /** A version's number: from the range in package.json, else from npm's lockfile or the installed package. */

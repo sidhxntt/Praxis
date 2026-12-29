@@ -7,13 +7,15 @@ import { referenceFolder } from "../../src/adopt/handover";
 import { freePort, withApplication, withSandbox } from "../../src/adopt/sandbox";
 import { buildCli } from "../helpers/builtCli";
 import { moveCode } from "./handAdopted";
-import { cleanupScratch, commit, expectValid, FIXTURES, read, repository, snapshot, write } from "./helpers";
+import { cleanupScratch, commit, expectValid, FIXTURES, fromOlderPraxis, git, read, repository, snapshot, write } from "./helpers";
 
 /*
  * A whole adoption of the flat Express API with everything real: npm, Prisma,
  * PostgreSQL and Compose in Docker, Jest and the application. The agent's work
  * is done by hand (handAdopted.ts), so no model is needed. The project's .env
- * names a listener that fails the test on any connection.
+ * names a listener that fails the test on any connection. Once in a repository
+ * of its own, and once as the folder of a larger one, where other people
+ * commit, and leave work uncommitted, while the adoption goes on.
  *
  * Needs Docker and the network, so it runs only with PRAXIS_ADOPT_E2E=1. Set
  * PRAXIS_TEST_CLI_ENTRY to the dist/index.js of an unpacked npm package to
@@ -27,15 +29,18 @@ const enabled = process.env.PRAXIS_ADOPT_E2E === "1";
 afterAll(cleanupScratch);
 
 describe.skipIf(!enabled)("adopting the flat Express API (PRAXIS_ADOPT_E2E=1)", () => {
-  it("ends as a Praxis project that behaves as before, verifies in full and takes new code", async () => {
+  it.each([undefined, "server"])("ends as a Praxis project that behaves as before, verifies in full and takes new code (folder: %s)", async (folder) => {
     const cli = buildCli();
     let connections = 0;
     const listener = net.createServer((socket) => { connections += 1; socket.destroy(); });
     await new Promise<void>((resolve) => listener.listen(0, "127.0.0.1", resolve));
     const live = `postgresql://app:sekrit@127.0.0.1:${(listener.address() as net.AddressInfo).port}/live`;
-    const root = await repository({ "package-lock.json": null }, { branch: null });
-    const run = (command: string, args: string[], env: NodeJS.ProcessEnv = {}) => {
-      const { status, stdout, stderr } = spawnSync(command, args, { cwd: root, encoding: "utf8", env: { ...process.env, DATABASE_URL: live, ...env }, timeout: 900_000 });
+    const root = await repository({ "package-lock.json": null }, { branch: null, folder });
+    const top = folder ? path.dirname(root) : root;
+    /** The files of other people, with what they change meanwhile. */
+    const outside = async () => Object.fromEntries(Object.entries(await snapshot(top, [".git"])).filter(([file]) => folder && !file.startsWith(`${folder}/`)));
+    const run = (command: string, args: string[], env: NodeJS.ProcessEnv = {}, cwd = root) => {
+      const { status, stdout, stderr } = spawnSync(command, args, { cwd, encoding: "utf8", env: { ...process.env, DATABASE_URL: live, ...env }, timeout: 900_000 });
       return { status, stdout, output: stdout + stderr };
     };
     const adopt = (...args: string[]) => {
@@ -55,6 +60,8 @@ describe.skipIf(!enabled)("adopting the flat Express API (PRAXIS_ADOPT_E2E=1)", 
 
     expect(adopt("--check").data.blockers).toEqual([]);
     expect(adopt().status).toBe(0);
+
+    if (folder) await write(top, { "mobile/lib/main.dart": "void main() { print(1); } // not committed\n" });
 
     // Stage 1, by hand: the tests, and a value for the one variable the API needs.
     cpSync(path.join(FIXTURES, "express-flat-adopted/test"), path.join(root, "test"), { recursive: true });
@@ -79,6 +86,12 @@ describe.skipIf(!enabled)("adopting the flat Express API (PRAXIS_ADOPT_E2E=1)", 
     });
     npmInstall();
     commit(root, "add Praxis's files");
+    if (folder) {
+      await write(top, { "web/app/layout.tsx": "export default null;\n", "package.json": '{"scripts":{"start":"theirs"}}\n' });
+      git(top, "add", "web", "package.json");
+      git(top, "commit", "--quiet", "--message", "other people's work");
+    }
+    const theirs = await outside();
     const second = adopt("--next");
     expect(second.data.findings).toEqual([]);
     expect(second.data).toMatchObject({ ok: true, stage: "move" });
@@ -86,6 +99,7 @@ describe.skipIf(!enabled)("adopting the flat Express API (PRAXIS_ADOPT_E2E=1)", 
     // Stage 3, by hand: the code moved and merged with the reference, then formatted as its own script does.
     expect(second.data.steps[0].file).toBe(referenceFolder(root));
     moveCode(root, referenceFolder(root));
+    if (folder) await write(root, { "docker-compose.yml": `name: orders-api\n${await read(root, "docker-compose.yml")}` });
     const npm = (...args: string[]) => {
       const { status, output } = run("npm", args);
       expect(status, `npm ${args.join(" ")}\n${output}`).toBe(0);
@@ -103,17 +117,42 @@ describe.skipIf(!enabled)("adopting the flat Express API (PRAXIS_ADOPT_E2E=1)", 
     expect(last.data.findings).toEqual([]);
     expect(last.data).toMatchObject({ ok: true, stage: null, files: ["praxis.adoption.json"] });
     commit(root, "adopted");
+    // Praxis changed nothing of theirs, committed or not.
+    expect(await outside()).toEqual(theirs);
 
     // The project itself, with the commands a person runs.
     const praxiflow = (...args: string[]) => {
       const { status, output } = run(process.execPath, [cli.entry, ...args]);
       expect(status, `praxiflow ${args.join(" ")}\n${output}`).toBe(0);
     };
+    /** The same from the repository's root. */
+    const fromRoot = (...args: string[]) => {
+      const { status, output, stdout } = run(process.execPath, [cli.entry, ...args, "--project", folder ?? "."], {}, top);
+      return { status, output: `praxiflow ${args.join(" ")}\n${output}`, stdout };
+    };
     praxiflow("verify");
     praxiflow("doctor", "--architecture", "--strict");
     praxiflow("add", "resource", "invoices", "--fields", "title:string,total:int");
     praxiflow("add", "endpoint", "orders", "GET", "/orders/{id}/receipt");
     praxiflow("verify");
+
+    // A capability, with the step it leaves, and a newer Praxis: from the repository's root.
+    const added = fromRoot("add", "capability.redis-cache", "--no-install", "--json");
+    expect(added.status, added.output).toBe(1);
+    const [step] = JSON.parse(added.stdout).steps;
+    const tests = (await read(root, step.file)).replace(`${step.code}\n`, "").replace("createCache, redisRateLimitStore, type", "createCache, type").replace(/^import \{ buildApp, .*\n/m, "");
+    await write(root, { [step.file]: tests });
+    npm("install", "--no-audit", "--no-fund");
+    npm("run", "format");
+    const untouched = "src/http/middleware/request-id.ts";
+    const current = await fromOlderPraxis(root, untouched);
+    for (const args of [["upgrade"], ["doctor"], ["status"], ["verify"]]) {
+      const { status, output } = fromRoot(...args);
+      expect(status, output).toBe(0);
+    }
+    expect(await read(root, untouched)).toBe(current);
+    praxiflow("doctor");
+    expect(await outside()).toEqual(theirs);
 
     expect(connections).toBe(0);
     listener.close();

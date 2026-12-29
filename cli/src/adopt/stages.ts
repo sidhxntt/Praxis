@@ -58,6 +58,8 @@ const stateSchema = z.strictObject({
   apiPrefix: z.string().regex(/^(?:\/[A-Za-z0-9._~-]+)*$/),
   /** How praxiflow verify reaches the API in Compose, when that differs from Praxis's: see praxis.architecture.json. */
   runtime: z.strictObject({ service: z.string().optional(), port: z.number().int().optional(), healthPaths: z.array(z.string()).optional() }).optional(),
+  /** The project's folder in its repository, when it is not the root: see praxis.architecture.json. */
+  folder: z.string().min(1).optional(),
   /** Foundation files the project does without or keeps as its own; becomes exclude in praxis.config.json. */
   exclude: z.array(z.string().min(1)),
   routes: z.array(z.strictObject({ method: z.string().regex(/^[A-Z]+$/), path: z.string().startsWith("/"), source: z.string().optional(), note: z.string().min(1).optional() })).min(1),
@@ -84,6 +86,7 @@ export function newState(detected: Detected, config: object, startCommit: string
     app,
     environment: Object.fromEntries(names.map((name) => [name, ""])),
     apiPrefix: apiPrefixFor(detected.routes),
+    ...(detected.folder ? { folder: detected.folder } : {}),
     exclude: [],
     routes: detected.routes,
   };
@@ -218,7 +221,7 @@ function changedTests(files: ReadonlyMap<string, string>, state: AdoptionState):
 
 /** An applied migration must never change: every one the project had is byte for byte what it was. */
 function changedMigrations(root: string, startCommit: string): Finding[] {
-  return git(root, "diff", "--name-status", "--no-renames", startCommit, "HEAD", "--", "prisma/migrations").output.split("\n").filter(Boolean)
+  return git(root, "diff", "--name-status", "--no-renames", "--relative", startCommit, "HEAD", "--", "prisma/migrations").output.split("\n").filter(Boolean)
     .map((line) => line.split("\t"))
     .filter(([status]) => status !== "A")
     .map(([status, file]) => finding("migration-changed", `This migration was ${status === "D" ? "deleted" : "changed"} since the adoption started. It may be applied on a live database.`, `Restore it: git checkout ${startCommit.slice(0, 12)} -- ${file}`, file));
@@ -231,7 +234,7 @@ async function foundationFindings(root: string, state: AdoptionState): Promise<F
   const { entry } = state.app;
   if (entry && !existsSync(path.join(root, entry))) findings.push(finding("entry-changed", "The application's entry file is gone. It moves in stage 3, not before.", "Restore it, so this stage changes nothing the application runs.", entry));
   const startScript = (text: string) => (JSON.parse(text) as { scripts?: Record<string, string> }).scripts?.start;
-  const before = git(root, "show", `${state.startCommit}:package.json`);
+  const before = git(root, "show", `${state.startCommit}:./package.json`);
   if (before.ok && startScript(before.output) !== startScript(await readFile(path.join(root, "package.json"), "utf8"))) {
     findings.push(finding("entry-changed", "The start script changed. The application must still start the old way in this stage.", `Put it back: "start": ${JSON.stringify(startScript(before.output))}`, "package.json"));
   }
@@ -360,6 +363,7 @@ export function behaviourSteps(state: AdoptionState): FeatureStep[] {
   const { app } = state;
   const empty = Object.entries(state.environment).filter(([, value]) => value === "").map(([name]) => name);
   return [
+    ...(state.folder ? [{ do: `This project is the folder ${state.folder}/ of its repository. Every path and command in these steps is inside it: work there, or give the praxiflow commands --project ${state.folder}. Commit only that folder. The other folders are other people's; merging the main branch into this one is fine at any time.` }] : []),
     { file: ADOPTION_FILE, do: `Complete the list of routes. These ${state.routes.length} were found by reading the code; add every one that is registered another way, then show the person the whole list and ask whether anything is missing.` },
     { file: ADOPTION_FILE, do: `Check "app": it builds with ${app.build ?? "no build command"}, starts with ${app.start}, listens on ${app.portVariable ? `the port in ${app.portVariable}` : `port ${app.port}`} and is tested with ${app.test ?? "no command"}.${empty.length ? ` Give a test value under "environment" to the variables it needs: ${empty.join(", ")}. Never a real secret: the file is committed.` : ""}` },
     {

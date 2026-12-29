@@ -7,11 +7,10 @@ import { validateConfig } from "../../src/config/schema";
 import { addModule, AddConflictError } from "../../src/lifecycle/add";
 import { runLifecycleCommand } from "../../src/lifecycle/cli";
 import { runDoctor } from "../../src/lifecycle/doctor";
-import { fingerprintsDigest, sha256 } from "../../src/lifecycle/fingerprints";
 import { displayModuleId, modulesAddableTo } from "../../src/lifecycle/modules";
 import { runUpgrade } from "../../src/lifecycle/upgrade";
 import { adoptedByHand } from "./handAdopted";
-import { cleanupScratch, read, scratch, snapshot, write } from "./helpers";
+import { cleanupScratch, fromOlderPraxis, read, scratch, snapshot, write } from "./helpers";
 
 /*
  * What an adopted project does next: praxiflow add on the flat Express API
@@ -168,21 +167,8 @@ describe("an adopted project", () => {
 
   it("follows an older foundation: untouched files are updated, edited and excluded ones left", async () => {
     const root = await copy();
-    // As an older Praxis would have left it: one file it wrote differently, and a version of its own.
     const untouched = "src/http/middleware/request-id.ts";
-    const current = await read(root, untouched);
-    const older = `// An older foundation wrote this line.\n${current}`;
-    const prints = JSON.parse(await read(root, "praxis.fingerprints.json"));
-    prints.files[untouched] = sha256(Buffer.from(older));
-    prints.files["src/app.ts"] = "0".repeat(64);
-    prints.praxisVersion = "2.5.0";
-    const printsText = `${JSON.stringify(prints, null, 2)}\n`;
-    const config = JSON.parse(await read(root, "praxis.config.json"));
-    await write(root, {
-      [untouched]: older,
-      "praxis.fingerprints.json": printsText,
-      "praxis.config.json": `${JSON.stringify({ ...config, praxisVersion: "2.5.0", fingerprints: fingerprintsDigest(printsText) }, null, 2)}\n`,
-    });
+    const current = await fromOlderPraxis(root, untouched);
     const before = await snapshot(root);
     const report = await runUpgrade({ cwd: root, praxisVersion: "2.5.1" });
     expect(report.status).toBe("upgraded");

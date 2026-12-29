@@ -523,6 +523,7 @@ function buildAdoptSchema(): Schema {
       description: "What was read from the repository; null when its stack is refused.",
       ...object({
         name: text,
+        folder: { ...nullable, description: "The project's folder in its repository; null at the repository's root." },
         packageManager: text,
         versions: object({ express: text, prisma: text, typescript: text }),
         app: object({
@@ -537,7 +538,7 @@ function buildAdoptSchema(): Schema {
         }),
         environment: { ...strings, description: "Names of the environment variables the code and .env.example mention, never their values." },
         migrations: strings,
-        deployment: { ...strings, description: "CI and hosting files that are there already." },
+        deployment: { ...strings, description: "CI and hosting files that are there already. For a project in a folder, files outside it that name the folder too, each starting with ../" },
         routes: { type: "array", description: "The routes found by reading the code.", items: object({ method: text, path: text, source: { type: "string", description: "file:line" } }) },
       }),
     }),

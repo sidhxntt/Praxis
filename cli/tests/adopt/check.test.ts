@@ -208,19 +208,6 @@ describe("a repository it refuses", () => {
     expect(codes((await adopt(bare, "--check")).data)).toEqual(["no-commits", "dirty-tree"]);
   });
 
-  it("a folder inside a repository", async () => {
-    const root = await scratch();
-    await write(root, { "api/package.json": await manifest({}), "api/package-lock.json": "{}\n", "api/tsconfig.json": "{}\n", "api/src/index.ts": "process.env.PORT;\n" });
-    git(root, "init", "--quiet", "--initial-branch=work");
-    commit(root);
-    const { data } = await adopt(path.join(root, "api"), "--check");
-    const blocker = data.blockers.find((item: { code: string }) => item.code === "several-applications");
-    // Not "give the root folder": that has no application of its own to adopt.
-    expect(blocker.fix).toContain("git subtree split --prefix=api --branch=api-only");
-    const whole = (await adopt(root, "--check")).data.blockers;
-    expect(whole).toMatchObject([{ code: "several-applications", message: expect.stringContaining("The Express application is in api."), fix: blocker.fix }]);
-  });
-
   it("several reasons at once, each with what to do, as text", async () => {
     const root = await repository({ "package.json": await manifest({ express: "^4.0.0" }), "prisma/migrations": null }, { branch: null });
     let printed = "";

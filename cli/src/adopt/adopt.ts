@@ -11,7 +11,7 @@ import { prepareConfig } from "../cli/project";
 import { swapIntoProject } from "../lifecycle/add";
 import type { TreeFile } from "../lifecycle/tree";
 import type { Finding } from "../verify/types";
-import { ADOPTION_FILE, Blocker, checkGit, detect, Detected, git } from "./detect";
+import { ADOPTION_FILE, Blocker, checkGit, detect, Detected, git, sameName } from "./detect";
 import { FoundationPlan, LaterFile, planFoundation } from "./foundation";
 import { apiPrefixFor, finishedSteps, handoverSteps, moveSteps, proposedExclude, referenceFolder, writeReference } from "./handover";
 import {
@@ -115,7 +115,9 @@ async function assess(root: string, options: AdoptOptions, configFile?: string):
   if (existsSync(path.join(root, ADOPTION_FILE))) {
     blockers.push({ code: "adoption-started", file: ADOPTION_FILE, message: "An adoption has started here already.", fix: "Go on with it: praxiflow adopt --next. To start again, go back to the commit before it, or delete the branch." });
   }
-  blockers.push(...checkGit(root).blockers);
+  const at = checkGit(root);
+  blockers.push(...at.blockers);
+  notes.push(...at.notes);
   const config = configFile ? await givenConfig(configFile, detected) : (await prepareConfig({
     schemaVersion: 4,
     name: detected.name,
@@ -124,6 +126,8 @@ async function assess(root: string, options: AdoptOptions, configFile?: string):
     backend: { architecture: "server", stack: "express", auth: { provider: "none" } },
     packageManager: detected.packageManager,
   })).config;
+  const namesakes = sameName(root, config.name);
+  if (namesakes.length) notes.push(`The Praxis project in ${namesakes.join(", ")} is called ${config.name} too, and praxiflow verify names its containers after the project. Give this one another name with --config.`);
   const plan = await planFoundation(root, config, detected, { apiPrefix: apiPrefixFor(detected.routes) }, options.templatesRoot);
   report.ok = blockers.length === 0;
   report.config = asConfigV4(config);
@@ -169,6 +173,9 @@ async function next(root: string, options: AdoptOptions): Promise<AdoptReport> {
   if (!git(root, "merge-base", "--is-ancestor", state.startCommit, "HEAD").ok) {
     blockers.push({ code: "start-commit", file: ADOPTION_FILE, message: `The commit the adoption started from, ${state.startCommit.slice(0, 12)}, is not part of this branch's history.`, fix: "Switch to the branch the adoption is on. After a rebase or a squash merge, set startCommit to the last commit before the adoption." });
   }
+  if (detected && (state.folder ?? null) !== detected.folder) {
+    blockers.push({ code: "folder-moved", file: ADOPTION_FILE, message: `The adoption started in ${state.folder ? `${state.folder}/` : "the repository's root"} and the project is now in ${detected.folder ? `${detected.folder}/` : "the repository's root"}, so it cannot be compared with the commit it started from.`, fix: "Move it back, finish the adoption, then move it as a change of its own." });
+  }
   const report: AdoptReport = { ...emptyReport(root), action: "next", stage: state.stage, blockers, detected };
   if (blockers.length || !detected) return report;
 
@@ -197,13 +204,14 @@ async function next(root: string, options: AdoptOptions): Promise<AdoptReport> {
       break;
     case "foundation":
       moved = { ...state, stage: "move", exclude: [...new Set([...state.exclude, ...proposedExclude(detected, plan.tree)])] };
-      report.steps = moveSteps(moved, await writeReference(root, moved, options.templatesRoot));
+      report.steps = moveSteps(moved, await writeReference(root, moved, options.templatesRoot), detected);
       break;
     case "move":
       moved = { ...state, stage: "handover" };
       assertNew(root, records.keys());
       for (const [file, contents] of records) writes.set(file, contents);
-      report.steps = handoverSteps(moved);
+      if (moved.folder && !existsSync(referenceFolder(root))) await writeReference(root, moved, options.templatesRoot);
+      report.steps = handoverSteps(moved, referenceFolder(root), detected, plan.tree);
       break;
     case "handover":
       report.steps = finishedSteps();
@@ -233,12 +241,12 @@ export function formatAdopt(report: AdoptReport): string {
     );
   }
   if (blockers.length) {
-    lines.push(action === "next" ? `The adoption cannot go on yet (${plural(blockers.length, "reason")}):` : `This repository cannot be adopted as it is (${plural(blockers.length, "reason")}):`);
+    lines.push(action === "next" ? `The adoption cannot go on yet (${plural(blockers.length, "reason")}):` : `This ${detected?.folder ? "folder" : "repository"} cannot be adopted as it is (${plural(blockers.length, "reason")}):`);
     blockers.forEach((blocker, index) => {
       lines.push(`${index + 1}. ${blocker.file ? `${blocker.file}${blocker.line ? `:${blocker.line}` : ""}: ` : ""}${blocker.message}`, `   ${blocker.fix}`);
     });
   } else if (action === "check") {
-    lines.push("This repository can be adopted.");
+    lines.push(`This ${detected?.folder ? "folder" : "repository"} can be adopted.`);
   } else if (!report.ok) {
     lines.push(`${stage}: ${plural(findings.length, "problem")}`);
     for (const item of findings) {
@@ -263,6 +271,6 @@ export function formatAdopt(report: AdoptReport): string {
       if (step.code) lines.push(...step.code.split("\n").map((line) => (line ? `     ${line}` : "")));
     });
   }
-  if (report.files.length === 0) lines.push("", action === "check" && report.ok ? "Nothing was written. Start with: praxiflow adopt" : "Nothing was written.");
+  if (report.files.length === 0) lines.push("", action === "check" && report.ok ? `Nothing was written. Start with: praxiflow adopt${detected?.folder ? ` --project ${detected.folder}` : ""}` : "Nothing was written.");
   return lines.join("\n");
 }
