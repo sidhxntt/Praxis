@@ -104,9 +104,10 @@ describe("published package contents", () => {
   // content comes from the templates already here), and praxiflow adopt seven modules in
   // dist/adopt/ and its output schema: code to read a repository and check a stage, no
   // templates, so 1,730 are used with none to spare. The unpacked budget was 15,710,000:
-  // adopt is 140 kB of code and text, which the headroom of 100 kB did not cover.
+  // adopt is 140 kB of code and text and the Terraform fixes about 50 kB, so 15,816,000
+  // are used. The packed size, which is what people download, stays inside its budget.
   const PACKED_BUDGET = 8_260_000;
-  const UNPACKED_BUDGET = 15_770_000;
+  const UNPACKED_BUDGET = 15_850_000;
   const ENTRY_BUDGET = 1_730;
 
   it("stays inside the package size budget", async () => {
