@@ -15,7 +15,8 @@
 //
 // Terraform: per cloud, `terraform fmt -check`, Checkov, `terraform init
 // -backend=false`, `terraform validate`, `terraform test` with terraform-tests/<cloud>.tftest.hcl
-// (every provider mocked and every run a plan: no account, no credentials, nothing created), then
+// (every provider mocked and every run a plan: no account, no credentials, nothing created), and
+// <cloud>.offline.tftest.hcl (the real providers, cut off from the network), then
 // tflint with that cloud's ruleset (errors and warnings fail).
 //
 // Checkov fails on any finding that CHECKOV_ACCEPTED does not list with a reason. Each
@@ -34,6 +35,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
@@ -264,21 +266,68 @@ const INFRA_TOOLS = {
 const TERRAFORM_TESTS = path.join(cliRoot, "scripts/runtime/terraform-tests");
 
 /**
+ * Sends every request of a provider to a closed port on this machine and hides any cloud
+ * credentials, so the offline plan cannot reach an account even by mistake.
+ */
+const OFFLINE_ENV = {
+  HTTPS_PROXY: "http://127.0.0.1:9", HTTP_PROXY: "http://127.0.0.1:9", NO_PROXY: "",
+  https_proxy: "http://127.0.0.1:9", http_proxy: "http://127.0.0.1:9", no_proxy: "",
+  AWS_SHARED_CREDENTIALS_FILE: os.devNull, AWS_CONFIG_FILE: os.devNull, AWS_EC2_METADATA_DISABLED: "true",
+  AWS_ACCESS_KEY_ID: "", AWS_SECRET_ACCESS_KEY: "", AWS_SESSION_TOKEN: "", AWS_PROFILE: "",
+  ARM_CLIENT_ID: "", ARM_CLIENT_SECRET: "", ARM_CLIENT_CERTIFICATE: "", ARM_CLIENT_CERTIFICATE_PATH: "", ARM_OIDC_TOKEN: "",
+  // Otherwise the Azure provider asks Azure for its regions and services before it plans.
+  ARM_PROVIDER_ENHANCED_VALIDATION: "false",
+  GOOGLE_APPLICATION_CREDENTIALS: os.devNull, GOOGLE_CREDENTIALS: "", GOOGLE_OAUTH_ACCESS_TOKEN: "",
+};
+
+/**
+ * The Azure provider plans only after it has a token, and reads the caller's identity from it. This
+ * answers, on this machine only, as a managed identity endpoint does, with a token that is signed
+ * by nobody and opens nothing.
+ */
+async function withFakeAzureToken(work) {
+  const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const id = (last) => `00000000-0000-0000-0000-00000000000${last}`;
+  const access_token = `${encode({ alg: "none" })}.${encode({ appid: id(1), oid: id(2), tid: id(3) })}.none`;
+  const server = createServer((_request, response) => response
+    .writeHead(200, { "content-type": "application/json" })
+    .end(JSON.stringify({ access_token, token_type: "Bearer", expires_in: "3600" })));
+  await new Promise((resolve, reject) => server.once("error", reject).listen(0, "127.0.0.1", resolve));
+  try {
+    return await work({ ARM_MSI_ENDPOINT: `http://127.0.0.1:${server.address().port}/token` });
+  } finally {
+    server.close();
+  }
+}
+
+/**
  * `terraform test` on a generated module, after init. It plans the module with mocked
  * providers, which `validate` cannot replace: conditions, counts, variable rules and what the
- * resources are connected to. The test file, and the override file a cloud may have for what a
- * mock cannot give, are copied in for the run and removed after it, so the scans see only what
+ * resources are connected to. Mocks skip the providers' own rules (name lengths, arguments that
+ * need each other), so where the provider can plan without its cloud, <cloud>.offline.tftest.hcl
+ * does that too. Each test file, and the <cloud>.override.tf the mocked run may have for what a
+ * mock cannot give, is copied in for its run and removed after it, so the scans see only what
  * Praxis generated.
  */
 async function terraformTest(directory, cloud, step) {
-  const copies = [[`${cloud}.tftest.hcl`, "praxis.tftest.hcl"], [`${cloud}.override.tf`, "praxis_override.tf"]]
-    .map(([source, target]) => [path.join(TERRAFORM_TESTS, source), path.join(directory, target)])
-    .filter(([source]) => existsSync(source));
-  try {
-    for (const [source, target] of copies) await copyFile(source, target);
-    await step("terraform test (mocked providers, plan only)", "terraform", ["test", "-no-color"]);
-  } finally {
-    for (const [, target] of copies) await rm(target, { force: true });
+  const suites = [
+    [`${cloud}.tftest.hcl`, "terraform test (mocked providers, plan only)", {}],
+    [`${cloud}.offline.tftest.hcl`, "terraform test (real providers, no network, plan only)", OFFLINE_ENV],
+  ];
+  for (const [name, title, extraEnv] of suites) {
+    if (!existsSync(path.join(TERRAFORM_TESTS, name))) continue;
+    const file = path.join(directory, "praxis.tftest.hcl");
+    const override = path.join(directory, "praxis_override.tf");
+    const overrides = path.join(TERRAFORM_TESTS, name.replace(".tftest.hcl", ".override.tf"));
+    await copyFile(path.join(TERRAFORM_TESTS, name), file);
+    if (existsSync(overrides)) await copyFile(overrides, override);
+    const test = (env) => step(title, "terraform", ["test", "-no-color"], { ...extraEnv, ...env });
+    try {
+      await (cloud === "azure" && extraEnv === OFFLINE_ENV ? withFakeAzureToken(test) : test());
+    } finally {
+      await rm(file, { force: true });
+      await rm(override, { force: true });
+    }
   }
 }
 
@@ -335,13 +384,13 @@ async function infraCheck(check, { project, cloud, workDir }) {
   }
   const env = TERRAFORM_ENV();
   await mkdir(env.TF_PLUGIN_CACHE_DIR, { recursive: true });
-  const step = (executable, args) => run(executable, args, { cwd: directory, env, timeout: 15 * 60_000 });
+  const step = (executable, args, extraEnv) => run(executable, args, { cwd: directory, env: { ...env, ...extraEnv }, timeout: 15 * 60_000 });
   if (check === "terraform") {
     await step("terraform", ["fmt", "-check", "-diff", "-recursive"]);
     await step("terraform", ["init", "-backend=false", "-input=false", "-no-color"]);
     await step("terraform", ["validate", "-no-color"]);
     if (!cloud) throw new Error("terraform test needs the project's cloud (the providers to mock)");
-    await terraformTest(directory, cloud, (_name, executable, args) => step(executable, args));
+    await terraformTest(directory, cloud, (_name, ...command) => step(...command));
     return;
   }
   if (check === "tflint") {
@@ -405,11 +454,13 @@ async function checkTerraform(cli, root, clouds, options, results) {
     for (const profile of ["terraform", "all"]) {
       const label = `terraform ${stack} ${cloud} ${profile}`;
       try {
-        const project = await generate(cli, root, `tf-${stack}-${cloud}-${profile}`, stack, profile, cloud);
+        // The longest name Praxis accepts (40 characters), so that a cloud's name limits show here.
+        const name = profile === "all" ? `tf-${stack}-${cloud}-all-`.padEnd(40, "longest-name-") : `tf-${stack}-${cloud}-${profile}`;
+        const project = await generate(cli, root, name.replace(/-$/, "x"), stack, profile, cloud);
         const directory = path.join(project, "infra/terraform");
-        const step = (name, executable, args) => {
+        const step = (name, executable, args, extraEnv) => {
           log(`\n--- ${label}: ${name}`);
-          return run(executable, args, { cwd: directory, env, timeout: 15 * 60_000 });
+          return run(executable, args, { cwd: directory, env: { ...env, ...extraEnv }, timeout: 15 * 60_000 });
         };
         await step("terraform fmt -check", "terraform", ["fmt", "-check", "-diff", "-recursive"]);
         if (options.checkov) {

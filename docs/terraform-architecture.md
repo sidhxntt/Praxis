@@ -61,7 +61,7 @@ Every Azure service that holds data is closed to the internet and has a private 
 - **Names.** The registry, vault, storage, PostgreSQL and Redis names are shared by all Azure customers, so they end in six characters derived from the subscription and environment (`compact_name`, `unique_name` in `main.tf`).
 - **What Azure accepts changes.** The defaults for the region (zone-redundant PostgreSQL), the Kubernetes version and the Redis service were wrong within a year without a line changing here. Check them against Microsoft's pages, linked in `variables.tf`, before a release.
 
-`cli/scripts/runtime/terraform-tests/azure.tftest.hcl` plans these with mocked providers.
+`cli/scripts/runtime/terraform-tests/azure.tftest.hcl` plans these with mocked providers, and `azure.offline.tftest.hcl` plans them with the real one. That provider needs a token before it plans anything, so `infra.mjs` answers for a managed identity on this machine with a token that opens nothing.
 
 ## Edge protection
 
