@@ -224,6 +224,20 @@ describe("validation and the JSON Schema", () => {
     for (const kind of KINDS) expect(recordFor(kind)).not.toHaveProperty("runtime");
   });
 
+  it("accepts apiPrefix on a server record, and checks it", () => {
+    const express = recordFor("express");
+    for (const apiPrefix of ["/api", "/api/v2", "", "/rest-api/2026.1"]) {
+      expect(parseArchitectureRecord({ ...express, apiPrefix })).toMatchObject({ apiPrefix });
+      expect(validate({ ...express, apiPrefix })).toBe(true);
+    }
+    for (const apiPrefix of ["api", "/api/", "/", "/api v1", "/api?x", "/{tenant}", 1]) {
+      expect(() => parseArchitectureRecord({ ...express, apiPrefix }), String(apiPrefix)).toThrow(/apiPrefix/);
+      expect(validate({ ...express, apiPrefix }), String(apiPrefix)).toBe(false);
+    }
+    expect(() => parseArchitectureRecord({ ...recordFor("supabase"), apiPrefix: "/api" })).toThrow(/apiPrefix/);
+    for (const kind of KINDS) expect(recordFor(kind)).not.toHaveProperty("apiPrefix");
+  });
+
   it("refuses a root or frontend folder outside the project", () => {
     const json = JSON.parse(serializeArchitectureRecord(recordFor("django")));
     for (const outside of ["../escaped", "backend/../../escaped", "/tmp/escaped", "..\\escaped"]) {

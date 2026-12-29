@@ -264,9 +264,11 @@ const runtimeSchema = z
   })
   .strict();
 
+const apiPrefixSchema = z.string().regex(/^(?:\/[A-Za-z0-9._~-]+)*$/, { message: 'must be a path such as /api, without a trailing slash, or "" for routes at the root' });
+
 export const architectureRecordSchema = z
   .discriminatedUnion("architecture", [
-    z.object({ ...recordFields, architecture: z.literal("server"), stack: z.enum(SERVER_STACKS), runtime: runtimeSchema.optional() }).strict(),
+    z.object({ ...recordFields, architecture: z.literal("server"), stack: z.enum(SERVER_STACKS), apiPrefix: apiPrefixSchema.optional(), runtime: runtimeSchema.optional() }).strict(),
     z.object({ ...recordFields, architecture: z.literal("serverless"), platform: z.enum(SERVERLESS_PLATFORMS) }).strict(),
   ])
   .superRefine((record, context) => {
@@ -335,6 +337,7 @@ const TOP_KEYS = [
   "layers",
   "moduleRules",
   "contracts",
+  "apiPrefix",
   "runtime",
   "anchors",
   "envAccess",
