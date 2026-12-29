@@ -135,6 +135,8 @@ describe("prisma/schema.prisma", () => {
     expect(nextMigrationTimestamp([], day)).toBe("20261222000000");
     expect(nextMigrationTimestamp(["20261221000000_idempotency_keys", "migration_lock.toml"], day)).toBe("20261222000000");
     expect(nextMigrationTimestamp(["20261222000000_users", "20261222000001_create_orders"], day)).toBe("20261222000002");
+    // A project Praxis did not write names its migrations its own way.
+    expect(nextMigrationTimestamp(["20270101120000_AddOrders"], day)).toBe("20270101120001");
     expect(nextMigrationTimestamp(["20261231235959_late"], day)).toBe("20270101000000");
     expect(migrationsNamed(["20261222000000_users", "20261222000001_create_users_x"], "users")).toEqual(["20261222000000_users"]);
   });

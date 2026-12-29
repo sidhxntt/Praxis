@@ -80,7 +80,7 @@ Capabilities need more keys:
 | Capability | Keys |
 | --- | --- |
 | `email-tasks` | `email-from`, `smtp-host`, `smtp-port`, `smtp-username`, `smtp-password` |
-| `object-storage` | `s3-access-key`, `s3-secret-key` |
+| `object-storage` | `s3-access-key`, `s3-secret-key` (not for an S3 bucket [Terraform](/docs/deploy/terraform) creates: the API signs in with a role) |
 | `kafka` | `kafka-brokers`, and optionally `kafka-username` and `kafka-password` |
 | `social-auth` | `session-secret` (Express), and optionally the `oauth-google-*` and `oauth-github-*` keys |
 
@@ -119,7 +119,7 @@ On Django, add your public host name to `ALLOWED_HOSTS` in `k8s/base/configmap.y
 
 ## Before production
 
-- Add your own Ingress or load balancer. None is generated. The API's Service is `api` on port 80.
+- Add your own Ingress or load balancer. None is generated without Terraform; with it, see [Make the API public](/docs/deploy/terraform#make-the-api-public). The API's Service is `api` on port 80.
 - Use a managed database: point `database-url` at it and leave `postgres.yaml` out in your own overlay.
 - Use immutable image digests rather than tags.
 - Only the API has a network policy. Allow the outbound traffic your services need.

@@ -46,15 +46,6 @@ shop-api/
 
 In a full-stack project the API is in `backend/`.
 
-## What it does not include
-
-- Your product. There are no business models or rules.
-- Password reset, email verification, sign-in screens or an admin area.
-- Clerk or Supabase sign-in.
-- Payments. File uploads and email sending come with the `object-storage` and `email-tasks` capabilities.
-- A deployment. Praxis writes files; it does not create cloud accounts or release anything.
-- Anything that blocks you or your agent. No hooks or forbidden commands are installed. `praxiflow verify` and CI find mistakes after they are made.
-
 ## Run it
 
 <Steps>
@@ -201,13 +192,14 @@ Every import is rewritten and the project builds.
 2. Set real values for every required variable where the API runs, including `APP_ENV=production`.
 3. Apply migrations as part of each release, and deploy. See [Docker](/docs/deploy/docker) and [Hosting](/docs/deploy/hosting).
 
-## Limits
+## Disclaimers
 
-- PostgreSQL is the only database.
-- Clerk and Supabase auth are not available on Gin.
-- Migrations never run when the API starts.
-- You keep `openapi/openapi.yaml` in step with hand-written routes. A test fails when they disagree.
-- A backend-only Gin project cannot use Railway. Choose [Render or Docker](/docs/deploy/hosting) when you create it.
+- **Yours to add:** your product (its data and rules), sign-in screens, payments, and the accounts and deployment. See [Scope and disclaimers](/docs/help/limits).
+- PostgreSQL is the database.
+- Migrations run as a separate step when you deploy, never when the API starts.
+- Keep `openapi/openapi.yaml` in step with hand-written routes. A test fails when they disagree.
+- A backend-only project deploys with [Render or Docker](/docs/deploy/hosting). Choose one when you create it.
+- `praxiflow verify` and CI report mistakes after they are made. They block nothing, and passing checks are not proof that the code is correct or secure.
 
 ## Next
 

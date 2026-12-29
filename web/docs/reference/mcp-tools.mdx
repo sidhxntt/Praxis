@@ -12,7 +12,7 @@ Praxis gives your coding agent two MCP servers. One reads the documentation, the
 
 Projects created with praxiflow 2.2.1 or newer list both in `.mcp.json`, with the `praxiflow` server pinned to the version that made the project.
 
-Agents: read [What Praxis can and cannot do](/docs/help/limits) before you promise a feature. The servers do not restrict what an agent does outside their tools.
+Agents: read [Scope and disclaimers](/docs/help/limits) before you promise a feature. The servers do not restrict what an agent does outside their tools.
 
 ## The praxis connector
 
@@ -100,6 +100,17 @@ For agents with a terminal, on the person's computer. A chat without a terminal 
 
 The two calls are separate so that the agent does not time out while the person browses. Both are new in praxiflow 2.5.1. To put the pick into an existing project, see [Change the template of a project](/docs/stacks/templates#change-the-template-of-a-project).
 
+## Praxis server: a project Praxis did not generate
+
+From praxiflow 2.6.0.
+
+| Tool | Inputs | What it does |
+| --- | --- | --- |
+| `feature` | `feature`, `project?`, `framework?` (`seo` only), `stack?` and `out?` (both required for a backend feature) | `seo` and `design` add files to the project and return the `steps` left to do and the files `skipped` because they exist. A backend feature writes reference code, not a drop-in, and a porting guide to `out`. |
+| `adopt` | `project?`, `check?`, `next?`, `config?` | Moves an existing Express backend to the Praxis architecture in place. With `check` it only reports: every `blockers` entry with its fix, what was `detected`, and what would change. Without it the adoption starts; with `next` it checks the current stage and returns `findings`, or the `steps` of the next one. A check takes minutes and needs Docker. |
+
+`feature` never changes or overwrites a file. Do every step it returns, then build the project. See [the command](/docs/reference/cli#get-one-feature-for-any-project).
+
 ## Praxis server: feature code
 
 Every tool also takes `project?` (the project folder, default: the server's working directory) and `dryRun?`.
@@ -129,7 +140,7 @@ Every tool also takes `project?`.
 | `doctor_fix` | `force?`, `strict?`, `ignore?`, `architecture?` | yes | Applies the fixes `doctor` lists. |
 | `diff` | `stat?` | no | What changed since generation. |
 | `sync` | `dryRun?`, `force?` | yes | Regenerates the agent files. |
-| `add_module` | `module`, `cloud?`, `dryRun?`, `install?` (default `false`) | yes | Adds a module or capability. On Convex and Supabase only frontend hosts and templates. |
+| `add_module` | `module`, `cloud?`, `dryRun?`, `install?` (default `false`) | yes | Adds a module or capability. With `status: "incomplete"`, do the returned `steps`. On Convex and Supabase only frontend hosts and templates. |
 | `upgrade` | `dryRun?`, `out?` | yes | Applies this version's template changes to unedited files. |
 | `view` | `port?` | no | Starts the read-only dashboard and returns its URL. It runs while the MCP server does, one per project. |
 | `client` | `openapi`, `out`, `force?` | yes | Writes a typed TypeScript client, `<out>/index.ts`, from an OpenAPI file. |

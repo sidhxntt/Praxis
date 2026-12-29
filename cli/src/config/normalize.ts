@@ -101,7 +101,7 @@ export function isLegacyConfig(value: unknown): boolean {
 function provenanceOf(config: PraxisConfig): Record<string, unknown> {
   const record = config as unknown as Record<string, unknown>;
   const keep: Record<string, unknown> = {};
-  for (const key of ["$schema", "praxisVersion", "modules", "fingerprints", "installDependencies", "initializeGit"]) {
+  for (const key of ["$schema", "praxisVersion", "exclude", "modules", "fingerprints", "installDependencies", "initializeGit"]) {
     if (record[key] !== undefined) keep[key] = record[key];
   }
   return keep;

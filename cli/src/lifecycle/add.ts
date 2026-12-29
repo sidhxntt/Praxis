@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import { spawn } from "node:child_process";
 import { chmod, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -32,8 +33,11 @@ import {
   sha256,
 } from "./fingerprints";
 import { loadFrameworkRewrites } from "./framework";
-import { addModuleToConfig } from "./modules";
-import { CONFIG_FILE, composeFoundation, defaultTemplatesRoot, loadProject } from "./project";
+import { addModuleToConfig, displayModuleId } from "./modules";
+import { recordedApiShape } from "../generator/foundation";
+import { CONFIG_FILE, composeFoundation, defaultTemplatesRoot, loadProject, servedPlan } from "./project";
+import { unifiedDiff } from "./textDiff";
+import { COMPOSE_FILE, composeNames, composeProblem, fitted, fittedAddition, limitSteps, modelsTaken, ownSignIn, placed, SCHEMA_FILE, WiringStep, wiringStep, withJobEnvironment } from "./wiring";
 import { sameFile, TreeFile } from "./tree";
 
 export interface AddOptions {
@@ -67,7 +71,11 @@ export interface FileChange {
 }
 
 export interface AddResult {
-  status: "added" | "already-present" | "dry-run";
+  /**
+   * incomplete: the module was added, and `steps` are left to do by hand. It
+   * does not work until they are done; doctor and verify report it until then.
+   */
+  status: "added" | "incomplete" | "already-present" | "dry-run";
   root: string;
   module: string;
   /** Modules the project gains, including ones the added module implies. */
@@ -76,6 +84,8 @@ export interface AddResult {
   /** New entries in .env.example files, by file. */
   environment: Array<{ file: string; keys: string[] }>;
   notes: string[];
+  /** Places the project has written in its own words, where a person or agent makes the module's change. With dry-run: what would be left. */
+  steps: WiringStep[];
   /** The install command that ran, or that should be run. */
   install?: string;
 }
@@ -116,7 +126,9 @@ export class AddInstallError extends Error {
  *  - a file edited since generation gets only the new module's contributions,
  *    applied with the composer's rules: overlays never overwrite, patches need
  *    their @praxis: anchor exactly once, package and environment entries must
- *    not conflict;
+ *    not conflict. A patch to an ordinary line the project now has in its own
+ *    words is placed where it can only belong, or returned as a step
+ *    (wiring.ts);
  *  - a file edited since generation that the change would have to take
  *    something out of is a conflict.
  * Results are staged beside the project and swapped in file by file, with the
@@ -136,10 +148,20 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
     changes: [],
     environment: [],
     notes,
+    steps: [],
   };
   if (change.alreadyPresent) {
     notes.push(change.alreadyPresent);
     return base;
+  }
+
+  const signIn = change.module.startsWith("auth.") && change.module !== "auth.social" && project.config.projectType !== "pro-backend" && project.config.backend?.auth === "none" ? ownSignIn(project.root) : undefined;
+  if (signIn) {
+    throw new AddConflictError(change.module, [
+      `This project signs people in with its own code (${signIn}). ${displayModuleId(change.module)} brings accounts and tokens of its own, and neither would know the other's users.`,
+      "Keep yours: a new module takes its middleware for the routes that need a signed-in user.",
+      "To replace it instead, port Praxis's by hand: praxiflow feature jwt-auth --stack express --out <new folder> writes it as reference code.",
+    ]);
   }
 
   const install = options.install ?? true;
@@ -168,8 +190,8 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
   try {
     const after = await composeFoundation(next, { templatesRoot, recordVersion, projectRoot: project.root });
     try {
-      const oldPlan = await planProject(project.config, before.modules, { templatesRoot });
-      const newPlan = await planProject(next, after.modules, { templatesRoot });
+      const oldPlan = servedPlan(await planProject(project.config, before.modules, { templatesRoot }), before.apiPrefix);
+      const newPlan = servedPlan(await planProject(next, after.modules, { templatesRoot }), after.apiPrefix);
       const oldRewrites = await loadFrameworkRewrites(project.config, templatesRoot, before.modules);
       const newRewrites = await loadFrameworkRewrites(next, templatesRoot, after.modules);
       const oldKeys = new Set(oldPlan.contributions.map((item) => item.key));
@@ -189,15 +211,26 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
       const current = new Map<string, TreeFile | undefined>();
       /** Files that already match the new foundation, so their fingerprint follows it. */
       const alreadyCurrent: string[] = [];
+      const names = await composeNames(project.root, before.tree.get(COMPOSE_FILE)?.contents.toString("utf8"), (await recordedApiShape(project.root)).runtime);
+      const steps: WiringStep[] = [];
+      const skipped: string[] = [];
       for (const file of paths) {
         const ours = await readProjectFile(project.root, file);
         current.set(file, ours);
         if (isProvenanceFile(file)) continue;
+        if (project.excluded(file)) {
+          // Its own version of the file (a CI workflow, say) may need the same change.
+          const [old, target] = [before.tree.get(file), after.tree.get(file)];
+          notes.push(`${file} is on the exclude list in ${CONFIG_FILE}, so what ${change.module} writes there was left out. If the project has a file of its own for this, give it the same change${old && target ? `:\n${unifiedDiff(old.contents.toString("utf8"), target.contents.toString("utf8"), { before: file, after: file })}` : "."}`);
+          continue;
+        }
         const target = after.tree.get(file);
         if (oldRewrites.same(file, ours, before.tree.get(file))) {
           // Untouched since generation, apart from what a framework such as
           // Next.js rewrote: take the new foundation and keep the framework's part.
-          const result = newRewrites.carry(file, ours, target);
+          let result = newRewrites.carry(file, ours, target);
+          // A file under ops/ names the API as docker-compose.yml does, which may be the project's own way.
+          if (!ours && result && file.startsWith("ops/") && isUtf8(result.contents)) result = { ...result, contents: Buffer.from(fitted(result.contents.toString("utf8"), names)) };
           if (sameFile(ours, result)) {
             alreadyCurrent.push(file);
             continue;
@@ -209,6 +242,12 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
         }
       }
 
+      // Without the project's names, what is written for Compose would hold Praxis's own address and port.
+      const unread = names ? undefined : await composeProblem(project.root);
+      if (unread && added.some((item) => item.path === COMPOSE_FILE || item.path.startsWith("ops/"))) {
+        problems.push(`${COMPOSE_FILE} cannot be read: ${unread}. ${displayModuleId(change.module)} changes it, or writes files that name its services.`);
+      }
+
       // Files edited after generation: apply only the new contributions.
       const work = await mkdtemp(path.join(os.tmpdir(), "praxis-add-"));
       try {
@@ -216,7 +255,7 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
         for (const file of edited) {
           const ours = current.get(file);
           const taking = removed.filter((item) => item.path === file);
-          if (taking.length > 0) {
+          if (taking.length > 0 && !/\.md$/i.test(file)) {
             problems.push(
               `${file} was edited after generation, and adding ${change.module} has to take out what ${describeModules(taking)} wrote there. ` +
                 "Undo your edits to that file, or wire the module by hand.",
@@ -240,14 +279,39 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
             const destination = path.join(work, file);
             await mkdir(path.dirname(destination), { recursive: true });
             await writeFile(destination, ours.contents);
+            // What earlier modules wrote there can need the new one's variables (the worker reads the object storage's).
+            for (const item of file === COMPOSE_FILE ? newPlan.contributions : []) {
+              const old = item.kind === "patch" && item.path === file ? oldPlan.contributions.find((other) => other.key === item.key) : undefined;
+              if (item.kind !== "patch" || old?.kind !== "patch" || old.replacement === item.replacement) continue;
+              const amended = withJobEnvironment(await readFile(destination, "utf8"), old.replacement, item.replacement, names);
+              if (amended !== undefined) await writeFile(destination, amended);
+              else steps.push({ file, module: displayModuleId(change.module), do: "Give the services that run this project's jobs the variables that are new here.", code: fitted(item.replacement, names).replace(/\n *# @praxis:.*/g, "") });
+            }
             await chmod(destination, ours.executable ? 0o755 : 0o644);
           }
+          const adapter = giving.find((item) => item.kind === "file");
+          if (ours && adapter && file.startsWith("src/platform/") && !newRewrites.same(file, ours, after.tree.get(file))) {
+            problems.push(ownAdapter(file, adapter.module, change.module));
+            continue;
+          }
           contributions.push(...giving);
+          const taken = file === SCHEMA_FILE && ours ? modelsTaken(ours.contents.toString("utf8"), giving.flatMap((item) => (item.kind === "patch" ? [item.replacement] : [])).join("\n")) : [];
+          if (taken.length > 0) problems.push(`${file} has the model ${taken.join(", ")} (or its table) already, which ${describeModules(giving)} brings too.`);
         }
         if (problems.length === 0 && contributions.length > 0) {
           try {
-            const { skippedDocumentation } = await applyContributions(work, next, contributions);
+            const { skippedDocumentation, open } = await applyContributions(work, next, contributions, {
+              fit: (file, text) => fitText(file, text, names, notes),
+              place: placed,
+              note: (text) => { if (!notes.includes(text)) notes.push(text); },
+            });
+            steps.push(...open.map(wiringStep));
+            const order = contributions.filter((item) => item.kind === "patch" && item.path === "src/app.ts" && /^ {2}app\./m.test(item.replacement) && !open.some((other) => other.path === item.path && other.module === item.module));
+            if (order.length > 0) {
+              notes.push(`src/app.ts has this project's own lines too. ${[...new Set(order.map((item) => displayModuleId(item.module)))].join(", ")} went in beside the lines Praxis wrote there; Express runs them in order, so check that they come before any error handler or router of yours that should have them.`);
+            }
             for (const file of new Set(skippedDocumentation.map((item) => item.path))) {
+              skipped.push(file);
               const modules = describeModules(skippedDocumentation.filter((item) => item.path === file));
               notes.push(
                 `${file} was rewritten after generation, so the section ${modules} adds to it was skipped. praxiflow diff shows the foundation's version if you want to copy it.`,
@@ -277,6 +341,9 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
       } finally {
         await rm(work, { recursive: true, force: true });
       }
+
+      steps.push(...await limitSteps(addedModules, async (file) =>
+        (results.get(file) ?? await readProjectFile(project.root, file))?.contents.toString("utf8")));
 
       // Decision records (spec 10.6): the foundations above compose the project's own
       // records, so 0001 keeps the architecture as generated; the change gets the next one.
@@ -316,6 +383,8 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
           }
         }
         for (const file of alreadyCurrent) follow(file);
+        // An edited file with a change left differs from what Praxis now writes, and doctor says so.
+        for (const file of [...steps.map((step) => step.file), ...skipped]) if (edited.includes(file)) follow(file);
         // The new decision record is Praxis's until someone edits it.
         if (decisionFile) files[decisionFile] = sha256(results.get(decisionFile)!.contents);
         fingerprintsText = serializeFingerprints({ praxisVersion: prints.fingerprints.praxisVersion, files });
@@ -339,15 +408,20 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
       changes.push({ path: CONFIG_FILE, action: "update", method: "record" });
       changes.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
 
+      if (changes.some((item) => item.method === "anchors" && /\.[cm]?tsx?$/.test(item.path)) && await hasFormatScript(project.root)) {
+        notes.push(`Files the project edited were wired into, and a line may have grown past the width its formatter keeps: ${command.command} run format.`);
+      }
+
       const environment = environmentAdditions(current, results);
       const result: AddResult = {
-        status: options.dryRun ? "dry-run" : "added",
+        status: options.dryRun ? "dry-run" : steps.length > 0 ? "incomplete" : "added",
         root: project.root,
         module: change.module,
         addedModules,
         changes,
         environment,
         notes,
+        steps,
         install: commandText,
       };
       if (options.dryRun) return result;
@@ -372,6 +446,40 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
   } finally {
     await before.dispose();
   }
+}
+
+/** What an adapter of src/platform is for, in a person's words. */
+const ADAPTERS: Readonly<Record<string, string>> = {
+  cache: "a cache", queue: "a job queue", scheduler: "a job scheduler", mailer: "mail sending", storage: "file storage", sentry: "error reporting", metrics: "metrics",
+  oauth: "OAuth sign-in", search: "search", realtime: "live updates", events: "an event stream", flags: "feature flags", audit: "an audit trail", telemetry: "tracing",
+};
+
+/** A module brings an adapter the project has written itself. */
+function ownAdapter(file: string, module: string, requested: string): string {
+  const what = ADAPTERS[path.posix.basename(file).replace(/\.ts$/, "")] ?? "an adapter";
+  const feature = displayModuleId(module).replace(/^capability\./, "").replace("auth.social", "social-auth");
+  return `This project has ${what} of its own (${file}). ${displayModuleId(requested)} would run Praxis's beside it, two for one job. Keep yours: a new module uses it as the others do. ` +
+    `For Praxis's as reference code, to port what you want of it: praxiflow feature ${feature} --stack express --out <new folder>.`;
+}
+
+async function hasFormatScript(root: string): Promise<boolean> {
+  try {
+    return "format" in (JSON.parse(await readFile(path.join(root, "package.json"), "utf8")) as { scripts: object }).scripts;
+  } catch {
+    return false;
+  }
+}
+
+/** A module's Compose text with the project's own names, and without what the project has already. */
+function fitText(file: string, text: string, names: Awaited<ReturnType<typeof composeNames>>, notes: string[]): string {
+  if (file.startsWith("ops/")) return fitted(text, names);
+  if (file !== COMPOSE_FILE) return text;
+  const kept = (name: string) => {
+    const note = `${COMPOSE_FILE} has ${name} already, so the project's own was kept.`;
+    if (!notes.includes(note)) notes.push(note);
+  };
+  const anchor = text.search(/^ *# @praxis:/m);
+  return anchor === -1 ? fitted(text, names) : fittedAddition(fitted(text.slice(0, anchor), names), names, kept) + text.slice(anchor);
 }
 
 /**

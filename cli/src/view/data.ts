@@ -8,7 +8,7 @@ import { parseDocument } from "../lifecycle/client/openapi";
 import { DoctorFinding, runDoctor } from "../lifecycle/doctor";
 import { isProvenanceFile, readFingerprints } from "../lifecycle/fingerprints";
 import { displayModuleId } from "../lifecycle/modules";
-import { defaultTemplatesRoot, findProjectRoot, loadProject } from "../lifecycle/project";
+import { defaultTemplatesRoot, findProjectRoot, loadProject, ProjectNotFoundError } from "../lifecycle/project";
 import { hasArchitectureRecord, readArchitectureRecord } from "../lifecycle/sync";
 
 /**
@@ -23,18 +23,6 @@ import { hasArchitectureRecord, readArchitectureRecord } from "../lifecycle/sync
  */
 
 export const VIEW_DATA_VERSION = 1;
-
-/** praxiflow view run outside a project; exit code 2, like the other project commands. */
-export class ViewProjectError extends Error {
-  readonly exitCode = 2;
-  constructor(start: string) {
-    super(
-      `praxiflow view runs inside a project Praxis generated: there is no praxis.config.json in ${start} or the folders above it. ` +
-        "cd into the project, or pass --project <dir>.",
-    );
-    this.name = "ViewProjectError";
-  }
-}
 
 export interface ViewFinding {
   severity: "error" | "warning" | "info";
@@ -142,10 +130,10 @@ export interface ViewDataOptions {
 
 const HTTP_METHODS = ["get", "post", "put", "patch", "delete", "options", "head", "trace"] as const;
 
-/** Resolves the project root, or throws ViewProjectError (exit code 2). */
+/** Resolves the project root, or throws ProjectNotFoundError (exit code 2). */
 export function viewProjectRoot(start: string): string {
   const root = findProjectRoot(path.resolve(start));
-  if (!root) throw new ViewProjectError(path.resolve(start));
+  if (!root) throw new ProjectNotFoundError(start);
   return root;
 }
 

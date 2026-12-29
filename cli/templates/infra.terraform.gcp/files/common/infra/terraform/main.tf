@@ -1,10 +1,12 @@
 locals {
   name   = "{{projectName}}-${var.environment}"
   labels = { application = "{{projectName}}", environment = var.environment, "managed-by" = "terraform" }
+  # GKE clusters and Redis instances take names of at most 40 characters.
+  short_name = length(local.name) <= 40 ? local.name : "${substr(local.name, 0, 31)}-${substr(sha256(local.name), 0, 8)}"
 }
 
 resource "google_project_service" "required" {
-  for_each           = toset(["artifactregistry.googleapis.com", "compute.googleapis.com", "container.googleapis.com", "secretmanager.googleapis.com", "sqladmin.googleapis.com", "cloudkms.googleapis.com", "billingbudgets.googleapis.com"])
+  for_each           = toset(["artifactregistry.googleapis.com", "billingbudgets.googleapis.com", "cloudkms.googleapis.com", "compute.googleapis.com", "container.googleapis.com", "iam.googleapis.com", "secretmanager.googleapis.com", "servicenetworking.googleapis.com", "sqladmin.googleapis.com"])
   project            = var.project_id
   service            = each.value
   disable_on_destroy = false
@@ -15,6 +17,7 @@ resource "google_compute_network" "this" {
   auto_create_subnetworks = false
   routing_mode            = "REGIONAL"
   project                 = var.project_id
+  depends_on              = [google_project_service.required]
 }
 resource "google_compute_subnetwork" "this" {
   name                     = local.name
@@ -32,8 +35,43 @@ resource "google_compute_subnetwork" "this" {
   }
 }
 
+# The nodes have no public address. Cloud NAT lets them and the pods call out, to pull images from
+# outside Google and to reach other services; nothing can call in through it.
+resource "google_compute_router" "this" {
+  name    = local.name
+  region  = var.region
+  network = google_compute_network.this.id
+}
+resource "google_compute_router_nat" "this" {
+  name                               = local.name
+  router                             = google_compute_router.this.name
+  region                             = var.region
+  nat_ip_allocate_option             = "AUTO_ONLY"
+  source_subnetwork_ip_ranges_to_nat = "ALL_SUBNETWORKS_ALL_IP_RANGES"
+  log_config {
+    enable = true
+    filter = "ERRORS_ONLY"
+  }
+}
+
+# Private services access: Cloud SQL and Redis run in Google's network and get their private
+# addresses from this range. Each needs the connection to exist before it is created.
+resource "google_compute_global_address" "private_services" {
+  name          = "${local.name}-google"
+  purpose       = "VPC_PEERING"
+  address_type  = "INTERNAL"
+  address       = "10.30.0.0"
+  prefix_length = 16
+  network       = google_compute_network.this.id
+}
+resource "google_service_networking_connection" "private_services" {
+  network                 = google_compute_network.this.id
+  service                 = "servicenetworking.googleapis.com"
+  reserved_peering_ranges = [google_compute_global_address.private_services.name]
+}
+
 resource "google_container_cluster" "this" {
-  name                        = local.name
+  name                        = local.short_name
   location                    = var.region
   network                     = google_compute_network.this.id
   subnetwork                  = google_compute_subnetwork.this.id
@@ -58,15 +96,27 @@ resource "google_container_cluster" "this" {
     master_ipv4_cidr_block  = "172.16.0.0/28"
     master_global_access_config { enabled = false }
   }
+  # The Kubernetes API answers the network and the ranges in cluster_api_allowed_cidrs.
   master_authorized_networks_config {
     cidr_blocks {
       cidr_block   = "10.0.0.0/8"
       display_name = "private-networks"
     }
+    dynamic "cidr_blocks" {
+      for_each = var.cluster_api_allowed_cidrs
+      content {
+        cidr_block   = cidr_blocks.value
+        display_name = "cluster-api-allowed-cidrs"
+      }
+    }
+  }
+  # Both are needed: the add-on installs Calico, and the policy turns it on for the nodes.
+  addons_config {
+    network_policy_config { disabled = false }
   }
   network_policy {
     enabled  = true
-    provider = "PROVIDER_UNSPECIFIED"
+    provider = "CALICO"
   }
   logging_service    = "logging.googleapis.com/kubernetes"
   monitoring_service = "monitoring.googleapis.com/kubernetes"
@@ -75,11 +125,30 @@ resource "google_container_cluster" "this" {
   lifecycle { prevent_destroy = true }
 }
 
+# The nodes' own identity: what GKE needs to run them, and reading this project's images. The
+# default one may have no role at all, or far too many.
+resource "google_service_account" "nodes" {
+  account_id   = "nodes-${substr(sha256(local.name), 0, 12)}"
+  display_name = "${local.name} nodes"
+  depends_on   = [google_project_service.required]
+}
+resource "google_project_iam_member" "nodes" {
+  project = var.project_id
+  role    = "roles/container.defaultNodeServiceAccount"
+  member  = google_service_account.nodes.member
+}
+resource "google_artifact_registry_repository_iam_member" "nodes" {
+  location   = google_artifact_registry_repository.this.location
+  repository = google_artifact_registry_repository.this.name
+  role       = "roles/artifactregistry.reader"
+  member     = google_service_account.nodes.member
+}
 resource "google_container_node_pool" "application" {
-  name       = "application"
-  location   = var.region
-  cluster    = google_container_cluster.this.name
-  node_count = 3
+  name     = "application"
+  location = var.region
+  cluster  = google_container_cluster.this.name
+  # Per zone, and GKE uses three zones. The autoscaler decides from there.
+  initial_node_count = 1
   autoscaling {
     min_node_count  = 1
     max_node_count  = 10
@@ -94,7 +163,9 @@ resource "google_container_node_pool" "application" {
     disk_type    = "pd-balanced"
     disk_size_gb = 100
     image_type   = "COS_CONTAINERD"
-    oauth_scopes = ["https://www.googleapis.com/auth/cloud-platform"]
+    # What the nodes may do is decided by this account's roles, not by the scope.
+    service_account = google_service_account.nodes.email
+    oauth_scopes    = ["https://www.googleapis.com/auth/cloud-platform"]
     shielded_instance_config {
       enable_secure_boot          = true
       enable_integrity_monitoring = true
@@ -102,6 +173,11 @@ resource "google_container_node_pool" "application" {
     workload_metadata_config { mode = "GKE_METADATA" }
     labels = local.labels
   }
+  depends_on = [
+    google_artifact_registry_repository_iam_member.nodes,
+    google_compute_router_nat.this,
+    google_project_iam_member.nodes,
+  ]
 }
 
 resource "random_password" "database" {
@@ -114,6 +190,8 @@ resource "google_sql_database_instance" "this" {
   database_version    = "POSTGRES_17"
   deletion_protection = true
   settings {
+    # PostgreSQL 16 and later default to Enterprise Plus, which refuses this machine type and costs more.
+    edition           = "ENTERPRISE"
     tier              = "db-custom-2-7680"
     availability_type = "ZONAL"
     disk_type         = "PD_SSD"
@@ -122,6 +200,7 @@ resource "google_sql_database_instance" "this" {
     backup_configuration {
       enabled                        = true
       point_in_time_recovery_enabled = true
+      # Seven days is the most the Enterprise edition keeps; Enterprise Plus keeps up to 35.
       transaction_log_retention_days = 7
       backup_retention_settings {
         retained_backups = 7
@@ -160,7 +239,7 @@ resource "google_sql_database_instance" "this" {
     user_labels = local.labels
   }
   lifecycle { prevent_destroy = true }
-  depends_on = [google_project_service.required]
+  depends_on = [google_service_networking_connection.private_services]
 }
 resource "google_sql_user" "application" {
   name     = "app"
@@ -188,8 +267,9 @@ resource "google_artifact_registry_repository" "this" {
 }
 
 resource "google_kms_key_ring" "this" {
-  name     = local.name
-  location = var.region
+  name       = local.name
+  location   = var.region
+  depends_on = [google_project_service.required]
 }
 resource "google_kms_crypto_key" "this" {
   name            = local.name
@@ -197,23 +277,48 @@ resource "google_kms_crypto_key" "this" {
   rotation_period = "7776000s"
   lifecycle { prevent_destroy = true }
 }
+# Secret Manager encrypts with the key as its own service agent, which Google creates only on
+# request. The agent may use this one key and nothing else.
+resource "google_project_service_identity" "secret_manager" {
+  provider   = google-beta
+  project    = var.project_id
+  service    = "secretmanager.googleapis.com"
+  depends_on = [google_project_service.required]
+}
+resource "google_kms_crypto_key_iam_member" "secret_manager" {
+  crypto_key_id = google_kms_crypto_key.this.id
+  role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+  member        = google_project_service_identity.secret_manager.member
+}
 resource "google_secret_manager_secret" "application" {
   secret_id = "${local.name}-application"
+  # A key encrypts only the replicas in its own location, and this one is regional. Automatic
+  # replication would need a key in the "global" location.
   replication {
-    auto {
-      customer_managed_encryption { kms_key_name = google_kms_crypto_key.this.id }
+    user_managed {
+      replicas {
+        location = google_kms_key_ring.this.location
+        customer_managed_encryption { kms_key_name = google_kms_crypto_key.this.id }
+      }
     }
   }
   labels = local.labels
   lifecycle { prevent_destroy = true }
-  depends_on = [google_project_service.required]
+  depends_on = [google_kms_crypto_key_iam_member.secret_manager]
 }
 
+# The budget API takes the project's number and, from a person's own login, a project to bill the
+# call to (the google.billing provider in versions.tf).
+data "google_project" "this" {
+  count      = var.billing_account_id == "" ? 0 : 1
+  project_id = var.project_id
+}
 resource "google_billing_budget" "monthly" {
+  provider        = google.billing
   count           = var.billing_account_id == "" ? 0 : 1
   billing_account = var.billing_account_id
   display_name    = "${local.name} monthly"
-  budget_filter { projects = ["projects/${var.project_id}"] }
+  budget_filter { projects = ["projects/${data.google_project.this[0].number}"] }
   amount {
     specified_amount {
       currency_code = "USD"
@@ -222,4 +327,5 @@ resource "google_billing_budget" "monthly" {
   }
   threshold_rules { threshold_percent = 0.8 }
   threshold_rules { threshold_percent = 1.0 }
+  depends_on = [google_project_service.required]
 }

@@ -6,7 +6,7 @@
  * FIRST_PROMPT, and tests/docs/site.test.mjs keeps the two the same.
  */
 export const FIRST_PROMPT_PREAMBLE =
-  "If this folder already has code Praxis didn't create, tell me Praxis can't adopt it, create nothing inside it, and ask whether to carry on without Praxis or start a new project elsewhere. If this folder has no Praxis project yet, help me create one first: talk through my idea, write a detailed PRD, wait for my approval, then set it up with Praxis. Then carry on below.";
+  "If this folder already has code Praxis didn't create, create nothing inside it: run `npx praxiflow@latest adopt --check`, which only reads, show me what it says, and ask whether to adopt the project, carry on without Praxis or start a new project elsewhere. If this folder has no Praxis project yet, help me create one first: talk through my idea, write a detailed PRD, wait for my approval, then set it up with Praxis. Then carry on below.";
 
 export const FIRST_PROMPT_BODY = `You are working in a project created by Praxis.
 1. Learn it. Read AGENTS.md, ARCHITECTURE.md, README.md, praxis.config.json, and praxis.architecture.json and docs/PRD.md if they exist. If the praxiflow and praxis-docs MCP servers are not connected, tell me how to connect them. Use praxis-docs for how Praxis works and what it can't do.

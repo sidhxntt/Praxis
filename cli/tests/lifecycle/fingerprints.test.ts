@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -14,6 +14,7 @@ import {
   flowConfig,
   generate,
   oldProject,
+  scratch,
   VERSION,
   withoutFingerprints,
 } from "./helpers";
@@ -312,6 +313,87 @@ describe("files missing because the template is newer", () => {
     const report = await runDoctor({ cwd: project, praxisVersion: VERSION, fix: true, ignore: ["openapi/", "test/contract/openapi.test.ts"] });
     expect(report.fixes.map((item) => item.action)).toEqual(["record"]);
     expect(existsSync(path.join(project, "openapi/openapi.yaml"))).toBe(false);
+  });
+});
+
+describe("a project Praxis did not write", () => {
+  /** A small Express API with flat routes, and a praxis.config.json somebody added. */
+  async function flatApi(record: Record<string, unknown> = {}): Promise<string> {
+    const root = await scratch();
+    const files: Record<string, string> = {
+      "package.json": JSON.stringify({ name: "flat", type: "module", scripts: { start: "node dist/index.js" }, dependencies: { express: "5.1.0", "@prisma/client": "7.0.0" } }),
+      "tsconfig.json": '{ "compilerOptions": { "strict": true } }\n',
+      ".gitignore": "node_modules\n",
+      "README.md": "# Flat\n",
+      ".env.example": "DATABASE_URL=\n",
+      Dockerfile: "FROM node:24\n",
+      "src/index.ts": 'import express from "express";\nexpress().listen(3000);\n',
+      "prisma/schema.prisma": 'datasource db {\n  provider = "postgresql"\n}\n',
+      "prisma/migrations/20260101000000_init/migration.sql": "create table users (id int);\n",
+      "praxis.config.json": JSON.stringify({
+        schemaVersion: 4, name: "flat", shape: "backend",
+        backend: { architecture: "server", stack: "express", auth: { provider: "none" }, capabilities: { requested: [] } },
+        packageManager: "npm", ...record,
+      }),
+    };
+    for (const [file, contents] of Object.entries(files)) {
+      await mkdir(path.dirname(path.join(root, file)), { recursive: true });
+      await writeFile(path.join(root, file), contents);
+    }
+    return root;
+  }
+
+  it.each([
+    ["without a praxisVersion", {}],
+    ["with one from an older release", { praxisVersion: "2.0.0" }],
+    ["with the running one", { praxisVersion: VERSION }],
+  ])("doctor --fix adds nothing to it and fails (%s)", async (_label, record) => {
+    const root = await flatApi(record);
+    const before = await readTree(root);
+    for (const options of [{}, { fix: true }, { fix: true, force: true }]) {
+      const report = await runDoctor({ cwd: root, praxisVersion: VERSION, ...options });
+      expect(report).toMatchObject({ ok: false, fixed: false, fixes: [] });
+      expect(report.findings.filter((item) => item.severity === "error")).toEqual([expect.objectContaining({
+        code: "not-adopted",
+        message: expect.stringMatching(/Praxis did not write this one: it has \d+ of the \d+ files server\.express writes/),
+      })]);
+    }
+    expect(await readTree(root)).toEqual(before);
+  });
+
+  it("is not taken for an adopted one because a file mentions Praxis", async () => {
+    const root = await flatApi();
+    await writeFile(path.join(root, "README.md"), "# Flat\n\nWe may move this to Praxis.\n");
+    const report = await runDoctor({ cwd: root, praxisVersion: VERSION, fix: true });
+    expect(codes(report)).toContain("not-adopted");
+    expect(report.fixed).toBe(false);
+  });
+});
+
+describe("a 1.x server with an older layout", () => {
+  it("is recognised as 1.4.4 wrote Express: src/lib with shutdown.ts and no env.ts", async () => {
+    const project = await oldProject("express-postgres");
+    await rename(path.join(project, "src/lib/env.ts"), path.join(project, "src/lib/shutdown.ts"));
+    const report = await runDoctor({ cwd: project, praxisVersion: VERSION, fix: true });
+    expect(codes(report)).toContain("express-layout-1x");
+    expect(report.fixes.filter((item) => item.action === "create")).toEqual([]);
+  });
+
+  it("keeps its files: doctor --fix repairs known defects and records fingerprints, and adds none of today's files", async () => {
+    const project = await oldProject("express-postgres");
+    for (const folder of ["src/lib", "src/http", "src/modules", "src/config", "test", "openapi", "docs"]) await rm(path.join(project, folder), { recursive: true, force: true });
+    for (const file of ["src/app.ts", "src/server.ts", "vitest.config.ts", "eslint.config.mjs", ".prettierignore", ".prettierrc.json", "tsconfig.build.json"]) await rm(path.join(project, file), { force: true });
+    const before = [...(await readTree(project)).keys()];
+    const report = await runDoctor({ cwd: project, praxisVersion: VERSION, fix: true });
+    expect(codes(report)).not.toContain("known-defect");
+    expect(report.fixes.filter((item) => item.action === "create")).toEqual([]);
+    expect(report.fixes.find((item) => item.id === "F1")).toMatchObject({ status: "applied" });
+    const after = [...(await readTree(project)).keys()];
+    expect(after.filter((file) => !before.includes(file))).toEqual(["praxis.fingerprints.json"]);
+    // With the fingerprints recorded it is still the older layout.
+    const again = await runDoctor({ cwd: project, praxisVersion: VERSION, fix: true });
+    expect(codes(again)).toContain("layout-older");
+    expect(again).toMatchObject({ fixed: false, fixes: [] });
   });
 });
 

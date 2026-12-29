@@ -23,7 +23,7 @@ Thirteen topic guides, each in its own folder. Read the one the task needs (its 
 | [threejs-asset-pipeline](threejs-asset-pipeline/SKILL.md) | Shrinking glTF with gltf-transform, texture compression, gltfjsx |
 | [threejs-react-three-fiber](threejs-react-three-fiber/SKILL.md) | Scenes from React with React Three Fiber and drei |
 
-In a page designed with `web-design`, a 3D piece is one live thing per screen: follow `.claude/skills/web-design/references/performance.md` for its budget and poster, and `references/motion-craft.md` for the 3D recipes.
+In a page designed with `web-design`, a 3D piece is one live thing per screen: load it when it comes near the screen, show a still picture until it is ready, and keep to the limits under Performance in `.claude/skills/web-design/references/quality.md`. `.claude/skills/web-design/references/motion.md` says how it behaves with reduced motion.
 
 ## Credit
 

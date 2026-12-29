@@ -17,6 +17,9 @@ interface ScrapeConfig {
 
 const prometheus = read("ops/prometheus/prometheus.yml") as { scrape_configs: ScrapeConfig[] };
 const blackbox = read("ops/blackbox.yml") as { modules: Record<string, { prober: string; http?: { valid_status_codes?: number[] } }> };
+const compose = read("docker-compose.yml") as { services: Record<string, { environment?: Record<string, string> }> };
+/** The port the API listens on in Compose: PORT there, or the default. */
+const port = compose.services.api?.environment?.PORT ?? DEFAULT_PORT;
 const openapi = parse(readFileSync("openapi/openapi.yaml", "utf8")) as { paths: Record<string, unknown> };
 
 describe("synthetic monitoring", () => {
@@ -31,7 +34,7 @@ describe("synthetic monitoring", () => {
 
   it("checks the API's live probe on the port it listens on", () => {
     const targets = job?.static_configs?.flatMap((config) => config.targets) ?? [];
-    expect(targets).toContain(`http://api:${DEFAULT_PORT}/api/v1/health/live`);
+    expect(targets).toContain(`http://api:${port}/api/v1/health/live`);
     for (const target of targets.filter((url) => url.startsWith("http://api:"))) {
       expect(openapi.paths[new URL(target).pathname], `${target} in openapi/openapi.yaml`).toBeDefined();
     }

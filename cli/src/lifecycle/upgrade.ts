@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { normalizeConfig } from "../config/normalize";
 import { configSchemaUrl, praxisVersion, toConfigRecord } from "../config/record";
 import { resolveModuleIds } from "../config/resolver";
 import { CURRENT_SCHEMA_VERSION, PraxisConfig } from "../config/schema";
@@ -32,6 +33,11 @@ import { isLockfile, isSecretFile, readTree, sameFile, TreeFile } from "./tree";
  * person to review and never touched. praxis.config.json is rewritten for the
  * new version, the fingerprints follow, and a decision record is appended.
  *
+ * A project with Terraform may be running in a cloud. Its infrastructure files
+ * are never applied, edited or not: a renamed or changed resource in them would
+ * make the next `terraform apply` replace a live database, cache or cluster node.
+ * They are listed too (see INFRASTRUCTURE).
+ *
  * On a project with the Praxis 1.x server layout (Express src/lib, Gin
  * internal/httpserver), which 2.0 does not restructure in place, it explains
  * the layout change, lists the project's own files with where each goes in
@@ -63,7 +69,21 @@ export interface UpgradeChange {
   reason: string;
 }
 
-export type ManualReason = "edited" | "deleted" | "added-by-project" | "unknown-origin" | "removed-by-template";
+export type ManualReason = "edited" | "deleted" | "added-by-project" | "unknown-origin" | "removed-by-template" | "infrastructure";
+
+/**
+ * The files of a project with Terraform that describe what may be running in a
+ * cloud: the Terraform, the manifests that share its names, addresses and
+ * network ranges, the recovery guide, and the Checkov settings that fit those
+ * files. They change together or not at all, and only a person who has read a
+ * `terraform plan` can decide it.
+ */
+const INFRASTRUCTURE = /^(backend\/)?(infra\/terraform\/|k8s\/|docs\/disaster-recovery\.md$|\.checkov\.yaml$)/;
+
+function hasTerraform(config: PraxisConfig): boolean {
+  const backend = normalizeConfig(config).config.backend;
+  return backend?.architecture === "server" && backend.infrastructure.terraform !== null;
+}
 
 export interface UpgradeManualItem {
   path: string;
@@ -205,11 +225,24 @@ export async function runUpgrade(options: UpgradeOptions = {}): Promise<UpgradeR
     let fingerprintsChanged = false;
     const decisionRecords = new Set(Object.keys(await recordedDecisions(project.root)));
 
+    const terraform = hasTerraform(project.config);
+    const heldInfrastructure = (file: string) => {
+      if (!terraform || !INFRASTRUCTURE.test(file)) return false;
+      manual.push({
+        path: file,
+        reason: "infrastructure",
+        message: `Praxis ${running} writes it differently. Left as it is, because it may describe infrastructure that is running, and applying the new version could replace it.`,
+      });
+      return true;
+    };
+
     const paths = [...new Set([...foundation.tree.keys(), ...current.keys()])].sort();
     for (const file of paths) {
       if (file === CONFIG_FILE || file === FINGERPRINTS_FILE) continue;
       // .env files hold secrets: never read, never written.
       if (isSecretFile(file)) continue;
+      // On the exclude list: the project does without it, or keeps its own.
+      if (project.excluded(file)) continue;
       const ours = current.get(file);
       const target = foundation.tree.get(file);
       if (!target && ours && isLockfile(file)) continue;
@@ -231,6 +264,7 @@ export async function runUpgrade(options: UpgradeOptions = {}): Promise<UpgradeR
       const templateUnchanged = typeof fingerprint === "string" && target !== undefined && fingerprint === sha256(target.contents);
       if (target && ours) {
         if (typeof fingerprint === "string" && sha256(ours.contents) === fingerprint) {
+          if (heldInfrastructure(file)) continue;
           const result = rewrites.carry(file, ours, target) ?? target;
           results.set(file, result);
           files[file] = sha256(target.contents);
@@ -259,6 +293,7 @@ export async function runUpgrade(options: UpgradeOptions = {}): Promise<UpgradeR
       }
       if (target && !ours) {
         if (!known) {
+          if (heldInfrastructure(file)) continue;
           results.set(file, target);
           files[file] = sha256(target.contents);
           fingerprintsChanged = true;
@@ -282,6 +317,11 @@ export async function runUpgrade(options: UpgradeOptions = {}): Promise<UpgradeR
       }
     }
 
+    const held = manual.filter((item) => item.reason === "infrastructure").length;
+    const infrastructureNotes = held === 0 ? [] : [
+      `${held} infrastructure file${held === 1 ? "" : "s"} (Terraform and the manifests that belong to it) differ${held === 1 ? "s" : ""} in Praxis ${running} and ${held === 1 ? "was" : "were"} left as ${held === 1 ? "it is" : "they are"}. If you have never applied the Terraform, take them all from a fresh copy: praxiflow --config ${CONFIG_FILE} --out <new folder>. If it is running, keep yours, and move single changes over only after reading terraform plan.`,
+    ];
+
     const versionChanged = from !== running;
     const recordChanged = versionChanged || project.record.schemaVersion !== CURRENT_SCHEMA_VERSION || !Array.isArray(project.record.modules);
     if (applied.length === 0 && !recordChanged && !fingerprintsChanged) {
@@ -293,7 +333,7 @@ export async function runUpgrade(options: UpgradeOptions = {}): Promise<UpgradeR
         decisionRecord: null,
         layoutChange: null,
         notes: manual.length
-          ? [`Nothing upgrade can apply: every file that differs from the ${running} foundation needs a person (listed under manual).`]
+          ? [`Nothing upgrade can apply: every file that differs from the ${running} foundation needs a person (listed under manual).`, ...infrastructureNotes]
           : [`The project is on the Praxis ${running} foundation.`],
         next: manual.length ? ["praxiflow diff   (the template's version of each file under manual)"] : [],
       };
@@ -323,7 +363,7 @@ export async function runUpgrade(options: UpgradeOptions = {}): Promise<UpgradeR
     applied.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
 
     if (!dryRun) await swapIntoProject(project.root, results, "upgrade");
-    const notes: string[] = [];
+    const notes: string[] = [...infrastructureNotes];
     if (from === running) notes.push(`The project already records Praxis ${running}; upgrade brought the files Praxis owns in line with this build's templates.`);
     if (project.record.schemaVersion !== CURRENT_SCHEMA_VERSION) {
       notes.push(`${CONFIG_FILE} was in schema version ${String(project.record.schemaVersion)}; it is ${dryRun ? "to be " : ""}rewritten in schema version 4 with the same choices.`);
@@ -389,7 +429,7 @@ function renderUpgradeDecision(options: {
     "",
     list(options.applied.map((change) => `${change.action === "create" ? "Added" : "Updated"}: ${code(change.path)}`)),
     "",
-    "Left for a person, because the project changed them:",
+    "Left for a person, because the project changed them or they describe infrastructure that may be running:",
     "",
     list(options.manual.map((item) => `${code(item.path)} (${item.reason})`)),
     "",

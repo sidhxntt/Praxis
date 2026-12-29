@@ -10,7 +10,7 @@ Scripts and agents can branch on the exit code of any `praxiflow` command. Each 
 | Code | Meaning | Was anything written? | What to do |
 | --- | --- | --- | --- |
 | `0` | Success | As asked | Continue. |
-| `1` | The command ran and found problems: `verify` or `doctor` findings, failing tests, `diff --exit-code` with changes | No change to your code | Fix each finding, then run it again. |
+| `1` | The command ran and found problems: `verify` or `doctor` findings, failing tests, `diff --exit-code` with changes. From `add`: the module was written and steps are left | Only by `add` | Fix each finding, then run it again. After `add`, do the steps it lists, then run `doctor`. |
 | `2` | Usage error: unknown command, flag or value, a refused combination, or a project command outside a project | No | Change the command. The message lists valid values. |
 | `3` | A required tool is missing, Docker is not running, or the `view` port is in use | No | Install or start the tool, or choose another port. |
 | `4` | Conflict: the folder exists, a file a generator would write exists, or an `@praxis:` comment is missing | No | Pick another name or folder, or restore the comment. |

@@ -138,7 +138,8 @@ const MIGRATION_FOLDER = /^(\d{14})_([a-z0-9_]+)$/;
 export function nextMigrationTimestamp(existing: readonly string[], now: Date): string {
   const day = `${now.getUTCFullYear()}${pad(now.getUTCMonth() + 1)}${pad(now.getUTCDate())}000000`;
   const latest = existing
-    .map((folder) => MIGRATION_FOLDER.exec(folder)?.[1])
+    // Prisma accepts any name after the timestamp (20250402140210_AddOrders), so only the timestamp counts here.
+    .map((folder) => /^(\d{14})_/.exec(folder)?.[1])
     .filter((value): value is string => value !== undefined)
     .sort()
     .pop();

@@ -8,7 +8,7 @@ import { capFindings } from "../parse";
 import { ARCHITECTURE_FILE, describeStack, stackId } from "../project";
 import { tool } from "../tools";
 import type { Finding, StepOutcome, VerifyContext, VerifyStep } from "../types";
-import { commandStep, DEPENDENCIES_STEP, note, notAvailable, projectFinding } from "./common";
+import { commandStep, DEPENDENCIES_STEP, frontendStep, note, notAvailable, projectFinding } from "./common";
 import { exceptSupabase, supabaseFormatStep, supabaseLintStep, supabaseTypecheckStep } from "./supabase";
 
 const LOCKFILES: Readonly<Record<string, readonly string[]>> = {
@@ -165,6 +165,24 @@ export const typecheckStep = commandStep({
   genericRule: "typecheck/error",
   fixAt: (display, location) => `Fix the type error at ${location}, then run: ${display}`,
   notConfigured: (context) => configured(context, "typecheck", "typecheck", "type check"),
+});
+
+export const frontendLintStep = frontendStep({
+  id: "static.frontend-lint",
+  phase: "static",
+  title: "frontend lint",
+  purpose: "lint",
+  genericRule: "lint/error",
+  fixAt: (display, location) => `Fix the lint error at ${location}, then run: ${display}`,
+});
+
+export const frontendTypecheckStep = frontendStep({
+  id: "static.frontend-typecheck",
+  phase: "static",
+  title: "frontend type check",
+  purpose: "typecheck",
+  genericRule: "typecheck/error",
+  fixAt: (display, location) => `Fix the type error at ${location}, then run: ${display}`,
 });
 
 export const architectureStep = commandStep({
@@ -393,6 +411,8 @@ export const STATIC_STEPS: readonly VerifyStep[] = [
   supabaseLintStep,
   exceptSupabase(typecheckStep),
   supabaseTypecheckStep,
+  frontendLintStep,
+  frontendTypecheckStep,
   // doctor --architecture is Supabase's architecture check (RLS, verify_jwt, the service-role key).
   exceptSupabase(architectureStep),
   openApiStep,

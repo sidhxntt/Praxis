@@ -8,18 +8,62 @@
   "probes": [
     {
       "id": "waf",
-      "title": "edge.tf declares the cloud's web application firewall",
+      "title": "edge.tf attaches the cloud's web application firewall to the public load balancer",
       "kind": "file",
       "file": "infra/terraform/edge.tf",
       "byCloud": {
-        "aws": { "contains": ["resource \"aws_wafv2_web_acl\""] },
-        "gcp": { "contains": ["resource \"google_compute_security_policy\""] },
-        "azure": { "contains": ["resource \"azurerm_web_application_firewall_policy\""] }
+        "aws": {
+          "contains": [
+            "resource \"aws_wafv2_web_acl\"",
+            "resource \"aws_wafv2_web_acl_association\"",
+            "resource \"aws_lb_listener\""
+          ]
+        },
+        "gcp": {
+          "contains": [
+            "resource \"google_compute_security_policy\"",
+            "resource \"google_compute_global_address\""
+          ]
+        },
+        "azure": {
+          "contains": [
+            "resource \"azurerm_web_application_firewall_policy\"",
+            "resource \"azurerm_application_gateway\"",
+            "firewall_policy_id  = azurerm_web_application_firewall_policy.this[0].id"
+          ]
+        }
+      }
+    },
+    {
+      "id": "way-in",
+      "title": "the API's way in for the load balancer is in the Kubernetes base",
+      "kind": "file",
+      "file": "k8s/base/service.yaml",
+      "byCloud": {
+        "aws": {
+          "contains": [
+            "name: api-edge",
+            "nodePort: 30080"
+          ]
+        },
+        "gcp": {
+          "contains": [
+            "kind: Ingress",
+            "securityPolicy:",
+            "cloud.google.com/backend-config"
+          ]
+        },
+        "azure": {
+          "contains": [
+            "name: api-edge",
+            "azure-load-balancer-internal: \"true\""
+          ]
+        }
       }
     },
     {
       "id": "validate",
-      "title": "terraform fmt -check, init -backend=false and validate",
+      "title": "terraform fmt -check, init -backend=false, validate, and test with mocked providers",
       "kind": "infra",
       "check": "terraform"
     }

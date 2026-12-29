@@ -134,6 +134,10 @@ const CASES: Case[] = [
   // templates waits for a person, so its success case is its help.
   { command: "templates", outcome: "success", args: ["templates", "--help"], where: "outside", code: 0 },
   { command: "templates", outcome: "failure", args: ["templates", "--framework", "svelte"], where: "outside", code: 2 },
+  { command: "feature", outcome: "success", args: ["feature", "--help"], where: "outside", code: 0 },
+  { command: "feature", outcome: "failure", args: ["feature", "seo"], where: "outside", code: 2 },
+  { command: "adopt", outcome: "success", args: ["adopt", "--help"], where: "outside", code: 0 },
+  { command: "adopt", outcome: "failure", args: ["adopt", "--check"], where: "outside", code: 1 },
 ];
 
 const folder = (where: Where) => (where === "project" ? project : where === "outside" ? outside : workspace);

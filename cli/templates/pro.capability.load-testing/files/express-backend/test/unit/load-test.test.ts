@@ -6,10 +6,13 @@ import { DEFAULT_PORT } from "../../src/config/index.js";
 
 // ops/ and docker-compose.yml sit together: this folder, or the workspace root above it.
 const composeRoot = existsSync("docker-compose.yml") ? "." : "..";
-const script = readFileSync(path.join(composeRoot, "ops/load/k6.js"), "utf8");
+// A project's own formatter may write it with single quotes.
+const script = readFileSync(path.join(composeRoot, "ops/load/k6.js"), "utf8").replace(/'/g, '"');
 const compose = parse(readFileSync(path.join(composeRoot, "docker-compose.yml"), "utf8")) as {
   services: Record<string, { profiles?: string[]; environment?: Record<string, string>; volumes?: string[] }>;
 };
+/** The port the API listens on in Compose: PORT there, or the default. */
+const port = compose.services.api?.environment?.PORT ?? DEFAULT_PORT;
 const openapi = parse(readFileSync("openapi/openapi.yaml", "utf8")) as { paths: Record<string, Record<string, unknown>> };
 
 /** The { method, path } of every step in the script's SCENARIO. */
@@ -32,7 +35,7 @@ describe("the load test (ops/load/k6.js)", () => {
   it("runs as a Compose tool against the API's port", () => {
     const service = compose.services["load-test"];
     expect(service?.profiles).toEqual(["tools"]);
-    expect(service?.environment?.TARGET_URL).toBe(`http://api:${DEFAULT_PORT}`);
+    expect(service?.environment?.TARGET_URL).toBe(`http://api:${port}`);
     expect(service?.volumes).toContain("./ops/load/k6.js:/scripts/k6.js:ro");
   });
 });

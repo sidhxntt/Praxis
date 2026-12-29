@@ -1,0 +1,110 @@
+---
+title: Adopt an existing project
+description: Move an Express backend you already have to the Praxis architecture, in place, with your coding agent.
+---
+
+`praxiflow adopt` moves an Express backend you already have to the Praxis architecture, in the same repository. Your coding agent does the work. Praxis tells it what to do, and checks each stage before the next one. At the end every Praxis command works on your project: `verify`, `add`, `explain`, `status` and `upgrade`.
+
+What your API does must stay the same: its URLs, answers, errors, environment variables and data.
+
+## What you need
+
+- An Express 5 backend in TypeScript, with ES modules.
+- PostgreSQL through Prisma 7, with your migrations in `prisma/migrations`. The database address comes from one variable, such as `DATABASE_URL`.
+- One application in the repository, at its root, and no frontend beside it.
+- A lockfile, a `start` script, and no uncommitted changes.
+- Docker, running.
+
+An older Express or Prisma must be upgraded first, as a change of its own. Django, Gin, Convex, Supabase and projects with a frontend are not available yet. Other frameworks, such as NestJS or Fastify, are not supported.
+
+## Check your project
+
+```bash
+npx praxiflow adopt --check
+```
+
+It lists what stands in the way, with a fix for each point, and what Praxis would add. It writes nothing.
+
+## Adopt it
+
+<Steps>
+<Step>
+
+### Start on a branch
+
+```bash
+git switch -c adopt-praxis
+npx praxiflow adopt
+```
+
+Then ask your agent to do the steps it prints, and to run `npx praxiflow adopt --next` when it is done. Each `--next` checks the stage and prints the steps of the next one. Commit before you run it.
+
+</Step>
+<Step>
+
+### Record what the API does today
+
+Your agent lists every route and writes tests for it that send real requests. The tests must pass on your old code. From here on they cannot change, because they are the proof that nothing else did.
+
+Praxis records what the tests do not check: the fields, types and headers of every answer, and how your API treats a trailing slash and capitals in a path. It keeps names, never values, and compares after each later stage. If you want an answer to change, your agent notes it with your reason, and it becomes part of the decision record.
+
+Read the list of routes yourself: a route nobody lists is a route nobody checks.
+
+</Step>
+<Step>
+
+### Add what is missing
+
+Praxis adds files that nothing runs yet, the packages they need, and one migration for a new table, `idempotency_keys`. It never overwrites a file.
+
+</Step>
+<Step>
+
+### Move the code
+
+Your agent moves each feature into `src/modules`, and copies tests and settings from a folder Praxis writes for it. This is the long stage. `--next` lists what is left as often as you like.
+
+</Step>
+<Step>
+
+### Hand over
+
+Praxis writes its records and agent files. The last `--next` runs `praxiflow verify` in full on a copy, adds a feature and a route there, and verifies again. When that passes, you have a Praxis project.
+
+</Step>
+</Steps>
+
+You can merge after any stage. The project works as before each time.
+
+## Add what Praxis offers
+
+From here the project takes the same modules as a new one:
+
+```bash
+npx praxiflow add background-jobs --dry-run
+```
+
+Praxis fits a module to your project: your service names, your database address, your API prefix. Where a file says something in your own words, `add` gives your agent that change as a step, with the code, and `doctor` reports the module until it is made. If the project has its own sign-in, it keeps it.
+
+## Your data and your secrets
+
+- The checks run in a temporary copy of your project, without your `.env` files, against a PostgreSQL that Praxis starts in Docker and removes. Your own database is not contacted.
+- The application starts for real in that copy. Give it test values that cannot send email or charge a card.
+- Your migrations are never changed. The new one runs when you deploy, the way your migrations always do.
+- Praxis never changes your code, commits, pushes or deploys. Your agent makes the changes, and you review them.
+
+## What stays as it was
+
+A new Praxis project has rate limits, security headers, CORS rules and one error format. Yours keeps what it has, because adding them would change how it behaves. `docs/decisions/` lists the differences, so you can decide on each one later.
+
+Tests show only what they ask about. Review the pull request with care where the tests do not reach: background work, calls to other services, and rare errors.
+
+## Undo it
+
+Before you merge, delete the branch. After you merge, revert the pull request. If the new migration has run, the empty `idempotency_keys` table stays; it does no harm.
+
+<Cards>
+  <Card title="The command" href="/docs/reference/cli#adopt-an-existing-project">Every flag of praxiflow adopt.</Card>
+  <Card title="Verify" href="/docs/build/verify">What Praxis checks from then on.</Card>
+  <Card title="Add features" href="/docs/build/add-features">Generate the next feature.</Card>
+</Cards>

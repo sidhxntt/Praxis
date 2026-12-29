@@ -69,6 +69,44 @@
       "replace": "  zone_redundancy_enabled       = true\n  tags                          = local.tags\n  georeplications {\n    location                = var.dr_location\n    zone_redundancy_enabled = true\n    tags                    = local.tags\n  }\n",
       "cloud": "azure",
       "capability": "disaster-recovery"
+    },
+    {
+      "scope": "backend",
+      "file": "k8s/base/service.yaml",
+      "find": "      targetPort: {{backendPort}}",
+      "replace": "      targetPort: {{backendPort}}\n---\n# The way in for the public Application Gateway (infra/terraform/edge.tf): an internal load\n# balancer with a fixed private address. It stays pending until Terraform's edge_certificate_name\n# is set, because the subnet does not exist before. In the cluster, use the api Service.\napiVersion: v1\nkind: Service\nmetadata:\n  name: api-edge\n  annotations:\n    service.beta.kubernetes.io/azure-load-balancer-internal: \"true\"\n    service.beta.kubernetes.io/azure-load-balancer-internal-subnet: edge-origin\n    service.beta.kubernetes.io/azure-load-balancer-ipv4: 10.10.19.10\nspec:\n  type: LoadBalancer\n  selector:\n    app.kubernetes.io/name: {{projectName}}\n    app.kubernetes.io/component: api\n  ports:\n    - name: http\n      port: 80\n      targetPort: {{backendPort}}",
+      "cloud": "azure",
+      "capability": "edge-protection"
+    },
+    {
+      "scope": "backend",
+      "file": "k8s/base/network-policy.yaml",
+      "find": "  egress:\n",
+      "replace": "  egress:\n    # PostgreSQL, Redis and storage: the database and private-endpoints subnets in\n    # infra/terraform/main.tf.\n    - to:\n        - ipBlock: { cidr: 10.10.16.0/23 }\n      ports:\n        - port: 5432\n          protocol: TCP\n        - port: 10000\n          protocol: TCP\n        - port: 443\n          protocol: TCP\n",
+      "cloud": "azure"
+    },
+    {
+      "scope": "backend",
+      "file": "k8s/README.md",
+      "find": "egress to DNS and the\nproject's pods. Add the egress rules your managed services need,",
+      "replace": "egress to DNS, the\nproject's pods and the database, Redis and storage Terraform creates. Add the egress rules your other services need,",
+      "cloud": "azure"
+    },
+    {
+      "scope": "backend",
+      "file": "k8s/base/network-policy.yaml",
+      "find": "        - namespaceSelector:\n            matchLabels:\n              kubernetes.io/metadata.name: ingress-nginx\n",
+      "replace": "        # The Application Gateway's requests arrive through the nodes (their subnet in\n        # infra/terraform/main.tf). An ingress controller of your own is not behind the firewall.\n        - ipBlock: { cidr: 10.10.0.0/20 }\n",
+      "cloud": "azure",
+      "capability": "edge-protection"
+    },
+    {
+      "scope": "backend",
+      "file": "infra/terraform/README.md",
+      "find": "## Edge protection\n",
+      "replace": "## Object storage\n\nThe API works with the S3-compatible store that `k8s/base` runs in the cluster. It does not work with the\nstorage account Terraform creates: that is Azure Blob Storage, and the generated storage code speaks S3.\nTo use the account, write an adapter for Azure's Blob API and give its identity\n`Storage Blob Data Contributor` on the account. Until then keep the in-cluster store in your overlay,\nand back up its volume yourself.\n\n## Edge protection\n",
+      "cloud": "azure",
+      "capability": "object-storage"
     }
   ]
 }

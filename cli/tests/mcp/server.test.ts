@@ -88,7 +88,7 @@ describe("praxiflow mcp", () => {
     if (workspace) rmSync(workspace, { recursive: true, force: true });
   });
 
-  it("initializes and lists the twenty-five tools", async () => {
+  it("initializes and lists the twenty-six tools", async () => {
     const init = await client.request("initialize", {
       protocolVersion: "2025-06-18",
       capabilities: {},
@@ -103,7 +103,7 @@ describe("praxiflow mcp", () => {
     const list = await client.request("tools/list");
     const tools = list.result!.tools as Array<{ name: string; inputSchema: Record<string, any>; annotations?: Record<string, unknown> }>;
     expect(tools.map((tool) => tool.name).sort()).toEqual([
-      "add_endpoint", "add_function", "add_internal", "add_job", "add_migration", "add_module", "add_resource", "add_rpc", "choose_template", "client", "create_project", "diff", "doctor", "doctor_fix", "dry_run", "explain", "list_options", "propose_config", "status", "sync", "template_choice", "upgrade", "validate_config", "verify", "view",
+      "add_endpoint", "add_function", "add_internal", "add_job", "add_migration", "add_module", "add_resource", "add_rpc", "adopt", "choose_template", "client", "create_project", "diff", "doctor", "doctor_fix", "dry_run", "explain", "feature", "list_options", "propose_config", "status", "sync", "template_choice", "upgrade", "validate_config", "verify", "view",
     ]);
     expect(tools.find((tool) => tool.name === "verify")!.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false });
     expect(Object.keys(tools.find((tool) => tool.name === "verify")!.inputSchema.properties).sort()).toEqual(["fast", "project"]);
@@ -222,7 +222,7 @@ describe("praxiflow mcp", () => {
 
     const missing = await client.call("verify", { project: "no-such-project" });
     expect(missing.isError).toBe(true);
-    expect(missing.data).toMatchObject({ ok: false, error: { code: "usage" } });
+    expect(missing.data).toMatchObject({ ok: false, error: { code: "project_not_found" } });
     const cliMissing = spawnSync(process.execPath, [cli.entry, "verify", "--json", "--project", "no-such-project"], { cwd: workspace, encoding: "utf8" });
     expect(cliMissing.status).toBe(2);
     expect(JSON.parse(cliMissing.stdout)).toEqual(missing.data);

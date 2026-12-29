@@ -1,8 +1,9 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { ARCHITECTURE_RECORD_FILE, ArchitectureInputError, parseArchitectureRecord } from "../foundation/record";
+import { apiPrefixOf, withApiPrefix } from "../foundation/model";
 import { ArchitectureRecord } from "../foundation/types";
-import { CONFIG_FILE, findProjectRoot } from "../lifecycle/project";
+import { CONFIG_FILE, findProjectRoot, ProjectNotFoundError } from "../lifecycle/project";
 import { GeneratorError, GeneratorKind } from "./types";
 
 /**
@@ -29,6 +30,10 @@ export interface GeneratorProject {
   migrations: string;
   /** Feature folders that exist now, sorted. */
   features: string[];
+  /** The path the API routes are under (the record's apiPrefix, default "/api/v1"). */
+  apiPrefix: string;
+  /** Text the generators write for "/api/v1", for this project's prefix. */
+  served(text: string): string;
 }
 
 export async function loadGeneratorProject(start: string, generator: GeneratorKind): Promise<GeneratorProject> {
@@ -36,7 +41,7 @@ export async function loadGeneratorProject(start: string, generator: GeneratorKi
   if (!root) {
     throw new GeneratorError(
       "project_not_found",
-      `No praxis.config.json found in ${start} or the folders above it. Run praxiflow add ${generator} inside a project Praxis generated, or pass --project <dir>.`,
+      new ProjectNotFoundError(start).message,
     );
   }
   let raw: string;
@@ -94,6 +99,8 @@ export async function loadGeneratorProject(start: string, generator: GeneratorKi
     schema: record.contracts.database ?? (record.architecture === "server" && record.stack === "gin" ? "db/migrations" : "prisma/schema.prisma"),
     migrations: record.contracts.migrations ?? (record.architecture === "server" && record.stack === "gin" ? "db/migrations" : "prisma/migrations"),
     features: [],
+    apiPrefix: apiPrefixOf(record.architecture === "server" ? record : undefined),
+    served: (text) => withApiPrefix(text, project.apiPrefix),
   };
   // Only folders that can be features: Python's __pycache__, dot folders and the
   // record's excluded folders (Convex's _generated and _shared) are not.

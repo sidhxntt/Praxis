@@ -29,7 +29,7 @@ If the frontend has a `frontend/.env.example`, copy it to `frontend/.env` and co
 | --- | --- |
 | `{{packageManager}} run dev` | Starts the backend and the frontend side by side |
 | `{{packageManager}} run lint` / `test` / `build` | Runs the step in the frontend, then the backend |
-| `{{packageManager}} run verify` | `praxiflow verify` at the version that wrote this project: static checks, tests and the runtime checks |
+| `{{packageManager}} run verify` | `praxiflow verify` at the version that wrote this project: static checks and tests of the backend and the frontend, then the runtime checks |
 | `{{packageManager}} run api:client` | Regenerates the frontend's typed API client from `backend/openapi/openapi.yaml` into `frontend/{{apiClientDirectory}}` |
 | `{{packageManager}} run e2e` | Calls the running stack through the frontend's typed client (start it with `docker compose up --build --wait`) |
 

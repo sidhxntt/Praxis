@@ -25,6 +25,10 @@ DESIGN.md                      frontend root: frontend/DESIGN.md beside a backen
 - **`DESIGN.md`** gains a `## Design decisions` section before `## Overview`: the product, its look and a dated decision log, with the project's name filled in. The tokens stay in the front matter and the existing sections, written by `styling.tailwind-shadcn` or the selected `ui.<style>`.
 - **Agent files** point at the kit. `AGENTS.md` gains a "Design and agent workflow" section and `CLAUDE.md` one line with the same pointers. Both renderers write it: the architecture record's (`foundation.core`, from `praxis.architecture.json`'s `frontend`, so `praxiflow sync` keeps it) and the frontend-only one (when the project has `.claude/skills/web-design/SKILL.md`).
 
+## In a project Praxis did not generate
+
+`praxiflow feature design` ([CLI commands](cli-commands.md#praxiflow-feature), from 2.6.0) copies the four skills to `.claude/skills/` and writes a `DESIGN.md` holding only the design decisions section when there is none. It leaves out `docs/agents/`, which describes how a Praxis project works, and never writes into a skill folder that exists.
+
 ## How it is composed
 
 `resolveModuleIds` adds `foundation.design` after the frontend modules (`frontend.*`, `styling.tailwind-shadcn`, `ui.*`) whenever the configuration has a frontend, and records it in `praxis.config.json` like any other module. There is no question for it and no flag: it follows the frontend. Its folder, `cli/templates/foundation.design/`, takes over through the folder-name rule of `config/transition.ts`.

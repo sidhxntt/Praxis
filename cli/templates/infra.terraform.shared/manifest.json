@@ -23,6 +23,13 @@
       "replace": "## Disaster recovery\n\nMulti-region disaster recovery is provisioned in `infra/terraform/disaster-recovery.tf`; choose the recovery region with the `dr_region` variable (`dr_location` on Azure). Follow `docs/disaster-recovery.md` to restore and exercise it.\n\n<!-- @praxis:readme-sections -->",
       "capability": "disaster-recovery",
       "stack": "gin"
+    },
+    {
+      "scope": "backend",
+      "file": "k8s/README.md",
+      "find": "ingress from the ingress controller and the\nproject's pods, egress to DNS and the project's pods. Add the egress rules your managed services need, and\npolicies for the other workloads you keep.",
+      "replace": "ingress from the public\nload balancer (`infra/terraform/README.md`, Edge protection) and the project's pods, egress to DNS and the\nproject's pods. Add the egress rules your managed services need, and policies for the other workloads you keep.",
+      "capability": "edge-protection"
     }
   ]
 }

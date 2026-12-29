@@ -125,13 +125,16 @@ export async function composeProject(
   }
 }
 
+/** The text a patch looks for is not in the file, or is there more than once. */
+class PatchTargetError extends Error {}
+
 async function applyPatch(
   staging: string,
   output: string,
   patch: PatchDefinition,
   config: PraxisConfig,
   moduleId: string,
-  options: { existingProject?: boolean } = {},
+  options: { existingProject?: boolean; fit?: (text: string) => string } = {},
 ): Promise<void> {
   const filePath = confinedPath(output, patch.file, "patch target");
   const relative = path.relative(staging, filePath);
@@ -142,7 +145,8 @@ async function applyPatch(
   const contents = crlf ? toLf(original) : original;
   // Tokens resolve in the find text too: a language-neutral template's patch can
   // find a line whose text is a stack parameter (LOG_LEVEL: INFO or info).
-  const find = toLf(replaceTokens(patch.find, config));
+  const fit = options.fit ?? ((text: string) => text);
+  const find = fit(toLf(replaceTokens(patch.find, config)));
   // An empty find string fills a placeholder file (empty or whitespace only).
   // Against a file with content it would match everywhere, so it is ambiguous.
   let occurrences = find.length === 0
@@ -159,16 +163,16 @@ async function applyPatch(
     if (lines.length === 1) target = lines[0];
   }
   if (occurrences === 0) {
-    throw new Error(`patch target not found in "${relative}" (module ${moduleId})`);
+    throw new PatchTargetError(`patch target not found in "${relative}" (module ${moduleId})`);
   }
   if (occurrences > 1) {
-    throw new Error(
+    throw new PatchTargetError(
       find.length === 0
         ? `patch target is ambiguous in "${relative}" (module ${moduleId}): an empty find string only fills an empty file`
         : `patch target is ambiguous in "${relative}" (module ${moduleId}): ${occurrences} matches`,
     );
   }
-  const replacement = toLf(replaceTokens(patch.replace, config));
+  const replacement = fit(toLf(replaceTokens(patch.replace, config)));
   // A function replacer keeps "$&", "$$", "$1" and "$<name>" literal.
   const patched = target === find
     ? contents.replace(find, () => replacement)
@@ -657,6 +661,8 @@ async function applyPackages(
   staging: string,
   config: PraxisConfig,
   owned: OwnedPackageContribution[],
+  /** In a project that exists: told of a package it has already, in the same major version, which stays as it is. */
+  kept?: (text: string) => void,
 ): Promise<void> {
   const targets = new Map<string, { scope: OutputScope; items: OwnedPackageContribution[] }>();
   for (const item of owned) {
@@ -704,6 +710,10 @@ async function applyPackages(
           const id = `${field}.${key}`;
           const owner = owners.get(id);
           if (owner !== undefined && owner !== module && records[field][key] !== value) {
+            if (kept && field !== "scripts" && sameMajor(records[field][key], value)) {
+              kept(`${relative} has ${key} ${records[field][key]} already, so it was kept (${module} is written for ${value}).`);
+              continue;
+            }
             throw new Error(
               `package conflict in "${relative}": ${id} is "${records[field][key]}" from ${owner} and "${value}" from ${module}`,
             );
@@ -726,6 +736,11 @@ async function applyPackages(
     await writeFile(packagePath, `${JSON.stringify(packageJson, null, 2)}\n`);
   }
 }
+
+const sameMajor = (left: string, right: string): boolean => {
+  const major = (range: string) => /^[\^~=v\s]*(\d+)(?:\.|$)/.exec(range)?.[1];
+  return major(left) !== undefined && major(left) !== "0" && major(left) === major(right);
+};
 
 /**
  * Overrides and build-script approvals only take effect at the install root
@@ -940,6 +955,27 @@ export type PlannedContribution =
   | PlannedPackage
   | PlannedEnvironment;
 
+/** A patch whose usual place the project has written in its own words. */
+export interface OpenPatch {
+  module: string;
+  /** The capability it is for, when one module holds the patches of several. */
+  capability?: string;
+  path: string;
+  /** What Praxis writes there, and what the module makes of it. */
+  find: string;
+  replacement: string;
+}
+
+/** How contributions meet the files of a project that exists. */
+export interface ExistingFiles {
+  /** Text for a file, with the project's own names in it. */
+  fit?: (file: string, text: string) => string;
+  /** The file with a patch put where it can only belong, or undefined. */
+  place?: (file: string, contents: string, find: string, replacement: string) => string | undefined;
+  /** Told what the project had already and keeps. Without it, two values are a conflict. */
+  note?: (text: string) => void;
+}
+
 export interface ProjectPlan {
   modules: string[];
   /** Composition order: per module, overlay files then patches; then packages and env. */
@@ -1030,39 +1066,66 @@ export async function planProject(
  * One exception: a patch to a Markdown file whose target text is gone (a
  * README the team rewrote) is documentation, not wiring, so it is skipped and
  * returned instead of failing the whole change.
+ *
+ * A patch to a line Praxis wrote (not an anchor) that the project now says in
+ * its own words goes to `place`, and what that cannot put anywhere is returned
+ * as open, for a person: the file is left as it is there. A missing or doubled
+ * @praxis: anchor still stops the change, because putting the line back is all
+ * it takes.
  */
 export async function applyContributions(
   root: string,
   config: PraxisConfig,
   contributions: PlannedContribution[],
-): Promise<{ skippedDocumentation: PlannedPatch[] }> {
+  existing: ExistingFiles = {},
+): Promise<{ skippedDocumentation: PlannedPatch[]; open: OpenPatch[] }> {
   const skippedDocumentation: PlannedPatch[] = [];
+  const open: OpenPatch[] = [];
   for (const item of contributions) {
     if (item.kind === "file") {
       const destination = confinedPath(root, item.path, "overlay output");
-      let existing: Buffer | undefined;
+      let present: Buffer | undefined;
       try {
-        existing = await readFile(destination);
+        present = await readFile(destination);
       } catch (error) {
         if (!isNodeError(error) || error.code !== "ENOENT") throw error;
       }
-      if (existing && !existing.equals(item.contents)) {
+      if (present && !present.equals(item.contents)) {
         throw new Error(
           `file conflict at "${item.path}" (module ${item.module}): the project already has a different file there`,
         );
       }
       await mkdir(path.dirname(destination), { recursive: true });
-      if (!existing) await writeFile(destination, item.contents);
+      if (!present) await writeFile(destination, item.contents);
       await chmod(destination, item.executable ? 0o755 : 0o644);
     } else if (item.kind === "patch") {
       const output = outputDirectory(root, item.definition.scope, config);
       if (output === undefined) continue;
       try {
-        await applyPatch(root, output, item.definition, config, item.module, { existingProject: true });
+        await applyPatch(root, output, item.definition, config, item.module, { existingProject: true, fit: (text) => existing.fit?.(item.path, text) ?? text });
       } catch (error) {
-        const notFound = error instanceof Error && error.message.startsWith("patch target not found");
-        if (!notFound || !/\.md$/i.test(item.path)) throw error;
-        skippedDocumentation.push(item);
+        if (!(error instanceof PatchTargetError)) throw error;
+        if (/\.md$/i.test(item.path) && error.message.startsWith("patch target not found")) {
+          skippedDocumentation.push(item);
+          continue;
+        }
+        const text = (raw: string) => existing.fit?.(item.path, toLf(replaceTokens(raw, config))) ?? toLf(replaceTokens(raw, config));
+        const [find, replacement] = [text(item.definition.find), text(item.definition.replace)];
+        // A later module may build on text an earlier one could not place: one step holds both.
+        const earlier = open.find((other) => other.path === item.path && other.replacement.includes(find));
+        if (earlier) {
+          earlier.replacement = earlier.replacement.replace(find, () => replacement);
+          continue;
+        }
+        if (find.includes("@praxis:")) {
+          throw new Error(`${error.message}. The project needs the line "${/^.*@praxis:.*$/m.exec(find)![0].trim()}" there exactly once`);
+        }
+        if (find.trim() === "") throw error;
+        const file = confinedPath(root, item.path, "patch target");
+        const contents = toLf(await readFile(file, "utf8"));
+        const placed = existing.place?.(item.path, contents, find, replacement);
+        if (placed !== undefined) await writeFile(file, placed);
+        else open.push({ module: item.module, capability: item.definition.capability, path: item.path, find, replacement });
       }
     }
   }
@@ -1071,15 +1134,17 @@ export async function applyContributions(
     config,
     contributions.flatMap((item) =>
       item.kind === "package" ? [{ module: item.module, contribution: item.contribution }] : []),
+    existing.note ?? (() => undefined),
   );
   await mergeEnvironment(
     root,
     contributions.filter((item): item is PlannedEnvironment => item.kind === "env"),
+    existing.note,
   );
-  return { skippedDocumentation };
+  return { skippedDocumentation, open };
 }
 
-async function mergeEnvironment(root: string, items: PlannedEnvironment[]): Promise<void> {
+async function mergeEnvironment(root: string, items: PlannedEnvironment[], note?: (text: string) => void): Promise<void> {
   const byFile = new Map<string, PlannedEnvironment[]>();
   for (const item of items) byFile.set(item.path, [...(byFile.get(item.path) ?? []), item]);
   for (const [relative, group] of byFile) {
@@ -1104,6 +1169,10 @@ async function mergeEnvironment(root: string, items: PlannedEnvironment[]): Prom
         if (current !== undefined) {
           // A comment after the value (KEY="" # required: ...) is documentation, not a different value.
           if (environmentValue(current) !== environmentValue(line)) {
+            if (note) {
+              note(`${relative} has ${name} already, so its value was kept.`);
+              continue;
+            }
             throw new Error(
               `environment conflict in "${relative}": "${current}" and "${line}" (module ${item.module})`,
             );

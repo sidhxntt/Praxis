@@ -5,7 +5,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { praxisVersion, configSchemaUrl } from "../config/record";
 import { AnswerFlags, parseAnswer } from "../cli/answers";
-import { allowedValues, AnswerKey, optionsCatalog, QUESTIONS } from "../cli/catalog";
+import { allowedValues, AnswerKey, FEATURE_STACKS, featureDescription, FEATURES, FeatureStack, optionsCatalog, QUESTIONS } from "../cli/catalog";
 import { buildConfigSchema } from "../cli/jsonSchema";
 import { errorDocument } from "../cli/output";
 import { checkTemplateRequest, createProject, planProject, prepareConfig, templateResult } from "../cli/project";
@@ -37,9 +37,10 @@ export const SERVER_INSTRUCTIONS = `Praxis is the architecture foundation for ag
 Typical flow: propose_config with the user's own words, show the user the summary and each explanation, adjust with answers if they disagree, then dry_run, then create_project. Then, for each feature, use the generators (add_resource, add_endpoint, add_job, add_migration; on Convex add_function and add_internal; on Supabase add_function and add_rpc) instead of hand-writing the structure they cover, edit the generated code, and run verify.
 list_options lists every question and value; validate_config checks a configuration and lists valid values for anything wrong.
 Every configuration can be given as "config" (praxis.config.json shape, may "extends" a team preset), as "answers" (one value per builder question), or both (answers win).
-Nothing is written except by create_project (which never overwrites an existing folder), add_module, the feature generators (add_resource, add_endpoint, add_function, add_internal, add_job, add_migration, and on Supabase add_rpc), doctor_fix, sync, upgrade, client and template_choice with out.
+Nothing is written except by create_project (which never overwrites an existing folder), add_module, the feature generators (add_resource, add_endpoint, add_function, add_internal, add_job, add_migration, and on Supabase add_rpc), doctor_fix, sync, upgrade, client, feature and adopt (which never overwrite a file) and template_choice with out.
 To let the person pick a landing page: choose_template opens the local gallery, then template_choice returns the pick. A chat without a terminal shows the website's preview links (https://praxissflow.netlify.app/preview) instead. To change the template of an existing project, call template_choice with out set to a new temporary folder and copy the files it lists, never over a file the person edited without asking (add to .gitignore rather than replace it, carry the Design decisions section into the new DESIGN.md, keep site.json and the SEO files), then verify and delete the folder.
 view starts the read-only dashboard of a project and returns its URL for the user to open; client writes a typed TypeScript client from an OpenAPI file.
+On a project Praxis did not generate: feature adds the SEO and AI-search files (seo) or the design skills (design) and returns the steps left for you to do, or writes one backend feature (sign-in, jobs, email, uploads, ...) as reference code to a separate folder for you to port. adopt brings an existing Express backend onto the Praxis architecture in place, stage by stage, with check first. client and the template tools work there too; every tool below needs a project Praxis generated.
 After day one, on a project Praxis generated (pass its folder as "project"): status gives the project at a glance and the next command, doctor checks it against praxis.config.json, diff shows what changed since generation, upgrade moves the project onto this Praxis version's foundation (dryRun first), add_module adds a module (dryRun first; the project's AGENTS.md lists the modules it accepts), and doctor_fix applies the known fixes doctor lists under "fixes" (show them to the user first).
 On a project with praxis.architecture.json: explain says what a path is (layer, rules, what it may import, the generator to use) before you add or move code, and sync regenerates AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder notes and the enforcement config after you add or remove a feature folder (it never overwrites a file the user edited unless force).
 After every change to a generated project, run verify (fast first, then the full run before you finish) and fix each finding it returns: each names the file, line, rule and fix.`;
@@ -254,7 +255,7 @@ export function createMcpServer(): McpServer {
     {
       title: "Add a module to an existing project",
       description:
-        "praxiflow add: applies one module (for example capability.redis-cache, auth.jwt, deployment.docker, ui.ora, or a capability such as sentry or infra.terraform.aws) to a generated project as if it had been chosen at create time, and updates praxis.config.json and AGENTS.md. Files the project has not edited take the new foundation; edited files get the module's wiring at the @praxis: anchors. A conflict stops it before anything is written. Run with dryRun first and show the user the changes. The project's AGENTS.md lists the modules this project accepts.",
+        "praxiflow add: applies one module (for example capability.redis-cache, auth.jwt, deployment.docker, ui.ora, or a capability such as sentry or infra.terraform.aws) to a generated project as if it had been chosen at create time, and updates praxis.config.json and AGENTS.md. Files the project has not edited take the new foundation; edited files get the module's wiring at the @praxis: anchors. When a file says something in the project's own words, the result has status incomplete, ok false and steps: make each change in its file, with the code given; the module is not complete, and doctor and verify report it, until they are done. A conflict stops it before anything is written. Run with dryRun first and show the user the changes. The project's AGENTS.md lists the modules this project accepts.",
       inputSchema: {
         ...projectInput,
         module: z.string().min(1).describe("Module id, for example capability.redis-cache or sentry."),
@@ -349,7 +350,7 @@ export function createMcpServer(): McpServer {
     {
       title: "Verify a project the way its CI does",
       description:
-        "praxiflow verify --json: checks a generated project in one run and returns { ok, steps }, the same document the CLI prints (JSON Schema: praxiflow schema --output verify). Static: dependencies, the architecture record, format, lint, type check, the architecture check (dependency-cruiser on Express), the OpenAPI contract and its test, doctor and doctor --architecture. Tests: unit, then integration against a PostgreSQL verify starts for the run (or PRAXIS_VERIFY_DATABASE_URL). Runtime, unless fast: docker compose up --wait on free ports, migrations, seed data, the health endpoints and the capability probes, then everything is torn down. Every finding has file, line, rule, message and fix. ok false means a step found problems (CLI exit code 1); a missing tool such as docker returns the error document with code missing_tools (exit code 3). Run it after every change; the full run takes minutes, fast about a minute.",
+        "praxiflow verify --json: checks a generated project in one run and returns { ok, steps }, the same document the CLI prints (JSON Schema: praxiflow schema --output verify). Static: dependencies, the architecture record, format, lint, type check, the architecture check (dependency-cruiser on Express), the OpenAPI contract and its test, doctor and doctor --architecture. Tests: unit, then integration against a PostgreSQL verify starts for the run (or PRAXIS_VERIFY_DATABASE_URL). Runtime, unless fast: docker compose up --wait on free ports, migrations, seed data, the health endpoints and the capability probes, then everything is torn down. In a full-stack project the frontend's own lint, type check and tests are steps too (static.frontend-lint, static.frontend-typecheck, tests.frontend), with fast as well. Every finding has file, line, rule, message and fix. ok false means a step found problems (CLI exit code 1); a missing tool such as docker returns the error document with code missing_tools (exit code 3). Run it after every change; the full run takes minutes, fast about a minute.",
       inputSchema: {
         ...projectInput,
         fast: z.boolean().optional().describe("Leave out the runtime phase (Docker Compose, health endpoints, capability probes), as --fast does. Default false."),
@@ -372,7 +373,7 @@ export function createMcpServer(): McpServer {
         // The CLI's --json document, field for field. A failing step is an answer, not a tool failure.
         return result(JSON.parse(formatJson(run.report)));
       } catch (error) {
-        // The CLI's error document too: usage (no project) or missing_tools (exit code 3).
+        // The CLI's error document too: project_not_found or missing_tools (exit code 3).
         return failure(error);
       }
     },
@@ -405,7 +406,7 @@ export function createMcpServer(): McpServer {
     {
       title: "Upgrade a project to this Praxis version's foundation",
       description:
-        "praxiflow upgrade: compares the project with what this Praxis version's templates write for its praxis.config.json and applies only fingerprint-exact changes (a file still as Praxis wrote it takes the new version; a file the templates now write that the project never had is added). Files the project edited, deleted or added at a template path, files of unknown origin and files the templates no longer write are listed under manual, never changed or deleted. praxis.config.json and the fingerprints record the new version and a decision record is appended. A project with the Praxis 1.x server layout (Express src/lib, Gin internal/httpserver) is never restructured in place: the result explains the layout change and lists the project's files under layoutChange.moves with where each goes; with out, a 2.0 project is generated from the same configuration into that new folder (no install, no git). Run with dryRun first and show the user applied and manual. Same JSON as praxiflow upgrade --json (praxiflow schema --output upgrade).",
+        "praxiflow upgrade: compares the project with what this Praxis version's templates write for its praxis.config.json and applies only fingerprint-exact changes (a file still as Praxis wrote it takes the new version; a file the templates now write that the project never had is added). Files the project edited, deleted or added at a template path, files of unknown origin and files the templates no longer write are listed under manual, never changed or deleted. So are the Terraform and Kubernetes files of a project with Terraform, edited or not (reason infrastructure): they may describe a running cloud, so tell the user and never copy them over without a terraform plan the user has read. praxis.config.json and the fingerprints record the new version and a decision record is appended. A project with the Praxis 1.x server layout (Express src/lib, Gin internal/httpserver) is never restructured in place: the result explains the layout change and lists the project's files under layoutChange.moves with where each goes; with out, a 2.0 project is generated from the same configuration into that new folder (no install, no git). Run with dryRun first and show the user applied and manual. Same JSON as praxiflow upgrade --json (praxiflow schema --output upgrade).",
       inputSchema: {
         ...projectInput,
         dryRun: z.boolean().optional().describe("List what would change; write nothing. Default false."),
@@ -432,6 +433,8 @@ export function createMcpServer(): McpServer {
   registerViewTool(server, projectInput, projectDirectory);
   registerClientTool(server, projectInput, projectDirectory);
   registerTemplateTools(server);
+  registerFeatureTool(server);
+  registerAdoptTool(server);
 
   server.registerTool(
     "status",
@@ -555,7 +558,7 @@ function registerGeneratorTools(
         ...projectInput,
         module: z.string().min(1).describe("The feature module, for example orders."),
         method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]).describe("HTTP method."),
-        path: z.string().min(1).describe("Path under /api/v1, with parameters as {id} or :id, for example /orders/{id}/cancel."),
+        path: z.string().min(1).describe("Path under the project's API prefix (/api/v1 by default), with parameters as {id} or :id, for example /orders/{id}/cancel."),
         dryRun,
       },
       annotations,
@@ -744,6 +747,63 @@ function registerClientTool(
         const { generateClient } = await import("../lifecycle/client/openapi");
         const written = await generateClient({ input: args.openapi, outDir: args.out, cwd: projectDirectory(args.project), force: args.force ?? false });
         return result({ ok: true, ...written });
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
+}
+
+/** `praxiflow adopt` as a tool. */
+function registerAdoptTool(server: McpServer): void {
+  server.registerTool(
+    "adopt",
+    {
+      title: "Bring an existing Express backend onto the Praxis architecture",
+      description:
+        "praxiflow adopt, for a repository Praxis did not generate. check returns whether it can be adopted, every blocker with its fix, and what Praxis would add; it writes nothing. Show the user that first. Without check it starts: it writes praxis.adoption.json and returns the steps of stage 1. Do them, commit, then call it with next: it returns findings to fix (ok false), or writes what the next stage starts from and returns its steps. Stage 1 is tests of what the API does today, and the user must confirm the list of routes; stage 2 adds Praxis's files; in stage 3 you move the code into modules, copying from the reference folder the steps name; stage 4 hands over the records. When stage is null after next, the adoption is finished and the other tools work on the project. next takes minutes, needs Docker, and runs the project in a temporary copy without .env files against a PostgreSQL of its own. Nothing changes the project's code or commits. Express with Prisma on PostgreSQL only.",
+      inputSchema: {
+        project: z.string().optional().describe("The repository's root folder. Defaults to the server's working directory."),
+        check: z.boolean().optional().describe("Report only and write nothing."),
+        next: z.boolean().optional().describe("Check the current stage and, when it passes, go to the next."),
+        config: z.string().optional().describe("Start with this configuration file instead of the proposed configuration. Relative to the server's working directory."),
+      },
+      // It writes files that do not exist and adds packages to package.json; a check runs the project's code in a copy.
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    },
+    async (args: { project?: string; check?: boolean; next?: boolean; config?: string }) => {
+      try {
+        const { runAdopt } = await import("../adopt/adopt");
+        // A blocked adoption is an answer, not a tool failure.
+        return result(await runAdopt(args));
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
+}
+
+/** `praxiflow feature <name>` as a tool. */
+function registerFeatureTool(server: McpServer): void {
+  server.registerTool(
+    "feature",
+    {
+      title: "Get one feature for a project Praxis did not generate",
+      description:
+        "praxiflow feature <name>, for a project Praxis did not generate. seo and design add files to the project and never change or overwrite one: do the returned steps yourself (they name the file and give the code), and tell the user what is under skipped. Every other feature is backend reference code, not a drop-in: it needs stack and out, writes the files and a porting README.md to that separate folder, and you rewrite it in the project's own structure. In a project Praxis generated use add_module instead.",
+      inputSchema: {
+        feature: z.enum(FEATURES as [string, ...string[]]).describe(FEATURES.map((name) => `${name}: ${featureDescription(name)}`).join(" ")),
+        framework: z.enum(FRONTEND_FRAMEWORKS_V4).optional().describe("seo only: the frontend's framework (vite: any single-page app built with Vite). Read from the project's package.json when left out."),
+        stack: z.enum(FEATURE_STACKS).optional().describe("Backend features only, required: the stack to show the code in. Take the one closest to the project's."),
+        project: z.string().optional().describe("The project's folder: for seo the one with the frontend's package.json, for design the repository root. Defaults to the server's working directory."),
+        out: z.string().min(1).optional().describe("A new or empty folder to write to instead of the project. Required for backend features. Relative paths resolve against the server's working directory."),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args: { feature: string; framework?: FrontendFrameworkV4; stack?: FeatureStack; project?: string; out?: string }) => {
+      try {
+        const { writeFeature } = await import("../cli/feature");
+        return result(await writeFeature(args));
       } catch (error) {
         return failure(error);
       }

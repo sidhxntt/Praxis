@@ -4,7 +4,7 @@ import { formatCommandHelp, formatHelp, formatNonInteractiveUsage } from "./help
 import { isInteractiveTerminal, UsageError } from "./terminal";
 import { praxisVersion } from "../config/record";
 import { errorDocument, ReportedError, writeJson } from "./output";
-import { exitCodeFor } from "./exitCodes";
+import { EXIT_CODES, exitCodeFor } from "./exitCodes";
 import { formatConfigSchema } from "./jsonSchema";
 import { COMMAND_SCHEMA_OUTPUTS, CommandSchemaOutput, formatCommandSchema } from "./outputSchemas";
 import { optionsCatalog, QUESTIONS, RULES } from "./catalog";
@@ -118,6 +118,26 @@ async function dispatch(
     case "templates":
       await runTemplates(command, write, dependencies.warn ?? ((message: string) => process.stderr.write(`${message}\n`)));
       return;
+    case "feature": {
+      const { formatFeature, writeFeature } = await import("./feature");
+      const { feature, framework, stack, project, outDir: out } = command;
+      const written = await writeFeature({ feature, framework, stack, project, out });
+      if (command.json) writeJson(written, write);
+      else write(formatFeature(written));
+      return;
+    }
+    case "adopt": {
+      const { formatAdopt, runAdopt } = await import("../adopt/adopt");
+      const { check, next, configPath: config, project } = command;
+      // The checks of a stage take minutes: say what is happening, away from stdout.
+      const progress = command.json ? undefined : dependencies.warn ?? ((message: string) => process.stderr.write(`${message}\n`));
+      const report = await runAdopt({ check, next, config, project }, { progress });
+      if (command.json) writeJson(report, write);
+      else write(formatAdopt(report));
+      // The report is printed; the exit code says that a blocker or a finding stands in the way.
+      if (!report.ok) throw new ReportedError(EXIT_CODES.findings);
+      return;
+    }
     case "mcp": {
       const start = dependencies.mcp ?? (async () => (await import("../mcp/server")).startMcpServer());
       await start();

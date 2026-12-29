@@ -20,7 +20,7 @@ import { tail } from "../parse";
 import { ARCHITECTURE_FILE } from "../project";
 import { tool, toolOr } from "../tools";
 import type { StepOutcome, VerifyContext, VerifyStep } from "../types";
-import { commandStep, DEPENDENCIES_STEP, note, notAvailable, projectFinding } from "./common";
+import { commandStep, DATABASE_URL_VARIABLE, databaseCommandEnv, DEPENDENCIES_STEP, externalDatabaseUrl, frontendStep, noDatabase, note, notAvailable, projectFinding } from "./common";
 import {
   exceptSupabase,
   supabaseDatabaseLintStep,
@@ -49,12 +49,20 @@ export const unitTestsStep = commandStep({
     ),
 });
 
+export const frontendTestsStep = frontendStep({
+  id: "tests.frontend",
+  phase: "tests",
+  title: "frontend tests",
+  purpose: "test",
+  genericRule: "test/failed",
+  timeoutMs: TEST_TIMEOUT_MS,
+  fixAt: (display, location) => `Fix the failing test at ${location}, or the code it tests, then run: ${display}`,
+});
+
 // ---------------------------------------------------------------------------
 // The integration tests' PostgreSQL
 // ---------------------------------------------------------------------------
 
-/** A database the person provides instead of the one verify starts. */
-export const DATABASE_URL_VARIABLE = "PRAXIS_VERIFY_DATABASE_URL";
 const DATABASE_STATE = "tests.database";
 const DATABASE_STEP = "tests.database";
 
@@ -198,20 +206,6 @@ function freePort(): Promise<number> {
   });
 }
 
-/**
- * The database the integration tests use when verify does not start one:
- * PRAXIS_VERIFY_DATABASE_URL, or in CI (CI=true) the DATABASE_URL the job
- * provides, as the generated CI does with its PostgreSQL service. A local
- * DATABASE_URL is never used: it usually points at the person's own
- * development database, which the tests would write to.
- */
-export function externalDatabaseUrl(context: VerifyContext): string | undefined {
-  const explicit = context.env[DATABASE_URL_VARIABLE]?.trim();
-  if (explicit) return explicit;
-  if (context.env.CI === "true" && context.env.DATABASE_URL?.trim()) return context.env.DATABASE_URL.trim();
-  return undefined;
-}
-
 const hasIntegrationTests = (context: VerifyContext) =>
   context.project.backend?.architecture === "server" && resolveCommand(context.project, "test:integration") !== undefined;
 
@@ -238,7 +232,7 @@ export const databaseStep: VerifyStep = {
   id: DATABASE_STEP,
   phase: "tests",
   title: "test database and services",
-  applies: (context) => hasIntegrationTests(context) && (externalDatabaseUrl(context) !== undefined || composeFile(context) !== undefined),
+  applies: hasIntegrationTests,
   requires: (context) => startsDatabase(context)
     ? [toolOr(
       tool("docker", "to start PostgreSQL for the integration tests"),
@@ -252,7 +246,11 @@ export const databaseStep: VerifyStep = {
     if (external) {
       state = { url: external };
     } else {
-      const file = composeFile(context)!;
+      const file = composeFile(context);
+      const command = resolveCommand(context.project, "test:integration")!.spec.display;
+      if (!file) {
+        return noDatabase("tests/no-database", "The project has no Compose file, so verify cannot start PostgreSQL for the integration tests", command, "Add a docker-compose.yml with a postgres service");
+      }
       const name = composeProjectName(context, "tests");
       const read = await readComposeConfig(context, file, name);
       if (!read.config) {
@@ -260,11 +258,7 @@ export const databaseStep: VerifyStep = {
       }
       const service = postgresService(read.config);
       if (!service) {
-        return note(
-          "verify/not-configured",
-          "The Compose file has no PostgreSQL service, so verify cannot start a database for the integration tests.",
-          `Add the postgres service back to ${file}, or set ${DATABASE_URL_VARIABLE} to a PostgreSQL database.`,
-        );
+        return noDatabase("tests/no-database", "The Compose file has no PostgreSQL service", command, `Add a postgres service to ${file}`);
       }
       // The capabilities' services (Redis, Kafka, Elasticsearch, S3, Mailpit), as the CI job starts them.
       const capabilities = context.project.record?.capabilities ?? [];
@@ -283,8 +277,8 @@ export const databaseStep: VerifyStep = {
       for (const { spec, service } of found) {
         if (spec.advertised === undefined) continue;
         const published = await freePort();
-        const command = advertisedCommand(read.config.services?.[service]?.command, spec.advertised, published);
-        fixed[service] = { published: { [spec.advertised]: published }, ...(command ? { command } : {}) };
+        const broker = advertisedCommand(read.config.services?.[service]?.command, spec.advertised, published);
+        fixed[service] = { published: { [spec.advertised]: published }, ...(broker ? { command: broker } : {}) };
       }
       const override = writeOverride(overrideYaml(read.config, {}, fixed));
       const run: ComposeRun = { file, override, name, config: read.config };
@@ -335,7 +329,7 @@ export const databaseStep: VerifyStep = {
     context.state.set(DATABASE_STATE, state);
     const migrate = resolveCommand(context.project, "migrate");
     if (!migrate) return { ok: true, findings: [] };
-    const spec = { ...migrate.spec, env: { ...migrate.spec.env, DATABASE_URL: state.url } };
+    const spec = { ...migrate.spec, env: { ...migrate.spec.env, ...databaseCommandEnv(context, state.url) } };
     const result = await context.run(spec, { timeoutMs: 5 * 60 * 1000 });
     if (result.code === 0 && !result.error && !result.timedOut) return { ok: true, findings: [] };
     return migrationFailure(spec.display, result.error ?? (result.timedOut ? "it did not finish in time" : tail(result.output, 15)));
@@ -345,7 +339,7 @@ export const databaseStep: VerifyStep = {
 /** The database URL and the services' variables for the integration tests, once databaseStep has run. */
 function databaseEnv(context: VerifyContext): Record<string, string> | undefined {
   const state = context.state.get(DATABASE_STATE) as DatabaseState | undefined;
-  return state?.url ? { ...state.env, DATABASE_URL: state.url } : undefined;
+  return state?.url ? { ...state.env, ...databaseCommandEnv(context, state.url) } : undefined;
 }
 
 export const integrationTestsStep = commandStep({
@@ -394,6 +388,7 @@ export const databaseDownStep: VerifyStep = {
 export const TEST_STEPS: readonly VerifyStep[] = [
   exceptSupabase(unitTestsStep),
   supabaseUnitTestsStep,
+  frontendTestsStep,
   databaseStep,
   exceptSupabase(integrationTestsStep),
   databaseDownStep,

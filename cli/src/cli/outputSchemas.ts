@@ -13,7 +13,7 @@
 
 type Schema = Record<string, unknown>;
 
-export const COMMAND_SCHEMA_OUTPUTS = ["create", "options", "propose", "add", "doctor", "diff", "upgrade", "templates"] as const;
+export const COMMAND_SCHEMA_OUTPUTS = ["create", "options", "propose", "add", "doctor", "diff", "upgrade", "templates", "feature", "adopt"] as const;
 export type CommandSchemaOutput = (typeof COMMAND_SCHEMA_OUTPUTS)[number];
 
 /** Format versions of the outputs above; upgrade's is its schemaVersion field (lifecycle/upgrade.ts). */
@@ -26,6 +26,8 @@ const FORMAT_VERSION: Readonly<Record<CommandSchemaOutput, number>> = {
   diff: 1,
   upgrade: 1,
   templates: 1,
+  feature: 1,
+  adopt: 1,
 };
 
 const strings: Schema = { type: "array", items: { type: "string" } };
@@ -208,11 +210,14 @@ function buildAddSchema(): Schema {
   };
   const report: Schema = {
     type: "object",
-    required: ["ok", "status", "root", "module", "addedModules", "changes", "environment", "notes", "nextSteps"],
+    required: ["ok", "status", "root", "module", "addedModules", "changes", "environment", "notes", "steps", "nextSteps"],
     additionalProperties: false,
     properties: {
-      ok: { const: true },
-      status: { enum: ["added", "already-present", "dry-run"] },
+      ok: { type: "boolean", description: "False only when status is incomplete (exit code 1)." },
+      status: {
+        enum: ["added", "incomplete", "already-present", "dry-run"],
+        description: "incomplete: the module was written, and it is not complete until every item of steps is done; praxiflow doctor and verify report it until then.",
+      },
       root: { type: "string" },
       module: { type: "string" },
       addedModules: strings,
@@ -222,6 +227,16 @@ function buildAddSchema(): Schema {
         items: { type: "object", additionalProperties: false, required: ["file", "keys"], properties: { file: { type: "string" }, keys: strings } },
       },
       notes: strings,
+      steps: {
+        type: "array",
+        description: "Changes to make by hand, in files the project has written in its own words. With dry-run: what would be left.",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["file", "module", "do", "code"],
+          properties: { file: relativePath, module: { type: "string" }, do: { type: "string" }, code: { type: "string", description: "The lines Praxis writes there, the new ones included." } },
+        },
+      },
       install: { type: "string", description: "The install command that ran, or that should be run." },
       nextSteps: strings,
     },
@@ -344,7 +359,7 @@ function buildUpgradeSchema(): Schema {
     required: ["path", "reason", "message"],
     properties: {
       path: relativePath,
-      reason: { enum: ["edited", "deleted", "added-by-project", "unknown-origin", "removed-by-template"] },
+      reason: { enum: ["edited", "deleted", "added-by-project", "unknown-origin", "removed-by-template", "infrastructure"] },
       message: { type: "string" },
     },
   };
@@ -429,6 +444,122 @@ function buildTemplatesSchema(): Schema {
   );
 }
 
+const stepsSchema = (description: string): Schema => ({
+  type: "array",
+  description,
+  items: {
+    type: "object",
+    additionalProperties: false,
+    required: ["do"],
+    properties: { file: { type: "string", description: "The file the step is about." }, do: { type: "string" }, code: { type: "string" } },
+  },
+});
+
+function buildFeatureSchema(): Schema {
+  const report: Schema = {
+    type: "object",
+    additionalProperties: false,
+    required: ["ok", "feature", "reference", "out", "files", "skipped", "steps"],
+    properties: {
+      ok: { const: true },
+      feature: { type: "string" },
+      reference: { type: "boolean", description: "True for a backend feature: code to read and port, not to drop in." },
+      framework: { type: "string", description: "seo only: the framework the files are for." },
+      stack: { type: "string", description: "Backend features only." },
+      out: { type: "string", description: "The folder the files were written to: the project, or --out." },
+      files: { ...strings, description: "The files written, relative to out and sorted." },
+      skipped: {
+        type: "array",
+        description: "Files, or whole skill folders, not written because the project already has them.",
+        items: {
+          type: "object",
+          additionalProperties: false,
+          required: ["path", "reason"],
+          properties: { path: { type: "string" }, reason: { type: "string" } },
+        },
+      },
+      steps: stepsSchema("What is left to do by hand, in order. Praxis changes no existing file."),
+    },
+  };
+  return wrap(
+    "feature",
+    "The one JSON document praxiflow feature <name> --json prints (and the MCP tool feature returns).",
+    report,
+    "usage, invalid_value (an unknown feature, framework or stack, or no framework found in package.json), destination_exists (--out holds files) or error.",
+  );
+}
+
+function buildAdoptSchema(): Schema {
+  const object = (properties: Record<string, Schema>, optional: string[] = []): Schema => ({
+    type: "object",
+    additionalProperties: false,
+    required: Object.keys(properties).filter((name) => !optional.includes(name)),
+    properties,
+  });
+  const text: Schema = { type: "string" };
+  const orNull = (schema: Schema): Schema => ({ oneOf: [{ type: "null" }, schema] });
+  const nullable: Schema = { type: ["string", "null"] };
+  const report = object({
+    ok: { type: "boolean", description: "False when something blocks the adoption or a check found a problem (exit code 1)." },
+    action: { enum: ["check", "start", "next"] },
+    project: text,
+    stage: { enum: ["behaviour", "foundation", "move", "handover", null], description: "The stage the adoption is in after this run, 1 to 4 in this order; null before it starts and when it is finished." },
+    blockers: {
+      type: "array",
+      description: "Why the repository cannot be adopted as it is, each with what to do. Empty when it can.",
+      items: object({ code: { type: "string", description: "A stable identifier, such as express-version, stack-not-available or dirty-tree." }, file: relativePath, line: { type: "integer" }, message: text, fix: text }, ["file", "line"]),
+    },
+    findings: {
+      type: "array",
+      description: "next: what the checks of the stage found, in the shape verify uses.",
+      items: object({ file: nullable, line: { type: ["integer", "null"] }, rule: { type: "string", description: "adopt/<rule>" }, message: text, fix: text }),
+    },
+    coverage: {
+      type: "array",
+      description: "next: the status codes the behaviour tests saw, by route.",
+      items: object({ method: text, path: text, statuses: { type: "array", items: { type: "integer" } } }),
+    },
+    detected: orNull({
+      description: "What was read from the repository; null when its stack is refused.",
+      ...object({
+        name: text,
+        packageManager: text,
+        versions: object({ express: text, prisma: text, typescript: text }),
+        app: object({
+          entry: nullable,
+          build: nullable,
+          start: text,
+          test: nullable,
+          portVariable: { ...nullable, description: "The variable that sets the port; null when it is fixed in the code." },
+          port: { type: "integer" },
+          databaseVariables: strings,
+          postgresImage: nullable,
+        }),
+        environment: { ...strings, description: "Names of the environment variables the code and .env.example mention, never their values." },
+        migrations: strings,
+        deployment: { ...strings, description: "CI and hosting files that are there already." },
+        routes: { type: "array", description: "The routes found by reading the code.", items: object({ method: text, path: text, source: { type: "string", description: "file:line" } }) },
+      }),
+    }),
+    config: { type: ["object", "null"], description: "The praxis.config.json choices the project would get (praxiflow schema)." },
+    changes: orNull(object({
+      files: { ...strings, description: "Files stage 2 adds. None of them exists." },
+      dependencies: { ...strings, description: "Packages stage 2 adds to package.json, as name@version." },
+      versions: { ...strings, description: "Packages the project has in another major version than Praxis's files are written for." },
+      later: { type: "array", description: "Files stages 3 and 4 add or merge, and why they wait.", items: object({ path: text, stage: { enum: [3, 4] }, reason: text }) },
+    })),
+    files: { ...strings, description: "Files this run wrote, package.json when packages were added to it, and praxis.adoption.json when the last run removed it." },
+    notes: strings,
+    steps: stepsSchema("What to do next, in order."),
+  });
+  return wrap(
+    "adopt",
+    "The one JSON document praxiflow adopt --json prints (and the MCP tool adopt returns).",
+    report,
+    "usage (no adoption has started, or praxis.adoption.json is not valid), invalid_config (--config), missing_tools (Docker) or error.",
+  );
+}
+
 export function buildCommandSchema(name: CommandSchemaOutput): Schema {
   switch (name) {
     case "create":
@@ -447,6 +578,10 @@ export function buildCommandSchema(name: CommandSchemaOutput): Schema {
       return buildUpgradeSchema();
     case "templates":
       return buildTemplatesSchema();
+    case "feature":
+      return buildFeatureSchema();
+    case "adopt":
+      return buildAdoptSchema();
   }
 }
 

@@ -5,8 +5,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { validateConfig } from "../../src/config/schema";
 import { runLifecycleCommand } from "../../src/lifecycle/cli";
 import { exitCodeFor } from "../../src/cli/exitCodes";
-import { assembleViewData, envNames, routeGroups, ViewData, ViewProjectError } from "../../src/view/data";
+import { assembleViewData, envNames, routeGroups, ViewData } from "../../src/view/data";
 import { refusePath, startViewServer, ViewSession } from "../../src/view/server";
+import { ProjectNotFoundError } from "../../src/lifecycle/project";
 import { renderViewPage } from "../../src/view/page";
 import { runViewCommand } from "../../src/view/command";
 import type { VerifyStep } from "../../src/verify/types";
@@ -139,11 +140,11 @@ describe("view data", () => {
 
   it("refuses to run outside a project with exit code 2", async () => {
     const outside = await scratch("praxis-view-outside-");
-    await expect(assembleViewData({ cwd: outside })).rejects.toBeInstanceOf(ViewProjectError);
+    await expect(assembleViewData({ cwd: outside })).rejects.toBeInstanceOf(ProjectNotFoundError);
     const error = await runLifecycleCommand("view", ["--no-open"], { write: () => {}, cwd: outside }).catch((caught: unknown) => caught);
-    expect(error).toBeInstanceOf(ViewProjectError);
+    expect(error).toBeInstanceOf(ProjectNotFoundError);
     expect(exitCodeFor(error)).toBe(2);
-    expect((error as Error).message).toMatch(/runs inside a project Praxis generated/);
+    expect((error as Error).message).toMatch(/is not a Praxis project/);
   });
 
   it("reads names, not values, from .env files and groups routes by tag", () => {

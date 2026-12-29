@@ -1,0 +1,473 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$comment": "praxiflow adopt output format version 1",
+  "title": "praxiflow adopt --json output (format version 1)",
+  "description": "The one JSON document praxiflow adopt --json prints (and the MCP tool adopt returns). Print this schema with: praxiflow schema --output adopt",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ok",
+        "action",
+        "project",
+        "stage",
+        "blockers",
+        "findings",
+        "coverage",
+        "detected",
+        "config",
+        "changes",
+        "files",
+        "notes",
+        "steps"
+      ],
+      "properties": {
+        "ok": {
+          "type": "boolean",
+          "description": "False when something blocks the adoption or a check found a problem (exit code 1)."
+        },
+        "action": {
+          "enum": [
+            "check",
+            "start",
+            "next"
+          ]
+        },
+        "project": {
+          "type": "string"
+        },
+        "stage": {
+          "enum": [
+            "behaviour",
+            "foundation",
+            "move",
+            "handover",
+            null
+          ],
+          "description": "The stage the adoption is in after this run, 1 to 4 in this order; null before it starts and when it is finished."
+        },
+        "blockers": {
+          "type": "array",
+          "description": "Why the repository cannot be adopted as it is, each with what to do. Empty when it can.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "message",
+              "fix"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": "A stable identifier, such as express-version, stack-not-available or dirty-tree."
+              },
+              "file": {
+                "type": "string",
+                "description": "Project-relative path, with forward slashes."
+              },
+              "line": {
+                "type": "integer"
+              },
+              "message": {
+                "type": "string"
+              },
+              "fix": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "findings": {
+          "type": "array",
+          "description": "next: what the checks of the stage found, in the shape verify uses.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "file",
+              "line",
+              "rule",
+              "message",
+              "fix"
+            ],
+            "properties": {
+              "file": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "line": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "rule": {
+                "type": "string",
+                "description": "adopt/<rule>"
+              },
+              "message": {
+                "type": "string"
+              },
+              "fix": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "coverage": {
+          "type": "array",
+          "description": "next: the status codes the behaviour tests saw, by route.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "method",
+              "path",
+              "statuses"
+            ],
+            "properties": {
+              "method": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "statuses": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "detected": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "description": "What was read from the repository; null when its stack is refused.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "packageManager",
+                "versions",
+                "app",
+                "environment",
+                "migrations",
+                "deployment",
+                "routes"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "packageManager": {
+                  "type": "string"
+                },
+                "versions": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "express",
+                    "prisma",
+                    "typescript"
+                  ],
+                  "properties": {
+                    "express": {
+                      "type": "string"
+                    },
+                    "prisma": {
+                      "type": "string"
+                    },
+                    "typescript": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "app": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "entry",
+                    "build",
+                    "start",
+                    "test",
+                    "portVariable",
+                    "port",
+                    "databaseVariables",
+                    "postgresImage"
+                  ],
+                  "properties": {
+                    "entry": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "build": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "start": {
+                      "type": "string"
+                    },
+                    "test": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "portVariable": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The variable that sets the port; null when it is fixed in the code."
+                    },
+                    "port": {
+                      "type": "integer"
+                    },
+                    "databaseVariables": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "postgresImage": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "environment": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Names of the environment variables the code and .env.example mention, never their values."
+                },
+                "migrations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "deployment": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "CI and hosting files that are there already."
+                },
+                "routes": {
+                  "type": "array",
+                  "description": "The routes found by reading the code.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "method",
+                      "path",
+                      "source"
+                    ],
+                    "properties": {
+                      "method": {
+                        "type": "string"
+                      },
+                      "path": {
+                        "type": "string"
+                      },
+                      "source": {
+                        "type": "string",
+                        "description": "file:line"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "config": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "description": "The praxis.config.json choices the project would get (praxiflow schema)."
+        },
+        "changes": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "files",
+                "dependencies",
+                "versions",
+                "later"
+              ],
+              "properties": {
+                "files": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Files stage 2 adds. None of them exists."
+                },
+                "dependencies": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Packages stage 2 adds to package.json, as name@version."
+                },
+                "versions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Packages the project has in another major version than Praxis's files are written for."
+                },
+                "later": {
+                  "type": "array",
+                  "description": "Files stages 3 and 4 add or merge, and why they wait.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "path",
+                      "stage",
+                      "reason"
+                    ],
+                    "properties": {
+                      "path": {
+                        "type": "string"
+                      },
+                      "stage": {
+                        "enum": [
+                          3,
+                          4
+                        ]
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Files this run wrote, package.json when packages were added to it, and praxis.adoption.json when the last run removed it."
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "steps": {
+          "type": "array",
+          "description": "What to do next, in order.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "do"
+            ],
+            "properties": {
+              "file": {
+                "type": "string",
+                "description": "The file the step is about."
+              },
+              "do": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "ok",
+        "error"
+      ],
+      "properties": {
+        "ok": {
+          "const": false
+        },
+        "error": {
+          "type": "object",
+          "required": [
+            "code",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "description": "usage (no adoption has started, or praxis.adoption.json is not valid), invalid_config (--config), missing_tools (Docker) or error."
+            },
+            "message": {
+              "type": "string"
+            },
+            "flag": {
+              "type": "string"
+            },
+            "value": {},
+            "suggestion": {
+              "type": "string"
+            },
+            "validValues": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "destination": {
+              "type": "string"
+            },
+            "module": {
+              "type": "string"
+            },
+            "problems": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "result": {
+          "type": "object",
+          "description": "install_failed: the add result; the module was added."
+        }
+      },
+      "description": "Printed instead when the command cannot run. The exit code follows spec 11.5: 2 usage (usage, invalid_value, invalid_config, not_available, project_not_found, project_newer), 3 missing_tools, 4 a conflict (destination_exists, add_conflict), 5 a post-generation step (setup_failed, install_failed)."
+    }
+  ]
+}

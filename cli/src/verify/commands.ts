@@ -53,10 +53,15 @@ export function runScript(packageManager: PackageManager, script: string, cwd: s
 function fromRecord(project: VerifyProject, purpose: Purpose): ResolvedCommand | undefined {
   const line = project.record?.commands?.[purpose];
   if (!line) return undefined;
-  const first = line.trim().split(/\s+/)[0];
+  // A full-stack record writes "cd backend && ...": run the rest there, so the
+  // paths a tool prints relative to its folder are found from the project root.
+  const inside = /^\s*cd\s+([\w./-]+)\s*&&\s*([\s\S]+)$/.exec(line);
+  const folder = inside ? path.join(project.root, inside[1]) : project.root;
+  const [cwd, command] = inside && existsSync(folder) ? [folder, inside[2]] : [project.root, line];
+  const first = command.trim().split(/\s+/)[0];
   const known = (KNOWN_TOOLS as readonly string[]).includes(first) ? first : undefined;
   return {
-    spec: { command: line, args: [], cwd: project.root, shell: true, display: line },
+    spec: { command, args: [], cwd, shell: true, display: line },
     requires: known ? [tool(known, `to run "${line}" (praxis.architecture.json)`)] : [],
     source: "record",
     needsDependencies: ["npm", "pnpm", "yarn", "bun", "npx"].includes(first),
@@ -74,20 +79,75 @@ function fromScripts(project: VerifyProject, purpose: Purpose): ResolvedCommand 
   };
 }
 
+/** One side's own script in a full-stack project, from backend/package.json or frontend/package.json. */
+function fromSideScripts(
+  project: VerifyProject,
+  purpose: Purpose,
+  directory: string,
+  scripts: Record<string, string> | undefined,
+): ResolvedCommand | undefined {
+  const script = SCRIPT_NAMES[purpose].find((name) => scripts?.[name] !== undefined);
+  if (!script) return undefined;
+  const folder = path.relative(project.root, directory).split(path.sep).join("/");
+  return {
+    spec: { ...runScript(project.packageManager, script, directory), display: `cd ${folder} && ${project.packageManager} run ${script}` },
+    requires: [packageManagerTool(project.packageManager)],
+    source: "script",
+    needsDependencies: true,
+  };
+}
+
 /**
  * A full-stack Node backend's own script (backend/package.json), for checks
  * the root scripts do not cover: integration tests, migrate, seed.
  */
 function fromBackendScripts(project: VerifyProject, purpose: Purpose): ResolvedCommand | undefined {
-  const script = SCRIPT_NAMES[purpose].find((name) => project.backendScripts?.[name] !== undefined);
-  if (!script) return undefined;
-  const folder = path.relative(project.root, project.backendDir).split(path.sep).join("/");
-  return {
-    spec: { ...runScript(project.packageManager, script, project.backendDir), display: `cd ${folder} && ${project.packageManager} run ${script}` },
+  return fromSideScripts(project, purpose, project.backendDir, project.backendScripts);
+}
+
+/** The checks a full-stack project's frontend has of its own. */
+export type FrontendPurpose = "lint" | "typecheck" | "test";
+
+/**
+ * The command for the frontend's own check in a full-stack project: its
+ * script in frontend/package.json, and for the type check, which the
+ * generated frontends do inside `build`, the compiler a frontend-only
+ * project is checked with. Undefined when it has none.
+ */
+export function resolveFrontendCommand(project: VerifyProject, purpose: FrontendPurpose): ResolvedCommand | undefined {
+  const { frontendDir } = project;
+  if (!frontendDir) return undefined;
+  return fromSideScripts(project, purpose, frontendDir, project.frontendScripts) ??
+    (purpose === "typecheck" ? typecheckIn(project, frontendDir) : undefined);
+}
+
+/**
+ * The backend's half of a root script that runs both sides (`npm run lint`
+ * on Convex, or in a 1.x full-stack project): backend/package.json's script,
+ * else lint:backend or lint:<platform>. The frontend's half is a step of its
+ * own, so running the root script would check the frontend twice.
+ */
+function backendHalf(project: VerifyProject, purpose: Purpose): ResolvedCommand | undefined {
+  if (purpose !== "lint" && purpose !== "typecheck" && purpose !== "test") return undefined;
+  if (!resolveFrontendCommand(project, purpose)) return undefined;
+  const own = fromBackendScripts(project, purpose);
+  if (own) return own;
+  const sides = ["backend", ...(project.backend?.architecture === "serverless" ? [project.backend.platform] : [])];
+  const script = SCRIPT_NAMES[purpose]
+    .flatMap((name) => sides.map((side) => `${name}:${side}`))
+    .find((name) => project.scripts?.[name] !== undefined);
+  return script === undefined ? undefined : {
+    spec: runScript(project.packageManager, script, project.root),
     requires: [packageManagerTool(project.packageManager)],
     source: "script",
     needsDependencies: true,
   };
+}
+
+/** Whether a recorded command line only runs the root script for this check (`npm run lint`). */
+function runsRootScript(project: VerifyProject, purpose: Purpose, recorded: ResolvedCommand): boolean {
+  return SCRIPT_NAMES[purpose].some((name) =>
+    project.scripts?.[name] !== undefined && recorded.spec.command.trim() === `${project.packageManager} run ${name}`);
 }
 
 /** The nearest node_modules/.bin/<name> from `start` up to the project root. */
@@ -122,24 +182,31 @@ function expressContract(project: VerifyProject): ResolvedCommand | undefined {
   };
 }
 
+/** "cd frontend && " for a command run in a folder of the project, "" at its root. */
+function inFolder(project: VerifyProject, directory: string): string {
+  return directory === project.root ? "" : `cd ${path.relative(project.root, directory).split(path.sep).join("/")} && `;
+}
+
 /**
- * Astro and Angular starters, where `tsc -p tsconfig.json` reports errors that
- * are not there: it cannot resolve .astro imports, and Angular's base config
- * leaves the test globals to tsconfig.spec.json. Astro checks with
- * `astro check` (as its build does), Angular with the app and spec configs.
+ * Frameworks plain `tsc -p tsconfig.json` checks wrongly: it cannot resolve
+ * .astro imports, Angular's base config leaves the test globals to
+ * tsconfig.spec.json, and it skips Vue's components without a word. Astro
+ * checks with `astro check` and Vue with vue-tsc (as their builds do),
+ * Angular with the app and spec configs.
  */
-function frameworkTypecheck(project: VerifyProject): ResolvedCommand | undefined {
-  const directory = project.root;
+function frameworkTypecheck(project: VerifyProject, directory: string): ResolvedCommand | undefined {
   const has = (file: string) => existsSync(path.join(directory, file));
-  if (!has("tsconfig.json")) return undefined;
   const command = (line: string, display = line): ResolvedCommand => ({
-    spec: { command: line, args: [], cwd: directory, shell: true, display },
+    spec: { command: line, args: [], cwd: directory, shell: true, display: `${inFolder(project, directory)}${display}` },
     requires: [tool("npx", "to run the TypeScript compiler")],
     source: "default",
     needsDependencies: true,
   });
   if (["astro.config.mjs", "astro.config.ts", "astro.config.js"].some(has)) {
     return command("npx --no-install astro check", "npx astro check");
+  }
+  if (localBinary(project, directory, "vue-tsc")) {
+    return command("npx --no-install vue-tsc --noEmit -p tsconfig.json", "npx vue-tsc --noEmit");
   }
   if (!has("angular.json") || !has("tsconfig.app.json")) return undefined;
   const configs = ["tsconfig.app.json", "tsconfig.spec.json"].filter(has);
@@ -149,29 +216,31 @@ function frameworkTypecheck(project: VerifyProject): ResolvedCommand | undefined
   );
 }
 
+/** The type check of the TypeScript project in one folder, or undefined when it has no tsconfig.json. */
+function typecheckIn(project: VerifyProject, directory: string): ResolvedCommand | undefined {
+  if (!existsSync(path.join(directory, "tsconfig.json"))) return undefined;
+  const framework = frameworkTypecheck(project, directory);
+  if (framework) return framework;
+  const tsc = localBinary(project, directory, "tsc");
+  return {
+    spec: {
+      command: tsc ?? "npx",
+      args: tsc ? ["--noEmit", "-p", "tsconfig.json"] : ["--no-install", "tsc", "--noEmit", "-p", "tsconfig.json"],
+      cwd: directory,
+      display: `${inFolder(project, directory)}npx tsc --noEmit`,
+    },
+    requires: tsc ? [] : [tool("npx", "to run the TypeScript compiler")],
+    source: "default",
+    needsDependencies: true,
+  };
+}
+
 function nodeDefault(project: VerifyProject, purpose: Purpose): ResolvedCommand | undefined {
   const backend = project.backend;
   if (purpose === "contract" && backend?.architecture === "server" && backend.stack === "express") return expressContract(project);
   // TypeScript projects without a typecheck script (Praxis 1.x Express type-checks in "build").
   if (purpose !== "typecheck") return undefined;
-  const framework = frameworkTypecheck(project);
-  if (framework) return framework;
-  for (const directory of [project.root, project.backendDir]) {
-    if (!existsSync(path.join(directory, "tsconfig.json"))) continue;
-    const tsc = localBinary(project, directory, "tsc");
-    return {
-      spec: {
-        command: tsc ?? "npx",
-        args: tsc ? ["--noEmit", "-p", "tsconfig.json"] : ["--no-install", "tsc", "--noEmit", "-p", "tsconfig.json"],
-        cwd: directory,
-        display: `${directory === project.root ? "" : `cd ${path.relative(project.root, directory)} && `}npx tsc --noEmit`,
-      },
-      requires: tsc ? [] : [tool("npx", "to run the TypeScript compiler")],
-      source: "default",
-      needsDependencies: true,
-    };
-  }
-  return undefined;
+  return typecheckIn(project, project.root) ?? typecheckIn(project, project.backendDir);
 }
 
 function hasImportLinter(directory: string): boolean {
@@ -234,10 +303,11 @@ function ginDefault(project: VerifyProject, purpose: Purpose): ResolvedCommand |
   }
 }
 
+/** The command for a check of the backend, or of the whole project when it is not full-stack. */
 export function resolveCommand(project: VerifyProject, purpose: Purpose): ResolvedCommand | undefined {
   const recorded = fromRecord(project, purpose);
-  if (recorded) return recorded;
-  const script = fromScripts(project, purpose) ?? fromBackendScripts(project, purpose);
+  if (recorded && !runsRootScript(project, purpose, recorded)) return recorded;
+  const script = backendHalf(project, purpose) ?? recorded ?? fromScripts(project, purpose) ?? fromBackendScripts(project, purpose);
   if (script) return script;
   const backend = project.backend;
   if (backend?.architecture === "server" && backend.stack === "django") return djangoDefault(project, purpose);

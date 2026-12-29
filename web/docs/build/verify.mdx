@@ -24,7 +24,7 @@ It asks you before `doctor --fix` or `upgrade`, which change files. It also read
 npx praxiflow verify --fast
 ```
 
-It runs the static checks and the tests, and ends with `All 14 steps passed.` or a list of problems. The number of steps depends on your stack.
+It runs the static checks and the tests, and ends with `All 17 steps passed.` or a list of problems. The number of steps depends on your stack.
 
 ## Check before you finish
 
@@ -42,15 +42,13 @@ It does the same, then starts the app, applies migrations, calls its health endp
 | Tests | Unit tests, then integration tests against real services |
 | Runtime | Start, migrate, health and capability checks. Skipped with `--fast` |
 
+In a full-stack project, the frontend's own lint, type check and tests run too, with `--fast` as well. A JavaScript frontend has no type check.
+
 Each stack runs the checks that apply to it. A frontend-only project has no runtime phase.
 
-## What it does not check
+## Disclaimer
 
-- **Frontend.** In a full-stack project with Express, Django, Gin or Supabase, `verify` runs no frontend lint or tests. No project's `verify --fast` builds the frontend. See [Check the frontend yourself](/docs/build/guardrails#check-the-frontend-yourself).
-- **Secrets.** It does not scan for them.
-- **Auth on your routes, or business logic.** A public route with passing tests passes.
-
-See [Guardrails for your agent](/docs/build/guardrails) for the rest.
+`verify` shows that the project follows its architecture and that its own tests pass. It does not show that your business logic is correct or secure. Review who may call each route, keep secrets out of the code, and [build the frontend](/docs/build/guardrails#build-the-frontend) before you ship.
 
 ## What you need
 
@@ -59,6 +57,8 @@ See [Guardrails for your agent](/docs/build/guardrails) for the rest.
 - The stack's tools: `pdm` for Django, `go` for Gin, Deno for Supabase.
 
 To test against your own PostgreSQL instead of one in Docker, set `PRAXIS_VERIFY_DATABASE_URL`. Use a database that you can afford to change, because `verify` migrates it.
+
+`verify` never uses the `DATABASE_URL` in your shell or `.env` file. Without Docker's PostgreSQL or `PRAXIS_VERIFY_DATABASE_URL`, the migrate, seed and integration-test steps fail and run nothing. In CI (`CI=true`) it uses the job's `DATABASE_URL`.
 
 ## Fix a finding
 
@@ -165,7 +165,7 @@ Run the install command the finding gives, for example `npm install`, and commit
 | `npx praxiflow doctor --architecture` | Also check the layer and API rules |
 | `npx praxiflow view` | See the architecture and health in your browser |
 
-The generated CI workflows also check your project on each pull request and each push to `main`. The CI for Convex and Supabase does not run `praxiflow verify`, and no generated CI runs the running-stack checks of the full `verify`.
+The generated CI workflows also check your project on each pull request and each push to `main`. Run the full `verify` yourself before you ship.
 
 ## Next
 

@@ -108,9 +108,35 @@ export interface ArchitectureRecordBase {
   enforcement: EnforcementInfo;
 }
 
+/**
+ * How praxiflow verify reaches the running API, for a project whose Compose
+ * file does not follow Praxis's: each field left out keeps its default.
+ */
+export interface RuntimeInfo {
+  /** The API's service in the Compose file. Default "api". */
+  service?: string;
+  /** The port the API listens on inside its container. Default: the first port the service publishes. */
+  port?: number;
+  /** The paths that must answer 200, from the root ("/healthz"). Default: health/live, health/ready and health/startup under the API prefix. */
+  healthPaths?: string[];
+}
+
+/** Where a generated API serves its routes. */
+export const DEFAULT_API_PREFIX = "/api/v1";
+
 export interface ServerArchitectureRecord extends ArchitectureRecordBase {
   architecture: "server";
   stack: ServerStack;
+  // The next two describe an API Praxis did not lay out. Adoption or a person
+  // writes them, never create: a generated project follows every default.
+  /**
+   * The path every feature route is under, as src/app.ts (or the stack's
+   * equivalent) mounts it: "/api", or "" for routes at the root. No trailing
+   * slash. Default DEFAULT_API_PREFIX, "/api/v1". The generators write routes,
+   * contract paths and tests under it, and the checks read routes with it.
+   */
+  apiPrefix?: string;
+  runtime?: RuntimeInfo;
 }
 
 export interface ServerlessArchitectureRecord extends ArchitectureRecordBase {

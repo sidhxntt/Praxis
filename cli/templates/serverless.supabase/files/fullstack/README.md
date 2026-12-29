@@ -35,7 +35,7 @@ and starts the frontend dev server beside it. `dev:supabase` and
 | `{{packageManager}} run lint` / `test` | The frontend's, then the backend's (`lint:frontend`, `lint:supabase`, `test:frontend`, `test:supabase`) |
 | `{{packageManager}} run build` | Builds the frontend; the platform builds the backend on deploy |
 | `{{packageManager}} run types` | Regenerates `types/database.ts` from the local database (`types:check` fails when it is stale) |
-| `{{packageManager}} run verify` | `praxiflow verify` at the version that wrote this project |
+| `{{packageManager}} run verify` | `praxiflow verify` at the version that wrote this project: the checks of the backend and the frontend |
 | `{{packageManager}} run deploy:check` / `deploy` | The backend's production dry run, and its deploy: secrets, then migrations, then functions |
 
 ## How the two sides talk

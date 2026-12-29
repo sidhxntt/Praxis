@@ -233,7 +233,7 @@ function planStage(input: FlowInput, name: string, answers: Answers, receipt: st
   if (answers.framework !== undefined) parts.push(SEO_BASICS);
   parts.push(
     "Before asking for confirmation, compare the PRD with the lists below and tell the person which PRD features Praxis does not generate: those are written afterwards, in the project.",
-    limitsSection("What Praxis cannot do"),
+    limitsSection("What is yours"),
     limitsSection("What you need"),
     `When they confirm, call next_step with the same values, plus "planConfirmed": true and "planReceipt". If they want a change, change the answer and call again for a new plan.`,
   );

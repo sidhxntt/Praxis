@@ -5,7 +5,33 @@
  */
 import { matchesAnyGlob, normalizePath, relativeToRoot } from "./glob";
 import { GeneratorDescriptor, LayerDescriptor, STACK_DESCRIPTORS } from "./stacks";
-import { ArchitectureLayer, ArchitectureRecord, backendKind, GeneratorId } from "./types";
+import { ArchitectureLayer, ArchitectureRecord, backendKind, DEFAULT_API_PREFIX, GeneratorId } from "./types";
+
+/** The path the project's API routes are under: "/api/v1" unless the record says otherwise. */
+export function apiPrefixOf(record: { apiPrefix?: string } | undefined): string {
+  return record?.apiPrefix ?? DEFAULT_API_PREFIX;
+}
+
+/**
+ * Text written for Praxis's own prefix, for a project with another one:
+ * "/api/v1/orders" becomes "/api/orders", Django's "api/v1/orders" (no
+ * leading slash) "api/orders", and at the root "/orders" and "orders". Another
+ * service keeps its own: ${process.env.MAILPIT_URL}/api/v1/search. The
+ * same text when the project has the default, so generated code is unchanged.
+ */
+export function withApiPrefix(text: string, prefix: string): string {
+  if (prefix === DEFAULT_API_PREFIX) return text;
+  // A regular expression spells it \/api\/v1; the contract test has one.
+  const escaped = prefix.replace(/\//g, "\\/");
+  // At the root "/" is the prefix, so what is appended to it brings its own slash.
+  const literal = (prefix ? text : text.replace(/\$\{API_PREFIX\}\//g, "/")).replace(/\\\/api\\\/v1(?![\w-])(\\\/)?/g, (_match, trailing: string | undefined) => (trailing ? `${escaped}\\/` : escaped || "\\/"));
+  return literal.replace(/(\/?)\bapi\/v1(?![\w-]|\.\w)(\/?)/g, (match: string, leading: string, trailing: string, at: number) => {
+    if (/\bMAILPIT_URL\}$/.test(literal.slice(0, at))) return match;
+    if (leading) return trailing ? `${prefix}/` : prefix || "/";
+    const bare = prefix.slice(1);
+    return bare ? `${bare}${trailing}` : "";
+  });
+}
 
 /** The layer a backend-relative path belongs to: the first layer whose globs match. */
 export function layerForPath(record: ArchitectureRecord, backendPath: string): ArchitectureLayer | undefined {
@@ -67,7 +93,10 @@ export function importersOf(record: ArchitectureRecord, targetId: string): Array
 
 /** Praxis's prose for a layer of this stack, when the layer is one Praxis declared. */
 export function layerKnowledge(record: ArchitectureRecord, layerId: string): LayerDescriptor | undefined {
-  return STACK_DESCRIPTORS[backendKind(record)].layers.find((layer) => layer.id === layerId);
+  const layer = STACK_DESCRIPTORS[backendKind(record)].layers.find((item) => item.id === layerId);
+  const prefix = apiPrefixOf(record.architecture === "server" ? record : undefined);
+  if (!layer || prefix === DEFAULT_API_PREFIX) return layer;
+  return { ...layer, belongs: layer.belongs.map((line) => withApiPrefix(line, prefix)) };
 }
 
 export function generatorDescriptor(record: ArchitectureRecord, id: GeneratorId): GeneratorDescriptor | undefined {

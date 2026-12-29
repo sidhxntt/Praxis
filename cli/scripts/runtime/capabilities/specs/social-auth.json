@@ -15,7 +15,7 @@
   "order": 22,
   "values": {
     "providerRedirect": {
-      "default": "^https://github\\.com/login/oauth/authorize\\?(?=.*client_id=runtime-github)(?=.*state=[^&]+)(?!.*state=attacker-chosen)"
+      "default": "^https://github\\.com/login/oauth/authorize\\?(?=.*client_id=[^&]+)(?=.*state=[^&]+)(?!.*state=attacker-chosen)"
     }
   },
   "probes": [

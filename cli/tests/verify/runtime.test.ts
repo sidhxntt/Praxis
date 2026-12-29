@@ -4,8 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { missingSecrets, overrideYaml, postgresUrl, readDotenv, targetPorts } from "../../src/verify/compose";
 import { advertisedCommand, testServices } from "../../src/verify/steps/tests";
 import { loadVerifyProject } from "../../src/verify/project";
+import { runCapabilityProbes } from "../../src/verify/probes";
 import { runVerify } from "../../src/verify/runner";
 import { defaultSteps } from "../../src/verify/steps";
+import { NO_DATABASE_URL } from "../../src/verify/steps/common";
 import { publishedPort } from "../../src/verify/steps/runtime";
 import { VerifyToolsMissingError } from "../../src/verify/tools";
 import type { CommandResult, CommandRunner, CommandSpec, HttpRequestOptions, VerifyContext } from "../../src/verify/types";
@@ -188,7 +190,8 @@ describe("the integration tests' PostgreSQL", () => {
     const integration = runner.calls.find((call) => call.display === "npm run test:integration")!;
     expect(migrate.env).toEqual({ DATABASE_URL: url });
     expect(integration.env).toEqual({ DATABASE_URL: url });
-    expect(runner.calls.find((call) => call.display === "npm run test")!.env).toBeUndefined();
+    // The unit tests need no database, so they get one nothing listens on.
+    expect(runner.calls.find((call) => call.display === "npm run test")!.env).toEqual({ DATABASE_URL: NO_DATABASE_URL });
     // Every published port moves to a free loopback port; the project's own file is untouched.
     const up = runner.calls.find((call) => call.args.includes("up"))!;
     expect(up.override).toContain('"postgres":\n    ports: !override\n      - target: 5432\n        host_ip: "127.0.0.1"');
@@ -470,14 +473,16 @@ describe("the runtime steps", () => {
       files: { "docker-compose.yml": "services:\n  api: {}\n" },
       record: { stack: "gin", commands: { migrate: "make migrate", seed: "make seed" } },
     });
-    const runner = scriptedDocker({ services: { api: { ports: ["127.0.0.1:8080:8080"] } } });
+    const runner = scriptedDocker({ services: { api: { ports: ["127.0.0.1:8080:8080"] }, postgres: expressCompose.services.postgres } });
     const http = fakeHttp();
     const run = await verify(root, { runner, http });
     expect(run.report.ok).toBe(true);
     expect(runner.calls.filter((call) => call.command === "docker" || call.shell).map((call) => call.shell ? call.display : dockerCalls({ calls: [call] })[0])).toEqual([
       "praxis-verify-api config --format json",
       "praxis-verify-api up --build --wait --wait-timeout 900",
+      "praxis-verify-api port postgres 5432",
       "make migrate",
+      "praxis-verify-api port postgres 5432",
       "make seed",
       "praxis-verify-api port api 8080",
       "praxis-verify-api down --volumes --remove-orphans --rmi local",
@@ -507,14 +512,16 @@ describe("the runtime steps", () => {
   it("tear down after a failed start, with the last log lines and how to read the rest", async () => {
     const runner = scriptedDocker(expressCompose, {
       "up --build": { code: 1, output: "container shop-api-1 is unhealthy" },
-      "logs --no-color": { code: 0, output: "api-1  | Invalid configuration: JWT_SIGNING_KEY is required" },
+      "logs --no-color --tail 30 api": { code: 0, output: "api-1  | Invalid configuration: JWT_SIGNING_KEY is required" },
+      "logs --no-color": { code: 0, output: "postgres-1  | database system is ready" },
+      "docker inspect shop-api-1": { code: 0, output: "connect ECONNREFUSED 127.0.0.1:4000\n" },
     });
     const run = await verify(expressProject(), { runner, env: { PRAXIS_VERIFY_DATABASE_URL: "postgresql://x@y/z" } });
     const up = run.report.steps.find((step) => step.id === "runtime.up")!;
     expect(up.ok).toBe(false);
     expect(up.findings[0]).toMatchObject({ rule: "runtime/compose-up", fix: expect.stringContaining("docker compose -f docker-compose.yml -p praxis-verify-shop logs api") });
     expect(up.findings[0].message).toContain("container shop-api-1 is unhealthy");
-    expect(up.findings[0].message).toContain("Last log lines:\napi-1  | Invalid configuration: JWT_SIGNING_KEY is required");
+    expect(up.findings[0].message).toContain("Last log lines of api:\napi-1  | Invalid configuration: JWT_SIGNING_KEY is required\nIts health check answered:\nconnect ECONNREFUSED 127.0.0.1:4000");
     expect(run.report.steps.at(-1)).toMatchObject({ id: "runtime.down", ok: true });
   });
 
@@ -531,6 +538,7 @@ describe("Compose helpers", () => {
     expect(publishedPort("127.0.0.1:8080\n")).toBe(8080);
     expect(publishedPort("[::]:49153")).toBe(49153);
     expect(publishedPort("")).toBeUndefined();
+    expect(publishedPort(":0\n")).toBeUndefined();
     expect(targetPorts({ ports: [{ target: 4000 }, "127.0.0.1:5432:5432", 9000, "8080:80/tcp"] })).toEqual([4000, 5432, 9000, 80]);
     expect(postgresUrl({ environment: { POSTGRES_USER: "app", POSTGRES_PASSWORD: "p@ss word", POSTGRES_DB: "app" } }, 5433))
       .toBe("postgresql://app:p%40ss%20word@127.0.0.1:5433/app");
@@ -545,6 +553,35 @@ describe("Compose helpers", () => {
     const context = { project: loadVerifyProject(root) } as VerifyContext;
     // docker compose config has already merged the person's .env into the environment.
     expect(missingSecrets(context, { services: { api: { environment: { SESSION_SECRET: "from-their-env-file-0123456789abcdef" } } } }, "api")).toEqual(["JWT_SIGNING_KEY"]);
+  });
+
+  it("run the synthetic check against the target the project configured, and Prometheus at its own path", async () => {
+    const root = fakeProject({ config: expressV4, files: {
+      "praxis.architecture.json": JSON.stringify({ stack: "express", apiPrefix: "/api" }),
+      "ops/prometheus/prometheus.yml": "  - job_name: blackbox-http\n    static_configs:\n      - targets: [\"http://api:3000/api/health/live\"]\n",
+    } });
+    const urls: string[] = [];
+    const context = {
+      project: { ...loadVerifyProject(root), record: { apiPrefix: "/api" } },
+      sleep: async () => undefined,
+      request: async (url: string) => {
+        urls.push(url);
+        return { status: 200, headers: {}, body: url.includes("9115") ? "probe_success 1" : JSON.stringify({ data: { activeTargets: [{ labels: { job: "blackbox-http" }, health: "up" }] } }) };
+      },
+    } as unknown as VerifyContext;
+    const run = await runCapabilityProbes(context, ["synthetic-monitoring"], {
+      base: "http://127.0.0.1:1",
+      published: async (_service, port) => `http://127.0.0.1:${port}`,
+      compose: async () => ({ ok: true, output: "" }),
+    });
+    expect(run.results.flatMap((result) => result.probes.filter((probe) => probe.status === "failed"))).toEqual([]);
+    expect(urls).toEqual(["http://127.0.0.1:9115/probe?module=http_2xx&target=http://api:3000/api/health/live", "http://127.0.0.1:9090/api/v1/targets?state=active"]);
+  });
+
+  it("leave out the client secret of an OAuth provider the project does not use", () => {
+    const root = fakeProject({ config: expressV4, files: { ".env.example": "OAUTH_GITHUB_CLIENT_ID=\nOAUTH_GITHUB_CLIENT_SECRET=\nOAUTH_GOOGLE_CLIENT_ID=\nOAUTH_GOOGLE_CLIENT_SECRET=\nSESSION_SECRET=\n" } });
+    const context = { project: loadVerifyProject(root) } as VerifyContext;
+    expect(missingSecrets(context, { services: { api: { environment: { OAUTH_GITHUB_CLIENT_ID: "theirs" } } } }, "api")).toEqual(["OAUTH_GITHUB_CLIENT_SECRET", "SESSION_SECRET"]);
   });
 
   it("give the worker and the scheduler, built from the project like the API, the API's throwaway secrets", async () => {

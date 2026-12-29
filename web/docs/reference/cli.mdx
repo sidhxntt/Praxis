@@ -3,7 +3,7 @@ title: CLI
 description: Every praxiflow command and flag, with usage and an example for each.
 ---
 
-Find any `praxiflow` command or flag here. You need Node.js 20 or newer. Run the CLI with `npx praxiflow`, or install it with `npm install --global praxiflow` and drop the `npx`. There is no command to remove a module, change a project's stack or adopt a project Praxis did not generate; see [What Praxis can and cannot do](/docs/help/limits).
+Find any `praxiflow` command or flag here. You need Node.js 20 or newer. Run the CLI with `npx praxiflow`, or install it with `npm install --global praxiflow` and drop the `npx`. There is no command to remove a module or change a project's stack, and none in the published version to adopt a project Praxis did not generate; see [What Praxis can and cannot do](/docs/help/limits).
 
 Every command takes `-h` or `--help`, which prints examples, usage and options:
 
@@ -24,6 +24,8 @@ Agents and scripts: add `--json` to get one JSON document, errors included. `cli
 | `praxiflow` | Outside a project: the interactive builder. Inside one: the status view | Anywhere |
 | `praxiflow [name]`, `praxiflow create [name]` | Create a project | Outside a project |
 | `praxiflow templates` | See the landing-page templates in the local gallery and pick one | Anywhere |
+| `praxiflow feature <name>` | Get one feature for a project Praxis did not generate | Anywhere |
+| `praxiflow adopt` | Move an existing Express backend to the Praxis architecture | In your repository |
 | `praxiflow options` | List every question, value and rule | Anywhere |
 | `praxiflow propose "<description>"` | Suggest a configuration for a description | Anywhere |
 | `praxiflow schema` | Print a JSON Schema | Anywhere |
@@ -134,6 +136,72 @@ npx praxiflow templates --framework next
 
 To put the pick into a project you already have, see [Change the template of a project](/docs/stacks/templates#change-the-template-of-a-project).
 
+## Get one feature for any project
+
+From praxiflow 2.6.0.
+
+```bash
+praxiflow feature <name> [--framework <name>] [--stack <name>] [--project <dir>] [--out <dir>] [--json]
+```
+
+For a project Praxis did not generate. It adds files, never changes or overwrites one, and lists what it left alone and what you or your agent must still do, with the code.
+
+| Feature | What you get |
+| --- | --- |
+| `seo` | Page title and description tags, canonical URL, Open Graph, JSON-LD, `robots.txt`, `sitemap.xml` and `llms.txt`, for Next.js (App Router), Vite, Vue, Astro or Angular. |
+| `design` | The `web-design`, `brand`, `web-motion` and `threejs` skills in `.claude/skills/`, and a `DESIGN.md` to fill in. |
+| `jwt-auth`, `background-jobs`, `email-tasks`, `object-storage` and other [capabilities](/docs/reference/capabilities) | Reference code and a porting guide in a separate folder. |
+
+| Flag | What it does |
+| --- | --- |
+| `--framework <framework>` | `seo` only: `next`, `vite`, `vue`, `astro` or `angular`. Read from `package.json` without it. |
+| `--stack <stack>` | Backend features only, required: `express`, `django`, `gin`, `convex` or `supabase`. |
+| `--project <dir>` | The project's folder. Default: the current one. For `seo`, the folder with the frontend's `package.json`. |
+| `--out <dir>` | Write to this new or empty folder instead of the project. Required for backend features. |
+| `--json` | One result with `files`, `skipped` and `steps`. |
+
+```bash
+npx praxiflow feature seo
+```
+
+The files are in place, but the site changes only after you do the steps it prints.
+
+```bash
+npx praxiflow feature jwt-auth --stack express --out ../jwt-reference
+```
+
+<Callout type="warn">
+A backend feature is reference code, not a drop-in. It is what Praxis writes in its own projects, and it expects their folders and settings. Have your agent read the `README.md` in that folder and write the feature in your project's structure.
+</Callout>
+
+Kubernetes, Terraform and the capabilities that need them are not offered here. In a project Praxis generated, use [`praxiflow add`](/docs/build/modules-and-upgrades) instead.
+
+## Adopt an existing project
+
+From praxiflow 2.6.0.
+
+```bash
+praxiflow adopt [--check | --next] [--config <file>] [--project <dir>] [--json]
+```
+
+For an Express backend Praxis did not generate. Your agent moves it to the Praxis architecture in place, and Praxis checks each stage.
+
+1. `praxiflow adopt --check` tells you whether the repository can be adopted, what stands in the way and how to fix each point, and what Praxis would add. It writes nothing.
+2. `praxiflow adopt` starts. Your agent writes tests that record what your API does today, and shows you the list of routes to confirm.
+3. `praxiflow adopt --next` checks the stage. When it passes, it adds what the next one needs and says what to do. After the fourth stage this is a Praxis project.
+
+The checks run your code in a temporary copy without your `.env` files, against a PostgreSQL started in Docker for the run, so your own database is never contacted. Praxis never changes your code and never commits. To undo an adoption, delete the branch. The whole path is in [Adopt an existing project](/docs/build/adopt-a-project).
+
+| Flag | What it does |
+| --- | --- |
+| `--check` | Report and write nothing. |
+| `--next` | Check the current stage and, when it passes, go to the next. |
+| `--config <file>` | Start with this configuration instead of the proposed one. It may only name the project. |
+| `--project <dir>` | The repository's root folder. Default: the current one. |
+| `--json` | One report with `blockers`, `findings`, `changes` and `steps`. |
+
+It needs TypeScript with ES modules, Express 5, Prisma 7 on PostgreSQL with a migration history, one application in the repository, no uncommitted changes, and a branch of its own. The exit code is 1 when something blocks the adoption or a check fails.
+
 ## List the choices
 
 ```bash
@@ -213,6 +281,8 @@ praxiflow add <module> [--project <dir>] [--cloud <aws|azure|gcp>] [--dry-run] [
 ```
 
 Applies one module to an existing project, as if you had chosen it at creation: a capability (`sentry`, `redis-cache`), auth, infrastructure, a deployment target or a landing page template (`ui.duck`). Files you edited get only the wiring, at the `@praxis:` comments. A conflict stops the command before anything is written.
+
+Where you have rewritten a line that a module changes, `add` does everything else and gives you that change as a step: the file, what to do and the code. The exit code is then `1` and the status `incomplete`. The module is complete when the steps are done; until then `doctor` and `verify` report it.
 
 What you can add depends on the project. Capabilities, auth and infrastructure can be added to Express, Django and Gin backends. On a Convex or Supabase project, `add` offers only Vercel, Netlify and templates, and only with a frontend: capabilities and auth are chosen at creation. Run `praxiflow add` with no module to see the list.
 
@@ -371,7 +441,7 @@ Generators never overwrite a file. If the target exists, they write nothing and 
 praxiflow verify [--fast] [--json] [--project <dir>]
 ```
 
-Runs static checks, unit and integration tests, then starts the stack and checks its health. A frontend-only project has no running-stack phase. See [Verify](/docs/build/verify).
+Runs static checks, unit and integration tests, the frontend's own lint, type check and tests in a full-stack project, then starts the stack and checks its health. A frontend-only project has no running-stack phase. See [Verify](/docs/build/verify).
 
 | Flag | What it does |
 | --- | --- |
@@ -399,7 +469,7 @@ Checks the project against `praxis.config.json`: missing files, broken `@praxis:
 | `--architecture` | Also check your code against the architecture rules. |
 | `--json` | One JSON report. |
 | `--strict` | Fail on warnings as well as errors. |
-| `--ignore <pattern>` | Skip files you removed on purpose (gitignore syntax, repeatable). |
+| `--ignore <pattern>` | Skip files you removed on purpose, for this run (gitignore syntax, repeatable). To skip them always, list them under `exclude` in `praxis.config.json`. |
 | `--fix` | Apply known fixes to files you have not edited, and add new template files. |
 | `--force` | With `--fix`, also change files you edited. |
 
@@ -434,7 +504,7 @@ npx praxiflow diff --stat
 praxiflow upgrade [--project <dir>] [--dry-run] [--out <dir>] [--json]
 ```
 
-Applies this Praxis version's template changes to files you have not edited, and lists the rest for you to review. It never deletes a file.
+Applies this Praxis version's template changes to files you have not edited, and lists the rest for you to review. It never deletes a file. In a project with Terraform it never changes the Terraform or Kubernetes files, because they may describe a running cloud: it lists them.
 
 | Flag | What it does |
 | --- | --- |

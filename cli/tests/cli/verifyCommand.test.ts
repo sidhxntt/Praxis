@@ -45,7 +45,7 @@ describe("parsing praxiflow verify", () => {
     } finally {
       process.chdir(original);
     }
-    expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ ok: false, error: { message: expect.stringContaining("No praxis.config.json") } });
+    expect(JSON.parse(write.mock.calls[0][0])).toMatchObject({ ok: false, error: { code: "project_not_found", message: expect.stringContaining("is not a Praxis project") } });
   });
 });
 

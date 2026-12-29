@@ -13,6 +13,8 @@ import {
   type SpecResult,
   type SpecStack,
 } from "./capabilitySpecs";
+import { apiPrefixOf, withApiPrefix } from "../foundation/model";
+import { DEFAULT_API_PREFIX } from "../foundation/types";
 import { stackId } from "./project";
 import type { Finding, VerifyContext } from "./types";
 
@@ -69,8 +71,13 @@ export function fileExecutor(context: VerifyContext): NonNullable<ProbeExecutors
     }
     if (probe.byCloud) throw new ProbeUnsupportedError("checks per cloud run in the runtime harness");
     for (const needle of probe.contains ?? []) if (!text.includes(needle)) throw new Error(`${probe.file} does not contain ${JSON.stringify(needle)}`);
-    for (const expression of probe.matches ?? []) if (!new RegExp(expression).test(text)) throw new Error(`${probe.file} does not match /${expression}/`);
-    return { text };
+    const matches = (probe.matches ?? []).map((expression) => {
+      const match = new RegExp(expression).exec(text);
+      if (!match) throw new Error(`${probe.file} does not match /${expression}/`);
+      return match;
+    });
+    // A later probe can use the first one's groups ("match.1"), as in the runtime harness.
+    return { text, json: { match: matches[0] && [...matches[0]] } };
   };
 }
 
@@ -107,7 +114,14 @@ export async function runCapabilitySpecs(
   specs: readonly CapabilitySpec[] = capabilitySpecs(),
 ): Promise<ProbeRun> {
   const stack = stackId(context.project);
-  const selected = specsFor(capabilities, specs);
+  // The specs are written for "/api/v1": paths, metric labels and cookie paths follow the project's prefix.
+  const prefix = apiPrefixOf(context.project.record);
+  const own = prefix === DEFAULT_API_PREFIX ? specs : (JSON.parse(withApiPrefix(JSON.stringify(specs), prefix)) as CapabilitySpec[]).map((spec, index) => ({
+    ...spec,
+    // nginx serves the API; Prometheus and the like have paths of their own.
+    probes: spec.probes.map((probe, at) => (probe.target && !/^(api$|nginx:)/.test(probe.target) ? { ...probe, path: specs[index].probes[at].path } : probe)),
+  }));
+  const selected = specsFor(capabilities, own);
   const missing = capabilities.filter((capability) => !selected.some((spec) => spec.capability === capability));
   if (!isSpecStack(stack)) return { results: [], missing: [...capabilities] };
   const results: SpecResult[] = [];

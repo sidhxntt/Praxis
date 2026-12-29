@@ -52,14 +52,6 @@ It starts with a foundation migration and two Edge Functions, `health` and `webh
 
 `social-auth`, `fine-grained-auth`, `background-jobs`, `scheduled-jobs`, `email-tasks`, `object-storage`, `search`, `realtime`, `feature-flags`, `seed-data`, `sentry`, `synthetic-monitoring` and `load-testing`. None is on by default. `recommended` is refused on a serverless backend. With `--auth clerk`, `search`, `realtime`, `object-storage` and `fine-grained-auth` are not available.
 
-## What it does not include
-
-- Your product. There are no business tables until you add them.
-- Sign-in screens.
-- A hosted Supabase project, a deployment or any secrets.
-- Payments.
-- Anything that blocks you or your agent. No hooks or forbidden commands are installed. `praxiflow verify` and CI find mistakes after they are made.
-
 ## Run it
 
 <Steps>
@@ -237,11 +229,12 @@ To deploy from GitHub Actions on `main`, add the repository secrets `SUPABASE_AC
 4. Configure the dashboard: site and redirect URLs, providers, a real email sender, webhooks and backups.
 5. Schedule `public.purge_expired_operational_rows()` to delete expired rate-limit and idempotency rows. `docs/operations/manual-setup.md` shows how.
 
-## Limits
+## Disclaimers
 
-- Redis, Kafka, Prometheus, OpenTelemetry, ELK, nginx, Kubernetes and the built-in JWT provider are not offered.
-- Terraform and Docker files are not generated.
+- **Yours to add:** your product and its tables, sign-in screens, payments, a Supabase project and its secrets. See [Scope and disclaimers](/docs/help/limits).
 - The frontend deploys separately, to [Vercel or Netlify](/docs/deploy/hosting).
+- Clerk works with a Next.js or Vite frontend.
+- `praxiflow verify` and CI report mistakes after they are made. They block nothing, and passing checks are not proof that the code is correct or secure.
 
 ## Next
 

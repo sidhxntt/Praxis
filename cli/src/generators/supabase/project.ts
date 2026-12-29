@@ -1,8 +1,8 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { ARCHITECTURE_RECORD_FILE, ArchitectureInputError, parseArchitectureRecord } from "../../foundation/record";
-import { ArchitectureRecord } from "../../foundation/types";
-import { CONFIG_FILE, findProjectRoot } from "../../lifecycle/project";
+import { ArchitectureRecord, DEFAULT_API_PREFIX } from "../../foundation/types";
+import { CONFIG_FILE, findProjectRoot, ProjectNotFoundError } from "../../lifecycle/project";
 import { GeneratorProject } from "../project";
 import { GeneratorError, GeneratorKind } from "../types";
 
@@ -69,6 +69,7 @@ async function entries(directory: string, filter: (name: string, isDirectory: bo
 }
 
 export async function loadSupabaseProject(start: string, generator: GeneratorKind): Promise<SupabaseProject> {
+  if (!findProjectRoot(start)) throw new GeneratorError("project_not_found", new ProjectNotFoundError(start).message);
   const found = await readRecord(start);
   if (!found) {
     throw new GeneratorError("project_not_found", `No Supabase project with ${ARCHITECTURE_RECORD_FILE} found in ${start} or above it. Run praxiflow add ${generator} inside a project Praxis generated, or pass --project <dir>.`);
@@ -127,5 +128,8 @@ export function asGeneratorProject(project: SupabaseProject): GeneratorProject {
     schema: "",
     migrations: project.migrations,
     features: project.functionNames,
+    // An Edge Function has a path of its own; there is no prefix to follow.
+    apiPrefix: DEFAULT_API_PREFIX,
+    served: (text) => text,
   };
 }

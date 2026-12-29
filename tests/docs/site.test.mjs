@@ -202,7 +202,7 @@ test("the first prompt is the same everywhere on the website, and stops at a fol
   const page = await read("web/docs/get-started/first-prompt.mdx");
   assert.equal(page.match(/^## The prompt\n\n```text\n([\s\S]*?)\n```$/m)?.[1], FIRST_PROMPT);
   const rule =
-    "If this folder already has code Praxis didn't create, tell me Praxis can't adopt it, create nothing inside it, and ask whether to carry on without Praxis or start a new project elsewhere.";
+    "If this folder already has code Praxis didn't create, create nothing inside it: run `npx praxiflow@latest adopt --check`, which only reads, show me what it says, and ask whether to adopt the project, carry on without Praxis or start a new project elsewhere.";
   assert.ok(FIRST_PROMPT_PREAMBLE.includes(rule));
   // The body is what the CLI prints inside a project it has just created.
   assert.ok(!FIRST_PROMPT_BODY.includes(rule));

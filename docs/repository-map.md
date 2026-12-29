@@ -40,6 +40,7 @@
 | `cli/src/foundation/` | The architecture record, the agent files rendered from it, the enforcement configs, the architecture checks and `explain` |
 | `cli/src/generators/` | `add resource`, `endpoint`, `function`, `internal`, `rpc`, `job`, `migration` for every backend |
 | `cli/src/verify/` | `praxiflow verify`: static, tests and runtime steps, capability probes |
+| `cli/src/adopt/` | `praxiflow adopt`: what a repository is (`detect.ts`, `routes.ts`), the copy and database its code runs with (`sandbox.ts`), the stages and their checks (`stages.ts`, `handover.ts`) |
 | `cli/src/composer/manifest.ts` | Manifest type system |
 | `cli/src/composer/compose.ts` | Atomic overlays, patches, packages, env, and token replacement |
 | `cli/src/generator/generate.ts` | Resolve, compose, optionally install and initialize Git |

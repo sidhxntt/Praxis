@@ -56,6 +56,7 @@ sequenceDiagram
 | Composer | Apply selected declarations safely | Decide product policy |
 | Post-generation | Install dependencies and initialize Git unless skipped | Change the validated selection |
 | Lifecycle (`add`, `doctor`, `diff`, `upgrade`, `sync`, `explain`, `status`, `view`, `client`) | Apply one more module or feature to an existing project, compare it with its record, move it to a newer foundation | Replace or remove modules, or change the project type |
+| Adoption (`adopt`) | Say whether an existing Express backend can move to the architecture, add files that do not exist, check each stage in a copy | Change, move or commit the project's code |
 | UI tooling | Author and verify generated UI modules/previews | Run in generated applications |
 
 ## Trust and safety boundaries
@@ -64,7 +65,7 @@ sequenceDiagram
 - Module identifiers must match a restricted pattern, and resolved paths are confined to their module or output root.
 - Manifests are bundled, trusted product data; they are declarative and cannot invoke shell commands.
 - Generation uses a sibling staging directory. Any composition error removes staging and leaves the destination absent.
-- Existing destinations are rejected; creating a project never merges into or overwrites an application directory. An existing project is changed only by commands run on it: `praxiflow add` (one module, with the composer's rules, or feature code), `doctor --fix`, `sync` and `upgrade`, which all stage their writes and roll back on failure.
+- Existing destinations are rejected; creating a project never merges into or overwrites an application directory. An existing project is changed only by commands run on it: `praxiflow add` (one module, with the composer's rules, or feature code), `doctor --fix`, `sync` and `upgrade`, which all stage their writes and roll back on failure. `praxiflow adopt` is the one command for a project Praxis did not generate: it writes only files that are not there, and adds packages to `package.json`.
 - Package installation and Git initialization happen only after source composition, by default, and are skipped with `--no-install` and `--no-git`. The tools are checked before composing, and a failed install or `git init` keeps the composed project and prints the command to finish.
 - The local UI gallery binds to `127.0.0.1`, serves bundled assets from an allowlist, accepts a selection only with its per-session token and a matching `Origin`, and falls back to terminal selection.
 

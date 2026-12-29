@@ -1,6 +1,6 @@
 # Limits and disclaimers
 
-What Praxis does not do, the known gaps, what is not available and what stays your responsibility. The same text is on the [documentation site](https://praxissflow.netlify.app/docs/help/limits); the capability list is in [Capabilities](capability-architecture.md).
+What Praxis covers, what stays your responsibility, and the disclaimers. The same subject is on the [documentation site](https://praxissflow.netlify.app/docs/help/limits); the capability list is in [Capabilities](capability-architecture.md).
 
 ## What Praxis does not do
 
@@ -17,6 +17,7 @@ What Praxis does not do, the known gaps, what is not available and what stays yo
 - The templates are landing pages, not dashboards or admin panels.
 - Sites ship SEO and AI-search basics only ([Frontend architecture](standard-frontend-architecture.md#seo-and-ai-search)): no ranking or citation is promised, nothing is submitted to a search engine, and the content, further pages and their sitemap entries are yours.
 - CI is GitHub Actions only.
+- An existing project can be [adopted](cli-commands.md#praxiflow-adopt) only when it is an Express 5 backend in TypeScript with Prisma 7 and PostgreSQL. Its tests show only what they ask about: background work, calls to other services and rare errors need a person's review.
 - `praxiflow add` only adds modules. Removing or replacing one, or changing the project type, means generating a new project.
 - A frontend-only project has no architecture record, feature generators, `explain` or `sync`. It has agent files, `verify` and `doctor`.
 - In a full-stack project the layer rules and generators cover the backend, not the frontend.
@@ -28,19 +29,10 @@ What Praxis does not do, the known gaps, what is not available and what stays yo
 - `verify` checks that the project follows its architecture and that its own tests pass. It does not prove your business logic is correct or secure. Review code before you ship it, including code your agent wrote.
 - CI blocks a merge only if you protect `main` and require the checks.
 - The CI of a Convex or Supabase project deploys to production on a push to `main` once its deploy secrets are set.
-- Review the generated Kubernetes and Terraform before you apply them. They create real resources that cost money, and they have not been run against your account.
+- Review the generated Kubernetes and Terraform before you apply them. They create real resources that cost money. They are a starting point, checked with standard tools but not run against a cloud account, so read every plan.
+- Before you ship, run the full `praxiflow verify` and build the frontend.
 
-## Known gaps
-
-- In a full-stack project with Express, Django or Gin, `verify` does not run the frontend's lint or tests. Run them in `frontend/` yourself. The secret scan there runs only when the backend changes.
-- The readiness check does not cover object storage on Django and Gin, or the queue, search and Kafka on Django.
-- The CI generated for Convex, Supabase and frontend-only projects does not run `praxiflow verify`. Run it yourself.
-- The frontend-only CI has no secret scan.
-- The `doctor` and `verify` CI steps pass with a notice while the Praxis version that wrote the project is not on npm.
-- On Google Cloud, Terraform keeps 7 days of point-in-time recovery, not the 35 days its README states.
-- The generated Kubernetes files have no Ingress or load balancer, and only the API has a network policy.
-
-## Not available
+## Combinations it refuses
 
 These stop before anything is written, with the reason:
 

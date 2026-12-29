@@ -22,7 +22,7 @@ The flow is always the same:
 
 ## Tools
 
-The plugin's MCP server (`praxiflow`) gives you twenty-five tools. Each one
+The plugin's MCP server (`praxiflow`) gives you twenty-seven tools. Each one
 takes the same inputs and returns the same JSON document as the CLI command
 it names, with `--json` (`praxiflow schema --output <command>` prints the
 JSON Schema of each).
@@ -36,6 +36,8 @@ JSON Schema of each).
 | `create_project` | `praxiflow create` | Write the project. Never writes into an existing folder |
 | `choose_template` | `praxiflow templates` | Open the local template gallery in the person's browser; returns its `url` and an `id` at once |
 | `template_choice` | `praxiflow templates` | For that `id`: `waiting`, or the picked template (or `starter`); with `out`, also write a frontend-only project with it into an empty folder and list the files to copy |
+| `feature` | `praxiflow feature` | In a project Praxis did **not** generate: add the SEO and AI-search files (`seo`) or the design skills (`design`) and get the steps left to do, or write a backend feature as reference code to a separate folder (`stack` and `out`) |
+| `adopt` | `praxiflow adopt` | For an existing Express backend Praxis did **not** generate: bring it onto the Praxis architecture in place, stage by stage. `check` first: whether it can be, every blocker with its fix, and what would change. Then without it to start, and `next` after each stage's steps are done and committed. See "Adopt an existing backend" |
 | `add_resource` | `praxiflow add resource` | Write a feature: on Express, Django or Gin the module folder (routes, service, repository, schemas, errors, tests), its model and migration, the OpenAPI paths and the router registration; on Convex the table and indexes in `schema.ts`, `<name>/{queries,mutations,internal,handler}.ts` and `handler.test.ts`; on Supabase a table migration with row level security, a pgTAP suite and the regenerated types. `fields` such as `title:string,price:int,ownerId:ref(users)` |
 | `add_endpoint` | `praxiflow add endpoint` | Express, Django and Gin: add one route (handler, service function, schemas, OpenAPI operation, test) to a module `add_resource` wrote |
 | `add_job` | `praxiflow add job` | Add a background job to a module; needs the background-jobs capability (scheduled-jobs with `schedule`; on Convex a `crons.ts` entry; on Supabase a `pg_cron` schedule, no module) |
@@ -46,10 +48,10 @@ JSON Schema of each).
 | `client` | `praxiflow client` | Write a typed TypeScript client (`<out>/index.ts`) from an OpenAPI file; give `openapi` and `out` |
 | `view` | `praxiflow view` | Start the project's read-only dashboard and get its URL for the user to open; one per project, served while the MCP server runs |
 | `explain` | `praxiflow explain` | Before you add or move code: what a path is, its layer, rules, `mayImport`, `importedBy`, the generator to use and the docs to read |
-| `verify` | `praxiflow verify` | Check the project the way its CI does: format, lint, type check, the architecture check, the OpenAPI contract, `doctor`, unit and integration tests and, unless `fast`, the running stack and its capability probes. Every finding has `file`, `line`, `rule`, `message` and `fix` |
+| `verify` | `praxiflow verify` | Check the project the way its CI does: format, lint, type check, the architecture check, the OpenAPI contract, `doctor`, unit and integration tests, the frontend's own lint, type check and tests and, unless `fast`, the running stack and its capability probes. Every finding has `file`, `line`, `rule`, `message` and `fix` |
 | `status` | `praxiflow status` | The project at a glance: architecture, drift, stale agent files, what can be added, an available upgrade, and `next`, the command to run next |
 | `sync` | `praxiflow sync` | Regenerate AGENTS.md, ARCHITECTURE.md, CLAUDE.md, the folder notes and the enforcement config from `praxis.architecture.json` after adding or removing a feature folder |
-| `add_module` | `praxiflow add <module>` | Add a capability, an auth option, infrastructure or a deploy target the project did not choose at creation (`dryRun: true` first) |
+| `add_module` | `praxiflow add <module>` | Add a capability, an auth option, infrastructure or a deploy target the project did not choose at creation (`dryRun: true` first). `status: "incomplete"`: do every item of `steps` in its file, then run `doctor`; the module does not work before that |
 | `doctor` | `praxiflow doctor` | Check the project against its praxis.config.json; `architecture: true` also checks the layer and contract rules |
 | `doctor_fix` | `praxiflow doctor --fix` | Apply the known fixes `doctor` lists to files still as Praxis wrote them, and record fingerprints for an older project |
 | `diff` | `praxiflow diff` | What changed in the project since generation, with template-only differences listed apart as `upgrades` |
@@ -100,6 +102,32 @@ exact value) and call `validate_config` with the proposed `config` plus your
 `answers`. An invalid configuration names the field and lists the valid
 values; fix it rather than guessing. A capability a platform manages itself
 is refused with the reason: say so to the user.
+
+## A project Praxis did not generate
+
+The other tools need a project Praxis generated. For one feature in somebody else's project call `feature`:
+
+- `seo` (give the frontend's folder as `project`) and `design` add files and change none. Then do every returned step yourself, tell the user what is under `skipped`, and build the project.
+- A backend feature such as `jwt-auth`, `background-jobs`, `email-tasks` or `object-storage` is reference code, not a drop-in. Give the closest `stack` and a new temporary folder as `out`, read its `README.md`, write the feature in the project's own structure with its tests, and delete the folder.
+
+### Adopt an existing backend
+
+When the user wants their existing Express backend on the Praxis architecture, call `adopt` and do what it returns:
+
+1. `check: true`. Show the user the blockers, what would change and the routes it found. Upgrading Express or Prisma, or moving to TypeScript, is a change of its own that comes first: never fold it into the adoption.
+2. Work on a branch of its own. Call `adopt` without `check`; it returns the `steps` of stage 1.
+3. Do the steps, commit, then call it with `next: true`. `ok: false` lists `findings` to fix; `ok: true` returns the steps of the next stage. A call takes minutes and needs Docker.
+4. Go on until `stage` is null. Then the other tools work on the project.
+
+Rules for it:
+
+- The user must see the whole list of routes in stage 1 and say what is missing. A route that is not listed is not checked.
+- Record what the API does, not what it should do. If you find a bug or a security hole, tell the user and leave it: fixing it is a later change.
+- After stage 1 never edit `test/behaviour`. A failing test means the code changed behaviour.
+- `adopt/answer-changed` and `adopt/path-matching` mean an answer is not what the old code gave. Correct the code. Only when the user wants the change, add it to `accepted` in `praxis.adoption.json` with their reason.
+- Never add an entry to `exclude`, a `note` to a route, or a change to a copied test only to make a finding go away. Tell the user about each one.
+- Put no real secret in `praxis.adoption.json`, and no value that can send mail, charge a card or reach a real service: the application is started for real.
+- Never run a migration yourself. The new one runs with the project's own deployment.
 
 ## The landing page
 

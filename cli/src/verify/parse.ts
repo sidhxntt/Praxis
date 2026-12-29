@@ -39,6 +39,8 @@ const SOURCE_FILE = String.raw`[^\s:()"'<>|]+\.(?:[cm]?[jt]sx?|py|go|vue|astro|s
 const TSC = new RegExp(String.raw`^(${SOURCE_FILE})\((\d+),\d+\): error (TS\d+): (.+)$`);
 /** src/a.ts:12:5 - error TS2322: message (tsc --pretty) */
 const TSC_PRETTY = new RegExp(String.raw`^(${SOURCE_FILE}):(\d+):\d+ - error (TS\d+): (.+)$`);
+/** src/a.astro:12:5 - error ts(2322): message (astro check) */
+const ASTRO_CHECK = new RegExp(String.raw`^(${SOURCE_FILE}):(\d+):\d+ - error ts\((\d+)\): (.+)$`);
 /** ESLint stylish: a file path line, then "  12:5  error  message  rule". */
 const ESLINT_FILE = new RegExp(String.raw`^(/\S+|[A-Za-z]:\\\S+|${SOURCE_FILE})$`);
 const ESLINT_PROBLEM = /^\s+(\d+):\d+\s+(error|warning)\s+(.+?)(?:\s{2,}(\S+))?\s*$/;
@@ -49,6 +51,8 @@ const MYPY = new RegExp(String.raw`^(${SOURCE_FILE}):(\d+): error: (.+?)(?:\s+\[
 const LOCATED = new RegExp(String.raw`^\s*(?:\./)?(${SOURCE_FILE}):(\d+)(?::\d+)?: (.+)$`);
 /** Vitest / Jest: " FAIL  test/a.test.ts > suite > case" */
 const VITEST_FAIL = new RegExp(String.raw`^\s*(?:FAIL|×|✗)\s+(${SOURCE_FILE})(?:\s+>\s+(.+))?$`);
+/** Where the failure above it happened: " ❯ test/a.test.ts:12:5" */
+const VITEST_AT = new RegExp(String.raw`^\s*❯ (${SOURCE_FILE}):(\d+):\d+$`);
 /** pytest: "FAILED tests/test_a.py::test_x - AssertionError: ..." */
 const PYTEST_FAIL = new RegExp(String.raw`^FAILED (${SOURCE_FILE})::(\S+)(?: - (.+))?$`);
 
@@ -73,6 +77,21 @@ export function findingsFromOutput(output: string, options: ParseOptions): Findi
     let match = TSC.exec(line) ?? TSC_PRETTY.exec(line);
     if (match) {
       add(match[1], Number(match[2]), `typescript/${match[3]}`, match[4]);
+      continue;
+    }
+    match = ASTRO_CHECK.exec(line);
+    if (match) {
+      add(match[1], Number(match[2]), `typescript/TS${match[3]}`, match[4]);
+      continue;
+    }
+    match = VITEST_AT.exec(line);
+    if (match) {
+      // The first frame in the test file itself: the failing assertion.
+      const failed = findings[findings.length - 1];
+      if (failed?.rule === "test/failed" && failed.line === null && failed.file === relativeFile(match[1], options)) {
+        failed.line = Number(match[2]);
+        failed.fix = options.fix(location(failed.file, failed.line));
+      }
       continue;
     }
     if (eslintFile) {

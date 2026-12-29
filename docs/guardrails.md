@@ -39,7 +39,8 @@ A generator writes a starting point, not your business rules. On Express, Django
 | Command | What it leaves alone |
 | --- | --- |
 | Creating a project, `upgrade --out` | never writes into an existing folder |
-| `add <module>` | stops before writing on a conflict or a missing anchor |
+| `adopt` | writes only files that are not there, and adds packages to `package.json`; all or none |
+| `add <module>` | stops before writing on a conflict or a missing anchor; in a file you edited it only adds lines, and returns what needs your judgement as steps |
 | `add resource` and the other generators | refuse to overwrite a feature |
 | `sync` | agent files you edited, unless `--force` |
 | `upgrade` | files you edited or deleted; it lists them for you |
@@ -51,7 +52,7 @@ An agent should ask the user before it passes `--force`. `add`, `sync`, `upgrade
 
 ## verify
 
-`praxiflow verify` is the one check to run after a change. It runs static checks (format, lint, type check, architecture, OpenAPI contract, `doctor`), then tests, then (without `--fast`) the running stack. Each finding names the file, line, rule and fix; `--json` gives them as data. It exits 0 when everything passes, 1 on problems and 3 when a required tool is missing.
+`praxiflow verify` is the one check to run after a change. It runs static checks (format, lint, type check, architecture, OpenAPI contract, `doctor`), then tests, then (without `--fast`) the running stack. In a full-stack project that includes the frontend's own lint, type check and tests, with `--fast` too. Each finding names the file, line, rule and fix; `--json` gives them as data. It exits 0 when everything passes, 1 on problems and 3 when a required tool is missing.
 
 It needs the project's dependencies installed, the stack's toolchain, and Docker for integration tests and the runtime phase where the backend needs services. It does not touch the project's running stack, `.env` files or deployments. It only runs the checks the project has: it is not proof that the code is correct or secure.
 
@@ -78,13 +79,12 @@ Every project gets a GitHub Actions workflow that runs on pull requests and push
 | Supabase | secret scan, Deno format, lint and tests, pgTAP, database lint, security and performance checks, current types, `doctor` |
 | Frontend only | lockfile, lint, tests, build, `doctor` |
 
-Know these limits:
+Know this:
 
 - CI stops a merge only if you protect `main` and require the checks. Praxis does not configure your repository.
 - The `doctor` and `verify` steps print a notice and pass while the Praxis version that wrote the project is not on npm.
 - **Convex and Supabase CI deploys to production on a push to `main`** once the deploy secrets are set. Protect the branch before you let an agent push.
-- Convex and Supabase CI does not run `verify` or `doctor --architecture`. Run `verify` yourself.
-- The frontend-only workflow has no secret scan.
+- Run the full `praxiflow verify` yourself before you ship.
 
 ## What is left to you
 

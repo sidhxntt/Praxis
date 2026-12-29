@@ -27,6 +27,50 @@ Nothing was written (--dry-run).
 "
 `;
 
+exports[`command output at a terminal > 'adopt' 'failure': praxiflow [ 'adopt', '--check' ] 1`] = `
+"This repository cannot be adopted as it is (1 reason):
+1. There is no backend Praxis knows at the root of this repository. This release adopts Express backends only.
+   Praxis adopts a repository with one Express application at its root.
+
+Nothing was written.
+"
+`;
+
+exports[`command output at a terminal > 'adopt' 'success': praxiflow [ 'adopt', '--help' ] 1`] = `
+"Examples:
+  praxiflow adopt --check                          # can this repository be adopted?
+  praxiflow adopt                                  # start: writes praxis.adoption.json
+  praxiflow adopt --next                           # check this stage, go to the next
+
+Usage:
+  praxiflow adopt [--check | --next] [--config <file>] [--project <dir>] [--json]
+
+Bring an existing Express backend onto the Praxis architecture, in place.
+--check reports whether it can be adopted, why not, and what would change.
+Without it the adoption starts, and each --next checks a stage and gives the
+next steps: tests that record what the API does today, the files Praxis adds,
+the move of your code into its layers, and the hand-over, after which this is
+a Praxis project. Your agent does the work; the checks run in a temporary
+copy, without your .env files, against a PostgreSQL started in Docker. Praxis
+never changes your code or commits. It needs TypeScript with ES modules,
+Express 5, Prisma 7 on PostgreSQL with a migration history, one application, a
+clean Git tree and a branch of its own. It exits 1 when something blocks the
+adoption or a check fails. Other stacks are not available yet.
+
+Options:
+  --check                 Report whether the repository can be adopted and what
+                          would change; write nothing
+  --next                  Check the current stage and, when it passes, go to the
+                          next
+  --config <file>         Start with this configuration instead of the proposed
+                          one
+  --project <dir>         The repository's root folder (default: the current
+                          one)
+  --json                  One JSON document (praxiflow schema --output adopt)
+  -h, --help              Show this help
+"
+`;
+
 exports[`command output at a terminal > 'client' 'failure': praxiflow [ 'client', 'openapi/openapi.yaml' ] 1`] = `
 "Error: praxiflow client needs --out <dir>.
 Usage: praxiflow client <openapi.json|openapi.yaml> --out <dir> [--force]
@@ -50,10 +94,10 @@ exports[`command output at a terminal > 'completion' 'success': praxiflow [ 'com
 # Load it in this shell:  praxiflow completion fish | source
 # Load it in every shell: praxiflow completion fish > ~/.config/fish/completions/praxiflow.fish
 complete -c praxiflow -f
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates' -a create -d 'Create a project (same as praxiflow <name>)'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates' -a help -d 'Show help'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates' -a schema -d 'Print a JSON Schema (praxis.config.json, or --output verify|add-<generator>)'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates' -a mcp -d 'Start the MCP server on stdio, for AI agents'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature adopt' -a create -d 'Create a project (same as praxiflow <name>)'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature adopt' -a help -d 'Show help'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature adopt' -a schema -d 'Print a JSON Schema (praxis.config.json, or --output verify|add-<generator>)'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature adopt' -a mcp -d 'Start the MCP server on stdio, for AI agents'
 …"
 `;
 
@@ -109,8 +153,8 @@ No changes: the project matches its foundation.
 `;
 
 exports[`command output at a terminal > 'doctor' 'failure': praxiflow [ 'doctor' ] 1`] = `
-"praxiflow doctor: No praxis.config.json in <workspace>/outside or the folders above it, so there is nothing to check against.
-Run it inside a project Praxis generated, or pass the project folder: praxiflow doctor <dir>
+"praxiflow doctor: <workspace>/outside is not a Praxis project: there is no praxis.config.json in it or in the folders above it.
+Run the command inside a project Praxis generated, or pass that project's folder with --project <dir>. To create a project: npx praxiflow <name>.
 "
 `;
 
@@ -124,7 +168,8 @@ OK: 0 errors, 0 warnings, 0 notes.
 `;
 
 exports[`command output at a terminal > 'explain' 'failure': praxiflow [ 'explain', '../elsewhere.ts' ] 1`] = `
-"Error: No praxis.config.json found in <workspace> or the folders above it. Run this inside a project generated by Praxis, or pass its folder.
+"Error: <workspace> is not a Praxis project: there is no praxis.config.json in it or in the folders above it.
+Run the command inside a project Praxis generated, or pass that project's folder with --project <dir>. To create a project: npx praxiflow <name>.
 "
 `;
 
@@ -150,6 +195,70 @@ Rules:
 Read:
   ARCHITECTURE.md#layer-root
   AGENTS.md
+"
+`;
+
+exports[`command output at a terminal > 'feature' 'failure': praxiflow [ 'feature', 'seo' ] 1`] = `
+"│
+■  There is no <workspace>/outside/package.json to read the framework from. The seo feature has files for Next.js, Vite, Vue, Astro and Angular: give the frontend's folder with --project, or the framework with --framework.. Valid values: next, vite, vue, astro, angular
+"
+`;
+
+exports[`command output at a terminal > 'feature' 'success': praxiflow [ 'feature', '--help' ] 1`] = `
+"Examples:
+  praxiflow feature seo                            # in the frontend's folder
+  praxiflow feature design
+  praxiflow feature jwt-auth --stack express --out ../jwt-reference
+
+Usage:
+  praxiflow feature <name> [--framework <name>] [--stack <name>] [--project <dir>] [--out <dir>] [--json]
+
+Get one Praxis feature for a project Praxis did not generate. seo and design
+add files to the project, never overwrite one, and list the edits left to you.
+The others are backend features: they write reference code and a porting guide
+to a separate folder, to read and rewrite in your own project. They are not
+drop-in. In a project Praxis generated, use praxiflow add for those.
+
+Options:
+  --framework <name>      seo: next, vite, vue, astro or angular (read from
+                          package.json without it)
+  --stack <name>          Backend features, required: express, django, gin,
+                          convex or supabase
+  --project <dir>         The project's folder (default: the current one)
+  --out <dir>             Write to this new or empty folder instead of the
+                          project; required for backend features
+  --json                  One JSON document (praxiflow schema --output feature)
+  seo                     Page tags, JSON-LD, robots.txt, sitemap.xml and
+                          llms.txt for a frontend.
+  design                  The web design, brand, motion and three.js skills, for
+                          a coding agent.
+  jwt-auth                Sign-up, login and token-protected endpoints.
+  social-auth             Sign in with Google, GitHub and other OAuth providers.
+  fine-grained-auth       Roles and per-object permissions; adds JWT auth.
+  redis-cache             A Redis cache for hot reads and rate limits.
+  background-jobs         A worker that runs slow work off the request path;
+                          adds Redis.
+  scheduled-jobs          Cron-style recurring tasks; adds background jobs.
+  email-tasks             Send email from a background job; adds background
+                          jobs.
+  object-storage          S3-compatible file and image uploads (Versity Gateway
+                          locally).
+  search                  Full-text search backed by Elasticsearch.
+  realtime                Live updates over WebSockets; adds Redis.
+  kafka                   Publish and consume events through Kafka.
+  feature-flags           Turn features on and off without a deploy.
+  seed-data               A command that fills the database with sample data.
+  sentry                  Report crashes and errors to Sentry.
+  prometheus              A /metrics endpoint for Prometheus.
+  opentelemetry           Distributed traces through OpenTelemetry.
+  elk                     Logstash and Filebeat configuration for shipping logs
+                          to Elasticsearch and Kibana.
+  synthetic-monitoring    Blackbox probes that check the API from outside; adds
+                          Prometheus.
+  load-testing            Load-test scripts (Locust for Django, k6 for Go).
+  compliance-audit        An audit log of who changed what.
+  nginx                   Nginx in front of the API.
+  -h, --help              Show this help
 "
 `;
 
@@ -191,15 +300,15 @@ Explore and plan:
   praxiflow options [--json]              Every question, value and rule
   praxiflow propose "<description>"       A configuration for a description
   praxiflow templates [--out <dir>]       Pick a template in the browser
+  praxiflow feature <name>                One feature for any project (SEO, …)
+  praxiflow adopt                         Bring an existing Express backend onto
+                                          it
   praxiflow schema                        JSON Schema of praxis.config.json
   praxiflow schema --output verify        JSON Schema of verify --json
   praxiflow schema --output <command>     … of any command's --json output
   praxiflow mcp                           MCP server on stdio, for AI agents
   praxiflow completion <bash|zsh|fish>    Shell completion script
   praxiflow help                          This help
-
-Inside a generated project (each has --help):
-  praxiflow                               Status and the command to run next
 …"
 `;
 
@@ -307,7 +416,7 @@ Or save this configuration as todo.praxis.json, then run npx praxiflow --config 
 
 exports[`command output at a terminal > 'schema' 'failure': praxiflow [ 'schema', '--output', 'upgrad' ] 1`] = `
 "│
-■  praxiflow schema has no output "upgrad". Did you mean "upgrade"? Choose one of: config, create, options, propose, add, doctor, diff, upgrade, verify, add-resource, add-endpoint, add-function, add-internal, add-job, add-migration, add-rpc, sync, explain, status, templates.
+■  praxiflow schema has no output "upgrad". Did you mean "upgrade"? Choose one of: config, create, options, propose, add, doctor, diff, upgrade, verify, add-resource, add-endpoint, add-function, add-internal, add-job, add-migration, add-rpc, sync, explain, status, templates, feature, adopt.
 "
 `;
 
@@ -328,7 +437,8 @@ exports[`command output at a terminal > 'schema' 'success': praxiflow [ 'schema'
 `;
 
 exports[`command output at a terminal > 'status' 'failure': praxiflow [ 'status' ] 1`] = `
-"Error: No praxis.config.json found in <workspace>/outside or the folders above it. Run this inside a project generated by Praxis, or pass its folder.
+"Error: <workspace>/outside is not a Praxis project: there is no praxis.config.json in it or in the folders above it.
+Run the command inside a project Praxis generated, or pass that project's folder with --project <dir>. To create a project: npx praxiflow <name>.
 "
 `;
 
@@ -365,7 +475,8 @@ Next
 `;
 
 exports[`command output at a terminal > 'sync' 'failure': praxiflow [ 'sync' ] 1`] = `
-"Error: No praxis.config.json found in <workspace>/outside or the folders above it. Run this inside a project generated by Praxis, or pass its folder.
+"Error: <workspace>/outside is not a Praxis project: there is no praxis.config.json in it or in the folders above it.
+Run the command inside a project Praxis generated, or pass that project's folder with --project <dir>. To create a project: npx praxiflow <name>.
 "
 `;
 
@@ -408,7 +519,8 @@ Options:
 `;
 
 exports[`command output at a terminal > 'upgrade' 'failure': praxiflow [ 'upgrade' ] 1`] = `
-"Error: No praxis.config.json found in <workspace>/outside or the folders above it. Run this inside a project generated by Praxis, or pass its folder.
+"Error: <workspace>/outside is not a Praxis project: there is no praxis.config.json in it or in the folders above it.
+Run the command inside a project Praxis generated, or pass that project's folder with --project <dir>. To create a project: npx praxiflow <name>.
 "
 `;
 
@@ -420,7 +532,8 @@ Note: The project is on the Praxis <version> foundation.
 
 exports[`command output at a terminal > 'verify' 'failure': praxiflow [ 'verify', '--fast' ] 1`] = `
 "│
-■  No praxis.config.json found in <workspace>/outside or the folders above it. Run praxiflow verify inside a project generated by Praxis, or pass --project <dir>.
+■  <workspace>/outside is not a Praxis project: there is no praxis.config.json in it or in the folders above it.
+│  Run the command inside a project Praxis generated, or pass that project's folder with --project <dir>. To create a project: npx praxiflow <name>.
 "
 `;
 
@@ -446,7 +559,8 @@ exports[`command output at a terminal > 'version' 'success': praxiflow [ '--vers
 `;
 
 exports[`command output at a terminal > 'view' 'failure': praxiflow [ 'view', '--no-open' ] 1`] = `
-"Error: praxiflow view runs inside a project Praxis generated: there is no praxis.config.json in <workspace>/outside or the folders above it. cd into the project, or pass --project <dir>.
+"Error: <workspace>/outside is not a Praxis project: there is no praxis.config.json in it or in the folders above it.
+Run the command inside a project Praxis generated, or pass that project's folder with --project <dir>. To create a project: npx praxiflow <name>.
 "
 `;
 
@@ -504,6 +618,50 @@ Nothing was written (--dry-run).
 "
 `;
 
+exports[`command output without a terminal > 'adopt' 'failure': praxiflow [ 'adopt', '--check' ] 1`] = `
+"This repository cannot be adopted as it is (1 reason):
+1. There is no backend Praxis knows at the root of this repository. This release adopts Express backends only.
+   Praxis adopts a repository with one Express application at its root.
+
+Nothing was written.
+"
+`;
+
+exports[`command output without a terminal > 'adopt' 'success': praxiflow [ 'adopt', '--help' ] 1`] = `
+"Examples:
+  praxiflow adopt --check                          # can this repository be adopted?
+  praxiflow adopt                                  # start: writes praxis.adoption.json
+  praxiflow adopt --next                           # check this stage, go to the next
+
+Usage:
+  praxiflow adopt [--check | --next] [--config <file>] [--project <dir>] [--json]
+
+Bring an existing Express backend onto the Praxis architecture, in place.
+--check reports whether it can be adopted, why not, and what would change.
+Without it the adoption starts, and each --next checks a stage and gives the
+next steps: tests that record what the API does today, the files Praxis adds,
+the move of your code into its layers, and the hand-over, after which this is
+a Praxis project. Your agent does the work; the checks run in a temporary
+copy, without your .env files, against a PostgreSQL started in Docker. Praxis
+never changes your code or commits. It needs TypeScript with ES modules,
+Express 5, Prisma 7 on PostgreSQL with a migration history, one application, a
+clean Git tree and a branch of its own. It exits 1 when something blocks the
+adoption or a check fails. Other stacks are not available yet.
+
+Options:
+  --check                 Report whether the repository can be adopted and what
+                          would change; write nothing
+  --next                  Check the current stage and, when it passes, go to the
+                          next
+  --config <file>         Start with this configuration instead of the proposed
+                          one
+  --project <dir>         The repository's root folder (default: the current
+                          one)
+  --json                  One JSON document (praxiflow schema --output adopt)
+  -h, --help              Show this help
+"
+`;
+
 exports[`command output without a terminal > 'client' 'failure': praxiflow [ 'client', 'openapi/openapi.yaml' ] 1`] = `
 "[stderr]
 Error: praxiflow client needs --out <dir>.
@@ -528,10 +686,10 @@ exports[`command output without a terminal > 'completion' 'success': praxiflow [
 # Load it in this shell:  praxiflow completion fish | source
 # Load it in every shell: praxiflow completion fish > ~/.config/fish/completions/praxiflow.fish
 complete -c praxiflow -f
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates' -a create -d 'Create a project (same as praxiflow <name>)'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates' -a help -d 'Show help'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates' -a schema -d 'Print a JSON Schema (praxis.config.json, or --output verify|add-<generator>)'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates' -a mcp -d 'Start the MCP server on stdio, for AI agents'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature adopt' -a create -d 'Create a project (same as praxiflow <name>)'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature adopt' -a help -d 'Show help'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature adopt' -a schema -d 'Print a JSON Schema (praxis.config.json, or --output verify|add-<generator>)'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature adopt' -a mcp -d 'Start the MCP server on stdio, for AI agents'
 …"
 `;
 
@@ -589,8 +747,8 @@ No changes: the project matches its foundation.
 `;
 
 exports[`command output without a terminal > 'doctor' 'failure': praxiflow [ 'doctor' ] 1`] = `
-"praxiflow doctor: No praxis.config.json in <workspace>/outside or the folders above it, so there is nothing to check against.
-Run it inside a project Praxis generated, or pass the project folder: praxiflow doctor <dir>
+"praxiflow doctor: <workspace>/outside is not a Praxis project: there is no praxis.config.json in it or in the folders above it.
+Run the command inside a project Praxis generated, or pass that project's folder with --project <dir>. To create a project: npx praxiflow <name>.
 "
 `;
 
@@ -605,7 +763,8 @@ OK: 0 errors, 0 warnings, 0 notes.
 
 exports[`command output without a terminal > 'explain' 'failure': praxiflow [ 'explain', '../elsewhere.ts' ] 1`] = `
 "[stderr]
-Error: No praxis.config.json found in <workspace> or the folders above it. Run this inside a project generated by Praxis, or pass its folder.
+Error: <workspace> is not a Praxis project: there is no praxis.config.json in it or in the folders above it.
+Run the command inside a project Praxis generated, or pass that project's folder with --project <dir>. To create a project: npx praxiflow <name>.
 "
 `;
 
@@ -631,6 +790,70 @@ Rules:
 Read:
   ARCHITECTURE.md#layer-root
   AGENTS.md
+"
+`;
+
+exports[`command output without a terminal > 'feature' 'failure': praxiflow [ 'feature', 'seo' ] 1`] = `
+"[stderr]
+Error: There is no <workspace>/outside/package.json to read the framework from. The seo feature has files for Next.js, Vite, Vue, Astro and Angular: give the frontend's folder with --project, or the framework with --framework.. Valid values: next, vite, vue, astro, angular
+"
+`;
+
+exports[`command output without a terminal > 'feature' 'success': praxiflow [ 'feature', '--help' ] 1`] = `
+"Examples:
+  praxiflow feature seo                            # in the frontend's folder
+  praxiflow feature design
+  praxiflow feature jwt-auth --stack express --out ../jwt-reference
+
+Usage:
+  praxiflow feature <name> [--framework <name>] [--stack <name>] [--project <dir>] [--out <dir>] [--json]
+
+Get one Praxis feature for a project Praxis did not generate. seo and design
+add files to the project, never overwrite one, and list the edits left to you.
+The others are backend features: they write reference code and a porting guide
+to a separate folder, to read and rewrite in your own project. They are not
+drop-in. In a project Praxis generated, use praxiflow add for those.
+
+Options:
+  --framework <name>      seo: next, vite, vue, astro or angular (read from
+                          package.json without it)
+  --stack <name>          Backend features, required: express, django, gin,
+                          convex or supabase
+  --project <dir>         The project's folder (default: the current one)
+  --out <dir>             Write to this new or empty folder instead of the
+                          project; required for backend features
+  --json                  One JSON document (praxiflow schema --output feature)
+  seo                     Page tags, JSON-LD, robots.txt, sitemap.xml and
+                          llms.txt for a frontend.
+  design                  The web design, brand, motion and three.js skills, for
+                          a coding agent.
+  jwt-auth                Sign-up, login and token-protected endpoints.
+  social-auth             Sign in with Google, GitHub and other OAuth providers.
+  fine-grained-auth       Roles and per-object permissions; adds JWT auth.
+  redis-cache             A Redis cache for hot reads and rate limits.
+  background-jobs         A worker that runs slow work off the request path;
+                          adds Redis.
+  scheduled-jobs          Cron-style recurring tasks; adds background jobs.
+  email-tasks             Send email from a background job; adds background
+                          jobs.
+  object-storage          S3-compatible file and image uploads (Versity Gateway
+                          locally).
+  search                  Full-text search backed by Elasticsearch.
+  realtime                Live updates over WebSockets; adds Redis.
+  kafka                   Publish and consume events through Kafka.
+  feature-flags           Turn features on and off without a deploy.
+  seed-data               A command that fills the database with sample data.
+  sentry                  Report crashes and errors to Sentry.
+  prometheus              A /metrics endpoint for Prometheus.
+  opentelemetry           Distributed traces through OpenTelemetry.
+  elk                     Logstash and Filebeat configuration for shipping logs
+                          to Elasticsearch and Kibana.
+  synthetic-monitoring    Blackbox probes that check the API from outside; adds
+                          Prometheus.
+  load-testing            Load-test scripts (Locust for Django, k6 for Go).
+  compliance-audit        An audit log of who changed what.
+  nginx                   Nginx in front of the API.
+  -h, --help              Show this help
 "
 `;
 
@@ -672,15 +895,15 @@ Explore and plan:
   praxiflow options [--json]              Every question, value and rule
   praxiflow propose "<description>"       A configuration for a description
   praxiflow templates [--out <dir>]       Pick a template in the browser
+  praxiflow feature <name>                One feature for any project (SEO, …)
+  praxiflow adopt                         Bring an existing Express backend onto
+                                          it
   praxiflow schema                        JSON Schema of praxis.config.json
   praxiflow schema --output verify        JSON Schema of verify --json
   praxiflow schema --output <command>     … of any command's --json output
   praxiflow mcp                           MCP server on stdio, for AI agents
   praxiflow completion <bash|zsh|fish>    Shell completion script
   praxiflow help                          This help
-
-Inside a generated project (each has --help):
-  praxiflow                               Status and the command to run next
 …"
 `;
 
@@ -788,7 +1011,7 @@ Or save this configuration as todo.praxis.json, then run npx praxiflow --config 
 
 exports[`command output without a terminal > 'schema' 'failure': praxiflow [ 'schema', '--output', 'upgrad' ] 1`] = `
 "[stderr]
-Error: praxiflow schema has no output "upgrad". Did you mean "upgrade"? Choose one of: config, create, options, propose, add, doctor, diff, upgrade, verify, add-resource, add-endpoint, add-function, add-internal, add-job, add-migration, add-rpc, sync, explain, status, templates.
+Error: praxiflow schema has no output "upgrad". Did you mean "upgrade"? Choose one of: config, create, options, propose, add, doctor, diff, upgrade, verify, add-resource, add-endpoint, add-function, add-internal, add-job, add-migration, add-rpc, sync, explain, status, templates, feature, adopt.
 "
 `;
 
@@ -810,7 +1033,8 @@ exports[`command output without a terminal > 'schema' 'success': praxiflow [ 'sc
 
 exports[`command output without a terminal > 'status' 'failure': praxiflow [ 'status' ] 1`] = `
 "[stderr]
-Error: No praxis.config.json found in <workspace>/outside or the folders above it. Run this inside a project generated by Praxis, or pass its folder.
+Error: <workspace>/outside is not a Praxis project: there is no praxis.config.json in it or in the folders above it.
+Run the command inside a project Praxis generated, or pass that project's folder with --project <dir>. To create a project: npx praxiflow <name>.
 "
 `;
 
@@ -848,7 +1072,8 @@ Next
 
 exports[`command output without a terminal > 'sync' 'failure': praxiflow [ 'sync' ] 1`] = `
 "[stderr]
-Error: No praxis.config.json found in <workspace>/outside or the folders above it. Run this inside a project generated by Praxis, or pass its folder.
+Error: <workspace>/outside is not a Praxis project: there is no praxis.config.json in it or in the folders above it.
+Run the command inside a project Praxis generated, or pass that project's folder with --project <dir>. To create a project: npx praxiflow <name>.
 "
 `;
 
@@ -892,7 +1117,8 @@ Options:
 
 exports[`command output without a terminal > 'upgrade' 'failure': praxiflow [ 'upgrade' ] 1`] = `
 "[stderr]
-Error: No praxis.config.json found in <workspace>/outside or the folders above it. Run this inside a project generated by Praxis, or pass its folder.
+Error: <workspace>/outside is not a Praxis project: there is no praxis.config.json in it or in the folders above it.
+Run the command inside a project Praxis generated, or pass that project's folder with --project <dir>. To create a project: npx praxiflow <name>.
 "
 `;
 
@@ -904,7 +1130,8 @@ Note: The project is on the Praxis <version> foundation.
 
 exports[`command output without a terminal > 'verify' 'failure': praxiflow [ 'verify', '--fast' ] 1`] = `
 "[stderr]
-Error: No praxis.config.json found in <workspace>/outside or the folders above it. Run praxiflow verify inside a project generated by Praxis, or pass --project <dir>.
+Error: <workspace>/outside is not a Praxis project: there is no praxis.config.json in it or in the folders above it.
+Run the command inside a project Praxis generated, or pass that project's folder with --project <dir>. To create a project: npx praxiflow <name>.
 "
 `;
 
@@ -931,7 +1158,8 @@ exports[`command output without a terminal > 'version' 'success': praxiflow [ '-
 
 exports[`command output without a terminal > 'view' 'failure': praxiflow [ 'view', '--no-open' ] 1`] = `
 "[stderr]
-Error: praxiflow view runs inside a project Praxis generated: there is no praxis.config.json in <workspace>/outside or the folders above it. cd into the project, or pass --project <dir>.
+Error: <workspace>/outside is not a Praxis project: there is no praxis.config.json in it or in the folders above it.
+Run the command inside a project Praxis generated, or pass that project's folder with --project <dir>. To create a project: npx praxiflow <name>.
 "
 `;
 

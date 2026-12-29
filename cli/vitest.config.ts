@@ -4,7 +4,8 @@ export default defineConfig({
   test: {
     // templates/ holds the tests Praxis writes into generated projects; they run
     // there (see scripts/flow/verify.mjs), not against the CLI.
-    exclude: [...configDefaults.exclude, "templates/**"],
+    // The adopt fixture is somebody else's repository, with tests of its own.
+    exclude: [...configDefaults.exclude, "templates/**", "tests/adopt/fixtures/**"],
     // Many tests compose whole projects (dozens for the Pro matrix and doctor
     // checks). They take 1 to 2 s alone, but pass the 5 s default when the
     // suite runs in parallel on a busy machine.

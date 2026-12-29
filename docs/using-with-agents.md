@@ -35,6 +35,12 @@ The `praxis` connector starts projects; the `praxiflow` MCP server works on them
 
 Praxis has no command that swaps the template of an existing project. The agent makes a throwaway project with `npx praxiflow templates --framework <the project's> --out <temporary folder>` and copies the new page from it, without overwriting an edited file unasked, then runs `npx praxiflow verify` and deletes the folder. The files for each framework are in [Change the template of a project](https://praxissflow.netlify.app/docs/stacks/templates#change-the-template-of-a-project).
 
+## A project Praxis did not generate
+
+From 2.6.0, the `feature` tool, or `npx praxiflow feature <name> --json`, adds the SEO files (`seo`) or the design skills (`design`) and returns the steps left for the agent, or writes a backend capability as reference code to a separate folder for the agent to port. See [praxiflow feature](cli-commands.md#praxiflow-feature).
+
+The `adopt` tool, or `npx praxiflow adopt`, brings an existing Express backend onto the Praxis architecture in place. The agent does the work and Praxis checks each of four stages; the person confirms the list of routes and reviews the pull request. See [praxiflow adopt](cli-commands.md#praxiflow-adopt).
+
 ## In short
 
 You need Node.js 20 or newer.

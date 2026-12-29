@@ -329,7 +329,7 @@ async function templateConfig(request: TemplateRequest, id: GalleryChoice): Prom
   return config;
 }
 
-async function assertEmptyFolder(folder: string): Promise<void> {
+export async function assertEmptyFolder(folder: string): Promise<void> {
   const entries = await readdir(folder).catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") return [];
     throw error;

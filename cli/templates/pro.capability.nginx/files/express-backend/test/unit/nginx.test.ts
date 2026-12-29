@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { parse } from "yaml";
 import { ConfigError, DEFAULT_PORT, loadConfig } from "../../src/config/index.js";
 import { assertProxyTrusted } from "../../src/config/proxy.js";
 import { REQUIRED_TEST_ENV } from "../support/env.js";
@@ -11,6 +12,11 @@ const production = { ...base, NODE_ENV: "production", CORS_ORIGIN: "https://app.
 // ops/ sits beside docker-compose.yml: this folder, or the workspace root above it.
 const composeRoot = existsSync("docker-compose.yml") ? "." : "..";
 const nginxConf = readFileSync(path.join(composeRoot, "ops/nginx.conf"), "utf8");
+const compose = parse(readFileSync(path.join(composeRoot, "docker-compose.yml"), "utf8")) as {
+  services: Record<string, { environment?: Record<string, string> }>;
+};
+/** The port the API listens on in Compose: PORT there, or the default. */
+const port = compose.services.api?.environment?.PORT ?? DEFAULT_PORT;
 
 /** nginx sizes such as 1m, 512k or 1048576, in bytes. */
 function bytes(size: string): number {
@@ -34,7 +40,7 @@ describe("nginx in front of the API", () => {
   });
 
   it("proxies to the port the API listens on", () => {
-    expect(nginxConf).toMatch(new RegExp(`upstream praxis_api \\{\\s*server api:${DEFAULT_PORT};`));
+    expect(nginxConf).toMatch(new RegExp(`upstream praxis_api \\{\\s*server api:${port};`));
   });
 
   it("refuses bodies the API would refuse, before they reach it", () => {

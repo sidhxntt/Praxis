@@ -24,6 +24,8 @@ Every command takes `--help`. Every command that changes a project takes `--dry-
 | `praxiflow status [--json]` | The status view, also as JSON |
 | `praxiflow view [--port <port>] [--no-open]` | [A read-only dashboard in the browser](#praxiflow-view): architecture map, health and verify, API routes and environment variable names. For people; agents use the JSON commands |
 | `praxiflow templates [--framework <framework>] [--out <dir>]` | [The landing-page templates in a local gallery](#praxiflow-templates): waits for a pick; works outside a project |
+| `praxiflow feature <name> [--framework <framework>] [--stack <stack>] [--project <dir>] [--out <dir>]` | [One feature for a project Praxis did not generate](#praxiflow-feature): `seo`, `design`, or a backend capability as reference code |
+| `praxiflow adopt [--check \| --next] [--config <file>] [--project <dir>] [--json]` | [Bring an existing Express backend onto the Praxis architecture](#praxiflow-adopt), in place |
 | `praxiflow client <openapi> --out <dir>` | [A typed TypeScript client](extending-generated-projects.md#praxiflow-client) from an OpenAPI file |
 | `praxiflow options`, `propose`, `schema`, `mcp` | [Explore the questions](#praxiflow-options), [propose a configuration](#praxiflow-propose), [print a JSON Schema](#praxiflow-schema), [run the MCP server](#praxiflow-mcp) |
 | `praxiflow completion <bash\|zsh\|fish>` | [Shell completion](#praxiflow-completion) |
@@ -38,7 +40,7 @@ A person at a terminal gets a styled view; everyone else gets plain text. The st
 - **Finish card.** After a project is created at a terminal: a summary of the choices, the top of the project's tree, how to start it, the next three commands (`praxiflow`, `praxiflow verify`, `praxiflow add`), how to connect an agent (the commands that add `praxiflow` and `praxis-docs` to Claude Code or Codex, how any other agent adds them, and a first prompt) and, after the builder, the same project as answer flags. Without a terminal the run ends with the plain `Next steps:` list.
 - **In a project.** `status`, `doctor` and `verify` use the same tokens: green for passed, yellow for warnings and notes, red for failures, bold headings, and each failure with its `file:line` and a one-line fix. Their plain text is snapshot-tested (`cli/tests/lifecycle/status.test.ts`, `cli/tests/lifecycle/doctorOutput.test.ts`, `cli/tests/verify/output.test.ts`).
 
-Every command's `--help` starts with examples, then the usage, what it does and its options. `praxiflow schema --output <command>` prints the JSON Schema of each command's `--json` output (`config`, `create`, `options`, `propose`, `add`, `add-<generator>`, `doctor`, `diff`, `upgrade`, `verify`, `sync`, `explain`, `status`, `templates`); they carry their format version in their title, and all but the generators' (`add-<generator>`) are committed in `cli/schema/`. `cli/tests/cli/outputSchemas.test.ts` validates real outputs, failures included, against them.
+Every command's `--help` starts with examples, then the usage, what it does and its options. `praxiflow schema --output <command>` prints the JSON Schema of each command's `--json` output (`config`, `create`, `options`, `propose`, `add`, `add-<generator>`, `doctor`, `diff`, `upgrade`, `verify`, `sync`, `explain`, `status`, `templates`, `feature`, `adopt`); they carry their format version in their title, and all but the generators' (`add-<generator>`) are committed in `cli/schema/`. `cli/tests/cli/outputSchemas.test.ts` validates real outputs, failures included, against them.
 
 `praxiflow schema` alone prints the JSON Schema of `praxis.config.json` (`cli/schema/praxis.config.schema.json`). It refuses every combination the CLI refuses, including what this build cannot compose yet (Clerk beside Vue on Supabase, Clerk on Django, a frontend Docker image beside a serverless backend, a project name a target cannot use), with two exceptions its `$comment` names: `backend.capabilities.resolved` must equal the computed closure in catalog order, and a team preset is checked after it is merged with the files it extends. `cli/tests/cli/jsonSchemaAgreement.test.ts` compares the CLI's verdict with the schema's on 6,000 generated configurations and keeps a witness for each exception.
 
@@ -121,7 +123,7 @@ praxiflow schema                   # JSON Schema of praxis.config.json
 praxiflow schema --output verify   # JSON Schema of verify --json
 ```
 
-Prints a draft-07 JSON Schema. `--output` takes `config`, `create`, `options`, `propose`, `add`, `doctor`, `diff`, `upgrade`, `verify`, `sync`, `explain`, `status`, `templates`, or `add-resource`, `add-endpoint`, `add-function`, `add-internal`, `add-job`, `add-migration`, `add-rpc`. Use it to validate what your script reads.
+Prints a draft-07 JSON Schema. `--output` takes `config`, `create`, `options`, `propose`, `add`, `doctor`, `diff`, `upgrade`, `verify`, `sync`, `explain`, `status`, `templates`, `feature`, `adopt`, or `add-resource`, `add-endpoint`, `add-function`, `add-internal`, `add-job`, `add-migration`, `add-rpc`. Use it to validate what your script reads.
 
 ## praxiflow mcp
 
@@ -134,14 +136,14 @@ Scripts and agents branch on these; they are part of the public contract (`cli/s
 | Code | Meaning |
 | --- | --- |
 | 0 | Success |
-| 1 | The command ran and found problems: `verify` or `doctor` findings, failing tests, an invalid `praxis.architecture.json` |
-| 2 | Usage error: an unknown command, option or value; a configuration Praxis refuses (any combination rule, such as Clerk beside Vue on Convex, social sign-in beside Clerk on a platform, or a capability Clerk on Supabase does not offer) or cannot compose; a missing required flag without a terminal; a project command run outside a project (`No praxis.config.json found`; `doctor` is the exception, reporting `config-missing` with exit 1); `sync` or `explain` in a project without `praxis.architecture.json`; `explain` with a path outside the project |
+| 1 | The command ran and found problems: `verify` or `doctor` findings, failing tests, an invalid `praxis.architecture.json`; `add <module>` wrote the module and left steps to do (`status: "incomplete"`) |
+| 2 | Usage error: an unknown command, option or value; a configuration Praxis refuses (any combination rule, such as Clerk beside Vue on Convex, social sign-in beside Clerk on a platform, or a capability Clerk on Supabase does not offer) or cannot compose; a missing required flag without a terminal; a project command run outside a project (`<folder> is not a Praxis project`, code `project_not_found`; `doctor` is the exception, reporting `config-missing` with exit 1); `sync` or `explain` in a project without `praxis.architecture.json`; `explain` with a path outside the project |
 | 3 | Environment error: a tool the command needs (`docker`, `pdm`, `go`, `deno`, `supabase`) is missing; nothing was written |
 | 4 | Composition error: a conflict or a missing anchor, including a `praxiflow add` conflict, or a destination that already exists; nothing was written |
 | 5 | A step after generation failed (install, `git init`), including the install after `praxiflow add`: the project (or the added module) is kept and the finishing command is printed |
 | 130 | Interrupted (Ctrl-C); staging was removed. SIGTERM exits 143 and SIGHUP 129, as shells expect |
 
-With `--json`, a failure is printed as `{ "ok": false, "error": { "code", "message" } }` on stdout, a usage mistake included. Creating a project uses `usage`, `invalid_value` (with `flag`, `validValues` and a `suggestion`), `invalid_config` (every combination the validator refuses), `not_available` (a combination Praxis does not compose, listed by `praxiflow options` under `constraints.notAvailableYet`), `destination_exists`, `missing_tools` and `setup_failed`; an error it cannot classify is `error`. `sync`, `explain` and `status` use the codes `project_not_found`, `no_architecture_record`, `invalid_architecture_record` and `usage`; `add`, `doctor`, `diff` and `upgrade` use `project_not_found`, `usage`, `project_newer`, `add_conflict` (with `module` and `problems`), `install_failed` (with `result`) and `destination_exists`. The MCP tools return the same documents.
+With `--json`, a failure is printed as `{ "ok": false, "error": { "code", "message" } }` on stdout, a usage mistake included. Creating a project uses `usage`, `invalid_value` (with `flag`, `validValues` and a `suggestion`), `invalid_config` (every combination the validator refuses), `not_available` (a combination Praxis does not compose, listed by `praxiflow options` under `constraints.notAvailableYet`), `destination_exists`, `missing_tools` and `setup_failed`; an error it cannot classify is `error`. `sync`, `explain` and `status` use the codes `project_not_found`, `no_architecture_record`, `invalid_architecture_record` and `usage`; `add`, `doctor`, `diff` and `upgrade` use `project_not_found`, `usage`, `project_newer`, `add_conflict` (with `module` and `problems`), `install_failed` (with `result`) and `destination_exists`; `verify` uses `project_not_found`, `usage` and `missing_tools`. The MCP tools return the same documents. A command's own options may also come before its name: `praxiflow --json status` is `praxiflow status --json`.
 
 ## praxiflow verify
 
@@ -153,11 +155,15 @@ praxiflow verify --fast         # static checks and tests only
 praxiflow verify --fast --json  # one JSON document for an agent
 ```
 
-1. **Static:** dependencies, the architecture record, format, lint, type check (a frontend-only Astro project uses `astro check`, an Angular one `tsc` with `tsconfig.app.json` and `tsconfig.spec.json`), the architecture check, the OpenAPI contract, `praxiflow doctor` and `doctor --architecture`.
+1. **Static:** dependencies, the architecture record, format, lint, type check (an Astro frontend uses `astro check`, a Vue one `vue-tsc`, an Angular one `tsc` with `tsconfig.app.json` and `tsconfig.spec.json`), the architecture check, the OpenAPI contract, `praxiflow doctor` and `doctor --architecture`.
 2. **Tests:** unit, then integration against real services.
 3. **Runtime** (left out by `--fast`): `docker compose up --wait` in its own Compose project (`praxis-verify-<name>`), migrations and seed data when the record names them, the health endpoints and capability probes, then `down --volumes`, whatever happened. Serverless backends run the platform's local stack instead.
 
-Each check's command comes from `praxis.architecture.json` (`commands.<purpose>`), then a `package.json` script, then the stack's CI default. The runtime phase runs only when every static and test step passed. Required tools are checked before any step runs (exit 3).
+Each check's command comes from `praxis.architecture.json` (`commands.<purpose>`), then a `package.json` script, then the stack's CI default. In a full-stack project the frontend has steps of its own, beside every backend: `static.frontend-lint`, `static.frontend-typecheck` and `tests.frontend` run its `lint`, `typecheck` and `test` scripts in `frontend/` (the generated frontends have no `typecheck` script, so the type check is the compiler named above; a JavaScript frontend has none). `--fast` runs them too: it leaves out the runtime phase and nothing else, on either side. Verify does not build the frontend on its own; the full run builds its image where the Compose file has one.
+
+Verify writes only to a database it started, or one given to it on purpose: `PRAXIS_VERIFY_DATABASE_URL`, or in CI (`CI=true`) the job's `DATABASE_URL`. The `DATABASE_URL` of your shell or `.env` file is never used, nor any other variable there that holds a database address (`DIRECT_URL`): migrate, seed and the integration tests fail with `runtime/migrate`, `runtime/seed` or `tests/no-database` and run nothing when there is no such database, and every other command gets an address nothing listens on. The runtime phase does not start a Compose stack with a service whose database is outside it (`runtime/outside-database`), and gives volumes the Compose file names itself, or a folder mounted as PostgreSQL's data, a volume of its own for the run. On Convex, a deploy key or deployment named in the shell or a `.env` file is not passed on.
+
+The runtime phase runs only when every static and test step passed. Required tools are checked before any step runs (exit 3).
 
 `--json` prints exactly `{ "ok", "steps": [{ "id", "ok", "durationMs", "findings": [{ "file", "line", "rule", "message", "fix" }] }] }`; `praxiflow schema --output verify` prints its schema (also `cli/schema/verify.schema.json`). A finding in a step that passed is a note and does not change the exit code.
 
@@ -223,7 +229,7 @@ A relative path is taken from the current folder, and the project is the one tha
 `praxiflow` alone inside a project, or `praxiflow status`, prints one screen:
 
 ```text
-api  . · Praxis 2.5.1
+api  . · Praxis 2.6.0
 
 Architecture
   Backend       TypeScript + Express (server)
@@ -234,7 +240,7 @@ Architecture
 Health
   ✓ doctor: no drift
   ✗ agent files: 2 stale: praxis.architecture.json, AGENTS.md
-  ✓ version: up to date (2.5.1)
+  ✓ version: up to date (2.6.0)
 
 Can be added
   Modules       auth.jwt, auth.clerk, auth.supabase, auth.social,
@@ -294,6 +300,85 @@ praxiflow templates --framework vue --out ../new-look  # and write a frontend-on
 
 An agent with a terminal on the person's computer uses this, or the `choose_template` and `template_choice` MCP tools; a chat without a terminal uses the website's preview links. There is no command that swaps the template of an existing project: the agent copies from an `--out` folder, as [Change the template of a project](https://praxissflow.netlify.app/docs/stacks/templates#change-the-template-of-a-project) describes.
 
+## praxiflow feature
+
+From 2.6.0.
+
+```bash
+praxiflow feature seo                                                   # in the frontend's folder
+praxiflow feature design                                                # at the repository root
+praxiflow feature jwt-auth --stack express --out ../jwt-reference       # reference code to port
+```
+
+`feature` gives a project Praxis did **not** generate one Praxis feature. It is one command, not three, because all of them do the same thing: compose a project with today's templates in a temporary folder, take the files of one feature from it, write them where nothing exists yet, and return the rest of the work as steps. The feature is an argument, so a new one needs no new command, flag set, schema or MCP tool.
+
+| Feature | Writes | Where |
+| --- | --- | --- |
+| `seo` | The files of [SEO and AI search](standard-frontend-architecture.md#seo-and-ai-search) for the framework, with the name and description from `package.json` in `site.json`. A project with a TypeScript Vite config also gets `seo.d.mts`. | The project, or `--out` |
+| `design` | The four skills of the [design kit](design-kit.md) in `.claude/skills/`, and a `DESIGN.md` with its design decisions section when there is none | The project, or `--out` |
+| A backend capability | **Reference code, not a drop-in**: `files/` (each new or changed file in full), `changes.diff` (the lines that change in files every Praxis project has) and `README.md` (what is there and how to port it) | `--out`, required |
+
+| Flag | What it does |
+| --- | --- |
+| `--framework <next\|vite\|vue\|astro\|angular>` | `seo` only. Without it the framework is read from `package.json`; `vite` fits any single-page app built with Vite. |
+| `--stack <express\|django\|gin\|convex\|supabase>` | Backend capabilities only, required |
+| `--project <dir>` | The project's folder; the current one by default. For `seo`, the folder with the frontend's `package.json`. |
+| `--out <dir>` | A new or empty folder to write to instead of the project |
+| `--json` | One result: `out`, `files`, `skipped` (path and reason), `steps` (`file`, `do`, `code`) and `reference` (`praxiflow schema --output feature`) |
+
+- **Nothing is overwritten.** A file that exists is left alone and listed under `skipped`. So is a Next.js route whose address another file serves (`app/robots.ts` or `public/robots.txt` for `app/robots.js`), because two of them fail the build, and a skill whose folder exists, as a whole. Files are created exclusively, all or none, and never through a link that leaves the folder.
+- **Nothing existing is edited.** Adding the plugin to `vite.config`, the metadata to a layout or a variable to `.env` is a step with its code, quoted from the templates.
+- **`seo` refuses** the Next.js Pages Router, Angular rendered on a server, and frameworks it has no files for (Nuxt, SvelteKit, Remix, React Router's framework mode and others), with the valid values. It fits the routes to `output: "export"` and `cacheComponents` in `next.config`, and to `output: "server"` in the Astro config, by reading that file's text: a setting computed elsewhere is not seen.
+- **Backend capabilities** are the 21 that do not need Kubernetes: infrastructure describes a whole Praxis project. The code is the difference between the project with the capability and the same one without it, so it includes what the capability builds on (`email-tasks` has the queue and the cache) and nothing else. Convex and Supabase refuse the ones that do not apply there; sign-in on those two is part of every generated project, so there is no separate code for it.
+
+In a project Praxis generated, use `praxiflow add`.
+
+Code: `cli/src/cli/feature.ts`, with the list of features in `cli/src/cli/catalog.ts`. Tests: `cli/tests/cli/feature.test.ts`.
+
+## praxiflow adopt
+
+From 2.6.0.
+
+```bash
+praxiflow adopt --check        # at the repository's root: can it be adopted, and what would change?
+praxiflow adopt                # start: writes praxis.adoption.json and gives the steps of stage 1
+praxiflow adopt --next         # check the current stage; when it passes, go to the next
+```
+
+`adopt` brings a repository Praxis did not generate onto the Praxis architecture, in place. The plan and its decisions are in `docs/superpowers/specs/2026-12-29-adopt-existing-project.md`. This release takes Express backends only: TypeScript with ES modules, Express 5, Prisma 7 on PostgreSQL with a history in `prisma/migrations`, and one application at the repository's root.
+
+`--check` reads the repository and writes nothing. Its report has:
+
+- `blockers`: every reason the repository cannot be adopted as it is, each with a stable `code` and what to do. A stack Praxis has no template for (NestJS, Fastify, Rails, FastAPI) is `stack-unsupported`; one it generates but cannot adopt yet (Django, Gin, Convex, Supabase) is `stack-not-available`. A dirty tree and the default branch are blockers too.
+- `detected`: the entry file, the build, start and test commands, the port, the names of the environment variables, the migrations, the CI and hosting files, and the routes. Routes are found by reading the code, through imported routers, factories and `use("/prefix", router)`; a path built at run time is not seen.
+- `config`: the configuration the project would get. Sign-in is always `none`: the project's own stays its own code.
+- `changes`: the files and packages stage 2 would add, and the files later stages add or merge, with the reason each one waits.
+
+It exits 1 when there are blockers. It never reads a `.env` file, and never repeats a value: a database address written in the code is reported by file and line.
+
+`adopt` writes `praxis.adoption.json`: the configuration (or the one from `--config`, which may only name the project), the commit it started from, the stage, and what the agent completes. `app` says how the application is built, started and tested; `routes` lists every route; `environment` holds test values for its variables; `apiPrefix` and `runtime` become the fields of that name in `praxis.architecture.json`, and `exclude` the one in `praxis.config.json`. `testsLeftOut` names the project's tests that need a service `adopt` does not run, and `accepted` the changes to its answers the person wants. `praxis.config.json` is written in stage 4 only, so until then every other project command refuses.
+
+| Stage | The agent | `--next` passes when |
+| --- | --- | --- |
+| 1. Record behaviour | Completes the list of routes with the person, and writes `test/behaviour/*.behaviour.mjs`: tests for Node's own runner that send requests to `BASE_URL` and import nothing from the project | The project installs, builds and passes its own tests. The behaviour tests pass on the unchanged code, reach every listed route with an answer below 400 (or the route has a `note` saying why it cannot), find no route the list lacks, pass a second time on an empty database, and fail against a server that answers everything wrong |
+| 2. Add what is missing | Installs the added packages and adds the model and generator the steps give to `prisma/schema.prisma` | The same, with the behaviour tests unchanged, every earlier migration byte for byte what it was, the application still starting from its old entry, and every answer what it was |
+| 3. Move the code | Moves each feature into `src/modules`, merges the composition root, and copies tests and settings from the reference folder the steps name: what Praxis writes for a new project with this configuration, with one generated module as the example | The behaviour tests pass unchanged and every answer is what it was; the start command, port and variables are what they were; the old entry is gone; `exclude` covers nothing the commands work on; and, on a copy that has the Praxis records, `verify --fast` has nothing to say, notes included, and `add endpoint` can work on every module |
+| 4. Hand over | Completes the decision record, joins its own `AGENTS.md` and README with Praxis's, and adds `verify` to its own CI | On a copy, the full `verify` passes, then again after `add resource`, and `add endpoint` on every module. `praxis.adoption.json` and `praxis.adoption.answers.json` are removed, and the project is a Praxis project |
+
+When stage 1 passes, Praxis writes the files of stage 2: `src/config`, `src/platform`, `src/http` (without the router), `openapi/openapi.yaml` and a migration for the `idempotency_keys` table, dated after the project's last one. It adds the packages they import to `package.json`. Nothing runs these files yet. A file the project already has is never written, and a file that imports one of those waits for stage 3. So does everything that changes how the project is built, tested, started or deployed: a `Dockerfile` that appears early makes some hosts build the project differently.
+
+**The answers.** The behaviour tests check what the agent thought of; `adopt` records the rest. In stage 1 it runs them twice and keeps, for each route and status, the fields and types of the JSON, the content type, the headers and the names of cookies, in `praxis.adoption.answers.json`: names, never values. It also asks for each `GET` route without signing in, with a trailing slash and in capitals. The later stages compare. A field that is gone or new, another type, a missing header or status, a list that lost its order (when six or more items showed one) is `adopt/answer-changed`; another treatment of paths is `adopt/path-matching`. What differed between the two first runs is not compared, and a difference is reported only when a second run shows it too. A change the person wants goes under `accepted` in `praxis.adoption.json`, as `{ "route", "what", "reason" }`, and from there into the decision record, next to the start commands that changed and the tests that were left out.
+
+**Where the checks run.** `--next` needs a clean Git tree on a branch of its own. It copies the committed files to a temporary folder, without any `.env` file (a committed one included) and without links that lead out of the project. Its commands get a small environment: `PATH`, `HOME` and the like, the values under `environment`, and every database variable set to a PostgreSQL that `adopt` starts in Docker on `127.0.0.1` and removes. Nothing else from the shell is passed on, and the credential files of AWS, Google Cloud, Azure and `psql` are pointed at nothing. The project itself is not touched until every check passed, and then all files are put in place or none, so an interrupted run (exit code 130) leaves it as it was.
+
+When stage 3 passes, Praxis writes the records it just checked: `praxis.config.json`, `praxis.architecture.json`, `praxis.fingerprints.json`, the agent files and two decision records. The fingerprints are those of the files this version writes, as for a generated project, so the project's own versions count as edited: `doctor` finds no drift, and `upgrade` never overwrites them. `exclude` starts with three entries: the template's own copy of the idempotency migration, `ci.yml` where the project has workflows, and `.npmrc`, whose `engine-strict` would stop an install on a host with another npm.
+
+This does not make the run harmless for other services: the application starts for real, so give it test values that cannot send mail or charge cards.
+
+A finding has the same fields as one of `verify`: `file`, `line`, `rule` (`adopt/<rule>`), `message` and `fix`. The exit code is 1 with findings or blockers, 2 when no adoption has started or `praxis.adoption.json` is not valid, and 3 without Docker. To undo an adoption, delete the branch.
+
+Code: `cli/src/adopt/`. Tests: `cli/tests/adopt/`, with an Express API Praxis did not write as the fixture. `PRAXIS_ADOPT_E2E=1 npx vitest run tests/adopt/e2e.test.ts` runs a whole adoption, done by hand in `handAdopted.ts`, with the real npm, Prisma, PostgreSQL, Compose and Jest, then `verify`, `add resource` and `add endpoint` on the result. `PRAXIS_ADOPT_GRADE=<folder>` runs the fixture's behaviour tests against an adoption of the same API that an agent did.
+
 ## praxiflow upgrade
 
 ```bash
@@ -315,6 +400,9 @@ praxiflow upgrade --out ../shop-2    # a 1.x layout: a 2.0 project in a new fold
 | of unknown origin (a `null` fingerprint) | differs | lists it (`unknown-origin`) |
 | the project's own, at a path the templates now write | differs | lists it (`added-by-project`) |
 | fingerprinted | no longer written | lists it (`removed-by-template`); upgrade never deletes a file |
+| infrastructure of a project with Terraform, as Praxis wrote it or new | differs | lists it (`infrastructure`) |
+
+The last row covers `infra/terraform/`, `k8s/`, `docs/disaster-recovery.md` and `.checkov.yaml` when the project has Terraform. Praxis cannot know whether that Terraform is applied, and a renamed or changed resource in a new version would make the next `terraform apply` replace a live one. The manifests go with it because they share names, addresses and network ranges. A project that was never applied can take all of them from a fresh copy (`praxiflow --config praxis.config.json --out <new folder>`).
 
 Files that hold secrets (`.env`), lockfiles and later decision records are never touched. `praxis.config.json` is rewritten for the new version (schema version 4, today's modules, fields Praxis does not write kept), the fingerprints follow the files it wrote, and a decision record (`docs/decisions/NNNN-upgrade-to-praxis-<version>.md`) lists what was applied and what was left. Running it again changes nothing. A project without valid fingerprints is not changed: `praxiflow doctor --fix` records them first. A project written by a newer Praxis is refused (exit 2, `project_newer`).
 
@@ -356,5 +444,9 @@ The scripts complete commands, options and their values (answer values, clouds, 
 | `add rpc <name>` | `add_rpc` | `project`, `name`, `role`, `dryRun` |
 
 `choose_template` (`framework`, `language`, `timeout`) and `template_choice` (`id`, `out`) are the MCP side of `templates`, in two calls so that an agent does not time out while the person browses: `choose_template` starts the gallery, opens the browser and returns at once with the address and an ID; `template_choice` returns the pick, or `waiting`, and with an `out` folder writes a frontend-only project with the pick there.
+
+`feature` (`feature`, `framework`, `stack`, `project`, `out`) is `praxiflow feature <name>`, for a project Praxis did not generate. `cli/tests/cli/feature.test.ts` compares its inputs and output with the command's.
+
+`adopt` (`project`, `check`, `next`, `config`) is `praxiflow adopt`. A blocked adoption or a finding is a normal result with `ok: false`, as a failing `verify` is. `cli/tests/adopt/check.test.ts` compares it with the command.
 
 Before a project exists, `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` serve the builder. The parity test checks each command's flags against its tool's inputs (`--json` is how the CLI asks for the document every tool returns, `--exit-code` is the tool's `changed`, and `install` stands for `--no-install`, off by default for agents because installs take minutes), and compares the CLI's `--json` output with the tool's for `doctor`, `diff`, `add_module`, `upgrade`, `sync`, `explain` and `status`. The Claude Code plugin's skill (`plugin/skills/praxiflow/SKILL.md`) teaches the flow: propose, create, the generators for every feature, edit, verify.

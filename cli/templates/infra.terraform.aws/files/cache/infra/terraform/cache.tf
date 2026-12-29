@@ -18,7 +18,8 @@ resource "aws_security_group" "cache" {
 }
 
 resource "aws_elasticache_replication_group" "this" {
-  replication_group_id       = local.name
+  # ElastiCache takes names of at most 40 characters.
+  replication_group_id       = length(local.name) <= 40 ? local.name : "${trimsuffix(substr(local.name, 0, 31), "-")}-${substr(sha256(local.name), 0, 8)}"
   description                = "${local.name} Redis"
   engine                     = "redis"
   node_type                  = "cache.t4g.small"
@@ -27,10 +28,12 @@ resource "aws_elasticache_replication_group" "this" {
   multi_az_enabled           = true
   at_rest_encryption_enabled = true
   transit_encryption_enabled = true
-  auth_token_update_strategy = "ROTATE"
   subnet_group_name          = aws_elasticache_subnet_group.this.name
   security_group_ids         = [aws_security_group.cache.id]
   snapshot_retention_limit   = 7
   apply_immediately          = false
   lifecycle { prevent_destroy = true }
 }
+
+# For redis-url: it accepts only TLS (rediss://), on port 6379.
+output "cache_address" { value = aws_elasticache_replication_group.this.primary_endpoint_address }
