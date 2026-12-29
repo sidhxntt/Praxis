@@ -46,7 +46,8 @@ resource "azurerm_private_endpoint" "redis" {
   tags = local.tags
 }
 
-# REDIS_URL for the application. It holds the password: keep it in the application secret.
+# REDIS_URL for the application. It holds the password: keep it in the application secret. With
+# Celery (background jobs on Django) add ?ssl_cert_reqs=required, which Celery asks for over TLS.
 output "redis_url" {
   value     = "rediss://:${urlencode(azurerm_managed_redis.this.default_database[0].primary_access_key)}@${azurerm_managed_redis.this.hostname}:${azurerm_managed_redis.this.default_database[0].port}/0"
   sensitive = true
