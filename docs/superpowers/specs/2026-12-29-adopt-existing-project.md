@@ -1,6 +1,6 @@
 # Adopt an existing project
 
-Status: Proposed, not approved. Written against `main` at `707255c5` (praxiflow 2.5.1). Paths are under `cli/` unless they start with `docs/`.
+Status: Approved 2026-12-29. Written against `main` at `707255c5` (praxiflow 2.5.1). Paths are under `cli/` unless they start with `docs/`.
 
 ## Goal
 
@@ -107,9 +107,11 @@ Before the release is announced, the owner tries it on one real repository.
 
 Changing framework, language, ORM or database; major version upgrades; repositories with several applications; frontend-only projects (they have no architecture record, so there is little to adopt, `sync.ts:102`); redesigning screens; Praxis 1.x projects; adding capabilities during adoption; touching live databases, hosting or secrets.
 
-## Decisions for the owner
+## Decisions
 
-1. **Partly adopted repositories?** Recommend no. Allow merging each stage to `main` instead.
-2. **First release limited to Express 5 and Prisma 7, backend only?** Recommend yes. Older projects upgrade first, as a separate change. This excludes many repositories at first but keeps two risky changes apart.
-3. **Stop when the behaviour tests cannot be written or run?** Recommend yes, with no option to skip.
-4. **Keep the project's current limits, CORS and error format during adoption?** Recommend yes, and list the differences for later.
+Settled by the owner on 2026-12-29.
+
+1. **No partly adopted repositories.** Each stage may be merged to `main` as ordinary code instead.
+2. **The first release takes Express 5 with Prisma 7, backend only.** Older projects upgrade first, as a separate change. This excludes many repositories at first but keeps two risky changes apart.
+3. **Adoption stops when the behaviour tests cannot be written or run.** There is no option to skip them.
+4. **The project keeps its current limits, CORS and error format during adoption.** The differences are listed for later.
