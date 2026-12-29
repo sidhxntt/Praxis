@@ -1,6 +1,6 @@
 import { PRO_CAPABILITY_IMPLICATIONS, proCapabilities, ProCapability } from "../config/pro";
 import { featureDescription, FEATURES } from "./catalog";
-import { FEATURE_FLAGS, OPTIONS, TEMPLATES_FLAGS } from "./command";
+import { ADOPT_FLAGS, FEATURE_FLAGS, OPTIONS, TEMPLATES_FLAGS } from "./command";
 import { praxisVersion } from "../config/record";
 import { wrapWords } from "./text";
 import { EXIT_CODES, ExitCodeName } from "./exitCodes";
@@ -94,6 +94,7 @@ ${table([
     ["praxiflow propose \"<description>\"", "A configuration for a description"],
     ["praxiflow templates [--out <dir>]", "Pick a template in the browser"],
     ["praxiflow feature <name>", "One feature for any project (SEO, …)"],
+    ["praxiflow adopt", "Bring an existing Express backend onto it"],
     ["praxiflow schema", "JSON Schema of praxis.config.json"],
     ["praxiflow schema --output verify", "JSON Schema of verify --json"],
     ["praxiflow schema --output <command>", "… of any command's --json output"],
@@ -178,7 +179,7 @@ Docs: https://praxissflow.netlify.app/docs`;
 }
 
 /** Help for the commands the main parser handles; each starts with examples (spec 11.2). */
-const COMMAND_HELP: Readonly<Record<"create" | "options" | "propose" | "schema" | "mcp" | "templates" | "feature", { examples: string[]; usage: string; summary: string; options: Array<[string, string]> }>> = {
+const COMMAND_HELP: Readonly<Record<"create" | "options" | "propose" | "schema" | "mcp" | "templates" | "feature" | "adopt", { examples: string[]; usage: string; summary: string; options: Array<[string, string]> }>> = {
   create: {
     examples: [
       "praxiflow create                       # the builder (also praxiflow alone)",
@@ -217,7 +218,7 @@ const COMMAND_HELP: Readonly<Record<"create" | "options" | "propose" | "schema" 
     examples: ["praxiflow schema                       # praxis.config.json", "praxiflow schema --output upgrade      # upgrade --json"],
     usage: "praxiflow schema [--output <name>]",
     summary: "Print a JSON Schema (draft-07): of praxis.config.json, or with --output of a command's --json output. Each output schema carries its format version in its title.",
-    options: [["--output <name>", "config, create, options, propose, add, doctor, diff, upgrade, verify, add-<generator>, sync, explain, status, templates or feature"]],
+    options: [["--output <name>", "config, create, options, propose, add, doctor, diff, upgrade, verify, add-<generator>, sync, explain, status, templates, feature or adopt"]],
   },
   mcp: {
     examples: ["praxiflow mcp", "npx -y praxiflow@latest mcp   # as an MCP client starts it"],
@@ -246,6 +247,12 @@ const COMMAND_HELP: Readonly<Record<"create" | "options" | "propose" | "schema" 
       ...Object.entries(FEATURE_FLAGS).map(([flag, option]): [string, string] => [option.value ? `${flag} <${option.value}>` : flag, option.description]),
       ...FEATURES.map((feature): [string, string] => [feature, featureDescription(feature)]),
     ],
+  },
+  adopt: {
+    examples: ["praxiflow adopt --check                          # can this repository be adopted?"],
+    usage: "praxiflow adopt --check [--project <dir>] [--json]",
+    summary: "Bring an existing Express backend onto the Praxis architecture, in place. --check reads the repository and reports whether it can be adopted, why not, and what would change. It needs TypeScript with ES modules, Express 5, Prisma 7 on PostgreSQL with a migration history, one application, a clean Git tree and a branch of its own. It exits 1 when something blocks the adoption. Other stacks are not available yet.",
+    options: Object.entries(ADOPT_FLAGS).map(([flag, option]) => [option.value ? `${flag} <${option.value}>` : flag, option.description]),
   },
 };
 

@@ -25,6 +25,7 @@ Every command takes `--help`. Every command that changes a project takes `--dry-
 | `praxiflow view [--port <port>] [--no-open]` | [A read-only dashboard in the browser](#praxiflow-view): architecture map, health and verify, API routes and environment variable names. For people; agents use the JSON commands |
 | `praxiflow templates [--framework <framework>] [--out <dir>]` | [The landing-page templates in a local gallery](#praxiflow-templates): waits for a pick; works outside a project |
 | `praxiflow feature <name> [--framework <framework>] [--stack <stack>] [--project <dir>] [--out <dir>]` | [One feature for a project Praxis did not generate](#praxiflow-feature): `seo`, `design`, or a backend capability as reference code |
+| `praxiflow adopt --check [--project <dir>] [--json]` | [Bring an existing Express backend onto the Praxis architecture](#praxiflow-adopt), in place |
 | `praxiflow client <openapi> --out <dir>` | [A typed TypeScript client](extending-generated-projects.md#praxiflow-client) from an OpenAPI file |
 | `praxiflow options`, `propose`, `schema`, `mcp` | [Explore the questions](#praxiflow-options), [propose a configuration](#praxiflow-propose), [print a JSON Schema](#praxiflow-schema), [run the MCP server](#praxiflow-mcp) |
 | `praxiflow completion <bash\|zsh\|fish>` | [Shell completion](#praxiflow-completion) |
@@ -39,7 +40,7 @@ A person at a terminal gets a styled view; everyone else gets plain text. The st
 - **Finish card.** After a project is created at a terminal: a summary of the choices, the top of the project's tree, how to start it, the next three commands (`praxiflow`, `praxiflow verify`, `praxiflow add`), how to connect an agent (the commands that add `praxiflow` and `praxis-docs` to Claude Code or Codex, how any other agent adds them, and a first prompt) and, after the builder, the same project as answer flags. Without a terminal the run ends with the plain `Next steps:` list.
 - **In a project.** `status`, `doctor` and `verify` use the same tokens: green for passed, yellow for warnings and notes, red for failures, bold headings, and each failure with its `file:line` and a one-line fix. Their plain text is snapshot-tested (`cli/tests/lifecycle/status.test.ts`, `cli/tests/lifecycle/doctorOutput.test.ts`, `cli/tests/verify/output.test.ts`).
 
-Every command's `--help` starts with examples, then the usage, what it does and its options. `praxiflow schema --output <command>` prints the JSON Schema of each command's `--json` output (`config`, `create`, `options`, `propose`, `add`, `add-<generator>`, `doctor`, `diff`, `upgrade`, `verify`, `sync`, `explain`, `status`, `templates`, `feature`); they carry their format version in their title, and all but the generators' (`add-<generator>`) are committed in `cli/schema/`. `cli/tests/cli/outputSchemas.test.ts` validates real outputs, failures included, against them.
+Every command's `--help` starts with examples, then the usage, what it does and its options. `praxiflow schema --output <command>` prints the JSON Schema of each command's `--json` output (`config`, `create`, `options`, `propose`, `add`, `add-<generator>`, `doctor`, `diff`, `upgrade`, `verify`, `sync`, `explain`, `status`, `templates`, `feature`, `adopt`); they carry their format version in their title, and all but the generators' (`add-<generator>`) are committed in `cli/schema/`. `cli/tests/cli/outputSchemas.test.ts` validates real outputs, failures included, against them.
 
 `praxiflow schema` alone prints the JSON Schema of `praxis.config.json` (`cli/schema/praxis.config.schema.json`). It refuses every combination the CLI refuses, including what this build cannot compose yet (Clerk beside Vue on Supabase, Clerk on Django, a frontend Docker image beside a serverless backend, a project name a target cannot use), with two exceptions its `$comment` names: `backend.capabilities.resolved` must equal the computed closure in catalog order, and a team preset is checked after it is merged with the files it extends. `cli/tests/cli/jsonSchemaAgreement.test.ts` compares the CLI's verdict with the schema's on 6,000 generated configurations and keeps a witness for each exception.
 
@@ -122,7 +123,7 @@ praxiflow schema                   # JSON Schema of praxis.config.json
 praxiflow schema --output verify   # JSON Schema of verify --json
 ```
 
-Prints a draft-07 JSON Schema. `--output` takes `config`, `create`, `options`, `propose`, `add`, `doctor`, `diff`, `upgrade`, `verify`, `sync`, `explain`, `status`, `templates`, `feature`, or `add-resource`, `add-endpoint`, `add-function`, `add-internal`, `add-job`, `add-migration`, `add-rpc`. Use it to validate what your script reads.
+Prints a draft-07 JSON Schema. `--output` takes `config`, `create`, `options`, `propose`, `add`, `doctor`, `diff`, `upgrade`, `verify`, `sync`, `explain`, `status`, `templates`, `feature`, `adopt`, or `add-resource`, `add-endpoint`, `add-function`, `add-internal`, `add-job`, `add-migration`, `add-rpc`. Use it to validate what your script reads.
 
 ## praxiflow mcp
 
@@ -332,6 +333,27 @@ A real drop-in needs Praxis to know the project's structure. That is not built; 
 
 Code: `cli/src/cli/feature.ts`, with the list of features in `cli/src/cli/catalog.ts`. Tests: `cli/tests/cli/feature.test.ts`.
 
+## praxiflow adopt
+
+Unreleased and unfinished: this version has `--check` only.
+
+```bash
+praxiflow adopt --check        # at the repository's root: can it be adopted, and what would change?
+```
+
+`adopt` brings a repository Praxis did not generate onto the Praxis architecture, in place. The plan and its decisions are in `docs/superpowers/specs/2026-12-29-adopt-existing-project.md`. This release takes Express backends only: TypeScript with ES modules, Express 5, Prisma 7 on PostgreSQL with a history in `prisma/migrations`, and one application at the repository's root.
+
+`--check` reads the repository and writes nothing. Its report has:
+
+- `blockers`: every reason the repository cannot be adopted as it is, each with a stable `code` and what to do. A stack Praxis has no template for (NestJS, Fastify, Rails, FastAPI) is `stack-unsupported`; one it generates but cannot adopt yet (Django, Gin, Convex, Supabase) is `stack-not-available`. A dirty tree and the default branch are blockers too.
+- `detected`: the entry file, the build, start and test commands, the port, the names of the environment variables, the migrations, the CI and hosting files, and the routes. Routes are found by reading the code, through imported routers, factories and `use("/prefix", router)`; a path built at run time is not seen.
+- `config`: the configuration the project would get. Sign-in is always `none`: the project's own stays its own code.
+- `changes`: the files and packages stage 2 would add, and the files later stages add or merge, with the reason each one waits.
+
+It exits 1 when there are blockers. It never reads a `.env` file, and never repeats a value: a database address written in the code is reported by file and line.
+
+Code: `cli/src/adopt/`. Tests: `cli/tests/adopt/`, with an Express API Praxis did not write as the fixture.
+
 ## praxiflow upgrade
 
 ```bash
@@ -396,5 +418,7 @@ The scripts complete commands, options and their values (answer values, clouds, 
 `choose_template` (`framework`, `language`, `timeout`) and `template_choice` (`id`, `out`) are the MCP side of `templates`, in two calls so that an agent does not time out while the person browses: `choose_template` starts the gallery, opens the browser and returns at once with the address and an ID; `template_choice` returns the pick, or `waiting`, and with an `out` folder writes a frontend-only project with the pick there.
 
 `feature` (`feature`, `framework`, `stack`, `project`, `out`) is `praxiflow feature <name>`, for a project Praxis did not generate. `cli/tests/cli/feature.test.ts` compares its inputs and output with the command's.
+
+`adopt` (`project`, `check`) is `praxiflow adopt`. A blocked adoption is a normal result with `ok: false`, as a failing `verify` is. `cli/tests/adopt/check.test.ts` compares it with the command.
 
 Before a project exists, `list_options`, `validate_config`, `propose_config`, `dry_run` and `create_project` serve the builder. The parity test checks each command's flags against its tool's inputs (`--json` is how the CLI asks for the document every tool returns, `--exit-code` is the tool's `changed`, and `install` stands for `--no-install`, off by default for agents because installs take minutes), and compares the CLI's `--json` output with the tool's for `doctor`, `diff`, `add_module`, `upgrade`, `sync`, `explain` and `status`. The Claude Code plugin's skill (`plugin/skills/praxiflow/SKILL.md`) teaches the flow: propose, create, the generators for every feature, edit, verify.

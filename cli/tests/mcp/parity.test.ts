@@ -31,6 +31,7 @@ const PARITY: Readonly<Record<string, readonly string[]>> = {
   templates: ["choose_template", "template_choice"],
   // Its inputs and output are compared in tests/cli/feature.test.ts.
   feature: ["feature"],
+  adopt: ["adopt"],
 };
 
 /** Commands that do not work on a project, and why. */

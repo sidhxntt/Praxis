@@ -434,6 +434,7 @@ export function createMcpServer(): McpServer {
   registerClientTool(server, projectInput, projectDirectory);
   registerTemplateTools(server);
   registerFeatureTool(server);
+  registerAdoptTool(server);
 
   server.registerTool(
     "status",
@@ -746,6 +747,32 @@ function registerClientTool(
         const { generateClient } = await import("../lifecycle/client/openapi");
         const written = await generateClient({ input: args.openapi, outDir: args.out, cwd: projectDirectory(args.project), force: args.force ?? false });
         return result({ ok: true, ...written });
+      } catch (error) {
+        return failure(error);
+      }
+    },
+  );
+}
+
+/** `praxiflow adopt` as a tool. */
+function registerAdoptTool(server: McpServer): void {
+  server.registerTool(
+    "adopt",
+    {
+      title: "Bring an existing Express backend onto the Praxis architecture",
+      description:
+        "praxiflow adopt, for a repository Praxis did not generate. check reads it and returns whether it can be adopted, every blocker with its fix, the detected routes, start command and variables, and what Praxis would add; it writes nothing. It never reads a .env file's values. Express backends with Prisma on PostgreSQL only; other stacks are named and refused. Show the user the blockers and the changes before anything else.",
+      inputSchema: {
+        project: z.string().optional().describe("The repository's root folder. Defaults to the server's working directory."),
+        check: z.boolean().optional().describe("Report only and write nothing."),
+      },
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    },
+    async (args: { project?: string; check?: boolean }) => {
+      try {
+        const { runAdopt } = await import("../adopt/adopt");
+        // A blocked adoption is an answer, not a tool failure.
+        return result(await runAdopt(args));
       } catch (error) {
         return failure(error);
       }

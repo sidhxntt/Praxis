@@ -22,7 +22,7 @@ The flow is always the same:
 
 ## Tools
 
-The plugin's MCP server (`praxiflow`) gives you twenty-six tools. Each one
+The plugin's MCP server (`praxiflow`) gives you twenty-seven tools. Each one
 takes the same inputs and returns the same JSON document as the CLI command
 it names, with `--json` (`praxiflow schema --output <command>` prints the
 JSON Schema of each).
@@ -37,6 +37,7 @@ JSON Schema of each).
 | `choose_template` | `praxiflow templates` | Open the local template gallery in the person's browser; returns its `url` and an `id` at once |
 | `template_choice` | `praxiflow templates` | For that `id`: `waiting`, or the picked template (or `starter`); with `out`, also write a frontend-only project with it into an empty folder and list the files to copy |
 | `feature` | `praxiflow feature` | In a project Praxis did **not** generate: add the SEO and AI-search files (`seo`) or the design skills (`design`) and get the steps left to do, or write a backend feature as reference code to a separate folder (`stack` and `out`) |
+| `adopt` | `praxiflow adopt` | For an existing Express backend Praxis did **not** generate: with `check`, whether it can be brought onto the Praxis architecture in place, every blocker with its fix, and what would change. Writes nothing |
 | `add_resource` | `praxiflow add resource` | Write a feature: on Express, Django or Gin the module folder (routes, service, repository, schemas, errors, tests), its model and migration, the OpenAPI paths and the router registration; on Convex the table and indexes in `schema.ts`, `<name>/{queries,mutations,internal,handler}.ts` and `handler.test.ts`; on Supabase a table migration with row level security, a pgTAP suite and the regenerated types. `fields` such as `title:string,price:int,ownerId:ref(users)` |
 | `add_endpoint` | `praxiflow add endpoint` | Express, Django and Gin: add one route (handler, service function, schemas, OpenAPI operation, test) to a module `add_resource` wrote |
 | `add_job` | `praxiflow add job` | Add a background job to a module; needs the background-jobs capability (scheduled-jobs with `schedule`; on Convex a `crons.ts` entry; on Supabase a `pg_cron` schedule, no module) |

@@ -13,7 +13,7 @@
 
 type Schema = Record<string, unknown>;
 
-export const COMMAND_SCHEMA_OUTPUTS = ["create", "options", "propose", "add", "doctor", "diff", "upgrade", "templates", "feature"] as const;
+export const COMMAND_SCHEMA_OUTPUTS = ["create", "options", "propose", "add", "doctor", "diff", "upgrade", "templates", "feature", "adopt"] as const;
 export type CommandSchemaOutput = (typeof COMMAND_SCHEMA_OUTPUTS)[number];
 
 /** Format versions of the outputs above; upgrade's is its schemaVersion field (lifecycle/upgrade.ts). */
@@ -27,6 +27,7 @@ const FORMAT_VERSION: Readonly<Record<CommandSchemaOutput, number>> = {
   upgrade: 1,
   templates: 1,
   feature: 1,
+  adopt: 1,
 };
 
 const strings: Schema = { type: "array", items: { type: "string" } };
@@ -430,6 +431,17 @@ function buildTemplatesSchema(): Schema {
   );
 }
 
+const stepsSchema = (description: string): Schema => ({
+  type: "array",
+  description,
+  items: {
+    type: "object",
+    additionalProperties: false,
+    required: ["do"],
+    properties: { file: { type: "string", description: "The file the step is about." }, do: { type: "string" }, code: { type: "string" } },
+  },
+});
+
 function buildFeatureSchema(): Schema {
   const report: Schema = {
     type: "object",
@@ -453,16 +465,7 @@ function buildFeatureSchema(): Schema {
           properties: { path: { type: "string" }, reason: { type: "string" } },
         },
       },
-      steps: {
-        type: "array",
-        description: "What is left to do by hand, in order. Praxis changes no existing file.",
-        items: {
-          type: "object",
-          additionalProperties: false,
-          required: ["do"],
-          properties: { file: { type: "string", description: "The file the step is about." }, do: { type: "string" }, code: { type: "string" } },
-        },
-      },
+      steps: stepsSchema("What is left to do by hand, in order. Praxis changes no existing file."),
     },
   };
   return wrap(
@@ -470,6 +473,66 @@ function buildFeatureSchema(): Schema {
     "The one JSON document praxiflow feature <name> --json prints (and the MCP tool feature returns).",
     report,
     "usage, invalid_value (an unknown feature, framework or stack, or no framework found in package.json), destination_exists (--out holds files) or error.",
+  );
+}
+
+function buildAdoptSchema(): Schema {
+  const object = (properties: Record<string, Schema>, optional: string[] = []): Schema => ({
+    type: "object",
+    additionalProperties: false,
+    required: Object.keys(properties).filter((name) => !optional.includes(name)),
+    properties,
+  });
+  const text: Schema = { type: "string" };
+  const orNull = (schema: Schema): Schema => ({ oneOf: [{ type: "null" }, schema] });
+  const nullable: Schema = { type: ["string", "null"] };
+  const report = object({
+    ok: { type: "boolean", description: "False when something blocks the adoption (exit code 1)." },
+    action: { enum: ["check"] },
+    project: { type: "string", description: "The repository's root folder." },
+    blockers: {
+      type: "array",
+      description: "Why the repository cannot be adopted as it is, each with what to do. Empty when it can.",
+      items: object({ code: { type: "string", description: "A stable identifier, such as express-version, stack-not-available or dirty-tree." }, file: relativePath, line: { type: "integer" }, message: text, fix: text }, ["file", "line"]),
+    },
+    detected: orNull({
+      description: "What was read from the repository; null when its stack is refused.",
+      ...object({
+        name: { type: "string", description: "The project name Praxis would record." },
+        packageManager: text,
+        versions: object({ express: text, prisma: text, typescript: text }),
+        app: object({
+          entry: { ...nullable, description: "The file the application starts from." },
+          build: nullable,
+          start: text,
+          test: nullable,
+          portVariable: { ...nullable, description: "The variable that sets the port; null when it is fixed in the code." },
+          port: { type: "integer" },
+          databaseVariables: { ...strings, description: "Variables that hold a PostgreSQL address." },
+          postgresImage: { ...nullable, description: "The project's own PostgreSQL image, when its Compose file names one." },
+        }),
+        environment: { ...strings, description: "Names of the environment variables the code and .env.example mention, never their values." },
+        migrations: strings,
+        deployment: { ...strings, description: "CI and hosting files that are there already." },
+        routes: { type: "array", description: "The routes found by reading the code.", items: object({ method: text, path: text, source: { type: "string", description: "file:line" } }) },
+        notes: strings,
+      }),
+    }),
+    config: { type: ["object", "null"], description: "The praxis.config.json choices the project would get (praxiflow schema)." },
+    changes: orNull(object({
+      files: { ...strings, description: "Files stage 2 adds. None of them exists." },
+      dependencies: { ...strings, description: "Packages stage 2 adds to package.json, as name@version." },
+      versions: { type: "array", description: "Packages the project has in another major version than Praxis's files are written for.", items: object({ name: text, project: text, praxis: text }) },
+      later: { type: "array", description: "Files stages 3 and 4 add or merge, and why they wait.", items: object({ path: text, stage: { enum: [3, 4] }, reason: text }) },
+    })),
+    notes: strings,
+    steps: stepsSchema("What to do next, in order."),
+  });
+  return wrap(
+    "adopt",
+    "The one JSON document praxiflow adopt --json prints (and the MCP tool adopt returns).",
+    report,
+    "usage or error.",
   );
 }
 
@@ -493,6 +556,8 @@ export function buildCommandSchema(name: CommandSchemaOutput): Schema {
       return buildTemplatesSchema();
     case "feature":
       return buildFeatureSchema();
+    case "adopt":
+      return buildAdoptSchema();
   }
 }
 

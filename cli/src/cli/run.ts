@@ -4,7 +4,7 @@ import { formatCommandHelp, formatHelp, formatNonInteractiveUsage } from "./help
 import { isInteractiveTerminal, UsageError } from "./terminal";
 import { praxisVersion } from "../config/record";
 import { errorDocument, ReportedError, writeJson } from "./output";
-import { exitCodeFor } from "./exitCodes";
+import { EXIT_CODES, exitCodeFor } from "./exitCodes";
 import { formatConfigSchema } from "./jsonSchema";
 import { COMMAND_SCHEMA_OUTPUTS, CommandSchemaOutput, formatCommandSchema } from "./outputSchemas";
 import { optionsCatalog, QUESTIONS, RULES } from "./catalog";
@@ -124,6 +124,16 @@ async function dispatch(
       const written = await writeFeature({ feature, framework, stack, project, out });
       if (command.json) writeJson(written, write);
       else write(formatFeature(written));
+      return;
+    }
+    case "adopt": {
+      const { formatAdopt, runAdopt } = await import("../adopt/adopt");
+      const { check, project } = command;
+      const report = await runAdopt({ check, project });
+      if (command.json) writeJson(report, write);
+      else write(formatAdopt(report));
+      // The report is printed; the exit code says that something blocks the adoption.
+      if (!report.ok) throw new ReportedError(EXIT_CODES.findings);
       return;
     }
     case "mcp": {

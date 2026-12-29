@@ -11,6 +11,8 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
   - `design` adds the design skills (`web-design`, `brand`, `web-motion`, `threejs`) to `.claude/skills/`, and a `DESIGN.md` to fill in when there is none.
   - Every backend capability that is not infrastructure (`jwt-auth`, `background-jobs`, `email-tasks`, `object-storage` and 17 more) writes **reference code, not a drop-in**, with a porting guide, to a separate folder: `praxiflow feature jwt-auth --stack express --out ../jwt-reference`.
 
+- **`praxiflow adopt --check`: can an existing Express backend move to the Praxis architecture in place?** It reads the repository and reports every reason it cannot, with what to do, what it found (entry file, commands, port, variable names, migrations, routes) and what Praxis would add. It writes nothing, never reads a `.env` file and exits 1 when something is in the way. The MCP tool is `adopt`; the document is `praxiflow schema --output adopt`. Express 5 with TypeScript, Prisma 7 and PostgreSQL only: other stacks are named and refused. The adoption itself is not in this version yet.
+
 ### Changed
 
 - **`praxiflow verify` checks the frontend of a full-stack project.** Beside Express, Django, Gin and Supabase it ran none of the frontend's checks; beside Convex it ran lint and tests but no type check, and named files without `frontend/`. Three steps, on every backend, now run in `frontend/`: `static.frontend-lint`, `static.frontend-typecheck` and `tests.frontend`. Their findings have the usual file, line, rule and fix. A frontend that fails its own lint, types or tests now fails `verify`.

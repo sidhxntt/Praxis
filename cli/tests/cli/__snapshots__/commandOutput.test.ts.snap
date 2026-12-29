@@ -27,6 +27,39 @@ Nothing was written (--dry-run).
 "
 `;
 
+exports[`command output at a terminal > 'adopt' 'failure': praxiflow [ 'adopt', '--check' ] 1`] = `
+"This repository cannot be adopted as it is (1 reason):
+1. No backend Praxis knows was found: package.json does not list express, and there is no Django, Gin, Convex or Supabase project here. This release adopts Express backends only.
+   Give the backend's folder with --project.
+
+Nothing was written.
+"
+`;
+
+exports[`command output at a terminal > 'adopt' 'success': praxiflow [ 'adopt', '--help' ] 1`] = `
+"Examples:
+  praxiflow adopt --check                          # can this repository be adopted?
+
+Usage:
+  praxiflow adopt --check [--project <dir>] [--json]
+
+Bring an existing Express backend onto the Praxis architecture, in place.
+--check reads the repository and reports whether it can be adopted, why not,
+and what would change. It needs TypeScript with ES modules, Express 5, Prisma
+7 on PostgreSQL with a migration history, one application, a clean Git tree
+and a branch of its own. It exits 1 when something blocks the adoption. Other
+stacks are not available yet.
+
+Options:
+  --check                 Report whether the repository can be adopted and what
+                          would change; write nothing
+  --project <dir>         The repository's root folder (default: the current
+                          one)
+  --json                  One JSON document (praxiflow schema --output adopt)
+  -h, --help              Show this help
+"
+`;
+
 exports[`command output at a terminal > 'client' 'failure': praxiflow [ 'client', 'openapi/openapi.yaml' ] 1`] = `
 "Error: praxiflow client needs --out <dir>.
 Usage: praxiflow client <openapi.json|openapi.yaml> --out <dir> [--force]
@@ -50,10 +83,10 @@ exports[`command output at a terminal > 'completion' 'success': praxiflow [ 'com
 # Load it in this shell:  praxiflow completion fish | source
 # Load it in every shell: praxiflow completion fish > ~/.config/fish/completions/praxiflow.fish
 complete -c praxiflow -f
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature' -a create -d 'Create a project (same as praxiflow <name>)'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature' -a help -d 'Show help'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature' -a schema -d 'Print a JSON Schema (praxis.config.json, or --output verify|add-<generator>)'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature' -a mcp -d 'Start the MCP server on stdio, for AI agents'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature adopt' -a create -d 'Create a project (same as praxiflow <name>)'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature adopt' -a help -d 'Show help'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature adopt' -a schema -d 'Print a JSON Schema (praxis.config.json, or --output verify|add-<generator>)'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature adopt' -a mcp -d 'Start the MCP server on stdio, for AI agents'
 …"
 `;
 
@@ -257,14 +290,14 @@ Explore and plan:
   praxiflow propose "<description>"       A configuration for a description
   praxiflow templates [--out <dir>]       Pick a template in the browser
   praxiflow feature <name>                One feature for any project (SEO, …)
+  praxiflow adopt                         Bring an existing Express backend onto
+                                          it
   praxiflow schema                        JSON Schema of praxis.config.json
   praxiflow schema --output verify        JSON Schema of verify --json
   praxiflow schema --output <command>     … of any command's --json output
   praxiflow mcp                           MCP server on stdio, for AI agents
   praxiflow completion <bash|zsh|fish>    Shell completion script
   praxiflow help                          This help
-
-Inside a generated project (each has --help):
 …"
 `;
 
@@ -372,7 +405,7 @@ Or save this configuration as todo.praxis.json, then run npx praxiflow --config 
 
 exports[`command output at a terminal > 'schema' 'failure': praxiflow [ 'schema', '--output', 'upgrad' ] 1`] = `
 "│
-■  praxiflow schema has no output "upgrad". Did you mean "upgrade"? Choose one of: config, create, options, propose, add, doctor, diff, upgrade, verify, add-resource, add-endpoint, add-function, add-internal, add-job, add-migration, add-rpc, sync, explain, status, templates, feature.
+■  praxiflow schema has no output "upgrad". Did you mean "upgrade"? Choose one of: config, create, options, propose, add, doctor, diff, upgrade, verify, add-resource, add-endpoint, add-function, add-internal, add-job, add-migration, add-rpc, sync, explain, status, templates, feature, adopt.
 "
 `;
 
@@ -574,6 +607,39 @@ Nothing was written (--dry-run).
 "
 `;
 
+exports[`command output without a terminal > 'adopt' 'failure': praxiflow [ 'adopt', '--check' ] 1`] = `
+"This repository cannot be adopted as it is (1 reason):
+1. No backend Praxis knows was found: package.json does not list express, and there is no Django, Gin, Convex or Supabase project here. This release adopts Express backends only.
+   Give the backend's folder with --project.
+
+Nothing was written.
+"
+`;
+
+exports[`command output without a terminal > 'adopt' 'success': praxiflow [ 'adopt', '--help' ] 1`] = `
+"Examples:
+  praxiflow adopt --check                          # can this repository be adopted?
+
+Usage:
+  praxiflow adopt --check [--project <dir>] [--json]
+
+Bring an existing Express backend onto the Praxis architecture, in place.
+--check reads the repository and reports whether it can be adopted, why not,
+and what would change. It needs TypeScript with ES modules, Express 5, Prisma
+7 on PostgreSQL with a migration history, one application, a clean Git tree
+and a branch of its own. It exits 1 when something blocks the adoption. Other
+stacks are not available yet.
+
+Options:
+  --check                 Report whether the repository can be adopted and what
+                          would change; write nothing
+  --project <dir>         The repository's root folder (default: the current
+                          one)
+  --json                  One JSON document (praxiflow schema --output adopt)
+  -h, --help              Show this help
+"
+`;
+
 exports[`command output without a terminal > 'client' 'failure': praxiflow [ 'client', 'openapi/openapi.yaml' ] 1`] = `
 "[stderr]
 Error: praxiflow client needs --out <dir>.
@@ -598,10 +664,10 @@ exports[`command output without a terminal > 'completion' 'success': praxiflow [
 # Load it in this shell:  praxiflow completion fish | source
 # Load it in every shell: praxiflow completion fish > ~/.config/fish/completions/praxiflow.fish
 complete -c praxiflow -f
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature' -a create -d 'Create a project (same as praxiflow <name>)'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature' -a help -d 'Show help'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature' -a schema -d 'Print a JSON Schema (praxis.config.json, or --output verify|add-<generator>)'
-complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature' -a mcp -d 'Start the MCP server on stdio, for AI agents'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature adopt' -a create -d 'Create a project (same as praxiflow <name>)'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature adopt' -a help -d 'Show help'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature adopt' -a schema -d 'Print a JSON Schema (praxis.config.json, or --output verify|add-<generator>)'
+complete -c praxiflow -n 'not __fish_seen_subcommand_from create help schema mcp options propose add doctor diff upgrade client verify completion sync explain status view templates feature adopt' -a mcp -d 'Start the MCP server on stdio, for AI agents'
 …"
 `;
 
@@ -808,14 +874,14 @@ Explore and plan:
   praxiflow propose "<description>"       A configuration for a description
   praxiflow templates [--out <dir>]       Pick a template in the browser
   praxiflow feature <name>                One feature for any project (SEO, …)
+  praxiflow adopt                         Bring an existing Express backend onto
+                                          it
   praxiflow schema                        JSON Schema of praxis.config.json
   praxiflow schema --output verify        JSON Schema of verify --json
   praxiflow schema --output <command>     … of any command's --json output
   praxiflow mcp                           MCP server on stdio, for AI agents
   praxiflow completion <bash|zsh|fish>    Shell completion script
   praxiflow help                          This help
-
-Inside a generated project (each has --help):
 …"
 `;
 
@@ -923,7 +989,7 @@ Or save this configuration as todo.praxis.json, then run npx praxiflow --config 
 
 exports[`command output without a terminal > 'schema' 'failure': praxiflow [ 'schema', '--output', 'upgrad' ] 1`] = `
 "[stderr]
-Error: praxiflow schema has no output "upgrad". Did you mean "upgrade"? Choose one of: config, create, options, propose, add, doctor, diff, upgrade, verify, add-resource, add-endpoint, add-function, add-internal, add-job, add-migration, add-rpc, sync, explain, status, templates, feature.
+Error: praxiflow schema has no output "upgrad". Did you mean "upgrade"? Choose one of: config, create, options, propose, add, doctor, diff, upgrade, verify, add-resource, add-endpoint, add-function, add-internal, add-job, add-migration, add-rpc, sync, explain, status, templates, feature, adopt.
 "
 `;
 

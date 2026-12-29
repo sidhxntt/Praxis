@@ -6,6 +6,7 @@ import {
   COMPLETION_SHELLS,
   CompletionShell,
   FEATURE_FLAGS,
+  ADOPT_FLAGS,
   OPTIONS,
   SCHEMA_OUTPUTS,
   SUBCOMMAND_FLAGS,
@@ -153,11 +154,12 @@ export function completionModel(): CompletionModel {
           positional: { kind: "word", values: FEATURES },
         };
       case "verify":
+      case "adopt":
         return {
           name,
           description,
           flags: [
-            ...Object.entries(VERIFY_FLAGS).map(([flag, definition]): CompletionFlag => ({
+            ...Object.entries(name === "verify" ? VERIFY_FLAGS : ADOPT_FLAGS).map(([flag, definition]): CompletionFlag => ({
               names: [flag],
               description: definition.description,
               ...(definition.value ? { value: { kind: valueKind(definition.value) } } : {}),

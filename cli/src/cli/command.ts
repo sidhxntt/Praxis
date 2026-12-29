@@ -57,6 +57,7 @@ export const SCHEMA_OUTPUTS = [
   "status",
   "templates",
   "feature",
+  "adopt",
 ] as const;
 export type SchemaOutput = (typeof SCHEMA_OUTPUTS)[number];
 
@@ -74,6 +75,7 @@ export type ParsedCommand =
   | { kind: "completion"; shell?: CompletionShell; help: boolean }
   | TemplatesCommand
   | FeatureCommand
+  | AdoptCommand
   | VerifyCommand
   | CreateCommand;
 
@@ -115,6 +117,20 @@ export const FEATURE_FLAGS: Readonly<Record<string, { value?: string; descriptio
   "--project": { value: "dir", description: "The project's folder (default: the current one)" },
   "--out": { value: "dir", description: "Write to this new or empty folder instead of the project; required for backend features" },
   "--json": { description: "One JSON document (praxiflow schema --output feature)" },
+};
+
+export interface AdoptCommand {
+  kind: "adopt";
+  check: boolean;
+  project?: string;
+  json: boolean;
+}
+
+/** The options of praxiflow adopt: its parser, help and completion read these. */
+export const ADOPT_FLAGS: Readonly<Record<string, { value?: string; description: string }>> = {
+  "--check": { description: "Report whether the repository can be adopted and what would change; write nothing" },
+  "--project": { value: "dir", description: "The repository's root folder (default: the current one)" },
+  "--json": { description: "One JSON document (praxiflow schema --output adopt)" },
 };
 
 /**
@@ -304,7 +320,7 @@ export const SUBCOMMAND_FLAGS: Readonly<Record<(typeof SUBCOMMANDS)[number], rea
 /** Every command name, for "did you mean" when a project name looks like a mistyped one. */
 export const COMMAND_NAMES = [
   "create", "help", ...SUBCOMMANDS, "add", "doctor", "diff", "upgrade", "client", "verify", "completion", "sync", "explain", "status", "view",
-  "templates", "feature",
+  "templates", "feature", "adopt",
 ] as const;
 export type CommandName = (typeof COMMAND_NAMES)[number];
 
@@ -329,6 +345,7 @@ export const COMMAND_SUMMARIES: Readonly<Record<CommandName, string>> = {
   view: "Open a read-only dashboard of the project in the browser",
   templates: "Pick a landing-page template in the browser",
   feature: "Get one Praxis feature for a project Praxis did not generate",
+  adopt: "Bring an existing Express backend onto the Praxis architecture",
 };
 
 /**
@@ -374,6 +391,7 @@ export function parseCommand(args: string[]): ParsedCommand {
   if (args[0] === "completion") return parseCompletionArgs(args.slice(1));
   if (args[0] === "templates") return parseTemplatesArgs(args.slice(1));
   if (args[0] === "feature") return parseFeatureArgs(args.slice(1));
+  if (args[0] === "adopt") return parseAdoptArgs(args.slice(1));
   if (args[0] === "schema" && args.slice(1).some((arg) => arg === "--output" || arg.startsWith("--output="))) {
     return parseSchemaArgs(args.slice(1));
   }
@@ -575,6 +593,27 @@ function parseFeatureArgs(args: readonly string[]): ParsedCommand {
   }
   if (!command.feature) {
     throw new UsageError('praxiflow feature needs a feature, for example: praxiflow feature seo. "praxiflow feature --help" lists them.');
+  }
+  return command;
+}
+
+function parseAdoptArgs(args: readonly string[]): ParsedCommand {
+  if (args.some(isHelpFlag)) return { kind: "help", topic: "adopt" };
+  const command: AdoptCommand = { kind: "adopt", check: false, json: false };
+  for (let index = 0; index < args.length; index += 1) {
+    const [name, ...rest] = args[index].split("=");
+    const option = ADOPT_FLAGS[name];
+    if (!option || (!option.value && rest.length)) {
+      throw new UsageError(`praxiflow adopt takes only ${Object.keys(ADOPT_FLAGS).join(", ")}, not "${args[index]}".`);
+    }
+    if (!option.value) {
+      if (name === "--check") command.check = true;
+      else command.json = true;
+      continue;
+    }
+    const value = rest.length ? rest.join("=") : args[++index];
+    if (!value || value.startsWith("-")) throw new UsageError(`${name} requires a folder path`);
+    command.project = value;
   }
   return command;
 }

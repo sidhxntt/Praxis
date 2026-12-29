@@ -103,14 +103,15 @@ The two calls are separate so that the agent does not time out while the person 
 ## Praxis server: a project Praxis did not generate
 
 <Callout type="warn">
-Not released yet. `praxiflow feature` comes with the next version after 2.5.1.
+Not released yet. Both tools come with a version after 2.5.1.
 </Callout>
 
 | Tool | Inputs | What it does |
 | --- | --- | --- |
 | `feature` | `feature`, `project?`, `framework?` (`seo` only), `stack?` and `out?` (both required for a backend feature) | `seo` and `design` add files to the project and return the `steps` left to do and the files `skipped` because they exist. A backend feature writes reference code, not a drop-in, and a porting guide to `out`. |
+| `adopt` | `project?`, `check` | Says whether an existing Express backend can move to the Praxis architecture in place: every `blockers` entry with its fix, what was `detected`, and what would change. It writes nothing. |
 
-It never changes or overwrites a file. Do every step it returns, then build the project. See [the command](/docs/reference/cli#get-one-feature-for-any-project).
+`feature` never changes or overwrites a file. Do every step it returns, then build the project. See [the command](/docs/reference/cli#get-one-feature-for-any-project).
 
 ## Praxis server: feature code
 
