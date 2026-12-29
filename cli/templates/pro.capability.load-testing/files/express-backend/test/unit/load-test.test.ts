@@ -6,7 +6,8 @@ import { DEFAULT_PORT } from "../../src/config/index.js";
 
 // ops/ and docker-compose.yml sit together: this folder, or the workspace root above it.
 const composeRoot = existsSync("docker-compose.yml") ? "." : "..";
-const script = readFileSync(path.join(composeRoot, "ops/load/k6.js"), "utf8");
+// A project's own formatter may write it with single quotes.
+const script = readFileSync(path.join(composeRoot, "ops/load/k6.js"), "utf8").replace(/'/g, '"');
 const compose = parse(readFileSync(path.join(composeRoot, "docker-compose.yml"), "utf8")) as {
   services: Record<string, { profiles?: string[]; environment?: Record<string, string>; volumes?: string[] }>;
 };

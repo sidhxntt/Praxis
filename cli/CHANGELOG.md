@@ -20,6 +20,7 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 - **`praxiflow add <module>` works on an adopted project, and on files you have rewritten.** It used to refuse the whole module when `docker-compose.yml`, `Dockerfile`, `src/app.ts` or another file no longer had a line Praxis wrote.
   - It now fits what it adds to `docker-compose.yml` to your service names, database address, image and API port, and gives the worker and scheduler the variables your API has.
   - A change that needs your judgement is returned under `steps`: the file, what to do and the code. The status is then `incomplete`, `ok` is false and the exit code 1, and `doctor` and `verify` report the module until the steps are done.
+  - It reads Compose files with anchors and merge keys, and refuses one it cannot read. `doctor` recognises a module's code after your own formatter has rewritten it.
   - It still writes nothing on a conflict, and never overwrites a line of yours. In a project with its own sign-in, `auth.jwt`, `auth.clerk` and `auth.supabase` say so and name the choices; so do the modules whose adapter it has written itself, such as its own job queue or file storage.
 
 ### Changed

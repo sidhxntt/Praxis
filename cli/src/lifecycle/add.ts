@@ -37,7 +37,7 @@ import { addModuleToConfig, displayModuleId } from "./modules";
 import { recordedApiShape } from "../generator/foundation";
 import { CONFIG_FILE, composeFoundation, defaultTemplatesRoot, loadProject, servedPlan } from "./project";
 import { unifiedDiff } from "./textDiff";
-import { COMPOSE_FILE, composeNames, fitted, fittedAddition, limitSteps, modelsTaken, ownSignIn, placed, SCHEMA_FILE, WiringStep, wiringStep, withJobEnvironment } from "./wiring";
+import { COMPOSE_FILE, composeNames, composeProblem, fitted, fittedAddition, limitSteps, modelsTaken, ownSignIn, placed, SCHEMA_FILE, WiringStep, wiringStep, withJobEnvironment } from "./wiring";
 import { sameFile, TreeFile } from "./tree";
 
 export interface AddOptions {
@@ -240,6 +240,12 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
         } else if (!newRewrites.same(file, ours, target)) {
           edited.push(file);
         }
+      }
+
+      // Without the project's names, what is written for Compose would hold Praxis's own address and port.
+      const unread = names ? undefined : await composeProblem(project.root);
+      if (unread && added.some((item) => item.path === COMPOSE_FILE || item.path.startsWith("ops/"))) {
+        problems.push(`${COMPOSE_FILE} cannot be read: ${unread}. ${displayModuleId(change.module)} changes it, or writes files that name its services.`);
       }
 
       // Files edited after generation: apply only the new contributions.

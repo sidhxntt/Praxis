@@ -52,10 +52,21 @@ const record = (value: unknown): Record<string, unknown> => (value && typeof val
 function compose(text: string | undefined): { services: Record<string, Service>; volumes: string[] } | undefined {
   if (text === undefined) return undefined;
   try {
-    const parsed = record(parseYaml(text));
+    const parsed = record(parseYaml(text, { anchors: true }));
     return { services: record(parsed.services) as Record<string, Service>, volumes: Object.keys(record(parsed.volumes)) };
   } catch {
     return undefined;
+  }
+}
+
+/** Why the project's Compose file cannot be read; undefined when it can, or there is none. */
+export async function composeProblem(root: string): Promise<string | undefined> {
+  const text = await readFile(path.join(root, COMPOSE_FILE), "utf8").catch(() => undefined);
+  try {
+    if (text !== undefined) parseYaml(text, { anchors: true });
+    return undefined;
+  } catch (error) {
+    return (error as Error).message;
   }
 }
 
@@ -233,7 +244,7 @@ export async function limitSteps(modules: readonly string[], read: (file: string
   for (const { module, file, title, needs } of LIMIT_TESTS) {
     if (!modules.includes(module) || needs.sign.test(app)) continue;
     const text = await read(file);
-    const at = text?.indexOf(`  it("${title}"`) ?? -1;
+    const at = text?.search(new RegExp(`  it\\((["'])${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\1`)) ?? -1;
     if (!text || at === -1) continue;
     steps.push({
       file,
@@ -255,6 +266,32 @@ const KEYWORDS = new Set(["await", "async", "const", "delete", "false", "for", "
 export function working(file: string, text: string): string {
   if (!isScript(file)) return text.replace(/^\s*#.*$/gm, "");
   return text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*(\/\/|\*).*$/gm, "");
+}
+
+/** Code without what a formatter decides: spaces, line breaks, quotes, semicolons, trailing commas, brackets around one parameter. */
+const unformatted = (code: string): string => code
+  .replace(/["`]/g, "'")
+  .replace(/\((\w+)\)\s*=>/g, "$1=>")
+  .replace(/[\s;]+/g, "")
+  .replace(/,(?=[)\]}])/g, "");
+
+/**
+ * Whether code has every line of a module's text, in order, however the
+ * project's own formatter writes them. A text too short to be told apart from
+ * other code never counts.
+ */
+export function hasReformatted(file: string, contents: string, inserted: string): boolean {
+  if (!isScript(file)) return false;
+  const lines = working(file, inserted).split("\n").map((line) => unformatted(line).replace(/,$/, "")).filter(Boolean);
+  if (lines.join("").length < 12) return false;
+  const have = unformatted(working(file, contents));
+  let at = 0;
+  for (const line of lines) {
+    const found = have.indexOf(line, at);
+    if (found === -1) return false;
+    at = found + line.length;
+  }
+  return true;
 }
 
 /** The names and values a text uses, in order. Prose and member access (deps.audit) are the writer's own. */
