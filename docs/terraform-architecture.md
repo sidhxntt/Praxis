@@ -15,7 +15,7 @@ infra/terraform/
   cache.tf       # when Redis capability requires managed cache
   storage.tf     # when object storage is selected
   search.tf      # when search is selected
-  edge.tf        # edge protection: WAF / Cloud Armor / WAF policy and Front Door
+  edge.tf        # edge protection: the public load balancer and its firewall, off until its variable is set
   disaster-recovery.tf  # when multi-region disaster recovery is selected
 ```
 
@@ -50,6 +50,25 @@ Terraform creates the place for the application secret and never its value: AWS 
 On Google Cloud the secret, and the storage bucket when there is one, are encrypted with the project's Cloud KMS key. Three things must hold, and `terraform validate` checks none of them: the key is in the location of the data it encrypts (a regional key, so the secret has one user-managed replica in `region`; automatic replication needs a key in `global`), the service's own agent exists (`google_project_service_identity` from `google-beta` for Secret Manager, the `google_storage_project_service_account` data source for Cloud Storage), and the agent has `roles/cloudkms.cryptoKeyEncrypterDecrypter` on the key before the resource is created.
 
 On Azure the vault has a private endpoint in its own subnet and the `privatelink.vaultcore.azure.net` zone linked to the network, so pods read it without leaving the network. The firewall denies everything else. `key_vault_allowed_cidrs` (empty by default, ranges of /24 or smaller) admits named public addresses, and `key_vault_operator_object_ids` gives named identities `Key Vault Secrets Officer`. The template must not declare `azurerm_key_vault_secret`, `_key` or `_certificate`: the provider writes them through the vault's own address, which refuses a machine outside the network, so `terraform apply` would fail for most people. `cli/tests/generator/proTerraform.test.ts` checks this.
+
+## Edge protection
+
+A generated deployment has no public address of its own: the nodes and pods are private and the `api` Service is a `ClusterIP`. So a firewall has nothing to attach to unless the template also adds the way in. `edge.tf` therefore creates both together or neither, on one variable. A Terraform `check` block warns on every plan and apply while it is off, because Terraform always implies edge protection and the user may not have asked for it.
+
+| | AWS | Azure | Google Cloud |
+| --- | --- | --- | --- |
+| Variable | `edge_certificate_arn` | `edge_certificate_name` | `edge_domain` |
+| Public entry point | Application Load Balancer, port 443 | Application Gateway WAF_v2, port 443 | HTTPS load balancer that GKE builds from the `api-edge` Ingress |
+| Firewall and how it is attached | AWS WAF, `aws_wafv2_web_acl_association` | WAF policy, `firewall_policy_id` | Cloud Armor, by name from the `BackendConfig` |
+| Way to the API | `api-edge` `NodePort` 30080, nodes in the target group | `api-edge` internal load balancer at `10.10.19.10` | `api-edge` network endpoint group, straight to the pods |
+| Why it cannot be bypassed | The node port accepts only the load balancer's security group | The address is private to the network | The pods are private; the network policy admits Google's proxies |
+
+The Kubernetes half is added to `k8s/base/service.yaml`, `network-policy.yaml` and (Google Cloud) `configmap.yaml` by patches in the cloud modules' manifests. The two halves meet in a port, an address or names, which `cli/tests/generator/infraTemplates.test.ts` compares.
+
+- **The other order is safe.** Without the Terraform half, the AWS node port is unreachable, the Azure Service stays pending and GKE reports an error and builds no load balancer.
+- **Client addresses.** The API reads `X-Forwarded-For` from `TRUSTED_PROXIES`. The Azure gateway writes `address:port` and Google adds its own public address, and either would break rate limits by client, so both are set to send the client's address alone.
+- **Azure takes two applies**, because the certificate is imported into the Key Vault that the first one creates.
+- **A user can still go around it** with a public `LoadBalancer` Service or an ingress controller of their own. AWS WAF and Application Gateway policies cannot attach to the network load balancers those create, so the generated README says so instead.
 
 ## What is left for you
 

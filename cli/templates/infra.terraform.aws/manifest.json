@@ -53,6 +53,22 @@
       "replace": "  multi_az                     = true\n  backup_retention_period      = 35\n",
       "cloud": "aws",
       "capability": "database-resilience"
+    },
+    {
+      "scope": "backend",
+      "file": "k8s/base/service.yaml",
+      "find": "      targetPort: {{backendPort}}",
+      "replace": "      targetPort: {{backendPort}}\n---\n# The way in for the public load balancer (infra/terraform/edge.tf): a port on the private nodes\n# that only the load balancer may reach. In the cluster, use the api Service.\napiVersion: v1\nkind: Service\nmetadata:\n  name: api-edge\nspec:\n  type: NodePort\n  selector:\n    app.kubernetes.io/name: {{projectName}}\n    app.kubernetes.io/component: api\n  ports:\n    - name: http\n      port: 80\n      targetPort: {{backendPort}}\n      nodePort: 30080",
+      "cloud": "aws",
+      "capability": "edge-protection"
+    },
+    {
+      "scope": "backend",
+      "file": "k8s/base/network-policy.yaml",
+      "find": "        - namespaceSelector:\n            matchLabels:\n              kubernetes.io/metadata.name: ingress-nginx\n",
+      "replace": "        # The public load balancer's requests arrive through the nodes (their subnets in\n        # infra/terraform/main.tf). An ingress controller of your own is not behind the firewall.\n        - ipBlock: { cidr: 10.0.10.0/24 }\n        - ipBlock: { cidr: 10.0.11.0/24 }\n",
+      "cloud": "aws",
+      "capability": "edge-protection"
     }
   ]
 }

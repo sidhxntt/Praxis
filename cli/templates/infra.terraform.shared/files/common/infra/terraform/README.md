@@ -1,12 +1,12 @@
 # Terraform operations
 
 This directory provisions managed Kubernetes, PostgreSQL, registry, secret management, edge
-protection (`edge.tf`), observability foundations, and only the optional services selected in
-Praxis. Database resilience (zone-redundant PostgreSQL with 35 days of point-in-time recovery)
-is set on the database in `main.tf`. When multi-region disaster recovery is selected,
-`disaster-recovery.tf` copies the database to a second region (replicated backups on AWS,
-geo-redundant backups on Azure, a cross-region replica on GCP) and, on AWS and Azure, replicates
-the container images too; `docs/disaster-recovery.md` describes the restore.
+protection (`edge.tf`, off until you set its variable), observability foundations, and only the
+optional services selected in Praxis. Database resilience (zone-redundant PostgreSQL with 35 days
+of point-in-time recovery) is set on the database in `main.tf`. When multi-region disaster
+recovery is selected, `disaster-recovery.tf` copies the database to a second region (replicated
+backups on AWS, geo-redundant backups on Azure, a cross-region replica on GCP) and, on AWS and
+Azure, replicates the container images too; `docs/disaster-recovery.md` describes the restore.
 
 Create the encrypted remote state storage and locking mechanism separately, copy the relevant values from
 `backend.example.hcl`, then initialize without committing state credentials:
@@ -59,8 +59,44 @@ az keyvault secret set --vault-name "$(basename "$(terraform output -raw key_vau
   --name "$(terraform output -raw application_secret_name)" --file application-secret.json
 ```
 
-Terraform puts no secret in the vault. Build `database-url` from `database_fqdn`, the user
+Delete `application-secret.json` afterwards and never commit it. Terraform puts no secret in the
+vault. Build `database-url` from `database_fqdn`, the user
 `appadmin` and `terraform output -raw database_administrator_password`.
+
+## Edge protection
+
+The API has no public address until you turn edge protection on. Then its only public address is a
+load balancer with a web application firewall on it, over HTTPS. Until then every `plan` and
+`apply` warns that edge protection is off.
+
+| Cloud | Set | What is created | Main cost |
+| --- | --- | --- | --- |
+| AWS | `edge_certificate_arn`: an ACM certificate for your domain, in the same region | An Application Load Balancer with AWS WAF, forwarding to port 30080 of the private nodes | Load balancer, web ACL and requests |
+| Azure | `edge_certificate_name`: a certificate you imported into the Key Vault | An Application Gateway (WAF_v2) with a firewall policy, forwarding to an internal load balancer | The gateway, about 270 US dollars a month before traffic |
+| Google Cloud | `edge_domain`: your domain | A Cloud Armor policy, an address and a certificate; GKE builds the load balancer from the `api-edge` Ingress | Load balancer, policy and requests |
+
+1. On Azure, apply once without the variable, then import the certificate (a PFX file) with
+   `az keyvault certificate import`. "Reaching the Azure Key Vault" says how to get access.
+2. Set the variable, apply, and deploy `k8s/base`. The `api-edge` Service in
+   `k8s/base/service.yaml` is the other half of the connection.
+3. Point your domain at the `edge_address` output. Google issues its certificate only after that,
+   which can take an hour.
+4. Tell the API its domain where it checks one (`ALLOWED_HOSTS` on Django).
+
+To turn it off again on AWS, first set `enable_deletion_protection = false` on the load balancer in
+`edge.tf` and apply.
+
+If an Azure apply says the gateway cannot read the certificate, wait a few minutes and apply
+again: a new role takes time to work.
+
+Requests cannot go around the firewall: the nodes and pods have no public address, and only the
+load balancer may reach the port behind it. That stays true only while you add no other way in: a
+public `LoadBalancer` Service or an ingress controller of your own is not behind this firewall.
+With the nginx capability, nginx stays inside the cluster.
+
+The firewall blocks `/metrics`, common attacks and known malicious requests. It inspects the first
+8 KB of a body on AWS and the first 128 KB on Azure. Test your API's real requests against it before
+you send users there, and add exclusions for the ones it blocks by mistake.
 
 ## Budget alerts
 

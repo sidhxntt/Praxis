@@ -38,7 +38,7 @@ What Praxis does not do, the known gaps, what is not available and what stays yo
 - The frontend-only CI has no secret scan.
 - The `doctor` and `verify` CI steps pass with a notice while the Praxis version that wrote the project is not on npm.
 - On Google Cloud, Terraform keeps 7 days of point-in-time recovery, not the 35 days its README states.
-- The generated Kubernetes files have no Ingress or load balancer, and only the API has a network policy.
+- Without Terraform, the generated Kubernetes files have no Ingress or load balancer. With Terraform, the API stays private until you turn [edge protection](terraform-architecture.md#edge-protection) on. Only the API has a network policy.
 
 ## Not available
 

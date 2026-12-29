@@ -175,7 +175,7 @@
     },
     "CKV2_AZURE_31": {
       "scope": "azure",
-      "reason": "AKS manages the node subnet's security groups; the PostgreSQL subnet is delegated."
+      "reason": "AKS manages the node subnet's security groups and the PostgreSQL subnet is delegated; the others hold one private endpoint, the edge gateway, which listens on 443 only, and its internal load balancer."
     },
     "CKV2_GCP_18": {
       "scope": "gcp",
@@ -360,6 +360,27 @@
         "cache"
       ],
       "reason": "Azure Cache for Redis persistence authenticates to its storage account with a shared key."
+    },
+    "CKV_AWS_91": {
+      "scope": "aws",
+      "resources": [
+        "edge"
+      ],
+      "reason": "Load balancer access logs need a log bucket that the landing zone owns."
+    },
+    "CKV2_AWS_15": {
+      "scope": "aws",
+      "resources": [
+        "edge"
+      ],
+      "reason": "EKS owns the node group's Auto Scaling group and its health checks; a load balancer check would replace healthy nodes when the API is down."
+    },
+    "CKV2_AWS_76": {
+      "scope": "aws",
+      "resources": [
+        "edge"
+      ],
+      "reason": "The web ACL has AWS's Log4j rules; Checkov also asks for the anonymous IP list, which blocks callers on VPNs and cloud hosts."
     }
   }
 }
