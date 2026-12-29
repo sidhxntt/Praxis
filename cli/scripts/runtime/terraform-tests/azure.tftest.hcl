@@ -24,6 +24,18 @@ mock_provider "azurerm" {
       vault_uri = "https://edge.vault.azure.net/"
     }
   }
+  mock_resource "azurerm_log_analytics_workspace" {
+    override_during = plan
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/logs/providers/Microsoft.OperationalInsights/workspaces/logs"
+    }
+  }
+  mock_resource "azurerm_monitor_data_collection_rule" {
+    override_during = plan
+    defaults = {
+      id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/logs/providers/Microsoft.Insights/dataCollectionRules/cluster"
+    }
+  }
   mock_resource "azurerm_kubernetes_cluster" {
     override_during = plan
     defaults = {
@@ -260,6 +272,25 @@ run "names_are_this_projects_own" {
   assert {
     condition     = startswith(azurerm_postgresql_flexible_server.this.name, "${azurerm_resource_group.this.name}-") && length(azurerm_postgresql_flexible_server.this.name) <= 63
     error_message = "The database server's name must be the project's own and at most 63 characters."
+  }
+
+  expect_failures = [check.edge_protection]
+}
+
+run "the_clusters_logs_reach_the_workspace" {
+  command = plan
+
+  assert {
+    condition     = one(azurerm_kubernetes_cluster.this.oms_agent).msi_auth_for_monitoring_enabled
+    error_message = "The monitoring agent must use the cluster's identity: Azure retired the workspace key."
+  }
+  assert {
+    condition     = azurerm_monitor_data_collection_rule_association.cluster.target_resource_id == azurerm_kubernetes_cluster.this.id && azurerm_monitor_data_collection_rule_association.cluster.data_collection_rule_id == azurerm_monitor_data_collection_rule.cluster.id
+    error_message = "Without a rule attached to the cluster the agent collects nothing."
+  }
+  assert {
+    condition     = one(one(azurerm_monitor_data_collection_rule.cluster.destinations).log_analytics).workspace_resource_id == azurerm_log_analytics_workspace.this.id
+    error_message = "The rule must send what it collects to this project's workspace."
   }
 
   expect_failures = [check.edge_protection]

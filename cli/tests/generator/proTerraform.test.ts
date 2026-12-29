@@ -194,6 +194,17 @@ describe("the Azure cluster", () => {
     expect(block(terraform, 'variable "cluster_admin_object_ids"')).toMatch(/default\s+= \[\]/);
   });
 
+  it("sends its logs with its managed identity, by a rule attached to it", async () => {
+    const terraform = await terraformOf(await generate("azure"));
+    expect(block(terraform, "oms_agent")).toContain("msi_auth_for_monitoring_enabled = true");
+    const association = block(terraform, 'resource "azurerm_monitor_data_collection_rule_association" "cluster"');
+    expect(association).toContain('name                    = "ContainerInsightsExtension"');
+    expect(association).toContain("target_resource_id      = azurerm_kubernetes_cluster.this.id");
+    const rule = block(terraform, 'resource "azurerm_monitor_data_collection_rule" "cluster"');
+    expect(rule).toContain('extension_name = "ContainerInsights"');
+    expect(rule.match(/streams\s+= \["Microsoft-ContainerInsights-Group-Default"\]/g)).toHaveLength(2);
+  });
+
   it("gives the kubernetes provider a token, not the client certificate it never issues", async () => {
     const provider = block(await terraformOf(await generate("azure")), 'provider "kubernetes"');
     expect(provider).not.toMatch(/client_certificate|client_key/);

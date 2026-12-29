@@ -96,10 +96,45 @@ resource "azurerm_kubernetes_cluster" "this" {
     network_policy    = "azure"
     load_balancer_sku = "standard"
   }
-  oms_agent { log_analytics_workspace_id = azurerm_log_analytics_workspace.this.id }
+  oms_agent {
+    log_analytics_workspace_id = azurerm_log_analytics_workspace.this.id
+    # The older sign-in, with the workspace's key, was retired in September 2026.
+    msi_auth_for_monitoring_enabled = true
+  }
   key_vault_secrets_provider { secret_rotation_enabled = true }
   tags = local.tags
   lifecycle { prevent_destroy = true }
+}
+
+# With its managed identity the agent collects only what a rule attached to the cluster asks for.
+# The names of the extension, the stream and the attachment are Azure's own.
+resource "azurerm_monitor_data_collection_rule" "cluster" {
+  name                = "${local.name}-cluster"
+  resource_group_name = azurerm_resource_group.this.name
+  location            = azurerm_resource_group.this.location
+  data_sources {
+    extension {
+      name           = "ContainerInsightsExtension"
+      extension_name = "ContainerInsights"
+      streams        = ["Microsoft-ContainerInsights-Group-Default"]
+    }
+  }
+  destinations {
+    log_analytics {
+      name                  = "workspace"
+      workspace_resource_id = azurerm_log_analytics_workspace.this.id
+    }
+  }
+  data_flow {
+    streams      = ["Microsoft-ContainerInsights-Group-Default"]
+    destinations = ["workspace"]
+  }
+  tags = local.tags
+}
+resource "azurerm_monitor_data_collection_rule_association" "cluster" {
+  name                    = "ContainerInsightsExtension"
+  target_resource_id      = azurerm_kubernetes_cluster.this.id
+  data_collection_rule_id = azurerm_monitor_data_collection_rule.cluster.id
 }
 
 # Azure's roles on the subscription (Owner included) do not give access to what runs in the cluster.
