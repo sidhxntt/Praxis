@@ -401,6 +401,12 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
         notes.push(`Files the project edited were wired into, and a line may have grown past the width its formatter keeps: ${command.command} run format.`);
       }
 
+      const { folder } = await recordedApiShape(project.root);
+      const hosting = changes.map((item) => item.path).filter((file) => file === "render.yaml" || file.startsWith(".railway/"));
+      if (folder && hosting.length > 0) {
+        notes.push(`This project is in ${folder}/ of its repository, so tell the host: set the service's root directory to ${folder}${hosting.includes("render.yaml") ? ` (rootDir: ${folder} in render.yaml) and the Blueprint path to ${folder}/render.yaml` : ""}.`);
+      }
+
       const environment = environmentAdditions(current, results);
       const result: AddResult = {
         status: options.dryRun ? "dry-run" : steps.length > 0 ? "incomplete" : "added",

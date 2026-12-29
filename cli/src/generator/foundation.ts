@@ -21,7 +21,7 @@ import {
   stackDescriptor,
 } from "../foundation";
 import { apiShapeOf, canonicalArchitectureRecord, FEATURE_NAME } from "../foundation/record";
-import { ServerArchitectureRecord } from "../foundation/types";
+import { RecordedShape } from "../foundation/types";
 
 /**
  * foundation.core (spec 10.1, 10.5, 10.6): the architecture record and every
@@ -288,8 +288,8 @@ export async function recordedFeatures(projectRoot: string): Promise<string[] | 
   return features.filter((feature): feature is string => typeof feature === "string" && FEATURE_NAME.test(feature));
 }
 
-/** The apiPrefix and runtime of a project's praxis.architecture.json, when it has them. */
-export async function recordedApiShape(projectRoot: string): Promise<Pick<ServerArchitectureRecord, "apiPrefix" | "runtime">> {
+/** The apiPrefix, runtime and folder of a project's praxis.architecture.json, when it has them. */
+export async function recordedApiShape(projectRoot: string): Promise<RecordedShape> {
   try {
     return apiShapeOf(JSON.parse(await readFile(path.join(projectRoot, ARCHITECTURE_RECORD_FILE), "utf8")));
   } catch {

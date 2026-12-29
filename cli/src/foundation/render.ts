@@ -201,9 +201,10 @@ function enforcementLines(record: ArchitectureRecord): string[] {
 export function renderAgentsMd(record: ArchitectureRecord, options: RenderOptions = {}): string {
   const descriptor = STACK_DESCRIPTORS[backendKind(record)];
   const notes = record.folderNotes.map((note) => `${code(projectPath(record, note.path))}: ${note.layer} layer`);
+  const folder = record.architecture === "server" ? record.folder : undefined;
   return document([
     title("AGENTS.md", options),
-    `Instructions for coding agents (and people) working in this repository. Praxis ${record.praxisVersion} wrote this file from ${code(ARCHITECTURE_RECORD_FILE)}, the machine-readable architecture record. ${code(`${praxis(record)} sync`)} rewrites it when the record changes and leaves it alone once you edit it by hand (${code(`${praxis(record)} sync --force`)} rewrites it anyway). ${code("ARCHITECTURE.md")} explains the layout.`,
+    `Instructions for coding agents (and people) working in ${folder ? code(`${folder}/`) : "this repository"}. Praxis ${record.praxisVersion} wrote this file from ${code(ARCHITECTURE_RECORD_FILE)}, the machine-readable architecture record. ${code(`${praxis(record)} sync`)} rewrites it when the record changes and leaves it alone once you edit it by hand (${code(`${praxis(record)} sync --force`)} rewrites it anyway). ${code("ARCHITECTURE.md")} explains the layout.`,
     mentionsHowToWork(record.praxisVersion) && howToWork(record.praxisVersion),
     !mentionsHowToWork(record.praxisVersion) && "## Before you finish",
     !mentionsHowToWork(record.praxisVersion) && bullets([
@@ -215,11 +216,11 @@ export function renderAgentsMd(record: ArchitectureRecord, options: RenderOption
     "## Stack",
     bullets(stackLines(record)),
     "## Commands",
-    `Run these from the repository root.\n\n${commandsTable(record)}`,
+    `Run these ${folder ? `in ${code(`${folder}/`)}, this project's folder in the repository` : "from the repository root"}.\n\n${commandsTable(record)}`,
     "## Generators",
     generatorsTable(record),
     mentionsMcpConfig(record.praxisVersion) && "## MCP servers",
-    mentionsMcpConfig(record.praxisVersion) && `${code(MCP_CONFIG_FILE)} registers two servers for your agent: ${code(DOCS_MCP_NAME)} (the Praxis documentation, read-only) and ${code("praxiflow")} (the commands in this file as tools, pinned to Praxis ${record.praxisVersion}).`,
+    mentionsMcpConfig(record.praxisVersion) && `${code(MCP_CONFIG_FILE)} registers two servers for your agent: ${code(DOCS_MCP_NAME)} (the Praxis documentation, read-only) and ${code("praxiflow")} (the commands in this file as tools, pinned to Praxis ${record.praxisVersion}).${folder ? ` An agent opened at the repository's root does not read this file: register them there too, and pass ${code(`"project": "${folder}"`)} to the ${code("praxiflow")} tools.` : ""}`,
     mentionsAgentConfigs(record.praxisVersion) && `${otherAgentConfigs(code)} register the same two.`,
     "## Layers",
     [backendFolderNote(record), layersTable(record), `A file belongs to the first layer whose paths match it. Details for each layer: ${code("ARCHITECTURE.md")}.`]

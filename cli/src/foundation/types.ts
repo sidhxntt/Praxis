@@ -127,7 +127,7 @@ export const DEFAULT_API_PREFIX = "/api/v1";
 export interface ServerArchitectureRecord extends ArchitectureRecordBase {
   architecture: "server";
   stack: ServerStack;
-  // The next two describe an API Praxis did not lay out. Adoption or a person
+  // The next three describe what Praxis did not lay out. Adoption or a person
   // writes them, never create: a generated project follows every default.
   /**
    * The path every feature route is under, as src/app.ts (or the stack's
@@ -137,7 +137,16 @@ export interface ServerArchitectureRecord extends ArchitectureRecordBase {
    */
   apiPrefix?: string;
   runtime?: RuntimeInfo;
+  /**
+   * The project's folder in its repository ("server", "apps/api"), when it is
+   * not the repository's root. The agent files name it, because commands run
+   * there; every other path in the record is relative to it.
+   */
+  folder?: string;
 }
+
+/** What a record says about a project Praxis did not lay out. */
+export type RecordedShape = Pick<ServerArchitectureRecord, "apiPrefix" | "runtime" | "folder">;
 
 export interface ServerlessArchitectureRecord extends ArchitectureRecordBase {
   architecture: "serverless";
