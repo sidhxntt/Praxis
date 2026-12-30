@@ -81,14 +81,14 @@ npx praxiflow feature jwt-auth --stack express --out ../jwt-reference   # refere
 
 It adds files, never overwrites one, and lists the edits left to you. See [praxiflow feature](docs/cli-commands.md#praxiflow-feature).
 
-### Adopt an existing Express backend
+### Adopt an existing backend
 
 ```bash
 npx praxiflow adopt --check      # can this repository be adopted, and what would change?
 npx praxiflow adopt              # start; then praxiflow adopt --next after each stage
 ```
 
-Your agent moves the API to the Praxis architecture in the same repository. Praxis checks each stage with tests of what the API did before, in a copy that never sees your `.env` or your database. See [praxiflow adopt](docs/cli-commands.md#praxiflow-adopt).
+For Express (alone or with its frontend), Django, Gin, Supabase and Convex. Your agent moves the backend to the Praxis architecture in the same repository, and never changes your business logic. Praxis checks each stage with tests of what the backend did before, in a copy that never sees your `.env` or your database. See [praxiflow adopt](docs/cli-commands.md#praxiflow-adopt).
 
 ## Architecture first
 
