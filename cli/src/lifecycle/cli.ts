@@ -590,7 +590,7 @@ export function formatAddResult(result: AddResult, skippedInstall: boolean): str
   }
   for (const note of result.notes) lines.push(`Note: ${note}`);
   if (result.steps.length > 0) {
-    lines.push("", result.status === "dry-run" ? "Left for you to do afterwards, in files this project has written in its own words:" : "To do by hand, in files this project has written in its own words:");
+    lines.push("", result.status === "dry-run" ? "Left for you to do afterwards:" : "To do by hand:");
     for (const [index, step] of result.steps.entries()) {
       lines.push("", `${index + 1}. ${step.file}`, ...step.do.split("\n").map((line) => `   ${line}`), "", ...step.code.split("\n").map((line) => `   | ${line}`.trimEnd()));
     }

@@ -36,6 +36,7 @@ import { loadFrameworkRewrites } from "./framework";
 import { addModuleToConfig, displayModuleId } from "./modules";
 import { recordedApiShape } from "../generator/foundation";
 import { CONFIG_FILE, composeFoundation, defaultTemplatesRoot, loadProject, servedPlan } from "./project";
+import { leaveOutUnfit } from "./terraform";
 import { unifiedDiff } from "./textDiff";
 import { COMPOSE_FILE, composeNames, composeProblem, fitted, fittedAddition, limitSteps, modelsTaken, ownSignIn, placed, SCHEMA_FILE, WiringStep, wiringStep, withJobEnvironment } from "./wiring";
 import { sameFile, TreeFile } from "./tree";
@@ -342,6 +343,18 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
         await rm(work, { recursive: true, force: true });
       }
 
+      // The Terraform of an earlier Praxis may lack what a module's files refer to, and would then refuse them all.
+      const unfit = await leaveOutUnfit(project.root, after.tree, results, added, displayModuleId(change.module), steps);
+      if (unfit.length > 0) {
+        const folder = unfit[0].startsWith("backend/") ? "backend/" : "";
+        for (const file of unfit) changes.splice(changes.findIndex((item) => item.path === file), 1);
+        notes.push(
+          `This project's Terraform differs from what Praxis ${running} writes, so what does not fit it was left out: ${unfit.join(", ")}. ` +
+            `If you have never applied it, take ${["infra/terraform/", "k8s/", "docs/disaster-recovery.md"].map((item) => folder + item).join(", ")} and ${folder}.checkov.yaml from a fresh copy instead of doing the steps for them: praxiflow --config ${CONFIG_FILE} --out <new folder>. ` +
+            "If it is running, do the steps, and read terraform plan before you apply.",
+        );
+      }
+
       steps.push(...await limitSteps(addedModules, async (file) =>
         (results.get(file) ?? await readProjectFile(project.root, file))?.contents.toString("utf8")));
 
@@ -385,6 +398,8 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
         for (const file of alreadyCurrent) follow(file);
         // An edited file with a change left differs from what Praxis now writes, and doctor says so.
         for (const file of [...steps.map((step) => step.file), ...skipped]) if (edited.includes(file)) follow(file);
+        // Recorded, or doctor --fix would create what was left out as a file that is new in this version.
+        for (const file of unfit) follow(file);
         // The new decision record is Praxis's until someone edits it.
         if (decisionFile) files[decisionFile] = sha256(results.get(decisionFile)!.contents);
         fingerprintsText = serializeFingerprints({ praxisVersion: prints.fingerprints.praxisVersion, files });

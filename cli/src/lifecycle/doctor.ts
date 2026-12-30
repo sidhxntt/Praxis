@@ -1205,7 +1205,7 @@ async function checkAnchors(
   }
 }
 
-const placeOf = (item: Extract<PlannedContribution, { kind: "patch" }>) => ({ find: item.definition.find.replace(/\r\n/g, "\n"), replacement: item.replacement });
+const placeOf = (item: Extract<PlannedContribution, { kind: "patch" }>) => ({ find: item.find, replacement: item.replacement });
 
 async function checkWiring(
   root: string,
@@ -1221,7 +1221,7 @@ async function checkWiring(
   const names = await composeNames(root, foundation.get(COMPOSE_FILE)?.contents.toString("utf8"), (await recordedApiShape(root)).runtime);
   for (const item of plan.contributions) {
     if (item.kind !== "patch" || missing.has(item.path) || ignored(item.path)) continue;
-    const find = item.definition.find.replace(/\r\n/g, "\n");
+    const { find } = item;
     const inserted = find && item.replacement.includes(find)
       ? item.replacement.replace(find, "")
       : item.replacement;

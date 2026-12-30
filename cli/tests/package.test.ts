@@ -113,11 +113,13 @@ describe("published package contents", () => {
   // code (dist/adopt/logic.js and logicTypescript.js) is two modules and 84 kB of code and
   // text. The checks that read imports, database calls and copied functions without a tool
   // (dist/foundation/source.js, expressImports.js, passedDatabase.js, duplicates.js) are four
-  // modules and 35 kB. Together 1,738 files and 16,047,000 bytes, and 8,263,000 bytes packed,
+  // modules and 35 kB. Checking that a file add writes fits an older project's Terraform
+  // (dist/lifecycle/terraform.js) is one module, 20 kB with its text and the Azure recovery.
+  // Together 1,739 files and 16,070,000 bytes, and 8,270,000 bytes packed,
   // which is what people download: 0.3 per cent more, all of it code.
   const PACKED_BUDGET = 8_300_000;
-  const UNPACKED_BUDGET = 16_060_000;
-  const ENTRY_BUDGET = 1_738;
+  const UNPACKED_BUDGET = 16_080_000;
+  const ENTRY_BUDGET = 1_739;
 
   it("stays inside the package size budget", async () => {
     const report = await packReport();
