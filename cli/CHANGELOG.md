@@ -2,6 +2,12 @@
 
 User-visible changes to the `praxiflow` package. Pull request numbers refer to [github.com/sidhxntt/Praxis](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr). [`docs/edge-case-status.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/edge-case-status.md) maps each fix to the edge-case finding (F1 to F30) it closes.
 
+## Unreleased
+
+- **The template gallery's filter drawer works from the keyboard:** it opens on the search field, keeps the focus inside, closes on Escape or a click beside it, and gives the focus back to the button that opened it.
+- The gallery says when it cannot load the landing pages, with a button to try again. It showed an empty list before.
+- The gallery no longer tells the browser to keep a "Not found" answer for a year.
+
 ## 2.6.0 — 2026-12-30
 
 ### Added

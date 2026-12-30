@@ -1,6 +1,6 @@
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Browser, chromium } from "playwright";
+import { Browser, chromium, type Page } from "playwright";
 import { UI_STYLE_IDS } from "../../src/ui/catalog";
 import { startGallery } from "../../src/ui/gallery";
 
@@ -36,8 +36,9 @@ describe("visual gallery browser flow", () => {
       await page.waitForTimeout(350);
       expect((await page.locator("#filter-drawer").boundingBox())?.x).toBeGreaterThan(900);
       await page.locator(".drawer-close").click();
+      // It slides out before it goes.
       expect(await page.locator(".filter-drawer").evaluate((element) =>
-        getComputedStyle(element).visibility)).toBe("visible");
+        getComputedStyle(element).display)).not.toBe("none");
       await page.locator(".filter-drawer").waitFor({ state: "hidden" });
       await page.locator("#open-filters").click();
       await page.locator("#filter-drawer").waitFor({ state: "visible" });
@@ -116,4 +117,91 @@ describe("visual gallery browser flow", () => {
       await selectionResult;
     }
   }, 30_000);
+
+  /** A gallery page on its own session, closed again whatever the check does. */
+  async function onGallery(check: (page: Page, url: string) => Promise<void>): Promise<void> {
+    const session = await startGallery({ timeoutMs: 25_000 });
+    const selection = session.selection.catch(() => undefined);
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    page.setDefaultTimeout(5_000);
+    try {
+      await check(page, session.url);
+    } finally {
+      await context.close();
+      await session.close();
+      await selection;
+    }
+  }
+
+  it("keeps the keyboard in the filter drawer, closes it on Escape and gives the focus back", () => onGallery(async (page, url) => {
+    await page.goto(url, { waitUntil: "networkidle" });
+    const drawer = page.locator("#filter-drawer");
+    const focused = () => page.evaluate(() => {
+      const element = document.activeElement!;
+      return element === document.body ? "body" : element.closest("#filter-drawer") ? "drawer" : `outside: ${element.outerHTML.slice(0, 80)}`;
+    });
+    await page.locator("#open-filters").focus();
+    await page.keyboard.press("Enter");
+    await drawer.waitFor({ state: "visible" });
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("search");
+
+    // Once round and further, both ways. A modal dialog may pass through the browser's own controls (body), never through the page.
+    const stops = await drawer.locator("button, input").count() + 3;
+    for (const key of ["Tab", "Shift+Tab"]) {
+      const seen = new Set<string>();
+      for (let step = 0; step < stops; step += 1) {
+        await page.keyboard.press(key);
+        seen.add(await focused());
+      }
+      expect([...seen].filter((place) => place !== "body"), key).toEqual(["drawer"]);
+    }
+    // The page behind takes no focus, also not from a script.
+    await page.evaluate(() => (document.querySelector(".card") as HTMLElement).focus());
+    expect(await focused()).not.toMatch(/^outside/);
+
+    await page.keyboard.press("Escape");
+    await drawer.waitFor({ state: "hidden" });
+    expect(await page.evaluate(() => document.activeElement?.id)).toBe("open-filters");
+    expect(await page.locator("#open-filters").getAttribute("aria-expanded")).toBe("false");
+
+    // A click beside the drawer closes it and does not reach the page.
+    await page.locator("#open-filters").click();
+    await drawer.waitFor({ state: "visible" });
+    await page.mouse.click(200, 450);
+    await drawer.waitFor({ state: "hidden" });
+    expect(await page.locator("#preview").isVisible()).toBe(false);
+  }), 30_000);
+
+  it("says when the catalog is loading or cannot be loaded, and tries again", () => onGallery(async (page, url) => {
+    const answers = [
+      { status: 500, contentType: "application/json", body: "[]" },
+      "abort",
+      { status: 200, contentType: "application/json", body: "<!doctype html>" },
+    ] as const;
+    let requests = 0;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await page.route("**/catalog.json", async (route) => {
+      const answer = answers[requests++];
+      await held;
+      if (!answer) return route.continue();
+      return answer === "abort" ? route.abort() : route.fulfill(answer);
+    });
+    await page.goto(url);
+    await page.locator("#catalog-loading").waitFor();
+    expect(await page.locator("#empty").count()).toBe(0);
+    release();
+    for (let failure = 1; failure <= answers.length; failure += 1) {
+      await page.locator("#catalog-error").waitFor();
+      expect(requests).toBe(failure);
+      expect(await page.locator("#catalog-error").getAttribute("role")).toBe("alert");
+      expect(await page.locator("#empty").count()).toBe(0);
+      expect(await page.locator("#count").textContent()).not.toContain("0 of 0");
+      await page.locator("#catalog-error button").click();
+    }
+    await page.locator(".card").first().waitFor();
+    expect(await page.locator(".card").count()).toBe(UI_STYLE_IDS.length);
+    expect(await page.locator("#catalog-error").count()).toBe(0);
+  }), 30_000);
 });
