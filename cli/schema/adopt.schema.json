@@ -173,7 +173,7 @@
                 },
                 "moved": {
                   "type": "integer",
-                  "description": "How many were split, joined or connected in another way with nothing lost."
+                  "description": "How many were split, joined or connected in another way with nothing found missing."
                 },
                 "functions": {
                   "type": "array",

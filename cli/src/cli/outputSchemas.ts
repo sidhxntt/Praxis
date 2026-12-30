@@ -525,7 +525,7 @@ function buildAdoptSchema(): Schema {
       ...object({
         compared: { type: "integer", description: "Functions of the old code." },
         same: { type: "integer", description: "Of those, how many have the same code, wherever it is now." },
-        moved: { type: "integer", description: "How many were split, joined or connected in another way with nothing lost." },
+        moved: { type: "integer", description: "How many were split, joined or connected in another way with nothing found missing." },
         functions: {
           type: "array",
           description: "What to read, the most important first.",

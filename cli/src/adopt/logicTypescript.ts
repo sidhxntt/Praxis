@@ -348,6 +348,12 @@ export function readTypescript(file: string, source: string): CodeUnit[] {
     return (isOp(items[at - 1], "=") || isOp(items[at - 1], ":")) && (name?.kind === "name" || name?.kind === "text") ? name : undefined;
   };
 
+  /** What an if does leaves the function or the loop, always and not only after another condition. */
+  const stops = (items: readonly Node[], at: number): boolean => {
+    const body = isGroup(items[at], "{") ? items[at].items : items.slice(at, at + 1);
+    return body.some((item, index) => isName(item) && /^(return|throw|continue|break)$/.test(item.value) && !isName(body[index - 1], "else") && !(isGroup(body[index - 1], "(") && isName(body[index - 2], "if")));
+  };
+
   /** Reads code: statements and expressions. */
   const read = (unit: CodeUnit, items: readonly Node[], place: Place = {}): void => {
     let run: Array<Operand | Node> = [];
@@ -392,8 +398,8 @@ export function readTypescript(file: string, source: string): CodeUnit[] {
         const negative = operators[0] === "-" && parts.length === 2;
         const context = parts.length <= 2 ? place.context ?? left : undefined;
         const value = literal.kind === "number" ? `${negative ? "-" : ""}${literal.value}` : written(literal.value);
-        if (literal.kind === "number") add(unit, { kind: "number", text: value, line: literal.line, context });
-        else if (value) add(unit, { kind: "text", text: value, line: literal.line, context, number: place.number });
+        if (literal.kind === "number") add(unit, { kind: "number", text: value, line: literal.line, context, joins });
+        else if (value) add(unit, { kind: "text", text: value, line: literal.line, context, joins, number: place.number });
         unit.literals.add(value);
       }
       if (returned && single?.name && !single.name.call && PLAIN.test(single.name.text)) add(unit, { kind: "result", text: `return ${single.name.text}`, line: from.line });
@@ -498,7 +504,9 @@ export function readTypescript(file: string, source: string): CodeUnit[] {
           labelled = node.value === "case";
           if (/^(if|while)$/.test(node.value) && isGroup(items[index + 1], "(")) {
             index += 1;
+            const from = unit.facts.length;
             read(unit, items[index].items, { test: true });
+            if (node.value === "if") for (const fact of unit.facts.slice(from)) if (fact.kind === "condition") fact.stops = stops(items, index + 1);
           }
         }
         continue;
@@ -523,7 +531,7 @@ export function readTypescript(file: string, source: string): CodeUnit[] {
       let operand: Operand;
       if (node.kind === "name") {
         operand = { name: { text: node.value, property: false, call: false } };
-        unit.refs.add(node.value);
+        if (!(isName(before) && /^(const|let|var)$/.test(before.value))) unit.refs.add(node.value);
       } else if (node.kind === "(") {
         // Brackets around one value are that value.
         const literal = node.items.length === 1 && /^(number|text)$/.test(node.items[0].kind) ? node.items[0] : undefined;
@@ -599,7 +607,12 @@ export function readTypescript(file: string, source: string): CodeUnit[] {
       // A handler that is registered for a path or an event is a function of its own.
       const inner = open(unit, { kind: "function", name: "", label: `${name} ${path ?? ""}`.trim(), line: callee.line }, path === undefined ? list.items : parts.slice(1).flat());
       if (path !== undefined && !route) add(inner, { kind: "text", text: written(path), line: callee.line });
-      for (const part of path === undefined ? parts : parts.slice(1)) {
+      const handlers = path === undefined ? parts : parts.slice(1);
+      if (route) for (const item of handlers.slice(0, -1).flatMap((part) => (isGroup(part[0], "[") ? split(part[0].items) : [part]))) {
+        const last = item[item.length - 1];
+        if (isName(last) && !functionAt(item, 0)) add(inner, { kind: "call", text: last.value, line: last.line, guard: true });
+      }
+      for (const part of handlers) {
         const found = functionAt(part, 0);
         if (!found) read(inner, part, { passed: true });
         else {
@@ -607,6 +620,8 @@ export function readTypescript(file: string, source: string): CodeUnit[] {
           read(inner, found.body);
         }
       }
+      // A router asks these for every route it has.
+      if (name === "use") for (const names of ["refs", "uses"] as const) for (const item of inner[names]) unit[names].add(item);
       return;
     }
     const number = parts.find((part) => part.length === 1 && part[0].kind === "number")?.[0];

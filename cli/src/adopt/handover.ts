@@ -179,7 +179,8 @@ export async function handOver(copy: string, state: AdoptionState, templatesRoot
 
 /** The application's own TypeScript: no tests, settings or generated clients. */
 const isApplicationCode = (file: string) => /\.[cm]?ts$/.test(file) && !/\.d\.[cm]?ts$|(^|\/)(tests?|__tests__|__mocks__|generated)\/|\.(test|spec|config)\./.test(file);
-const GENERATED = /@generated|do not (edit|modify)|(file|code) (is|was) (auto-?|automatically )?generated/i;
+/** Both words: someone may also ask not to edit the order of some rules. */
+const GENERATED = /@generated|(file|code) (is|was) (auto-?|automatically )?generated|generated[^]{0,200}do not (edit|modify)|do not (edit|modify)[^]{0,200}generated/i;
 
 /** Compares the code the adoption started from with the committed code now (logic.ts). `foundation` is what Praxis writes itself. */
 export async function movedLogic(root: string, state: Pick<AdoptionState, "startCommit" | "apiPrefix">, foundation: Tree): Promise<LogicReport> {

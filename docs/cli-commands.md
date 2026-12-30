@@ -374,7 +374,8 @@ When stage 1 passes, Praxis writes the files of stage 2: `src/config`, `src/plat
 **The business logic.** Moving and splitting files is the work of stage 3; changing a condition, a calculation, a query, a message or the order of effects is not, and the first step says so. When stage 3 passes, and again in stage 4, `adopt` compares every function of the start commit with the committed code (`logic` in `--json`). It is a list for a person to read, and never stops a stage.
 
 - A function is found again by its name, its route, or the code it has. What it did may be spread over the functions the new one calls: a handler is compared with its route, service and repository together. Comments, types, formatting, import paths, new names for variables and constants that got a name do not count.
-- `same` counts the functions with the same code and `moved` those that were split or connected in another way with nothing lost. `functions` has the rest: each with its old and new place and its `differences`, a `kind` with the code `before` and `after`. Changed and lost decisions come first, new ones after.
+- `same` counts the functions with the same code and `moved` those that were split or connected in another way with nothing found missing. `functions` has the rest: each with its old and new place and its `differences`, a `kind` with the code `before` and `after`. Changed and lost decisions come first, new ones after.
+- A check before a route's handler, such as `requireAdmin`, is looked for beside the new handler and on its router. A condition that stopped the function and no longer does is a changed condition.
 - A lost check, query field or text that some other function still has is listed with that place under `elsewhere`.
 - Tests, settings and generated clients are not compared, and code Praxis writes itself is not listed as new. A text that may be a secret is not repeated.
 

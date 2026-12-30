@@ -42,7 +42,7 @@ export interface Fact {
   line: number;
   /** condition, calculation: its parts, to know it again after a rename. */
   atoms?: Atom[];
-  /** condition: the && and || beside it. */
+  /** condition, number, text: the &&, || and ?? beside it. */
   joins?: string[];
   /** number, text: the key or the call it is given to. */
   context?: string;
@@ -54,6 +54,10 @@ export interface Fact {
   table?: string;
   /** call: it stands alone or is awaited, so its place in the order matters. */
   effect?: boolean;
+  /** call: it stands before the handler of a route and decides who gets there. */
+  guard?: boolean;
+  /** condition of an if: what follows leaves the function or the loop. */
+  stops?: boolean;
 }
 
 export interface CodeUnit {
@@ -122,7 +126,7 @@ export interface LogicReport {
   compared: number;
   /** Of those, the ones with the same code, wherever it is now. */
   same: number;
-  /** Those that were split, joined or wired another way, with everything they did found in the new code. */
+  /** Those that were split, joined or wired another way, with nothing they did found missing. */
   moved: number;
   /** What to read: what a function did that was not found, and what is new. */
   functions: LogicFunction[];
@@ -144,6 +148,8 @@ const imported = (unit: CodeUnit, from: string) => (from.startsWith(".") ? folde
 const key = (fact: Fact) => `${fact.kind} ${fact.text}`;
 const once = (facts: readonly Fact[]) => new Map(facts.map((fact) => [key(fact), fact])).values();
 const isLiteral = (fact: Fact) => fact.kind === "number" || fact.kind === "text";
+/** Joined to what is beside them by another operator. */
+const swapped = (fact: Fact, item: Fact) => Boolean(fact.joins?.length && item.joins?.length && !item.joins.some((join) => fact.joins!.includes(join)));
 const place = ({ file, line }: LogicPlace): LogicPlace => ({ file, line });
 
 /** Which functions a function reaches, by their names. */
@@ -222,8 +228,10 @@ class Pool {
 
   constructor(units: Iterable<CodeUnit>) {
     for (const unit of units) {
-      this.facts.push(...unit.facts);
-      for (const fact of unit.facts) if (!this.byKey.has(key(fact))) this.byKey.set(key(fact), fact);
+      for (const fact of unit.facts) {
+        this.facts.push(fact);
+        if (!this.byKey.has(key(fact))) this.byKey.set(key(fact), fact);
+      }
       for (const name of unit.keys) this.keys.add(name);
       for (const literal of unit.literals) this.literals.add(literal);
       for (const part of unit.open) this.open.add(part);
@@ -278,12 +286,25 @@ class Comparison {
   run(): Omit<LogicReport, "unread"> {
     for (const unit of this.before) if (!this.now.bodies.has(unit.body)) this.compare(unit);
     for (const unit of this.after) if (!this.old.bodies.has(unit.body)) this.added(unit);
+    this.unused();
     const functions = [...this.listed.values()];
     for (const item of functions) item.differences.sort((left, right) => rank(left) - rank(right) || left.line - right.line);
     functions.sort((left, right) => rank(left.differences[0]) - rank(right.differences[0]));
     const compared = this.before.filter((unit) => unit.kind === "function");
     const same = compared.filter((unit) => this.now.bodies.has(unit.body)).length;
     return { compared: compared.length, same, moved: compared.filter((unit) => !this.listed.has(unit)).length - same, functions };
+  }
+
+  /** Functions that something used and nothing uses any more, such as a check that was taken off a router. */
+  private unused(): void {
+    const names = (units: readonly CodeUnit[]) => new Set(units.flatMap((unit) => [...unit.refs, ...unit.uses]));
+    const [old, now] = [names(this.before), names(this.after)];
+    for (const unit of this.before) {
+      const next = unit.kind === "function" && old.has(unit.name) ? this.successor(unit) : undefined;
+      const before = `${unit.name}()`;
+      if (!next?.name || now.has(next.name) || [...this.listed.values()].some((item) => item.differences.some((difference) => difference.before === before))) continue;
+      this.list(unit, { kind: "call", before, after: null, ...place(unit), elsewhere: null });
+    }
   }
 
   /* ------------------------------------------------ where a function went */
@@ -353,10 +374,9 @@ class Comparison {
           if (!found.length) found.push(...fresh.filter((item) => !taken.has(item) && this.sameAtoms(fact, item, true, oldPool, pool)));
           for (const item of found) taken.add(item);
           for (const item of found) this.explained.add(key(item));
-          // Joined by another operator wherever it is.
-          const swapped = found.every((item) => fact.joins?.length && item.joins?.length && !item.joins.some((join) => fact.joins!.includes(join)));
           if (!found.length) differ(fact, this.closest(fact, unused()));
-          else if (swapped) differ(fact, found[0]);
+          // Joined by another operator wherever it is, or nothing stops there any more.
+          else if (found.every((item) => swapped(fact, item)) || (fact.stops && found.every((item) => item.stops === false))) differ(fact, found[0]);
           break;
         }
         case "number":
@@ -368,6 +388,7 @@ class Comparison {
           if (!pool.has(fact)) differ(fact, instead ?? alike(fact, unused()));
           else if (instead && !same.some((item) => item.context === fact.context)) differ(fact, instead);
           else if (fact.number && same.length && same.every((item) => item.number && item.number !== fact.number)) differ(fact, same[0]);
+          else if (same.length && same.every((item) => swapped(fact, item))) differ(fact, same[0]);
           break;
         }
         case "field": {
@@ -386,7 +407,9 @@ class Comparison {
           if (!same.length) differ(fact);
           break;
         case "call":
-          if (!same.length && !(next && this.reaches(next, fact.text))) differ(fact);
+          if (fact.guard) {
+            if ((this.old.reach.has(fact.text) || unit.imports.has(fact.text)) && !this.guards(next, fact.text)) differ(fact);
+          } else if (!same.length && !(next && this.reaches(next, fact.text))) differ(fact);
       }
     }
     if (!next) return;
@@ -401,24 +424,24 @@ class Comparison {
    */
   private count(unit: CodeUnit, next: CodeUnit): void {
     const left = [...next.facts];
-    const opposite = (fact: Fact, item: Fact) => Boolean(fact.joins?.length && item.joins?.length && !item.joins.some((join) => fact.joins!.includes(join)));
     const tests: Array<(fact: Fact, item: Fact) => boolean> = [
-      (fact, item) => key(item) === key(fact) && item.context === fact.context && !opposite(fact, item),
+      (fact, item) => key(item) === key(fact) && item.context === fact.context && !swapped(fact, item),
       (fact, item) => key(item) === key(fact),
       (fact, item) => fact.atoms !== undefined && this.sameAtoms(fact, item, true, this.old.reach.pool(unit), this.now.reach.pool(next)),
     ];
     const gone: Array<[Fact, Fact | undefined]> = [];
-    let rest = unit.facts;
+    const facts = unit.facts.filter((fact) => !fact.guard);
+    let rest = facts;
     for (const test of tests) {
       rest = rest.filter((fact) => {
         const index = left.findIndex((item) => test(fact, item));
         if (index < 0) return true;
         const [item] = left.splice(index, 1);
-        if (opposite(fact, item)) gone.push([fact, item]);
+        if (swapped(fact, item)) gone.push([fact, item]);
         return false;
       });
     }
-    if (rest.length > Math.max(1, unit.facts.length / 4) || rest.length === unit.facts.length) return;
+    if (rest.length > Math.max(1, facts.length / 4) || rest.length === facts.length) return;
     gone.push(...rest.map((fact): [Fact, undefined] => [fact, undefined]));
     const split = new Pool([...this.now.reach.calls(next)].filter((item) => item !== next && (item.name === unit.name || !this.old.reach.has(item.name))));
     const tookOver = (fact: Fact) => split.has(fact) || (fact.atoms !== undefined && split.facts.some((item) => tests[2](fact, item)))
@@ -454,11 +477,20 @@ class Comparison {
     });
   }
 
+  /** A check before a route's handler is still there: beside it or on its router, by its name or a new one, or written out. */
+  private guards(next: CodeUnit | undefined, name: string): boolean {
+    const near = next ? [...around(this.now.reach.calls(next))] : this.after;
+    const targets = this.before.filter((item) => item.name === name && item.kind === "function");
+    const names = [name, ...targets.flatMap((target) => this.successor(target)?.name || [])];
+    return names.some((item) => near.some((unit) => unit.refs.has(item) || unit.uses.has(item)))
+      || (next !== undefined && targets.some((target) => target.facts.length > 0 && this.overlap(target, this.now.reach.pool(next)) >= 0.5));
+  }
+
   private differ(unit: CodeUnit, fact: Fact, now?: Fact): void {
     if (now) this.explained.add(key(now));
     const other = now ? undefined : this.ownCode.find(fact);
     // A number or a library call that is used somewhere else has moved. A decision, a text or a function of the project may only have a double there.
-    if (other && (fact.kind === "number" || fact.kind === "result" || (fact.kind === "call" && !this.old.reach.has(fact.text)))) return;
+    if (other && (fact.kind === "number" || fact.kind === "result" || (fact.kind === "call" && !fact.guard && !this.old.reach.has(fact.text)))) return;
     const [before, after] = now ? versions(fact, now) : [excerpt(display(fact)), null];
     this.list(unit, { kind: fact.kind, before, after, ...place(now ?? fact), elsewhere: other ? place(other) : null });
   }
@@ -585,14 +617,15 @@ function display(fact: Fact): string {
   if (fact.kind === "number" && fact.context) return `${fact.context.replace(/#\d+$/, "()")}: ${fact.text}`;
   if (fact.kind === "field" && fact.value) return `${fact.text}: ${fact.value}`;
   if (fact.kind === "call" || fact.kind === "query") return `${fact.text}()`;
-  return (fact.shown ?? fact.text).replace(/(["'`])([^"'`]*)\1/g, (_all, quote: string, text: string) => `${quote}${withoutSecret(text)}${quote}`);
+  return (fact.shown ?? fact.text).replace(/(["'`])((?:\\.|(?!\1)[^\\])*)\1/g, (_all, quote: string, text: string) => `${quote}${withoutSecret(text)}${quote}`);
 }
 
 /** A fact before and now, as the list shows the two. */
 function versions(before: Fact, now: Fact): [string, string] {
   const [left, right] = excerpts(display(before), display(now));
-  // The same condition, joined to its neighbour by another operator.
-  return left === right && before.joins?.length && now.joins?.length ? [`${left} (with ${before.joins[0]})`, `${right} (with ${now.joins[0]})`] : [left, right];
+  if (left === right && swapped(before, now)) return [`${left} (with ${before.joins![0]})`, `${right} (with ${now.joins![0]})`];
+  if (before.stops && now.stops === false) return [`${left} (then stops)`, `${right} (then goes on)`];
+  return [left, right];
 }
 
 /** The report is committed and shown, so a text that may be a key or an address with a password is not repeated. */
@@ -612,8 +645,14 @@ function excerpts(before: string, after: string): [string, string] {
 }
 
 const spot = ({ file, line }: LogicPlace) => `${file}:${line}`;
-/** Code in a sentence, also when it holds backticks. */
-const code = (text: string) => (text.includes("`") ? `\`\` ${text} \`\`` : `\`${text}\``);
+/** Code in a sentence, also when it holds backticks, the way Prettier writes it. */
+function code(text: string): string {
+  const inside = new Set((text.match(/`+/g) ?? []).map((run) => run.length));
+  let count = 1;
+  while (inside.has(count)) count += 1;
+  const space = /^`|`$/.test(text) ? " " : "";
+  return `${"`".repeat(count)}${space}${text.trim()}${space}${"`".repeat(count)}`;
+}
 
 function differenceLine(difference: LogicDifference): string {
   const { kind, before, after, elsewhere } = difference;
@@ -629,8 +668,8 @@ function functionLine({ name, before, after }: LogicFunction): string {
 
 /** How much was compared, in a sentence. */
 export function logicSummary({ compared, same, moved, functions, unread }: LogicReport): string {
-  const rest = functions.length ? ` ${functions.length === 1 ? "One place is" : `${functions.length} places are`} left to read.` : " Nothing else changed.";
-  return `Of ${compared} functions, ${same} have the same code and ${moved} were split or connected in another way with nothing lost.${rest}${unread.length ? ` These files could not be read: ${unread.join(", ")}.` : ""}`;
+  const rest = functions.length ? ` ${functions.length === 1 ? "One place is" : `${functions.length} places are`} left to read.` : " It found nothing else to read.";
+  return `Of ${compared} functions, ${same} have the same code and ${moved} were split or connected in another way with nothing found missing.${rest}${unread.length ? ` These files could not be read: ${unread.join(", ")}.` : ""}`;
 }
 
 /** The list for a terminal. */
