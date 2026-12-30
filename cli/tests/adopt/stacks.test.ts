@@ -11,6 +11,8 @@ import { changedFiles, readAlso } from "../../src/adopt/repository";
 import { AdoptionState, AdoptStack, COMMON_STATE, Detected, StackEntry, StageJob } from "../../src/adopt/stack";
 import { finishSteps, folderStep, recordSteps, ruleStep } from "../../src/adopt/steps";
 import { buildCommandSchema } from "../../src/cli/outputSchemas";
+import { validateConfig } from "../../src/config/schema";
+import { parseArchitectureRecord } from "../../src/foundation";
 import { cleanupScratch, commit, git, read, scratch, write } from "./helpers";
 
 /*
@@ -179,6 +181,17 @@ describe("a stack that is added", () => {
       await expect(runAdopt({ project: root, next: true })).rejects.toThrow(message);
     }
   });
+});
+
+describe("a project in a folder", () => {
+  it.each(["supabase", "convex"])("is named by the agent files of a %s project too", async (platform) => {
+    const config = validateConfig({ schemaVersion: 4, name: "shop", shape: "backend", backend: { architecture: "serverless", platform, auth: { provider: "platform" } }, packageManager: "npm" });
+    const tree = await composeServed(config, { folder: "apps/api" });
+    const record = parseArchitectureRecord(JSON.parse(tree.get("praxis.architecture.json")!.contents.toString("utf8")));
+    expect(record).toMatchObject({ architecture: "serverless", folder: "apps/api" });
+    expect(tree.get("AGENTS.md")!.contents.toString("utf8")).toContain("Run these in `apps/api/`");
+    expect(parseArchitectureRecord(JSON.parse((await composeServed(config, {})).get("praxis.architecture.json")!.contents.toString("utf8")))).not.toHaveProperty("folder");
+  }, 60_000);
 });
 
 describe("old migrations", () => {

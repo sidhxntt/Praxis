@@ -274,7 +274,7 @@ const folderSchema = z.string().refine((value) => value !== "" && value !== "." 
 export const architectureRecordSchema = z
   .discriminatedUnion("architecture", [
     z.object({ ...recordFields, architecture: z.literal("server"), stack: z.enum(SERVER_STACKS), apiPrefix: apiPrefixSchema.optional(), runtime: runtimeSchema.optional(), folder: folderSchema.optional() }).strict(),
-    z.object({ ...recordFields, architecture: z.literal("serverless"), platform: z.enum(SERVERLESS_PLATFORMS) }).strict(),
+    z.object({ ...recordFields, architecture: z.literal("serverless"), platform: z.enum(SERVERLESS_PLATFORMS), folder: folderSchema.optional() }).strict(),
   ])
   .superRefine((record, context) => {
     const ids = record.layers.map((layer) => layer.id);

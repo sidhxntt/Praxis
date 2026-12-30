@@ -241,7 +241,7 @@ function enforcementLines(record: ArchitectureRecord): string[] {
 export function renderAgentsMd(record: ArchitectureRecord, options: RenderOptions = {}): string {
   const descriptor = STACK_DESCRIPTORS[backendKind(record)];
   const notes = record.folderNotes.map((note) => `${code(projectPath(record, note.path))}: ${note.layer} layer`);
-  const folder = record.architecture === "server" ? record.folder : undefined;
+  const { folder } = record;
   return document([
     title("AGENTS.md", options),
     `Instructions for coding agents (and people) working in ${folder ? code(`${folder}/`) : "this repository"}. Praxis ${record.praxisVersion} wrote this file from ${code(ARCHITECTURE_RECORD_FILE)}, the machine-readable architecture record. ${code(`${praxis(record)} sync`)} rewrites it when the record changes and leaves it alone once you edit it by hand (${code(`${praxis(record)} sync --force`)} rewrites it anyway). ${code("ARCHITECTURE.md")} explains the layout.`,
