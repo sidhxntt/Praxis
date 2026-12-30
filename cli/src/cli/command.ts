@@ -4,6 +4,7 @@ import { editDistance, nearestValue, unsupportedValue } from "../config/suggest"
 import { UsageError } from "./terminal";
 import { parseVerifyArgs, VerifyCommand } from "../verify/cliSpec";
 import type { HelpTopic } from "./help";
+import { adoptable } from "../adopt/registry";
 import type { FrontendFrameworkV4, FrontendLanguage } from "../config/v4";
 
 /**
@@ -349,7 +350,7 @@ export const COMMAND_SUMMARIES: Readonly<Record<CommandName, string>> = {
   view: "Open a read-only dashboard of the project in the browser",
   templates: "Pick a landing-page template in the browser",
   feature: "Get one Praxis feature for a project Praxis did not generate",
-  adopt: "Bring an existing Express backend onto the Praxis architecture",
+  adopt: `Bring an existing ${adoptable("or")} backend onto the Praxis architecture`,
 };
 
 /**

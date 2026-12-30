@@ -1,9 +1,10 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { detect } from "../../src/adopt/detect";
-import { planFoundation } from "../../src/adopt/foundation";
-import { handOver, proposedExclude, writeReference } from "../../src/adopt/handover";
-import { AdoptionState, newState } from "../../src/adopt/stages";
+import { handOver, writeReference } from "../../src/adopt/handover";
+import { newState, ServerState as AdoptionState } from "../../src/adopt/server";
+import { proposedExclude } from "../../src/adopt/stacks/express/index";
+import { planFoundation } from "../../src/adopt/stacks/express/foundation";
 import { validateConfig } from "../../src/config/schema";
 import { FIXTURES, read as readText, repository, write } from "./helpers";
 

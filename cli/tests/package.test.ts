@@ -117,15 +117,26 @@ describe("published package contents", () => {
   // (dist/lifecycle/terraform.js) is one module, 20 kB with its text and the Azure recovery.
   // Together 1,739 files and 16,070,000 bytes, and 8,270,000 bytes packed,
   // which is what people download: 0.3 per cent more, all of it code.
+  // Taking adopt apart into what is shared and one folder for Express (dist/adopt/stack.js,
+  // registry.js, stacks/express/ and others) is 17 modules more and little new code: each compiled
+  // module has its own header and async helper, 31 kB together. 1,756 files, 16,102,000 bytes and
+  // 8,277,000 packed. A stack that is added to adopt brings its own allowance, with the reason,
+  // in tests/adopt/stacks/<id>/budget.json, so these three stay what they are.
   const PACKED_BUDGET = 8_300_000;
-  const UNPACKED_BUDGET = 16_080_000;
-  const ENTRY_BUDGET = 1_739;
+  const UNPACKED_BUDGET = 16_110_000;
+  const ENTRY_BUDGET = 1_756;
 
   it("stays inside the package size budget", async () => {
     const report = await packReport();
-    expect(report.size, `packed ${report.size} bytes`).toBeLessThanOrEqual(PACKED_BUDGET);
-    expect(report.unpackedSize, `unpacked ${report.unpackedSize} bytes`).toBeLessThanOrEqual(UNPACKED_BUDGET);
-    expect(report.entryCount).toBeLessThanOrEqual(ENTRY_BUDGET);
+    const allowed = { packed: PACKED_BUDGET, unpacked: UNPACKED_BUDGET, entries: ENTRY_BUDGET };
+    for (const file of (await listFiles(path.resolve("tests/adopt"))).filter((name) => path.basename(name) === "budget.json")) {
+      const { reason, ...added } = JSON.parse(await readFile(file, "utf8")) as { reason: string } & typeof allowed;
+      expect(reason, file).toMatch(/\S/);
+      for (const key of ["packed", "unpacked", "entries"] as const) allowed[key] += added[key];
+    }
+    expect(report.size, `packed ${report.size} bytes`).toBeLessThanOrEqual(allowed.packed);
+    expect(report.unpackedSize, `unpacked ${report.unpackedSize} bytes`).toBeLessThanOrEqual(allowed.unpacked);
+    expect(report.entryCount).toBeLessThanOrEqual(allowed.entries);
   }, 30_000);
 
   it("ships each font file once and nothing only a compiler or debugger reads", async () => {
