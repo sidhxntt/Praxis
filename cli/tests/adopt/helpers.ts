@@ -72,20 +72,22 @@ const OTHERS: Readonly<Record<string, string>> = {
 /**
  * The flat Express API as a committed repository on a branch of its own, with
  * these files changed (null removes one). With a folder, the API is in that
- * folder of a larger repository; the path returned is the API's.
+ * folder of a larger repository; the path returned is the API's. Another stack
+ * gives the folder of its own fixture, which is taken as it is.
  */
-export async function repository(changes: Readonly<Record<string, string | null>> = {}, options: { branch?: string | null; folder?: string; others?: Readonly<Record<string, string | null>> } = {}): Promise<string> {
+export async function repository(changes: Readonly<Record<string, string | null>> = {}, options: { branch?: string | null; folder?: string; others?: Readonly<Record<string, string | null>>; fixture?: string } = {}): Promise<string> {
   const top = path.join(await scratch("praxis-adopt-test-"), options.folder ? "shop" : "orders-api");
   const root = path.join(top, options.folder ?? "");
-  await cp(path.join(FIXTURES, "express-flat"), root, { recursive: true });
+  await cp(options.fixture ?? path.join(FIXTURES, "express-flat"), root, { recursive: true });
   repositories.push(root);
-  if (options.folder) {
+  if (options.folder && options.fixture) await write(top, { ...OTHERS, ...options.others });
+  else if (options.folder) {
     const workflow = (await read(root, ".github/workflows/deploy.yml")).replace("    runs-on: ubuntu-latest\n", `    runs-on: ubuntu-latest\n    defaults:\n      run:\n        working-directory: ${options.folder}\n`);
     await write(root, { ".github": null });
     await write(top, { ...OTHERS, ".github/workflows/deploy.yml": workflow, ...options.others });
   }
   // The fixture's lockfile would be 200 KB; the tests that install write a real one.
-  await write(root, { "package-lock.json": "{}\n", ".gitignore": "node_modules\ndist\n.env\nsrc/db/client\n", ...changes });
+  await write(root, { ...(options.fixture ? {} : { "package-lock.json": "{}\n", ".gitignore": "node_modules\ndist\n.env\nsrc/db/client\n" }), ...changes });
   git(top, "init", "--quiet", "--initial-branch=main");
   commit(top, "the project as it was");
   if (options.branch !== null) git(root, "switch", "--quiet", "--create", options.branch ?? "adopt-praxis");
