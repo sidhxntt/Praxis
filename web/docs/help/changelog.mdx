@@ -9,6 +9,13 @@ See what is new in each release, and the steps to take if you are coming from an
 npx praxiflow@latest --version
 ```
 
+## 2.7.0
+
+- **Adopt a backend that lives in a folder**, such as `server/` beside a website: `npx praxiflow adopt --project server`. Praxis writes only in that folder. See [Adopt an existing project](/docs/build/adopt-a-project).
+- **See what a move changed in your business logic.** `praxiflow adopt` compares every function with your old code and lists the conditions, calculations, queries and messages that differ, for you to read.
+- **Stricter architecture checks.** `praxiflow doctor --architecture` finds the database used outside `repository.ts` when it is passed in as an argument, checks the import rules itself, and points out functions that were copied. In a project from an earlier version, the database check is a warning.
+- **`praxiflow add` on a project with older Terraform** leaves out a file your Terraform cannot use and tells you what to add first.
+
 ## 2.6.0
 
 - **One feature for a project Praxis did not generate.** `praxiflow feature seo` adds the SEO and AI-search files to your site, `praxiflow feature design` adds the design skills for your agent, and a backend feature such as `jwt-auth` writes reference code to port. It adds files and never overwrites one. The MCP tool is `feature`. See [the command](/docs/reference/cli#get-one-feature-for-any-project).
