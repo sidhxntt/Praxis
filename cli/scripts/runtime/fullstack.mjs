@@ -108,7 +108,7 @@ async function must(executable, args, options = {}) {
  * (public-env.mjs example > .env.production.local), also returned as
  * variables for the Compose build arguments.
  */
-async function publicSettings(project) {
+export async function publicSettings(project) {
   const script = path.join(project, "frontend", "public-env.mjs");
   if (!existsSync(script)) return {};
   const output = await must("node", [script, "example"], { cwd: path.join(project, "frontend") });
