@@ -2,6 +2,13 @@
 
 User-visible changes to the `praxiflow` package. Pull request numbers refer to [github.com/sidhxntt/Praxis](https://github.com/sidhxntt/Praxis/pulls?q=is%3Apr). [`docs/edge-case-status.md`](https://github.com/sidhxntt/Praxis/blob/main/docs/edge-case-status.md) maps each fix to the edge-case finding (F1 to F30) it closes.
 
+## Unreleased
+
+### Fixed
+
+- **Security: a stored `Idempotency-Key` answer could go to someone who was not signed in.** On Gin projects with sign-in, and on any server backend whose own sign-in only its routes check, every key belonged to "anonymous": a caller who sent another person's key with the same request got that person's stored answer. A key now belongs to the signed-in user or, where Praxis does not know one, to the exact `Authorization` and `Cookie` headers. New Express and Django projects with Praxis's own sign-in were not affected. `praxiflow upgrade` updates `internal/http/idempotency.go`, `src/http/middleware/idempotency.ts` and `core/http/middleware.py` in an existing project when you have not edited them.
+- `praxiflow adopt` on Express tells your agent to leave Praxis's idempotency middleware out, unless you want it.
+
 ## 2.7.0 — 2026-12-30
 
 ### Added

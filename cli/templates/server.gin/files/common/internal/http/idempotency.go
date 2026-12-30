@@ -54,11 +54,7 @@ func idempotencyMiddleware(store idempotency.Store, ttl, lock time.Duration, exp
 			Fail(c, err)
 			return
 		}
-		scope := "anonymous"
-		if principal := c.GetString(PrincipalKey); principal != "" {
-			scope = principal
-		}
-		claim := idempotency.Claim{Scope: scope, Key: key[0], Fingerprint: Fingerprint(method, c.Request.URL.RequestURI(), body)}
+		claim := idempotency.Claim{Scope: idempotencyScope(c), Key: key[0], Fingerprint: Fingerprint(method, c.Request.URL.RequestURI(), body)}
 		ctx := c.Request.Context()
 		outcome, stored, err := store.Begin(ctx, claim, ttl, lock)
 		if err != nil {
@@ -118,6 +114,21 @@ func idempotencyMiddleware(store idempotency.Store, ttl, lock time.Duration, exp
 		}
 		recorder.flush()
 	}
+}
+
+// idempotencyScope is whose key it is: the principal an auth middleware stored. Where none
+// did, such as a sign-in of your own that only the handlers check, it is the credentials
+// themselves, so a request without them never gets the answer to one that had them.
+func idempotencyScope(c *gin.Context) string {
+	if principal := c.GetString(PrincipalKey); principal != "" {
+		return principal
+	}
+	authorization, cookie := c.GetHeader("Authorization"), c.GetHeader("Cookie")
+	if authorization == "" && cookie == "" {
+		return "anonymous"
+	}
+	sum := sha256.Sum256([]byte(authorization + "\n" + cookie))
+	return "credential:" + hex.EncodeToString(sum[:16])
 }
 
 // Fingerprint is SHA-256 over the method, the path with its query, and the body:

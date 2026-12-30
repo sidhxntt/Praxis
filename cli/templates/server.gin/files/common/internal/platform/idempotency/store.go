@@ -38,7 +38,7 @@ type Response struct {
 
 // Claim identifies one request's use of a key.
 type Claim struct {
-	// Scope is whose key it is: the authenticated principal, or "anonymous".
+	// Scope is whose key it is: the authenticated principal, the credentials, or "anonymous".
 	Scope string
 	Key   string
 	// Fingerprint is SHA-256 of the method, path and body; a reused key with another is refused.
