@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { generateEndpoint, generateJob, generateResource } from "../../src/generators";
+import { generateEndpoint, generateFunction, generateJob, generateResource, generateSupabaseFunction } from "../../src/generators";
 import { generateProject } from "../../src/generator/generate";
 import { runArchitectureCheck } from "../../src/lifecycle/architecture";
 import { stubPrisma, NOW } from "../generators/helpers";
@@ -54,6 +54,7 @@ describe("a project as Praxis writes it passes doctor --architecture without a n
     for (const name of ["orders", "invoices"]) {
       await generateResource(name, { ...tools, fields: "title:string,price:int,note:text?,dueAt:datetime?,customerId:ref(customers)" });
       await generateEndpoint(name, "GET", `/${name}/summary`, tools);
+      await generateEndpoint(name, "POST", `/${name}/import`, tools);
       await generateJob(name, "remind", { ...tools, schedule: "0 3 * * *" });
     }
     expect(await report(root)).toEqual([]);
@@ -64,8 +65,17 @@ describe("a project as Praxis writes it passes doctor --architecture without a n
     expect(await report(plain)).toEqual([]);
     const root = await project({ architecture: "serverless", platform, auth: { provider: "platform", social: true, fineGrained: true }, capabilities: { requested: SERVERLESS_CAPABILITIES } });
     expect(await report(root)).toEqual([]);
-    if (platform === "supabase") return;
-    for (const name of ["orders", "invoices"]) await generateResource(name, { cwd: root, fields: "title:string,done:boolean,note:string?" });
+    if (platform === "supabase") {
+      for (const auth of ["user", "webhook", "hook", "public", "operator"] as const) {
+        for (const name of ["first", "second"]) await generateSupabaseFunction(`${auth}_${name}`, { cwd: root, auth });
+      }
+    } else {
+      for (const name of ["orders", "invoices"]) {
+        await generateResource(name, { cwd: root, fields: "title:string,done:boolean,note:string?" });
+        for (const kind of ["query", "mutation", "action"] as const) await generateFunction(name, `${name}${kind}`, { cwd: root, auth: "user", kind });
+        for (const auth of ["webhook", "public", "operator"] as const) await generateFunction(name, `${name}${auth}`, { cwd: root, auth });
+      }
+    }
     expect(await report(root)).toEqual([]);
   });
 });

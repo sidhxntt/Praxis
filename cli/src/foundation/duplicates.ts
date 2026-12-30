@@ -18,6 +18,12 @@ const SMALLEST_BODY = 100;
 /** What `praxiflow add resource` writes into every module on purpose (generators/express/resourceFiles.ts). */
 const GENERATED_HELPERS: ReadonlySet<string> = new Set(["refusalOf"]);
 
+/**
+ * What `praxiflow add function` writes until its owner replaces it (generators/convex/generate.ts,
+ * generators/supabase/functionFiles.ts), and the wiring every Supabase index.ts has.
+ */
+const GENERATED_STARTER = /Enter a label\.|Send an id\.|Expected 1 to 1000 characters\.|Expected true or false\.|\bloadPlatformConfig\(env\)/;
+
 interface SourceFunction {
   name: string;
   /** Where it starts, in the file's text. */
@@ -130,7 +136,7 @@ export function checkDuplicateFunctions(record: ArchitectureRecord, files: Reado
     const own = packages.get(path.slice(0, path.lastIndexOf("/") + 1)) ?? ownNames(text, record.language);
     for (const item of record.language === "python" ? pythonFunctions(code) : bracedFunctions(code, record.language)) {
       const body = normalized(text.slice(...item.body));
-      if (body.length < SMALLEST_BODY || GENERATED_HELPERS.has(item.name)) continue;
+      if (body.length < SMALLEST_BODY || GENERATED_HELPERS.has(item.name) || GENERATED_STARTER.test(text.slice(...item.body))) continue;
       const words = new Set(code.slice(...item.body).match(/[\w$]+/g));
       if (own.some((name) => name !== item.name && words.has(name))) continue;
       const key = `${normalized(text.slice(...item.parameters))}${body}`;
