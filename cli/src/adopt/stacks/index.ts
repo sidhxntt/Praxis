@@ -12,7 +12,8 @@ export { expressWeb } from "./express-web/entry";
 
 // Django: ./django
 
-// Gin: ./gin
+// Gin
+export { gin } from "./gin/entry";
 
 // Convex: ./convex
 export { convex } from "./convex/entry";

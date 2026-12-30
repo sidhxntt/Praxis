@@ -33,6 +33,7 @@ import {
   sha256,
 } from "./fingerprints";
 import { loadFrameworkRewrites } from "./framework";
+import { migrationsTaken } from "./goProject";
 import { addModuleToConfig, displayModuleId } from "./modules";
 import { recordedApiShape } from "../generator/foundation";
 import { CONFIG_FILE, composeFoundation, defaultTemplatesRoot, loadProject, servedPlan } from "./project";
@@ -194,8 +195,8 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
   try {
     const after = await composeFoundation(next, { templatesRoot, recordVersion, projectRoot: project.root });
     try {
-      const oldPlan = servedPlan(await planProject(project.config, before.modules, { templatesRoot }), before.apiPrefix);
-      const newPlan = servedPlan(await planProject(next, after.modules, { templatesRoot }), after.apiPrefix);
+      const oldPlan = servedPlan(await planProject(project.config, before.modules, { templatesRoot }), before);
+      const newPlan = servedPlan(await planProject(next, after.modules, { templatesRoot }), after);
       const oldRewrites = await loadFrameworkRewrites(project.config, templatesRoot, before.modules);
       const newRewrites = await loadFrameworkRewrites(next, templatesRoot, after.modules);
       const oldKeys = new Set(oldPlan.contributions.map((item) => item.key));
@@ -245,6 +246,8 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
           edited.push(file);
         }
       }
+
+      if (after.go?.tool) problems.push(...(await migrationsTaken(project.root, before.tree, after.tree)).map((text) => `${text}. ${displayModuleId(change.module)} cannot be added to this project as it is.`));
 
       // Without the project's names, what is written for Compose would hold Praxis's own address and port.
       const unread = names ? undefined : await composeProblem(project.root);

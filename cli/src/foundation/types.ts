@@ -134,13 +134,26 @@ export interface RuntimeInfo {
   healthPaths?: string[];
 }
 
+/**
+ * The migration tool an adopted Gin project had, which keeps applying its
+ * migrations and keeps its own table: Praxis's migrator would not know what a
+ * live database has. A generated project has none here.
+ */
+export interface MigrationToolInfo {
+  name: "golang-migrate" | "goose";
+  /** The table it records them in, when that is not the tool's own default. */
+  table?: string;
+  /** The API applies them as it starts, as it did before the adoption. */
+  atStart?: boolean;
+}
+
 /** Where a generated API serves its routes. */
 export const DEFAULT_API_PREFIX = "/api/v1";
 
 export interface ServerArchitectureRecord extends ArchitectureRecordBase {
   architecture: "server";
   stack: ServerStack;
-  // The next two describe what Praxis did not lay out. Adoption or a person
+  // The next three describe what Praxis did not lay out. Adoption or a person
   // writes them, never create: a generated project follows every default.
   /**
    * The path every feature route is under, as src/app.ts (or the stack's
@@ -150,6 +163,8 @@ export interface ServerArchitectureRecord extends ArchitectureRecordBase {
    */
   apiPrefix?: string;
   runtime?: RuntimeInfo;
+  /** Gin only. */
+  migrationTool?: MigrationToolInfo;
 }
 
 /**
@@ -180,7 +195,7 @@ export interface AdoptedConvex {
 }
 
 /** What a record says that the configuration does not: how a project Praxis did not lay out is shaped, and what it was upgraded from. What it had before depends on the platform: adoptedOn in record.ts. */
-export type RecordedShape = Pick<ServerArchitectureRecord, "apiPrefix" | "runtime" | "folder" | "upgradedFrom">;
+export type RecordedShape = Pick<ServerArchitectureRecord, "apiPrefix" | "runtime" | "migrationTool" | "folder" | "upgradedFrom">;
 
 export interface SupabaseArchitectureRecord extends ArchitectureRecordBase {
   architecture: "serverless";

@@ -1,0 +1,6 @@
+{
+  "packed": 54000,
+  "unpacked": 238000,
+  "entries": 14,
+  "reason": "Thirteen modules in dist/adopt/stacks/gin/ and dist/lifecycle/goProject.js: a reader for Go (tokens, routes, functions), detection, the checks, the comparison of the database schema, the settings of the server and the pool, the steps, and the migrators for goose and golang-migrate. 220 kB of code and text, and 3 kB more for its part of the output schema and of the changelog; no templates."
+}

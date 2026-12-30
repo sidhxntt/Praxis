@@ -12,6 +12,8 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 - **`praxiflow adopt` brings an existing Convex backend onto the Praxis architecture, in place**, also with a frontend beside it, which stays as it is. Every function keeps its path, its builder and its validators: the file that registers it stays, and its code moves to a feature's `handler.ts`. The checks run the project on a local Convex backend without an account and compare its functions, HTTP routes, tables, indexes and scheduled jobs exactly with the old code's. It needs Convex 1.39 or later, functions in TypeScript, a schema and committed generated code.
   - The list of code to read compares every statement: another index, table, field or bound in a query, an owner taken from the arguments, a wrapped value, a new Zod rule and a changed order are all on it.
   - adopt never runs a build, test or install script that works on a deployment (`adopt/deployment-command`). For `convex deploy --cmd "..."` it takes the inner command.
+- **`praxiflow adopt` brings an existing Gin backend onto the Praxis architecture, in place**: Go 1.25 or newer, Gin 1.9 or newer and pgx 5.5 or newer on PostgreSQL, with goose or golang-migrate. The project keeps its Go module path, its migration tool and that tool's table. adopt compares the answers, the database schema, the HTTP server's timeouts, Gin's settings and the database pool with the old code, stops when a part of Praxis's baseline is turned on that the API did not have, and lists every condition, calculation, query and message that changed.
+  - `praxis.architecture.json` has an optional `migrationTool` for such a project (`name`, `table` and `atStart`), and `praxiflow add` writes later migrations in that tool's format, numbered the way the project numbers them.
 - `praxis.architecture.json` has an optional field `adopted` for a project that was adopted, in the form of its platform: on Supabase its last old migration and its old functions, on Convex the functions of each file with what they were made with. `doctor --architecture` and `verify` report what they say about those as notes, one for all old migrations without a header, and hold later migrations and functions to the rules.
 
 ### Changed
@@ -25,6 +27,7 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 - The list of code to read that `adopt` gives names conditions that were turned round and one lost `trim()` among several, follows code into a new helper that has the name of an old function, and shows the names of environment variables in full.
 - `verify` and the Convex generators keep the components in `convex/_generated/api.d.ts`, accept the generated code of Convex 1.39 to 1.43, and skip the files Convex skips. `verify` gives its local backend more time, so a busy machine does not fail correct code.
 - `praxiflow add` on Convex adds every import its tests use, and works in files with single quotes or without semicolons.
+- On an adopted Gin project, `praxiflow add resource` and `add endpoint` say that the new routes check no session.
 
 ### Fixed
 
@@ -34,6 +37,9 @@ User-visible changes to the `praxiflow` package. Pull request numbers refer to [
 - `praxiflow verify` on Supabase uses free ports also when `supabase/config.toml` leaves them out, gives every CLI command the values that file reads with `env(...)`, gives an Auth hook the port of its own copy and a secret in the right form, and names files correctly when the temporary folder is a link.
 - The example of `add resource` in the agent files of Convex projects used a field type that does not exist (`price:number`, now `price:int`). Run `praxiflow sync` to take it over.
 - `doctor` said that any client can send a Convex function anything when only its `returns` validator was missing.
+- On a Gin project whose module was renamed (`make module`), `praxiflow add` writes imports with the project's own module path.
+- On Gin, `praxiflow add endpoint` adds the imports its code needs when a module does not have them.
+- `praxiflow add` refuses a capability on an adopted Gin project that has a table or a migration of the same name.
 
 ## 2.7.0 — 2026-12-30
 

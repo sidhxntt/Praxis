@@ -338,7 +338,7 @@ async function diagnose(options: DoctorOptions): Promise<Diagnosis> {
     projectRoot: project.root,
   });
   try {
-    const plan = servedPlan(await planProject(project.config, foundation.modules, { templatesRoot }), foundation.apiPrefix);
+    const plan = servedPlan(await planProject(project.config, foundation.modules, { templatesRoot }), foundation);
     const rewrites = await loadFrameworkRewrites(project.config, templatesRoot, foundation.modules);
     // Left out for this run (--ignore), or for good (the exclude list in praxis.config.json).
     const skipped = createPathMatcher(options.ignore ?? []);

@@ -741,6 +741,262 @@
               "type": "object",
               "additionalProperties": false,
               "required": [
+                "name",
+                "folder",
+                "packageManager",
+                "versions",
+                "app",
+                "environment",
+                "migrations",
+                "deployment",
+                "routes",
+                "stack",
+                "module",
+                "migrationTool",
+                "migrationToolVersion",
+                "databaseVariable",
+                "migrationFolder",
+                "migratesAtStart",
+                "settings",
+                "commands",
+                "outside",
+                "readme"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "folder": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The project's folder in its repository; null at the repository's root."
+                },
+                "packageManager": {
+                  "type": "string"
+                },
+                "versions": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "go",
+                    "gin",
+                    "pgx"
+                  ],
+                  "properties": {
+                    "go": {
+                      "type": "string"
+                    },
+                    "gin": {
+                      "type": "string"
+                    },
+                    "pgx": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "app": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "entry",
+                    "build",
+                    "start",
+                    "test",
+                    "portVariable",
+                    "port",
+                    "databaseVariables",
+                    "postgresImage"
+                  ],
+                  "properties": {
+                    "entry": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "build": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "start": {
+                      "type": "string"
+                    },
+                    "test": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "portVariable": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The variable that sets the port; null when it is fixed in the code."
+                    },
+                    "port": {
+                      "type": "integer"
+                    },
+                    "databaseVariables": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "postgresImage": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "environment": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Names of the environment variables the code and .env.example mention, never their values."
+                },
+                "migrations": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "deployment": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "CI and hosting files that are there already. For a project in a folder, files outside it that name the folder too, each starting with ../"
+                },
+                "routes": {
+                  "type": "array",
+                  "description": "The routes found by reading the code.",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "method",
+                      "path",
+                      "source"
+                    ],
+                    "properties": {
+                      "method": {
+                        "type": "string"
+                      },
+                      "path": {
+                        "type": "string"
+                      },
+                      "source": {
+                        "type": "string",
+                        "description": "file:line"
+                      }
+                    }
+                  }
+                },
+                "stack": {
+                  "const": "gin"
+                },
+                "module": {
+                  "type": "string"
+                },
+                "migrationTool": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "name"
+                  ],
+                  "properties": {
+                    "name": {
+                      "enum": [
+                        "golang-migrate",
+                        "goose"
+                      ]
+                    },
+                    "table": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "migrationToolVersion": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "databaseVariable": {
+                  "type": "string"
+                },
+                "migrationFolder": {
+                  "type": "string"
+                },
+                "migratesAtStart": {
+                  "type": "boolean"
+                },
+                "settings": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "server",
+                    "engine",
+                    "trustedProxies",
+                    "pool"
+                  ],
+                  "properties": {
+                    "server": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "engine": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "trustedProxies": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "pool": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "commands": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "outside": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "readme": {
+                  "type": "boolean"
+                }
+              }
+            },
+            {
+              "description": "What was read from the repository; null when its stack is refused.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
                 "stack",
                 "name",
                 "folder",
