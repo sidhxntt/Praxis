@@ -419,7 +419,7 @@ async function diagnose(options: DoctorOptions): Promise<Diagnosis> {
     const regenerated = (file: string) => file === "openapi/openapi.yaml" && (project.record.backend as { stack?: unknown } | undefined)?.stack === "django";
     await checkWiring(project.root, plan, foundation.tree, missing, (file) => ignored(file) || rewrites.owns(file) || regenerated(file), findings);
     await checkPackages(project.root, plan, missing, ignored, findings);
-    await checkEnvironment(project.root, plan, ignored, findings);
+    await checkEnvironment(project.root, plan, foundation.tree, ignored, findings);
     await checkMedia(project, plan, ignored, findings);
     await checkUndeclaredModules(project, plan, foundation.tree, templatesRoot, findings);
     if (fingerprints) {
@@ -1228,6 +1228,8 @@ async function checkWiring(
       : item.replacement;
     const snippet = normalize(inserted);
     if (!snippet) continue;
+    // A project that keeps a frontend of its own does without the image Praxis writes, so Compose has no service for it.
+    if (item.path === COMPOSE_FILE && ignored("frontend/Dockerfile.frontend") && (item.definition.framework !== undefined || /^ {2}frontend:$/m.test(inserted))) continue;
     const base = foundation.get(item.path);
     // A later patch can split an earlier insertion; only check what the
     // foundation itself still contains verbatim.
@@ -1424,9 +1426,18 @@ async function checkMedia(
 async function checkEnvironment(
   root: string,
   plan: ProjectPlan,
+  foundation: Tree,
   ignored: (file: string) => boolean,
   findings: DoctorFinding[],
 ): Promise<void> {
+  // The one file that reads the environment. Where a project took a setting out of it, nothing reads the variable any more.
+  const config = [...foundation.keys()].find((file) => /^(?:backend\/)?src\/config\/index\.ts$/.test(file));
+  const own = config && await readText(root, config);
+  const unread = (name: string) => {
+    if (!config || !own) return false;
+    const reads = (text: string) => new RegExp(`\\b${name}\\b`).test(text);
+    return reads(foundation.get(config)!.contents.toString("utf8")) && !reads(own);
+  };
   for (const item of plan.contributions) {
     if (item.kind !== "env" || ignored(item.path)) continue;
     const text = await readText(root, item.path);
@@ -1435,7 +1446,7 @@ async function checkEnvironment(
     );
     for (const line of item.lines) {
       const name = line.slice(0, line.indexOf("="));
-      if (names.has(name)) continue;
+      if (names.has(name) || unread(name)) continue;
       findings.push({
         severity: "warning",
         code: "env-missing",
@@ -1477,7 +1488,8 @@ async function checkUndeclaredModules(
     );
     if (distinctive.length === 0) continue;
     const present = [];
-    for (const item of distinctive) if (await exists(project.root, item.path)) present.push(item.path);
+    // What is on the exclude list is the project's own, whatever its name.
+    for (const item of distinctive) if (!project.excluded(item.path) && await exists(project.root, item.path)) present.push(item.path);
     if (present.length !== distinctive.length) continue;
     findings.push({
       severity: "warning",

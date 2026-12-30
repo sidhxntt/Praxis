@@ -39,7 +39,7 @@ import { CONFIG_FILE, composeFoundation, defaultTemplatesRoot, loadProject, serv
 import { leaveOutUnfit } from "./terraform";
 import { unifiedDiff } from "./textDiff";
 import { COMPOSE_FILE, composeNames, composeProblem, fitted, fittedAddition, limitSteps, modelsTaken, ownSignIn, placed, SCHEMA_FILE, WiringStep, wiringStep, withJobEnvironment } from "./wiring";
-import { sameFile, TreeFile } from "./tree";
+import { installFolders, sameFile, TreeFile } from "./tree";
 
 export interface AddOptions {
   /** Folder inside the project. Defaults to the current directory. */
@@ -168,7 +168,10 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
   const install = options.install ?? true;
   const next = change.config;
   const command = installCommand(next);
-  const commandText = [command.command, ...command.args].join(" ");
+  const oneInstall = [command.command, ...command.args].join(" ");
+  // Each folder of an adopted full-stack project may have a lockfile of its own.
+  const installs = installFolders(project.root);
+  const commandText = installs.map((folder) => (folder ? `(cd ${folder} && ${oneInstall})` : oneInstall)).join(" && ");
   if (install && !options.dryRun) {
     const lookup = options.findExecutable
       ?? (options.runCommand ? undefined : (name: string) => findExecutable(name));
@@ -451,7 +454,7 @@ export async function addModule(requested: string, options: AddOptions = {}): Pr
       if (install) {
         const run = options.runCommand ?? runCommand;
         try {
-          await run(command.command, command.args, project.root);
+          for (const folder of installs) await run(command.command, command.args, path.join(project.root, folder));
           // A landing-page template added to the project brings its film (ui.<id>).
           if (addedModules.some((id) => id.startsWith("ui."))) {
             for (const step of mediaCommands(next)) await run(step.command, step.args, path.join(project.root, step.cwd ?? "."));

@@ -59,8 +59,8 @@ They hold for every stack. (C): a check stops the stage. (R): the report shows i
 3. The same URLs or function paths, fields, types and headers (C, `proveBehaviour`). A change the person wants goes under `accepted` with a reason, and into the decision record (C, `accepted-undecided`).
 4. A behaviour test does not change once it passed on the old code (C, `behaviour-changed`).
 5. An old migration never changes; new ones come after the last (C, `frozen`).
-6. The same start command, port and variables (C, `start-changed`; other scripts are listed, R).
-7. The project's own limits, CORS, timeouts and error format stay. What tests see is (C); timeouts are (G). The decision record lists them under "Kept as it was".
+6. The same start command, port and variables (C, `start-changed`; every other script that changed is listed, R).
+7. The project's own limits, CORS, timeouts and error format stay. What tests see is (C); timeouts are (G), and for Express (R): `stacks/express/settings.ts` lists the limits that came with Praxis's own files, on the database, the HTTP server and the start. The decision record lists them under "Kept as it was".
 8. Every rule a step states has a check, or the step or this list says it is guidance.
 9. Every finding names the rule (`adopt/<rule>`), the file where there is one, and the fix.
 10. Praxis never overwrites a file of the project (C, `assertNew`; the package list gets missing packages, nothing in it changes), never commits, never reads a `.env` file, and never touches a database, project or deployment it did not start. A stack's functions write nothing in the project; the command does. Every command of the project runs in a copy, with `projectEnvironment` and no credentials of the caller.
@@ -68,7 +68,7 @@ They hold for every stack. (C): a check stops the stage. (R): the report shows i
 
 ## The five stacks
 
-Each was read against the interface; none is built. "Decided" is settled. "Awkward" is what its builder decides first, with the reason in the pull request.
+Each was read against the interface. "Decided" is settled. "Awkward" is what its builder decides first, with the reason in the pull request.
 
 ### Supabase (`supabase`)
 
@@ -98,12 +98,17 @@ Each was read against the interface; none is built. "Decided" is settled. "Awkwa
 
 ### Express with a frontend (`express-web`)
 
-- **Reading:** `priority` below Express's, so it is asked first. `claims`: Express and a frontend in one package, or in two packages of one project (`web/`, `frontend/`, `client/`). It must say no to a repository root whose folders belong to several people's projects: `adopt --project server` keeps adopting the backend alone. `adopts`: `shape: "fullstack"` with `stack: "express"`; its `name` is `Express` too, so the lists of stacks do not change.
-- **From Express, by import:** `detectExpress` on a `Project` made with `below(files, "server/")`, dropping its blockers `frontend-present`, `several-applications` and `workspace`; `expressCommands`, `inspectExpress`, `movedLogic`, `anchorFindings`, `generateAll`, `matchingAsBefore`, `KEPT` and the steps. They take the backend's folder as `root`. `withServer(…, { folder })` runs their commands in that folder of the copy, while the behaviour tests stay at the project's root.
-- **Its own:** the frontend's framework, build and checks as `ProjectStep`s after the backend's; `state` is `serverState.extend({ frontend: … })`.
-- **`frozen`:** the last argument of `changedFiles`, because `server/prisma/migrations` becomes `backend/prisma/migrations`.
-- **Decided:** the frontend's code, look and routes are not touched. A layout that works stays: folders are renamed only where Praxis's commands cannot do without it.
-- **Awkward:** `planFoundation` reads a template tree with the backend at its root: take `below(tree, "backend/")` and put the prefix back. The generated layout has one lockfile and workspaces at the root, so installs, the Docker build and the host's start command change place. Screens have no tests that could prove them: compare the list of pages and the build, and say so in the decision record.
+Built 2026-12-30, in `stacks/express-web/`. What it decided, with the reasons:
+
+- **Which repositories it takes by itself:** one package with Express, which its code imports, and a frontend; two folders whose root holds no other project; two folders that a workspace at the root lists. It says no to a root that also holds other projects, such as a phone app: whether the two belong together is a person's decision. `adopt --check` then notes how to ask: `--config` with `shape: "fullstack"`, whose text it gives. The other folders stay as they are, and `adopt --project server` adopts the backend alone as before. For this, `claims` got a second argument, `asked`, and a stack may have `offer`, the note.
+- **The folders become `backend/` and `frontend/`,** in stage 3 and in a commit of their own. `verify`, `doctor`, the generators, the record and the agent files look there and nowhere else. Every other folder stays. The steps name the files that say the old names, and have the person collect the settings of hosts, which adopt cannot see.
+- **Lockfiles stay where they are.** The generated layout has one lockfile at the root. Joining two would resolve every version again and change how each image is built, which no rule asks for. So `verify` and `add` learned that `backend/` and `frontend/` may be installed apart (`installFolders`), and the reference folder has the Dockerfile and the CI of a backend that is installed by itself. A workspace stays one. One package becomes a workspace with the lockfile it has, and its root keeps the scripts a host runs.
+- **Compose is at the root,** because `add` and `doctor` read and extend it there. The step gives it the name of the old folder, so nobody's development data is left behind.
+- **The frontend is proved four ways (C).** Each file is what it was in Git, but for the paths it imports by; the pages and the requests found by reading the code are the same; and its build writes the same files. Stage 1 builds twice, the second time in a folder of another name, and compares later builds by what was equal. The build gets the frontend's own test values and none of the backend's: a `NODE_ENV` meant for the API builds another site. What the person wants changed goes under `frontend.accepted`, by file, page, request or `build`, with the reason, and into the decision record. Screens are not tested, and the record says so.
+- **What only a frontend written by Praxis has is on the exclude list:** the design kit, the typed client and its end-to-end check. The agent files do not name them then (`hasDesignKit`).
+- **The database:** an old migration keeps its folder's name and its bytes, a new one comes after the last (`migration-order`), and no model of the old schema changes without a migration (`schema-changed`). A new migration that is not Praxis's is on the list of code to read, because the adoption needs none.
+- **Pages the API serves** are answers like any other: they are routes in `praxis.adoption.json`, and `GET /` is listed when the code serves the frontend's files without a route.
+- **Refused by name:** other frontends (Nuxt, Svelte, Create React App), two package managers, a `backend/` or `frontend/` that holds something else, more packages in the workspace, several backends or frontends, and an Express application at the root with its frontend in a folder below: the backend gets a folder first.
 
 ### Convex (`convex`)
 

@@ -65,7 +65,7 @@ export async function detectExpress(project: Project): Promise<Detection<Express
   if (others.length || manifest.workspaces || files.has("pnpm-workspace.yaml")) blockers.push(severalPackages(folder, others));
   if (folder) blockers.push(...folderBlockers(place, reachesOutside(files, manifest), workspaceThatLists));
   const frontend = Object.keys(FRONTENDS).find((name) => dependencies.has(name) && name !== "vite");
-  if (frontend) block("frontend-present", `package.json lists ${FRONTENDS[frontend]} beside Express. This release adopts a backend on its own; a backend with a frontend is not available yet.`, "Wait for full-stack adoption, or move the frontend to its own repository first.", { file: "package.json" });
+  if (frontend) block("frontend-present", `package.json lists ${FRONTENDS[frontend]} beside Express, and this adoption is for a backend alone.`, "Adopt the two together: leave --config out, or give a configuration with shape \"fullstack\". Or move the frontend to a package of its own first.", { file: "package.json" });
 
   // The language.
   const code = [...files].filter(([file]) => /\.[cm]?[jt]s$/.test(file) && !/\.d\.[cm]?ts$/.test(file));

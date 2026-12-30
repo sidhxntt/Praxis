@@ -15,11 +15,11 @@ export interface ApiDependencies {
 
 /**
  * The API under /api/v1. Each feature module exports a router factory from its
- * public entry (src/modules/<feature>/index.ts) and is mounted here, at the
- * anchor, by `praxiflow add resource` or by hand:
+ * public entry (src/modules/<feature>/index.ts) and is mounted here, without a
+ * path of its own, at the anchor, by `praxiflow add resource` or by hand:
  *
  *   import { createOrdersRouter } from "../modules/orders/index.js";
- *   router.use("/orders", createOrdersRouter(deps));
+ *   router.use(createOrdersRouter(deps));
  *
  * This is the one file in src/http that may import modules, and only their
  * index.ts (.dependency-cruiser.cjs). Add each route to openapi/openapi.yaml in

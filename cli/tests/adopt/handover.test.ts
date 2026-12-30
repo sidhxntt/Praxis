@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { handOver, referenceFolder } from "../../src/adopt/handover";
 import { changedCommands } from "../../src/adopt/node";
 import { apiPrefixFor, ServerState as AdoptionState } from "../../src/adopt/server";
-import { anchorFindings, excludeFindings } from "../../src/adopt/stacks/express/checks";
+import { anchorFindings, excludeFindings, generateAll } from "../../src/adopt/stacks/express/checks";
 import { handoverSteps, moveSteps } from "../../src/adopt/stacks/express/steps";
 import { sha256 } from "../../src/lifecycle/fingerprints";
 import { generateEndpoint } from "../../src/generators/endpoint";
@@ -81,6 +81,31 @@ describe("the flat API, adopted by hand", () => {
     expect(await anchorFindings(copy)).toMatchObject([{ rule: "adopt/generators", file: "src/modules/users", message: expect.stringContaining("@praxis:endpoints") }]);
   });
 
+  it("asks nothing of a module that only has jobs, and still tries the ones with routes", async () => {
+    const copy = path.join(await scratch(), "orders-api");
+    await cp(root, copy, { recursive: true });
+    await write(copy, { "src/modules/housekeeping/index.ts": 'export { createCleanupJobs } from "./jobs.js";\n', "src/modules/housekeeping/jobs.ts": "export const createCleanupJobs = () => ({ run: async () => 0 });\n" });
+    expect(await anchorFindings(copy)).toEqual([]);
+    expect((await generateAll(copy, stubPrisma())).findings).toEqual([]);
+    expect(existsSync(path.join(copy, "src/modules/housekeeping/routes.ts"))).toBe(false);
+    expect(await read(copy, "src/modules/orders/routes.ts")).toContain("praxis-adoption-trial");
+    // Routes written in another file are routes: that module lacks what the generators need.
+    await write(copy, { "src/modules/housekeeping/index.ts": 'import { Router } from "express";\nexport const createHousekeepingRouter = () => Router();\n' });
+    expect(await anchorFindings(copy)).toMatchObject([{ rule: "adopt/generators", file: "src/modules/housekeeping" }]);
+  }, 60_000);
+
+  it("does not ask .env.example for a variable the configuration does not read", async () => {
+    const copy = path.join(await scratch(), "orders-api");
+    await cp(root, copy, { recursive: true });
+    const drop = async (file: string, line: RegExp) => write(copy, { [file]: (await read(copy, file)).replace(line, "") });
+    const missing = async () => (await runDoctor({ cwd: copy })).findings.filter((finding) => finding.code === "env-missing").map((finding) => finding.message);
+    await drop(".env.example", /^RATE_LIMIT_MAX=.*\n/m);
+    expect(await missing()).toEqual([expect.stringContaining("does not list RATE_LIMIT_MAX")]);
+    await drop("src/config/index.ts", /^ {2}RATE_LIMIT_MAX:.*\n/m);
+    await drop("src/config/index.ts", /RATE_LIMIT_MAX/g);
+    expect(await missing()).toEqual([]);
+  }, 60_000);
+
   it("does not let the exclude list cover what the commands work on", () => {
     const files = ["src/app.ts", "openapi/openapi.yaml", "Dockerfile", ".github/dependabot.yml"];
     expect(excludeFindings({ ...state, exclude: ["Dockerfile", ".github/"] }, files)).toEqual([]);
@@ -111,7 +136,9 @@ describe("the flat API, adopted by hand", () => {
     await write(root, { "package.json": JSON.stringify({ ...before, scripts: { ...before.scripts, start: "node dist/server.js" } }) });
     const commands = await changedCommands(root, { ...state, startCommit: git(root, "rev-parse", "main").trim() });
     await write(root, { "package.json": `${JSON.stringify(before, null, 2)}\n` });
-    expect(commands).toEqual([{ name: "start", before: "node dist/index.js", after: "node dist/server.js" }]);
+    // Every one: a CI that runs npm test may run fewer tests now, and nothing else would say so.
+    expect(commands.find((command) => command.name === "start")).toEqual({ name: "start", before: "node dist/index.js", after: "node dist/server.js" });
+    expect(commands.map((command) => command.name)).toEqual(expect.arrayContaining(["build", "test"]));
 
     const copy = path.join(await scratch(), "orders-api");
     await cp(root, copy, { recursive: true });

@@ -54,12 +54,13 @@ Praxis adds, the move of your code into its layers, and the hand-over, after
 which this is a Praxis project. Your agent does the work; the checks run in a
 temporary copy, without your .env files, against a database started for the
 run. Praxis never changes your code or commits. It needs one application, a
-clean Git tree and a branch of its own; for Express, TypeScript with ES
-modules, Express 5, Prisma 7 on PostgreSQL with a migration history; for
-Supabase, a supabase/ folder with a migration history that can be applied to
-an empty database, and nothing but the backend beside it. It exits 1 when
-something blocks the adoption or a check fails. Other stacks are not available
-yet.
+clean Git tree and a branch of its own; for Express, a Next.js, Vite (React),
+Vue, Astro or Angular frontend may be in a folder beside the backend or in the
+same package; for Express, TypeScript with ES modules, Express 5, Prisma 7 on
+PostgreSQL with a migration history; for Supabase, a supabase/ folder with a
+migration history that can be applied to an empty database, and nothing but
+the backend beside it. It exits 1 when something blocks the adoption or a
+check fails. Other stacks are not available yet.
 
 Options:
   --check                 Report whether the repository can be adopted and what
@@ -650,12 +651,13 @@ Praxis adds, the move of your code into its layers, and the hand-over, after
 which this is a Praxis project. Your agent does the work; the checks run in a
 temporary copy, without your .env files, against a database started for the
 run. Praxis never changes your code or commits. It needs one application, a
-clean Git tree and a branch of its own; for Express, TypeScript with ES
-modules, Express 5, Prisma 7 on PostgreSQL with a migration history; for
-Supabase, a supabase/ folder with a migration history that can be applied to
-an empty database, and nothing but the backend beside it. It exits 1 when
-something blocks the adoption or a check fails. Other stacks are not available
-yet.
+clean Git tree and a branch of its own; for Express, a Next.js, Vite (React),
+Vue, Astro or Angular frontend may be in a folder beside the backend or in the
+same package; for Express, TypeScript with ES modules, Express 5, Prisma 7 on
+PostgreSQL with a migration history; for Supabase, a supabase/ folder with a
+migration history that can be applied to an empty database, and nothing but
+the backend beside it. It exits 1 when something blocks the adoption or a
+check fails. Other stacks are not available yet.
 
 Options:
   --check                 Report whether the repository can be adopted and what

@@ -62,10 +62,15 @@ describe("the flat API, adopted by hand", () => {
       "loadConfig: new condition: key !== \"JWT_SECRET\"",
       "requireUser: new condition: id === undefined",
       "signToken: new condition: id === undefined",
+      "starting while the database is away, which worked: new call: lifecycle.register(createDatabase())", // Taken over with Praxis's files, as the limits below.
       "the code outside its functions: gone call: config()",
       "the code outside its functions: gone field: override: true",
       "the code outside its functions: gone field: quiet: true",
       "the code outside its functions: gone text: \"JWT_SECRET is not set\"",
+      "the limits on the database, which had none: new number: DATABASE_CONNECT_TIMEOUT_MS: 5000",
+      "the limits on the database, which had none: new number: DATABASE_STATEMENT_TIMEOUT_MS: 5000",
+      "the timeouts of the HTTP server: changed number: headersTimeout: 60000 (Node's own) -> HTTP_HEADERS_TIMEOUT_MS: 10000",
+      "the timeouts of the HTTP server: changed number: requestTimeout: 300000 (Node's own) -> HTTP_REQUEST_TIMEOUT_MS: 30000",
     ]);
   });
 

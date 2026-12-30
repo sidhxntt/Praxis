@@ -113,7 +113,7 @@ const emptyReport = (project: string): AdoptReport => ({
 
 /** Reads the repository and says whether it can be adopted. Writes nothing. */
 async function assess(root: string, options: AdoptOptions, configFile?: string): Promise<Assessment> {
-  const { blockers, detected, notes, stack } = await detect(root);
+  const { blockers, detected, notes, stack } = await detect(root, undefined, configFile ? await namedBy(configFile) : undefined);
   const report: AdoptReport = { ...emptyReport(root), blockers, detected, notes };
   // A refused stack is the whole answer: the branch and the tree do not matter then.
   if (!detected || !stack) return { report };
@@ -133,6 +133,12 @@ async function assess(root: string, options: AdoptOptions, configFile?: string):
   report.config = configV4;
   report.changes = changesOf(plan);
   return { report, stack, state };
+}
+
+/** The stack a configuration file describes. What is wrong with the file is said once the repository was read. */
+async function namedBy(file: string): Promise<AdoptStack | undefined> {
+  const given = await readConfigFile(file).catch(() => undefined);
+  return entryFor(given?.configV4)?.load();
 }
 
 /** A configuration file for the adoption, if the stack can be adopted with it. */

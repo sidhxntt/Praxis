@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { frozenInstall, resolveCommand } from "../commands";
+import { installFolders } from "../../lifecycle/tree";
 import { dependencyCruiserFindings, isDependencyCruiserOutput } from "../depcruise";
 import { goArchLintFindings, isGoArchLintOutput } from "../goarchlint";
 import { importLinterFindings, isImportLinterOutput } from "../importlinter";
@@ -18,12 +19,13 @@ const LOCKFILES: Readonly<Record<string, readonly string[]>> = {
   bun: ["bun.lock", "bun.lockb"],
 };
 
-function installFix(context: VerifyContext): string {
+function installFix(context: VerifyContext, folder: string): string {
   const { root, packageManager } = context.project;
-  const locked = LOCKFILES[packageManager].some((file) => existsSync(path.join(root, file)));
+  const locked = LOCKFILES[packageManager].some((file) => existsSync(path.join(root, folder, file)));
+  const at = folder ? `cd ${folder} && ` : "";
   return locked
-    ? `Install them from the lockfile: ${frozenInstall(packageManager)}`
-    : `Install them: ${packageManager} install (then commit the lockfile it writes)`;
+    ? `Install them from the lockfile: ${at}${frozenInstall(packageManager)}`
+    : `Install them: ${at}${packageManager} install (then commit the lockfile it writes)`;
 }
 
 /** Node projects: the dependencies every script needs are installed. */
@@ -31,17 +33,19 @@ export const dependenciesStep: VerifyStep = {
   id: DEPENDENCIES_STEP,
   phase: "static",
   title: "dependencies installed",
-  applies: (context) => context.project.hasPackageJson,
+  applies: (context) => context.project.hasPackageJson || context.project.backendScripts !== undefined,
   async run(context) {
-    if (existsSync(path.join(context.project.root, "node_modules"))) return { ok: true, findings: [] };
+    const { root } = context.project;
+    const missing = installFolders(root).find((folder) => !existsSync(path.join(root, folder, "node_modules")));
+    if (missing === undefined) return { ok: true, findings: [] };
     return {
       ok: false,
       findings: [{
-        file: "package.json",
+        file: missing ? `${missing}/package.json` : "package.json",
         line: null,
         rule: "verify/dependencies-missing",
         message: "The project's dependencies are not installed (there is no node_modules folder), so its scripts cannot run.",
-        fix: installFix(context),
+        fix: installFix(context, missing),
       }],
     };
   },

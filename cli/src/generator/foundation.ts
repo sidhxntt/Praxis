@@ -1,6 +1,7 @@
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { appendReadmeSection, frameworkAgentFiles } from "../agentDocs";
+import { hasDesignKit } from "../agentDocs/designKit";
 import { code } from "../agentDocs/markdown";
 import { CAPABILITY_IMPLICATIONS, Capability } from "../config/capabilities";
 import { asConfigV4 } from "../config/resolver";
@@ -94,6 +95,7 @@ export async function writeFoundation(staging: string, config: PraxisConfig, opt
     [ARCHITECTURE_RECORD_FILE]: serializeArchitectureRecord(record),
     ...renderFoundationDocs(record, {
       projectName: v4.name,
+      designKit: hasDesignKit(v4.exclude),
       decision: {
         date: options.decisionDate ?? generationDate(),
         reasons: backend.architecture === "server" ? decisionReasons(v4, backend) : serverlessDecisionReasons(v4, backend),

@@ -15,6 +15,7 @@ import {
   renderFolderNotes,
   serializeArchitectureRecord,
 } from "../foundation";
+import { hasDesignKit } from "../agentDocs/designKit";
 import { projectPath } from "../foundation/model";
 import { discoverFeatures } from "../generator/foundation";
 import { readProjectFile, swapIntoProject } from "./add";
@@ -137,11 +138,12 @@ interface Rendered {
 }
 
 /** Every file sync writes from a record, keyed in a stable order. */
-export function renderAgentFiles(record: ArchitectureRecord, projectName: string): Rendered[] {
+export function renderAgentFiles(record: ArchitectureRecord, projectName: string, designKit = true): Rendered[] {
+  const options = { projectName, designKit };
   const files: Rendered[] = [
-    { path: "AGENTS.md", kind: "agents", contents: renderAgentsMd(record, { projectName }) },
+    { path: "AGENTS.md", kind: "agents", contents: renderAgentsMd(record, options) },
     { path: "ARCHITECTURE.md", kind: "architecture", contents: renderArchitectureMd(record, { projectName }) },
-    { path: "CLAUDE.md", kind: "claude", contents: renderClaudeMd(record) },
+    { path: "CLAUDE.md", kind: "claude", contents: renderClaudeMd(record, options) },
   ];
   const notes = renderFolderNotes(record);
   for (const file of Object.keys(notes).sort()) files.push({ path: file, kind: "folder-note", contents: notes[file] });
@@ -205,10 +207,11 @@ export async function planSync(project: LoadedProject, options: { force?: boolea
   }
   files.push(recordFile);
 
+  const designKit = hasDesignKit(project.record.exclude);
   // What the files would be from the record as it was: a file still equal to
   // that is as Praxis wrote it, even without fingerprints.
-  const previous = new Map(renderAgentFiles(record, project.config.name).map((file) => [file.path, file.contents]));
-  for (const file of renderAgentFiles(next, project.config.name)) {
+  const previous = new Map(renderAgentFiles(record, project.config.name, designKit).map((file) => [file.path, file.contents]));
+  for (const file of renderAgentFiles(next, project.config.name, designKit)) {
     insideProject(project.root, file.path, `${file.path} (from ${ARCHITECTURE_RECORD_FILE})`);
     const ours = await readProjectFile(project.root, file.path);
     const wanted = Buffer.from(file.contents);

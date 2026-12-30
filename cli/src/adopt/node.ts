@@ -122,14 +122,14 @@ export function environmentNames(code: ReadonlyArray<[string, string]>, files: R
   return [...names].sort();
 }
 
-/** Scripts that run a built file, and are not what they were: a host may have the old line itself. */
-export async function changedCommands(root: string, state: { startCommit: string }): Promise<ChangedCommand[]> {
+/** Scripts that are not what they were: a host may have the old line itself, and one that runs less, such as test, says so nowhere else. `was` and `is`: package.json then and now, when its folder has another name. */
+export async function changedCommands(root: string, state: { startCommit: string }, was = "package.json", is = was): Promise<ChangedCommand[]> {
   const scriptsOf = (text: string) => ((JSON.parse(text) as { scripts?: Record<string, string> }).scripts ?? {});
-  const before = git(root, "show", `${state.startCommit}:./package.json`);
+  const before = git(root, "show", `${state.startCommit}:./${was}`);
   if (!before.ok) return [];
-  const now = scriptsOf(await readFile(path.join(root, "package.json"), "utf8"));
+  const now = scriptsOf(await readFile(path.join(root, is), "utf8"));
   return Object.entries(scriptsOf(before.output))
-    .filter(([name, command]) => /\bnode\b.*\.[cm]?js\b/.test(command) && !/^(pre|post)?(test|build|dev|lint)/.test(name) && now[name] !== command)
+    .filter(([name, command]) => now[name] !== command)
     .map(([name, command]) => ({ name, before: command, after: now[name] ?? null }));
 }
 
